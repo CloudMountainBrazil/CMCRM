@@ -1,17 +1,15 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useMemo, useState } from "react";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
-  Badge,
-  type BadgeVariant,
-  Button,
-  DataTable,
-  EmptyState,
-  FilterBar,
-  Select,
-  SkeletonStack,
-} from "design-system";
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
+import { Badge, Select, type BadgeVariant } from "./ui.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { listProducts, type ProductDto } from "../../api/products.js";
 import { CreateProductDialog } from "./CreateProductDialog.js";
@@ -32,25 +30,16 @@ export function productReferencePriceNumber(product: Pick<ProductDto, "reference
 }
 
 /**
- * Catálogo de produtos real (Fase 8, doc 10 §3, módulo `products`) — evolução real de
- * `ProductsPage.tsx` do protótipo (Gate D, `a tela navegável de validação do Gate E/src/pages/products`): mesma
- * tabela/colunas, agora dado real via `GET /products` e CRUD real ("+ Produto"/editar/
- * remover eram só leitura no protótipo, sem criação/edição — aqui são ações reais).
+ * Catalogo de produtos real (Fase 8, doc 10 S3, modulo produtos) — evolucao real do prototipo.
  *
- * doc 12 Fase 5 (auditoria de fidelidade): protótipo tem um filtro "Categoria: todas" que
- * nunca foi portado — adicionado aqui em memória sobre a página já buscada (mesmo padrão já
- * usado para Segmento/Responsável em `CompaniesPage.tsx`, Fase 4 deste plano; não é o filtro
- * de BUSCA por texto que o doc 10 §3 proíbe fazer em memória — `/products` não tem busca por
- * texto no backend hoje, por isso a caixa "Buscar produto ou código…" do protótipo não foi
- * replicada, registrado como gap real na seção 6).
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
+ * sem o pacote design-system — mesma tecnica de OpportunitiesPage.tsx (Fase 2-B).
+ * Badge/Select ficam locais em ./ui.js; a tabela e o estado vazio reimplementam
+ * DataTable/EmptyState do pacote, igual a OpportunityTable ja fez para Oportunidades.
  */
 export function ProductsPage() {
   const [categoryFilter, setCategoryFilter] = useState(ALL_FILTER);
 
-  /**
-   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
-   * `useAsyncData` — caso puro de "buscar ao montar".
-   */
   const productsQuery = useAsyncData<ProductDto[]>(listProducts, []);
   const products = productsQuery.data ?? EMPTY_PRODUCTS;
   const loading = productsQuery.loading;
@@ -77,10 +66,10 @@ export function ProductsPage() {
   const columns: ColumnDef<ProductDto>[] = [
     {
       id: "codigo",
-      header: "Código",
+      header: "Codigo",
       accessorFn: (product) => product.code,
       cell: ({ getValue }) => (
-        <span className="font-mono text-[11px] text-text-muted">{getValue<string>()}</span>
+        <span className="font-mono text-xs text-text-muted">{getValue<string>()}</span>
       ),
     },
     {
@@ -91,7 +80,7 @@ export function ProductsPage() {
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.name}</span>
           {row.original.description ? (
-            <span className="text-[11px] text-text-muted">{row.original.description}</span>
+            <span className="text-xs text-text-muted">{row.original.description}</span>
           ) : null}
         </div>
       ),
@@ -100,7 +89,7 @@ export function ProductsPage() {
     { id: "unidade", header: "Unidade", accessorFn: (product) => product.unit },
     {
       id: "preco",
-      header: "Preço de referência",
+      header: "Preco de referencia",
       accessorFn: (product) => productReferencePriceNumber(product),
       meta: { align: "right" },
       cell: ({ row }) => (
@@ -109,7 +98,7 @@ export function ProductsPage() {
     },
     {
       id: "status",
-      header: "Situação",
+      header: "Situacao",
       accessorFn: (product) => product.status,
       cell: ({ row }) => (
         <Badge variant={STATUS_VARIANT[row.original.status]}>
@@ -127,11 +116,11 @@ export function ProductsPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
+    <div className="flex w-full flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold text-text">Produtos</h2>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 font-sans text-sm text-text-soft">
             {loading
               ? "Carregando…"
               : `${products.length} ${products.length === 1 ? "produto" : "produtos"}`}
@@ -141,7 +130,7 @@ export function ProductsPage() {
       </div>
 
       {!loading && products.length > 0 ? (
-        <FilterBar>
+        <div className="flex flex-wrap items-center gap-2">
           <Select
             aria-label="Filtrar por categoria"
             value={categoryFilter}
@@ -153,20 +142,24 @@ export function ProductsPage() {
             className="w-52"
           />
           {categoryFilter !== ALL_FILTER ? (
-            <Button
-              variant="secondary"
-              className="h-8 px-2.5 text-xs"
+            <button
+              type="button"
               onClick={() => setCategoryFilter(ALL_FILTER)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100"
             >
               Limpar filtros
-            </Button>
+            </button>
           ) : null}
-        </FilterBar>
+        </div>
       ) : null}
 
       {loading ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
-          <SkeletonStack widths={["30%", "70%", "50%"]} />
+          <div className="flex max-w-[420px] flex-col gap-2.5">
+            <div className="skeleton-line" style={{ width: "30%" }} />
+            <div className="skeleton-line" style={{ width: "70%" }} />
+            <div className="skeleton-line" style={{ width: "50%" }} />
+          </div>
         </div>
       ) : productsQuery.error ? (
         <InlineError
@@ -174,19 +167,163 @@ export function ProductsPage() {
           variant="banner"
         />
       ) : products.length === 0 ? (
-        <EmptyState
-          title="Nenhum produto cadastrado ainda"
-          description="Crie o primeiro item do catálogo para poder usá-lo em propostas."
-        />
+        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+          <h4 className="font-sans text-sm font-semibold text-text">
+            Nenhum produto cadastrado ainda
+          </h4>
+          <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+            Crie o primeiro item do catalogo para poder usa-lo em propostas.
+          </p>
+        </div>
       ) : (
-        <DataTable
-          columns={columns}
-          data={filteredProducts}
-          getRowId={(product) => product.id}
-          pageSize={20}
-          caption="Produtos"
-        />
+        <ProductTable columns={columns} rows={filteredProducts} />
       )}
     </div>
+  );
+}
+
+/**
+ * Reimplementacao local da tabela do pacote compartilhado (DataTable.tsx), Fase 3 — mesma
+ * tecnica ja usada por OpportunityTable em OpportunitiesPage.tsx (Fase 2-B): ordenacao por
+ * coluna e paginacao (pageSize 20, igual ao que a pagina ja passava), sem selectable/
+ * Checkbox — esta tabela nunca usou selecao de linha, e sem onRowClick — a acao de cada
+ * linha e o botao Editar na propria coluna, nao a linha inteira.
+ */
+function ProductTable({ columns, rows }: { columns: ColumnDef<ProductDto>[]; rows: ProductDto[] }) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+
+  const table = useReactTable({
+    data: rows,
+    columns,
+    state: { sorting },
+    getRowId: (product) => product.id,
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize: 20 } },
+  });
+
+  const tableRows = table.getRowModel().rows;
+  const { pageIndex, pageSize: currentPageSize } = table.getState().pagination;
+  const total = table.getFilteredRowModel().rows.length;
+  const firstRow = total === 0 ? 0 : pageIndex * currentPageSize + 1;
+  const lastRow = Math.min(total, (pageIndex + 1) * currentPageSize);
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
+        <table className="w-full border-collapse font-sans text-sm">
+          <caption className="sr-only">Produtos</caption>
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const align = header.column.columnDef.meta?.align;
+                  const sortState = header.column.getIsSorted();
+                  const rotuloDoCabecalho = header.column.columnDef.header;
+                  const cabecalhoTemNome =
+                    typeof rotuloDoCabecalho === "string" ? rotuloDoCabecalho.trim() !== "" : true;
+                  const canSort = header.column.getCanSort() && cabecalhoTemNome;
+                  return (
+                    <th
+                      key={header.id}
+                      scope="col"
+                      aria-sort={
+                        sortState === "asc"
+                          ? "ascending"
+                          : sortState === "desc"
+                            ? "descending"
+                            : "none"
+                      }
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                    >
+                      {header.isPlaceholder ? null : canSort ? (
+                        <button
+                          type="button"
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          <SortIcon direction={sortState} />
+                        </button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {tableRows.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="px-2.5 py-6 text-center text-text-muted">
+                  Nenhum registro encontrado.
+                </td>
+              </tr>
+            ) : (
+              tableRows.map((row) => (
+                <tr key={row.id} className="border-b border-border last:border-b-0 hover:bg-mist">
+                  {row.getVisibleCells().map((cell) => {
+                    const align = cell.column.columnDef.meta?.align;
+                    return (
+                      <td
+                        key={cell.id}
+                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      {total > currentPageSize ? (
+        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
+          <span>
+            {firstRow}–{lastRow} de {total}
+          </span>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Proxima
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
+  return (
+    <svg
+      width="8"
+      height="10"
+      viewBox="0 0 8 10"
+      fill="none"
+      aria-hidden="true"
+      className="flex-shrink-0"
+    >
+      <path d="M4 0L7 3.5H1L4 0Z" fill="currentColor" opacity={direction === "asc" ? 1 : 0.35} />
+      <path d="M4 10L1 6.5H7L4 10Z" fill="currentColor" opacity={direction === "desc" ? 1 : 0.35} />
+    </svg>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Dialog, Field, Input, Select } from "design-system";
+import { Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { deleteProduct, updateProduct, type ProductDto } from "../../api/products.js";
 
@@ -13,12 +13,12 @@ const STATUS_OPTIONS = [
 ];
 
 const editProductSchema = z.object({
-  code: z.string().min(1, "Informe o código."),
+  code: z.string().min(1, "Informe o codigo."),
   name: z.string().min(1, "Informe o nome."),
   description: z.string().optional(),
   category: z.string().optional(),
   unit: z.string().optional(),
-  referencePrice: z.string().min(1, "Informe o preço de referência."),
+  referencePrice: z.string().min(1, "Informe o preco de referencia."),
   status: z.string(),
 });
 
@@ -31,10 +31,13 @@ export interface EditProductDialogProps {
 }
 
 /**
- * "Editar"/"Remover" reais de um produto do catálogo (Fase 8, doc 10 §3, "CRUD" completo) —
- * `product_id` de itens de propostas já criadas usa `on delete set null` (migration 0010),
- * então remover aqui nunca corrompe uma proposta existente (cada item já tem sua própria
- * cópia de nome/preço).
+ * "Editar"/"Remover" reais de um produto do catalogo (Fase 8, doc 10 S3, "CRUD" completo) —
+ * `product_id` de itens de propostas ja criadas usa `on delete set null` (migration 0010),
+ * entao remover aqui nunca corrompe uma proposta existente (cada item ja tem sua propria
+ * copia de nome/preco).
+ *
+ * Fase 3 do refactor de interface: `Dialog`/`Field`/`Input`/`Select` saem de `design-system`
+ * e passam a ser os locais de `./ui.js`, classes Tailwind inline (doc VOCABULARIO-DE-CLASSES.md).
  */
 export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDialogProps) {
   const [open, setOpen] = useState(false);
@@ -75,7 +78,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
     try {
       const referencePrice = Number(values.referencePrice.replace(",", "."));
       if (!Number.isFinite(referencePrice) || referencePrice < 0) {
-        setError("Preço de referência inválido.");
+        setError("Preco de referencia invalido.");
         setSubmitting(false);
         return;
       }
@@ -91,7 +94,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
       onSaved();
       handleOpenChange(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível salvar o produto.");
+      setError(err instanceof ApiError ? err.message : "Nao foi possivel salvar o produto.");
     } finally {
       setSubmitting(false);
     }
@@ -105,7 +108,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
       onDeleted();
       handleOpenChange(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível remover o produto.");
+      setError(err instanceof ApiError ? err.message : "Nao foi possivel remover o produto.");
     } finally {
       setDeleting(false);
     }
@@ -114,18 +117,21 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="secondary" className="h-7 px-2 text-xs">
+        <button
+          type="button"
+          className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2 text-xs font-semibold text-text hover:bg-neutral-100"
+        >
           Editar
-        </Button>
+        </button>
       }
       title={`Editar ${product.name}`}
-      description="Altera ou remove um item real do catálogo do CMCRM."
+      description="Altera ou remove um item real do catalogo do CMCRM."
       open={open}
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
         <Field
-          label="Código"
+          label="Codigo"
           htmlFor={`product-${product.id}-code`}
           error={Boolean(errors.code)}
           help={errors.code?.message}
@@ -148,7 +154,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
             {...register("name")}
           />
         </Field>
-        <Field label="Descrição (opcional)" htmlFor={`product-${product.id}-description`}>
+        <Field label="Descricao (opcional)" htmlFor={`product-${product.id}-description`}>
           <Input id={`product-${product.id}-description`} {...register("description")} />
         </Field>
         <Field label="Categoria (opcional)" htmlFor={`product-${product.id}-category`}>
@@ -158,7 +164,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
           <Input id={`product-${product.id}-unit`} {...register("unit")} />
         </Field>
         <Field
-          label="Preço de referência"
+          label="Preco de referencia"
           htmlFor={`product-${product.id}-price`}
           error={Boolean(errors.referencePrice)}
           help={errors.referencePrice?.message}
@@ -170,7 +176,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
             {...register("referencePrice")}
           />
         </Field>
-        <Field label="Situação" htmlFor={`product-${product.id}-status`}>
+        <Field label="Situacao" htmlFor={`product-${product.id}-status`}>
           <Select
             id={`product-${product.id}-status`}
             value={watch("status")}
@@ -180,17 +186,21 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
         </Field>
         {error ? <InlineError message={error} /> : null}
         <div className="flex items-center justify-between gap-2">
-          <Button
+          <button
             type="button"
-            variant="secondary"
             disabled={deleting || submitting}
             onClick={() => void handleDelete()}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {deleting ? "Removendo…" : "Remover"}
-          </Button>
-          <Button type="submit" disabled={submitting || deleting}>
+          </button>
+          <button
+            type="submit"
+            disabled={submitting || deleting}
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+          >
             {submitting ? "Salvando…" : "Salvar"}
-          </Button>
+          </button>
         </div>
       </form>
     </Dialog>
