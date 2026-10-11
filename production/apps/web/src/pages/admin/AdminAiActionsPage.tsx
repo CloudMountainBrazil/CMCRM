@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
+import { Badge, Button, EmptyState, SkeletonStack } from "./ui.js";
 import {
   listUndoableAiActions,
   undoAiAction,
@@ -93,7 +93,7 @@ export function AdminAiActionsPage() {
 
   if (loading) {
     return (
-      <AdminLayout active="ia-acoes" title="Ações da IA recentes">
+      <AdminLayout active="ia-acoes" title="Ações da IA recentes" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -103,6 +103,7 @@ export function AdminAiActionsPage() {
     <AdminLayout
       active="ia-acoes"
       title="Ações da IA recentes"
+      publishTitle
       description="Todo efeito real de IA aprovado (tarefa criada, contato criado, objeção registrada, etapa movida, campo atualizado) — desfaça em um clique enquanto ninguém mais tiver mexido no registro."
     >
       {error ? <InlineError message={error} /> : null}
@@ -117,7 +118,7 @@ export function AdminAiActionsPage() {
           {actions.map((entry) => (
             <div
               key={entry.id}
-              className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-3 py-2"
+              className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">

@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Badge, Button, EmptyState, SectionCard, SkeletonStack } from "design-system";
+import { Badge, Button, EmptyState, Input, SectionCard, SkeletonStack, Textarea } from "./ui.js";
 import {
   createKnowledgeEntry,
   listKnowledgeEntries,
@@ -74,7 +74,7 @@ export function AdminAiKnowledgePage() {
 
   if (loading) {
     return (
-      <AdminLayout active="ia-conhecimento" title="Conhecimento">
+      <AdminLayout active="ia-conhecimento" title="Conhecimento" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -84,30 +84,28 @@ export function AdminAiKnowledgePage() {
     <AdminLayout
       active="ia-conhecimento"
       title="Conhecimento"
+      publishTitle
       description="Base de conhecimento corporativo curado (doc 01 §10.4) — usada como grounding real pelos agentes de IA."
     >
       <SectionCard title="Nova entrada" headingLevel={3} bodyClassName="flex flex-col gap-2">
-        <input
+        <Input
           id="knowledge-title"
           placeholder="Título"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
         />
-        <textarea
+        <Textarea
           id="knowledge-content"
           placeholder="Conteúdo"
           value={content}
           onChange={(e) => setContent(e.target.value)}
           rows={3}
-          className="rounded-ds border border-border bg-surface px-3 py-2 font-sans text-sm text-text"
         />
-        <input
+        <Input
           id="knowledge-source"
           placeholder="Fonte (opcional)"
           value={source}
           onChange={(e) => setSource(e.target.value)}
-          className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
         />
         {error ? <InlineError message={error} /> : null}
         <Button
@@ -130,7 +128,7 @@ export function AdminAiKnowledgePage() {
           {entries.map((entry) => (
             <div
               key={entry.id}
-              className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-4 py-3"
+              className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-4 py-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="font-sans text-[13px] font-semibold text-text">{entry.title}</div>

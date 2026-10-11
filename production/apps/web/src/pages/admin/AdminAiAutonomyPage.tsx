@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
+import { Badge, Button, SectionCard, Select, SkeletonStack } from "./ui.js";
 import {
   getOrgAiSettings,
   listAgents,
@@ -107,7 +107,7 @@ export function AdminAiAutonomyPage() {
    */
   if (error && !org) {
     return (
-      <AdminLayout active="ia-autonomia" title="Autonomia">
+      <AdminLayout active="ia-autonomia" title="Autonomia" publishTitle>
         <InlineError message={error} variant="banner" />
       </AdminLayout>
     );
@@ -115,7 +115,7 @@ export function AdminAiAutonomyPage() {
 
   if (loading || !org) {
     return (
-      <AdminLayout active="ia-autonomia" title="Autonomia">
+      <AdminLayout active="ia-autonomia" title="Autonomia" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -125,6 +125,7 @@ export function AdminAiAutonomyPage() {
     <AdminLayout
       active="ia-autonomia"
       title="Autonomia"
+      publishTitle
       description="Níveis de autonomia real por agente (doc 01 §11) — do desligamento total (N0) até pacotes de aprovação."
     >
       <SectionCard bodyClassName="flex flex-col gap-2">
@@ -165,7 +166,7 @@ export function AdminAiAutonomyPage() {
         {agents.map((agent) => (
           <div
             key={agent.key}
-            className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-3"
+            className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -177,19 +178,14 @@ export function AdminAiAutonomyPage() {
               </Badge>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <Select
                 id={`autonomy-select-${agent.key}`}
                 value={agent.autonomyLevel}
+                onValueChange={(value) => void handleAutonomyChange(agent, value as AutonomyLevel)}
+                options={AUTONOMY_OPTIONS}
                 disabled={savingKey === agent.key}
-                onChange={(e) => void handleAutonomyChange(agent, e.target.value as AutonomyLevel)}
-                className="h-8 rounded-ds border border-border bg-surface px-2 font-sans text-xs text-text"
-              >
-                {AUTONOMY_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                className="w-56"
+              />
               <Button
                 variant="secondary"
                 className="h-8 px-2.5 text-[11px]"

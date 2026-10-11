@@ -1,5 +1,10 @@
 import { useState } from "react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  TextareaHTMLAttributes,
+} from "react";
 import { Dialog as RadixDialog, Select as RadixSelect, Tabs as RadixTabs } from "radix-ui";
 import { X } from "lucide-react";
 import {
@@ -99,6 +104,21 @@ export function Input({ error, className, ...props }: InputProps) {
   );
 }
 
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  error?: boolean;
+}
+
+/** Campo de texto multi-linha — mesma anatomia do `Input` acima, sem altura fixa (ver `pages/reports/ui.tsx`). */
+export function Textarea({ error, className, rows = 3, ...props }: TextareaProps) {
+  return (
+    <textarea
+      rows={rows}
+      className={`rounded-lg border bg-surface px-2.5 py-2 font-sans text-sm text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      {...props}
+    />
+  );
+}
+
 export interface SelectOption {
   value: string;
   label: string;
@@ -110,6 +130,7 @@ export function Select({
   value,
   onValueChange,
   options,
+  disabled,
   "aria-label": ariaLabel,
   className,
 }: {
@@ -117,15 +138,16 @@ export function Select({
   value?: string;
   onValueChange?: (value: string) => void;
   options: SelectOption[];
+  disabled?: boolean;
   "aria-label"?: string;
   className?: string;
 }) {
   return (
-    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+    <RadixSelect.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
+        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? ""}`}
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>

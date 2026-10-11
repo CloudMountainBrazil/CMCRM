@@ -6,9 +6,11 @@ import {
   type BadgeVariant,
   Button,
   EmptyState,
+  Input,
   SectionCard,
+  Select,
   SkeletonStack,
-} from "design-system";
+} from "./ui.js";
 import {
   getAiRun,
   listAiRuns,
@@ -34,6 +36,31 @@ const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   sem_provedor: { label: "Sem provedor de IA", variant: "inactive" },
   orcamento_excedido: { label: "Orçamento excedido", variant: "danger" },
 };
+
+/** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinela não vazia, convertida para `""` só no estado (mesmo padrão de `AdminAuditTrailPage.tsx`). */
+const NO_TARGET = "sem-alvo";
+
+const AGENT_OPTIONS = [
+  { value: "assistente-comercial", label: "Assistente Comercial" },
+  { value: "comunicacao", label: "Comunicação" },
+  { value: "reunioes", label: "Reuniões" },
+  { value: "inteligencia-oportunidade", label: "Inteligência de Oportunidade" },
+  { value: "atendimento-inicial-whatsapp", label: "Atendimento Inicial WhatsApp" },
+  { value: "qualidade-crm", label: "Qualidade do CRM" },
+  { value: "gestor-comercial", label: "Gestor Comercial" },
+];
+
+const TARGET_TYPE_OPTIONS = [
+  { value: NO_TARGET, label: "Sem alvo específico" },
+  { value: "lead", label: "Lead" },
+  { value: "opportunity", label: "Oportunidade" },
+  { value: "company", label: "Empresa" },
+];
+
+const MODE_OPTIONS = [
+  { value: "dry_run", label: "Dry-run (trace, sem efeito real)" },
+  { value: "real", label: "Real (produção)" },
+];
 
 function statusBadge(status: string) {
   return STATUS_BADGE[status] ?? { label: status, variant: "inactive" as BadgeVariant };
@@ -67,7 +94,7 @@ export function AdminAiRunsPage() {
   const [generation, setGeneration] = useState(0);
 
   const [agentKey, setAgentKey] = useState(queryParam("agentKey") || "assistente-comercial");
-  const [targetType, setTargetType] = useState<AgentTargetType | "">("");
+  const [targetType, setTargetType] = useState<AgentTargetType | typeof NO_TARGET>(NO_TARGET);
   const [targetId, setTargetId] = useState("");
   const [mode, setMode] = useState<AgentRunMode>("dry_run");
   const [triggering, setTriggering] = useState(false);
@@ -117,7 +144,7 @@ export function AdminAiRunsPage() {
     setError(null);
     try {
       const { runId } = await runAgent(agentKey, {
-        targetType: targetType || undefined,
+        targetType: targetType === NO_TARGET ? undefined : targetType,
         targetId: targetId || undefined,
         mode,
       });
@@ -134,7 +161,7 @@ export function AdminAiRunsPage() {
 
   if (loading) {
     return (
-      <AdminLayout active="ia-execucoes" title="Execuções (trace)">
+      <AdminLayout active="ia-execucoes" title="Execuções (trace)" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -144,55 +171,43 @@ export function AdminAiRunsPage() {
     <AdminLayout
       active="ia-execucoes"
       title="Execuções (trace)"
+      publishTitle
       description="Trace real de cada execução de agente — dry-run testa sem criar aprovação/efeito; mode real segue o fluxo de produção."
     >
       <SectionCard title="Nova execução" headingLevel={3} bodyClassName="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">
-          <select
+          <Select
             id="run-agent-key"
             value={agentKey}
-            onChange={(e) => setAgentKey(e.target.value)}
-            className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text"
-          >
-            <option value="assistente-comercial">Assistente Comercial</option>
-            <option value="comunicacao">Comunicação</option>
-            <option value="reunioes">Reuniões</option>
-            <option value="inteligencia-oportunidade">Inteligência de Oportunidade</option>
-            <option value="atendimento-inicial-whatsapp">Atendimento Inicial WhatsApp</option>
-            <option value="qualidade-crm">Qualidade do CRM</option>
-            <option value="gestor-comercial">Gestor Comercial</option>
-          </select>
-          <select
+            onValueChange={setAgentKey}
+            options={AGENT_OPTIONS}
+            className="w-56"
+          />
+          <Select
             id="run-target-type"
             value={targetType}
-            onChange={(e) => setTargetType(e.target.value as AgentTargetType | "")}
-            className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text"
-          >
-            <option value="">Sem alvo específico</option>
-            <option value="lead">Lead</option>
-            <option value="opportunity">Oportunidade</option>
-            <option value="company">Empresa</option>
-          </select>
-          <input
+            onValueChange={(value) => setTargetType(value as AgentTargetType | typeof NO_TARGET)}
+            options={TARGET_TYPE_OPTIONS}
+            className="w-44"
+          />
+          <Input
             id="run-target-id"
             placeholder="id do alvo (uuid, opcional)"
             value={targetId}
             onChange={(e) => setTargetId(e.target.value)}
-            className="h-9 w-64 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
+            className="w-64"
           />
-          <select
+          <Select
             id="run-mode"
             value={mode}
-            onChange={(e) => setMode(e.target.value as AgentRunMode)}
-            className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text"
-          >
-            <option value="dry_run">Dry-run (trace, sem efeito real)</option>
-            <option value="real">Real (produção)</option>
-          </select>
+            onValueChange={(value) => setMode(value as AgentRunMode)}
+            options={MODE_OPTIONS}
+            className="w-64"
+          />
           <Button
             id="run-trigger-button"
             variant="primary"
-            className="h-9 px-3 text-xs"
+            className="h-[38px] px-3 text-xs"
             disabled={triggering}
             onClick={() => void handleTrigger()}
           >
@@ -205,11 +220,14 @@ export function AdminAiRunsPage() {
       {selected ? (
         <div
           id="run-detail-panel"
-          className="flex flex-col gap-2 rounded-ds border border-accent bg-mist px-4 py-3"
+          className="flex flex-col gap-2 rounded-lg border border-accent bg-mist px-4 py-3"
         >
           <div className="flex items-center justify-between">
             <span className="font-sans text-[13px] font-semibold text-text">
-              Trace da execução {selected.id.slice(0, 8)}
+              Trace da execução{" "}
+              <span className="font-mono text-[11px] text-text-muted">
+                {selected.id.slice(0, 8)}
+              </span>
             </span>
             <Badge variant={statusBadge(selected.status).variant}>
               {statusBadge(selected.status).label}
@@ -219,7 +237,7 @@ export function AdminAiRunsPage() {
             <p className="font-sans text-xs text-text">{String(selected.output.summary)}</p>
           ) : null}
           {selected.evidence ? (
-            <p className="rounded-ds bg-surface px-3 py-2 font-sans text-xs italic text-text-soft">
+            <p className="rounded-lg bg-surface px-3 py-2 font-sans text-xs italic text-text-soft">
               Evidência: {selected.evidence}
             </p>
           ) : null}
@@ -231,7 +249,7 @@ export function AdminAiRunsPage() {
           {selected.errorMessage ? (
             <InlineError message={`Erro: ${selected.errorMessage}`} className="text-[11px]" />
           ) : null}
-          <p className="font-sans text-[11px] text-text-muted">
+          <p className="font-mono text-[11px] text-text-muted">
             Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo
             real: US$ {selected.costUsd ? Number(selected.costUsd).toFixed(6) : "0"} · Modo:{" "}
             {selected.mode}
@@ -251,13 +269,13 @@ export function AdminAiRunsPage() {
               key={run.id}
               type="button"
               onClick={() => setSelected(run)}
-              className="flex items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 py-2 text-left hover:bg-mist"
+              className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-left hover:bg-mist"
             >
               <span className="font-sans text-xs text-text">
                 {run.agentKey} · {run.mode} {run.targetType ? `· ${run.targetType}` : ""}
               </span>
               <span className="flex items-center gap-2">
-                <span className="font-sans text-[11px] text-text-muted">
+                <span className="font-mono text-[11px] text-text-muted">
                   {formatEventTimestamp(run.createdAt)}
                 </span>
                 <Badge variant={statusBadge(run.status).variant}>
