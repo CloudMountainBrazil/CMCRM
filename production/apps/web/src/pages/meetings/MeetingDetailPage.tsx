@@ -1,7 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "@tanstack/react-router";
-import { Badge, EmptyState, SkeletonStack } from "design-system";
+import { Badge, EmptyState, SectionCard, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   getMeeting,
@@ -108,7 +108,9 @@ export function MeetingDetailPage() {
         <div>
           <h2 className="text-xl font-semibold text-text">{meeting.title}</h2>
           <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-            {formatMeetingDateLabel(meeting.scheduledAt)} · {meeting.companyName ?? "Interna"}
+            {/* Data e hora são metadado (doc VOCABULARIO §F) — mono; empresa/oportunidade são dado de leitura. */}
+            <span className="font-mono">{formatMeetingDateLabel(meeting.scheduledAt)}</span> ·{" "}
+            {meeting.companyName ?? "Interna"}
             {meeting.opportunityName ? ` · ${meeting.opportunityName}` : ""}
           </p>
         </div>
@@ -117,23 +119,17 @@ export function MeetingDetailPage() {
         </Badge>
       </div>
 
-      <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Participantes
-        </h4>
-        <p className="mt-1 font-sans text-xs text-text">
+      <SectionCard title="Participantes">
+        <p className="font-sans text-xs text-text">
           {meeting.attendeeNames.length > 0
             ? meeting.attendeeNames.join(", ")
             : "Nenhum participante informado."}
         </p>
-      </div>
+      </SectionCard>
 
       {!meeting.recordingStorageKey ? (
-        <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Gravação
-          </h4>
-          <p className="mt-1 font-sans text-xs text-text-soft">
+        <SectionCard title="Gravação">
+          <p className="font-sans text-xs text-text-soft">
             Envie a gravação real da reunião para iniciar a transcrição (OpenAI whisper-1 — Deepgram
             Nova-3, provider default com diarização, segue sem credencial) e o briefing reais via
             Temporal.
@@ -153,18 +149,18 @@ export function MeetingDetailPage() {
               Enviando e iniciando o processamento real…
             </p>
           ) : null}
-        </div>
+        </SectionCard>
       ) : null}
 
       {error ? <InlineError message={error} /> : null}
 
       {meeting.status === "processando" ? (
-        <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
+        <SectionCard>
           <p className="font-sans text-xs text-text-soft">
             Processando de verdade no Temporal (transcrição + briefing) — esta página pode ser
             fechada, o worker continua.
           </p>
-        </div>
+        </SectionCard>
       ) : null}
 
       {meeting.status === "falha" ? (
@@ -177,11 +173,8 @@ export function MeetingDetailPage() {
 
       {meeting.status === "processada" ? (
         <div className="flex flex-col gap-3">
-          <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
-            <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-              Briefing real
-            </h4>
-            <p className="mt-1 font-sans text-xs text-text">{meeting.briefingSummary}</p>
+          <SectionCard title="Briefing real">
+            <p className="font-sans text-xs text-text">{meeting.briefingSummary}</p>
             {meeting.briefingActionItems && meeting.briefingActionItems.length > 0 ? (
               <ul className="mt-2 list-disc pl-4 font-sans text-xs text-text">
                 {meeting.briefingActionItems.map((item, index) => (
@@ -193,20 +186,17 @@ export function MeetingDetailPage() {
               Transcrição real via {meeting.transcriptProvider ?? "provider desconhecido"} (não é o
               provider default Deepgram Nova-3, sem diarização).
             </p>
-          </div>
+          </SectionCard>
 
           {/* Fase 7 do doc 14 — dupla análise: só aparece quando o Read.ai TAMBÉM mandou a dele para a mesma reunião (has_dual_analysis). */}
           {comparison ? (
-            <div className="rounded-ds border border-accent bg-mist px-3.5 py-3">
-              <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            <div className="rounded-lg border border-accent bg-mist px-3.5 py-3 shadow-sm">
+              <h4 className="font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-text-muted">
                 Dupla análise — CMCRM × Read.ai
               </h4>
               <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-ds border border-border bg-surface px-3 py-2.5">
-                  <span className="font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-                    Gerado por IA · CMCRM
-                  </span>
-                  <p className="mt-1 font-sans text-xs text-text">
+                <SectionCard title="Gerado por IA · CMCRM">
+                  <p className="font-sans text-xs text-text">
                     {comparison.cmcrm.summary ?? "Sem resumo do CMCRM."}
                   </p>
                   {comparison.cmcrm.actionItems.length > 0 ? (
@@ -216,12 +206,9 @@ export function MeetingDetailPage() {
                       ))}
                     </ul>
                   ) : null}
-                </div>
-                <div className="rounded-ds border border-border bg-surface px-3 py-2.5">
-                  <span className="font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-                    Gerado por IA · Read.ai
-                  </span>
-                  <p className="mt-1 font-sans text-xs text-text">
+                </SectionCard>
+                <SectionCard title="Gerado por IA · Read.ai">
+                  <p className="font-sans text-xs text-text">
                     {comparison.readai.summary ?? "Sem resumo do Read.ai."}
                   </p>
                   {comparison.readai.actionItems.length > 0 ? (
@@ -236,17 +223,20 @@ export function MeetingDetailPage() {
                       Tópicos: {comparison.readai.topics.join(", ")}
                     </p>
                   ) : null}
-                </div>
+                </SectionCard>
               </div>
               <p className="mt-2 font-sans text-[11px] text-text-muted">
-                Recebido do Read.ai em {formatEventTimestamp(comparison.readai.receivedAt)}
+                Recebido do Read.ai em{" "}
+                <span className="font-mono">
+                  {formatEventTimestamp(comparison.readai.receivedAt)}
+                </span>
               </p>
             </div>
           ) : null}
 
           {meeting.transcriptText ? (
-            <details className="rounded-ds border border-border bg-surface px-3.5 py-3">
-              <summary className="cursor-pointer font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            <details className="rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
+              <summary className="cursor-pointer font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-text-muted">
                 Transcrição completa
               </summary>
               <p className="mt-2 whitespace-pre-wrap font-sans text-xs text-text">

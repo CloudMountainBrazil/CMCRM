@@ -2,7 +2,7 @@ import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, DataTable, EmptyState, PAGE_FRAME, SkeletonStack } from "design-system";
+import { Badge, DataTable, EmptyState, PAGE_FRAME, SkeletonStack } from "./ui.js";
 import { listMeetings, type MeetingDto } from "../../api/meetings.js";
 import { CreateMeetingDialog } from "./CreateMeetingDialog.js";
 import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
@@ -47,7 +47,10 @@ export function MeetingsPage() {
     {
       accessorKey: "scheduledAt",
       header: "Data",
-      cell: ({ row }) => formatMeetingDateLabel(row.original.scheduledAt),
+      /* Data e hora são metadado (doc VOCABULARIO §F) — mono, sem o resto da linha. */
+      cell: ({ row }) => (
+        <span className="font-mono">{formatMeetingDateLabel(row.original.scheduledAt)}</span>
+      ),
     },
     {
       accessorKey: "title",
