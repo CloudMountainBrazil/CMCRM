@@ -1,7 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Button, Dialog, EmptyState, Field, Select, SkeletonStack } from "design-system";
-import type { SelectOption } from "design-system";
+import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Dialog as RadixDialog, Select as RadixSelect } from "radix-ui";
+import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import {
   createCompanyProduct,
@@ -12,6 +12,206 @@ import {
 } from "../../api/company-products.js";
 import { listProducts, type ProductDto } from "../../api/products.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
+
+/*
+ * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
+ * pacote `design-system`. `Button`/`Dialog`/`EmptyState`/`Field`/`Select`/`SkeletonStack`
+ * duplicam a mesma anatomia já usada em `CompaniesPage.tsx`/`CreateCompanyDialog.tsx`, nesta
+ * mesma pasta.
+ */
+
+type ButtonVariant = "primary" | "secondary" | "ghost";
+
+const buttonVariantClasses: Record<ButtonVariant, string> = {
+  primary:
+    "border-transparent bg-brand-action text-brand-action-contrast hover:bg-brand-action-hover shadow-sm",
+  secondary: "border-border-strong bg-surface text-text hover:bg-neutral-100",
+  ghost: "border-transparent bg-transparent text-accent hover:bg-mist",
+};
+
+/** Botão — mesma anatomia já usada em `pages/admin/ui.tsx`, em tamanho de linha. */
+function Button({
+  variant = "primary",
+  className = "",
+  type = "button",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      {...props}
+    />
+  );
+}
+
+/** Estado vazio — porta de `EmptyState.tsx`, sem o import. */
+function EmptyState({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+    </div>
+  );
+}
+
+/** Pilha de linhas de carregamento — porta de `Skeleton.tsx` (`SkeletonStack`), com os mesmos
+ * três traços padrão do pacote: aqui o chamador não informa larguras. */
+function SkeletonStack({ widths = ["70%", "45%", "85%"] }: { widths?: string[] }) {
+  return (
+    <div className="flex max-w-[420px] flex-col gap-2.5" aria-live="polite" aria-busy="true">
+      {widths.map((width, index) => (
+        <div key={index} className="skeleton-line" style={{ width }} />
+      ))}
+    </div>
+  );
+}
+
+/** Rótulo do campo — escala de rótulo (texto curto, nunca a escala de seção). */
+function Field({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+/** Select — mesma anatomia do `Select` do pacote compartilhado, `radix-ui` direto. */
+function Select({
+  id,
+  value,
+  onValueChange,
+  options,
+  placeholder,
+}: {
+  id?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  options: SelectOption[];
+  placeholder?: string;
+}) {
+  return (
+    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+      <RadixSelect.Trigger
+        id={id}
+        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent"
+      >
+        <RadixSelect.Value placeholder={placeholder} />
+        <RadixSelect.Icon>
+          <ChevronIcon />
+        </RadixSelect.Icon>
+      </RadixSelect.Trigger>
+      <RadixSelect.Portal>
+        <RadixSelect.Content
+          position="popper"
+          sideOffset={4}
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+        >
+          <RadixSelect.Viewport className="p-1">
+            {options.map((option) => (
+              <RadixSelect.Item
+                key={option.value}
+                value={option.value}
+                className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
+              >
+                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+                <RadixSelect.ItemIndicator>
+                  <CheckIcon />
+                </RadixSelect.ItemIndicator>
+              </RadixSelect.Item>
+            ))}
+          </RadixSelect.Viewport>
+        </RadixSelect.Content>
+      </RadixSelect.Portal>
+    </RadixSelect.Root>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+      <path
+        d="M1 1L5 5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
+      <path
+        d="M1 4L3.5 6.5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+interface DialogProps {
+  trigger?: ReactNode;
+  title: string;
+  description?: string;
+  children?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+/** Modal — vocabulário C, a única exceção ao raio de 8px (`rounded-xl shadow-2xl`). */
+function Dialog({ trigger, title, description, children, open, onOpenChange }: DialogProps) {
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
+            <div className="flex items-start justify-between gap-3">
+              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+                {title}
+              </RadixDialog.Title>
+              <RadixDialog.Close
+                aria-label="Fechar"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </RadixDialog.Close>
+            </div>
+            {description ? (
+              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+                {description}
+              </RadixDialog.Description>
+            ) : null}
+            {children}
+          </RadixDialog.Content>
+        </div>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+}
 
 interface ItemFormState {
   productId: string;
@@ -132,7 +332,7 @@ function ItemRow({
   return (
     <div
       data-testid="company-product-row"
-      className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-3 py-2.5"
+      className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3 py-2.5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
@@ -254,10 +454,10 @@ function ItemDialog({
     }
   }
 
-  const productOptions: SelectOption[] = [
-    { value: "", label: "Selecione…" },
-    ...products.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` })),
-  ];
+  const productOptions: SelectOption[] = products.map((p) => ({
+    value: p.id,
+    label: `${p.code} — ${p.name}`,
+  }));
 
   return (
     <Dialog
@@ -275,7 +475,7 @@ function ItemDialog({
               value={form.productId}
               onValueChange={onSelectProduct}
               options={productOptions}
-              placeholder="Selecione"
+              placeholder="Selecione…"
             />
           </Field>
         ) : null}
@@ -285,7 +485,7 @@ function ItemDialog({
             inputMode="decimal"
             value={form.quantity}
             onChange={(event) => setForm({ ...form, quantity: event.target.value })}
-            className="w-full rounded-md border border-border bg-surface px-3 py-1.5 font-sans text-xs text-text outline-none focus:border-accent"
+            className="h-[38px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
           />
         </Field>
         <Field label="Preço estimado (R$)" htmlFor="company-product-price">
@@ -294,7 +494,7 @@ function ItemDialog({
             inputMode="decimal"
             value={form.estimatedPrice}
             onChange={(event) => setForm({ ...form, estimatedPrice: event.target.value })}
-            className="w-full rounded-md border border-border bg-surface px-3 py-1.5 font-sans text-xs text-text outline-none focus:border-accent"
+            className="h-[38px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
           />
         </Field>
         <Field label="Observações (opcional)" htmlFor="company-product-notes">
@@ -302,7 +502,7 @@ function ItemDialog({
             id="company-product-notes"
             value={form.notes}
             onChange={(event) => setForm({ ...form, notes: event.target.value })}
-            className="min-h-[56px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
+            className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-[13px] text-text focus:border-accent"
           />
         </Field>
         {error ? <InlineError message={error} /> : null}
