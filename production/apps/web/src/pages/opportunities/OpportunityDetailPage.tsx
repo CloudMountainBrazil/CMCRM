@@ -2,8 +2,16 @@ import { InlineError } from "../../shared/InlineError.js";
 import { OpportunityMessagingPanel } from "./OpportunityMessagingPanel.js";
 import { PresalesPanel } from "./PresalesPanel.js";
 import { ValueTrailPanel } from "./ValueTrailPanel.js";
-import { useEffect, useRef, useState } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { Tabs as RadixTabs } from "radix-ui";
 import {
   Activity,
   CalendarClock,
@@ -16,19 +24,6 @@ import {
   Package,
   Users,
 } from "lucide-react";
-import {
-  Badge,
-  type BadgeVariant,
-  CARD_PADDING,
-  CARD_SURFACE,
-  PAGE_FRAME,
-  PageHeader,
-  Button,
-  EmptyState,
-  Input,
-  SkeletonStack,
-  Tabs,
-} from "design-system";
 import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { ApiError } from "../../api/client.js";
@@ -79,6 +74,149 @@ import {
   outcomeBadge,
 } from "./format.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
+
+/** Variante do selo local — equivalente ao `BadgeVariant` do pacote compartilhado, sem importar de lá. */
+export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
+
+const badgeToneClasses: Record<BadgeVariant, string> = {
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
+  inactive: "bg-inactive-bg text-inactive",
+};
+
+const badgeDotClasses: Record<BadgeVariant, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
+  inactive: "bg-inactive",
+};
+
+/** Selo local — mesma anatomia (ponto + rótulo) do `Badge` do pacote compartilhado, sem o import. */
+function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+    >
+      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
+      {children}
+    </span>
+  );
+}
+
+type ButtonVariant = "primary" | "secondary" | "danger";
+
+const buttonVariantClasses: Record<ButtonVariant, string> = {
+  primary:
+    "border-transparent bg-brand-action text-brand-action-contrast shadow-sm hover:bg-brand-action-hover",
+  secondary: "border-border bg-surface text-text hover:bg-neutral-100",
+  danger: "border-danger bg-surface text-danger hover:bg-danger-bg",
+};
+
+/** Botão local — mesmo papel do `Button` do pacote compartilhado, sem o import. */
+function Button({
+  variant = "primary",
+  className,
+  type = "button",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
+      {...props}
+    />
+  );
+}
+
+/** Campo local — mesmo papel do `Input` do pacote compartilhado, sem o import. */
+function Input({
+  error,
+  className,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { error?: boolean }) {
+  return (
+    <input
+      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      {...props}
+    />
+  );
+}
+
+/** Vazio de rota local — mesmo papel do `EmptyState` do pacote compartilhado, sem o import. */
+function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      {action ? <div className="pt-1">{action}</div> : null}
+    </div>
+  );
+}
+
+/** Esqueleto de carregamento local — mesmo papel do `SkeletonStack` do pacote compartilhado, sem o import. */
+function SkeletonStack({ widths }: { widths: string[] }) {
+  return (
+    <div className="flex max-w-[420px] flex-col gap-2.5">
+      {widths.map((width, index) => (
+        <div key={index} className="skeleton-line" style={{ width }} />
+      ))}
+    </div>
+  );
+}
+
+interface TabItem {
+  value: string;
+  label: string;
+  content: ReactNode;
+  icon?: ReactNode;
+}
+
+/**
+ * Abas locais — `radix-ui` direto (mesma técnica já usada por `InfoPopover` nesta pasta), sem o
+ * `Tabs` do pacote compartilhado e sem a camada de animação (`motion/react`), que não é
+ * dependência direta de `apps/web`. Mesmo contrato de antes: só `ariaLabel`+`items`, não
+ * controlado — nenhuma tela desta página passava `value`/`onValueChange`.
+ */
+function Tabs({ items, ariaLabel }: { items: TabItem[]; ariaLabel: string }) {
+  const [active, setActive] = useState<string | undefined>(() => items[0]?.value);
+  return (
+    <RadixTabs.Root value={active} onValueChange={setActive}>
+      <RadixTabs.List
+        aria-label={ariaLabel}
+        className="flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1"
+      >
+        {items.map((item) => (
+          <RadixTabs.Trigger
+            key={item.value}
+            value={item.value}
+            className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-xs font-medium text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
+          >
+            <span aria-hidden="true">{item.icon}</span>
+            <span>{item.label}</span>
+          </RadixTabs.Trigger>
+        ))}
+      </RadixTabs.List>
+      {items.map((item) => (
+        <RadixTabs.Content
+          key={item.value}
+          value={item.value}
+          className="pt-4 font-sans text-xs text-text"
+        >
+          {item.content}
+        </RadixTabs.Content>
+      ))}
+    </RadixTabs.Root>
+  );
+}
 
 const COMMUNICATION_STATUS_LABEL: Record<CommunicationStatus, string> = {
   aguardando_humano: "Aguardando humano",
@@ -356,36 +494,42 @@ function OpportunityHeader({
 
   return (
     <div className="flex flex-col gap-1">
-      <PageHeader
-        className={`${CARD_SURFACE} ${CARD_PADDING.confortavel}`}
-        eyebrow="Oportunidade"
-        title={`${opportunity.name} · ${opportunity.companyName}`}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-2">
-            {closedBadge ? <Badge variant={closedBadge.variant}>{closedBadge.label}</Badge> : null}
-            <span>{linhaDeContexto}</span>
-          </span>
-        }
-        actions={
-          <>
-            {/*
-              Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
-              migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
-              humana explícita que move, e só aparece quando há de fato outro destino.
-            */}
-            {!isClosed && wrongPipeline ? (
-              <Button variant="secondary" onClick={onReroute} disabled={rerouting}>
-                {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
-              </Button>
-            ) : null}
-            {!isClosed && nextStage ? (
-              <Button variant="primary" onClick={onAdvance}>
-                Avançar
-              </Button>
-            ) : null}
-          </>
-        }
-      />
+      {/* PageHeader do pacote compartilhado, inline — único uso nesta página. */}
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
+        <div className="min-w-0">
+          <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-text-muted">
+            Oportunidade
+          </div>
+          <h2 className="text-xl font-semibold text-text">
+            {opportunity.name} · {opportunity.companyName}
+          </h2>
+          <p className="mt-0.5 font-sans text-sm text-text-soft">
+            <span className="flex flex-wrap items-center gap-2">
+              {closedBadge ? (
+                <Badge variant={closedBadge.variant}>{closedBadge.label}</Badge>
+              ) : null}
+              <span>{linhaDeContexto}</span>
+            </span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {/*
+            Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
+            migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
+            humana explícita que move, e só aparece quando há de fato outro destino.
+          */}
+          {!isClosed && wrongPipeline ? (
+            <Button variant="secondary" onClick={onReroute} disabled={rerouting}>
+              {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
+            </Button>
+          ) : null}
+          {!isClosed && nextStage ? (
+            <Button variant="primary" onClick={onAdvance}>
+              Avançar
+            </Button>
+          ) : null}
+        </div>
+      </header>
       {rerouteError ? <InlineError message={rerouteError} /> : null}
     </div>
   );
@@ -935,7 +1079,7 @@ export function OpportunityDetailPage() {
   }
 
   return (
-    <div className={`w-full ${PAGE_FRAME}`}>
+    <div className="flex w-full flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <OpportunityHeader
         opportunity={opportunity}
         closedBadge={closedBadge}
