@@ -279,16 +279,21 @@ function SelectCheckIcon() {
   );
 }
 
-export type ButtonVariant = "primary" | "secondary";
+export type ButtonVariant = "primary" | "secondary" | "ghost";
 
 const buttonVariantClasses: Record<ButtonVariant, string> = {
   primary:
     "border-transparent bg-brand-action text-brand-action-contrast hover:bg-brand-action-hover shadow-sm",
   secondary: "border-border-strong bg-surface text-text hover:bg-neutral-100",
+  // Terceira variante (Pipelines/Duplicatas/Atualizacoes): acao secundaria dentro de uma linha
+  // ja densa (mover/editar/ativar etapa, "escolher" numa comparacao), mesma anatomia de
+  // pages/tasks/ui.tsx e pages/meetings/ui.tsx.
+  ghost: "border-transparent bg-transparent text-accent hover:bg-mist",
 };
 
 /** Botao — mesma anatomia ja usada em CreateProductDialog.tsx/pages/pipeline/ui.tsx, com a
- * segunda variante que este lote precisa (acoes nao-destrutivas como "Testar conexao"). */
+ * segunda e terceira variante que este lote precisa (acoes nao-destrutivas como "Testar
+ * conexao" e acoes densas em linha de tabela). */
 export function Button({
   variant = "primary",
   className,
