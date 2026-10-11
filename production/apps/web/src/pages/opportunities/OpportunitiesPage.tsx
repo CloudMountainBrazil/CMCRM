@@ -1,24 +1,31 @@
-import { useEffect, useState } from "react";
+import { useEffect, type CSSProperties, type KeyboardEvent, type ReactNode, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
-  Badge,
-  Button,
-  DataTable,
-  EmptyState,
-  FilterBar,
-  Input,
-  KanbanBoard,
-  KpiCard,
-  KpiRow,
-  PAGE_FRAME,
-  SectionCard,
-  Select,
-  ShineBorder,
-  SkeletonStack,
-  type KanbanCardData,
-  type KanbanColumn,
-} from "design-system";
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
+/*
+ * Fase 2-B do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): drag-and-drop direto de
+ * `@dnd-kit`, não mais via `KanbanBoard` do pacote de componentes compartilhado — mesmo motivo
+ * e mesma técnica de `InfoPopover.tsx` nesta pasta (que já importa `radix-ui` direto): o pacote
+ * está sendo aposentado tela a tela, e esta é a primeira a sair. `@dnd-kit/core`/
+ * `@dnd-kit/utilities` entraram como dependência direta de `apps/web`, nas mesmas versões que
+ * o pacote compartilhado usava.
+ */
+import {
+  DndContext,
+  PointerSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { CSS } from "@dnd-kit/utilities";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { ApiError } from "../../api/client.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -84,8 +91,52 @@ interface PendingValidation {
   outcomeReason: string;
 }
 
-interface OpportunityKanbanCard extends KanbanCardData {
+/*
+ * Tipos do Kanban, antes exportados pelo pacote compartilhado (`KanbanCardData`/`KanbanColumn`)
+ * — ficam locais à página agora que o quadro é montado aqui (Fase 2-B).
+ */
+type KanbanColumnTone = "default" | "success" | "danger";
+
+interface KanbanColumn {
+  id: string;
+  title: ReactNode;
+  meta?: ReactNode;
+  tone?: KanbanColumnTone;
+}
+
+interface OpportunityKanbanCard {
+  id: string;
+  columnId: string;
   opportunity: OpportunityListItemDto;
+}
+
+/** Variante do selo local — equivalente a `BadgeVariant` do pacote compartilhado, sem importar de lá. */
+type BadgeTone = "success" | "warning" | "danger" | "inactive";
+
+const badgeToneClasses: Record<BadgeTone, string> = {
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
+  inactive: "bg-inactive-bg text-inactive",
+};
+
+const badgeDotClasses: Record<BadgeTone, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
+  inactive: "bg-inactive",
+};
+
+/** Selo local — mesma anatomia (ponto + rótulo) do `Badge` do pacote compartilhado, sem o import. */
+function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+    >
+      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
+      {children}
+    </span>
+  );
 }
 
 const ALL_FILTER = "todos";
@@ -98,31 +149,13 @@ function readViewFromUrl(): OpportunityView {
   return new URLSearchParams(window.location.search).get("view") === "tabela" ? "tabela" : "kanban";
 }
 
-/**
- * Oportunidades (Fase 3, doc 10 §3) — evolução real do Kanban/tabela do protótipo (Gate C
- * `oportunidades-v1.html`): mesmo layout (Kanban por etapa + tabela alternável, painel
- * lateral, popover de definição de etapa), agora dado real via `GET /opportunities`/
- * `GET /pipelines` — sem `mock-data`, sem cenário de conflito de edição fabricado (o
- * protótipo simulava um conflito de edição concorrente; sem um mecanismo real de
- * detecção de conflito no backend desta fase, essa interação fica de fora, mesmo espírito
- * de "nenhuma fase promete o que não construiu", doc 10 §2 item 9). O conceito de
- * "equipe" (Team) do protótipo também não existe no contrato real — filtro por equipe
- * saiu, só "Responsável" permanece.
- *
- * Colunas do Kanban usam as etapas do pipeline padrão (`isDefault`) — Fase 22 (doc 12 §3/§6)
- * deu ao `AdminPipelinesPage` (`/app/admin/pipelines`) CRUD real de pipeline/etapa e suporte
- * a múltiplos pipelines por organização, mas o Kanban continua deliberadamente dirigido só
- * pelo pipeline marcado `isDefault` — nenhuma mudança estrutural aqui além do badge
- * "Desativada" numa etapa inativa (`stage.isActive`).
- */
-
 /*
  * Shine Border (magicui.design/docs/components/shine-border, código real colado
  * pelo proprietário do produto) — cor por `tone` REAL da etapa (mesmo campo que já
  * decide o `tone` da coluna do Kanban), não por nome da etapa (frágil a rename).
  * "Colorida" nas etapas abertas usa os 3 tons exatos do exemplo "colorful" real do
  * componente (`magicui.design/r/shine-border.json`), não inventados aqui — só
- * Ganha/Perdida usam os tokens semânticos reais do design-system (--success/--danger),
+ * Ganha/Perdida usam os tokens semânticos reais do tema (--success/--danger),
  * que já se adaptam sozinhos aos dois temas.
  */
 const SHINE_COLORFUL = ["#A07CFE", "#FE8FB5", "#FFBE7B"];
@@ -130,6 +163,145 @@ function shineColorForTone(tone: PipelineStageTone): string | string[] {
   if (tone === "success") return "var(--success)";
   if (tone === "danger") return "var(--danger)";
   return SHINE_COLORFUL;
+}
+
+/*
+ * Mesma ideia acima, mas para o CONTORNO DA COLUNA (`KanbanColumnTone`, já achatado para
+ * "default"/"success"/"danger" antes de chegar aqui) — era `toneShineColor`/`toneHeadClasses`
+ * dentro do `Kanban.tsx` do pacote compartilhado; vira local porque o quadro agora é montado
+ * nesta página. Efeito distinto do shine do CARD (`shineColorForTone` acima): um pinta a
+ * coluna, o outro pinta cada cartão por etapa real — os dois convivem, como já conviviam
+ * antes da Fase 2-B.
+ */
+const kanbanColumnToneHeadClasses: Record<KanbanColumnTone, string> = {
+  default: "",
+  success: "border-t-2 border-t-success",
+  danger: "border-t-2 border-t-danger",
+};
+const kanbanColumnToneShineColor: Record<KanbanColumnTone, string | string[]> = {
+  default: SHINE_COLORFUL,
+  success: "var(--success)",
+  danger: "var(--danger)",
+};
+
+/*
+ * Adaptado do `ShineBorder` do magicui.design (registry oficial,
+ * `https://magicui.design/r/shine-border.json`), mesma cópia que já vivia no pacote
+ * compartilhado — fica local à página porque ela deixou de importá-lo (Fase 2-B). Gradiente radial
+ * mascarado que desenha só o anel da borda, não o card inteiro. `prefers-reduced-motion` já é
+ * tratado globalmente em `styles.css`, sem precisar de tratamento próprio aqui.
+ */
+function ShineBorder({ shineColor }: { shineColor: string | string[] }) {
+  return (
+    <div
+      style={
+        {
+          "--border-width": "1px",
+          "--duration": "14s",
+          backgroundImage: `radial-gradient(transparent,transparent, ${
+            Array.isArray(shineColor) ? shineColor.join(",") : shineColor
+          },transparent,transparent)`,
+          backgroundSize: "300% 300%",
+          mask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
+          WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
+          WebkitMaskComposite: "xor",
+          maskComposite: "exclude",
+          padding: "var(--border-width)",
+        } as CSSProperties
+      }
+      className="ds-shine pointer-events-none absolute inset-0 size-full rounded-[inherit]"
+    />
+  );
+}
+
+/**
+ * Coluna do Kanban (reimplementação local do `KanbanColumnView` do pacote compartilhado,
+ * `Kanban.tsx`, Fase 2-B). `useDroppable` marca o alvo do drag; o destaque de "pode soltar aqui" usa o mesmo
+ * token `bg-mist` que o resto do produto já usa para hover/seleção suave.
+ */
+function KanbanColumnView({
+  column,
+  cards,
+  onMove,
+  renderCard,
+}: {
+  column: KanbanColumn;
+  cards: OpportunityKanbanCard[];
+  onMove: (card: OpportunityKanbanCard, offset: number) => void;
+  renderCard: (card: OpportunityKanbanCard) => ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+  const tone = column.tone ?? "default";
+
+  return (
+    <div className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-neutral-50">
+      <ShineBorder shineColor={kanbanColumnToneShineColor[tone]} />
+      <div
+        className={`flex flex-col gap-0.5 rounded-t-lg px-2.5 py-2 ${kanbanColumnToneHeadClasses[tone]}`}
+      >
+        <span className="font-sans text-xs font-semibold text-text">{column.title}</span>
+        <span className="font-sans text-[11px] text-text-muted">{column.meta ?? cards.length}</span>
+      </div>
+      <div
+        ref={setNodeRef}
+        className={`flex min-h-[120px] flex-1 flex-col gap-2 overflow-y-auto p-2 ${isOver ? "bg-mist" : ""}`}
+      >
+        {cards.map((card) => (
+          <KanbanCardView key={card.id} card={card} onMove={onMove}>
+            {renderCard(card)}
+          </KanbanCardView>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Cartão arrastável (reimplementação local do `KanbanCardView` do pacote compartilhado,
+ * `Kanban.tsx`, Fase 2-B). A alternativa por teclado (setas esquerda/direita com o card focado) é a mesma
+ * exigência do doc 05 §12 que já vivia no componente removido — não usa o sensor de teclado do
+ * `@dnd-kit`, cuja heurística de coordenadas por pixel não mapeia bem para colunas discretas.
+ */
+function KanbanCardView({
+  card,
+  onMove,
+  children,
+}: {
+  card: OpportunityKanbanCard;
+  onMove: (card: OpportunityKanbanCard, offset: number) => void;
+  children: ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: card.id,
+  });
+  const label = `${card.opportunity.name}, ${card.opportunity.companyName}, ${formatCurrencyBRL(opportunityValueNumber(card.opportunity))}`;
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      onMove(card, 1);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      onMove(card, -1);
+    }
+  }
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      tabIndex={0}
+      role="group"
+      aria-roledescription="cartão do quadro Kanban, use as setas esquerda e direita para mover entre colunas"
+      aria-label={label}
+      onKeyDown={handleKeyDown}
+      className={`relative cursor-grab overflow-hidden rounded-md border border-border bg-surface p-2.5 shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${isDragging ? "cursor-grabbing opacity-60" : ""}`}
+      style={{ transform: transform ? CSS.Translate.toString(transform) : undefined }}
+    >
+      {children}
+    </div>
+  );
 }
 
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc34 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
@@ -288,6 +460,26 @@ export function OpportunitiesPage() {
     void attemptMove(opportunityId, toStageId, {});
   }
 
+  /** Equivalente a `handleDragEnd` do `KanbanBoard` removido: só o `DndContext` chama isto. */
+  function handleDragEnd(event: DragEndEvent) {
+    const overId = event.over?.id;
+    if (!overId) return;
+    const targetColumn = stages.find((stage) => stage.id === overId);
+    if (!targetColumn) return;
+    handleCardMove(String(event.active.id), targetColumn.id);
+  }
+
+  /** Alternativa por teclado (setas) — equivalente a `moveByOffset` do `KanbanBoard` removido. */
+  function moveByOffset(card: OpportunityKanbanCard, offset: number) {
+    const currentIndex = stages.findIndex((stage) => stage.id === card.columnId);
+    const nextIndex = currentIndex + offset;
+    const nextStage = stages[nextIndex];
+    if (currentIndex < 0 || nextIndex < 0 || !nextStage) return;
+    handleCardMove(card.id, nextStage.id);
+  }
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+
   async function submitValidation() {
     if (!pendingValidation) return;
     const stage = stageById(pendingValidation.targetStageId);
@@ -340,6 +532,31 @@ export function OpportunitiesPage() {
     opportunity,
   }));
 
+  /**
+   * O conteúdo de cada cartão do Kanban — shine por `tone` REAL da etapa (não o `tone` já
+   * achatado da coluna) + o card clicável, igual ao `renderCard` que a página antes passava
+   * ao `KanbanBoard`. Fica como função (não componente) e desce como prop para
+   * `KanbanColumnView`, que não tem acesso a este closure (`stageById`/`setSidePanelOpportunityId`
+   * vivem aqui, em `OpportunitiesPage`).
+   */
+  function renderKanbanCard(card: OpportunityKanbanCard): ReactNode {
+    const stageTone: PipelineStageTone = stageById(card.columnId)?.tone ?? null;
+    return (
+      <>
+        <ShineBorder shineColor={shineColorForTone(stageTone)} />
+        <div
+          onClick={() => setSidePanelOpportunityId(card.opportunity.id)}
+          className="cursor-pointer"
+        >
+          <OpportunityCardContent
+            opportunity={card.opportunity}
+            riskLevel={opportunityRiskLevel(card.opportunity)}
+          />
+        </div>
+      </>
+    );
+  }
+
   interface OpportunityRow {
     opportunity: OpportunityListItemDto;
   }
@@ -358,7 +575,7 @@ export function OpportunitiesPage() {
       cell: ({ row }) => (
         <span className="flex flex-col">
           <span className="font-semibold text-text">{row.original.opportunity.name}</span>
-          <span className="text-[11px] text-text-muted">
+          <span className="text-[11px] font-mono uppercase tracking-[0.05em] text-text-muted">
             {row.original.opportunity.companyName}
           </span>
         </span>
@@ -448,7 +665,7 @@ export function OpportunitiesPage() {
     actions: (
       <>
         <div
-          className="inline-flex overflow-hidden rounded-ds border border-border"
+          className="inline-flex overflow-hidden rounded-lg border border-border"
           role="group"
           aria-label="Alternar entre tabela e Kanban"
         >
@@ -475,50 +692,80 @@ export function OpportunitiesPage() {
   });
 
   return (
-    <div className={`w-full ${PAGE_FRAME}`}>
+    <div className="flex w-full flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       {loading || opportunities.length === 0 ? null : (
-        <SectionCard
-          title="Carteira de negócios"
-          description="Onde o dinheiro está e o que ainda não tem próximo passo — calculado sobre as oportunidades já carregadas."
-          density="compacta"
-        >
-          <KpiRow columns={4}>
-            <KpiCard
-              label="Negócios abertos"
-              value={formatCount(carteira.abertas)}
-              caption={`de ${formatCount(carteira.total)} no total`}
-            />
-            <KpiCard label="Valor aberto" value={formatCurrencyBRL(carteira.valorAberto)} />
-            <KpiCard
-              label="Em risco"
-              value={formatPercentFromRatio(proporcaoDeAbertas(carteira.emRisco))}
-              caption={`${formatCount(carteira.emRisco)} de ${formatCount(carteira.abertas)} abertas`}
-              delta={
-                carteira.emRisco > 0
-                  ? { text: `${formatCount(carteira.emRisco)} para tratar`, trend: "negativo" }
-                  : undefined
-              }
-            />
-            <KpiCard
-              label="Sem próxima ação"
-              value={formatCount(carteira.semProximaAcao)}
-              caption="entre as abertas"
-            />
-          </KpiRow>
-        </SectionCard>
+        <section className="flex flex-col rounded-lg border border-border bg-surface shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3 px-3 py-2.5 pb-0">
+            <div className="min-w-0">
+              <h2 className="font-sans text-sm font-semibold text-text">Carteira de negócios</h2>
+              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">
+                Onde o dinheiro está e o que ainda não tem próximo passo — calculado sobre as
+                oportunidades já carregadas.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 px-3 py-2.5 pt-2.5 lg:grid-cols-4">
+            <div className="flex flex-col gap-1">
+              <span className="font-sans text-xs font-medium text-text-muted">
+                Negócios abertos
+              </span>
+              <span className="font-sans text-lg font-semibold text-text tabular-nums">
+                {formatCount(carteira.abertas)}
+              </span>
+              <span className="font-sans text-xs text-text-muted">
+                de {formatCount(carteira.total)} no total
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="font-sans text-xs font-medium text-text-muted">Valor aberto</span>
+              <span className="font-sans text-lg font-semibold text-text tabular-nums">
+                {formatCurrencyBRL(carteira.valorAberto)}
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="font-sans text-xs font-medium text-text-muted">Em risco</span>
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span className="font-sans text-lg font-semibold text-text tabular-nums">
+                  {formatPercentFromRatio(proporcaoDeAbertas(carteira.emRisco))}
+                </span>
+                {carteira.emRisco > 0 ? (
+                  <span className="font-sans text-xs font-semibold text-danger">
+                    {formatCount(carteira.emRisco)} para tratar
+                  </span>
+                ) : null}
+              </div>
+              <span className="font-sans text-xs text-text-muted">
+                {formatCount(carteira.emRisco)} de {formatCount(carteira.abertas)} abertas
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="font-sans text-xs font-medium text-text-muted">
+                Sem próxima ação
+              </span>
+              <span className="font-sans text-lg font-semibold text-text tabular-nums">
+                {formatCount(carteira.semProximaAcao)}
+              </span>
+              <span className="font-sans text-xs text-text-muted">entre as abertas</span>
+            </div>
+          </div>
+        </section>
       )}
 
       {moveError ? <InlineError message={moveError} variant="banner" /> : null}
 
       {loading || !pipelinesLoaded ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
-          <SkeletonStack widths={["30%", "70%", "50%"]} />
+          <div className="flex max-w-[420px] flex-col gap-2.5">
+            <div className="skeleton-line" style={{ width: "30%" }} />
+            <div className="skeleton-line" style={{ width: "70%" }} />
+            <div className="skeleton-line" style={{ width: "50%" }} />
+          </div>
         </div>
       ) : erroDeCarregamento ? (
         <InlineError message={erroDeCarregamento} variant="banner" />
       ) : pendingValidation && targetStage ? (
         <div className="flex flex-col gap-3">
-          <div className="flex items-start gap-2.5 rounded-ds border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">
+          <div className="flex items-start gap-2.5 rounded-lg border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">
             <span aria-hidden="true">⚠</span>
             <span>
               A oportunidade "
@@ -527,27 +774,27 @@ export function OpportunitiesPage() {
               continuar.
             </span>
           </div>
-          <div className="flex max-w-[420px] flex-col gap-3 rounded-ds border border-border bg-surface px-3.5 py-3">
+          <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
             <h4 className="font-sans text-xs font-semibold text-text">
               Dados obrigatórios para {targetStage.name}
             </h4>
             {targetStage.requiresNextAction ? (
               <label className="flex flex-col gap-1.5 font-sans text-xs">
                 <span className="font-medium text-text-soft">Próxima ação</span>
-                <Input
+                <input
                   value={pendingValidation.nextAction}
                   onChange={(event) =>
                     setPendingValidation({ ...pendingValidation, nextAction: event.target.value })
                   }
                   placeholder="Descreva a próxima ação"
-                  error={pendingValidation.nextAction.trim().length === 0}
+                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${pendingValidation.nextAction.trim().length === 0 ? "border-danger" : "border-border"}`}
                 />
               </label>
             ) : null}
             {targetStage.requiresExpectedCloseDate ? (
               <label className="flex flex-col gap-1.5 font-sans text-xs">
                 <span className="font-medium text-text-soft">Previsão de fechamento</span>
-                <Input
+                <input
                   type="date"
                   value={pendingValidation.expectedCloseDate}
                   onChange={(event) =>
@@ -556,13 +803,14 @@ export function OpportunitiesPage() {
                       expectedCloseDate: event.target.value,
                     })
                   }
+                  className="h-[38px] rounded-lg border border-border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
                 />
               </label>
             ) : null}
             {targetStage.type === "perdida" ? (
               <label className="flex flex-col gap-1.5 font-sans text-xs">
                 <span className="font-medium text-text-soft">Motivo da perda</span>
-                <Input
+                <input
                   value={pendingValidation.outcomeReason}
                   onChange={(event) =>
                     setPendingValidation({
@@ -571,149 +819,178 @@ export function OpportunitiesPage() {
                     })
                   }
                   placeholder="Descreva o motivo"
-                  error={pendingValidation.outcomeReason.trim().length === 0}
+                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${pendingValidation.outcomeReason.trim().length === 0 ? "border-danger" : "border-border"}`}
                 />
               </label>
             ) : null}
             <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => setPendingValidation(null)}>
+              <button
+                type="button"
+                onClick={() => setPendingValidation(null)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+              >
                 Cancelar
-              </Button>
-              <Button variant="primary" onClick={() => void submitValidation()}>
+              </button>
+              <button
+                type="button"
+                onClick={() => void submitValidation()}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+              >
                 Salvar e avançar
-              </Button>
+              </button>
             </div>
           </div>
         </div>
       ) : (
         <>
-          <FilterBar
-            searchValue={searchQuery}
-            onSearchChange={setSearchQuery}
-            searchPlaceholder="Buscar oportunidade ou empresa…"
-            searchLabel="Buscar oportunidades"
-          >
-            <Select
-              aria-label="Filtrar por responsável"
-              value={ownerFilter}
-              onValueChange={setOwnerFilter}
-              options={[
-                { value: ALL_FILTER, label: "Responsável: todos" },
-                ...ownerOptions.map(([id, name]) => ({ value: id, label: name })),
-              ]}
-              className="w-44"
-            />
-            {filtersActive ? (
-              <Button variant="secondary" className="h-8 px-2.5 text-xs" onClick={clearFilters}>
-                Limpar filtros
-              </Button>
-            ) : null}
-          </FilterBar>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
+              <input
+                type="search"
+                aria-label="Buscar oportunidades"
+                placeholder="Buscar oportunidade ou empresa…"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                className="h-[38px] w-56 rounded-lg border border-border bg-surface px-2.5 pl-7 font-sans text-sm text-text focus:border-accent"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filtrar por responsável"
+                value={ownerFilter}
+                onChange={(event) => setOwnerFilter(event.target.value)}
+                className="h-[38px] w-44 rounded-lg border border-border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+              >
+                <option value={ALL_FILTER}>Responsável: todos</option>
+                {ownerOptions.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              {filtersActive ? (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100"
+                >
+                  Limpar filtros
+                </button>
+              ) : null}
+            </div>
+          </div>
 
           {opportunities.length === 0 ? (
-            <EmptyState
-              title="Nenhuma oportunidade cadastrada ainda"
-              description="Oportunidades aparecem aqui assim que forem criadas ou convertidas a partir de um lead."
-              action={
+            <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+              <h4 className="font-sans text-sm font-semibold text-text">
+                Nenhuma oportunidade cadastrada ainda
+              </h4>
+              <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+                Oportunidades aparecem aqui assim que forem criadas ou convertidas a partir de um
+                lead.
+              </p>
+              <div className="pt-1">
                 <CreateOpportunityDialog
                   onCreated={addOpportunity}
                   triggerLabel="Criar primeira oportunidade"
                 />
-              }
-            />
+              </div>
+            </div>
           ) : filteredOpportunities.length === 0 ? (
-            <EmptyState
-              title="Nenhum resultado para os filtros aplicados"
-              description="Ajuste os filtros ou limpe-os para ver todos os registros."
-              action={
-                <Button variant="secondary" onClick={clearFilters}>
+            <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+              <h4 className="font-sans text-sm font-semibold text-text">
+                Nenhum resultado para os filtros aplicados
+              </h4>
+              <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+                Ajuste os filtros ou limpe-os para ver todos os registros.
+              </p>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+                >
                   Limpar filtros
-                </Button>
-              }
-            />
+                </button>
+              </div>
+            </div>
           ) : view === "kanban" ? (
-            <KanbanBoard
-              columns={kanbanColumns.map((column) => ({
-                ...column,
-                title: (
-                  <span className="flex items-center gap-1">
-                    <span>{column.title}</span>
-                    {stageById(column.id)?.isActive === false ? (
-                      <Badge variant="inactive">Desativada</Badge>
-                    ) : null}
-                    <InfoPopover
-                      trigger={
-                        <button
-                          type="button"
-                          /*
-                           * doc 19 Fase 7: o disco mede 14x14 e o alvo tem de medir 24x24
-                           * (WCAG 2.5.8). `before:-inset-[5px]` estende a área sensível sem
-                           * mexer no desenho — o `relative` é o que faz o pseudo-elemento se
-                           * ancorar neste botão, e não no cabeçalho da coluna.
-                           */
-                          className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent before:absolute before:-inset-[5px] before:content-['']"
-                        >
-                          i
-                        </button>
-                      }
-                      triggerLabel={`Definição da etapa ${column.title}`}
-                    >
-                      {(() => {
-                        const stage = stageById(column.id);
-                        if (!stage) return null;
-                        if (stage.type !== "aberta") {
-                          return (
-                            <InfoPopoverField label="Fase final" text={stage.exitTrigger ?? "—"} />
-                          );
-                        }
-                        return (
-                          <>
-                            <InfoPopoverField
-                              label="O que acontece"
-                              text={stage.description ?? "—"}
-                            />
-                            <InfoPopoverField
-                              label="Gatilho de saída"
-                              text={stage.exitTrigger ?? "—"}
-                            />
-                          </>
-                        );
-                      })()}
-                    </InfoPopover>
-                  </span>
-                ),
-              }))}
-              cards={kanbanCards}
-              minColumnWidth={140}
-              onCardMove={handleCardMove}
-              cardAriaLabel={(card) =>
-                `${card.opportunity.name}, ${card.opportunity.companyName}, ${formatCurrencyBRL(opportunityValueNumber(card.opportunity))}`
-              }
-              renderCard={(card) => (
-                <>
-                  <ShineBorder
-                    shineColor={shineColorForTone(stageById(card.columnId)?.tone ?? null)}
+            <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+              <div
+                className="grid gap-2 overflow-x-auto"
+                style={{
+                  gridTemplateColumns: `repeat(${kanbanColumns.length}, minmax(140px, 1fr))`,
+                }}
+              >
+                {kanbanColumns.map((column) => (
+                  <KanbanColumnView
+                    key={column.id}
+                    column={{
+                      ...column,
+                      title: (
+                        <span className="flex items-center gap-1">
+                          <span>{column.title}</span>
+                          {stageById(column.id)?.isActive === false ? (
+                            <Badge variant="inactive">Desativada</Badge>
+                          ) : null}
+                          <InfoPopover
+                            trigger={
+                              <button
+                                type="button"
+                                /*
+                                 * doc 19 Fase 7: o disco mede 14x14 e o alvo tem de medir 24x24
+                                 * (WCAG 2.5.8). `before:-inset-[5px]` estende a área sensível sem
+                                 * mexer no desenho — o `relative` é o que faz o pseudo-elemento se
+                                 * ancorar neste botão, e não no cabeçalho da coluna.
+                                 */
+                                className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent before:absolute before:-inset-[5px] before:content-['']"
+                              >
+                                i
+                              </button>
+                            }
+                            triggerLabel={`Definição da etapa ${column.title}`}
+                          >
+                            {(() => {
+                              const stage = stageById(column.id);
+                              if (!stage) return null;
+                              if (stage.type !== "aberta") {
+                                return (
+                                  <InfoPopoverField
+                                    label="Fase final"
+                                    text={stage.exitTrigger ?? "—"}
+                                  />
+                                );
+                              }
+                              return (
+                                <>
+                                  <InfoPopoverField
+                                    label="O que acontece"
+                                    text={stage.description ?? "—"}
+                                  />
+                                  <InfoPopoverField
+                                    label="Gatilho de saída"
+                                    text={stage.exitTrigger ?? "—"}
+                                  />
+                                </>
+                              );
+                            })()}
+                          </InfoPopover>
+                        </span>
+                      ),
+                    }}
+                    cards={kanbanCards.filter((card) => card.columnId === column.id)}
+                    onMove={moveByOffset}
+                    renderCard={renderKanbanCard}
                   />
-                  <div
-                    onClick={() => setSidePanelOpportunityId(card.opportunity.id)}
-                    className="cursor-pointer"
-                  >
-                    <OpportunityCardContent
-                      opportunity={card.opportunity}
-                      riskLevel={opportunityRiskLevel(card.opportunity)}
-                    />
-                  </div>
-                </>
-              )}
-            />
+                ))}
+              </div>
+            </DndContext>
           ) : (
-            <DataTable
+            <OpportunityTable
               columns={columns}
-              data={rows}
-              getRowId={(row) => row.opportunity.id}
+              rows={rows}
               onRowClick={(row) => setSidePanelOpportunityId(row.opportunity.id)}
-              pageSize={20}
-              caption="Oportunidades"
             />
           )}
         </>
@@ -726,5 +1003,205 @@ export function OpportunitiesPage() {
         onOpen360={handleOpen360}
       />
     </div>
+  );
+}
+
+function SearchIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="5.2" cy="5.2" r="4" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M8.2 8.2L11 11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+interface OpportunityRowForTable {
+  opportunity: OpportunityListItemDto;
+}
+
+/**
+ * Reimplementação local da tabela do pacote compartilhado (`DataTable.tsx`), Fase 2-B — reproduz
+ * ordenação por coluna e paginação (mesmo `pageSize` que a página já passava, 20), sem o
+ * `selectable`/`Checkbox` do componente original: esta página nunca usou seleção de linha.
+ * Mesma densidade (`h-9`, `px-2.5`) e mesmos atributos de acessibilidade (`aria-sort`, guarda
+ * de "cabeçalho sem nome não ordena" do doc 19 Fase 7, navegação por teclado na linha).
+ */
+function OpportunityTable({
+  columns,
+  rows,
+  onRowClick,
+}: {
+  columns: ColumnDef<OpportunityRowForTable>[];
+  rows: OpportunityRowForTable[];
+  onRowClick: (row: OpportunityRowForTable) => void;
+}) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+
+  const table = useReactTable({
+    data: rows,
+    columns,
+    state: { sorting },
+    getRowId: (row) => row.opportunity.id,
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize: 20 } },
+  });
+
+  const tableRows = table.getRowModel().rows;
+  const { pageIndex, pageSize: currentPageSize } = table.getState().pagination;
+  const total = table.getFilteredRowModel().rows.length;
+  const firstRow = total === 0 ? 0 : pageIndex * currentPageSize + 1;
+  const lastRow = Math.min(total, (pageIndex + 1) * currentPageSize);
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
+        <table className="w-full border-collapse font-sans text-sm">
+          <caption className="sr-only">Oportunidades</caption>
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const align = header.column.columnDef.meta?.align;
+                  const sortState = header.column.getIsSorted();
+                  /*
+                   * doc 19 Fase 7: coluna SEM rótulo não é ordenável — nenhuma coluna desta
+                   * tabela está nesse caso hoje, mas a guarda é a mesma do `DataTable` removido,
+                   * não um atalho que assume "aqui sempre tem nome".
+                   */
+                  const rotuloDoCabecalho = header.column.columnDef.header;
+                  const cabecalhoTemNome =
+                    typeof rotuloDoCabecalho === "string" ? rotuloDoCabecalho.trim() !== "" : true;
+                  const canSort = header.column.getCanSort() && cabecalhoTemNome;
+                  return (
+                    <th
+                      key={header.id}
+                      scope="col"
+                      aria-sort={
+                        sortState === "asc"
+                          ? "ascending"
+                          : sortState === "desc"
+                            ? "descending"
+                            : "none"
+                      }
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                    >
+                      {header.isPlaceholder ? null : canSort ? (
+                        <button
+                          type="button"
+                          /*
+                           * doc 19 Fase 7: o alvo de toque é a altura do cabeçalho, não a altura
+                           * da palavra (mínimo 24px, WCAG 2.5.8). `-my` anula o vão que o `h-9`
+                           * do `<th>` já reserva, para o cabeçalho não crescer — só o alvo cresce.
+                           */
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          <SortIcon direction={sortState} />
+                        </button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {tableRows.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="px-2.5 py-6 text-center text-text-muted">
+                  Nenhum registro encontrado.
+                </td>
+              </tr>
+            ) : (
+              tableRows.map((row) => (
+                // `role="row"` é o padrão implícito de `<tr>` — não sobrescrever para "button"
+                // (bug real encontrado na Fase 9, doc 08): invalida a cadeia ARIA que os `<td>`
+                // filhos precisam para expor `role="cell"`. `tabIndex`/`onClick`/`onKeyDown` já
+                // tornam a linha operável por teclado sem precisar de `role="button"`.
+                <tr
+                  key={row.id}
+                  tabIndex={0}
+                  aria-label={`Abrir detalhes da linha ${row.index + 1}`}
+                  className="cursor-pointer border-b border-border last:border-b-0 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+                  onClick={() => onRowClick(row.original)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onRowClick(row.original);
+                    }
+                  }}
+                >
+                  {row.getVisibleCells().map((cell) => {
+                    const align = cell.column.columnDef.meta?.align;
+                    return (
+                      <td
+                        key={cell.id}
+                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      {total > currentPageSize ? (
+        <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
+          <span>
+            {firstRow}–{lastRow} de {total}
+          </span>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Próxima
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
+  return (
+    <svg
+      width="8"
+      height="10"
+      viewBox="0 0 8 10"
+      fill="none"
+      aria-hidden="true"
+      className="flex-shrink-0"
+    >
+      <path d="M4 0L7 3.5H1L4 0Z" fill="currentColor" opacity={direction === "asc" ? 1 : 0.35} />
+      <path d="M4 10L1 6.5H7L4 10Z" fill="currentColor" opacity={direction === "desc" ? 1 : 0.35} />
+    </svg>
   );
 }
