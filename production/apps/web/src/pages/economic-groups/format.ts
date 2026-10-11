@@ -1,12 +1,14 @@
-import type { BadgeVariant } from "design-system";
 import { formatEventDate } from "../../shared/datetime.js";
+
+/** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import (Fase 3). */
+export type BadgeTone = "success" | "warning" | "inactive";
 
 export const POTENTIAL_LABEL: Record<string, string> = {
   alto: "Alto",
   medio: "Médio",
   baixo: "Baixo",
 };
-export const POTENTIAL_VARIANT: Record<string, BadgeVariant> = {
+export const POTENTIAL_VARIANT: Record<string, BadgeTone> = {
   alto: "success",
   medio: "warning",
   baixo: "inactive",
