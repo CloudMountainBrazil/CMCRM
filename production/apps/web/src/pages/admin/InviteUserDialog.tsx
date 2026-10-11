@@ -3,9 +3,13 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Dialog, Field, Input, Select } from "design-system";
+import { Button, Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { inviteUser, type PermissionProfileDto, type TeamDto } from "../../api/users-teams.js";
+
+/** Radix `Select.Item` proíbe `value=""` (reservado para "limpar seleção") — sentinelas não vazias, convertidas de volta para "" só no `setValue`, igual `AdminAuditTrailPage.tsx`. */
+const SELECIONE_PERFIL = "selecione-perfil";
+const SEM_EQUIPE = "sem-equipe";
 
 const inviteSchema = z.object({
   name: z.string().min(2, "Informe o nome."),
@@ -98,7 +102,7 @@ export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialo
             Usuário criado. Senha temporária (repasse por um canal seguro — não há envio de e-mail
             nesta fase):
           </p>
-          <code className="rounded-ds bg-neutral-100 px-2 py-1.5 font-mono text-[13px] text-text">
+          <code className="rounded-lg bg-neutral-100 px-2 py-1.5 font-mono text-[13px] text-text">
             {temporaryPassword}
           </code>
           <Button type="button" onClick={() => handleOpenChange(false)}>
@@ -136,21 +140,27 @@ export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialo
           >
             <Select
               id="invite-perfil"
-              value={watch("permissionProfileSlug")}
+              value={watch("permissionProfileSlug") || SELECIONE_PERFIL}
               onValueChange={(value) =>
-                setValue("permissionProfileSlug", value, { shouldValidate: true })
+                setValue("permissionProfileSlug", value === SELECIONE_PERFIL ? "" : value, {
+                  shouldValidate: true,
+                })
               }
-              options={profiles.map((profile) => ({ value: profile.slug, label: profile.name }))}
-              placeholder="Selecione…"
+              options={[
+                { value: SELECIONE_PERFIL, label: "Selecione…" },
+                ...profiles.map((profile) => ({ value: profile.slug, label: profile.name })),
+              ]}
             />
           </Field>
           <Field label="Equipe (opcional)" htmlFor="invite-team">
             <Select
               id="invite-team"
-              value={watch("teamId")}
-              onValueChange={(value) => setValue("teamId", value)}
-              options={teams.map((team) => ({ value: team.id, label: team.name }))}
-              placeholder="Sem equipe"
+              value={watch("teamId") || SEM_EQUIPE}
+              onValueChange={(value) => setValue("teamId", value === SEM_EQUIPE ? "" : value)}
+              options={[
+                { value: SEM_EQUIPE, label: "Sem equipe" },
+                ...teams.map((team) => ({ value: team.id, label: team.name })),
+              ]}
             />
           </Field>
           {error ? <InlineError message={error} /> : null}

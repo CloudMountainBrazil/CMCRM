@@ -1,6 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Button, Checkbox, Dialog, Field, Input } from "design-system";
+import { Button, Checkbox, Dialog, Field, Input } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   createPermissionProfile,
@@ -37,7 +37,7 @@ function CapabilityMatrix({
         // clique ambíguo (achado real: quebrou o e2e desta fase antes de ser corrigido).
         <div
           key={capability.key}
-          className="flex items-start gap-2.5 rounded-ds border border-border p-2.5"
+          className="flex items-start gap-2.5 rounded-lg border border-border p-2.5"
         >
           <Checkbox
             id={`${idPrefix}-${capability.key}`}
@@ -97,9 +97,10 @@ export function CreateProfileDialog({
     }
   }
 
-  // `max-h`/`overflow-y-auto` no diálogo: a matriz cresce com o catálogo de capacidades e,
-  // sem rolagem, o botão de confirmar sai da viewport em telas baixas — o diálogo fica sem
-  // saída. Achado real desta fase: o e2e travou exatamente nisso antes da correção.
+  // A matriz cresce com o catálogo de capacidades; sem rolagem, o botão de confirmar saía da
+  // viewport em telas baixas — achado real desta fase, corrigido antes pelo `max-h`/
+  // `overflow-y-auto` daqui. O `Dialog` de `./ui.js` já rola o próprio conteúdo
+  // (`max-h-[calc(100dvh-2rem)] overflow-y-auto`), então a correção migrou para lá.
   return (
     <Dialog
       trigger={
@@ -109,7 +110,6 @@ export function CreateProfileDialog({
       }
       title="Novo perfil de acesso"
       description="Marque só o que este perfil pode fazer. O que ficar desmarcado é recusado pelo backend com 403 real, não apenas escondido na tela."
-      className="max-h-[85vh] overflow-y-auto"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -187,7 +187,6 @@ export function EditProfileDialog({
         </Button>
       }
       title={`Editar ${profile.name}`}
-      className="max-h-[85vh] overflow-y-auto"
       description={
         profile.isSystem
           ? "Perfil que nasce com a organização: as permissões são editáveis, o identificador interno e a exclusão não."
