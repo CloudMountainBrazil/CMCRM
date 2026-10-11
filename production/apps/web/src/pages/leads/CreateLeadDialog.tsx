@@ -3,7 +3,8 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Dialog, Field, Input, Select } from "design-system";
+import { Dialog as RadixDialog } from "radix-ui";
+import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { createLead, type LeadDto, type LeadOrigin } from "../../api/leads.js";
 
@@ -34,7 +35,17 @@ export interface CreateLeadDialogProps {
   onCreated: (lead: LeadDto) => void;
 }
 
-/** "+ Lead" real (Fase 3, doc 10 §3) — mesmo padrão de `CreateCompanyDialog`/`CreatePersonDialog`, real via `POST /leads`. */
+/**
+ * "+ Lead" real (Fase 3, doc 10 §3) — mesmo padrão de `CreateCompanyDialog`/`CreatePersonDialog`,
+ * real via `POST /leads`.
+ *
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): diálogo via `radix-ui`
+ * direto, classes Tailwind inline, sem o pacote compartilhado — mesma técnica de `InfoPopover.tsx`/
+ * `CommandMenu.tsx`. O centramento por wrapper flex (`fixed inset-0 flex items-center
+ * justify-center`) e o `pointer-events-none`/`pointer-events-auto` do wrapper/conteúdo repetem
+ * o achado real do antigo `Dialog` do pacote (doc 08 Fase 7): sem isso, a área transparente do
+ * wrapper intercepta o clique que fecharia o diálogo ao clicar fora.
+ */
 export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateLeadDialogProps) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -79,55 +90,114 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
   }
 
   return (
-    <Dialog
-      trigger={
-        <Button type="button" variant="primary">
+    <RadixDialog.Root open={open} onOpenChange={handleOpenChange}>
+      <RadixDialog.Trigger asChild>
+        <button
+          type="button"
+          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+        >
           {triggerLabel}
-        </Button>
-      }
-      title="Novo lead"
-      description="Cria um lead real no CMCRM."
-      open={open}
-      onOpenChange={handleOpenChange}
-    >
-      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Nome do contato (opcional)" htmlFor="lead-contact-name">
-          <Input id="lead-contact-name" {...register("contactName")} />
-        </Field>
-        <Field
-          label="Origem"
-          htmlFor="lead-origin"
-          error={Boolean(errors.origin)}
-          help={errors.origin?.message}
-        >
-          <Select
-            id="lead-origin"
-            value={watch("origin")}
-            onValueChange={(value) => setValue("origin", value)}
-            options={ORIGIN_OPTIONS}
-          />
-        </Field>
-        <Field
-          label="Canal / contato"
-          htmlFor="lead-channel"
-          error={Boolean(errors.channelHandle)}
-          help={errors.channelHandle?.message}
-        >
-          <Input
-            id="lead-channel"
-            placeholder="Ex.: +55 11 9…, email@empresa.com"
-            error={Boolean(errors.channelHandle)}
-            {...register("channelHandle")}
-          />
-        </Field>
-        <Field label="Mensagem (opcional)" htmlFor="lead-message">
-          <Input id="lead-message" {...register("message")} />
-        </Field>
-        {error ? <InlineError message={error} /> : null}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Criando…" : "Criar lead"}
-        </Button>
-      </form>
-    </Dialog>
+        </button>
+      </RadixDialog.Trigger>
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
+            <div className="flex items-start justify-between gap-3">
+              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+                Novo lead
+              </RadixDialog.Title>
+              <RadixDialog.Close
+                aria-label="Fechar"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </RadixDialog.Close>
+            </div>
+            <RadixDialog.Description className="font-sans text-xs text-text-soft">
+              Cria um lead real no CMCRM.
+            </RadixDialog.Description>
+            <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <label
+                  htmlFor="lead-contact-name"
+                  className="font-sans text-xs font-medium text-text-soft"
+                >
+                  Nome do contato (opcional)
+                </label>
+                <input
+                  id="lead-contact-name"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  {...register("contactName")}
+                />
+              </div>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <label
+                  htmlFor="lead-origin"
+                  className="font-sans text-xs font-medium text-text-soft"
+                >
+                  Origem
+                </label>
+                <select
+                  id="lead-origin"
+                  value={watch("origin")}
+                  onChange={(event) => setValue("origin", event.target.value)}
+                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${errors.origin ? "border-danger" : "border-border-strong"}`}
+                >
+                  {ORIGIN_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {errors.origin ? (
+                  <span className="font-sans text-[11px] text-danger">{errors.origin.message}</span>
+                ) : null}
+              </div>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <label
+                  htmlFor="lead-channel"
+                  className="font-sans text-xs font-medium text-text-soft"
+                >
+                  Canal / contato
+                </label>
+                <input
+                  id="lead-channel"
+                  placeholder="Ex.: +55 11 9…, email@empresa.com"
+                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${errors.channelHandle ? "border-danger" : "border-border-strong"}`}
+                  {...register("channelHandle")}
+                />
+                {errors.channelHandle ? (
+                  <span className="font-sans text-[11px] text-danger">
+                    {errors.channelHandle.message}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <label
+                  htmlFor="lead-message"
+                  className="font-sans text-xs font-medium text-text-soft"
+                >
+                  Mensagem (opcional)
+                </label>
+                <input
+                  id="lead-message"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  {...register("message")}
+                />
+              </div>
+              {error ? <InlineError message={error} /> : null}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {submitting ? "Criando…" : "Criar lead"}
+              </button>
+            </form>
+          </RadixDialog.Content>
+        </div>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
   );
 }
