@@ -8,6 +8,8 @@ import type { OpportunityListItemDto } from "../../api/opportunities.js";
 import type { PipelineDto, PipelineStageDto } from "../../api/pipelines.js";
 
 const navigateMock = vi.fn();
+/** Simula o `?tab=` da URL — ver `useSearch` abaixo. `undefined` é "sem parâmetro nenhum". */
+let mockSearchTab: string | undefined;
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
@@ -15,6 +17,10 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     ...actual,
     useNavigate: () => navigateMock,
     useParams: () => ({ opportunityId: "opp-1" }),
+    useSearch: ({ select }: { select?: (search: { tab?: string }) => unknown } = {}) => {
+      const search = { tab: mockSearchTab };
+      return select ? select(search) : search;
+    },
   };
 });
 
@@ -253,6 +259,7 @@ function buildAuditEntry(overrides: Partial<AuditLogEntryDto> = {}): AuditLogEnt
 describe("OpportunityDetailPage", () => {
   beforeEach(() => {
     navigateMock.mockReset();
+    mockSearchTab = undefined;
     getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity());
     listPipelinesMock.mockReset().mockResolvedValue([buildPipeline()]);
     listMeetingsMock.mockReset().mockResolvedValue([buildMeeting()]);
@@ -284,6 +291,34 @@ describe("OpportunityDetailPage", () => {
       .setup()
       .click(screen.getByRole("button", { name: "Voltar para Oportunidades" }));
     expect(navigateMock).toHaveBeenCalledWith({ to: "/app/opportunities" });
+  });
+
+  /*
+   * Decisão do dono em 11/10: `pages/proposals/ProposalsPage.tsx` abre a oportunidade com
+   * `search: { tab: "propostas" }` ao clicar numa linha. Antes desta correção o link existia
+   * e não funcionava — caía sempre na primeira aba.
+   */
+  it("?tab=propostas na URL abre a aba Propostas (link vindo de ProposalsPage)", async () => {
+    mockSearchTab = "propostas";
+    render(<OpportunityDetailPage />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Propostas" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
+  });
+
+  it("sem ?tab= na URL continua abrindo a primeira aba — protege quem já usa o link de hoje", async () => {
+    render(<OpportunityDetailPage />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Visão geral" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
   });
 
   it("aba Visão geral mostra detalhes comerciais e riscos reais", async () => {
