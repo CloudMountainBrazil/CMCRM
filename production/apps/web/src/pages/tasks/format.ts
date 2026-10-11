@@ -1,4 +1,4 @@
-import type { BadgeVariant } from "design-system";
+import type { BadgeVariant } from "./ui.js";
 import type { TaskDto, TaskPriority, TaskStatus } from "../../api/tasks.js";
 import { formatEventDateShort } from "../../shared/datetime.js";
 
