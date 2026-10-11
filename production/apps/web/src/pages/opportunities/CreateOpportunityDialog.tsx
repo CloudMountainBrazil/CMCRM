@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Dialog, Field, Input, Select } from "design-system";
+import { Dialog as RadixDialog } from "radix-ui";
+import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { createOpportunity, type OpportunityDetailDto } from "../../api/opportunities.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
@@ -41,6 +42,10 @@ export interface CreateOpportunityDialogProps {
  * destino deixou de ser "sempre o pipeline padrão" — quem escolhe é o **tipo de negócio**. Uma
  * renovação cai no pipeline de renovação, se a organização tiver um. Se não tiver, cai no
  * padrão, e a tela avisa em vez de fingir que roteou.
+ *
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): diálogo via `radix-ui`
+ * direto, classes Tailwind inline, sem o pacote compartilhado — mesma técnica de
+ * `ConvertLeadDialog`/`CreatePersonDialog`.
  */
 export function CreateOpportunityDialog({
   onCreated,
@@ -123,80 +128,161 @@ export function CreateOpportunityDialog({
   }
 
   return (
-    <Dialog
-      trigger={
-        <Button type="button" variant="primary">
-          {triggerLabel}
-        </Button>
-      }
-      title="Nova oportunidade"
-      description="Cria uma oportunidade real no CMCRM, na primeira etapa do pipeline padrão."
-      open={open}
-      onOpenChange={handleOpenChange}
-    >
-      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field
-          label="Nome"
-          htmlFor="opportunity-name"
-          error={Boolean(errors.name)}
-          help={errors.name?.message}
+    <RadixDialog.Root open={open} onOpenChange={handleOpenChange}>
+      <RadixDialog.Trigger asChild>
+        <button
+          type="button"
+          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
         >
-          <Input id="opportunity-name" error={Boolean(errors.name)} {...register("name")} />
-        </Field>
-        <Field label="Empresa" htmlFor="opportunity-company" error={!companyId && Boolean(error)}>
-          <CompanySearchField
-            id="opportunity-company"
-            onSelect={(company) => {
-              setCompanyId(company.id);
-              setCompanyName(company.name);
-            }}
-          />
-          {companyName ? (
-            <p className="mt-1 font-sans text-[11px] text-text-muted">Selecionada: {companyName}</p>
-          ) : null}
-        </Field>
-        <Field label="Valor (opcional)" htmlFor="opportunity-value">
-          <Input
-            id="opportunity-value"
-            inputMode="decimal"
-            placeholder="0,00"
-            {...register("value")}
-          />
-        </Field>
-        <Field label="Responsável (opcional)" htmlFor="opportunity-owner">
-          <Select
-            id="opportunity-owner"
-            value={watch("ownerUserId")}
-            onValueChange={(value) => setValue("ownerUserId", value)}
-            placeholder="Sem responsável"
-            options={users.map((user) => ({ value: user.id, label: user.name }))}
-          />
-        </Field>
-        <Field label="Tipo de negócio" htmlFor="opportunity-deal-type" help={dealTypeHelp}>
-          <Select
-            id="opportunity-deal-type"
-            value={watch("dealType")}
-            onValueChange={(value) =>
-              setValue("dealType", value as CreateOpportunityFormValues["dealType"])
-            }
-            options={(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => ({
-              value: key,
-              label: DEAL_TYPE_LABEL[key],
-            }))}
-          />
-        </Field>
-        <Field label="Origem (opcional)" htmlFor="opportunity-origin">
-          <Input
-            id="opportunity-origin"
-            placeholder="Ex.: Indicação, WhatsApp…"
-            {...register("origin")}
-          />
-        </Field>
-        {error ? <InlineError message={error} /> : null}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Criando…" : "Criar oportunidade"}
-        </Button>
-      </form>
-    </Dialog>
+          {triggerLabel}
+        </button>
+      </RadixDialog.Trigger>
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
+            <div className="flex items-start justify-between gap-3">
+              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+                Nova oportunidade
+              </RadixDialog.Title>
+              <RadixDialog.Close
+                aria-label="Fechar"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </RadixDialog.Close>
+            </div>
+            <RadixDialog.Description className="font-sans text-xs text-text-soft">
+              Cria uma oportunidade real no CMCRM, na primeira etapa do pipeline padrão.
+            </RadixDialog.Description>
+            <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <label
+                  htmlFor="opportunity-name"
+                  className="font-sans text-xs font-medium text-text-soft"
+                >
+                  Nome
+                </label>
+                <input
+                  id="opportunity-name"
+                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
+                  {...register("name")}
+                />
+                {errors.name ? (
+                  <span className="font-sans text-[11px] text-danger">{errors.name.message}</span>
+                ) : null}
+              </div>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <label
+                  htmlFor="opportunity-company"
+                  className="font-sans text-xs font-medium text-text-soft"
+                >
+                  Empresa
+                </label>
+                <CompanySearchField
+                  id="opportunity-company"
+                  onSelect={(company) => {
+                    setCompanyId(company.id);
+                    setCompanyName(company.name);
+                  }}
+                />
+                {companyName ? (
+                  <p className="mt-1 font-sans text-[11px] text-text-muted">
+                    Selecionada: {companyName}
+                  </p>
+                ) : null}
+                {!companyId && error ? (
+                  <span className="font-sans text-[11px] text-danger">Selecione uma empresa.</span>
+                ) : null}
+              </div>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <label
+                  htmlFor="opportunity-value"
+                  className="font-sans text-xs font-medium text-text-soft"
+                >
+                  Valor (opcional)
+                </label>
+                <input
+                  id="opportunity-value"
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  {...register("value")}
+                />
+              </div>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <label
+                  htmlFor="opportunity-owner"
+                  className="font-sans text-xs font-medium text-text-soft"
+                >
+                  Responsável (opcional)
+                </label>
+                <select
+                  id="opportunity-owner"
+                  value={watch("ownerUserId")}
+                  onChange={(event) => setValue("ownerUserId", event.target.value)}
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                >
+                  <option value="">Sem responsável</option>
+                  {users.map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <label
+                  htmlFor="opportunity-deal-type"
+                  className="font-sans text-xs font-medium text-text-soft"
+                >
+                  Tipo de negócio
+                </label>
+                <select
+                  id="opportunity-deal-type"
+                  value={watch("dealType")}
+                  onChange={(event) =>
+                    setValue(
+                      "dealType",
+                      event.target.value as CreateOpportunityFormValues["dealType"],
+                    )
+                  }
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                >
+                  {(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => (
+                    <option key={key} value={key}>
+                      {DEAL_TYPE_LABEL[key]}
+                    </option>
+                  ))}
+                </select>
+                <span className="font-sans text-xs text-text-muted">{dealTypeHelp}</span>
+              </div>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <label
+                  htmlFor="opportunity-origin"
+                  className="font-sans text-xs font-medium text-text-soft"
+                >
+                  Origem (opcional)
+                </label>
+                <input
+                  id="opportunity-origin"
+                  placeholder="Ex.: Indicação, WhatsApp…"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  {...register("origin")}
+                />
+              </div>
+              {error ? <InlineError message={error} /> : null}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {submitting ? "Criando…" : "Criar oportunidade"}
+              </button>
+            </form>
+          </RadixDialog.Content>
+        </div>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
   );
 }
