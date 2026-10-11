@@ -1,5 +1,7 @@
-import type { BadgeVariant } from "design-system";
 import type { CompanyDetailDto, CompanyListItemDto } from "../../api/companies.js";
+
+/** Mesmo vocabulário de `CompaniesPage`/`CreateCompanyDialog`: tipo local, sem o pacote. */
+type BadgeVariant = "success" | "warning" | "inactive";
 
 export { formatRelativeDays as formatLastInteraction } from "../../shared/datetime.js";
 
