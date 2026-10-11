@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, SkeletonStack } from "design-system";
+import { Badge, Button, SkeletonStack } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeAcao, mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
@@ -96,7 +96,7 @@ export function PresalesIntegrationTab() {
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <dt className="font-sans text-xs text-text-soft">Chave do par</dt>
-            <dd className="font-sans text-sm text-text">
+            <dd className="font-mono text-sm text-text">
               {status.hasKey
                 ? `recebida do CMSaaS (final ${status.keyHint ?? "····"})`
                 : "não entregue"}
@@ -104,7 +104,7 @@ export function PresalesIntegrationTab() {
           </div>
           <div>
             <dt className="font-sans text-xs text-text-soft">Instalação do PreSales</dt>
-            <dd className="font-sans text-sm text-text">{status.presalesInstallationId ?? "—"}</dd>
+            <dd className="font-mono text-sm text-text">{status.presalesInstallationId ?? "—"}</dd>
           </div>
           <div>
             <dt className="font-sans text-xs text-text-soft">Última verificação</dt>
