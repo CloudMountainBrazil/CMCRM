@@ -76,9 +76,40 @@
  */
 
 :root {
+  /* Escala de marca do PreSales (src/index.css, medido em 10/10/2026), 11 paradas,
+   * valores LITERAIS copiados — decisao do dono de 10/10/2026 de alinhar a interface do
+   * CMCRM ao PreSales mantendo o tema escuro (Fase 1 do refactor de interface).
+   *
+   * Declarada UMA VEZ SO, aqui no :root padrao, fora dos blocos de tema (@media dark e
+   * data-theme): uma escala de MARCA e fixa por definicao — "brand-600" tem de ser a mesma
+   * cor nos dois temas, senao o nome deixa de identificar uma cor. O que varia com o tema
+   * nao e a escala, e QUAL PARADA a camada semantica aponta (ver --brand-action abaixo, essa
+   * sim replicada por tema). E a diferenca entre uma escala de marca e um token semantico, e
+   * e o que permite os dois temas conviverem sem duplicar 11 valores.
+   *
+   * Declarada e ainda NAO consumida nesta fase (nenhum @theme nem tela referencia --brand-*
+   * ainda) — o consumo entra tela a tela nas fases seguintes do refactor. */
+  --brand-50: #ebf6ff;
+  --brand-100: #d2eafe;
+  --brand-200: #a7d3fb;
+  --brand-300: #77b8f8;
+  --brand-400: #52a1f4;
+  --brand-500: #288bf9;
+  --brand-600: #236cc7;
+  --brand-700: #1a539e;
+  --brand-800: #113774;
+  --brand-900: #061a3d;
+  --brand-950: #03102c;
+
   --accent: #1d5fc2;
   --accent-hover: #164e9e;
   --accent-contrast: #ffffff;
+  /* Apontamento semantico de marca (Fase 1 do refactor), declarado e ainda NAO
+   * consumido. Claro: branco sobre brand-600 mede 5,20:1 (WCAG AA, limiar 4.5:1).
+   * Calculo completo (os 3 temas) em docs/design/VOCABULARIO-DE-CLASSES.md. */
+  --brand-action: var(--brand-600);
+  --brand-action-hover: var(--brand-700);
+  --brand-action-contrast: #ffffff;
   --ink: #16324f;
   --ink-soft: #3e5872;
   --mist: #e4f0f7;
@@ -148,6 +179,19 @@
   --radius: 6px;
   --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
   --shadow-panel: -4px 0 24px rgba(22, 50, 79, 0.12);
+
+  /* Tokens de densidade e forma do refactor de interface (Fase 1, dono 10/10/2026).
+   * Sao MEDIDAS, nao cores: nao variam com o tema, por isso vivem so aqui, uma vez,
+   * como a escala de marca acima. DECLARADOS E AINDA NAO CONSUMIDOS de proposito — o
+   * consumo entra tela a tela nas fases seguintes. --radius (6px) e o body a 13px
+   * (styles.css) CONTINUAM valendo nesta fase; nao reapontar, nao "corrigir" a
+   * convivencia aparentemente inconsistente entre o valor velho e o novo. */
+  --radius-lg: 8px; /* raio novo do programa, alinhado ao PreSales */
+  --control-height-field: 38px; /* altura de campo de formulario */
+  --control-height-button: 40px; /* altura de botao */
+  --font-size-base: 16px; /* base tipografica nova */
+  --label-size: 11px; /* rotulo mono uppercase */
+  --label-tracking: 0.05em; /* 0,55px sobre 11px */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -155,6 +199,13 @@
     --accent: #5b96ee;
     --accent-hover: #7caaf2;
     --accent-contrast: #0b1420;
+    /* Escuro: brand-600 (3,17:1 contra --surface) reprova AA; brand-500 e a parada MAIS
+     * ESCURA que ainda atinge 4,5:1 contra --surface do tema escuro (4,82:1, medido).
+     * Hover mais claro, mesmo padrao ja usado acima por --accent/--accent-hover no
+     * escuro. Contraste e calculo completos em docs/design/VOCABULARIO-DE-CLASSES.md. */
+    --brand-action: var(--brand-500);
+    --brand-action-hover: var(--brand-400);
+    --brand-action-contrast: #0b1420;
     --ink: #e7eef5;
     --ink-soft: #a9bbcb;
     --mist: #1e3550;
@@ -210,6 +261,10 @@
   --accent: #5b96ee;
   --accent-hover: #7caaf2;
   --accent-contrast: #0b1420;
+  /* mesma escolha do bloco @media (prefers-color-scheme: dark) acima — ver comentario la */
+  --brand-action: var(--brand-500);
+  --brand-action-hover: var(--brand-400);
+  --brand-action-contrast: #0b1420;
   --ink: #e7eef5;
   --ink-soft: #a9bbcb;
   --mist: #1e3550;
@@ -260,6 +315,10 @@
   --accent: #1d5fc2;
   --accent-hover: #164e9e;
   --accent-contrast: #ffffff;
+  /* mesma escolha do :root padrao acima — ver comentario la */
+  --brand-action: var(--brand-600);
+  --brand-action-hover: var(--brand-700);
+  --brand-action-contrast: #ffffff;
   --ink: #16324f;
   --ink-soft: #3e5872;
   --mist: #e4f0f7;

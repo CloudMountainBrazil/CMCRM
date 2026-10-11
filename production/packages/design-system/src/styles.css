@@ -78,6 +78,33 @@
   --radius-ds: var(--radius);
   --shadow-ds-card: var(--shadow-card);
   --shadow-ds-panel: var(--shadow-panel);
+
+  /*
+   * Fase 1 do refactor de interface (dono 10/10/2026): alias namespaced da escala de
+   * marca e do apontamento semantico de --brand-action, declarados e ainda NAO
+   * consumidos por nenhuma tela — habilita bg-brand-600, text-brand-action etc. para o
+   * consumo entrar tela a tela nas fases seguintes.
+   *
+   * --radius-lg-ds (e nao --radius-lg): o Tailwind v4 ja usa --radius-lg para gerar o
+   * utilitario nativo rounded-lg (0.5rem = 8px); sobrescrever esse nome aqui mudaria o
+   * rounded-lg nativo do framework, nao so o do design system. O token bruto em
+   * tokens.css chama-se --radius-lg e NAO entra no @theme por este motivo.
+   */
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-950: var(--brand-950);
+  --color-brand-action: var(--brand-action);
+  --color-brand-action-hover: var(--brand-action-hover);
+  --color-brand-action-contrast: var(--brand-action-contrast);
+  --radius-lg-ds: var(--radius-lg);
 }
 
 /*
