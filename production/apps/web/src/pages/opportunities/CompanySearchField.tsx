@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Input } from "design-system";
 import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
 
 export interface CompanySearchFieldProps {
@@ -9,13 +8,15 @@ export interface CompanySearchFieldProps {
 }
 
 /**
- * Autocomplete mínimo de empresa — não existe um `Combobox` no design-system ainda (só
- * `Select`, um dropdown fechado de opções fixas, sem busca), então esta página monta a
- * combinação mais simples que já é padrão no resto do frontend real: `Input` de busca com
- * debounce (mesmo padrão de `FilterBar`/`CompaniesPage`) + lista de resultados reais via
+ * Autocomplete mínimo de empresa — não existe um `Combobox` compartilhado, então esta página
+ * monta a combinação mais simples que já é padrão no resto do frontend real: campo de busca
+ * com debounce (mesmo padrão de `FilterBar`/`CompaniesPage`) + lista de resultados reais via
  * `GET /companies?q=`. Usado por `CreateOpportunityDialog` (Oportunidades) e
- * `ConvertLeadDialog` (Leads) — decisão local desta fase, componente não promovido ao
- * design-system porque só estes dois consumidores existem até aqui.
+ * `ConvertLeadDialog` (Leads) — decisão local desta fase, componente não promovido a um
+ * pacote compartilhado porque só estes dois consumidores existem até aqui.
+ *
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classe Tailwind inline,
+ * sem o pacote `design-system`.
  */
 export function CompanySearchField({ id, placeholder, onSelect }: CompanySearchFieldProps) {
   const [query, setQuery] = useState("");
@@ -58,7 +59,7 @@ export function CompanySearchField({ id, placeholder, onSelect }: CompanySearchF
 
   return (
     <div className="relative flex flex-col gap-1.5">
-      <Input
+      <input
         id={id}
         value={query}
         onChange={(event) => {
@@ -69,9 +70,10 @@ export function CompanySearchField({ id, placeholder, onSelect }: CompanySearchF
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder={placeholder ?? "Buscar empresa…"}
         autoComplete="off"
+        className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
       />
       {open && query.trim() ? (
-        <div className="absolute top-full z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-ds border border-border bg-surface shadow-ds-card">
+        <div className="absolute top-full z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-border bg-surface shadow-sm">
           {loading ? (
             <p className="px-2.5 py-2 font-sans text-xs text-text-muted">Buscando…</p>
           ) : results.length === 0 ? (
