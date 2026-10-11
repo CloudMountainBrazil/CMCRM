@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
+import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "./ui.js";
 import {
   decideApprovalItem,
   listApprovals,
@@ -141,7 +141,7 @@ export function ApprovalsPage() {
         visible.map((approval) => (
           <div
             key={approval.id}
-            className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-3.5"
+            className="flex flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-3.5"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -158,7 +158,7 @@ export function ApprovalsPage() {
             </div>
 
             {approval.evidence ? (
-              <p className="rounded-ds bg-neutral-50 px-3 py-2 font-sans text-xs italic text-text-soft">
+              <p className="rounded-lg bg-neutral-50 px-3 py-2 font-sans text-xs italic text-text-soft">
                 {approval.evidence}
               </p>
             ) : null}
@@ -168,7 +168,7 @@ export function ApprovalsPage() {
               {approval.items.map((item) => (
                 <div
                   key={item.id}
-                  className="flex flex-col gap-2 rounded-ds border border-border px-3 py-2"
+                  className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-sans text-xs text-text">{item.label}</span>
@@ -184,7 +184,7 @@ export function ApprovalsPage() {
                       tarefa. Mostramos o payload completo da ação (não confiável, veio do agente de IA
                       a partir de dado que pode ter origem externa) sempre que existir, antes da decisão. */}
                   {item.payload?.actionArgs?.description ? (
-                    <div className="rounded-ds border border-dashed border-border bg-neutral-50 px-3 py-2">
+                    <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
                       <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">
                         Conteúdo real da ação proposta
                       </p>
@@ -205,7 +205,7 @@ export function ApprovalsPage() {
                       telefone/cargo que vai sobrescrever o cadastro do contato. */}
                   {item.payload?.actionType === "draft_communication_reply" &&
                   item.payload.actionArgs?.body ? (
-                    <div className="rounded-ds border border-dashed border-border bg-neutral-50 px-3 py-2">
+                    <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
                       <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">
                         Rascunho real de resposta (fica como nota interna, nunca é enviado sozinho)
                       </p>
@@ -232,7 +232,7 @@ export function ApprovalsPage() {
                       ver o e-mail/mensagem real antes de decidir, não só o resumo truncado. */}
                   {item.payload?.actionType === "create_lead" &&
                   item.payload.actionArgs?.leadMessage ? (
-                    <div className="rounded-ds border border-dashed border-border bg-neutral-50 px-3 py-2">
+                    <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
                       <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">
                         Lead sem empresa vinculada (o preenchimento fica para você)
                       </p>
