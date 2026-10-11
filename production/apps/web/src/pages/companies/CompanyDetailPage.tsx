@@ -1,7 +1,8 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { Tabs as RadixTabs } from "radix-ui";
 import {
   Activity,
   FileText,
@@ -14,17 +15,6 @@ import {
   Target,
   Users,
 } from "lucide-react";
-import {
-  Badge,
-  type BadgeVariant,
-  CARD_PADDING,
-  CARD_SURFACE,
-  EmptyState,
-  PAGE_FRAME,
-  PageHeader,
-  SkeletonStack,
-  Tabs,
-} from "design-system";
 import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { getCompany, type CompanyDetailDto } from "../../api/companies.js";
@@ -49,6 +39,105 @@ import { EditCompanyDialog } from "./EditCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
+
+/*
+ * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
+ * pacote `design-system`. `Badge`/`EmptyState`/`SkeletonStack`/`Tabs` duplicam a mesma
+ * anatomia já usada em `pages/admin/ui.tsx`; o cabeçalho de página vai inline, mesma técnica
+ * de `OpportunityDetailPage.tsx` ("único uso nesta página").
+ */
+
+/** Variante do selo local — o mesmo conjunto que `companyStatusBadge` de `format.ts` devolve. */
+export type BadgeVariant = "success" | "warning" | "inactive";
+
+const badgeToneClasses: Record<BadgeVariant, string> = {
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  inactive: "bg-inactive-bg text-inactive",
+};
+
+const badgeDotClasses: Record<BadgeVariant, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  inactive: "bg-inactive",
+};
+
+/** Selo — mesma anatomia (ponto + rótulo) do `Badge` do pacote compartilhado, sem o import. */
+function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+    >
+      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
+      {children}
+    </span>
+  );
+}
+
+/** Vazio de rota — porta de `EmptyState.tsx`, sem o import. */
+function EmptyState({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+    </div>
+  );
+}
+
+/** Esqueleto de carregamento — porta de `Skeleton.tsx` (`SkeletonStack`), sem o import. */
+function SkeletonStack({ widths }: { widths: string[] }) {
+  return (
+    <div className="flex max-w-[420px] flex-col gap-2.5" aria-live="polite" aria-busy="true">
+      {widths.map((width, index) => (
+        <div key={index} className="skeleton-line" style={{ width }} />
+      ))}
+    </div>
+  );
+}
+
+interface TabItem {
+  value: string;
+  label: string;
+  content: ReactNode;
+  icon?: ReactNode;
+}
+
+/**
+ * Abas — porta de `Tabs.tsx` do pacote compartilhado, só o que esta página usa (`items`, não
+ * controlado); mesma técnica já usada em `pages/admin/ui.tsx`, sem a camada de animação
+ * (`motion/react`, que não é dependência direta de `apps/web`).
+ */
+function Tabs({ items, ariaLabel }: { items: TabItem[]; ariaLabel: string }) {
+  const [active, setActive] = useState<string | undefined>(() => items[0]?.value);
+  return (
+    <RadixTabs.Root value={active} onValueChange={setActive}>
+      <RadixTabs.List
+        aria-label={ariaLabel}
+        className="flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1"
+      >
+        {items.map((item) => (
+          <RadixTabs.Trigger
+            key={item.value}
+            value={item.value}
+            className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-xs font-medium text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
+          >
+            <span aria-hidden="true">{item.icon}</span>
+            <span>{item.label}</span>
+          </RadixTabs.Trigger>
+        ))}
+      </RadixTabs.List>
+      {items.map((item) => (
+        <RadixTabs.Content
+          key={item.value}
+          value={item.value}
+          className="pt-4 font-sans text-xs text-text"
+        >
+          {item.content}
+        </RadixTabs.Content>
+      ))}
+    </RadixTabs.Root>
+  );
+}
 
 const COMMUNICATION_STATUS_LABEL: Record<CommunicationStatus, string> = {
   aguardando_humano: "Aguardando humano",
@@ -202,26 +291,29 @@ export function CompanyDetailPage() {
     .join(" · ");
 
   return (
-    <div className={PAGE_FRAME}>
-      <PageHeader
-        className={`${CARD_SURFACE} ${CARD_PADDING.confortavel}`}
-        eyebrow="Empresa"
-        title={company.name}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-2">
-            <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
-            <span>{linhaDeContexto}</span>
-          </span>
-        }
-        actions={
+    <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
+        <div className="min-w-0">
+          <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-text-muted">
+            Empresa
+          </div>
+          <h2 className="text-xl font-semibold text-text">{company.name}</h2>
+          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+            <span className="flex flex-wrap items-center gap-2">
+              <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+              <span>{linhaDeContexto}</span>
+            </span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <EditCompanyDialog
             company={company}
             onUpdated={setCompany}
             open={editandoEmpresa}
             onOpenChange={setEditandoEmpresa}
           />
-        }
-      />
+        </div>
+      </header>
 
       <Tabs
         ariaLabel={`Abas de ${company.name}`}
