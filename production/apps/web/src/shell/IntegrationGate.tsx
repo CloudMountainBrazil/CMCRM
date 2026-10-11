@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Button, SkeletonStack } from "design-system";
+import { Button, SkeletonStack } from "./ui.js";
 import { useShellData } from "./useSession.js";
 import { InlineError } from "../shared/InlineError.js";
 
@@ -66,7 +66,7 @@ export function IntegrationGate({ requires, children }: IntegrationGateProps) {
   const canConfigure = user?.role === "org_admin";
 
   return (
-    <div className="flex max-w-xl flex-col gap-3 rounded-ds border border-border bg-surface p-6">
+    <div className="flex max-w-xl flex-col gap-3 rounded-lg border border-border bg-surface p-6">
       {/*
         `h2`, não `h1` (ordem do dono, 29/09/2026): o `h1` da rota agora vive na `Topbar`
         (`shell/Topbar.tsx`), publicado uma única vez pelo shell antes deste gate montar. Um

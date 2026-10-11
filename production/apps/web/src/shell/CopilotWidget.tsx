@@ -2,7 +2,7 @@ import { InlineError } from "../shared/InlineError.js";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Dialog as RadixDialog } from "radix-ui";
-import { Button, EmptyState, SkeletonStack, Textarea } from "design-system";
+import { Button, EmptyState, SkeletonStack, Textarea } from "./ui.js";
 import { ApiError } from "../api/client.js";
 import {
   createCopilotConversation,
@@ -323,7 +323,7 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
          * (card flutuante não cabe numa tela pequena); a partir do breakpoint `sm` vira o
          * card flutuante compacto.
          */}
-        <RadixDialog.Content className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-surface/75 text-text outline-none backdrop-blur-xl backdrop-saturate-150 sm:inset-auto sm:right-4 sm:top-16 sm:h-[min(620px,calc(100vh-88px))] sm:w-[400px] sm:rounded-xl sm:border sm:border-border/50 sm:shadow-ds-panel">
+        <RadixDialog.Content className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-surface/75 text-text outline-none backdrop-blur-xl backdrop-saturate-150 sm:inset-auto sm:right-4 sm:top-16 sm:h-[min(620px,calc(100vh-88px))] sm:w-[400px] sm:rounded-xl sm:border sm:border-border/50 sm:shadow-2xl">
           <div className="flex flex-shrink-0 flex-col gap-0.5 border-b border-border/50 px-4 py-3.5">
             <div className="flex items-center justify-between gap-2">
               <RadixDialog.Title className="font-sans text-[13px] font-semibold text-text">
