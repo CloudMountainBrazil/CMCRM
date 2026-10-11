@@ -1,6 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, EmptyState, Input, SkeletonStack } from "design-system";
+import { Badge, Button, EmptyState, Input, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   claimCommunication,

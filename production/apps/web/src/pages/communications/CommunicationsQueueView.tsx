@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
+import { Badge, Button, EmptyState, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   claimCommunication,
