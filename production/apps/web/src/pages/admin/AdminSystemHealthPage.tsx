@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Badge, LineChart, SectionCard, SkeletonStack, type LineChartDatum } from "design-system";
+import { Badge, LineChart, SectionCard, SkeletonStack, type LineChartDatum } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
@@ -94,7 +94,7 @@ export function AdminSystemHealthPage() {
 
   if (pontos === null && !erro) {
     return (
-      <AdminLayout active="saude-do-sistema" title="Saúde do Sistema">
+      <AdminLayout active="saude-do-sistema" title="Saúde do Sistema" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -115,6 +115,7 @@ export function AdminSystemHealthPage() {
     <AdminLayout
       active="saude-do-sistema"
       title="Saúde do Sistema"
+      publishTitle
       description="CPU, memória, disco e serviços desta instalação. Clique num cartão para ver o histórico com filtro de período."
     >
       {erro ? <InlineError message={erro} variant="banner" /> : null}
