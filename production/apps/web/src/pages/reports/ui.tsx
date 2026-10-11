@@ -1,8 +1,10 @@
 import {
+  useId,
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
+  type TextareaHTMLAttributes,
 } from "react";
 import { Select as RadixSelect, Tabs as RadixTabs } from "radix-ui";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
@@ -13,15 +15,43 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
+import {
+  Bar,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  Pie,
+  LabelList,
+  BarChart as RechartsBarChart,
+  LineChart as RechartsLineChart,
+  PieChart as RechartsPieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 /*
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md) — peças locais do lote
- * Inteligência, reaproveitadas por `ReportsPage.tsx`, `ManualReportsPanel.tsx` e
- * `ValueAccuracyTab.tsx` (mesma pasta): sem o import do pacote compartilhado, mesma técnica já
- * usada em `OpportunitiesPage.tsx`/`LeadsPage.tsx` (Select/Tabs importam `radix-ui` direto,
- * como `InfoPopover.tsx` já fazia). Os 3 gráficos (`DistributionPieChart`/`LineChart`/
- * `PipelineFunnelChart`/`MetricBarChart`) continuam vindo do pacote — ver nota em
- * `ReportsPage.tsx`.
+ * Inteligência, reaproveitadas por `ReportsPage.tsx`, `ManualReportsPanel.tsx`,
+ * `AiAnalysisPage.tsx` e `ValueAccuracyTab.tsx` (mesma pasta): sem o import do pacote
+ * compartilhado, mesma técnica já usada em `OpportunitiesPage.tsx`/`LeadsPage.tsx`
+ * (Select/Tabs importam `radix-ui` direto) e em `pages/pipeline/ui.tsx` (gráfico sobre
+ * `recharts` direto, sem o `ChartContainer` genérico do pacote — aqui so o que estas 4
+ * telas consomem). `LineChart`/`BarChart`/`PieChart` são portas diretas dos primitivos do
+ * pacote; `MetricBarChart`/`MetricLineChart`/`DistributionPieChart`/`PipelineFunnelChart`
+ * são os wrappers de domínio que as telas de fato importam.
+ *
+ * `PipelineFunnelChart` é a única exceção de mecânica: o original (`FunnelChart.tsx` do
+ * pacote) anima entrada e hover com `motion/react`, que é dependência do pacote
+ * `design-system`, não de `apps/web` (medido: ausente do `package.json` desta app). Nenhuma
+ * das 3 chamadas existentes passa prop além de `stages` (ReportsPage.tsx,
+ * ManualReportsPanel.tsx, AiAnalysisPage.tsx) — a versão aqui reproduz a MESMA geometria
+ * (curva, camadas, gradiente, pílula de percentual) e a MESMA paleta por token, só sem a
+ * física de spring: layout em SVG único com `viewBox` fixo (a curva é proporção entre
+ * largura/altura do segmento, não depende de medir pixel real) e o esmaecimento no hover
+ * troca de opacidade direto, sem animação.
  */
 
 declare module "@tanstack/react-table" {
@@ -30,6 +60,9 @@ declare module "@tanstack/react-table" {
     align?: "left" | "right";
   }
 }
+
+/** Moldura padrão de uma página inteira — mesmo valor do `PAGE_FRAME` do pacote compartilhado. */
+export const PAGE_FRAME = "flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8";
 
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
 
@@ -232,6 +265,23 @@ export function Input({ error, className = "", ...props }: InputProps) {
   return (
     <input
       className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${
+        error ? "border-danger" : "border-border-strong"
+      } ${className}`}
+      {...props}
+    />
+  );
+}
+
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  error?: boolean;
+}
+
+/** Campo de texto multi-linha local — mesma anatomia do `Textarea` do pacote compartilhado, sem o import. */
+export function Textarea({ error, className = "", rows = 3, ...props }: TextareaProps) {
+  return (
+    <textarea
+      rows={rows}
+      className={`rounded-lg border bg-surface px-2.5 py-2 font-sans text-sm text-text focus:border-accent ${
         error ? "border-danger" : "border-border-strong"
       } ${className}`}
       {...props}
@@ -581,5 +631,600 @@ function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
       <path d="M4 0L7 3.5H1L4 0Z" fill="currentColor" opacity={direction === "asc" ? 1 : 0.35} />
       <path d="M4 10L1 6.5H7L4 10Z" fill="currentColor" opacity={direction === "desc" ? 1 : 0.35} />
     </svg>
+  );
+}
+
+/*
+ * ─── Gráficos ────────────────────────────────────────────────────────────────
+ *
+ * Ordem de consumo da paleta de série (`--chart-1..6`) por `BarChart`/`LineChart` — mesma
+ * ordem de `foundations/seriesColors.ts` do pacote: o par azul/roxo (`--chart-1`/`--chart-2`)
+ * só se encontra na 4ª série, por não ter contraste suficiente sob deuteranopia.
+ */
+const SERIES_COLOR_ORDER = [
+  "var(--chart-1)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-2)",
+  "var(--chart-6)",
+  "var(--chart-3)",
+];
+
+function corDaSerie(index: number): string {
+  return SERIES_COLOR_ORDER[index % SERIES_COLOR_ORDER.length]!;
+}
+
+/**
+ * Ordem de consumo da paleta por POSIÇÃO (1,2,3…), cíclica — usada por pizza e funil, que não
+ * têm o problema de contraste série-a-série do par azul/roxo (cada fatia/estágio já carrega
+ * rótulo e valor próprios, a cor reforça identidade, não a carrega). Mesma separação do
+ * pacote compartilhado (`DISTRIBUTION_COLORS` em `PieChart.tsx`, `PIPELINE_FUNNEL_COLORS` em
+ * `FunnelChart.tsx` — valores idênticos, mantidos como constantes independentes lá por este
+ * motivo documentado).
+ */
+const CHART_COLOR_CYCLE = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+];
+
+function defaultFormatValue(value: number): string {
+  return value.toLocaleString("pt-BR");
+}
+
+function defaultFormatBRL(value: number): string {
+  return value.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    maximumFractionDigits: 0,
+  });
+}
+
+interface TooltipPayloadItem {
+  name?: string;
+  value?: number | string;
+  color?: string;
+}
+
+/** Tooltip local — mesma anatomia do `ChartTooltipContent` do pacote, sem o import. */
+function GraficoTooltip({
+  active,
+  payload,
+  label,
+  formatValue,
+}: {
+  active?: boolean;
+  payload?: TooltipPayloadItem[];
+  label?: string | number;
+  formatValue: (value: number) => string;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  return (
+    <div className="grid min-w-[8rem] gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans text-xs shadow-sm">
+      {label !== undefined ? <div className="font-medium text-text">{label}</div> : null}
+      <div className="grid gap-1.5">
+        {payload.map((item, index) => (
+          <div key={index} className="flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+              style={{ backgroundColor: item.color }}
+            />
+            <span className="flex-1 text-text-muted">{item.name}</span>
+            <span className="font-mono font-medium text-text tabular-nums">
+              {formatValue(Number(item.value ?? 0))}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Legenda local — mesma anatomia do `ChartLegendContent` do pacote, sem o import. */
+function GraficoLegenda({ payload }: { payload?: { value?: string; color?: string }[] }) {
+  if (!payload || payload.length === 0) return null;
+  return (
+    <div className="flex items-center justify-center gap-4 pt-3 font-sans text-xs text-text-muted">
+      {payload.map((item, index) => (
+        <div key={index} className="flex items-center gap-1.5">
+          <span
+            className="h-2 w-2 shrink-0 rounded-[2px]"
+            style={{ backgroundColor: item.color }}
+          />
+          {item.value}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Largura do eixo Y para caber o maior rótulo numérico — porta de `larguraDoEixoY`. */
+function larguraDoEixoY(
+  data: Record<string, string | number>[],
+  seriesKeys: string[],
+  formatValue: (value: number) => string,
+): number {
+  const valores = data.flatMap((d) => seriesKeys.map((k) => Number(d[k] ?? 0)));
+  const maior = valores.length > 0 ? Math.max(...valores) : 0;
+  if (!Number.isFinite(maior)) return 56;
+  const caracteres = Math.max(formatValue(maior).length, formatValue(maior * 1.25).length);
+  return Math.max(56, Math.ceil(caracteres * 6.6) + 12);
+}
+
+export interface BarChartSeries {
+  key: string;
+  label: string;
+}
+
+export interface BarChartDatum {
+  category: string;
+  [seriesKey: string]: string | number;
+}
+
+/**
+ * Gráfico de barras — porta direta de `BarChart.tsx` do pacote (`recharts` +
+ * `ResponsiveContainer`, sem o `ChartContainer` genérico), mesma técnica já usada em
+ * `pages/pipeline/ui.tsx`. Só o formato em colunas: nenhuma tela deste lote usa barra
+ * deitada, `colorOf` ou `threshold` (exclusivos do Pipeline em risco).
+ */
+function BarChart({
+  data,
+  series,
+  formatValue = defaultFormatValue,
+  className,
+}: {
+  data: BarChartDatum[];
+  series: BarChartSeries[];
+  formatValue?: (value: number) => string;
+  className?: string;
+}) {
+  if (data.length === 0 || series.length === 0) return null;
+
+  const moldura = "[&_.recharts-cartesian-axis-tick_text]:fill-text-muted";
+
+  return (
+    <div
+      className={`aspect-[2/1] max-h-[22.5rem] min-h-[12.5rem] w-full ${moldura} ${className ?? ""}`}
+    >
+      <ResponsiveContainer width="100%" height="100%">
+        <RechartsBarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+          <XAxis dataKey="category" tickLine={false} axisLine={false} tickMargin={8} />
+          <YAxis
+            tickLine={false}
+            axisLine={false}
+            tickMargin={8}
+            tickFormatter={(value: number) => formatValue(value)}
+            width={larguraDoEixoY(
+              data,
+              series.map((s) => s.key),
+              formatValue,
+            )}
+          />
+          <Tooltip content={<GraficoTooltip formatValue={formatValue} />} />
+          {series.length > 1 ? <Legend content={<GraficoLegenda />} /> : null}
+          {series.map((s, index) => (
+            <Bar
+              key={s.key}
+              dataKey={s.key}
+              name={s.label}
+              fill={corDaSerie(index)}
+              radius={[4, 4, 0, 0]}
+              maxBarSize={72}
+            />
+          ))}
+        </RechartsBarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export interface MetricSlice {
+  key: string;
+  label: string;
+  value: number;
+}
+
+export interface MetricSeries {
+  key: string;
+  label: string;
+  points: { x: string; y: number }[];
+}
+
+/**
+ * Gráfico de barras de domínio — porta de `MetricBarChart` do pacote: série única a partir de
+ * `slices` (ex. win rate por vendedor) ou múltiplas séries agrupadas por categoria a partir
+ * de `series`, mesma forma de dado que `ReportDataDto`/os blocos da Análise de IA já devolvem.
+ */
+export function MetricBarChart({
+  slices,
+  series,
+  formatValue,
+  className,
+}: {
+  slices?: MetricSlice[];
+  series?: MetricSeries[];
+  formatValue?: (value: number) => string;
+  className?: string;
+}) {
+  if (slices && slices.length > 0) {
+    const data: BarChartDatum[] = slices.map((s) => ({ category: s.label, value: s.value }));
+    return (
+      <BarChart
+        data={data}
+        series={[{ key: "value", label: "Valor" }]}
+        formatValue={formatValue}
+        className={className}
+      />
+    );
+  }
+  if (series && series.length > 0) {
+    const categories = series[0]!.points.map((p) => p.x);
+    const data: BarChartDatum[] = categories.map((category, index) => {
+      const datum: BarChartDatum = { category };
+      for (const s of series) datum[s.key] = s.points[index]?.y ?? 0;
+      return datum;
+    });
+    return (
+      <BarChart
+        data={data}
+        series={series.map((s) => ({ key: s.key, label: s.label }))}
+        formatValue={formatValue}
+        className={className}
+      />
+    );
+  }
+  return null;
+}
+
+export interface LineChartSeries {
+  key: string;
+  label: string;
+}
+
+export interface LineChartDatum {
+  category: string;
+  [seriesKey: string]: string | number;
+}
+
+/**
+ * Gráfico de linhas — porta direta de `LineChart.tsx` do pacote, mesma técnica do `BarChart`
+ * acima. Uma ou mais séries plotadas sobre o mesmo eixo categórico (mês/trimestre/ano).
+ */
+export function LineChart({
+  data,
+  series,
+  formatValue = defaultFormatValue,
+  className,
+}: {
+  data: LineChartDatum[];
+  series: LineChartSeries[];
+  formatValue?: (value: number) => string;
+  className?: string;
+}) {
+  if (data.length === 0 || series.length === 0) return null;
+
+  const moldura = "[&_.recharts-cartesian-axis-tick_text]:fill-text-muted";
+
+  return (
+    <div
+      className={`aspect-[2/1] max-h-[22.5rem] min-h-[12.5rem] w-full ${moldura} ${className ?? ""}`}
+    >
+      <ResponsiveContainer width="100%" height="100%">
+        <RechartsLineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+          <XAxis dataKey="category" tickLine={false} axisLine={false} tickMargin={8} />
+          <YAxis
+            tickLine={false}
+            axisLine={false}
+            tickMargin={8}
+            tickFormatter={(value: number) => formatValue(value)}
+            width={56}
+          />
+          <Tooltip content={<GraficoTooltip formatValue={formatValue} />} />
+          {series.length > 1 ? <Legend content={<GraficoLegenda />} /> : null}
+          {series.map((s, index) => (
+            <Line
+              key={s.key}
+              type="monotone"
+              dataKey={s.key}
+              name={s.label}
+              stroke={corDaSerie(index)}
+              strokeWidth={2}
+              dot={{ r: 3 }}
+            />
+          ))}
+        </RechartsLineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/**
+ * Gráfico de linhas de domínio — porta de `MetricLineChart` do pacote: mesma forma de dado
+ * (`series: {key,label,points:{x,y}[]}[]`) já devolvida por `ReportDataDto`/blocos da Análise
+ * de IA, sem transformação extra na tela.
+ */
+export function MetricLineChart({
+  series,
+  formatValue,
+  className,
+}: {
+  series: MetricSeries[];
+  formatValue?: (value: number) => string;
+  className?: string;
+}) {
+  if (!series || series.length === 0) return null;
+  const categories = series[0]!.points.map((p) => p.x);
+  const data: LineChartDatum[] = categories.map((category, index) => {
+    const datum: LineChartDatum = { category };
+    for (const s of series) datum[s.key] = s.points[index]?.y ?? 0;
+    return datum;
+  });
+  return (
+    <LineChart
+      data={data}
+      series={series.map((s) => ({ key: s.key, label: s.label }))}
+      formatValue={formatValue}
+      className={className}
+    />
+  );
+}
+
+export interface DistributionSlice {
+  key: string;
+  label: string;
+  value: number;
+}
+
+/**
+ * Pizza "pinwheel" — porta direta de `PieChart.tsx`/`DistributionPieChart` do pacote. Cada
+ * fatia é um `<Pie>` independente com raio interno fixo e raio externo crescente por posição
+ * na ordem ascendente de valor (mecânica real do componente original, não é uma pizza comum).
+ * Legenda própria em divs (não a auto-detecção do `Legend` do recharts): com N `<Pie>` de 1
+ * fatia cada, a heurística nativa não resolve os rótulos corretamente — mesmo achado já
+ * registrado no pacote.
+ */
+export function DistributionPieChart({
+  slices,
+  formatValue = defaultFormatBRL,
+  className,
+}: {
+  slices: DistributionSlice[];
+  formatValue?: (value: number) => string;
+  className?: string;
+}) {
+  const total = slices.reduce((sum, d) => sum + d.value, 0);
+  if (slices.length === 0 || total <= 0) return null;
+
+  const data = slices.map((slice, index) => ({
+    ...slice,
+    color: CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]!,
+  }));
+
+  // Ordem ascendente por valor (a menor fatia primeiro): é essa ordem que dirige o raio
+  // externo crescente. `slice()` antes de `sort()` para não mutar o array recebido via prop.
+  const ordenadas = data.slice().sort((a, b) => a.value - b.value);
+  const innerRadius = 30;
+  const baseRadius = 50;
+  const sizeIncrement = 10;
+
+  // Soma de prefixo pura (sem acumulador mutável durante o render): cada fatia começa onde a
+  // anterior terminou, e o próprio array acumula o resultado em vez de uma variável reatribuída.
+  const arcos = ordenadas.reduce<
+    Array<{
+      slice: (typeof ordenadas)[number];
+      index: number;
+      startAngle: number;
+      endAngle: number;
+    }>
+  >((acc, slice, index) => {
+    const startAngle = index === 0 ? 0 : acc[index - 1]!.endAngle;
+    const endAngle = startAngle + (slice.value / total) * 360;
+    return [...acc, { slice, index, startAngle, endAngle }];
+  }, []);
+
+  return (
+    <div className={`flex flex-col items-center gap-2 ${className ?? ""}`}>
+      {/* `w-full` é essencial: sem ele, o wrapper `items-center` encolhe o filho flex para
+         largura de conteúdo e o `aspect-square` calcula altura sobre largura 0 — o gráfico
+         nunca aparece, só a legenda embaixo (achado real do pacote, mesmo motivo aqui). */}
+      <div className="mx-auto aspect-square max-h-[260px] w-full max-w-[260px] [&_.recharts-text]:fill-surface">
+        <ResponsiveContainer width="100%" height="100%">
+          <RechartsPieChart>
+            <Tooltip
+              content={({ active, payload }) => {
+                if (!active || !payload || payload.length === 0) return null;
+                const slice = payload[0]?.payload as DistributionSlice | undefined;
+                return (
+                  <div className="flex min-w-[8rem] items-center justify-between gap-3 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans text-xs shadow-sm">
+                    <span className="text-text-muted">{slice?.label}</span>
+                    <span className="font-mono font-medium text-text tabular-nums">
+                      {formatValue(Number(slice?.value ?? 0))}
+                    </span>
+                  </div>
+                );
+              }}
+            />
+            {arcos.map(({ slice, index, startAngle, endAngle }) => (
+              <Pie
+                key={slice.key}
+                data={[slice]}
+                nameKey="label"
+                dataKey="value"
+                innerRadius={innerRadius}
+                outerRadius={baseRadius + index * sizeIncrement}
+                cornerRadius={4}
+                startAngle={startAngle}
+                endAngle={endAngle}
+              >
+                <Cell fill={slice.color} />
+                <LabelList
+                  dataKey="value"
+                  stroke="none"
+                  fontSize={11}
+                  fontWeight={500}
+                  fill="currentColor"
+                  formatter={() => `${Math.round((slice.value / total) * 100)}%`}
+                />
+              </Pie>
+            ))}
+          </RechartsPieChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        {data.map((d) => (
+          <span
+            key={d.key}
+            className="flex items-center gap-1.5 font-sans text-[11px] text-text-muted"
+          >
+            <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: d.color }} />
+            {d.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export interface PipelineFunnelStage {
+  key: string;
+  label: string;
+  /** Valor em R$ — dirige a largura/percentual do funil. */
+  value: number;
+}
+
+const FUNNEL_GAP_PCT = 1.2;
+
+/** Curva do segmento do funil — mesma proporção (0.44×escala) de `hSegmentPath` no pacote. */
+function caminhoDoSegmento(
+  normStart: number,
+  normEnd: number,
+  segW: number,
+  alturaRef: number,
+): string {
+  const my = alturaRef / 2;
+  const h0 = normStart * alturaRef * 0.44;
+  const h1 = normEnd * alturaRef * 0.44;
+  const cx0 = segW * 0.55;
+  const topo = `M 0 ${my - h0} C ${cx0} ${my - h0}, ${segW - cx0} ${my - h1}, ${segW} ${my - h1}`;
+  const base = `L ${segW} ${my + h1} C ${segW - cx0} ${my + h1}, ${cx0} ${my + h0}, 0 ${my + h0}`;
+  return `${topo} ${base} Z`;
+}
+
+/**
+ * Funil de conversão — porta de `PipelineFunnelChart`/`FunnelChart.tsx` do pacote, SEM a
+ * animação de entrada e de hover em `motion/react` (dependência do pacote, não de `apps/web`
+ * — ver nota no topo do arquivo). Geometria idêntica (curva, 3 camadas, gradiente por
+ * estágio, pílula de percentual), layout num único `<svg>` com `viewBox` fixo: a curva é uma
+ * proporção entre largura e altura do segmento, não depende de medir pixel real do container
+ * (o `ResizeObserver` do original existe só para alimentar essa medida). O esmaecimento no
+ * hover troca de opacidade direto via estado do React, sem `spring`.
+ */
+export function PipelineFunnelChart({
+  stages,
+  formatValue = defaultFormatBRL,
+  className,
+}: {
+  stages: PipelineFunnelStage[];
+  formatValue?: (value: number) => string;
+  className?: string;
+}) {
+  const gradientBaseId = useId();
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
+  if (stages.length === 0) return null;
+
+  const REF_W = 1000;
+  const REF_H = 100;
+  const n = stages.length;
+  const max = Math.max(...stages.map((s) => s.value)) || 1;
+  const norms = stages.map((s) => s.value / max);
+  const totalGap = FUNNEL_GAP_PCT * (n - 1);
+  const segW = (REF_W - totalGap) / n;
+  const layers = [0.65, 0.825, 1];
+
+  return (
+    <div
+      className={`relative w-full select-none ${className ?? ""}`}
+      style={{ aspectRatio: "10 / 1", minHeight: "5.5rem" }}
+    >
+      <svg
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full overflow-visible"
+        preserveAspectRatio="none"
+        viewBox={`0 0 ${REF_W} ${REF_H}`}
+      >
+        <defs>
+          {stages.map((stage, index) => {
+            const from = CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]!;
+            const to = CHART_COLOR_CYCLE[(index + 1) % CHART_COLOR_CYCLE.length]!;
+            return (
+              <linearGradient
+                key={stage.key}
+                id={`${gradientBaseId}-${index}`}
+                x1="0"
+                x2="1"
+                y1="0"
+                y2="0"
+              >
+                <stop offset="0%" stopColor={from} />
+                <stop offset="100%" stopColor={to} />
+              </linearGradient>
+            );
+          })}
+        </defs>
+        {stages.map((stage, index) => {
+          const normStart = norms[index] ?? 0;
+          const normEnd = norms[Math.min(index + 1, n - 1)] ?? 0;
+          const x = (segW + FUNNEL_GAP_PCT) * index;
+          const dimmed = hoveredIndex !== null && hoveredIndex !== index;
+          return (
+            <g key={stage.key} transform={`translate(${x}, 0)`} opacity={dimmed ? 0.4 : 1}>
+              {layers.map((escala, camada) => (
+                <path
+                  key={camada}
+                  d={caminhoDoSegmento(normStart, normEnd, segW, REF_H * escala)}
+                  transform={`translate(0, ${(REF_H * (1 - escala)) / 2})`}
+                  fill={
+                    camada === layers.length - 1
+                      ? `url(#${gradientBaseId}-${index})`
+                      : CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]
+                  }
+                  opacity={0.18 + (camada / (layers.length - 1)) * 0.65}
+                />
+              ))}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="absolute inset-0 flex" style={{ gap: `${FUNNEL_GAP_PCT}%` }}>
+        {stages.map((stage, index) => {
+          const pct = Math.round((stage.value / max) * 100);
+          return (
+            <div
+              key={stage.key}
+              className="flex flex-1 cursor-pointer flex-col items-center justify-center"
+              onMouseEnter={() => setHoveredIndex(index)}
+              onMouseLeave={() => setHoveredIndex(null)}
+              style={{ opacity: hoveredIndex !== null && hoveredIndex !== index ? 0.4 : 1 }}
+            >
+              <span className="flex h-[max(16%,1.5rem)] items-end whitespace-nowrap font-sans text-sm font-semibold text-text">
+                {formatValue(stage.value)}
+              </span>
+              <span className="rounded-full bg-text px-3 py-1 font-sans text-xs font-bold text-surface shadow-sm">
+                {pct}%
+              </span>
+              <span className="flex h-[max(16%,1.25rem)] items-start whitespace-nowrap font-sans text-xs font-medium text-text-muted">
+                {stage.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
