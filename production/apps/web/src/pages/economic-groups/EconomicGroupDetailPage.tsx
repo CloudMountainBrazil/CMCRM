@@ -1,17 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import {
-  Badge,
-  Button,
-  CARD_PADDING,
-  CARD_SURFACE,
-  EmptyState,
-  PAGE_FRAME,
-  PageHeader,
-  Select,
-  SkeletonStack,
-} from "design-system";
 import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
 import { ApiError } from "../../api/client.js";
 import {
@@ -24,8 +13,44 @@ import {
 } from "../../api/economic-groups.js";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { EditEconomicGroupDialog } from "./EditEconomicGroupDialog.js";
-import { formatCurrencyBRL, formatDateBR, POTENTIAL_LABEL, POTENTIAL_VARIANT } from "./format.js";
+import {
+  formatCurrencyBRL,
+  formatDateBR,
+  POTENTIAL_LABEL,
+  POTENTIAL_VARIANT,
+  type BadgeTone,
+} from "./format.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
+
+/** Variante do selo local — superconjunto do `BadgeTone` de `format.ts`: aqui também mostra
+ * o status "perdida" de uma oportunidade, que não existe na escala de potencial do grupo. */
+type DetailBadgeTone = BadgeTone | "danger";
+
+const badgeToneClasses: Record<DetailBadgeTone, string> = {
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  inactive: "bg-inactive-bg text-inactive",
+  danger: "bg-danger-bg text-danger",
+};
+
+const badgeDotClasses: Record<DetailBadgeTone, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  inactive: "bg-inactive",
+  danger: "bg-danger",
+};
+
+/** Selo local — mesma anatomia (ponto + rótulo) do `Badge` do pacote compartilhado, sem o import. */
+function Badge({ variant, children }: { variant: DetailBadgeTone; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+    >
+      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
+      {children}
+    </span>
+  );
+}
 
 /**
  * Grupo econômico 360 (doc 12 Fase 1) — 6 relações do doc 01 §7.4: empresas (FK real,
@@ -36,6 +61,11 @@ import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
  * decisão registrada em doc 12 §6 — construir isso seria exatamente o tipo de módulo novo
  * silencioso que a Fase 1 do doc 12 pede para NÃO fazer sem decisão do proprietário do
  * produto).
+ *
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
+ * sem o pacote compartilhado — mesma técnica já aplicada a `OpportunitiesPage.tsx` (tela-modelo).
+ * `AccountCard`/`ListRow`/`CardEmpty` continuam vindo de `shared/DetailCard.js` (já não eram
+ * do pacote antes desta fase; a Fase 4, ao remover o pacote do repo, segue por aquele arquivo).
  */
 export function EconomicGroupDetailPage() {
   const params = useParams({ strict: false }) as { groupId?: string };
@@ -91,7 +121,11 @@ export function EconomicGroupDetailPage() {
         aria-live="polite"
         aria-busy="true"
       >
-        <SkeletonStack widths={["30%", "70%", "50%"]} />
+        <div className="flex max-w-[420px] flex-col gap-2.5">
+          <div className="skeleton-line" style={{ width: "30%" }} />
+          <div className="skeleton-line" style={{ width: "70%" }} />
+          <div className="skeleton-line" style={{ width: "50%" }} />
+        </div>
       </div>
     );
   }
@@ -99,15 +133,21 @@ export function EconomicGroupDetailPage() {
   if (notFound || !group) {
     return (
       <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
-        <EmptyState
-          title="Grupo não encontrado"
-          description="Este grupo não existe ou você não tem acesso a ele."
-          action={
-            <Button variant="secondary" onClick={() => navigate({ to: "/app/groups" })}>
+        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+          <h4 className="font-sans text-sm font-semibold text-text">Grupo não encontrado</h4>
+          <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+            Este grupo não existe ou você não tem acesso a ele.
+          </p>
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/app/groups" })}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+            >
               Voltar para Grupos econômicos
-            </Button>
-          }
-        />
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -184,23 +224,26 @@ export function EconomicGroupDetailPage() {
     .join(" · ");
 
   return (
-    <div className={PAGE_FRAME}>
-      <PageHeader
-        className={`${CARD_SURFACE} ${CARD_PADDING.confortavel}`}
-        eyebrow="Grupo econômico"
-        title={group.name}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
+        <div className="min-w-0">
+          <div className="font-sans text-[11px] font-medium uppercase tracking-wide text-text-muted">
+            Grupo econômico
+          </div>
+          <h2 className="text-xl font-semibold text-text">{group.name}</h2>
+          <p className="mt-0.5 flex flex-wrap items-center gap-2 font-sans text-[13px] text-text-soft">
             {group.potential ? (
               <Badge variant={POTENTIAL_VARIANT[group.potential] ?? "inactive"}>
                 Potencial {POTENTIAL_LABEL[group.potential] ?? group.potential}
               </Badge>
             ) : null}
             <span>{linhaDeContexto}</span>
-          </span>
-        }
-        actions={<EditEconomicGroupDialog group={group} onUpdated={setGroup} />}
-      />
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <EditEconomicGroupDialog group={group} onUpdated={setGroup} />
+        </div>
+      </header>
 
       {actionError ? <InlineError message={actionError} /> : null}
 
@@ -261,25 +304,27 @@ export function EconomicGroupDetailPage() {
         title={`Empresas do grupo (${group.companies.length})`}
         action={
           <div className="flex items-center gap-2">
-            <Select
+            <select
               aria-label="Selecionar empresa para vincular"
-              value={linkCompanyId}
-              onValueChange={setLinkCompanyId}
-              placeholder="Vincular empresa…"
-              options={linkableCompanies.map((company) => ({
-                value: company.id,
-                label: company.name,
-              }))}
-              className="w-48"
-            />
-            <Button
+              value={linkCompanyId ?? ""}
+              onChange={(event) => setLinkCompanyId(event.target.value || undefined)}
+              className="h-[38px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+            >
+              <option value="">Vincular empresa…</option>
+              {linkableCompanies.map((company) => (
+                <option key={company.id} value={company.id}>
+                  {company.name}
+                </option>
+              ))}
+            </select>
+            <button
               type="button"
-              variant="secondary"
               disabled={!linkCompanyId}
               onClick={() => void handleLinkCompany()}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Vincular
-            </Button>
+            </button>
           </div>
         }
       >
@@ -317,22 +362,27 @@ export function EconomicGroupDetailPage() {
         title={`Pessoas estratégicas (${group.keyPeople.length})`}
         action={
           <div className="flex items-center gap-2">
-            <Select
+            <select
               aria-label="Selecionar pessoa estratégica"
-              value={keyPersonId}
-              onValueChange={setKeyPersonId}
-              placeholder="Adicionar pessoa…"
-              options={linkablePeople.map((person) => ({ value: person.id, label: person.name }))}
-              className="w-48"
-            />
-            <Button
+              value={keyPersonId ?? ""}
+              onChange={(event) => setKeyPersonId(event.target.value || undefined)}
+              className="h-[38px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+            >
+              <option value="">Adicionar pessoa…</option>
+              {linkablePeople.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
+              ))}
+            </select>
+            <button
               type="button"
-              variant="secondary"
               disabled={!keyPersonId}
               onClick={() => void handleAddKeyPerson()}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Adicionar
-            </Button>
+            </button>
           </div>
         }
       >
