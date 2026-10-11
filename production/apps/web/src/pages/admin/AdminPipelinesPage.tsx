@@ -11,7 +11,7 @@ import {
   SectionCard,
   Select,
   SkeletonStack,
-} from "design-system";
+} from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   createPipeline,
@@ -29,6 +29,9 @@ import {
   type DealType,
 } from "../../api/pipelines.js";
 import { AdminLayout } from "./AdminLayout.js";
+
+/** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinela não vazia, convertida para `null` só na chamada (mesmo padrão de `AdminAuditTrailPage.tsx`/`AdminAiRunsPage.tsx`). */
+const NO_DEAL_TYPE = "sem-alvo";
 
 const STAGE_TYPE_OPTIONS = [
   { value: "aberta", label: "Aberta" },
@@ -200,7 +203,7 @@ export function AdminPipelinesPage() {
 
   if (loading) {
     return (
-      <AdminLayout active="pipelines" title="Pipelines e etapas">
+      <AdminLayout active="pipelines" title="Pipelines e etapas" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -210,6 +213,7 @@ export function AdminPipelinesPage() {
     <AdminLayout
       active="pipelines"
       title="Pipelines e etapas"
+      publishTitle
       description={`${pipelines.length} pipeline${pipelines.length === 1 ? "" : "s"} — o marcado "Padrão" dirige o Kanban de Oportunidades e as oportunidades novas.`}
       actions={
         <Button
@@ -397,10 +401,12 @@ function PipelineCard({
           */}
           <Select
             aria-label={`Tipo de negócio de ${pipeline.name}`}
-            value={pipeline.dealType ?? ""}
-            onValueChange={(value) => onSetDealType(value === "" ? null : (value as DealType))}
+            value={pipeline.dealType ?? NO_DEAL_TYPE}
+            onValueChange={(value) =>
+              onSetDealType(value === NO_DEAL_TYPE ? null : (value as DealType))
+            }
             options={[
-              { value: "", label: "Sem tipo de negócio" },
+              { value: NO_DEAL_TYPE, label: "Sem tipo de negócio" },
               ...(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => ({
                 value: key,
                 label: `Recebe: ${DEAL_TYPE_LABEL[key]}`,
@@ -442,7 +448,7 @@ function PipelineCard({
           {stages.map((stage, index) => (
             <div
               key={stage.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
             >
               <div className="flex flex-col gap-0.5">
                 <div className="flex items-center gap-1.5">
