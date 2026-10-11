@@ -15,6 +15,7 @@ import {
   CopilotIcon,
   HelpIcon,
   MoonIcon,
+  MoreIcon,
   PlusIcon,
   SearchIcon,
   SunIcon,
@@ -93,7 +94,7 @@ function NavMenuLink({
   const navigate = useNavigate();
   const href = item.tab ? `${item.path}?tab=${item.tab}` : item.path;
   const classesDoItem = emBarra
-    ? "flex h-9 items-center gap-2.5 rounded-md px-1.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[active]:bg-nav-active-bg data-[active]:font-semibold data-[active]:text-nav-active-text"
+    ? "flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[active]:bg-nav-active-bg data-[active]:font-semibold data-[active]:text-nav-active-text"
     : "flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-text-soft transition-colors hover:bg-neutral-100 hover:text-text data-[active]:bg-mist data-[active]:font-semibold data-[active]:text-accent";
   const classesDoContador = emBarra
     ? "rounded-full bg-nav-hover-bg px-1.5 py-0.5 text-[11px] font-semibold text-nav-text"
@@ -131,10 +132,18 @@ function NavMenuLink({
  * `AppShellLayout`; esta peça duplica a lógica deles em vez de importá-la, para que os dois
  * arquivos velhos não dependam da peça nova.
  *
- * Título da página e ações da tela SAÍRAM daqui — ver `PageHeader` em `AppShellLayout.tsx`:
- * são da tela, não da navegação, e é lá que o produto-alvo também os põe. `h-14` fixo: tudo
- * que não pode encolher leva `flex-shrink-0`/`shrink-0`, o que pode leva `min-w-0` +
- * `truncate`.
+ * Ordem na barra, da esquerda para a direita: logo (36px) · 7 itens de navegação com
+ * submenu · Administração · (`ml-auto`) · Criar · lupa · copiloto · notificações · tema ·
+ * ajuda · nome/e-mail do usuário + avatar. Título da página e ações da tela SAÍRAM daqui —
+ * ver `PageHeader` em `AppShellLayout.tsx`: são da tela, não da navegação, e é lá que o
+ * produto-alvo também os põe. `h-14` fixo: tudo que não pode encolher leva
+ * `flex-shrink-0`/`shrink-0`, o que pode leva `min-w-0` + `truncate`.
+ *
+ * Título e ações saindo da barra devolveram ~505px (235 do título + 270 das ações). Dois
+ * ajustes voltam ao estado anterior à Fase de 1850px: o padding dos itens de navegação volta
+ * de `px-1.5` para `px-2.5` (valor original, mais confortável), e o bloco do usuário volta a
+ * mostrar nome e e-mail ao lado do avatar — igual a `Topbar.tsx` — em vez de só o avatar. A
+ * busca continua só a lupa: foi escolha explícita do dono, não falta de espaço.
  */
 export function AppBar({
   navCounts,
@@ -269,7 +278,7 @@ export function AppBar({
                       if (el) triggersRef.current.set(valorDoGrupo, el);
                       else triggersRef.current.delete(valorDoGrupo);
                     }}
-                    className="group flex h-9 items-center gap-1 rounded-md px-1.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[state=open]:bg-nav-hover-bg data-[state=open]:text-nav-text"
+                    className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[state=open]:bg-nav-hover-bg data-[state=open]:text-nav-text"
                   >
                     {group.title}
                     <ChevronDownIcon
@@ -453,57 +462,71 @@ export function AppBar({
         </button>
 
         {/*
-         * Bloco do usuário virou só avatar porque não cabia tudo na barra. Nome e e-mail não
-         * somem do produto, migram para o topo deste menu — o único lugar onde já apareciam
-         * antes só "Minha conta"/"Ajuda"/"Sair" ficavam.
+         * Bloco do usuário (decisão do dono, 11/10): volta a mostrar nome e e-mail ao lado do
+         * avatar, igual a `Topbar.tsx` — o corte para só avatar existia para caber o título e
+         * as ações da tela nesta barra, e os dois saíram. O avatar deixa de ser o trigger do
+         * menu (não há mais espaço sobrando para clicar só nele); o trigger agora é o botão de
+         * reticências, igual à peça original.
          */}
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
-            <button
-              type="button"
-              aria-label="Menu do usuário"
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[12px] font-semibold text-accent hover:opacity-90"
-            >
-              {user ? initials(user.name) : "…"}
-            </button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
-            >
-              <div className="flex min-w-0 flex-col px-2.5 py-2">
-                <span className="truncate font-sans text-[13px] font-semibold text-text">
-                  {user?.name ?? "Carregando…"}
-                </span>
-                <span className="truncate font-sans text-[11.5px] text-text-muted">
-                  {user?.email ?? ""}
-                </span>
-              </div>
-              <DropdownMenu.Separator className="my-1 h-px bg-border" />
-              <DropdownMenu.Item
-                onSelect={() => {
-                  void navigate({ to: "/app/my-account" });
-                }}
-                className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+        <div className="ml-1 flex flex-shrink-0 items-center gap-2 border-l border-nav-border pl-2 md:pl-3">
+          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[12px] font-semibold text-accent">
+            {user ? initials(user.name) : "…"}
+          </div>
+          <div className="hidden min-w-0 flex-col sm:flex">
+            <span className="truncate font-sans text-[13px] font-semibold text-nav-text">
+              {user?.name ?? "Carregando…"}
+            </span>
+            <span className="truncate font-sans text-[11.5px] text-nav-text-muted">
+              {user?.email ?? ""}
+            </span>
+          </div>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button
+                type="button"
+                aria-label="Menu do usuário"
+                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text"
               >
-                Minha conta
-              </DropdownMenu.Item>
-              <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
-                Ajuda
-              </DropdownMenu.Item>
-              <DropdownMenu.Separator className="my-1 h-px bg-border" />
-              <DropdownMenu.Item
-                onSelect={() => {
-                  void signOut();
-                }}
-                className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-danger outline-none data-[highlighted]:bg-danger-bg"
+                <MoreIcon />
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
               >
-                Sair
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+                <div className="flex min-w-0 flex-col px-2.5 py-2 sm:hidden">
+                  <span className="truncate font-sans text-[13px] font-semibold text-text">
+                    {user?.name ?? "Carregando…"}
+                  </span>
+                  <span className="truncate font-sans text-[11.5px] text-text-muted">
+                    {user?.email ?? ""}
+                  </span>
+                </div>
+                <DropdownMenu.Item
+                  onSelect={() => {
+                    void navigate({ to: "/app/my-account" });
+                  }}
+                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                >
+                  Minha conta
+                </DropdownMenu.Item>
+                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
+                  Ajuda
+                </DropdownMenu.Item>
+                <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                <DropdownMenu.Item
+                  onSelect={() => {
+                    void signOut();
+                  }}
+                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-danger outline-none data-[highlighted]:bg-danger-bg"
+                >
+                  Sair
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        </div>
       </div>
     </div>
   );
