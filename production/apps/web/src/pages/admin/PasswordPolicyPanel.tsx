@@ -174,6 +174,7 @@ export function PasswordPolicyPanel() {
           {CLASSES.map(([campo, rotulo]) => (
             <label key={campo} className="flex items-center gap-2 font-sans text-xs text-text-soft">
               <Checkbox
+                id={`politica-${campo.replace("exigir_", "")}`}
                 checked={Boolean(politica[campo])}
                 onChange={(e) => mudar(campo, e.target.checked)}
               />
