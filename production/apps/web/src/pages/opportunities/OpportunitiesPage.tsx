@@ -692,38 +692,34 @@ export function OpportunitiesPage() {
   return (
     <div className="flex w-full flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       {loading || opportunities.length === 0 ? null : (
-        <section className="flex flex-col rounded-lg border border-border bg-surface shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-3 px-3 py-2.5 pb-0">
-            <div className="min-w-0">
-              <h2 className="font-sans text-sm font-semibold text-text">Carteira de negócios</h2>
-              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">
-                Onde o dinheiro está e o que ainda não tem próximo passo — calculado sobre as
-                oportunidades já carregadas.
-              </p>
-            </div>
+        <div className="flex flex-col gap-3">
+          <div className="min-w-0">
+            <h2 className="font-sans text-sm font-semibold text-text">Carteira de negócios</h2>
+            <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">
+              Onde o dinheiro está e o que ainda não tem próximo passo — calculado sobre as
+              oportunidades já carregadas.
+            </p>
           </div>
-          <div className="grid grid-cols-2 gap-2.5 px-3 py-2.5 pt-2.5 lg:grid-cols-4">
-            <div className="flex flex-col gap-1">
-              <span className="font-sans text-xs font-medium text-text-muted">
-                Negócios abertos
-              </span>
-              <span className="font-sans text-lg font-semibold text-text tabular-nums">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
+              <span className="font-sans text-sm text-text-muted">Negócios abertos</span>
+              <span className="font-sans text-xl font-semibold text-text tabular-nums">
                 {formatCount(carteira.abertas)}
               </span>
-              <span className="font-sans text-xs text-text-muted">
+              <span className="font-sans text-sm text-text-muted">
                 de {formatCount(carteira.total)} no total
               </span>
             </div>
-            <div className="flex flex-col gap-1">
-              <span className="font-sans text-xs font-medium text-text-muted">Valor aberto</span>
-              <span className="font-sans text-lg font-semibold text-text tabular-nums">
+            <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
+              <span className="font-sans text-sm text-text-muted">Valor aberto</span>
+              <span className="font-sans text-xl font-semibold text-text tabular-nums">
                 {formatCurrencyBRL(carteira.valorAberto)}
               </span>
             </div>
-            <div className="flex flex-col gap-1">
-              <span className="font-sans text-xs font-medium text-text-muted">Em risco</span>
+            <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
+              <span className="font-sans text-sm text-text-muted">Em risco</span>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="font-sans text-lg font-semibold text-text tabular-nums">
+                <span className="font-sans text-xl font-semibold text-text tabular-nums">
                   {formatPercentFromRatio(proporcaoDeAbertas(carteira.emRisco))}
                 </span>
                 {carteira.emRisco > 0 ? (
@@ -732,21 +728,19 @@ export function OpportunitiesPage() {
                   </span>
                 ) : null}
               </div>
-              <span className="font-sans text-xs text-text-muted">
+              <span className="font-sans text-sm text-text-muted">
                 {formatCount(carteira.emRisco)} de {formatCount(carteira.abertas)} abertas
               </span>
             </div>
-            <div className="flex flex-col gap-1">
-              <span className="font-sans text-xs font-medium text-text-muted">
-                Sem próxima ação
-              </span>
-              <span className="font-sans text-lg font-semibold text-text tabular-nums">
+            <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
+              <span className="font-sans text-sm text-text-muted">Sem próxima ação</span>
+              <span className="font-sans text-xl font-semibold text-text tabular-nums">
                 {formatCount(carteira.semProximaAcao)}
               </span>
-              <span className="font-sans text-xs text-text-muted">entre as abertas</span>
+              <span className="font-sans text-sm text-text-muted">entre as abertas</span>
             </div>
           </div>
-        </section>
+        </div>
       )}
 
       {moveError ? <InlineError message={moveError} variant="banner" /> : null}
