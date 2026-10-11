@@ -1,6 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
-import { useState } from "react";
-import { Badge, Button, Input, Select } from "design-system";
+import { useState, type ButtonHTMLAttributes } from "react";
 import { ApiError } from "../../api/client.js";
 import {
   createActivity,
@@ -22,6 +21,31 @@ export interface ActivityTimelineProps {
   companyId?: string;
   opportunityId?: string;
   personId?: string;
+}
+
+/** Botão local — mesma anatomia do `Button` do pacote compartilhado, sem o import. */
+function Button({
+  className = "",
+  type = "button",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
+      {...props}
+    />
+  );
+}
+
+/** Selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import. Só o tom
+ * `inactive` é usado aqui: a etiqueta é o tipo da atividade, não um estado. */
+function Badge({ children }: { children: string }) {
+  return (
+    <span className="inline-flex h-[22px] items-center rounded-full bg-inactive-bg px-2.5 font-sans text-[11px] font-semibold text-inactive">
+      {children}
+    </span>
+  );
 }
 
 /**
@@ -66,21 +90,26 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-end gap-2">
-        <Select
+        <select
           aria-label="Tipo de atividade"
           value={kind}
-          onValueChange={(value) => setKind(value as ActivityKind)}
-          options={KIND_OPTIONS}
-          className="w-36"
-        />
-        <Input
+          onChange={(event) => setKind(event.target.value as ActivityKind)}
+          className="h-[38px] w-36 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+        >
+          {KIND_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <input
           aria-label="Assunto da atividade"
           placeholder="Ex.: Ligação de alinhamento"
           value={subject}
           onChange={(event) => setSubject(event.target.value)}
-          className="flex-1"
+          className="h-[38px] flex-1 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text outline-none focus:border-accent"
         />
-        <Button type="button" onClick={handleAdd} disabled={submitting || !subject.trim()}>
+        <Button onClick={handleAdd} disabled={submitting || !subject.trim()}>
           {submitting ? "Registrando…" : "Registrar"}
         </Button>
       </div>
@@ -94,19 +123,21 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
           {activities.map((activity) => (
             <div
               key={activity.id}
-              className="flex flex-col gap-0.5 rounded-ds border border-border bg-surface px-3 py-2"
+              className="flex flex-col gap-0.5 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm"
             >
               <div className="flex items-center gap-2">
-                <Badge variant="inactive">{KIND_LABEL[activity.kind]}</Badge>
+                <Badge>{KIND_LABEL[activity.kind]}</Badge>
                 <span className="text-xs font-semibold text-text">{activity.subject}</span>
               </div>
               <span className="font-sans text-[11px] text-text-muted">
-                {new Date(activity.occurredAt).toLocaleString("pt-BR", {
-                  day: "2-digit",
-                  month: "2-digit",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
+                <span className="font-mono">
+                  {new Date(activity.occurredAt).toLocaleString("pt-BR", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
                 {activity.createdByUserName ? ` · ${activity.createdByUserName}` : ""}
               </span>
               {activity.notes ? (
