@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import { Badge } from "design-system";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ROTULO_DO_EVENTO, type DemandaDto, type DemandaEventoDto } from "../../api/presales.js";
 import { duracao, estadoDoPrazo, formatarData } from "./presalesFormatters.js";
 
@@ -34,6 +33,35 @@ const GAP = 48;
  * escapar da caixa.
  */
 const RESERVA_PARA_DETALHE = 150;
+
+/** Variante do selo local — equivalente a `BadgeVariant` do pacote compartilhado, sem importar de lá. */
+type BadgeTone = "success" | "warning" | "danger" | "inactive";
+
+const badgeToneClasses: Record<BadgeTone, string> = {
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
+  inactive: "bg-inactive-bg text-inactive",
+};
+
+const badgeDotClasses: Record<BadgeTone, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
+  inactive: "bg-inactive",
+};
+
+/** Selo local — mesma anatomia (ponto + rótulo) do `Badge` do pacote compartilhado, sem o import. */
+function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+    >
+      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
+      {children}
+    </span>
+  );
+}
 
 type CorEvento = "verde" | "azul" | "amarelo" | "vermelho" | "cinza";
 
