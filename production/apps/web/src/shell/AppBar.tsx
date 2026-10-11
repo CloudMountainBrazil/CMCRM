@@ -19,7 +19,6 @@ import {
   SearchIcon,
   SunIcon,
 } from "./icons";
-import { usePageChromeValue } from "./PageChromeContext.js";
 import type { Theme } from "./theme";
 import type { NavCounts, ShellUser } from "./useSession.js";
 import logo from "../assets/logo-lockup-dark.png";
@@ -28,7 +27,6 @@ export interface AppBarProps {
   navCounts: NavCounts;
   /** Mesmo gate de `TopNavProps.presalesConfigured` (Fase 3 do doc 14, escopo 4, D21). */
   presalesConfigured: boolean;
-  pageTitle: string;
   onOpenSearch: () => void;
   theme: Theme;
   onToggleTheme: () => void;
@@ -121,31 +119,26 @@ function NavMenuLink({
 }
 
 /**
- * Barra única de 56px (decisão do dono, 11/10/2026): substitui a dupla `<TopNav/><Topbar/>`
- * no MESMO ponto da árvore em `AppShellLayout.tsx` — filho do `PageChromeProvider`, irmão do
- * `<main><Outlet/></main>`. `TopNav.tsx` e `Topbar.tsx` continuam no repo, sem uso, só para
- * rollback trocando uma linha em `AppShellLayout`; esta peça duplica a lógica deles em vez
- * de importá-la, para que os dois arquivos velhos não dependam da peça nova.
+ * Barra única de 56px, SOMENTE MENU (decisão do dono, 11/10/2026, terceira tentativa — as
+ * duas anteriores, barra única com tudo dentro e duas barras empilhadas, foram recusadas):
+ * *"Topbar deve ficar somente com menu. As informações de tabela ou kamban devem ficar
+ * dentro da tela e não no topbar"*. É o que o produto-alvo (PreSales) já faz — a barra de
+ * topo dele é só navegação, cada tela monta o próprio cabeçalho inline.
  *
- * Ordem na barra, da esquerda para a direita: logo (36px) · 7 itens de navegação com
- * submenu · Administração · divisor · título — depois `ml-auto` — ações da página ·
- * Criar · lupa · copiloto · notificações · tema · ajuda · avatar. `h-14` fixo: tudo que
- * não pode encolher leva `flex-shrink-0`/`shrink-0`, o que pode leva `min-w-0` +
- * `truncate` — nunca uma segunda linha, nunca a barra crescendo (ordem do dono, 11/10).
+ * Substitui a dupla `<TopNav/><Topbar/>` no MESMO ponto da árvore em `AppShellLayout.tsx` —
+ * filho do `PageChromeProvider`, irmão do `<main><Outlet/></main>`. `TopNav.tsx` e
+ * `Topbar.tsx` continuam no repo, sem uso, só para rollback trocando uma linha em
+ * `AppShellLayout`; esta peça duplica a lógica deles em vez de importá-la, para que os dois
+ * arquivos velhos não dependam da peça nova.
  *
- * Correção de 11/10 (medida no DOM a 1850px): a soma de logo + 7 itens + Administração +
- * título + lupa + ações ainda transbordava 141px mesmo com o corte acima. Dois ajustes
- * fecham a conta sem rolagem escondida: o SUBTÍTULO sai da barra — quem lê e renderiza o
- * publicado por `usePageChrome` agora é `AppShellLayout.tsx`, dentro do `<main>`, não mais
- * aqui — e o padding/gap dos itens de navegação aperta (`px-2`/`gap-0`). O bloco do usuário
- * virar só avatar (abaixo) é o corte ADICIONAL que fecha a conta — decisão de execução, não
- * do dono; nome e e-mail não somem do produto, só deixam de ocupar a barra: continuam no
- * topo do menu que abre no avatar.
+ * Título da página e ações da tela SAÍRAM daqui — ver `PageHeader` em `AppShellLayout.tsx`:
+ * são da tela, não da navegação, e é lá que o produto-alvo também os põe. `h-14` fixo: tudo
+ * que não pode encolher leva `flex-shrink-0`/`shrink-0`, o que pode leva `min-w-0` +
+ * `truncate`.
  */
 export function AppBar({
   navCounts,
   presalesConfigured,
-  pageTitle,
   onOpenSearch,
   theme,
   onToggleTheme,
@@ -159,16 +152,6 @@ export function AppBar({
   const searchTab = useRouterState({
     select: (state) => (state.location.search as { tab?: string }).tab,
   });
-  // `actions`: ver invariante 1 do contrato — lido do MESMO store do `PageChromeProvider`
-  // instanciado uma única vez em `AppShellLayout.tsx` (passado por `context`, não por prop).
-  // O `subtitle` saiu daqui em 11/10 (barra transbordava a 1850px): quem lê e renderiza o
-  // subtítulo agora é `AppShellLayout.tsx`, dentro do `<main>`, acima do `<Outlet/>` — mesmo
-  // store, outro ponto de leitura. Nenhum provider novo nasce aqui nem lá: trocar
-  // `<TopNav/><Topbar/>` por `<AppBar/>` NO MESMO PONTO da árvore (filho do
-  // `PageChromeProvider` existente) é o que garante que o store nunca remonta — se
-  // remontasse, cada tela perderia o que publicou sem erro nenhum (é o fallback
-  // `NOOP_STORE`, silencioso por desenho).
-  const { actions } = usePageChromeValue();
 
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const timerRef = useRef<number | null>(null);
@@ -326,19 +309,7 @@ export function AppBar({
         />
       </NavigationMenu.Root>
 
-      <div className="flex min-w-0 flex-shrink items-baseline overflow-hidden border-l border-nav-border pl-2 md:pl-3">
-        <h1 className="flex-shrink-0 truncate font-sans text-base font-semibold text-nav-text">
-          {pageTitle}
-        </h1>
-      </div>
-
       <div className="ml-auto flex flex-shrink-0 items-center gap-1 md:gap-2">
-        {actions ? (
-          <div className="flex flex-shrink-0 items-center gap-2 border-r border-nav-border pr-1.5 md:pr-2.5">
-            {actions}
-          </div>
-        ) : null}
-
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <button
@@ -482,7 +453,7 @@ export function AppBar({
         </button>
 
         {/*
-         * Bloco do usuário virou só avatar (ver cabeçalho desta função): nome e e-mail não
+         * Bloco do usuário virou só avatar porque não cabia tudo na barra. Nome e e-mail não
          * somem do produto, migram para o topo deste menu — o único lugar onde já apareciam
          * antes só "Minha conta"/"Ajuda"/"Sair" ficavam.
          */}

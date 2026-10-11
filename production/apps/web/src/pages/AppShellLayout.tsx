@@ -38,16 +38,32 @@ import { useShellData } from "../shell/useSession.js";
  * sessão já garantidos por esses guards.
  */
 /**
- * O subtítulo saiu da `AppBar` em 11/10 (barra transbordava a 1850px — ver cabeçalho de
- * `AppBar.tsx`). Mora aqui, dentro do `<main>` e acima do `<Outlet/>`: descendente do MESMO
- * `PageChromeProvider` instanciado abaixo, nunca um provider próprio — `usePageChromeValue`
+ * Cabeçalho da página (decisão do dono, 11/10/2026, terceira tentativa — ver o cabeçalho de
+ * `AppBar.tsx`): *"Topbar deve ficar somente com menu. As informações de tabela ou kamban
+ * devem ficar dentro da tela e não no topbar"*. Título e ações saem da `AppBar` e entram
+ * aqui, dentro do `<main>` e acima do `<Outlet/>` — descendente do MESMO
+ * `PageChromeProvider` instanciado abaixo, nunca um provider próprio: `usePageChromeValue`
  * assina o store existente com `useSyncExternalStore`, então só este componente re-renderiza
  * quando uma tela publica, o `<Outlet/>` ao lado não remonta.
+ *
+ * Padding horizontal igual ao de `PAGE_FRAME` (`px-4 lg:px-6`), para o título alinhar com o
+ * conteúdo abaixo. Sem padding inferior: o `py-6`/`py-8` que `PAGE_FRAME` já aplica no topo
+ * de cada página é o espaço entre este cabeçalho e o conteúdo — somar um `pb` aqui duplicaria
+ * o vão. Sem subtítulo nem ações publicados, mostra só o título.
  */
-function PageSubtitle() {
-  const { subtitle } = usePageChromeValue();
-  if (!subtitle) return null;
-  return <p className="truncate px-4 pt-3 font-sans text-sm text-text-muted lg:px-6">{subtitle}</p>;
+function PageHeader({ pageTitle }: { pageTitle: string }) {
+  const { subtitle, actions } = usePageChromeValue();
+  return (
+    <div className="flex items-center gap-3 px-4 pt-4 lg:px-6">
+      <div className="flex min-w-0 flex-col">
+        <h1 className="truncate font-sans text-xl font-semibold text-text">{pageTitle}</h1>
+        {subtitle ? <p className="truncate font-sans text-sm text-text-muted">{subtitle}</p> : null}
+      </div>
+      {actions ? (
+        <div className="ml-auto flex flex-shrink-0 items-center gap-2">{actions}</div>
+      ) : null}
+    </div>
+  );
 }
 
 export function AppShellLayout() {
@@ -110,7 +126,6 @@ export function AppShellLayout() {
         <AppBar
           navCounts={navCounts}
           presalesConfigured={presalesConfigured}
-          pageTitle={pageTitle}
           onOpenSearch={() => setSearchOpen(true)}
           theme={theme}
           onToggleTheme={toggleTheme}
@@ -126,7 +141,7 @@ export function AppShellLayout() {
         */}
         <ShellNotices />
         <main className="flex-1 overflow-y-auto">
-          <PageSubtitle />
+          <PageHeader pageTitle={pageTitle} />
           <Outlet />
         </main>
         {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
