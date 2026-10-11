@@ -1,10 +1,10 @@
 import { InlineError } from "../../shared/InlineError.js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
-import { Badge, Button, EmptyState, SectionCard, Select } from "design-system";
+import { Select as RadixSelect } from "radix-ui";
 import { ApiError } from "../../api/client.js";
 import { getCompanyHierarchy, setReportsTo, type HierarchyNodeDto } from "../../api/people.js";
-import { influenceBadge, stanceBadge } from "../people/format.js";
+import { influenceBadge, stanceBadge, type BadgeVariant } from "../people/format.js";
 
 /**
  * **Aba Hierarquia** (doc 14 §2 Fase 4, escopo 7 / decisão D12) — o organograma da conta.
@@ -22,10 +22,189 @@ import { influenceBadge, stanceBadge } from "../people/format.js";
  *    rola na vertical, aguenta qualquer número de raízes (cada uma é um bloco) e continua
  *    legível no celular. As guardas contra ciclo vivem no servidor, então a árvore é sempre
  *    finita.
+ *
+ * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
+ * pacote `design-system`. `Button`/`Badge`/`SectionCard`/`EmptyState`/`Select` duplicam a
+ * mesma anatomia já usada em `CompaniesPage.tsx`, nesta mesma pasta.
  */
 
 interface TreeNode extends HierarchyNodeDto {
   children: TreeNode[];
+}
+
+type ButtonVariant = "secondary" | "ghost";
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+}
+
+const buttonVariantClasses: Record<ButtonVariant, string> = {
+  secondary: "border-border-strong bg-surface text-text hover:bg-neutral-100",
+  ghost: "border-transparent bg-transparent text-accent hover:bg-mist",
+};
+
+/** Botão local — mesma anatomia do `Button` do pacote compartilhado, em tamanho de linha. */
+function Button({ variant = "secondary", className = "", type = "button", ...props }: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      {...props}
+    />
+  );
+}
+
+const badgeToneClasses: Record<BadgeVariant, string> = {
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
+  inactive: "bg-inactive-bg text-inactive",
+};
+
+const badgeDotClasses: Record<BadgeVariant, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
+  inactive: "bg-inactive",
+};
+
+/** Selo — mesma anatomia (ponto + rótulo) do `Badge` do pacote compartilhado, sem o import. */
+function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+    >
+      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
+      {children}
+    </span>
+  );
+}
+
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+/** Select — mesma anatomia do `Select` do pacote compartilhado, `radix-ui` direto. */
+function Select({
+  value,
+  onValueChange,
+  options,
+  placeholder,
+  className,
+  "aria-label": ariaLabel,
+}: {
+  value?: string;
+  onValueChange?: (value: string) => void;
+  options: SelectOption[];
+  placeholder?: string;
+  className?: string;
+  "aria-label"?: string;
+}) {
+  return (
+    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+      <RadixSelect.Trigger
+        aria-label={ariaLabel}
+        className={`flex h-[38px] items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
+      >
+        <RadixSelect.Value placeholder={placeholder} />
+        <RadixSelect.Icon>
+          <ChevronIcon />
+        </RadixSelect.Icon>
+      </RadixSelect.Trigger>
+      <RadixSelect.Portal>
+        <RadixSelect.Content
+          position="popper"
+          sideOffset={4}
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+        >
+          <RadixSelect.Viewport className="p-1">
+            {options.map((option) => (
+              <RadixSelect.Item
+                key={option.value}
+                value={option.value}
+                className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
+              >
+                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+                <RadixSelect.ItemIndicator>
+                  <CheckIcon />
+                </RadixSelect.ItemIndicator>
+              </RadixSelect.Item>
+            ))}
+          </RadixSelect.Viewport>
+        </RadixSelect.Content>
+      </RadixSelect.Portal>
+    </RadixSelect.Root>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+      <path
+        d="M1 1L5 5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
+      <path
+        d="M1 4L3.5 6.5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Cartão de bloco — porta de `SectionCard.tsx`, com nível de título configurável (h2 a h4). */
+function SectionCard({
+  title,
+  headingLevel = 2,
+  actions,
+  children,
+}: {
+  title?: string;
+  headingLevel?: 2 | 3 | 4;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
+  const hasHead = Boolean(title || actions);
+  return (
+    <section className="flex flex-col rounded-lg border border-border bg-surface shadow-sm">
+      {hasHead ? (
+        <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
+          <div className="min-w-0">
+            {title ? (
+              <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
+            ) : null}
+          </div>
+          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        </div>
+      ) : null}
+      <div className={`px-4 py-3.5 ${hasHead ? "pt-2.5" : ""}`}>{children}</div>
+    </section>
+  );
+}
+
+/** Estado vazio — porta de `EmptyState.tsx`, sem o import. */
+function EmptyState({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+    </div>
+  );
 }
 
 /**

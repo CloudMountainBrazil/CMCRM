@@ -1,11 +1,268 @@
 import { InlineError } from "../../shared/InlineError.js";
-import { useState } from "react";
+import {
+  forwardRef,
+  useState,
+  type ChangeEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Checkbox, Dialog, Field, Input, Select } from "design-system";
+import { Dialog as RadixDialog, Select as RadixSelect } from "radix-ui";
+import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { updateCompany, type CompanyDetailDto } from "../../api/companies.js";
+
+/*
+ * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
+ * pacote `design-system`. `Dialog`/`Field`/`Input`/`Select`/`Checkbox` duplicam a cópia local
+ * já usada em `CreateCompanyDialog.tsx` — mesmo critério registrado ali, cada diálogo tem a
+ * própria cópia em vez de um `ui.tsx` de Empresas.
+ */
+
+/** Rótulo do campo — escala de rótulo (texto curto, nunca a escala de seção). */
+function Field({
+  label,
+  htmlFor,
+  help,
+  error,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  help?: string;
+  error?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex max-w-80 flex-col gap-1.5">
+      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+        {label}
+      </label>
+      {children}
+      {help ? (
+        <span className={`font-sans text-xs ${error ? "text-danger" : "text-text-muted"}`}>
+          {help}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+  error?: boolean;
+}
+
+/** Campo de formulário — vocabulário E (`h-[38px] rounded-lg border border-border-strong`). */
+function Input({ error, className, ...props }: InputProps) {
+  return (
+    <input
+      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      {...props}
+    />
+  );
+}
+
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+/** Select — mesma anatomia do `Select` do pacote compartilhado, `radix-ui` direto. */
+function Select({
+  id,
+  value,
+  onValueChange,
+  options,
+}: {
+  id?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  options: SelectOption[];
+}) {
+  return (
+    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+      <RadixSelect.Trigger
+        id={id}
+        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent"
+      >
+        <RadixSelect.Value />
+        <RadixSelect.Icon>
+          <ChevronIcon />
+        </RadixSelect.Icon>
+      </RadixSelect.Trigger>
+      <RadixSelect.Portal>
+        <RadixSelect.Content
+          position="popper"
+          sideOffset={4}
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+        >
+          <RadixSelect.Viewport className="p-1">
+            {options.map((option) => (
+              <RadixSelect.Item
+                key={option.value}
+                value={option.value}
+                className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
+              >
+                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+                <RadixSelect.ItemIndicator>
+                  <CheckIcon />
+                </RadixSelect.ItemIndicator>
+              </RadixSelect.Item>
+            ))}
+          </RadixSelect.Viewport>
+        </RadixSelect.Content>
+      </RadixSelect.Portal>
+    </RadixSelect.Root>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+      <path
+        d="M1 1L5 5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
+      <path
+        d="M1 4L3.5 6.5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+const CIRCLE_PATH =
+  "M 9 1 C 13.418 1 17 4.582 17 9 C 17 13.418 13.418 17 9 17 C 4.582 17 1 13.418 1 9 C 1 4.582 4.582 1 9 1 Z";
+const CIRCLE_LENGTH = 50.27; // 2·π·8, raio do círculo reconstruído
+const CHECK_LENGTH = 22;
+const CHECK_HIDDEN_OFFSET = 66;
+const CHECK_VISIBLE_OFFSET = 42;
+
+type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "size">;
+
+/**
+ * Checkbox animado — porta de `Checkbox.tsx` do pacote compartilhado, não-controlado como o
+ * original (o `register` do react-hook-form passa `onChange`/`onBlur`/`name`/`ref`, nunca
+ * `checked`). O alvo de toque segue 24×24 (`-inset-[3px]` sobre o desenho de 18×18, WCAG 2.5.8).
+ */
+const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
+  { id, className, disabled, checked, defaultChecked, onChange, ...props },
+  ref,
+) {
+  const [internalChecked, setInternalChecked] = useState(Boolean(defaultChecked));
+  const isControlled = checked !== undefined;
+  const isChecked = isControlled ? Boolean(checked) : internalChecked;
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    if (!isControlled) setInternalChecked(event.target.checked);
+    onChange?.(event);
+  }
+
+  return (
+    <span
+      className={`group relative inline-flex h-[18px] w-[18px] flex-shrink-0 ${className ?? ""}`}
+    >
+      <input
+        ref={ref}
+        id={id}
+        type="checkbox"
+        disabled={disabled}
+        checked={isControlled ? checked : undefined}
+        defaultChecked={!isControlled ? defaultChecked : undefined}
+        onChange={handleChange}
+        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        {...props}
+      />
+      <span
+        className={`pointer-events-none absolute inset-0 flex items-center justify-center rounded-full ${disabled ? "opacity-45" : ""}`}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 18 18"
+          aria-hidden="true"
+          className={`relative z-[1] fill-none [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.5px] transition-colors ${isChecked ? "stroke-accent" : "stroke-border-strong group-hover:stroke-accent"}`}
+        >
+          <path
+            d={CIRCLE_PATH}
+            style={{
+              strokeDasharray: CIRCLE_LENGTH,
+              strokeDashoffset: isChecked ? CIRCLE_LENGTH : 0,
+              transition: "stroke-dashoffset 0.3s linear",
+            }}
+          />
+          <polyline
+            points="1 9 7 14 15 4"
+            style={{
+              strokeDasharray: CHECK_LENGTH,
+              strokeDashoffset: isChecked ? CHECK_VISIBLE_OFFSET : CHECK_HIDDEN_OFFSET,
+              transition: isChecked
+                ? "stroke-dashoffset 0.2s linear 0.15s"
+                : "stroke-dashoffset 0.2s linear",
+            }}
+          />
+        </svg>
+      </span>
+    </span>
+  );
+});
+
+interface DialogProps {
+  trigger?: ReactNode;
+  title: string;
+  description?: string;
+  children?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+/** Modal — vocabulário C, a única exceção ao raio de 8px (`rounded-xl shadow-2xl`). */
+function Dialog({ trigger, title, description, children, open, onOpenChange }: DialogProps) {
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
+            <div className="flex items-start justify-between gap-3">
+              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+                {title}
+              </RadixDialog.Title>
+              <RadixDialog.Close
+                aria-label="Fechar"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </RadixDialog.Close>
+            </div>
+            {description ? (
+              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+                {description}
+              </RadixDialog.Description>
+            ) : null}
+            {children}
+          </RadixDialog.Content>
+        </div>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+}
 
 const TYPE_OPTIONS = [
   { value: "prospect", label: "Prospect" },
@@ -113,9 +370,12 @@ export function EditCompanyDialog({
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="secondary">
+        <button
+          type="button"
+          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+        >
           Editar
-        </Button>
+        </button>
       }
       title={`Editar ${company.name}`}
       open={open}
@@ -170,9 +430,13 @@ export function EditCompanyDialog({
           </span>
         </label>
         {error ? <InlineError message={error} /> : null}
-        <Button type="submit" disabled={submitting}>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+        >
           {submitting ? "Salvando…" : "Salvar alterações"}
-        </Button>
+        </button>
       </form>
     </Dialog>
   );
