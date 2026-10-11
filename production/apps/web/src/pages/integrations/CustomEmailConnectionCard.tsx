@@ -4,7 +4,7 @@ import { forwardRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
-import { Badge, Button, Dialog, Field, Input, SectionCard, SkeletonStack } from "design-system";
+import { Badge, Button, Dialog, Field, Input, SectionCard, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import type {
   CustomEmailConnectionDto,
@@ -136,7 +136,7 @@ export function CustomEmailConnectionCard({
       {connection.username ? (
         <div className="flex flex-col gap-1 border-t border-border pt-2 font-sans text-[11px] text-text-muted">
           <span>Usuário: {connection.username}</span>
-          <span>
+          <span className="font-mono">
             IMAP: {connection.imapHost} · SMTP: {connection.smtpHost}
           </span>
           <span>Última sincronização: {formatDateTime(connection.lastSyncedAt)}</span>

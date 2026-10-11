@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, Checkbox } from "design-system";
+import { Badge, Button, Checkbox, Input } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   configureIntegration,
@@ -133,7 +133,7 @@ function IntegrationCard({
   return (
     <div
       data-testid={`integration-catalog-${entry.key}`}
-      className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4"
+      className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex max-w-2xl flex-col gap-1">
@@ -152,7 +152,7 @@ function IntegrationCard({
         produtos.
       */}
       {entry.unavailableReason ? (
-        <p className="rounded-ds border border-warning/50 bg-warning/5 p-3 font-sans text-[11px] text-text-soft">
+        <p className="rounded-lg border border-warning/50 bg-warning/5 p-3 font-sans text-[11px] text-text-soft">
           {entry.unavailableReason}
         </p>
       ) : null}
@@ -164,7 +164,7 @@ function IntegrationCard({
                 {field.label}
                 {field.required ? <span className="text-danger"> *</span> : null}
               </span>
-              <input
+              <Input
                 id={`integration-${entry.key}-${field.key}`}
                 type={field.secret ? "password" : "text"}
                 placeholder={field.placeholder}
@@ -173,7 +173,7 @@ function IntegrationCard({
                 onChange={(event) =>
                   setValues((current) => ({ ...current, [field.key]: event.target.value }))
                 }
-                className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text disabled:opacity-60"
+                className="disabled:opacity-60"
               />
               {field.help ? (
                 <span className="font-sans text-[11px] text-text-muted">{field.help}</span>

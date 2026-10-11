@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
+import { Badge, Button, SectionCard, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import type { CalendarConnectionSummaryDto } from "../../api/calendar-connections.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
