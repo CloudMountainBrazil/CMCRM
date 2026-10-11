@@ -130,6 +130,7 @@ export function Select({
   value,
   onValueChange,
   options,
+  disabled,
   "aria-label": ariaLabel,
   className,
 }: {
@@ -137,15 +138,16 @@ export function Select({
   value?: string;
   onValueChange?: (value: string) => void;
   options: SelectOption[];
+  disabled?: boolean;
   "aria-label"?: string;
   className?: string;
 }) {
   return (
-    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+    <RadixSelect.Root value={value} onValueChange={onValueChange} disabled={disabled}>
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
+        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? ""}`}
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>
