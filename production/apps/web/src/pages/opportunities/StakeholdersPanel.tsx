@@ -1,7 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
-import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Dialog, EmptyState, Field, Select, SkeletonStack } from "design-system";
-import type { BadgeVariant, SelectOption } from "design-system";
+import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Dialog as RadixDialog } from "radix-ui";
+import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import {
   confirmStakeholder,
@@ -13,7 +13,17 @@ import {
   type StakeholderDto,
   type UpdateStakeholderPayload,
 } from "../../api/stakeholders.js";
-import { decisionRoleLabel, influenceBadge, stanceBadge } from "../people/format.js";
+import {
+  decisionRoleLabel,
+  influenceBadge,
+  stanceBadge,
+  type BadgeVariant,
+} from "../people/format.js";
+
+interface SelectOption {
+  value: string;
+  label: string;
+}
 
 const ROLE_OPTIONS: SelectOption[] = [
   { value: "decisor-economico", label: "Decisor econômico" },
@@ -105,6 +115,138 @@ function formToPayload(form: StakeholderFormState): UpdateStakeholderPayload {
     stance: form.stance || undefined,
     reportsToPersonId: form.reportsToPersonId || undefined,
   };
+}
+
+type ButtonVariant = "primary" | "secondary" | "ghost";
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+}
+
+const buttonVariantClasses: Record<ButtonVariant, string> = {
+  primary:
+    "border-transparent bg-brand-action text-brand-action-contrast shadow-sm hover:bg-brand-action-hover",
+  secondary: "border-border bg-surface text-text hover:bg-neutral-100",
+  ghost: "border-transparent bg-transparent text-accent hover:bg-mist",
+};
+
+/** Botão local — mesma anatomia do `Button` do pacote compartilhado, sem o import. */
+function Button({ variant = "primary", className = "", type = "button", ...props }: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      {...props}
+    />
+  );
+}
+
+/** Estado vazio local — mesma anatomia do `EmptyState` do pacote compartilhado, sem o import. */
+function EmptyState({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+    </div>
+  );
+}
+
+/** Pilha de linhas de carregamento local — mesma anatomia do `SkeletonStack` do pacote
+ * compartilhado, sem o import. */
+function SkeletonStack({ widths = ["70%", "45%", "85%"] }: { widths?: string[] }) {
+  return (
+    <div className="flex max-w-[420px] flex-col gap-2.5" aria-live="polite" aria-busy="true">
+      {widths.map((width, index) => (
+        <div key={index} className="skeleton-line" style={{ width }} />
+      ))}
+    </div>
+  );
+}
+
+const badgeToneClasses: Record<BadgeVariant, string> = {
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
+  inactive: "bg-inactive-bg text-inactive",
+};
+
+/** Selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import. */
+function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Campo local — mesma anatomia do `Field` do pacote compartilhado, sem o import. */
+function Field({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex max-w-80 flex-col gap-1.5">
+      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+/** Diálogo local — mesma anatomia do `Dialog` do pacote compartilhado, sem o import. O
+ * `trigger` é opcional: o diálogo de edição de `StakeholderCard` é controlado só por estado. */
+function Dialog({
+  trigger,
+  title,
+  description,
+  children,
+  open,
+  onOpenChange,
+}: {
+  trigger?: ReactNode;
+  title: string;
+  description?: string;
+  children?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
+            <div className="flex items-start justify-between gap-3">
+              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+                {title}
+              </RadixDialog.Title>
+              <RadixDialog.Close
+                aria-label="Fechar"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </RadixDialog.Close>
+            </div>
+            {description ? (
+              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+                {description}
+              </RadixDialog.Description>
+            ) : null}
+            {children}
+          </RadixDialog.Content>
+        </div>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
 }
 
 export interface StakeholdersPanelProps {
@@ -244,7 +386,7 @@ function CandidateRow({
   return (
     <div
       data-testid="stakeholder-candidate-row"
-      className="flex items-center justify-between gap-3 rounded-ds border border-border bg-surface px-3 py-2"
+      className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm"
     >
       <div className="flex flex-col gap-1">
         <span className="font-sans text-xs font-semibold text-text">{candidate.personName}</span>
@@ -355,7 +497,7 @@ function StakeholderCard({
   return (
     <div
       data-testid="stakeholder-confirmed-card"
-      className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3 py-2.5"
+      className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
@@ -442,50 +584,80 @@ function StakeholderForm({
   return (
     <div className="flex flex-col gap-3">
       <Field label="Papel na decisão" htmlFor="stakeholder-role">
-        <Select
+        <select
           id="stakeholder-role"
           value={form.role}
-          onValueChange={(value) => onChange({ ...form, role: value })}
-          options={ROLE_OPTIONS}
-          placeholder="Selecione"
-        />
+          onChange={(event) => onChange({ ...form, role: event.target.value })}
+          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+        >
+          <option value="">Selecione…</option>
+          {ROLE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
       </Field>
       <Field label="Influência nesta oportunidade" htmlFor="stakeholder-influence">
-        <Select
+        <select
           id="stakeholder-influence"
           value={form.influence}
-          onValueChange={(value) => onChange({ ...form, influence: value })}
-          options={INFLUENCE_OPTIONS}
-          placeholder="Selecione"
-        />
+          onChange={(event) => onChange({ ...form, influence: event.target.value })}
+          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+        >
+          <option value="">Selecione…</option>
+          {INFLUENCE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
       </Field>
       <Field label="Interesse neste negócio" htmlFor="stakeholder-interest">
-        <Select
+        <select
           id="stakeholder-interest"
           value={form.interest}
-          onValueChange={(value) => onChange({ ...form, interest: value })}
-          options={INTEREST_OPTIONS}
-          placeholder="Selecione"
-        />
+          onChange={(event) => onChange({ ...form, interest: event.target.value })}
+          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+        >
+          <option value="">Selecione…</option>
+          {INTEREST_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
       </Field>
       <Field label="Postura nesta oportunidade" htmlFor="stakeholder-stance">
-        <Select
+        <select
           id="stakeholder-stance"
           value={form.stance}
-          onValueChange={(value) => onChange({ ...form, stance: value })}
-          options={STANCE_OPTIONS}
-          placeholder="Selecione"
-        />
+          onChange={(event) => onChange({ ...form, stance: event.target.value })}
+          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+        >
+          <option value="">Selecione…</option>
+          {STANCE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
       </Field>
       {reportsToOptions.length > 0 ? (
         <Field label="Reporta a (opcional)" htmlFor="stakeholder-reports-to">
-          <Select
+          <select
             id="stakeholder-reports-to"
             value={form.reportsToPersonId}
-            onValueChange={(value) => onChange({ ...form, reportsToPersonId: value })}
-            options={reportsToOptions}
-            placeholder="Nenhum"
-          />
+            onChange={(event) => onChange({ ...form, reportsToPersonId: event.target.value })}
+            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+          >
+            <option value="">Nenhum</option>
+            {reportsToOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </Field>
       ) : null}
     </div>

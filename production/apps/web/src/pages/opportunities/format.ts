@@ -1,4 +1,3 @@
-import type { BadgeVariant } from "design-system";
 import type { PipelineStageDto } from "../../api/pipelines.js";
 import type { OpportunityListItemDto } from "../../api/opportunities.js";
 import { formatDateOnly, formatRelativeDays } from "../../shared/datetime.js";
@@ -35,6 +34,9 @@ export function dateInputValueToIso(value: string): string | undefined {
 export function formatRelative(iso: string | null | undefined): string {
   return formatRelativeDays(iso);
 }
+
+/** Variante do selo local — equivalente a `BadgeVariant` do pacote compartilhado, sem importar de lá. */
+export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
 
 export type OpportunityRiskLevel = "alto" | "atencao" | "baixo" | "none";
 
