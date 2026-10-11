@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Field, Input } from "design-system";
 import { InlineError } from "../shared/InlineError.js";
 import { entrar } from "../auth/sessao.js";
 import { TelaDeEntrada } from "./TelaDeEntrada";
@@ -13,6 +12,12 @@ import { TelaDeEntrada } from "./TelaDeEntrada";
  * numa página hospedada com o tema `cloudmountain`. Agora acontece aqui, dentro da MESMA moldura
  * (`TelaDeEntrada`: vídeo, véu, cartão, rodapé de marca) que a F14b construiu — quem entra vê a
  * mesma tela que já via, com o formulário no lugar do texto de espera.
+ *
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
+ * sem o pacote de componentes compartilhado — mesma técnica já aplicada a `CompaniesPage.tsx`
+ * e `pages/setup/ui.tsx`. `LoginPage` roda fora da casca (sem sessão, sem `usePageChrome`),
+ * então o rótulo/campo/botão ficam escritos direto aqui, sem componente compartilhado nem
+ * `ui.tsx` novo nesta pasta.
  *
  * ## O que a recusa diz, e o que ela não diz
  *
@@ -55,10 +60,13 @@ export function LoginPage() {
   return (
     <TelaDeEntrada>
       <form onSubmit={enviar} className="flex w-full flex-col gap-3.5">
-        {/* `max-w-none` sobrescreve o `max-w-80` do Field aqui, na PÁGINA, nunca no componente:
-            o cartão de entrada tem 380px e os campos ocupam a largura inteira dele. */}
-        <Field label="E-mail" htmlFor="login-email" className="max-w-none">
-          <Input
+        {/* Sem `max-w-80`: o cartão de entrada tem 380px e os campos ocupam a largura inteira
+            dele — aqui não existe o default do componente para sobrescrever. */}
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="login-email" className="font-sans text-xs font-medium text-text-soft">
+            E-mail
+          </label>
+          <input
             id="login-email"
             type="email"
             name="email"
@@ -70,11 +78,15 @@ export function LoginPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
           />
-        </Field>
+        </div>
 
-        <Field label="Senha" htmlFor="login-senha" className="max-w-none">
-          <Input
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="login-senha" className="font-sans text-xs font-medium text-text-soft">
+            Senha
+          </label>
+          <input
             id="login-senha"
             type="password"
             name="password"
@@ -82,14 +94,19 @@ export function LoginPage() {
             required
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
+            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
           />
-        </Field>
+        </div>
 
         {erro ? <InlineError message={erro} /> : null}
 
-        <Button type="submit" className="w-full justify-center" disabled={entrando}>
+        <button
+          type="submit"
+          disabled={entrando}
+          className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+        >
           {entrando ? "Entrando…" : "Entrar"}
-        </Button>
+        </button>
 
         <p className="text-center font-sans text-[11px] text-text-muted">
           Esqueceu a senha? Peça a quem administra o CMCRM na sua organização — ele gera uma senha
