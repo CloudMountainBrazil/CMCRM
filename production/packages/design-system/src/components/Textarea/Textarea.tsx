@@ -30,7 +30,7 @@ export function Textarea({ error, className, rows = 3, ...props }: TextareaProps
          * padrão, não um efeito colateral: quem está digitando precisa ver onde digita.
          */
         "focus:border-accent",
-        error ? "border-danger" : "border-border",
+        error ? "border-danger" : "border-border-strong",
         className,
       )}
       {...props}
