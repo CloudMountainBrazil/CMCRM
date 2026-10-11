@@ -1,4 +1,5 @@
-import type { BadgeVariant } from "design-system";
+/** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import (Fase 3). */
+export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
 
 /**
  * doc 12 Fase 4: mesmo rótulo do protótipo (`a tela navegável de validação do Gate E/src/pages/opportunities/format.ts`,
