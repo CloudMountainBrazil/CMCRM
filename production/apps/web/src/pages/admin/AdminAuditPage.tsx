@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, type BadgeVariant, EmptyState, SkeletonStack } from "design-system";
+import { Badge, type BadgeVariant, EmptyState, SkeletonStack } from "./ui.js";
 import { listAiRuns, type AiRunDto } from "../../api/ai.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
@@ -39,7 +39,7 @@ export function AdminAuditPage() {
 
   if (loading) {
     return (
-      <AdminLayout active="auditoria" title="Auditoria de IA">
+      <AdminLayout active="auditoria" title="Auditoria de IA" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -49,6 +49,7 @@ export function AdminAuditPage() {
     <AdminLayout
       active="auditoria"
       title="Auditoria de IA"
+      publishTitle
       description="Trilha real de execuções, sugestões e decisões — evidência, confiança, ação proposta e resultado real (doc 00 §5 regra 8)."
     >
       {error ? <InlineError message={error} /> : null}
@@ -58,7 +59,7 @@ export function AdminAuditPage() {
           description="A trilha de auditoria aparece aqui conforme agentes reais rodam."
         />
       ) : (
-        <div className="overflow-x-auto rounded-ds border border-border bg-surface">
+        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
           <table className="w-full font-sans text-xs">
             <thead>
               <tr className="border-b border-border text-left text-text-muted">
@@ -74,11 +75,11 @@ export function AdminAuditPage() {
             <tbody>
               {runs.map((run) => (
                 <tr key={run.id} className="border-b border-border last:border-0">
-                  <td className="px-3 py-2 text-text-muted">
+                  <td className="px-3 py-2 font-mono text-text-muted">
                     {formatEventTimestamp(run.createdAt)}
                   </td>
                   <td className="px-3 py-2 text-text">{run.agentKey}</td>
-                  <td className="px-3 py-2 text-text-soft">
+                  <td className="px-3 py-2 font-mono text-text-soft">
                     {run.targetType ? `${run.targetType}:${run.targetId?.slice(0, 8)}` : "—"}
                   </td>
                   <td
