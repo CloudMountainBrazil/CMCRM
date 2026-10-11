@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { DataTable, EmptyState, Field, Select, SectionCard, SkeletonStack } from "design-system";
+import { DataTable, EmptyState, Field, Select, SectionCard, SkeletonStack } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
@@ -31,6 +31,10 @@ import { formatCurrencyBRL } from "../opportunities/format.js";
  * Uma instalação sem par nenhum não recebe uma tabela de zeros — recebe a frase que diz que ainda
  * não há o que comparar. Zero com cara de medição é pior do que a ausência declarada: leva alguém a
  * concluir que a estimativa está perfeita.
+ *
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
+ * pacote compartilhado — peças locais em `./ui.tsx`, mesma técnica já aplicada a
+ * `OpportunitiesPage.tsx` (tela-modelo).
  */
 
 const JANELAS = [

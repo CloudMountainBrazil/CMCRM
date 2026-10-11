@@ -2,18 +2,12 @@ import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Button,
   DistributionPieChart,
-  EmptyState,
-  Field,
-  Input,
   MetricBarChart,
   MetricLineChart,
   PipelineFunnelChart,
-  SectionCard,
-  Select,
-  SkeletonStack,
 } from "design-system";
+import { Button, EmptyState, Field, Input, SectionCard, Select, SkeletonStack } from "./ui.js";
 import {
   createReportDefinition,
   deleteReportDefinition,
@@ -40,6 +34,12 @@ import { ApiError } from "../../api/client.js";
  * métrica/dimensão/filtro/tipo de gráfico, visualiza antes de salvar (`preview`, sem
  * persistir), salva com nome e reabre depois (`getReportDefinitionData`, reexecução real —
  * nunca um snapshot congelado, sempre o dado vivo da organização no momento da reabertura).
+ *
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline
+ * para os componentes de layout/formulário (peças locais em `./ui.tsx`). Os 4 gráficos
+ * (`PipelineFunnelChart`/`DistributionPieChart`/`MetricBarChart`/`MetricLineChart`) continuam
+ * vindo do pacote compartilhado — ver nota em `ReportsPage.tsx` sobre por que a paleta de
+ * série não é migrada nesta fase.
  */
 function renderReportData(data: ReportDataDto) {
   return (
@@ -54,7 +54,7 @@ function renderReportData(data: ReportDataDto) {
         <MetricBarChart slices={data.slices} series={data.series} />
       ) : null}
       {data.chartType === "linha" && data.series ? <MetricLineChart series={data.series} /> : null}
-      <div className="overflow-x-auto rounded-ds border border-border">
+      <div className="overflow-x-auto rounded-lg border border-border">
         <table className="w-full min-w-[420px] font-sans text-xs">
           <thead>
             <tr className="border-b border-border bg-neutral-100">
@@ -246,12 +246,18 @@ export function ManualReportsPanel() {
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <Button type="button" variant="secondary" onClick={() => void handleOpen(def.id)}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="h-8 px-2.5 text-xs"
+                    onClick={() => void handleOpen(def.id)}
+                  >
                     Abrir
                   </Button>
                   <Button
                     type="button"
                     variant="secondary"
+                    className="h-8 px-2.5 text-xs"
                     onClick={() => void handleDelete(def.id)}
                   >
                     Remover
