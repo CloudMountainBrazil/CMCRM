@@ -1,9 +1,14 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useRef, useState } from "react";
-import { Badge, type BadgeVariant, Button, SectionCard } from "design-system";
 import { getAiRun, runAgent, type AgentTargetType, type AiRunDto } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { Badge, type BadgeVariant, Button, Input, SectionCard, Select } from "./ui.js";
+
+const TARGET_TYPE_OPTIONS = [
+  { value: "lead", label: "Lead" },
+  { value: "company", label: "Empresa" },
+];
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   em_execucao: { label: "Em execução", variant: "warning" },
@@ -73,25 +78,23 @@ export function AdminAiAgentCommunicationTestPage() {
     <AdminLayout
       active="ia-skills"
       title="Testar: Comunicação"
+      publishTitle
       description="Teste real do agente de Comunicação — lê comunicações reais do alvo e resume, sem enviar nada (sempre dry-run)."
     >
       <SectionCard bodyClassName="flex max-w-md flex-col gap-3">
         <div className="flex gap-2">
-          <select
+          <Select
             id="comm-test-target-type"
             value={targetType}
-            onChange={(e) => setTargetType(e.target.value as AgentTargetType)}
-            className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text"
-          >
-            <option value="lead">Lead</option>
-            <option value="company">Empresa</option>
-          </select>
-          <input
+            onValueChange={(value) => setTargetType(value as AgentTargetType)}
+            options={TARGET_TYPE_OPTIONS}
+          />
+          <Input
             id="comm-test-target-id"
             placeholder="id real"
             value={targetId}
             onChange={(e) => setTargetId(e.target.value)}
-            className="h-9 flex-1 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
+            className="flex-1"
           />
         </div>
         <Button
@@ -109,7 +112,7 @@ export function AdminAiAgentCommunicationTestPage() {
       {run ? (
         <div
           id="comm-test-result"
-          className="flex flex-col gap-2 rounded-ds border border-accent bg-mist px-4 py-3"
+          className="flex flex-col gap-2 rounded-lg border border-accent bg-mist px-4 py-3"
         >
           <div className="flex items-center justify-between">
             <span className="font-sans text-[13px] font-semibold text-text">Resultado real</span>

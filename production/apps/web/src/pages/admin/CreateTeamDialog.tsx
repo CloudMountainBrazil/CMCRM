@@ -3,7 +3,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Dialog, Field, Input } from "design-system";
+import { Button, Dialog, Field, Input } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { createTeam } from "../../api/users-teams.js";
 

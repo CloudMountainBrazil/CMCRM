@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Button, Dialog, Field, Input, Select } from "design-system";
+import { Button, Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { createDataSubjectRequest } from "../../api/privacy.js";
@@ -72,7 +72,6 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
       }
       title="Registrar pedido de titular"
       description="Registra o pedido com data, autor e titular. Nada é apagado agora — a execução do esquecimento é uma segunda confirmação, na lista."
-      className="max-h-[85vh] overflow-y-auto"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);

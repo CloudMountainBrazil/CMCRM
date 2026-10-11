@@ -1,4 +1,4 @@
-import type { BadgeVariant } from "design-system";
+import type { BadgeVariant } from "./ui.js";
 import type { UserDto } from "../../api/users-teams.js";
 
 export interface BadgeInfo {
