@@ -1,7 +1,8 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useState } from "react";
-import { EventManager, SkeletonStack, type CalendarEvent } from "design-system";
+import { SkeletonStack } from "design-system";
+import { EventManager, type CalendarEvent } from "./EventManager.js";
 import { ApiError } from "../../api/client.js";
 import {
   createCalendarEvent,
