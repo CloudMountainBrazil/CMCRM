@@ -6,7 +6,7 @@ import {
   KpiRow,
   PageHeader,
   SectionCard,
-} from "design-system";
+} from "./ui.js";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { formatCurrencyBRL } from "../../shared/currency.js";
 import {
@@ -41,6 +41,7 @@ export function PatternsCatalogPage() {
   const score = formatScore(48);
 
   usePageChrome({
+    title: "Catálogo de padrões",
     subtitle: "Os padrões de composição do CMCRM, renderizados pelo build real desta aplicação.",
     actions: (
       <Button variant="secondary" onClick={() => window.print()}>
@@ -55,7 +56,7 @@ export function PatternsCatalogPage() {
         title="Cabeçalho de página"
         description="Ordem fixa: contexto, título, linha de contexto e ações à direita. Não aceita conteúdo livre."
       >
-        <div className="rounded-ds border border-dashed border-border px-4 py-3.5">
+        <div className="rounded-lg border border-dashed border-border px-4 py-3.5">
           <PageHeader
             eyebrow="Empresa"
             title="CloudMountain Tecnologia"
