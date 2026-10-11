@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, DataTable, EmptyState, PAGE_FRAME, SkeletonStack } from "design-system";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
+import { Badge, DataTable, EmptyState, PAGE_FRAME, SkeletonStack } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { formatEventDateTime } from "../../shared/datetime.js";
