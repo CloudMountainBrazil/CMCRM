@@ -107,7 +107,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
 
   if (data.erroDeCarregamento) {
     return (
-      <AdminLayout active="usuarios" title="Usuários e equipes">
+      <AdminLayout active="usuarios" title="Usuários e equipes" publishTitle>
         <InlineError message={data.erroDeCarregamento} variant="banner" />
       </AdminLayout>
     );
@@ -115,7 +115,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
 
   if (data.loading) {
     return (
-      <AdminLayout active="usuarios" title="Usuários e equipes">
+      <AdminLayout active="usuarios" title="Usuários e equipes" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -131,6 +131,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
     <AdminLayout
       active="usuarios"
       title="Usuários e equipes"
+      publishTitle
       description={[
         plural(activeUsers.length, "usuário ativo", "usuários ativos"),
         plural(users.length - activeUsers.length, "desligado", "desligados"),

@@ -8,6 +8,13 @@ import {
 } from "react";
 
 export interface PageChrome {
+  /**
+   * Título da tela (defeito medido 11/10/2026: sem isto, `PageHeader` cai no rótulo de
+   * navegação, e sub-rotas sem item próprio no menu mostravam o nome da ORGANIZAÇÃO). Opcional
+   * de propósito — telas que ainda não migraram continuam sem publicar título, e `PageHeader`
+   * usa o rótulo derivado de `nav.ts`.
+   */
+  title?: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
 }
@@ -75,15 +82,15 @@ export function usePageChromeValue(): PageChrome {
 }
 
 /**
- * Cada tela de lista/painel publica aqui o subtítulo e as ações que antes viviam no bloco de
- * título removido da área de trabalho (ordem do dono, 29/09/2026: "a area de trabalho e uma
- * area nobre"). Limpa ao desmontar, para a próxima tela não herdar o que não é dela.
+ * Cada tela de lista/painel publica aqui o título, o subtítulo e as ações que antes viviam no
+ * bloco de título removido da área de trabalho (ordem do dono, 29/09/2026: "a area de trabalho
+ * e uma area nobre"). Limpa ao desmontar, para a próxima tela não herdar o que não é dela.
  */
 export function usePageChrome(chrome: PageChrome): void {
   const store = useChromeStore();
-  const { subtitle, actions } = chrome;
+  const { title, subtitle, actions } = chrome;
   useEffect(() => {
-    store.setChrome({ subtitle, actions });
+    store.setChrome({ title, subtitle, actions });
     return () => store.setChrome(EMPTY_CHROME);
-  }, [store, subtitle, actions]);
+  }, [store, title, subtitle, actions]);
 }
