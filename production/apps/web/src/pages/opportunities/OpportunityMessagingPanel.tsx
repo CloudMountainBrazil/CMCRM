@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Button, EmptyState, SkeletonStack } from "design-system";
+import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { ApiError } from "../../api/client.js";
 import {
   downloadOpportunityMessageAttachment,
@@ -34,6 +33,62 @@ import { useOpportunityMessagingLiveUpdates } from "./useOpportunityMessagingLiv
  * pequeno o bastante para não valer a indireção. `formatTimestamp` (mesma função,
  * `formatEventDateTime`) é reaproveitado direto, porque data é data nos dois módulos.
  */
+
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+}
+
+const buttonVariantClasses: Record<ButtonVariant, string> = {
+  primary:
+    "border-transparent bg-brand-action text-brand-action-contrast shadow-sm hover:bg-brand-action-hover",
+  secondary: "border-border bg-surface text-text hover:bg-neutral-100",
+  ghost: "border-transparent bg-transparent text-accent hover:bg-mist",
+  danger: "border-danger bg-surface text-danger hover:bg-danger-bg",
+};
+
+/** Botão local — mesma anatomia do `Button` do pacote compartilhado, sem o import. */
+function Button({ variant = "primary", className = "", type = "button", ...props }: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      {...props}
+    />
+  );
+}
+
+/** Estado vazio local — mesma anatomia do `EmptyState` do pacote compartilhado, sem o import. */
+function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      {action ? <div className="pt-1">{action}</div> : null}
+    </div>
+  );
+}
+
+/** Pilha de linhas de carregamento local — mesma anatomia do `SkeletonStack` do pacote
+ * compartilhado, sem o import. */
+function SkeletonStack({ widths }: { widths: string[] }) {
+  return (
+    <div className="flex max-w-[420px] flex-col gap-2.5" aria-live="polite" aria-busy="true">
+      {widths.map((width, index) => (
+        <div key={index} className="skeleton-line" style={{ width }} />
+      ))}
+    </div>
+  );
+}
 
 const ATTACHMENT_STATUS_LABEL: Record<OpportunityMessageAttachmentStatus, string> = {
   processando: "verificando…",
