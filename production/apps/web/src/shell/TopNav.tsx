@@ -4,6 +4,7 @@ import { NavigationMenu } from "radix-ui";
 import { ALL_NAV_ITEMS, NAV_ADMIN, NAV_GROUPS, NAV_TOP, type NavItem } from "./nav.js";
 import type { NavCounts } from "./useSession.js";
 import { ChevronDownIcon } from "./icons";
+import logo from "../assets/logo-lockup-dark.png";
 
 export interface TopNavProps {
   navCounts: NavCounts;
@@ -198,6 +199,16 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
       value={openValue}
       onValueChange={abrirEAlinhar}
     >
+      {/*
+       * Logomarca (decisao do dono, 11/10): primeiro elemento da barra, antes dos itens de
+       * navegacao. `shrink-0` porque ela nunca pode perder espaco para o restante do
+       * conteudo -- mesma classe que a Tarefa 2 (barra unica) vai herdar.
+       */}
+      <img
+        src={logo}
+        alt="CMCRM"
+        className="mr-2 h-9 w-auto max-w-[210px] object-contain shrink-0"
+      />
       {/*
        * Defeito 1: o `overflow-x-auto` migra para ESTE invólucro interno — só a List de
        * NAV_TOP/NAV_GROUPS rola, o Root não recorta mais nada. O painel do submenu escapa do
