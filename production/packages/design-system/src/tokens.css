@@ -153,6 +153,13 @@
   --page-bg: var(--neutral-50);
   --surface: var(--neutral-0);
   --border: var(--neutral-200);
+  /* Fase 5 do refactor de interface (dono 10/10/2026): borda de COMPONENTE DE INTERFACE
+   * (campo, select, textarea, checkbox, botao de contorno) precisa de 3:1 contra a
+   * superficie (WCAG 1.4.11) — --border mede so 1,29:1 no claro / 1,32:1 no escuro,
+   * suficiente para DECORACAO (cartao, divisor) mas nao para controle. --border-strong e
+   * o par so para controle; cartao e divisor continuam em --border. Mesma grafia e mesmos
+   * valores da sessao CMSaaS (web/src/index.css). */
+  --border-strong: #7c8a97;
   --text: var(--ink);
   --text-soft: var(--ink-soft);
   --text-muted: var(--neutral-500);
@@ -260,6 +267,8 @@
     --page-bg: #0b1017;
     --surface: var(--neutral-50);
     --border: var(--neutral-200);
+    /* mesma escolha de --border-strong do :root padrao acima — ver comentario la */
+    --border-strong: #6b7a88;
     --text: var(--ink);
     --text-soft: var(--ink-soft);
     --text-muted: var(--neutral-500);
@@ -324,6 +333,8 @@
   --page-bg: #0b1017;
   --surface: var(--neutral-50);
   --border: var(--neutral-200);
+  /* mesma escolha do bloco @media (prefers-color-scheme: dark) acima — ver comentario la */
+  --border-strong: #6b7a88;
   --text: var(--ink);
   --text-soft: var(--ink-soft);
   --text-muted: var(--neutral-500);
@@ -387,6 +398,8 @@
   --page-bg: var(--neutral-50);
   --surface: var(--neutral-0);
   --border: var(--neutral-200);
+  /* mesma escolha do :root padrao acima — ver comentario la */
+  --border-strong: #7c8a97;
   --text: var(--ink);
   --text-soft: var(--ink-soft);
   --text-muted: var(--neutral-500);
