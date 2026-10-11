@@ -192,6 +192,22 @@
   --font-size-base: 16px; /* base tipografica nova */
   --label-size: 11px; /* rotulo mono uppercase */
   --label-tracking: 0.05em; /* 0,55px sobre 11px */
+
+  /* Tokens de navegacao (Fase 2-A do refactor de interface, dono 10/10/2026): a barra de
+   * TopNav.tsx vira escura nos dois temas. No claro ela e escura por contraste com a pagina
+   * clara (literal, igual ao PreSales); no escuro ela precisa de par PROPRIO porque
+   * --neutral-900 (fundo literal do claro) sumiria contra --page-bg (#0b1017) do escuro — por
+   * isso aponta para --neutral-100, que e MAIS CLARO que a pagina. Contraste WCAG medido
+   * (formula de luminancia relativa): claro 17,85:1 (texto) / 6,96:1 (texto-muted); escuro
+   * 12,94:1 (texto) / 5,74:1 (texto-muted) — os 4 valores passam o minimo AA (4,5:1) sem
+   * precisar clarear nenhum. Calculo completo em docs/design/VOCABULARIO-DE-CLASSES.md. */
+  --nav-bg: #0f172a;
+  --nav-text: #ffffff;
+  --nav-text-muted: #94a3b8;
+  --nav-border: #1e293b;
+  --nav-hover-bg: rgba(255, 255, 255, 0.08);
+  --nav-active-bg: rgba(255, 255, 255, 0.14);
+  --nav-active-text: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -254,6 +270,15 @@
     --text-muted: var(--neutral-500);
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 8px rgba(0, 0, 0, 0.25);
     --shadow-panel: -4px 0 24px rgba(0, 0, 0, 0.4);
+
+    /* mesma escolha de --nav-* do :root padrao acima — ver comentario la */
+    --nav-bg: var(--neutral-100);
+    --nav-text: var(--text);
+    --nav-text-muted: var(--text-muted);
+    --nav-border: var(--border);
+    --nav-hover-bg: rgba(255, 255, 255, 0.06);
+    --nav-active-bg: var(--mist);
+    --nav-active-text: var(--accent);
   }
 }
 
@@ -309,6 +334,15 @@
   --text-muted: var(--neutral-500);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 8px rgba(0, 0, 0, 0.25);
   --shadow-panel: -4px 0 24px rgba(0, 0, 0, 0.4);
+
+  /* mesma escolha de --nav-* do :root padrao acima — ver comentario la */
+  --nav-bg: var(--neutral-100);
+  --nav-text: var(--text);
+  --nav-text-muted: var(--text-muted);
+  --nav-border: var(--border);
+  --nav-hover-bg: rgba(255, 255, 255, 0.06);
+  --nav-active-bg: var(--mist);
+  --nav-active-text: var(--accent);
 }
 
 :root[data-theme="light"] {
@@ -363,6 +397,22 @@
   --text-muted: var(--neutral-500);
   --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
   --shadow-panel: -4px 0 24px rgba(22, 50, 79, 0.12);
+
+  /* Tokens de navegacao (Fase 2-A do refactor de interface, dono 10/10/2026): a barra de
+   * TopNav.tsx vira escura nos dois temas. No claro ela e escura por contraste com a pagina
+   * clara (literal, igual ao PreSales); no escuro ela precisa de par PROPRIO porque
+   * --neutral-900 (fundo literal do claro) sumiria contra --page-bg (#0b1017) do escuro — por
+   * isso aponta para --neutral-100, que e MAIS CLARO que a pagina. Contraste WCAG medido
+   * (formula de luminancia relativa): claro 17,85:1 (texto) / 6,96:1 (texto-muted); escuro
+   * 12,94:1 (texto) / 5,74:1 (texto-muted) — os 4 valores passam o minimo AA (4,5:1) sem
+   * precisar clarear nenhum. Calculo completo em docs/design/VOCABULARIO-DE-CLASSES.md. */
+  --nav-bg: #0f172a;
+  --nav-text: #ffffff;
+  --nav-text-muted: #94a3b8;
+  --nav-border: #1e293b;
+  --nav-hover-bg: rgba(255, 255, 255, 0.08);
+  --nav-active-bg: rgba(255, 255, 255, 0.14);
+  --nav-active-text: #ffffff;
 }
 
 /*
