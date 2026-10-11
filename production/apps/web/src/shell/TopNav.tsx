@@ -45,14 +45,31 @@ function NavMenuLink({
   item,
   count,
   isActive,
+  emBarra,
 }: {
   item: NavItem;
   count?: number;
   isActive: boolean;
+  /**
+   * Fase 2-A (barra escura): o MESMO componente marca o item tanto DENTRO da barra escura
+   * (NAV_TOP e NAV_ADMIN, fundo --nav-bg) quanto DENTRO do painel suspenso claro de
+   * `NavigationMenu.Content` (NAV_GROUPS, fundo bg-surface) — dois contextos visuais para a
+   * mesma marcacao. `emBarra` escolhe o par de cores certo; sem ele, troca de classe por
+   * busca-e-substitui escureceria tambem os itens do painel, que tem de continuar claros.
+   */
+  emBarra: boolean;
 }) {
   const Icon = item.icon;
   const navigate = useNavigate();
   const href = item.tab ? `${item.path}?tab=${item.tab}` : item.path;
+  // Par de classes por contexto (ver `emBarra` acima) — sem isto o item do painel suspenso
+  // herdaria a cor escura da barra.
+  const classesDoItem = emBarra
+    ? "flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[active]:bg-nav-active-bg data-[active]:font-semibold data-[active]:text-nav-active-text"
+    : "flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-text-soft transition-colors hover:bg-neutral-100 hover:text-text data-[active]:bg-mist data-[active]:font-semibold data-[active]:text-accent";
+  const classesDoContador = emBarra
+    ? "rounded-full bg-nav-hover-bg px-1.5 py-0.5 text-[11px] font-semibold text-nav-text"
+    : "rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-text-muted";
   return (
     <NavigationMenu.Link asChild active={isActive}>
       <a
@@ -63,15 +80,11 @@ function NavMenuLink({
           event.preventDefault();
           void navigate({ to: item.path, search: item.tab ? { tab: item.tab } : {} });
         }}
-        className="flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text data-[active]:bg-mist data-[active]:font-semibold data-[active]:text-accent"
+        className={classesDoItem}
       >
         <Icon />
         <span className="flex-1 truncate">{item.label}</span>
-        {count ? (
-          <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-text-muted">
-            {count}
-          </span>
-        ) : null}
+        {count ? <span className={classesDoContador}>{count}</span> : null}
       </a>
     </NavigationMenu.Link>
   );
@@ -181,7 +194,7 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
     <NavigationMenu.Root
       ref={rootRef}
       aria-label="Navegação principal"
-      className="relative flex h-14 flex-shrink-0 items-center border-b border-border bg-surface px-2"
+      className="relative flex h-14 flex-shrink-0 items-center border-b border-nav-border bg-nav-bg px-2"
       value={openValue}
       onValueChange={abrirEAlinhar}
     >
@@ -206,7 +219,7 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
         <NavigationMenu.List className="flex w-max items-center gap-0.5">
           {visibleNavTop.map((item) => (
             <NavigationMenu.Item key={item.label} className="flex-shrink-0">
-              <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} />
+              <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} emBarra />
             </NavigationMenu.Item>
           ))}
 
@@ -235,7 +248,7 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
                   // aqui. O conserto certo é não competir: sem `outline-none`, o reset global de
                   // `styles.css` (`:focus-visible { outline: 2px solid var(--accent) }`) aplica
                   // sozinho, sem utilitário nenhum do lado de cá para vencer por camada.
-                  className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text data-[state=open]:bg-neutral-100 data-[state=open]:text-text"
+                  className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[state=open]:bg-nav-hover-bg data-[state=open]:text-nav-text"
                 >
                   {group.title}
                   <ChevronDownIcon
@@ -247,7 +260,12 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
                   <ul className="flex flex-col gap-0.5">
                     {group.items.filter(isNavItemVisible).map((item) => (
                       <li key={item.label}>
-                        <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} />
+                        <NavMenuLink
+                          item={item}
+                          count={countFor(item)}
+                          isActive={isActive(item)}
+                          emBarra={false}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -269,7 +287,7 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
        */}
       <NavigationMenu.List className="ml-auto flex flex-shrink-0 items-center border-l border-border pl-2">
         <NavigationMenu.Item>
-          <NavMenuLink item={NAV_ADMIN} isActive={pathname.startsWith("/app/admin")} />
+          <NavMenuLink item={NAV_ADMIN} isActive={pathname.startsWith("/app/admin")} emBarra />
         </NavigationMenu.Item>
       </NavigationMenu.List>
 

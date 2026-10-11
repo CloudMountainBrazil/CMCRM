@@ -106,15 +106,13 @@ export function Topbar({
   return (
     <div className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-border bg-surface px-2 md:gap-3 md:px-4">
       <div className="flex min-w-0 flex-shrink items-baseline gap-1.5 overflow-hidden">
-        <h1 className="flex-shrink-0 font-sans text-[13px] font-semibold text-text">{pageTitle}</h1>
+        <h1 className="flex-shrink-0 font-sans text-base font-semibold text-text">{pageTitle}</h1>
         {subtitle ? (
           <>
             <span aria-hidden="true" className="flex-shrink-0 text-text-muted">
               ·
             </span>
-            <span className="min-w-0 truncate font-sans text-[13px] text-text-soft">
-              {subtitle}
-            </span>
+            <span className="min-w-0 truncate font-sans text-sm text-text-soft">{subtitle}</span>
           </>
         ) : null}
       </div>
@@ -123,13 +121,13 @@ export function Topbar({
         type="button"
         onClick={onOpenSearch}
         aria-label="Buscar ou executar um comando"
-        className="flex h-8 min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-md border border-border bg-neutral-50 px-3 font-sans text-[13px] text-text-muted hover:bg-neutral-100 md:max-w-[360px] md:justify-start"
+        className="flex h-[38px] min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-lg border border-border bg-neutral-50 px-3 font-sans text-sm text-text-muted hover:bg-neutral-100 md:max-w-[360px] md:justify-start"
       >
         <SearchIcon className="flex-shrink-0" />
         <span className="hidden flex-1 truncate whitespace-nowrap text-left md:inline">
           Buscar ou executar um comando…
         </span>
-        <span className="hidden flex-shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] md:inline">
+        <span className="hidden flex-shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-[0.05em] md:inline">
           ⌘K
         </span>
       </button>
@@ -152,9 +150,9 @@ export function Topbar({
                * é a violação mais repetida do produto, e ela só existe em telefone.
                */
               aria-label="Criar"
-              className="flex h-[34px] items-center gap-1.5 rounded-ds border border-transparent bg-accent px-2.5 font-sans text-[13px] font-semibold text-accent-contrast hover:bg-accent-hover md:px-3.5"
+              className="flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-2.5 font-sans text-sm font-semibold text-brand-action-contrast hover:bg-brand-action-hover shadow-sm md:px-3.5"
             >
-              <PlusIcon style={{ stroke: "var(--accent-contrast)" }} />
+              <PlusIcon style={{ stroke: "var(--brand-action-contrast)" }} />
               <span className="hidden md:inline">Criar</span>
             </button>
           </DropdownMenu.Trigger>
@@ -166,7 +164,7 @@ export function Topbar({
               {CREATE_ITEMS.map((label) => (
                 <DropdownMenu.Item
                   key={label}
-                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-sm text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
                 >
                   {label}
                 </DropdownMenu.Item>
