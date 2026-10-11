@@ -1,6 +1,13 @@
-import { useMemo, useState } from "react";
-import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, Button, DataTable, EmptyState, Select, SkeletonStack } from "design-system";
+import { type ButtonHTMLAttributes, type ReactNode, useMemo, useState } from "react";
+import { Select as RadixSelect } from "radix-ui";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
+import {
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
@@ -32,6 +39,323 @@ import { formatCloseDate, formatCurrencyBRL, opportunityValueNumber } from "./fo
  */
 const SEM_USUARIOS: UserDto[] = [];
 const SEM_OPORTUNIDADES: OpportunityListItemDto[] = [];
+
+type ButtonVariant = "primary" | "secondary" | "ghost";
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+}
+
+const buttonVariantClasses: Record<ButtonVariant, string> = {
+  primary:
+    "border-transparent bg-brand-action text-brand-action-contrast shadow-sm hover:bg-brand-action-hover",
+  secondary: "border-border bg-surface text-text hover:bg-neutral-100",
+  ghost: "border-transparent bg-transparent text-accent hover:bg-mist",
+};
+
+/** Botão local — mesma anatomia do `Button` do pacote compartilhado, sem o import. */
+function Button({ variant = "primary", className = "", type = "button", ...props }: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      {...props}
+    />
+  );
+}
+
+type BadgeVariant = "success";
+
+const badgeToneClasses: Record<BadgeVariant, string> = {
+  success: "bg-success-bg text-success",
+};
+
+/** Selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import. */
+function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Estado vazio local — mesma anatomia do `EmptyState` do pacote compartilhado, sem o import. */
+function EmptyState({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+    </div>
+  );
+}
+
+/** Pilha de linhas de carregamento local — mesma anatomia do `SkeletonStack` do pacote
+ * compartilhado, sem o import. */
+function SkeletonStack({ widths = ["70%", "45%", "85%"] }: { widths?: string[] }) {
+  return (
+    <div className="flex max-w-[420px] flex-col gap-2.5" aria-live="polite" aria-busy="true">
+      {widths.map((width, index) => (
+        <div key={index} className="skeleton-line" style={{ width }} />
+      ))}
+    </div>
+  );
+}
+
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+/** Seletor local — mesma anatomia do `Select` do pacote compartilhado, radix-ui direto, sem o import. */
+function Select({
+  value,
+  onValueChange,
+  options,
+  placeholder,
+  className = "",
+  "aria-label": ariaLabel,
+}: {
+  value?: string;
+  onValueChange?: (value: string) => void;
+  options: SelectOption[];
+  placeholder?: string;
+  className?: string;
+  "aria-label"?: string;
+}) {
+  return (
+    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+      <RadixSelect.Trigger
+        aria-label={ariaLabel}
+        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent ${className}`}
+      >
+        {/*
+          `placeholder` do componente, e NÃO uma opção de valor vazio na lista: a captura da
+          prova mostrou o seletor em branco, sem rótulo nenhum — o Radix não desenha uma opção
+          de valor "" como texto do gatilho, e quem olha a fila não vê que ali há uma lista de
+          pessoas. Sem isto, a coluna que existe para adotar a oportunidade parece um campo
+          morto.
+        */}
+        <RadixSelect.Value placeholder={placeholder} />
+        <RadixSelect.Icon>
+          <ChevronIcon />
+        </RadixSelect.Icon>
+      </RadixSelect.Trigger>
+      <RadixSelect.Portal>
+        <RadixSelect.Content
+          position="popper"
+          sideOffset={4}
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+        >
+          <RadixSelect.Viewport className="p-1">
+            {options.map((option) => (
+              <RadixSelect.Item
+                key={option.value}
+                value={option.value}
+                className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
+              >
+                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+                <RadixSelect.ItemIndicator>
+                  <CheckIcon />
+                </RadixSelect.ItemIndicator>
+              </RadixSelect.Item>
+            ))}
+          </RadixSelect.Viewport>
+        </RadixSelect.Content>
+      </RadixSelect.Portal>
+    </RadixSelect.Root>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+      <path
+        d="M1 1L5 5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
+      <path
+        d="M1 4L3.5 6.5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Tabela local — porta reduzida de `DataTable.tsx`, só o subconjunto que esta fila usa
+ * (ordenação por coluna e paginação, sem `selectable`/`onRowClick`: a fila nunca teve
+ * seleção de linha nem abre nada ao clicar — a ação é o seletor + botão da própria linha).
+ */
+function DataTable<TData>({
+  columns,
+  data,
+  getRowId,
+  pageSize = 10,
+  caption,
+}: {
+  columns: ColumnDef<TData>[];
+  data: TData[];
+  getRowId?: (row: TData, index: number) => string;
+  pageSize?: number;
+  caption?: string;
+}) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+
+  const table = useReactTable({
+    data,
+    columns,
+    state: { sorting },
+    getRowId,
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize } },
+  });
+
+  const rows = table.getRowModel().rows;
+  const { pageIndex, pageSize: currentPageSize } = table.getState().pagination;
+  const total = table.getFilteredRowModel().rows.length;
+  const firstRow = total === 0 ? 0 : pageIndex * currentPageSize + 1;
+  const lastRow = Math.min(total, (pageIndex + 1) * currentPageSize);
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
+        <table className="w-full border-collapse font-sans text-sm">
+          {caption ? <caption className="sr-only">{caption}</caption> : null}
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const align = header.column.columnDef.meta?.align;
+                  const sortState = header.column.getIsSorted();
+                  /*
+                   * coluna SEM rótulo não é ordenável — nenhuma coluna desta tabela está nesse
+                   * caso hoje, mas a guarda é a mesma do `DataTable` removido, não um atalho que
+                   * assume "aqui sempre tem nome".
+                   */
+                  const rotuloDoCabecalho = header.column.columnDef.header;
+                  const cabecalhoTemNome =
+                    typeof rotuloDoCabecalho === "string" ? rotuloDoCabecalho.trim() !== "" : true;
+                  const canSort = header.column.getCanSort() && cabecalhoTemNome;
+                  return (
+                    <th
+                      key={header.id}
+                      scope="col"
+                      aria-sort={
+                        sortState === "asc"
+                          ? "ascending"
+                          : sortState === "desc"
+                            ? "descending"
+                            : "none"
+                      }
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                    >
+                      {header.isPlaceholder ? null : canSort ? (
+                        <button
+                          type="button"
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          <SortIcon direction={sortState} />
+                        </button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="px-2.5 py-6 text-center text-text-muted">
+                  Nenhum registro encontrado.
+                </td>
+              </tr>
+            ) : (
+              rows.map((row) => (
+                <tr key={row.id} className="border-b border-border last:border-b-0 hover:bg-mist">
+                  {row.getVisibleCells().map((cell) => {
+                    const align = cell.column.columnDef.meta?.align;
+                    return (
+                      <td
+                        key={cell.id}
+                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      {total > currentPageSize ? (
+        <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
+          <span>
+            {firstRow}–{lastRow} de {total}
+          </span>
+          <div className="flex gap-1.5">
+            <Button
+              variant="secondary"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+            >
+              Anterior
+            </Button>
+            <Button
+              variant="secondary"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+            >
+              Próxima
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
+  return (
+    <svg
+      width="8"
+      height="10"
+      viewBox="0 0 8 10"
+      fill="none"
+      aria-hidden="true"
+      className="flex-shrink-0"
+    >
+      <path d="M4 0L7 3.5H1L4 0Z" fill="currentColor" opacity={direction === "asc" ? 1 : 0.35} />
+      <path d="M4 10L1 6.5H7L4 10Z" fill="currentColor" opacity={direction === "desc" ? 1 : 0.35} />
+    </svg>
+  );
+}
 
 export function UnassignedOpportunitiesPage() {
   const fila = useAsyncData<OpportunityListItemDto[]>(listUnassignedOpportunities, []);
@@ -119,13 +443,6 @@ export function UnassignedOpportunitiesPage() {
       header: "Atribuir a",
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
-          {/*
-            `placeholder` do componente, e NÃO uma opção de valor vazio na lista: a captura da
-            prova mostrou o seletor em branco, sem rótulo nenhum — o Radix não desenha uma opção
-            de valor "" como texto do gatilho, e quem olha a fila não vê que ali há uma lista de
-            pessoas. Sem isto, a coluna que existe para adotar a oportunidade parece um campo
-            morto.
-          */}
           <Select
             aria-label={`Responsável para ${row.original.name}`}
             value={escolha[row.original.id] ?? undefined}
