@@ -70,7 +70,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           onChange={handleFormatBlock}
           defaultValue="p"
           title="Estilo de parágrafo"
-          className="mr-1 min-h-6 rounded border border-border bg-surface px-1.5 py-1 font-sans text-[11px] text-text-soft"
+          className="mr-1 min-h-6 rounded-lg border border-border-strong bg-surface px-1.5 py-1 font-sans text-xs text-text-soft"
         >
           <option value="p">Parágrafo</option>
           <option value="h1">Título 1</option>
