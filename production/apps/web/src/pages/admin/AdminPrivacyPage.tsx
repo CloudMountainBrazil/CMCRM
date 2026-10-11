@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, EmptyState, SectionCard, SkeletonStack } from "design-system";
+import { Badge, Button, EmptyState, SectionCard, SkeletonStack } from "./ui.js";
 import { archiveMemoryEntry, listMemoryEntries, type MemoryEntryDto } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
@@ -53,6 +53,7 @@ export function AdminPrivacyPage() {
     <AdminLayout
       active="privacidade"
       title="Privacidade"
+      publishTitle
       description="O que os agentes de IA podem acessar, e a memória real que eles guardaram (doc 01 §8.7/§13.7)."
     >
       <SectionCard
@@ -98,7 +99,7 @@ export function AdminPrivacyPage() {
           {entries.map((entry) => (
             <div
               key={entry.id}
-              className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-4 py-3"
+              className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-4 py-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <Badge variant="inactive">{SCOPE_LABEL[entry.scopeType] ?? entry.scopeType}</Badge>

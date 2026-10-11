@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, EmptyState, Input, SectionCard, SkeletonStack, Tabs } from "design-system";
+import { Badge, Button, EmptyState, Input, SectionCard, SkeletonStack, Tabs } from "./ui.js";
 import { Archive, FileDown, FileUser } from "lucide-react";
 
 import { ApiError } from "../../api/client.js";
@@ -151,7 +151,7 @@ export function AdminDataRetentionPage() {
 
   if (!loaded) {
     return (
-      <AdminLayout active="retencao" title="Dados e retenção">
+      <AdminLayout active="retencao" title="Dados e retenção" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -163,6 +163,7 @@ export function AdminDataRetentionPage() {
     <AdminLayout
       active="retencao"
       title="Dados e retenção (LGPD)"
+      publishTitle
       description={`${enabledCount} de ${policies.length} políticas de retenção ativas · ${
         requests.filter((r) => r.status === "pendente").length
       } ${
@@ -200,7 +201,7 @@ export function AdminDataRetentionPage() {
                 </SectionCard>
 
                 {sweepResult ? (
-                  <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface p-4 font-sans text-xs text-text-soft">
+                  <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-4 font-sans text-xs text-text-soft">
                     <span className="font-semibold text-text">Resultado da varredura</span>
                     <span>
                       {Object.keys(sweepResult.deletedByType).length === 0
@@ -218,7 +219,7 @@ export function AdminDataRetentionPage() {
                   </div>
                 ) : null}
 
-                <div className="overflow-x-auto rounded-ds border border-border">
+                <div className="overflow-x-auto rounded-lg border border-border">
                   <table className="w-full border-collapse font-sans text-xs">
                     <thead>
                       <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
@@ -306,7 +307,7 @@ export function AdminDataRetentionPage() {
                     description="Pedidos de acesso, esquecimento ou portabilidade aparecem aqui assim que forem registrados."
                   />
                 ) : (
-                  <div className="overflow-x-auto rounded-ds border border-border">
+                  <div className="overflow-x-auto rounded-lg border border-border">
                     <table className="w-full border-collapse font-sans text-xs">
                       <thead>
                         <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
@@ -332,10 +333,10 @@ export function AdminDataRetentionPage() {
                               <td className="px-3 py-2 text-text-soft">
                                 {REQUEST_KIND_LABEL[request.kind] ?? request.kind}
                               </td>
-                              <td className="px-3 py-2 text-text-muted">
+                              <td className="px-3 py-2 font-mono text-text-muted">
                                 {formatDate(request.createdAt)}
                               </td>
-                              <td className="px-3 py-2 text-text-muted">
+                              <td className="px-3 py-2 font-mono text-text-muted">
                                 {formatDate(request.executedAt)}
                               </td>
                               <td className="px-3 py-2">

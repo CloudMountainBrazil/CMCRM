@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
-import { Dialog as RadixDialog, Tabs as RadixTabs } from "radix-ui";
+import { Dialog as RadixDialog, Select as RadixSelect, Tabs as RadixTabs } from "radix-ui";
 import { X } from "lucide-react";
 import {
   CartesianGrid,
@@ -16,13 +16,16 @@ import {
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
  * sem o pacote `design-system` — mesma tecnica ja usada em pages/products/ui.tsx e
  * pages/pipeline/ui.tsx. Aqui entram so os blocos que o lote Administracao consome
- * (selo, botao, campo, dialogo, abas, cartao de secao, pilha de carregamento e o grafico
- * de linha de CPU/memoria) — porta direta de Badge.tsx/Button.tsx/Field.tsx/Input.tsx/
- * Dialog.tsx/Tabs.tsx/SectionCard.tsx/Skeleton.tsx/LineChart.tsx do pacote, sem o
- * `ChartContainer` generico (aqui so ha um consumidor por grafico, nao precisa do contexto
- * de config por `data-chart`). `Tabs` sai sem a camada de animacao (`motion/react`, que nao
- * e dependencia direta de `apps/web` — mesma lacuna ja registrada em
- * pages/opportunities/OpportunityDetailPage.tsx).
+ * (selo, botao, campo, select, dialogo, abas, cartao de secao, estado vazio, pilha de
+ * carregamento e o grafico de linha de CPU/memoria) — porta direta de Badge.tsx/Button.tsx/
+ * Field.tsx/Input.tsx/Select.tsx/Dialog.tsx/Tabs.tsx/SectionCard.tsx/EmptyState.tsx/
+ * Skeleton.tsx/LineChart.tsx do pacote, sem o `ChartContainer` generico (aqui so ha um
+ * consumidor por grafico, nao precisa do contexto de config por `data-chart`). `Tabs` sai sem
+ * a camada de animacao (`motion/react`, que nao e dependencia direta de `apps/web` — mesma
+ * lacuna ja registrada em pages/opportunities/OpportunityDetailPage.tsx). `Select` segue a
+ * mesma correcao de vocabulario ja feita em pages/products/ui.tsx (`h-[38px] rounded-lg
+ * border-border-strong`, vocabulario E) — a versao do pacote ainda usa `h-8 rounded-ds` com a
+ * borda fraca, o defeito medido em `/app/admin/organization`.
  */
 
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -96,6 +99,93 @@ export function Input({ error, className, ...props }: InputProps) {
   );
 }
 
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+/** Select — vocabulario E, a mesma correcao de pages/products/ui.tsx (ver comentario do topo). */
+export function Select({
+  id,
+  value,
+  onValueChange,
+  options,
+  "aria-label": ariaLabel,
+  className,
+}: {
+  id?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  options: SelectOption[];
+  "aria-label"?: string;
+  className?: string;
+}) {
+  return (
+    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+      <RadixSelect.Trigger
+        id={id}
+        aria-label={ariaLabel}
+        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
+      >
+        <RadixSelect.Value />
+        <RadixSelect.Icon>
+          <SelectChevronIcon />
+        </RadixSelect.Icon>
+      </RadixSelect.Trigger>
+      <RadixSelect.Portal>
+        <RadixSelect.Content
+          position="popper"
+          sideOffset={4}
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+        >
+          <RadixSelect.Viewport className="p-1">
+            {options.map((option) => (
+              <RadixSelect.Item
+                key={option.value}
+                value={option.value}
+                className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
+              >
+                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+                <RadixSelect.ItemIndicator>
+                  <SelectCheckIcon />
+                </RadixSelect.ItemIndicator>
+              </RadixSelect.Item>
+            ))}
+          </RadixSelect.Viewport>
+        </RadixSelect.Content>
+      </RadixSelect.Portal>
+    </RadixSelect.Root>
+  );
+}
+
+function SelectChevronIcon() {
+  return (
+    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+      <path
+        d="M1 1L5 5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function SelectCheckIcon() {
+  return (
+    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
+      <path
+        d="M1 4L3.5 6.5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export type ButtonVariant = "primary" | "secondary";
 
 const buttonVariantClasses: Record<ButtonVariant, string> = {
@@ -124,20 +214,27 @@ export function Button({
 /**
  * Cartao de bloco — porta de `SectionCard.tsx`. `density` so existe porque Saude do Sistema
  * usa os cartoes compactos dos indicadores; o padrao (`confortavel`) e o das demais telas.
+ * `headingLevel` (padrao 4, o nivel ja usado por toda tela deste lote que nao o informa)
+ * existe para a Privacidade aninhar um sub-bloco ("Regras estruturais reais") dentro da
+ * hierarquia de titulo da pagina, igual `DetailCard.tsx`/`AdminAiRunsPage.tsx` ja fazem com o
+ * `SectionCard` do pacote.
  */
 export function SectionCard({
   title,
   density = "confortavel",
+  headingLevel = 4,
   actions,
   children,
   bodyClassName,
 }: {
   title?: string;
   density?: "confortavel" | "compacta";
+  headingLevel?: 2 | 3 | 4;
   actions?: ReactNode;
   children: ReactNode;
   bodyClassName?: string;
 }) {
+  const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
   const padding = density === "compacta" ? "px-3 py-2.5" : "px-4 py-3.5";
   const hasHead = Boolean(title || actions);
   return (
@@ -145,7 +242,7 @@ export function SectionCard({
       {hasHead ? (
         <div className={`flex flex-wrap items-start justify-between gap-3 ${padding} pb-0`}>
           {title ? (
-            <h4 className="font-sans text-[13px] font-semibold text-text">{title}</h4>
+            <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
           ) : null}
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
@@ -154,6 +251,16 @@ export function SectionCard({
         {children}
       </div>
     </section>
+  );
+}
+
+/** Estado vazio — porta de `EmptyState.tsx`. */
+export function EmptyState({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+    </div>
   );
 }
 

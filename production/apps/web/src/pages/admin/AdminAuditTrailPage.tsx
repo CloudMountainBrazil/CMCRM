@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Button, EmptyState, Select, SkeletonStack } from "design-system";
+import { Button, EmptyState, Select, SkeletonStack } from "./ui.js";
 import { listAuditLog, type AuditLogEntryDto } from "../../api/audit.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
@@ -132,6 +132,7 @@ export function AdminAuditTrailPage() {
     <AdminLayout
       active="auditoria-geral"
       title="Trilha de auditoria"
+      publishTitle
       description="Ledger imutável de criação/edição/exclusão de dado real da organização — gravado por trigger de banco, nunca editável (doc 10 §3 Fase 11)."
       actions={
         <div className="flex gap-2">
@@ -169,7 +170,7 @@ export function AdminAuditTrailPage() {
         />
       ) : (
         <div className="flex flex-col gap-2">
-          <div className="overflow-x-auto rounded-ds border border-border bg-surface">
+          <div className="overflow-x-auto rounded-lg border border-border bg-surface">
             <table className="w-full font-sans text-xs">
               <thead>
                 <tr className="border-b border-border text-left text-text-muted">
@@ -186,7 +187,7 @@ export function AdminAuditTrailPage() {
                   const { summary, title } = summarizeChanges(entry.changes);
                   return (
                     <tr key={entry.id} className="border-b border-border last:border-0">
-                      <td className="px-3 py-2 text-text-muted">
+                      <td className="px-3 py-2 font-mono text-text-muted">
                         {formatEventTimestamp(entry.createdAt)}
                       </td>
                       <td className="px-3 py-2 text-text">{entry.actorUserName ?? "Sistema"}</td>
@@ -194,7 +195,7 @@ export function AdminAuditTrailPage() {
                         {ACTION_LABEL[entry.action] ?? entry.action}
                       </td>
                       <td className="px-3 py-2 text-text-soft">{entry.entityTable}</td>
-                      <td className="px-3 py-2 text-text-muted" title={entry.entityId}>
+                      <td className="px-3 py-2 font-mono text-text-muted" title={entry.entityId}>
                         {entry.entityId.slice(0, 8)}…
                       </td>
                       <td className="max-w-md truncate px-3 py-2 text-text-soft" title={title}>
