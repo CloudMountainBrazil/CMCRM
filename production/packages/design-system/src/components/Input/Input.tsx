@@ -22,7 +22,7 @@ export function Input({ error, className, ...props }: InputProps) {
          * padrão, não um efeito colateral: quem está digitando precisa ver onde digita.
          */
         "focus:border-accent",
-        error ? "border-danger" : "border-border",
+        error ? "border-danger" : "border-border-strong",
         className,
       )}
       {...props}
