@@ -575,9 +575,7 @@ export function OpportunitiesPage() {
       cell: ({ row }) => (
         <span className="flex flex-col">
           <span className="font-semibold text-text">{row.original.opportunity.name}</span>
-          <span className="text-[11px] font-mono uppercase tracking-[0.05em] text-text-muted">
-            {row.original.opportunity.companyName}
-          </span>
+          <span className="text-sm text-text-muted">{row.original.opportunity.companyName}</span>
         </span>
       ),
     },
