@@ -1,0 +1,57 @@
+import type { ReactNode } from "react";
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { PageHeader } from "./AppShellLayout.js";
+import { PageChromeProvider, usePageChrome } from "../shell/PageChromeContext.js";
+
+/** Tela fictícia mínima: publica subtítulo e ações do jeito que qualquer página real faz. */
+function TelaQuePublica({ actions }: { actions?: ReactNode }) {
+  usePageChrome({
+    subtitle: "12 oportunidades abertas",
+    actions: actions ?? <button type="button">Nova oportunidade</button>,
+  });
+  return null;
+}
+
+/**
+ * Fase 5 item (c): cobertura própria de `PageHeader` (`AppShellLayout.tsx`, exportada só para
+ * este teste — continua instanciada uma única vez, dentro do MESMO `PageChromeProvider` que
+ * serve as 25 rotas; exportar não muda onde ela vive). A FALHA MAIS PERIGOSA que esta suíte
+ * tem de pegar: se o provider sair do caminho entre `PageHeader` e a tela que publica,
+ * subtítulo e ações caem no `NOOP_STORE` (`PageChromeContext.tsx`) em SILÊNCIO — sem erro, sem
+ * exceção, sem teste vermelho — e as 25 telas perdem os dois sem ninguém perceber. O terceiro
+ * teste abaixo reproduz essa falha de propósito, com dois `PageChromeProvider` independentes.
+ */
+describe("PageHeader", () => {
+  it("o título da tela aparece sempre, mesmo sem nenhum provider no ar", () => {
+    render(<PageHeader pageTitle="Oportunidades" />);
+    expect(screen.getByRole("heading", { level: 1, name: "Oportunidades" })).toBeInTheDocument();
+  });
+
+  it("subtítulo e ações publicados pela tela aparecem — mesmo PageChromeProvider para os dois", () => {
+    render(
+      <PageChromeProvider>
+        <PageHeader pageTitle="Oportunidades" />
+        <TelaQuePublica />
+      </PageChromeProvider>,
+    );
+    expect(screen.getByText("12 oportunidades abertas")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nova oportunidade" })).toBeInTheDocument();
+  });
+
+  it("REGRESSÃO: provider fora do caminho — subtítulo e ações somem em silêncio, sem erro", () => {
+    render(
+      <>
+        <PageChromeProvider>
+          <PageHeader pageTitle="Oportunidades" />
+        </PageChromeProvider>
+        <PageChromeProvider>
+          <TelaQuePublica />
+        </PageChromeProvider>
+      </>,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Oportunidades" })).toBeInTheDocument();
+    expect(screen.queryByText("12 oportunidades abertas")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nova oportunidade" })).not.toBeInTheDocument();
+  });
+});
