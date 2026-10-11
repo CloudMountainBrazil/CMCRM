@@ -71,7 +71,11 @@ function computeAppVersion(): AppVersionInfo {
   try {
     gitSha = runGit(["rev-parse", "HEAD"]);
     gitShaShort = runGit(["rev-parse", "--short", "HEAD"]);
-    dirty = runGit(["status", "--porcelain"]).length > 0;
+    // `--untracked-files=no`: "sujo" aqui tem de significar a MESMA coisa que `describe --dirty`
+    // mede abaixo (código RASTREADO modificado sem commit), senão os dois campos desta estrutura
+    // se contradizem. Um arquivo não rastreado na árvore (ex.: um `.bak` deixado de propósito) não
+    // vai para o binário publicado a partir do HEAD e não torna o build sujo.
+    dirty = runGit(["status", "--porcelain", "--untracked-files=no"]).length > 0;
   } catch (err) {
     logger.warn({ err }, "getAppVersion: não consegui ler o HEAD do git (não é um checkout, ou git indisponível)");
   }
