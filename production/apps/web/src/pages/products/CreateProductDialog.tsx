@@ -3,17 +3,17 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Dialog, Field, Input } from "design-system";
+import { Dialog, Field, Input } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { createProduct } from "../../api/products.js";
 
 const createProductSchema = z.object({
-  code: z.string().min(1, "Informe o código."),
+  code: z.string().min(1, "Informe o codigo."),
   name: z.string().min(1, "Informe o nome."),
   description: z.string().optional(),
   category: z.string().optional(),
   unit: z.string().optional(),
-  referencePrice: z.string().min(1, "Informe o preço de referência."),
+  referencePrice: z.string().min(1, "Informe o preco de referencia."),
 });
 
 type CreateProductFormValues = z.infer<typeof createProductSchema>;
@@ -23,9 +23,12 @@ export interface CreateProductDialogProps {
 }
 
 /**
- * "+ Produto" real (Fase 8, doc 10 §3) — o protótipo (`ProductsPage.tsx`) só listava o
- * catálogo, sem criação; aqui cria de verdade via `POST /products`, mesmo padrão de dialog
- * real já usado por `CreateCompanyDialog`/`CreateOpportunityDialog`.
+ * "+ Produto" real (Fase 8, doc 10 S3) — o prototipo (`ProductsPage.tsx`) so listava o
+ * catalogo, sem criacao; aqui cria de verdade via `POST /products`, mesmo padrao de dialog
+ * real ja usado por `CreateCompanyDialog`/`CreateOpportunityDialog`.
+ *
+ * Fase 3 do refactor de interface: `Dialog`/`Field`/`Input` saem de `design-system` e passam
+ * a ser os locais de `./ui.js`, classes Tailwind inline (doc VOCABULARIO-DE-CLASSES.md).
  */
 export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
   const [open, setOpen] = useState(false);
@@ -62,7 +65,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
     try {
       const referencePrice = Number(values.referencePrice.replace(",", "."));
       if (!Number.isFinite(referencePrice) || referencePrice < 0) {
-        setError("Preço de referência inválido.");
+        setError("Preco de referencia invalido.");
         setSubmitting(false);
         return;
       }
@@ -77,7 +80,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
       onCreated();
       handleOpenChange(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível criar o produto.");
+      setError(err instanceof ApiError ? err.message : "Nao foi possivel criar o produto.");
     } finally {
       setSubmitting(false);
     }
@@ -86,18 +89,21 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="primary">
+        <button
+          type="button"
+          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+        >
           + Produto
-        </Button>
+        </button>
       }
       title="Novo produto"
-      description="Cria um item real no catálogo do CMCRM."
+      description="Cria um item real no catalogo do CMCRM."
       open={open}
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
         <Field
-          label="Código"
+          label="Codigo"
           htmlFor="product-code"
           error={Boolean(errors.code)}
           help={errors.code?.message}
@@ -112,7 +118,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
         >
           <Input id="product-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
-        <Field label="Descrição (opcional)" htmlFor="product-description">
+        <Field label="Descricao (opcional)" htmlFor="product-description">
           <Input id="product-description" {...register("description")} />
         </Field>
         <Field label="Categoria (opcional)" htmlFor="product-category">
@@ -122,7 +128,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
           <Input id="product-unit" placeholder="unidade" {...register("unit")} />
         </Field>
         <Field
-          label="Preço de referência"
+          label="Preco de referencia"
           htmlFor="product-price"
           error={Boolean(errors.referencePrice)}
           help={errors.referencePrice?.message}
@@ -136,9 +142,13 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
           />
         </Field>
         {error ? <InlineError message={error} /> : null}
-        <Button type="submit" disabled={submitting}>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+        >
           {submitting ? "Criando…" : "Criar produto"}
-        </Button>
+        </button>
       </form>
     </Dialog>
   );
