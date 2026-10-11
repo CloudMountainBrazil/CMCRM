@@ -14,7 +14,7 @@ import {
   PAGE_FRAME,
   Select,
   SkeletonStack,
-} from "design-system";
+} from "./ui.js";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { ApiError } from "../../api/client.js";
 import {
@@ -411,7 +411,7 @@ export function TasksPage() {
       </FilterBar>
 
       {selectedTasks.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2.5 rounded-ds border border-accent bg-mist px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-accent bg-mist px-3.5 py-2.5">
           <span className="font-sans text-[12.5px] font-semibold text-text">
             {selectedTasks.length} {selectedTasks.length === 1 ? "selecionada" : "selecionadas"}
           </span>
