@@ -1,21 +1,25 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import type { ColumnDef } from "@tanstack/react-table";
 import {
-  Badge,
-  Button,
-  DataTable,
-  EmptyState,
-  FilterBar,
-  KpiCard,
-  KpiRow,
-  PAGE_FRAME,
-  SectionCard,
-  Select,
-  SkeletonStack,
-} from "design-system";
+  useEffect,
+  useMemo,
+  useState,
+  type ButtonHTMLAttributes,
+  type ChangeEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { Select as RadixSelect } from "radix-ui";
+import type { ColumnDef, RowSelectionState, SortingState } from "@tanstack/react-table";
+import {
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { ApiError } from "../../api/client.js";
 import {
@@ -37,6 +41,643 @@ import { useResumoDeFaixa } from "../../shared/useResumoDeFaixa.js";
 import { formatCount, formatPercentFromPoints } from "../../shared/number.js";
 
 const ALL_FILTER = "todos";
+
+/**
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
+ * sem o pacote `design-system` — mesma técnica já aplicada a `PeoplePage.tsx` (a outra metade
+ * desta faixa de completude, ver comentário mais abaixo) e a `pages/pipeline/ui.tsx`.
+ * `SectionCard`/`KpiRow`/`KpiCard`/`Sparkline`/`Badge`/`Select` ficam locais a este módulo,
+ * com só o que `CompaniesPage` consome. A seleção em massa (`selectable`) é NOVA aqui — nenhuma
+ * tabela portada até esta fase precisava de `Checkbox`/linha selecionável, por isso
+ * `CompanyTable` porta essa parte direto de `DataTable.tsx` do pacote (troca o raio antigo do pacote
+ * por rounded-lg), em vez de reusar a tabela mais simples que as outras telas já têm.
+ */
+
+const PAGE_FRAME = "flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8";
+
+export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
+
+const badgeToneClasses: Record<BadgeVariant, string> = {
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
+  inactive: "bg-inactive-bg text-inactive",
+};
+
+const badgeDotClasses: Record<BadgeVariant, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
+  inactive: "bg-inactive",
+};
+
+/** Selo — mesma anatomia (ponto + rótulo) do `Badge` do pacote compartilhado, sem o import. */
+function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+    >
+      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
+      {children}
+    </span>
+  );
+}
+
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+/** Select — mesma anatomia do `Select` do pacote compartilhado, `radix-ui` direto. */
+function Select({
+  id,
+  value,
+  onValueChange,
+  options,
+  "aria-label": ariaLabel,
+  className,
+}: {
+  id?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  options: SelectOption[];
+  "aria-label"?: string;
+  className?: string;
+}) {
+  return (
+    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+      <RadixSelect.Trigger
+        id={id}
+        aria-label={ariaLabel}
+        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
+      >
+        <RadixSelect.Value />
+        <RadixSelect.Icon>
+          <ChevronIcon />
+        </RadixSelect.Icon>
+      </RadixSelect.Trigger>
+      <RadixSelect.Portal>
+        <RadixSelect.Content
+          position="popper"
+          sideOffset={4}
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+        >
+          <RadixSelect.Viewport className="p-1">
+            {options.map((option) => (
+              <RadixSelect.Item
+                key={option.value}
+                value={option.value}
+                className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
+              >
+                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+                <RadixSelect.ItemIndicator>
+                  <CheckIcon />
+                </RadixSelect.ItemIndicator>
+              </RadixSelect.Item>
+            ))}
+          </RadixSelect.Viewport>
+        </RadixSelect.Content>
+      </RadixSelect.Portal>
+    </RadixSelect.Root>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+      <path
+        d="M1 1L5 5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
+      <path
+        d="M1 4L3.5 6.5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Cartão de bloco — porta de `SectionCard.tsx`, com a prop de densidade (`pages/admin/ui.tsx`
+ * já porta a mesma coisa): a faixa de completude usa `compacta`, igual às outras telas desta
+ * fase, e a barra de seleção em massa reusa o mesmo cartão sem título.
+ */
+function SectionCard({
+  title,
+  description,
+  density = "confortavel",
+  actions,
+  children,
+  bodyClassName,
+}: {
+  title?: string;
+  description?: string;
+  density?: "confortavel" | "compacta";
+  actions?: ReactNode;
+  children: ReactNode;
+  bodyClassName?: string;
+}) {
+  const padding = density === "compacta" ? "px-3 py-2.5" : "px-4 py-3.5";
+  const hasHead = Boolean(title || description || actions);
+  return (
+    <section className="flex flex-col rounded-lg border border-border bg-surface shadow-sm">
+      {hasHead ? (
+        <div className={`flex flex-wrap items-start justify-between gap-3 ${padding} pb-0`}>
+          <div className="min-w-0">
+            {title ? (
+              <h2 className="font-sans text-[13px] font-semibold text-text">{title}</h2>
+            ) : null}
+            {description ? (
+              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">{description}</p>
+            ) : null}
+          </div>
+          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        </div>
+      ) : null}
+      <div className={`${padding} ${hasHead ? "pt-2.5" : ""} ${bodyClassName ?? ""}`}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** Estado vazio — porta de `EmptyState.tsx`, com a ação (uma ou mais) que esta tela sempre oferece. */
+function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      {action ? <div className="flex flex-wrap items-center gap-2 pt-1">{action}</div> : null}
+    </div>
+  );
+}
+
+/** Pilha de linhas de carregamento — porta de `Skeleton.tsx` (`SkeletonStack`). */
+function SkeletonStack({ widths }: { widths: string[] }) {
+  return (
+    <div className="flex max-w-[420px] flex-col gap-2.5" aria-live="polite" aria-busy="true">
+      {widths.map((width, index) => (
+        <div key={index} className="skeleton-line" style={{ width }} />
+      ))}
+    </div>
+  );
+}
+
+/** Série curta do indicador — porta de `Sparkline.tsx`, só o traço (sem `StatTile`/`MeterTile`). */
+function Sparkline({ points }: { points: number[] }) {
+  if (points.length === 0) return null;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  // Série constante não tem variação para desenhar — sem esta guarda o fallback nivelaria
+  // todo ponto na mesma altura, uma linha reta que o olho lê como "cartão cheio" sem motivo.
+  if (max === min) return null;
+  const range = max - min;
+  const stepX = 64 / (points.length - 1 || 1);
+  const coords = points.map((value, index) => {
+    const x = index * stepX;
+    const y = 20 - ((value - min) / range) * 18;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const headCoords = coords.slice(-3).join(" ");
+  const lastCoord = coords.at(-1)!;
+  return (
+    <svg
+      className="mt-0.5 h-[22px] w-full"
+      viewBox="0 0 64 22"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <polyline
+        points={coords.join(" ")}
+        fill="none"
+        stroke="var(--neutral-300)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <polyline
+        points={headCoords}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle
+        cx={Number(lastCoord.split(",")[0])}
+        cy={Number(lastCoord.split(",")[1])}
+        r="2.5"
+        fill="var(--accent)"
+        stroke="var(--surface)"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
+
+/** Cartão de KPI — porta de `KpiCard.tsx`, com só o que esta faixa consome. */
+function KpiCard({
+  label,
+  value,
+  scale,
+  delta,
+  caption,
+  sparklinePoints,
+}: {
+  label: string;
+  value: string;
+  scale?: string;
+  delta?: { text: string; trend: "positivo" | "negativo" | "neutro" };
+  caption?: string;
+  sparklinePoints?: number[];
+}) {
+  const deltaTrendClasses: Record<"positivo" | "negativo" | "neutro", string> = {
+    positivo: "text-success",
+    negativo: "text-danger",
+    neutro: "text-text-muted",
+  };
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
+      <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className="font-sans text-lg font-semibold text-text tabular-nums">
+          {value}
+          {scale ? (
+            <span className="ml-1 font-sans text-[11px] font-medium text-text-muted">{scale}</span>
+          ) : null}
+        </span>
+        {delta ? (
+          <span
+            className={`font-sans text-[10.5px] font-semibold ${deltaTrendClasses[delta.trend]}`}
+          >
+            {delta.text}
+          </span>
+        ) : null}
+      </div>
+      {caption ? <span className="font-sans text-[10px] text-text-muted">{caption}</span> : null}
+      {sparklinePoints ? <Sparkline points={sparklinePoints} /> : null}
+    </div>
+  );
+}
+
+/** Faixa de cartões de KPI — porta de `KpiRow.tsx`. */
+function KpiRow({ columns = 4, children }: { columns?: 2 | 3 | 4; children: ReactNode }) {
+  const columnClasses: Record<2 | 3 | 4, string> = {
+    2: "grid-cols-2",
+    3: "grid-cols-2 lg:grid-cols-3",
+    4: "grid-cols-2 lg:grid-cols-4",
+  };
+  return <div className={`grid gap-2.5 ${columnClasses[columns]}`}>{children}</div>;
+}
+
+/**
+ * Checkbox animado — porta de `Checkbox.tsx` do pacote compartilhado (mesma anatomia, mesmo
+ * achado de acessibilidade do `<input>` sobreposto por `opacity-0` em vez de `display:none`).
+ * Único consumidor desta tela: a seleção em massa da tabela, por isso fica local em vez de
+ * reexportado — nenhuma outra célula desta tela usa checkbox.
+ */
+const CIRCLE_PATH =
+  "M 9 1 C 13.418 1 17 4.582 17 9 C 17 13.418 13.418 17 9 17 C 4.582 17 1 13.418 1 9 C 1 4.582 4.582 1 9 1 Z";
+const CIRCLE_LENGTH = 50.27; // 2·π·8, raio do círculo reconstruído
+const CHECK_LENGTH = 22;
+const CHECK_HIDDEN_OFFSET = 66;
+const CHECK_VISIBLE_OFFSET = 42;
+
+function Checkbox({
+  checked,
+  onChange,
+  onClick,
+  "aria-label": ariaLabel,
+  ref,
+}: {
+  checked: boolean;
+  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
+  onClick?: (event: MouseEvent<HTMLInputElement>) => void;
+  "aria-label"?: string;
+  ref?: Ref<HTMLInputElement>;
+}) {
+  return (
+    <span className="group relative inline-flex h-[18px] w-[18px] flex-shrink-0">
+      <input
+        ref={ref}
+        type="checkbox"
+        aria-label={ariaLabel}
+        checked={checked}
+        onChange={onChange}
+        onClick={onClick}
+        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0"
+      />
+      <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 18 18"
+          aria-hidden="true"
+          className={`relative z-[1] fill-none [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.5px] transition-colors ${checked ? "stroke-accent" : "stroke-border-strong group-hover:stroke-accent"}`}
+        >
+          <path
+            d={CIRCLE_PATH}
+            style={{
+              strokeDasharray: CIRCLE_LENGTH,
+              strokeDashoffset: checked ? CIRCLE_LENGTH : 0,
+              transition: "stroke-dashoffset 0.3s linear",
+            }}
+          />
+          <polyline
+            points="1 9 7 14 15 4"
+            style={{
+              strokeDasharray: CHECK_LENGTH,
+              strokeDashoffset: checked ? CHECK_VISIBLE_OFFSET : CHECK_HIDDEN_OFFSET,
+              transition: checked
+                ? "stroke-dashoffset 0.2s linear 0.15s"
+                : "stroke-dashoffset 0.2s linear",
+            }}
+          />
+        </svg>
+      </span>
+    </span>
+  );
+}
+
+function SearchIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="5.2" cy="5.2" r="4" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M8.2 8.2L11 11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
+  return (
+    <svg
+      width="8"
+      height="10"
+      viewBox="0 0 8 10"
+      fill="none"
+      aria-hidden="true"
+      className="flex-shrink-0"
+    >
+      <path d="M4 0L7 3.5H1L4 0Z" fill="currentColor" opacity={direction === "asc" ? 1 : 0.35} />
+      <path d="M4 10L1 6.5H7L4 10Z" fill="currentColor" opacity={direction === "desc" ? 1 : 0.35} />
+    </svg>
+  );
+}
+
+const SELECT_COLUMN_ID = "__select";
+
+/**
+ * Reimplementação local da tabela do pacote compartilhado (`DataTable.tsx`), Fase 3 — ordenação
+ * por coluna, paginação (`pageSize` 20) e, diferente das demais tabelas já portadas, seleção de
+ * linha (`selectable`/`onSelectionChange`): a atribuição de responsável em massa precisa dela.
+ */
+function CompanyTable({
+  columns,
+  rows,
+  onRowClick,
+  selectable = false,
+  onSelectionChange,
+}: {
+  columns: ColumnDef<CompanyListItemDto>[];
+  rows: CompanyListItemDto[];
+  onRowClick: (row: CompanyListItemDto) => void;
+  selectable?: boolean;
+  onSelectionChange?: (rows: CompanyListItemDto[]) => void;
+}) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+
+  const allColumns: ColumnDef<CompanyListItemDto>[] = selectable
+    ? [
+        {
+          id: SELECT_COLUMN_ID,
+          size: 32,
+          header: ({ table }) => (
+            <Checkbox
+              aria-label="Selecionar todas as linhas"
+              checked={table.getIsAllRowsSelected()}
+              ref={(el) => {
+                if (el)
+                  el.indeterminate = table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected();
+              }}
+              onChange={table.getToggleAllRowsSelectedHandler()}
+              onClick={(event) => event.stopPropagation()}
+            />
+          ),
+          cell: ({ row }) => (
+            <Checkbox
+              aria-label={`Selecionar linha ${row.index + 1}`}
+              checked={row.getIsSelected()}
+              onChange={row.getToggleSelectedHandler()}
+              onClick={(event) => event.stopPropagation()}
+            />
+          ),
+        },
+        ...columns,
+      ]
+    : columns;
+
+  const table = useReactTable({
+    data: rows,
+    columns: allColumns,
+    state: { sorting, rowSelection },
+    getRowId: (row) => row.id,
+    enableRowSelection: selectable,
+    onSortingChange: setSorting,
+    onRowSelectionChange: (updater) => {
+      setRowSelection((old) => {
+        const next = typeof updater === "function" ? updater(old) : updater;
+        if (onSelectionChange) {
+          const selectedRows = table
+            .getCoreRowModel()
+            .flatRows.filter((row) => next[row.id])
+            .map((row) => row.original);
+          onSelectionChange(selectedRows);
+        }
+        return next;
+      });
+    },
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize: 20 } },
+  });
+
+  const tableRows = table.getRowModel().rows;
+  const { pageIndex, pageSize: currentPageSize } = table.getState().pagination;
+  const total = table.getFilteredRowModel().rows.length;
+  const firstRow = total === 0 ? 0 : pageIndex * currentPageSize + 1;
+  const lastRow = Math.min(total, (pageIndex + 1) * currentPageSize);
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
+        <table className="w-full border-collapse font-sans text-sm">
+          <caption className="sr-only">Empresas</caption>
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const align = header.column.columnDef.meta?.align;
+                  const sortState = header.column.getIsSorted();
+                  /*
+                   * doc 19 Fase 7: coluna SEM rótulo não é ordenável — a coluna de seleção e a
+                   * de "Enriquecer" estão nesse caso; a guarda é a mesma do `DataTable` removido.
+                   */
+                  const rotuloDoCabecalho = header.column.columnDef.header;
+                  const cabecalhoTemNome =
+                    typeof rotuloDoCabecalho === "string" ? rotuloDoCabecalho.trim() !== "" : true;
+                  const canSort = header.column.getCanSort() && cabecalhoTemNome;
+                  return (
+                    <th
+                      key={header.id}
+                      scope="col"
+                      aria-sort={
+                        sortState === "asc"
+                          ? "ascending"
+                          : sortState === "desc"
+                            ? "descending"
+                            : "none"
+                      }
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                    >
+                      {header.isPlaceholder ? null : canSort ? (
+                        <button
+                          type="button"
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          <SortIcon direction={sortState} />
+                        </button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {tableRows.length === 0 ? (
+              <tr>
+                <td colSpan={allColumns.length} className="px-2.5 py-6 text-center text-text-muted">
+                  Nenhum registro encontrado.
+                </td>
+              </tr>
+            ) : (
+              tableRows.map((row) => (
+                // `role="row"` é o padrão implícito de `<tr>` — não sobrescrever para "button"
+                // (bug real encontrado na Fase 9, doc 08): invalida a cadeia ARIA que os `<td>`
+                // filhos precisam para expor `role="cell"`. `tabIndex`/`onClick`/`onKeyDown` já
+                // tornam a linha operável por teclado sem precisar de `role="button"`.
+                <tr
+                  key={row.id}
+                  tabIndex={0}
+                  aria-label={`Abrir detalhes da linha ${row.index + 1}`}
+                  className="cursor-pointer border-b border-border last:border-b-0 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+                  onClick={() => onRowClick(row.original)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onRowClick(row.original);
+                    }
+                  }}
+                >
+                  {row.getVisibleCells().map((cell) => {
+                    const align = cell.column.columnDef.meta?.align;
+                    return (
+                      <td
+                        key={cell.id}
+                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      {total > currentPageSize ? (
+        <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
+          <span>
+            {firstRow}–{lastRow} de {total}
+          </span>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Próxima
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Botão secundário/discreto — as únicas duas variantes que esta tela usa fora dos diálogos. */
+function ActionButton({
+  variant = "secondary",
+  className,
+  type = "button",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "secondary" | "ghost" }) {
+  const variantClasses =
+    variant === "ghost"
+      ? "border-transparent bg-transparent text-accent hover:bg-mist"
+      : "border-border-strong bg-surface text-text hover:bg-neutral-100";
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${variantClasses} ${className ?? ""}`}
+      {...props}
+    />
+  );
+}
 
 /**
  * doc 19 Fase 6 (leva 1) fixou QUAIS campos a faixa mede: CNPJ (sem ele não há enriquecimento
@@ -368,23 +1009,23 @@ export function CompaniesPage() {
         const company = row.original;
         if (!company.taxId) {
           return (
-            <Button
-              type="button"
+            <ActionButton
               variant="ghost"
+              className="h-8 px-2.5 text-xs"
               onClick={(event) => {
                 event.stopPropagation();
                 navigate({ to: `/app/companies/${company.id}` });
               }}
             >
               Cadastrar CNPJ
-            </Button>
+            </ActionButton>
           );
         }
         const emCurso = enriquecendoId === company.id;
         return (
-          <Button
-            type="button"
+          <ActionButton
             variant="secondary"
+            className="h-8 px-2.5 text-xs"
             disabled={enriquecendoId !== null}
             onClick={(event) => {
               event.stopPropagation();
@@ -392,7 +1033,7 @@ export function CompaniesPage() {
             }}
           >
             {emCurso ? "Enriquecendo…" : "Enriquecer"}
-          </Button>
+          </ActionButton>
         );
       },
     },
@@ -461,12 +1102,18 @@ export function CompaniesPage() {
         </SectionCard>
       )}
 
-      <FilterBar
-        searchValue={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Buscar empresa…"
-        searchLabel="Buscar empresas"
-      >
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
+          <input
+            type="search"
+            aria-label="Buscar empresas"
+            placeholder="Buscar empresa…"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-sm text-text focus:border-accent"
+          />
+        </div>
         <Select
           aria-label="Filtrar por segmento"
           value={segmentFilter}
@@ -509,11 +1156,11 @@ export function CompaniesPage() {
           className="w-48"
         />
         {filtersActive ? (
-          <Button variant="secondary" className="h-8 px-2.5 text-xs" onClick={clearFilters}>
+          <ActionButton variant="secondary" className="h-8 px-2.5 text-xs" onClick={clearFilters}>
             Limpar filtros
-          </Button>
+          </ActionButton>
         ) : null}
-      </FilterBar>
+      </div>
 
       {selectedCompanies.length > 0 ? (
         <SectionCard density="compacta" bodyClassName="flex flex-wrap items-center gap-3">
@@ -531,15 +1178,14 @@ export function CompaniesPage() {
             ]}
             className="w-48"
           />
-          <Button
-            type="button"
+          <ActionButton
             variant="secondary"
             className="h-7 px-2.5 text-[12px]"
             onClick={handleBulkAssignOwner}
             disabled={assigning || !bulkOwnerId}
           >
             {assigning ? "Atribuindo…" : "Atribuir responsável"}
-          </Button>
+          </ActionButton>
           {bulkError ? <InlineError message={bulkError} className="text-xs" /> : null}
         </SectionCard>
       ) : null}
@@ -550,9 +1196,7 @@ export function CompaniesPage() {
       ) : null}
 
       {loading ? (
-        <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
-          <SkeletonStack widths={["30%", "70%", "50%"]} />
-        </div>
+        <SkeletonStack widths={["30%", "70%", "50%"]} />
       ) : erroDeCarregamento ? (
         <InlineError message={erroDeCarregamento} variant="banner" />
       ) : companies.length === 0 && !searchQuery.trim() ? (
@@ -573,30 +1217,19 @@ export function CompaniesPage() {
         <EmptyState
           title="Nenhum resultado para a busca"
           description="Ajuste o termo buscado ou limpe a busca."
-          action={
-            <Button variant="secondary" onClick={() => setSearchQuery("")}>
-              Limpar busca
-            </Button>
-          }
+          action={<ActionButton onClick={() => setSearchQuery("")}>Limpar busca</ActionButton>}
         />
       ) : filteredCompanies.length === 0 ? (
         <EmptyState
           title="Nenhum resultado para os filtros aplicados"
           description="Ajuste os filtros ou limpe-os para ver todos os registros."
-          action={
-            <Button variant="secondary" onClick={clearFilters}>
-              Limpar filtros
-            </Button>
-          }
+          action={<ActionButton onClick={clearFilters}>Limpar filtros</ActionButton>}
         />
       ) : (
-        <DataTable
+        <CompanyTable
           columns={columns}
-          data={filteredCompanies}
-          getRowId={(row) => row.id}
+          rows={filteredCompanies}
           onRowClick={(row) => navigate({ to: `/app/companies/${row.id}` })}
-          pageSize={20}
-          caption="Empresas"
           selectable
           onSelectionChange={setSelectedCompanies}
         />
