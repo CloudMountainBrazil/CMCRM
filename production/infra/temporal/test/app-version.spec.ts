@@ -45,7 +45,14 @@ describe("getAppVersion (src/platform/appVersion.ts)", () => {
   });
 
   it("marca o checkout sujo, para uma versão não afirmar código que não está commitado", () => {
-    const sujo = execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim().length > 0;
+    // `--untracked-files=no`: "sujo" aqui é BUILD sujo — código rastreado modificado sem commit,
+    // que é o que `git describe --dirty` também mede. Um arquivo não rastreado na árvore (como o
+    // `.bak` de certificado, autorizado e que FICA) não entra no binário publicado a partir do
+    // HEAD e não pode reprovar este teste; se entrasse, o `.bak` derrubaria a suíte de todo mundo
+    // sem ninguém ter tocado em código.
+    const sujo =
+      execFileSync("git", ["status", "--porcelain", "--untracked-files=no"], { encoding: "utf8" }).trim()
+        .length > 0;
     const info = getAppVersion();
     expect(info.dirty).toBe(sujo);
     // `git describe --dirty` acrescenta o sufixo; os dois têm de concordar, senão a versão diria
