@@ -1,9 +1,8 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, FileDropzone } from "design-system";
 import { useShellData } from "../../shell/useSession.js";
-import type { BadgeVariant } from "design-system";
 import { formatFileSize } from "../../shared/number.js";
+import { Badge, FileDropzone, type BadgeVariant } from "./ui.js";
 import {
   listDocuments,
   uploadDocumentWithProgress,
@@ -140,7 +139,7 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
                * uma linha desta lista.
                */
               data-testid="document-row"
-              className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-3 py-2"
+              className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-xs font-semibold text-text">
