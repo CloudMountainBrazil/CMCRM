@@ -36,9 +36,15 @@ const distAssets = join(webRoot, "dist", "assets");
  */
 const SENTINELAS = [
   { classe: "aspect-video", origem: "ChartContainer" },
-  { classe: ".ds-shine", origem: "styles.css (@utility do ShineBorder)" },
   { classe: "recharts-sector", origem: "ChartContainer (seletor [&_.recharts-*])" },
 ];
+/*
+ * `.ds-shine` saiu da lista na Fase 3 do refactor de interface: o `ShineBorder` virou
+ * apps/web/src/shell/ShineBorder.tsx, e a classe passou a ser escrita também em `apps/web/src`
+ * (a `@utility` continua em `styles.css` do pacote, mas quem a referencia agora é o app). Uma
+ * classe que o app também usa seria gerada de qualquer jeito, mesmo sem `@source` nenhum — ela
+ * deixou de poder provar que o Tailwind escaneia o pacote.
+ */
 
 console.log("build de produção…");
 rmSync(join(webRoot, "dist"), { recursive: true, force: true });
