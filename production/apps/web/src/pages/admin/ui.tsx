@@ -1,5 +1,10 @@
 import { useState } from "react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  TextareaHTMLAttributes,
+} from "react";
 import { Dialog as RadixDialog, Select as RadixSelect, Tabs as RadixTabs } from "radix-ui";
 import { X } from "lucide-react";
 import {
@@ -94,6 +99,21 @@ export function Input({ error, className, ...props }: InputProps) {
   return (
     <input
       className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      {...props}
+    />
+  );
+}
+
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  error?: boolean;
+}
+
+/** Campo de texto multi-linha — mesma anatomia do `Input` acima, sem altura fixa (ver `pages/reports/ui.tsx`). */
+export function Textarea({ error, className, rows = 3, ...props }: TextareaProps) {
+  return (
+    <textarea
+      rows={rows}
+      className={`rounded-lg border bg-surface px-2.5 py-2 font-sans text-sm text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
       {...props}
     />
   );
