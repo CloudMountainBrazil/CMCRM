@@ -157,25 +157,20 @@
   --text-soft: var(--ink-soft);
   --text-muted: var(--neutral-500);
 
-  /* Padronizacao de tipografia entre os tres produtos (decisao do dono, 30/08/2026).
-     
-     Os tres — CMCRM, PreSales e CMSaaS — passam a usar a MESMA pilha do sistema. Nenhum deles
-     carrega webfonte propria: o PreSales nunca carregou, e o CMSaaS deixou de carregar (Lato e
-     DM Sans sairam na F12). Este token era a unica coisa que ainda os separava.
-     
-     A diferenca nao era cosmetica. A pilha anterior comecava em `-apple-system` e caia direto em
-     `Roboto`/`Arial` fora do mundo Apple; esta comeca em `ui-sans-serif`/`system-ui`, que resolvem
-     para a fonte de interface do sistema operacional — em Linux, Cantarell ou Ubuntu em vez de
-     Arial. Ou seja: no MESMO computador, o CMCRM desenhava com uma fonte e os outros dois com
-     outra. E a pilha padrao do Tailwind v4, que e de onde os outros dois ja tiravam a deles.
-     
+  /* Padronizacao de tipografia entre os tres produtos (decisao do dono, 30/08/2026;
+     pilha corrigida em 11/10/2026). A tentativa anterior usava `ui-sans-serif, system-ui`
+     por ser a pilha padrao do Tailwind v4 — mas o dono mediu a computed font-family do
+     body do PreSales ao vivo (https://192.168.3.166) e NAO e essa: e a lista literal abaixo.
+     Esta e copia exata do valor medido; NAO "simplificar" de volta para `system-ui` —
+     ja foi assim e divergia do alvo.
+
      Quem mais depende deste token: `--font-sans` (logo abaixo, o que alimenta os utilitarios do
      Tailwind) e o tema Keycloak em `infra/keycloak/themes/cmcrm/login/resources/css/cmcrm.css`,
      que o espelha a mao em `--cmcrm-font` porque roda noutro processo e nao importa este arquivo.
      Os dois precisam mudar juntos, ou a tela de login volta a destoar do app que ela autentica. */
   --font-ui:
-    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
-    "Noto Color Emoji";
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial,
+    sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --radius: 6px;
   --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
   --shadow-panel: -4px 0 24px rgba(22, 50, 79, 0.12);

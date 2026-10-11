@@ -192,7 +192,6 @@
     color: var(--text);
     font-size: 13px;
     line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
   }
   ::selection {
     background: var(--mist-strong);
