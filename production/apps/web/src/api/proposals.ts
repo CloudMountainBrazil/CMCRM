@@ -112,6 +112,21 @@ export function listProposalsByOpportunity(opportunityId: string): Promise<Propo
   return apiGet(`/proposals?opportunityId=${encodeURIComponent(opportunityId)}`);
 }
 
+/** Lista global (sem `?opportunityId`): campos extras que só fazem sentido fora da aba de uma oportunidade específica. */
+export interface ProposalGlobalListItemDto extends ProposalListItemDto {
+  opportunityName: string;
+  companyName: string;
+}
+
+/**
+ * Lista GLOBAL de propostas da organização (decisão do dono, 11/10/2026: o menu
+ * "Propostas" virou lista real em vez de "Not Found"), já recortada pelo escopo de perfil
+ * do viewer no backend (ver `ProposalsService.listAll`).
+ */
+export function listAllProposals(): Promise<ProposalGlobalListItemDto[]> {
+  return apiGet("/proposals");
+}
+
 export function getProposal(id: string): Promise<ProposalDetailDto> {
   return apiGet(`/proposals/${id}`);
 }
