@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type {
   ButtonHTMLAttributes,
+  ChangeEvent,
   InputHTMLAttributes,
   ReactNode,
   TextareaHTMLAttributes,
@@ -57,6 +58,76 @@ export function Badge({ variant, children }: { variant: BadgeVariant; children: 
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
+    </span>
+  );
+}
+
+/**
+ * Checkbox animado — porta de `Checkbox.tsx` do pacote compartilhado, mesma anatomia e mesmo
+ * achado de acessibilidade ja usado em `pages/integrations/ui.tsx` (`<input>` sobreposto por
+ * `opacity-0` em vez de `display:none`). Unico consumidor desta pasta: o interruptor de
+ * "permitir aprovacao de desconto acima do teto" em `AdminCommercialRulesPage.tsx`.
+ */
+const CHECKBOX_CIRCLE_PATH =
+  "M 9 1 C 13.418 1 17 4.582 17 9 C 17 13.418 13.418 17 9 17 C 4.582 17 1 13.418 1 9 C 1 4.582 4.582 1 9 1 Z";
+const CHECKBOX_CIRCLE_LENGTH = 50.27; // 2·π·8, raio do circulo reconstruido
+const CHECKBOX_CHECK_LENGTH = 22;
+const CHECKBOX_CHECK_HIDDEN_OFFSET = 66;
+const CHECKBOX_CHECK_VISIBLE_OFFSET = 42;
+
+export function Checkbox({
+  id,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+}) {
+  return (
+    <span className="group relative inline-flex h-[18px] w-[18px] flex-shrink-0">
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed"
+      />
+      <span
+        className={`pointer-events-none absolute inset-0 flex items-center justify-center rounded-full ${disabled ? "opacity-45" : ""}`}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 18 18"
+          aria-hidden="true"
+          className={`relative z-[1] fill-none [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.5px] transition-colors ${checked ? "stroke-accent" : "stroke-border-strong group-hover:stroke-accent"}`}
+        >
+          <path
+            d={CHECKBOX_CIRCLE_PATH}
+            style={{
+              strokeDasharray: CHECKBOX_CIRCLE_LENGTH,
+              strokeDashoffset: checked ? CHECKBOX_CIRCLE_LENGTH : 0,
+              transition: "stroke-dashoffset 0.3s linear",
+            }}
+          />
+          <polyline
+            points="1 9 7 14 15 4"
+            style={{
+              strokeDasharray: CHECKBOX_CHECK_LENGTH,
+              strokeDashoffset: checked
+                ? CHECKBOX_CHECK_VISIBLE_OFFSET
+                : CHECKBOX_CHECK_HIDDEN_OFFSET,
+              transition: checked
+                ? "stroke-dashoffset 0.2s linear 0.15s"
+                : "stroke-dashoffset 0.2s linear",
+            }}
+          />
+        </svg>
+      </span>
     </span>
   );
 }
@@ -208,16 +279,21 @@ function SelectCheckIcon() {
   );
 }
 
-export type ButtonVariant = "primary" | "secondary";
+export type ButtonVariant = "primary" | "secondary" | "ghost";
 
 const buttonVariantClasses: Record<ButtonVariant, string> = {
   primary:
     "border-transparent bg-brand-action text-brand-action-contrast hover:bg-brand-action-hover shadow-sm",
   secondary: "border-border-strong bg-surface text-text hover:bg-neutral-100",
+  // Terceira variante (Pipelines/Duplicatas/Atualizacoes): acao secundaria dentro de uma linha
+  // ja densa (mover/editar/ativar etapa, "escolher" numa comparacao), mesma anatomia de
+  // pages/tasks/ui.tsx e pages/meetings/ui.tsx.
+  ghost: "border-transparent bg-transparent text-accent hover:bg-mist",
 };
 
 /** Botao — mesma anatomia ja usada em CreateProductDialog.tsx/pages/pipeline/ui.tsx, com a
- * segunda variante que este lote precisa (acoes nao-destrutivas como "Testar conexao"). */
+ * segunda e terceira variante que este lote precisa (acoes nao-destrutivas como "Testar
+ * conexao" e acoes densas em linha de tabela). */
 export function Button({
   variant = "primary",
   className,

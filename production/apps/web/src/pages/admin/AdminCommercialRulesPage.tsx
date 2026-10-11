@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Button, Checkbox, SectionCard, SkeletonStack } from "design-system";
+import { Button, Checkbox, Field, Input, SectionCard, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   getMyOrganization,
@@ -88,7 +88,7 @@ export function AdminCommercialRulesPage() {
 
   if (loading) {
     return (
-      <AdminLayout active="comercial" title="Regras comerciais">
+      <AdminLayout active="comercial" title="Regras comerciais" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -98,22 +98,19 @@ export function AdminCommercialRulesPage() {
     <AdminLayout
       active="comercial"
       title="Regras comerciais"
+      publishTitle
       description="Alçadas de aprovação de desconto por faixa: até onde vale a aprovação automática, quem decide acima disso e em quanto tempo."
     >
       <SectionCard bodyClassName="flex max-w-sm flex-col gap-3">
-        <label className="flex flex-col gap-1.5">
-          <span className="font-sans text-xs font-medium text-text">
-            Limite de desconto sem aprovação (%)
-          </span>
-          <input
+        <Field label="Limite de desconto sem aprovação (%)" htmlFor="discount-approval-threshold">
+          <Input
             id="discount-approval-threshold"
             type="text"
             inputMode="decimal"
             value={thresholdInput}
             onChange={(event) => setThresholdInput(event.target.value)}
-            className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
           />
-        </label>
+        </Field>
 
         {/*
           Fase 8 (doc 14 §8.2, D30, migration 0063): desligado, a fila de aprovação volta a só
