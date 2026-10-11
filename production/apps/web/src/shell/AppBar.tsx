@@ -95,7 +95,7 @@ function NavMenuLink({
   const navigate = useNavigate();
   const href = item.tab ? `${item.path}?tab=${item.tab}` : item.path;
   const classesDoItem = emBarra
-    ? "flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[active]:bg-nav-active-bg data-[active]:font-semibold data-[active]:text-nav-active-text"
+    ? "flex h-9 items-center gap-2.5 rounded-md px-2 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[active]:bg-nav-active-bg data-[active]:font-semibold data-[active]:text-nav-active-text"
     : "flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-text-soft transition-colors hover:bg-neutral-100 hover:text-text data-[active]:bg-mist data-[active]:font-semibold data-[active]:text-accent";
   const classesDoContador = emBarra
     ? "rounded-full bg-nav-hover-bg px-1.5 py-0.5 text-[11px] font-semibold text-nav-text"
@@ -128,16 +128,19 @@ function NavMenuLink({
  * de importá-la, para que os dois arquivos velhos não dependam da peça nova.
  *
  * Ordem na barra, da esquerda para a direita: logo (36px) · 7 itens de navegação com
- * submenu · Administração · divisor · título · subtítulo — depois `ml-auto` — ações da
- * página · Criar · lupa · copiloto · notificações · tema · ajuda · avatar. `h-14` fixo:
- * tudo que não pode encolher leva `flex-shrink-0`/`shrink-0`, o que pode leva `min-w-0` +
+ * submenu · Administração · divisor · título — depois `ml-auto` — ações da página ·
+ * Criar · lupa · copiloto · notificações · tema · ajuda · avatar. `h-14` fixo: tudo que
+ * não pode encolher leva `flex-shrink-0`/`shrink-0`, o que pode leva `min-w-0` +
  * `truncate` — nunca uma segunda linha, nunca a barra crescendo (ordem do dono, 11/10).
  *
- * Fecho da conta de largura (medida no DOM a 1850px, 11/10): a soma de logo + 7 itens +
- * Administração + título + lupa + ações já ultrapassava os 1850px disponíveis mesmo depois
- * do corte que o dono autorizou. O bloco do usuário virar só avatar (abaixo) é o corte
- * ADICIONAL que fecha a conta — decisão de execução, não do dono; nome e e-mail não somem
- * do produto, só deixam de ocupar a barra: continuam no topo do menu que abre no avatar.
+ * Correção de 11/10 (medida no DOM a 1850px): a soma de logo + 7 itens + Administração +
+ * título + lupa + ações ainda transbordava 141px mesmo com o corte acima. Dois ajustes
+ * fecham a conta sem rolagem escondida: o SUBTÍTULO sai da barra — quem lê e renderiza o
+ * publicado por `usePageChrome` agora é `AppShellLayout.tsx`, dentro do `<main>`, não mais
+ * aqui — e o padding/gap dos itens de navegação aperta (`px-2`/`gap-0`). O bloco do usuário
+ * virar só avatar (abaixo) é o corte ADICIONAL que fecha a conta — decisão de execução, não
+ * do dono; nome e e-mail não somem do produto, só deixam de ocupar a barra: continuam no
+ * topo do menu que abre no avatar.
  */
 export function AppBar({
   navCounts,
@@ -156,14 +159,16 @@ export function AppBar({
   const searchTab = useRouterState({
     select: (state) => (state.location.search as { tab?: string }).tab,
   });
-  // `subtitle`/`actions`: ver invariante 1 do contrato — lidos do MESMO store do
-  // `PageChromeProvider` instanciado uma única vez em `AppShellLayout.tsx` (passado por
-  // `context`, não por prop), exatamente como `Topbar.tsx` lia via `useSyncExternalStore`.
-  // Nenhum provider novo nasce aqui: trocar `<TopNav/><Topbar/>` por `<AppBar/>` NO MESMO
-  // PONTO da árvore (filho do `PageChromeProvider` existente) é o que garante que o store
-  // nunca remonta — se remontasse, cada tela perderia o que publicou sem erro nenhum (é o
-  // fallback `NOOP_STORE`, silencioso por desenho).
-  const { subtitle, actions } = usePageChromeValue();
+  // `actions`: ver invariante 1 do contrato — lido do MESMO store do `PageChromeProvider`
+  // instanciado uma única vez em `AppShellLayout.tsx` (passado por `context`, não por prop).
+  // O `subtitle` saiu daqui em 11/10 (barra transbordava a 1850px): quem lê e renderiza o
+  // subtítulo agora é `AppShellLayout.tsx`, dentro do `<main>`, acima do `<Outlet/>` — mesmo
+  // store, outro ponto de leitura. Nenhum provider novo nasce aqui nem lá: trocar
+  // `<TopNav/><Topbar/>` por `<AppBar/>` NO MESMO PONTO da árvore (filho do
+  // `PageChromeProvider` existente) é o que garante que o store nunca remonta — se
+  // remontasse, cada tela perderia o que publicou sem erro nenhum (é o fallback
+  // `NOOP_STORE`, silencioso por desenho).
+  const { actions } = usePageChromeValue();
 
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const timerRef = useRef<number | null>(null);
@@ -260,8 +265,8 @@ export function AppBar({
         value={openValue}
         onValueChange={abrirEAlinhar}
       >
-        <div className="min-w-0 flex-1 overflow-x-auto" onScroll={() => setOpenValue("")}>
-          <NavigationMenu.List className="flex w-max items-center gap-0.5">
+        <div className="min-w-0 flex-1" onScroll={() => setOpenValue("")}>
+          <NavigationMenu.List className="flex w-max items-center gap-0">
             {visibleNavTop.map((item) => (
               <NavigationMenu.Item key={item.label} className="flex-shrink-0">
                 <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} emBarra />
@@ -281,7 +286,7 @@ export function AppBar({
                       if (el) triggersRef.current.set(valorDoGrupo, el);
                       else triggersRef.current.delete(valorDoGrupo);
                     }}
-                    className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[state=open]:bg-nav-hover-bg data-[state=open]:text-nav-text"
+                    className="group flex h-9 items-center gap-1 rounded-md px-2 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[state=open]:bg-nav-hover-bg data-[state=open]:text-nav-text"
                   >
                     {group.title}
                     <ChevronDownIcon
@@ -321,20 +326,10 @@ export function AppBar({
         />
       </NavigationMenu.Root>
 
-      <div className="flex min-w-0 flex-shrink items-baseline gap-1.5 overflow-hidden border-l border-nav-border pl-2 md:pl-3">
-        <h1 className="flex-shrink-0 font-sans text-base font-semibold text-nav-text">
+      <div className="flex min-w-0 flex-shrink items-baseline overflow-hidden border-l border-nav-border pl-2 md:pl-3">
+        <h1 className="flex-shrink-0 truncate font-sans text-base font-semibold text-nav-text">
           {pageTitle}
         </h1>
-        {subtitle ? (
-          <>
-            <span aria-hidden="true" className="flex-shrink-0 text-nav-text-muted">
-              ·
-            </span>
-            <span className="min-w-0 truncate font-sans text-sm text-nav-text-muted">
-              {subtitle}
-            </span>
-          </>
-        ) : null}
       </div>
 
       <div className="ml-auto flex flex-shrink-0 items-center gap-1 md:gap-2">

@@ -4,7 +4,7 @@ import { AppBar } from "../shell/AppBar.js";
 import { CommandMenu } from "../shell/CommandMenu.js";
 import { CopilotWidget } from "../shell/CopilotWidget.js";
 import { JobsFooter } from "../shell/JobsFooter.js";
-import { PageChromeProvider } from "../shell/PageChromeContext.js";
+import { PageChromeProvider, usePageChromeValue } from "../shell/PageChromeContext.js";
 import { ReportProblemButton } from "../shell/ReportProblemButton.js";
 import { ALL_NAV_ITEMS } from "../shell/nav.js";
 import { ShellNotices } from "../shell/ShellNotices.js";
@@ -37,6 +37,19 @@ import { useShellData } from "../shell/useSession.js";
  * (`routes/app/shell.tsx`), não aqui — este componente só compõe o layout e os dados de
  * sessão já garantidos por esses guards.
  */
+/**
+ * O subtítulo saiu da `AppBar` em 11/10 (barra transbordava a 1850px — ver cabeçalho de
+ * `AppBar.tsx`). Mora aqui, dentro do `<main>` e acima do `<Outlet/>`: descendente do MESMO
+ * `PageChromeProvider` instanciado abaixo, nunca um provider próprio — `usePageChromeValue`
+ * assina o store existente com `useSyncExternalStore`, então só este componente re-renderiza
+ * quando uma tela publica, o `<Outlet/>` ao lado não remonta.
+ */
+function PageSubtitle() {
+  const { subtitle } = usePageChromeValue();
+  if (!subtitle) return null;
+  return <p className="truncate px-4 pt-3 font-sans text-sm text-text-muted lg:px-6">{subtitle}</p>;
+}
+
 export function AppShellLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { organization, user, navCounts, presalesConfigured } = useShellData();
@@ -113,6 +126,7 @@ export function AppShellLayout() {
         */}
         <ShellNotices />
         <main className="flex-1 overflow-y-auto">
+          <PageSubtitle />
           <Outlet />
         </main>
         {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
