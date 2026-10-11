@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DropdownMenu, NavigationMenu } from "radix-ui";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { ShineBorder } from "design-system";
+import { ShineBorder } from "./ShineBorder.js";
 import { signOut } from "../auth/sessao.js";
 import {
   listNotifications,
