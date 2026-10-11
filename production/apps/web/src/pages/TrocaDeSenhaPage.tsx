@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Field, Input, SkeletonStack } from "design-system";
 import { senhaCumprePolitica, type PoliticaDeSenha } from "password-policy";
 import { InlineError } from "../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../shared/mensagens.js";
@@ -32,6 +31,10 @@ import { TelaDeEntrada } from "./TelaDeEntrada";
  *
  * Dentro de `TelaDeEntrada` porque, para quem foi obrigado a chegar aqui, esta É a tela de
  * entrada — está no meio do login, não dentro do app.
+ *
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
+ * sem o pacote de componentes compartilhado — mesma técnica já aplicada a `LoginPage.tsx`.
+ * Roda fora da casca, sem sessão, então rótulo/campo/botão/skeleton ficam escritos direto aqui.
  */
 export function TrocaDeSenhaPage() {
   const navigate = useNavigate();
@@ -62,15 +65,15 @@ export function TrocaDeSenhaPage() {
     return (
       <TelaDeEntrada>
         <InlineError message={falhaAoCarregar} variant="banner" />
-        <Button
+        <button
           type="button"
-          className="w-full justify-center"
           onClick={() => {
             void navigate({ to: "/login" });
           }}
+          className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           Voltar para a entrada
-        </Button>
+        </button>
       </TelaDeEntrada>
     );
   }
@@ -78,7 +81,11 @@ export function TrocaDeSenhaPage() {
   if (!politica) {
     return (
       <TelaDeEntrada>
-        <SkeletonStack />
+        <div className="flex max-w-[420px] flex-col gap-2.5">
+          {["70%", "45%", "85%"].map((width, index) => (
+            <div key={index} className="skeleton-line" style={{ width }} />
+          ))}
+        </div>
       </TelaDeEntrada>
     );
   }
@@ -116,8 +123,11 @@ export function TrocaDeSenhaPage() {
           </p>
         </div>
 
-        <Field label="Senha atual" htmlFor="senha-atual" className="max-w-none">
-          <Input
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="senha-atual" className="font-sans text-xs font-medium text-text-soft">
+            Senha atual
+          </label>
+          <input
             id="senha-atual"
             type="password"
             name="current-password"
@@ -126,11 +136,15 @@ export function TrocaDeSenhaPage() {
             required
             value={senhaAtual}
             onChange={(e) => setSenhaAtual(e.target.value)}
+            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
           />
-        </Field>
+        </div>
 
-        <Field label="Senha nova" htmlFor="senha-nova" className="max-w-none">
-          <Input
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="senha-nova" className="font-sans text-xs font-medium text-text-soft">
+            Senha nova
+          </label>
+          <input
             id="senha-nova"
             type="password"
             name="new-password"
@@ -140,18 +154,20 @@ export function TrocaDeSenhaPage() {
             required
             value={senhaNova}
             onChange={(e) => setSenhaNova(e.target.value)}
+            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
           />
-        </Field>
+        </div>
 
         <RequisitosDeSenha senha={senhaNova} politica={politica} />
 
-        <Field
-          label="Repita a senha nova"
-          htmlFor="senha-confirmacao"
-          className="max-w-none"
-          help={confirmacao.length > 0 && !confere ? "As duas senhas não são iguais." : undefined}
-        >
-          <Input
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="senha-confirmacao"
+            className="font-sans text-xs font-medium text-text-soft"
+          >
+            Repita a senha nova
+          </label>
+          <input
             id="senha-confirmacao"
             type="password"
             name="confirm-password"
@@ -159,14 +175,26 @@ export function TrocaDeSenhaPage() {
             required
             value={confirmacao}
             onChange={(e) => setConfirmacao(e.target.value)}
+            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
           />
-        </Field>
+          {confirmacao.length > 0 && !confere ? (
+            // `error` nunca foi passado ao `Field` aqui — o texto sempre saiu como
+            // `text-text-muted`, nunca `text-danger`. Mantido como estava.
+            <span className="font-sans text-[11px] text-text-muted">
+              As duas senhas não são iguais.
+            </span>
+          ) : null}
+        </div>
 
         {erro ? <InlineError message={erro} /> : null}
 
-        <Button type="submit" className="w-full justify-center" disabled={!podeEnviar}>
+        <button
+          type="submit"
+          disabled={!podeEnviar}
+          className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+        >
           {salvando ? "Salvando…" : "Salvar senha"}
-        </Button>
+        </button>
 
         <p className="text-center font-sans text-[11px] text-text-muted">
           Ao salvar, as outras sessões abertas nesta conta são encerradas.

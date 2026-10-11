@@ -1,7 +1,6 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useState } from "react";
-import { SkeletonStack } from "design-system";
 import { EventManager, type CalendarEvent } from "./EventManager.js";
 import { ApiError } from "../../api/client.js";
 import {
@@ -34,6 +33,11 @@ import {
  * recalculado a partir do `source` real (manual/google/microsoft) a cada carga, não da
  * escolha do usuário no formulário — evita fingir uma personalização que não sobrevive a um
  * refresh real.
+ *
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): o skeleton de carregamento
+ * saiu do `SkeletonStack` do pacote de componentes compartilhado e virou markup direto aqui —
+ * mesma técnica já aplicada em `TrocaDeSenhaPage.tsx`, só que com as três larguras que esta
+ * tela já passava (`100%`/`100%`/`100%`, não o default do pacote).
  */
 const SOURCE_COLOR: Record<CalendarEventSource, string> = {
   manual: "ciano",
@@ -149,7 +153,11 @@ export function CalendarPage() {
       </div>
       {error ? <InlineError message={error} className="mb-4 break-words" /> : null}
       {loading ? (
-        <SkeletonStack widths={["100%", "100%", "100%"]} />
+        <div className="flex max-w-[420px] flex-col gap-2.5">
+          {["100%", "100%", "100%"].map((width, index) => (
+            <div key={index} className="skeleton-line" style={{ width }} />
+          ))}
+        </div>
       ) : (
         <EventManager
           key={reloadKey}
