@@ -1,7 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState } from "react";
-import { Badge, SectionCard, SkeletonStack, Tabs } from "design-system";
+import { Badge, SectionCard, SkeletonStack, Tabs } from "./ui.js";
 import { KeyRound, ShieldCheck, Users, UsersRound } from "lucide-react";
 
 import {
@@ -151,7 +151,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
             label: "Usuários",
             icon: <Users />,
             content: (
-              <div className="overflow-x-auto rounded-ds border border-border">
+              <div className="overflow-x-auto rounded-lg border border-border">
                 <table className="w-full border-collapse font-sans text-xs">
                   <thead>
                     <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
@@ -245,7 +245,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                   <CreateProfileDialog capabilities={capabilities} onDone={data.refetch} />
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-[220px_1fr]">
-                  <div className="flex flex-col gap-0.5 rounded-ds border border-border bg-surface p-1.5">
+                  <div className="flex flex-col gap-0.5 rounded-lg border border-border bg-surface p-1.5">
                     {accessProfiles.map((profile) => (
                       <button
                         key={profile.id}
@@ -323,7 +323,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                   {teams.map((team) => (
                     <div
                       key={team.id}
-                      className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface p-4"
+                      className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface p-4"
                     >
                       <span className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
                         {team.name}

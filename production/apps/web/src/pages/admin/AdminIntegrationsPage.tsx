@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Badge, Button, Dialog, Field, Input, SkeletonStack, Tabs } from "design-system";
+import { Badge, Button, Dialog, Field, Input, SkeletonStack, Tabs } from "./ui.js";
 import { ArrowLeftRight, Calendar, Mail, Puzzle } from "lucide-react";
 
 import { ApiError } from "../../api/client.js";
@@ -186,7 +186,7 @@ export function AdminIntegrationsPage() {
 
   if (data.erroDeCarregamento) {
     return (
-      <AdminLayout active="integracoes" title="Integrações">
+      <AdminLayout active="integracoes" title="Integrações" publishTitle>
         <InlineError message={data.erroDeCarregamento} variant="banner" />
       </AdminLayout>
     );
@@ -194,7 +194,7 @@ export function AdminIntegrationsPage() {
 
   if (data.loading) {
     return (
-      <AdminLayout active="integracoes" title="Integrações">
+      <AdminLayout active="integracoes" title="Integrações" publishTitle>
         <SkeletonStack />
       </AdminLayout>
     );
@@ -241,11 +241,12 @@ export function AdminIntegrationsPage() {
     <AdminLayout
       active="integracoes"
       title="Integrações"
+      publishTitle
       description="Conecte e-mail, agenda e outros serviços da sua organização."
     >
       {banner ? (
         <div
-          className={`rounded-ds border border-border px-4 py-3 font-sans text-xs ${banner.tone === "success" ? "bg-success-bg text-success" : "bg-danger-bg text-danger"}`}
+          className={`rounded-lg border border-border px-4 py-3 font-sans text-xs ${banner.tone === "success" ? "bg-success-bg text-success" : "bg-danger-bg text-danger"}`}
         >
           {banner.text}
         </div>
@@ -276,7 +277,7 @@ export function AdminIntegrationsPage() {
                     <div
                       key={connection.provider}
                       data-testid={`integration-${connection.provider}`}
-                      className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4"
+                      className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-4"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-col gap-0.5">
