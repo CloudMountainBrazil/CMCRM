@@ -95,7 +95,7 @@ function NavMenuLink({
   const navigate = useNavigate();
   const href = item.tab ? `${item.path}?tab=${item.tab}` : item.path;
   const classesDoItem = emBarra
-    ? "flex h-9 items-center gap-2.5 rounded-md px-2 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[active]:bg-nav-active-bg data-[active]:font-semibold data-[active]:text-nav-active-text"
+    ? "flex h-9 items-center gap-2.5 rounded-md px-1.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[active]:bg-nav-active-bg data-[active]:font-semibold data-[active]:text-nav-active-text"
     : "flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-text-soft transition-colors hover:bg-neutral-100 hover:text-text data-[active]:bg-mist data-[active]:font-semibold data-[active]:text-accent";
   const classesDoContador = emBarra
     ? "rounded-full bg-nav-hover-bg px-1.5 py-0.5 text-[11px] font-semibold text-nav-text"
@@ -286,7 +286,7 @@ export function AppBar({
                       if (el) triggersRef.current.set(valorDoGrupo, el);
                       else triggersRef.current.delete(valorDoGrupo);
                     }}
-                    className="group flex h-9 items-center gap-1 rounded-md px-2 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[state=open]:bg-nav-hover-bg data-[state=open]:text-nav-text"
+                    className="group flex h-9 items-center gap-1 rounded-md px-1.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[state=open]:bg-nav-hover-bg data-[state=open]:text-nav-text"
                   >
                     {group.title}
                     <ChevronDownIcon
