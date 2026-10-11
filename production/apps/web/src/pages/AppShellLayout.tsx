@@ -29,9 +29,15 @@ import { useShellData } from "../shell/useSession.js";
  * que antes era barra lateral volta a ser conteúdo. O rodapé de usuário que morava na
  * `Sidebar` migrou para dentro da `Topbar`.
  *
- * `pageTitle`: produção não tem `ALL_SHELL_ROUTES` com título por rota como o protótipo —
- * deriva do item de `nav.ts` cujo `path` bate com o pathname atual (ou o prefixo mais
- * longo que bate), com fallback para o nome da organização e depois "CMCRM".
+ * `pageTitle` (`deriveNavPageTitle`, abaixo): produção não tem `ALL_SHELL_ROUTES` com título
+ * por rota como o protótipo — deriva do item de `nav.ts` cujo `path` bate com o pathname atual
+ * (ou o prefixo mais longo que bate). Sem correspondência direta, cai para o rótulo do item
+ * PAI mais próximo no caminho (ex.: toda sub-rota de Administração cai em "Administração",
+ * mesmo o item de nav apontando só para `/app/admin/organization`) e só na ausência dele para
+ * "CMCRM" — NUNCA o nome da organização (defeito medido 11/10/2026: carga fria em
+ * `/app/admin/users` e `/app/admin/system-health` mostrava o nome do tenant no `<h1>`). É só
+ * fallback: `PageHeader` prefere o título que a própria tela publica via `usePageChrome`
+ * (`PageChromeContext.tsx`) quando ela já migrou — ver `AdminUsersPage.tsx`.
  *
  * Guards de autenticação/autorização vivem em `beforeLoad` das rotas
  * (`routes/app/shell.tsx`), não aqui — este componente só compõe o layout e os dados de
@@ -56,11 +62,11 @@ import { useShellData } from "../shell/useSession.js";
  * PageChromeProvider; exportar não muda onde ela vive.
  */
 export function PageHeader({ pageTitle }: { pageTitle: string }) {
-  const { subtitle, actions } = usePageChromeValue();
+  const { title, subtitle, actions } = usePageChromeValue();
   return (
     <div className="flex items-center gap-3 px-4 pt-4 lg:px-6">
       <div className="flex min-w-0 flex-col">
-        <h1 className="truncate font-sans text-xl font-semibold text-text">{pageTitle}</h1>
+        <h1 className="truncate font-sans text-xl font-semibold text-text">{title ?? pageTitle}</h1>
         {subtitle ? <p className="truncate font-sans text-sm text-text-muted">{subtitle}</p> : null}
       </div>
       {actions ? (
@@ -70,9 +76,39 @@ export function PageHeader({ pageTitle }: { pageTitle: string }) {
   );
 }
 
+/**
+ * Primeiro segmento duplo do caminho ("app/admin" de "/app/admin/organization" ou
+ * "/app/admin/users") — usado para achar o item de nav PAI de uma sub-rota sem item próprio.
+ */
+function pathSection(path: string): string {
+  return path.split("/").filter(Boolean).slice(0, 2).join("/");
+}
+
+/**
+ * Deriva o título de navegação a partir do caminho — exportada (mesmo motivo de `PageHeader`,
+ * acima) só para o teste da casca alcançar a lógica sem montar as 25 rotas nem `useShellData`.
+ */
+export function deriveNavPageTitle(pathname: string): string {
+  // "/app/my-account" (Fase 12) é item do menu do usuário, não da sidebar — deliberadamente
+  // fora de `ALL_NAV_ITEMS`/`nav.ts` (não é um destino de navegação principal).
+  if (pathname === "/app/my-account") return "Minha conta";
+  const matches = ALL_NAV_ITEMS.filter(
+    (item) => pathname === item.path || pathname.startsWith(`${item.path}/`),
+  );
+  if (matches.length > 0) {
+    const longest = matches.reduce((best, item) =>
+      item.path.length > best.path.length ? item : best,
+    );
+    return longest.label;
+  }
+  const section = pathSection(pathname);
+  const parent = ALL_NAV_ITEMS.find((item) => pathSection(item.path) === section);
+  return parent?.label ?? "CMCRM";
+}
+
 export function AppShellLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const { organization, user, navCounts, presalesConfigured } = useShellData();
+  const { user, navCounts, presalesConfigured } = useShellData();
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
@@ -97,19 +133,7 @@ export function AppShellLayout() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const pageTitle = useMemo(() => {
-    // "/app/my-account" (Fase 12) é item do menu do usuário, não da sidebar — deliberadamente
-    // fora de `ALL_NAV_ITEMS`/`nav.ts` (não é um destino de navegação principal).
-    if (pathname === "/app/my-account") return "Minha conta";
-    const matches = ALL_NAV_ITEMS.filter(
-      (item) => pathname === item.path || pathname.startsWith(`${item.path}/`),
-    );
-    if (matches.length === 0) return organization?.name ?? "CMCRM";
-    const longest = matches.reduce((best, item) =>
-      item.path.length > best.path.length ? item : best,
-    );
-    return longest.label;
-  }, [pathname, organization]);
+  const pageTitle = useMemo(() => deriveNavPageTitle(pathname), [pathname]);
 
   function toggleTheme() {
     const next: Theme = theme === "light" ? "dark" : "light";

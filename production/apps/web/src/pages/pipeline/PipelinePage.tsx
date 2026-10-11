@@ -16,7 +16,7 @@ import {
   SectionCard,
   Select,
   SkeletonStack,
-} from "design-system";
+} from "./ui.js";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import {
   getPipelineManagement,

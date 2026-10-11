@@ -93,11 +93,27 @@ export interface AdminLayoutProps {
   description?: string;
   actions?: ReactNode;
   children: ReactNode;
+  /**
+   * Defeito medido 11/10/2026 (`AppShellLayout.tsx`): sem título publicado, sub-rotas de
+   * Administração sem item próprio em `nav.ts` caíam no nome da organização. `title` acima já
+   * é passado por TODAS as telas deste layout (histórico, nunca usado); forçar a publicação
+   * para todas de uma vez migraria o lote inteiro em silêncio. `publishTitle` é o opt-in
+   * tela a tela — por ora só `AdminUsersPage`, prova de conceito; o lote migra numa fase à
+   * parte.
+   */
+  publishTitle?: boolean;
 }
 
-export function AdminLayout({ active, description, actions, children }: AdminLayoutProps) {
+export function AdminLayout({
+  active,
+  title,
+  description,
+  actions,
+  children,
+  publishTitle,
+}: AdminLayoutProps) {
   const navigate = useNavigate();
-  usePageChrome({ subtitle: description, actions });
+  usePageChrome({ title: publishTitle ? title : undefined, subtitle: description, actions });
 
   return (
     <div className="flex min-h-full flex-col lg:flex-row">

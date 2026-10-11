@@ -25,6 +25,14 @@ function getStorageRoot(): string {
   return root;
 }
 
+/** Cópia de `OpportunitiesService`/`SearchService` — mesma forma, sem importar o `private` da classe dona. */
+interface ViewerScope {
+  userId: string;
+  role: string;
+  profileSlug: string | null;
+  teamId: string | null;
+}
+
 const LIST_COLUMNS = [
   "proposals.id",
   "proposals.opportunity_id as opportunityId",
@@ -48,6 +56,15 @@ const LIST_COLUMNS = [
   sql<number>`(select count(*)::int from proposal_items where proposal_items.proposal_id = proposals.id)`.as(
     "itemCount",
   ),
+] as const;
+
+// Lista GLOBAL (decisão do dono, 11/10/2026: o menu "Propostas" virou lista real em vez de
+// 404) precisa dizer de QUAL empresa e QUAL oportunidade — ausentes de LIST_COLUMNS porque a
+// aba da Oportunidade 360 já sabe a própria oportunidade e não paga esse join.
+const GLOBAL_LIST_COLUMNS = [
+  ...LIST_COLUMNS,
+  "opportunities.name as opportunityName",
+  "companies.name as companyName",
 ] as const;
 
 const ITEM_COLUMNS = [
@@ -164,16 +181,98 @@ export class ProposalsService {
       .select(LIST_COLUMNS);
   }
 
-  /** Propostas reais de uma oportunidade (aba "Propostas" da Oportunidade 360, doc 10 §3). */
+  /** Cópia de `OpportunitiesService.resolveViewer` (private na classe dona), mesmo padrão já usado por `SearchService`. */
+  private async resolveViewerScope(
+    trx: Transaction<Database>,
+    email: string,
+  ): Promise<ViewerScope> {
+    const user = await trx
+      .selectFrom("users")
+      .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+      .select([
+        "users.id",
+        "users.role",
+        "users.team_id as teamId",
+        "permission_profiles.slug as profileSlug",
+      ])
+      .where("users.email", "=", email)
+      .executeTakeFirst();
+    if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
+    return {
+      userId: user.id,
+      role: user.role,
+      profileSlug: user.profileSlug ?? null,
+      teamId: user.teamId,
+    };
+  }
+
+  /**
+   * Cópia exata de `OpportunitiesService.resolveScopeCondition` (private na classe dona),
+   * mesmo padrão já usado por `SearchService`. `proposals` não tem coluna própria de escopo
+   * (ver cabeçalho da classe) — a lista global reaplica aqui o MESMO recorte fino por perfil
+   * que `assertOpportunityReadAccess` já aplica na listagem por oportunidade, por JOIN com
+   * `opportunities`. Sem isso o tenant continuaria coberto por `withTenant`/RLS, mas um perfil
+   * restrito (ex.: pre-vendas) passaria a ver proposta de oportunidade fora do seu escopo —
+   * vazamento de dado comercial entre usuários da mesma organização.
+   */
+  private async resolveOpportunityScope(trx: Transaction<Database>, viewer: ViewerScope) {
+    if (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "visualizador"
+    ) {
+      return null;
+    }
+    if (viewer.profileSlug === "gestor-comercial") {
+      const managedTeams = await trx
+        .selectFrom("teams")
+        .select("id")
+        .where("manager_user_id", "=", viewer.userId)
+        .execute();
+      const teamIds = managedTeams.map((t) => t.id);
+      if (teamIds.length === 0) return sql<boolean>`false`;
+      return sql<boolean>`opportunities.owner_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+    }
+    if (viewer.profileSlug === "pre-vendas") {
+      return sql<boolean>`(opportunities.owner_user_id = ${viewer.userId} or opportunities.presales_user_id = ${viewer.userId})`;
+    }
+    return null;
+  }
+
+  /**
+   * Lista GLOBAL de propostas da organização (decisão do dono, 11/10/2026: o menu
+   * "Propostas" virou lista real em vez de "Not Found"). Mesmo padrão de
+   * `OpportunitiesService.list()` — `withTenant` + `resolveOpportunityScope` só quando
+   * não-nulo + `orderBy` + `limit(500)` sem cursor.
+   */
+  private async listAll(tenantContext: TenantContext, viewerEmail: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewerScope(trx, viewerEmail);
+      let builder = trx
+        .selectFrom("proposals")
+        .innerJoin("opportunities", "opportunities.id", "proposals.opportunity_id")
+        .innerJoin("companies", "companies.id", "opportunities.company_id")
+        .leftJoin("users as responsible", "responsible.id", "proposals.responsible_user_id")
+        .leftJoin("users as creator", "creator.id", "proposals.created_by_user_id")
+        .select(GLOBAL_LIST_COLUMNS);
+
+      const scopeCondition = await this.resolveOpportunityScope(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+
+      return builder.orderBy("proposals.created_at", "desc").limit(500).execute();
+    });
+  }
+
+  /**
+   * Propostas reais de uma oportunidade (aba "Propostas" da Oportunidade 360, doc 10 §3) ou,
+   * sem `?opportunityId`, a lista GLOBAL da organização (ver `listAll`).
+   */
   async listByOpportunity(
     tenantContext: TenantContext,
     viewerEmail: string,
     opportunityId?: string,
   ) {
-    // Query param real, não validado pelo Nest por não ser DTO de corpo — sem isto, uma
-    // chamada sem `?opportunityId=` cairia como `undefined` na query do Kysely e viraria um
-    // 500 genérico (doc 00 §5 regra 7 proíbe), em vez de um 400 real e visível.
-    if (!opportunityId) throw new BadRequestException("opportunityId é obrigatório");
+    if (!opportunityId) return this.listAll(tenantContext, viewerEmail);
     await this.assertOpportunityReadAccess(tenantContext, viewerEmail, opportunityId);
     return withTenant(this.db, tenantContext, (trx) =>
       this.selectListBuilder(trx)
