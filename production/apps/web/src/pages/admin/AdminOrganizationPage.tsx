@@ -3,7 +3,7 @@ import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
-import { Badge, Button, SectionCard, SkeletonStack } from "./ui.js";
+import { Badge, Button, Field, Input, SectionCard, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   getAiGovernanceStatus,
@@ -246,17 +246,14 @@ export function AdminOrganizationPage() {
           )}
 
           <div className="flex flex-col gap-2 border-t border-border pt-3">
-            <label className="flex flex-col gap-1.5">
-              <span className="font-sans text-xs font-medium text-text">
-                Testar chamada de IA governada
-              </span>
-              <input
+            <Field label="Testar chamada de IA governada" htmlFor="test-ai-prompt">
+              <Input
+                id="test-ai-prompt"
                 type="text"
                 value={testPrompt}
                 onChange={(event) => setTestPrompt(event.target.value)}
-                className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
               />
-            </label>
+            </Field>
             <Button
               variant="secondary"
               className="self-start"
@@ -267,7 +264,7 @@ export function AdminOrganizationPage() {
             </Button>
             {testError ? <InlineError message={testError} /> : null}
             {testResult ? (
-              <p className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-xs text-text">
+              <p className="rounded-lg border border-border bg-neutral-50 p-2 font-sans text-xs text-text">
                 {testResult}
               </p>
             ) : null}
@@ -288,7 +285,7 @@ export function AdminOrganizationPage() {
           {SIGNATURE_PLACEHOLDERS.map((token) => (
             <span
               key={token}
-              className="rounded-ds bg-mist px-2 py-0.5 font-mono text-[11px] font-semibold text-accent"
+              className="rounded-lg bg-mist px-2 py-0.5 font-mono text-[11px] font-semibold text-accent"
             >
               {token}
             </span>
@@ -302,7 +299,7 @@ export function AdminOrganizationPage() {
           ariaLabel="Modelo de assinatura de e-mail"
         />
 
-        <div className="rounded-ds border border-dashed border-border bg-neutral-50 p-3">
+        <div className="rounded-lg border border-dashed border-border bg-neutral-50 p-3">
           <p className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
             Pré-visualização — como {shellUser?.name ?? "você"} veria
           </p>

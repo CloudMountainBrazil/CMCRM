@@ -1,4 +1,7 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useState } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { Dialog as RadixDialog, Tabs as RadixTabs } from "radix-ui";
+import { X } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -13,10 +16,13 @@ import {
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
  * sem o pacote `design-system` — mesma tecnica ja usada em pages/products/ui.tsx e
  * pages/pipeline/ui.tsx. Aqui entram so os blocos que o lote Administracao consome
- * (selo, botao, cartao de secao, pilha de carregamento e o grafico de linha de CPU/
- * memoria) — porta direta de Badge.tsx/Button.tsx/SectionCard.tsx/Skeleton.tsx/
- * LineChart.tsx do pacote, sem o `ChartContainer` generico (aqui so ha um consumidor por
- * grafico, nao precisa do contexto de config por `data-chart`).
+ * (selo, botao, campo, dialogo, abas, cartao de secao, pilha de carregamento e o grafico
+ * de linha de CPU/memoria) — porta direta de Badge.tsx/Button.tsx/Field.tsx/Input.tsx/
+ * Dialog.tsx/Tabs.tsx/SectionCard.tsx/Skeleton.tsx/LineChart.tsx do pacote, sem o
+ * `ChartContainer` generico (aqui so ha um consumidor por grafico, nao precisa do contexto
+ * de config por `data-chart`). `Tabs` sai sem a camada de animacao (`motion/react`, que nao
+ * e dependencia direta de `apps/web` — mesma lacuna ja registrada em
+ * pages/opportunities/OpportunityDetailPage.tsx).
  */
 
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -44,6 +50,49 @@ export function Badge({ variant, children }: { variant: BadgeVariant; children: 
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
     </span>
+  );
+}
+
+/** Rotulo do campo — escala de rotulo (texto curto, nunca a escala de secao). */
+export function Field({
+  label,
+  htmlFor,
+  help,
+  error,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  help?: string;
+  error?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex max-w-80 flex-col gap-1.5">
+      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+        {label}
+      </label>
+      {children}
+      {help ? (
+        <span className={`font-sans text-xs ${error ? "text-danger" : "text-text-muted"}`}>
+          {help}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+  error?: boolean;
+}
+
+/** Campo de formulario — vocabulario E (`h-[38px] rounded-lg border border-border-strong`). */
+export function Input({ error, className, ...props }: InputProps) {
+  return (
+    <input
+      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      {...props}
+    />
   );
 }
 
@@ -116,6 +165,99 @@ export function SkeletonStack() {
         <div key={width} className="skeleton-line" style={{ width }} />
       ))}
     </div>
+  );
+}
+
+export interface DialogProps {
+  trigger?: ReactNode;
+  title: string;
+  description?: string;
+  children?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+/** Modal — vocabulario C, a unica excecao ao raio de 8px (`rounded-xl shadow-2xl`). */
+export function Dialog({ trigger, title, description, children, open, onOpenChange }: DialogProps) {
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
+            <div className="flex items-start justify-between gap-3">
+              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+                {title}
+              </RadixDialog.Title>
+              <RadixDialog.Close
+                aria-label="Fechar"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </RadixDialog.Close>
+            </div>
+            {description ? (
+              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+                {description}
+              </RadixDialog.Description>
+            ) : null}
+            {children}
+          </RadixDialog.Content>
+        </div>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+}
+
+export interface TabItem {
+  value: string;
+  label: string;
+  content: ReactNode;
+  icon?: ReactNode;
+}
+
+/**
+ * Abas — porta de `Tabs.tsx` do pacote compartilhado, so o que o lote Administracao usa
+ * (`defaultValue`+`items`, nao controlado); sem a camada de animacao, ver comentario do topo.
+ */
+export function Tabs({
+  items,
+  defaultValue,
+  ariaLabel,
+}: {
+  items: TabItem[];
+  defaultValue?: string;
+  ariaLabel: string;
+}) {
+  const [active, setActive] = useState<string | undefined>(() => defaultValue ?? items[0]?.value);
+  return (
+    <RadixTabs.Root value={active} onValueChange={setActive}>
+      <RadixTabs.List
+        aria-label={ariaLabel}
+        className="flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1"
+      >
+        {items.map((item) => (
+          <RadixTabs.Trigger
+            key={item.value}
+            value={item.value}
+            className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-xs font-medium text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
+          >
+            <span aria-hidden="true">{item.icon}</span>
+            <span>{item.label}</span>
+          </RadixTabs.Trigger>
+        ))}
+      </RadixTabs.List>
+      {items.map((item) => (
+        <RadixTabs.Content
+          key={item.value}
+          value={item.value}
+          className="pt-4 font-sans text-xs text-text"
+        >
+          {item.content}
+        </RadixTabs.Content>
+      ))}
+    </RadixTabs.Root>
   );
 }
 
