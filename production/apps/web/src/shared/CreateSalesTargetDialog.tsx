@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Dialog, Field, Input, Select } from "design-system";
+import { Dialog as RadixDialog, Select as RadixSelect } from "radix-ui";
+import { X } from "lucide-react";
 import { InlineError } from "./InlineError.js";
 import { ApiError } from "../api/client.js";
 import { getMetricCatalog, type ForecastDto, type MetricDefinitionDto } from "../api/analytics.js";
@@ -26,6 +28,12 @@ import type { TeamDto, UserDto } from "../api/users-teams.js";
  * contrato é *uma* requisição (D-Fase 6 do doc 14).
  *
  * O catálogo de métricas continua carregado **sob demanda**, só quando o diálogo abre.
+ *
+ * Fase 3 (Reinventário sem o pacote): `Button`/`Dialog`/`Field`/`Input`/`Select` eram do
+ * pacote `design-system`, aqui portados localmente — mesma anatomia, mesma técnica já usada em
+ * `pages/admin/ui.tsx` e `pages/reports/ui.tsx` — para `shared/` não depender mais do pacote.
+ * Este arquivo tem dois consumidores (`ReportsPage`, `TodayPage`) e nenhum dos dois ainda
+ * porta `Dialog`, por isso o porte fica aqui, não duplicado nos dois `ui.tsx`.
  */
 
 const TARGET_TYPE_OPTIONS = [
@@ -71,6 +79,197 @@ const createTargetSchema = z.object({
   personal: z.boolean(),
 });
 type CreateTargetFormValues = z.infer<typeof createTargetSchema>;
+
+/** Botão local — mesma anatomia do `Button` do pacote compartilhado, sem o import. */
+function Button({
+  variant = "primary",
+  className = "",
+  type = "button",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" }) {
+  const variantClasses =
+    variant === "primary"
+      ? "border-transparent bg-brand-action text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+      : "border-border bg-surface text-text hover:bg-neutral-100";
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${variantClasses} ${className}`}
+      {...props}
+    />
+  );
+}
+
+/** Modal local — mesma anatomia do `Dialog` do pacote compartilhado, radix-ui direto. */
+function Dialog({
+  trigger,
+  title,
+  description,
+  children,
+  open,
+  onOpenChange,
+}: {
+  trigger?: ReactNode;
+  title: string;
+  description?: string;
+  children?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
+            <div className="flex items-start justify-between gap-3">
+              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+                {title}
+              </RadixDialog.Title>
+              <RadixDialog.Close
+                aria-label="Fechar"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </RadixDialog.Close>
+            </div>
+            {description ? (
+              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+                {description}
+              </RadixDialog.Description>
+            ) : null}
+            {children}
+          </RadixDialog.Content>
+        </div>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+}
+
+/** Campo local — mesma anatomia do `Field` do pacote compartilhado, sem o import. */
+function Field({
+  label,
+  htmlFor,
+  help,
+  error,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  help?: string;
+  error?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex max-w-80 flex-col gap-1.5">
+      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+        {label}
+      </label>
+      {children}
+      {help ? (
+        <span className={`font-sans text-[11px] ${error ? "text-danger" : "text-text-muted"}`}>
+          {help}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Campo de texto local — mesma anatomia do `Input` do pacote compartilhado, sem o import. */
+function Input({
+  error,
+  className = "",
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { error?: boolean }) {
+  return (
+    <input
+      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${
+        error ? "border-danger" : "border-border-strong"
+      } ${className}`}
+      {...props}
+    />
+  );
+}
+
+/** Seletor local — mesma anatomia do `Select` do pacote compartilhado, radix-ui direto. */
+function Select({
+  id,
+  value,
+  onValueChange,
+  options,
+  placeholder,
+}: {
+  id?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  options: { value: string; label: string }[];
+  placeholder?: string;
+}) {
+  return (
+    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+      <RadixSelect.Trigger
+        id={id}
+        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent"
+      >
+        <RadixSelect.Value placeholder={placeholder} />
+        <RadixSelect.Icon>
+          <SelectChevronIcon />
+        </RadixSelect.Icon>
+      </RadixSelect.Trigger>
+      <RadixSelect.Portal>
+        <RadixSelect.Content
+          position="popper"
+          sideOffset={4}
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-lg"
+        >
+          <RadixSelect.Viewport className="p-1">
+            {options.map((option) => (
+              <RadixSelect.Item
+                key={option.value}
+                value={option.value}
+                className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
+              >
+                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+                <RadixSelect.ItemIndicator>
+                  <SelectCheckIcon />
+                </RadixSelect.ItemIndicator>
+              </RadixSelect.Item>
+            ))}
+          </RadixSelect.Viewport>
+        </RadixSelect.Content>
+      </RadixSelect.Portal>
+    </RadixSelect.Root>
+  );
+}
+
+function SelectChevronIcon() {
+  return (
+    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+      <path
+        d="M1 1L5 5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function SelectCheckIcon() {
+  return (
+    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
+      <path
+        d="M1 4L3.5 6.5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 /**
  * "+ Meta" (Fase 18 do doc 12, **generalizado na Fase 5 do doc 14**).

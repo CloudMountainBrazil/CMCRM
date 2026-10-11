@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { SectionCard, STACK_INSIDE } from "design-system";
 
 /**
  * **Cartão e linha de ficha** — doc 19 Fase 6 (leva 2, telas de detalhe).
@@ -12,17 +11,20 @@ import { SectionCard, STACK_INSIDE } from "design-system";
  * `onRemove` na linha. Duplicar assim é exatamente como as 18 telas divergiram da primeira
  * vez, e é o que esta fase existe para acabar.
  *
- * **`AccountCard` agora é um `SectionCard`**, não uma superfície própria. Isso muda dois
+ * **`AccountCard` agora é um cartão de bloco**, não uma superfície própria. Isso muda dois
  * números de propósito:
  *
  * - o padding do cartão passa de `px-3.5 py-3` para `px-4 py-3.5`, a densidade confortável
- *   declarada em `foundations/layout.ts` — conteúdo de ficha é conteúdo de leitura;
+ *   já usada pelo resto do produto — conteúdo de ficha é conteúdo de leitura;
  * - o rótulo passa de 11px maiúsculo `text-muted` para 13px semibold `text-text`, a escala
- *   de rótulo de bloco do design system. Eram **dois vocabulários** para a mesma ideia
- *   convivendo no mesmo produto; agora é um.
+ *   de rótulo de bloco já usada pelo resto do produto. Eram **dois vocabulários** para a
+ *   mesma ideia convivendo no mesmo produto; agora é um.
  *
- * O nível semântico fica em `h3` porque estes cartões vivem sob o `h1` da ficha — o
- * `SectionCard` separa nível semântico de escala visual justamente para isto (§5.0.4).
+ * O nível semântico fica em `h3` porque estes cartões vivem sob o `h1` da ficha.
+ *
+ * Fase 3 (Reinventário sem o pacote): `AccountCard` era um `SectionCard` do pacote
+ * `design-system`, aqui portado localmente — mesma técnica já usada em `pages/admin/ui.tsx`
+ * e `pages/pipeline/ui.tsx` — para `shared/` não depender mais do pacote.
  */
 export function AccountCard({
   title,
@@ -35,9 +37,13 @@ export function AccountCard({
   children: ReactNode;
 }) {
   return (
-    <SectionCard title={title} actions={action} headingLevel={3} bodyClassName={STACK_INSIDE}>
-      {children}
-    </SectionCard>
+    <section className="flex flex-col rounded-lg border border-border bg-surface shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
+        <h3 className="font-sans text-[13px] font-semibold text-text">{title}</h3>
+        {action ? <div className="flex flex-wrap items-center gap-2">{action}</div> : null}
+      </div>
+      <div className="flex flex-col gap-2 px-4 py-3.5 pt-2.5">{children}</div>
+    </section>
   );
 }
 
