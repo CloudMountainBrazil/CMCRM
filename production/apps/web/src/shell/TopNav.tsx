@@ -285,7 +285,7 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
        * como segunda garantia caso o invólucro algum dia deixe de crescer. `border-l` torna a
        * separação visível, como pedido.
        */}
-      <NavigationMenu.List className="ml-auto flex flex-shrink-0 items-center border-l border-border pl-2">
+      <NavigationMenu.List className="ml-auto flex flex-shrink-0 items-center border-l border-nav-border pl-2">
         <NavigationMenu.Item>
           <NavMenuLink item={NAV_ADMIN} isActive={pathname.startsWith("/app/admin")} emBarra />
         </NavigationMenu.Item>
