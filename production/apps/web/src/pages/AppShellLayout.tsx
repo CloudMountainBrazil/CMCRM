@@ -50,8 +50,12 @@ import { useShellData } from "../shell/useSession.js";
  * conteúdo abaixo. Sem padding inferior: o `py-6`/`py-8` que `PAGE_FRAME` já aplica no topo
  * de cada página é o espaço entre este cabeçalho e o conteúdo — somar um `pb` aqui duplicaria
  * o vão. Sem subtítulo nem ações publicados, mostra só o título.
+ *
+ * Exportada (Fase 5, item c) só para o teste próprio da casca chegar nela sem montar as 25
+ * rotas do AppShellLayout — continua instanciada UMA vez, aqui mesmo, dentro do mesmo
+ * PageChromeProvider; exportar não muda onde ela vive.
  */
-function PageHeader({ pageTitle }: { pageTitle: string }) {
+export function PageHeader({ pageTitle }: { pageTitle: string }) {
   const { subtitle, actions } = usePageChromeValue();
   return (
     <div className="flex items-center gap-3 px-4 pt-4 lg:px-6">
