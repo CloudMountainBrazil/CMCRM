@@ -1,11 +1,216 @@
 import { InlineError } from "../../shared/InlineError.js";
-import { useEffect, useState } from "react";
-import { Button, Dialog, Field, Select } from "design-system";
+import {
+  useEffect,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
+import { Dialog as RadixDialog, Select as RadixSelect } from "radix-ui";
+import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { listProducts, type ProductDto } from "../../api/products.js";
 import { createProposal, type CreateProposalItemPayload } from "../../api/proposals.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
+
+/*
+ * Fase do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): `Button`/`Dialog`/`Field`/
+ * `Select` saem de `design-system` e passam a ser locais deste arquivo, classes Tailwind
+ * inline — mesma anatomia já usada em `pages/products/ui.tsx` (`radix-ui` direto, sem a camada
+ * de animação do pacote compartilhado).
+ */
+
+type ButtonVariant = "primary" | "secondary";
+
+const buttonVariantClasses: Record<ButtonVariant, string> = {
+  primary:
+    "border-transparent bg-brand-action text-brand-action-contrast shadow-sm hover:bg-brand-action-hover",
+  secondary: "border-border bg-surface text-text hover:bg-neutral-100",
+};
+
+/** Botão local — mesmo papel do `Button` do pacote compartilhado, sem o import. */
+function Button({
+  variant = "primary",
+  className,
+  type = "button",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
+      {...props}
+    />
+  );
+}
+
+/** Rótulo do campo — escala de rótulo (texto curto, nunca a escala de seção). */
+function Field({
+  label,
+  htmlFor,
+  className,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`flex flex-col gap-1.5 ${className ?? "max-w-80"}`}>
+      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+/** Campo de formulário — vocabulário E (`h-[38px] rounded-lg border border-border-strong`). */
+function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <input
+      className={`h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text outline-none focus:border-accent ${className ?? ""}`}
+      {...props}
+    />
+  );
+}
+
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+/** Select — mesma anatomia do `Select` do pacote compartilhado, `radix-ui` direto. */
+function Select({
+  id,
+  value,
+  onValueChange,
+  options,
+}: {
+  id?: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  options: SelectOption[];
+}) {
+  return (
+    <RadixSelect.Root value={value} onValueChange={onValueChange}>
+      <RadixSelect.Trigger
+        id={id}
+        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent"
+      >
+        <RadixSelect.Value />
+        <RadixSelect.Icon>
+          <ChevronIcon />
+        </RadixSelect.Icon>
+      </RadixSelect.Trigger>
+      <RadixSelect.Portal>
+        <RadixSelect.Content
+          position="popper"
+          sideOffset={4}
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+        >
+          <RadixSelect.Viewport className="p-1">
+            {options.map((option) => (
+              <RadixSelect.Item
+                key={option.value}
+                value={option.value}
+                className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
+              >
+                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
+                <RadixSelect.ItemIndicator>
+                  <CheckIcon />
+                </RadixSelect.ItemIndicator>
+              </RadixSelect.Item>
+            ))}
+          </RadixSelect.Viewport>
+        </RadixSelect.Content>
+      </RadixSelect.Portal>
+    </RadixSelect.Root>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+      <path
+        d="M1 1L5 5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
+      <path
+        d="M1 4L3.5 6.5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+interface DialogProps {
+  trigger?: ReactNode;
+  title: string;
+  description?: string;
+  children?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  className?: string;
+}
+
+/** Modal — vocabulário C, a única excecao ao raio de 8px (`rounded-xl shadow-2xl`). */
+function Dialog({
+  trigger,
+  title,
+  description,
+  children,
+  open,
+  onOpenChange,
+  className,
+}: DialogProps) {
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+          <RadixDialog.Content
+            className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none ${className ?? "max-w-[380px]"}`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+                {title}
+              </RadixDialog.Title>
+              <RadixDialog.Close
+                aria-label="Fechar"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </RadixDialog.Close>
+            </div>
+            {description ? (
+              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+                {description}
+              </RadixDialog.Description>
+            ) : null}
+            {children}
+          </RadixDialog.Content>
+        </div>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+}
 
 interface ItemDraft {
   productId: string;
@@ -150,7 +355,7 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
           {items.map((item, index) => (
             <div
               key={index}
-              className="flex items-end gap-2 rounded-ds border border-border bg-mist/40 p-2"
+              className="flex items-end gap-2 rounded-lg border border-border bg-mist/40 p-2"
             >
               <Field label="Produto" htmlFor={`proposal-item-${index}-product`} className="flex-1">
                 <Select
@@ -164,21 +369,19 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
                 />
               </Field>
               <Field label="Qtd." htmlFor={`proposal-item-${index}-qty`} className="w-16">
-                <input
+                <Input
                   id={`proposal-item-${index}-qty`}
                   inputMode="decimal"
                   value={item.quantity}
                   onChange={(event) => updateItem(index, { quantity: event.target.value })}
-                  className="w-full rounded-md border border-border bg-surface px-2 py-1.5 font-sans text-xs text-text outline-none focus:border-accent"
                 />
               </Field>
               <Field label="Desc. %" htmlFor={`proposal-item-${index}-discount`} className="w-16">
-                <input
+                <Input
                   id={`proposal-item-${index}-discount`}
                   inputMode="decimal"
                   value={item.discountPercent}
                   onChange={(event) => updateItem(index, { discountPercent: event.target.value })}
-                  className="w-full rounded-md border border-border bg-surface px-2 py-1.5 font-sans text-xs text-text outline-none focus:border-accent"
                 />
               </Field>
               <Button
@@ -208,16 +411,15 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
             value={conditions}
             onChange={(event) => setConditions(event.target.value)}
             placeholder="Ex.: pagamento em 3 parcelas; instalação em até 60 dias após aceite."
-            className="min-h-[56px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
+            className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-3 py-2 font-sans text-sm text-text outline-none focus:border-accent"
           />
         </Field>
         <Field label="Válida até (opcional)" htmlFor="proposal-valid-until">
-          <input
+          <Input
             id="proposal-valid-until"
             type="date"
             value={validUntil}
             onChange={(event) => setValidUntil(event.target.value)}
-            className="w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
           />
         </Field>
         <Field label="Responsável (opcional)" htmlFor="proposal-responsible">

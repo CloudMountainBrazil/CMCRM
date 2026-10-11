@@ -1,7 +1,14 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { useState, type ReactNode } from "react";
-import { Badge, type BadgeVariant, Button, DistributionPieChart } from "design-system";
+import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import {
+  Cell,
+  LabelList,
+  Pie,
+  PieChart as RechartsPieChart,
+  ResponsiveContainer,
+  Tooltip,
+} from "recharts";
 import { submitProposalForApproval } from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
@@ -17,6 +24,197 @@ import {
 } from "../../api/proposals.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { CreateProposalDialog } from "./CreateProposalDialog.js";
+
+/*
+ * Fase do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): `Badge`/`Button`/
+ * `DistributionPieChart` saem de `design-system` e passam a ser locais deste arquivo, classes
+ * Tailwind inline — mesma técnica já usada em `ProposalsPage.tsx` (mesma pasta) e em
+ * `pages/products/ui.tsx`/`pages/reports/ui.tsx`. `DistributionPieChart` aqui é porta direta
+ * da versão de `reports/ui.tsx`: mesma mecânica de pizza "pinwheel", sem reexportar entre
+ * módulos de página — cada um mantém sua própria cópia, como o resto do programa já faz.
+ */
+
+type BadgeVariant = "success" | "warning" | "danger" | "inactive";
+
+const badgeToneClasses: Record<BadgeVariant, string> = {
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
+  inactive: "bg-inactive-bg text-inactive",
+};
+
+const badgeDotClasses: Record<BadgeVariant, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
+  inactive: "bg-inactive",
+};
+
+/** Selo local — mesma anatomia (ponto + rótulo) do `Badge` do pacote compartilhado, sem o import. */
+function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
+    >
+      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
+      {children}
+    </span>
+  );
+}
+
+type ButtonVariant = "primary" | "secondary";
+
+const buttonVariantClasses: Record<ButtonVariant, string> = {
+  primary:
+    "border-transparent bg-brand-action text-brand-action-contrast shadow-sm hover:bg-brand-action-hover",
+  secondary: "border-border bg-surface text-text hover:bg-neutral-100",
+};
+
+/** Botão local — mesmo papel do `Button` do pacote compartilhado, sem o import. */
+function Button({
+  variant = "primary",
+  className,
+  type = "button",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
+      {...props}
+    />
+  );
+}
+
+const CHART_COLOR_CYCLE = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+];
+
+function defaultFormatBRL(value: number): string {
+  return value.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    maximumFractionDigits: 0,
+  });
+}
+
+interface DistributionSlice {
+  key: string;
+  label: string;
+  value: number;
+}
+
+/**
+ * Pizza "pinwheel" — mesma porta direta de `PieChart.tsx`/`DistributionPieChart` do pacote já
+ * usada em `pages/reports/ui.tsx`. Cada fatia é um `<Pie>` independente com raio interno fixo e
+ * raio externo crescente por posição na ordem ascendente de valor (mecânica real do componente
+ * original, não é uma pizza comum). Legenda própria em divs, mesmo motivo documentado lá: com N
+ * `<Pie>` de 1 fatia cada, a heurística nativa de `Legend` não resolve os rótulos corretamente.
+ */
+function DistributionPieChart({
+  slices,
+  formatValue = defaultFormatBRL,
+}: {
+  slices: DistributionSlice[];
+  formatValue?: (value: number) => string;
+}) {
+  const total = slices.reduce((sum, d) => sum + d.value, 0);
+  if (slices.length === 0 || total <= 0) return null;
+
+  const data = slices.map((slice, index) => ({
+    ...slice,
+    color: CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]!,
+  }));
+
+  // Ordem ascendente por valor (a menor fatia primeiro): é essa ordem que dirige o raio
+  // externo crescente. `slice()` antes de `sort()` para não mutar o array recebido via prop.
+  const ordenadas = data.slice().sort((a, b) => a.value - b.value);
+  const innerRadius = 30;
+  const baseRadius = 50;
+  const sizeIncrement = 10;
+
+  // Soma de prefixo pura (sem acumulador mutável durante o render): cada fatia começa onde a
+  // anterior terminou, e o próprio array acumula o resultado em vez de uma variável reatribuída.
+  const arcos = ordenadas.reduce<
+    Array<{
+      slice: (typeof ordenadas)[number];
+      index: number;
+      startAngle: number;
+      endAngle: number;
+    }>
+  >((acc, slice, index) => {
+    const startAngle = index === 0 ? 0 : acc[index - 1]!.endAngle;
+    const endAngle = startAngle + (slice.value / total) * 360;
+    return [...acc, { slice, index, startAngle, endAngle }];
+  }, []);
+
+  return (
+    <div className="flex flex-col items-center gap-2">
+      {/* `w-full` é essencial: sem ele, o wrapper `items-center` encolhe o filho flex para
+         largura de conteúdo e o `aspect-square` calcula altura sobre largura 0 — o gráfico
+         nunca aparece, só a legenda embaixo (achado real do pacote, mesmo motivo aqui). */}
+      <div className="mx-auto aspect-square max-h-[260px] w-full max-w-[260px] [&_.recharts-text]:fill-surface">
+        <ResponsiveContainer width="100%" height="100%">
+          <RechartsPieChart>
+            <Tooltip
+              content={({ active, payload }) => {
+                if (!active || !payload || payload.length === 0) return null;
+                const slice = payload[0]?.payload as DistributionSlice | undefined;
+                return (
+                  <div className="flex min-w-[8rem] items-center justify-between gap-3 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans text-xs shadow-sm">
+                    <span className="text-text-muted">{slice?.label}</span>
+                    <span className="font-mono font-medium text-text tabular-nums">
+                      {formatValue(Number(slice?.value ?? 0))}
+                    </span>
+                  </div>
+                );
+              }}
+            />
+            {arcos.map(({ slice, index, startAngle, endAngle }) => (
+              <Pie
+                key={slice.key}
+                data={[slice]}
+                nameKey="label"
+                dataKey="value"
+                innerRadius={innerRadius}
+                outerRadius={baseRadius + index * sizeIncrement}
+                cornerRadius={4}
+                startAngle={startAngle}
+                endAngle={endAngle}
+              >
+                <Cell fill={slice.color} />
+                <LabelList
+                  dataKey="value"
+                  stroke="none"
+                  fontSize={11}
+                  fontWeight={500}
+                  fill="currentColor"
+                  formatter={() => `${Math.round((slice.value / total) * 100)}%`}
+                />
+              </Pie>
+            ))}
+          </RechartsPieChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        {data.map((d) => (
+          <span
+            key={d.key}
+            className="flex items-center gap-1.5 font-sans text-[11px] text-text-muted"
+          >
+            <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: d.color }} />
+            {d.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const STATUS_LABEL: Record<ProposalStatus, string> = {
   rascunho: "Rascunho",
@@ -133,7 +331,7 @@ function OrigemPresales({
   return (
     <div
       data-testid="proposta-origem-presales"
-      className="flex flex-col gap-1 rounded-ds border border-border bg-neutral-50 px-3 py-2.5"
+      className="flex flex-col gap-1 rounded-lg border border-border bg-neutral-50 px-3 py-2.5"
     >
       <span className="font-sans text-[11px] font-semibold text-text">
         Veio do Pre-Sales · versão {origem.presalesVersion} ·{" "}
@@ -323,7 +521,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
         />
       </div>
       {error ? <InlineError message={error} /> : null}
-      {info ? <p className="font-sans text-[12px] text-warning">{info}</p> : null}
+      {info ? <p className="font-sans text-xs text-warning">{info}</p> : null}
       {loading ? (
         <p className="font-sans text-xs text-text-muted">Carregando…</p>
       ) : proposals.length === 0 ? (
@@ -336,12 +534,13 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
           {proposals.map((proposal) => (
             <div
               key={proposal.id}
-              className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-3 py-2.5"
+              className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-text">
-                  Proposta v{proposal.version} ·{" "}
-                  {formatCurrencyBRL(proposalTotalValueNumber(proposal))}
+                  Proposta{" "}
+                  <span className="font-mono text-[11px] text-text-muted">v{proposal.version}</span>{" "}
+                  · {formatCurrencyBRL(proposalTotalValueNumber(proposal))}
                 </span>
                 <span className="flex items-center gap-1.5">
                   {proposal.origin === "presales" ? (
@@ -382,7 +581,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                         : "Ver composição de produtos"}
                   </Button>
                   {expandedId === proposal.id ? (
-                    <div className="mt-2 rounded-ds border border-border bg-neutral-50 px-3 py-3">
+                    <div className="mt-2 rounded-lg border border-border bg-neutral-50 px-3 py-3">
                       {detailLoadingId === proposal.id ? (
                         <p className="font-sans text-xs text-text-muted">Carregando…</p>
                       ) : detailError ? (
