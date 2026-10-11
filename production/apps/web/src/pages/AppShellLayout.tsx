@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, useRouterState } from "@tanstack/react-router";
+import { AppBar } from "../shell/AppBar.js";
 import { CommandMenu } from "../shell/CommandMenu.js";
 import { CopilotWidget } from "../shell/CopilotWidget.js";
 import { JobsFooter } from "../shell/JobsFooter.js";
@@ -7,8 +8,6 @@ import { PageChromeProvider } from "../shell/PageChromeContext.js";
 import { ReportProblemButton } from "../shell/ReportProblemButton.js";
 import { ALL_NAV_ITEMS } from "../shell/nav.js";
 import { ShellNotices } from "../shell/ShellNotices.js";
-import { Topbar } from "../shell/Topbar.js";
-import { TopNav } from "../shell/TopNav.js";
 import {
   applyTheme,
   getStoredTheme,
@@ -89,8 +88,15 @@ export function AppShellLayout() {
   return (
     <PageChromeProvider>
       <div className="flex h-screen w-full flex-col overflow-hidden bg-neutral-50">
-        <TopNav navCounts={navCounts} presalesConfigured={presalesConfigured} />
-        <Topbar
+        {/*
+          Tarefa 2 (barra única, decisão do dono 11/10): `AppBar` substitui a dupla
+          `<TopNav/><Topbar/>` NO MESMO PONTO da árvore — filho do `PageChromeProvider`,
+          irmão do `<main><Outlet/></main>` abaixo. `TopNav.tsx`/`Topbar.tsx` continuam no
+          repo, sem uso, só para rollback trocando esta linha de volta.
+        */}
+        <AppBar
+          navCounts={navCounts}
+          presalesConfigured={presalesConfigured}
           pageTitle={pageTitle}
           onOpenSearch={() => setSearchOpen(true)}
           theme={theme}

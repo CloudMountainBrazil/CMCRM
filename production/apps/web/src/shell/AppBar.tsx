@@ -1,0 +1,544 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { DropdownMenu, NavigationMenu } from "radix-ui";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { ShineBorder } from "design-system";
+import { signOut } from "../auth/sessao.js";
+import {
+  listNotifications,
+  markNotificationRead,
+  type NotificationDto,
+} from "../api/notifications.js";
+import { ALL_NAV_ITEMS, NAV_ADMIN, NAV_GROUPS, NAV_TOP, type NavItem } from "./nav.js";
+import {
+  BellIcon,
+  ChevronDownIcon,
+  CopilotIcon,
+  HelpIcon,
+  MoonIcon,
+  PlusIcon,
+  SearchIcon,
+  SunIcon,
+} from "./icons";
+import { usePageChromeValue } from "./PageChromeContext.js";
+import type { Theme } from "./theme";
+import type { NavCounts, ShellUser } from "./useSession.js";
+import logo from "../assets/logo-lockup-dark.png";
+
+export interface AppBarProps {
+  navCounts: NavCounts;
+  /** Mesmo gate de `TopNavProps.presalesConfigured` (Fase 3 do doc 14, escopo 4, D21). */
+  presalesConfigured: boolean;
+  pageTitle: string;
+  onOpenSearch: () => void;
+  theme: Theme;
+  onToggleTheme: () => void;
+  onOpenCopilot: () => void;
+  copilotOpen: boolean;
+  copilotPending: boolean;
+  user: ShellUser | null;
+}
+
+const CREATE_ITEMS = ["Empresa", "Oportunidade", "Tarefa", "Nota"];
+
+const NOTIFICATION_POLL_INTERVAL_MS = 20_000;
+
+function timeAgo(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 1) return "agora";
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `há ${hours} h`;
+  const days = Math.floor(hours / 24);
+  return `há ${days} d`;
+}
+
+// Idêntica à `initials` de `Topbar.tsx` — inicial do primeiro nome + inicial do último.
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts[parts.length - 1]?.[0] ?? "")).toUpperCase();
+}
+
+/**
+ * Cópia literal de `estaAtivo` em `TopNav.tsx` — ver o comentário lá (doc 14 Fase 5): item
+ * ativo por PATH+ABA, não só por path. `TopNav.tsx` e `Topbar.tsx` ficam intactos no repo
+ * para rollback (ver cabeçalho de `AppBar.tsx`), então a lógica é duplicada aqui, não
+ * extraída para um módulo compartilhado que os deixaria dependentes desta peça nova.
+ */
+function estaAtivo(
+  item: NavItem,
+  pathname: string,
+  abaAtiva: string | null,
+  rotuloCanonicoPorPath: Map<string, string>,
+): boolean {
+  if (pathname !== item.path) return false;
+  if (item.tab) return abaAtiva === item.tab;
+  const irmaoComAba = ALL_NAV_ITEMS.some((outro) => outro.path === item.path && outro.tab);
+  if (irmaoComAba && abaAtiva) return false;
+  return rotuloCanonicoPorPath.get(item.path) === item.label;
+}
+
+/** Cópia literal de `NavMenuLink` em `TopNav.tsx` — a barra unificada é sempre escura, então
+ * só o par `emBarra` sobrevive aqui (o painel suspenso continua claro). */
+function NavMenuLink({
+  item,
+  count,
+  isActive,
+  emBarra,
+}: {
+  item: NavItem;
+  count?: number;
+  isActive: boolean;
+  emBarra: boolean;
+}) {
+  const Icon = item.icon;
+  const navigate = useNavigate();
+  const href = item.tab ? `${item.path}?tab=${item.tab}` : item.path;
+  const classesDoItem = emBarra
+    ? "flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[active]:bg-nav-active-bg data-[active]:font-semibold data-[active]:text-nav-active-text"
+    : "flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-text-soft transition-colors hover:bg-neutral-100 hover:text-text data-[active]:bg-mist data-[active]:font-semibold data-[active]:text-accent";
+  const classesDoContador = emBarra
+    ? "rounded-full bg-nav-hover-bg px-1.5 py-0.5 text-[11px] font-semibold text-nav-text"
+    : "rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-text-muted";
+  return (
+    <NavigationMenu.Link asChild active={isActive}>
+      <a
+        href={href}
+        title={item.label}
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          void navigate({ to: item.path, search: item.tab ? { tab: item.tab } : {} });
+        }}
+        className={classesDoItem}
+      >
+        <Icon />
+        <span className="flex-1 truncate">{item.label}</span>
+        {count ? <span className={classesDoContador}>{count}</span> : null}
+      </a>
+    </NavigationMenu.Link>
+  );
+}
+
+/**
+ * Barra única de 56px (decisão do dono, 11/10/2026): substitui a dupla `<TopNav/><Topbar/>`
+ * no MESMO ponto da árvore em `AppShellLayout.tsx` — filho do `PageChromeProvider`, irmão do
+ * `<main><Outlet/></main>`. `TopNav.tsx` e `Topbar.tsx` continuam no repo, sem uso, só para
+ * rollback trocando uma linha em `AppShellLayout`; esta peça duplica a lógica deles em vez
+ * de importá-la, para que os dois arquivos velhos não dependam da peça nova.
+ *
+ * Ordem na barra, da esquerda para a direita: logo (36px) · 7 itens de navegação com
+ * submenu · Administração · divisor · título · subtítulo — depois `ml-auto` — ações da
+ * página · Criar · lupa · copiloto · notificações · tema · ajuda · avatar. `h-14` fixo:
+ * tudo que não pode encolher leva `flex-shrink-0`/`shrink-0`, o que pode leva `min-w-0` +
+ * `truncate` — nunca uma segunda linha, nunca a barra crescendo (ordem do dono, 11/10).
+ *
+ * Fecho da conta de largura (medida no DOM a 1850px, 11/10): a soma de logo + 7 itens +
+ * Administração + título + lupa + ações já ultrapassava os 1850px disponíveis mesmo depois
+ * do corte que o dono autorizou. O bloco do usuário virar só avatar (abaixo) é o corte
+ * ADICIONAL que fecha a conta — decisão de execução, não do dono; nome e e-mail não somem
+ * do produto, só deixam de ocupar a barra: continuam no topo do menu que abre no avatar.
+ */
+export function AppBar({
+  navCounts,
+  presalesConfigured,
+  pageTitle,
+  onOpenSearch,
+  theme,
+  onToggleTheme,
+  onOpenCopilot,
+  copilotOpen,
+  copilotPending,
+  user,
+}: AppBarProps) {
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const searchTab = useRouterState({
+    select: (state) => (state.location.search as { tab?: string }).tab,
+  });
+  // `subtitle`/`actions`: ver invariante 1 do contrato — lidos do MESMO store do
+  // `PageChromeProvider` instanciado uma única vez em `AppShellLayout.tsx` (passado por
+  // `context`, não por prop), exatamente como `Topbar.tsx` lia via `useSyncExternalStore`.
+  // Nenhum provider novo nasce aqui: trocar `<TopNav/><Topbar/>` por `<AppBar/>` NO MESMO
+  // PONTO da árvore (filho do `PageChromeProvider` existente) é o que garante que o store
+  // nunca remonta — se remontasse, cada tela perderia o que publicou sem erro nenhum (é o
+  // fallback `NOOP_STORE`, silencioso por desenho).
+  const { subtitle, actions } = usePageChromeValue();
+
+  const [notifications, setNotifications] = useState<NotificationDto[]>([]);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    function poll() {
+      listNotifications()
+        .then((result) => {
+          if (!cancelled) setNotifications(result);
+        })
+        .catch(() => undefined);
+    }
+    poll();
+    timerRef.current = window.setInterval(poll, NOTIFICATION_POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    };
+  }, []);
+
+  const unreadCount = notifications.filter((n) => !n.readAt).length;
+
+  function handleNotificationClick(notification: NotificationDto) {
+    if (!notification.readAt) {
+      setNotifications((current) =>
+        current.map((n) =>
+          n.id === notification.id ? { ...n, readAt: new Date().toISOString() } : n,
+        ),
+      );
+      markNotificationRead(notification.id).catch(() => undefined);
+    }
+    void navigate({ to: notification.route });
+  }
+
+  const isNavItemVisible = (item: NavItem) => !item.requiresPresales || presalesConfigured;
+
+  const visibleNavTop = useMemo(
+    () => NAV_TOP.filter(isNavItemVisible),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [presalesConfigured],
+  );
+
+  const canonicalLabelForPath = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of ALL_NAV_ITEMS) {
+      const key = item.tab ? `${item.path}?${item.tab}` : item.path;
+      if (!map.has(key)) map.set(key, item.label);
+    }
+    return map;
+  }, []);
+
+  const isActive = (item: NavItem) =>
+    estaAtivo(
+      item,
+      pathname,
+      typeof searchTab === "string" ? searchTab : null,
+      canonicalLabelForPath,
+    );
+
+  function countFor(item: NavItem): number | undefined {
+    return item.countKey ? navCounts[item.countKey] : undefined;
+  }
+
+  // Cópia literal do alinhamento do painel suspenso de `TopNav.tsx` (Defeito 3, medido no
+  // navegador a 1850px, 29/09): o Viewport nasce em `left:0` do Root se não for guiado — a
+  // posição do TRIGGER que abriu é lida do DOM e vertida em `viewportLeft`.
+  const rootRef = useRef<HTMLElement | null>(null);
+  const triggersRef = useRef(new Map<string, HTMLButtonElement>());
+  const [openValue, setOpenValue] = useState("");
+  const [viewportLeft, setViewportLeft] = useState(0);
+
+  function abrirEAlinhar(valor: string) {
+    setOpenValue(valor);
+    const trigger = triggersRef.current.get(valor);
+    const root = rootRef.current;
+    if (!valor || !trigger || !root) return;
+    const larguraPainel = 220;
+    const rectTrigger = trigger.getBoundingClientRect();
+    const rectRoot = root.getBoundingClientRect();
+    const esquerdaDesejada = rectTrigger.left - rectRoot.left;
+    const esquerdaMaxima = rectRoot.width - larguraPainel - 8;
+    setViewportLeft(Math.max(0, Math.min(esquerdaDesejada, esquerdaMaxima)));
+  }
+
+  return (
+    <div className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-nav-border bg-nav-bg px-2 md:gap-3 md:px-4">
+      <img src={logo} alt="CMCRM" className="h-9 w-auto max-w-[210px] shrink-0 object-contain" />
+
+      <NavigationMenu.Root
+        ref={rootRef}
+        aria-label="Navegação principal"
+        className="relative flex min-w-0 shrink items-center"
+        value={openValue}
+        onValueChange={abrirEAlinhar}
+      >
+        <div className="min-w-0 flex-1 overflow-x-auto" onScroll={() => setOpenValue("")}>
+          <NavigationMenu.List className="flex w-max items-center gap-0.5">
+            {visibleNavTop.map((item) => (
+              <NavigationMenu.Item key={item.label} className="flex-shrink-0">
+                <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} emBarra />
+              </NavigationMenu.Item>
+            ))}
+
+            {NAV_GROUPS.map((group) => {
+              const valorDoGrupo = group.title ?? "";
+              return (
+                <NavigationMenu.Item
+                  key={valorDoGrupo}
+                  value={valorDoGrupo}
+                  className="relative flex-shrink-0"
+                >
+                  <NavigationMenu.Trigger
+                    ref={(el) => {
+                      if (el) triggersRef.current.set(valorDoGrupo, el);
+                      else triggersRef.current.delete(valorDoGrupo);
+                    }}
+                    className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[state=open]:bg-nav-hover-bg data-[state=open]:text-nav-text"
+                  >
+                    {group.title}
+                    <ChevronDownIcon
+                      aria-hidden="true"
+                      className="transition-transform group-data-[state=open]:rotate-180"
+                    />
+                  </NavigationMenu.Trigger>
+                  <NavigationMenu.Content className="min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card">
+                    <ul className="flex flex-col gap-0.5">
+                      {group.items.filter(isNavItemVisible).map((item) => (
+                        <li key={item.label}>
+                          <NavMenuLink
+                            item={item}
+                            count={countFor(item)}
+                            isActive={isActive(item)}
+                            emBarra={false}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </NavigationMenu.Content>
+                </NavigationMenu.Item>
+              );
+            })}
+          </NavigationMenu.List>
+        </div>
+
+        <NavigationMenu.List className="flex flex-shrink-0 items-center border-l border-nav-border pl-2">
+          <NavigationMenu.Item>
+            <NavMenuLink item={NAV_ADMIN} isActive={pathname.startsWith("/app/admin")} emBarra />
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+
+        <NavigationMenu.Viewport
+          className="absolute top-full z-50"
+          style={{ left: viewportLeft }}
+        />
+      </NavigationMenu.Root>
+
+      <div className="flex min-w-0 flex-shrink items-baseline gap-1.5 overflow-hidden border-l border-nav-border pl-2 md:pl-3">
+        <h1 className="flex-shrink-0 font-sans text-base font-semibold text-nav-text">
+          {pageTitle}
+        </h1>
+        {subtitle ? (
+          <>
+            <span aria-hidden="true" className="flex-shrink-0 text-nav-text-muted">
+              ·
+            </span>
+            <span className="min-w-0 truncate font-sans text-sm text-nav-text-muted">
+              {subtitle}
+            </span>
+          </>
+        ) : null}
+      </div>
+
+      <div className="ml-auto flex flex-shrink-0 items-center gap-1 md:gap-2">
+        {actions ? (
+          <div className="flex flex-shrink-0 items-center gap-2 border-r border-nav-border pr-1.5 md:pr-2.5">
+            {actions}
+          </div>
+        ) : null}
+
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <button
+              type="button"
+              aria-label="Criar"
+              className="flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-2.5 font-sans text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover md:px-3.5"
+            >
+              <PlusIcon style={{ stroke: "var(--brand-action-contrast)" }} />
+              <span className="hidden md:inline">Criar</span>
+            </button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="end"
+              className="z-50 min-w-[180px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
+            >
+              {CREATE_ITEMS.map((label) => (
+                <DropdownMenu.Item
+                  key={label}
+                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-sm text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                >
+                  {label}
+                </DropdownMenu.Item>
+              ))}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+
+        {/*
+         * Busca (decisão do dono, 11/10): o campo de 360px com texto e ⌘K vira só o ícone
+         * da lupa — o atalho Ctrl+K/⌘K (`AppShellLayout.tsx`) passa a ser a função
+         * principal de abrir a busca, o clique no ícone é a alternativa visível.
+         */}
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          aria-label="Buscar ou executar um comando"
+          title="Buscar ou executar um comando (⌘K)"
+          className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text"
+        >
+          <SearchIcon />
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenCopilot}
+          aria-label={copilotPending ? "Abrir copiloto — aguardando resposta" : "Abrir copiloto"}
+          aria-pressed={copilotOpen}
+          className="relative flex h-8 w-8 items-center justify-center rounded-full text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text"
+        >
+          <ShineBorder shineColor="var(--accent)" borderWidth={1.5} duration={8} />
+          <CopilotIcon className="relative z-10" />
+          {copilotPending ? (
+            <span
+              aria-hidden="true"
+              className="absolute right-0.5 top-0.5 z-10 h-1.5 w-1.5 animate-pulse rounded-full border border-nav-bg bg-warning"
+            />
+          ) : null}
+        </button>
+
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <button
+              type="button"
+              aria-label={
+                unreadCount > 0 ? `Notificações — ${unreadCount} não lida(s)` : "Notificações"
+              }
+              className="relative flex h-8 w-8 items-center justify-center rounded-md text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text"
+            >
+              <BellIcon />
+              {unreadCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-danger"
+                />
+              ) : null}
+            </button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="end"
+              className="z-50 max-h-[360px] w-[320px] overflow-y-auto rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
+            >
+              <div className="px-2.5 py-1.5 font-sans text-[12px] font-semibold text-text">
+                Notificações
+              </div>
+              {notifications.length === 0 ? (
+                <p className="px-2.5 py-3 font-sans text-[12.5px] text-text-soft">
+                  Nenhuma notificação.
+                </p>
+              ) : (
+                notifications.map((notification) => (
+                  <DropdownMenu.Item
+                    key={notification.id}
+                    onSelect={() => handleNotificationClick(notification)}
+                    className="flex cursor-pointer gap-2 rounded-md px-2.5 py-2 outline-none data-[highlighted]:bg-mist"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1 h-1.5 w-1.5 flex-shrink-0 rounded-full ${notification.readAt ? "bg-transparent" : "bg-accent"}`}
+                    />
+                    <div className="flex min-w-0 flex-col">
+                      <span
+                        className={`font-sans text-[12.5px] ${notification.readAt ? "text-text-muted" : "text-text"}`}
+                      >
+                        {notification.title}
+                      </span>
+                      {notification.body ? (
+                        <span className="truncate font-sans text-[11.5px] text-text-muted">
+                          {notification.body}
+                        </span>
+                      ) : null}
+                      <span className="font-sans text-[11px] text-text-muted">
+                        {timeAgo(notification.createdAt)}
+                      </span>
+                    </div>
+                  </DropdownMenu.Item>
+                ))
+              )}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label="Alternar tema claro/escuro"
+          title="Alternar tema claro/escuro"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text"
+        >
+          {theme === "light" ? <SunIcon /> : <MoonIcon />}
+        </button>
+
+        <button
+          type="button"
+          aria-label="Ajuda"
+          title="Ajuda"
+          className="hidden h-8 w-8 items-center justify-center rounded-md text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text md:flex"
+        >
+          <HelpIcon />
+        </button>
+
+        {/*
+         * Bloco do usuário virou só avatar (ver cabeçalho desta função): nome e e-mail não
+         * somem do produto, migram para o topo deste menu — o único lugar onde já apareciam
+         * antes só "Minha conta"/"Ajuda"/"Sair" ficavam.
+         */}
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <button
+              type="button"
+              aria-label="Menu do usuário"
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[12px] font-semibold text-accent hover:opacity-90"
+            >
+              {user ? initials(user.name) : "…"}
+            </button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="end"
+              className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
+            >
+              <div className="flex min-w-0 flex-col px-2.5 py-2">
+                <span className="truncate font-sans text-[13px] font-semibold text-text">
+                  {user?.name ?? "Carregando…"}
+                </span>
+                <span className="truncate font-sans text-[11.5px] text-text-muted">
+                  {user?.email ?? ""}
+                </span>
+              </div>
+              <DropdownMenu.Separator className="my-1 h-px bg-border" />
+              <DropdownMenu.Item
+                onSelect={() => {
+                  void navigate({ to: "/app/my-account" });
+                }}
+                className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+              >
+                Minha conta
+              </DropdownMenu.Item>
+              <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
+                Ajuda
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator className="my-1 h-px bg-border" />
+              <DropdownMenu.Item
+                onSelect={() => {
+                  void signOut();
+                }}
+                className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-danger outline-none data-[highlighted]:bg-danger-bg"
+              >
+                Sair
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </div>
+    </div>
+  );
+}
