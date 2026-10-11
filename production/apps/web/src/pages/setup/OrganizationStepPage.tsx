@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "@tanstack/react-router";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { Button, Field, Input, Select } from "design-system";
+import { Button, Field, Input, Select } from "./ui.js";
 import { POLITICA_PADRAO, senhaCumprePolitica } from "password-policy";
 import { bootstrapOrganization } from "../../api/organizations.js";
 import { ApiError } from "../../api/client.js";

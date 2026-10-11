@@ -1,4 +1,4 @@
-import { Badge } from "design-system";
+import { Badge } from "./ui.js";
 import { useSetupStepGroup } from "./SetupWizardContext.js";
 import { SetupStepCard } from "./SetupStepCard.js";
 

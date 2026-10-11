@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button } from "design-system";
+import { Button } from "./ui.js";
 
 export interface SetupStepCardProps {
   title: string;
@@ -26,7 +26,7 @@ export function SetupStepCard({
   onNextWithoutForm,
 }: SetupStepCardProps) {
   return (
-    <div className="flex flex-col gap-4 rounded-[10px] border border-border bg-surface p-6 shadow-ds-card">
+    <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-6 shadow-sm">
       <h2 className="font-sans text-[17px] font-semibold text-text">{title}</h2>
       {description ? (
         <p className="font-sans text-[12.5px] text-text-muted">{description}</p>
