@@ -66,7 +66,7 @@ export function ProductsPage() {
   const columns: ColumnDef<ProductDto>[] = [
     {
       id: "codigo",
-      header: "Codigo",
+      header: "Código",
       accessorFn: (product) => product.code,
       cell: ({ getValue }) => (
         <span className="font-mono text-xs text-text-muted">{getValue<string>()}</span>
@@ -89,7 +89,7 @@ export function ProductsPage() {
     { id: "unidade", header: "Unidade", accessorFn: (product) => product.unit },
     {
       id: "preco",
-      header: "Preco de referencia",
+      header: "Preço de referência",
       accessorFn: (product) => productReferencePriceNumber(product),
       meta: { align: "right" },
       cell: ({ row }) => (
@@ -98,7 +98,7 @@ export function ProductsPage() {
     },
     {
       id: "status",
-      header: "Situacao",
+      header: "Situação",
       accessorFn: (product) => product.status,
       cell: ({ row }) => (
         <Badge variant={STATUS_VARIANT[row.original.status]}>
@@ -172,7 +172,7 @@ export function ProductsPage() {
             Nenhum produto cadastrado ainda
           </h4>
           <p className="max-w-[46ch] font-sans text-sm text-text-soft">
-            Crie o primeiro item do catalogo para poder usa-lo em propostas.
+            Crie o primeiro item do catálogo para poder usá-lo em propostas.
           </p>
         </div>
       ) : (
@@ -303,7 +303,7 @@ function ProductTable({ columns, rows }: { columns: ColumnDef<ProductDto>[]; row
               disabled={!table.getCanNextPage()}
               className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              Proxima
+              Próxima
             </button>
           </div>
         </div>
