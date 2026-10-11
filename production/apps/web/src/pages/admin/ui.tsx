@@ -138,16 +138,18 @@ export function Field({
   htmlFor,
   help,
   error,
+  className,
   children,
 }: {
   label: string;
   htmlFor: string;
   help?: string;
   error?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="flex max-w-80 flex-col gap-1.5">
+    <div className={`flex max-w-80 flex-col gap-1.5 ${className ?? ""}`}>
       <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
         {label}
       </label>
@@ -279,7 +281,7 @@ function SelectCheckIcon() {
   );
 }
 
-export type ButtonVariant = "primary" | "secondary" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const buttonVariantClasses: Record<ButtonVariant, string> = {
   primary:
@@ -289,6 +291,9 @@ const buttonVariantClasses: Record<ButtonVariant, string> = {
   // ja densa (mover/editar/ativar etapa, "escolher" numa comparacao), mesma anatomia de
   // pages/tasks/ui.tsx e pages/meetings/ui.tsx.
   ghost: "border-transparent bg-transparent text-accent hover:bg-mist",
+  // Quarta variante (Usuarios e equipes): acao destrutiva (desativar/remover equipe ou
+  // usuario), mesma anatomia de pages/approvals/ui.tsx ("Rejeitar").
+  danger: "border-danger bg-surface text-danger hover:bg-danger-bg",
 };
 
 /** Botao — mesma anatomia ja usada em CreateProductDialog.tsx/pages/pipeline/ui.tsx, com a
@@ -319,6 +324,7 @@ export function Button({
  */
 export function SectionCard({
   title,
+  description,
   density = "confortavel",
   headingLevel = 4,
   actions,
@@ -326,6 +332,8 @@ export function SectionCard({
   bodyClassName,
 }: {
   title?: string;
+  /** Uma linha explicando o bloco, sob o titulo — unico consumidor desta pasta: Politica de senha. */
+  description?: string;
   density?: "confortavel" | "compacta";
   headingLevel?: 2 | 3 | 4;
   actions?: ReactNode;
@@ -334,14 +342,19 @@ export function SectionCard({
 }) {
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
   const padding = density === "compacta" ? "px-3 py-2.5" : "px-4 py-3.5";
-  const hasHead = Boolean(title || actions);
+  const hasHead = Boolean(title || description || actions);
   return (
     <section className="flex flex-col rounded-lg border border-border bg-surface shadow-sm">
       {hasHead ? (
         <div className={`flex flex-wrap items-start justify-between gap-3 ${padding} pb-0`}>
-          {title ? (
-            <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
-          ) : null}
+          <div className="min-w-0">
+            {title ? (
+              <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
+            ) : null}
+            {description ? (
+              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">{description}</p>
+            ) : null}
+          </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
       ) : null}
