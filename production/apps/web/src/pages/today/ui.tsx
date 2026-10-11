@@ -1,0 +1,716 @@
+import {
+  forwardRef,
+  useId,
+  useState,
+  type ButtonHTMLAttributes,
+  type ChangeEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
+import {
+  Cell,
+  LabelList,
+  Pie,
+  PieChart as RechartsPieChart,
+  ResponsiveContainer,
+  Tooltip,
+} from "recharts";
+
+/*
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md) — peças locais do Meu Dia,
+ * sem o pacote `design-system`, mesma técnica já usada em `pages/tasks/ui.tsx` e
+ * `pages/reports/ui.tsx`. `KpiCard`/`KpiRow`/`Sparkline` são porta de `KpiRow.tsx` e
+ * `Sparkline.tsx` do pacote (o quarto indicador da faixa é o achado que criou `KpiCard`:
+ * ver comentário no topo de `TodayPage.tsx`); `MeterTile` e `Checkbox` também vêm de
+ * `Sparkline.tsx`/`Checkbox.tsx`. `DistributionPieChart`/`PipelineFunnelChart` só a fatia que
+ * esta tela consome, mesma simplificação (sem `motion/react`) de `pages/reports/ui.tsx`.
+ */
+
+export const PAGE_FRAME = "flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8";
+
+export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
+
+const badgeToneClasses: Record<BadgeVariant, string> = {
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
+  inactive: "bg-inactive-bg text-inactive",
+};
+
+const badgeDotClasses: Record<BadgeVariant, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
+  inactive: "bg-inactive",
+};
+
+/**
+ * Selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import. `title` é a
+ * descrição acessível da faixa de cor (achado real da vistoria A-03): não substitui o texto
+ * visível, vira atributo `title` no elemento.
+ */
+export function Badge({
+  variant,
+  children,
+  className = "",
+  title,
+}: {
+  variant: BadgeVariant;
+  children: ReactNode;
+  className?: string;
+  title?: string;
+}) {
+  return (
+    <span
+      title={title}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]} ${className}`}
+    >
+      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
+      {children}
+    </span>
+  );
+}
+
+export type ButtonVariant = "primary" | "secondary";
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+}
+
+const buttonVariantClasses: Record<ButtonVariant, string> = {
+  primary:
+    "border-transparent bg-brand-action text-brand-action-contrast shadow-sm hover:bg-brand-action-hover",
+  secondary: "border-border bg-surface text-text hover:bg-neutral-100",
+};
+
+/** Botão local — mesma anatomia do `Button` do pacote compartilhado, sem o import. */
+export function Button({
+  variant = "primary",
+  className = "",
+  type = "button",
+  ...props
+}: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      {...props}
+    />
+  );
+}
+
+/** Nível de cabeçalho (`SectionCard`) ou de colunas (`KpiRow`) — alias para não repetir a union. */
+type NumericLevel = 2 | 3 | 4;
+
+export interface SectionCardProps {
+  title?: string;
+  description?: string;
+  actions?: ReactNode;
+  footer?: ReactNode;
+  headingLevel?: NumericLevel;
+  children: ReactNode;
+  className?: string;
+  bodyClassName?: string;
+}
+
+/** Cartão local — mesma anatomia do `SectionCard` do pacote compartilhado, sem o import. */
+export function SectionCard({
+  title,
+  description,
+  actions,
+  footer,
+  headingLevel = 2,
+  children,
+  className = "",
+  bodyClassName = "",
+}: SectionCardProps) {
+  const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
+  const hasHead = Boolean(title || description || actions);
+  return (
+    <section
+      className={`flex flex-col rounded-lg border border-border bg-surface shadow-sm ${className}`}
+    >
+      {hasHead ? (
+        <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
+          <div className="min-w-0">
+            {title ? (
+              <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
+            ) : null}
+            {description ? (
+              <p className="mt-0.5 max-w-[68ch] font-sans text-[12px] text-text-soft">
+                {description}
+              </p>
+            ) : null}
+          </div>
+          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        </div>
+      ) : null}
+      <div className={`px-4 py-3.5 ${hasHead ? "pt-2.5" : ""} ${bodyClassName}`}>{children}</div>
+      {footer ? <div className="border-t border-border px-4 py-2.5">{footer}</div> : null}
+    </section>
+  );
+}
+
+export interface EmptyStateProps {
+  title: string;
+  description: string;
+  action?: ReactNode;
+  className?: string;
+}
+
+/** Estado vazio local — mesma anatomia do `EmptyState` do pacote compartilhado, sem o import. */
+export function EmptyState({ title, description, action, className = "" }: EmptyStateProps) {
+  return (
+    <div
+      className={`flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7 ${className}`}
+    >
+      <h4 className="font-sans text-[13px] font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-[13px] text-text-soft">{description}</p>
+      {action ? <div className="pt-1">{action}</div> : null}
+    </div>
+  );
+}
+
+/** Esqueleto local — mesma anatomia do `SkeletonStack` do pacote compartilhado, sem o import. */
+export function SkeletonStack({
+  widths = ["70%", "45%", "85%"],
+  className = "",
+}: {
+  widths?: string[];
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex max-w-[420px] flex-col gap-2.5 ${className}`}
+      aria-live="polite"
+      aria-busy="true"
+    >
+      {widths.map((width, index) => (
+        <div key={index} className="skeleton-line" style={{ width }} />
+      ))}
+    </div>
+  );
+}
+
+/** Mini-gráfico local — porta de `Sparkline.tsx`, consumido por `KpiCard`. */
+function normalizeSparkline(points: number[]): string {
+  if (points.length === 0) return "";
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  // Série constante (inclusive todo-zero) não tem variação para desenhar — sem esta guarda o
+  // fallback nivelaria todo ponto na mesma altura, uma linha reta lida como "cartão cheio"
+  // mesmo sem informação nenhuma por trás (mesmo achado do componente original).
+  if (max === min) return "";
+  const range = max - min;
+  const stepX = 64 / (points.length - 1 || 1);
+  return points
+    .map((value, index) => {
+      const x = index * stepX;
+      const y = 20 - ((value - min) / range) * 18;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+}
+
+const SPARKLINE_HEAD_POINTS = 3;
+
+function Sparkline({ points, className = "" }: { points: number[]; className?: string }) {
+  const allCoords = normalizeSparkline(points);
+  const coords = allCoords ? allCoords.split(" ") : [];
+  const headCoords = coords.slice(-SPARKLINE_HEAD_POINTS).join(" ");
+  const last = points.length > 0 ? points[points.length - 1]! : 0;
+  const lastCoord = coords.at(-1);
+
+  return (
+    <svg
+      className={`h-[22px] w-full ${className}`}
+      viewBox="0 0 64 22"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {lastCoord ? (
+        <>
+          <polyline
+            points={allCoords}
+            fill="none"
+            stroke="var(--neutral-300)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <polyline
+            points={headCoords}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle
+            cx={Number(lastCoord.split(",")[0])}
+            cy={Number(lastCoord.split(",")[1])}
+            r="2.5"
+            fill="var(--accent)"
+            stroke="var(--surface)"
+            strokeWidth="1.5"
+          />
+        </>
+      ) : null}
+      <title>{`Últimos ${points.length} pontos, valor atual ${last}`}</title>
+    </svg>
+  );
+}
+
+export interface KpiCardDelta {
+  text: string;
+  trend: "positivo" | "negativo" | "neutro";
+}
+
+const kpiDeltaTrendClasses: Record<KpiCardDelta["trend"], string> = {
+  positivo: "text-success",
+  negativo: "text-danger",
+  neutro: "text-text-muted",
+};
+
+/** Ficha de indicador — porta de `KpiCard.tsx` (`KpiRow.tsx` do pacote), com `sparklinePoints`. */
+export function KpiCard({
+  label,
+  value,
+  scale,
+  delta,
+  caption,
+  sparklinePoints,
+}: {
+  label: string;
+  value: string;
+  scale?: string;
+  delta?: KpiCardDelta;
+  caption?: string;
+  sparklinePoints?: number[];
+}) {
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
+      <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className="font-sans text-lg font-semibold text-text tabular-nums">
+          {value}
+          {scale ? (
+            <span className="ml-1 font-sans text-[11px] font-medium text-text-muted">{scale}</span>
+          ) : null}
+        </span>
+        {delta ? (
+          <span
+            className={`font-sans text-[10.5px] font-semibold ${kpiDeltaTrendClasses[delta.trend]}`}
+          >
+            {delta.text}
+          </span>
+        ) : null}
+      </div>
+      {caption ? <span className="font-sans text-[10px] text-text-muted">{caption}</span> : null}
+      {sparklinePoints ? <Sparkline points={sparklinePoints} className="mt-0.5" /> : null}
+    </div>
+  );
+}
+
+/** Faixa de indicadores — porta de `KpiRow.tsx`. */
+export function KpiRow({ columns = 4, children }: { columns?: NumericLevel; children: ReactNode }) {
+  const columnClasses: Record<NumericLevel, string> = {
+    2: "grid-cols-2",
+    3: "grid-cols-2 lg:grid-cols-3",
+    4: "grid-cols-2 lg:grid-cols-4",
+  };
+  return <div className={`grid gap-2.5 ${columnClasses[columns]}`}>{children}</div>;
+}
+
+export interface MeterTileProps {
+  label: string;
+  valueLabel: string;
+  pct: number;
+  caption: string;
+  className?: string;
+}
+
+/** Barra de progresso de meta — porta de `MeterTile` (`Sparkline.tsx` do pacote). */
+export function MeterTile({ label, valueLabel, pct, caption, className = "" }: MeterTileProps) {
+  const clampedPct = Math.min(100, Math.max(0, pct));
+  return (
+    <div
+      className={`flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm ${className}`}
+    >
+      <div className="flex items-baseline justify-between">
+        <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
+        <span className="font-sans text-[15px] font-semibold text-text">{valueLabel}</span>
+      </div>
+      <div
+        className="h-1.5 overflow-hidden rounded-full bg-mist"
+        role="progressbar"
+        aria-valuenow={clampedPct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={label}
+      >
+        <div className="h-full rounded-full bg-accent" style={{ width: `${clampedPct}%` }} />
+      </div>
+      <span className="font-sans text-[10px] text-text-muted">{caption}</span>
+    </div>
+  );
+}
+
+export type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "size">;
+
+const CHECKBOX_CIRCLE_PATH =
+  "M 9 1 C 13.418 1 17 4.582 17 9 C 17 13.418 13.418 17 9 17 C 4.582 17 1 13.418 1 9 C 1 4.582 4.582 1 9 1 Z";
+const CHECKBOX_CIRCLE_LENGTH = 50.27; // 2·π·8, raio do círculo
+const CHECKBOX_CHECK_LENGTH = 22;
+const CHECKBOX_CHECK_HIDDEN_OFFSET = 66;
+const CHECKBOX_CHECK_VISIBLE_OFFSET = 42;
+
+/** Checkbox local — porta de `Checkbox.tsx` do pacote compartilhado, sem o import. */
+export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
+  { id, className = "", disabled, checked, defaultChecked, onChange, ...props },
+  ref,
+) {
+  const autoId = useId();
+  const inputId = id ?? autoId;
+  const isControlled = checked !== undefined;
+  const [internalChecked, setInternalChecked] = useState(Boolean(defaultChecked));
+  const isChecked = isControlled ? Boolean(checked) : internalChecked;
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    if (!isControlled) setInternalChecked(event.target.checked);
+    onChange?.(event);
+  }
+
+  return (
+    <span className={`group relative inline-flex h-[18px] w-[18px] flex-shrink-0 ${className}`}>
+      <input
+        ref={ref}
+        id={inputId}
+        type="checkbox"
+        disabled={disabled}
+        checked={isControlled ? checked : undefined}
+        defaultChecked={!isControlled ? defaultChecked : undefined}
+        onChange={handleChange}
+        // O alvo é 24x24, o desenho continua 18x18: o `<input>` invisível é quem recebe o
+        // toque, esticá-lo 3px para cada lado dá o mínimo do WCAG 2.5.8 sem mudar um pixel
+        // do que aparece na tela.
+        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        {...props}
+      />
+      <label
+        htmlFor={inputId}
+        className={`pointer-events-none absolute inset-0 flex items-center justify-center rounded-full before:absolute before:-inset-[15px] before:rounded-full before:bg-ink/[0.04] before:opacity-0 before:transition-opacity before:content-[''] group-hover:before:opacity-100 ${disabled ? "opacity-45" : ""}`}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 18 18"
+          aria-hidden="true"
+          className={`relative z-[1] fill-none [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.5px] transition-colors ${
+            isChecked ? "stroke-accent" : "stroke-border-strong group-hover:stroke-accent"
+          }`}
+        >
+          <path
+            d={CHECKBOX_CIRCLE_PATH}
+            style={{
+              strokeDasharray: CHECKBOX_CIRCLE_LENGTH,
+              strokeDashoffset: isChecked ? CHECKBOX_CIRCLE_LENGTH : 0,
+              transition: "stroke-dashoffset 0.3s linear",
+            }}
+          />
+          <polyline
+            points="1 9 7 14 15 4"
+            style={{
+              strokeDasharray: CHECKBOX_CHECK_LENGTH,
+              strokeDashoffset: isChecked
+                ? CHECKBOX_CHECK_VISIBLE_OFFSET
+                : CHECKBOX_CHECK_HIDDEN_OFFSET,
+              transition: isChecked
+                ? "stroke-dashoffset 0.2s linear 0.15s"
+                : "stroke-dashoffset 0.2s linear",
+            }}
+          />
+        </svg>
+      </label>
+    </span>
+  );
+});
+
+/*
+ * ─── Gráficos ────────────────────────────────────────────────────────────────
+ *
+ * Ordem de consumo da paleta por POSIÇÃO (1,2,3…), cíclica — usada por pizza e funil, mesma
+ * separação do pacote compartilhado (`DISTRIBUTION_COLORS` em `PieChart.tsx`,
+ * `PIPELINE_FUNNEL_COLORS` em `FunnelChart.tsx` — valores idênticos, mantidos como constantes
+ * independentes lá por este motivo documentado).
+ */
+const CHART_COLOR_CYCLE = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+];
+
+function defaultFormatBRL(value: number): string {
+  return value.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    maximumFractionDigits: 0,
+  });
+}
+
+export interface DistributionSlice {
+  key: string;
+  label: string;
+  value: number;
+}
+
+/**
+ * Pizza "pinwheel" — porta direta de `PieChart.tsx`/`DistributionPieChart` do pacote. Cada
+ * fatia é um `<Pie>` independente com raio interno fixo e raio externo crescente por posição
+ * na ordem ascendente de valor (mecânica real do componente original, não é uma pizza comum).
+ * Legenda própria em divs (não a auto-detecção do `Legend` do recharts): com N `<Pie>` de 1
+ * fatia cada, a heurística nativa não resolve os rótulos corretamente — mesmo achado já
+ * registrado no pacote.
+ */
+export function DistributionPieChart({
+  slices,
+  formatValue = defaultFormatBRL,
+  className,
+}: {
+  slices: DistributionSlice[];
+  formatValue?: (value: number) => string;
+  className?: string;
+}) {
+  const total = slices.reduce((sum, d) => sum + d.value, 0);
+  if (slices.length === 0 || total <= 0) return null;
+
+  const data = slices.map((slice, index) => ({
+    ...slice,
+    color: CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]!,
+  }));
+
+  // Ordem ascendente por valor (a menor fatia primeiro): é essa ordem que dirige o raio
+  // externo crescente. `slice()` antes de `sort()` para não mutar o array recebido via prop.
+  const ordenadas = data.slice().sort((a, b) => a.value - b.value);
+  const innerRadius = 30;
+  const baseRadius = 50;
+  const sizeIncrement = 10;
+
+  // Soma de prefixo pura (sem acumulador mutável durante o render): cada fatia começa onde a
+  // anterior terminou, e o próprio array acumula o resultado em vez de uma variável reatribuída.
+  const arcos = ordenadas.reduce<
+    Array<{
+      slice: (typeof ordenadas)[number];
+      index: number;
+      startAngle: number;
+      endAngle: number;
+    }>
+  >((acc, slice, index) => {
+    const startAngle = index === 0 ? 0 : acc[index - 1]!.endAngle;
+    const endAngle = startAngle + (slice.value / total) * 360;
+    return [...acc, { slice, index, startAngle, endAngle }];
+  }, []);
+
+  return (
+    <div className={`flex flex-col items-center gap-2 ${className ?? ""}`}>
+      {/* `w-full` é essencial: sem ele, o wrapper `items-center` encolhe o filho flex para
+         largura de conteúdo e o `aspect-square` calcula altura sobre largura 0 — o gráfico
+         nunca aparece, só a legenda embaixo (achado real do pacote, mesmo motivo aqui). */}
+      <div className="mx-auto aspect-square max-h-[260px] w-full max-w-[260px] [&_.recharts-text]:fill-surface">
+        <ResponsiveContainer width="100%" height="100%">
+          <RechartsPieChart>
+            <Tooltip
+              content={({ active, payload }) => {
+                if (!active || !payload || payload.length === 0) return null;
+                const slice = payload[0]?.payload as DistributionSlice | undefined;
+                return (
+                  <div className="flex min-w-[8rem] items-center justify-between gap-3 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans text-xs shadow-sm">
+                    <span className="text-text-muted">{slice?.label}</span>
+                    <span className="font-mono font-medium text-text tabular-nums">
+                      {formatValue(Number(slice?.value ?? 0))}
+                    </span>
+                  </div>
+                );
+              }}
+            />
+            {arcos.map(({ slice, index, startAngle, endAngle }) => (
+              <Pie
+                key={slice.key}
+                data={[slice]}
+                nameKey="label"
+                dataKey="value"
+                innerRadius={innerRadius}
+                outerRadius={baseRadius + index * sizeIncrement}
+                cornerRadius={4}
+                startAngle={startAngle}
+                endAngle={endAngle}
+              >
+                <Cell fill={slice.color} />
+                <LabelList
+                  dataKey="value"
+                  stroke="none"
+                  fontSize={11}
+                  fontWeight={500}
+                  fill="currentColor"
+                  formatter={() => `${Math.round((slice.value / total) * 100)}%`}
+                />
+              </Pie>
+            ))}
+          </RechartsPieChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        {data.map((d) => (
+          <span
+            key={d.key}
+            className="flex items-center gap-1.5 font-sans text-[11px] text-text-muted"
+          >
+            <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: d.color }} />
+            {d.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export interface PipelineFunnelStage {
+  key: string;
+  label: string;
+  /** Valor em R$ — dirige a largura/percentual do funil. */
+  value: number;
+}
+
+const FUNNEL_GAP_PCT = 1.2;
+
+/** Curva do segmento do funil — mesma proporção (0.44×escala) de `hSegmentPath` no pacote. */
+function caminhoDoSegmento(
+  normStart: number,
+  normEnd: number,
+  segW: number,
+  alturaRef: number,
+): string {
+  const my = alturaRef / 2;
+  const h0 = normStart * alturaRef * 0.44;
+  const h1 = normEnd * alturaRef * 0.44;
+  const cx0 = segW * 0.55;
+  const topo = `M 0 ${my - h0} C ${cx0} ${my - h0}, ${segW - cx0} ${my - h1}, ${segW} ${my - h1}`;
+  const base = `L ${segW} ${my + h1} C ${segW - cx0} ${my + h1}, ${cx0} ${my + h0}, 0 ${my + h0}`;
+  return `${topo} ${base} Z`;
+}
+
+/**
+ * Funil de conversão — porta de `PipelineFunnelChart`/`FunnelChart.tsx` do pacote, SEM a
+ * animação de entrada e de hover em `motion/react` (dependência do pacote, não de `apps/web`).
+ * Geometria idêntica (curva, 3 camadas, gradiente por estágio, pílula de percentual), layout
+ * num único `<svg>` com `viewBox` fixo: a curva é uma proporção entre largura e altura do
+ * segmento, não depende de medir pixel real do container. O esmaecimento no hover troca de
+ * opacidade direto via estado do React, sem `spring`.
+ */
+export function PipelineFunnelChart({
+  stages,
+  formatValue = defaultFormatBRL,
+  className,
+}: {
+  stages: PipelineFunnelStage[];
+  formatValue?: (value: number) => string;
+  className?: string;
+}) {
+  const gradientBaseId = useId();
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
+  if (stages.length === 0) return null;
+
+  const REF_W = 1000;
+  const REF_H = 100;
+  const n = stages.length;
+  const max = Math.max(...stages.map((s) => s.value)) || 1;
+  const norms = stages.map((s) => s.value / max);
+  const totalGap = FUNNEL_GAP_PCT * (n - 1);
+  const segW = (REF_W - totalGap) / n;
+  const layers = [0.65, 0.825, 1];
+
+  return (
+    <div
+      className={`relative w-full select-none ${className ?? ""}`}
+      style={{ aspectRatio: "10 / 1", minHeight: "5.5rem" }}
+    >
+      <svg
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full overflow-visible"
+        preserveAspectRatio="none"
+        viewBox={`0 0 ${REF_W} ${REF_H}`}
+      >
+        <defs>
+          {stages.map((stage, index) => {
+            const from = CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]!;
+            const to = CHART_COLOR_CYCLE[(index + 1) % CHART_COLOR_CYCLE.length]!;
+            return (
+              <linearGradient
+                key={stage.key}
+                id={`${gradientBaseId}-${index}`}
+                x1="0"
+                x2="1"
+                y1="0"
+                y2="0"
+              >
+                <stop offset="0%" stopColor={from} />
+                <stop offset="100%" stopColor={to} />
+              </linearGradient>
+            );
+          })}
+        </defs>
+        {stages.map((stage, index) => {
+          const normStart = norms[index] ?? 0;
+          const normEnd = norms[Math.min(index + 1, n - 1)] ?? 0;
+          const x = (segW + FUNNEL_GAP_PCT) * index;
+          const dimmed = hoveredIndex !== null && hoveredIndex !== index;
+          return (
+            <g key={stage.key} transform={`translate(${x}, 0)`} opacity={dimmed ? 0.4 : 1}>
+              {layers.map((escala, camada) => (
+                <path
+                  key={camada}
+                  d={caminhoDoSegmento(normStart, normEnd, segW, REF_H * escala)}
+                  transform={`translate(0, ${(REF_H * (1 - escala)) / 2})`}
+                  fill={
+                    camada === layers.length - 1
+                      ? `url(#${gradientBaseId}-${index})`
+                      : CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]
+                  }
+                  opacity={0.18 + (camada / (layers.length - 1)) * 0.65}
+                />
+              ))}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="absolute inset-0 flex" style={{ gap: `${FUNNEL_GAP_PCT}%` }}>
+        {stages.map((stage, index) => {
+          const pct = Math.round((stage.value / max) * 100);
+          return (
+            <div
+              key={stage.key}
+              className="flex flex-1 cursor-pointer flex-col items-center justify-center"
+              onMouseEnter={() => setHoveredIndex(index)}
+              onMouseLeave={() => setHoveredIndex(null)}
+              style={{ opacity: hoveredIndex !== null && hoveredIndex !== index ? 0.4 : 1 }}
+            >
+              <span className="flex h-[max(16%,1.5rem)] items-end whitespace-nowrap font-sans text-sm font-semibold text-text">
+                {formatValue(stage.value)}
+              </span>
+              <span className="rounded-full bg-text px-3 py-1 font-sans text-xs font-bold text-surface shadow-sm">
+                {pct}%
+              </span>
+              <span className="flex h-[max(16%,1.25rem)] items-start whitespace-nowrap font-sans text-xs font-medium text-text-muted">
+                {stage.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -16,7 +16,7 @@ import {
   PipelineFunnelChart,
   SectionCard,
   SkeletonStack,
-} from "design-system";
+} from "./ui.js";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import {
   generateDailyBriefing,
@@ -268,7 +268,7 @@ function PendingSection({
                 return (
                   <li
                     key={approval.id}
-                    className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                    className="flex flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={approval.overdue ? "danger" : "warning"}>
@@ -324,7 +324,7 @@ function PendingSection({
               {pending.aiRecommendations.slice(0, 4).map((item) => (
                 <li
                   key={item.itemId}
-                  className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                  className="flex flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
                 >
                   <span className="font-sans text-[13px] font-medium text-text">{item.title}</span>
                   {item.reason ? (
@@ -414,7 +414,7 @@ function PendingOpportunityMessagesList({
   navigate: NavigateFn;
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-ds border border-border bg-page-bg px-3 py-3">
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-page-bg px-3 py-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-sans text-[11px] font-medium text-text-muted">
           Mensagens do Pré-vendas
@@ -739,7 +739,7 @@ function FocusSection({
               {focus.opportunities.map((opportunity) => (
                 <li
                   key={opportunity.id}
-                  className="flex min-h-[68px] flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                  className="flex min-h-[68px] flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate font-sans text-[13px] font-medium text-text">
@@ -779,7 +779,7 @@ function FocusSection({
               {focus.accountsAtRisk.map((account) => (
                 <li
                   key={account.companyId}
-                  className="flex min-h-[68px] flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                  className="flex min-h-[68px] flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate font-sans text-[13px] font-medium text-text">
@@ -1123,7 +1123,7 @@ function PersonalizationPanel({
               value={digestPrefs.digestChannel ?? ""}
               disabled={digestBusy}
               onChange={(event) => onDigestChannelChange(event.target.value as DigestChannel)}
-              className="h-8 rounded-ds border border-border bg-surface px-2 font-sans text-xs text-text"
+              className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
             >
               <option value="email" disabled={!digestPrefs.channelAvailability.email}>
                 E-mail{digestPrefs.channelAvailability.email ? "" : " (não configurado)"}
@@ -1445,7 +1445,7 @@ function PendingList({
   onOpen: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-ds border border-border bg-page-bg px-3 py-3">
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-page-bg px-3 py-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-sans text-[11px] font-medium text-text-muted">{title}</h3>
         <span className="font-sans text-[11px] font-semibold text-text tabular-nums">
