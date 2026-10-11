@@ -269,7 +269,7 @@ export function FileDropzone({
         className={`flex w-full flex-col items-center justify-center gap-1 rounded-ds border-2 border-dashed px-4 py-6 font-sans text-xs transition-colors ${
           isDragging
             ? "border-primary bg-primary/5 text-text"
-            : "border-border bg-surface text-text-soft hover:border-primary/60"
+            : "border-border-strong bg-surface text-text-soft hover:border-primary/60"
         } disabled:cursor-not-allowed disabled:opacity-60`}
       >
         <span className="font-medium text-text">{label}</span>
