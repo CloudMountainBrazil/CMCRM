@@ -32,7 +32,7 @@ export class ProposalsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Lista propostas reais de uma oportunidade (?opportunityId= obrigatório, 400 se ausente; 404 se a oportunidade não existir ou estiver fora do escopo do viewer)",
+      "Lista propostas reais de uma oportunidade (?opportunityId=, 404 se a oportunidade não existir ou estiver fora do escopo do viewer) ou, sem ?opportunityId, a lista GLOBAL da organização já recortada pelo escopo de perfil do viewer",
   })
   listByOpportunity(
     @TenantCtx() tenantContext: TenantContext,
