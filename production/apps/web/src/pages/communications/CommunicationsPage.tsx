@@ -1,5 +1,5 @@
 import { Inbox, Map } from "lucide-react";
-import { Tabs } from "design-system";
+import { Tabs } from "./ui.js";
 import { EmailQueueView } from "./EmailQueueView.js";
 import { ContactMapView } from "./ContactMapView.js";
 
@@ -15,14 +15,17 @@ import { ContactMapView } from "./ContactMapView.js";
  * doc 21 Fase 3 (22/08/2026): a rota ganhou uma segunda visão, o mapa de contato. A caixa de
  * entrada continua sendo o que abre — nada foi tirado dela e o seu layout não mudou.
  *
- * doc 19 Fase de Interface, tarefa A4 (29/09/2026): a alternância passa a usar o `Tabs` do
- * design-system, com `fillHeight`. A exceção registrada aqui até hoje (Radix embrulhava o
- * conteúdo sem repassar altura, e `EmailQueueView` precisa de `flex-1 min-h-0` vindo do pai
- * para o painel de leitura rolar dentro de si) não desapareceu — ela virou uma prop do
- * componente. Com `fillHeight`, `Root`/`List`/`Content` do `Tabs` viram coluna flex com
- * `min-h-0`, e a caixa de e-mail volta a receber a altura do pai. **A altura continua sendo
- * um requisito desta tela, não um detalhe**: se `Tabs` mudar de novo e `fillHeight` deixar de
- * repassar altura, a caixa de e-mail volta a rolar a página inteira em vez do painel.
+ * doc 19 Fase de Interface, tarefa A4 (29/09/2026): a alternância passa a usar o `Tabs`, com
+ * `fillHeight`. A exceção registrada aqui até hoje (Radix embrulhava o conteúdo sem repassar
+ * altura, e `EmailQueueView` precisa de `flex-1 min-h-0` vindo do pai para o painel de leitura
+ * rolar dentro de si) não desapareceu — ela virou uma prop do componente. Com `fillHeight`,
+ * `Root`/`List`/`Content` do `Tabs` viram coluna flex com `min-h-0`, e a caixa de e-mail volta
+ * a receber a altura do pai. **A altura continua sendo um requisito desta tela, não um
+ * detalhe**: se `Tabs` mudar de novo e `fillHeight` deixar de repassar altura, a caixa de
+ * e-mail volta a rolar a página inteira em vez do painel.
+ *
+ * Fase 3 do refactor de interface (11/10/2026): `Tabs` passou de `design-system` para a peça
+ * local `./ui.tsx` (lote Trabalho/E-mail) — `fillHeight` portado à letra, ver comentário lá.
  */
 
 type Visao = "caixa" | "mapa";

@@ -1,4 +1,4 @@
-import { ContactHeatmap, EmptyState, SectionCard, SkeletonStack } from "design-system";
+import { ContactHeatmap, EmptyState, SectionCard, SkeletonStack } from "./ui.js";
 import { getContactMap, type ContactMapDto } from "../../api/communications.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { InlineError } from "../../shared/InlineError.js";

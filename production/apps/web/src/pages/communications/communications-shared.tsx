@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
-import { SkeletonStack, type BadgeVariant } from "design-system";
+import { SkeletonStack, type BadgeVariant } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { formatFileSize } from "../../shared/number.js";
 import { formatEventDateTime } from "../../shared/datetime.js";
