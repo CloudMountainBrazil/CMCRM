@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Checkbox, Field, Input, SectionCard, SkeletonStack } from "design-system";
+import { Button, Checkbox, Field, Input, SectionCard, SkeletonStack } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
