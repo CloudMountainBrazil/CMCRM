@@ -195,9 +195,13 @@
   /* Tokens de densidade e forma do refactor de interface (Fase 1, dono 10/10/2026).
    * Sao MEDIDAS, nao cores: nao variam com o tema, por isso vivem so aqui, uma vez,
    * como a escala de marca acima. DECLARADOS E AINDA NAO CONSUMIDOS de proposito — o
-   * consumo entra tela a tela nas fases seguintes. --radius (6px) e o body a 13px
-   * (styles.css) CONTINUAM valendo nesta fase; nao reapontar, nao "corrigir" a
-   * convivencia aparentemente inconsistente entre o valor velho e o novo. */
+   * consumo entra tela a tela nas fases seguintes. --radius (6px) CONTINUA valendo;
+   * nao reapontar, nao "corrigir" a convivencia aparentemente inconsistente entre o
+   * valor velho e o novo.
+   *
+   * Etapa C2 (Fase 4, dono 10/10/2026, ULTIMA mudanca visual da obra): o body
+   * (styles.css) deixou de forcar 13px e passou a apontar para --font-size-base —
+   * --radius continua a excecao, de proposito. */
   --radius-lg: 8px; /* raio novo do programa, alinhado ao PreSales */
   --control-height-field: 38px; /* altura de campo de formulario */
   --control-height-button: 40px; /* altura de botao */
