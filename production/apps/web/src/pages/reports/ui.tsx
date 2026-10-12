@@ -1200,21 +1200,24 @@ export function PipelineFunnelChart({
       <div className="absolute inset-0 flex" style={{ gap: `${FUNNEL_GAP_PCT}%` }}>
         {stages.map((stage, index) => {
           const pct = Math.round((stage.value / max) * 100);
+          const resumo = `${formatValue(stage.value)} · ${pct}% · ${stage.label}`;
           return (
             <div
               key={stage.key}
-              className="flex flex-1 cursor-pointer flex-col items-center justify-center"
+              className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center"
               onMouseEnter={() => setHoveredIndex(index)}
               onMouseLeave={() => setHoveredIndex(null)}
               style={{ opacity: hoveredIndex !== null && hoveredIndex !== index ? 0.4 : 1 }}
+              title={resumo}
+              aria-label={resumo}
             >
-              <span className="flex h-[max(16%,1.5rem)] items-end whitespace-nowrap font-sans text-sm font-semibold text-text">
+              <span className="flex h-[max(16%,1.5rem)] w-full items-end justify-center truncate font-sans text-sm font-semibold text-text">
                 {formatValue(stage.value)}
               </span>
               <span className="rounded-full bg-text px-3 py-1 font-sans text-xs font-bold text-surface shadow-sm">
                 {pct}%
               </span>
-              <span className="flex h-[max(16%,1.25rem)] items-start whitespace-nowrap font-sans text-xs font-medium text-text-muted">
+              <span className="hidden w-full truncate text-center font-sans text-xs font-medium text-text-muted sm:flex sm:h-[max(16%,1.25rem)] sm:items-start">
                 {stage.label}
               </span>
             </div>
