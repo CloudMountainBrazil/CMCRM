@@ -152,9 +152,7 @@ function PlanoPorPeca({ plano }: { plano: PlanoDeAtualizacaoDto }) {
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-sans text-[13px] font-semibold text-text">
-          O que aconteceria, peça por peça
-        </h4>
+        <h4 className="type-card-title text-text">O que aconteceria, peça por peça</h4>
         <Badge variant="inactive">
           {plano.refAtual.slice(0, 20)} → {plano.refAlvo}
         </Badge>
@@ -206,7 +204,7 @@ function PlanoPorPeca({ plano }: { plano: PlanoDeAtualizacaoDto }) {
                 </li>
               ))}
             </ol>
-            <p className="font-sans text-[11px] italic text-text-muted">{peca.motivo}</p>
+            <p className="type-aux italic text-text-muted">{peca.motivo}</p>
           </li>
         ))}
       </ul>
@@ -311,7 +309,7 @@ export function AdminUpdatesPage() {
 
             <SectionCard bodyClassName="flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="font-sans text-[13px] font-semibold text-text">Versões</h4>
+                <h4 className="type-card-title text-text">Versões</h4>
                 <SituacaoBadge situacao={status.situacao} />
               </div>
 
@@ -359,7 +357,7 @@ export function AdminUpdatesPage() {
 
             {status.releaseOferecida?.notasMd && (
               <SectionCard bodyClassName="flex flex-col gap-2">
-                <h4 className="font-sans text-[13px] font-semibold text-text">
+                <h4 className="type-card-title text-text">
                   O que muda em {status.releaseOferecida.versao}
                 </h4>
                 {/*
@@ -376,7 +374,7 @@ export function AdminUpdatesPage() {
             )}
 
             <SectionCard bodyClassName="flex flex-col gap-3">
-              <h4 className="font-sans text-[13px] font-semibold text-text">Ações</h4>
+              <h4 className="type-card-title text-text">Ações</h4>
 
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -494,7 +492,7 @@ export function AdminUpdatesPage() {
 
         {dados && (
           <SectionCard bodyClassName="flex flex-col gap-3">
-            <h4 className="font-sans text-[13px] font-semibold text-text">Histórico</h4>
+            <h4 className="type-card-title text-text">Histórico</h4>
             {dados.historico.length === 0 ? (
               <EmptyState
                 title="Nenhuma solicitação de atualização ainda"
@@ -514,7 +512,7 @@ export function AdminUpdatesPage() {
                       </span>
                       <DesfechoBadge desfecho={linha.desfecho} />
                     </div>
-                    <span className="font-sans text-[11px] text-text-muted">
+                    <span className="type-aux text-text-muted">
                       {formatDateTimeBR(linha.solicitadoEm)}
                       {linha.solicitadoPor ? ` · ${linha.solicitadoPor}` : ""}
                       {linha.versaoAnterior ? ` · de ${linha.versaoAnterior}` : ""}

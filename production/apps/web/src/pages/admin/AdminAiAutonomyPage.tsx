@@ -131,10 +131,8 @@ export function AdminAiAutonomyPage() {
       <SectionCard bodyClassName="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div>
-            <h4 className="font-sans text-[13px] font-semibold text-text">
-              IA habilitada para esta organização (N0)
-            </h4>
-            <p className="font-sans text-[11px] text-text-muted">
+            <h4 className="type-card-title text-text">IA habilitada para esta organização (N0)</h4>
+            <p className="type-aux text-text-muted">
               Desligando, nenhum agente chama nenhum provedor de IA — o produto continua funcional
               normalmente (doc 00 §5 regra 9).
             </p>
@@ -160,7 +158,7 @@ export function AdminAiAutonomyPage() {
       */}
       <AutonomyMeasurement />
 
-      <h3 className="mt-2 font-sans text-[13px] font-semibold text-text">Nível base por agente</h3>
+      <h3 className="mt-2 type-card-title text-text">Nível base por agente</h3>
 
       <div className="flex flex-col gap-2">
         {agents.map((agent) => (
@@ -170,8 +168,8 @@ export function AdminAiAutonomyPage() {
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="font-sans text-[13px] font-semibold text-text">{agent.name}</div>
-                <p className="font-sans text-[11px] text-text-muted">{agent.baselineActionLabel}</p>
+                <div className="type-card-title text-text">{agent.name}</div>
+                <p className="type-aux text-text-muted">{agent.baselineActionLabel}</p>
               </div>
               <Badge variant={agent.enabled ? "success" : "inactive"}>
                 {agent.enabled ? "Habilitado" : "Desabilitado"}

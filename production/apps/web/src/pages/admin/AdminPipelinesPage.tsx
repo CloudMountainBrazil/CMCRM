@@ -391,7 +391,7 @@ function PipelineCard({
     <SectionCard bodyClassName="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="font-sans text-[13px] font-semibold text-text">{pipeline.name}</span>
+          <span className="type-card-title text-text">{pipeline.name}</span>
           {pipeline.isDefault ? <Badge variant="success">Padrão</Badge> : null}
           {/*
             Doc 14 Fase 5 escopo 2 (D19): é o tipo de negócio que faz o multi-pipeline
@@ -457,15 +457,11 @@ function PipelineCard({
                   </span>
                   {!stage.isActive ? <Badge variant="inactive">Desativada</Badge> : null}
                   {stage.suggestedProbability !== null ? (
-                    <span className="font-sans text-[11px] text-text-muted">
-                      {stage.suggestedProbability}%
-                    </span>
+                    <span className="type-aux text-text-muted">{stage.suggestedProbability}%</span>
                   ) : null}
                 </div>
                 {stage.entryCriteria ? (
-                  <span className="font-sans text-[11px] text-text-muted">
-                    Entrada: {stage.entryCriteria}
-                  </span>
+                  <span className="type-aux text-text-muted">Entrada: {stage.entryCriteria}</span>
                 ) : null}
               </div>
               <div className="flex items-center gap-1">

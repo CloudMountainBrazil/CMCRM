@@ -152,7 +152,7 @@ export function MasterEmailButton({ user, onDone }: { user: UserDto; onDone: () 
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
         {submitting ? "Definindo…" : "Definir como e-mail mestre"}
       </Button>
-      {error ? <span className="font-sans text-[11px] text-danger">{error}</span> : null}
+      {error ? <span className="type-aux text-danger">{error}</span> : null}
     </div>
   );
 }
@@ -273,7 +273,7 @@ export function ResetPasswordButton({ user, onDone }: { user: UserDto; onDone: (
           <code className="select-all break-all rounded-lg border border-border bg-surface-muted px-3 py-2 font-mono text-sm text-text">
             {senha}
           </code>
-          <p className="font-sans text-[11px] text-text-muted">
+          <p className="type-aux text-text-muted">
             Ao fechar esta janela, a senha não pode mais ser consultada.
           </p>
           <div className="flex justify-end">
@@ -344,7 +344,7 @@ export function RemoveUserDialog({
     >
       {result ? (
         <div className="flex flex-col gap-3">
-          <p className="font-sans text-[13px] text-text">Usuário removido. {result}</p>
+          <p className="type-body text-text">Usuário removido. {result}</p>
           <Button type="button" onClick={() => setOpen(false)}>
             Fechar
           </Button>

@@ -115,7 +115,7 @@ export function AdminAiAgentCommunicationTestPage() {
           className="flex flex-col gap-2 rounded-lg border border-accent bg-mist px-4 py-3"
         >
           <div className="flex items-center justify-between">
-            <span className="font-sans text-[13px] font-semibold text-text">Resultado real</span>
+            <span className="type-card-title text-text">Resultado real</span>
             <Badge variant={STATUS_BADGE[run.status]?.variant ?? "inactive"}>
               {STATUS_BADGE[run.status]?.label ?? run.status}
             </Badge>

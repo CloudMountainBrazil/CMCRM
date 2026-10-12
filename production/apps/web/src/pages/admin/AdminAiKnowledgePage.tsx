@@ -131,14 +131,14 @@ export function AdminAiKnowledgePage() {
               className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-4 py-3"
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="font-sans text-[13px] font-semibold text-text">{entry.title}</div>
+                <div className="type-card-title text-text">{entry.title}</div>
                 <Badge variant={entry.archivedAt ? "inactive" : "success"}>
                   {entry.archivedAt ? "Arquivada" : "Ativa"}
                 </Badge>
               </div>
               <p className="font-sans text-xs text-text-soft">{entry.content}</p>
               {entry.source ? (
-                <p className="font-sans text-[11px] text-text-muted">Fonte: {entry.source}</p>
+                <p className="type-aux text-text-muted">Fonte: {entry.source}</p>
               ) : null}
               <div>
                 <Button
