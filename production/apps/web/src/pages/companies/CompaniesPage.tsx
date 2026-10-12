@@ -317,23 +317,21 @@ function KpiCard({
   };
   return (
     <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
-      <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
+      <span className="font-sans text-xs font-medium text-text-muted">{label}</span>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="font-sans text-lg font-semibold text-text tabular-nums">
           {value}
           {scale ? (
-            <span className="ml-1 font-sans text-[11px] font-medium text-text-muted">{scale}</span>
+            <span className="ml-1 font-sans text-xs font-medium text-text-muted">{scale}</span>
           ) : null}
         </span>
         {delta ? (
-          <span
-            className={`font-sans text-[10.5px] font-semibold ${deltaTrendClasses[delta.trend]}`}
-          >
+          <span className={`font-sans text-xs font-semibold ${deltaTrendClasses[delta.trend]}`}>
             {delta.text}
           </span>
         ) : null}
       </div>
-      {caption ? <span className="font-sans text-[10px] text-text-muted">{caption}</span> : null}
+      {caption ? <span className="font-sans text-xs text-text-muted">{caption}</span> : null}
       {sparklinePoints ? <Sparkline points={sparklinePoints} /> : null}
     </div>
   );
@@ -629,7 +627,7 @@ function CompanyTable({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
+        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>
@@ -896,7 +894,7 @@ export function CompaniesPage() {
       accessorFn: (row) => row.name,
       cell: ({ row }) => (
         <span className="flex items-center gap-2 font-semibold text-text">
-          <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-mist text-[8.5px] font-bold text-accent">
+          <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-mist type-badge text-accent">
             {row.original.name
               .split(/\s+/)
               .slice(0, 2)
@@ -974,7 +972,7 @@ export function CompaniesPage() {
               : null;
         if (!range && !company.businessSize) return <span className="text-text-muted">—</span>;
         return (
-          <div className="flex flex-col text-[11px]">
+          <div className="flex flex-col text-xs">
             {company.businessSize ? (
               <span className="text-text">{company.businessSize}</span>
             ) : null}
@@ -1095,7 +1093,7 @@ export function CompaniesPage() {
             desta fase.
           */}
           {carteira.note ? (
-            <p className="mt-3 font-sans text-[11px] text-text-muted">{carteira.note}</p>
+            <p className="mt-3 font-sans text-xs text-text-muted">{carteira.note}</p>
           ) : null}
         </SectionCard>
       )}

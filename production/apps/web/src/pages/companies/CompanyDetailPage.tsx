@@ -1,6 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Tabs as RadixTabs } from "radix-ui";
 import {
@@ -67,7 +67,7 @@ const badgeDotClasses: Record<BadgeVariant, string> = {
 function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -110,11 +110,38 @@ interface TabItem {
  */
 function Tabs({ items, ariaLabel }: { items: TabItem[]; ariaLabel: string }) {
   const [active, setActive] = useState<string | undefined>(() => items[0]?.value);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [hasMoreTabs, setHasMoreTabs] = useState(false);
+
+  /**
+   * A faixa corta em telas estreitas (375px) sem indicio de que ha mais abas a direita —
+   * achado da revisao de UX. A mascara so aparece quando sobra conteudo rolavel a direita;
+   * some ao chegar no fim, para nao sugerir rolagem que nao existe.
+   */
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const updateMask = () => {
+      const hasOverflow = el.scrollWidth > el.clientWidth;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+      setHasMoreTabs(hasOverflow && !atEnd);
+    };
+    updateMask();
+    el.addEventListener("scroll", updateMask);
+    const observer = new ResizeObserver(updateMask);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", updateMask);
+      observer.disconnect();
+    };
+  }, [items]);
+
   return (
     <RadixTabs.Root value={active} onValueChange={setActive}>
       <RadixTabs.List
+        ref={listRef}
         aria-label={ariaLabel}
-        className="flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1"
+        className={`flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1 ${hasMoreTabs ? "[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]" : ""}`}
       >
         {items.map((item) => (
           <RadixTabs.Trigger
@@ -297,10 +324,8 @@ export function CompanyDetailPage() {
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
         <div className="min-w-0">
-          <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-text-muted">
-            Empresa
-          </div>
-          <h2 className="text-xl font-semibold text-text">{company.name}</h2>
+          <div className="type-eyebrow tracking-[0.05em] text-text-muted">Empresa</div>
+          <h2 className="type-page-title text-text">{company.name}</h2>
           <p className="mt-0.5 type-body text-text-soft">
             <span className="flex flex-wrap items-center gap-2">
               <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
@@ -352,7 +377,7 @@ export function CompanyDetailPage() {
                       <span className="flex-1 font-semibold text-text">Grupo econômico</span>
                       <button
                         type="button"
-                        className="-my-1 inline-block py-1 text-[11px] text-accent hover:underline"
+                        className="-my-1 inline-block py-1 text-xs text-accent hover:underline"
                         onClick={() => navigate({ to: `/app/groups/${company.economicGroupId}` })}
                       >
                         {company.economicGroupName}
@@ -602,7 +627,7 @@ export function CompanyDetailPage() {
                       className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
                       title={title}
                     >
-                      <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
+                      <div className="flex items-center gap-2 font-sans text-xs text-text-muted">
                         <span>{formatEventTimestamp(entry.createdAt)}</span>
                         <span>·</span>
                         <span>{entry.actorUserName ?? "Sistema"}</span>

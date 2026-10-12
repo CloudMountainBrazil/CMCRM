@@ -122,7 +122,7 @@ export function CreatePersonDialog({
                   {...register("name")}
                 />
                 {errors.name ? (
-                  <span className="font-sans text-[11px] text-danger">{errors.name.message}</span>
+                  <span className="font-sans text-xs text-danger">{errors.name.message}</span>
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
@@ -165,7 +165,7 @@ export function CreatePersonDialog({
                   {...register("email")}
                 />
                 {errors.email ? (
-                  <span className="font-sans text-[11px] text-danger">{errors.email.message}</span>
+                  <span className="font-sans text-xs text-danger">{errors.email.message}</span>
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">

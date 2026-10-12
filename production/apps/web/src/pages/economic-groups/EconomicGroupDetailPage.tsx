@@ -44,7 +44,7 @@ const badgeDotClasses: Record<DetailBadgeTone, string> = {
 function Badge({ variant, children }: { variant: DetailBadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -227,10 +227,8 @@ export function EconomicGroupDetailPage() {
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
         <div className="min-w-0">
-          <div className="font-sans text-[11px] font-medium uppercase tracking-wide text-text-muted">
-            Grupo econômico
-          </div>
-          <h2 className="text-xl font-semibold text-text">{group.name}</h2>
+          <div className="font-sans type-eyebrow text-text-muted">Grupo econômico</div>
+          <h2 className="type-page-title text-text">{group.name}</h2>
           <p className="mt-0.5 flex flex-wrap items-center gap-2 font-sans text-sm text-text-soft">
             {group.potential ? (
               <Badge variant={POTENTIAL_VARIANT[group.potential] ?? "inactive"}>
@@ -340,15 +338,13 @@ export function EconomicGroupDetailPage() {
               >
                 {company.name}
               </button>
-              <span className="text-[11px] text-text-muted">
-                {company.segment ?? company.sector}
-              </span>
+              <span className="text-xs text-text-muted">{company.segment ?? company.sector}</span>
               <span>
                 {company.openPipelineValue > 0 ? formatCurrencyBRL(company.openPipelineValue) : "—"}
               </span>
               <button
                 type="button"
-                className="-my-1 inline-flex min-h-6 items-center py-1 text-[11px] text-danger hover:underline"
+                className="-my-1 inline-flex min-h-6 items-center py-1 text-xs text-danger hover:underline"
                 onClick={() => void handleUnlinkCompany(company.id)}
               >
                 Remover
@@ -407,7 +403,7 @@ export function EconomicGroupDetailPage() {
           group.opportunities.map((opportunity) => (
             <div key={opportunity.id} className="flex items-center gap-2 py-0.5 font-sans text-xs">
               <span className="flex-1 font-semibold text-text">{opportunity.name}</span>
-              <span className="text-[11px] text-text-muted">{opportunity.companyName}</span>
+              <span className="text-xs text-text-muted">{opportunity.companyName}</span>
               <Badge
                 variant={
                   opportunity.status === "ganha"

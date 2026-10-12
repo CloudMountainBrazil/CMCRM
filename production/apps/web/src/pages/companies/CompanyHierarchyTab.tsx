@@ -279,7 +279,7 @@ function NodeRow({
         ) : null}
         <div className="flex min-w-[180px] flex-1 flex-col">
           <span className="font-sans text-xs font-semibold text-text">{node.name}</span>
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-xs text-text-muted">
             {[node.title, node.department].filter(Boolean).join(" · ") || "Cargo não informado"}
           </span>
         </div>
@@ -333,7 +333,7 @@ function NodeRow({
              */}
             {node.suggestedManagerId ? (
               <span className="flex items-center gap-1.5">
-                <span className="font-sans text-[11px] text-text-muted">
+                <span className="font-sans text-xs text-text-muted">
                   Sugestão: <span className="text-text">{node.suggestedManagerName}</span>
                 </span>
                 <Button
@@ -430,7 +430,7 @@ export function CompanyHierarchyTab({ companyId }: { companyId: string }) {
         title="Organograma"
         headingLevel={3}
         actions={
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-xs text-text-muted">
             {nodes.length} {nodes.length === 1 ? "pessoa" : "pessoas"}
             {withoutManager > 0 ? ` · ${withoutManager} sem gestor definido` : ""}
           </span>
@@ -449,7 +449,7 @@ export function CompanyHierarchyTab({ companyId }: { companyId: string }) {
           />
         ))}
       </SectionCard>
-      <p className="font-sans text-[11px] text-text-muted">
+      <p className="font-sans text-xs text-text-muted">
         As sugestões vêm do nível de decisão trazido pelo enriquecimento (C-LEVEL › DIREÇÃO ›
         GERÊNCIA › COORDENAÇÃO › OPERACIONAL) e da área da pessoa. Elas nunca são gravadas sozinhas
         — você confirma. Vínculos que criariam um ciclo são recusados.
