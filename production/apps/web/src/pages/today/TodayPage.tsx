@@ -297,7 +297,7 @@ function PendingHeaderLink({ label, onClick }: { label: string; onClick: () => v
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1 font-sans text-[11px] font-medium text-accent hover:underline"
+      className="flex items-center gap-1 font-sans text-xs font-medium text-accent hover:underline"
     >
       {label}
       <ArrowUpRight aria-hidden className="h-3.5 w-3.5" />
@@ -495,12 +495,12 @@ function PendingOpportunityMessagesList({
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-page-bg px-3 py-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="type-eyebrow text-text-muted">Mensagens do Pré-vendas</h3>
-        <span className="font-sans text-[11px] font-semibold text-text tabular-nums">
+        <span className="font-sans text-xs font-semibold text-text tabular-nums">
           {items.length}
         </span>
       </div>
       {items.length === 0 ? (
-        <p className="font-sans text-[11px] text-text-muted">Nada pendente.</p>
+        <p className="font-sans text-xs text-text-muted">Nada pendente.</p>
       ) : (
         <ul className="flex flex-col gap-1">
           {items.slice(0, 4).map((item) => (
@@ -511,7 +511,7 @@ function PendingOpportunityMessagesList({
                 className="flex min-w-0 flex-col text-left hover:text-accent"
               >
                 <span className="truncate type-aux text-text">{item.opportunityName}</span>
-                <span className="truncate font-sans text-[10px] text-text-muted">
+                <span className="truncate font-sans text-xs text-text-muted">
                   {item.lastMessagePreview ?? "sem prévia"} · {formatDayMonth(item.lastMessageAt)}
                 </span>
               </button>
@@ -795,7 +795,7 @@ function FocusSection({
     >
       <BlockError blockErrors={blockErrors} block="foco" />
       {focus.riskSeriesIncomplete && focus.accountsAtRisk.length > 0 ? (
-        <p className="font-sans text-[11px] text-warning">
+        <p className="font-sans text-xs text-warning">
           A série de saúde por conta ainda não tem dois dias — não há como afirmar queda. Mostrando
           as contas com pior saúde atual.
         </p>
@@ -816,7 +816,7 @@ function FocusSection({
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="type-eyebrow text-text-muted">
               Foco do dia
-              <span className="ml-1.5 font-sans text-[11px] font-normal normal-case text-text-muted">
+              <span className="ml-1.5 font-sans text-xs font-normal normal-case text-text-muted">
                 {focus.opportunities.length}{" "}
                 {focus.opportunities.length === 1 ? "oportunidade" : "oportunidades"}
               </span>
@@ -844,7 +844,7 @@ function FocusSection({
           ) : (
             <ul className="flex flex-col divide-y divide-border">
               {opportunities.map((opportunity) => (
-                <li key={opportunity.id} className="flex min-h-[60px] flex-col gap-1 py-2">
+                <li key={opportunity.id} className="flex min-h-[60px] flex-col gap-1 py-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate type-body font-medium text-text">
                       {opportunity.name}
@@ -856,7 +856,7 @@ function FocusSection({
                       {formatCurrencyBRL(opportunity.value)}
                     </Badge>
                   </div>
-                  <p className="line-clamp-2 font-sans text-[11px] text-text-muted">
+                  <p className="line-clamp-2 font-sans text-xs text-text-muted">
                     {opportunity.why.join(" · ") || "Sem fator de risco registrado."}
                   </p>
                 </li>
@@ -892,7 +892,7 @@ function FocusSection({
           ) : (
             <ul className="flex flex-col divide-y divide-border">
               {accountsAtRisk.map((account) => (
-                <li key={account.companyId} className="flex min-h-[60px] flex-col gap-1 py-2">
+                <li key={account.companyId} className="flex min-h-[60px] flex-col gap-1 py-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate type-body font-medium text-text">
                       {account.name}
@@ -913,7 +913,7 @@ function FocusSection({
                       {accountDeltaSuffix(account.delta)}
                     </Badge>
                   </div>
-                  <p className="line-clamp-2 font-sans text-[11px] text-text-muted">
+                  <p className="line-clamp-2 font-sans text-xs text-text-muted">
                     {account.topFactor ?? "Sem fator dominante registrado."}
                   </p>
                 </li>
@@ -1151,7 +1151,7 @@ function TeamSection({
                   <span className="min-w-0 truncate type-aux text-text">
                     {index + 1}. {member.name}
                   </span>
-                  <span className="flex-shrink-0 font-sans text-[11px] text-text-muted tabular-nums">
+                  <span className="flex-shrink-0 font-sans text-xs text-text-muted tabular-nums">
                     ganho 12m {formatCurrencyBRL(member.wonValue12m)} · aberto{" "}
                     {formatCurrencyBRL(member.openValue)}
                   </span>
@@ -1177,7 +1177,7 @@ function TeamSection({
               {team.interventions.map((item) => (
                 <li key={item.userId} className="flex flex-col">
                   <span className="type-aux text-text">{item.name}</span>
-                  <span className="font-sans text-[11px] text-text-muted">{item.reason}</span>
+                  <span className="font-sans text-xs text-text-muted">{item.reason}</span>
                 </li>
               ))}
             </ul>
@@ -1264,12 +1264,12 @@ function PersonalizationPanel({
           </div>
         ) : null}
         {digestPrefs && !digestPrefs.channelAvailability.email ? (
-          <p className="ml-6 font-sans text-[11px] text-text-muted">
+          <p className="ml-6 font-sans text-xs text-text-muted">
             Nenhum canal configurado nesta organização ainda — fale com o Administrador para
             configurar e-mail (Administração &gt; Integrações) antes de ligar o digest.
           </p>
         ) : null}
-        {digestError ? <InlineError message={digestError} className="ml-6 text-[11px]" /> : null}
+        {digestError ? <InlineError message={digestError} className="ml-6 text-xs" /> : null}
       </div>
     </SectionCard>
   );
@@ -1602,28 +1602,26 @@ function PendingList({
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-page-bg px-3 py-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="type-eyebrow text-text-muted">{title}</h3>
-        <span className="font-sans text-[11px] font-semibold text-text tabular-nums">
+        <span className="font-sans text-xs font-semibold text-text tabular-nums">
           {items.length}
         </span>
       </div>
       {items.length === 0 ? (
-        <p className="font-sans text-[11px] text-text-muted">Nada pendente.</p>
+        <p className="font-sans text-xs text-text-muted">Nada pendente.</p>
       ) : (
         <>
           <ul className="flex flex-col gap-1">
             {items.slice(0, 4).map((item) => (
               <li key={item.id} className="flex min-w-0 flex-col">
                 <span className="truncate type-aux text-text">{item.label}</span>
-                <span className="truncate font-sans text-[10px] text-text-muted">
-                  {item.detail}
-                </span>
+                <span className="truncate font-sans text-xs text-text-muted">{item.detail}</span>
               </li>
             ))}
           </ul>
           <button
             type="button"
             onClick={onOpen}
-            className="-my-1 self-start py-1 font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="-my-1 self-start py-1 font-sans text-xs font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Ver todos
           </button>
