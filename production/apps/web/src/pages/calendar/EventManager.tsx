@@ -10,7 +10,7 @@ import {
 import type { DragEndEvent } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { DropdownMenu } from "radix-ui";
-import { Button, Input, Label, Textarea, Select, Dialog, Badge } from "design-system";
+import { Button, Input, Label, Textarea, Select, Dialog, Badge } from "./ui.js";
 import {
   CalendarViewIcon,
   ChevronLeftIcon,
@@ -77,11 +77,13 @@ import {
  *    (`tailwindcss-animate`: `animate-in`, `fade-in`, `slide-in-from-*`,
  *    `scrollbar-hide`) foram removidas — seriam no-ops silenciosos.
  *
- * Movido do `design-system` para dentro do app (10/10/2026): `CalendarPage.tsx` era o último
- * consumidor do pacote. Mudança de lugar, não redesenho — lógica, props e interação idênticas;
- * só o vocabulário fora do padrão foi corrigido (`rounded-ds`→`rounded-lg`, `shadow-ds-card`→
- * `shadow-sm`, pixel arbitrário de fonte→escala nomeada). `Button`/`Input`/`Label`/`Textarea`/
- * `Select`/`Dialog`/`Badge` passam a vir do pacote via import público, não mais relativo.
+ * Movido do `design-system` para dentro do app em duas etapas. 10/10/2026: `CalendarPage.tsx`
+ * era o último consumidor do pacote — mudança de lugar, não redesenho, com o vocabulário fora
+ * do padrão corrigido para o raio e a sombra de cartão do vocabulário (B/C) e a escala
+ * nomeada de fonte. Fase 3 do refactor de interface (12/10/2026): `Button`/`Input`/`Label`/
+ * `Textarea`/`Select`/`Dialog`/`Badge` deixam o import público do pacote e passam a vir de
+ * `./ui.tsx`, porta local — mesma técnica já usada em `pages/products/ui.tsx` e
+ * `pages/pipeline/ui.tsx`.
  */
 
 /**
