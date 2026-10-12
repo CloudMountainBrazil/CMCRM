@@ -6,8 +6,12 @@
  * da promoção.
  *
  * O design system foi promovido para `production/packages/design-system` (D07) e passou a
- * declarar a própria raiz de scan dentro do seu `styles.css` — que é o que este `@import`
- * traz. Nada mais é necessário aqui, e nenhum app que consumir o pacote no futuro vai
- * precisar saber onde ele mora.
+ * declarar a própria raiz de scan dentro do seu `styles.css` — que era o que este `@import`
+ * trazia.
+ *
+ * Fase 4 do refactor de interface (etapa A, dono 10/10/2026): o CSS do app volta a morar no
+ * app. Esta folha agora importa `./styles.css`, local a `apps/web/src` (cópia do que era
+ * `packages/design-system/src/styles.css`), que continua declarando o `@source` que mantém o
+ * pacote escaneado — ele ainda existe e ainda é consumido por `shell/Topbar.tsx` até a etapa B.
  */
-@import "design-system/styles.css";
+@import "./styles.css";
