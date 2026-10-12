@@ -898,7 +898,7 @@ export function CompaniesPage() {
       header: "Empresa",
       accessorFn: (row) => row.name,
       cell: ({ row }) => (
-        <span className="flex items-center gap-2 font-semibold text-text">
+        <span className="flex items-center gap-2">
           <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-mist type-badge text-accent">
             {row.original.name
               .split(/\s+/)
@@ -907,7 +907,16 @@ export function CompaniesPage() {
               .join("")
               .toUpperCase()}
           </span>
-          {row.original.name}
+          <button
+            type="button"
+            className="text-left font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            onClick={(event) => {
+              event.stopPropagation();
+              navigate({ to: `/app/companies/${row.original.id}` });
+            }}
+          >
+            {row.original.name}
+          </button>
         </span>
       ),
     },
