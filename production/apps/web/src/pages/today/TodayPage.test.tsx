@@ -457,7 +457,7 @@ describe("computeTodayGridSpans", () => {
       originClassName: "lg:col-span-4",
       briefingClassName: "lg:col-span-4",
       metasClassName: "lg:col-span-3",
-      agendaClassName: "lg:col-span-9",
+      agendaClassName: "lg:col-span-3",
     });
   });
 
@@ -482,14 +482,14 @@ describe("computeTodayGridSpans", () => {
     expect(spans.briefingClassName).toBe("lg:col-span-12");
   });
 
-  it("sem metas: agenda sozinha ocupa a linha inteira", () => {
+  it("sem metas: cada cartao da agenda ocupa span 4, alinhado com a linha de cima", () => {
     const spans = computeTodayGridSpans({
       comercial: true,
       briefing: true,
       metas: false,
       agenda: true,
     });
-    expect(spans.agendaClassName).toBe("lg:col-span-12");
+    expect(spans.agendaClassName).toBe("lg:col-span-4");
   });
 
   it("sem agenda: metas sozinha ocupa a linha inteira", () => {
@@ -518,7 +518,7 @@ describe("computeTodayGridSpans", () => {
       originClassName: "lg:col-span-4",
       briefingClassName: "lg:col-span-4",
       metasClassName: "lg:col-span-3",
-      agendaClassName: "lg:col-span-9",
+      agendaClassName: "lg:col-span-3",
     });
   });
 });
