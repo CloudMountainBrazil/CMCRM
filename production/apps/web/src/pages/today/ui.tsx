@@ -73,8 +73,8 @@ export function computeTodayGridSpans({
     funnelClassName: briefing ? "lg:col-span-4" : "lg:col-span-6",
     originClassName: briefing ? "lg:col-span-4" : "lg:col-span-6",
     briefingClassName: comercial ? "lg:col-span-4" : "lg:col-span-12",
-    metasClassName: agenda ? "lg:col-span-4" : "lg:col-span-12",
-    agendaClassName: metas ? "lg:col-span-8" : "lg:col-span-12",
+    metasClassName: agenda ? "lg:col-span-3" : "lg:col-span-12",
+    agendaClassName: metas ? "lg:col-span-9" : "lg:col-span-12",
   };
 }
 
@@ -193,28 +193,25 @@ export function SectionCard({
 }: SectionCardProps) {
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
   const hasHead = Boolean(title || description || actions);
+  // Classe e title do paragrafo calculados fora do JSX: ternario nested dentro do
+  // `description ?` empurrava a complexidade cognitiva do componente acima do teto do lint.
+  const headGroupClassName = inlineDescription
+    ? "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5"
+    : "min-w-0";
+  const descriptionClassName = inlineDescription
+    ? "min-w-0 max-w-[68ch] truncate type-aux text-text-soft"
+    : "mt-0.5 max-w-[68ch] type-aux text-text-soft";
+  const descriptionTitle = inlineDescription ? description : undefined;
   return (
     <section
       className={`flex flex-col rounded-lg border border-border bg-surface shadow-sm ${className}`}
     >
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
-          <div
-            className={
-              inlineDescription
-                ? "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5"
-                : "min-w-0"
-            }
-          >
+          <div className={headGroupClassName}>
             {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
             {description ? (
-              <p
-                className={
-                  inlineDescription
-                    ? "max-w-[68ch] type-aux text-text-soft"
-                    : "mt-0.5 max-w-[68ch] type-aux text-text-soft"
-                }
-              >
+              <p className={descriptionClassName} title={descriptionTitle}>
                 {description}
               </p>
             ) : null}

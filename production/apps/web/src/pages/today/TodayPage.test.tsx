@@ -456,8 +456,8 @@ describe("computeTodayGridSpans", () => {
       funnelClassName: "lg:col-span-4",
       originClassName: "lg:col-span-4",
       briefingClassName: "lg:col-span-4",
-      metasClassName: "lg:col-span-4",
-      agendaClassName: "lg:col-span-8",
+      metasClassName: "lg:col-span-3",
+      agendaClassName: "lg:col-span-9",
     });
   });
 
@@ -517,8 +517,8 @@ describe("computeTodayGridSpans", () => {
       funnelClassName: "lg:col-span-4",
       originClassName: "lg:col-span-4",
       briefingClassName: "lg:col-span-4",
-      metasClassName: "lg:col-span-4",
-      agendaClassName: "lg:col-span-8",
+      metasClassName: "lg:col-span-3",
+      agendaClassName: "lg:col-span-9",
     });
   });
 });

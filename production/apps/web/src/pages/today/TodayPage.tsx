@@ -2,16 +2,20 @@ import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import {
   ArrowUpRight,
+  CalendarClock,
+  CalendarDays,
   CalendarX,
   Clock,
   FileCheck,
   FileText,
   Filter,
+  ListTodo,
   MessageSquare,
   PieChart,
   RefreshCw,
   Sparkles,
   Tag,
+  Target,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -191,6 +195,14 @@ function canAssertEmpty(
 
 /** Estado vazio dentro de uma coluna estreita — mesma anatomia, moldura menor. */
 const EMPTY_INLINE = "px-3.5 py-4";
+
+/**
+ * Caixa que estica para a altura da coluna/cartão (feedback do dono: simetria é critério de
+ * aceite — mesmo topo, mesma altura, mesma largura, sem buraco vazio). Usada nas 3 colunas de
+ * "Agenda e tarefas" e em "Minhas metas", com ou sem dado, para a anatomia ser idêntica nos
+ * dois casos — só o conteúdo de dentro muda (lista ou `CompactEmptyState`).
+ */
+const STRETCH_BOX = "flex-1 rounded-lg border border-dashed border-border bg-neutral-50 p-3.5";
 
 /**
  * Progresso de meta respeitando a UNIDADE da métrica: "0 de 1.500.000" sem moeda, ao lado de
@@ -757,6 +769,9 @@ function BriefingSection({
     <SectionCard
       title="Briefing do dia"
       className={`${className} h-full`}
+      // Descricao sobe para a linha do titulo (feedback do dono): o conteudo dos 3 cartoes
+      // da linha de cima passa a comecar na mesma altura; se nao couber em 591px, trunca.
+      inlineDescription
       description={briefingDescription(briefing)}
       actions={
         briefing.status === "concluido" || briefing.lines.length === 0 ? null : (
@@ -984,6 +999,7 @@ function PersonalTargetsSection({
     <SectionCard
       title="Minhas metas"
       className={`${className} h-full`}
+      bodyClassName="flex flex-1 flex-col gap-2"
       description="Metas pessoais — visíveis só para você, inclusive para o administrador."
       actions={
         personalTargets.length > 0 ? (
@@ -996,17 +1012,27 @@ function PersonalTargetsSection({
         /*
           Era "Você ainda não criou nenhuma meta pessoal." — uma frase solta que informa e não
           resolve. O botão abre o MESMO diálogo de `/app/reports`, extraído para `shared/` na
-          Fase 1 do doc 19: uma implementação só, duas superfícies.
+          Fase 1 do doc 19: uma implementação só, duas superfícies. A caixa estica (`STRETCH_BOX`)
+          até o fim do cartão — borda inferior alinhada com as caixas da agenda, ao lado.
         */
-        <EmptyState
-          title="Você ainda não tem meta pessoal"
-          description="Meta pessoal é sua: fica fora do forecast oficial e só você vê, inclusive o administrador."
-          action={
-            <CreateSalesTargetDialog personalOnly triggerLabel="Criar meta" onCreated={onCreated} />
-          }
-        />
+        <div className={STRETCH_BOX}>
+          <CompactEmptyState
+            icon={Target}
+            title="Você ainda não tem meta pessoal"
+            description="Meta pessoal é sua: fica fora do forecast oficial e só você vê, inclusive o administrador."
+            action={
+              <CreateSalesTargetDialog
+                personalOnly
+                triggerLabel="Criar meta"
+                onCreated={onCreated}
+              />
+            }
+          />
+        </div>
       ) : (
-        <div className={`grid grid-cols-1 gap-3 ${wide ? "sm:grid-cols-2 lg:grid-cols-3" : ""}`}>
+        <div
+          className={`flex-1 grid grid-cols-1 gap-3 ${wide ? "sm:grid-cols-2 lg:grid-cols-3" : ""}`}
+        >
           {personalTargets.map((target) => (
             <div key={target.id} className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -1055,18 +1081,19 @@ function AgendaSection({
     >
       <BlockError blockErrors={blockErrors} block="agenda" />
       {/*
-        Feedback F1: duas colunas iguais em `lg`, nao tres — reunioes e agenda
-        sincronizada empilham na coluna da esquerda (as duas sao "compromisso no
-        calendario"), tarefas ocupa a direita sozinha. Abaixo de `lg` as tres listas
-        empilham, como sempre.
+        Feedback do dono: simetria é critério de aceite, não gosto — três colunas IGUAIS
+        (reuniões, agenda sincronizada, tarefas), mesmo topo e mesma altura (`items-stretch`).
+        Cada coluna tem UMA caixa só (`STRETCH_BOX`), lista ou vazio, que estica (`flex-1`)
+        até o fim da coluna — a mais alta manda, sem buraco vazio do lado. Abaixo de `md` as
+        três colunas empilham.
       */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex min-w-0 flex-col gap-2">
-            <h3 className="type-eyebrow text-text-muted">Reuniões de hoje</h3>
-            {agenda.meetings.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
-              <EmptyState
-                className={EMPTY_INLINE}
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 items-stretch">
+        <div className="flex h-full flex-col gap-2 min-w-0">
+          <h3 className="type-eyebrow text-text-muted">Reuniões de hoje</h3>
+          {agenda.meetings.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
+            <div className={STRETCH_BOX}>
+              <CompactEmptyState
+                icon={CalendarClock}
                 title="Nenhuma reunião hoje"
                 description="Nada marcado para hoje na agenda do CRM."
                 action={
@@ -1075,21 +1102,23 @@ function AgendaSection({
                   </Button>
                 }
               />
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {agenda.meetings.map((meeting) => (
-                  <li key={meeting.id} className="type-aux text-text">
-                    {formatEventTime(meeting.scheduledAt)} · {meeting.title}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className="flex min-w-0 flex-col gap-2">
-            <h3 className="type-eyebrow text-text-muted">Agenda sincronizada</h3>
-            {agenda.calendarEvents.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
-              <EmptyState
-                className={EMPTY_INLINE}
+            </div>
+          ) : (
+            <ul className={`${STRETCH_BOX} flex flex-col gap-1`}>
+              {agenda.meetings.map((meeting) => (
+                <li key={meeting.id} className="type-aux text-text">
+                  {formatEventTime(meeting.scheduledAt)} · {meeting.title}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="flex h-full flex-col gap-2 min-w-0">
+          <h3 className="type-eyebrow text-text-muted">Agenda sincronizada</h3>
+          {agenda.calendarEvents.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
+            <div className={STRETCH_BOX}>
+              <CompactEmptyState
+                icon={CalendarDays}
                 title="Nenhum evento hoje"
                 description="O calendário conectado não trouxe nenhum evento para hoje."
                 action={
@@ -1098,18 +1127,18 @@ function AgendaSection({
                   </Button>
                 }
               />
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {agenda.calendarEvents.map((event) => (
-                  <li key={event.id} className="type-aux text-text">
-                    {formatEventTime(event.startsAt)} · {event.title}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+            </div>
+          ) : (
+            <ul className={`${STRETCH_BOX} flex flex-col gap-1`}>
+              {agenda.calendarEvents.map((event) => (
+                <li key={event.id} className="type-aux text-text">
+                  {formatEventTime(event.startsAt)} · {event.title}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex h-full flex-col gap-2 min-w-0">
           <h3 className="type-eyebrow text-text-muted">Tarefas</h3>
           {agenda.tasks.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
             /*
@@ -1117,18 +1146,20 @@ function AgendaSection({
               depois de concluir a tarefa em outra tela e ver o Meu Dia se atualizar sozinho
               pelo polling. O texto é a prova daquela spec — muda a moldura, não a frase.
             */
-            <EmptyState
-              className={EMPTY_INLINE}
-              title="Nenhuma tarefa em aberto para hoje."
-              description="Tarefa vencida ou de hoje aparece aqui assim que existir."
-              action={
-                <Button variant="secondary" onClick={() => navigate({ to: "/app/tasks" })}>
-                  Criar tarefa
-                </Button>
-              }
-            />
+            <div className={STRETCH_BOX}>
+              <CompactEmptyState
+                icon={ListTodo}
+                title="Nenhuma tarefa em aberto para hoje."
+                description="Tarefa vencida ou de hoje aparece aqui assim que existir."
+                action={
+                  <Button variant="secondary" onClick={() => navigate({ to: "/app/tasks" })}>
+                    Criar tarefa
+                  </Button>
+                }
+              />
+            </div>
           ) : (
-            <ul className="flex flex-col gap-1">
+            <ul className={`${STRETCH_BOX} flex flex-col gap-1`}>
               {agenda.tasks.slice(0, 8).map((task) => (
                 <li key={task.id} className="type-aux text-text">
                   {task.title}{" "}
