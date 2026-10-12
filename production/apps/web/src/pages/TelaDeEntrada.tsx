@@ -101,9 +101,9 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
 
       {/* O véu entra entre o vídeo e o cartão: sem ele o texto perde contraste conforme o quadro
           muda, e o cartão flutua sobre imagem em movimento. */}
-      <div aria-hidden="true" className="absolute inset-0 bg-white/45 dark:bg-black/55" />
+      <div aria-hidden="true" className="absolute inset-0 bg-page-bg/45" />
 
-      <div className="relative z-10 flex w-full max-w-[380px] flex-col items-center gap-5 rounded-lg border border-border bg-surface p-8 shadow-ds-card">
+      <div className="relative z-10 flex w-full max-w-[380px] flex-col items-center gap-5 rounded-lg border border-border bg-surface p-8 shadow-sm">
         <img src={logoLockup} alt="CMCRM" className="brand-lockup-light h-auto w-40" />
         <img src={logoLockupDark} alt="CMCRM" className="brand-lockup-dark h-auto w-40" />
         {children}
