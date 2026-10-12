@@ -187,9 +187,7 @@ export function SectionCard({
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-3.5">
           <div className="min-w-0">
-            {title ? (
-              <h2 className="font-sans text-[13px] font-semibold text-text">{title}</h2>
-            ) : null}
+            {title ? <h2 className="type-card-title text-text">{title}</h2> : null}
             {description ? (
               <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">{description}</p>
             ) : null}
@@ -208,7 +206,7 @@ export function SectionCard({
 export function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
+      <h4 className="type-card-title text-text">{title}</h4>
       <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
     </div>
   );
@@ -300,9 +298,9 @@ export function KpiCard({
   };
   return (
     <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
-      <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
+      <span className="font-sans type-eyebrow text-text-muted">{label}</span>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="font-sans text-lg font-semibold text-text tabular-nums">
+        <span className="font-sans type-kpi text-text">
           {value}
           {scale ? (
             <span className="ml-1 font-sans text-[11px] font-medium text-text-muted">{scale}</span>
@@ -636,7 +634,7 @@ export function DataTable<TData>({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
