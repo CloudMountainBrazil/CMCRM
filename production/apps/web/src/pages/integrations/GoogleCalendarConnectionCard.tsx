@@ -137,7 +137,7 @@ export function GoogleCalendarConnectionCard({
     <SectionCard bodyClassName="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
-          <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
+          <span className="type-card-title text-text">{title}</span>
           <span className="font-sans text-xs text-text-muted">{description}</span>
         </div>
         <Badge variant={badge.variant}>{badge.label}</Badge>

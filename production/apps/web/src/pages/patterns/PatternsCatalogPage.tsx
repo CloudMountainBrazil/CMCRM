@@ -118,8 +118,8 @@ export function PatternsCatalogPage() {
             </Button>
           }
         >
-          <p className="font-sans text-[13px] text-text-soft">
-            Corpo do cartão com padding <code className="font-mono text-[12px]">px-4 py-3.5</code>.
+          <p className="font-sans text-sm text-text-soft">
+            Corpo do cartão com padding <code className="font-mono text-xs">px-4 py-3.5</code>.
           </p>
         </SectionCard>
         <SectionCard
@@ -128,8 +128,8 @@ export function PatternsCatalogPage() {
           headingLevel={3}
           density="compacta"
         >
-          <p className="font-sans text-[13px] text-text-soft">
-            Corpo do cartão com padding <code className="font-mono text-[12px]">px-3 py-2.5</code>.
+          <p className="font-sans text-sm text-text-soft">
+            Corpo do cartão com padding <code className="font-mono text-xs">px-3 py-2.5</code>.
           </p>
         </SectionCard>
       </SectionCard>
@@ -155,7 +155,7 @@ export function PatternsCatalogPage() {
         title="Formatadores"
         description="Uma implementação por tipo de número. Percentual diz a unidade no nome porque trocar fração por pontos percentuais dá um resultado 100× errado que parece plausível."
       >
-        <dl className="grid gap-x-6 gap-y-2 font-sans text-[13px] sm:grid-cols-2">
+        <dl className="grid gap-x-6 gap-y-2 font-sans text-sm sm:grid-cols-2">
           <FormatRow term="Moeda" value={formatCurrencyBRL(540_000)} />
           <FormatRow term="Moeda (abaixo de mil)" value={formatCurrencyBRL(0)} />
           <FormatRow term="Percentual de fração (0,523)" value={formatPercentFromRatio(0.523)} />
@@ -189,7 +189,7 @@ export function PatternsCatalogPage() {
         title="Escala de espaçamento"
         description="Os números que este catálogo usa. Declarados uma vez em foundations/layout.ts do design system."
       >
-        <dl className="grid gap-x-6 gap-y-2 font-sans text-[13px] sm:grid-cols-2">
+        <dl className="grid gap-x-6 gap-y-2 font-sans text-sm sm:grid-cols-2">
           <FormatRow term="Moldura da página" value="px-4 py-6 · lg:px-6 lg:py-8" />
           <FormatRow term="Entre blocos" value="gap-3.5 (14px)" />
           <FormatRow term="Dentro de um bloco" value="gap-2 (8px)" />
