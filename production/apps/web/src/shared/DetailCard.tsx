@@ -39,7 +39,7 @@ export function AccountCard({
   return (
     <section className="flex flex-col rounded-lg border border-border bg-surface shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
-        <h3 className="font-sans text-[13px] font-semibold text-text">{title}</h3>
+        <h3 className="type-card-title text-text">{title}</h3>
         {action ? <div className="flex flex-wrap items-center gap-2">{action}</div> : null}
       </div>
       <div className="flex flex-col gap-2 px-4 py-3.5 pt-2.5">{children}</div>

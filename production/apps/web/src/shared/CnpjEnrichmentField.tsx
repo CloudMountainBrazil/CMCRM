@@ -44,7 +44,7 @@ const badgeDotClasses: Record<BadgeVariant, string> = {
 function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -68,7 +68,7 @@ function Field({
 }) {
   return (
     <div className="flex max-w-80 flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+      <label htmlFor={htmlFor} className="type-eyebrow text-text-soft">
         {label}
       </label>
       {children}
@@ -480,7 +480,7 @@ function PreviaDoCnpj({ id, preview }: { id: string; preview: CnpjEnrichmentDto 
       className="flex flex-col gap-1.5 rounded-md border border-border-subtle bg-surface-muted p-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="font-sans text-[13px] font-semibold text-text">
+        <p className="type-card-title text-text">
           {preview.legalName ?? "Razão social não informada"}
         </p>
         {preview.registrationStatus ? (
@@ -495,22 +495,22 @@ function PreviaDoCnpj({ id, preview }: { id: string; preview: CnpjEnrichmentDto 
         edifício-sede.
       */}
       {preview.tradeName ? (
-        <p className="font-sans text-[12px] text-text-muted">Apelido: {preview.tradeName}</p>
+        <p className="type-aux text-text-muted">Apelido: {preview.tradeName}</p>
       ) : null}
       {preview.branchType ? (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="type-aux text-text-muted">
           {preview.branchType === "matriz"
             ? "Matriz"
             : "Filial — o cadastro da matriz é outro CNPJ"}
         </p>
       ) : null}
       {preview.cnaeDescription ? (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="type-aux text-text-muted">
           CNAE {preview.cnaeCode}: {preview.cnaeDescription}
         </p>
       ) : null}
       {preview.address ? (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="type-aux text-text-muted">
           {[
             preview.address.street,
             preview.address.number,
@@ -644,8 +644,8 @@ export function CnpjEnrichmentField({
         upload={(file) => enviarCartao(file)}
       />
 
-      {loading ? <p className="font-sans text-[12px] text-text-muted">Consultando CNPJ…</p> : null}
-      {lookupError ? <p className="font-sans text-[12px] text-danger">{lookupError}</p> : null}
+      {loading ? <p className="type-aux text-text-muted">Consultando CNPJ…</p> : null}
+      {lookupError ? <p className="type-aux text-danger">{lookupError}</p> : null}
 
       {preview ? <PreviaDoCnpj id={id} preview={preview} /> : null}
     </div>
