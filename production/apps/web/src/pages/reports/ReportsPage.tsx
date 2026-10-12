@@ -1081,9 +1081,7 @@ export function ReportsPage() {
             <span>{formatMetricValue(target.allocatedToChildren ?? 0, target.unit)}</span>
             <span
               className={
-                target.overAllocated
-                  ? "text-[11px] font-medium text-danger"
-                  : "text-[11px] text-text-muted"
+                target.overAllocated ? "text-xs font-medium text-danger" : "text-xs text-text-muted"
               }
             >
               {target.overAllocated
