@@ -26,7 +26,8 @@ import logo from "../assets/logo-lockup-dark.png";
 
 export interface AppBarProps {
   navCounts: NavCounts;
-  /** Mesmo gate de `TopNavProps.presalesConfigured` (Fase 3 do doc 14, escopo 4, D21). */
+  /** Mesmo gate que existia em `TopNavProps.presalesConfigured` (Fase 3 do doc 14, escopo 4,
+   * D21) — `TopNav.tsx` foi aposentado na Fase 4 (etapa C1, 12/10/2026), histórico no git. */
   presalesConfigured: boolean;
   onOpenSearch: () => void;
   theme: Theme;
@@ -59,10 +60,10 @@ function initials(name: string): string {
 }
 
 /**
- * Cópia literal de `estaAtivo` em `TopNav.tsx` — ver o comentário lá (doc 14 Fase 5): item
- * ativo por PATH+ABA, não só por path. `TopNav.tsx` e `Topbar.tsx` ficam intactos no repo
- * para rollback (ver cabeçalho de `AppBar.tsx`), então a lógica é duplicada aqui, não
- * extraída para um módulo compartilhado que os deixaria dependentes desta peça nova.
+ * Cópia literal de `estaAtivo` que existia em `TopNav.tsx` — ver o comentário que havia lá
+ * (doc 14 Fase 5): item ativo por PATH+ABA, não só por path. `TopNav.tsx` e `Topbar.tsx` foram
+ * aposentados na Fase 4 (etapa C1, 12/10/2026) — a lógica continuou duplicada aqui, não
+ * extraída para um módulo compartilhado, e o histórico dos dois arquivos fica no git.
  */
 function estaAtivo(
   item: NavItem,
@@ -77,8 +78,9 @@ function estaAtivo(
   return rotuloCanonicoPorPath.get(item.path) === item.label;
 }
 
-/** Cópia literal de `NavMenuLink` em `TopNav.tsx` — a barra unificada é sempre escura, então
- * só o par `emBarra` sobrevive aqui (o painel suspenso continua claro). */
+/** Cópia literal de `NavMenuLink` que existia em `TopNav.tsx` (aposentado na Fase 4, etapa
+ * C1, 12/10/2026, histórico no git) — a barra unificada é sempre escura, então só o par
+ * `emBarra` sobrevive aqui (o painel suspenso continua claro). */
 function NavMenuLink({
   item,
   count,
@@ -128,9 +130,9 @@ function NavMenuLink({
  *
  * Substitui a dupla `<TopNav/><Topbar/>` no MESMO ponto da árvore em `AppShellLayout.tsx` —
  * filho do `PageChromeProvider`, irmão do `<main><Outlet/></main>`. `TopNav.tsx` e
- * `Topbar.tsx` continuam no repo, sem uso, só para rollback trocando uma linha em
- * `AppShellLayout`; esta peça duplica a lógica deles em vez de importá-la, para que os dois
- * arquivos velhos não dependam da peça nova.
+ * `Topbar.tsx` foram aposentados na Fase 4 (etapa C1, 12/10/2026): esta peça já duplicava a
+ * lógica deles em vez de importá-la, o que permitiu apagar os dois sem tocar aqui; o
+ * histórico dos dois arquivos velhos fica no git.
  *
  * Ordem na barra, da esquerda para a direita: logo (36px) · 7 itens de navegação com
  * submenu · Administração · (`ml-auto`) · Criar · lupa · copiloto · notificações · tema ·
