@@ -1,5 +1,11 @@
-import { useEffect, type CSSProperties, type KeyboardEvent, type ReactNode, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import {
+  useEffect,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  useRef,
+  useState,
+} from "react";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   flexRender,
@@ -44,7 +50,7 @@ import {
 import { CreateOpportunityDialog } from "./CreateOpportunityDialog.js";
 import { InfoPopover, InfoPopoverField } from "./InfoPopover.js";
 import { OpportunityCardContent } from "./OpportunityCard.js";
-import { OpportunitySidePanel } from "./OpportunitySidePanel.js";
+import { OpportunityQuickView } from "./OpportunityQuickView.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
   OPPORTUNITY_RISK_LABEL,
@@ -306,8 +312,6 @@ function KanbanCardView({
 
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc34 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function OpportunitiesPage() {
-  const navigate = useNavigate();
-
   const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
   const [pipelinesLoaded, setPipelinesLoaded] = useState(false);
   const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
@@ -317,7 +321,9 @@ export function OpportunitiesPage() {
   const [searchQuery, setSearchQuery] = useState(readQueryFromUrl);
   const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
   const [view, setView] = useState<OpportunityView>(readViewFromUrl);
-  const [sidePanelOpportunityId, setSidePanelOpportunityId] = useState<string | null>(null);
+  const [quickViewOpportunityId, setQuickViewOpportunityId] = useState<string | null>(null);
+  /** Cartão do kanban ou linha da tabela que abriu o popup — o foco volta para cá ao fechar. */
+  const quickViewTriggerRef = useRef<HTMLElement | null>(null);
   const [pendingValidation, setPendingValidation] = useState<PendingValidation | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
 
@@ -502,13 +508,8 @@ export function OpportunitiesPage() {
     if (success) setPendingValidation(null);
   }
 
-  function handleOpen360(opportunityId: string) {
-    setSidePanelOpportunityId(null);
-    void navigate({ to: "/app/opportunities/$opportunityId", params: { opportunityId } });
-  }
-
-  const sidePanelOpportunity =
-    opportunities.find((opportunity) => opportunity.id === sidePanelOpportunityId) ?? null;
+  const quickViewOpportunity =
+    opportunities.find((opportunity) => opportunity.id === quickViewOpportunityId) ?? null;
 
   const kanbanColumns: KanbanColumn[] = stages.map((stage) => {
     const cardsInStage = filteredOpportunities.filter(
@@ -536,7 +537,7 @@ export function OpportunitiesPage() {
    * O conteúdo de cada cartão do Kanban — shine por `tone` REAL da etapa (não o `tone` já
    * achatado da coluna) + o card clicável, igual ao `renderCard` que a página antes passava
    * ao `KanbanBoard`. Fica como função (não componente) e desce como prop para
-   * `KanbanColumnView`, que não tem acesso a este closure (`stageById`/`setSidePanelOpportunityId`
+   * `KanbanColumnView`, que não tem acesso a este closure (`stageById`/`setQuickViewOpportunityId`
    * vivem aqui, em `OpportunitiesPage`).
    */
   function renderKanbanCard(card: OpportunityKanbanCard): ReactNode {
@@ -545,7 +546,18 @@ export function OpportunitiesPage() {
       <>
         <ShineBorder shineColor={shineColorForTone(stageTone)} />
         <div
-          onClick={() => setSidePanelOpportunityId(card.opportunity.id)}
+          role="button"
+          tabIndex={0}
+          onClick={(event) => {
+            quickViewTriggerRef.current = event.currentTarget;
+            setQuickViewOpportunityId(card.opportunity.id);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            quickViewTriggerRef.current = event.currentTarget;
+            setQuickViewOpportunityId(card.opportunity.id);
+          }}
           className="cursor-pointer"
         >
           <OpportunityCardContent
@@ -976,17 +988,20 @@ export function OpportunitiesPage() {
             <OpportunityTable
               columns={columns}
               rows={rows}
-              onRowClick={(row) => setSidePanelOpportunityId(row.opportunity.id)}
+              onRowClick={(row, element) => {
+                quickViewTriggerRef.current = element;
+                setQuickViewOpportunityId(row.opportunity.id);
+              }}
             />
           )}
         </>
       )}
 
-      <OpportunitySidePanel
-        opportunity={sidePanelOpportunity}
-        riskLevel={sidePanelOpportunity ? opportunityRiskLevel(sidePanelOpportunity) : "none"}
-        onOpenChange={(open) => !open && setSidePanelOpportunityId(null)}
-        onOpen360={handleOpen360}
+      <OpportunityQuickView
+        opportunity={quickViewOpportunity}
+        open={quickViewOpportunity !== null}
+        onOpenChange={(open) => !open && setQuickViewOpportunityId(null)}
+        triggerRef={quickViewTriggerRef}
       />
     </div>
   );
@@ -1026,7 +1041,7 @@ function OpportunityTable({
 }: {
   columns: ColumnDef<OpportunityRowForTable>[];
   rows: OpportunityRowForTable[];
-  onRowClick: (row: OpportunityRowForTable) => void;
+  onRowClick: (row: OpportunityRowForTable, element: HTMLElement) => void;
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
 
@@ -1122,11 +1137,11 @@ function OpportunityTable({
                   tabIndex={0}
                   aria-label={`Abrir detalhes da linha ${row.index + 1}`}
                   className="cursor-pointer border-b border-border last:border-b-0 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-                  onClick={() => onRowClick(row.original)}
+                  onClick={(event) => onRowClick(row.original, event.currentTarget)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      onRowClick(row.original);
+                      onRowClick(row.original, event.currentTarget);
                     }
                   }}
                 >

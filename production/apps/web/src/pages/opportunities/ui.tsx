@@ -298,6 +298,12 @@ export interface DialogProps {
   onOpenChange?: (open: boolean) => void;
   /** Substitui a largura padrao (`max-w-[380px]`); nao concatena com ela (ver comentario do topo). */
   className?: string;
+  /** Rodape fixo (acoes), fora da rolagem do corpo — sem ele o dialogo fica so com titulo/descricao + corpo, como ate aqui. */
+  footer?: ReactNode;
+  /** Repasse direto ao `RadixDialog.Content`. O popup de oportunidade (feedback do dono 12/10) usa
+   * para devolver o foco ao cartao/linha que abriu, em vez do padrao do Radix (que nao sabe qual
+   * elemento disparou um dialogo controlado por estado externo). */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /** Modal — vocabulario C, a unica excecao ao raio de 8px (`rounded-xl shadow-2xl`). */
@@ -309,6 +315,8 @@ export function Dialog({
   open,
   onOpenChange,
   className,
+  footer,
+  onCloseAutoFocus,
 }: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -317,7 +325,8 @@ export function Dialog({
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content
-            className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none ${className ?? "max-w-[380px]"}`}
+            onCloseAutoFocus={onCloseAutoFocus}
+            className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-3.5 overflow-hidden rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none ${className ?? "max-w-[380px]"}`}
           >
             <div className="flex items-start justify-between gap-3">
               <RadixDialog.Title className="type-card-title text-text">{title}</RadixDialog.Title>
@@ -333,7 +342,8 @@ export function Dialog({
                 {description}
               </RadixDialog.Description>
             ) : null}
-            {children}
+            <div className="flex-1 overflow-y-auto">{children}</div>
+            {footer ? <div className="flex-shrink-0">{footer}</div> : null}
           </RadixDialog.Content>
         </div>
       </RadixDialog.Portal>
