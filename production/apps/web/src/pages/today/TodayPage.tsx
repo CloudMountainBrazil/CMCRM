@@ -878,7 +878,7 @@ function FocusSection({
               {opportunities.map((opportunity) => (
                 <li key={opportunity.id} className="flex min-h-[60px] flex-col gap-1 py-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <span className="min-w-0 truncate type-body font-medium text-text">
+                    <span className="min-w-0 truncate type-body font-semibold text-text">
                       {opportunity.name}
                     </span>
                     <div className="ml-auto flex items-center gap-2">
@@ -935,7 +935,7 @@ function FocusSection({
               {accountsAtRisk.map((account) => (
                 <li key={account.companyId} className="flex min-h-[60px] flex-col gap-1 py-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <span className="min-w-0 truncate type-body font-medium text-text">
+                    <span className="min-w-0 truncate type-body font-semibold text-text">
                       {account.name}
                     </span>
                     <div className="ml-auto flex items-center gap-2">
