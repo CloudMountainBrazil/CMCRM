@@ -130,20 +130,20 @@ function FileQueueRow({
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">
           <span className="truncate font-sans text-xs font-medium text-text">{item.file.name}</span>
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-xs text-text-muted">
             {formatBytes(item.file.size)}
             {item.file.type ? ` · ${item.file.type}` : ""}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className={`font-sans text-[11px] ${statusToneClass(item.status)}`}>
+          <span className={`font-sans text-xs ${statusToneClass(item.status)}`}>
             {statusLabel(item)}
           </span>
           {item.status === "erro" ? (
             <button
               type="button"
               onClick={() => onRetry(item)}
-              className="rounded-lg border border-border px-2 py-0.5 font-sans text-[11px] text-text hover:border-accent"
+              className="rounded-lg border border-border px-2 py-0.5 font-sans text-xs text-text hover:border-accent"
             >
               Tentar novamente
             </button>
@@ -167,7 +167,7 @@ function FileQueueRow({
         </div>
       ) : null}
 
-      {item.error ? <p className="font-sans text-[11px] text-danger">{item.error}</p> : null}
+      {item.error ? <p className="font-sans text-xs text-danger">{item.error}</p> : null}
     </li>
   );
 }
@@ -333,11 +333,9 @@ export function FileDropzone({
         } disabled:cursor-not-allowed disabled:opacity-60`}
       >
         <span className="font-medium text-text">{label}</span>
-        {accept ? <span className="text-[11px] text-text-muted">{accept.join(", ")}</span> : null}
+        {accept ? <span className="text-xs text-text-muted">{accept.join(", ")}</span> : null}
         {maxBytes ? (
-          <span className="text-[11px] text-text-muted">
-            até {formatBytes(maxBytes)} por arquivo
-          </span>
+          <span className="text-xs text-text-muted">até {formatBytes(maxBytes)} por arquivo</span>
         ) : null}
       </button>
 
@@ -358,7 +356,7 @@ export function FileDropzone({
       />
 
       {hint ? (
-        <p id={`${inputId}-hint`} className="font-sans text-[11px] text-text-muted">
+        <p id={`${inputId}-hint`} className="font-sans text-xs text-text-muted">
           {hint}
         </p>
       ) : null}
@@ -366,7 +364,7 @@ export function FileDropzone({
       {rejections.length > 0 ? (
         <ul className="flex flex-col gap-0.5 rounded-lg border border-danger/40 bg-danger/5 p-2.5">
           {rejections.map((message) => (
-            <li key={message} className="font-sans text-[11px] text-danger">
+            <li key={message} className="font-sans text-xs text-danger">
               {message}
             </li>
           ))}

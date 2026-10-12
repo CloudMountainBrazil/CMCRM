@@ -203,10 +203,7 @@ function DistributionPieChart({
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
         {data.map((d) => (
-          <span
-            key={d.key}
-            className="flex items-center gap-1.5 font-sans text-[11px] text-text-muted"
-          >
+          <span key={d.key} className="flex items-center gap-1.5 font-sans text-xs text-text-muted">
             <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: d.color }} />
             {d.label}
           </span>
@@ -267,7 +264,7 @@ function formatarBytes(bytes: number | null): string {
  * arquivo ainda" é um estado legítimo, não uma falha.
  */
 function Linha({ children }: { children: ReactNode }) {
-  return <span className="font-sans text-[11px] text-text-muted">{children}</span>;
+  return <span className="font-sans text-xs text-text-muted">{children}</span>;
 }
 
 /** O carimbo da aprovação já feita do outro lado — ou a ausência dele, dita em voz alta. */
@@ -333,7 +330,7 @@ function OrigemPresales({
       data-testid="proposta-origem-presales"
       className="flex flex-col gap-1 rounded-lg border border-border bg-neutral-50 px-3 py-2.5"
     >
-      <span className="font-sans text-[11px] font-semibold text-text">
+      <span className="font-sans text-xs font-semibold text-text">
         Veio do Pre-Sales · versão {origem.presalesVersion} ·{" "}
         {STATUS_NO_PRESALES[origem.presalesStatus] ?? origem.presalesStatus}
         {demanda}
@@ -348,14 +345,14 @@ function OrigemPresales({
           type="button"
           data-testid="baixar-documento-proposta"
           onClick={() => void handleDownloadProposalDocument(proposalId)}
-          className="self-start font-sans text-[11px] text-brand-600 underline underline-offset-2"
+          className="self-start font-sans text-xs text-brand-600 underline underline-offset-2"
         >
           Baixar documento ({origem.documentFilename})
         </button>
       ) : null}
       {origem.link ? (
         <a
-          className="font-sans text-[11px] text-brand-600 underline underline-offset-2"
+          className="font-sans text-xs text-brand-600 underline underline-offset-2"
           href={origem.link}
           target="_blank"
           rel="noreferrer noopener"
@@ -538,8 +535,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-text">
-                  Proposta{" "}
-                  <span className="font-mono text-[11px] text-text-muted">v{proposal.version}</span>{" "}
+                  Proposta <span className="type-eyebrow text-text-muted">v{proposal.version}</span>{" "}
                   · {formatCurrencyBRL(proposalTotalValueNumber(proposal))}
                 </span>
                 <span className="flex items-center gap-1.5">
@@ -551,7 +547,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   </Badge>
                 </span>
               </div>
-              <span className="font-sans text-[11px] text-text-muted">
+              <span className="font-sans text-xs text-text-muted">
                 {proposal.itemCount} {proposal.itemCount === 1 ? "item" : "itens"} ·{" "}
                 {formatValidUntil(proposal.validUntil)}
                 {proposal.responsibleUserName
@@ -559,10 +555,10 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   : ""}
               </span>
               {proposal.conditions ? (
-                <span className="font-sans text-[11px] text-text-muted">{proposal.conditions}</span>
+                <span className="font-sans text-xs text-text-muted">{proposal.conditions}</span>
               ) : null}
               {proposal.status === "aguardando_aprovacao" ? (
-                <p className="font-sans text-[11px] text-text-muted">
+                <p className="font-sans text-xs text-text-muted">
                   Desconto acima do limite da organização — acompanhe a decisão real na fila de
                   Aprovações.
                 </p>
@@ -617,7 +613,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                 </div>
               ) : null}
               {proposal.origin === "presales" ? (
-                <p className="font-sans text-[11px] text-text-muted">
+                <p className="font-sans text-xs text-text-muted">
                   Esta proposta é mantida no Pre-Sales: o CRM a registra e não a edita nem a
                   reaprova. Uma mudança de preço ou de escopo vira uma versão nova lá, que chega
                   aqui como registro novo.

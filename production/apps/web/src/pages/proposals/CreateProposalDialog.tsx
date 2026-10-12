@@ -432,7 +432,7 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
           />
         </Field>
 
-        <p className="font-sans text-[11px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           Estimativa: {formatCurrencyBRL(estimatedTotal)} (o valor real é calculado pelo backend ao
           salvar)
         </p>

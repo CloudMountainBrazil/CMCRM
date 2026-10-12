@@ -43,7 +43,7 @@ const badgeDotClasses: Record<BadgeTone, string> = {
 function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -129,7 +129,7 @@ export function ProposalsPage() {
       header: "Versão",
       accessorFn: (proposal) => proposal.version,
       cell: ({ row }) => (
-        <span className="font-mono text-[11px] text-text-muted">v{row.original.version}</span>
+        <span className="type-eyebrow text-text-muted">v{row.original.version}</span>
       ),
     },
     {
@@ -282,7 +282,7 @@ function ProposalTable({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -351,7 +351,7 @@ function ProposalTable({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
+        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>

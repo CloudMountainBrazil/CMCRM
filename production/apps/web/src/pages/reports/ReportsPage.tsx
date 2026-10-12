@@ -544,7 +544,7 @@ export function ReportsPage() {
       accessorFn: () => "",
       cell: ({ row }) =>
         createdTaskFor.has(row.original.id) ? (
-          <span className="font-sans text-[11px] text-success">Tarefa criada</span>
+          <span className="font-sans text-xs text-success">Tarefa criada</span>
         ) : (
           <Button
             variant="secondary"
@@ -725,7 +725,7 @@ export function ReportsPage() {
         />
       </div>
 
-      <p className="font-sans text-[11.5px] text-text-muted">
+      <p className="font-sans text-xs text-text-muted">
         O valor acima conta cada oportunidade uma única vez. O impacto exibido por problema soma
         separadamente: um mesmo negócio pode aparecer em mais de um problema, então somar as linhas
         dá mais do que o pipeline real.
@@ -789,7 +789,7 @@ export function ReportsPage() {
 
             {group.bulkAction ? (
               <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
-                <span className="font-sans text-[11.5px] text-text-muted">
+                <span className="font-sans text-xs text-text-muted">
                   {selectedIssueIds.length} selecionado(s)
                 </span>
                 {group.bulkAction === "atribuir_responsavel" ? (
@@ -857,11 +857,11 @@ export function ReportsPage() {
                     {item.entityLabel}
                   </button>
                   {item.contextLabel ? (
-                    <span className="truncate font-sans text-[11px] text-text-muted">
+                    <span className="truncate font-sans text-xs text-text-muted">
                       {item.contextLabel}
                     </span>
                   ) : null}
-                  <span className="ml-auto whitespace-nowrap font-sans text-[11px] text-text-muted">
+                  <span className="ml-auto whitespace-nowrap font-sans text-xs text-text-muted">
                     {item.ownerName ?? "sem responsável"}
                     {item.financialImpact ? ` · ${formatCurrencyBRL(item.financialImpact)}` : ""}
                   </span>
@@ -869,9 +869,7 @@ export function ReportsPage() {
               ))}
             </ul>
             {group.count > 25 ? (
-              <p className="font-sans text-[11px] text-text-muted">
-                Mostrando 25 de {group.count}.
-              </p>
+              <p className="font-sans text-xs text-text-muted">Mostrando 25 de {group.count}.</p>
             ) : null}
           </SectionCard>
         ))
@@ -1003,7 +1001,7 @@ export function ReportsPage() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span className="font-medium text-text">{row.original.metricLabel}</span>
-          <span className="text-[11px] text-text-muted">
+          <span className="text-xs text-text-muted">
             {row.original.direction === "menor_melhor" ? "menor é melhor" : "maior é melhor"}
             {row.original.source === "pessoal" ? " · meta pessoal" : ""}
             {row.original.label ? ` · ${row.original.label}` : ""}
@@ -1018,7 +1016,7 @@ export function ReportsPage() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span>{row.original.targetName}</span>
-          <span className="text-[11px] text-text-muted">
+          <span className="text-xs text-text-muted">
             {TARGET_TYPE_LABEL[row.original.targetType]}
             {row.original.parentTargetId ? " · em cascata" : ""}
           </span>
@@ -1073,7 +1071,7 @@ export function ReportsPage() {
         if (target.childrenCount === 0) return <span className="text-text-muted">—</span>;
         if (!target.additive) {
           return (
-            <span className="text-[11px] text-text-muted">
+            <span className="text-xs text-text-muted">
               {target.childrenCount} meta(s) abaixo · não somável
             </span>
           );
