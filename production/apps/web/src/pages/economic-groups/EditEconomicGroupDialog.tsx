@@ -128,7 +128,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                   {...register("name")}
                 />
                 {errors.name ? (
-                  <span className="font-sans text-[11px] text-danger">{errors.name.message}</span>
+                  <span className="font-sans text-xs text-danger">{errors.name.message}</span>
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
