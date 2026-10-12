@@ -1,5 +1,15 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, EmptyState, Field, Input, SectionCard, SkeletonStack } from "./ui.js";
+import {
+  Badge,
+  Button,
+  DataPanel,
+  DataPanelGrid,
+  EmptyState,
+  Field,
+  Input,
+  SectionCard,
+  SkeletonStack,
+} from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -91,17 +101,6 @@ function aparaMarcacaoDeMarkdown(markdown: string): string {
     .map((linha) => linha.replace(/^\s{0,3}#{1,6}\s+/, "").replace(/^(\s*)[-*]\s+/, "$1• "))
     .join("\n")
     .trim();
-}
-
-function InfoRow({ name, value, testId }: { name: string; value: string; testId?: string }) {
-  return (
-    <div className="flex items-start justify-between gap-3 border-b border-border py-2 font-sans type-aux last:border-b-0">
-      <span className="flex-shrink-0 text-text-muted">{name}</span>
-      <span className="text-right font-medium text-text" data-testid={testId}>
-        {value}
-      </span>
-    </div>
-  );
 }
 
 function SituacaoBadge({ situacao }: { situacao: StatusDeAtualizacaoDto["situacao"] }) {
@@ -317,28 +316,30 @@ export function AdminUpdatesPage() {
                 <SituacaoBadge situacao={status.situacao} />
               </div>
 
-              <InfoRow
-                name="Versão em execução"
-                value={status.versaoAtual ?? "desconhecida"}
-                testId="versao-atual"
-              />
-              <InfoRow
-                name="Versão oferecida pelo CMSaaS"
-                value={
-                  status.releaseOferecida
-                    ? `${status.releaseOferecida.versao} (${status.releaseOferecida.canal ?? "canal desconhecido"})`
-                    : "nenhuma"
-                }
-                testId="versao-oferecida"
-              />
-              <InfoRow
-                name="Referência de código da versão oferecida"
-                value={status.releaseOferecida?.codeRef ?? "—"}
-              />
-              <InfoRow
-                name="Publicada em"
-                value={formatDateTimeBR(status.releaseOferecida?.publicadaEm ?? null)}
-              />
+              <DataPanelGrid count={4}>
+                <DataPanel
+                  label="Versão em execução"
+                  value={status.versaoAtual ?? "desconhecida"}
+                  testId="versao-atual"
+                />
+                <DataPanel
+                  label="Versão oferecida pelo CMSaaS"
+                  value={
+                    status.releaseOferecida
+                      ? `${status.releaseOferecida.versao} (${status.releaseOferecida.canal ?? "canal desconhecido"})`
+                      : "nenhuma"
+                  }
+                  testId="versao-oferecida"
+                />
+                <DataPanel
+                  label="Referência de código da versão oferecida"
+                  value={status.releaseOferecida?.codeRef ?? "—"}
+                />
+                <DataPanel
+                  label="Publicada em"
+                  value={formatDateTimeBR(status.releaseOferecida?.publicadaEm ?? null)}
+                />
+              </DataPanelGrid>
 
               {/*
                 A idade do dado ao lado do dado (item 5, S4c). Sem isto, a tela apresentaria uma

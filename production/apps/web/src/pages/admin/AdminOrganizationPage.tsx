@@ -3,7 +3,16 @@ import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
-import { Badge, Button, Field, Input, SectionCard, SkeletonStack } from "./ui.js";
+import {
+  Badge,
+  Button,
+  DataPanel,
+  DataPanelGrid,
+  Field,
+  Input,
+  SectionCard,
+  SkeletonStack,
+} from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   getAiGovernanceStatus,
@@ -32,15 +41,6 @@ const SIGNATURE_PLACEHOLDERS = [
   "{{email}}",
   "{{empresa}}",
 ];
-
-function InfoRow({ name, value }: { name: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans type-aux last:border-b-0">
-      <span className="text-text-muted">{name}</span>
-      <span className="font-medium text-text">{value}</span>
-    </div>
-  );
-}
 
 /**
  * `/app/admin/organization` — Fase 12 (doc 10 §3, ADR 0011 §6): evolução real de "Dados e
@@ -224,20 +224,22 @@ export function AdminOrganizationPage() {
           </h4>
           {governance.billing_cycle ? (
             <>
-              <InfoRow
-                name="Chamadas no ciclo"
-                value={String(governance.billing_cycle.cycle_call_count ?? 0)}
-              />
-              {/*
-                A linha "custo real (antes do markup)" saiu daqui: ela dividia o faturado pelo
-                `markup_percent` para reconstruir o custo bruto da plataforma. Custo bruto e
-                margem são dado do CMSaaS; o que a instalação vê é o valor faturado. O recorte
-                do backend nem manda mais `markup_percent`, então a conta não tem como voltar.
-              */}
-              <InfoRow
-                name="Valor faturado no ciclo"
-                value={formatUsd(governance.billing_cycle.cycle_billed_cost_usd)}
-              />
+              <DataPanelGrid count={2}>
+                <DataPanel
+                  label="Chamadas no ciclo"
+                  value={String(governance.billing_cycle.cycle_call_count ?? 0)}
+                />
+                {/*
+                  A linha "custo real (antes do markup)" saiu daqui: ela dividia o faturado pelo
+                  `markup_percent` para reconstruir o custo bruto da plataforma. Custo bruto e
+                  margem são dado do CMSaaS; o que a instalação vê é o valor faturado. O recorte
+                  do backend nem manda mais `markup_percent`, então a conta não tem como voltar.
+                */}
+                <DataPanel
+                  label="Valor faturado no ciclo"
+                  value={formatUsd(governance.billing_cycle.cycle_billed_cost_usd)}
+                />
+              </DataPanelGrid>
             </>
           ) : (
             <p className="font-sans type-aux text-text-muted">
