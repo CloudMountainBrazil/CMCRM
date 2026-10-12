@@ -75,6 +75,13 @@ const SENTINELAS = [
   { classe: "type-meta", origem: "@utility type-meta" },
   { classe: "type-button", origem: "@utility type-button" },
   { classe: "type-button-sm", origem: "@utility type-button-sm" },
+
+  /*
+   * Fase 5 da casca (feedbacks do dono 12/10/2026): descricao de segunda linha dos itens do
+   * menu lateral da Administracao, copia do PreSales. Mesmo risco das demais: so nasce pelo
+   * `@source inline(...)`.
+   */
+  { classe: "type-caption", origem: "@utility type-caption" },
 ];
 
 console.log("build de produção…");

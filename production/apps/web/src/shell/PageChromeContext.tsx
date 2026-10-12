@@ -24,6 +24,13 @@ export interface PageChrome {
    * PageHeader rola junto com o Outlet) continua identico para as 25 rotas existentes.
    */
   fills?: boolean;
+  /**
+   * A tela desenha o próprio cabeçalho e o shell não deve repetir o `<h1>` (Fase 5 da casca,
+   * feedbacks do dono 12/10/2026: a Administração copia o PreSales e tem um cartão de
+   * cabeçalho DENTRO de `AdminLayout.tsx`, não mais o do shell). Default falso: nenhuma rota
+   * além de Administração publica isto, e o `PageHeader` de hoje continua aparecendo.
+   */
+  hideHeader?: boolean;
 }
 
 interface PageChromeStore {
@@ -95,9 +102,9 @@ export function usePageChromeValue(): PageChrome {
  */
 export function usePageChrome(chrome: PageChrome): void {
   const store = useChromeStore();
-  const { title, subtitle, actions, fills } = chrome;
+  const { title, subtitle, actions, fills, hideHeader } = chrome;
   useEffect(() => {
-    store.setChrome({ title, subtitle, actions, fills });
+    store.setChrome({ title, subtitle, actions, fills, hideHeader });
     return () => store.setChrome(EMPTY_CHROME);
-  }, [store, title, subtitle, actions, fills]);
+  }, [store, title, subtitle, actions, fills, hideHeader]);
 }

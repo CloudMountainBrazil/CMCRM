@@ -90,6 +90,30 @@ describe("PageHeader", () => {
     );
     expect(screen.getByRole("heading", { level: 1, name: "Usuários" })).toBeInTheDocument();
   });
+
+  /**
+   * Fase 5 da casca (feedbacks do dono, 12/10/2026): `AdminLayout.tsx` passou a desenhar o
+   * próprio cartão de cabeçalho (cópia do PreSales) e publica `hideHeader: true` para não
+   * duplicar o título — o `<h1>` do shell precisa sumir por completo, não só ficar vazio.
+   */
+  it("hideHeader: true apaga o h1 do shell", () => {
+    function TelaQueEscondeOCabecalho() {
+      usePageChrome({ hideHeader: true });
+      return null;
+    }
+    render(
+      <PageChromeProvider>
+        <PageHeader pageTitle="Administração" />
+        <TelaQueEscondeOCabecalho />
+      </PageChromeProvider>,
+    );
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+  });
+
+  it("sem hideHeader, o h1 do shell continua aparecendo (comportamento de hoje)", () => {
+    render(<PageHeader pageTitle="Oportunidades" />);
+    expect(screen.getByRole("heading", { level: 1, name: "Oportunidades" })).toBeInTheDocument();
+  });
 });
 
 /**
