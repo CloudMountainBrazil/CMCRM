@@ -100,7 +100,7 @@ function CollapsedMessageRow({
       data-testid="email-message-collapsed"
       className="flex items-center gap-2.5 rounded-md border border-border bg-neutral-50 px-3 py-2 text-left hover:bg-neutral-100"
     >
-      <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[9px] font-bold text-accent">
+      <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-mist type-badge text-accent">
         {label.slice(0, 2).toUpperCase()}
       </span>
       <span className="flex-shrink-0 font-sans text-[11.5px] font-semibold text-text-soft">
@@ -203,14 +203,14 @@ function ThreadList({
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-sans text-[13px] font-semibold text-text">
+            <span className="min-w-0 truncate type-card-title text-text">
               {threadDisplaySubject(communication.subject)}
             </span>
             <Badge variant={STATUS_VARIANT[communication.status]}>
               {STATUS_LABEL[communication.status]}
             </Badge>
           </div>
-          <span className="flex items-center gap-1.5 font-sans text-[12px] text-text-muted">
+          <span className="flex items-center gap-1.5 font-sans text-xs text-text-muted">
             <span className="min-w-0 truncate">
               {communication.contactName ?? communication.contactEmail ?? "—"}
             </span>
@@ -234,7 +234,7 @@ function ThreadList({
               </span>
             ) : null}
           </span>
-          <span className="truncate font-sans text-[12px] text-text-muted">
+          <span className="truncate font-sans text-xs text-text-muted">
             {communication.lastMessagePreview ?? "—"}
           </span>
           <span className="font-sans text-[11px] text-text-muted">
@@ -267,7 +267,7 @@ function MessageHistory({
   if (messagesLoading) return <SkeletonStack widths={["40%", "60%", "30%"]} />;
   if (messages.length === 0) {
     return (
-      <span className="font-sans text-[12px] text-text-muted">
+      <span className="font-sans text-xs text-text-muted">
         Nenhuma mensagem nesta conversa ainda.
       </span>
     );
@@ -342,7 +342,7 @@ function ComposerPanel({
       data-testid="email-compose-panel"
     >
       <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
-        <h3 className="font-sans text-[13px] font-semibold text-text">
+        <h3 className="type-card-title text-text">
           {composerMode === "note"
             ? "Nota interna"
             : composerMode === "forward"
@@ -444,7 +444,7 @@ function ComposerPanel({
             value={noteBody}
             onChange={(event) => onNoteBodyChange(event.target.value)}
             placeholder="Escreva uma nota interna…"
-            className="min-h-[140px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
+            className="min-h-[140px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-sm text-text outline-none focus:border-accent"
           />
         )}
       </div>
@@ -499,7 +499,7 @@ function ReaderPane({
   if (!selected) {
     return (
       <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
-        <div className="flex flex-1 items-center justify-center text-[12px] text-text-muted">
+        <div className="flex flex-1 items-center justify-center text-xs text-text-muted">
           Selecione um e-mail.
         </div>
       </div>
@@ -511,13 +511,13 @@ function ReaderPane({
         <button
           type="button"
           onClick={onVoltarParaLista}
-          className="-ml-1 flex-shrink-0 rounded px-1.5 py-1 font-sans text-[12px] text-accent hover:bg-neutral-100 lg:hidden"
+          className="-ml-1 flex-shrink-0 rounded px-1.5 py-1 font-sans text-xs text-accent hover:bg-neutral-100 lg:hidden"
           data-testid="email-voltar-para-lista"
         >
           ‹ Caixa
         </button>
         <div className="order-last flex min-w-0 flex-1 basis-full flex-col lg:order-none lg:basis-0">
-          <span className="truncate font-sans text-[14px] font-semibold text-text">
+          <span className="min-w-0 truncate type-card-title text-text">
             {threadDisplaySubject(selected.subject)}
           </span>
           <span className="truncate font-sans text-[11px] text-text-muted">
@@ -552,7 +552,7 @@ function ReaderPane({
         />
       </div>
 
-      {feedback ? <p className="px-4 font-sans text-[12px] text-text-soft">{feedback}</p> : null}
+      {feedback ? <p className="px-4 font-sans text-xs text-text-soft">{feedback}</p> : null}
 
       {!composerOpen ? (
         <div className="flex flex-shrink-0 flex-wrap gap-2 border-t border-border p-3">
@@ -882,7 +882,7 @@ export function EmailQueueView() {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <div className="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 py-1.5">
-        <h2 className="flex-shrink-0 font-sans text-[13px] font-semibold text-text">E-mail</h2>
+        <h2 className="flex-shrink-0 type-card-title text-text">E-mail</h2>
         <Input
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
@@ -969,7 +969,7 @@ function QuotedToggle({ open, onToggle }: { open: boolean; onToggle: () => void 
       data-testid="email-quote-toggle"
       aria-expanded={open}
       aria-label={open ? "Ocultar histórico citado" : "Mostrar histórico citado"}
-      className="mt-2 self-start rounded border border-border bg-neutral-50 px-2 py-0.5 font-sans text-[12px] leading-tight text-text-muted hover:bg-neutral-100"
+      className="mt-2 self-start rounded border border-border bg-neutral-50 px-2 py-0.5 font-sans text-xs leading-tight text-text-muted hover:bg-neutral-100"
     >
       •••
     </button>
@@ -994,7 +994,7 @@ function MessageBody({ message }: { message: CommunicationMessageDto }) {
           attachments={message.attachments}
         />
       ) : (
-        <p className="whitespace-pre-wrap break-words font-sans text-[13px] text-text">
+        <p className="whitespace-pre-wrap break-words font-sans text-sm text-text">
           {split.visible}
         </p>
       )}
@@ -1010,7 +1010,7 @@ function MessageBody({ message }: { message: CommunicationMessageDto }) {
               attachments={message.attachments}
             />
           ) : (
-            <p className="whitespace-pre-wrap break-words font-sans text-[12px] text-text-muted">
+            <p className="whitespace-pre-wrap break-words font-sans text-xs text-text-muted">
               {split.quoted}
             </p>
           )}
@@ -1036,14 +1036,14 @@ function MessageCard({
         className="rounded-md border border-border bg-surface p-3"
       >
         <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="font-sans text-[12px] font-semibold text-text">
+          <span className="font-sans text-xs font-semibold text-text">
             {message.authorName ?? "Você"}
           </span>
           <span className="flex-shrink-0 font-sans text-[11px] text-text-muted">
             {formatTimestamp(message.sentAt)}
           </span>
         </div>
-        <div className="rounded bg-warning-bg px-2 py-1.5 font-sans text-[12px] text-text-soft">
+        <div className="rounded bg-warning-bg px-2 py-1.5 font-sans text-xs text-text-soft">
           <span className="font-semibold">Nota interna:</span> {message.body}
         </div>
       </div>

@@ -135,7 +135,7 @@ export function EmailMessageHeader({
             {initialsOf(sender)}
           </span>
           <span
-            className="min-w-0 truncate font-sans text-[12px] font-semibold text-text"
+            className="min-w-0 truncate font-sans text-xs font-semibold text-text"
             data-testid="email-message-from"
             title={sender}
           >

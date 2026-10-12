@@ -81,7 +81,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           type="button"
           onClick={() => exec("bold")}
           title="Negrito"
-          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-[12px] font-bold text-text hover:bg-neutral-100"
+          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-xs font-bold text-text hover:bg-neutral-100"
         >
           B
         </button>
@@ -89,7 +89,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           type="button"
           onClick={() => exec("italic")}
           title="Itálico"
-          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-[12px] italic text-text hover:bg-neutral-100"
+          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-xs italic text-text hover:bg-neutral-100"
         >
           I
         </button>
@@ -97,7 +97,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           type="button"
           onClick={() => exec("underline")}
           title="Sublinhado"
-          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-[12px] text-text underline hover:bg-neutral-100"
+          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-xs text-text underline hover:bg-neutral-100"
         >
           S
         </button>
@@ -106,7 +106,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           onClick={() => exec("strikeThrough")}
           title="Tachado"
           data-testid="rte-strikethrough"
-          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-[12px] text-text line-through hover:bg-neutral-100"
+          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-xs text-text line-through hover:bg-neutral-100"
         >
           T
         </button>
@@ -146,7 +146,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           type="button"
           onClick={() => exec("insertUnorderedList")}
           title="Lista com marcadores"
-          className="rounded px-2 py-1 font-sans text-[12px] text-text hover:bg-neutral-100"
+          className="rounded px-2 py-1 font-sans text-xs text-text hover:bg-neutral-100"
         >
           • Lista
         </button>
@@ -155,7 +155,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           onClick={() => exec("insertOrderedList")}
           title="Lista numerada"
           data-testid="rte-ordered-list"
-          className="rounded px-2 py-1 font-sans text-[12px] text-text hover:bg-neutral-100"
+          className="rounded px-2 py-1 font-sans text-xs text-text hover:bg-neutral-100"
         >
           1. Lista
         </button>
@@ -163,7 +163,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           type="button"
           onClick={handleLink}
           title="Inserir link"
-          className="rounded px-2 py-1 font-sans text-[12px] text-text hover:bg-neutral-100"
+          className="rounded px-2 py-1 font-sans text-xs text-text hover:bg-neutral-100"
         >
           🔗 Link
         </button>
@@ -178,7 +178,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
         onInput={() => {
           if (editorRef.current) onChangeHtml(editorRef.current.innerHTML);
         }}
-        className="min-h-[220px] w-full overflow-y-auto px-3 py-2 font-sans text-[13px] text-text outline-none [&_a]:text-accent [&_a]:underline [&_h1]:text-[19px] [&_h1]:font-bold [&_h2]:text-[16px] [&_h2]:font-bold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+        className="min-h-[220px] w-full overflow-y-auto px-3 py-2 font-sans text-sm text-text outline-none [&_a]:text-accent [&_a]:underline [&_h1]:type-page-title [&_h2]:text-base [&_h2]:font-bold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
         suppressContentEditableWarning
       />
     </div>
