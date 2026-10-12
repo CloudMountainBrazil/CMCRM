@@ -108,9 +108,9 @@ describe("AppBar", () => {
   });
 
   /**
-   * Fase 1 do contrato "feedbacks do dono 12/10": abaixo de 1400px a barra larga some e a
+   * Fase 1 do contrato "feedbacks do dono 12/10": abaixo de 1520px a barra larga some e a
    * gaveta (`NavDrawer.tsx`) é o único caminho até o menu. jsdom não aplica CSS de largura —
-   * o botão existe sempre no DOM, quem o esconde por largura é o `min-[1400px]:hidden`. A
+   * o botão existe sempre no DOM, quem o esconde por largura é o `min-[1520px]:hidden`. A
    * prova aqui é a gaveta em si: abrir mostra os mesmos itens da barra larga, clicar fecha,
    * Esc fecha e devolve o foco ao botão que abriu.
    */
@@ -147,7 +147,7 @@ describe("AppBar", () => {
 
   /**
    * Contrato 1B-C5 (feedbacks do dono 12/10, item 4): o bloco de nome/e-mail do usuário
-   * combinava `sm:flex` com `min-[1400px]:max-[1699px]:hidden` no MESMO elemento -- o
+   * combinava `sm:flex` com `min-[1520px]:max-[1699px]:hidden` no MESMO elemento -- o
    * Tailwind gera a regra do intervalo ANTES da `sm:flex` no CSS final, e quem vem depois
    * vence a cascata, então o bloco ficava visível (reservando ~224px) exatamente na faixa em
    * que devia estar escondido, e isso empurrava a navegação para a sobreposição. jsdom não
@@ -160,7 +160,7 @@ describe("AppBar", () => {
     await screen.findByRole("link", { name: "Meu Dia" });
     const bloco = screen.getByText("ana.souza@empresa.com").closest("div");
     expect(bloco?.className).not.toContain("sm:flex");
-    expect(bloco?.className).toContain("sm:max-[1399px]:flex");
+    expect(bloco?.className).toContain("sm:max-[1519px]:flex");
     expect(bloco?.className).toContain("min-[1700px]:flex");
   });
 

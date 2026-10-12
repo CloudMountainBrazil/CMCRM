@@ -69,7 +69,7 @@ function DrawerLink({
 }
 
 /**
- * Gaveta de navegação — abaixo de 1400px (Fase 5 ajustou de `xl`/1280px, feedbacks do dono
+ * Gaveta de navegação — abaixo de 1520px (Fase 5 ajustou de `xl`/1280px, feedbacks do dono
  * 12/10: a barra larga não cabia inteira entre 1280 e 1679px) a barra larga some
  * (`AppBar.tsx`) e este botão/gaveta é o único caminho até o menu (decisão do dono, "toda
  * interface do CMCRM deve ser responsiva", 12/10/2026). Lista EXATAMENTE os mesmos itens da
