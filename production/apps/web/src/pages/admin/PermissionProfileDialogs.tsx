@@ -45,10 +45,8 @@ function CapabilityMatrix({
             onChange={(event) => onToggle(capability.key, event.target.checked)}
           />
           <span className="flex flex-col gap-0.5">
-            <span className="font-sans text-[13px] font-medium text-text">{capability.label}</span>
-            <span className="font-sans text-[11px] uppercase tracking-wide text-text-muted">
-              {capability.category}
-            </span>
+            <span className="type-body text-text">{capability.label}</span>
+            <span className="type-eyebrow text-text-muted">{capability.category}</span>
             <span className="font-sans text-xs text-text-soft">{capability.description}</span>
           </span>
         </div>

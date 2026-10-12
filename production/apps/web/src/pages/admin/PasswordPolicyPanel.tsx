@@ -102,11 +102,11 @@ export function PasswordPolicyPanel() {
       actions={
         <div className="flex items-center gap-2">
           {mensagem ? (
-            <span className="font-sans text-[11px] text-text-muted" role="status">
+            <span className="type-aux text-text-muted" role="status">
               {mensagem}
             </span>
           ) : alterada ? (
-            <span className="font-sans text-[11px] text-text-muted">Alterações não salvas.</span>
+            <span className="type-aux text-text-muted">Alterações não salvas.</span>
           ) : null}
           <Button onClick={salvar} disabled={!alterada || salvando}>
             {salvando ? "Salvando…" : "Salvar política"}
@@ -182,14 +182,14 @@ export function PasswordPolicyPanel() {
             </label>
           ))}
         </div>
-        <span className="font-sans text-[11px] text-text-muted">
+        <span className="type-aux text-text-muted">
           Acento é letra, não caractere especial — a mesma regra vale no PreSales e no CMSaaS.
         </span>
       </fieldset>
 
       {/* F4: onde ficava o selo "Em vigor parcialmente". Agora a frase diz o que cada campo faz
           quando vale — não que ele vale. Um selo "Em vigor" seria ruído: é o estado esperado. */}
-      <p className="font-sans text-[11px] text-text-muted">
+      <p className="type-aux text-text-muted">
         Vale para toda senha definida aqui: a que a pessoa escolhe, a temporária do convite e a que
         um administrador redefine. A validade em dias faz a troca virar obrigatória no acesso
         seguinte, na mesma tela da troca definida por um administrador.
