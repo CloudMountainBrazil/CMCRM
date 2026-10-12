@@ -48,7 +48,7 @@ const badgeDotClasses: Record<BadgeVariant, string> = {
 export function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -74,7 +74,7 @@ export function Field({
 }) {
   return (
     <div className={`flex max-w-80 flex-col gap-1.5 ${className ?? ""}`}>
-      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+      <label htmlFor={htmlFor} className="type-eyebrow text-text-soft">
         {label}
       </label>
       {children}
@@ -257,9 +257,7 @@ export function SectionCard({
     <section className="flex flex-col rounded-lg border border-border bg-surface shadow-sm">
       {hasHead ? (
         <div className={`${padding} pb-0`}>
-          {title ? (
-            <h4 className="font-sans text-[13px] font-semibold text-text">{title}</h4>
-          ) : null}
+          {title ? <h4 className="type-card-title text-text">{title}</h4> : null}
           {description ? (
             <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">{description}</p>
           ) : null}
@@ -322,9 +320,7 @@ export function Dialog({
             className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none ${className ?? "max-w-[380px]"}`}
           >
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
-                {title}
-              </RadixDialog.Title>
+              <RadixDialog.Title className="type-card-title text-text">{title}</RadixDialog.Title>
               <RadixDialog.Close
                 aria-label="Fechar"
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"

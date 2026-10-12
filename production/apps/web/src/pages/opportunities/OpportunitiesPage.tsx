@@ -131,7 +131,7 @@ const badgeDotClasses: Record<BadgeTone, string> = {
 function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -575,7 +575,7 @@ export function OpportunitiesPage() {
       cell: ({ row }) => (
         <span className="flex flex-col">
           <span className="font-semibold text-text">{row.original.opportunity.name}</span>
-          <span className="text-sm text-text-muted">{row.original.opportunity.companyName}</span>
+          <span className="type-aux text-text-muted">{row.original.opportunity.companyName}</span>
         </span>
       ),
     },
@@ -694,7 +694,7 @@ export function OpportunitiesPage() {
       {loading || opportunities.length === 0 ? null : (
         <div className="flex flex-col gap-3">
           <div className="min-w-0">
-            <h2 className="font-sans text-sm font-semibold text-text">Carteira de negócios</h2>
+            <h2 className="type-card-title text-text">Carteira de negócios</h2>
             <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">
               Onde o dinheiro está e o que ainda não tem próximo passo — calculado sobre as
               oportunidades já carregadas.
@@ -702,24 +702,20 @@ export function OpportunitiesPage() {
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
-              <span className="font-sans text-sm text-text-muted">Negócios abertos</span>
-              <span className="font-sans text-xl font-semibold text-text tabular-nums">
-                {formatCount(carteira.abertas)}
-              </span>
-              <span className="font-sans text-sm text-text-muted">
+              <span className="type-eyebrow text-text-muted">Negócios abertos</span>
+              <span className="type-kpi text-text">{formatCount(carteira.abertas)}</span>
+              <span className="type-eyebrow text-text-muted">
                 de {formatCount(carteira.total)} no total
               </span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
-              <span className="font-sans text-sm text-text-muted">Valor aberto</span>
-              <span className="font-sans text-xl font-semibold text-text tabular-nums">
-                {formatCurrencyBRL(carteira.valorAberto)}
-              </span>
+              <span className="type-eyebrow text-text-muted">Valor aberto</span>
+              <span className="type-kpi text-text">{formatCurrencyBRL(carteira.valorAberto)}</span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
-              <span className="font-sans text-sm text-text-muted">Em risco</span>
+              <span className="type-eyebrow text-text-muted">Em risco</span>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="font-sans text-xl font-semibold text-text tabular-nums">
+                <span className="type-kpi text-text">
                   {formatPercentFromRatio(proporcaoDeAbertas(carteira.emRisco))}
                 </span>
                 {carteira.emRisco > 0 ? (
@@ -728,16 +724,14 @@ export function OpportunitiesPage() {
                   </span>
                 ) : null}
               </div>
-              <span className="font-sans text-sm text-text-muted">
+              <span className="type-eyebrow text-text-muted">
                 {formatCount(carteira.emRisco)} de {formatCount(carteira.abertas)} abertas
               </span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
-              <span className="font-sans text-sm text-text-muted">Sem próxima ação</span>
-              <span className="font-sans text-xl font-semibold text-text tabular-nums">
-                {formatCount(carteira.semProximaAcao)}
-              </span>
-              <span className="font-sans text-sm text-text-muted">entre as abertas</span>
+              <span className="type-eyebrow text-text-muted">Sem próxima ação</span>
+              <span className="type-kpi text-text">{formatCount(carteira.semProximaAcao)}</span>
+              <span className="type-eyebrow text-text-muted">entre as abertas</span>
             </div>
           </div>
         </div>
@@ -767,12 +761,12 @@ export function OpportunitiesPage() {
             </span>
           </div>
           <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
-            <h4 className="font-sans text-xs font-semibold text-text">
+            <h4 className="type-card-title text-text">
               Dados obrigatórios para {targetStage.name}
             </h4>
             {targetStage.requiresNextAction ? (
-              <label className="flex flex-col gap-1.5 font-sans text-xs">
-                <span className="font-medium text-text-soft">Próxima ação</span>
+              <label className="flex flex-col gap-1.5 font-sans">
+                <span className="type-eyebrow text-text-soft">Próxima ação</span>
                 <input
                   value={pendingValidation.nextAction}
                   onChange={(event) =>
@@ -784,8 +778,8 @@ export function OpportunitiesPage() {
               </label>
             ) : null}
             {targetStage.requiresExpectedCloseDate ? (
-              <label className="flex flex-col gap-1.5 font-sans text-xs">
-                <span className="font-medium text-text-soft">Previsão de fechamento</span>
+              <label className="flex flex-col gap-1.5 font-sans">
+                <span className="type-eyebrow text-text-soft">Previsão de fechamento</span>
                 <input
                   type="date"
                   value={pendingValidation.expectedCloseDate}
@@ -800,8 +794,8 @@ export function OpportunitiesPage() {
               </label>
             ) : null}
             {targetStage.type === "perdida" ? (
-              <label className="flex flex-col gap-1.5 font-sans text-xs">
-                <span className="font-medium text-text-soft">Motivo da perda</span>
+              <label className="flex flex-col gap-1.5 font-sans">
+                <span className="type-eyebrow text-text-soft">Motivo da perda</span>
                 <input
                   value={pendingValidation.outcomeReason}
                   onChange={(event) =>
@@ -936,7 +930,7 @@ export function OpportunitiesPage() {
                                  * mexer no desenho — o `relative` é o que faz o pseudo-elemento se
                                  * ancorar neste botão, e não no cabeçalho da coluna.
                                  */
-                                className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent before:absolute before:-inset-[5px] before:content-['']"
+                                className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist type-badge text-accent before:absolute before:-inset-[5px] before:content-['']"
                               >
                                 i
                               </button>
@@ -1085,7 +1079,7 @@ function OpportunityTable({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button

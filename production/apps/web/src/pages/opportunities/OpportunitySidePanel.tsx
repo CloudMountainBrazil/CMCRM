@@ -46,7 +46,7 @@ const badgeToneClasses: Record<BadgeVariant, string> = {
 function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center rounded-full px-2.5 type-badge ${badgeToneClasses[variant]}`}
     >
       {children}
     </span>
@@ -65,9 +65,9 @@ function SidePanelSection({ children }: { children: ReactNode }) {
 /** Par rótulo/valor local — mesma anatomia do `SidePanel.KeyValue` do pacote compartilhado, sem o import. */
 function SidePanelKeyValue({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between font-sans text-xs">
-      <span className="text-text-muted">{label}</span>
-      <span className="font-medium text-text">{value}</span>
+    <div className="flex justify-between font-sans">
+      <span className="type-eyebrow text-text-muted">{label}</span>
+      <span className="type-body font-medium text-text">{value}</span>
     </div>
   );
 }
@@ -99,9 +99,7 @@ function SidePanelOverlay({
           <RadixDialog.Content className="pointer-events-auto flex h-full w-full max-w-[360px] flex-col overflow-hidden bg-surface shadow-2xl outline-none">
             <div className="flex flex-col gap-0.5 border-b border-border px-4 py-3.5">
               <div className="flex items-center justify-between gap-2">
-                <RadixDialog.Title className="font-sans text-[13px] font-semibold text-text">
-                  {title}
-                </RadixDialog.Title>
+                <RadixDialog.Title className="type-card-title text-text">{title}</RadixDialog.Title>
                 <RadixDialog.Close asChild>
                   <button
                     type="button"
@@ -197,9 +195,7 @@ export function OpportunitySidePanel({
 
           <SidePanelSection>
             <div className="flex items-center justify-between">
-              <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                Riscos
-              </span>
+              <span className="type-eyebrow text-text-muted">Riscos</span>
               <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[riskLevel]}>
                 {OPPORTUNITY_RISK_LABEL[riskLevel]}
               </Badge>

@@ -18,15 +18,15 @@ export function OpportunityCardContent({ opportunity, riskLevel }: OpportunityCa
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-start justify-between gap-2">
-        <span className="font-sans text-xs font-semibold text-text">{opportunity.name}</span>
+        <span className="font-sans type-body font-semibold text-text">{opportunity.name}</span>
       </div>
       <span className="font-sans text-[11px] text-text-muted">{opportunity.companyName}</span>
-      <span className="font-sans text-xs font-semibold text-text">
+      <span className="font-sans type-body font-semibold text-text">
         {formatCurrencyBRL(opportunityValueNumber(opportunity))}
       </span>
       <StatusLine opportunity={opportunity} riskLevel={riskLevel} />
       <div className="mt-1 flex items-center gap-1.5 border-t border-border pt-1.5">
-        <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent">
+        <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-mist type-badge text-accent">
           {opportunity.ownerName
             ? opportunity.ownerName
                 .split(/\s+/)
