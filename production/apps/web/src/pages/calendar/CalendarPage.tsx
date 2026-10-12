@@ -1,6 +1,6 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EventManager, type CalendarEvent, type EventManagerHandle } from "./EventManager.js";
 import { ApiError } from "../../api/client.js";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
@@ -98,12 +98,24 @@ export function CalendarPage() {
    * `actions` do `PageChrome`, ao lado do título — mesmo lugar de "Personalizar blocos" em
    * `TodayPage.tsx`. O clique só repassa para o handle imperativo que o próprio
    * `EventManager` expõe: o estado/handler de abrir o diálogo continua lá, sem duplicar.
+   * `useMemo` abaixo evita recriar o elemento (e republicar no chrome) a cada render do
+   * componente — a referência só muda quando `loading` muda de verdade.
    */
-  usePageChrome({
-    actions: loading ? undefined : (
-      <NovoEventoButton onClick={() => eventManagerRef.current?.openCreateDialog()} />
-    ),
-  });
+  const actions = useMemo(
+    () =>
+      loading ? undefined : (
+        <NovoEventoButton onClick={() => eventManagerRef.current?.openCreateDialog()} />
+      ),
+    [loading],
+  );
+
+  /**
+   * Item 2 do plano de fidelidade (feedbacks do dono 12/10): "deve caber na tela sem
+   * scroll". `fills: true` tira esta página do container que rola em `AppShellLayout.tsx`
+   * (`PageViewport`) e devolve um `min-h-0 flex-1 flex-col` para o conteúdo — a partir daqui
+   * quem decide o que rola por dentro é o próprio `EventManager`.
+   */
+  usePageChrome({ actions, fills: true });
 
   const reload = useCallback(async () => {
     const rows = await listCalendarEvents();
@@ -180,8 +192,8 @@ export function CalendarPage() {
   }
 
   return (
-    <div className="px-4 py-6 lg:px-6 lg:py-8">
-      {error ? <InlineError message={error} className="mb-4 break-words" /> : null}
+    <div className="flex min-h-0 flex-1 flex-col px-4 py-3 lg:px-6 lg:py-4">
+      {error ? <InlineError message={error} className="mb-4 flex-shrink-0 break-words" /> : null}
       {loading ? (
         <div className="flex max-w-[420px] flex-col gap-2.5">
           {["100%", "100%", "100%"].map((width, index) => (
@@ -196,6 +208,7 @@ export function CalendarPage() {
           onEventCreate={handleCreate}
           onEventUpdate={handleUpdate}
           onEventDelete={handleDelete}
+          className="min-h-0 flex-1"
         />
       )}
     </div>
