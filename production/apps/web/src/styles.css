@@ -1,0 +1,238 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/*
+ * doc 19 Fase 0 — a raiz de scan do Tailwind v4 foi declarada dentro do pacote design system
+ * (packages/design-system/src/styles.css), em vez de no CSS de entrada de cada app que o consome.
+ *
+ * Histórico: `apps/web/src/index.css` declarava
+ * `@source "../../../../o design system, antes da promoção/src"` porque a detecção automática
+ * de conteúdo do Tailwind v4 parte da raiz do Vite (`apps/web`) e ignora `node_modules` —
+ * onde o pacote aparece, por ser um link de workspace. Sem essa declaração, nenhuma classe
+ * GENUINAMENTE exclusiva do pacote gerava CSS: `ChartContainer`/`PieChart` foram os primeiros
+ * a ter classes assim (`aspect-square`, `max-w-[260px]`, seletores `[&_.recharts-*]`) e
+ * simplesmente sumiam da tela — `getComputedStyle` devolvia `aspect-ratio: auto`, o
+ * `ResponsiveContainer` do recharts nunca conseguia altura e só a legenda aparecia (doc 12
+ * Fase 10).
+ *
+ * O problema real nunca foi o caminho: era o pacote depender de cada consumidor lembrar de
+ * declará-lo.
+ *
+ * Fase 4 do refactor de interface (etapa A, dono 10/10/2026): esta folha saiu do pacote e
+ * passou a viver em `apps/web/src/styles.css`. O pacote ainda existe (a etapa B remove) e
+ * ainda é consumido por `shell/Topbar.tsx`, então o `@source` continua apontando para
+ * `packages/design-system/src`, agora relativo ao novo endereço desta folha.
+ */
+@source "../../../packages/design-system/src";
+
+/*
+ * Mapeamento dos tokens para o Tailwind v4 (CSS-first, @theme). Os nomes dos
+ * tokens de origem (tokens.css) não usam os prefixos exigidos pelo Tailwind
+ * para gerar utilitários (--color-*, --font-*, --radius-*, --shadow-*), então
+ * cada variável abaixo é um alias namespaced que referencia o token via var()
+ * — o valor real de cada tema continua vivendo só em tokens.css.
+ */
+@theme {
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-mist: var(--mist);
+  --color-mist-strong: var(--mist-strong);
+
+  --color-neutral-0: var(--neutral-0);
+  --color-neutral-50: var(--neutral-50);
+  --color-neutral-100: var(--neutral-100);
+  --color-neutral-200: var(--neutral-200);
+  --color-neutral-300: var(--neutral-300);
+  --color-neutral-400: var(--neutral-400);
+  --color-neutral-500: var(--neutral-500);
+  --color-neutral-700: var(--neutral-700);
+  --color-neutral-900: var(--neutral-900);
+
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-inactive: var(--inactive);
+  --color-inactive-bg: var(--inactive-bg);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-line-primary: var(--chart-line-primary);
+
+  --color-page-bg: var(--page-bg);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  /* Fase 5 do refactor de interface: habilita border-border-strong, 3:1 (WCAG 1.4.11) */
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-text-soft: var(--text-soft);
+  --color-text-muted: var(--text-muted);
+
+  /* substitui a pilha sans-serif padrão do Tailwind pela pilha de sistema do doc 04 */
+  --font-sans: var(--font-ui);
+
+  --radius-ds: var(--radius);
+  --shadow-ds-card: var(--shadow-card);
+  --shadow-ds-panel: var(--shadow-panel);
+
+  /*
+   * Fase 1 do refactor de interface (dono 10/10/2026): alias namespaced da escala de
+   * marca e do apontamento semantico de --brand-action, declarados e ainda NAO
+   * consumidos por nenhuma tela — habilita bg-brand-600, text-brand-action etc. para o
+   * consumo entrar tela a tela nas fases seguintes.
+   *
+   * --radius-lg-ds (e nao --radius-lg): o Tailwind v4 ja usa --radius-lg para gerar o
+   * utilitario nativo rounded-lg (0.5rem = 8px); sobrescrever esse nome aqui mudaria o
+   * rounded-lg nativo do framework, nao so o do design system. O token bruto em
+   * tokens.css chama-se --radius-lg e NAO entra no @theme por este motivo.
+   */
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-950: var(--brand-950);
+  --color-brand-action: var(--brand-action);
+  --color-brand-action-hover: var(--brand-action-hover);
+  --color-brand-action-contrast: var(--brand-action-contrast);
+  --radius-lg-ds: var(--radius-lg);
+
+  /* Fase 2-A do refactor de interface (dono 10/10/2026): alias namespaced dos tokens de
+   * navegacao declarados em tokens.css — habilita bg-nav-bg, text-nav-text,
+   * border-nav-border etc., primeiro consumo real da casca escura (TopNav.tsx). */
+  --color-nav-bg: var(--nav-bg);
+  --color-nav-text: var(--nav-text);
+  --color-nav-text-muted: var(--nav-text-muted);
+  --color-nav-border: var(--nav-border);
+  --color-nav-hover-bg: var(--nav-hover-bg);
+  --color-nav-active-bg: var(--nav-active-bg);
+  --color-nav-active-text: var(--nav-active-text);
+}
+
+/*
+ * Ícones de linha 16x16 (design-system-v1.html/app-shell-meu-dia-v1.html
+ * `.icon`) — introduzido na Fase 4 (App Shell), primeiro consumidor real dos
+ * SVGs inline do wireframe fora do Storybook. Sem isto, um `<svg>` só com
+ * `viewBox` (sem width/height) herda o tamanho intrínseco padrão do
+ * navegador e `fill` preto por padrão, em vez do ícone de traço pequeno.
+ */
+@utility icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* utilitário custom para o skeleton shimmer (design-system-v1.html .skeleton-line) */
+@utility skeleton-line {
+  height: 12px;
+  border-radius: 4px;
+  background-image: linear-gradient(
+    90deg,
+    var(--neutral-100) 25%,
+    var(--neutral-200) 37%,
+    var(--neutral-100) 63%
+  );
+  background-size: 400% 100%;
+  animation: ds-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes ds-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+/* utilitário custom para o ShineBorder (magicui.design/r/shine-border.json — keyframes reais do registry, não presentes no .tsx colado) */
+@utility ds-shine {
+  animation: ds-shine var(--duration, 14s) infinite linear;
+  will-change: background-position;
+}
+
+@keyframes ds-shine {
+  0% {
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+  100% {
+    background-position: 0% 0%;
+  }
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    font-family: var(--font-ui);
+    background: var(--page-bg);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  ::selection {
+    background: var(--mist-strong);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
+
+/*
+ * **Foco visível dentro de um gráfico** (doc 19 Fase 7).
+ *
+ * O recharts põe `tabindex="0"` no `<svg class="recharts-surface">` e distribui foco pelos
+ * `<g>` internos, então todo gráfico está na ordem de teclado. O `ChartContainer` (herdado do
+ * container do shadcn) traz `[&_.recharts-surface]:outline-hidden`, e quem navegava por
+ * teclado via o foco simplesmente sumir ao passar pelo gráfico e reaparecer depois dele.
+ *
+ * A regra mora FORA de `@layer base`, e isso não é detalhe de arrumação: `outline-hidden` é um
+ * utilitário, e utilitário vive em `@layer utilities`, que vence `base` por CAMADA — nenhuma
+ * especificidade escrita dentro de `base` alcança. Estilo sem camada tem precedência sobre
+ * todas elas, que é o que faz esta regra valer sem `!important`. A primeira tentativa desta
+ * fase foi uma variante arbitrária no próprio componente, a segunda foi uma regra dentro de
+ * `@layer base`: as duas foram medidas, e as duas continuaram com `outline-style: none`.
+ */
+.recharts-surface:focus-visible,
+svg [tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
