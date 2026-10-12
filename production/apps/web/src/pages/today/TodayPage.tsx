@@ -340,7 +340,7 @@ function PendingSection({
 
   return (
     <SectionCard
-      className="xl:col-span-12"
+      className="lg:col-span-12"
       title="Central de pendências"
       // Descricao sobe para a linha do titulo (feedback F1, 2a rodada): a frase de contagem
       // tinha linha propria so para isso.
@@ -572,7 +572,7 @@ function CommercialPanelSection({
     <div className="contents">
       <SectionCard
         title="Painel comercial"
-        className="xl:col-span-12"
+        className="lg:col-span-12"
         bodyClassName="flex flex-col gap-3.5"
       >
         <BlockError blockErrors={blockErrors} block="painel_comercial" />
@@ -808,7 +808,7 @@ function FocusSection({
   return (
     <SectionCard
       title="Foco e contas em risco"
-      className="xl:col-span-12 h-full"
+      className="lg:col-span-12 h-full"
       bodyClassName="flex flex-1 flex-col gap-2"
     >
       <BlockError blockErrors={blockErrors} block="foco" />
@@ -1156,7 +1156,7 @@ function TeamSection({
   return (
     <SectionCard
       title="Equipe"
-      className="xl:col-span-12"
+      className="lg:col-span-12"
       description="Visível para quem gerencia equipe — ranking e onde intervir."
       bodyClassName="flex flex-col gap-2"
     >
@@ -1249,7 +1249,7 @@ function PersonalizationPanel({
   return (
     <SectionCard
       title="Personalização"
-      className="xl:col-span-12"
+      className="lg:col-span-12"
       description="O layout é fixo; escolha quais blocos aparecem. A preferência é salva para o seu usuário. A central de pendências não pode ser desligada."
       bodyClassName="flex flex-col gap-2"
     >
@@ -1493,7 +1493,7 @@ export function TodayPage() {
     return (
       <div className={PAGE_FRAME}>
         <InlineError
-          className="xl:col-span-12"
+          className="lg:col-span-12"
           message={error ?? "Não foi possível carregar o Meu Dia."}
           variant="banner"
         />
@@ -1516,7 +1516,7 @@ export function TodayPage() {
     pending.ambiguousLeads.length;
 
   // Feedback F1: so as linhas 4 (funil/origem/briefing) e 5 (metas/agenda) dividem espaco
-  // entre blocos opcionais — o resto e `xl:col-span-12` fixo, direto no `className` de
+  // entre blocos opcionais — o resto e `lg:col-span-12` fixo, direto no `className` de
   // cada `SectionCard` abaixo (ver `computeTodayGridSpans`, em `ui.tsx`).
   const gridSpans = computeTodayGridSpans({
     comercial: isVisible("painel_comercial"),
@@ -1534,12 +1534,12 @@ export function TodayPage() {
       */}
       {blockErrors.preferencias ? (
         <InlineError
-          className="xl:col-span-12"
+          className="lg:col-span-12"
           message={blockErrors.preferencias}
           variant="banner"
         />
       ) : null}
-      {error ? <InlineError className="xl:col-span-12" message={error} variant="banner" /> : null}
+      {error ? <InlineError className="lg:col-span-12" message={error} variant="banner" /> : null}
 
       {customizing ? (
         <PersonalizationPanel
@@ -1597,7 +1597,7 @@ export function TodayPage() {
           blockErrors={blockErrors}
           onCreated={reload}
           className={gridSpans.metasClassName}
-          wide={gridSpans.metasClassName === "xl:col-span-12"}
+          wide={gridSpans.metasClassName === "lg:col-span-12"}
         />
       ) : null}
 
