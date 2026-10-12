@@ -283,10 +283,7 @@ export function AdminOrganizationPage() {
 
         <div className="flex flex-wrap gap-1.5">
           {SIGNATURE_PLACEHOLDERS.map((token) => (
-            <span
-              key={token}
-              className="rounded-lg bg-mist px-2 py-0.5 font-mono text-[11px] font-semibold text-accent"
-            >
+            <span key={token} className="rounded-lg bg-mist px-2 py-0.5 type-badge text-accent">
               {token}
             </span>
           ))}
@@ -300,7 +297,7 @@ export function AdminOrganizationPage() {
         />
 
         <div className="rounded-lg border border-dashed border-border bg-neutral-50 p-3">
-          <p className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <p className="mb-1.5 type-eyebrow text-text-muted">
             Pré-visualização — como {shellUser?.name ?? "você"} veria
           </p>
           {/* Fase 2 (doc 18 §2 item 7): nivelado ao padrão de `communications-shared.tsx` —

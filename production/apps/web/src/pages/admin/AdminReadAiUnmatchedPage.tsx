@@ -166,15 +166,15 @@ export function AdminReadAiUnmatchedPage() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-sans text-[12px] font-semibold text-text">
+                  <span className="type-card-title text-text">
                     {meeting.summary?.slice(0, 140) || "Sem resumo — ver participantes/tópicos"}
                   </span>
-                  <span className="font-sans text-[11px] text-text-muted">
+                  <span className="type-aux text-text-muted">
                     Recebida em {formatEventTimestamp(meeting.receivedAt)}
                     {meeting.participants.length > 0 ? ` · ${meeting.participants.join(", ")}` : ""}
                   </span>
                   {meeting.topics.length > 0 ? (
-                    <span className="font-sans text-[11px] text-text-muted">
+                    <span className="type-aux text-text-muted">
                       Tópicos: {meeting.topics.join(", ")}
                     </span>
                   ) : null}
@@ -226,7 +226,7 @@ export function AdminReadAiUnmatchedPage() {
                           <button
                             type="button"
                             onClick={() => void selectCompany(company)}
-                            className={`w-full rounded-lg border px-2 py-1.5 text-left font-sans text-[12px] ${
+                            className={`w-full rounded-lg border px-2 py-1.5 text-left type-aux ${
                               resolving.selectedCompanyId === company.id
                                 ? "border-accent bg-accent/10 text-text"
                                 : "border-border bg-surface text-text hover:bg-mist"

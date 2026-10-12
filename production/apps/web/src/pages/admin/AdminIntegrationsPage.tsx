@@ -281,7 +281,7 @@ export function AdminIntegrationsPage() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-col gap-0.5">
-                          <span className="font-sans text-[13px] font-semibold text-text">
+                          <span className="type-card-title text-text">
                             {PROVIDER_LABEL[connection.provider]}
                           </span>
                           <span className="font-sans text-xs text-text-muted">
@@ -302,7 +302,7 @@ export function AdminIntegrationsPage() {
                           {connection.watches.map((watch) => (
                             <div
                               key={watch.resource}
-                              className="flex items-center justify-between gap-2 font-sans text-[11px] text-text-muted"
+                              className="flex items-center justify-between gap-2 type-aux text-text-muted"
                             >
                               <span>{RESOURCE_LABEL[watch.resource] ?? watch.resource}</span>
                               <span className={watch.lastRenewalError ? "text-danger" : undefined}>

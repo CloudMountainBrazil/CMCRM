@@ -223,11 +223,9 @@ export function AdminAiRunsPage() {
           className="flex flex-col gap-2 rounded-lg border border-accent bg-mist px-4 py-3"
         >
           <div className="flex items-center justify-between">
-            <span className="font-sans text-[13px] font-semibold text-text">
+            <span className="type-card-title text-text">
               Trace da execução{" "}
-              <span className="font-mono text-[11px] text-text-muted">
-                {selected.id.slice(0, 8)}
-              </span>
+              <span className="type-aux text-text-muted">{selected.id.slice(0, 8)}</span>
             </span>
             <Badge variant={statusBadge(selected.status).variant}>
               {statusBadge(selected.status).label}
@@ -242,14 +240,14 @@ export function AdminAiRunsPage() {
             </p>
           ) : null}
           {selected.confidence ? (
-            <p className="font-sans text-[11px] text-text-muted">
+            <p className="type-aux text-text-muted">
               Confiança: {formatPercentFromRatio(Number(selected.confidence))}
             </p>
           ) : null}
           {selected.errorMessage ? (
             <InlineError message={`Erro: ${selected.errorMessage}`} className="text-[11px]" />
           ) : null}
-          <p className="font-mono text-[11px] text-text-muted">
+          <p className="type-aux text-text-muted">
             Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo
             real: US$ {selected.costUsd ? Number(selected.costUsd).toFixed(6) : "0"} · Modo:{" "}
             {selected.mode}
@@ -275,7 +273,7 @@ export function AdminAiRunsPage() {
                 {run.agentKey} · {run.mode} {run.targetType ? `· ${run.targetType}` : ""}
               </span>
               <span className="flex items-center gap-2">
-                <span className="font-mono text-[11px] text-text-muted">
+                <span className="type-aux text-text-muted">
                   {formatEventTimestamp(run.createdAt)}
                 </span>
                 <Badge variant={statusBadge(run.status).variant}>

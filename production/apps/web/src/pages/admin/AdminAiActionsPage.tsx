@@ -136,7 +136,7 @@ export function AdminAiActionsPage() {
                   {undoingId === entry.id ? "Desfazendo…" : "Desfazer"}
                 </Button>
               </div>
-              <span className="font-sans text-[11px] text-text-muted">
+              <span className="type-aux text-text-muted">
                 {entry.performedByUserName ? `Aprovado por ${entry.performedByUserName} · ` : ""}
                 {formatEventTimestamp(entry.createdAt)}
               </span>

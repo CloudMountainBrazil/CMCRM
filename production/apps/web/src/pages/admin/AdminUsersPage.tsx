@@ -154,7 +154,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
               <div className="overflow-x-auto rounded-lg border border-border">
                 <table className="w-full border-collapse font-sans text-xs">
                   <thead>
-                    <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
+                    <tr className="border-b border-border text-left type-eyebrow text-text-muted">
                       <th className="px-3 py-2">Nome</th>
                       <th className="px-3 py-2">Perfil</th>
                       <th className="px-3 py-2">Equipe</th>
@@ -252,7 +252,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                         type="button"
                         aria-current={activeProfile?.id === profile.id ? "true" : undefined}
                         onClick={() => setSelectedProfileId(profile.id)}
-                        className="flex h-8 items-center rounded-md px-2.5 text-left font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=true]:bg-mist aria-[current=true]:font-semibold aria-[current=true]:text-accent"
+                        className="flex h-8 items-center rounded-md px-2.5 text-left font-sans text-sm text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=true]:bg-mist aria-[current=true]:font-semibold aria-[current=true]:text-accent"
                       >
                         {profile.name}
                       </button>
@@ -261,7 +261,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                   {activeProfile ? (
                     <SectionCard bodyClassName="flex flex-col gap-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
+                        <h4 className="flex items-center gap-1.5 type-card-title text-text">
                           {activeProfile.name}
                           <Badge variant="inactive">
                             {plural(activeProfile.userCount, "usuário", "usuários")}
@@ -325,7 +325,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                       key={team.id}
                       className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface p-4"
                     >
-                      <span className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
+                      <span className="flex items-center gap-1.5 type-card-title text-text">
                         {team.name}
                         {team.isActive ? null : <Badge variant="inactive">Desativada</Badge>}
                       </span>

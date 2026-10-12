@@ -222,7 +222,7 @@ function CartaoDeDisco({
               style={{ width: `${pct ?? 0}%` }}
             />
           </div>
-          <p className="font-mono text-[11px] text-text-soft">{legenda}</p>
+          <p className="type-aux text-text-soft">{legenda}</p>
         </div>
       </SectionCard>
     </button>

@@ -172,7 +172,7 @@ export function AdminDataRetentionPage() {
           : "pedidos de titular pendentes"
       }`}
     >
-      {error ? <InlineError message={error} variant="banner" className="mb-3 text-[12px]" /> : null}
+      {error ? <InlineError message={error} variant="banner" className="mb-3 text-xs" /> : null}
 
       <Tabs
         ariaLabel="Abas de dados e retenção"
@@ -222,7 +222,7 @@ export function AdminDataRetentionPage() {
                 <div className="overflow-x-auto rounded-lg border border-border">
                   <table className="w-full border-collapse font-sans text-xs">
                     <thead>
-                      <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
+                      <tr className="border-b border-border text-left type-eyebrow text-text-muted">
                         <th className="px-3 py-2">Tipo de dado</th>
                         <th className="px-3 py-2">Prazo (dias)</th>
                         <th className="px-3 py-2">Estado</th>
@@ -310,7 +310,7 @@ export function AdminDataRetentionPage() {
                   <div className="overflow-x-auto rounded-lg border border-border">
                     <table className="w-full border-collapse font-sans text-xs">
                       <thead>
-                        <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
+                        <tr className="border-b border-border text-left type-eyebrow text-text-muted">
                           <th className="px-3 py-2">Titular</th>
                           <th className="px-3 py-2">Tipo</th>
                           <th className="px-3 py-2">Registrado em</th>
@@ -397,9 +397,7 @@ export function AdminDataRetentionPage() {
                     {exporting ? "Gerando…" : "Exportar dados da organização"}
                   </Button>
                 </div>
-                {exportInfo ? (
-                  <p className="font-sans text-[12px] text-text-soft">{exportInfo}</p>
-                ) : null}
+                {exportInfo ? <p className="type-aux text-text-soft">{exportInfo}</p> : null}
               </SectionCard>
             ),
           },

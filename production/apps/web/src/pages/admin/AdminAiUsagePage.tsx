@@ -88,7 +88,7 @@ function CelulaComTokens({ principal, detalhe }: { principal: string; detalhe: s
   return (
     <div className="flex flex-col">
       <span className="font-sans text-xs text-text">{principal}</span>
-      <span className="font-sans text-[11px] text-text-muted">{detalhe}</span>
+      <span className="type-aux text-text-muted">{detalhe}</span>
     </div>
   );
 }
@@ -354,7 +354,7 @@ export function AdminAiUsagePage() {
       {dados?.cmsaasAvailable && dados.totalLocalRuns > 0 ? (
         <SectionCard density="compacta" bodyClassName="flex flex-wrap items-center gap-2.5">
           <Badge variant="warning">Consumo fora da fatura</Badge>
-          <span className="font-sans text-[12px] text-text">
+          <span className="type-aux text-text">
             {formatCount(dados.totalLocalRuns)}{" "}
             {dados.totalLocalRuns === 1 ? "execução registrada" : "execuções registradas"} neste
             período {dados.totalLocalRuns === 1 ? "não passou" : "não passaram"} pela plataforma e,
@@ -395,7 +395,7 @@ export function AdminAiUsagePage() {
           bodyClassName="flex flex-col gap-1.5"
         >
           {dados.notes.map((nota) => (
-            <p key={nota} className="font-sans text-[12px] text-text-muted">
+            <p key={nota} className="type-aux text-text-muted">
               {nota}
             </p>
           ))}
