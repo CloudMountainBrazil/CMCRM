@@ -180,7 +180,7 @@ function shineColorForTone(tone: PipelineStageTone): string | string[] {
  * antes da Fase 2-B.
  */
 const kanbanColumnToneHeadClasses: Record<KanbanColumnTone, string> = {
-  default: "",
+  default: "border-t-2 border-t-transparent",
   success: "border-t-2 border-t-success",
   danger: "border-t-2 border-t-danger",
 };
