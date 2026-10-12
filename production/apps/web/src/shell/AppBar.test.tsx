@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import {
   RouterProvider,
   createMemoryHistory,
@@ -104,5 +105,56 @@ describe("AppBar", () => {
     renderAppBar();
     await screen.findByRole("link", { name: "Meu Dia" });
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+  });
+
+  /**
+   * Fase 1 do contrato "feedbacks do dono 12/10": abaixo de `xl` (1280px) a barra larga
+   * some e a gaveta (`NavDrawer.tsx`) é o único caminho até o menu. jsdom não aplica CSS de
+   * largura — o botão existe sempre no DOM, quem o esconde por largura é o `xl:hidden`. A
+   * prova aqui é a gaveta em si: abrir mostra os mesmos itens da barra larga, clicar fecha,
+   * Esc fecha.
+   */
+  it("o botão Abrir menu existe e abre a gaveta com os mesmos itens da barra larga", async () => {
+    const user = userEvent.setup();
+    renderAppBar();
+
+    const botaoAbrir = await screen.findByRole("button", { name: "Abrir menu" });
+    await user.click(botaoAbrir);
+
+    const gaveta = await screen.findByRole("dialog", { name: "Menu" });
+    expect(within(gaveta).getByRole("link", { name: "Meu Dia" })).toBeInTheDocument();
+    expect(within(gaveta).getByRole("link", { name: "Calendário" })).toBeInTheDocument();
+    expect(within(gaveta).getByRole("link", { name: "E-mail" })).toBeInTheDocument();
+    expect(within(gaveta).getByRole("link", { name: "Administração" })).toBeInTheDocument();
+    // "Propostas" exige `presalesConfigured` (gate de `requiresPresales`) — `renderAppBar`
+    // monta com `presalesConfigured: false`, então não pode aparecer nem na barra nem na
+    // gaveta: a mesma condição, não uma lista reescrita à mão.
+    expect(within(gaveta).queryByRole("link", { name: "Propostas" })).not.toBeInTheDocument();
+  });
+
+  it("clicar num item da gaveta fecha a gaveta", async () => {
+    const user = userEvent.setup();
+    renderAppBar();
+    await user.click(await screen.findByRole("button", { name: "Abrir menu" }));
+    const gaveta = await screen.findByRole("dialog", { name: "Menu" });
+
+    await user.click(within(gaveta).getByRole("link", { name: "Calendário" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Menu" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("Esc fecha a gaveta", async () => {
+    const user = userEvent.setup();
+    renderAppBar();
+    await user.click(await screen.findByRole("button", { name: "Abrir menu" }));
+    await screen.findByRole("dialog", { name: "Menu" });
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Menu" })).not.toBeInTheDocument();
+    });
   });
 });
