@@ -767,6 +767,11 @@ function BriefingSection({
       // da linha de cima passa a comecar na mesma altura; se nao couber em 591px, trunca.
       inlineDescription
       description={briefingDescription(briefing)}
+      // Corpo em coluna flex que ocupa a altura do cartao (feedback do dono 12/10): sem isto
+      // o `CompactEmptyState` do estado vazio nao tem o que esticar, e o botao "Gerar
+      // briefing" fica em alturas diferentes do "Criar oportunidade"/"Preencher origem" dos
+      // cartoes irmaos Funil/Origem.
+      bodyClassName="flex flex-1 flex-col gap-2"
       actions={
         briefing.status === "concluido" || briefing.lines.length === 0 ? null : (
           <Button onClick={onGenerate} disabled={generating}>
@@ -994,10 +999,11 @@ function PersonalTargetsSection({
       title="Minhas metas"
       className={`${className} h-full`}
       bodyClassName="flex flex-1 flex-col gap-2"
-      // Descricao sobe para a linha do titulo (feedback do dono: simetria e criterio de
-      // aceite), mesma tecnica do Briefing — sem isto a frase de 2 linhas empurrava o
-      // conteudo abaixo do topo dos outros 3 cartoes da linha.
-      inlineDescription
+      // Descricao fora do fluxo (feedback do dono 12/10: simetria e criterio de aceite) — a
+      // frase de 2 linhas nao cabe na mesma linha do titulo neste cartao (so 1 de 4 na
+      // fileira, mais estreito que o Briefing), e empurrava o conteudo 18px abaixo dos outros
+      // tres. Vira tooltip do titulo + texto sr-only (ver `descriptionSrOnly` em `ui.tsx`).
+      descriptionSrOnly
       description="Metas pessoais — visíveis só para você, inclusive para o administrador."
       actions={
         personalTargets.length > 0 ? (

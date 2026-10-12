@@ -183,6 +183,23 @@ export interface SectionCardProps {
    * ganha de volta a altura que a descricao ocupava numa linha propria. Default false — os
    * outros cartoes continuam empilhando titulo/descricao como antes. */
   inlineDescription?: boolean;
+  /** Descricao fora do fluxo visual (feedback dono 12/10, simetria do Meu Dia): vira `title`
+   * do cabecalho (tooltip nativo ao passar o mouse no titulo) e paragrafo `sr-only` (so leitor
+   * de tela) — sem isto, uma descricao de 2 linhas empurra o corpo do cartao abaixo dos
+   * irmaos da mesma fileira. Default false. */
+  descriptionSrOnly?: boolean;
+}
+
+/** Classe do paragrafo de descricao do `SectionCard`, fora do componente para nao somar
+ * complexidade cognitiva a ele (sonarjs) e para nao aninhar ternario (`descriptionSrOnly`
+ * vence `inlineDescription`, que vence o padrao empilhado). */
+function sectionCardDescriptionClassName(
+  inlineDescription: boolean,
+  descriptionSrOnly: boolean,
+): string {
+  if (descriptionSrOnly) return "sr-only";
+  if (inlineDescription) return "min-w-0 max-w-[68ch] truncate type-aux text-text-soft";
+  return "mt-0.5 max-w-[68ch] type-aux text-text-soft";
 }
 
 /** Cartão local — mesma anatomia do `SectionCard` do pacote compartilhado, sem o import. */
@@ -196,18 +213,22 @@ export function SectionCard({
   className = "",
   bodyClassName = "",
   inlineDescription = false,
+  descriptionSrOnly = false,
 }: SectionCardProps) {
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
   const hasHead = Boolean(title || description || actions);
-  // Classe e title do paragrafo calculados fora do JSX: ternario nested dentro do
-  // `description ?` empurrava a complexidade cognitiva do componente acima do teto do lint.
   const headGroupClassName = inlineDescription
     ? "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5"
     : "min-w-0";
-  const descriptionClassName = inlineDescription
-    ? "min-w-0 max-w-[68ch] truncate type-aux text-text-soft"
-    : "mt-0.5 max-w-[68ch] type-aux text-text-soft";
-  const descriptionTitle = inlineDescription ? description : undefined;
+  const descriptionClassName = sectionCardDescriptionClassName(
+    inlineDescription,
+    descriptionSrOnly,
+  );
+  // `title` nativo: na Central de pendencias/Briefing vai no paragrafo (inlineDescription,
+  // texto truncado); na Minhas metas (descriptionSrOnly) vai no cabecalho, porque o paragrafo
+  // em si fica `sr-only` e sem hover.
+  const descriptionTitle = !descriptionSrOnly && inlineDescription ? description : undefined;
+  const headingTitle = descriptionSrOnly ? description : undefined;
   return (
     <section
       className={`flex flex-col rounded-lg border border-border bg-surface shadow-sm ${className}`}
@@ -215,7 +236,11 @@ export function SectionCard({
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
           <div className={headGroupClassName}>
-            {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
+            {title ? (
+              <Heading className="type-card-title text-text" title={headingTitle}>
+                {title}
+              </Heading>
+            ) : null}
             {description ? (
               <p className={descriptionClassName} title={descriptionTitle}>
                 {description}
@@ -273,12 +298,16 @@ export function CompactEmptyState({
   className = "",
 }: CompactEmptyStateProps) {
   return (
-    <div className={`flex items-start gap-3 ${className}`}>
-      <Icon aria-hidden className="mt-0.5 h-8 w-8 shrink-0 text-text-muted" />
-      <div className="flex min-w-0 flex-col gap-1">
+    <div className={`flex flex-1 items-start gap-3 ${className}`}>
+      <Icon aria-hidden className="mt-0.5 h-8 w-8 shrink-0 self-start text-text-muted" />
+      {/* `self-stretch` ocupa a altura toda da linha (o `flex-1` do pai acima), sem mexer no
+          alinhamento do icone, que continua no topo por `items-start` do pai — so assim o
+          `mt-auto` abaixo tem altura de sobra para empurrar o botao ate o pe do cartao, e os
+          quatro/tres cartoes da fileira ficam com o botao na mesma linha. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-1 self-stretch">
         <h4 className="type-sub-title text-text">{title}</h4>
         <p className="type-aux text-text-soft">{description}</p>
-        {action ? <div className="pt-1">{action}</div> : null}
+        {action ? <div className="mt-auto pt-1">{action}</div> : null}
       </div>
     </div>
   );
