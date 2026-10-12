@@ -157,10 +157,7 @@ export function CreateOpportunityDialog({
             </RadixDialog.Description>
             <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="opportunity-name"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="opportunity-name" className="type-eyebrow text-text-soft">
                   Nome
                 </label>
                 <input
@@ -173,10 +170,7 @@ export function CreateOpportunityDialog({
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="opportunity-company"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="opportunity-company" className="type-eyebrow text-text-soft">
                   Empresa
                 </label>
                 <CompanySearchField
@@ -196,10 +190,7 @@ export function CreateOpportunityDialog({
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="opportunity-value"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="opportunity-value" className="type-eyebrow text-text-soft">
                   Valor (opcional)
                 </label>
                 <input
@@ -211,10 +202,7 @@ export function CreateOpportunityDialog({
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="opportunity-owner"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="opportunity-owner" className="type-eyebrow text-text-soft">
                   Responsável (opcional)
                 </label>
                 <select
@@ -232,10 +220,7 @@ export function CreateOpportunityDialog({
                 </select>
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="opportunity-deal-type"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="opportunity-deal-type" className="type-eyebrow text-text-soft">
                   Tipo de negócio
                 </label>
                 <select
@@ -258,10 +243,7 @@ export function CreateOpportunityDialog({
                 <span className="font-sans type-aux text-text-muted">{dealTypeHelp}</span>
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="opportunity-origin"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="opportunity-origin" className="type-eyebrow text-text-soft">
                   Origem (opcional)
                 </label>
                 <input

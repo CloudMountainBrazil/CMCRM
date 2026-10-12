@@ -1,6 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import {
   Badge,
   Button,
@@ -289,18 +290,15 @@ export function AiAnalysisPage() {
     }
   }
 
+  usePageChrome({
+    subtitle:
+      "Peça uma análise em português. A IA consulta o dado real da organização e decide quantos gráficos a resposta precisa — e você pode refinar o resultado conversando com ela.",
+  });
+
   if (loading) return <SkeletonStack />;
 
   return (
     <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
-      <header className="flex flex-col gap-0.5">
-        <h2 className="type-page-title text-text">Análise de IA</h2>
-        <p className="max-w-3xl font-sans text-xs text-text-soft">
-          Peça uma análise em português. A IA consulta o dado real da organização e decide quantos
-          gráficos a resposta precisa — e você pode refinar o resultado conversando com ela.
-        </p>
-      </header>
-
       {error ? <InlineError message={error} variant="banner" className="type-aux" /> : null}
       {notice ? (
         <p className="rounded-lg border border-border bg-page-bg px-4 py-2.5 font-sans type-aux text-text-soft">

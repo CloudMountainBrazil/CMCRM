@@ -116,10 +116,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
             </div>
             <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="edit-group-name"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="edit-group-name" className="type-eyebrow text-text-soft">
                   Nome
                 </label>
                 <input
@@ -132,10 +129,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="edit-group-sector"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="edit-group-sector" className="type-eyebrow text-text-soft">
                   Setor
                 </label>
                 <input
@@ -145,10 +139,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="edit-group-classification"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="edit-group-classification" className="type-eyebrow text-text-soft">
                   Classificação (opcional)
                 </label>
                 <input
@@ -158,10 +149,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="edit-group-potential"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="edit-group-potential" className="type-eyebrow text-text-soft">
                   Potencial
                 </label>
                 <select
@@ -178,10 +166,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 </select>
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="edit-group-summary"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="edit-group-summary" className="type-eyebrow text-text-soft">
                   Resumo (opcional)
                 </label>
                 <textarea
@@ -192,10 +177,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="edit-group-notes"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="edit-group-notes" className="type-eyebrow text-text-soft">
                   Notas (opcional)
                 </label>
                 <textarea

@@ -119,10 +119,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
             </RadixDialog.Description>
             <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="lead-contact-name"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="lead-contact-name" className="type-eyebrow text-text-soft">
                   Nome do contato (opcional)
                 </label>
                 <input
@@ -132,10 +129,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="lead-origin"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="lead-origin" className="type-eyebrow text-text-soft">
                   Origem
                 </label>
                 <select
@@ -155,10 +149,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="lead-channel"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="lead-channel" className="type-eyebrow text-text-soft">
                   Canal / contato
                 </label>
                 <input
@@ -174,10 +165,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="lead-message"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="lead-message" className="type-eyebrow text-text-soft">
                   Mensagem (opcional)
                 </label>
                 <input

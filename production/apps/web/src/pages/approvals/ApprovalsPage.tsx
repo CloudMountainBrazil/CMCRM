@@ -1,6 +1,7 @@
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "./ui.js";
 import {
   decideApprovalItem,
@@ -87,6 +88,10 @@ export function ApprovalsPage() {
   ).length;
   const visible = approvalsForTab(approvals, tab);
 
+  usePageChrome({
+    subtitle: loading ? "Carregando…" : `${pendingCount} pendentes`,
+  });
+
   if (loading) {
     return (
       <div className="px-4 py-6 lg:px-6 lg:py-8">
@@ -97,11 +102,6 @@ export function ApprovalsPage() {
 
   return (
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold text-text">Aprovações</h2>
-        <span className="font-sans type-aux text-text-muted">{pendingCount} pendentes</span>
-      </div>
-
       <div className="flex flex-wrap gap-1.5" role="tablist">
         {APPROVAL_TABS.map((tabOption) => (
           <button

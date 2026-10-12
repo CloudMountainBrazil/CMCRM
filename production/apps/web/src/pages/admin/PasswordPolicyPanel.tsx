@@ -167,9 +167,7 @@ export function PasswordPolicyPanel() {
       </div>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="font-sans text-xs font-medium text-text-soft">
-          Exigir na composição
-        </legend>
+        <legend className="type-eyebrow text-text-soft">Exigir na composição</legend>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
           {CLASSES.map(([campo, rotulo]) => (
             <label

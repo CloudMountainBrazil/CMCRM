@@ -110,10 +110,7 @@ export function CreatePersonDialog({
             </RadixDialog.Description>
             <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="person-name"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="person-name" className="type-eyebrow text-text-soft">
                   Nome
                 </label>
                 <input
@@ -126,10 +123,7 @@ export function CreatePersonDialog({
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="person-title"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="person-title" className="type-eyebrow text-text-soft">
                   Cargo (opcional)
                 </label>
                 <input
@@ -139,10 +133,7 @@ export function CreatePersonDialog({
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="person-department"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="person-department" className="type-eyebrow text-text-soft">
                   Departamento (opcional)
                 </label>
                 <input
@@ -152,10 +143,7 @@ export function CreatePersonDialog({
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="person-email"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="person-email" className="type-eyebrow text-text-soft">
                   E-mail (opcional)
                 </label>
                 <input
@@ -169,10 +157,7 @@ export function CreatePersonDialog({
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="person-phone"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="person-phone" className="type-eyebrow text-text-soft">
                   Telefone (opcional)
                 </label>
                 <input

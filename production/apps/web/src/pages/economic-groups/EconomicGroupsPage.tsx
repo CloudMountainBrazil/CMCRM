@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   flexRender,
@@ -132,25 +133,27 @@ export function EconomicGroupsPage() {
     },
   ];
 
+  const economicGroupsActions = useMemo(
+    () => (
+      <CreateEconomicGroupDialog
+        onCreated={(group) => {
+          refetch();
+          void navigate({ to: `/app/groups/${group.id}` });
+        }}
+      />
+    ),
+    [navigate, refetch],
+  );
+
+  usePageChrome({
+    subtitle: loading
+      ? "Carregando…"
+      : `${groups.length} ${groups.length === 1 ? "grupo" : "grupos"}`,
+    actions: economicGroupsActions,
+  });
+
   return (
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold text-text">Grupos econômicos</h2>
-          <p className="mt-0.5 font-sans text-xs text-text-soft">
-            {loading
-              ? "Carregando…"
-              : `${groups.length} ${groups.length === 1 ? "grupo" : "grupos"}`}
-          </p>
-        </div>
-        <CreateEconomicGroupDialog
-          onCreated={(group) => {
-            refetch();
-            void navigate({ to: `/app/groups/${group.id}` });
-          }}
-        />
-      </div>
-
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
           <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
