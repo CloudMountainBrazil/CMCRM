@@ -605,7 +605,7 @@ export function ReportsPage() {
       ) : null}
 
       {risky && !risky.historyAvailable ? (
-        <p className="rounded-ds border border-border bg-surface px-4 py-2.5 font-sans text-[12px] text-text-soft">
+        <p className="rounded-lg border border-border bg-surface px-4 py-2.5 font-sans text-[12px] text-text-soft">
           Ainda não há histórico de movimentação de etapa nesta organização: o fator "parada na
           mesma etapa" não entra no cálculo até as primeiras movimentações acontecerem.
         </p>
@@ -706,7 +706,7 @@ export function ReportsPage() {
     <div className="flex flex-col gap-3">
       {actionError ? <InlineError message={actionError} /> : null}
       {bulkResult ? (
-        <p className="rounded-ds border border-border bg-mist px-3 py-2 font-sans text-[12px] text-text">
+        <p className="rounded-lg border border-border bg-mist px-3 py-2 font-sans text-[12px] text-text">
           {bulkResult}
         </p>
       ) : null}
