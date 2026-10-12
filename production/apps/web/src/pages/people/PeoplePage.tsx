@@ -207,7 +207,7 @@ function FaixaDeCompletude({ summary }: { summary: PeopleSummaryDto | null }) {
     <section className="flex flex-col rounded-lg border border-border bg-surface shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3 px-3 pt-2.5">
         <div className="min-w-0">
-          <h2 className="font-sans text-[13px] font-semibold text-text">Completude do cadastro</h2>
+          <h2 className="type-card-title text-text">Completude do cadastro</h2>
           <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">
             Quanto da base de contatos tem os campos que sustentam a estratégia de conta.
           </p>
