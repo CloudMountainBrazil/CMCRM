@@ -234,7 +234,7 @@ function ProductTable({ columns, rows }: { columns: ColumnDef<ProductDto>[]; row
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button

@@ -146,7 +146,7 @@ export function ApprovalsPage() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="type-card-title text-text">{approval.subject}</div>
-                <div className="font-sans text-[11px] text-text-muted">
+                <div className="font-sans text-xs text-text-muted">
                   {requesterLabel(approval)} · {formatApprovalDate(approval.createdAt)}
                 </div>
               </div>
@@ -183,14 +183,14 @@ export function ApprovalsPage() {
                       a partir de dado que pode ter origem externa) sempre que existir, antes da decisão. */}
                   {item.payload?.actionArgs?.description ? (
                     <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
-                      <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                      <p className="font-sans type-eyebrow text-text-muted">
                         Conteúdo real da ação proposta
                       </p>
                       <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">
                         {item.payload.actionArgs.description}
                       </p>
                       {item.payload.actionArgs.dueInDays !== undefined ? (
-                        <p className="mt-1 font-sans text-[11px] text-text-muted">
+                        <p className="mt-1 font-sans text-xs text-text-muted">
                           Prazo sugerido: {item.payload.actionArgs.dueInDays} dia(s)
                         </p>
                       ) : null}
@@ -204,14 +204,14 @@ export function ApprovalsPage() {
                   {item.payload?.actionType === "draft_communication_reply" &&
                   item.payload.actionArgs?.body ? (
                     <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
-                      <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                      <p className="font-sans type-eyebrow text-text-muted">
                         Rascunho real de resposta (fica como nota interna, nunca é enviado sozinho)
                       </p>
                       <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">
                         {item.payload.actionArgs.body}
                       </p>
                       {item.payload.actionArgs.contactUpdate ? (
-                        <p className="mt-2 font-sans text-[11px] text-text-muted">
+                        <p className="mt-2 font-sans text-xs text-text-muted">
                           Também atualiza o contato{" "}
                           <strong>{item.payload.actionArgs.contactUpdate.email}</strong>:{" "}
                           {item.payload.actionArgs.contactUpdate.field === "phone"
@@ -231,7 +231,7 @@ export function ApprovalsPage() {
                   {item.payload?.actionType === "create_lead" &&
                   item.payload.actionArgs?.leadMessage ? (
                     <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
-                      <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                      <p className="font-sans type-eyebrow text-text-muted">
                         Lead sem empresa vinculada (o preenchimento fica para você)
                       </p>
                       <p className="mt-1 font-sans text-xs text-text">
@@ -249,7 +249,7 @@ export function ApprovalsPage() {
                     <div className="flex gap-1.5">
                       <Button
                         variant="danger"
-                        className="h-6 px-2 text-[11px]"
+                        className="h-6 px-2 text-xs"
                         disabled={decidingItemId === item.id}
                         onClick={() => void decide(approval, item.id, "rejeitado")}
                       >
@@ -257,7 +257,7 @@ export function ApprovalsPage() {
                       </Button>
                       <Button
                         variant="primary"
-                        className="h-6 px-2 text-[11px]"
+                        className="h-6 px-2 text-xs"
                         disabled={decidingItemId === item.id}
                         onClick={() => void decide(approval, item.id, "aprovado")}
                       >

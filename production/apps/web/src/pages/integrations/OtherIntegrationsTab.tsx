@@ -152,7 +152,7 @@ function IntegrationCard({
         produtos.
       */}
       {entry.unavailableReason ? (
-        <p className="rounded-lg border border-warning/50 bg-warning/5 p-3 font-sans text-[11px] text-text-soft">
+        <p className="rounded-lg border border-warning/50 bg-warning/5 p-3 font-sans text-xs text-text-soft">
           {entry.unavailableReason}
         </p>
       ) : null}
@@ -176,7 +176,7 @@ function IntegrationCard({
                 className="disabled:opacity-60"
               />
               {field.help ? (
-                <span className="font-sans text-[11px] text-text-muted">{field.help}</span>
+                <span className="font-sans text-xs text-text-muted">{field.help}</span>
               ) : null}
             </label>
           ))
@@ -217,7 +217,7 @@ function IntegrationCard({
           {saving ? "Salvando…" : "Salvar"}
         </Button>
       ) : (
-        <p className="font-sans text-[11px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           Só o Administrador da Organização pode alterar integrações.
         </p>
       )}

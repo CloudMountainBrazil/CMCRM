@@ -21,7 +21,7 @@ export function WelcomeStepPage() {
         onNextWithoutForm={next}
         nextLabel="Começar"
       >
-        <ul className="flex flex-col gap-1.5 font-sans text-[12.5px] text-text-soft">
+        <ul className="flex flex-col gap-1.5 font-sans text-xs text-text-soft">
           <li>1. Administrador e organização</li>
           <li>2. Equipes iniciais</li>
         </ul>
@@ -42,7 +42,7 @@ export function WelcomeStepPage() {
             key={label}
             className="flex items-center justify-between gap-3 border-b border-border py-1.5 last:border-none"
           >
-            <span className="font-sans text-[12.5px] text-text">{label}</span>
+            <span className="font-sans text-xs text-text">{label}</span>
             <Badge variant="success">OK</Badge>
           </li>
         ))}

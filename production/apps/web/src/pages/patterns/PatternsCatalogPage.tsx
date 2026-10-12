@@ -206,7 +206,7 @@ function FormatRow({ term, value }: { term: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-border py-1">
       <dt className="text-text-soft">{term}</dt>
-      <dd className="font-mono text-[12.5px] font-medium text-text tabular-nums">{value}</dd>
+      <dd className="font-mono text-xs font-medium text-text tabular-nums">{value}</dd>
     </div>
   );
 }

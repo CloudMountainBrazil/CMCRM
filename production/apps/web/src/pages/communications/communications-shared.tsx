@@ -154,7 +154,7 @@ export function MessageAttachments({
             type="button"
             disabled={!downloadable}
             onClick={() => void handleDownloadAttachment(messageId, attachment)}
-            className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left font-sans text-[11.5px] ${
+            className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left font-sans text-xs ${
               downloadable ? "cursor-pointer hover:bg-black/5" : "cursor-not-allowed opacity-60"
             }`}
             title={downloadable ? "Baixar anexo" : ATTACHMENT_SCAN_LABEL[attachment.scanStatus]}

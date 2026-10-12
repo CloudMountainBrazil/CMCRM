@@ -302,11 +302,7 @@ export function SectionCard({ title, children, className = "" }: SectionCardProp
     <div
       className={`rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm ${className}`}
     >
-      {title ? (
-        <h4 className="font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-text-muted">
-          {title}
-        </h4>
-      ) : null}
+      {title ? <h4 className="type-eyebrow text-text-muted">{title}</h4> : null}
       <div className={title ? "mt-1" : ""}>{children}</div>
     </div>
   );
@@ -395,7 +391,7 @@ export function DataTable<TData>({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button

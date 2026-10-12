@@ -182,14 +182,14 @@ export function AdminReadAiUnmatchedPage() {
                 <div className="flex gap-1.5">
                   <Button
                     variant="secondary"
-                    className="h-7 px-2.5 text-[11px]"
+                    className="h-7 px-2.5 text-xs"
                     onClick={() => startResolving(meeting.id)}
                   >
                     Associar
                   </Button>
                   <Button
                     variant="secondary"
-                    className="h-7 px-2.5 text-[11px]"
+                    className="h-7 px-2.5 text-xs"
                     disabled={discardingId === meeting.id}
                     onClick={() => void handleDiscard(meeting.id)}
                   >
@@ -259,7 +259,7 @@ export function AdminReadAiUnmatchedPage() {
                     </select>
                   ) : null}
                   {resolving.error ? (
-                    <InlineError message={resolving.error} className="text-[11px]" />
+                    <InlineError message={resolving.error} className="text-xs" />
                   ) : null}
                   <div className="flex gap-2">
                     <Button

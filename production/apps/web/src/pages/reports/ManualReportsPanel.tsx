@@ -243,7 +243,7 @@ export function ManualReportsPanel() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-sans text-sm font-medium text-text">{def.name}</p>
-                  <p className="font-sans text-[11px] text-text-muted">
+                  <p className="font-sans text-xs text-text-muted">
                     {REPORT_METRIC_LABELS[def.metric]}
                     {def.dimension ? ` · ${REPORT_DIMENSION_LABELS[def.dimension]}` : ""} ·{" "}
                     {REPORT_CHART_TYPE_LABELS[def.chartType]}

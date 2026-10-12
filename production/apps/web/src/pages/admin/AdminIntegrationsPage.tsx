@@ -316,7 +316,7 @@ export function AdminIntegrationsPage() {
                       ) : null}
 
                       {error ? (
-                        <InlineError message={error} className="break-words text-[11px]" />
+                        <InlineError message={error} className="break-words text-xs" />
                       ) : null}
 
                       <div className="flex justify-end gap-2 pt-1">

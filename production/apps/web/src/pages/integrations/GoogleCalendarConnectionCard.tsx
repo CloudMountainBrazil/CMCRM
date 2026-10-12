@@ -149,14 +149,14 @@ export function GoogleCalendarConnectionCard({
 
       {banner ? (
         <p
-          className={`break-words font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}
+          className={`break-words font-sans text-xs ${banner.tone === "success" ? "text-success" : "text-danger"}`}
         >
           {banner.text}
         </p>
       ) : null}
-      {error ? <InlineError message={error} className="break-words text-[11px]" /> : null}
+      {error ? <InlineError message={error} className="break-words text-xs" /> : null}
       {connection.errorMessage ? (
-        <InlineError message={connection.errorMessage} className="break-words text-[11px]" />
+        <InlineError message={connection.errorMessage} className="break-words text-xs" />
       ) : null}
 
       <div className="flex justify-end gap-2 pt-1">

@@ -177,7 +177,7 @@ export function TrocaDeSenhaPage() {
           {confirmacao.length > 0 && !confere ? (
             // `error` nunca foi passado ao `Field` aqui — o texto sempre saiu como
             // `text-text-muted`, nunca `text-danger`. Mantido como estava.
-            <span className="font-sans text-[11px] text-text-muted">
+            <span className="font-sans text-xs text-text-muted">
               As duas senhas não são iguais.
             </span>
           ) : null}
@@ -193,7 +193,7 @@ export function TrocaDeSenhaPage() {
           {salvando ? "Salvando…" : "Salvar senha"}
         </button>
 
-        <p className="text-center font-sans text-[11px] text-text-muted">
+        <p className="text-center font-sans text-xs text-text-muted">
           Ao salvar, as outras sessões abertas nesta conta são encerradas.
         </p>
       </form>

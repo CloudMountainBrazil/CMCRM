@@ -245,7 +245,7 @@ export function AdminAiRunsPage() {
             </p>
           ) : null}
           {selected.errorMessage ? (
-            <InlineError message={`Erro: ${selected.errorMessage}`} className="text-[11px]" />
+            <InlineError message={`Erro: ${selected.errorMessage}`} className="text-xs" />
           ) : null}
           <p className="type-aux text-text-muted">
             Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo

@@ -182,7 +182,7 @@ export function MeetingDetailPage() {
                 ))}
               </ul>
             ) : null}
-            <p className="mt-2 font-sans text-[11px] text-text-muted">
+            <p className="mt-2 font-sans text-xs text-text-muted">
               Transcrição real via {meeting.transcriptProvider ?? "provider desconhecido"} (não é o
               provider default Deepgram Nova-3, sem diarização).
             </p>
@@ -191,9 +191,7 @@ export function MeetingDetailPage() {
           {/* Fase 7 do doc 14 — dupla análise: só aparece quando o Read.ai TAMBÉM mandou a dele para a mesma reunião (has_dual_analysis). */}
           {comparison ? (
             <div className="rounded-lg border border-accent bg-mist px-3.5 py-3 shadow-sm">
-              <h4 className="font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-text-muted">
-                Dupla análise — CMCRM × Read.ai
-              </h4>
+              <h4 className="type-eyebrow text-text-muted">Dupla análise — CMCRM × Read.ai</h4>
               <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <SectionCard title="Gerado por IA · CMCRM">
                   <p className="font-sans text-xs text-text">
@@ -219,13 +217,13 @@ export function MeetingDetailPage() {
                     </ul>
                   ) : null}
                   {comparison.readai.topics.length > 0 ? (
-                    <p className="mt-2 font-sans text-[11px] text-text-muted">
+                    <p className="mt-2 font-sans text-xs text-text-muted">
                       Tópicos: {comparison.readai.topics.join(", ")}
                     </p>
                   ) : null}
                 </SectionCard>
               </div>
-              <p className="mt-2 font-sans text-[11px] text-text-muted">
+              <p className="mt-2 font-sans text-xs text-text-muted">
                 Recebido do Read.ai em{" "}
                 <span className="font-mono">
                   {formatEventTimestamp(comparison.readai.receivedAt)}
@@ -236,7 +234,7 @@ export function MeetingDetailPage() {
 
           {meeting.transcriptText ? (
             <details className="rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
-              <summary className="cursor-pointer font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-text-muted">
+              <summary className="cursor-pointer type-eyebrow text-text-muted">
                 Transcrição completa
               </summary>
               <p className="mt-2 whitespace-pre-wrap font-sans text-xs text-text">

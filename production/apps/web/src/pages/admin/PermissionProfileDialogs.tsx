@@ -255,7 +255,7 @@ export function DeleteProfileButton({
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
         {submitting ? "Excluindo…" : "Remover perfil"}
       </Button>
-      {error ? <InlineError message={error} className="text-[11px]" /> : null}
+      {error ? <InlineError message={error} className="text-xs" /> : null}
     </div>
   );
 }

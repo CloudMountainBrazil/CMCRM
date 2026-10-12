@@ -169,7 +169,7 @@ export function PipelinePage() {
         cell: ({ row }) => (
           <span className="whitespace-nowrap">
             {formatDays(row.original.avgDaysCompleted)}{" "}
-            <span className="text-[11px] text-text-muted">({sampleLabel(row.original)})</span>
+            <span className="text-xs text-text-muted">({sampleLabel(row.original)})</span>
           </span>
         ),
       },
@@ -369,7 +369,7 @@ export function PipelinePage() {
         organização inteira, sem recorte), perfil com recorte, ou histórico ainda enchendo.
       */}
       {data.trends?.note ? (
-        <p className="font-sans text-[11px] text-text-muted">{data.trends.note}</p>
+        <p className="font-sans text-xs text-text-muted">{data.trends.note}</p>
       ) : null}
 
       {data.truncated && data.truncationNote ? (
@@ -389,7 +389,7 @@ export function PipelinePage() {
       <SectionCard
         title="Previsão de fechamento por mês"
         actions={
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-xs text-text-muted">
             Bruto × ponderado pela probabilidade real
           </span>
         }
@@ -415,7 +415,7 @@ export function PipelinePage() {
         title="Etapas: tempo, espera e conversão"
         actions={
           stageAnalytics.historySince ? (
-            <span className="font-sans text-[11px] text-text-muted">
+            <span className="font-sans text-xs text-text-muted">
               Histórico desde {formatEventDate(stageAnalytics.historySince)}
             </span>
           ) : null
@@ -485,7 +485,7 @@ export function PipelinePage() {
                   colorOf={(datum) => corDaEspera(Number(datum.espera), staleLimite)}
                   threshold={{ value: staleLimite, label: `${staleLimite} dias` }}
                 />
-                <p className="font-sans text-[11px] text-text-muted">
+                <p className="font-sans text-xs text-text-muted">
                   Média de dias que as oportunidades abertas estão paradas em cada etapa. Acima de{" "}
                   {staleLimite} dias a etapa é marcada como parada — o mesmo limite que alimenta a
                   lista de negócios parados abaixo.
@@ -524,7 +524,7 @@ export function PipelinePage() {
                       )}
                       {pipeline.isDefault ? <Badge variant="success">Padrão</Badge> : null}
                     </div>
-                    <p className="mt-0.5 font-sans text-[11.5px] text-text-muted">
+                    <p className="mt-0.5 font-sans text-xs text-text-muted">
                       {pipeline.openCount} aberta(s) ·{" "}
                       {pipeline.winRate === null
                         ? "sem fechamentos"
@@ -557,7 +557,7 @@ export function PipelinePage() {
                     <span className="truncate font-sans text-sm font-medium text-text">
                       {seller.sellerName}
                     </span>
-                    <p className="mt-0.5 font-sans text-[11.5px] text-text-muted">
+                    <p className="mt-0.5 font-sans text-xs text-text-muted">
                       {seller.openCount} aberta(s) · {seller.wonCount} ganha(s)
                       {seller.stalled > 0 ? ` · ${seller.stalled} parada(s)` : ""}
                     </p>
@@ -566,7 +566,7 @@ export function PipelinePage() {
                     <div className="font-sans text-sm font-semibold text-text">
                       {formatCurrencyBRL(seller.openValue)}
                     </div>
-                    <div className="font-sans text-[11px] text-text-muted">
+                    <div className="font-sans text-xs text-text-muted">
                       previsão {formatCurrencyBRL(seller.weighted)}
                     </div>
                   </div>
@@ -603,7 +603,7 @@ export function PipelinePage() {
                   >
                     {opportunity.name}
                   </button>
-                  <p className="mt-0.5 font-sans text-[11.5px] text-text-muted">
+                  <p className="mt-0.5 font-sans text-xs text-text-muted">
                     {opportunity.companyName} · {opportunity.stageName} ·{" "}
                     {opportunity.ownerName ?? "sem responsável"}
                   </p>
@@ -647,7 +647,7 @@ export function PipelinePage() {
                 {aiRun.evidence}
               </p>
             ) : null}
-            <p className="font-sans text-[11px] text-text-muted">
+            <p className="font-sans text-xs text-text-muted">
               Gerado por IA em{" "}
               {new Date(aiRun.createdAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}{" "}
               — proveniência exigida pelo doc 14 §1.2. Confira os números na tela antes de agir.

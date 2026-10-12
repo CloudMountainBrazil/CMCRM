@@ -333,9 +333,7 @@ export function AiAnalysisPage() {
                     Rodar de novo
                   </Button>
                 </div>
-                <p className="font-sans text-[11px] text-text-muted">
-                  Pedido: {openedSaved.prompt}
-                </p>
+                <p className="font-sans text-xs text-text-muted">Pedido: {openedSaved.prompt}</p>
                 <ResultView summary={openedSaved.summary} blocks={openedSaved.blocks} />
               </section>
             ) : thread ? (
@@ -501,9 +499,7 @@ export function AiAnalysisPage() {
                           {suggestion.title}
                         </span>
                       </span>
-                      <span className="font-sans text-[11px] text-text-muted">
-                        {suggestion.detail}
-                      </span>
+                      <span className="font-sans text-xs text-text-muted">{suggestion.detail}</span>
                     </button>
                   </li>
                 ))}
@@ -524,9 +520,7 @@ export function AiAnalysisPage() {
                     className="flex w-full flex-col rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
                     <span className="font-sans text-xs font-medium text-text">{item.title}</span>
-                    <span className="font-sans text-[11px] text-text-muted">
-                      {item.description}
-                    </span>
+                    <span className="font-sans text-xs text-text-muted">{item.description}</span>
                   </button>
                 </li>
               ))}
@@ -576,7 +570,7 @@ export function AiAnalysisPage() {
                         await deleteSavedAiAnalysis(item.id).catch(() => undefined);
                         await refreshSidebar();
                       }}
-                      className="font-sans text-[11px] text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="font-sans text-xs text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                       remover
                     </button>
@@ -604,7 +598,7 @@ export function AiAnalysisPage() {
                         {schedule.cadence}
                       </Badge>
                     </div>
-                    <span className="font-sans text-[11px] text-text-muted">
+                    <span className="font-sans text-xs text-text-muted">
                       Próxima: {new Date(schedule.nextRunAt).toLocaleDateString("pt-BR")}
                       {schedule.lastRunStatus
                         ? ` · última: ${SCHEDULE_STATUS[schedule.lastRunStatus] ?? schedule.lastRunStatus}`
@@ -619,7 +613,7 @@ export function AiAnalysisPage() {
                           );
                           await refreshSidebar();
                         }}
-                        className="font-sans text-[11px] text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        className="font-sans text-xs text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       >
                         {schedule.enabled ? "desativar" : "ativar"}
                       </button>
@@ -629,7 +623,7 @@ export function AiAnalysisPage() {
                           await deleteAnalysisSchedule(schedule.id).catch(() => undefined);
                           await refreshSidebar();
                         }}
-                        className="font-sans text-[11px] text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        className="font-sans text-xs text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       >
                         remover
                       </button>
@@ -664,7 +658,7 @@ function SideCard({
     <section className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3.5">
       <div className="flex flex-col gap-0.5">
         <h2 className="type-sub-title text-text-muted">{title}</h2>
-        {hint ? <p className="font-sans text-[10px] text-text-muted">{hint}</p> : null}
+        {hint ? <p className="font-sans text-xs text-text-muted">{hint}</p> : null}
       </div>
       {children}
     </section>

@@ -331,7 +331,7 @@ function TeamsSubStep({
         {errors.equipes?.root ? (
           <InlineError
             message={errors.equipes.root.message ?? "Erro de validação."}
-            className="text-[11px]"
+            className="text-xs"
           />
         ) : null}
         <Button

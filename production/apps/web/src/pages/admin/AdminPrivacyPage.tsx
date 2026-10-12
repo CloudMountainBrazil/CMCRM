@@ -116,7 +116,7 @@ export function AdminPrivacyPage() {
                 <div>
                   <Button
                     variant="secondary"
-                    className="h-7 px-2.5 text-[11px]"
+                    className="h-7 px-2.5 text-xs"
                     onClick={() => void handleArchive(entry.id)}
                   >
                     Arquivar

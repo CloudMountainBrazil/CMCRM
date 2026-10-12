@@ -108,7 +108,7 @@ export function LoginPage() {
           {entrando ? "Entrando…" : "Entrar"}
         </button>
 
-        <p className="text-center font-sans text-[11px] text-text-muted">
+        <p className="text-center font-sans text-xs text-text-muted">
           Esqueceu a senha? Peça a quem administra o CMCRM na sua organização — ele gera uma senha
           temporária para você.
         </p>

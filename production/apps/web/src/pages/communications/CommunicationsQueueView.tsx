@@ -78,7 +78,7 @@ function ThreadList({
           <span className="truncate font-sans text-xs text-text-muted">
             {communication.lastMessagePreview ?? "—"}
           </span>
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-xs text-text-muted">
             {formatTimestamp(communication.lastMessageAt)}
           </span>
         </button>
@@ -95,7 +95,7 @@ function ThreadHeader({ selected, onClaim }: { selected: CommunicationDto; onCla
         <span className="type-card-title text-text">
           {selected.contactName ?? selected.contactPhone}
         </span>
-        <span className="font-sans text-[11px] text-text-muted">{selected.contactPhone}</span>
+        <span className="font-sans text-xs text-text-muted">{selected.contactPhone}</span>
       </div>
       <div className="flex items-center gap-2">
         <Badge variant={STATUS_VARIANT[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
@@ -139,7 +139,7 @@ function MessageBubble({ message }: { message: CommunicationMessageDto }) {
         fase. Opacidade sobre cor de token desfaz a medição que o token carrega: quem escolhe a
         ênfase é a cor, não a transparência.
       */}
-      <span className="mt-1 block font-sans text-[10.5px]">
+      <span className="mt-1 block font-sans text-xs">
         {formatTimestamp(message.sentAt)}
         {message.deliveryStatus ? ` · ${message.deliveryStatus}` : ""}
       </span>
@@ -194,14 +194,14 @@ function Composer({
         <button
           type="button"
           onClick={() => onComposerModeChange("reply")}
-          className={`inline-flex min-h-6 items-center font-sans text-[11px] ${composerMode === "reply" ? "font-semibold text-accent" : "text-text-muted"}`}
+          className={`inline-flex min-h-6 items-center font-sans text-xs ${composerMode === "reply" ? "font-semibold text-accent" : "text-text-muted"}`}
         >
           Responder
         </button>
         <button
           type="button"
           onClick={() => onComposerModeChange("note")}
-          className={`inline-flex min-h-6 items-center font-sans text-[11px] ${composerMode === "note" ? "font-semibold text-accent" : "text-text-muted"}`}
+          className={`inline-flex min-h-6 items-center font-sans text-xs ${composerMode === "note" ? "font-semibold text-accent" : "text-text-muted"}`}
         >
           Nota interna
         </button>

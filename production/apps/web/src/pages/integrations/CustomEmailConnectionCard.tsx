@@ -134,7 +134,7 @@ export function CustomEmailConnectionCard({
       </div>
 
       {connection.username ? (
-        <div className="flex flex-col gap-1 border-t border-border pt-2 font-sans text-[11px] text-text-muted">
+        <div className="flex flex-col gap-1 border-t border-border pt-2 font-sans text-xs text-text-muted">
           <span>Usuário: {connection.username}</span>
           <span className="font-mono">
             IMAP: {connection.imapHost} · SMTP: {connection.smtpHost}
@@ -145,13 +145,13 @@ export function CustomEmailConnectionCard({
 
       {banner ? (
         <p
-          className={`break-words font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}
+          className={`break-words font-sans text-xs ${banner.tone === "success" ? "text-success" : "text-danger"}`}
         >
           {banner.text}
         </p>
       ) : null}
       {connection.errorMessage ? (
-        <InlineError message={connection.errorMessage} className="break-words text-[11px]" />
+        <InlineError message={connection.errorMessage} className="break-words text-xs" />
       ) : null}
 
       <div className="flex justify-end gap-2 pt-1">
@@ -347,9 +347,7 @@ function CustomEmailConnectionDialog({
           </Field>
         </div>
 
-        {submitError ? (
-          <InlineError message={submitError} className="break-words text-[11px]" />
-        ) : null}
+        {submitError ? <InlineError message={submitError} className="break-words text-xs" /> : null}
 
         <Button type="submit" disabled={submitting}>
           {submitting ? "Testando conexão…" : "Testar e salvar"}

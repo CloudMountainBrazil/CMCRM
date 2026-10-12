@@ -129,7 +129,7 @@ export function AdminAiActionsPage() {
                 </div>
                 <Button
                   variant="secondary"
-                  className="h-7 px-3 text-[11px]"
+                  className="h-7 px-3 text-xs"
                   disabled={undoingId === entry.id}
                   onClick={() => void handleUndo(entry.id)}
                 >
@@ -141,7 +141,7 @@ export function AdminAiActionsPage() {
                 {formatEventTimestamp(entry.createdAt)}
               </span>
               {rowError[entry.id] ? (
-                <InlineError message={rowError[entry.id]!} className="text-[11px]" />
+                <InlineError message={rowError[entry.id]!} className="text-xs" />
               ) : null}
             </div>
           ))}
