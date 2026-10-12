@@ -75,7 +75,7 @@ function renderBlock(block: AiReportBlock, index: number) {
   return (
     <div
       key={block.title ?? index}
-      className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-3.5"
+      className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3.5"
     >
       <h4 className="font-sans text-[13px] font-semibold text-text">{block.title ?? "Bloco"}</h4>
       {block.type === "funil" && Array.isArray(block.slices) && block.slices.length > 0 ? (
@@ -91,7 +91,7 @@ function renderBlock(block: AiReportBlock, index: number) {
         <MetricLineChart series={block.series} />
       ) : null}
       {columns.length > 0 || rows.length > 0 ? (
-        <div className="overflow-x-auto rounded-ds border border-border">
+        <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full min-w-[360px] font-sans text-xs">
             <thead>
               <tr className="border-b border-border bg-neutral-100">
@@ -303,7 +303,7 @@ export function AiAnalysisPage() {
 
       {error ? <InlineError message={error} variant="banner" className="text-[12px]" /> : null}
       {notice ? (
-        <p className="rounded-ds border border-border bg-page-bg px-4 py-2.5 font-sans text-[12px] text-text-soft">
+        <p className="rounded-lg border border-border bg-page-bg px-4 py-2.5 font-sans text-[12px] text-text-soft">
           {notice}
         </p>
       ) : null}
@@ -323,7 +323,7 @@ export function AiAnalysisPage() {
             className="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1"
           >
             {openedSaved ? (
-              <section className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-4">
+              <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-sans text-sm font-semibold text-text">{openedSaved.name}</h2>
                   <Button
@@ -344,14 +344,14 @@ export function AiAnalysisPage() {
                   turn.role === "user" ? (
                     <div
                       key={turn.id}
-                      className="self-end rounded-ds border border-border bg-page-bg px-3.5 py-2.5 font-sans text-[13px] text-text lg:max-w-[80%]"
+                      className="self-end rounded-lg border border-border bg-page-bg px-3.5 py-2.5 font-sans text-[13px] text-text lg:max-w-[80%]"
                     >
                       {turn.content}
                     </div>
                   ) : (
                     <div
                       key={turn.id}
-                      className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-4"
+                      className="flex flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-4"
                     >
                       <ResultView
                         title={turn.output?.title}
@@ -362,7 +362,7 @@ export function AiAnalysisPage() {
                   ),
                 )}
                 {running ? (
-                  <div className="rounded-ds border border-border bg-surface px-4 py-4">
+                  <div className="rounded-lg border border-border bg-surface px-4 py-4">
                     <SkeletonStack />
                   </div>
                 ) : null}
@@ -431,7 +431,7 @@ export function AiAnalysisPage() {
           {/* ───────────────── campo ancorado: é onde o refinamento acontece ─────────────── */}
           <section
             data-testid="ai-analysis-composer"
-            className="flex shrink-0 flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-4"
+            className="flex shrink-0 flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-4"
           >
             <Field
               className="max-w-none"
@@ -490,7 +490,7 @@ export function AiAnalysisPage() {
                     <button
                       type="button"
                       onClick={() => submit(suggestion.prompt, { title: suggestion.title })}
-                      className="flex w-full flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2 text-left transition-colors hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="flex w-full flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2 text-left transition-colors hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                       <span className="flex items-center gap-2">
                         <Badge variant={suggestion.direction === "alta" ? "success" : "danger"}>
@@ -521,7 +521,7 @@ export function AiAnalysisPage() {
                   <button
                     type="button"
                     onClick={() => submit(item.prompt, { title: item.title })}
-                    className="flex w-full flex-col rounded-ds px-2 py-1.5 text-left transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="flex w-full flex-col rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
                     <span className="font-sans text-[12px] font-medium text-text">
                       {item.title}
@@ -545,7 +545,7 @@ export function AiAnalysisPage() {
                     <button
                       type="button"
                       onClick={() => openThread(item.id)}
-                      className="w-full truncate rounded-ds px-2 py-1.5 text-left font-sans text-[12px] text-text transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="w-full truncate rounded-lg px-2 py-1.5 text-left font-sans text-[12px] text-text transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                       {item.title ?? "Sem título"}
                     </button>
@@ -568,7 +568,7 @@ export function AiAnalysisPage() {
                         setThread(null);
                         setOpenedSaved(await getSavedAiAnalysis(item.id));
                       }}
-                      className="flex-1 truncate rounded-ds px-2 py-1.5 text-left font-sans text-[12px] text-text transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="flex-1 truncate rounded-lg px-2 py-1.5 text-left font-sans text-[12px] text-text transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                       {item.name}
                     </button>
@@ -596,7 +596,7 @@ export function AiAnalysisPage() {
                 {schedules.map((schedule) => (
                   <li
                     key={schedule.id}
-                    className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                    className="flex flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-sans text-[12px] font-medium text-text">
@@ -663,7 +663,7 @@ function SideCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-3.5">
+    <section className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3.5">
       <div className="flex flex-col gap-0.5">
         <h2 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
           {title}
