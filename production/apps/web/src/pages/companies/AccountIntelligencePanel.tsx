@@ -9,7 +9,7 @@ import {
   Input,
   SectionCard,
   SkeletonStack,
-} from "design-system";
+} from "./ui.js";
 import {
   askAccountIntelligence,
   generateAccountIntelligence,
@@ -483,7 +483,7 @@ function ObjectionsCard({
           {objections.map((objection) => (
             <li
               key={objection.id}
-              className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+              className="flex flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
             >
               <div className="flex items-start justify-between gap-2">
                 <p className="font-sans text-[12px] text-text">{objection.text}</p>
@@ -556,7 +556,7 @@ function AskCard({
         O escopo é travado nesta conta: o agente só consegue ler dados desta empresa.
       </p>
       {answer ? (
-        <div className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2.5">
+        <div className="flex flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2.5">
           <p className="font-sans text-[13px] text-text">{answer.text}</p>
           {answer.evidence ? (
             <p className="font-sans text-[11px] text-text-muted">Evidência: {answer.evidence}</p>
@@ -862,7 +862,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
       </SectionCard>
 
       {notice ? (
-        <p className="rounded-ds border border-border bg-warning-bg px-4 py-2.5 font-sans text-[12px] text-text">
+        <p className="rounded-lg border border-border bg-warning-bg px-4 py-2.5 font-sans text-[12px] text-text">
           {notice}
         </p>
       ) : null}
@@ -936,7 +936,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
       </div>
 
       {generated?.evidence ? (
-        <p className="rounded-ds border border-border bg-page-bg px-4 py-2.5 font-sans text-[11px] text-text-muted">
+        <p className="rounded-lg border border-border bg-page-bg px-4 py-2.5 font-sans text-[11px] text-text-muted">
           Evidência da análise: {generated.evidence}
         </p>
       ) : null}
