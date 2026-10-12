@@ -162,7 +162,7 @@ function MenuIcon() {
  * mostrar nome e e-mail ao lado do avatar — igual a `Topbar.tsx` — em vez de só o avatar. A
  * busca continua só a lupa: foi escolha explícita do dono, não falta de espaço.
  *
- * Fase 5 (feedbacks do dono 12/10): 3 defeitos medidos pelo master no navegador. (1) a barra
+ * Fase 5 (feedbacks do dono 12/10): 4 defeitos medidos pelo master no navegador. (1) a barra
  * larga só cabia inteira a partir de ~1680px — o corte para a gaveta (`NavDrawer.tsx`) era
  * `xl` (1280px), expondo-a quebrada de 1280 a 1679; agora o corte é 1400px, e de 1400 a
  * 1699 a barra fica numa faixa COMPACTA (nome/e-mail do usuário e texto do botão "Criar"
@@ -170,7 +170,16 @@ function MenuIcon() {
  * partir de 1700. (2) abaixo de 480px o "Menu do usuário" ficava fora da janela — a marca
  * virou só o símbolo (`logo-icon.png`) e o botão de tema foi para o menu do usuário, ambos
  * só até 480px. (3) fechar a gaveta por Esc não devolvia o foco ao botão que abriu — ver
- * `onCloseAutoFocus` em `NavDrawer.tsx`.
+ * `onCloseAutoFocus` em `NavDrawer.tsx`. (4) CONTRATO 1B-C5, 12/10: na faixa 1400–1699 a
+ * navegação ainda se sobrepunha. Causa: o bloco de nome/e-mail do usuário combinava `sm:flex`
+ * com `min-[1400px]:max-[1699px]:hidden` no MESMO elemento — o Tailwind gera a regra do
+ * intervalo ANTES da `sm:flex` no CSS final, e quem vem depois vence a cascata; o bloco
+ * ficava visível (reservando ~224px vazios) exatamente onde devia estar escondido, sobrando
+ * só 663px para uma navegação que precisa de 787px. Troquei por `sm:max-[1399px]:flex
+ * min-[1700px]:flex`: cada variante só LIGA o `flex` na janela certa, nenhuma precisa desligar
+ * o que a outra ligou, e a ordem de geração do Tailwind deixa de importar. Devolvidos os
+ * 224px, a navegação recebe `min-w-max flex-shrink-0` (nunca mais encolhe/corta) — ver o
+ * comentário no wrapper da lista.
  */
 export function AppBar({
   navCounts,
@@ -312,10 +321,12 @@ export function AppBar({
         value={openValue}
         onValueChange={abrirEAlinhar}
       >
-        {/* min-w-0 + overflow-hidden: rede de seguranca contra sobreposicao (medido pelo
-         * master no navegador, 1280-1679px) -- se a lista nao couber, ela CORTA, nunca
-         * cobre a Administracao ao lado nem e coberta pelo bloco da direita. */}
-        <div className="min-w-0 flex-1 overflow-hidden" onScroll={() => setOpenValue("")}>
+        {/* min-w-max + flex-shrink-0 (CONTRATO 1B-C5, 12/10): a lista NUNCA encolhe nem
+         * corta -- antes era min-w-0 + overflow-hidden (cortava se nao coubesse), mas o corte
+         * só existia porque o bloco do usuário, abaixo, reservava ~224px por engano (ver o
+         * comentário dele). Sem esse vazamento a navegação cabe inteira; quem cede eventual
+         * espaço que falte é a margem antes do bloco da direita, nunca a navegação. */}
+        <div className="min-w-max flex-shrink-0" onScroll={() => setOpenValue("")}>
           <NavigationMenu.List className="flex w-max items-center gap-0">
             {visibleNavTop.map((item) => (
               <NavigationMenu.Item key={item.label} className="flex-shrink-0">
@@ -530,7 +541,14 @@ export function AppBar({
           <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist type-badge text-accent">
             {user ? initials(user.name) : "…"}
           </div>
-          <div className="hidden min-w-0 flex-col sm:flex min-[1400px]:max-[1699px]:hidden">
+          {/* CONTRATO 1B-C5, 12/10: cada variante só LIGA o flex na janela em que o bloco
+           * deve aparecer (640-1399 e 1700+) -- nenhuma precisa desligar o que outra ligou,
+           * então a ordem em que o Tailwind gera as regras no CSS final deixa de decidir quem
+           * vence a cascata. A forma antiga (`sm:flex` + `min-[1400px]:max-[1699px]:hidden` no
+           * mesmo elemento) perdia essa corrida: o Tailwind emite a regra do intervalo ANTES
+           * da `sm:flex`, e a `sm:flex` (que vem depois) vencia -- o bloco ficava visível e
+           * reservava ~224px na faixa compacta, exatamente o que faltava à navegação. */}
+          <div className="hidden min-w-0 flex-col sm:max-[1399px]:flex min-[1700px]:flex">
             <span className="truncate type-body font-semibold text-nav-text">
               {user?.name ?? "Carregando…"}
             </span>
