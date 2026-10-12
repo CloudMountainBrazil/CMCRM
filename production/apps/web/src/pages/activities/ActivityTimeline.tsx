@@ -42,7 +42,7 @@ function Button({
  * `inactive` é usado aqui: a etiqueta é o tipo da atividade, não um estado. */
 function Badge({ children }: { children: string }) {
   return (
-    <span className="inline-flex h-[22px] items-center rounded-full bg-inactive-bg px-2.5 font-sans text-[11px] font-semibold text-inactive">
+    <span className="inline-flex h-[22px] items-center rounded-full bg-inactive-bg px-2.5 font-sans text-xs font-semibold text-inactive">
       {children}
     </span>
   );
@@ -129,7 +129,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
                 <Badge>{KIND_LABEL[activity.kind]}</Badge>
                 <span className="text-xs font-semibold text-text">{activity.subject}</span>
               </div>
-              <span className="font-sans text-[11px] text-text-muted">
+              <span className="font-sans text-xs text-text-muted">
                 <span className="font-mono">
                   {new Date(activity.occurredAt).toLocaleString("pt-BR", {
                     day: "2-digit",

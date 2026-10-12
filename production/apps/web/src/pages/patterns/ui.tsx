@@ -221,18 +221,16 @@ export function KpiCard({
         <span className="font-sans type-kpi text-text">
           {value}
           {scale ? (
-            <span className="ml-1 font-sans text-[11px] font-medium text-text-muted">{scale}</span>
+            <span className="ml-1 font-sans text-xs font-medium text-text-muted">{scale}</span>
           ) : null}
         </span>
         {delta ? (
-          <span
-            className={`font-sans text-[10.5px] font-semibold ${deltaTrendClasses[delta.trend]}`}
-          >
+          <span className={`font-sans text-xs font-semibold ${deltaTrendClasses[delta.trend]}`}>
             {delta.text}
           </span>
         ) : null}
       </div>
-      {caption ? <span className="font-sans text-[10px] text-text-muted">{caption}</span> : null}
+      {caption ? <span className="font-sans text-xs text-text-muted">{caption}</span> : null}
       {sparklinePoints ? <Sparkline points={sparklinePoints} /> : null}
     </div>
   );
@@ -371,10 +369,7 @@ export function DistributionPieChart({
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
         {data.map((d) => (
-          <span
-            key={d.key}
-            className="flex items-center gap-1.5 font-sans text-[11px] text-text-muted"
-          >
+          <span key={d.key} className="flex items-center gap-1.5 font-sans text-xs text-text-muted">
             <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: d.color }} />
             {d.label}
           </span>
