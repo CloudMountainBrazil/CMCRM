@@ -1,8 +1,11 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { useCallback, useEffect, useState } from "react";
-import { EventManager, type CalendarEvent } from "./EventManager.js";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { EventManager, type CalendarEvent, type EventManagerHandle } from "./EventManager.js";
 import { ApiError } from "../../api/client.js";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
+import { Button } from "./ui.js";
+import { PlusIcon } from "./icons";
 import {
   createCalendarEvent,
   deleteCalendarEvent,
@@ -38,6 +41,13 @@ import {
  * saiu do `SkeletonStack` do pacote de componentes compartilhado e virou markup direto aqui —
  * mesma técnica já aplicada em `TrocaDeSenhaPage.tsx`, só que com as três larguras que esta
  * tela já passava (`100%`/`100%`/`100%`, não o default do pacote).
+ *
+ * Fase 2 dos feedbacks do dono (12/10/2026): título duplicado (`<h2>Calendário</h2>` — o
+ * `PageHeader` do shell já mostra o mesmo texto, derivado da navegação) removido; "Novo
+ * evento" migrou da faixa de ferramentas do `EventManager` para `actions` do `PageChrome`
+ * (ver `usePageChrome` abaixo) — a faixa ficava apertada demais para caber numa linha a
+ * 1280px com ele dentro. A reorganização da faixa em si (tipografia e layout) é toda
+ * dentro de `EventManager.tsx`.
  */
 const SOURCE_COLOR: Record<CalendarEventSource, string> = {
   manual: "ciano",
@@ -66,11 +76,34 @@ function errorMessage(err: unknown, fallback: string): string {
   return err instanceof ApiError ? err.message : fallback;
 }
 
+function NovoEventoButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button onClick={onClick}>
+      <PlusIcon />
+      Novo evento
+    </Button>
+  );
+}
+
 export function CalendarPage() {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const eventManagerRef = useRef<EventManagerHandle>(null);
+
+  /**
+   * Fase 2 (feedbacks do dono 12/10): "Novo evento" saiu da faixa de ferramentas do
+   * `EventManager` (apertada demais para caber numa linha a 1280px com ele dentro) e virou
+   * `actions` do `PageChrome`, ao lado do título — mesmo lugar de "Personalizar blocos" em
+   * `TodayPage.tsx`. O clique só repassa para o handle imperativo que o próprio
+   * `EventManager` expõe: o estado/handler de abrir o diálogo continua lá, sem duplicar.
+   */
+  usePageChrome({
+    actions: loading ? undefined : (
+      <NovoEventoButton onClick={() => eventManagerRef.current?.openCreateDialog()} />
+    ),
+  });
 
   const reload = useCallback(async () => {
     const rows = await listCalendarEvents();
@@ -148,9 +181,6 @@ export function CalendarPage() {
 
   return (
     <div className="px-4 py-6 lg:px-6 lg:py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-xl font-semibold text-text">Calendário</h2>
-      </div>
       {error ? <InlineError message={error} className="mb-4 break-words" /> : null}
       {loading ? (
         <div className="flex max-w-[420px] flex-col gap-2.5">
@@ -160,6 +190,7 @@ export function CalendarPage() {
         </div>
       ) : (
         <EventManager
+          ref={eventManagerRef}
           key={reloadKey}
           events={events}
           onEventCreate={handleCreate}

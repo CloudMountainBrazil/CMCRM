@@ -1,4 +1,12 @@
-import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useImperativeHandle,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import {
   DndContext,
   PointerSensor,
@@ -19,7 +27,6 @@ import {
   FilterIcon,
   GridIcon,
   ListViewIcon,
-  PlusIcon,
   SearchIcon,
   XIcon,
 } from "./icons";
@@ -131,6 +138,16 @@ export interface EventManagerProps {
   availableTags?: string[];
 }
 
+/**
+ * Fase 2 (feedbacks do dono 12/10): "Novo evento" saiu da faixa de ferramentas e foi
+ * publicado em `actions` do `PageChrome` por `CalendarPage.tsx` -- mas o estado/handler
+ * que abre o dialogo de criacao continua aqui dentro, sem duplicar. Este handle expoe
+ * so o suficiente para `CalendarPage` disparar a abertura.
+ */
+export interface EventManagerHandle {
+  openCreateDialog: () => void;
+}
+
 export const defaultCalendarColors: EventColor[] = [
   { name: "Azul", value: "azul", dot: "bg-chart-1", border: "border-chart-1" },
   { name: "Roxo", value: "roxo", dot: "bg-chart-2", border: "border-chart-2" },
@@ -178,17 +195,20 @@ function proximoIdDeEvento(): string {
   return `evento-${sequenciaDeEventos}`;
 }
 
-export function EventManager({
-  events: initialEvents = [],
-  onEventCreate,
-  onEventUpdate,
-  onEventDelete,
-  categories = defaultCategories,
-  colors = defaultCalendarColors,
-  defaultView = "month",
-  className,
-  availableTags = defaultTags,
-}: EventManagerProps) {
+export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(function EventManager(
+  {
+    events: initialEvents = [],
+    onEventCreate,
+    onEventUpdate,
+    onEventDelete,
+    categories = defaultCategories,
+    colors = defaultCalendarColors,
+    defaultView = "month",
+    className,
+    availableTags = defaultTags,
+  },
+  ref,
+) {
   const [events, setEvents] = useState<CalendarEvent[]>(initialEvents);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<CalendarViewMode>(defaultView);
@@ -267,10 +287,12 @@ export function EventManager({
     setSelectedCategories((prev) => prev.filter((c) => c !== category));
   }, []);
 
-  const openCreateDialog = () => {
+  const openCreateDialog = useCallback(() => {
     setIsCreating(true);
     setIsDialogOpen(true);
-  };
+  }, []);
+
+  useImperativeHandle(ref, () => ({ openCreateDialog }), [openCreateDialog]);
 
   const openEventDialog = useCallback((event: CalendarEvent) => {
     setSelectedEvent(event);
@@ -391,28 +413,25 @@ export function EventManager({
     else setSelectedEvent((prev) => (prev ? { ...prev, ...patch } : null));
   };
 
-  const heading =
-    view === "month"
-      ? currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
-      : view === "week"
-        ? `Semana de ${currentDate.toLocaleDateString("pt-BR", { month: "short", day: "numeric" })}`
-        : view === "day"
-          ? currentDate.toLocaleDateString("pt-BR", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })
-          : "Todos os eventos";
+  let heading = "Todos os eventos";
+  if (view === "month") {
+    heading = currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  } else if (view === "week") {
+    heading = `Semana de ${currentDate.toLocaleDateString("pt-BR", { month: "short", day: "numeric" })}`;
+  } else if (view === "day") {
+    heading = currentDate.toLocaleDateString("pt-BR", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  }
 
   return (
-    <div className={cx("flex flex-col gap-4", className)}>
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <h2 className="font-sans text-lg font-semibold capitalize text-text sm:text-xl">
-            {heading}
-          </h2>
-          <div className="flex items-center gap-2">
+    <div className={cx("flex flex-col gap-3", className)}>
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+        <div className="flex flex-wrap items-center justify-between gap-2 xl:contents">
+          <div className="flex items-center gap-2 xl:order-1">
             <Button
               variant="secondary"
               onClick={() => navigateDate("prev")}
@@ -432,123 +451,126 @@ export function EventManager({
             >
               <ChevronRightIcon />
             </Button>
+            <h2 className="type-card-title text-text">{heading}</h2>
+          </div>
+
+          <div className="flex items-center gap-2 xl:order-3">
+            <div className="sm:hidden">
+              <Select
+                aria-label="Selecionar visualização do calendário"
+                value={view}
+                onValueChange={(value) => setView(value as CalendarViewMode)}
+                options={[
+                  { value: "month", label: "Mês" },
+                  { value: "week", label: "Semana" },
+                  { value: "day", label: "Dia" },
+                  { value: "list", label: "Lista" },
+                ]}
+              />
+            </div>
+
+            <div className="hidden items-center gap-1 rounded-lg border border-border-strong bg-surface p-1 sm:flex">
+              {(
+                [
+                  { value: "month", label: "Mês", icon: <CalendarViewIcon /> },
+                  { value: "week", label: "Semana", icon: <GridIcon /> },
+                  { value: "day", label: "Dia", icon: <ClockIcon /> },
+                  { value: "list", label: "Lista", icon: <ListViewIcon /> },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setView(item.value)}
+                  className={cx(
+                    "flex h-8 items-center gap-1.5 rounded px-2.5 font-sans text-xs font-medium transition-colors",
+                    view === item.value
+                      ? "bg-mist text-accent"
+                      : "text-text-muted hover:bg-neutral-100",
+                  )}
+                >
+                  {item.icon}
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="sm:hidden">
-            <Select
-              aria-label="Selecionar visualização do calendário"
-              value={view}
-              onValueChange={(value) => setView(value as CalendarViewMode)}
-              options={[
-                { value: "month", label: "Mês" },
-                { value: "week", label: "Semana" },
-                { value: "day", label: "Dia" },
-                { value: "list", label: "Lista" },
-              ]}
+        {/*
+         * Feedback do dono (F04, doc 21): "organize melhor os filtros, deixa muito espaço vazio;
+         * coloque o botão cores, tags, categorias ao lado do campo de busca". Eram duas linhas
+         * empilhadas — a busca sozinha na primeira (ocupando ~200px de 1300 disponíveis) e os
+         * três filtros na segunda.
+         *
+         * Uma linha só, com a busca dimensionada pelo que ela precisa em vez de `flex-1`. O
+         * `flex-wrap` mantém o comportamento antigo onde ele ainda faz sentido: no telefone os
+         * filtros descem para a linha de baixo sozinhos.
+         *
+         * Fase 2 (feedbacks do dono 12/10): a faixa inteira cabe numa linha só a partir de
+         * 1280px (`xl:`) — o wrapper acima (`xl:contents`) sai da caixa e devolve os dois
+         * grupos (navegação/seletor de visão) como itens diretos deste flex, reordenados por
+         * `xl:order-*` para ficarem nas pontas enquanto este grupo (busca+filtros) ocupa o
+         * meio (`xl:flex-1`). "Novo evento" saiu da faixa — vive em `actions` do `PageChrome`
+         * (`CalendarPage.tsx`), que é quem decide se cabe.
+         */}
+        <div className="flex flex-wrap items-center gap-2 xl:order-2 xl:flex-1">
+          <div className="relative w-full sm:w-72">
+            <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
+            <Input
+              placeholder="Buscar eventos…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-8"
             />
-          </div>
-
-          <div className="hidden items-center gap-1 rounded-lg border border-border-strong bg-surface p-1 sm:flex">
-            {(
-              [
-                { value: "month", label: "Mês", icon: <CalendarViewIcon /> },
-                { value: "week", label: "Semana", icon: <GridIcon /> },
-                { value: "day", label: "Dia", icon: <ClockIcon /> },
-                { value: "list", label: "Lista", icon: <ListViewIcon /> },
-              ] as const
-            ).map((item) => (
+            {searchQuery && (
               <button
-                key={item.value}
                 type="button"
-                onClick={() => setView(item.value)}
-                className={cx(
-                  "flex h-8 items-center gap-1.5 rounded px-2.5 font-sans text-xs font-medium transition-colors",
-                  view === item.value
-                    ? "bg-mist text-accent"
-                    : "text-text-muted hover:bg-neutral-100",
-                )}
+                onClick={() => setSearchQuery("")}
+                aria-label="Limpar busca"
+                className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-text-muted hover:bg-neutral-100"
               >
-                {item.icon}
-                {item.label}
+                <XIcon />
               </button>
-            ))}
+            )}
           </div>
 
-          <Button onClick={openCreateDialog} className="w-full sm:w-auto">
-            <PlusIcon />
-            Novo evento
-          </Button>
-        </div>
-      </div>
-
-      {/*
-       * Feedback do dono (F04, doc 21): "organize melhor os filtros, deixa muito espaço vazio;
-       * coloque o botão cores, tags, categorias ao lado do campo de busca". Eram duas linhas
-       * empilhadas — a busca sozinha na primeira (ocupando ~200px de 1300 disponíveis) e os
-       * três filtros na segunda.
-       *
-       * Uma linha só, com a busca dimensionada pelo que ela precisa em vez de `flex-1`. O
-       * `flex-wrap` mantém o comportamento antigo onde ele ainda faz sentido: no telefone os
-       * filtros descem para a linha de baixo sozinhos.
-       */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-72">
-          <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
-          <Input
-            placeholder="Buscar eventos…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Limpar busca"
-              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-text-muted hover:bg-neutral-100"
-            >
-              <XIcon />
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Ordem pedida por ele, literalmente: cores, tags, categorias. */}
-          <FilterDropdown
-            label="Cores"
-            count={selectedColors.length}
-            items={colors.map((c) => ({ value: c.value, label: c.name, dot: c.dot }))}
-            selected={selectedColors}
-            onChange={setSelectedColors}
-          />
-          <FilterDropdown
-            label="Tags"
-            count={selectedTags.length}
-            items={availableTags.map((tag) => ({ value: tag, label: tag }))}
-            selected={selectedTags}
-            onChange={setSelectedTags}
-          />
-          <FilterDropdown
-            label="Categorias"
-            count={selectedCategories.length}
-            items={categories.map((category) => ({ value: category, label: category }))}
-            selected={selectedCategories}
-            onChange={setSelectedCategories}
-          />
-          {hasActiveFilters && (
-            <Button variant="ghost" onClick={clearFilters} className="h-8">
-              <XIcon />
-              Limpar filtros
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Ordem pedida por ele, literalmente: cores, tags, categorias. */}
+            <FilterDropdown
+              label="Cores"
+              count={selectedColors.length}
+              items={colors.map((c) => ({ value: c.value, label: c.name, dot: c.dot }))}
+              selected={selectedColors}
+              onChange={setSelectedColors}
+            />
+            <FilterDropdown
+              label="Tags"
+              count={selectedTags.length}
+              items={availableTags.map((tag) => ({ value: tag, label: tag }))}
+              selected={selectedTags}
+              onChange={setSelectedTags}
+            />
+            <FilterDropdown
+              label="Categorias"
+              count={selectedCategories.length}
+              items={categories.map((category) => ({ value: category, label: category }))}
+              selected={selectedCategories}
+              onChange={setSelectedCategories}
+            />
+            {hasActiveFilters && (
+              <Button variant="ghost" onClick={clearFilters} className="h-8">
+                <XIcon />
+                Limpar filtros
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
       {hasActiveFilters && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-sans text-xs text-text-muted">Filtros ativos:</span>
+          <span className="type-eyebrow text-text-muted">Filtros ativos:</span>
           {selectedColors.map((value) => {
             const color = getColor(value);
             return (
@@ -714,7 +736,7 @@ export function EventManager({
                     type="button"
                     onClick={() => toggleTag(tag, isCreating)}
                     className={cx(
-                      "rounded-full border px-2.5 py-1 font-sans text-xs font-semibold transition-colors",
+                      "rounded-full border px-2.5 py-1 type-badge transition-colors",
                       isSelected
                         ? "border-transparent bg-accent text-accent-contrast"
                         : "border-border-strong bg-surface text-text-soft hover:bg-neutral-100",
@@ -748,7 +770,7 @@ export function EventManager({
       </Dialog>
     </div>
   );
-}
+});
 
 interface FilterDropdownProps {
   label: string;
@@ -777,7 +799,7 @@ function FilterDropdown({ label, count, items, selected, onChange }: FilterDropd
           align="start"
           className="z-50 min-w-[200px] rounded-lg border border-border bg-surface p-1.5 shadow-sm"
         >
-          <DropdownMenu.Label className="px-2.5 py-1.5 font-sans text-xs font-semibold uppercase text-text-muted">
+          <DropdownMenu.Label className="px-2.5 py-1.5 type-eyebrow text-text-muted">
             Filtrar por {label.toLowerCase()}
           </DropdownMenu.Label>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
@@ -822,12 +844,12 @@ function EventChip({ event, onEventClick, getColor, variant = "default" }: Event
     }
   }
 
-  const sizeClasses =
-    variant === "compact"
-      ? "px-1.5 py-0.5 text-xs"
-      : variant === "detailed"
-        ? "px-2.5 py-2 text-xs"
-        : "px-2 py-1 text-xs";
+  let sizeClasses = "px-2 py-1 text-xs";
+  if (variant === "compact") {
+    sizeClasses = "px-1.5 py-0.5 text-xs";
+  } else if (variant === "detailed") {
+    sizeClasses = "px-2.5 py-2 text-xs";
+  }
 
   return (
     <div
@@ -904,7 +926,7 @@ function MonthView({ currentDate, events, onEventClick, getColor }: ViewProps) {
         {WEEKDAY_LABELS.map((day) => (
           <div
             key={day}
-            className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text-muted last:border-r-0"
+            className="border-r border-border p-2 text-center type-eyebrow text-text-muted last:border-r-0"
           >
             {day}
           </div>
@@ -972,13 +994,13 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
   return (
     <div className={cx(surfaceCardClass, "overflow-x-auto")}>
       <div className="grid grid-cols-8 border-b border-border">
-        <div className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text-muted">
+        <div className="border-r border-border p-2 text-center type-eyebrow text-text-muted">
           Hora
         </div>
         {weekDays.map((day) => (
           <div
             key={dateKey(day)}
-            className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text last:border-r-0"
+            className="border-r border-border p-2 text-center type-eyebrow text-text last:border-r-0"
           >
             <div>{day.toLocaleDateString("pt-BR", { weekday: "short" })}</div>
             <div className="font-sans text-xs text-text-muted">
@@ -1081,7 +1103,7 @@ function ListView({ events, onEventClick, getColor }: Omit<ViewProps, "currentDa
     <div className={cx(surfaceCardClass, "space-y-5 p-4")}>
       {Object.entries(grouped).map(([date, dateEvents]) => (
         <div key={date} className="space-y-2">
-          <h3 className="font-sans text-xs font-semibold capitalize text-text-muted">{date}</h3>
+          <h3 className="type-sub-title text-text-muted">{date}</h3>
           <div className="space-y-2">
             {dateEvents.map((event) => {
               const color = getColor(event.color);
@@ -1106,9 +1128,7 @@ function ListView({ events, onEventClick, getColor }: Omit<ViewProps, "currentDa
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
-                          <h4 className="truncate font-sans text-sm font-semibold text-text">
-                            {event.title}
-                          </h4>
+                          <h4 className="truncate type-card-title text-text">{event.title}</h4>
                           {event.description && (
                             <p className="mt-0.5 line-clamp-2 font-sans text-xs text-text-muted">
                               {event.description}
