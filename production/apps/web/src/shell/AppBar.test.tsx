@@ -145,6 +145,25 @@ describe("AppBar", () => {
     });
   });
 
+  /**
+   * Contrato 1B-C5 (feedbacks do dono 12/10, item 4): o bloco de nome/e-mail do usuário
+   * combinava `sm:flex` com `min-[1400px]:max-[1699px]:hidden` no MESMO elemento -- o
+   * Tailwind gera a regra do intervalo ANTES da `sm:flex` no CSS final, e quem vem depois
+   * vence a cascata, então o bloco ficava visível (reservando ~224px) exatamente na faixa em
+   * que devia estar escondido, e isso empurrava a navegação para a sobreposição. jsdom não
+   * aplica `@media`, então a prova aqui é de regressão textual: as duas variantes não podem
+   * voltar a competir pelo mesmo `display` -- cada uma só liga o `flex`, nunca desliga o que
+   * a outra ligou.
+   */
+  it("o bloco de nome/e-mail do usuário não depende da ordem de cascata do Tailwind para se esconder", async () => {
+    renderAppBar();
+    await screen.findByRole("link", { name: "Meu Dia" });
+    const bloco = screen.getByText("ana.souza@empresa.com").closest("div");
+    expect(bloco?.className).not.toContain("sm:flex");
+    expect(bloco?.className).toContain("sm:max-[1399px]:flex");
+    expect(bloco?.className).toContain("min-[1700px]:flex");
+  });
+
   it("Esc fecha a gaveta e devolve o foco ao botão Abrir menu", async () => {
     const user = userEvent.setup();
     renderAppBar();
