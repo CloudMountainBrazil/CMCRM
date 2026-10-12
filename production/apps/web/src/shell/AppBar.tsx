@@ -286,7 +286,7 @@ export function AppBar({
                       className="transition-transform group-data-[state=open]:rotate-180"
                     />
                   </NavigationMenu.Trigger>
-                  <NavigationMenu.Content className="min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card">
+                  <NavigationMenu.Content className="min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-sm">
                     <ul className="flex flex-col gap-0.5">
                       {group.items.filter(isNavItemVisible).map((item) => (
                         <li key={item.label}>
@@ -333,7 +333,7 @@ export function AppBar({
           <DropdownMenu.Portal>
             <DropdownMenu.Content
               align="end"
-              className="z-50 min-w-[180px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
+              className="z-50 min-w-[180px] rounded-lg border border-border bg-surface p-1.5 shadow-sm"
             >
               {CREATE_ITEMS.map((label) => (
                 <DropdownMenu.Item
@@ -400,7 +400,7 @@ export function AppBar({
           <DropdownMenu.Portal>
             <DropdownMenu.Content
               align="end"
-              className="z-50 max-h-[360px] w-[320px] overflow-y-auto rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
+              className="z-50 max-h-[360px] w-[320px] overflow-y-auto rounded-lg border border-border bg-surface p-1.5 shadow-sm"
             >
               <div className="px-2.5 py-1.5 font-sans text-[12px] font-semibold text-text">
                 Notificações
@@ -493,7 +493,7 @@ export function AppBar({
             <DropdownMenu.Portal>
               <DropdownMenu.Content
                 align="end"
-                className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
+                className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-sm"
               >
                 <div className="flex min-w-0 flex-col px-2.5 py-2 sm:hidden">
                   <span className="truncate font-sans text-[13px] font-semibold text-text">
