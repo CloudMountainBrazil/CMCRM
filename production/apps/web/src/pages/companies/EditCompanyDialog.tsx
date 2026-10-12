@@ -1,6 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
 import {
   forwardRef,
+  useEffect,
   useState,
   type ChangeEvent,
   type InputHTMLAttributes,
@@ -13,6 +14,7 @@ import { Dialog as RadixDialog, Select as RadixSelect } from "radix-ui";
 import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { updateCompany, type CompanyDetailDto } from "../../api/companies.js";
+import { listEconomicGroups, type EconomicGroupListItemDto } from "../../api/economic-groups.js";
 
 /*
  * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
@@ -232,6 +234,9 @@ interface DialogProps {
   /** Feedback 12/10 - id do campo a focar na abertura, quando o lapis veio de um card
    * especifico ("Proximos passos") em vez do botao "Editar" do cabecalho. */
   initialFocusId?: string;
+  /** Feedback 12/10 (Origem + Grupo econômico no EditCompanyDialog) — largura por chamador,
+   * sem mudar o padrão `max-w-[380px]` dos demais diálogos desta pasta. */
+  contentClassName?: string;
 }
 
 /** Modal — vocabulário C, a única exceção ao raio de 8px (`rounded-xl shadow-2xl`). */
@@ -243,6 +248,7 @@ function Dialog({
   open,
   onOpenChange,
   initialFocusId,
+  contentClassName,
 }: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -251,7 +257,7 @@ function Dialog({
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content
-            className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none"
+            className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none ${contentClassName ?? "max-w-[380px]"}`}
             onOpenAutoFocus={(event) => {
               if (!initialFocusId) return;
               event.preventDefault();
@@ -293,6 +299,9 @@ const TYPE_OPTIONS = [
   { value: "orgao-publico", label: "Órgão público" },
 ];
 
+/** Radix Select não aceita item com `value=""` — sentinela para "sem grupo" (Feedback 12/10). */
+const NO_ECONOMIC_GROUP_VALUE = "__sem-grupo__";
+
 const editCompanySchema = z.object({
   name: z.string().min(1, "Informe o nome."),
   sector: z.string().optional(),
@@ -300,8 +309,10 @@ const editCompanySchema = z.object({
   type: z.string().optional(),
   taxId: z.string().optional(),
   domain: z.string().optional(),
+  origin: z.string().optional(),
   relationshipStatus: z.string().optional(),
   nextAction: z.string().optional(),
+  economicGroupId: z.string().optional(),
   isStrategic: z.boolean().optional(),
 });
 
@@ -335,6 +346,13 @@ export function EditCompanyDialog({
   const setOpen = onOpenChangeProp ?? setOpenInterno;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [groups, setGroups] = useState<EconomicGroupListItemDto[]>([]);
+  const [groupsLoading, setGroupsLoading] = useState(false);
+  const [groupsError, setGroupsError] = useState<string | null>(null);
+  const groupOptions: SelectOption[] = [
+    { value: NO_ECONOMIC_GROUP_VALUE, label: "Sem grupo" },
+    ...groups.map((group) => ({ value: group.id, label: group.name })),
+  ];
   const {
     register,
     handleSubmit,
@@ -351,11 +369,24 @@ export function EditCompanyDialog({
       type: company.type,
       taxId: company.taxId ?? "",
       domain: company.domain ?? "",
+      origin: company.origin ?? "",
       relationshipStatus: company.relationshipStatus,
       nextAction: company.nextAction ?? "",
+      economicGroupId: company.economicGroupId ?? NO_ECONOMIC_GROUP_VALUE,
       isStrategic: company.isStrategic,
     },
   });
+
+  /** Lista só busca com o diálogo aberto — mesmo gatilho de `CreateOpportunityDialog`. */
+  useEffect(() => {
+    if (!open) return;
+    setGroupsLoading(true);
+    setGroupsError(null);
+    listEconomicGroups()
+      .then(setGroups)
+      .catch(() => setGroupsError("Não foi possível carregar os grupos econômicos."))
+      .finally(() => setGroupsLoading(false));
+  }, [open]);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -372,12 +403,15 @@ export function EditCompanyDialog({
       const updated = await updateCompany(company.id, {
         name: values.name,
         sector: values.sector,
-        segment: values.segment || undefined,
+        segment: values.segment,
         type: values.type,
         taxId: values.taxId || undefined,
-        domain: values.domain || undefined,
+        domain: values.domain,
+        origin: values.origin,
         relationshipStatus: values.relationshipStatus,
-        nextAction: values.nextAction || undefined,
+        nextAction: values.nextAction,
+        economicGroupId:
+          values.economicGroupId === NO_ECONOMIC_GROUP_VALUE ? null : values.economicGroupId,
         isStrategic: values.isStrategic,
       });
       onUpdated(updated);
@@ -403,6 +437,7 @@ export function EditCompanyDialog({
       open={open}
       onOpenChange={handleOpenChange}
       initialFocusId={initialFocus === "nextAction" ? "edit-company-next" : undefined}
+      contentClassName="max-w-[560px]"
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
         <Field
@@ -413,31 +448,55 @@ export function EditCompanyDialog({
         >
           <Input id="edit-company-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
-        <Field label="Tipo" htmlFor="edit-company-type">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Tipo" htmlFor="edit-company-type">
+            <Select
+              id="edit-company-type"
+              value={watch("type")}
+              onValueChange={(value) => setValue("type", value)}
+              options={TYPE_OPTIONS}
+            />
+          </Field>
+          <Field label="Setor" htmlFor="edit-company-sector">
+            <Input id="edit-company-sector" {...register("sector")} />
+          </Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Segmento (opcional)" htmlFor="edit-company-segment">
+            <Input id="edit-company-segment" {...register("segment")} />
+          </Field>
+          <Field label="CNPJ (opcional)" htmlFor="edit-company-taxid">
+            <Input id="edit-company-taxid" {...register("taxId")} />
+          </Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Domínio (opcional)" htmlFor="edit-company-domain">
+            <Input id="edit-company-domain" {...register("domain")} />
+          </Field>
+          <Field label="Origem (opcional)" htmlFor="edit-company-origin">
+            <Input id="edit-company-origin" {...register("origin")} />
+          </Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Status do relacionamento" htmlFor="edit-company-status">
+            <Input id="edit-company-status" {...register("relationshipStatus")} />
+          </Field>
+          <Field label="Próxima ação (opcional)" htmlFor="edit-company-next">
+            <Input id="edit-company-next" {...register("nextAction")} />
+          </Field>
+        </div>
+        <Field
+          label="Grupo econômico (opcional)"
+          htmlFor="edit-company-group"
+          help={groupsError ?? (groupsLoading ? "Carregando grupos…" : undefined)}
+          error={Boolean(groupsError)}
+        >
           <Select
-            id="edit-company-type"
-            value={watch("type")}
-            onValueChange={(value) => setValue("type", value)}
-            options={TYPE_OPTIONS}
+            id="edit-company-group"
+            value={watch("economicGroupId")}
+            onValueChange={(value) => setValue("economicGroupId", value)}
+            options={groupOptions}
           />
-        </Field>
-        <Field label="Setor" htmlFor="edit-company-sector">
-          <Input id="edit-company-sector" {...register("sector")} />
-        </Field>
-        <Field label="Segmento (opcional)" htmlFor="edit-company-segment">
-          <Input id="edit-company-segment" {...register("segment")} />
-        </Field>
-        <Field label="CNPJ (opcional)" htmlFor="edit-company-taxid">
-          <Input id="edit-company-taxid" {...register("taxId")} />
-        </Field>
-        <Field label="Domínio (opcional)" htmlFor="edit-company-domain">
-          <Input id="edit-company-domain" {...register("domain")} />
-        </Field>
-        <Field label="Status do relacionamento" htmlFor="edit-company-status">
-          <Input id="edit-company-status" {...register("relationshipStatus")} />
-        </Field>
-        <Field label="Próxima ação (opcional)" htmlFor="edit-company-next">
-          <Input id="edit-company-next" {...register("nextAction")} />
         </Field>
         <label
           htmlFor="edit-company-strategic"
