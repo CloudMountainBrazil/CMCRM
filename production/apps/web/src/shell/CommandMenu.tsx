@@ -197,9 +197,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
             <div className="max-h-[400px] overflow-y-auto p-1.5">
               {navMatches.length > 0 ? (
                 <>
-                  <div className="px-2.5 py-1 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">
-                    Navegar
-                  </div>
+                  <div className="px-2.5 py-1 type-eyebrow text-text-muted">Navegar</div>
                   {navMatches.map((item) => {
                     const index = entries.findIndex(
                       (e) => e.kind === "nav" && e.item.path === item.path,
@@ -224,14 +222,14 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
               {trimmedQuery.length > 0 ? (
                 <>
-                  <div className="px-2.5 py-1 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">
+                  <div className="px-2.5 py-1 type-eyebrow text-text-muted">
                     Resultados{searching ? " — buscando…" : ""}
                   </div>
                   {searchError ? (
-                    <InlineError message={searchError} className="px-2.5 py-2 text-[12.5px]" />
+                    <InlineError message={searchError} className="px-2.5 py-2 text-xs" />
                   ) : null}
                   {!searching && !searchError && searchResults.length === 0 ? (
-                    <p className="px-2.5 py-2 font-sans text-[12.5px] text-text-soft">
+                    <p className="px-2.5 py-2 font-sans text-xs text-text-soft">
                       Nenhum resultado para a busca.
                     </p>
                   ) : null}

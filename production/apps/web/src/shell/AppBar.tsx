@@ -475,9 +475,7 @@ export function AppBar({
             >
               <div className="px-2.5 py-1.5 type-card-title text-text">Notificações</div>
               {notifications.length === 0 ? (
-                <p className="px-2.5 py-3 font-sans text-[12.5px] text-text-soft">
-                  Nenhuma notificação.
-                </p>
+                <p className="px-2.5 py-3 font-sans text-xs text-text-soft">Nenhuma notificação.</p>
               ) : (
                 notifications.map((notification) => (
                   <DropdownMenu.Item
@@ -491,16 +489,16 @@ export function AppBar({
                     />
                     <div className="flex min-w-0 flex-col">
                       <span
-                        className={`font-sans text-[12.5px] ${notification.readAt ? "text-text-muted" : "text-text"}`}
+                        className={`font-sans text-xs ${notification.readAt ? "text-text-muted" : "text-text"}`}
                       >
                         {notification.title}
                       </span>
                       {notification.body ? (
-                        <span className="truncate font-sans text-[11.5px] text-text-muted">
+                        <span className="truncate font-sans text-xs text-text-muted">
                           {notification.body}
                         </span>
                       ) : null}
-                      <span className="font-sans text-[11px] text-text-muted">
+                      <span className="font-sans text-xs text-text-muted">
                         {timeAgo(notification.createdAt)}
                       </span>
                     </div>
@@ -575,7 +573,7 @@ export function AppBar({
                   <span className="truncate type-body font-semibold text-text">
                     {user?.name ?? "Carregando…"}
                   </span>
-                  <span className="truncate font-sans text-[11.5px] text-text-muted">
+                  <span className="truncate font-sans text-xs text-text-muted">
                     {user?.email ?? ""}
                   </span>
                 </div>

@@ -132,7 +132,7 @@ function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isA
       <Icon />
       <span className="flex-1 truncate">{item.label}</span>
       {count ? (
-        <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-text-muted">
+        <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 type-badge text-text-muted">
           {count}
         </span>
       ) : null}
@@ -285,9 +285,7 @@ export function Sidebar({
         {NAV_GROUPS.map((group) => (
           <div key={group.title} className="mb-1">
             {!effectiveCollapsed && group.title ? (
-              <div className="px-2.5 pb-1 pt-2.5 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">
-                {group.title}
-              </div>
+              <div className="px-2.5 pb-1 pt-2.5 type-eyebrow text-text-muted">{group.title}</div>
             ) : null}
             <div className="flex flex-col gap-0.5">
               {group.items.filter(isNavItemVisible).map((item) => (

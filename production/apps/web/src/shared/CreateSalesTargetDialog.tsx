@@ -166,7 +166,7 @@ function Field({
       </label>
       {children}
       {help ? (
-        <span className={`font-sans text-[11px] ${error ? "text-danger" : "text-text-muted"}`}>
+        <span className={`font-sans text-xs ${error ? "text-danger" : "text-text-muted"}`}>
           {help}
         </span>
       ) : null}
