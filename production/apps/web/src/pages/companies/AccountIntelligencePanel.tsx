@@ -863,7 +863,6 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
         <SectionCard
           title="O que a análise de IA acrescenta"
           headingLevel={3}
-          className="border-dashed"
           bodyClassName="flex flex-col gap-2"
         >
           <p className="type-body text-text-soft">

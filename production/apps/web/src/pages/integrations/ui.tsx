@@ -222,7 +222,7 @@ export function Checkbox({
         checked={checked}
         disabled={disabled}
         onChange={onChange}
-        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed text-xs"
+        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed"
       />
       <span
         className={`pointer-events-none absolute inset-0 flex items-center justify-center rounded-full ${disabled ? "opacity-45" : ""}`}

@@ -8,9 +8,9 @@ import { Pencil } from "lucide-react";
  * (selo, botao, campo, cartao de secao, estado vazio e a pilha de carregamento) — porta direta
  * de Badge.tsx/Button.tsx/Input.tsx/SectionCard.tsx/EmptyState.tsx/Skeleton.tsx do pacote, a
  * partir da copia ja aprovada em pages/admin/ui.tsx. `SectionCard` ganha `className` (que o
- * pacote tem e a copia de admin nao tinha) porque o cartao "O que a analise de IA acrescenta"
- * usa `border-dashed` para se diferenciar dos cartoes de conteudo — sem a prop o cartao perderia
- * essa borda, mudando o comportamento atual da tela so para caber na peca local.
+ * pacote tem e a copia de admin nao tinha); desde a unificacao do estado vazio (Fase 5,
+ * 12/10/2026) o cartao "O que a analise de IA acrescenta" deixou de usar `border-dashed`
+ * e voltou a ser um cartao de conteudo normal, mas a prop fica disponivel para quem precisar.
  */
 
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";

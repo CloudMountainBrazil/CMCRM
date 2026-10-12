@@ -880,15 +880,15 @@ export function OpportunitiesPage() {
           </div>
 
           {opportunities.length === 0 ? (
-            <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-              <h4 className="font-sans text-xs font-semibold text-text">
+            <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
+              <h4 className="text-xs font-semibold text-text">
                 Nenhuma oportunidade cadastrada ainda
               </h4>
-              <p className="max-w-[46ch] font-sans text-xs text-text-soft">
+              <p className="max-w-[52ch] type-aux text-text-soft">
                 Oportunidades aparecem aqui assim que forem criadas ou convertidas a partir de um
                 lead.
               </p>
-              <div className="pt-1">
+              <div className="pt-2">
                 <CreateOpportunityDialog
                   onCreated={addOpportunity}
                   triggerLabel="Criar primeira oportunidade"
@@ -896,14 +896,14 @@ export function OpportunitiesPage() {
               </div>
             </div>
           ) : filteredOpportunities.length === 0 ? (
-            <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-              <h4 className="font-sans text-xs font-semibold text-text">
+            <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
+              <h4 className="text-xs font-semibold text-text">
                 Nenhum resultado para os filtros aplicados
               </h4>
-              <p className="max-w-[46ch] font-sans text-xs text-text-soft">
+              <p className="max-w-[52ch] type-aux text-text-soft">
                 Ajuste os filtros ou limpe-os para ver todos os registros.
               </p>
-              <div className="pt-1">
+              <div className="pt-2">
                 <button
                   type="button"
                   onClick={clearFilters}

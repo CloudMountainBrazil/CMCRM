@@ -168,12 +168,12 @@ export function LeadDetailPage() {
   if (notFound || !lead) {
     return (
       <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
-        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-          <h4 className="font-sans text-xs font-semibold text-text">Lead não encontrado</h4>
-          <p className="max-w-[46ch] font-sans text-xs text-text-soft">
+        <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
+          <h4 className="text-xs font-semibold text-text">Lead não encontrado</h4>
+          <p className="max-w-[52ch] type-aux text-text-soft">
             Este lead não existe ou você não tem acesso a ele.
           </p>
-          <div className="pt-1">
+          <div className="pt-2">
             <button
               type="button"
               onClick={() => navigate({ to: "/app/leads" })}
@@ -328,11 +328,9 @@ export function LeadDetailPage() {
           </p>
         </div>
       ) : (
-        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-          <h4 className="font-sans text-xs font-semibold text-text">
-            Nenhuma empresa associada ainda
-          </h4>
-          <p className="max-w-[46ch] font-sans text-xs text-text-soft">
+        <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
+          <h4 className="text-xs font-semibold text-text">Nenhuma empresa associada ainda</h4>
+          <p className="max-w-[52ch] type-aux text-text-soft">
             Este lead ainda não tem uma empresa correspondente identificada. Converta manualmente
             escolhendo a empresa no botão acima.
           </p>

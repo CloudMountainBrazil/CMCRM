@@ -203,9 +203,9 @@ export function ProposalsPage() {
       ) : erroDeCarregamento ? (
         <InlineError message={erroDeCarregamento} variant="banner" />
       ) : proposals.length === 0 ? (
-        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+        <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
           <h4 className="type-card-title text-text">Nenhuma proposta registrada ainda</h4>
-          <p className="max-w-[46ch] font-sans text-xs text-text-soft">
+          <p className="max-w-[52ch] type-aux text-text-soft">
             Propostas aparecem aqui assim que forem criadas na aba Propostas de uma oportunidade, ou
             recebidas do Pre-Sales.
           </p>

@@ -400,11 +400,9 @@ export function PeoplePage() {
          * Fase 0 do doc 19: estado vazio **sempre com ação** — reaproveita o mesmo
          * `CreatePersonDialog` do cabeçalho, só com outro rótulo no gatilho.
          */
-        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-          <h4 className="font-sans text-xs font-semibold text-text">
-            Nenhuma pessoa cadastrada ainda
-          </h4>
-          <p className="max-w-[46ch] font-sans text-xs text-text-soft">
+        <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
+          <h4 className="text-xs font-semibold text-text">Nenhuma pessoa cadastrada ainda</h4>
+          <p className="max-w-[52ch] type-aux text-text-soft">
             Crie a primeira pessoa ou vincule contatos a partir da Empresa 360.
           </p>
           <CreatePersonDialog
@@ -413,11 +411,9 @@ export function PeoplePage() {
           />
         </div>
       ) : people.length === 0 ? (
-        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-          <h4 className="font-sans text-xs font-semibold text-text">
-            Nenhum resultado para a busca
-          </h4>
-          <p className="max-w-[46ch] font-sans text-xs text-text-soft">
+        <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
+          <h4 className="text-xs font-semibold text-text">Nenhum resultado para a busca</h4>
+          <p className="max-w-[52ch] type-aux text-text-soft">
             Ajuste o termo buscado ou limpe a busca.
           </p>
           <button

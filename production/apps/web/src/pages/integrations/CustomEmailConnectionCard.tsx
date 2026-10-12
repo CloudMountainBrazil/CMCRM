@@ -375,13 +375,7 @@ const TlsSwitch = forwardRef<
   return (
     <label htmlFor={id} className="inline-flex cursor-pointer items-center gap-2.5">
       <span className="relative inline-flex h-5 w-9 shrink-0 items-center">
-        <input
-          id={id}
-          type="checkbox"
-          ref={ref}
-          className="peer sr-only text-xs"
-          {...registerProps}
-        />
+        <input id={id} type="checkbox" ref={ref} className="peer sr-only" {...registerProps} />
         <span className="absolute inset-0 rounded-full bg-neutral-300 transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2" />
         <span className="absolute left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-4" />
       </span>
