@@ -23,6 +23,7 @@ import {
 import type { Theme } from "./theme";
 import type { NavCounts, ShellUser } from "./useSession.js";
 import logo from "../assets/logo-lockup-dark.png";
+import { NavDrawer } from "./NavDrawer.js";
 
 export interface AppBarProps {
   navCounts: NavCounts;
@@ -118,6 +119,19 @@ function NavMenuLink({
         {count ? <span className={classesDoContador}>{count}</span> : null}
       </a>
     </NavigationMenu.Link>
+  );
+}
+
+/**
+ * Ícone de hambúrguer — mesma anatomia dos ícones de `icons.tsx` (viewBox 16x16, className
+ * "icon", que `styles.css` já define com stroke/fill por `currentColor`), mas local: só a
+ * gaveta de navegação (abaixo de `xl`, decisão do dono 12/10/2026) o usa.
+ */
+function MenuIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="icon">
+      <path d="M2 4.5h12M2 8h12M2 11.5h12" />
+    </svg>
   );
 }
 
@@ -234,6 +248,7 @@ export function AppBar({
   const triggersRef = useRef(new Map<string, HTMLButtonElement>());
   const [openValue, setOpenValue] = useState("");
   const [viewportLeft, setViewportLeft] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   function abrirEAlinhar(valor: string) {
     setOpenValue(valor);
@@ -252,10 +267,19 @@ export function AppBar({
     <div className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-nav-border bg-nav-bg px-2 md:gap-3 md:px-4">
       <img src={logo} alt="CMCRM" className="h-9 w-auto max-w-[210px] shrink-0 object-contain" />
 
+      <button
+        type="button"
+        onClick={() => setDrawerOpen(true)}
+        aria-label="Abrir menu"
+        className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text xl:hidden"
+      >
+        <MenuIcon />
+      </button>
+
       <NavigationMenu.Root
         ref={rootRef}
         aria-label="Navegação principal"
-        className="relative flex min-w-0 shrink items-center"
+        className="relative hidden min-w-0 shrink items-center xl:flex"
         value={openValue}
         onValueChange={abrirEAlinhar}
       >
@@ -530,6 +554,18 @@ export function AppBar({
           </DropdownMenu.Root>
         </div>
       </div>
+
+      <NavDrawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        navTop={visibleNavTop}
+        navGroups={NAV_GROUPS}
+        navAdmin={NAV_ADMIN}
+        isNavItemVisible={isNavItemVisible}
+        isActive={isActive}
+        navAdminIsActive={pathname.startsWith("/app/admin")}
+        countFor={countFor}
+      />
     </div>
   );
 }
