@@ -204,7 +204,7 @@ function CartaoCliente({ platform }: { platform: PlatformInstallationStatusDto }
         <img
           src={platform.customer_logo_base64}
           alt={`Logo de ${platform.customer_name ?? "cliente"}`}
-          className="h-12 w-auto self-start rounded-lg border border-border bg-surface p-1"
+          className="h-12 w-auto self-start rounded-lg border border-border bg-media-bg p-1"
         />
       ) : null}
     </SectionCard>

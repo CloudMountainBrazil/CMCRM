@@ -78,6 +78,11 @@
   --color-text-soft: var(--text-soft);
   --color-text-muted: var(--text-muted);
 
+  /* Etapa C2 do refactor de interface (dono 10/10/2026): fundo de IMAGEM DE TERCEIRO (logo
+   * de cliente, hoje; qualquer mídia externa com cor/transparência fora do nosso controle),
+   * deliberadamente FORA da cadeia de tema — ver tokens.css para o porquê. */
+  --color-media-bg: var(--media-bg);
+
   /* substitui a pilha sans-serif padrão do Tailwind pela pilha de sistema do doc 04 */
   --font-sans: var(--font-ui);
 
@@ -196,7 +201,7 @@
     font-family: var(--font-ui);
     background: var(--page-bg);
     color: var(--text);
-    font-size: 13px;
+    font-size: var(--font-size-base);
     line-height: 1.5;
   }
   ::selection {

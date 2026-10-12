@@ -164,6 +164,16 @@
   --text-soft: var(--ink-soft);
   --text-muted: var(--neutral-500);
 
+  /* Etapa C2 do refactor de interface (dono 10/10/2026): fundo de IMAGEM DE TERCEIRO
+   * (logo de cliente, hoje) — deliberadamente FORA da cadeia de tema, por isso o MESMO
+   * valor claro nos tres blocos de tema deste arquivo (nao aponta para --surface nem
+   * --neutral-0, que escurecem no escuro). Defeito real que origina o token: o <img> do
+   * logo em AdminSubscriptionPage.tsx tinha fundo branco literal, trocado por `bg-surface`
+   * para zerar cor literal — no tema escuro o fundo atras do logo ficou escuro, e logo
+   * de cliente com tinta escura/fundo transparente fica ilegivel. Mídia de terceiro
+   * precisa de fundo PREVISIVEL, nao de fundo que segue o tema. */
+  --media-bg: #ffffff;
+
   /* Padronizacao de tipografia entre os tres produtos (decisao do dono, 30/08/2026;
      pilha corrigida em 11/10/2026). A tentativa anterior usava `ui-sans-serif, system-ui`
      por ser a pilha padrao do Tailwind v4 — mas o dono mediu a computed font-family do
@@ -185,9 +195,13 @@
   /* Tokens de densidade e forma do refactor de interface (Fase 1, dono 10/10/2026).
    * Sao MEDIDAS, nao cores: nao variam com o tema, por isso vivem so aqui, uma vez,
    * como a escala de marca acima. DECLARADOS E AINDA NAO CONSUMIDOS de proposito — o
-   * consumo entra tela a tela nas fases seguintes. --radius (6px) e o body a 13px
-   * (styles.css) CONTINUAM valendo nesta fase; nao reapontar, nao "corrigir" a
-   * convivencia aparentemente inconsistente entre o valor velho e o novo. */
+   * consumo entra tela a tela nas fases seguintes. --radius (6px) CONTINUA valendo;
+   * nao reapontar, nao "corrigir" a convivencia aparentemente inconsistente entre o
+   * valor velho e o novo.
+   *
+   * Etapa C2 (Fase 4, dono 10/10/2026, ULTIMA mudanca visual da obra): o body
+   * (styles.css) deixou de forcar 13px e passou a apontar para --font-size-base —
+   * --radius continua a excecao, de proposito. */
   --radius-lg: 8px; /* raio novo do programa, alinhado ao PreSales */
   --control-height-field: 38px; /* altura de campo de formulario */
   --control-height-button: 40px; /* altura de botao */
@@ -272,6 +286,8 @@
     --text: var(--ink);
     --text-soft: var(--ink-soft);
     --text-muted: var(--neutral-500);
+    /* mesma escolha de --media-bg do :root padrao acima — ver comentario la */
+    --media-bg: #ffffff;
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 8px rgba(0, 0, 0, 0.25);
     --shadow-panel: -4px 0 24px rgba(0, 0, 0, 0.4);
 
@@ -338,6 +354,8 @@
   --text: var(--ink);
   --text-soft: var(--ink-soft);
   --text-muted: var(--neutral-500);
+  /* mesma escolha de --media-bg do :root padrao acima — ver comentario la */
+  --media-bg: #ffffff;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 8px rgba(0, 0, 0, 0.25);
   --shadow-panel: -4px 0 24px rgba(0, 0, 0, 0.4);
 
