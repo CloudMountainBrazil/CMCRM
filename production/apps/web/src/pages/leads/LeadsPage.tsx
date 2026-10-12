@@ -126,9 +126,16 @@ export function LeadsPage() {
       accessorFn: (lead) => lead.contactName ?? lead.channelHandle,
       cell: ({ row }) => (
         <div className="flex flex-col">
-          <span className="font-semibold text-text">
+          <button
+            type="button"
+            className="text-left font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            onClick={(event) => {
+              event.stopPropagation();
+              openLead(row.original);
+            }}
+          >
             {row.original.contactName ?? "Contato não identificado"}
-          </span>
+          </button>
           <span className="type-aux text-text-muted">{row.original.channelHandle}</span>
         </div>
       ),
