@@ -439,7 +439,15 @@ export function BarChartLegend({ series }: { series: BarChartSeries[] }) {
   );
 }
 
-/** Largura do eixo Y para caber o maior rotulo numerico — porta de `larguraDoEixoY`. */
+/**
+ * Largura do eixo Y para caber o maior rotulo numerico — porta de `larguraDoEixoY`.
+ *
+ * O eixo nao mostra so o valor no topo da escala: o Recharts arredonda o teto e distribui
+ * ticks intermediarios, e um tick do MEIO pode ficar mais largo que o do topo ("R$ 700mil" tem
+ * 9 caracteres, "R$ 1,4M" tem 7 — "mil" e mais longo que "M"). Por isso medimos o rotulo em
+ * varios pontos da escala (quartos do maior valor), nao so no extremo — achado do dono, 12/10:
+ * "R$ 700mil"/"R$ 350mil" apareciam cortados a esquerda.
+ */
 function larguraDoEixoY(
   data: BarChartDatum[],
   series: BarChartSeries[],
@@ -447,15 +455,18 @@ function larguraDoEixoY(
 ): number {
   const valores = data.flatMap((d) => series.map((s) => Number(d[s.key] ?? 0)));
   const maior = valores.length > 0 ? Math.max(...valores) : 0;
-  if (!Number.isFinite(maior)) return 56;
-  const caracteres = Math.max(formatValue(maior).length, formatValue(maior * 1.25).length);
-  return Math.max(56, Math.ceil(caracteres * 6.6) + 12);
+  if (!Number.isFinite(maior) || maior <= 0) return 56;
+  const caracteres = [0.25, 0.5, 0.75, 1, 1.25]
+    .map((fracao) => formatValue(maior * fracao).length)
+    .reduce((max, len) => Math.max(max, len), 0);
+  return Math.max(56, Math.ceil(caracteres * 6.2) + 10);
 }
 
-/** Largura do eixo de categoria quando deitado — porta de `larguraDoEixoDeCategoria`. */
+/** Largura do eixo de categoria quando deitado — porta de `larguraDoEixoDeCategoria`. Mesma
+ * conta de `larguraDoEixoY`: cabe o maior rotulo (nome de etapa) em uma linha so. */
 function larguraDoEixoDeCategoria(data: BarChartDatum[]): number {
   const maior = data.reduce((max, d) => Math.max(max, String(d.category).length), 0);
-  return Math.min(176, Math.max(72, Math.ceil(maior * 6.2) + 12));
+  return Math.min(176, Math.max(56, Math.ceil(maior * 6.2) + 10));
 }
 
 const ALTURA_POR_CATEGORIA_PX = 34;
