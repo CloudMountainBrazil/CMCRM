@@ -5,7 +5,10 @@ import {
   CalendarX,
   Clock,
   FileCheck,
+  FileText,
+  Filter,
   MessageSquare,
+  PieChart,
   RefreshCw,
   Sparkles,
   Tag,
@@ -18,6 +21,7 @@ import {
   type BadgeVariant,
   Button,
   Checkbox,
+  CompactEmptyState,
   computeTodayGridSpans,
   DistributionPieChart,
   EmptyState,
@@ -146,6 +150,11 @@ const TARGET_LABEL: Record<string, string> = {
  */
 const VALUE_BADGE = "min-w-[92px] justify-center tabular-nums";
 
+/** Cada coluna de "Foco e contas em risco" mostra no maximo 3 itens (feedback F1, 2a rodada,
+ * como no print); havendo mais, o link do cabecalho mostra o total — o dado nao se perde, fica
+ * a um clique (`/app/opportunities` ou `/app/companies`). */
+const FOCUS_LIST_LIMIT = 3;
+
 /**
  * Um estado vazio **afirma** ausência ("nenhum snapshot registrado", "nenhuma oportunidade
  * aberta"). Quando a leitura do bloco falhou, essa afirmação é falsa: ninguém sabe o que
@@ -269,7 +278,9 @@ function PendingCounter({
       disabled={count === 0}
       aria-expanded={controls ? expanded : undefined}
       aria-controls={controls}
-      className="flex flex-col items-start gap-1 px-3.5 py-3 text-left disabled:cursor-default disabled:opacity-50"
+      // Padding vertical menor (feedback F1, 2a rodada): ~56px por contador contra ~76px
+      // antes, pros 7 contadores caberem no orcamento de 128px da Central de pendencias.
+      className="flex flex-col items-start gap-0.5 px-3.5 py-2 text-left disabled:cursor-default disabled:opacity-50"
     >
       <span className="flex items-center gap-1.5 type-aux text-text-muted">
         <Icon aria-hidden className="h-4 w-4 shrink-0" />
@@ -313,6 +324,9 @@ function PendingSection({
     <SectionCard
       className="xl:col-span-12"
       title="Central de pendências"
+      // Descricao sobe para a linha do titulo (feedback F1, 2a rodada): a frase de contagem
+      // tinha linha propria so para isso.
+      inlineDescription
       description={
         pendingCount === 0
           ? "Nada exige sua decisão agora."
@@ -650,8 +664,8 @@ function CommercialPanelSection({
           </div>
         ) : null}
         {funnelTotal === 0 && canAssertEmpty(blockErrors, "painel_comercial") ? (
-          <EmptyState
-            className={EMPTY_INLINE}
+          <CompactEmptyState
+            icon={Filter}
             title="Sem funil para mostrar"
             description="Nenhuma oportunidade aberta na sua carteira — o funil desenha o que existe, não um exemplo."
             action={
@@ -671,14 +685,14 @@ function CommercialPanelSection({
       >
         {hasRealOrigins ? (
           <DistributionPieChart
-            size={180}
+            size={132}
             slices={commercial.originDistribution}
             formatValue={(value) => formatCount(value)}
           />
         ) : null}
         {!hasRealOrigins && canAssertEmpty(blockErrors, "painel_comercial") ? (
-          <EmptyState
-            className={EMPTY_INLINE}
+          <CompactEmptyState
+            icon={PieChart}
             title="Sem origem registrada"
             description="Nenhuma oportunidade aberta tem origem preenchida — uma pizza de uma fatia só não diz nada."
             action={
@@ -746,8 +760,8 @@ function BriefingSection({
       ) : briefing.status === "falha" ? (
         <InlineError message={briefingFailureMessage(briefing)} />
       ) : (
-        <EmptyState
-          className={EMPTY_INLINE}
+        <CompactEmptyState
+          icon={FileText}
           title={generating ? "Gerando o briefing de hoje…" : "Nenhum briefing gerado hoje"}
           description="O briefing lê as suas pendências, a sua agenda e o seu pipeline e devolve o que muda o seu dia."
           action={
@@ -771,6 +785,8 @@ function FocusSection({
   blockErrors: TodayOverviewDto["blockErrors"];
   navigate: NavigateFn;
 }) {
+  const opportunities = focus.opportunities.slice(0, FOCUS_LIST_LIMIT);
+  const accountsAtRisk = focus.accountsAtRisk.slice(0, FOCUS_LIST_LIMIT);
   return (
     <SectionCard
       title="Foco e contas em risco"
@@ -791,9 +807,29 @@ function FocusSection({
         faixa inteira parecia desalinhada mesmo com os dois lados corretos.
       */}
       {/* 60/40 (feedback F1, como no print): foco pesa mais que contas em risco. */}
-      <div className="grid grid-cols-1 gap-x-4 gap-y-2 lg:grid-cols-[3fr_2fr]">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="type-eyebrow text-text-muted">As 3 oportunidades do dia</h3>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 lg:grid-cols-[3fr_2fr]">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {/*
+            No maximo 3 itens por coluna (feedback F1, 2a rodada, como no print); o link do
+            cabecalho leva o total quando ha mais — o dado nao some, fica a um clique.
+          */}
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="type-eyebrow text-text-muted">
+              Foco do dia
+              <span className="ml-1.5 font-sans text-[11px] font-normal normal-case text-text-muted">
+                {focus.opportunities.length}{" "}
+                {focus.opportunities.length === 1 ? "oportunidade" : "oportunidades"}
+              </span>
+            </h3>
+            <PendingHeaderLink
+              label={
+                focus.opportunities.length > FOCUS_LIST_LIMIT
+                  ? `Ver oportunidades (${focus.opportunities.length})`
+                  : "Ver oportunidades"
+              }
+              onClick={() => navigate({ to: "/app/opportunities" })}
+            />
+          </div>
           {focus.opportunities.length === 0 && canAssertEmpty(blockErrors, "foco") ? (
             <EmptyState
               className={EMPTY_INLINE}
@@ -806,12 +842,9 @@ function FocusSection({
               }
             />
           ) : (
-            <ul className="flex flex-col gap-2">
-              {focus.opportunities.map((opportunity) => (
-                <li
-                  key={opportunity.id}
-                  className="flex min-h-[68px] flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
-                >
+            <ul className="flex flex-col divide-y divide-border">
+              {opportunities.map((opportunity) => (
+                <li key={opportunity.id} className="flex min-h-[60px] flex-col gap-1 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate type-body font-medium text-text">
                       {opportunity.name}
@@ -833,8 +866,18 @@ function FocusSection({
         </div>
 
         {/* Divisoria vertical entre as duas metades, so onde a grade ja e 2 colunas. */}
-        <div className="flex min-w-0 flex-col gap-2 lg:border-l lg:border-border lg:pl-4">
-          <h3 className="type-eyebrow text-text-muted">Contas em risco</h3>
+        <div className="flex min-w-0 flex-col gap-1.5 lg:border-l lg:border-border lg:pl-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="type-eyebrow text-text-muted">Contas em risco</h3>
+            <PendingHeaderLink
+              label={
+                focus.accountsAtRisk.length > FOCUS_LIST_LIMIT
+                  ? `Ver contas (${focus.accountsAtRisk.length})`
+                  : "Ver contas"
+              }
+              onClick={() => navigate({ to: "/app/companies" })}
+            />
+          </div>
           {focus.accountsAtRisk.length === 0 && canAssertEmpty(blockErrors, "foco") ? (
             <EmptyState
               className={EMPTY_INLINE}
@@ -847,12 +890,9 @@ function FocusSection({
               }
             />
           ) : (
-            <ul className="flex flex-col gap-2">
-              {focus.accountsAtRisk.map((account) => (
-                <li
-                  key={account.companyId}
-                  className="flex min-h-[68px] flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
-                >
+            <ul className="flex flex-col divide-y divide-border">
+              {accountsAtRisk.map((account) => (
+                <li key={account.companyId} className="flex min-h-[60px] flex-col gap-1 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate type-body font-medium text-text">
                       {account.name}
