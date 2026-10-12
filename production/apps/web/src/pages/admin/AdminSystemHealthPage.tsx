@@ -273,7 +273,7 @@ function GraficoDeArea({ serie }: { serie: { tempo: string; valor: number }[] })
   return (
     <div className="h-32">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={serie} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+        <AreaChart data={serie} margin={{ top: 6, right: 14, bottom: 0, left: 0 }}>
           <XAxis
             dataKey="tempo"
             tickFormatter={rotuloDoEixo}
@@ -287,7 +287,7 @@ function GraficoDeArea({ serie }: { serie: { tempo: string; valor: number }[] })
             ticks={[0, 25, 50, 75, 100]}
             tickFormatter={rotuloDoEixoY}
             tick={{ fontSize: 9 }}
-            width={30}
+            width={36}
             axisLine={false}
             tickLine={false}
           />
