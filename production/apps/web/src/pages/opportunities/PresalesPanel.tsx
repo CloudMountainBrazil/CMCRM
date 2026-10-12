@@ -10,9 +10,8 @@ import {
   Select,
   SkeletonStack,
   Textarea,
-  TimelineRail,
-  type TimelineItem,
-} from "design-system";
+} from "./ui.js";
+import { TimelineRail, type TimelineItem } from "./TimelineRail.js";
 import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/proposals.js";
 import { AccountCard } from "../../shared/DetailCard.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -374,7 +373,9 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
  * a versão da F12 era só uma fileira de `Badge` em `flex-wrap` — sem trilho visual, sem posição
  * relativa entre etapas, e ignorava a orientação de usar o catálogo `~/projects/ui/components`
  * (que já tem um componente de timeline). Trocado pelo `TimelineRail`, portado para o
- * design-system nesta mesma fase (`packages/design-system/src/components/TimelineRail`).
+ * `design-system` nesta mesma fase (`packages/design-system/src/components/TimelineRail`).
+ * Fase 3 do refactor de interface (10/10/2026): devolvido para dentro desta pasta
+ * (`./TimelineRail.tsx`) — único consumidor, mesmo motivo de `./ui.tsx` ao lado.
  *
  * Todo `marco` já aconteceu — por definição, é um evento marcado como marco no passado da
  * demanda — então todos os itens entram com `active: true`: o trilho inteiro acende até o mais
