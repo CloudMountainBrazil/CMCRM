@@ -75,7 +75,7 @@ const badgeDotClasses: Record<BadgeVariant, string> = {
 function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -158,23 +158,21 @@ function KpiCard({
   };
   return (
     <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
-      <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
+      <span className="font-sans text-xs font-medium text-text-muted">{label}</span>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="font-sans text-lg font-semibold text-text tabular-nums">
           {value}
           {scale ? (
-            <span className="ml-1 font-sans text-[11px] font-medium text-text-muted">{scale}</span>
+            <span className="ml-1 font-sans text-xs font-medium text-text-muted">{scale}</span>
           ) : null}
         </span>
         {delta ? (
-          <span
-            className={`font-sans text-[10.5px] font-semibold ${deltaTrendClasses[delta.trend]}`}
-          >
+          <span className={`font-sans text-xs font-semibold ${deltaTrendClasses[delta.trend]}`}>
             {delta.text}
           </span>
         ) : null}
       </div>
-      {caption ? <span className="font-sans text-[10px] text-text-muted">{caption}</span> : null}
+      {caption ? <span className="font-sans text-xs text-text-muted">{caption}</span> : null}
       {sparklinePoints ? <Sparkline points={sparklinePoints} /> : null}
     </div>
   );
@@ -250,7 +248,7 @@ function FaixaDeCompletude({ summary }: { summary: PeopleSummaryDto | null }) {
           coisa, e a diferença entre "não mudou" e "ninguém mediu" é o assunto desta fase.
         */}
         {summary.note ? (
-          <p className="mt-3 font-sans text-[11px] text-text-muted">{summary.note}</p>
+          <p className="mt-3 font-sans text-xs text-text-muted">{summary.note}</p>
         ) : null}
       </div>
     </section>
@@ -507,7 +505,7 @@ function PersonTable({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -571,7 +569,7 @@ function PersonTable({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
+        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>
