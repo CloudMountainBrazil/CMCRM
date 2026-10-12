@@ -586,7 +586,17 @@ export function OpportunitiesPage() {
       accessorFn: (row) => row.opportunity.name,
       cell: ({ row }) => (
         <span className="flex flex-col">
-          <span className="font-semibold text-text">{row.original.opportunity.name}</span>
+          <button
+            type="button"
+            className="text-left font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            onClick={(event) => {
+              event.stopPropagation();
+              quickViewTriggerRef.current = event.currentTarget;
+              setQuickViewOpportunityId(row.original.opportunity.id);
+            }}
+          >
+            {row.original.opportunity.name}
+          </button>
           <span className="type-aux text-text-muted">{row.original.opportunity.companyName}</span>
         </span>
       ),
