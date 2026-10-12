@@ -200,7 +200,7 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
           </Badge>
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         <DataPanel label="Plano" value={platform.plan_name ?? "—"} />
         <DataPanel label="Identificador da instalação" value={platform.installation_id ?? "—"} />
         <DataPanel
@@ -353,6 +353,9 @@ function CartaoConexao({
   const [batendo, setBatendo] = useState(false);
   const [resultadoHeartbeat, setResultadoHeartbeat] = useState<string | null>(null);
   const [erroHeartbeat, setErroHeartbeat] = useState<string | null>(null);
+  const erroHeartbeatVisivel = Boolean(
+    platform && !platform.last_heartbeat_ok && platform.last_heartbeat_error,
+  );
 
   async function handleTestarConexao() {
     setTestando(true);
@@ -403,7 +406,9 @@ function CartaoConexao({
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
       <h4 className="type-card-title text-text">Conexão com o CMSaaS</h4>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div
+        className={`grid grid-cols-1 gap-4 ${erroHeartbeatVisivel ? "md:grid-cols-3" : "md:grid-cols-2"}`}
+      >
         <DataPanel
           label="Último heartbeat"
           value={formatDateTimeBR(platform?.last_heartbeat_at ?? null)}
