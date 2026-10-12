@@ -468,7 +468,7 @@ export function UnassignedOpportunitiesPage() {
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div>
         <h2 className="text-xl font-semibold text-text">Oportunidades sem dono</h2>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+        <p className="mt-0.5 font-sans text-sm text-text-soft">
           {fila.loading
             ? "Carregando…"
             : `${oportunidades.length} ${
