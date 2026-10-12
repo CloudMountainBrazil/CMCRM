@@ -558,7 +558,7 @@ export function OpportunitiesPage() {
             quickViewTriggerRef.current = event.currentTarget;
             setQuickViewOpportunityId(card.opportunity.id);
           }}
-          className="cursor-pointer"
+          className="cursor-pointer rounded-[inherit] transition-colors hover:bg-mist"
         >
           <OpportunityCardContent
             opportunity={card.opportunity}
