@@ -56,11 +56,11 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: boolean;
 }
 
-/** Campo de formulário — vocabulário E (`h-[38px] rounded-lg border border-border-strong`). */
+/** Campo de formulário — vocabulário E (`h-[34px] rounded-lg border border-border-strong`). */
 function Input({ error, className, ...props }: InputProps) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
       {...props}
     />
   );
@@ -87,7 +87,7 @@ function Select({
     <RadixSelect.Root value={value} onValueChange={onValueChange}>
       <RadixSelect.Trigger
         id={id}
-        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
+        className="flex h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>
@@ -187,7 +187,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
         checked={isControlled ? checked : undefined}
         defaultChecked={!isControlled ? defaultChecked : undefined}
         onChange={handleChange}
-        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed text-xs"
         {...props}
       />
       <span

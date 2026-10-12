@@ -547,7 +547,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
         // O alvo é 24x24, o desenho continua 18x18: o `<input>` invisível é quem recebe o
         // toque, esticá-lo 3px para cada lado dá o mínimo do WCAG 2.5.8 sem mudar um pixel
         // do que aparece na tela.
-        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed text-xs"
         {...props}
       />
       <label

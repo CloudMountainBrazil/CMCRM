@@ -59,7 +59,7 @@ function Field({
 }) {
   return (
     <div className={`flex flex-col gap-1.5 ${className ?? "max-w-80"}`}>
-      <label htmlFor={htmlFor} className="font-sans type-eyebrow text-text-soft">
+      <label htmlFor={htmlFor} className="type-eyebrow text-text-soft">
         {label}
       </label>
       {children}
@@ -67,11 +67,11 @@ function Field({
   );
 }
 
-/** Campo de formulário — vocabulário E (`h-[38px] rounded-lg border border-border-strong`). */
+/** Campo de formulário — vocabulário E (`h-[34px] rounded-lg border border-border-strong`). */
 function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text outline-none focus:border-accent ${className ?? ""}`}
+      className={`h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text outline-none focus:border-accent ${className ?? ""}`}
       {...props}
     />
   );
@@ -98,7 +98,7 @@ function Select({
     <RadixSelect.Root value={value} onValueChange={onValueChange}>
       <RadixSelect.Trigger
         id={id}
-        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
+        className="flex h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>

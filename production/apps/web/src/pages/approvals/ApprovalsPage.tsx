@@ -183,9 +183,7 @@ export function ApprovalsPage() {
                       a partir de dado que pode ter origem externa) sempre que existir, antes da decisão. */}
                   {item.payload?.actionArgs?.description ? (
                     <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
-                      <p className="font-sans type-eyebrow text-text-muted">
-                        Conteúdo real da ação proposta
-                      </p>
+                      <p className="type-eyebrow text-text-muted">Conteúdo real da ação proposta</p>
                       <p className="mt-1 whitespace-pre-wrap font-sans type-aux text-text">
                         {item.payload.actionArgs.description}
                       </p>
@@ -204,7 +202,7 @@ export function ApprovalsPage() {
                   {item.payload?.actionType === "draft_communication_reply" &&
                   item.payload.actionArgs?.body ? (
                     <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
-                      <p className="font-sans type-eyebrow text-text-muted">
+                      <p className="type-eyebrow text-text-muted">
                         Rascunho real de resposta (fica como nota interna, nunca é enviado sozinho)
                       </p>
                       <p className="mt-1 whitespace-pre-wrap font-sans type-aux text-text">
@@ -231,7 +229,7 @@ export function ApprovalsPage() {
                   {item.payload?.actionType === "create_lead" &&
                   item.payload.actionArgs?.leadMessage ? (
                     <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
-                      <p className="font-sans type-eyebrow text-text-muted">
+                      <p className="type-eyebrow text-text-muted">
                         Lead sem empresa vinculada (o preenchimento fica para você)
                       </p>
                       <p className="mt-1 font-sans type-aux text-text">

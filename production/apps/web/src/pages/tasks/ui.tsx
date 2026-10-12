@@ -117,11 +117,11 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: boolean;
 }
 
-/** Campo de formulario — vocabulario E (`h-[38px] rounded-lg border border-border-strong`). */
+/** Campo de formulario — vocabulario E (`h-[34px] rounded-lg border border-border-strong`). */
 export function Input({ error, className, ...props }: InputProps) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
       {...props}
     />
   );
@@ -153,7 +153,7 @@ export function Select({
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
+        className={`flex h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>
@@ -374,7 +374,7 @@ export function FilterBar({
             placeholder={searchPlaceholder}
             value={searchValue}
             onChange={(event) => onSearchChange(event.target.value)}
-            className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface pl-7 pr-2.5 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] w-56 rounded-lg border border-border-strong bg-surface pl-7 pr-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
       ) : null}

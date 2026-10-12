@@ -118,7 +118,7 @@ export function CreatePersonDialog({
                 </label>
                 <input
                   id="person-name"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
+                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
                   {...register("name")}
                 />
                 {errors.name ? (
@@ -134,7 +134,7 @@ export function CreatePersonDialog({
                 </label>
                 <input
                   id="person-title"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("title")}
                 />
               </div>
@@ -147,7 +147,7 @@ export function CreatePersonDialog({
                 </label>
                 <input
                   id="person-department"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("department")}
                 />
               </div>
@@ -161,7 +161,7 @@ export function CreatePersonDialog({
                 <input
                   id="person-email"
                   type="email"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.email ? "border-danger" : "border-border-strong"}`}
+                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.email ? "border-danger" : "border-border-strong"}`}
                   {...register("email")}
                 />
                 {errors.email ? (
@@ -177,7 +177,7 @@ export function CreatePersonDialog({
                 </label>
                 <input
                   id="person-phone"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("phone")}
                 />
               </div>

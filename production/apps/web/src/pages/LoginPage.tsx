@@ -63,7 +63,7 @@ export function LoginPage() {
         {/* Sem `max-w-80`: o cartão de entrada tem 380px e os campos ocupam a largura inteira
             dele — aqui não existe o default do componente para sobrescrever. */}
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="login-email" className="font-sans type-eyebrow text-text-soft">
+          <label htmlFor="login-email" className="type-eyebrow text-text-soft">
             E-mail
           </label>
           <input
@@ -78,12 +78,12 @@ export function LoginPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="login-senha" className="font-sans type-eyebrow text-text-soft">
+          <label htmlFor="login-senha" className="type-eyebrow text-text-soft">
             Senha
           </label>
           <input
@@ -94,7 +94,7 @@ export function LoginPage() {
             required
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
-            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
 

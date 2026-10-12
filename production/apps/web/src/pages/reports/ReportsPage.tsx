@@ -829,7 +829,7 @@ export function ReportsPage() {
                   {group.bulkAction ? (
                     <input
                       type="checkbox"
-                      className="h-6 w-6 flex-shrink-0 cursor-pointer"
+                      className="h-6 w-6 flex-shrink-0 cursor-pointer text-xs"
                       aria-label={`Selecionar ${item.entityLabel}`}
                       checked={selectedIssueIds.includes(item.entityId)}
                       onChange={(event) =>

@@ -1335,7 +1335,7 @@ function PersonalizationPanel({
               value={digestPrefs.digestChannel ?? ""}
               disabled={digestBusy}
               onChange={(event) => onDigestChannelChange(event.target.value as DigestChannel)}
-              className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+              className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
             >
               <option value="email" disabled={!digestPrefs.channelAvailability.email}>
                 E-mail{digestPrefs.channelAvailability.email ? "" : " (não configurado)"}

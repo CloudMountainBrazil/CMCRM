@@ -588,7 +588,7 @@ function StakeholderForm({
           id="stakeholder-role"
           value={form.role}
           onChange={(event) => onChange({ ...form, role: event.target.value })}
-          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
         >
           <option value="">Selecione…</option>
           {ROLE_OPTIONS.map((option) => (
@@ -603,7 +603,7 @@ function StakeholderForm({
           id="stakeholder-influence"
           value={form.influence}
           onChange={(event) => onChange({ ...form, influence: event.target.value })}
-          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
         >
           <option value="">Selecione…</option>
           {INFLUENCE_OPTIONS.map((option) => (
@@ -618,7 +618,7 @@ function StakeholderForm({
           id="stakeholder-interest"
           value={form.interest}
           onChange={(event) => onChange({ ...form, interest: event.target.value })}
-          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
         >
           <option value="">Selecione…</option>
           {INTEREST_OPTIONS.map((option) => (
@@ -633,7 +633,7 @@ function StakeholderForm({
           id="stakeholder-stance"
           value={form.stance}
           onChange={(event) => onChange({ ...form, stance: event.target.value })}
-          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
         >
           <option value="">Selecione…</option>
           {STANCE_OPTIONS.map((option) => (
@@ -649,7 +649,7 @@ function StakeholderForm({
             id="stakeholder-reports-to"
             value={form.reportsToPersonId}
             onChange={(event) => onChange({ ...form, reportsToPersonId: event.target.value })}
-            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           >
             <option value="">Nenhum</option>
             {reportsToOptions.map((option) => (

@@ -129,7 +129,7 @@ export function EmailMessageHeader({
     <div className="mb-2 flex flex-col gap-1.5" data-testid="email-message-header">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans type-badge text-accent">
+          <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-mist type-badge text-accent">
             {initialsOf(sender)}
           </span>
           <span

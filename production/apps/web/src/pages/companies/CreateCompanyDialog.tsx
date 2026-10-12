@@ -82,11 +82,11 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: boolean;
 }
 
-/** Campo de formulário — vocabulário E (`h-[38px] rounded-lg border border-border-strong`). */
+/** Campo de formulário — vocabulário E (`h-[34px] rounded-lg border border-border-strong`). */
 function Input({ error, className, ...props }: InputProps) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
       {...props}
     />
   );
@@ -113,7 +113,7 @@ function Select({
     <RadixSelect.Root value={value} onValueChange={onValueChange}>
       <RadixSelect.Trigger
         id={id}
-        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
+        className="flex h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>
@@ -288,7 +288,7 @@ function PainelDeVinculo({
             type="checkbox"
             checked={criarGrupo}
             onChange={(event) => onToggleCriarGrupo(event.target.checked)}
-            className="mt-0.5"
+            className="mt-0.5 text-xs"
           />
           <span>
             Criar o grupo com{" "}

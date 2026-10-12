@@ -179,8 +179,8 @@ export function StatTile({
     <div
       className={`flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm ${className}`}
     >
-      <span className="font-sans type-eyebrow text-text-muted">{label}</span>
-      <span className="font-sans type-kpi text-text">{value}</span>
+      <span className="type-eyebrow text-text-muted">{label}</span>
+      <span className="type-kpi text-text">{value}</span>
     </div>
   );
 }
@@ -239,7 +239,7 @@ export interface FieldProps {
 export function Field({ label, htmlFor, help, error, className = "", children }: FieldProps) {
   return (
     <div className={`flex max-w-80 flex-col gap-1.5 ${className}`}>
-      <label htmlFor={htmlFor} className="font-sans type-eyebrow text-text-soft">
+      <label htmlFor={htmlFor} className="type-eyebrow text-text-soft">
         {label}
       </label>
       {children}
@@ -260,7 +260,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 export function Input({ error, className = "", ...props }: InputProps) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${
+      className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${
         error ? "border-danger" : "border-border-strong"
       } ${className}`}
       {...props}
@@ -319,7 +319,7 @@ export function Select({
       <RadixSelect.Trigger
         id={id}
         aria-label={aria["aria-label"]}
-        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${
+        className={`flex h-[34px] w-full items-center justify-between gap-2 rounded-lg border bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${
           error ? "border-danger" : "border-border-strong"
         } ${className}`}
       >

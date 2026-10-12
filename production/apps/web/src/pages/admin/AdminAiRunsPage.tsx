@@ -207,7 +207,7 @@ export function AdminAiRunsPage() {
           <Button
             id="run-trigger-button"
             variant="primary"
-            className="h-[38px] px-3 type-aux"
+            className="h-[34px] px-3 type-aux"
             disabled={triggering}
             onClick={() => void handleTrigger()}
           >

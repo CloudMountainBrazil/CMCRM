@@ -209,7 +209,7 @@ export function PipelinePage() {
     actions: data ? (
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 type-eyebrow">
-          <span className="font-sans type-eyebrow text-text-muted">Pipeline</span>
+          <span className="type-eyebrow text-text-muted">Pipeline</span>
           <Select
             value={pipelineFilter}
             onValueChange={setPipelineFilter}
@@ -224,7 +224,7 @@ export function PipelinePage() {
           />
         </label>
         <label className="flex flex-col gap-1 type-eyebrow">
-          <span className="font-sans type-eyebrow text-text-muted">Tipo de negócio</span>
+          <span className="type-eyebrow text-text-muted">Tipo de negócio</span>
           <Select
             value={dealTypeFilter}
             onValueChange={setDealTypeFilter}

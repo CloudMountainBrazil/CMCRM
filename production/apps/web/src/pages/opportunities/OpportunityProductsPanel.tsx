@@ -430,7 +430,7 @@ function ItemDialog({
                     id="opportunity-product-product"
                     value={form.productId}
                     onChange={(event) => onSelectProduct(event.target.value)}
-                    className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                    className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   >
                     <option value="">Selecione…</option>
                     {products.map((p) => (
@@ -453,7 +453,7 @@ function ItemDialog({
                   inputMode="decimal"
                   value={form.quantity}
                   onChange={(event) => setForm({ ...form, quantity: event.target.value })}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-mono text-xs text-text outline-none focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-mono text-xs text-text outline-none focus:border-accent"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -468,7 +468,7 @@ function ItemDialog({
                   inputMode="decimal"
                   value={form.estimatedPrice}
                   onChange={(event) => setForm({ ...form, estimatedPrice: event.target.value })}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-mono text-xs text-text outline-none focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-mono text-xs text-text outline-none focus:border-accent"
                 />
               </div>
               <div className="flex flex-col gap-1.5">

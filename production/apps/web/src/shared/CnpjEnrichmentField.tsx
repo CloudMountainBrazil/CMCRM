@@ -89,7 +89,7 @@ function Input({
 }: InputHTMLAttributes<HTMLInputElement> & { error?: boolean }) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${
+      className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${
         error ? "border-danger" : "border-border-strong"
       } ${className}`}
       {...props}
@@ -399,7 +399,7 @@ function FileDropzone({
         accept={acceptAttr}
         disabled={disabled}
         aria-label={label}
-        className="sr-only"
+        className="sr-only text-xs"
         onChange={(event) => {
           if (event.target.files?.length) enqueue(event.target.files);
           // Zera para permitir reenviar o MESMO arquivo depois de um erro.

@@ -113,7 +113,7 @@ function Select({
     <RadixSelect.Root value={value} onValueChange={onValueChange}>
       <RadixSelect.Trigger
         id={id}
-        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
+        className="flex h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
       >
         <RadixSelect.Value placeholder={placeholder} />
         <RadixSelect.Icon>
@@ -488,7 +488,7 @@ function ItemDialog({
             inputMode="decimal"
             value={form.quantity}
             onChange={(event) => setForm({ ...form, quantity: event.target.value })}
-            className="h-[38px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </Field>
         <Field label="Preço estimado (R$)" htmlFor="company-product-price">
@@ -497,7 +497,7 @@ function ItemDialog({
             inputMode="decimal"
             value={form.estimatedPrice}
             onChange={(event) => setForm({ ...form, estimatedPrice: event.target.value })}
-            className="h-[38px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </Field>
         <Field label="Observações (opcional)" htmlFor="company-product-notes">

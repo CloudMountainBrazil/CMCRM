@@ -127,7 +127,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
                 </label>
                 <input
                   id="lead-contact-name"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("contactName")}
                 />
               </div>
@@ -142,7 +142,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
                   id="lead-origin"
                   value={watch("origin")}
                   onChange={(event) => setValue("origin", event.target.value)}
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.origin ? "border-danger" : "border-border-strong"}`}
+                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.origin ? "border-danger" : "border-border-strong"}`}
                 >
                   {ORIGIN_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -164,7 +164,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
                 <input
                   id="lead-channel"
                   placeholder="Ex.: +55 11 9…, email@empresa.com"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.channelHandle ? "border-danger" : "border-border-strong"}`}
+                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.channelHandle ? "border-danger" : "border-border-strong"}`}
                   {...register("channelHandle")}
                 />
                 {errors.channelHandle ? (
@@ -182,7 +182,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
                 </label>
                 <input
                   id="lead-message"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("message")}
                 />
               </div>

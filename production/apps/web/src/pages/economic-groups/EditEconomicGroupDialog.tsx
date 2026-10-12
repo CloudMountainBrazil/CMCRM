@@ -124,7 +124,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 </label>
                 <input
                   id="edit-group-name"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
+                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
                   {...register("name")}
                 />
                 {errors.name ? (
@@ -140,7 +140,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 </label>
                 <input
                   id="edit-group-sector"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("sector")}
                 />
               </div>
@@ -153,7 +153,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 </label>
                 <input
                   id="edit-group-classification"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("classification")}
                 />
               </div>
@@ -168,7 +168,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                   id="edit-group-potential"
                   value={watch("potential")}
                   onChange={(event) => setValue("potential", event.target.value)}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 >
                   {POTENTIAL_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>

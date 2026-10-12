@@ -102,11 +102,11 @@ function Field({
   );
 }
 
-/** Campo de formulário — vocabulário E (`h-[38px] rounded-lg border border-border-strong`). */
+/** Campo de formulário — vocabulário E (`h-[34px] rounded-lg border border-border-strong`). */
 function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`h-[38px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${className ?? ""}`}
+      className={`h-[34px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${className ?? ""}`}
       {...props}
     />
   );

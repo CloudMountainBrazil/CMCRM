@@ -382,7 +382,7 @@ function FileDropzone({
         accept={acceptAttr}
         disabled={disabled}
         aria-label={label}
-        className="sr-only"
+        className="sr-only text-xs"
         onChange={(event) => {
           if (event.target.files?.length) enqueue(event.target.files);
           // Zera para permitir reenviar o MESMO arquivo depois de um erro.

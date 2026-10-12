@@ -109,7 +109,7 @@ function Select({
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[38px] items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
+        className={`flex h-[34px] items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>
@@ -382,7 +382,7 @@ function Checkbox({
         checked={checked}
         onChange={onChange}
         onClick={onClick}
-        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0"
+        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 text-xs"
       />
       <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full">
         <svg
@@ -1110,7 +1110,7 @@ export function CompaniesPage() {
             placeholder="Buscar empresa…"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
           />
         </div>
         <Select

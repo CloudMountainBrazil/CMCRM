@@ -785,7 +785,7 @@ export function OpportunitiesPage() {
                     setPendingValidation({ ...pendingValidation, nextAction: event.target.value })
                   }
                   placeholder="Descreva a próxima ação"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${pendingValidation.nextAction.trim().length === 0 ? "border-danger" : "border-border"}`}
+                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${pendingValidation.nextAction.trim().length === 0 ? "border-danger" : "border-border"}`}
                 />
               </label>
             ) : null}
@@ -801,7 +801,7 @@ export function OpportunitiesPage() {
                       expectedCloseDate: event.target.value,
                     })
                   }
-                  className="h-[38px] rounded-lg border border-border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 />
               </label>
             ) : null}
@@ -817,7 +817,7 @@ export function OpportunitiesPage() {
                     })
                   }
                   placeholder="Descreva o motivo"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${pendingValidation.outcomeReason.trim().length === 0 ? "border-danger" : "border-border"}`}
+                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${pendingValidation.outcomeReason.trim().length === 0 ? "border-danger" : "border-border"}`}
                 />
               </label>
             ) : null}
@@ -850,7 +850,7 @@ export function OpportunitiesPage() {
                 placeholder="Buscar oportunidade ou empresa…"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
+                className="h-[34px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -858,7 +858,7 @@ export function OpportunitiesPage() {
                 aria-label="Filtrar por responsável"
                 value={ownerFilter}
                 onChange={(event) => setOwnerFilter(event.target.value)}
-                className="h-[38px] w-44 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                className="h-[34px] w-44 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
               >
                 <option value={ALL_FILTER}>Responsável: todos</option>
                 {ownerOptions.map(([id, name]) => (

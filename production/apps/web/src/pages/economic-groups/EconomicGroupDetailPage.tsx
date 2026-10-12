@@ -227,7 +227,7 @@ export function EconomicGroupDetailPage() {
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
         <div className="min-w-0">
-          <div className="font-sans type-eyebrow text-text-muted">Grupo econômico</div>
+          <div className="type-eyebrow text-text-muted">Grupo econômico</div>
           <h2 className="type-page-title text-text">{group.name}</h2>
           <p className="mt-0.5 flex flex-wrap items-center gap-2 font-sans text-xs text-text-soft">
             {group.potential ? (
@@ -306,7 +306,7 @@ export function EconomicGroupDetailPage() {
               aria-label="Selecionar empresa para vincular"
               value={linkCompanyId ?? ""}
               onChange={(event) => setLinkCompanyId(event.target.value || undefined)}
-              className="h-[38px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+              className="h-[34px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
             >
               <option value="">Vincular empresa…</option>
               {linkableCompanies.map((company) => (
@@ -362,7 +362,7 @@ export function EconomicGroupDetailPage() {
               aria-label="Selecionar pessoa estratégica"
               value={keyPersonId ?? ""}
               onChange={(event) => setKeyPersonId(event.target.value || undefined)}
-              className="h-[38px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+              className="h-[34px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
             >
               <option value="">Adicionar pessoa…</option>
               {linkablePeople.map((person) => (

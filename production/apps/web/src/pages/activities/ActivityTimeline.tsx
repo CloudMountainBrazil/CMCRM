@@ -94,7 +94,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
           aria-label="Tipo de atividade"
           value={kind}
           onChange={(event) => setKind(event.target.value as ActivityKind)}
-          className="h-[38px] w-36 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+          className="h-[34px] w-36 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
         >
           {KIND_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -107,7 +107,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
           placeholder="Ex.: Ligação de alinhamento"
           value={subject}
           onChange={(event) => setSubject(event.target.value)}
-          className="h-[38px] flex-1 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text outline-none focus:border-accent"
+          className="h-[34px] flex-1 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text outline-none focus:border-accent"
         />
         <Button onClick={handleAdd} disabled={submitting || !subject.trim()}>
           {submitting ? "Registrando…" : "Registrar"}

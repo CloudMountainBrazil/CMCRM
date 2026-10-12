@@ -260,7 +260,7 @@ export function PresalesTimelineAnimada({ demanda }: { demanda: DemandaDto }) {
                     className="flex w-full flex-col gap-0.5 rounded-md border border-border-soft bg-surface px-2 py-1.5 text-left transition-colors hover:border-border"
                     style={{ height: CARD_H }}
                   >
-                    <span className="font-sans type-badge text-text-soft">
+                    <span className="type-badge text-text-soft">
                       {evento.isMilestone ? "marco" : "evento"}
                     </span>
                     <span

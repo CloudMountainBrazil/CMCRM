@@ -134,7 +134,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                   id="convert-lead-opportunity-name"
                   value={opportunityName}
                   onChange={(event) => setOpportunityName(event.target.value)}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
@@ -150,7 +150,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                   placeholder="0,00"
                   value={value}
                   onChange={(event) => setValue(event.target.value)}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 />
               </div>
               {error ? <InlineError message={error} /> : null}

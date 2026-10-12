@@ -147,7 +147,7 @@ function FolderRail({
           <span className="type-eyebrow text-text-muted">{folderCounts[f]}</span>
         </button>
       ))}
-      <div className="mt-2.5 px-2.5 pb-1 font-sans type-eyebrow text-text-muted">Status</div>
+      <div className="mt-2.5 px-2.5 pb-1 type-eyebrow text-text-muted">Status</div>
       {(["aguardando_humano", "em_atendimento", "resolvida"] as CommunicationStatus[]).map(
         (status) => (
           <button

@@ -124,7 +124,7 @@ export function TrocaDeSenhaPage() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="senha-atual" className="font-sans type-eyebrow text-text-soft">
+          <label htmlFor="senha-atual" className="type-eyebrow text-text-soft">
             Senha atual
           </label>
           <input
@@ -136,12 +136,12 @@ export function TrocaDeSenhaPage() {
             required
             value={senhaAtual}
             onChange={(e) => setSenhaAtual(e.target.value)}
-            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="senha-nova" className="font-sans type-eyebrow text-text-soft">
+          <label htmlFor="senha-nova" className="type-eyebrow text-text-soft">
             Senha nova
           </label>
           <input
@@ -154,14 +154,14 @@ export function TrocaDeSenhaPage() {
             required
             value={senhaNova}
             onChange={(e) => setSenhaNova(e.target.value)}
-            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
 
         <RequisitosDeSenha senha={senhaNova} politica={politica} />
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="senha-confirmacao" className="font-sans type-eyebrow text-text-soft">
+          <label htmlFor="senha-confirmacao" className="type-eyebrow text-text-soft">
             Repita a senha nova
           </label>
           <input
@@ -172,7 +172,7 @@ export function TrocaDeSenhaPage() {
             required
             value={confirmacao}
             onChange={(e) => setConfirmacao(e.target.value)}
-            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
           {confirmacao.length > 0 && !confere ? (
             // `error` nunca foi passado ao `Field` aqui — o texto sempre saiu como

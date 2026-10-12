@@ -165,7 +165,7 @@ export function CreateOpportunityDialog({
                 </label>
                 <input
                   id="opportunity-name"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
+                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
                   {...register("name")}
                 />
                 {errors.name ? (
@@ -206,7 +206,7 @@ export function CreateOpportunityDialog({
                   id="opportunity-value"
                   inputMode="decimal"
                   placeholder="0,00"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("value")}
                 />
               </div>
@@ -221,7 +221,7 @@ export function CreateOpportunityDialog({
                   id="opportunity-owner"
                   value={watch("ownerUserId")}
                   onChange={(event) => setValue("ownerUserId", event.target.value)}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 >
                   <option value="">Sem responsável</option>
                   {users.map((user) => (
@@ -247,7 +247,7 @@ export function CreateOpportunityDialog({
                       event.target.value as CreateOpportunityFormValues["dealType"],
                     )
                   }
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 >
                   {(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => (
                     <option key={key} value={key}>
@@ -267,7 +267,7 @@ export function CreateOpportunityDialog({
                 <input
                   id="opportunity-origin"
                   placeholder="Ex.: Indicação, WhatsApp…"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("origin")}
                 />
               </div>

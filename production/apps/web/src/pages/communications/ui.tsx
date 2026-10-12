@@ -167,7 +167,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 export function Input({ error, className = "", ...props }: InputProps) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${
+      className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${
         error ? "border-danger" : "border-border-strong"
       } ${className}`}
       {...props}
@@ -341,7 +341,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
           <tbody>
             {DIAS_HEATMAP.map((dia, weekday) => (
               <tr key={dia}>
-                <th scope="row" className="p-0 pr-1.5 text-right font-sans type-th text-text-muted">
+                <th scope="row" className="p-0 pr-1.5 text-right type-th text-text-muted">
                   {DIAS_CURTOS[weekday]}
                 </th>
                 {HORAS.map((hour) => {

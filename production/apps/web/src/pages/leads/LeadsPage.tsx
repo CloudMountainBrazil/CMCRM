@@ -197,7 +197,7 @@ export function LeadsPage() {
             placeholder="Buscar por contato, canal ou mensagem…"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
           />
         </div>
       </div>

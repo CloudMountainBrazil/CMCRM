@@ -37,7 +37,7 @@ import {
  * consumidor por grafico, nao precisa do contexto de config por `data-chart`). `Tabs` sai sem
  * a camada de animacao (`motion/react`, que nao e dependencia direta de `apps/web` — mesma
  * lacuna ja registrada em pages/opportunities/OpportunityDetailPage.tsx). `Select` segue a
- * mesma correcao de vocabulario ja feita em pages/products/ui.tsx (`h-[38px] rounded-lg
+ * mesma correcao de vocabulario ja feita em pages/products/ui.tsx (`h-[34px] rounded-lg
  * border-border-strong`, vocabulario E) — a versao do pacote ainda usa `h-8 rounded-ds` com a
  * borda fraca, o defeito medido em `/app/admin/organization`.
  *
@@ -111,7 +111,7 @@ export function Checkbox({
         checked={checked}
         disabled={disabled}
         onChange={onChange}
-        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed text-xs"
       />
       <span
         className={`pointer-events-none absolute inset-0 flex items-center justify-center rounded-full ${disabled ? "opacity-45" : ""}`}
@@ -184,11 +184,11 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: boolean;
 }
 
-/** Campo de formulario — vocabulario E (`h-[38px] rounded-lg border border-border-strong`). */
+/** Campo de formulario — vocabulario E (`h-[34px] rounded-lg border border-border-strong`). */
 export function Input({ error, className, ...props }: InputProps) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
       {...props}
     />
   );
@@ -237,7 +237,7 @@ export function Select({
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? ""}`}
+        className={`flex h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? ""}`}
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>

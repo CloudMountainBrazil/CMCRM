@@ -100,14 +100,14 @@ export function PersonDetailPage() {
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
-          <h4 className="font-sans type-eyebrow text-text-muted">Contato</h4>
+          <h4 className="type-eyebrow text-text-muted">Contato</h4>
           <p className="font-sans type-aux text-text">E-mail: {person.emails[0] ?? "—"}</p>
           <p className="font-sans type-aux text-text">Telefone: {person.phones[0] ?? "—"}</p>
           <p className="font-sans type-aux text-text">Responsável: {person.ownerName ?? "—"}</p>
           <p className="font-sans type-aux text-text">Status: {person.status}</p>
         </div>
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
-          <h4 className="font-sans type-eyebrow text-text-muted">Empresas vinculadas</h4>
+          <h4 className="type-eyebrow text-text-muted">Empresas vinculadas</h4>
           {person.companyLinks.length === 0 ? (
             <p className="font-sans type-aux text-text-muted">Nenhuma empresa vinculada ainda.</p>
           ) : (
