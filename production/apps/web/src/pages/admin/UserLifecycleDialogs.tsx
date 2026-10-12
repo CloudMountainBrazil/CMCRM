@@ -1,6 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Button, Dialog, Field, Input, Select } from "design-system";
+import { Button, Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   deactivateUser,
@@ -270,7 +270,7 @@ export function ResetPasswordButton({ user, onDone }: { user: UserDto; onDone: (
           </p>
           {/* `select-all` para a senha ser copiada com um clique e um Ctrl+C, sem seleção parcial
               — uma senha copiada pela metade é um chamado de suporte. */}
-          <code className="select-all break-all rounded-ds border border-border bg-surface-muted px-3 py-2 font-mono text-sm text-text">
+          <code className="select-all break-all rounded-lg border border-border bg-surface-muted px-3 py-2 font-mono text-sm text-text">
             {senha}
           </code>
           <p className="font-sans text-[11px] text-text-muted">
