@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { PageHeader, deriveNavPageTitle } from "./AppShellLayout.js";
+import { PageHeader, PageViewport, deriveNavPageTitle } from "./AppShellLayout.js";
 import { PageChromeProvider, usePageChrome } from "../shell/PageChromeContext.js";
 
 /** Tela fictícia mínima: publica subtítulo e ações do jeito que qualquer página real faz. */
@@ -99,6 +99,49 @@ describe("PageHeader", () => {
  * correspondência, devolvia `organization?.name`. Num tenant limpo isso é invisível (mostra
  * "CloudMountain Tecnologia"); no tenant de dev, o nome sujo de teste tornou o defeito visível.
  */
+/**
+ * `PageViewport` (`AppShellLayout.tsx`): fundacao da fase 1 do plano de fidelidade
+ * (feedbacks do dono, 12/10/2026) para o Calendario (fase seguinte) caber na tela sem
+ * rolagem. Sem nenhuma pagina publicando `fills` ainda, o comportamento tem de ficar
+ * IDENTICO ao de hoje para as 25 rotas existentes: so o container rola, PageHeader e
+ * conteudo em fluxo normal.
+ */
+describe("PageViewport", () => {
+  function TelaQuePublicaFills({ fills }: { fills?: boolean }) {
+    usePageChrome({ fills });
+    return <div>conteudo da rota</div>;
+  }
+
+  it("sem fills, o container e quem rola (rota normal, igual a hoje)", () => {
+    render(
+      <PageChromeProvider>
+        <PageViewport pageTitle="Oportunidades">
+          <TelaQuePublicaFills />
+        </PageViewport>
+      </PageChromeProvider>,
+    );
+    const container = screen.getByTestId("page-viewport");
+    expect(container.className).toContain("overflow-y-auto");
+    expect(screen.queryByTestId("page-viewport-content")).not.toBeInTheDocument();
+  });
+
+  it("com fills: true, o container nao rola e o conteudo ganha flex-1/min-h-0 proprio", () => {
+    render(
+      <PageChromeProvider>
+        <PageViewport pageTitle="Calendario">
+          <TelaQuePublicaFills fills />
+        </PageViewport>
+      </PageChromeProvider>,
+    );
+    const container = screen.getByTestId("page-viewport");
+    expect(container.className).not.toContain("overflow-y-auto");
+    const content = screen.getByTestId("page-viewport-content");
+    expect(content.className).toContain("flex-1");
+    expect(content.className).toContain("min-h-0");
+    expect(content).toHaveTextContent("conteudo da rota");
+  });
+});
+
 describe("deriveNavPageTitle", () => {
   it("sem correspondência direta de menu, usa o rótulo do item PAI — nunca o nome da organização", () => {
     expect(deriveNavPageTitle("/app/admin/users")).toBe("Administração");
