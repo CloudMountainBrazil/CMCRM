@@ -127,6 +127,19 @@ const SEVERITY_BADGE: Record<string, BadgeVariant> = {
   baixo: "inactive",
 };
 
+/**
+ * Cor de alerta movida do valor para o motivo (feedback F1, 3a rodada): no print so o aviso
+ * ("24 dias sem contato") e vermelho, o valor da oportunidade fica neutro. `inactive` vira
+ * `text-text-muted` em vez de `text-inactive` — severidade baixa nao e alerta nenhum, e texto
+ * comum.
+ */
+const SEVERITY_TEXT_CLASS: Record<BadgeVariant, string> = {
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-danger",
+  inactive: "text-text-muted",
+};
+
 const TARGET_BADGE: Record<string, BadgeVariant> = {
   atingida: "success",
   no_caminho: "success",
@@ -149,6 +162,11 @@ const TARGET_LABEL: Record<string, string> = {
  * diferentes. Fixar o piso e usar `tabular-nums` mantém a borda direita dos badges alinhada.
  */
 const VALUE_BADGE = "min-w-[92px] justify-center tabular-nums";
+
+/** Valor da oportunidade de foco, neutro (feedback F1, 3a rodada): a severidade passou para o
+ * motivo (`SEVERITY_TEXT_CLASS`) — o valor em si nao e o alerta. */
+const OPPORTUNITY_VALUE_CLASS =
+  "min-w-[92px] shrink-0 text-right type-body font-semibold tabular-nums text-text";
 
 /** Cada coluna de "Foco e contas em risco" mostra no maximo 3 itens (feedback F1, 2a rodada,
  * como no print); havendo mais, o link do cabecalho mostra o total — o dado nao se perde, fica
@@ -322,7 +340,7 @@ function PendingSection({
 
   return (
     <SectionCard
-      className="xl:col-span-12"
+      className="lg:col-span-12"
       title="Central de pendências"
       // Descricao sobe para a linha do titulo (feedback F1, 2a rodada): a frase de contagem
       // tinha linha propria so para isso.
@@ -554,7 +572,7 @@ function CommercialPanelSection({
     <div className="contents">
       <SectionCard
         title="Painel comercial"
-        className="xl:col-span-12"
+        className="lg:col-span-12"
         bodyClassName="flex flex-col gap-3.5"
       >
         <BlockError blockErrors={blockErrors} block="painel_comercial" />
@@ -790,7 +808,7 @@ function FocusSection({
   return (
     <SectionCard
       title="Foco e contas em risco"
-      className="xl:col-span-12 h-full"
+      className="lg:col-span-12 h-full"
       bodyClassName="flex flex-1 flex-col gap-2"
     >
       <BlockError blockErrors={blockErrors} block="foco" />
@@ -845,18 +863,27 @@ function FocusSection({
             <ul className="flex flex-col divide-y divide-border">
               {opportunities.map((opportunity) => (
                 <li key={opportunity.id} className="flex min-h-[60px] flex-col gap-1 py-1.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <span className="min-w-0 truncate type-body font-medium text-text">
                       {opportunity.name}
                     </span>
-                    <Badge
-                      className={VALUE_BADGE}
-                      variant={SEVERITY_BADGE[opportunity.severity] ?? "inactive"}
-                    >
-                      {formatCurrencyBRL(opportunity.value)}
-                    </Badge>
+                    <div className="ml-auto flex items-center gap-2">
+                      <span className={OPPORTUNITY_VALUE_CLASS}>
+                        {formatCurrencyBRL(opportunity.value)}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        aria-label={`Definir ação — ${opportunity.name}`}
+                        onClick={() => navigate({ to: `/app/opportunities/${opportunity.id}` })}
+                      >
+                        Definir ação
+                      </Button>
+                    </div>
                   </div>
-                  <p className="line-clamp-2 font-sans text-xs text-text-muted">
+                  <p
+                    className={`line-clamp-2 font-sans text-xs ${SEVERITY_TEXT_CLASS[SEVERITY_BADGE[opportunity.severity] ?? "inactive"]}`}
+                  >
                     {opportunity.why.join(" · ") || "Sem fator de risco registrado."}
                   </p>
                 </li>
@@ -893,25 +920,36 @@ function FocusSection({
             <ul className="flex flex-col divide-y divide-border">
               {accountsAtRisk.map((account) => (
                 <li key={account.companyId} className="flex min-h-[60px] flex-col gap-1 py-1.5">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <span className="min-w-0 truncate type-body font-medium text-text">
                       {account.name}
                     </span>
-                    {/*
-                      O score aparecia como um `48` solto — o achado literal do inventário.
-                      `formatScoreInline` diz "48 de 100". A cor do indicador segue a faixa de
-                      severidade de `assessAccountHealth` (mesma regra que decide quem entra
-                      nesta lista), não o sinal da variação do dia — ver `ACCOUNT_HEALTH_BADGE`.
-                      A variação continua no texto, só não decide mais a cor.
-                    */}
-                    <Badge
-                      className={VALUE_BADGE}
-                      variant={ACCOUNT_HEALTH_BADGE[account.severity] ?? "inactive"}
-                      title={`${ACCOUNT_HEALTH_LABEL[account.severity] ?? account.severity} — ${formatScoreInline(account.score)}`}
-                    >
-                      {formatScoreInline(account.score)}
-                      {accountDeltaSuffix(account.delta)}
-                    </Badge>
+                    <div className="ml-auto flex items-center gap-2">
+                      {/*
+                        O score aparecia como um `48` solto — o achado literal do inventário.
+                        `formatScoreInline` diz "48 de 100". A cor do indicador segue a faixa de
+                        severidade de `assessAccountHealth` (mesma regra que decide quem entra
+                        nesta lista), não o sinal da variação do dia — ver `ACCOUNT_HEALTH_BADGE`.
+                        A variação continua no texto, só não decide mais a cor.
+                      */}
+                      <Badge
+                        className={VALUE_BADGE}
+                        variant={ACCOUNT_HEALTH_BADGE[account.severity] ?? "inactive"}
+                        title={`${ACCOUNT_HEALTH_LABEL[account.severity] ?? account.severity} — ${formatScoreInline(account.score)}`}
+                      >
+                        {formatScoreInline(account.score)}
+                        {accountDeltaSuffix(account.delta)}
+                      </Badge>
+                      <button
+                        type="button"
+                        className="flex items-center gap-1 font-sans text-xs font-medium text-accent hover:underline"
+                        aria-label={`Abrir conta — ${account.name}`}
+                        onClick={() => navigate({ to: `/app/companies/${account.companyId}` })}
+                      >
+                        Abrir conta
+                        <ArrowUpRight aria-hidden className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <p className="line-clamp-2 font-sans text-xs text-text-muted">
                     {account.topFactor ?? "Sem fator dominante registrado."}
@@ -1118,7 +1156,7 @@ function TeamSection({
   return (
     <SectionCard
       title="Equipe"
-      className="xl:col-span-12"
+      className="lg:col-span-12"
       description="Visível para quem gerencia equipe — ranking e onde intervir."
       bodyClassName="flex flex-col gap-2"
     >
@@ -1211,7 +1249,7 @@ function PersonalizationPanel({
   return (
     <SectionCard
       title="Personalização"
-      className="xl:col-span-12"
+      className="lg:col-span-12"
       description="O layout é fixo; escolha quais blocos aparecem. A preferência é salva para o seu usuário. A central de pendências não pode ser desligada."
       bodyClassName="flex flex-col gap-2"
     >
@@ -1455,7 +1493,7 @@ export function TodayPage() {
     return (
       <div className={PAGE_FRAME}>
         <InlineError
-          className="xl:col-span-12"
+          className="lg:col-span-12"
           message={error ?? "Não foi possível carregar o Meu Dia."}
           variant="banner"
         />
@@ -1478,7 +1516,7 @@ export function TodayPage() {
     pending.ambiguousLeads.length;
 
   // Feedback F1: so as linhas 4 (funil/origem/briefing) e 5 (metas/agenda) dividem espaco
-  // entre blocos opcionais — o resto e `xl:col-span-12` fixo, direto no `className` de
+  // entre blocos opcionais — o resto e `lg:col-span-12` fixo, direto no `className` de
   // cada `SectionCard` abaixo (ver `computeTodayGridSpans`, em `ui.tsx`).
   const gridSpans = computeTodayGridSpans({
     comercial: isVisible("painel_comercial"),
@@ -1496,12 +1534,12 @@ export function TodayPage() {
       */}
       {blockErrors.preferencias ? (
         <InlineError
-          className="xl:col-span-12"
+          className="lg:col-span-12"
           message={blockErrors.preferencias}
           variant="banner"
         />
       ) : null}
-      {error ? <InlineError className="xl:col-span-12" message={error} variant="banner" /> : null}
+      {error ? <InlineError className="lg:col-span-12" message={error} variant="banner" /> : null}
 
       {customizing ? (
         <PersonalizationPanel
@@ -1559,7 +1597,7 @@ export function TodayPage() {
           blockErrors={blockErrors}
           onCreated={reload}
           className={gridSpans.metasClassName}
-          wide={gridSpans.metasClassName === "xl:col-span-12"}
+          wide={gridSpans.metasClassName === "lg:col-span-12"}
         />
       ) : null}
 

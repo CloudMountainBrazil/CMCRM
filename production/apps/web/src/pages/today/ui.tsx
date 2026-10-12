@@ -29,15 +29,15 @@ import type { LucideIcon } from "lucide-react";
 
 /*
  * Feedback do dono (F1, doc 12/10): o Meu Dia empilhava os 7 blocos em largura total —
- * 2,8 telas de altura a 1850x950. `PAGE_FRAME` vira uma grade de 12 colunas (`xl` por
- * cima); abaixo de `xl` continua 1 coluna, pilha como antes. `computeTodayGridSpans`
+ * 2,8 telas de altura a 1850x950. `PAGE_FRAME` vira uma grade de 12 colunas (`lg` por
+ * cima); abaixo de `lg` continua 1 coluna, pilha como antes. `computeTodayGridSpans`
  * deriva a largura das duas linhas que DIVIDEM espaço entre blocos opcionais
  * (funil/origem/briefing e metas/agenda) a partir de quem esta visivel — nunca span
  * fixo, para "Personalizar blocos" nao deixar buraco. As demais linhas (pendencias,
- * foco, painel comercial, equipe) tem um item so e usam `xl:col-span-12` direto no
+ * foco, painel comercial, equipe) tem um item so e usam `lg:col-span-12` direto no
  * `className` do `SectionCard`.
  */
-export const PAGE_FRAME = "grid grid-cols-1 gap-3.5 px-4 py-4 xl:grid-cols-12 lg:px-6 lg:py-5";
+export const PAGE_FRAME = "grid grid-cols-1 gap-3.5 px-4 py-4 lg:grid-cols-12 lg:px-6 lg:py-5";
 
 export interface TodayGridVisibility {
   comercial: boolean;
@@ -70,11 +70,11 @@ export function computeTodayGridSpans({
   agenda,
 }: TodayGridVisibility): TodayGridSpans {
   return {
-    funnelClassName: briefing ? "xl:col-span-4" : "xl:col-span-6",
-    originClassName: briefing ? "xl:col-span-4" : "xl:col-span-6",
-    briefingClassName: comercial ? "xl:col-span-4" : "xl:col-span-12",
-    metasClassName: agenda ? "xl:col-span-4" : "xl:col-span-12",
-    agendaClassName: metas ? "xl:col-span-8" : "xl:col-span-12",
+    funnelClassName: briefing ? "lg:col-span-4" : "lg:col-span-6",
+    originClassName: briefing ? "lg:col-span-4" : "lg:col-span-6",
+    briefingClassName: comercial ? "lg:col-span-4" : "lg:col-span-12",
+    metasClassName: agenda ? "lg:col-span-4" : "lg:col-span-12",
+    agendaClassName: metas ? "lg:col-span-8" : "lg:col-span-12",
   };
 }
 
@@ -123,8 +123,14 @@ export function Badge({
 
 export type ButtonVariant = "primary" | "secondary";
 
+/** `sm` e o item de foco do dia (feedback F1, 3a rodada): o botao "Definir acao" tem de caber
+ * nos ~60px do `<li>` sem empurrar a altura da dobra. `md` continua o default — nenhum uso
+ * existente muda. */
+export type ButtonSize = "md" | "sm";
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  size?: ButtonSize;
 }
 
 const buttonVariantClasses: Record<ButtonVariant, string> = {
@@ -133,9 +139,15 @@ const buttonVariantClasses: Record<ButtonVariant, string> = {
   secondary: "border-border bg-surface text-text hover:bg-neutral-100",
 };
 
+const buttonSizeClasses: Record<ButtonSize, string> = {
+  md: "h-10 px-3.5 text-sm",
+  sm: "h-8 px-2.5 text-xs",
+};
+
 /** Botão local — mesma anatomia do `Button` do pacote compartilhado, sem o import. */
 export function Button({
   variant = "primary",
+  size = "md",
   className = "",
   type = "button",
   ...props
@@ -143,7 +155,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonSizeClasses[size]} ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );

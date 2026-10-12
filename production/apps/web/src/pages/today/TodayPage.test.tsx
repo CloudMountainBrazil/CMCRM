@@ -346,6 +346,15 @@ describe("TodayPage", () => {
     expect(screen.getByText("Ligar para cliente X")).toBeInTheDocument();
   });
 
+  it("botão de ação do foco do dia navega para a oportunidade 360", async () => {
+    const user = userEvent.setup();
+    renderWithPageChrome(<TodayPage />);
+    await waitFor(() => expect(screen.getByText("Oportunidade em Risco")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Definir ação — Oportunidade em Risco" }));
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/app/opportunities/opp-4" });
+  });
+
   it("desmarcar um bloco na personalização esconde a seção e persiste a preferência", async () => {
     const user = userEvent.setup();
     renderWithPageChrome(<TodayPage />);
@@ -432,7 +441,7 @@ describe("TodayPage", () => {
  * largura — desligar um bloco em "Personalizar blocos" tem de FECHAR o espaco dele, nunca
  * deixar buraco. As combinacoes abaixo cobrem as 2 linhas que dividem espaco (funil/
  * origem/briefing e metas/agenda); foco, pendencias, painel comercial e equipe nao entram
- * aqui porque sao sempre `xl:col-span-12` sozinhos — "sem equipe" nao muda este calculo,
+ * aqui porque sao sempre `lg:col-span-12` sozinhos — "sem equipe" nao muda este calculo,
  * o ultimo caso abaixo prova isso.
  */
 describe("computeTodayGridSpans", () => {
@@ -444,11 +453,11 @@ describe("computeTodayGridSpans", () => {
       agenda: true,
     });
     expect(spans).toEqual({
-      funnelClassName: "xl:col-span-4",
-      originClassName: "xl:col-span-4",
-      briefingClassName: "xl:col-span-4",
-      metasClassName: "xl:col-span-4",
-      agendaClassName: "xl:col-span-8",
+      funnelClassName: "lg:col-span-4",
+      originClassName: "lg:col-span-4",
+      briefingClassName: "lg:col-span-4",
+      metasClassName: "lg:col-span-4",
+      agendaClassName: "lg:col-span-8",
     });
   });
 
@@ -459,8 +468,8 @@ describe("computeTodayGridSpans", () => {
       metas: true,
       agenda: true,
     });
-    expect(spans.funnelClassName).toBe("xl:col-span-6");
-    expect(spans.originClassName).toBe("xl:col-span-6");
+    expect(spans.funnelClassName).toBe("lg:col-span-6");
+    expect(spans.originClassName).toBe("lg:col-span-6");
   });
 
   it("sem painel comercial: briefing sozinho ocupa a linha inteira", () => {
@@ -470,7 +479,7 @@ describe("computeTodayGridSpans", () => {
       metas: true,
       agenda: true,
     });
-    expect(spans.briefingClassName).toBe("xl:col-span-12");
+    expect(spans.briefingClassName).toBe("lg:col-span-12");
   });
 
   it("sem metas: agenda sozinha ocupa a linha inteira", () => {
@@ -480,7 +489,7 @@ describe("computeTodayGridSpans", () => {
       metas: false,
       agenda: true,
     });
-    expect(spans.agendaClassName).toBe("xl:col-span-12");
+    expect(spans.agendaClassName).toBe("lg:col-span-12");
   });
 
   it("sem agenda: metas sozinha ocupa a linha inteira", () => {
@@ -490,12 +499,12 @@ describe("computeTodayGridSpans", () => {
       metas: true,
       agenda: false,
     });
-    expect(spans.metasClassName).toBe("xl:col-span-12");
+    expect(spans.metasClassName).toBe("lg:col-span-12");
   });
 
   it("sem equipe: equipe nao e parametro da funcao, o calculo nao muda", () => {
     // Equipe (e foco, pendencias e painel comercial em si) nunca dividem linha com outro
-    // bloco — ficam de fora da assinatura e usam `xl:col-span-12` fixo em `TodayPage`.
+    // bloco — ficam de fora da assinatura e usam `lg:col-span-12` fixo em `TodayPage`.
     // Desligar "equipe" em "Personalizar blocos" so some com a ultima linha da grade, sem
     // afetar nenhum span calculado aqui.
     const spans = computeTodayGridSpans({
@@ -505,11 +514,11 @@ describe("computeTodayGridSpans", () => {
       agenda: true,
     });
     expect(spans).toEqual({
-      funnelClassName: "xl:col-span-4",
-      originClassName: "xl:col-span-4",
-      briefingClassName: "xl:col-span-4",
-      metasClassName: "xl:col-span-4",
-      agendaClassName: "xl:col-span-8",
+      funnelClassName: "lg:col-span-4",
+      originClassName: "lg:col-span-4",
+      briefingClassName: "lg:col-span-4",
+      metasClassName: "lg:col-span-4",
+      agendaClassName: "lg:col-span-8",
     });
   });
 });
