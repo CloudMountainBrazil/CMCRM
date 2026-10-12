@@ -151,7 +151,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
                   ))}
                 </select>
                 {errors.origin ? (
-                  <span className="font-sans text-[11px] text-danger">{errors.origin.message}</span>
+                  <span className="font-sans text-xs text-danger">{errors.origin.message}</span>
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
@@ -168,7 +168,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
                   {...register("channelHandle")}
                 />
                 {errors.channelHandle ? (
-                  <span className="font-sans text-[11px] text-danger">
+                  <span className="font-sans text-xs text-danger">
                     {errors.channelHandle.message}
                   </span>
                 ) : null}

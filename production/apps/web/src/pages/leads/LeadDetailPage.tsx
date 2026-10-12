@@ -26,7 +26,7 @@ const badgeDotClasses: Record<BadgeTone, string> = {
 function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -203,7 +203,7 @@ export function LeadDetailPage() {
             </button>{" "}
             / {lead.contactName ?? "Contato não identificado"}
           </p>
-          <h2 className="mt-1 text-xl font-semibold text-text">
+          <h2 className="mt-1 type-page-title text-text">
             {lead.contactName ?? "Contato não identificado"}
           </h2>
           <p className="mt-0.5 font-sans text-sm text-text-soft">
@@ -242,7 +242,7 @@ export function LeadDetailPage() {
           id="ai-analysis-result"
           className="flex flex-col gap-1.5 rounded-lg border border-accent bg-mist px-3.5 py-3"
         >
-          <h4 className="font-sans text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted">
+          <h4 className="font-sans type-eyebrow tracking-[0.05em] text-text-muted">
             Análise real de IA (Qualidade do CRM)
           </h4>
           {aiRun.output?.summary ? (
@@ -263,7 +263,7 @@ export function LeadDetailPage() {
       ) : null}
 
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
-        <h4 className="font-sans text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted">
+        <h4 className="font-sans type-eyebrow tracking-[0.05em] text-text-muted">
           Mensagem original
         </h4>
         <p className="font-sans text-xs text-text">{lead.message ?? "Sem mensagem registrada."}</p>
@@ -281,9 +281,7 @@ export function LeadDetailPage() {
 
       {isConverted ? (
         <div className="flex flex-col gap-2 rounded-lg border border-success bg-success-bg px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-success">
-            Convertido
-          </h4>
+          <h4 className="font-sans type-eyebrow tracking-[0.05em] text-success">Convertido</h4>
           <p className="font-sans text-xs text-text">
             Este lead já foi convertido em oportunidade.{" "}
             {lead.convertedOpportunityId ? (
@@ -322,7 +320,7 @@ export function LeadDetailPage() {
         </div>
       ) : lead.ambiguousMatches && lead.ambiguousMatches.length > 0 ? (
         <div className="flex flex-col gap-2 rounded-lg border border-warning bg-warning-bg px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-warning">
+          <h4 className="font-sans type-eyebrow tracking-[0.05em] text-warning">
             Possíveis empresas correspondentes
           </h4>
           <p className="font-sans text-xs text-text">

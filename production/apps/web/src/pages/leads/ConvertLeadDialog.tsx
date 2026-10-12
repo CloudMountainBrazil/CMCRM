@@ -118,7 +118,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                   }}
                 />
                 {companyName ? (
-                  <p className="mt-1 font-sans text-[11px] text-text-muted">
+                  <p className="mt-1 font-sans text-xs text-text-muted">
                     Selecionada: {companyName}
                   </p>
                 ) : null}
