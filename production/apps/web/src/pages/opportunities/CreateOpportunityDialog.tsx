@@ -132,7 +132,7 @@ export function CreateOpportunityDialog({
       <RadixDialog.Trigger asChild>
         <button
           type="button"
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
         >
           {triggerLabel}
         </button>
@@ -142,7 +142,7 @@ export function CreateOpportunityDialog({
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 Nova oportunidade
               </RadixDialog.Title>
               <RadixDialog.Close
@@ -152,7 +152,7 @@ export function CreateOpportunityDialog({
                 <X aria-hidden="true" className="h-4 w-4" />
               </RadixDialog.Close>
             </div>
-            <RadixDialog.Description className="font-sans text-xs text-text-soft">
+            <RadixDialog.Description className="font-sans type-aux text-text-soft">
               Cria uma oportunidade real no CMCRM, na primeira etapa do pipeline padrão.
             </RadixDialog.Description>
             <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
@@ -165,11 +165,11 @@ export function CreateOpportunityDialog({
                 </label>
                 <input
                   id="opportunity-name"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
+                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
                   {...register("name")}
                 />
                 {errors.name ? (
-                  <span className="font-sans text-xs text-danger">{errors.name.message}</span>
+                  <span className="font-sans type-aux text-danger">{errors.name.message}</span>
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
@@ -187,12 +187,12 @@ export function CreateOpportunityDialog({
                   }}
                 />
                 {companyName ? (
-                  <p className="mt-1 font-sans text-xs text-text-muted">
+                  <p className="mt-1 font-sans type-aux text-text-muted">
                     Selecionada: {companyName}
                   </p>
                 ) : null}
                 {!companyId && error ? (
-                  <span className="font-sans text-xs text-danger">Selecione uma empresa.</span>
+                  <span className="font-sans type-aux text-danger">Selecione uma empresa.</span>
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
@@ -206,7 +206,7 @@ export function CreateOpportunityDialog({
                   id="opportunity-value"
                   inputMode="decimal"
                   placeholder="0,00"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("value")}
                 />
               </div>
@@ -221,7 +221,7 @@ export function CreateOpportunityDialog({
                   id="opportunity-owner"
                   value={watch("ownerUserId")}
                   onChange={(event) => setValue("ownerUserId", event.target.value)}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 >
                   <option value="">Sem responsável</option>
                   {users.map((user) => (
@@ -247,7 +247,7 @@ export function CreateOpportunityDialog({
                       event.target.value as CreateOpportunityFormValues["dealType"],
                     )
                   }
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 >
                   {(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => (
                     <option key={key} value={key}>
@@ -255,7 +255,7 @@ export function CreateOpportunityDialog({
                     </option>
                   ))}
                 </select>
-                <span className="font-sans text-xs text-text-muted">{dealTypeHelp}</span>
+                <span className="font-sans type-aux text-text-muted">{dealTypeHelp}</span>
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
                 <label
@@ -267,7 +267,7 @@ export function CreateOpportunityDialog({
                 <input
                   id="opportunity-origin"
                   placeholder="Ex.: Indicação, WhatsApp…"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("origin")}
                 />
               </div>
@@ -275,7 +275,7 @@ export function CreateOpportunityDialog({
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {submitting ? "Criando…" : "Criar oportunidade"}
               </button>

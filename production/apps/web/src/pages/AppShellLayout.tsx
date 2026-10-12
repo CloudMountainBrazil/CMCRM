@@ -79,7 +79,7 @@ export function PageHeader({ pageTitle }: { pageTitle: string }) {
         <h1 className="min-w-0 flex-1 truncate type-page-title text-text">{title ?? pageTitle}</h1>
         {actions ? <div className="flex flex-shrink-0 items-center gap-2">{actions}</div> : null}
       </div>
-      {subtitle ? <p className="truncate font-sans text-sm text-text-muted">{subtitle}</p> : null}
+      {subtitle ? <p className="truncate font-sans text-xs text-text-muted">{subtitle}</p> : null}
     </div>
   );
 }

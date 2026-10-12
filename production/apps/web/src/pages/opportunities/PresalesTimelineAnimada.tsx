@@ -264,11 +264,11 @@ export function PresalesTimelineAnimada({ demanda }: { demanda: DemandaDto }) {
                       {evento.isMilestone ? "marco" : "evento"}
                     </span>
                     <span
-                      className={`line-clamp-2 font-sans text-xs leading-tight ${estilo.texto}`}
+                      className={`line-clamp-2 font-sans type-aux leading-tight ${estilo.texto}`}
                     >
                       {ROTULO_DO_EVENTO[evento.event] ?? evento.event}
                     </span>
-                    <span className="font-mono text-xs text-text-soft">
+                    <span className=" type-meta text-text-soft">
                       {horaCurta(evento.occurredAt)}
                     </span>
                   </button>
@@ -284,18 +284,18 @@ export function PresalesTimelineAnimada({ demanda }: { demanda: DemandaDto }) {
                         </span>
                         {evento.isMilestone ? <Badge variant="inactive">marco</Badge> : null}
                       </div>
-                      <p className="mt-1 font-sans text-xs text-text-soft">
+                      <p className="mt-1 font-sans type-aux text-text-soft">
                         {formatarData(evento.occurredAt)}
                         {atrasou ? ` · chegou em ${formatarData(evento.receivedAt)}` : ""}
                       </p>
                       {evento.actorName ? (
-                        <p className="font-sans text-xs text-text-soft">por {evento.actorName}</p>
+                        <p className="font-sans type-aux text-text-soft">por {evento.actorName}</p>
                       ) : null}
                       {evento.reason ? (
-                        <p className="font-sans text-xs text-warning">{evento.reason}</p>
+                        <p className="font-sans type-aux text-warning">{evento.reason}</p>
                       ) : null}
                       {evento.note ? (
-                        <p className="font-sans text-xs text-text-soft">{evento.note}</p>
+                        <p className="font-sans type-aux text-text-soft">{evento.note}</p>
                       ) : null}
                     </div>
                   ) : null}
@@ -366,14 +366,14 @@ function RodapeRotativo({
       className="flex items-center gap-2 rounded-md border border-border-soft bg-surface px-3 py-2"
       data-testid="presales-timeline-rodape"
     >
-      <span aria-hidden className="font-mono text-xs text-accent">
+      <span aria-hidden className=" type-meta text-accent">
         ›
       </span>
       <div className="flex min-w-0 flex-col">
-        <span className="font-sans text-xs uppercase tracking-wide text-text-soft">
+        <span className="font-sans type-aux uppercase tracking-wide text-text-soft">
           {atual.rotulo}
         </span>
-        <span className="truncate font-sans text-xs text-text">{atual.valor}</span>
+        <span className="truncate font-sans type-aux text-text">{atual.valor}</span>
       </div>
     </div>
   );

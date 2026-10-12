@@ -62,7 +62,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -87,7 +87,7 @@ export function Field({ label, htmlFor, help, error, className = "", children }:
       </label>
       {children}
       {help ? (
-        <span className={`font-sans text-xs ${error ? "text-danger" : "text-text-muted"}`}>
+        <span className={`font-sans type-aux ${error ? "text-danger" : "text-text-muted"}`}>
           {help}
         </span>
       ) : null}
@@ -103,7 +103,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 export function Input({ error, className, ...props }: InputProps) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
       {...props}
     />
   );
@@ -135,7 +135,7 @@ export function Select({
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
+        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>
@@ -146,7 +146,7 @@ export function Select({
         <RadixSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-xs text-text shadow-sm"
         >
           <RadixSelect.Viewport className="p-1">
             {options.map((option) => (

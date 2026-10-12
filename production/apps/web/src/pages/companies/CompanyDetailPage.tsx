@@ -80,8 +80,8 @@ function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNo
 function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
     </div>
   );
 }
@@ -148,7 +148,7 @@ function Tabs({ items, ariaLabel }: { items: TabItem[]; ariaLabel: string }) {
           <RadixTabs.Trigger
             key={item.value}
             value={item.value}
-            className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-xs font-medium text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
+            className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 type-button-sm text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
           >
             <span aria-hidden="true">{item.icon}</span>
             <span>{item.label}</span>
@@ -159,7 +159,7 @@ function Tabs({ items, ariaLabel }: { items: TabItem[]; ariaLabel: string }) {
         <RadixTabs.Content
           key={item.value}
           value={item.value}
-          className="pt-4 font-sans text-xs text-text"
+          className="pt-4 font-sans type-aux text-text"
         >
           {item.content}
         </RadixTabs.Content>
@@ -374,7 +374,7 @@ export function CompanyDetailPage() {
                     meta={formatLastInteraction(company.lastInteractionAt)}
                   />
                   {company.economicGroupName ? (
-                    <div className="flex items-center gap-2 py-0.5 font-sans text-xs">
+                    <div className="flex items-center gap-2 py-0.5 font-sans type-aux">
                       <span className="flex-1 font-semibold text-text">Grupo econômico</span>
                       <button
                         type="button"
@@ -469,7 +469,7 @@ export function CompanyDetailPage() {
                         />
                         <ChevronRight
                           aria-hidden
-                          className="h-3.5 w-3.5 shrink-0 text-text-muted"
+                          className="ml-auto h-3.5 w-3.5 shrink-0 text-text-muted"
                         />
                       </button>
                     ))
@@ -533,7 +533,10 @@ export function CompanyDetailPage() {
                         name={opportunity.name}
                         meta={`${opportunity.stageName} · ${formatCurrencyBRL(opportunityValueNumber(opportunity))}`}
                       />
-                      <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+                      <ChevronRight
+                        aria-hidden
+                        className="ml-auto h-3.5 w-3.5 shrink-0 text-text-muted"
+                      />
                     </button>
                   ))}
                 </AccountCard>
@@ -633,14 +636,14 @@ export function CompanyDetailPage() {
                       className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
                       title={title}
                     >
-                      <div className="flex items-center gap-2 font-sans text-xs text-text-muted">
+                      <div className="flex items-center gap-2 font-sans type-aux text-text-muted">
                         <span>{formatEventTimestamp(entry.createdAt)}</span>
                         <span>·</span>
                         <span>{entry.actorUserName ?? "Sistema"}</span>
                         <span>·</span>
                         <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
                       </div>
-                      <span className="font-sans text-xs text-text">{summary}</span>
+                      <span className="font-sans type-aux text-text">{summary}</span>
                     </div>
                   );
                 })}

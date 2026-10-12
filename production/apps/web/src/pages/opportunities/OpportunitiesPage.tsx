@@ -246,7 +246,7 @@ function KanbanColumnView({
         className={`flex flex-col gap-0.5 rounded-t-lg px-2.5 py-2 ${kanbanColumnToneHeadClasses[tone]}`}
       >
         <span className="font-sans text-xs font-semibold text-text">{column.title}</span>
-        <span className="font-sans text-xs text-text-muted">{column.meta ?? cards.length}</span>
+        <span className="font-sans type-aux text-text-muted">{column.meta ?? cards.length}</span>
       </div>
       <div
         ref={setNodeRef}
@@ -683,7 +683,7 @@ export function OpportunitiesPage() {
             type="button"
             aria-pressed={view === "tabela"}
             onClick={() => setViewAndUrl("tabela")}
-            className={`h-7 px-3 font-sans text-xs font-medium ${view === "tabela" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
+            className={` px-2.5 py-1 type-button-sm ${view === "tabela" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
           >
             Tabela
           </button>
@@ -691,7 +691,7 @@ export function OpportunitiesPage() {
             type="button"
             aria-pressed={view === "kanban"}
             onClick={() => setViewAndUrl("kanban")}
-            className={`h-7 px-3 font-sans text-xs font-medium ${view === "kanban" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
+            className={` px-2.5 py-1 type-button-sm ${view === "kanban" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
           >
             Kanban
           </button>
@@ -707,7 +707,7 @@ export function OpportunitiesPage() {
         <div className="flex flex-col gap-3">
           <div className="min-w-0">
             <h2 className="type-card-title text-text">Carteira de negócios</h2>
-            <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">
+            <p className="mt-0.5 max-w-[68ch] font-sans type-aux text-text-soft">
               Onde o dinheiro está e o que ainda não tem próximo passo — calculado sobre as
               oportunidades já carregadas.
             </p>
@@ -763,7 +763,7 @@ export function OpportunitiesPage() {
         <InlineError message={erroDeCarregamento} variant="banner" />
       ) : pendingValidation && targetStage ? (
         <div className="flex flex-col gap-3">
-          <div className="flex items-start gap-2.5 rounded-lg border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">
+          <div className="flex items-start gap-2.5 rounded-lg border border-warning bg-warning-bg px-3.5 py-2.5 font-sans type-aux text-warning">
             <span aria-hidden="true">⚠</span>
             <span>
               A oportunidade "
@@ -785,7 +785,7 @@ export function OpportunitiesPage() {
                     setPendingValidation({ ...pendingValidation, nextAction: event.target.value })
                   }
                   placeholder="Descreva a próxima ação"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${pendingValidation.nextAction.trim().length === 0 ? "border-danger" : "border-border"}`}
+                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${pendingValidation.nextAction.trim().length === 0 ? "border-danger" : "border-border"}`}
                 />
               </label>
             ) : null}
@@ -801,7 +801,7 @@ export function OpportunitiesPage() {
                       expectedCloseDate: event.target.value,
                     })
                   }
-                  className="h-[38px] rounded-lg border border-border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 />
               </label>
             ) : null}
@@ -817,7 +817,7 @@ export function OpportunitiesPage() {
                     })
                   }
                   placeholder="Descreva o motivo"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${pendingValidation.outcomeReason.trim().length === 0 ? "border-danger" : "border-border"}`}
+                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${pendingValidation.outcomeReason.trim().length === 0 ? "border-danger" : "border-border"}`}
                 />
               </label>
             ) : null}
@@ -825,14 +825,14 @@ export function OpportunitiesPage() {
               <button
                 type="button"
                 onClick={() => setPendingValidation(null)}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={() => void submitValidation()}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
               >
                 Salvar e avançar
               </button>
@@ -850,7 +850,7 @@ export function OpportunitiesPage() {
                 placeholder="Buscar oportunidade ou empresa…"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-sm text-text focus:border-accent"
+                className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -858,7 +858,7 @@ export function OpportunitiesPage() {
                 aria-label="Filtrar por responsável"
                 value={ownerFilter}
                 onChange={(event) => setOwnerFilter(event.target.value)}
-                className="h-[38px] w-44 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                className="h-[38px] w-44 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
               >
                 <option value={ALL_FILTER}>Responsável: todos</option>
                 {ownerOptions.map(([id, name]) => (
@@ -871,7 +871,7 @@ export function OpportunitiesPage() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 type-button-sm text-text hover:bg-neutral-100"
                 >
                   Limpar filtros
                 </button>
@@ -881,10 +881,10 @@ export function OpportunitiesPage() {
 
           {opportunities.length === 0 ? (
             <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-              <h4 className="font-sans text-sm font-semibold text-text">
+              <h4 className="font-sans text-xs font-semibold text-text">
                 Nenhuma oportunidade cadastrada ainda
               </h4>
-              <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+              <p className="max-w-[46ch] font-sans text-xs text-text-soft">
                 Oportunidades aparecem aqui assim que forem criadas ou convertidas a partir de um
                 lead.
               </p>
@@ -897,17 +897,17 @@ export function OpportunitiesPage() {
             </div>
           ) : filteredOpportunities.length === 0 ? (
             <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-              <h4 className="font-sans text-sm font-semibold text-text">
+              <h4 className="font-sans text-xs font-semibold text-text">
                 Nenhum resultado para os filtros aplicados
               </h4>
-              <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+              <p className="max-w-[46ch] font-sans text-xs text-text-soft">
                 Ajuste os filtros ou limpe-os para ver todos os registros.
               </p>
               <div className="pt-1">
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
                 >
                   Limpar filtros
                 </button>
@@ -1066,7 +1066,7 @@ function OpportunityTable({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-sm">
+        <table className="w-full border-collapse font-sans text-xs">
           <caption className="sr-only">Oportunidades</caption>
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -1094,7 +1094,7 @@ function OpportunityTable({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-th text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -1163,7 +1163,7 @@ function OpportunityTable({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
+        <div className="flex items-center justify-between font-sans type-aux text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>
@@ -1172,7 +1172,7 @@ function OpportunityTable({
               type="button"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 type-button-sm text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Anterior
             </button>
@@ -1180,7 +1180,7 @@ function OpportunityTable({
               type="button"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 type-button-sm text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Próxima
             </button>

@@ -70,7 +70,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -107,7 +107,7 @@ export function SectionCard({
           <div className="min-w-0">
             {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
             {description ? (
-              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">{description}</p>
+              <p className="mt-0.5 max-w-[68ch] font-sans type-aux text-text-soft">{description}</p>
             ) : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -132,7 +132,7 @@ export function EmptyState({ title, description, action, className = "" }: Empty
       className={`flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7 ${className}`}
     >
       <h4 className="type-card-title text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
   );
@@ -167,7 +167,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 export function Input({ error, className = "", ...props }: InputProps) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${
+      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${
         error ? "border-danger" : "border-border-strong"
       } ${className}`}
       {...props}
@@ -230,7 +230,7 @@ export function Tabs({
           <RadixTabs.Trigger
             key={item.value}
             value={item.value}
-            className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-xs font-medium text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
+            className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 type-button-sm text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
           >
             <span className="relative z-10 flex items-center gap-1.5">
               <span aria-hidden="true">{item.icon}</span>
@@ -243,7 +243,7 @@ export function Tabs({
         <RadixTabs.Content
           key={item.value}
           value={item.value}
-          className={`pt-4 font-sans text-xs text-text ${
+          className={`pt-4 font-sans type-aux text-text ${
             fillHeight ? "min-h-0 flex-1 overflow-y-auto" : ""
           }`}
         >
@@ -330,7 +330,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
                 <th
                   key={hour}
                   scope="col"
-                  className="p-0 pb-1 text-center type-eyebrow tabular-nums text-text-muted"
+                  className="p-0 pb-1 text-center type-th tabular-nums text-text-muted"
                 >
                   <span aria-hidden={hour % 3 !== 0}>{hour % 3 === 0 ? hour : ""}</span>
                   <span className="sr-only">{rotuloDaHora(hour)}</span>
@@ -341,10 +341,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
           <tbody>
             {DIAS_HEATMAP.map((dia, weekday) => (
               <tr key={dia}>
-                <th
-                  scope="row"
-                  className="p-0 pr-1.5 text-right font-sans type-eyebrow text-text-muted"
-                >
+                <th scope="row" className="p-0 pr-1.5 text-right font-sans type-th text-text-muted">
                   {DIAS_CURTOS[weekday]}
                 </th>
                 {HORAS.map((hour) => {
@@ -374,7 +371,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-        <p className="font-sans text-xs text-text-muted">
+        <p className="font-sans type-aux text-text-muted">
           {total === 0 ? (
             "Nenhuma resposta recebida ainda — a grade se preenche conforme os contatos respondem."
           ) : (
@@ -394,7 +391,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
           <div className="flex items-center gap-1.5" data-testid="contact-heatmap-legend">
             {escalaDeUmValorSo ? (
               <>
-                <span className="font-sans text-xs text-text-muted">
+                <span className="font-sans type-aux text-text-muted">
                   Todas as horas com {maior}
                 </span>
                 <span
@@ -405,7 +402,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
               </>
             ) : (
               <>
-                <span className="font-sans text-xs text-text-muted">menos</span>
+                <span className="font-sans type-aux text-text-muted">menos</span>
                 {Array.from({ length: DEGRAUS }, (_, i) => i + 1).map((degrau) => (
                   <span
                     key={degrau}
@@ -414,7 +411,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
                     style={{ backgroundColor: corDoDegrau(degrau) }}
                   />
                 ))}
-                <span className="font-sans text-xs text-text-muted">
+                <span className="font-sans type-aux text-text-muted">
                   mais <span className="font-mono tabular-nums">({maior})</span>
                 </span>
               </>

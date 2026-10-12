@@ -146,8 +146,8 @@ const buttonVariantClasses: Record<ButtonVariant, string> = {
 };
 
 const buttonSizeClasses: Record<ButtonSize, string> = {
-  md: "h-10 px-3.5 text-sm",
-  sm: "h-8 px-2.5 text-xs",
+  md: "px-3 py-1.5 type-button",
+  sm: "px-2.5 py-1 type-button-sm",
 };
 
 /** Botão local — mesma anatomia do `Button` do pacote compartilhado, sem o import. */
@@ -161,7 +161,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center gap-1.5 rounded-lg border font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonSizeClasses[size]} ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonSizeClasses[size]} ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -688,7 +688,7 @@ export function DistributionPieChart({
                 if (!active || !payload || payload.length === 0) return null;
                 const slice = payload[0]?.payload as DistributionSlice | undefined;
                 return (
-                  <div className="flex min-w-[8rem] items-center justify-between gap-3 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans text-xs shadow-sm">
+                  <div className="flex min-w-[8rem] items-center justify-between gap-3 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans type-aux shadow-sm">
                     <span className="text-text-muted">{slice?.label}</span>
                     <span className="font-mono font-medium text-text tabular-nums">
                       {formatValue(Number(slice?.value ?? 0))}
@@ -725,7 +725,10 @@ export function DistributionPieChart({
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
         {data.map((d) => (
-          <span key={d.key} className="flex items-center gap-1.5 font-sans text-xs text-text-muted">
+          <span
+            key={d.key}
+            className="flex items-center gap-1.5 font-sans type-aux text-text-muted"
+          >
             <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: d.color }} />
             {d.label}
           </span>
@@ -858,7 +861,7 @@ export function PipelineFunnelChart({
               onMouseLeave={() => setHoveredIndex(null)}
               style={{ opacity: hoveredIndex !== null && hoveredIndex !== index ? 0.4 : 1 }}
             >
-              <span className="flex h-[max(16%,1.5rem)] items-end whitespace-nowrap font-sans text-sm font-semibold text-text">
+              <span className="flex h-[max(16%,1.5rem)] items-end whitespace-nowrap font-sans text-xs font-semibold text-text">
                 {formatValue(stage.value)}
               </span>
               <span className="rounded-full bg-text px-3 py-1 font-sans text-xs font-bold text-surface shadow-sm">

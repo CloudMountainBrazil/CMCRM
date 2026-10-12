@@ -172,7 +172,10 @@ export function PasswordPolicyPanel() {
         </legend>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
           {CLASSES.map(([campo, rotulo]) => (
-            <label key={campo} className="flex items-center gap-2 font-sans text-xs text-text-soft">
+            <label
+              key={campo}
+              className="flex items-center gap-2 font-sans type-aux text-text-soft"
+            >
               <Checkbox
                 id={`politica-${campo.replace("exigir_", "")}`}
                 checked={Boolean(politica[campo])}

@@ -70,7 +70,7 @@ function Field({
       </label>
       {children}
       {help ? (
-        <span className={`font-sans text-xs ${error ? "text-danger" : "text-text-muted"}`}>
+        <span className={`font-sans type-aux ${error ? "text-danger" : "text-text-muted"}`}>
           {help}
         </span>
       ) : null}
@@ -86,7 +86,7 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 function Input({ error, className, ...props }: InputProps) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
       {...props}
     />
   );
@@ -113,7 +113,7 @@ function Select({
     <RadixSelect.Root value={value} onValueChange={onValueChange}>
       <RadixSelect.Trigger
         id={id}
-        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent"
+        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>
@@ -124,7 +124,7 @@ function Select({
         <RadixSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-xs text-text shadow-sm"
         >
           <RadixSelect.Viewport className="p-1">
             {options.map((option) => (
@@ -193,7 +193,7 @@ function Dialog({ trigger, title, description, children, open, onOpenChange }: D
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 {title}
               </RadixDialog.Title>
               <RadixDialog.Close
@@ -204,7 +204,7 @@ function Dialog({ trigger, title, description, children, open, onOpenChange }: D
               </RadixDialog.Close>
             </div>
             {description ? (
-              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+              <RadixDialog.Description className="font-sans type-aux text-text-soft">
                 {description}
               </RadixDialog.Description>
             ) : null}
@@ -441,7 +441,7 @@ export function CreateCompanyDialog({
       trigger={
         <button
           type="button"
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
         >
           {triggerLabel}
         </button>
@@ -539,7 +539,7 @@ export function CreateCompanyDialog({
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {submitting ? "Criando…" : "Criar empresa"}
         </button>

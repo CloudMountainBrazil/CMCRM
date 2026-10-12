@@ -57,8 +57,8 @@ export interface EmptyStateProps {
 export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
   );
@@ -135,7 +135,7 @@ export function DataTable<TData>({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-sm">
+        <table className="w-full border-collapse font-sans text-xs">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -158,7 +158,7 @@ export function DataTable<TData>({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-th text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -222,14 +222,14 @@ export function DataTable<TData>({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
+        <div className="flex items-center justify-between font-sans type-aux text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>
           <div className="flex gap-1.5">
             <button
               type="button"
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 type-button-sm text-text transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
             >
@@ -237,7 +237,7 @@ export function DataTable<TData>({
             </button>
             <button
               type="button"
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 type-button-sm text-text transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
             >

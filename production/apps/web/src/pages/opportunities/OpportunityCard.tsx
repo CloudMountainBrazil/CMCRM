@@ -25,7 +25,7 @@ export function OpportunityCardContent({ opportunity, riskLevel }: OpportunityCa
           {opportunity.name}
         </span>
       </div>
-      <span className="truncate font-sans text-xs text-text-muted" title={opportunity.companyName}>
+      <span className="truncate font-sans type-aux text-text-muted" title={opportunity.companyName}>
         {opportunity.companyName}
       </span>
       <span className="font-sans type-body font-semibold text-text">
@@ -43,7 +43,7 @@ export function OpportunityCardContent({ opportunity, riskLevel }: OpportunityCa
                 .toUpperCase()
             : "—"}
         </span>
-        <span className="font-sans text-xs text-text-muted">
+        <span className="font-sans type-aux text-text-muted">
           {opportunity.presalesUserName ?? opportunity.ownerName ?? "—"}
         </span>
       </div>
@@ -82,7 +82,7 @@ function StatusLine({
     );
   }
   return (
-    <span className="font-sans text-xs text-text-muted">
+    <span className="font-sans type-aux text-text-muted">
       {opportunity.nextAction ?? "Sem próxima ação registrada"}
     </span>
   );

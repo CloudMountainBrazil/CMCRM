@@ -41,7 +41,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -63,7 +63,7 @@ export function PageHeader({ title, subtitle, eyebrow, actions, className = "" }
       <div className="min-w-0">
         {eyebrow ? <div className="type-eyebrow text-text-muted">{eyebrow}</div> : null}
         <h2 className="type-page-title text-text">{title}</h2>
-        {subtitle ? <p className="mt-0.5 font-sans text-sm text-text-soft">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-0.5 font-sans text-xs text-text-soft">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -109,7 +109,7 @@ export function SectionCard({
           <div className="min-w-0">
             {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
             {description ? (
-              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">{description}</p>
+              <p className="mt-0.5 max-w-[68ch] font-sans type-aux text-text-soft">{description}</p>
             ) : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -135,7 +135,7 @@ export function EmptyState({ title, description, action, className = "" }: Empty
       className={`flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7 ${className}`}
     >
       <h4 className="type-card-title text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
   );
@@ -230,7 +230,7 @@ export function KpiCard({
           </span>
         ) : null}
       </div>
-      {caption ? <span className="font-sans text-xs text-text-muted">{caption}</span> : null}
+      {caption ? <span className="font-sans type-aux text-text-muted">{caption}</span> : null}
       {sparklinePoints ? <Sparkline points={sparklinePoints} /> : null}
     </div>
   );
@@ -332,7 +332,7 @@ export function DistributionPieChart({
                 if (!active || !payload || payload.length === 0) return null;
                 const slice = payload[0]?.payload as DistributionSlice | undefined;
                 return (
-                  <div className="flex min-w-[8rem] items-center justify-between gap-3 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans text-xs shadow-sm">
+                  <div className="flex min-w-[8rem] items-center justify-between gap-3 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans type-aux shadow-sm">
                     <span className="text-text-muted">{slice?.label}</span>
                     <span className="font-mono font-medium text-text tabular-nums">
                       {formatValue(Number(slice?.value ?? 0))}
@@ -369,7 +369,10 @@ export function DistributionPieChart({
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
         {data.map((d) => (
-          <span key={d.key} className="flex items-center gap-1.5 font-sans text-xs text-text-muted">
+          <span
+            key={d.key}
+            className="flex items-center gap-1.5 font-sans type-aux text-text-muted"
+          >
             <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: d.color }} />
             {d.label}
           </span>

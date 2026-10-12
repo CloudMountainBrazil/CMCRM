@@ -134,15 +134,15 @@ export function EconomicGroupDetailPage() {
     return (
       <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
         <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-          <h4 className="font-sans text-sm font-semibold text-text">Grupo não encontrado</h4>
-          <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+          <h4 className="font-sans text-xs font-semibold text-text">Grupo não encontrado</h4>
+          <p className="max-w-[46ch] font-sans text-xs text-text-soft">
             Este grupo não existe ou você não tem acesso a ele.
           </p>
           <div className="pt-1">
             <button
               type="button"
               onClick={() => navigate({ to: "/app/groups" })}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
             >
               Voltar para Grupos econômicos
             </button>
@@ -229,7 +229,7 @@ export function EconomicGroupDetailPage() {
         <div className="min-w-0">
           <div className="font-sans type-eyebrow text-text-muted">Grupo econômico</div>
           <h2 className="type-page-title text-text">{group.name}</h2>
-          <p className="mt-0.5 flex flex-wrap items-center gap-2 font-sans text-sm text-text-soft">
+          <p className="mt-0.5 flex flex-wrap items-center gap-2 font-sans text-xs text-text-soft">
             {group.potential ? (
               <Badge variant={POTENTIAL_VARIANT[group.potential] ?? "inactive"}>
                 Potencial {POTENTIAL_LABEL[group.potential] ?? group.potential}
@@ -279,7 +279,7 @@ export function EconomicGroupDetailPage() {
 
         <AccountCard title="Resumo">
           {group.summary ? (
-            <p className="font-sans text-xs text-text">{group.summary}</p>
+            <p className="font-sans type-aux text-text">{group.summary}</p>
           ) : (
             <CardEmpty>Nenhum resumo registrado.</CardEmpty>
           )}
@@ -287,7 +287,7 @@ export function EconomicGroupDetailPage() {
 
         <AccountCard title="Riscos">
           {group.risks.length > 0 ? (
-            <ul className="list-inside list-disc font-sans text-xs text-text">
+            <ul className="list-inside list-disc font-sans type-aux text-text">
               {group.risks.map((risk) => (
                 <li key={risk}>{risk}</li>
               ))}
@@ -306,7 +306,7 @@ export function EconomicGroupDetailPage() {
               aria-label="Selecionar empresa para vincular"
               value={linkCompanyId ?? ""}
               onChange={(event) => setLinkCompanyId(event.target.value || undefined)}
-              className="h-[38px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+              className="h-[38px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
             >
               <option value="">Vincular empresa…</option>
               {linkableCompanies.map((company) => (
@@ -319,7 +319,7 @@ export function EconomicGroupDetailPage() {
               type="button"
               disabled={!linkCompanyId}
               onClick={() => void handleLinkCompany()}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Vincular
             </button>
@@ -330,7 +330,7 @@ export function EconomicGroupDetailPage() {
           <CardEmpty>Nenhuma empresa vinculada a este grupo ainda.</CardEmpty>
         ) : (
           group.companies.map((company) => (
-            <div key={company.id} className="flex items-center gap-2 py-0.5 font-sans text-xs">
+            <div key={company.id} className="flex items-center gap-2 py-0.5 font-sans type-aux">
               <button
                 type="button"
                 className="-my-1 flex min-h-6 flex-1 items-center py-1 text-left font-semibold text-text hover:text-accent"
@@ -338,7 +338,7 @@ export function EconomicGroupDetailPage() {
               >
                 {company.name}
               </button>
-              <span className="text-xs text-text-muted">{company.segment ?? company.sector}</span>
+              <span className="type-aux text-text-muted">{company.segment ?? company.sector}</span>
               <span>
                 {company.openPipelineValue > 0 ? formatCurrencyBRL(company.openPipelineValue) : "—"}
               </span>
@@ -362,7 +362,7 @@ export function EconomicGroupDetailPage() {
               aria-label="Selecionar pessoa estratégica"
               value={keyPersonId ?? ""}
               onChange={(event) => setKeyPersonId(event.target.value || undefined)}
-              className="h-[38px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+              className="h-[38px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
             >
               <option value="">Adicionar pessoa…</option>
               {linkablePeople.map((person) => (
@@ -375,7 +375,7 @@ export function EconomicGroupDetailPage() {
               type="button"
               disabled={!keyPersonId}
               onClick={() => void handleAddKeyPerson()}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Adicionar
             </button>
@@ -401,9 +401,9 @@ export function EconomicGroupDetailPage() {
           <CardEmpty>Nenhuma oportunidade vinculada às empresas deste grupo.</CardEmpty>
         ) : (
           group.opportunities.map((opportunity) => (
-            <div key={opportunity.id} className="flex items-center gap-2 py-0.5 font-sans text-xs">
+            <div key={opportunity.id} className="flex items-center gap-2 py-0.5 font-sans type-aux">
               <span className="flex-1 font-semibold text-text">{opportunity.name}</span>
-              <span className="text-xs text-text-muted">{opportunity.companyName}</span>
+              <span className="type-aux text-text-muted">{opportunity.companyName}</span>
               <Badge
                 variant={
                   opportunity.status === "ganha"

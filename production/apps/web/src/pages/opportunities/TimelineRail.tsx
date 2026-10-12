@@ -185,7 +185,7 @@ export function TimelineRail({
               {item.label ? (
                 <span
                   className={cx(
-                    "absolute left-1/2 -top-3 whitespace-nowrap select-none text-xs text-text-muted",
+                    "absolute left-1/2 -top-3 whitespace-nowrap select-none type-aux text-text-muted",
                     labelClassName,
                   )}
                   style={{
@@ -236,7 +236,7 @@ export function TimelineRail({
                     // sob o marcador e sem largura máxima, uma legenda mais longa que o espaço
                     // entre marcadores (comum em português — "Análise técnica iniciada" não é
                     // "Week 1") vazava sobre o item vizinho em vez de quebrar linha.
-                    "absolute left-1/2 top-0 w-24 select-none text-center text-xs leading-tight text-text-soft",
+                    "absolute left-1/2 top-0 w-24 select-none text-center type-aux leading-tight text-text-soft",
                     captionClassName,
                   )}
                   style={{ transform: `translateX(-50%) translateY(${captionOffset}px)` }}

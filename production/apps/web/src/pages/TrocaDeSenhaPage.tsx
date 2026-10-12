@@ -70,7 +70,7 @@ export function TrocaDeSenhaPage() {
           onClick={() => {
             void navigate({ to: "/login" });
           }}
-          className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           Voltar para a entrada
         </button>
@@ -116,8 +116,8 @@ export function TrocaDeSenhaPage() {
     <TelaDeEntrada>
       <form onSubmit={enviar} className="flex w-full flex-col gap-3.5">
         <div className="text-center">
-          <p className="font-sans text-sm font-semibold text-text">Defina uma senha nova</p>
-          <p className="mt-1 font-sans text-sm text-text-soft">
+          <p className="font-sans text-xs font-semibold text-text">Defina uma senha nova</p>
+          <p className="mt-1 font-sans text-xs text-text-soft">
             {nome ? `${nome}, para` : "Para"} continuar, escolha uma senha que cumpra a política
             desta organização.
           </p>
@@ -136,7 +136,7 @@ export function TrocaDeSenhaPage() {
             required
             value={senhaAtual}
             onChange={(e) => setSenhaAtual(e.target.value)}
-            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
 
@@ -154,7 +154,7 @@ export function TrocaDeSenhaPage() {
             required
             value={senhaNova}
             onChange={(e) => setSenhaNova(e.target.value)}
-            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
 
@@ -172,12 +172,12 @@ export function TrocaDeSenhaPage() {
             required
             value={confirmacao}
             onChange={(e) => setConfirmacao(e.target.value)}
-            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
           {confirmacao.length > 0 && !confere ? (
             // `error` nunca foi passado ao `Field` aqui — o texto sempre saiu como
             // `text-text-muted`, nunca `text-danger`. Mantido como estava.
-            <span className="font-sans text-xs text-text-muted">
+            <span className="font-sans type-aux text-text-muted">
               As duas senhas não são iguais.
             </span>
           ) : null}
@@ -188,12 +188,12 @@ export function TrocaDeSenhaPage() {
         <button
           type="submit"
           disabled={!podeEnviar}
-          className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {salvando ? "Salvando…" : "Salvar senha"}
         </button>
 
-        <p className="text-center font-sans text-xs text-text-muted">
+        <p className="text-center font-sans type-aux text-text-muted">
           Ao salvar, as outras sessões abertas nesta conta são encerradas.
         </p>
       </form>

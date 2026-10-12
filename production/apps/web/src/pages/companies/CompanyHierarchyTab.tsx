@@ -48,7 +48,7 @@ function Button({ variant = "secondary", className = "", type = "button", ...pro
   return (
     <button
       type={type}
-      className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 type-button-sm transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -105,7 +105,7 @@ function Select({
     <RadixSelect.Root value={value} onValueChange={onValueChange}>
       <RadixSelect.Trigger
         aria-label={ariaLabel}
-        className={`flex h-[38px] items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
+        className={`flex h-[38px] items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
       >
         <RadixSelect.Value placeholder={placeholder} />
         <RadixSelect.Icon>
@@ -116,7 +116,7 @@ function Select({
         <RadixSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-xs text-text shadow-sm"
         >
           <RadixSelect.Viewport className="p-1">
             {options.map((option) => (
@@ -199,8 +199,8 @@ function SectionCard({
 function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
     </div>
   );
 }
@@ -279,7 +279,7 @@ function NodeRow({
         ) : null}
         <div className="flex min-w-[180px] flex-1 flex-col">
           <span className="font-sans text-xs font-semibold text-text">{node.name}</span>
-          <span className="font-sans text-xs text-text-muted">
+          <span className="font-sans type-aux text-text-muted">
             {[node.title, node.department].filter(Boolean).join(" · ") || "Cargo não informado"}
           </span>
         </div>
@@ -333,7 +333,7 @@ function NodeRow({
              */}
             {node.suggestedManagerId ? (
               <span className="flex items-center gap-1.5">
-                <span className="font-sans text-xs text-text-muted">
+                <span className="font-sans type-aux text-text-muted">
                   Sugestão: <span className="text-text">{node.suggestedManagerName}</span>
                 </span>
                 <Button
@@ -409,7 +409,7 @@ export function CompanyHierarchyTab({ companyId }: { companyId: string }) {
     }
   }
 
-  if (loading) return <p className="font-sans text-xs text-text-muted">Carregando organograma…</p>;
+  if (loading) return <p className="font-sans type-aux text-text-muted">Carregando organograma…</p>;
 
   if (nodes.length === 0) {
     return (
@@ -425,12 +425,12 @@ export function CompanyHierarchyTab({ companyId }: { companyId: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {error ? <InlineError message={error} className="text-xs" /> : null}
+      {error ? <InlineError message={error} className="type-aux" /> : null}
       <SectionCard
         title="Organograma"
         headingLevel={3}
         actions={
-          <span className="font-sans text-xs text-text-muted">
+          <span className="font-sans type-aux text-text-muted">
             {nodes.length} {nodes.length === 1 ? "pessoa" : "pessoas"}
             {withoutManager > 0 ? ` · ${withoutManager} sem gestor definido` : ""}
           </span>
@@ -449,7 +449,7 @@ export function CompanyHierarchyTab({ companyId }: { companyId: string }) {
           />
         ))}
       </SectionCard>
-      <p className="font-sans text-xs text-text-muted">
+      <p className="font-sans type-aux text-text-muted">
         As sugestões vêm do nível de decisão trazido pelo enriquecimento (C-LEVEL › DIREÇÃO ›
         GERÊNCIA › COORDENAÇÃO › OPERACIONAL) e da área da pessoa. Elas nunca são gravadas sozinhas
         — você confirma. Vínculos que criariam um ciclo são recusados.

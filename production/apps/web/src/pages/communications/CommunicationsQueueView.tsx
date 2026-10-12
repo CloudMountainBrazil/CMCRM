@@ -75,10 +75,10 @@ function ThreadList({
               {STATUS_LABEL[communication.status]}
             </Badge>
           </div>
-          <span className="truncate font-sans text-xs text-text-muted">
+          <span className="truncate font-sans type-aux text-text-muted">
             {communication.lastMessagePreview ?? "—"}
           </span>
-          <span className="font-sans text-xs text-text-muted">
+          <span className="font-sans type-aux text-text-muted">
             {formatTimestamp(communication.lastMessageAt)}
           </span>
         </button>
@@ -95,12 +95,12 @@ function ThreadHeader({ selected, onClaim }: { selected: CommunicationDto; onCla
         <span className="type-card-title text-text">
           {selected.contactName ?? selected.contactPhone}
         </span>
-        <span className="font-sans text-xs text-text-muted">{selected.contactPhone}</span>
+        <span className="font-sans type-aux text-text-muted">{selected.contactPhone}</span>
       </div>
       <div className="flex items-center gap-2">
         <Badge variant={STATUS_VARIANT[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
         {!selected.assigneeUserId ? (
-          <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={onClaim}>
+          <Button variant="secondary" className="px-2.5 py-1 type-button-sm" onClick={onClaim}>
             Assumir
           </Button>
         ) : null}
@@ -120,7 +120,7 @@ function MessageBubble({ message }: { message: CommunicationMessageDto }) {
   return (
     <div
       data-testid="message-bubble"
-      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-sm ${messageBubbleClassName(message)}`}
+      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-xs ${messageBubbleClassName(message)}`}
     >
       {message.bodyHtml ? (
         <EmailBodyHtml
@@ -139,7 +139,7 @@ function MessageBubble({ message }: { message: CommunicationMessageDto }) {
         fase. Opacidade sobre cor de token desfaz a medição que o token carrega: quem escolhe a
         ênfase é a cor, não a transparência.
       */}
-      <span className="mt-1 block font-sans text-xs">
+      <span className="mt-1 block font-sans type-aux">
         {formatTimestamp(message.sentAt)}
         {message.deliveryStatus ? ` · ${message.deliveryStatus}` : ""}
       </span>
@@ -158,7 +158,7 @@ function MessageThread({
   if (messagesLoading) return <SkeletonStack widths={["40%", "60%", "30%"]} />;
   if (messages.length === 0) {
     return (
-      <span className="font-sans text-xs text-text-muted">
+      <span className="font-sans type-aux text-text-muted">
         Nenhuma mensagem nesta conversa ainda.
       </span>
     );
@@ -212,7 +212,7 @@ function Composer({
         placeholder={
           composerMode === "note" ? "Escreva uma nota interna…" : "Escreva uma resposta…"
         }
-        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-sm text-text focus:border-accent"
+        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text focus:border-accent"
       />
       <div className="flex justify-end">
         <Button variant="primary" disabled={sending || !draft.trim()} onClick={onSend}>
@@ -392,7 +392,7 @@ export function CommunicationsQueueView({
                 </div>
 
                 {feedback ? (
-                  <p className="px-4 font-sans text-xs text-text-soft">{feedback}</p>
+                  <p className="px-4 font-sans type-aux text-text-soft">{feedback}</p>
                 ) : null}
 
                 {/*
@@ -416,7 +416,7 @@ export function CommunicationsQueueView({
                 />
               </>
             ) : (
-              <div className="flex flex-1 items-center justify-center text-xs text-text-muted">
+              <div className="flex flex-1 items-center justify-center type-aux text-text-muted">
                 Selecione uma conversa.
               </div>
             )}

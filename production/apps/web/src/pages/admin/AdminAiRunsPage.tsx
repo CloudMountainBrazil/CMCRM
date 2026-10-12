@@ -207,7 +207,7 @@ export function AdminAiRunsPage() {
           <Button
             id="run-trigger-button"
             variant="primary"
-            className="h-[38px] px-3 text-xs"
+            className="h-[38px] px-3 type-aux"
             disabled={triggering}
             onClick={() => void handleTrigger()}
           >
@@ -232,10 +232,10 @@ export function AdminAiRunsPage() {
             </Badge>
           </div>
           {selected.output?.summary ? (
-            <p className="font-sans text-xs text-text">{String(selected.output.summary)}</p>
+            <p className="font-sans type-aux text-text">{String(selected.output.summary)}</p>
           ) : null}
           {selected.evidence ? (
-            <p className="rounded-lg bg-surface px-3 py-2 font-sans text-xs italic text-text-soft">
+            <p className="rounded-lg bg-surface px-3 py-2 font-sans type-aux italic text-text-soft">
               Evidência: {selected.evidence}
             </p>
           ) : null}
@@ -245,7 +245,7 @@ export function AdminAiRunsPage() {
             </p>
           ) : null}
           {selected.errorMessage ? (
-            <InlineError message={`Erro: ${selected.errorMessage}`} className="text-xs" />
+            <InlineError message={`Erro: ${selected.errorMessage}`} className="type-aux" />
           ) : null}
           <p className="type-aux text-text-muted">
             Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo
@@ -269,7 +269,7 @@ export function AdminAiRunsPage() {
               onClick={() => setSelected(run)}
               className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-left hover:bg-mist"
             >
-              <span className="font-sans text-xs text-text">
+              <span className="font-sans type-aux text-text">
                 {run.agentKey} · {run.mode} {run.targetType ? `· ${run.targetType}` : ""}
               </span>
               <span className="flex items-center gap-2">

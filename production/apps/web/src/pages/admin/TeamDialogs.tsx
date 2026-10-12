@@ -148,7 +148,7 @@ export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () =
           Remover
         </Button>
       </div>
-      {error ? <InlineError message={error} className="text-xs" /> : null}
+      {error ? <InlineError message={error} className="type-aux" /> : null}
     </div>
   );
 }

@@ -169,15 +169,15 @@ export function LeadDetailPage() {
     return (
       <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
         <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-          <h4 className="font-sans text-sm font-semibold text-text">Lead não encontrado</h4>
-          <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+          <h4 className="font-sans text-xs font-semibold text-text">Lead não encontrado</h4>
+          <p className="max-w-[46ch] font-sans text-xs text-text-soft">
             Este lead não existe ou você não tem acesso a ele.
           </p>
           <div className="pt-1">
             <button
               type="button"
               onClick={() => navigate({ to: "/app/leads" })}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
             >
               Voltar para Leads
             </button>
@@ -193,7 +193,7 @@ export function LeadDetailPage() {
     <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="font-sans text-xs text-text-muted">
+          <p className="font-sans type-aux text-text-muted">
             <button
               type="button"
               className="hover:underline"
@@ -206,7 +206,7 @@ export function LeadDetailPage() {
           <h2 className="mt-1 type-page-title text-text">
             {lead.contactName ?? "Contato não identificado"}
           </h2>
-          <p className="mt-0.5 font-sans text-sm text-text-soft">
+          <p className="mt-0.5 font-sans text-xs text-text-soft">
             {lead.channelHandle} · Origem: {lead.origin}
             {lead.ownerName ? ` · Responsável: ${lead.ownerName}` : ""}
           </p>
@@ -228,7 +228,7 @@ export function LeadDetailPage() {
             id="analyze-with-ai-button"
             disabled={aiRunning}
             onClick={() => void handleAnalyzeWithAi()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {aiRunning ? "Analisando…" : "Analisar com IA"}
           </button>
@@ -246,16 +246,16 @@ export function LeadDetailPage() {
             Análise real de IA (Qualidade do CRM)
           </h4>
           {aiRun.output?.summary ? (
-            <p className="font-sans text-xs text-text">{String(aiRun.output.summary)}</p>
+            <p className="font-sans type-aux text-text">{String(aiRun.output.summary)}</p>
           ) : null}
           {aiRun.status === "aguardando_aprovacao" ? (
-            <p className="font-sans text-xs text-warning">
+            <p className="font-sans type-aux text-warning">
               Sugestão enviada para a fila real de Aprovações — aguardando decisão de um Gestor
               Comercial/Administrador.
             </p>
           ) : null}
           {aiRun.status === "sem_provedor" ? (
-            <p className="font-sans text-xs text-text-muted">
+            <p className="font-sans type-aux text-text-muted">
               Nenhum provedor de IA configurado para esta organização.
             </p>
           ) : null}
@@ -266,8 +266,8 @@ export function LeadDetailPage() {
         <h4 className="font-sans type-eyebrow tracking-[0.05em] text-text-muted">
           Mensagem original
         </h4>
-        <p className="font-sans text-xs text-text">{lead.message ?? "Sem mensagem registrada."}</p>
-        <p className="font-sans text-xs text-text-muted">
+        <p className="font-sans type-aux text-text">{lead.message ?? "Sem mensagem registrada."}</p>
+        <p className="font-sans type-aux text-text-muted">
           Recebido em{" "}
           {new Date(lead.createdAt).toLocaleString("pt-BR", {
             day: "2-digit",
@@ -282,7 +282,7 @@ export function LeadDetailPage() {
       {isConverted ? (
         <div className="flex flex-col gap-2 rounded-lg border border-success bg-success-bg px-3.5 py-3">
           <h4 className="font-sans type-eyebrow tracking-[0.05em] text-success">Convertido</h4>
-          <p className="font-sans text-xs text-text">
+          <p className="font-sans type-aux text-text">
             Este lead já foi convertido em oportunidade.{" "}
             {lead.convertedOpportunityId ? (
               <button
@@ -323,7 +323,7 @@ export function LeadDetailPage() {
           <h4 className="font-sans type-eyebrow tracking-[0.05em] text-warning">
             Possíveis empresas correspondentes
           </h4>
-          <p className="font-sans text-xs text-text">
+          <p className="font-sans type-aux text-text">
             {lead.ambiguousMatches.length} correspondência(s) ambígua(s) encontrada(s). A resolução
             automática desta lista faz parte da fila de Comunicações (Fase 5) — por enquanto,
             converta manualmente escolhendo a empresa certa abaixo.
@@ -331,10 +331,10 @@ export function LeadDetailPage() {
         </div>
       ) : (
         <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-          <h4 className="font-sans text-sm font-semibold text-text">
+          <h4 className="font-sans text-xs font-semibold text-text">
             Nenhuma empresa associada ainda
           </h4>
-          <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+          <p className="max-w-[46ch] font-sans text-xs text-text-soft">
             Este lead ainda não tem uma empresa correspondente identificada. Converta manualmente
             escolhendo a empresa no botão acima.
           </p>

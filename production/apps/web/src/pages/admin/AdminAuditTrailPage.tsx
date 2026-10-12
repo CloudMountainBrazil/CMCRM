@@ -214,7 +214,7 @@ export function AdminAuditTrailPage() {
             <div className="flex gap-1.5">
               <Button
                 variant="secondary"
-                className="h-7 px-2.5 text-xs"
+                className="px-2.5 py-1 type-button-sm"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
               >
@@ -222,7 +222,7 @@ export function AdminAuditTrailPage() {
               </Button>
               <Button
                 variant="secondary"
-                className="h-7 px-2.5 text-xs"
+                className="px-2.5 py-1 type-button-sm"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
               >

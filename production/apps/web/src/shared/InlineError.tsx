@@ -25,7 +25,7 @@ export function InlineError({ message, variant = "text", className }: InlineErro
       <div
         role="alert"
         className={[
-          "flex items-start gap-2.5 rounded-lg border border-danger bg-danger-bg px-3.5 py-2.5 font-sans text-xs text-danger",
+          "flex items-start gap-2.5 rounded-lg border border-danger bg-danger-bg px-3.5 py-2.5 font-sans type-aux text-danger",
           className,
         ]
           .filter(Boolean)

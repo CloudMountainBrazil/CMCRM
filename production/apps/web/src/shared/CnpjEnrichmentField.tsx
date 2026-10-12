@@ -73,7 +73,7 @@ function Field({
       </label>
       {children}
       {help ? (
-        <span className={`font-sans text-xs ${error ? "text-danger" : "text-text-muted"}`}>
+        <span className={`font-sans type-aux ${error ? "text-danger" : "text-text-muted"}`}>
           {help}
         </span>
       ) : null}
@@ -89,7 +89,7 @@ function Input({
 }: InputHTMLAttributes<HTMLInputElement> & { error?: boolean }) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${
+      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${
         error ? "border-danger" : "border-border-strong"
       } ${className}`}
       {...props}
@@ -182,13 +182,13 @@ function FileQueueRow({
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">
           <span className="truncate font-sans text-xs font-medium text-text">{item.file.name}</span>
-          <span className="font-sans text-xs text-text-muted">
+          <span className="font-sans type-aux text-text-muted">
             {formatBytes(item.file.size)}
             {item.file.type ? ` · ${item.file.type}` : ""}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className={`font-sans text-xs ${statusToneClass(item.status)}`}>
+          <span className={`font-sans type-aux ${statusToneClass(item.status)}`}>
             {statusLabel(item)}
           </span>
           {item.status === "erro" ? (
@@ -219,7 +219,7 @@ function FileQueueRow({
         </div>
       ) : null}
 
-      {item.error ? <p className="font-sans text-xs text-danger">{item.error}</p> : null}
+      {item.error ? <p className="font-sans type-aux text-danger">{item.error}</p> : null}
     </li>
   );
 }
@@ -378,16 +378,16 @@ function FileDropzone({
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
-        className={`flex w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 font-sans text-xs transition-colors ${
+        className={`flex w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 font-sans type-aux transition-colors ${
           isDragging
             ? "border-accent bg-accent/5 text-text"
             : "border-border-strong bg-surface text-text-soft hover:border-accent/60"
         } disabled:cursor-not-allowed disabled:opacity-60`}
       >
         <span className="font-medium text-text">{label}</span>
-        {accept ? <span className="text-xs text-text-muted">{accept.join(", ")}</span> : null}
+        {accept ? <span className="type-aux text-text-muted">{accept.join(", ")}</span> : null}
         {maxBytes ? (
-          <span className="text-xs text-text-muted">até {formatBytes(maxBytes)} por arquivo</span>
+          <span className="type-aux text-text-muted">até {formatBytes(maxBytes)} por arquivo</span>
         ) : null}
       </button>
 
@@ -408,7 +408,7 @@ function FileDropzone({
       />
 
       {hint ? (
-        <p id={`${inputId}-hint`} className="font-sans text-xs text-text-muted">
+        <p id={`${inputId}-hint`} className="font-sans type-aux text-text-muted">
           {hint}
         </p>
       ) : null}
@@ -416,7 +416,7 @@ function FileDropzone({
       {rejections.length > 0 ? (
         <ul className="flex flex-col gap-0.5 rounded-lg border border-danger/40 bg-danger/5 p-2.5">
           {rejections.map((message) => (
-            <li key={message} className="font-sans text-xs text-danger">
+            <li key={message} className="font-sans type-aux text-danger">
               {message}
             </li>
           ))}

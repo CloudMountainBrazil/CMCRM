@@ -76,7 +76,7 @@ function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -106,7 +106,7 @@ function Field({
 function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`h-[38px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${className ?? ""}`}
+      className={`h-[38px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${className ?? ""}`}
       {...props}
     />
   );
@@ -131,7 +131,7 @@ function Dialog({ trigger, title, description, children, open, onOpenChange }: D
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 {title}
               </RadixDialog.Title>
               <RadixDialog.Close
@@ -142,7 +142,7 @@ function Dialog({ trigger, title, description, children, open, onOpenChange }: D
               </RadixDialog.Close>
             </div>
             {description ? (
-              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+              <RadixDialog.Description className="font-sans type-aux text-text-soft">
                 {description}
               </RadixDialog.Description>
             ) : null}
@@ -406,7 +406,7 @@ function FieldRow({
   return (
     <div className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-b-0">
       {/* Empilha abaixo de `sm`: a 390px o rótulo de largura fixa espremia o valor em 4 linhas. */}
-      <div className="flex flex-col gap-0.5 font-sans text-xs sm:flex-row sm:items-start sm:gap-2">
+      <div className="flex flex-col gap-0.5 font-sans type-aux sm:flex-row sm:items-start sm:gap-2">
         <span className="text-text-muted sm:w-40 sm:shrink-0">{label}</span>
         <span className="flex-1 font-medium text-text">
           {formatValue(field.fieldKey, field.value)}
@@ -421,7 +421,7 @@ function FieldRow({
           <Pencil aria-hidden className="h-3 w-3" />
         </button>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 font-sans text-xs text-text-muted sm:pl-40">
+      <div className="flex flex-wrap items-center gap-1.5 font-sans type-aux text-text-muted sm:pl-40">
         {field.isManual ? (
           <Badge variant="success">Editado por você</Badge>
         ) : (
@@ -442,7 +442,7 @@ function FieldRow({
         ) : null}
       </div>
       {field.isManual && field.suggestedValue !== null && field.suggestedValue !== undefined ? (
-        <p className="font-sans text-xs text-warning sm:pl-40">
+        <p className="font-sans type-aux text-warning sm:pl-40">
           {ENRICHMENT_SOURCE_LABELS[field.suggestedSource ?? ""] ?? "A fonte"} indica{" "}
           <strong>{formatValue(field.fieldKey, field.suggestedValue)}</strong>
           {formatDate(field.suggestedAt) ? ` em ${formatDate(field.suggestedAt)}` : ""} — seu valor
@@ -456,7 +456,7 @@ function FieldRow({
 function QuotaLine({ quota }: { quota: CompanyEnrichmentDto["quota"] }) {
   if (!quota.econodataConfigured) {
     return (
-      <p className="font-sans text-xs text-text-muted">
+      <p className="font-sans type-aux text-text-muted">
         Econodata não configurada nesta organização — o enriquecimento usa apenas os dados públicos
         da Receita Federal. Cadastre a chave em Administração › Integrações.
       </p>
@@ -492,7 +492,7 @@ function RunLine({ run, showError }: { run: EnrichmentRunDto; showError: boolean
   };
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="flex flex-wrap items-center gap-1.5 font-sans text-xs text-text-muted">
+      <div className="flex flex-wrap items-center gap-1.5 font-sans type-aux text-text-muted">
         <Badge variant={status.variant}>{status.label}</Badge>
         <span>{formatDate(run.startedAt)}</span>
         <span>· {run.triggerType === "agendado" ? "agendado" : "manual"}</span>
@@ -505,7 +505,7 @@ function RunLine({ run, showError }: { run: EnrichmentRunDto; showError: boolean
         ) : null}
       </div>
       {run.errorMessage && showError ? (
-        <p className="font-sans text-xs text-warning">{run.errorMessage}</p>
+        <p className="font-sans type-aux text-warning">{run.errorMessage}</p>
       ) : null}
     </div>
   );
@@ -623,12 +623,12 @@ export function CompanyEnrichmentCard({
       {irregular ? (
         <div className="flex items-start gap-2 rounded-lg border border-danger bg-danger-bg px-2.5 py-2">
           <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-          <div className="font-sans text-xs">
+          <div className="font-sans type-aux">
             <p className="font-semibold text-danger">
               Situação cadastral irregular na Receita Federal:{" "}
               {formatValue("registrationStatus", registration?.value ?? company.registrationStatus)}
             </p>
-            <p className="text-xs text-text-muted">
+            <p className="type-aux text-text-muted">
               Risco comercial: faturamento, emissão de nota e contratação podem estar comprometidos.
               Confirme antes de avançar a negociação.
             </p>
@@ -637,7 +637,7 @@ export function CompanyEnrichmentCard({
       ) : null}
 
       {!company.taxId ? (
-        <p className="font-sans text-xs text-text-muted">
+        <p className="font-sans type-aux text-text-muted">
           Esta empresa não tem CNPJ cadastrado. O enriquecimento identifica a empresa pelo CNPJ nas
           duas fontes — cadastre o CNPJ para habilitar.
         </p>
@@ -653,11 +653,11 @@ export function CompanyEnrichmentCard({
       {data?.latestRun?.status === "bloqueado_cota" ? (
         <div className="flex items-start gap-2 rounded-lg border border-danger bg-danger-bg px-2.5 py-2">
           <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
-          <div className="font-sans text-xs">
+          <div className="font-sans type-aux">
             <p className="font-semibold text-danger">
               Enriquecimento bloqueado: teto de cota atingido
             </p>
-            <p className="text-xs text-text-muted">
+            <p className="type-aux text-text-muted">
               {data.latestRun.errorMessage ??
                 "A consulta paga não foi executada e nada foi cobrado."}{" "}
               Um administrador pode ajustar o teto mensal em Administração.
@@ -666,12 +666,12 @@ export function CompanyEnrichmentCard({
         </div>
       ) : null}
 
-      {error ? <InlineError message={error} className="text-xs" /> : null}
+      {error ? <InlineError message={error} className="type-aux" /> : null}
 
       {loading ? (
-        <p className="font-sans text-xs text-text-muted">Carregando…</p>
+        <p className="font-sans type-aux text-text-muted">Carregando…</p>
       ) : fields.length === 0 ? (
-        <p className="font-sans text-xs text-text-muted">
+        <p className="font-sans type-aux text-text-muted">
           Nenhum dado enriquecido ainda. Use “Enriquecer agora” para consultar a Receita Federal e a
           Econodata.
         </p>
@@ -717,7 +717,7 @@ export function CompanyEnrichmentCard({
         title={`Corrigir ${editing ? (ENRICHMENT_FIELD_LABELS[editing.fieldKey] ?? editing.fieldKey) : ""}`}
       >
         <div className="flex flex-col gap-3">
-          <p className="font-sans text-xs text-text-muted">
+          <p className="font-sans type-aux text-text-muted">
             O valor que você gravar aqui passa a ser o oficial. Nenhum enriquecimento futuro vai
             sobrescrevê-lo — o que a fonte trouxer fica registrado ao lado como sugestão.
           </p>
@@ -744,5 +744,5 @@ export function CompanyEnrichmentCard({
 }
 
 export function EnrichmentCardFallback({ children }: { children: ReactNode }) {
-  return <p className="font-sans text-xs text-text-muted">{children}</p>;
+  return <p className="font-sans type-aux text-text-muted">{children}</p>;
 }

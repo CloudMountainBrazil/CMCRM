@@ -135,7 +135,7 @@ function Button({ variant = "primary", className = "", type = "button", ...props
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -145,8 +145,8 @@ function Button({ variant = "primary", className = "", type = "button", ...props
 function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
     </div>
   );
 }
@@ -226,7 +226,7 @@ function Dialog({
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 {title}
               </RadixDialog.Title>
               <RadixDialog.Close
@@ -237,7 +237,7 @@ function Dialog({
               </RadixDialog.Close>
             </div>
             {description ? (
-              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+              <RadixDialog.Description className="font-sans type-aux text-text-soft">
                 {description}
               </RadixDialog.Description>
             ) : null}
@@ -390,12 +390,12 @@ function CandidateRow({
     >
       <div className="flex flex-col gap-1">
         <span className="font-sans text-xs font-semibold text-text">{candidate.personName}</span>
-        <span className="font-sans text-xs text-text-muted">
+        <span className="font-sans type-aux text-text-muted">
           {candidate.personTitle ?? "—"}
           {candidate.companyDepartment ? ` · ${candidate.companyDepartment}` : ""}
         </span>
         {hasSuggestion ? (
-          <span className="font-sans text-xs text-text-muted">
+          <span className="font-sans type-aux text-text-muted">
             Sugestão herdada do cadastro da empresa:{" "}
             {candidate.suggestedRole ? decisionRoleLabel(candidate.suggestedRole) : "—"}
             {candidate.suggestedInfluence
@@ -412,7 +412,7 @@ function CandidateRow({
           <Button
             type="button"
             variant="primary"
-            className="h-8 px-2.5 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             data-testid="stakeholder-confirm-trigger"
           >
             Confirmar como stakeholder
@@ -428,7 +428,7 @@ function CandidateRow({
         <Button
           type="button"
           variant="primary"
-          className="mt-1 h-8 text-xs"
+          className="mt-1 h-8 type-aux"
           disabled={submitting}
           onClick={() => void onConfirm()}
           data-testid="stakeholder-confirm-submit"
@@ -504,12 +504,12 @@ function StakeholderCard({
           <span className="font-sans text-xs font-semibold text-text">
             {stakeholder.personName}
           </span>
-          <span className="font-sans text-xs text-text-muted">
+          <span className="font-sans type-aux text-text-muted">
             {stakeholder.personTitle ?? "—"}
             {stakeholder.role ? ` · ${decisionRoleLabel(stakeholder.role)}` : ""}
           </span>
           {stakeholder.reportsToPersonName ? (
-            <span className="font-sans text-xs text-text-muted">
+            <span className="font-sans type-aux text-text-muted">
               Reporta a {stakeholder.reportsToPersonName}
             </span>
           ) : null}
@@ -518,7 +518,7 @@ function StakeholderCard({
           <Button
             type="button"
             variant="secondary"
-            className="h-7 px-2 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             onClick={() => handleEditOpenChange(true)}
             data-testid="stakeholder-edit-trigger"
           >
@@ -527,7 +527,7 @@ function StakeholderCard({
           <Button
             type="button"
             variant="ghost"
-            className="h-7 px-2 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             disabled={submitting}
             onClick={() => void onRemove()}
             data-testid="stakeholder-remove"
@@ -541,7 +541,7 @@ function StakeholderCard({
         {interest ? <Badge variant={interest.variant}>Interesse {interest.label}</Badge> : null}
         {stance ? <Badge variant={stance.variant}>{stance.label}</Badge> : null}
       </div>
-      {error ? <InlineError message={error} className="text-xs" /> : null}
+      {error ? <InlineError message={error} className="type-aux" /> : null}
 
       <Dialog
         title={`Editar ${stakeholder.personName}`}
@@ -560,7 +560,7 @@ function StakeholderCard({
         <Button
           type="button"
           variant="primary"
-          className="mt-1 h-8 text-xs"
+          className="mt-1 h-8 type-aux"
           disabled={submitting}
           onClick={() => void onSave()}
           data-testid="stakeholder-edit-submit"
@@ -588,7 +588,7 @@ function StakeholderForm({
           id="stakeholder-role"
           value={form.role}
           onChange={(event) => onChange({ ...form, role: event.target.value })}
-          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
         >
           <option value="">Selecione…</option>
           {ROLE_OPTIONS.map((option) => (
@@ -603,7 +603,7 @@ function StakeholderForm({
           id="stakeholder-influence"
           value={form.influence}
           onChange={(event) => onChange({ ...form, influence: event.target.value })}
-          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
         >
           <option value="">Selecione…</option>
           {INFLUENCE_OPTIONS.map((option) => (
@@ -618,7 +618,7 @@ function StakeholderForm({
           id="stakeholder-interest"
           value={form.interest}
           onChange={(event) => onChange({ ...form, interest: event.target.value })}
-          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
         >
           <option value="">Selecione…</option>
           {INTEREST_OPTIONS.map((option) => (
@@ -633,7 +633,7 @@ function StakeholderForm({
           id="stakeholder-stance"
           value={form.stance}
           onChange={(event) => onChange({ ...form, stance: event.target.value })}
-          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+          className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
         >
           <option value="">Selecione…</option>
           {STANCE_OPTIONS.map((option) => (
@@ -649,7 +649,7 @@ function StakeholderForm({
             id="stakeholder-reports-to"
             value={form.reportsToPersonId}
             onChange={(event) => onChange({ ...form, reportsToPersonId: event.target.value })}
-            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+            className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           >
             <option value="">Nenhum</option>
             {reportsToOptions.map((option) => (

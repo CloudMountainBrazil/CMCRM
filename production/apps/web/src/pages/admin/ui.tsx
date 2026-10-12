@@ -172,7 +172,7 @@ export function Field({
       </label>
       {children}
       {help ? (
-        <span className={`font-sans text-xs ${error ? "text-danger" : "text-text-muted"}`}>
+        <span className={`font-sans type-aux ${error ? "text-danger" : "text-text-muted"}`}>
           {help}
         </span>
       ) : null}
@@ -188,7 +188,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 export function Input({ error, className, ...props }: InputProps) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
       {...props}
     />
   );
@@ -203,7 +203,7 @@ export function Textarea({ error, className, rows = 3, ...props }: TextareaProps
   return (
     <textarea
       rows={rows}
-      className={`rounded-lg border bg-surface px-2.5 py-2 font-sans text-sm text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      className={`rounded-lg border bg-surface px-2.5 py-2 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
       {...props}
     />
   );
@@ -237,7 +237,7 @@ export function Select({
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? ""}`}
+        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? ""}`}
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>
@@ -248,7 +248,7 @@ export function Select({
         <RadixSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-xs text-text shadow-sm"
         >
           <RadixSelect.Viewport className="p-1">
             {options.map((option) => (
@@ -325,7 +325,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
       {...props}
     />
   );
@@ -404,7 +404,7 @@ export function DataTable<TData>({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-th text-text-muted ${
                         align === "right" ? "text-right" : "text-left"
                       }`}
                     >
@@ -476,14 +476,14 @@ export function DataTable<TData>({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
+        <div className="flex items-center justify-between font-sans type-aux text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>
           <div className="flex gap-1.5">
             <Button
               variant="secondary"
-              className="h-7 px-2.5 text-xs"
+              className="px-2.5 py-1 type-button-sm"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
             >
@@ -491,7 +491,7 @@ export function DataTable<TData>({
             </Button>
             <Button
               variant="secondary"
-              className="h-7 px-2.5 text-xs"
+              className="px-2.5 py-1 type-button-sm"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
             >
@@ -561,7 +561,7 @@ export function SectionCard({
           <div className="min-w-0">
             {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
             {description ? (
-              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">{description}</p>
+              <p className="mt-0.5 max-w-[68ch] font-sans type-aux text-text-soft">{description}</p>
             ) : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -579,7 +579,7 @@ export function EmptyState({ title, description }: { title: string; description:
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
       <h4 className="type-card-title text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
     </div>
   );
 }
@@ -691,7 +691,7 @@ export function KpiCard({
           <span className={`type-badge ${deltaTrendClasses[delta.trend]}`}>{delta.text}</span>
         ) : null}
       </div>
-      {caption ? <span className="font-sans text-xs text-text-muted">{caption}</span> : null}
+      {caption ? <span className="font-sans type-aux text-text-muted">{caption}</span> : null}
       {sparklinePoints ? <Sparkline points={sparklinePoints} /> : null}
     </div>
   );
@@ -739,7 +739,7 @@ export function Dialog({
             className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none ${className ?? ""}`}
           >
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 {title}
               </RadixDialog.Title>
               <RadixDialog.Close
@@ -750,7 +750,7 @@ export function Dialog({
               </RadixDialog.Close>
             </div>
             {description ? (
-              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+              <RadixDialog.Description className="font-sans type-aux text-text-soft">
                 {description}
               </RadixDialog.Description>
             ) : null}
@@ -808,7 +808,7 @@ export function Tabs({
           <RadixTabs.Trigger
             key={item.value}
             value={item.value}
-            className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-xs font-medium text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
+            className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 type-button-sm text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
           >
             <span aria-hidden="true">{item.icon}</span>
             <span>{item.label}</span>
@@ -819,7 +819,7 @@ export function Tabs({
         <RadixTabs.Content
           key={item.value}
           value={item.value}
-          className="pt-4 font-sans text-xs text-text"
+          className="pt-4 font-sans type-aux text-text"
         >
           {item.content}
         </RadixTabs.Content>
@@ -861,7 +861,7 @@ function LinhaTooltip({
 }) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="grid min-w-[8rem] gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans text-xs shadow-sm">
+    <div className="grid min-w-[8rem] gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans type-aux shadow-sm">
       {label !== undefined ? <div className="font-medium text-text">{label}</div> : null}
       {payload.map((item, index) => (
         <div key={index} className="flex items-center gap-2">

@@ -83,11 +83,11 @@ function contagem(valor: number | null): string {
 
 function CelulaComTokens({ principal, detalhe }: { principal: string; detalhe: string | null }) {
   if (detalhe === null) {
-    return <span className="font-sans text-xs text-text-muted">{principal}</span>;
+    return <span className="font-sans type-aux text-text-muted">{principal}</span>;
   }
   return (
     <div className="flex flex-col">
-      <span className="font-sans text-xs text-text">{principal}</span>
+      <span className="font-sans type-aux text-text">{principal}</span>
       <span className="type-aux text-text-muted">{detalhe}</span>
     </div>
   );
@@ -114,7 +114,7 @@ function colunasDoRecorte(recorte: AiUsageGroupBy): ColumnDef<AiUsageRowDto>[] {
       header: "Valor faturado",
       accessorFn: (row) => row.billedCostUsd ?? -1,
       cell: ({ row }) => (
-        <span className="font-sans text-xs tabular-nums text-text">
+        <span className="font-sans type-aux tabular-nums text-text">
           {row.original.billedCostUsd === null ? AUSENTE : formatUsd(row.original.billedCostUsd)}
         </span>
       ),

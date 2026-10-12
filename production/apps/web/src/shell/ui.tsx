@@ -41,7 +41,7 @@ export function Button({
   return (
     <Componente
       type={asChild ? undefined : type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -65,7 +65,7 @@ export function Field({ label, htmlFor, help, error, className = "", children }:
       </label>
       {children}
       {help ? (
-        <span className={`font-sans text-xs ${error ? "text-danger" : "text-text-muted"}`}>
+        <span className={`font-sans type-aux ${error ? "text-danger" : "text-text-muted"}`}>
           {help}
         </span>
       ) : null}
@@ -86,8 +86,8 @@ export function EmptyState({ title, description, action, className = "" }: Empty
     <div
       className={`flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7 ${className}`}
     >
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
   );
@@ -123,7 +123,7 @@ export function Textarea({ error, className = "", rows = 3, ...props }: Textarea
   return (
     <textarea
       rows={rows}
-      className={`rounded-lg border bg-surface px-2.5 py-2 font-sans text-sm text-text focus:border-accent ${
+      className={`rounded-lg border bg-surface px-2.5 py-2 font-sans text-xs text-text focus:border-accent ${
         error ? "border-danger" : "border-border-strong"
       } ${className}`}
       {...props}
@@ -159,7 +159,7 @@ export function Dialog({ trigger, title, description, children, open, onOpenChan
               </RadixDialog.Close>
             </div>
             {description ? (
-              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+              <RadixDialog.Description className="font-sans type-aux text-text-soft">
                 {description}
               </RadixDialog.Description>
             ) : null}

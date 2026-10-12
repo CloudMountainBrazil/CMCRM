@@ -129,7 +129,7 @@ export function LeadsPage() {
           <span className="font-semibold text-text">
             {row.original.contactName ?? "Contato não identificado"}
           </span>
-          <span className="text-xs text-text-muted">{row.original.channelHandle}</span>
+          <span className="type-aux text-text-muted">{row.original.channelHandle}</span>
         </div>
       ),
     },
@@ -197,7 +197,7 @@ export function LeadsPage() {
             placeholder="Buscar por contato, canal ou mensagem…"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-sm text-text focus:border-accent"
+            className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
           />
         </div>
       </div>
@@ -214,10 +214,10 @@ export function LeadsPage() {
         <InlineError message={erroDeCarregamento} variant="banner" />
       ) : leads.length === 0 ? (
         <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-          <h4 className="font-sans text-sm font-semibold text-text">
+          <h4 className="font-sans text-xs font-semibold text-text">
             Nenhum lead cadastrado ainda
           </h4>
-          <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+          <p className="max-w-[46ch] font-sans text-xs text-text-soft">
             Leads aparecem aqui assim que forem criados ou recebidos por um canal integrado.
           </p>
           <div className="pt-1">
@@ -226,17 +226,17 @@ export function LeadsPage() {
         </div>
       ) : filteredLeads.length === 0 ? (
         <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-          <h4 className="font-sans text-sm font-semibold text-text">
+          <h4 className="font-sans text-xs font-semibold text-text">
             Nenhum resultado para a busca
           </h4>
-          <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+          <p className="max-w-[46ch] font-sans text-xs text-text-soft">
             Ajuste o termo buscado ou limpe a busca.
           </p>
           <div className="pt-1">
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
             >
               Limpar busca
             </button>
@@ -287,7 +287,7 @@ function LeadTable({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-sm">
+        <table className="w-full border-collapse font-sans text-xs">
           <caption className="sr-only">Leads</caption>
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -314,7 +314,7 @@ function LeadTable({
                             ? "descending"
                             : "none"
                       }
-                      className="h-9 whitespace-nowrap border-b border-border px-2.5 text-left type-eyebrow tracking-[0.05em] text-text-muted"
+                      className="h-9 whitespace-nowrap border-b border-border px-2.5 text-left type-th tracking-[0.05em] text-text-muted"
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -377,7 +377,7 @@ function LeadTable({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
+        <div className="flex items-center justify-between font-sans type-aux text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>
@@ -386,7 +386,7 @@ function LeadTable({
               type="button"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 type-button-sm text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Anterior
             </button>
@@ -394,7 +394,7 @@ function LeadTable({
               type="button"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 type-button-sm text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Próxima
             </button>

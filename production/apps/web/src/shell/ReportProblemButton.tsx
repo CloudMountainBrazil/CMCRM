@@ -99,7 +99,7 @@ export function ReportProblemButton() {
           className="flex flex-col gap-3 outline-none"
         >
           <p className="type-aux text-text">Relato enviado. Guarde o código para acompanhar:</p>
-          <p className="font-mono text-sm font-semibold text-text">{confirmationCode}</p>
+          <p className="font-mono text-xs font-semibold text-text">{confirmationCode}</p>
           <Button type="button" onClick={() => handleOpenChange(false)}>
             Fechar
           </Button>

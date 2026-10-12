@@ -246,7 +246,7 @@ export function AdminIntegrationsPage() {
     >
       {banner ? (
         <div
-          className={`rounded-lg border border-border px-4 py-3 font-sans text-xs ${banner.tone === "success" ? "bg-success-bg text-success" : "bg-danger-bg text-danger"}`}
+          className={`rounded-lg border border-border px-4 py-3 font-sans type-aux ${banner.tone === "success" ? "bg-success-bg text-success" : "bg-danger-bg text-danger"}`}
         >
           {banner.text}
         </div>
@@ -284,7 +284,7 @@ export function AdminIntegrationsPage() {
                           <span className="type-card-title text-text">
                             {PROVIDER_LABEL[connection.provider]}
                           </span>
-                          <span className="font-sans text-xs text-text-muted">
+                          <span className="font-sans type-aux text-text-muted">
                             {PROVIDER_ACCOUNT_LABEL[connection.provider]}
                           </span>
                         </div>
@@ -292,7 +292,7 @@ export function AdminIntegrationsPage() {
                       </div>
 
                       {connection.accountEmail ? (
-                        <p className="font-sans text-xs text-text-muted">
+                        <p className="font-sans type-aux text-text-muted">
                           Conta: {connection.accountEmail}
                         </p>
                       ) : null}
@@ -316,7 +316,7 @@ export function AdminIntegrationsPage() {
                       ) : null}
 
                       {error ? (
-                        <InlineError message={error} className="break-words text-xs" />
+                        <InlineError message={error} className="break-words type-aux" />
                       ) : null}
 
                       <div className="flex justify-end gap-2 pt-1">
@@ -365,7 +365,7 @@ export function AdminIntegrationsPage() {
             icon: <Calendar />,
             content: (
               <div className="flex flex-col gap-3">
-                <p className="max-w-2xl font-sans text-xs text-text-soft">
+                <p className="max-w-2xl font-sans type-aux text-text-soft">
                   Conectar Google Workspace ou Microsoft 365 na aba <strong>E-mail</strong> já cobre
                   o calendário daquela conta — na Microsoft o consentimento é o mesmo para e-mail e
                   agenda. A conexão abaixo é para quem usa uma conta Google comum, sem Workspace.

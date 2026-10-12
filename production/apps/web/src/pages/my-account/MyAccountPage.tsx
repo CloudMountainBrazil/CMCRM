@@ -102,13 +102,13 @@ export function MyAccountPage() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="flex flex-col gap-1">
             <label className="font-sans type-eyebrow text-text-muted">Nome</label>
-            <div className="rounded-lg border border-border bg-neutral-50 px-3 py-2 font-sans text-xs text-text-soft">
+            <div className="rounded-lg border border-border bg-neutral-50 px-3 py-2 font-sans type-aux text-text-soft">
               {sessionLoading ? "…" : (user?.name ?? "—")}
             </div>
           </div>
           <div className="flex flex-col gap-1">
             <label className="font-sans type-eyebrow text-text-muted">E-mail</label>
-            <div className="rounded-lg border border-border bg-neutral-50 px-3 py-2 font-sans text-xs text-text-soft">
+            <div className="rounded-lg border border-border bg-neutral-50 px-3 py-2 font-sans type-aux text-text-soft">
               {sessionLoading ? "…" : (user?.email ?? "—")}
             </div>
           </div>
@@ -141,7 +141,7 @@ export function MyAccountPage() {
             {profileSaving ? "Salvando…" : "Salvar"}
           </Button>
           {profileFeedback ? (
-            <span className="font-sans text-xs text-text-soft">{profileFeedback}</span>
+            <span className="font-sans type-aux text-text-soft">{profileFeedback}</span>
           ) : null}
         </div>
       </SectionCard>

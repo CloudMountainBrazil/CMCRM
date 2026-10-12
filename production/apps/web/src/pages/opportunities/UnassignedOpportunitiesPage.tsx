@@ -58,7 +58,7 @@ function Button({ variant = "primary", className = "", type = "button", ...props
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -85,8 +85,8 @@ function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNo
 function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
     </div>
   );
 }
@@ -128,7 +128,7 @@ function Select({
     <RadixSelect.Root value={value} onValueChange={onValueChange}>
       <RadixSelect.Trigger
         aria-label={ariaLabel}
-        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent ${className}`}
+        className={`flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${className}`}
       >
         {/*
           `placeholder` do componente, e NÃO uma opção de valor vazio na lista: a captura da
@@ -146,7 +146,7 @@ function Select({
         <RadixSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-xs text-text shadow-sm"
         >
           <RadixSelect.Viewport className="p-1">
             {options.map((option) => (
@@ -237,7 +237,7 @@ function DataTable<TData>({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-sm">
+        <table className="w-full border-collapse font-sans text-xs">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -265,7 +265,7 @@ function DataTable<TData>({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-th text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -313,14 +313,14 @@ function DataTable<TData>({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
+        <div className="flex items-center justify-between font-sans type-aux text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>
           <div className="flex gap-1.5">
             <Button
               variant="secondary"
-              className="h-7 px-2.5 text-xs"
+              className="px-2.5 py-1 type-button-sm"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
             >
@@ -328,7 +328,7 @@ function DataTable<TData>({
             </Button>
             <Button
               variant="secondary"
-              className="h-7 px-2.5 text-xs"
+              className="px-2.5 py-1 type-button-sm"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
             >
@@ -404,7 +404,7 @@ export function UnassignedOpportunitiesPage() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.name}</span>
-          <span className="text-xs text-text-muted">{row.original.companyName}</span>
+          <span className="type-aux text-text-muted">{row.original.companyName}</span>
         </div>
       ),
     },
@@ -453,7 +453,7 @@ export function UnassignedOpportunitiesPage() {
           />
           <Button
             variant="secondary"
-            className="h-8 px-2.5 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             disabled={!escolha[row.original.id] || atribuindo === row.original.id}
             onClick={() => void atribuir(row.original)}
           >
@@ -468,7 +468,7 @@ export function UnassignedOpportunitiesPage() {
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div>
         <h2 className="text-xl font-semibold text-text">Oportunidades sem dono</h2>
-        <p className="mt-0.5 font-sans text-sm text-text-soft">
+        <p className="mt-0.5 font-sans text-xs text-text-soft">
           {fila.loading
             ? "Carregando…"
             : `${oportunidades.length} ${

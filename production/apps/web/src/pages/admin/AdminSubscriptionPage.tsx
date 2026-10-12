@@ -60,7 +60,7 @@ async function buscarDados(): Promise<DadosDaSubscricao> {
 
 function InfoRow({ name, value, testId }: { name: string; value: string; testId?: string }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-border py-2 font-sans text-xs last:border-b-0">
+    <div className="flex items-start justify-between gap-3 border-b border-border py-2 font-sans type-aux last:border-b-0">
       <span className="flex-shrink-0 text-text-muted">{name}</span>
       <span className="text-right font-medium text-text" data-testid={testId}>
         {value}
@@ -487,7 +487,7 @@ function CartaoChave({
             value={novaChave}
             onChange={(event) => setNovaChave(event.target.value)}
             placeholder="Cole a chave da instalação gerada no CMSaaS"
-            className="h-9 rounded-lg border border-border bg-surface px-3 font-sans text-sm text-text"
+            className="h-9 rounded-lg border border-border bg-surface px-3 font-sans text-xs text-text"
             data-testid="nova-chave-cmsaas"
           />
         </label>
@@ -561,7 +561,7 @@ export function AdminSubscriptionPage() {
           <CartaoCliente platform={platform} />
         </>
       ) : (
-        <div className="rounded-lg border border-border bg-surface p-4 font-sans text-xs text-text-muted">
+        <div className="rounded-lg border border-border bg-surface p-4 font-sans type-aux text-text-muted">
           Nenhum heartbeat real chegou ainda do CMSaaS (o worker do Temporal ainda não rodou o
           ciclo, ou a instalação não está registrada) — sem dado fabricado aqui. Use "Forçar
           heartbeat agora", abaixo.

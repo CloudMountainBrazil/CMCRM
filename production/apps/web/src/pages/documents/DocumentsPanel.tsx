@@ -121,9 +121,9 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
         onQueueSettled={() => setGeneration((g) => g + 1)}
       />
       {loading ? (
-        <p className="font-sans text-xs text-text-muted">Carregando…</p>
+        <p className="font-sans type-aux text-text-muted">Carregando…</p>
       ) : documents.length === 0 ? (
-        <p className="font-sans text-xs text-text-muted">Nenhum documento enviado ainda.</p>
+        <p className="font-sans type-aux text-text-muted">Nenhum documento enviado ainda.</p>
       ) : (
         <div className="flex flex-col gap-2">
           {documents.map((document) => (
@@ -149,13 +149,13 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
                   {STATUS_LABEL[document.status]}
                 </Badge>
               </div>
-              <span className="font-sans text-xs text-text-muted">
+              <span className="font-sans type-aux text-text-muted">
                 {formatBytes(document.sizeBytes)}
                 {document.detectedMimeType ? ` · ${document.detectedMimeType}` : ""}
                 {document.uploadedByUserName ? ` · enviado por ${document.uploadedByUserName}` : ""}
               </span>
               {document.status === "processado" ? (
-                <span className="font-sans text-xs text-text-muted">
+                <span className="font-sans type-aux text-text-muted">
                   {document.numPages ?? 0} página(s) · {document.numChunks ?? 0} trecho(s) ·{" "}
                   {document.embeddedChunks ?? 0} embedding(s) real(is) persistido(s)
                 </span>
@@ -163,7 +163,7 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
               {document.status === "infectado" || document.status === "falha" ? (
                 <InlineError
                   message={document.errorMessage ?? "Falha no processamento."}
-                  className="text-xs"
+                  className="type-aux"
                 />
               ) : null}
             </div>

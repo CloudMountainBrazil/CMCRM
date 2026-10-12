@@ -125,11 +125,11 @@ export function AdminAiActionsPage() {
                   <Badge variant="inactive">
                     {ENTITY_LABEL[entry.entityTable] ?? entry.entityTable}
                   </Badge>
-                  <span className="font-sans text-xs text-text">{describe(entry)}</span>
+                  <span className="font-sans type-aux text-text">{describe(entry)}</span>
                 </div>
                 <Button
                   variant="secondary"
-                  className="h-7 px-3 text-xs"
+                  className="px-2.5 py-1 type-button-sm"
                   disabled={undoingId === entry.id}
                   onClick={() => void handleUndo(entry.id)}
                 >
@@ -141,7 +141,7 @@ export function AdminAiActionsPage() {
                 {formatEventTimestamp(entry.createdAt)}
               </span>
               {rowError[entry.id] ? (
-                <InlineError message={rowError[entry.id]!} className="text-xs" />
+                <InlineError message={rowError[entry.id]!} className="type-aux" />
               ) : null}
             </div>
           ))}

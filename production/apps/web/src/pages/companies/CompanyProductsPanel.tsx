@@ -39,7 +39,7 @@ function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -49,8 +49,8 @@ function Button({
 function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
     </div>
   );
 }
@@ -110,7 +110,7 @@ function Select({
     <RadixSelect.Root value={value} onValueChange={onValueChange}>
       <RadixSelect.Trigger
         id={id}
-        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent"
+        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
       >
         <RadixSelect.Value placeholder={placeholder} />
         <RadixSelect.Icon>
@@ -121,7 +121,7 @@ function Select({
         <RadixSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-xs text-text shadow-sm"
         >
           <RadixSelect.Viewport className="p-1">
             {options.map((option) => (
@@ -190,7 +190,7 @@ function Dialog({ trigger, title, description, children, open, onOpenChange }: D
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 {title}
               </RadixDialog.Title>
               <RadixDialog.Close
@@ -201,7 +201,7 @@ function Dialog({ trigger, title, description, children, open, onOpenChange }: D
               </RadixDialog.Close>
             </div>
             {description ? (
-              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+              <RadixDialog.Description className="font-sans type-aux text-text-soft">
                 {description}
               </RadixDialog.Description>
             ) : null}
@@ -281,7 +281,7 @@ export function CompanyProductsPanel({ companyId }: CompanyProductsPanelProps) {
         <ItemDialog
           companyId={companyId}
           trigger={
-            <Button type="button" variant="secondary" className="h-8 px-2.5 text-xs">
+            <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
               + Produto
             </Button>
           }
@@ -340,7 +340,7 @@ function ItemRow({
             {item.productName ?? "Produto removido do catálogo"}
             {item.productCode ? ` (${item.productCode})` : ""}
           </span>
-          <span className="font-sans text-xs text-text-muted">
+          <span className="font-sans type-aux text-text-muted">
             Qtd. {item.quantity} · {formatCurrencyBRL(Number(item.estimatedPrice))}
             {item.notes ? ` · ${item.notes}` : ""}
           </span>
@@ -350,7 +350,7 @@ function ItemRow({
             companyId={companyId}
             item={item}
             trigger={
-              <Button type="button" variant="secondary" className="h-7 px-2 text-xs">
+              <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
                 Editar
               </Button>
             }
@@ -359,7 +359,7 @@ function ItemRow({
           <Button
             type="button"
             variant="ghost"
-            className="h-7 px-2 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             disabled={removing}
             onClick={() => void onRemove()}
           >
@@ -367,7 +367,7 @@ function ItemRow({
           </Button>
         </div>
       </div>
-      {error ? <InlineError message={error} className="text-xs" /> : null}
+      {error ? <InlineError message={error} className="type-aux" /> : null}
     </div>
   );
 }
@@ -485,7 +485,7 @@ function ItemDialog({
             inputMode="decimal"
             value={form.quantity}
             onChange={(event) => setForm({ ...form, quantity: event.target.value })}
-            className="h-[38px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+            className="h-[38px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </Field>
         <Field label="Preço estimado (R$)" htmlFor="company-product-price">
@@ -494,7 +494,7 @@ function ItemDialog({
             inputMode="decimal"
             value={form.estimatedPrice}
             onChange={(event) => setForm({ ...form, estimatedPrice: event.target.value })}
-            className="h-[38px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+            className="h-[38px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </Field>
         <Field label="Observações (opcional)" htmlFor="company-product-notes">
@@ -509,7 +509,7 @@ function ItemDialog({
         <Button
           type="button"
           variant="primary"
-          className="mt-1 h-8 text-xs"
+          className="mt-1 h-8 type-aux"
           disabled={submitting}
           onClick={() => void onSubmit()}
         >

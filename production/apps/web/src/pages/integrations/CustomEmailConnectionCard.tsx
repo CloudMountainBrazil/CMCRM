@@ -128,13 +128,13 @@ export function CustomEmailConnectionCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <span className="type-card-title text-text">{title}</span>
-          <span className="font-sans text-xs text-text-muted">{description}</span>
+          <span className="font-sans type-aux text-text-muted">{description}</span>
         </div>
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
 
       {connection.username ? (
-        <div className="flex flex-col gap-1 border-t border-border pt-2 font-sans text-xs text-text-muted">
+        <div className="flex flex-col gap-1 border-t border-border pt-2 font-sans type-aux text-text-muted">
           <span>Usuário: {connection.username}</span>
           <span className="font-mono">
             IMAP: {connection.imapHost} · SMTP: {connection.smtpHost}
@@ -145,13 +145,13 @@ export function CustomEmailConnectionCard({
 
       {banner ? (
         <p
-          className={`break-words font-sans text-xs ${banner.tone === "success" ? "text-success" : "text-danger"}`}
+          className={`break-words font-sans type-aux ${banner.tone === "success" ? "text-success" : "text-danger"}`}
         >
           {banner.text}
         </p>
       ) : null}
       {connection.errorMessage ? (
-        <InlineError message={connection.errorMessage} className="break-words text-xs" />
+        <InlineError message={connection.errorMessage} className="break-words type-aux" />
       ) : null}
 
       <div className="flex justify-end gap-2 pt-1">
@@ -347,7 +347,9 @@ function CustomEmailConnectionDialog({
           </Field>
         </div>
 
-        {submitError ? <InlineError message={submitError} className="break-words text-xs" /> : null}
+        {submitError ? (
+          <InlineError message={submitError} className="break-words type-aux" />
+        ) : null}
 
         <Button type="submit" disabled={submitting}>
           {submitting ? "Testando conexão…" : "Testar e salvar"}
@@ -377,7 +379,7 @@ const TlsSwitch = forwardRef<
         <span className="absolute inset-0 rounded-full bg-neutral-300 transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2" />
         <span className="absolute left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-4" />
       </span>
-      <span className="font-sans text-xs text-text">{label}</span>
+      <span className="font-sans type-aux text-text">{label}</span>
     </label>
   );
 });

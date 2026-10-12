@@ -39,7 +39,7 @@ export function InfoPopoverField({ label, text }: { label: string; text: string 
   return (
     <div className="flex flex-col gap-0.5">
       <span className="type-eyebrow text-text-muted">{label}</span>
-      <p className="font-sans text-xs text-text">{text}</p>
+      <p className="font-sans type-aux text-text">{text}</p>
     </div>
   );
 }

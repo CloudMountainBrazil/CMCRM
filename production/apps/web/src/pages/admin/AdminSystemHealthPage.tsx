@@ -173,7 +173,7 @@ function CartaoDeLinha({
         }
       >
         {serie.length === 0 ? (
-          <p className="py-6 text-center text-xs text-text-soft">Sem leitura ainda.</p>
+          <p className="py-6 text-center type-aux text-text-soft">Sem leitura ainda.</p>
         ) : (
           <LineChart
             data={serie}
@@ -241,11 +241,11 @@ function CartaoDeServicos({ servicos }: { servicos: ServicoDeHardwareDto[] }) {
       }
     >
       {servicos.length === 0 ? (
-        <p className="py-6 text-center text-xs text-text-soft">Nenhum serviço monitorado.</p>
+        <p className="py-6 text-center type-aux text-text-soft">Nenhum serviço monitorado.</p>
       ) : (
         <ul className="flex h-32 flex-col justify-center gap-1.5 overflow-y-auto">
           {servicos.map((s) => (
-            <li key={s.key} className="flex items-center justify-between gap-2 text-xs">
+            <li key={s.key} className="flex items-center justify-between gap-2 type-aux">
               <span className="truncate text-text">{s.label}</span>
               <Badge variant={CORES_DO_SERVICO[s.status]}>{ROTULO_DO_SERVICO[s.status]}</Badge>
             </li>

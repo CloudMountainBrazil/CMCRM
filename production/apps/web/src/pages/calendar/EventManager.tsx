@@ -486,7 +486,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
                   type="button"
                   onClick={() => setView(item.value)}
                   className={cx(
-                    "flex h-8 items-center gap-1.5 rounded px-2.5 font-sans text-xs font-medium transition-colors",
+                    "flex items-center gap-1.5 rounded px-2.5 py-1 type-button-sm transition-colors",
                     view === item.value
                       ? "bg-mist text-accent"
                       : "text-text-muted hover:bg-neutral-100",
@@ -823,7 +823,7 @@ function FilterDropdown({ label, count, items, selected, onChange }: FilterDropd
                   checked ? [...selected, item.value] : selected.filter((v) => v !== item.value),
                 )
               }
-              className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 font-sans text-sm text-text outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
+              className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 font-sans text-xs text-text outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
             >
               {item.dot && <span className={cx("h-2.5 w-2.5 rounded-full", item.dot)} />}
               {item.label}
@@ -855,11 +855,11 @@ function EventChip({ event, onEventClick, getColor, variant = "default" }: Event
     }
   }
 
-  let sizeClasses = "px-2 py-1 text-xs";
+  let sizeClasses = "px-2 py-1 type-aux";
   if (variant === "compact") {
-    sizeClasses = "px-1.5 py-0.5 text-xs";
+    sizeClasses = "px-1.5 py-0.5 type-aux";
   } else if (variant === "detailed") {
-    sizeClasses = "px-2.5 py-2 text-xs";
+    sizeClasses = "px-2.5 py-2 type-aux";
   }
 
   return (
@@ -884,7 +884,7 @@ function EventChip({ event, onEventClick, getColor, variant = "default" }: Event
       <span className={cx("mr-1.5 inline-block h-1.5 w-1.5 rounded-full", color.dot)} />
       {event.title}
       {variant === "detailed" && (
-        <div className="mt-1 flex items-center gap-1 text-xs text-text-muted">
+        <div className="mt-1 flex items-center gap-1 type-aux text-text-muted">
           <ClockIcon />
           {formatTime(event.startTime)} - {formatTime(event.endTime)}
         </div>
@@ -1018,7 +1018,7 @@ function MonthView({ currentDate, events, onEventClick, getColor }: ViewProps) {
             >
               <div
                 className={cx(
-                  "mb-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full font-sans text-xs",
+                  "mb-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full font-sans type-aux",
                   isToday ? "bg-accent font-semibold text-accent-contrast" : "text-text",
                 )}
               >
@@ -1035,7 +1035,7 @@ function MonthView({ currentDate, events, onEventClick, getColor }: ViewProps) {
                   />
                 ))}
                 {hiddenCount > 0 && (
-                  <div className="font-sans text-xs text-text-muted">+{hiddenCount} mais</div>
+                  <div className="font-sans type-aux text-text-muted">+{hiddenCount} mais</div>
                 )}
               </div>
             </DropZone>
@@ -1083,7 +1083,7 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
               className="border-r border-border p-2 text-center type-eyebrow text-text last:border-r-0"
             >
               <div>{day.toLocaleDateString("pt-BR", { weekday: "short" })}</div>
-              <div className="font-sans text-xs text-text-muted">
+              <div className="font-sans type-aux text-text-muted">
                 {day.toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}
               </div>
             </div>
@@ -1092,7 +1092,7 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
         <div className="grid grid-cols-8">
           {hours.map((hour) => (
             <div key={hour} className="contents">
-              <div className="border-b border-r border-border p-1 font-sans text-xs text-text-muted">
+              <div className="border-b border-r border-border p-1 font-sans type-aux text-text-muted">
                 {hour.toString().padStart(2, "0")}:00
               </div>
               {weekDays.map((day) => (
@@ -1142,7 +1142,7 @@ function DayView({ currentDate, events, onEventClick, getColor }: ViewProps) {
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         {hours.map((hour) => (
           <div key={hour} className="flex border-b border-border last:border-b-0">
-            <div className="w-16 flex-shrink-0 border-r border-border p-2 font-sans text-xs text-text-muted">
+            <div className="w-16 flex-shrink-0 border-r border-border p-2 font-sans type-aux text-text-muted">
               {hour.toString().padStart(2, "0")}:00
             </div>
             <DropZone
@@ -1184,7 +1184,7 @@ function ListView({ events, onEventClick, getColor }: Omit<ViewProps, "currentDa
 
   if (sorted.length === 0) {
     return (
-      <div className={cx(surfaceCardClass, "p-8 text-center font-sans text-sm text-text-muted")}>
+      <div className={cx(surfaceCardClass, "p-8 text-center font-sans text-xs text-text-muted")}>
         Nenhum evento encontrado
       </div>
     );
@@ -1221,14 +1221,14 @@ function ListView({ events, onEventClick, getColor }: Omit<ViewProps, "currentDa
                         <div className="min-w-0">
                           <h4 className="truncate type-card-title text-text">{event.title}</h4>
                           {event.description && (
-                            <p className="mt-0.5 line-clamp-2 font-sans text-xs text-text-muted">
+                            <p className="mt-0.5 line-clamp-2 font-sans type-aux text-text-muted">
                               {event.description}
                             </p>
                           )}
                         </div>
                         {event.category && <Badge variant="inactive">{event.category}</Badge>}
                       </div>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 font-sans text-xs text-text-muted">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 font-sans type-aux text-text-muted">
                         <span className="flex items-center gap-1">
                           <ClockIcon />
                           {formatTime(event.startTime)} - {formatTime(event.endTime)}

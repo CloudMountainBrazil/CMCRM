@@ -53,7 +53,7 @@ function Button({ variant = "primary", className = "", type = "button", ...props
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -71,8 +71,8 @@ function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
   );
@@ -161,14 +161,14 @@ function MessageBubble({ message }: { message: OpportunityMessageDto }) {
   return (
     <div
       data-testid="opportunity-message-bubble"
-      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-sm ${messageBubbleClassName(message.senderSide)}`}
+      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-xs ${messageBubbleClassName(message.senderSide)}`}
     >
       <span className="mb-0.5 block font-sans text-xs font-semibold">
         {message.senderDisplayName}
       </span>
       {message.body ? <p className="whitespace-pre-wrap break-words">{message.body}</p> : null}
       <MessageAttachmentsList messageId={message.id} attachments={message.attachments} />
-      <span className="mt-1 block font-sans text-xs">{formatTimestamp(message.createdAt)}</span>
+      <span className="mt-1 block font-sans type-aux">{formatTimestamp(message.createdAt)}</span>
     </div>
   );
 }
@@ -229,7 +229,7 @@ function MessageComposer({
         onChange={(event) => onDraftChange(event.target.value)}
         placeholder="Escreva uma mensagem para o Pré-vendas…"
         disabled={sending}
-        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-sm text-text focus:border-accent"
+        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text focus:border-accent"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <input

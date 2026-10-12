@@ -47,7 +47,7 @@ function CapabilityMatrix({
           <span className="flex flex-col gap-0.5">
             <span className="type-body text-text">{capability.label}</span>
             <span className="type-eyebrow text-text-muted">{capability.category}</span>
-            <span className="font-sans text-xs text-text-soft">{capability.description}</span>
+            <span className="font-sans type-aux text-text-soft">{capability.description}</span>
           </span>
         </div>
       ))}
@@ -255,7 +255,7 @@ export function DeleteProfileButton({
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
         {submitting ? "Excluindo…" : "Remover perfil"}
       </Button>
-      {error ? <InlineError message={error} className="text-xs" /> : null}
+      {error ? <InlineError message={error} className="type-aux" /> : null}
     </div>
   );
 }

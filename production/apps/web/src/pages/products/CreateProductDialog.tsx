@@ -91,7 +91,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
       trigger={
         <button
           type="button"
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
         >
           + Produto
         </button>
@@ -145,7 +145,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {submitting ? "Criando…" : "Criar produto"}
         </button>

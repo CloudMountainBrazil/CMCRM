@@ -202,7 +202,7 @@ export function TasksPage() {
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.title}</span>
           {row.original.description ? (
-            <span className="text-xs text-text-muted">{row.original.description}</span>
+            <span className="type-aux text-text-muted">{row.original.description}</span>
           ) : null}
         </div>
       ),
@@ -267,7 +267,7 @@ export function TasksPage() {
         row.original.status !== "concluida" && row.original.status !== "cancelada" ? (
           <Button
             variant="ghost"
-            className="h-7 px-2.5 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             onClick={() => handleComplete(row.original.id)}
           >
             Concluir
@@ -347,7 +347,7 @@ export function TasksPage() {
 
   return (
     <div className={PAGE_FRAME}>
-      {feedback ? <p className="font-sans text-xs text-text-soft">{feedback}</p> : null}
+      {feedback ? <p className="font-sans type-aux text-text-soft">{feedback}</p> : null}
 
       {loading ? null : (
         <KpiRow columns={4}>
@@ -404,7 +404,7 @@ export function TasksPage() {
           className="w-44"
         />
         {filtersActive ? (
-          <Button variant="secondary" className="h-8 px-2.5 text-xs" onClick={clearFilters}>
+          <Button variant="secondary" className="px-2.5 py-1 type-button-sm" onClick={clearFilters}>
             Limpar filtros
           </Button>
         ) : null}
@@ -417,7 +417,7 @@ export function TasksPage() {
           </span>
           <Button
             variant="secondary"
-            className="h-8 px-2.5 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             disabled={bulkBusy}
             onClick={() => handleBulkAction("complete")}
           >
@@ -435,7 +435,7 @@ export function TasksPage() {
           />
           <Button
             variant="secondary"
-            className="h-8 px-2.5 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             disabled={bulkBusy || !bulkAssignee}
             onClick={() => handleBulkAction("reassign", { assigneeUserId: bulkAssignee })}
           >
@@ -453,7 +453,7 @@ export function TasksPage() {
           />
           <Button
             variant="secondary"
-            className="h-8 px-2.5 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             disabled={bulkBusy || !bulkPriority}
             onClick={() =>
               handleBulkAction("set-priority", { priority: bulkPriority as TaskPriority })
@@ -463,7 +463,7 @@ export function TasksPage() {
           </Button>
           <Button
             variant="ghost"
-            className="h-8 px-2.5 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             disabled={bulkBusy}
             onClick={() => {
               setSelectedTasks([]);

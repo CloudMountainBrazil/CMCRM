@@ -179,7 +179,7 @@ export function ReactivateUserButton({ user, onDone }: { user: UserDto; onDone: 
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
         {submitting ? "Reativando…" : "Reativar"}
       </Button>
-      {error ? <InlineError message={error} className="text-xs" /> : null}
+      {error ? <InlineError message={error} className="type-aux" /> : null}
     </div>
   );
 }
@@ -235,12 +235,12 @@ export function ResetPasswordButton({ user, onDone }: { user: UserDto; onDone: (
         title={`Redefinir a senha de ${user.name}?`}
       >
         <div className="flex flex-col gap-3">
-          <p className="font-sans text-xs text-text-soft">
+          <p className="font-sans type-aux text-text-soft">
             Uma senha temporária é gerada agora e {user.name} terá de escolher uma nova no próximo
             acesso. Todas as sessões abertas dessa conta são encerradas, e a senha anterior deixa de
             valer.
           </p>
-          <p className="font-sans text-xs text-text-soft">
+          <p className="font-sans type-aux text-text-soft">
             A senha aparece uma única vez, aqui, para você repassar por um canal seguro — não há
             envio por e-mail e não é possível consultá-la depois.
           </p>
@@ -264,13 +264,13 @@ export function ResetPasswordButton({ user, onDone }: { user: UserDto; onDone: (
         title="Senha temporária gerada"
       >
         <div className="flex flex-col gap-3">
-          <p className="font-sans text-xs text-text-soft">
+          <p className="font-sans type-aux text-text-soft">
             Repasse esta senha a {user.name} ({user.email}) por um canal seguro. Ela vale para o
             próximo acesso e será trocada na entrada.
           </p>
           {/* `select-all` para a senha ser copiada com um clique e um Ctrl+C, sem seleção parcial
               — uma senha copiada pela metade é um chamado de suporte. */}
-          <code className="select-all break-all rounded-lg border border-border bg-surface-muted px-3 py-2 font-mono text-sm text-text">
+          <code className="select-all break-all rounded-lg border border-border bg-surface-muted px-3 py-2 font-mono text-xs text-text">
             {senha}
           </code>
           <p className="type-aux text-text-muted">
@@ -284,7 +284,7 @@ export function ResetPasswordButton({ user, onDone }: { user: UserDto; onDone: (
         </div>
       </Dialog>
 
-      {error && !confirmando ? <InlineError message={error} className="text-xs" /> : null}
+      {error && !confirmando ? <InlineError message={error} className="type-aux" /> : null}
     </div>
   );
 }

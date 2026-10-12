@@ -99,7 +99,7 @@ export function ApprovalsPage() {
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold text-text">Aprovações</h2>
-        <span className="font-sans text-xs text-text-muted">{pendingCount} pendentes</span>
+        <span className="font-sans type-aux text-text-muted">{pendingCount} pendentes</span>
       </div>
 
       <div className="flex flex-wrap gap-1.5" role="tablist">
@@ -146,7 +146,7 @@ export function ApprovalsPage() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="type-card-title text-text">{approval.subject}</div>
-                <div className="font-sans text-xs text-text-muted">
+                <div className="font-sans type-aux text-text-muted">
                   {requesterLabel(approval)} · {formatApprovalDate(approval.createdAt)}
                 </div>
               </div>
@@ -156,7 +156,7 @@ export function ApprovalsPage() {
             </div>
 
             {approval.evidence ? (
-              <p className="rounded-lg bg-neutral-50 px-3 py-2 font-sans text-xs italic text-text-soft">
+              <p className="rounded-lg bg-neutral-50 px-3 py-2 font-sans type-aux italic text-text-soft">
                 {approval.evidence}
               </p>
             ) : null}
@@ -169,7 +169,7 @@ export function ApprovalsPage() {
                   className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-sans text-xs text-text">{item.label}</span>
+                    <span className="font-sans type-aux text-text">{item.label}</span>
                     {item.status !== "pendente" ? (
                       <Badge variant={item.status === "aprovado" ? "success" : "danger"}>
                         {item.status === "aprovado" ? "Aprovado" : "Rejeitado"}
@@ -186,11 +186,11 @@ export function ApprovalsPage() {
                       <p className="font-sans type-eyebrow text-text-muted">
                         Conteúdo real da ação proposta
                       </p>
-                      <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">
+                      <p className="mt-1 whitespace-pre-wrap font-sans type-aux text-text">
                         {item.payload.actionArgs.description}
                       </p>
                       {item.payload.actionArgs.dueInDays !== undefined ? (
-                        <p className="mt-1 font-sans text-xs text-text-muted">
+                        <p className="mt-1 font-sans type-aux text-text-muted">
                           Prazo sugerido: {item.payload.actionArgs.dueInDays} dia(s)
                         </p>
                       ) : null}
@@ -207,11 +207,11 @@ export function ApprovalsPage() {
                       <p className="font-sans type-eyebrow text-text-muted">
                         Rascunho real de resposta (fica como nota interna, nunca é enviado sozinho)
                       </p>
-                      <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">
+                      <p className="mt-1 whitespace-pre-wrap font-sans type-aux text-text">
                         {item.payload.actionArgs.body}
                       </p>
                       {item.payload.actionArgs.contactUpdate ? (
-                        <p className="mt-2 font-sans text-xs text-text-muted">
+                        <p className="mt-2 font-sans type-aux text-text-muted">
                           Também atualiza o contato{" "}
                           <strong>{item.payload.actionArgs.contactUpdate.email}</strong>:{" "}
                           {item.payload.actionArgs.contactUpdate.field === "phone"
@@ -234,12 +234,12 @@ export function ApprovalsPage() {
                       <p className="font-sans type-eyebrow text-text-muted">
                         Lead sem empresa vinculada (o preenchimento fica para você)
                       </p>
-                      <p className="mt-1 font-sans text-xs text-text">
+                      <p className="mt-1 font-sans type-aux text-text">
                         {item.payload.actionArgs.leadContactName
                           ? `${item.payload.actionArgs.leadContactName} <${item.payload.actionArgs.leadChannelHandle}>`
                           : item.payload.actionArgs.leadChannelHandle}
                       </p>
-                      <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">
+                      <p className="mt-1 whitespace-pre-wrap font-sans type-aux text-text">
                         {item.payload.actionArgs.leadMessage}
                       </p>
                     </div>
@@ -249,7 +249,7 @@ export function ApprovalsPage() {
                     <div className="flex gap-1.5">
                       <Button
                         variant="danger"
-                        className="h-6 px-2 text-xs"
+                        className="h-6 px-2 type-aux"
                         disabled={decidingItemId === item.id}
                         onClick={() => void decide(approval, item.id, "rejeitado")}
                       >
@@ -257,7 +257,7 @@ export function ApprovalsPage() {
                       </Button>
                       <Button
                         variant="primary"
-                        className="h-6 px-2 text-xs"
+                        className="h-6 px-2 type-aux"
                         disabled={decidingItemId === item.id}
                         onClick={() => void decide(approval, item.id, "aprovado")}
                       >

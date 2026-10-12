@@ -80,7 +80,7 @@ function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
       {...props}
     />
   );
@@ -166,7 +166,7 @@ function DistributionPieChart({
                 if (!active || !payload || payload.length === 0) return null;
                 const slice = payload[0]?.payload as DistributionSlice | undefined;
                 return (
-                  <div className="flex min-w-[8rem] items-center justify-between gap-3 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans text-xs shadow-sm">
+                  <div className="flex min-w-[8rem] items-center justify-between gap-3 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans type-aux shadow-sm">
                     <span className="text-text-muted">{slice?.label}</span>
                     <span className="font-mono font-medium text-text tabular-nums">
                       {formatValue(Number(slice?.value ?? 0))}
@@ -203,7 +203,10 @@ function DistributionPieChart({
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
         {data.map((d) => (
-          <span key={d.key} className="flex items-center gap-1.5 font-sans text-xs text-text-muted">
+          <span
+            key={d.key}
+            className="flex items-center gap-1.5 font-sans type-aux text-text-muted"
+          >
             <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: d.color }} />
             {d.label}
           </span>
@@ -264,7 +267,7 @@ function formatarBytes(bytes: number | null): string {
  * arquivo ainda" é um estado legítimo, não uma falha.
  */
 function Linha({ children }: { children: ReactNode }) {
-  return <span className="font-sans text-xs text-text-muted">{children}</span>;
+  return <span className="font-sans type-aux text-text-muted">{children}</span>;
 }
 
 /** O carimbo da aprovação já feita do outro lado — ou a ausência dele, dita em voz alta. */
@@ -352,7 +355,7 @@ function OrigemPresales({
       ) : null}
       {origem.link ? (
         <a
-          className="font-sans text-xs text-brand-600 underline underline-offset-2"
+          className="font-sans type-aux text-brand-600 underline underline-offset-2"
           href={origem.link}
           target="_blank"
           rel="noreferrer noopener"
@@ -504,7 +507,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <span className="font-sans text-xs text-text-muted">
+        <span className="font-sans type-aux text-text-muted">
           {loading
             ? "Carregando…"
             : `${proposals.length} ${proposals.length === 1 ? "proposta" : "propostas"}`}
@@ -518,11 +521,11 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
         />
       </div>
       {error ? <InlineError message={error} /> : null}
-      {info ? <p className="font-sans text-xs text-warning">{info}</p> : null}
+      {info ? <p className="font-sans type-aux text-warning">{info}</p> : null}
       {loading ? (
-        <p className="font-sans text-xs text-text-muted">Carregando…</p>
+        <p className="font-sans type-aux text-text-muted">Carregando…</p>
       ) : proposals.length === 0 ? (
-        <p className="font-sans text-xs text-text-muted">
+        <p className="font-sans type-aux text-text-muted">
           Nenhuma proposta criada ainda para esta oportunidade.
         </p>
       ) : (
@@ -547,7 +550,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   </Badge>
                 </span>
               </div>
-              <span className="font-sans text-xs text-text-muted">
+              <span className="font-sans type-aux text-text-muted">
                 {proposal.itemCount} {proposal.itemCount === 1 ? "item" : "itens"} ·{" "}
                 {formatValidUntil(proposal.validUntil)}
                 {proposal.responsibleUserName
@@ -555,10 +558,10 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   : ""}
               </span>
               {proposal.conditions ? (
-                <span className="font-sans text-xs text-text-muted">{proposal.conditions}</span>
+                <span className="font-sans type-aux text-text-muted">{proposal.conditions}</span>
               ) : null}
               {proposal.status === "aguardando_aprovacao" ? (
-                <p className="font-sans text-xs text-text-muted">
+                <p className="font-sans type-aux text-text-muted">
                   Desconto acima do limite da organização — acompanhe a decisão real na fila de
                   Aprovações.
                 </p>
@@ -567,7 +570,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                 <div className="pt-1">
                   <Button
                     variant="secondary"
-                    className="h-7 px-2 text-xs"
+                    className="px-2.5 py-1 type-button-sm"
                     onClick={() => void toggleComposition(proposal)}
                   >
                     {expandedId === proposal.id
@@ -579,7 +582,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   {expandedId === proposal.id ? (
                     <div className="mt-2 rounded-lg border border-border bg-neutral-50 px-3 py-3">
                       {detailLoadingId === proposal.id ? (
-                        <p className="font-sans text-xs text-text-muted">Carregando…</p>
+                        <p className="font-sans type-aux text-text-muted">Carregando…</p>
                       ) : detailError ? (
                         <InlineError message={detailError} />
                       ) : detailById[proposal.id] ? (
@@ -613,7 +616,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                 </div>
               ) : null}
               {proposal.origin === "presales" ? (
-                <p className="font-sans text-xs text-text-muted">
+                <p className="font-sans type-aux text-text-muted">
                   Esta proposta é mantida no Pre-Sales: o CRM a registra e não a edita nem a
                   reaprova. Uma mudança de preço ou de escopo vira uma versão nova lá, que chega
                   aqui como registro novo.
@@ -623,7 +626,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   {proposal.status === "rascunho" ? (
                     <Button
                       variant="secondary"
-                      className="h-7 px-2 text-xs"
+                      className="px-2.5 py-1 type-button-sm"
                       disabled={busyId === proposal.id}
                       onClick={() => void submitForSending(proposal)}
                     >
@@ -633,7 +636,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                     <>
                       <Button
                         variant="secondary"
-                        className="h-7 px-2 text-xs"
+                        className="px-2.5 py-1 type-button-sm"
                         disabled={busyId === proposal.id}
                         onClick={() => void advanceStatus(proposal, "recusada")}
                       >
@@ -641,7 +644,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                       </Button>
                       <Button
                         variant="primary"
-                        className="h-7 px-2 text-xs"
+                        className="px-2.5 py-1 type-button-sm"
                         disabled={busyId === proposal.id}
                         onClick={() => void advanceStatus(proposal, "aceita")}
                       >

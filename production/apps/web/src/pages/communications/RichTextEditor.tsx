@@ -178,7 +178,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
         onInput={() => {
           if (editorRef.current) onChangeHtml(editorRef.current.innerHTML);
         }}
-        className="min-h-[220px] w-full overflow-y-auto px-3 py-2 font-sans text-sm text-text outline-none [&_a]:text-accent [&_a]:underline [&_h1]:type-page-title [&_h2]:text-base [&_h2]:font-bold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+        className="min-h-[220px] w-full overflow-y-auto px-3 py-2 font-sans text-xs text-text outline-none [&_a]:text-accent [&_a]:underline [&_h1]:type-page-title [&_h2]:text-base [&_h2]:font-bold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
         suppressContentEditableWarning
       />
     </div>

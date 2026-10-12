@@ -75,7 +75,7 @@ export function ContactMapView() {
         ) : (
           <div className="flex flex-col gap-3">
             {data.peak ? (
-              <p className="font-sans text-sm text-text-soft">
+              <p className="font-sans text-xs text-text-soft">
                 Mais respostas chegam{" "}
                 <strong className="font-semibold">{descrevePico(data.peak)}</strong>.
               </p>

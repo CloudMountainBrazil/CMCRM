@@ -48,7 +48,7 @@ export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
     <AccountCard title="Trilha de valor">
       {error ? <InlineError message={error.message} /> : null}
       {loading ? (
-        <p className="font-sans text-xs text-text-muted">Carregando…</p>
+        <p className="font-sans type-aux text-text-muted">Carregando…</p>
       ) : !entradas || entradas.length === 0 ? (
         /*
          * Estado vazio com o motivo escrito, e não uma tabela em branco: uma oportunidade criada
@@ -62,13 +62,13 @@ export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
         <ol data-testid="trilha-de-valor" className="flex flex-col gap-1.5">
           {entradas.map((entrada) => (
             <li key={entrada.id} className="flex flex-col gap-0.5 border-l-2 border-border pl-2.5">
-              <span className="font-sans text-xs text-text">
+              <span className="font-sans type-aux text-text">
                 {entrada.previousValue === null
                   ? formatCurrencyExactBRL(entrada.newValue)
                   : `${formatCurrencyExactBRL(entrada.previousValue)} → ${formatCurrencyExactBRL(entrada.newValue)}`}{" "}
                 <span className="text-text-muted">({variacao(entrada)})</span>
               </span>
-              <span className="font-sans text-xs text-text-muted">
+              <span className="font-sans type-aux text-text-muted">
                 {ROTULO_DA_ORIGEM[entrada.source]}
                 {entrada.changedByName ? ` · ${entrada.changedByName}` : ""}
                 {/*
@@ -80,7 +80,7 @@ export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
                 {new Date(entrada.occurredAt).toLocaleString("pt-BR")}
               </span>
               {entrada.note ? (
-                <span className="font-sans text-xs text-text-muted">{entrada.note}</span>
+                <span className="font-sans type-aux text-text-muted">{entrada.note}</span>
               ) : null}
             </li>
           ))}

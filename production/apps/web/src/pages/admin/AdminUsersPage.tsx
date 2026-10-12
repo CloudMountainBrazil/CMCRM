@@ -184,7 +184,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                             <span className="flex flex-col items-start gap-1">
                               <Badge variant={badge.variant}>{badge.label}</Badge>
                               {user.deactivationReason ? (
-                                <span className="text-xs text-text-muted">
+                                <span className="type-aux text-text-muted">
                                   {user.deactivationReason}
                                 </span>
                               ) : null}
@@ -193,7 +193,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                           <td className="w-px whitespace-nowrap px-3 py-2 align-top">
                             <div className="flex justify-end gap-1.5">
                               {user.status === "removido" ? (
-                                <span className="text-xs text-text-muted">—</span>
+                                <span className="type-aux text-text-muted">—</span>
                               ) : user.status === "inativo" ? (
                                 <>
                                   <ReactivateUserButton user={user} onDone={data.refetch} />
@@ -252,7 +252,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                         type="button"
                         aria-current={activeProfile?.id === profile.id ? "true" : undefined}
                         onClick={() => setSelectedProfileId(profile.id)}
-                        className="flex h-8 items-center rounded-md px-2.5 text-left font-sans text-sm text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=true]:bg-mist aria-[current=true]:font-semibold aria-[current=true]:text-accent"
+                        className="flex h-8 items-center rounded-md px-2.5 text-left font-sans text-xs text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=true]:bg-mist aria-[current=true]:font-semibold aria-[current=true]:text-accent"
                       >
                         {profile.name}
                       </button>
@@ -287,11 +287,11 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                           return (
                             <div
                               key={capability.key}
-                              className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans text-xs last:border-b-0"
+                              className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans type-aux last:border-b-0"
                             >
                               <span className="flex flex-col">
                                 <span className="text-text">{capabilityLabel(capability.key)}</span>
-                                <span className="text-xs text-text-muted">
+                                <span className="type-aux text-text-muted">
                                   {capability.category}
                                 </span>
                               </span>
@@ -329,10 +329,10 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                         {team.name}
                         {team.isActive ? null : <Badge variant="inactive">Desativada</Badge>}
                       </span>
-                      <span className="font-sans text-xs text-text-muted">
+                      <span className="font-sans type-aux text-text-muted">
                         {plural(team.memberCount, "membro", "membros")}
                       </span>
-                      <span className="font-sans text-xs text-text-muted">
+                      <span className="font-sans type-aux text-text-muted">
                         Gestor: {team.managerName ?? "—"}
                       </span>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">

@@ -140,7 +140,7 @@ export function AdminAiAutonomyPage() {
           <Button
             id="ai-enabled-toggle"
             variant={org.aiEnabled ? "primary" : "secondary"}
-            className="h-8 px-3 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             onClick={() => void handleToggleAiEnabled()}
           >
             {org.aiEnabled ? "Habilitada" : "Desabilitada"}
@@ -186,7 +186,7 @@ export function AdminAiAutonomyPage() {
               />
               <Button
                 variant="secondary"
-                className="h-8 px-2.5 text-xs"
+                className="px-2.5 py-1 type-button-sm"
                 disabled={savingKey === agent.key}
                 onClick={() => void handleAgentToggle(agent)}
               >

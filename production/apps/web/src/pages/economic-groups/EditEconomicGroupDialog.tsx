@@ -94,7 +94,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
       <RadixDialog.Trigger asChild>
         <button
           type="button"
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
         >
           Editar
         </button>
@@ -104,7 +104,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 Editar {group.name}
               </RadixDialog.Title>
               <RadixDialog.Close
@@ -124,11 +124,11 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 </label>
                 <input
                   id="edit-group-name"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
+                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
                   {...register("name")}
                 />
                 {errors.name ? (
-                  <span className="font-sans text-xs text-danger">{errors.name.message}</span>
+                  <span className="font-sans type-aux text-danger">{errors.name.message}</span>
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
@@ -140,7 +140,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 </label>
                 <input
                   id="edit-group-sector"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("sector")}
                 />
               </div>
@@ -153,7 +153,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 </label>
                 <input
                   id="edit-group-classification"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("classification")}
                 />
               </div>
@@ -168,7 +168,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                   id="edit-group-potential"
                   value={watch("potential")}
                   onChange={(event) => setValue("potential", event.target.value)}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 >
                   {POTENTIAL_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -187,7 +187,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 <textarea
                   id="edit-group-summary"
                   rows={3}
-                  className="rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-sm text-text focus:border-accent"
+                  className="rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-xs text-text focus:border-accent"
                   {...register("summary")}
                 />
               </div>
@@ -201,7 +201,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
                 <textarea
                   id="edit-group-notes"
                   rows={3}
-                  className="rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-sm text-text focus:border-accent"
+                  className="rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-xs text-text focus:border-accent"
                   {...register("notes")}
                 />
               </div>
@@ -209,7 +209,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {submitting ? "Salvando…" : "Salvar alterações"}
               </button>

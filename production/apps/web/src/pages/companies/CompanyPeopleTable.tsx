@@ -108,7 +108,7 @@ function DataTable<TData>({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-sm">
+        <table className="w-full border-collapse font-sans text-xs">
           <caption className="sr-only">{caption}</caption>
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -132,7 +132,7 @@ function DataTable<TData>({
                             ? "descending"
                             : "none"
                       }
-                      className="h-9 whitespace-nowrap border-b border-border px-2.5 text-left type-eyebrow text-text-muted"
+                      className="h-9 whitespace-nowrap border-b border-border px-2.5 text-left type-th text-text-muted"
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -188,14 +188,14 @@ function DataTable<TData>({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
+        <div className="flex items-center justify-between font-sans type-aux text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>
           <div className="flex gap-1.5">
             <button
               type="button"
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2.5 py-1 type-button-sm text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
             >
@@ -203,7 +203,7 @@ function DataTable<TData>({
             </button>
             <button
               type="button"
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2.5 py-1 type-button-sm text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
             >
@@ -248,7 +248,7 @@ export function CompanyPeopleTable({
         return (
           <div className="flex flex-col">
             <span className="font-semibold text-text">{person.name}</span>
-            <span className="text-xs text-text-muted">
+            <span className="type-aux text-text-muted">
               {[person.title, person.department].filter(Boolean).join(" · ") || "—"}
             </span>
           </div>
@@ -263,10 +263,10 @@ export function CompanyPeopleTable({
         const email = person.emails[0] ?? null;
         const phone = person.phones[0] ?? null;
         if (!email && !phone && !person.linkedinUrl) {
-          return <span className="text-xs text-text-muted">—</span>;
+          return <span className="type-aux text-text-muted">—</span>;
         }
         return (
-          <div className="flex flex-col gap-0.5 text-xs">
+          <div className="flex flex-col gap-0.5 type-aux">
             {email ? (
               <a
                 href={`mailto:${email}`}
@@ -303,7 +303,7 @@ export function CompanyPeopleTable({
       id: "papel",
       header: "Papel na decisão",
       cell: ({ row }) => (
-        <div className="flex flex-col text-xs">
+        <div className="flex flex-col type-aux">
           {/**
            * Um "—" logo acima do nível de decisão real (o caso mais comum: a fonte trouxe
            * `nivelDecisao` e ninguém classificou o papel ainda) só polui — visto na captura.
@@ -341,7 +341,7 @@ export function CompanyPeopleTable({
       id: "relacao",
       header: "Relação",
       cell: ({ row }) => (
-        <span className="text-xs text-text-muted">
+        <span className="type-aux text-text-muted">
           {relationshipStrengthLabel(row.original.relationshipStrength, { short: true }) ?? "—"}
         </span>
       ),
@@ -352,13 +352,13 @@ export function CompanyPeopleTable({
       cell: ({ row }) => {
         const person = row.original;
         if (!person.enrichmentSource) {
-          return <span className="text-xs text-text-muted">Cadastro manual</span>;
+          return <span className="type-aux text-text-muted">Cadastro manual</span>;
         }
         const observed = person.enrichmentObservedAt
           ? new Date(person.enrichmentObservedAt).toLocaleDateString("pt-BR")
           : null;
         return (
-          <span className="text-xs text-text-muted">
+          <span className="type-aux text-text-muted">
             {person.enrichmentSource === "econodata" ? "Econodata" : person.enrichmentSource}
             {/* Data em que a FONTE observou, não a da nossa consulta — o contrato traz `dataDado`. */}
             {observed ? ` · ${observed}` : ""}

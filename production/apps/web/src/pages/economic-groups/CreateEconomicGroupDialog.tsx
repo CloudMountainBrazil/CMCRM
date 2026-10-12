@@ -90,7 +90,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
       <RadixDialog.Trigger asChild>
         <button
           type="button"
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
         >
           + Grupo econômico
         </button>
@@ -100,7 +100,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 Novo grupo econômico
               </RadixDialog.Title>
               <RadixDialog.Close
@@ -110,7 +110,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
                 <X aria-hidden="true" className="h-4 w-4" />
               </RadixDialog.Close>
             </div>
-            <RadixDialog.Description className="font-sans text-xs text-text-soft">
+            <RadixDialog.Description className="font-sans type-aux text-text-soft">
               Cria um grupo econômico real no CMCRM (doc 01 §7.4).
             </RadixDialog.Description>
             <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
@@ -123,11 +123,11 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
                 </label>
                 <input
                   id="group-name"
-                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
+                  className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
                   {...register("name")}
                 />
                 {errors.name ? (
-                  <span className="font-sans text-xs text-danger">{errors.name.message}</span>
+                  <span className="font-sans type-aux text-danger">{errors.name.message}</span>
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
@@ -139,7 +139,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
                 </label>
                 <input
                   id="group-sector"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("sector")}
                 />
               </div>
@@ -153,7 +153,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
                 <input
                   id="group-classification"
                   placeholder="Ex.: Estratégico"
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("classification")}
                 />
               </div>
@@ -168,7 +168,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
                   id="group-potential"
                   value={watch("potential")}
                   onChange={(event) => setValue("potential", event.target.value)}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 >
                   {POTENTIAL_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -187,7 +187,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
                 <textarea
                   id="group-summary"
                   rows={3}
-                  className="rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-sm text-text focus:border-accent"
+                  className="rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-xs text-text focus:border-accent"
                   {...register("summary")}
                 />
               </div>
@@ -195,7 +195,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {submitting ? "Criando…" : "Criar grupo"}
               </button>

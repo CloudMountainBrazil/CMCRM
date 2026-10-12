@@ -104,8 +104,8 @@ function CollapsedMessageRow({
         {label.slice(0, 2).toUpperCase()}
       </span>
       <span className="flex-shrink-0 font-sans text-xs font-semibold text-text-soft">{label}</span>
-      <span className="flex-1 truncate font-sans text-xs text-text-muted">{snippet}</span>
-      <span className="flex-shrink-0 font-sans text-xs text-text-muted">
+      <span className="flex-1 truncate font-sans type-aux text-text-muted">{snippet}</span>
+      <span className="flex-shrink-0 font-sans type-aux text-text-muted">
         {formatTimestamp(message.sentAt)}
       </span>
     </button>
@@ -206,7 +206,7 @@ function ThreadList({
               {STATUS_LABEL[communication.status]}
             </Badge>
           </div>
-          <span className="flex items-center gap-1.5 font-sans text-xs text-text-muted">
+          <span className="flex items-center gap-1.5 font-sans type-aux text-text-muted">
             <span className="min-w-0 truncate">
               {communication.contactName ?? communication.contactEmail ?? "—"}
             </span>
@@ -230,10 +230,10 @@ function ThreadList({
               </span>
             ) : null}
           </span>
-          <span className="truncate font-sans text-xs text-text-muted">
+          <span className="truncate font-sans type-aux text-text-muted">
             {communication.lastMessagePreview ?? "—"}
           </span>
-          <span className="font-sans text-xs text-text-muted">
+          <span className="font-sans type-aux text-text-muted">
             {formatTimestamp(communication.lastMessageAt)}
           </span>
         </button>
@@ -263,7 +263,7 @@ function MessageHistory({
   if (messagesLoading) return <SkeletonStack widths={["40%", "60%", "30%"]} />;
   if (messages.length === 0) {
     return (
-      <span className="font-sans text-xs text-text-muted">
+      <span className="font-sans type-aux text-text-muted">
         Nenhuma mensagem nesta conversa ainda.
       </span>
     );
@@ -374,7 +374,7 @@ function ComposerPanel({
         {composerMode !== "note" ? (
           <>
             <div className="flex items-center gap-2 border-b border-border pb-2">
-              <span className="w-10 flex-shrink-0 font-sans text-xs text-text-muted">Para</span>
+              <span className="w-10 flex-shrink-0 font-sans type-aux text-text-muted">Para</span>
               <Input
                 value={to}
                 onChange={(event) => onToChange(event.target.value)}
@@ -394,7 +394,7 @@ function ComposerPanel({
             {ccBccVisible ? (
               <>
                 <div className="flex items-center gap-2 border-b border-border pb-2">
-                  <span className="w-10 flex-shrink-0 font-sans text-xs text-text-muted">Cc</span>
+                  <span className="w-10 flex-shrink-0 font-sans type-aux text-text-muted">Cc</span>
                   <Input
                     value={cc}
                     onChange={(event) => onCcChange(event.target.value)}
@@ -403,7 +403,7 @@ function ComposerPanel({
                   />
                 </div>
                 <div className="flex items-center gap-2 border-b border-border pb-2">
-                  <span className="w-10 flex-shrink-0 font-sans text-xs text-text-muted">Cco</span>
+                  <span className="w-10 flex-shrink-0 font-sans type-aux text-text-muted">Cco</span>
                   <Input
                     value={bcc}
                     onChange={(event) => onBccChange(event.target.value)}
@@ -414,7 +414,7 @@ function ComposerPanel({
               </>
             ) : null}
             <div className="flex items-center gap-2 border-b border-border pb-2">
-              <span className="w-10 flex-shrink-0 font-sans text-xs text-text-muted">Assunto</span>
+              <span className="w-10 flex-shrink-0 font-sans type-aux text-text-muted">Assunto</span>
               <Input
                 value={subject}
                 onChange={(event) => onSubjectChange(event.target.value)}
@@ -434,7 +434,7 @@ function ComposerPanel({
             value={noteBody}
             onChange={(event) => onNoteBodyChange(event.target.value)}
             placeholder="Escreva uma nota interna…"
-            className="min-h-[140px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-sm text-text outline-none focus:border-accent"
+            className="min-h-[140px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text outline-none focus:border-accent"
           />
         )}
       </div>
@@ -489,7 +489,7 @@ function ReaderPane({
   if (!selected) {
     return (
       <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
-        <div className="flex flex-1 items-center justify-center text-xs text-text-muted">
+        <div className="flex flex-1 items-center justify-center type-aux text-text-muted">
           Selecione um e-mail.
         </div>
       </div>
@@ -510,7 +510,7 @@ function ReaderPane({
           <span className="min-w-0 truncate type-card-title text-text">
             {threadDisplaySubject(selected.subject)}
           </span>
-          <span className="truncate font-sans text-xs text-text-muted">
+          <span className="truncate font-sans type-aux text-text-muted">
             {selected.contactName ? `${selected.contactName} · ` : ""}
             {selected.contactEmail ?? "sem e-mail de contato"}
           </span>
@@ -518,7 +518,7 @@ function ReaderPane({
         <div className="flex items-center gap-2">
           <Badge variant={STATUS_VARIANT[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
           {!selected.assigneeUserId ? (
-            <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={onClaim}>
+            <Button variant="secondary" className="px-2.5 py-1 type-button-sm" onClick={onClaim}>
               Assumir
             </Button>
           ) : null}
@@ -542,7 +542,7 @@ function ReaderPane({
         />
       </div>
 
-      {feedback ? <p className="px-4 font-sans text-xs text-text-soft">{feedback}</p> : null}
+      {feedback ? <p className="px-4 font-sans type-aux text-text-soft">{feedback}</p> : null}
 
       {!composerOpen ? (
         <div className="flex flex-shrink-0 flex-wrap gap-2 border-t border-border p-3">
@@ -984,7 +984,7 @@ function MessageBody({ message }: { message: CommunicationMessageDto }) {
           attachments={message.attachments}
         />
       ) : (
-        <p className="whitespace-pre-wrap break-words font-sans text-sm text-text">
+        <p className="whitespace-pre-wrap break-words font-sans text-xs text-text">
           {split.visible}
         </p>
       )}
@@ -1000,7 +1000,7 @@ function MessageBody({ message }: { message: CommunicationMessageDto }) {
               attachments={message.attachments}
             />
           ) : (
-            <p className="whitespace-pre-wrap break-words font-sans text-xs text-text-muted">
+            <p className="whitespace-pre-wrap break-words font-sans type-aux text-text-muted">
               {split.quoted}
             </p>
           )}
@@ -1029,11 +1029,11 @@ function MessageCard({
           <span className="font-sans text-xs font-semibold text-text">
             {message.authorName ?? "Você"}
           </span>
-          <span className="flex-shrink-0 font-sans text-xs text-text-muted">
+          <span className="flex-shrink-0 font-sans type-aux text-text-muted">
             {formatTimestamp(message.sentAt)}
           </span>
         </div>
-        <div className="rounded bg-warning-bg px-2 py-1.5 font-sans text-xs text-text-soft">
+        <div className="rounded bg-warning-bg px-2 py-1.5 font-sans type-aux text-text-soft">
           <span className="font-semibold">Nota interna:</span> {message.body}
         </div>
       </div>

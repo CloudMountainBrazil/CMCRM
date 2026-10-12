@@ -58,7 +58,7 @@ export function AdminAiSkillsPage() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="type-card-title text-text">{agent.name}</div>
-                <p className="font-sans text-xs text-text-soft">{agent.description}</p>
+                <p className="font-sans type-aux text-text-soft">{agent.description}</p>
               </div>
               <div className="flex flex-col items-end gap-1">
                 <Badge variant={agent.enabled ? "success" : "inactive"}>
@@ -91,7 +91,7 @@ export function AdminAiSkillsPage() {
                     : `/app/admin/ai/runs?agentKey=${agent.key}`
                 }
               >
-                <Button variant="secondary" className="h-7 px-2.5 text-xs">
+                <Button variant="secondary" className="px-2.5 py-1 type-button-sm">
                   Testar
                 </Button>
               </a>

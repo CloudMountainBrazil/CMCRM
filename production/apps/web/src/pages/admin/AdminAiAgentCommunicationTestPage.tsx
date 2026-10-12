@@ -121,9 +121,11 @@ export function AdminAiAgentCommunicationTestPage() {
             </Badge>
           </div>
           {run.output?.summary ? (
-            <p className="font-sans text-xs text-text">{String(run.output.summary)}</p>
+            <p className="font-sans type-aux text-text">{String(run.output.summary)}</p>
           ) : null}
-          {run.errorMessage ? <InlineError message={run.errorMessage} className="text-xs" /> : null}
+          {run.errorMessage ? (
+            <InlineError message={run.errorMessage} className="type-aux" />
+          ) : null}
         </div>
       ) : null}
     </AdminLayout>

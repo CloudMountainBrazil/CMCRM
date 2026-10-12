@@ -153,7 +153,7 @@ export function OpportunityQuickView({
               {opportunity.risks.map((risk, index) => (
                 <div
                   key={index}
-                  className="flex items-start gap-1.5 font-sans text-xs text-warning"
+                  className="flex items-start gap-1.5 font-sans type-aux text-warning"
                 >
                   <span aria-hidden="true">⚠</span>
                   <span>{risk}</span>
@@ -161,7 +161,7 @@ export function OpportunityQuickView({
               ))}
             </>
           ) : (
-            <span className="font-sans text-xs text-text-muted">Nenhum risco sinalizado.</span>
+            <span className="font-sans type-aux text-text-muted">Nenhum risco sinalizado.</span>
           )}
         </QuickViewCard>
 

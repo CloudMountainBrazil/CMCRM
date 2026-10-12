@@ -95,7 +95,7 @@ function aparaMarcacaoDeMarkdown(markdown: string): string {
 
 function InfoRow({ name, value, testId }: { name: string; value: string; testId?: string }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-border py-2 font-sans text-xs last:border-b-0">
+    <div className="flex items-start justify-between gap-3 border-b border-border py-2 font-sans type-aux last:border-b-0">
       <span className="flex-shrink-0 text-text-muted">{name}</span>
       <span className="text-right font-medium text-text" data-testid={testId}>
         {value}
@@ -158,7 +158,7 @@ function PlanoPorPeca({ plano }: { plano: PlanoDeAtualizacaoDto }) {
         </Badge>
       </div>
 
-      <p className="font-sans text-xs text-text-muted">
+      <p className="font-sans type-aux text-text-muted">
         Derivado do diff real entre a versão em execução e a versão oferecida — não de uma lista
         fixa de passos. É o que decide, por exemplo, se o banco precisa de backup antes.
       </p>
@@ -179,7 +179,11 @@ function PlanoPorPeca({ plano }: { plano: PlanoDeAtualizacaoDto }) {
       {plano.impedimentos.length > 0 && (
         <ul className="flex flex-col gap-1.5 rounded-md border border-border bg-warning-bg p-3">
           {plano.impedimentos.map((impedimento) => (
-            <li key={impedimento} className="font-sans text-xs text-text" data-testid="impedimento">
+            <li
+              key={impedimento}
+              className="font-sans type-aux text-text"
+              data-testid="impedimento"
+            >
               {impedimento}
             </li>
           ))}
@@ -199,7 +203,7 @@ function PlanoPorPeca({ plano }: { plano: PlanoDeAtualizacaoDto }) {
             </div>
             <ol className="ml-4 flex list-decimal flex-col gap-1">
               {peca.passos.map((passo) => (
-                <li key={passo} className="font-sans text-xs text-text-muted">
+                <li key={passo} className="font-sans type-aux text-text-muted">
                   {passo}
                 </li>
               ))}
@@ -297,7 +301,7 @@ export function AdminUpdatesPage() {
             */}
             {!podeAgir && (
               <div
-                className="rounded-md border border-border bg-mist p-3 font-sans text-xs text-text-muted"
+                className="rounded-md border border-border bg-mist p-3 font-sans type-aux text-text-muted"
                 data-testid="aviso-somente-leitura"
               >
                 Você pode <strong>ver</strong> o Sistema de Atualização, mas não acioná-lo: agir
@@ -340,7 +344,7 @@ export function AdminUpdatesPage() {
                 A idade do dado ao lado do dado (item 5, S4c). Sem isto, a tela apresentaria uma
                 informação de até 30 minutos atrás como se fosse de agora.
               */}
-              <p className="font-sans text-xs text-text-muted" data-testid="idade-da-informacao">
+              <p className="font-sans type-aux text-text-muted" data-testid="idade-da-informacao">
                 O CMSaaS é consultado a cada {minutosDoIntervalo} minutos. Esta informação foi
                 conferida {descreverIdade(status.conferidoHaSegundos)}
                 {status.conferidoEm ? ` (${formatDateTimeBR(status.conferidoEm)})` : ""}.{" "}
@@ -348,7 +352,7 @@ export function AdminUpdatesPage() {
               </p>
 
               {status.ultimoHeartbeatOk === false && (
-                <p className="font-sans text-xs text-danger" data-testid="erro-do-heartbeat">
+                <p className="font-sans type-aux text-danger" data-testid="erro-do-heartbeat">
                   O último heartbeat falhou: {status.ultimoHeartbeatErro ?? "motivo não informado"}.
                   A versão oferecida acima pode estar desatualizada.
                 </p>
@@ -365,7 +369,7 @@ export function AdminUpdatesPage() {
                   nunca `dangerouslySetInnerHTML`. Mesma disciplina das mensagens da Subscrição.
                 */}
                 <pre
-                  className="whitespace-pre-wrap break-words font-sans text-xs text-text-muted"
+                  className="whitespace-pre-wrap break-words font-sans type-aux text-text-muted"
                   data-testid="notas-da-release"
                 >
                   {aparaMarcacaoDeMarkdown(status.releaseOferecida.notasMd)}
@@ -395,7 +399,7 @@ export function AdminUpdatesPage() {
                   {acaoEmCurso ? "Processando…" : "Atualizar agora"}
                 </Button>
                 {!status.releaseOferecida && (
-                  <span className="font-sans text-xs text-text-muted">
+                  <span className="font-sans type-aux text-text-muted">
                     Nada a atualizar: o CMSaaS não está oferecendo versão nova.
                   </span>
                 )}
@@ -431,7 +435,7 @@ export function AdminUpdatesPage() {
                   >
                     Planejar atualização
                   </Button>
-                  <span className="font-sans text-xs text-text-muted">
+                  <span className="font-sans type-aux text-text-muted">
                     O agendamento é disparado pelo heartbeat, então pode levar até{" "}
                     {minutosDoIntervalo} minutos depois do horário escolhido.
                   </span>
@@ -444,7 +448,7 @@ export function AdminUpdatesPage() {
                   data-testid="agendamento-existente"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-sans text-xs text-text">
+                    <span className="font-sans type-aux text-text">
                       Atualização planejada para{" "}
                       <strong>{formatDateTimeBR(status.agendamento.paraQuando)}</strong>
                       {status.agendamento.versao ? ` (${status.agendamento.versao})` : ""}
@@ -477,7 +481,7 @@ export function AdminUpdatesPage() {
 
               {resultado && (
                 <p
-                  className="rounded-md border border-border bg-mist p-3 font-sans text-xs text-text"
+                  className="rounded-md border border-border bg-mist p-3 font-sans type-aux text-text"
                   data-testid="resultado-da-acao"
                 >
                   {resultado}
@@ -518,7 +522,7 @@ export function AdminUpdatesPage() {
                       {linha.versaoAnterior ? ` · de ${linha.versaoAnterior}` : ""}
                     </span>
                     {linha.desfecheDetalhe && (
-                      <p className="font-sans text-xs text-text-muted">{linha.desfecheDetalhe}</p>
+                      <p className="font-sans type-aux text-text-muted">{linha.desfecheDetalhe}</p>
                     )}
                   </li>
                 ))}

@@ -31,7 +31,7 @@ export function RequisitosDeSenha({
         <li
           key={requisito.chave}
           className={[
-            "flex items-center gap-2 font-sans text-xs",
+            "flex items-center gap-2 font-sans type-aux",
             requisito.atendido ? "text-success" : "text-text-muted",
           ].join(" ")}
         >

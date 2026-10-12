@@ -119,7 +119,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
       trigger={
         <button
           type="button"
-          className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2 text-xs font-semibold text-text hover:bg-neutral-100"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 type-button-sm text-text hover:bg-neutral-100"
         >
           Editar
         </button>
@@ -190,14 +190,14 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
             type="button"
             disabled={deleting || submitting}
             onClick={() => void handleDelete()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {deleting ? "Removendo…" : "Remover"}
           </button>
           <button
             type="submit"
             disabled={submitting || deleting}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
           >
             {submitting ? "Salvando…" : "Salvar"}
           </button>

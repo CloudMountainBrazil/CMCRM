@@ -109,7 +109,7 @@ export function ValueAccuracyTab() {
           />
         ) : (
           <>
-            <p className="font-sans text-xs text-text-muted">
+            <p className="font-sans type-aux text-text-muted">
               {kpi.paresMedidos} {kpi.paresMedidos === 1 ? "par medido" : "pares medidos"}. Desvio
               positivo significa que a conta veio ACIMA do que se estimava.
             </p>

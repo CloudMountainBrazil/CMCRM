@@ -64,7 +64,7 @@ export function OtherIntegrationsTab({ canConfigure, onConfigured }: OtherIntegr
   }
 
   if (loading) {
-    return <p className="font-sans text-xs text-text-muted">Carregando integrações…</p>;
+    return <p className="font-sans type-aux text-text-muted">Carregando integrações…</p>;
   }
   if (error) {
     return <InlineError message={error} />;
@@ -138,7 +138,7 @@ function IntegrationCard({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex max-w-2xl flex-col gap-1">
           <span className="type-card-title text-text">{entry.name}</span>
-          <span className="font-sans text-xs text-text-soft">{entry.description}</span>
+          <span className="font-sans type-aux text-text-soft">{entry.description}</span>
         </div>
         <Badge variant={entry.configured ? "success" : "inactive"}>
           {entry.configured ? "Configurada" : "Não configurada"}
@@ -152,7 +152,7 @@ function IntegrationCard({
         produtos.
       */}
       {entry.unavailableReason ? (
-        <p className="rounded-lg border border-warning/50 bg-warning/5 p-3 font-sans text-xs text-text-soft">
+        <p className="rounded-lg border border-warning/50 bg-warning/5 p-3 font-sans type-aux text-text-soft">
           {entry.unavailableReason}
         </p>
       ) : null}
@@ -176,7 +176,7 @@ function IntegrationCard({
                 className="disabled:opacity-60"
               />
               {field.help ? (
-                <span className="font-sans text-xs text-text-muted">{field.help}</span>
+                <span className="font-sans type-aux text-text-muted">{field.help}</span>
               ) : null}
             </label>
           ))
@@ -196,7 +196,7 @@ function IntegrationCard({
             disabled={!canConfigure}
             onChange={(event) => setEnabled(event.target.checked)}
           />
-          <span className="font-sans text-xs text-text">
+          <span className="font-sans type-aux text-text">
             {entry.unlocks === "proposals"
               ? "Habilitar (libera o item de menu Propostas)"
               : "Habilitar esta integração"}
@@ -205,19 +205,19 @@ function IntegrationCard({
       ) : null}
 
       {error ? <InlineError message={error} /> : null}
-      {saved && !error ? <p className="font-sans text-xs text-success">Salvo.</p> : null}
+      {saved && !error ? <p className="font-sans type-aux text-success">Salvo.</p> : null}
 
       {canConfigure ? (
         <Button
           variant="primary"
-          className="h-8 self-start px-3 text-xs"
+          className="h-8 self-start px-3 type-aux"
           disabled={saving}
           onClick={() => void handleSave()}
         >
           {saving ? "Salvando…" : "Salvar"}
         </Button>
       ) : (
-        <p className="font-sans text-xs text-text-muted">
+        <p className="font-sans type-aux text-text-muted">
           Só o Administrador da Organização pode alterar integrações.
         </p>
       )}

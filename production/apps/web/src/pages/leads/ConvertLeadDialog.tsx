@@ -78,7 +78,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
       <RadixDialog.Trigger asChild>
         <button
           type="button"
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
         >
           Converter em oportunidade
         </button>
@@ -88,7 +88,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 Converter lead em oportunidade
               </RadixDialog.Title>
               <RadixDialog.Close
@@ -98,7 +98,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                 <X aria-hidden="true" className="h-4 w-4" />
               </RadixDialog.Close>
             </div>
-            <RadixDialog.Description className="font-sans text-xs text-text-soft">
+            <RadixDialog.Description className="font-sans type-aux text-text-soft">
               Cria uma oportunidade real vinculada à empresa escolhida e marca este lead como
               convertido.
             </RadixDialog.Description>
@@ -118,7 +118,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                   }}
                 />
                 {companyName ? (
-                  <p className="mt-1 font-sans text-xs text-text-muted">
+                  <p className="mt-1 font-sans type-aux text-text-muted">
                     Selecionada: {companyName}
                   </p>
                 ) : null}
@@ -134,7 +134,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                   id="convert-lead-opportunity-name"
                   value={opportunityName}
                   onChange={(event) => setOpportunityName(event.target.value)}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
@@ -150,7 +150,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                   placeholder="0,00"
                   value={value}
                   onChange={(event) => setValue(event.target.value)}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 />
               </div>
               {error ? <InlineError message={error} /> : null}
@@ -158,7 +158,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                 <button
                   type="button"
                   onClick={() => handleOpenChange(false)}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
                 >
                   Cancelar
                 </button>
@@ -166,7 +166,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleSubmit()}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {submitting ? "Convertendo…" : "Converter"}
                 </button>

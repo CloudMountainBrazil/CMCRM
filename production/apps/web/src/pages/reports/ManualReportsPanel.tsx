@@ -220,7 +220,7 @@ export function ManualReportsPanel() {
 
   function renderSavedReportsBody(): ReactNode {
     if (listLoading) return <SkeletonStack widths={["40%", "60%"]} />;
-    if (listError) return <InlineError message={listError} className="text-xs" />;
+    if (listError) return <InlineError message={listError} className="type-aux" />;
     if (definitions.length === 0) {
       return (
         <EmptyState
@@ -242,8 +242,8 @@ export function ManualReportsPanel() {
             <SectionCard bodyClassName="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="font-sans text-sm font-medium text-text">{def.name}</p>
-                  <p className="font-sans text-xs text-text-muted">
+                  <p className="font-sans text-xs font-medium text-text">{def.name}</p>
+                  <p className="font-sans type-aux text-text-muted">
                     {REPORT_METRIC_LABELS[def.metric]}
                     {def.dimension ? ` · ${REPORT_DIMENSION_LABELS[def.dimension]}` : ""} ·{" "}
                     {REPORT_CHART_TYPE_LABELS[def.chartType]}
@@ -254,7 +254,7 @@ export function ManualReportsPanel() {
                   <Button
                     type="button"
                     variant="secondary"
-                    className="h-8 px-2.5 text-xs"
+                    className="px-2.5 py-1 type-button-sm"
                     onClick={() => void handleOpen(def.id)}
                   >
                     Abrir
@@ -262,7 +262,7 @@ export function ManualReportsPanel() {
                   <Button
                     type="button"
                     variant="secondary"
-                    className="h-8 px-2.5 text-xs"
+                    className="px-2.5 py-1 type-button-sm"
                     onClick={() => void handleDelete(def.id)}
                   >
                     Remover

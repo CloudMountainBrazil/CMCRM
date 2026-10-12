@@ -170,7 +170,7 @@ export function AutonomyMeasurement() {
                   <tr key={item.actionType} className="border-b border-border/60 align-top">
                     <th scope="row" className="py-2 pr-3 text-left font-semibold text-text">
                       {item.label}
-                      <span className="block font-normal text-xs text-text-muted">
+                      <span className="block font-normal type-aux text-text-muted">
                         {item.actionType}
                       </span>
                     </th>
@@ -178,11 +178,11 @@ export function AutonomyMeasurement() {
                       <span className="font-semibold">
                         {formatRate(item.acceptance.acceptanceRate)}
                       </span>
-                      {note ? <span className="block text-xs text-text-muted">{note}</span> : null}
+                      {note ? <span className="block type-aux text-text-muted">{note}</span> : null}
                     </td>
                     <td className="py-2 pr-3 text-text">
                       {item.acceptance.approved} aprovadas · {item.acceptance.rejected} rejeitadas
-                      <span className="block text-xs text-text-muted">
+                      <span className="block type-aux text-text-muted">
                         {item.acceptance.humanDecisions === 0
                           ? "nenhuma decisão humana na janela"
                           : `última em ${formatEventDate(item.acceptance.lastDecisionAt)}`}
@@ -192,7 +192,7 @@ export function AutonomyMeasurement() {
                     <td className="py-2 pr-3 text-text">
                       {item.acceptance.pending}
                       {item.acceptance.oldestPendingAt ? (
-                        <span className="block text-xs text-text-muted">
+                        <span className="block type-aux text-text-muted">
                           mais antiga de {formatEventDate(item.acceptance.oldestPendingAt)}
                         </span>
                       ) : null}
@@ -290,7 +290,7 @@ export function AutonomyMeasurement() {
                 <Button
                   id={`promotion-revoke-${item.actionType}`}
                   variant="secondary"
-                  className="h-8 px-2.5 text-xs"
+                  className="px-2.5 py-1 type-button-sm"
                   disabled={decidingType === item.actionType}
                   onClick={() => void handleDecide(item.actionType, "recusada")}
                 >
@@ -326,7 +326,7 @@ export function AutonomyMeasurement() {
               <Button
                 id={`promotion-approve-${item.actionType}`}
                 variant="primary"
-                className="h-8 px-3 text-xs"
+                className="px-2.5 py-1 type-button-sm"
                 disabled={decidingType === item.actionType}
                 onClick={() => void handleDecide(item.actionType, "aprovada")}
               >
@@ -334,7 +334,7 @@ export function AutonomyMeasurement() {
               </Button>
               <Button
                 variant="secondary"
-                className="h-8 px-3 text-xs"
+                className="px-2.5 py-1 type-button-sm"
                 disabled={decidingType === item.actionType}
                 onClick={() => void handleDecide(item.actionType, "recusada")}
               >

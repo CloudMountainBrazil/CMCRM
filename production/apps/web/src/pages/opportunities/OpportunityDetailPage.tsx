@@ -123,7 +123,7 @@ function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
       {...props}
     />
   );
@@ -137,7 +137,7 @@ function Input({
 }: InputHTMLAttributes<HTMLInputElement> & { error?: boolean }) {
   return (
     <input
-      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-sm text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
+      className={`h-[38px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${error ? "border-danger" : "border-border-strong"} ${className ?? ""}`}
       {...props}
     />
   );
@@ -155,8 +155,8 @@ function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
   );
@@ -208,7 +208,7 @@ function Tabs({
           <RadixTabs.Trigger
             key={item.value}
             value={item.value}
-            className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 font-sans text-xs font-medium text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
+            className="relative flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 type-button-sm text-text-soft [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0 hover:text-text data-[state=active]:bg-accent data-[state=active]:font-semibold data-[state=active]:text-accent-contrast"
           >
             <span aria-hidden="true">{item.icon}</span>
             <span>{item.label}</span>
@@ -219,7 +219,7 @@ function Tabs({
         <RadixTabs.Content
           key={item.value}
           value={item.value}
-          className="pt-4 font-sans text-xs text-text"
+          className="pt-4 font-sans type-aux text-text"
         >
           {item.content}
         </RadixTabs.Content>
@@ -443,7 +443,7 @@ function PendingAdvanceBlock({
   const stage = stages.find((s) => s.id === pendingAdvance.targetStageId);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-start gap-2.5 rounded-lg border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">
+      <div className="flex items-start gap-2.5 rounded-lg border border-warning bg-warning-bg px-3.5 py-2.5 font-sans type-aux text-warning">
         <span aria-hidden="true">⚠</span>
         <span>
           Não foi possível avançar para {stage?.name} — faltam dados obrigatórios. Corrija abaixo
@@ -511,7 +511,7 @@ function OpportunityHeader({
           <h2 className="type-page-title text-text">
             {opportunity.name} · {opportunity.companyName}
           </h2>
-          <p className="mt-0.5 font-sans text-sm text-text-soft">
+          <p className="mt-0.5 font-sans text-xs text-text-soft">
             <span className="flex flex-wrap items-center gap-2">
               {closedBadge ? (
                 <Badge variant={closedBadge.variant}>{closedBadge.label}</Badge>
@@ -553,7 +553,7 @@ function ClosedBanner({
 }) {
   return (
     <div
-      className={`rounded-lg border px-3.5 py-2.5 font-sans text-xs ${opportunity.status === "ganha" ? "border-success bg-success-bg text-success" : "border-danger bg-danger-bg text-danger"}`}
+      className={`rounded-lg border px-3.5 py-2.5 font-sans type-aux ${opportunity.status === "ganha" ? "border-success bg-success-bg text-success" : "border-danger bg-danger-bg text-danger"}`}
     >
       Oportunidade fechada como {closedBadge.label} —{" "}
       {opportunity.outcomeReason ?? formatCurrencyBRL(opportunityValueNumber(opportunity))}.
@@ -614,7 +614,7 @@ function OverviewTab({
         </div>
         {opportunity.risks && opportunity.risks.length > 0 ? (
           opportunity.risks.map((risk, index) => (
-            <div key={index} className="flex items-start gap-1.5 font-sans text-xs text-warning">
+            <div key={index} className="flex items-start gap-1.5 font-sans type-aux text-warning">
               <span aria-hidden="true">⚠</span>
               <span>{risk}</span>
             </div>
@@ -703,7 +703,7 @@ function MeetingsTab({
           {canRecordAudio ? (
             <Button
               variant={voiceNoteRecording ? "danger" : "secondary"}
-              className="h-8 px-3 text-xs"
+              className="px-2.5 py-1 type-button-sm"
               disabled={voiceNoteBusy}
               onClick={() => (voiceNoteRecording ? onStopRecording() : onStartRecording())}
             >
@@ -714,7 +714,7 @@ function MeetingsTab({
                   : "Gravar nota de voz"}
             </Button>
           ) : null}
-          <span className="font-sans text-xs text-text-muted">
+          <span className="font-sans type-aux text-text-muted">
             {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um arquivo de
             áudio:
           </span>
@@ -728,19 +728,19 @@ function MeetingsTab({
           />
         </div>
         {voiceNoteRecording ? (
-          <p className="font-sans text-xs text-warning">
+          <p className="font-sans type-aux text-warning">
             Gravando… clique em "Parar gravação" quando terminar.
           </p>
         ) : null}
-        {voiceNoteError ? <InlineError message={voiceNoteError} className="text-xs" /> : null}
+        {voiceNoteError ? <InlineError message={voiceNoteError} className="type-aux" /> : null}
         {voiceNoteResult ? (
           <div className="flex items-center gap-2">
-            <span className="font-sans text-xs text-text-muted">{voiceNoteResult.title}:</span>
+            <span className="font-sans type-aux text-text-muted">{voiceNoteResult.title}:</span>
             <Badge variant={MEETING_STATUS_VARIANT[voiceNoteResult.status]}>
               {MEETING_STATUS_LABEL[voiceNoteResult.status]}
             </Badge>
             {voiceNoteResult.status === "processando" ? (
-              <span className="font-sans text-xs text-text-muted">
+              <span className="font-sans type-aux text-text-muted">
                 processando de verdade no Temporal — esta aba pode ser fechada.
               </span>
             ) : null}
@@ -810,7 +810,7 @@ function HistoryTab({
             className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
             title={title}
           >
-            <div className="flex items-center gap-2 font-sans text-xs text-text-muted">
+            <div className="flex items-center gap-2 font-sans type-aux text-text-muted">
               <span>{formatEventTimestamp(entry.createdAt)}</span>
               <span>·</span>
               <span>{entry.actorUserName ?? "Sistema"}</span>

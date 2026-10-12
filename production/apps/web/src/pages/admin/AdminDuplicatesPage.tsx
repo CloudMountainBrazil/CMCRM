@@ -99,7 +99,7 @@ function MergeBanner({
       {!undoDone ? (
         <Button
           variant="secondary"
-          className="h-7 px-2.5 text-xs"
+          className="px-2.5 py-1 type-button-sm"
           disabled={undoing}
           onClick={onUndo}
         >
@@ -125,7 +125,7 @@ function CandidateList({
   onCompare: (candidate: DedupCandidateDto) => void;
 }) {
   if (loading) return <SkeletonStack />;
-  if (loadError) return <InlineError message={loadError} className="text-xs" />;
+  if (loadError) return <InlineError message={loadError} className="type-aux" />;
   if (candidates.length === 0) {
     return (
       <EmptyState
@@ -157,7 +157,7 @@ function CandidateList({
           </div>
           <Button
             variant="secondary"
-            className="h-8 px-2.5 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             onClick={() => onCompare(candidate)}
           >
             Comparar
@@ -189,7 +189,7 @@ function ComparePreview({
   onConfirm: () => void;
 }) {
   if (previewLoading) return <SkeletonStack />;
-  if (previewError) return <InlineError message={previewError} className="text-xs" />;
+  if (previewError) return <InlineError message={previewError} className="type-aux" />;
   if (!preview) return null;
   return (
     <div className="flex flex-col gap-2.5">
@@ -372,7 +372,7 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
       ) : null}
 
       {actionError ? (
-        <InlineError message={actionError} variant="banner" className="text-xs" />
+        <InlineError message={actionError} variant="banner" className="type-aux" />
       ) : null}
 
       <CandidateList
@@ -446,7 +446,7 @@ function CompareCard({
       <div className="flex items-center justify-between gap-2">
         <span className="type-card-title text-text">{title}</span>
         {onChoose ? (
-          <Button variant="ghost" className="h-6 px-2 text-xs" onClick={onChoose}>
+          <Button variant="ghost" className="h-6 px-2 type-aux" onClick={onChoose}>
             Usar esta como vencedora
           </Button>
         ) : null}

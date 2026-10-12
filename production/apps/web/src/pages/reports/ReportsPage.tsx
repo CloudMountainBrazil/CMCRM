@@ -395,7 +395,7 @@ export function ReportsPage() {
       <div className="px-4 py-6 lg:px-6 lg:py-8">
         <InlineError
           message={error ?? "Não foi possível carregar os relatórios."}
-          className="text-xs"
+          className="type-aux"
         />
       </div>
     );
@@ -447,7 +447,7 @@ export function ReportsPage() {
         <StatTile label="Oportunidades em risco" value={String(overview.riskyOpportunitiesCount)} />
         <StatTile label="Tarefas atrasadas" value={String(overview.overdueTasksCount)} />
       </div>
-      <p className="font-sans text-xs text-text-muted">
+      <p className="font-sans type-aux text-text-muted">
         {overview.openOpportunitiesCount} oportunidades abertas em {overview.companiesCount}{" "}
         empresas cadastradas.
       </p>
@@ -472,7 +472,7 @@ export function ReportsPage() {
           {distributionSlicesByDimension[distributionDimension].length > 0 ? (
             <DistributionPieChart slices={distributionSlicesByDimension[distributionDimension]} />
           ) : (
-            <p className="font-sans text-xs text-text-muted">
+            <p className="font-sans type-aux text-text-muted">
               Sem oportunidades abertas com dado suficiente nesta dimensão.
             </p>
           )}
@@ -544,11 +544,11 @@ export function ReportsPage() {
       accessorFn: () => "",
       cell: ({ row }) =>
         createdTaskFor.has(row.original.id) ? (
-          <span className="font-sans text-xs text-success">Tarefa criada</span>
+          <span className="font-sans type-aux text-success">Tarefa criada</span>
         ) : (
           <Button
             variant="secondary"
-            className="h-7 px-2.5 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             onClick={() => void handleCreateTaskForOwner(row.original)}
           >
             Criar ação ao vendedor
@@ -605,7 +605,7 @@ export function ReportsPage() {
       ) : null}
 
       {risky && !risky.historyAvailable ? (
-        <p className="rounded-lg border border-border bg-surface px-4 py-2.5 font-sans text-xs text-text-soft">
+        <p className="rounded-lg border border-border bg-surface px-4 py-2.5 font-sans type-aux text-text-soft">
           Ainda não há histórico de movimentação de etapa nesta organização: o fator "parada na
           mesma etapa" não entra no cálculo até as primeiras movimentações acontecerem.
         </p>
@@ -706,7 +706,7 @@ export function ReportsPage() {
     <div className="flex flex-col gap-3">
       {actionError ? <InlineError message={actionError} /> : null}
       {bulkResult ? (
-        <p className="rounded-lg border border-border bg-mist px-3 py-2 font-sans text-xs text-text">
+        <p className="rounded-lg border border-border bg-mist px-3 py-2 font-sans type-aux text-text">
           {bulkResult}
         </p>
       ) : null}
@@ -725,7 +725,7 @@ export function ReportsPage() {
         />
       </div>
 
-      <p className="font-sans text-xs text-text-muted">
+      <p className="font-sans type-aux text-text-muted">
         O valor acima conta cada oportunidade uma única vez. O impacto exibido por problema soma
         separadamente: um mesmo negócio pode aparecer em mais de um problema, então somar as linhas
         dá mais do que o pipeline real.
@@ -751,7 +751,7 @@ export function ReportsPage() {
             ]}
           />
         ) : (
-          <p className="font-sans text-xs text-text-soft">
+          <p className="font-sans type-aux text-text-soft">
             {trend?.note ??
               "A série começa a acumular na primeira varredura diária — ainda não há histórico para comparar."}
           </p>
@@ -776,12 +776,12 @@ export function ReportsPage() {
                     {group.label} ({group.count})
                   </h4>
                 </div>
-                <p className="mt-0.5 max-w-2xl font-sans text-xs text-text-soft">
+                <p className="mt-0.5 max-w-2xl font-sans type-aux text-text-soft">
                   {group.description}
                 </p>
               </div>
               {group.financialImpact > 0 ? (
-                <span className="whitespace-nowrap font-sans text-xs text-text-muted">
+                <span className="whitespace-nowrap font-sans type-aux text-text-muted">
                   Impacto: {formatCurrencyBRL(group.financialImpact)}
                 </span>
               ) : null}
@@ -789,7 +789,7 @@ export function ReportsPage() {
 
             {group.bulkAction ? (
               <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
-                <span className="font-sans text-xs text-text-muted">
+                <span className="font-sans type-aux text-text-muted">
                   {selectedIssueIds.length} selecionado(s)
                 </span>
                 {group.bulkAction === "atribuir_responsavel" ? (
@@ -806,7 +806,7 @@ export function ReportsPage() {
                 ) : null}
                 <Button
                   variant="secondary"
-                  className="h-7 px-2.5 text-xs"
+                  className="px-2.5 py-1 type-button-sm"
                   disabled={bulkBusy || selectedIssueIds.length === 0}
                   onClick={() => void runBulk(group, group.bulkAction!)}
                 >
@@ -857,11 +857,11 @@ export function ReportsPage() {
                     {item.entityLabel}
                   </button>
                   {item.contextLabel ? (
-                    <span className="truncate font-sans text-xs text-text-muted">
+                    <span className="truncate font-sans type-aux text-text-muted">
                       {item.contextLabel}
                     </span>
                   ) : null}
-                  <span className="ml-auto whitespace-nowrap font-sans text-xs text-text-muted">
+                  <span className="ml-auto whitespace-nowrap font-sans type-aux text-text-muted">
                     {item.ownerName ?? "sem responsável"}
                     {item.financialImpact ? ` · ${formatCurrencyBRL(item.financialImpact)}` : ""}
                   </span>
@@ -869,7 +869,7 @@ export function ReportsPage() {
               ))}
             </ul>
             {group.count > 25 ? (
-              <p className="font-sans text-xs text-text-muted">Mostrando 25 de {group.count}.</p>
+              <p className="font-sans type-aux text-text-muted">Mostrando 25 de {group.count}.</p>
             ) : null}
           </SectionCard>
         ))
@@ -915,7 +915,7 @@ export function ReportsPage() {
           <Button
             type="button"
             variant="secondary"
-            className="h-9 px-3 text-xs"
+            className="px-3 py-1.5 type-button"
             onClick={() => {
               setClosingPeriodStart("");
               setClosingPeriodEnd("");
@@ -963,7 +963,7 @@ export function ReportsPage() {
               </SectionCard>
               <SectionCard title="Motivo de perda agregado">
                 {closing.lossReasons.length === 0 ? (
-                  <p className="font-sans text-xs text-text-muted">
+                  <p className="font-sans type-aux text-text-muted">
                     Nenhuma oportunidade perdida neste período.
                   </p>
                 ) : (
@@ -971,7 +971,7 @@ export function ReportsPage() {
                     {closing.lossReasons.map((r) => (
                       <li
                         key={r.reason}
-                        className="flex items-center justify-between font-sans text-xs text-text"
+                        className="flex items-center justify-between font-sans type-aux text-text"
                       >
                         <span>{r.reason}</span>
                         <span className="text-text-muted">{r.count}</span>
@@ -1001,7 +1001,7 @@ export function ReportsPage() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span className="font-medium text-text">{row.original.metricLabel}</span>
-          <span className="text-xs text-text-muted">
+          <span className="type-aux text-text-muted">
             {row.original.direction === "menor_melhor" ? "menor é melhor" : "maior é melhor"}
             {row.original.source === "pessoal" ? " · meta pessoal" : ""}
             {row.original.label ? ` · ${row.original.label}` : ""}
@@ -1016,7 +1016,7 @@ export function ReportsPage() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span>{row.original.targetName}</span>
-          <span className="text-xs text-text-muted">
+          <span className="type-aux text-text-muted">
             {TARGET_TYPE_LABEL[row.original.targetType]}
             {row.original.parentTargetId ? " · em cascata" : ""}
           </span>
@@ -1071,7 +1071,7 @@ export function ReportsPage() {
         if (target.childrenCount === 0) return <span className="text-text-muted">—</span>;
         if (!target.additive) {
           return (
-            <span className="text-xs text-text-muted">
+            <span className="type-aux text-text-muted">
               {target.childrenCount} meta(s) abaixo · não somável
             </span>
           );
@@ -1081,7 +1081,9 @@ export function ReportsPage() {
             <span>{formatMetricValue(target.allocatedToChildren ?? 0, target.unit)}</span>
             <span
               className={
-                target.overAllocated ? "text-xs font-medium text-danger" : "text-xs text-text-muted"
+                target.overAllocated
+                  ? "text-xs font-medium text-danger"
+                  : "type-aux text-text-muted"
               }
             >
               {target.overAllocated
@@ -1100,7 +1102,7 @@ export function ReportsPage() {
         <Button
           type="button"
           variant="secondary"
-          className="h-7 px-2.5 text-xs"
+          className="px-2.5 py-1 type-button-sm"
           onClick={() =>
             void deleteSalesTarget(row.original.id)
               .then(() => reloadForecast())
@@ -1123,7 +1125,7 @@ export function ReportsPage() {
   const forecastTab = (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-2xl font-sans text-xs text-text-muted">
+        <p className="max-w-2xl font-sans type-aux text-text-muted">
           Metas em quatro grupos (resultado, atividade, pipeline e qualidade), apuradas no dado
           real. Métricas de foto do agora (pipeline aberto, sem próxima ação) comparam o estado
           atual, não o acumulado do período.
@@ -1152,12 +1154,12 @@ export function ReportsPage() {
       )}
 
       <SectionCard title="Minhas metas pessoais">
-        <p className="mb-2 font-sans text-xs text-text-soft">
+        <p className="mb-2 font-sans type-aux text-text-soft">
           Visíveis só para você e fora do forecast oficial. Aparecem também como indicadores no Meu
           Dia.
         </p>
         {personalTargets.length === 0 ? (
-          <p className="font-sans text-xs text-text-muted">
+          <p className="font-sans type-aux text-text-muted">
             Você ainda não definiu nenhuma meta pessoal.
           </p>
         ) : (

@@ -62,7 +62,7 @@ export function PresalesIntegrationTab() {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="max-w-2xl font-sans text-xs text-text-soft">
+      <p className="max-w-2xl font-sans type-aux text-text-soft">
         O par com o PreSales é declarado na tela da instalação, no CMSaaS — aqui o CMCRM só reflete
         o estado atual. Nenhum campo abaixo é editável.
       </p>
@@ -90,25 +90,25 @@ export function PresalesIntegrationTab() {
         </div>
 
         {!status.integrado && status.motivo ? (
-          <p className="font-sans text-xs text-text-soft">{status.motivo}</p>
+          <p className="font-sans type-aux text-text-soft">{status.motivo}</p>
         ) : null}
 
         <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
-            <dt className="font-sans text-xs text-text-soft">Chave do par</dt>
-            <dd className="font-mono text-sm text-text">
+            <dt className="font-sans type-aux text-text-soft">Chave do par</dt>
+            <dd className="font-mono text-xs text-text">
               {status.hasKey
                 ? `recebida do CMSaaS (final ${status.keyHint ?? "····"})`
                 : "não entregue"}
             </dd>
           </div>
           <div>
-            <dt className="font-sans text-xs text-text-soft">Instalação do PreSales</dt>
-            <dd className="font-mono text-sm text-text">{status.presalesInstallationId ?? "—"}</dd>
+            <dt className="font-sans type-aux text-text-soft">Instalação do PreSales</dt>
+            <dd className="font-mono text-xs text-text">{status.presalesInstallationId ?? "—"}</dd>
           </div>
           <div>
-            <dt className="font-sans text-xs text-text-soft">Última verificação</dt>
-            <dd className="font-sans text-sm text-text">{formatDateTime(status.verifiedAt)}</dd>
+            <dt className="font-sans type-aux text-text-soft">Última verificação</dt>
+            <dd className="font-sans text-xs text-text">{formatDateTime(status.verifiedAt)}</dd>
           </div>
         </dl>
       </div>

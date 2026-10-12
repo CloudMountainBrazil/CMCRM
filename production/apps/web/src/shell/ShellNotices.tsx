@@ -81,7 +81,7 @@ export function ShellNotices() {
               Aviso do CMSaaS
               {aviso.audience === "admin_only" ? " — administradores" : ""}
             </p>
-            <p className="whitespace-pre-wrap font-sans text-xs text-text">{aviso.body}</p>
+            <p className="whitespace-pre-wrap font-sans type-aux text-text">{aviso.body}</p>
           </div>
           <div className="flex flex-shrink-0 items-center gap-1">
             <button

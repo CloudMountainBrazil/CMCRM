@@ -138,25 +138,25 @@ export function GoogleCalendarConnectionCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <span className="type-card-title text-text">{title}</span>
-          <span className="font-sans text-xs text-text-muted">{description}</span>
+          <span className="font-sans type-aux text-text-muted">{description}</span>
         </div>
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
 
       {connection.accountEmail ? (
-        <p className="font-sans text-xs text-text-muted">Conta: {connection.accountEmail}</p>
+        <p className="font-sans type-aux text-text-muted">Conta: {connection.accountEmail}</p>
       ) : null}
 
       {banner ? (
         <p
-          className={`break-words font-sans text-xs ${banner.tone === "success" ? "text-success" : "text-danger"}`}
+          className={`break-words font-sans type-aux ${banner.tone === "success" ? "text-success" : "text-danger"}`}
         >
           {banner.text}
         </p>
       ) : null}
-      {error ? <InlineError message={error} className="break-words text-xs" /> : null}
+      {error ? <InlineError message={error} className="break-words type-aux" /> : null}
       {connection.errorMessage ? (
-        <InlineError message={connection.errorMessage} className="break-words text-xs" />
+        <InlineError message={connection.errorMessage} className="break-words type-aux" />
       ) : null}
 
       <div className="flex justify-end gap-2 pt-1">

@@ -182,14 +182,14 @@ export function AdminReadAiUnmatchedPage() {
                 <div className="flex gap-1.5">
                   <Button
                     variant="secondary"
-                    className="h-7 px-2.5 text-xs"
+                    className="px-2.5 py-1 type-button-sm"
                     onClick={() => startResolving(meeting.id)}
                   >
                     Associar
                   </Button>
                   <Button
                     variant="secondary"
-                    className="h-7 px-2.5 text-xs"
+                    className="px-2.5 py-1 type-button-sm"
                     disabled={discardingId === meeting.id}
                     onClick={() => void handleDiscard(meeting.id)}
                   >
@@ -212,7 +212,7 @@ export function AdminReadAiUnmatchedPage() {
                     />
                     <Button
                       variant="secondary"
-                      className="h-9 px-3 text-xs"
+                      className="px-3 py-1.5 type-button"
                       disabled={resolving.searching}
                       onClick={() => void searchCompanies()}
                     >
@@ -246,7 +246,7 @@ export function AdminReadAiUnmatchedPage() {
                       onChange={(event) =>
                         setResolving({ ...resolving, selectedOpportunityId: event.target.value })
                       }
-                      className="h-9 rounded-lg border border-border bg-surface px-2 font-sans text-sm text-text"
+                      className="h-9 rounded-lg border border-border bg-surface px-2 font-sans text-xs text-text"
                     >
                       <option value="">
                         Oportunidade aberta automática (recusa se houver mais de uma)
@@ -259,12 +259,12 @@ export function AdminReadAiUnmatchedPage() {
                     </select>
                   ) : null}
                   {resolving.error ? (
-                    <InlineError message={resolving.error} className="text-xs" />
+                    <InlineError message={resolving.error} className="type-aux" />
                   ) : null}
                   <div className="flex gap-2">
                     <Button
                       variant="primary"
-                      className="h-8 px-3 text-xs"
+                      className="px-2.5 py-1 type-button-sm"
                       disabled={!resolving.selectedCompanyId || resolving.saving}
                       onClick={() => void confirmMatch()}
                     >
@@ -272,7 +272,7 @@ export function AdminReadAiUnmatchedPage() {
                     </Button>
                     <Button
                       variant="secondary"
-                      className="h-8 px-3 text-xs"
+                      className="px-2.5 py-1 type-button-sm"
                       onClick={() => setResolving(null)}
                     >
                       Cancelar

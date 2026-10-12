@@ -211,7 +211,7 @@ export function HistoricoDeMetricaModal({
             onChange={(e) => setFromCustom(e.target.value)}
             className="rounded-md border border-border bg-surface px-1.5 py-1 text-xs"
           />
-          <span className="text-xs text-text-muted">até</span>
+          <span className="type-aux text-text-muted">até</span>
           <input
             type="date"
             value={toCustom}
@@ -263,16 +263,16 @@ function ConteudoDoGrafico({
   serieDisco: LineChartDatum[];
   chaveDaSerie: string;
 }) {
-  if (erro) return <p className="text-xs text-danger">{erro}</p>;
+  if (erro) return <p className="type-aux text-danger">{erro}</p>;
   if (!pontos)
     return (
-      <div className="flex h-72 items-center justify-center text-xs text-text-muted">
+      <div className="flex h-72 items-center justify-center type-aux text-text-muted">
         Carregando...
       </div>
     );
   if (pontos.length === 0) {
     return (
-      <div className="flex h-72 items-center justify-center text-xs text-text-muted">
+      <div className="flex h-72 items-center justify-center type-aux text-text-muted">
         Nenhuma leitura neste período.
       </div>
     );

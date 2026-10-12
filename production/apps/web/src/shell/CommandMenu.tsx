@@ -226,10 +226,10 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     Resultados{searching ? " — buscando…" : ""}
                   </div>
                   {searchError ? (
-                    <InlineError message={searchError} className="px-2.5 py-2 text-xs" />
+                    <InlineError message={searchError} className="px-2.5 py-2 type-aux" />
                   ) : null}
                   {!searching && !searchError && searchResults.length === 0 ? (
-                    <p className="px-2.5 py-2 font-sans text-xs text-text-soft">
+                    <p className="px-2.5 py-2 font-sans type-aux text-text-soft">
                       Nenhum resultado para a busca.
                     </p>
                   ) : null}

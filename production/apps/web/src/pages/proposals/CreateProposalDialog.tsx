@@ -39,7 +39,7 @@ function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
       {...props}
     />
   );
@@ -71,7 +71,7 @@ function Field({
 function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text outline-none focus:border-accent ${className ?? ""}`}
+      className={`h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text outline-none focus:border-accent ${className ?? ""}`}
       {...props}
     />
   );
@@ -98,7 +98,7 @@ function Select({
     <RadixSelect.Root value={value} onValueChange={onValueChange}>
       <RadixSelect.Trigger
         id={id}
-        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent"
+        className="flex h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>
@@ -109,7 +109,7 @@ function Select({
         <RadixSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-xs text-text shadow-sm"
         >
           <RadixSelect.Viewport className="p-1">
             {options.map((option) => (
@@ -198,7 +198,7 @@ function Dialog({
               </RadixDialog.Close>
             </div>
             {description ? (
-              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+              <RadixDialog.Description className="font-sans type-aux text-text-soft">
                 {description}
               </RadixDialog.Description>
             ) : null}
@@ -331,7 +331,7 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="primary" className="h-8 px-2.5 text-xs">
+        <Button type="button" variant="primary" className="px-2.5 py-1 type-button-sm">
           + Proposta
         </Button>
       }
@@ -385,7 +385,7 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
               <Button
                 type="button"
                 variant="secondary"
-                className="h-8 px-2 text-xs"
+                className="px-2.5 py-1 type-button-sm"
                 disabled={items.length === 1}
                 onClick={() => removeItem(index)}
               >
@@ -396,7 +396,7 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
           <Button
             type="button"
             variant="secondary"
-            className="h-7 self-start px-2 text-xs"
+            className="h-7 self-start px-2 type-aux"
             onClick={addItem}
           >
             + Item
@@ -409,7 +409,7 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
             value={conditions}
             onChange={(event) => setConditions(event.target.value)}
             placeholder="Ex.: pagamento em 3 parcelas; instalação em até 60 dias após aceite."
-            className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-3 py-2 font-sans text-sm text-text outline-none focus:border-accent"
+            className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-3 py-2 font-sans text-xs text-text outline-none focus:border-accent"
           />
         </Field>
         <Field label="Válida até (opcional)" htmlFor="proposal-valid-until">
@@ -432,7 +432,7 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
           />
         </Field>
 
-        <p className="font-sans text-xs text-text-muted">
+        <p className="font-sans type-aux text-text-muted">
           Estimativa: {formatCurrencyBRL(estimatedTotal)} (o valor real é calculado pelo backend ao
           salvar)
         </p>

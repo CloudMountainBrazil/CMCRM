@@ -124,7 +124,7 @@ export function AdminCommercialRulesPage() {
             checked={escalationEnabled}
             onChange={(event) => setEscalationEnabled(event.target.checked)}
           />
-          <span className="font-sans text-xs text-text">
+          <span className="font-sans type-aux text-text">
             Permitir aprovação de desconto acima do teto
             <span className="mt-0.5 block text-text-muted">
               Desligado, a fila de aprovação só permite rejeitar — nenhum desconto acima do limite

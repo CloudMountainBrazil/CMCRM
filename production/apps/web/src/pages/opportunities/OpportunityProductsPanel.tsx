@@ -52,7 +52,7 @@ function Button({ variant = "primary", className = "", type = "button", ...props
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
@@ -62,8 +62,8 @@ function Button({ variant = "primary", className = "", type = "button", ...props
 function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
     </div>
   );
 }
@@ -175,7 +175,7 @@ export function OpportunityProductsPanel({
           <ItemDialog
             opportunityId={opportunityId}
             trigger={
-              <Button type="button" variant="secondary" className="h-8 px-2.5 text-xs">
+              <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
                 + Produto
               </Button>
             }
@@ -184,7 +184,7 @@ export function OpportunityProductsPanel({
           <Button
             type="button"
             variant="primary"
-            className="h-8 px-2.5 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             disabled={draftItems.length === 0 || promoting}
             onClick={() => void onPromote()}
             data-testid="opportunity-products-promote"
@@ -270,16 +270,16 @@ function ItemRow({
           <span className="font-sans text-xs font-semibold text-text">
             {item.productName ?? "Produto removido do catálogo"}
             {item.productCode ? (
-              <span className="ml-1 font-mono text-xs font-normal text-text-muted">
+              <span className="ml-1 type-meta font-normal text-text-muted">
                 ({item.productCode})
               </span>
             ) : null}
           </span>
-          <span className="font-mono text-xs text-text-muted">
+          <span className=" type-meta text-text-muted">
             Qtd. {item.quantity} · {formatCurrencyBRL(Number(item.estimatedPrice))}
           </span>
           {item.notes ? (
-            <span className="font-sans text-xs text-text-muted">{item.notes}</span>
+            <span className="font-sans type-aux text-text-muted">{item.notes}</span>
           ) : null}
         </div>
         <div className="flex items-center gap-2">
@@ -290,7 +290,7 @@ function ItemRow({
                 opportunityId={opportunityId}
                 item={item}
                 trigger={
-                  <Button type="button" variant="secondary" className="h-7 px-2 text-xs">
+                  <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
                     Editar
                   </Button>
                 }
@@ -299,7 +299,7 @@ function ItemRow({
               <Button
                 type="button"
                 variant="ghost"
-                className="h-7 px-2 text-xs"
+                className="px-2.5 py-1 type-button-sm"
                 disabled={removing}
                 onClick={() => void onRemove()}
               >
@@ -309,7 +309,7 @@ function ItemRow({
           ) : null}
         </div>
       </div>
-      {error ? <InlineError message={error} className="text-xs" /> : null}
+      {error ? <InlineError message={error} className="type-aux" /> : null}
     </div>
   );
 }
@@ -404,7 +404,7 @@ function ItemDialog({
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 {isEdit ? "Editar produto vinculado" : "Vincular produto à oportunidade"}
               </RadixDialog.Title>
               <RadixDialog.Close
@@ -414,7 +414,7 @@ function ItemDialog({
                 <X aria-hidden="true" className="h-4 w-4" />
               </RadixDialog.Close>
             </div>
-            <RadixDialog.Description className="font-sans text-xs text-text-soft">
+            <RadixDialog.Description className="font-sans type-aux text-text-soft">
               Rascunho informal — só vira Proposta real ao clicar em Promover a Proposta.
             </RadixDialog.Description>
             <div className="flex flex-col gap-3">
@@ -430,7 +430,7 @@ function ItemDialog({
                     id="opportunity-product-product"
                     value={form.productId}
                     onChange={(event) => onSelectProduct(event.target.value)}
-                    className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+                    className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   >
                     <option value="">Selecione…</option>
                     {products.map((p) => (
@@ -453,7 +453,7 @@ function ItemDialog({
                   inputMode="decimal"
                   value={form.quantity}
                   onChange={(event) => setForm({ ...form, quantity: event.target.value })}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-mono text-sm text-text outline-none focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-mono text-xs text-text outline-none focus:border-accent"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -468,7 +468,7 @@ function ItemDialog({
                   inputMode="decimal"
                   value={form.estimatedPrice}
                   onChange={(event) => setForm({ ...form, estimatedPrice: event.target.value })}
-                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-mono text-sm text-text outline-none focus:border-accent"
+                  className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-mono text-xs text-text outline-none focus:border-accent"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -482,14 +482,14 @@ function ItemDialog({
                   id="opportunity-product-notes"
                   value={form.notes}
                   onChange={(event) => setForm({ ...form, notes: event.target.value })}
-                  className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-sm text-text outline-none focus:border-accent"
+                  className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-xs text-text outline-none focus:border-accent"
                 />
               </div>
               {error ? <InlineError message={error} /> : null}
               <Button
                 type="button"
                 variant="primary"
-                className="mt-1 h-9 text-xs"
+                className="mt-1 h-9 type-aux"
                 disabled={submitting}
                 onClick={() => void onSubmit()}
               >

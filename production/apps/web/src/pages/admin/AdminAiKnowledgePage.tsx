@@ -136,14 +136,14 @@ export function AdminAiKnowledgePage() {
                   {entry.archivedAt ? "Arquivada" : "Ativa"}
                 </Badge>
               </div>
-              <p className="font-sans text-xs text-text-soft">{entry.content}</p>
+              <p className="font-sans type-aux text-text-soft">{entry.content}</p>
               {entry.source ? (
                 <p className="type-aux text-text-muted">Fonte: {entry.source}</p>
               ) : null}
               <div>
                 <Button
                   variant="secondary"
-                  className="h-7 px-2.5 text-xs"
+                  className="px-2.5 py-1 type-button-sm"
                   onClick={() => void handleArchiveToggle(entry)}
                 >
                   {entry.archivedAt ? "Reativar" : "Arquivar"}

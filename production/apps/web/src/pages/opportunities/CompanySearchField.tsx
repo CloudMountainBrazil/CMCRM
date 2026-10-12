@@ -70,14 +70,14 @@ export function CompanySearchField({ id, placeholder, onSelect }: CompanySearchF
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder={placeholder ?? "Buscar empresa…"}
         autoComplete="off"
-        className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+        className="h-[38px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
       />
       {open && query.trim() ? (
         <div className="absolute top-full z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-border bg-surface shadow-sm">
           {loading ? (
-            <p className="px-2.5 py-2 font-sans text-xs text-text-muted">Buscando…</p>
+            <p className="px-2.5 py-2 font-sans type-aux text-text-muted">Buscando…</p>
           ) : results.length === 0 ? (
-            <p className="px-2.5 py-2 font-sans text-xs text-text-muted">
+            <p className="px-2.5 py-2 font-sans type-aux text-text-muted">
               Nenhuma empresa encontrada.
             </p>
           ) : (

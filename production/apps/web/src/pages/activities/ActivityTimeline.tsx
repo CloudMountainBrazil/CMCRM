@@ -32,7 +32,7 @@ function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-action px-3.5 text-sm font-semibold text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
       {...props}
     />
   );
@@ -94,7 +94,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
           aria-label="Tipo de atividade"
           value={kind}
           onChange={(event) => setKind(event.target.value as ActivityKind)}
-          className="h-[38px] w-36 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text focus:border-accent"
+          className="h-[38px] w-36 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
         >
           {KIND_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -107,7 +107,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
           placeholder="Ex.: Ligação de alinhamento"
           value={subject}
           onChange={(event) => setSubject(event.target.value)}
-          className="h-[38px] flex-1 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text outline-none focus:border-accent"
+          className="h-[38px] flex-1 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text outline-none focus:border-accent"
         />
         <Button onClick={handleAdd} disabled={submitting || !subject.trim()}>
           {submitting ? "Registrando…" : "Registrar"}
@@ -115,9 +115,9 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
       </div>
       {error ? <InlineError message={error} /> : null}
       {loading ? (
-        <p className="font-sans text-xs text-text-muted">Carregando…</p>
+        <p className="font-sans type-aux text-text-muted">Carregando…</p>
       ) : activities.length === 0 ? (
-        <p className="font-sans text-xs text-text-muted">Nenhuma atividade registrada ainda.</p>
+        <p className="font-sans type-aux text-text-muted">Nenhuma atividade registrada ainda.</p>
       ) : (
         <div className="flex flex-col gap-2">
           {activities.map((activity) => (
@@ -129,7 +129,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
                 <Badge>{KIND_LABEL[activity.kind]}</Badge>
                 <span className="text-xs font-semibold text-text">{activity.subject}</span>
               </div>
-              <span className="font-sans text-xs text-text-muted">
+              <span className="font-sans type-aux text-text-muted">
                 <span className="font-mono">
                   {new Date(activity.occurredAt).toLocaleString("pt-BR", {
                     day: "2-digit",
@@ -141,7 +141,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
                 {activity.createdByUserName ? ` · ${activity.createdByUserName}` : ""}
               </span>
               {activity.notes ? (
-                <p className="mt-1 font-sans text-xs text-text">{activity.notes}</p>
+                <p className="mt-1 font-sans type-aux text-text">{activity.notes}</p>
               ) : null}
             </div>
           ))}

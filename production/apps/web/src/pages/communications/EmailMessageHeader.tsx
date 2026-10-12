@@ -32,8 +32,8 @@ function initialsOf(label: string): string {
 function HeaderRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-1.5">
-      <span className="w-9 flex-shrink-0 font-sans text-xs text-text-muted">{label}</span>
-      <span className="min-w-0 flex-1 break-words font-sans text-xs text-text-soft">{value}</span>
+      <span className="w-9 flex-shrink-0 font-sans type-aux text-text-muted">{label}</span>
+      <span className="min-w-0 flex-1 break-words font-sans type-aux text-text-soft">{value}</span>
     </div>
   );
 }
@@ -140,7 +140,7 @@ export function EmailMessageHeader({
             {sender}
           </span>
         </div>
-        <span className="flex-shrink-0 font-sans text-xs text-text-muted">
+        <span className="flex-shrink-0 font-sans type-aux text-text-muted">
           {formatEventDateTimeLong(message.sentAt)}
           {message.deliveryStatus ? ` · ${message.deliveryStatus}` : ""}
         </span>
@@ -148,7 +148,7 @@ export function EmailMessageHeader({
 
       {semCabecalho ? (
         <p
-          className="rounded bg-neutral-50 px-2 py-1 font-sans text-xs text-text-muted"
+          className="rounded bg-neutral-50 px-2 py-1 font-sans type-aux text-text-muted"
           data-testid="email-header-unavailable"
         >
           Remetente e destinatários não foram registrados nesta mensagem — ela entrou antes de o

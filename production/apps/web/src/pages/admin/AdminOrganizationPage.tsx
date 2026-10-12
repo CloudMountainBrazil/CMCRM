@@ -35,7 +35,7 @@ const SIGNATURE_PLACEHOLDERS = [
 
 function InfoRow({ name, value }: { name: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans text-xs last:border-b-0">
+    <div className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans type-aux last:border-b-0">
       <span className="text-text-muted">{name}</span>
       <span className="font-medium text-text">{value}</span>
     </div>
@@ -183,11 +183,11 @@ export function AdminOrganizationPage() {
         explicação.
       */}
       <SectionCard bodyClassName="flex flex-col gap-2">
-        <h4 className="flex items-center gap-1.5 font-sans text-sm font-semibold text-text">
+        <h4 className="flex items-center gap-1.5 font-sans text-xs font-semibold text-text">
           Dados do cliente, plano e contrato
           <Badge variant="inactive">movido</Badge>
         </h4>
-        <p className="font-sans text-xs text-text-soft">
+        <p className="font-sans type-aux text-text-soft">
           Nome de exibição, cidade, logo, plano, módulos, vigência do contrato, status da licença e
           o último heartbeat agora vivem em <strong>Administração → Subscrição</strong>, junto com a
           chave da API e o histórico de mensagens recebidas. São dados que o CMSaaS mantém sobre
@@ -216,7 +216,7 @@ export function AdminOrganizationPage() {
 
       {governance ? (
         <SectionCard bodyClassName="flex flex-col gap-3">
-          <h4 className="flex items-center gap-1.5 font-sans text-sm font-semibold text-text">
+          <h4 className="flex items-center gap-1.5 font-sans text-xs font-semibold text-text">
             Governança de IA (CMSaaS)
             <Badge variant={governance.ia_kb_enabled ? "success" : "inactive"}>
               {governance.ia_kb_enabled ? "Add-on ia_kb habilitado" : "Add-on ia_kb não habilitado"}
@@ -240,7 +240,7 @@ export function AdminOrganizationPage() {
               />
             </>
           ) : (
-            <p className="font-sans text-xs text-text-muted">
+            <p className="font-sans type-aux text-text-muted">
               Nenhum ciclo de billing real ainda — nenhuma chamada de IA governada foi feita.
             </p>
           )}
@@ -264,7 +264,7 @@ export function AdminOrganizationPage() {
             </Button>
             {testError ? <InlineError message={testError} /> : null}
             {testResult ? (
-              <p className="rounded-lg border border-border bg-neutral-50 p-2 font-sans text-xs text-text">
+              <p className="rounded-lg border border-border bg-neutral-50 p-2 font-sans type-aux text-text">
                 {testResult}
               </p>
             ) : null}
@@ -274,8 +274,8 @@ export function AdminOrganizationPage() {
 
       <SectionCard bodyClassName="flex flex-col gap-3">
         <div>
-          <h4 className="font-sans text-sm font-semibold text-text">Assinatura de e-mail padrão</h4>
-          <p className="mt-1 font-sans text-xs text-text-soft">
+          <h4 className="font-sans text-xs font-semibold text-text">Assinatura de e-mail padrão</h4>
+          <p className="mt-1 font-sans type-aux text-text-soft">
             Aplicada automaticamente a todo e-mail novo, resposta e encaminhamento enviado pelo
             CMCRM — cada usuário recebe a própria versão, com os dados do próprio cadastro.
           </p>
@@ -304,7 +304,7 @@ export function AdminOrganizationPage() {
               todo HTML bruto passa por DOMPurify client-side antes de `dangerouslySetInnerHTML`,
               mesmo já sanitizado no servidor ao salvar (defesa em profundidade, não redundância). */}
           <div
-            className="font-sans text-xs text-text-soft [&_a]:text-accent [&_a]:underline"
+            className="font-sans type-aux text-text-soft [&_a]:text-accent [&_a]:underline"
             dangerouslySetInnerHTML={{
               __html: sanitizeHtml(
                 signaturePreview || '<span class="text-text-muted">(modelo vazio)</span>',
@@ -323,7 +323,7 @@ export function AdminOrganizationPage() {
             {signatureSaving ? "Salvando…" : "Salvar modelo"}
           </Button>
           {signatureFeedback ? (
-            <span className="font-sans text-xs text-text-soft">{signatureFeedback}</span>
+            <span className="font-sans type-aux text-text-soft">{signatureFeedback}</span>
           ) : null}
         </div>
       </SectionCard>

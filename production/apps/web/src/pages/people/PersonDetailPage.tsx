@@ -73,14 +73,14 @@ export function PersonDetailPage() {
     return (
       <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
         <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-          <h4 className="font-sans text-sm font-semibold text-text">Pessoa não encontrada</h4>
-          <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+          <h4 className="font-sans text-xs font-semibold text-text">Pessoa não encontrada</h4>
+          <p className="max-w-[46ch] font-sans text-xs text-text-soft">
             Este contato não existe ou você não tem acesso a ele.
           </p>
           <button
             type="button"
             onClick={() => navigate({ to: "/app/people" })}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
           >
             Voltar para Pessoas
           </button>
@@ -93,7 +93,7 @@ export function PersonDetailPage() {
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
         <h2 className="type-page-title text-text">{person.name}</h2>
-        <span className="font-sans text-xs text-text-soft">
+        <span className="font-sans type-aux text-text-soft">
           {[person.title, person.department].filter(Boolean).join(" · ") || "—"}
         </span>
       </div>
@@ -101,15 +101,15 @@ export function PersonDetailPage() {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
           <h4 className="font-sans type-eyebrow text-text-muted">Contato</h4>
-          <p className="font-sans text-xs text-text">E-mail: {person.emails[0] ?? "—"}</p>
-          <p className="font-sans text-xs text-text">Telefone: {person.phones[0] ?? "—"}</p>
-          <p className="font-sans text-xs text-text">Responsável: {person.ownerName ?? "—"}</p>
-          <p className="font-sans text-xs text-text">Status: {person.status}</p>
+          <p className="font-sans type-aux text-text">E-mail: {person.emails[0] ?? "—"}</p>
+          <p className="font-sans type-aux text-text">Telefone: {person.phones[0] ?? "—"}</p>
+          <p className="font-sans type-aux text-text">Responsável: {person.ownerName ?? "—"}</p>
+          <p className="font-sans type-aux text-text">Status: {person.status}</p>
         </div>
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
           <h4 className="font-sans type-eyebrow text-text-muted">Empresas vinculadas</h4>
           {person.companyLinks.length === 0 ? (
-            <p className="font-sans text-xs text-text-muted">Nenhuma empresa vinculada ainda.</p>
+            <p className="font-sans type-aux text-text-muted">Nenhuma empresa vinculada ainda.</p>
           ) : (
             person.companyLinks.map((link) => (
               <button
@@ -119,7 +119,7 @@ export function PersonDetailPage() {
                 onClick={() => void navigate({ to: `/app/companies/${link.companyId}` })}
               >
                 <span className="font-semibold text-text">{link.companyName}</span>
-                <span className="text-xs text-text-muted">{link.title ?? link.linkType}</span>
+                <span className="type-aux text-text-muted">{link.title ?? link.linkType}</span>
               </button>
             ))
           )}

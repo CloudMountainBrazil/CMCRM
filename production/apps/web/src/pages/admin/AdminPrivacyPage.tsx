@@ -61,7 +61,7 @@ export function AdminPrivacyPage() {
         headingLevel={3}
         bodyClassName="flex flex-col gap-2"
       >
-        <ul className="list-disc pl-4 font-sans text-xs text-text-soft">
+        <ul className="list-disc pl-4 font-sans type-aux text-text-soft">
           <li>
             Todo agente só usa as ferramentas explicitamente permitidas no seu catálogo (ver
             "Agentes e skills") — nenhum SQL irrestrito.
@@ -105,7 +105,7 @@ export function AdminPrivacyPage() {
                 <Badge variant="inactive">{SCOPE_LABEL[entry.scopeType] ?? entry.scopeType}</Badge>
                 <span className="type-aux text-text-muted">v{entry.version}</span>
               </div>
-              <p className="font-sans text-xs text-text">{entry.content}</p>
+              <p className="font-sans type-aux text-text">{entry.content}</p>
               <p className="type-aux text-text-muted">
                 Fonte: {entry.source}
                 {entry.confidence
@@ -116,7 +116,7 @@ export function AdminPrivacyPage() {
                 <div>
                   <Button
                     variant="secondary"
-                    className="h-7 px-2.5 text-xs"
+                    className="px-2.5 py-1 type-button-sm"
                     onClick={() => void handleArchive(entry.id)}
                   >
                     Arquivar

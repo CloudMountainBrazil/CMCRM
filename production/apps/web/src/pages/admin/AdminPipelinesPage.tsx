@@ -419,19 +419,24 @@ function PipelineCard({
           {!pipeline.isDefault ? (
             <Button
               variant="ghost"
-              className="h-7 px-2.5 text-xs"
+              className="px-2.5 py-1 type-button-sm"
               disabled={busy}
               onClick={onSetDefault}
             >
               Tornar padrão
             </Button>
           ) : null}
-          <Button variant="ghost" className="h-7 px-2.5 text-xs" disabled={busy} onClick={onRename}>
+          <Button
+            variant="ghost"
+            className="px-2.5 py-1 type-button-sm"
+            disabled={busy}
+            onClick={onRename}
+          >
             Renomear
           </Button>
         </div>
       </div>
-      <p className="font-sans text-xs text-text-muted">
+      <p className="font-sans type-aux text-text-muted">
         {stages.length} etapa{stages.length === 1 ? "" : "s"}
         {stages.length > 0
           ? `: ${stages.map((stage) => stage.name).join(" → ")}`
@@ -468,7 +473,7 @@ function PipelineCard({
                 <Button
                   variant="ghost"
                   aria-label={`Mover ${stage.name} para cima`}
-                  className="h-7 w-7 p-0 text-xs"
+                  className="h-7 w-7 p-0 type-aux"
                   disabled={busy || index === 0}
                   onClick={() => onMoveStage(stage, -1)}
                 >
@@ -477,7 +482,7 @@ function PipelineCard({
                 <Button
                   variant="ghost"
                   aria-label={`Mover ${stage.name} para baixo`}
-                  className="h-7 w-7 p-0 text-xs"
+                  className="h-7 w-7 p-0 type-aux"
                   disabled={busy || index === stages.length - 1}
                   onClick={() => onMoveStage(stage, 1)}
                 >
@@ -485,7 +490,7 @@ function PipelineCard({
                 </Button>
                 <Button
                   variant="ghost"
-                  className="h-7 px-2.5 text-xs"
+                  className="px-2.5 py-1 type-button-sm"
                   disabled={busy}
                   onClick={() => onEditStage(stage)}
                 >
@@ -493,7 +498,7 @@ function PipelineCard({
                 </Button>
                 <Button
                   variant="ghost"
-                  className="h-7 px-2.5 text-xs"
+                  className="px-2.5 py-1 type-button-sm"
                   disabled={busy}
                   onClick={() => onToggleStageActive(stage)}
                 >

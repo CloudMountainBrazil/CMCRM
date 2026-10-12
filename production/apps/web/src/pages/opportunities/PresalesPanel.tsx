@@ -201,7 +201,7 @@ function BotaoEnviarParaPreVendas({
 }) {
   if (!status.integrado) {
     return (
-      <p className="font-sans text-xs text-text-soft">
+      <p className="font-sans type-aux text-text-soft">
         Este CRM ainda não está integrado com o PreSales — quem administra a instalação resolve isso
         em Administração → Integrações → PreSales.
       </p>
@@ -261,7 +261,7 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
           className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/40 bg-warning/5 p-3"
           data-testid="presales-devolvida-banner"
         >
-          <p className="font-sans text-xs text-warning">
+          <p className="font-sans type-aux text-warning">
             O pré-vendas devolveu a demanda #{devolvidaAgora.sequence}
             {devolvidaAgora.remoteReturnedReason ? `: ${devolvidaAgora.remoteReturnedReason}` : "."}
           </p>
@@ -305,7 +305,7 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
       <ResumoDaProposta propostas={propostas} />
 
       <section className="flex flex-col gap-3">
-        <h3 className="font-sans text-sm font-semibold text-text">
+        <h3 className="font-sans text-xs font-semibold text-text">
           Demandas desta oportunidade {demandas.length > 0 ? `(${demandas.length})` : ""}
         </h3>
         {demandas.length === 0 ? (
@@ -350,12 +350,12 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
   if (!recente) return null;
   return (
     <AccountCard title="Proposta do Pre-Sales">
-      <p className="font-sans text-sm text-text" data-testid="presales-resumo-da-proposta">
+      <p className="font-sans text-xs text-text" data-testid="presales-resumo-da-proposta">
         Versão {recente.version} · {formatarDinheiro(Number(recente.totalValue), recente.currency)}{" "}
         · {ROTULO_DO_STATUS_DA_PROPOSTA[recente.status] ?? recente.status}
         {versoes.length > 1 ? ` · ${versoes.length} versões no histórico` : ""}
       </p>
-      <p className="font-sans text-xs text-text-soft">
+      <p className="font-sans type-aux text-text-soft">
         {recente.itemCount} {recente.itemCount === 1 ? "item" : "itens"} — histórico completo e
         aprovação na aba Propostas desta oportunidade.
       </p>
@@ -496,14 +496,14 @@ function CartaoDaDemanda({
         <InlineError message={demanda.deliveryError} variant="text" />
       ) : null}
       {demanda.remoteReturnedReason ? (
-        <p className="font-sans text-xs text-warning">Devolvida: {demanda.remoteReturnedReason}</p>
+        <p className="font-sans type-aux text-warning">Devolvida: {demanda.remoteReturnedReason}</p>
       ) : null}
 
       {/* F7 (D27/D29): o que já foi mandado e ainda não foi incorporado do outro lado. É o número
           que o PATCH devolve, e ele separa "eu mandei" de "eles decidiram". */}
       {demanda.remotePendingUpdates > 0 ? (
         <p
-          className="font-sans text-xs text-text-soft"
+          className="font-sans type-aux text-text-soft"
           data-testid="presales-atualizacoes-pendentes"
         >
           {demanda.remotePendingUpdates} atualização(ões) enviada(s) aguardando decisão do
@@ -526,22 +526,22 @@ function CartaoDaDemanda({
 
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div>
-          <dt className="font-sans text-xs text-text-soft">Enviada em</dt>
-          <dd className="font-sans text-sm text-text">{formatarData(demanda.sentAt)}</dd>
+          <dt className="font-sans type-aux text-text-soft">Enviada em</dt>
+          <dd className="font-sans text-xs text-text">{formatarData(demanda.sentAt)}</dd>
         </div>
         <div>
-          <dt className="font-sans text-xs text-text-soft">Por</dt>
-          <dd className="font-sans text-sm text-text">{demanda.sentByName ?? "—"}</dd>
+          <dt className="font-sans type-aux text-text-soft">Por</dt>
+          <dd className="font-sans text-xs text-text">{demanda.sentByName ?? "—"}</dd>
         </div>
         <div>
-          <dt className="font-sans text-xs text-text-soft">Quem assumiu</dt>
-          <dd className="font-sans text-sm text-text">
+          <dt className="font-sans type-aux text-text-soft">Quem assumiu</dt>
+          <dd className="font-sans text-xs text-text">
             {demanda.remoteAssignedTo ?? "ninguém ainda"}
           </dd>
         </div>
         <div>
-          <dt className="font-sans text-xs text-text-soft">Referência</dt>
-          <dd className="font-sans text-xs text-text-soft">{demanda.demandRef}</dd>
+          <dt className="font-sans type-aux text-text-soft">Referência</dt>
+          <dd className="font-sans type-aux text-text-soft">{demanda.demandRef}</dd>
         </div>
       </dl>
 
@@ -552,7 +552,7 @@ function CartaoDaDemanda({
           {demanda.documentos.map((doc) => (
             <li
               key={doc.id}
-              className="flex flex-wrap items-center gap-2 font-sans text-xs text-text-soft"
+              className="flex flex-wrap items-center gap-2 font-sans type-aux text-text-soft"
             >
               <span className="text-text">{doc.filename}</span>
               <span>{formatarTamanho(Number(doc.sizeBytes))}</span>
@@ -609,7 +609,7 @@ function CancelamentoDaDemanda({
           que o PATCH devolve, e ele separa "eu mandei" de "eles decidiram". */}
       {demanda.remotePendingUpdates > 0 ? (
         <p
-          className="font-sans text-xs text-text-soft"
+          className="font-sans type-aux text-text-soft"
           data-testid="presales-atualizacoes-pendentes"
         >
           {demanda.remotePendingUpdates} atualização(ões) enviada(s) aguardando decisão do
@@ -620,7 +620,7 @@ function CancelamentoDaDemanda({
 
       {pedindo ? (
         <div className="flex flex-col gap-2" data-testid="presales-form-cancelamento">
-          <p className="font-sans text-xs text-text-soft">
+          <p className="font-sans type-aux text-text-soft">
             O cancelamento precisa de justificativa e da aprovação do seu líder direto (D18). Nada é
             mandado ao pré-vendas antes disso.
           </p>
@@ -630,7 +630,7 @@ function CancelamentoDaDemanda({
             rows={3}
             data-testid="presales-cancelamento-justificativa"
             placeholder="Por que esta demanda deve ser cancelada?"
-            className="w-full rounded border border-border bg-surface p-2 font-sans text-sm text-text"
+            className="w-full rounded border border-border bg-surface p-2 font-sans text-xs text-text"
           />
           <div className="flex gap-2">
             <Button
@@ -661,12 +661,12 @@ function CancelamentoDaDemanda({
           className="flex flex-col gap-2 rounded border border-warning/40 bg-warning/5 p-2"
           data-testid="presales-cancelamento-pendente"
         >
-          <p className="font-sans text-xs text-warning">
+          <p className="font-sans type-aux text-warning">
             Cancelamento pedido por {pendente.requestedByName ?? "—"}, aguardando{" "}
             {pendente.approverName ?? "o líder direto"}
             {pendente.approverKind === "org_admin" ? " (administrador da organização)" : ""}.
           </p>
-          <p className="font-sans text-sm text-text">{pendente.justification}</p>
+          <p className="font-sans text-xs text-text">{pendente.justification}</p>
           <div className="flex gap-2">
             <Button
               variant="secondary"
@@ -689,7 +689,7 @@ function CancelamentoDaDemanda({
 
       {!pendente && decidido ? (
         <p
-          className="font-sans text-xs text-text-soft"
+          className="font-sans type-aux text-text-soft"
           data-testid="presales-cancelamento-decidido"
         >
           Cancelamento {decidido.status} por {decidido.decidedByName ?? "—"}
@@ -735,7 +735,7 @@ function MedicaoDaDemanda({
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border-soft px-3 py-2">
       {prazo ? (
-        <span className="font-sans text-xs text-text-soft">
+        <span className="font-sans type-aux text-text-soft">
           Prazo do pré-vendas:{" "}
           <span className={prazo.vencido ? "text-danger" : "text-text"}>
             {formatarData(demanda.remoteDueAt)} · {prazo.texto}
@@ -744,7 +744,7 @@ function MedicaoDaDemanda({
       ) : null}
       {venceu ? <Badge variant="danger">prazo vencido</Badge> : null}
       {assumida ? (
-        <span className="font-sans text-xs text-text-soft">
+        <span className="font-sans type-aux text-text-soft">
           Assumida em <span className="text-text">{duracao(assumida.elapsedSinceSentSeconds)}</span>
           {medias?.ateAssumirSegundos !== null && medias !== null ? (
             <>
@@ -787,11 +787,11 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
           {ROTULO_DO_STATUS_DO_PROJETO[projeto.status] ?? projeto.status}
         </Badge>
         {projeto.ownerName ? (
-          <span className="font-sans text-xs text-text-soft">com {projeto.ownerName}</span>
+          <span className="font-sans type-aux text-text-soft">com {projeto.ownerName}</span>
         ) : null}
         {projeto.link ? (
           <a
-            className="font-sans text-xs text-brand underline"
+            className="font-sans type-aux text-brand underline"
             href={projeto.link}
             target="_blank"
             rel="noreferrer"
@@ -802,7 +802,7 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
       </div>
 
       {projeto.scopeSummary ? (
-        <p className="font-sans text-sm text-text">{projeto.scopeSummary}</p>
+        <p className="font-sans text-xs text-text">{projeto.scopeSummary}</p>
       ) : null}
 
       {projeto.workingValue ? (
@@ -815,7 +815,7 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
          * mente na direção contrária: o vendedor veria o número mudar no funil e leria, ao lado,
          * que ele não muda nada.
          */
-        <p className="font-sans text-xs text-text-soft">
+        <p className="font-sans type-aux text-text-soft">
           Valor em trabalho:{" "}
           <span className="text-text">
             {formatarDinheiro(projeto.workingValue.amount, projeto.workingValue.currency)}
@@ -831,14 +831,14 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
               <Badge variant={VARIANTE_DA_SEVERIDADE[risco.severity ?? ""] ?? "inactive"}>
                 {risco.severity ?? "risco"}
               </Badge>
-              <span className="font-sans text-xs text-text">{risco.description}</span>
+              <span className="font-sans type-aux text-text">{risco.description}</span>
             </li>
           ))}
         </ul>
       ) : null}
 
       {projeto.poc?.exists ? (
-        <p className="font-sans text-xs text-text-soft">
+        <p className="font-sans type-aux text-text-soft">
           POC:{" "}
           <span className="text-text">
             {projeto.poc.status
@@ -935,7 +935,7 @@ function DocumentosParaEnviar({
 }) {
   if (documentos.length === 0) {
     return (
-      <p className="font-sans text-xs text-text-soft">
+      <p className="font-sans type-aux text-text-soft">
         Esta oportunidade não tem documentos anexados.
       </p>
     );
@@ -945,7 +945,7 @@ function DocumentosParaEnviar({
       {documentos.map((doc) => (
         <label
           key={doc.id}
-          className="flex flex-wrap items-center gap-2 font-sans text-xs text-text-soft"
+          className="flex flex-wrap items-center gap-2 font-sans type-aux text-text-soft"
         >
           <input
             type="checkbox"
@@ -982,9 +982,9 @@ function InfoDoRascunho({
   return (
     <>
       {erro ? <InlineError message={erro} variant="banner" /> : null}
-      {rascunho?.aviso ? <p className="font-sans text-xs text-warning">{rascunho.aviso}</p> : null}
+      {rascunho?.aviso ? <p className="font-sans type-aux text-warning">{rascunho.aviso}</p> : null}
       {rascunho && rascunho.caracteresLidos > 0 ? (
-        <p className="font-sans text-xs text-text-soft">
+        <p className="font-sans type-aux text-text-soft">
           A IA leu {rascunho.caracteresLidos.toLocaleString("pt-BR")} caracteres de{" "}
           {documentosComTexto} documento(s).
         </p>
@@ -1003,7 +1003,7 @@ function HistoricoDeDevolucao({
 }) {
   return (
     <SectionCard title="Devolvida pelo pré-vendas — revise e reenvie" density="compacta">
-      <p className="font-sans text-xs text-warning">
+      <p className="font-sans type-aux text-warning">
         {reeditando.remoteReturnedReason
           ? `Motivo: ${reeditando.remoteReturnedReason}`
           : "O pré-vendas devolveu esta demanda sem motivo registrado."}
@@ -1011,7 +1011,7 @@ function HistoricoDeDevolucao({
       {tentativasAnteriores.length > 0 ? (
         <ul className="mt-2 flex flex-col gap-1" data-testid="presales-historico-tentativas">
           {tentativasAnteriores.map((d) => (
-            <li key={d.id} className="font-sans text-xs text-text-soft">
+            <li key={d.id} className="font-sans type-aux text-text-soft">
               Tentativa #{d.sequence} · enviada em {formatarData(d.sentAt)}
               {d.remoteReturnedReason ? ` · devolvida: ${d.remoteReturnedReason}` : ""}
             </li>
@@ -1311,7 +1311,7 @@ function FormularioDeEnvio({
 
           <SectionCard title="O que viaja, e o que não viaja" density="compacta">
             <div className="flex flex-col gap-1.5">
-              <p className="font-sans text-xs text-text-soft">
+              <p className="font-sans type-aux text-text-soft">
                 Vão: a empresa por referência (razão social, CNPJ e raiz, setor), o retrato da
                 oportunidade (valor, probabilidade, margem quando informada, prazo, riscos, origem e
                 etapa), esta ficha, os documentos marcados acima com o hash e o texto já extraído, e
@@ -1327,7 +1327,7 @@ function FormularioDeEnvio({
 
       {!carregando && pendencias.length > 0 ? (
         <p
-          className="mt-2 font-sans text-xs text-text-soft"
+          className="mt-2 font-sans type-aux text-text-soft"
           data-testid="presales-pendencias-envio"
         >
           Faltam: {pendencias.join(", ")}.

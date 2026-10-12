@@ -39,7 +39,7 @@ function Dialog({ trigger, title, description, children, open, onOpenChange }: D
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 {title}
               </RadixDialog.Title>
               <RadixDialog.Close
@@ -50,7 +50,7 @@ function Dialog({ trigger, title, description, children, open, onOpenChange }: D
               </RadixDialog.Close>
             </div>
             {description ? (
-              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+              <RadixDialog.Description className="font-sans type-aux text-text-soft">
                 {description}
               </RadixDialog.Description>
             ) : null}
@@ -71,7 +71,7 @@ function ActionButton({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3.5 text-sm font-semibold text-text transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45 ${className ?? ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45 ${className ?? ""}`}
       {...props}
     />
   );
@@ -161,13 +161,13 @@ function FileQueueRow({
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">
           <span className="truncate font-sans text-xs font-medium text-text">{item.file.name}</span>
-          <span className="font-sans text-xs text-text-muted">
+          <span className="font-sans type-aux text-text-muted">
             {formatBytes(item.file.size)}
             {item.file.type ? ` · ${item.file.type}` : ""}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className={`font-sans text-xs ${statusToneClass(item.status)}`}>
+          <span className={`font-sans type-aux ${statusToneClass(item.status)}`}>
             {statusLabel(item)}
           </span>
           {item.status === "erro" ? (
@@ -198,7 +198,7 @@ function FileQueueRow({
         </div>
       ) : null}
 
-      {item.error ? <p className="font-sans text-xs text-danger">{item.error}</p> : null}
+      {item.error ? <p className="font-sans type-aux text-danger">{item.error}</p> : null}
     </li>
   );
 }
@@ -358,16 +358,16 @@ function FileDropzone({
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
-        className={`flex w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 font-sans text-xs transition-colors ${
+        className={`flex w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 font-sans type-aux transition-colors ${
           isDragging
             ? "border-accent bg-accent/5 text-text"
             : "border-border-strong bg-surface text-text-soft hover:border-accent/60"
         } disabled:cursor-not-allowed disabled:opacity-60`}
       >
         <span className="font-medium text-text">{label}</span>
-        {accept ? <span className="text-xs text-text-muted">{accept.join(", ")}</span> : null}
+        {accept ? <span className="type-aux text-text-muted">{accept.join(", ")}</span> : null}
         {maxBytes ? (
-          <span className="text-xs text-text-muted">até {formatBytes(maxBytes)} por arquivo</span>
+          <span className="type-aux text-text-muted">até {formatBytes(maxBytes)} por arquivo</span>
         ) : null}
       </button>
 
@@ -388,7 +388,7 @@ function FileDropzone({
       />
 
       {hint ? (
-        <p id={`${inputId}-hint`} className="font-sans text-xs text-text-muted">
+        <p id={`${inputId}-hint`} className="font-sans type-aux text-text-muted">
           {hint}
         </p>
       ) : null}
@@ -396,7 +396,7 @@ function FileDropzone({
       {rejections.length > 0 ? (
         <ul className="flex flex-col gap-0.5 rounded-lg border border-danger/40 bg-danger/5 p-2.5">
           {rejections.map((message) => (
-            <li key={message} className="font-sans text-xs text-danger">
+            <li key={message} className="font-sans type-aux text-danger">
               {message}
             </li>
           ))}
@@ -480,16 +480,19 @@ export function ImportCompaniesDialog({ onImported }: ImportCompaniesDialogProps
         />
         {result ? (
           <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3 py-2.5">
-            <p className="font-sans text-xs text-text">
+            <p className="font-sans type-aux text-text">
               {result.imported} empresa(s) importada(s) de verdade.
             </p>
             {result.skipped.length > 0 ? (
-              <p className="font-sans text-xs text-warning">
+              <p className="font-sans type-aux text-warning">
                 {result.skipped.length} linha(s) ignorada(s):{" "}
                 {result.skipped.map((s) => `linha ${s.row} (${s.reason})`).join("; ")}
               </p>
             ) : null}
-            <ActionButton className="h-7 px-2.5 text-xs" onClick={() => handleOpenChange(false)}>
+            <ActionButton
+              className="px-2.5 py-1 type-button-sm"
+              onClick={() => handleOpenChange(false)}
+            >
               Concluir
             </ActionButton>
           </div>

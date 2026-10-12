@@ -109,7 +109,7 @@ function Select({
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[38px] items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-sm text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
+        className={`flex h-[38px] items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>
@@ -120,7 +120,7 @@ function Select({
         <RadixSelect.Content
           position="popper"
           sideOffset={4}
-          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-sm text-text shadow-sm"
+          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-xs text-text shadow-sm"
         >
           <RadixSelect.Viewport className="p-1">
             {options.map((option) => (
@@ -224,8 +224,8 @@ function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-xs text-text-soft">{description}</p>
       {action ? <div className="flex flex-wrap items-center gap-2 pt-1">{action}</div> : null}
     </div>
   );
@@ -331,7 +331,7 @@ function KpiCard({
           </span>
         ) : null}
       </div>
-      {caption ? <span className="font-sans text-xs text-text-muted">{caption}</span> : null}
+      {caption ? <span className="font-sans type-aux text-text-muted">{caption}</span> : null}
       {sparklinePoints ? <Sparkline points={sparklinePoints} /> : null}
     </div>
   );
@@ -536,7 +536,7 @@ function CompanyTable({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-sm">
+        <table className="w-full border-collapse font-sans text-xs">
           <caption className="sr-only">Empresas</caption>
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -563,7 +563,7 @@ function CompanyTable({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-th text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -627,7 +627,7 @@ function CompanyTable({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
+        <div className="flex items-center justify-between font-sans type-aux text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>
@@ -636,7 +636,7 @@ function CompanyTable({
               type="button"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 type-button-sm text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Anterior
             </button>
@@ -644,7 +644,7 @@ function CompanyTable({
               type="button"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 type-button-sm text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Próxima
             </button>
@@ -669,7 +669,7 @@ function ActionButton({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${variantClasses} ${className ?? ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${variantClasses} ${className ?? ""}`}
       {...props}
     />
   );
@@ -972,7 +972,7 @@ export function CompaniesPage() {
               : null;
         if (!range && !company.businessSize) return <span className="text-text-muted">—</span>;
         return (
-          <div className="flex flex-col text-xs">
+          <div className="flex flex-col type-aux">
             {company.businessSize ? (
               <span className="text-text">{company.businessSize}</span>
             ) : null}
@@ -1007,7 +1007,7 @@ export function CompaniesPage() {
           return (
             <ActionButton
               variant="ghost"
-              className="h-8 px-2.5 text-xs"
+              className="px-2.5 py-1 type-button-sm"
               onClick={(event) => {
                 event.stopPropagation();
                 navigate({ to: `/app/companies/${company.id}` });
@@ -1021,7 +1021,7 @@ export function CompaniesPage() {
         return (
           <ActionButton
             variant="secondary"
-            className="h-8 px-2.5 text-xs"
+            className="px-2.5 py-1 type-button-sm"
             disabled={enriquecendoId !== null}
             onClick={(event) => {
               event.stopPropagation();
@@ -1093,7 +1093,7 @@ export function CompaniesPage() {
             desta fase.
           */}
           {carteira.note ? (
-            <p className="mt-3 font-sans text-xs text-text-muted">{carteira.note}</p>
+            <p className="mt-3 font-sans type-aux text-text-muted">{carteira.note}</p>
           ) : null}
         </SectionCard>
       )}
@@ -1107,7 +1107,7 @@ export function CompaniesPage() {
             placeholder="Buscar empresa…"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-sm text-text focus:border-accent"
+            className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
           />
         </div>
         <Select
@@ -1152,7 +1152,11 @@ export function CompaniesPage() {
           className="w-48"
         />
         {filtersActive ? (
-          <ActionButton variant="secondary" className="h-8 px-2.5 text-xs" onClick={clearFilters}>
+          <ActionButton
+            variant="secondary"
+            className="px-2.5 py-1 type-button-sm"
+            onClick={clearFilters}
+          >
             Limpar filtros
           </ActionButton>
         ) : null}
@@ -1160,7 +1164,7 @@ export function CompaniesPage() {
 
       {selectedCompanies.length > 0 ? (
         <SectionCard density="compacta" bodyClassName="flex flex-wrap items-center gap-3">
-          <span className="font-sans text-xs text-text">
+          <span className="font-sans type-aux text-text">
             {selectedCompanies.length}{" "}
             {selectedCompanies.length === 1 ? "empresa selecionada" : "empresas selecionadas"}
           </span>
@@ -1176,13 +1180,13 @@ export function CompaniesPage() {
           />
           <ActionButton
             variant="secondary"
-            className="h-7 px-2.5 type-aux"
+            className="px-2.5 py-1 type-button-sm"
             onClick={handleBulkAssignOwner}
             disabled={assigning || !bulkOwnerId}
           >
             {assigning ? "Atribuindo…" : "Atribuir responsável"}
           </ActionButton>
-          {bulkError ? <InlineError message={bulkError} className="text-xs" /> : null}
+          {bulkError ? <InlineError message={bulkError} className="type-aux" /> : null}
         </SectionCard>
       ) : null}
 

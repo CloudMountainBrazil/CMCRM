@@ -172,7 +172,7 @@ export function AdminDataRetentionPage() {
           : "pedidos de titular pendentes"
       }`}
     >
-      {error ? <InlineError message={error} variant="banner" className="mb-3 text-xs" /> : null}
+      {error ? <InlineError message={error} variant="banner" className="mb-3 type-aux" /> : null}
 
       <Tabs
         ariaLabel="Abas de dados e retenção"
@@ -185,7 +185,7 @@ export function AdminDataRetentionPage() {
             content: (
               <div className="flex flex-col gap-3">
                 <SectionCard bodyClassName="flex flex-wrap items-center justify-between gap-2">
-                  <p className="max-w-2xl font-sans text-xs text-text-soft">
+                  <p className="max-w-2xl font-sans type-aux text-text-soft">
                     A varredura roda automaticamente uma vez por dia e apaga em definitivo tudo que
                     passou do prazo nas políticas <strong>ativas</strong>. Política desligada não
                     apaga nada. Executar agora vale só para esta organização.
@@ -201,7 +201,7 @@ export function AdminDataRetentionPage() {
                 </SectionCard>
 
                 {sweepResult ? (
-                  <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-4 font-sans text-xs text-text-soft">
+                  <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-4 font-sans type-aux text-text-soft">
                     <span className="font-semibold text-text">Resultado da varredura</span>
                     <span>
                       {Object.keys(sweepResult.deletedByType).length === 0
@@ -214,7 +214,7 @@ export function AdminDataRetentionPage() {
                       {sweepResult.storageObjectsDeleted} arquivo(s) removido(s) do storage
                     </span>
                     {sweepResult.errors.length > 0 ? (
-                      <InlineError message={sweepResult.errors.join(" | ")} className="text-xs" />
+                      <InlineError message={sweepResult.errors.join(" | ")} className="type-aux" />
                     ) : null}
                   </div>
                 ) : null}
@@ -238,7 +238,7 @@ export function AdminDataRetentionPage() {
                           <td className="px-3 py-2">
                             <span className="flex flex-col gap-0.5">
                               <span className="font-medium text-text">{policy.label}</span>
-                              <span className="text-xs text-text-muted">{policy.description}</span>
+                              <span className="type-aux text-text-muted">{policy.description}</span>
                             </span>
                           </td>
                           <td className="px-3 py-2 align-top">
@@ -363,7 +363,7 @@ export function AdminDataRetentionPage() {
                                     </Button>
                                   </div>
                                 ) : (
-                                  <span className="block text-right text-xs text-text-muted">
+                                  <span className="block text-right type-aux text-text-muted">
                                     —
                                   </span>
                                 )}
@@ -384,7 +384,7 @@ export function AdminDataRetentionPage() {
             icon: <FileDown />,
             content: (
               <SectionCard bodyClassName="flex flex-col gap-3">
-                <p className="max-w-2xl font-sans text-xs text-text-soft">
+                <p className="max-w-2xl font-sans type-aux text-text-soft">
                   Gera um arquivo JSON com todos os dados desta organização, um manifesto com a
                   contagem por tabela e um checksum SHA-256 que permite verificar a integridade
                   depois. Credenciais de integração ficam de fora de propósito — o arquivo sai do

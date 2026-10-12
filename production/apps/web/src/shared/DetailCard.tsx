@@ -63,9 +63,9 @@ export function ListRow({
   onRemove?: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 py-0.5 font-sans text-xs">
+    <div className="flex items-center gap-2 py-0.5 font-sans type-aux">
       <span className="flex-1 font-semibold text-text">{name}</span>
-      {meta ? <span className="text-xs text-text-muted">{meta}</span> : null}
+      {meta ? <span className="type-aux text-text-muted">{meta}</span> : null}
       {onRemove ? (
         <button
           type="button"
@@ -81,5 +81,5 @@ export function ListRow({
 
 /** Vazio de bloco dentro de uma ficha — uma linha, sem a moldura do `EmptyState` de rota. */
 export function CardEmpty({ children }: { children: ReactNode }) {
-  return <p className="font-sans text-xs text-text-muted">{children}</p>;
+  return <p className="font-sans type-aux text-text-muted">{children}</p>;
 }

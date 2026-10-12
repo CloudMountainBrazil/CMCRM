@@ -98,7 +98,7 @@ function renderBlock(block: AiReportBlock, index: number) {
                 {columns.map((col, colIndex) => (
                   <th
                     key={`${col}-${colIndex}`}
-                    className="px-3 py-2 text-left type-eyebrow text-text-muted"
+                    className="px-3 py-2 text-left type-th text-text-muted"
                   >
                     {col}
                   </th>
@@ -136,13 +136,13 @@ function ResultView({
   return (
     <div className="flex flex-col gap-3">
       {title ? <h3 className="type-card-title text-text">{title}</h3> : null}
-      <p className="font-sans text-sm text-text-soft">{summary ?? "(sem resumo)"}</p>
+      <p className="font-sans text-xs text-text-soft">{summary ?? "(sem resumo)"}</p>
       {safeBlocks.length > 0 ? (
         <div className="flex flex-col gap-3">
           {safeBlocks.map((block, index) => renderBlock(block, index))}
         </div>
       ) : (
-        <p className="font-sans text-xs text-text-muted">
+        <p className="font-sans type-aux text-text-muted">
           A análise não retornou nenhum gráfico/tabela — só o resumo em texto acima.
         </p>
       )}
@@ -295,15 +295,15 @@ export function AiAnalysisPage() {
     <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
       <header className="flex flex-col gap-0.5">
         <h2 className="type-page-title text-text">Análise de IA</h2>
-        <p className="max-w-3xl font-sans text-sm text-text-soft">
+        <p className="max-w-3xl font-sans text-xs text-text-soft">
           Peça uma análise em português. A IA consulta o dado real da organização e decide quantos
           gráficos a resposta precisa — e você pode refinar o resultado conversando com ela.
         </p>
       </header>
 
-      {error ? <InlineError message={error} variant="banner" className="text-xs" /> : null}
+      {error ? <InlineError message={error} variant="banner" className="type-aux" /> : null}
       {notice ? (
-        <p className="rounded-lg border border-border bg-page-bg px-4 py-2.5 font-sans text-xs text-text-soft">
+        <p className="rounded-lg border border-border bg-page-bg px-4 py-2.5 font-sans type-aux text-text-soft">
           {notice}
         </p>
       ) : null}
@@ -333,7 +333,7 @@ export function AiAnalysisPage() {
                     Rodar de novo
                   </Button>
                 </div>
-                <p className="font-sans text-xs text-text-muted">Pedido: {openedSaved.prompt}</p>
+                <p className="font-sans type-aux text-text-muted">Pedido: {openedSaved.prompt}</p>
                 <ResultView summary={openedSaved.summary} blocks={openedSaved.blocks} />
               </section>
             ) : thread ? (
@@ -342,7 +342,7 @@ export function AiAnalysisPage() {
                   turn.role === "user" ? (
                     <div
                       key={turn.id}
-                      className="self-end rounded-lg border border-border bg-page-bg px-3.5 py-2.5 font-sans text-sm text-text lg:max-w-[80%]"
+                      className="self-end rounded-lg border border-border bg-page-bg px-3.5 py-2.5 font-sans text-xs text-text lg:max-w-[80%]"
                     >
                       {turn.content}
                     </div>
@@ -475,7 +475,7 @@ export function AiAnalysisPage() {
         >
           <SideCard title="Sugestões do seu dado" hint="Variação detectada no banco, sem IA.">
             {suggestions.length === 0 ? (
-              <p className="font-sans text-xs text-text-muted">
+              <p className="font-sans type-aux text-text-muted">
                 Nenhuma variação relevante entre este mês e o anterior.
               </p>
             ) : (
@@ -499,7 +499,9 @@ export function AiAnalysisPage() {
                           {suggestion.title}
                         </span>
                       </span>
-                      <span className="font-sans text-xs text-text-muted">{suggestion.detail}</span>
+                      <span className="font-sans type-aux text-text-muted">
+                        {suggestion.detail}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -520,7 +522,7 @@ export function AiAnalysisPage() {
                     className="flex w-full flex-col rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
                     <span className="font-sans text-xs font-medium text-text">{item.title}</span>
-                    <span className="font-sans text-xs text-text-muted">{item.description}</span>
+                    <span className="font-sans type-aux text-text-muted">{item.description}</span>
                   </button>
                 </li>
               ))}
@@ -529,7 +531,7 @@ export function AiAnalysisPage() {
 
           <SideCard title="Suas conversas">
             {threads.length === 0 ? (
-              <p className="font-sans text-xs text-text-muted">Nenhuma conversa ainda.</p>
+              <p className="font-sans type-aux text-text-muted">Nenhuma conversa ainda.</p>
             ) : (
               <ul className="flex max-h-36 flex-col gap-1 overflow-y-auto pr-0.5 lg:max-h-44">
                 {threads.slice(0, 8).map((item) => (
@@ -549,7 +551,7 @@ export function AiAnalysisPage() {
 
           <SideCard title="Análises salvas">
             {saved.length === 0 ? (
-              <p className="font-sans text-xs text-text-muted">Nenhuma análise salva.</p>
+              <p className="font-sans type-aux text-text-muted">Nenhuma análise salva.</p>
             ) : (
               <ul className="flex max-h-36 flex-col gap-1 overflow-y-auto pr-0.5 lg:max-h-44">
                 {saved.slice(0, 8).map((item) => (
@@ -560,7 +562,7 @@ export function AiAnalysisPage() {
                         setThread(null);
                         setOpenedSaved(await getSavedAiAnalysis(item.id));
                       }}
-                      className="flex-1 truncate rounded-lg px-2 py-1.5 text-left font-sans text-xs text-text transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="flex-1 truncate rounded-lg px-2 py-1.5 text-left font-sans type-aux text-text transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                       {item.name}
                     </button>
@@ -570,7 +572,7 @@ export function AiAnalysisPage() {
                         await deleteSavedAiAnalysis(item.id).catch(() => undefined);
                         await refreshSidebar();
                       }}
-                      className="font-sans text-xs text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="font-sans type-aux text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                       remover
                     </button>
@@ -582,7 +584,7 @@ export function AiAnalysisPage() {
 
           <SideCard title="Agendadas" hint="Pulam automaticamente se o orçamento de IA estourar.">
             {schedules.length === 0 ? (
-              <p className="font-sans text-xs text-text-muted">Nenhuma análise agendada.</p>
+              <p className="font-sans type-aux text-text-muted">Nenhuma análise agendada.</p>
             ) : (
               <ul className="flex max-h-40 flex-col gap-2 overflow-y-auto pr-0.5 lg:max-h-52">
                 {schedules.map((schedule) => (
@@ -598,7 +600,7 @@ export function AiAnalysisPage() {
                         {schedule.cadence}
                       </Badge>
                     </div>
-                    <span className="font-sans text-xs text-text-muted">
+                    <span className="font-sans type-aux text-text-muted">
                       Próxima: {new Date(schedule.nextRunAt).toLocaleDateString("pt-BR")}
                       {schedule.lastRunStatus
                         ? ` · última: ${SCHEDULE_STATUS[schedule.lastRunStatus] ?? schedule.lastRunStatus}`
@@ -613,7 +615,7 @@ export function AiAnalysisPage() {
                           );
                           await refreshSidebar();
                         }}
-                        className="font-sans text-xs text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        className="font-sans type-aux text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       >
                         {schedule.enabled ? "desativar" : "ativar"}
                       </button>
@@ -623,7 +625,7 @@ export function AiAnalysisPage() {
                           await deleteAnalysisSchedule(schedule.id).catch(() => undefined);
                           await refreshSidebar();
                         }}
-                        className="font-sans text-xs text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        className="font-sans type-aux text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       >
                         remover
                       </button>
@@ -658,7 +660,7 @@ function SideCard({
     <section className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3.5">
       <div className="flex flex-col gap-0.5">
         <h2 className="type-sub-title text-text-muted">{title}</h2>
-        {hint ? <p className="font-sans text-xs text-text-muted">{hint}</p> : null}
+        {hint ? <p className="font-sans type-aux text-text-muted">{hint}</p> : null}
       </div>
       {children}
     </section>
