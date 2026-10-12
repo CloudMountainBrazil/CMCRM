@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Button, EmptyState, Input, SkeletonStack } from "design-system";
+import { Button, EmptyState, Input, SkeletonStack } from "./ui.js";
 import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
 import { listOpportunities, type OpportunityListItemDto } from "../../api/opportunities.js";
 import {
@@ -162,7 +162,7 @@ export function AdminReadAiUnmatchedPage() {
           {meetings.map((meeting) => (
             <div
               key={meeting.id}
-              className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-3"
+              className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
@@ -199,7 +199,7 @@ export function AdminReadAiUnmatchedPage() {
               </div>
 
               {resolving?.meetingId === meeting.id ? (
-                <div className="flex flex-col gap-2 rounded-ds border border-accent bg-mist px-3 py-3">
+                <div className="flex flex-col gap-2 rounded-lg border border-accent bg-mist px-3 py-3">
                   <div className="flex gap-2">
                     <Input
                       id={`readai-company-search-${meeting.id}`}
@@ -226,7 +226,7 @@ export function AdminReadAiUnmatchedPage() {
                           <button
                             type="button"
                             onClick={() => void selectCompany(company)}
-                            className={`w-full rounded-ds border px-2 py-1.5 text-left font-sans text-[12px] ${
+                            className={`w-full rounded-lg border px-2 py-1.5 text-left font-sans text-[12px] ${
                               resolving.selectedCompanyId === company.id
                                 ? "border-accent bg-accent/10 text-text"
                                 : "border-border bg-surface text-text hover:bg-mist"
@@ -246,7 +246,7 @@ export function AdminReadAiUnmatchedPage() {
                       onChange={(event) =>
                         setResolving({ ...resolving, selectedOpportunityId: event.target.value })
                       }
-                      className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text"
+                      className="h-9 rounded-lg border border-border bg-surface px-2 font-sans text-sm text-text"
                     >
                       <option value="">
                         Oportunidade aberta automática (recusa se houver mais de uma)
