@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { Tabs as RadixTabs } from "radix-ui";
 import {
   Activity,
+  ChevronRight,
   FileText,
   History,
   LayoutDashboard,
@@ -457,7 +458,7 @@ export function CompanyDetailPage() {
                       <button
                         key={opportunity.id}
                         type="button"
-                        className="flex w-full items-center gap-2 py-0.5 text-left hover:text-accent"
+                        className="-mx-1 flex w-full items-center gap-2 rounded px-1 py-0.5 text-left transition-colors hover:bg-mist"
                         onClick={() =>
                           void navigate({ to: `/app/opportunities/${opportunity.id}` })
                         }
@@ -465,6 +466,10 @@ export function CompanyDetailPage() {
                         <ListRow
                           name={opportunity.name}
                           meta={formatCurrencyBRL(opportunityValueNumber(opportunity))}
+                        />
+                        <ChevronRight
+                          aria-hidden
+                          className="h-3.5 w-3.5 shrink-0 text-text-muted"
                         />
                       </button>
                     ))
@@ -521,13 +526,14 @@ export function CompanyDetailPage() {
                     <button
                       key={opportunity.id}
                       type="button"
-                      className="flex w-full items-center gap-2 py-0.5 text-left hover:text-accent"
+                      className="-mx-1 flex w-full items-center gap-2 rounded px-1 py-0.5 text-left transition-colors hover:bg-mist"
                       onClick={() => void navigate({ to: `/app/opportunities/${opportunity.id}` })}
                     >
                       <ListRow
                         name={opportunity.name}
                         meta={`${opportunity.stageName} · ${formatCurrencyBRL(opportunityValueNumber(opportunity))}`}
                       />
+                      <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-text-muted" />
                     </button>
                   ))}
                 </AccountCard>
