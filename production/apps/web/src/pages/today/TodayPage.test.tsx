@@ -346,6 +346,15 @@ describe("TodayPage", () => {
     expect(screen.getByText("Ligar para cliente X")).toBeInTheDocument();
   });
 
+  it("botão de ação do foco do dia navega para a oportunidade 360", async () => {
+    const user = userEvent.setup();
+    renderWithPageChrome(<TodayPage />);
+    await waitFor(() => expect(screen.getByText("Oportunidade em Risco")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Definir ação — Oportunidade em Risco" }));
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/app/opportunities/opp-4" });
+  });
+
   it("desmarcar um bloco na personalização esconde a seção e persiste a preferência", async () => {
     const user = userEvent.setup();
     renderWithPageChrome(<TodayPage />);

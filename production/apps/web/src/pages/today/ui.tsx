@@ -123,8 +123,14 @@ export function Badge({
 
 export type ButtonVariant = "primary" | "secondary";
 
+/** `sm` e o item de foco do dia (feedback F1, 3a rodada): o botao "Definir acao" tem de caber
+ * nos ~60px do `<li>` sem empurrar a altura da dobra. `md` continua o default — nenhum uso
+ * existente muda. */
+export type ButtonSize = "md" | "sm";
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  size?: ButtonSize;
 }
 
 const buttonVariantClasses: Record<ButtonVariant, string> = {
@@ -133,9 +139,15 @@ const buttonVariantClasses: Record<ButtonVariant, string> = {
   secondary: "border-border bg-surface text-text hover:bg-neutral-100",
 };
 
+const buttonSizeClasses: Record<ButtonSize, string> = {
+  md: "h-10 px-3.5 text-sm",
+  sm: "h-8 px-2.5 text-xs",
+};
+
 /** Botão local — mesma anatomia do `Button` do pacote compartilhado, sem o import. */
 export function Button({
   variant = "primary",
+  size = "md",
   className = "",
   type = "button",
   ...props
@@ -143,7 +155,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonSizeClasses[size]} ${buttonVariantClasses[variant]} ${className}`}
       {...props}
     />
   );
