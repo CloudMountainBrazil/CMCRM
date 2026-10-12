@@ -498,7 +498,7 @@ export function BarChart({
         value: threshold.label,
         position: posicaoDoRotulo,
         fill: "var(--text-muted)",
-        fontSize: 11,
+        fontSize: 10,
       }}
     />
   ) : null;

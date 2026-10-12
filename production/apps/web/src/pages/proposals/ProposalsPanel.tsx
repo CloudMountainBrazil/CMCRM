@@ -191,7 +191,7 @@ function DistributionPieChart({
                 <LabelList
                   dataKey="value"
                   stroke="none"
-                  fontSize={11}
+                  fontSize={10}
                   fontWeight={500}
                   fill="currentColor"
                   formatter={() => `${Math.round((slice.value / total) * 100)}%`}
