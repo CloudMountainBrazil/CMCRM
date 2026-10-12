@@ -124,9 +124,7 @@ function Dialog({
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
-                {title}
-              </RadixDialog.Title>
+              <RadixDialog.Title className="type-card-title text-text">{title}</RadixDialog.Title>
               <RadixDialog.Close
                 aria-label="Fechar"
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
@@ -163,7 +161,7 @@ function Field({
 }) {
   return (
     <div className="flex max-w-80 flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+      <label htmlFor={htmlFor} className="type-eyebrow text-text-soft">
         {label}
       </label>
       {children}
@@ -419,7 +417,7 @@ export function CreateSalesTargetDialog({
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
         {!personalOnly ? (
-          <label className="flex items-center gap-2 font-sans text-[13px] text-text">
+          <label className="flex items-center gap-2 type-body text-text">
             <input
               type="checkbox"
               checked={personal}
