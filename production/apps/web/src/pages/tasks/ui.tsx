@@ -148,12 +148,13 @@ export function Select({
   "aria-label"?: string;
   className?: string;
 }) {
+  const largura = className && /(^|\s)(w-|min-w-|max-w-|flex-)/.test(className) ? "" : "w-full";
   return (
     <RadixSelect.Root value={value} onValueChange={onValueChange}>
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
+        className={`flex h-[34px] ${largura} items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent ${className ?? ""}`}
       >
         <RadixSelect.Value />
         <RadixSelect.Icon>
