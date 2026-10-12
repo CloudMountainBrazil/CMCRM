@@ -8,6 +8,14 @@ import type {
 } from "react";
 import { Dialog as RadixDialog, Select as RadixSelect, Tabs as RadixTabs } from "radix-ui";
 import { X } from "lucide-react";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
+import {
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
 import {
   CartesianGrid,
   Line,
@@ -32,6 +40,15 @@ import {
  * mesma correcao de vocabulario ja feita em pages/products/ui.tsx (`h-[38px] rounded-lg
  * border-border-strong`, vocabulario E) — a versao do pacote ainda usa `h-8 rounded-ds` com a
  * borda fraca, o defeito medido em `/app/admin/organization`.
+ *
+ * Consumo de IA (AdminAiUsagePage/HistoricoDeMetricaModal) entra depois e traz 3 pecas que
+ * faltavam aqui: `DataTable` (porta de pages/reports/ui.tsx, sobre `@tanstack/react-table`
+ * direto) e `KpiCard`/`KpiRow` (porta de pages/patterns/ui.tsx). As tres mantem a API do
+ * pacote; `Tabs`, `SkeletonStack` e `Dialog` ja existentes nao mantinham — `Tabs` nao tinha
+ * modo controlado (`value`+`onValueChange`, so `defaultValue`), `SkeletonStack` nao aceitava
+ * `widths` (so a pilha fixa de 3 linhas) e `Dialog` nao aceitava `className` (so o
+ * `max-w-[380px]` fixo). As tres ganharam a prop que faltava, preservando o comportamento das
+ * chamadas que ja existiam — nenhuma delas passava essas props antes.
  */
 
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -314,6 +331,195 @@ export function Button({
   );
 }
 
+export interface DataTableProps<TData> {
+  columns: ColumnDef<TData>[];
+  data: TData[];
+  getRowId?: (row: TData, index: number) => string;
+  onRowClick?: (row: TData) => void;
+  pageSize?: number;
+  emptyMessage?: string;
+  caption?: string;
+  className?: string;
+}
+
+/**
+ * Tabela — porta de `DataTable.tsx` do pacote compartilhado sobre `@tanstack/react-table`
+ * direto, mesma reimplementacao local ja usada em pages/reports/ui.tsx (e pipeline/, tasks/,
+ * meetings/); unico consumidor desta pasta: o recorte de consumo de IA (Consumo de IA). Sem
+ * `selectable`, que nenhuma tabela deste lote usa.
+ */
+export function DataTable<TData>({
+  columns,
+  data,
+  getRowId,
+  onRowClick,
+  pageSize = 10,
+  emptyMessage = "Nenhum registro encontrado.",
+  caption,
+  className = "",
+}: DataTableProps<TData>) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+
+  const table = useReactTable({
+    data,
+    columns,
+    state: { sorting },
+    getRowId,
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize } },
+  });
+
+  const rows = table.getRowModel().rows;
+  const { pageIndex, pageSize: currentPageSize } = table.getState().pagination;
+  const total = table.getFilteredRowModel().rows.length;
+  const firstRow = total === 0 ? 0 : pageIndex * currentPageSize + 1;
+  const lastRow = Math.min(total, (pageIndex + 1) * currentPageSize);
+
+  return (
+    <div className={`flex flex-col gap-2.5 ${className}`}>
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+        <table className="w-full border-collapse font-sans text-xs">
+          {caption ? <caption className="sr-only">{caption}</caption> : null}
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const align = header.column.columnDef.meta?.align;
+                  const sortState = header.column.getIsSorted();
+                  const rotuloDoCabecalho = header.column.columnDef.header;
+                  const cabecalhoTemNome =
+                    typeof rotuloDoCabecalho === "string" ? rotuloDoCabecalho.trim() !== "" : true;
+                  const canSort = header.column.getCanSort() && cabecalhoTemNome;
+                  return (
+                    <th
+                      key={header.id}
+                      scope="col"
+                      aria-sort={
+                        sortState === "asc"
+                          ? "ascending"
+                          : sortState === "desc"
+                            ? "descending"
+                            : "none"
+                      }
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${
+                        align === "right" ? "text-right" : "text-left"
+                      }`}
+                    >
+                      {header.isPlaceholder ? null : canSort ? (
+                        <button
+                          type="button"
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${
+                            align === "right" ? "flex-row-reverse" : ""
+                          }`}
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          <SortIcon direction={sortState} />
+                        </button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="px-2.5 py-6 text-center text-text-muted">
+                  {emptyMessage}
+                </td>
+              </tr>
+            ) : (
+              rows.map((row) => (
+                <tr
+                  key={row.id}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  aria-label={onRowClick ? `Abrir detalhes da linha ${row.index + 1}` : undefined}
+                  className={`border-b border-border last:border-b-0 hover:bg-mist ${
+                    onRowClick
+                      ? "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+                      : ""
+                  }`}
+                  onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            onRowClick(row.original);
+                          }
+                        }
+                      : undefined
+                  }
+                >
+                  {row.getVisibleCells().map((cell) => {
+                    const align = cell.column.columnDef.meta?.align;
+                    return (
+                      <td
+                        key={cell.id}
+                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      {total > currentPageSize ? (
+        <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
+          <span>
+            {firstRow}–{lastRow} de {total}
+          </span>
+          <div className="flex gap-1.5">
+            <Button
+              variant="secondary"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+            >
+              Anterior
+            </Button>
+            <Button
+              variant="secondary"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+            >
+              Próxima
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
+  return (
+    <svg
+      width="8"
+      height="10"
+      viewBox="0 0 8 10"
+      fill="none"
+      aria-hidden="true"
+      className="flex-shrink-0"
+    >
+      <path d="M4 0L7 3.5H1L4 0Z" fill="currentColor" opacity={direction === "asc" ? 1 : 0.35} />
+      <path d="M4 10L1 6.5H7L4 10Z" fill="currentColor" opacity={direction === "desc" ? 1 : 0.35} />
+    </svg>
+  );
+}
+
 /**
  * Cartao de bloco — porta de `SectionCard.tsx`. `density` so existe porque Saude do Sistema
  * usa os cartoes compactos dos indicadores; o padrao (`confortavel`) e o das demais telas.
@@ -380,15 +586,132 @@ export function EmptyState({ title, description }: { title: string; description:
   );
 }
 
-/** Pilha de linhas de carregamento — porta de `Skeleton.tsx` (`SkeletonStack`). */
-export function SkeletonStack() {
+/**
+ * Pilha de linhas de carregamento — porta de `Skeleton.tsx` (`SkeletonStack`). `widths` so
+ * existe porque Consumo de IA usa duas pilhas com contagem e proporcao diferentes da pilha
+ * padrao (3 linhas, 30/70/50%); as demais chamadas desta pasta nao passam a prop e continuam
+ * exatamente iguais.
+ */
+export function SkeletonStack({ widths = ["30%", "70%", "50%"] }: { widths?: string[] } = {}) {
   return (
     <div className="flex max-w-[420px] flex-col gap-2.5" aria-live="polite" aria-busy="true">
-      {["30%", "70%", "50%"].map((width) => (
-        <div key={width} className="skeleton-line" style={{ width }} />
+      {widths.map((width, index) => (
+        <div key={index} className="skeleton-line" style={{ width }} />
       ))}
     </div>
   );
+}
+
+/** Serie curta do indicador — porta de `Sparkline.tsx`, so o traco (sem StatTile/MeterTile). */
+function Sparkline({ points }: { points: number[] }) {
+  if (points.length === 0) return null;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  // Serie constante nao tem variacao para desenhar — sem esta guarda o fallback nivelaria todo
+  // ponto na mesma altura, uma linha reta que o olho le como "cartao cheio" sem motivo.
+  if (max === min) return null;
+  const range = max - min;
+  const stepX = 64 / (points.length - 1 || 1);
+  const coords = points.map((value, index) => {
+    const x = index * stepX;
+    const y = 20 - ((value - min) / range) * 18;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const headCoords = coords.slice(-3).join(" ");
+  const lastCoord = coords.at(-1)!;
+  return (
+    <svg
+      className="mt-0.5 h-[22px] w-full"
+      viewBox="0 0 64 22"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <polyline
+        points={coords.join(" ")}
+        fill="none"
+        stroke="var(--neutral-300)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <polyline
+        points={headCoords}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle
+        cx={Number(lastCoord.split(",")[0])}
+        cy={Number(lastCoord.split(",")[1])}
+        r="2.5"
+        fill="var(--accent)"
+        stroke="var(--surface)"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Cartao de indicador com anatomia unica — porta de `KpiCard.tsx`/`KpiRow.tsx`, mesma
+ * reimplementacao local ja usada em pages/patterns/ui.tsx (e pipeline/, tasks/, today/); unico
+ * consumidor desta pasta: os indicadores do ciclo em Consumo de IA.
+ */
+export function KpiCard({
+  label,
+  value,
+  scale,
+  delta,
+  caption,
+  sparklinePoints,
+}: {
+  label: string;
+  value: string;
+  scale?: string;
+  delta?: { text: string; trend: "positivo" | "negativo" | "neutro" };
+  caption?: string;
+  sparklinePoints?: number[];
+}) {
+  const deltaTrendClasses: Record<"positivo" | "negativo" | "neutro", string> = {
+    positivo: "text-success",
+    negativo: "text-danger",
+    neutro: "text-text-muted",
+  };
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
+      <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className="font-sans text-lg font-semibold text-text tabular-nums">
+          {value}
+          {scale ? (
+            <span className="ml-1 font-sans text-[11px] font-medium text-text-muted">{scale}</span>
+          ) : null}
+        </span>
+        {delta ? (
+          <span
+            className={`font-sans text-[10.5px] font-semibold ${deltaTrendClasses[delta.trend]}`}
+          >
+            {delta.text}
+          </span>
+        ) : null}
+      </div>
+      {caption ? <span className="font-sans text-[10px] text-text-muted">{caption}</span> : null}
+      {sparklinePoints ? <Sparkline points={sparklinePoints} /> : null}
+    </div>
+  );
+}
+
+type KpiColumns = 2 | 3 | 4;
+
+export function KpiRow({ columns = 4, children }: { columns?: KpiColumns; children: ReactNode }) {
+  const columnClasses: Record<KpiColumns, string> = {
+    2: "grid-cols-2",
+    3: "grid-cols-2 lg:grid-cols-3",
+    4: "grid-cols-2 lg:grid-cols-4",
+  };
+  return <div className={`grid gap-2.5 ${columnClasses[columns]}`}>{children}</div>;
 }
 
 export interface DialogProps {
@@ -398,17 +721,29 @@ export interface DialogProps {
   children?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Sobrepoe `max-w-[380px]` — unico consumidor: HistoricoDeMetricaModal (`max-w-3xl`, grafico). */
+  className?: string;
 }
 
 /** Modal — vocabulario C, a unica excecao ao raio de 8px (`rounded-xl shadow-2xl`). */
-export function Dialog({ trigger, title, description, children, open, onOpenChange }: DialogProps) {
+export function Dialog({
+  trigger,
+  title,
+  description,
+  children,
+  open,
+  onOpenChange,
+  className,
+}: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
+          <RadixDialog.Content
+            className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none ${className ?? ""}`}
+          >
             <div className="flex items-start justify-between gap-3">
               <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
                 {title}
@@ -441,21 +776,36 @@ export interface TabItem {
 }
 
 /**
- * Abas — porta de `Tabs.tsx` do pacote compartilhado, so o que o lote Administracao usa
- * (`defaultValue`+`items`, nao controlado); sem a camada de animacao, ver comentario do topo.
+ * Abas — porta de `Tabs.tsx` do pacote compartilhado, so o que o lote Administracao usa; sem a
+ * camada de animacao, ver comentario do topo. `value`+`onValueChange` (modo controlado) entra
+ * com Consumo de IA, que troca de recorte (usuario/agente/tarefa/gatilho/provedor) refazendo a
+ * consulta — sem controle, a troca de aba so mudaria o estado interno daqui, sem avisar a
+ * pagina. Passar so um dos dois deixaria as abas travadas; por isso andam juntos, e o
+ * componente continua nao-controlado (`defaultValue`) quando nenhum dos dois e passado — mesma
+ * regra do pacote original.
  */
 export function Tabs({
   items,
   defaultValue,
   ariaLabel,
+  value,
+  onValueChange,
 }: {
   items: TabItem[];
   defaultValue?: string;
   ariaLabel: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
 }) {
-  const [active, setActive] = useState<string | undefined>(() => defaultValue ?? items[0]?.value);
+  const [, setUncontrolledValue] = useState<string | undefined>(
+    () => defaultValue ?? items[0]?.value,
+  );
+  const rootProps =
+    value !== undefined && onValueChange !== undefined
+      ? { value, onValueChange }
+      : { defaultValue: defaultValue ?? items[0]?.value, onValueChange: setUncontrolledValue };
   return (
-    <RadixTabs.Root value={active} onValueChange={setActive}>
+    <RadixTabs.Root {...rootProps}>
       <RadixTabs.List
         aria-label={ariaLabel}
         className="flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1"

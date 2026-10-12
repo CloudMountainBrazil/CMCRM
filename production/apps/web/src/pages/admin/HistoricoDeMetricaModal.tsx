@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Dialog, LineChart, type LineChartDatum } from "design-system";
+import { Dialog, LineChart, type LineChartDatum } from "./ui.js";
 import {
   getHardwareHistory,
   type GranularidadeDeHardware,

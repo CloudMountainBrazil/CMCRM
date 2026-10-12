@@ -14,7 +14,7 @@ import {
   SectionCard,
   SkeletonStack,
   Tabs,
-} from "design-system";
+} from "./ui.js";
 import {
   getAiCard,
   getAiUsage,
