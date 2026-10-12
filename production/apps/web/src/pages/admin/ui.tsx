@@ -329,6 +329,7 @@ export function SectionCard({
   headingLevel = 4,
   actions,
   children,
+  className,
   bodyClassName,
 }: {
   title?: string;
@@ -338,13 +339,17 @@ export function SectionCard({
   headingLevel?: 2 | 3 | 4;
   actions?: ReactNode;
   children: ReactNode;
+  /** Classes do cartao inteiro — unico consumidor: Autonomia (`min-w-0`, ver o comentario lá). */
+  className?: string;
   bodyClassName?: string;
 }) {
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
   const padding = density === "compacta" ? "px-3 py-2.5" : "px-4 py-3.5";
   const hasHead = Boolean(title || description || actions);
   return (
-    <section className="flex flex-col rounded-lg border border-border bg-surface shadow-sm">
+    <section
+      className={`flex flex-col rounded-lg border border-border bg-surface shadow-sm ${className ?? ""}`}
+    >
       {hasHead ? (
         <div className={`flex flex-wrap items-start justify-between gap-3 ${padding} pb-0`}>
           <div className="min-w-0">
