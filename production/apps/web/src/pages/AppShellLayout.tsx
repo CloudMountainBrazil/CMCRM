@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import { AppBar } from "../shell/AppBar.js";
 import { CommandMenu } from "../shell/CommandMenu.js";
@@ -72,7 +72,9 @@ import { useShellData } from "../shell/useSession.js";
 export function PageHeader({ pageTitle }: { pageTitle: string }) {
   const { title, subtitle, actions } = usePageChromeValue();
   return (
-    <div className="px-4 pt-4 lg:px-6">
+    // flex-shrink-0: inerte fora de um ancestral flex-col (rota normal, hoje); em PageViewport
+    // com fills=true o ancestral passa a ser flex-col e isto evita o cabecalho ser espremido.
+    <div className="flex-shrink-0 px-4 pt-4 lg:px-6">
       <div className="flex items-center gap-3">
         <h1 className="min-w-0 flex-1 truncate font-sans text-xl font-semibold text-text">
           {title ?? pageTitle}
@@ -112,6 +114,43 @@ export function deriveNavPageTitle(pathname: string): string {
   const section = pathSection(pathname);
   const parent = ALL_NAV_ITEMS.find((item) => pathSection(item.path) === section);
   return parent?.label ?? "CMCRM";
+}
+
+/**
+ * Container do PageHeader + conteudo da rota, filho unico do <main> -- item 2 do plano de
+ * fidelidade de interface (feedbacks do dono, 12/10/2026): o Calendario (fase seguinte) precisa
+ * de uma pagina que ocupa a altura inteira sem rolagem; as outras 24 rotas continuam rolando
+ * como hoje. Quem decide e a propria tela, publicando fills: true via usePageChrome
+ * (PageChromeContext.tsx) -- sem nenhuma rota ligando isto ainda, o padrao (sem fills) e
+ * bit a bit o de hoje: so este div rola, PageHeader e o conteudo em fluxo normal, um acima
+ * do outro.
+ *
+ * Com fills: true, este div deixa de rolar e passa a ser flex-col (o PageHeader some da
+ * disputa de espaco por ter flex-shrink-0, acima); o conteudo ganha um container proprio
+ * min-h-0 flex-1 para a pagina poder usar h-full/flex-1 min-h-0 por dentro.
+ *
+ * Exportado pelo mesmo motivo de PageHeader, acima: o teste da casca chega aqui sem montar as
+ * 25 rotas nem useShellData -- continua instanciado uma unica vez, dentro do <main>.
+ */
+export function PageViewport({ pageTitle, children }: { pageTitle: string; children: ReactNode }) {
+  const { fills } = usePageChromeValue();
+  return (
+    <div
+      data-testid="page-viewport"
+      className={
+        fills ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-0 flex-1 overflow-y-auto"
+      }
+    >
+      <PageHeader pageTitle={pageTitle} />
+      {fills ? (
+        <div data-testid="page-viewport-content" className="flex min-h-0 flex-1 flex-col">
+          {children}
+        </div>
+      ) : (
+        children
+      )}
+    </div>
+  );
 }
 
 export function AppShellLayout() {
@@ -176,9 +215,10 @@ export function AppShellLayout() {
           visivel ao chegar na tela, nao esperando alguem rolar de volta ao topo.
         */}
         <ShellNotices />
-        <main className="flex-1 overflow-y-auto">
-          <PageHeader pageTitle={pageTitle} />
-          <Outlet />
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <PageViewport pageTitle={pageTitle}>
+            <Outlet />
+          </PageViewport>
         </main>
         {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
         <JobsFooter user={user} reportIssueSlot={<ReportProblemButton />} />

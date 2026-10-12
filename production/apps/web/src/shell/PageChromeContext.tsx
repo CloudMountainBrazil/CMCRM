@@ -17,6 +17,13 @@ export interface PageChrome {
   title?: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
+  /**
+   * A pagina ocupa a altura inteira do shell, sem rolagem no container do AppShellLayout
+   * (item 2 do plano de fidelidade, feedbacks do dono 12/10/2026 - Calendario na fase seguinte).
+   * Default falso: nenhuma rota publica isto ainda, e o comportamento de hoje (container rola,
+   * PageHeader rola junto com o Outlet) continua identico para as 25 rotas existentes.
+   */
+  fills?: boolean;
 }
 
 interface PageChromeStore {
@@ -88,9 +95,9 @@ export function usePageChromeValue(): PageChrome {
  */
 export function usePageChrome(chrome: PageChrome): void {
   const store = useChromeStore();
-  const { title, subtitle, actions } = chrome;
+  const { title, subtitle, actions, fills } = chrome;
   useEffect(() => {
-    store.setChrome({ title, subtitle, actions });
+    store.setChrome({ title, subtitle, actions, fills });
     return () => store.setChrome(EMPTY_CHROME);
-  }, [store, title, subtitle, actions]);
+  }, [store, title, subtitle, actions, fills]);
 }
