@@ -443,14 +443,14 @@ function PendingAdvanceBlock({
   const stage = stages.find((s) => s.id === pendingAdvance.targetStageId);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-start gap-2.5 rounded-ds border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">
+      <div className="flex items-start gap-2.5 rounded-lg border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">
         <span aria-hidden="true">⚠</span>
         <span>
           Não foi possível avançar para {stage?.name} — faltam dados obrigatórios. Corrija abaixo
           para continuar.
         </span>
       </div>
-      <div className="flex max-w-[420px] flex-col gap-3 rounded-ds border border-border bg-surface px-3.5 py-3">
+      <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
         <PendingAdvanceFields
           pendingAdvance={pendingAdvance}
           stage={stage}
@@ -555,7 +555,7 @@ function ClosedBanner({
 }) {
   return (
     <div
-      className={`rounded-ds border px-3.5 py-2.5 font-sans text-xs ${opportunity.status === "ganha" ? "border-success bg-success-bg text-success" : "border-danger bg-danger-bg text-danger"}`}
+      className={`rounded-lg border px-3.5 py-2.5 font-sans text-xs ${opportunity.status === "ganha" ? "border-success bg-success-bg text-success" : "border-danger bg-danger-bg text-danger"}`}
     >
       Oportunidade fechada como {closedBadge.label} —{" "}
       {opportunity.outcomeReason ?? formatCurrencyBRL(opportunityValueNumber(opportunity))}.
@@ -701,7 +701,7 @@ function MeetingsTab({
   return (
     <div className="flex flex-col gap-3">
       {/* Fase 7 do doc 14 — nota de voz vira reunião real, mesmo pipeline de gravação. */}
-      <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3">
         <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
           Nota de voz
         </h4>
