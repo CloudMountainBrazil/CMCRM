@@ -229,17 +229,35 @@ interface DialogProps {
   children?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Feedback 12/10 - id do campo a focar na abertura, quando o lapis veio de um card
+   * especifico ("Proximos passos") em vez do botao "Editar" do cabecalho. */
+  initialFocusId?: string;
 }
 
 /** Modal — vocabulário C, a única exceção ao raio de 8px (`rounded-xl shadow-2xl`). */
-function Dialog({ trigger, title, description, children, open, onOpenChange }: DialogProps) {
+function Dialog({
+  trigger,
+  title,
+  description,
+  children,
+  open,
+  onOpenChange,
+  initialFocusId,
+}: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
+          <RadixDialog.Content
+            className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none"
+            onOpenAutoFocus={(event) => {
+              if (!initialFocusId) return;
+              event.preventDefault();
+              document.getElementById(initialFocusId)?.focus();
+            }}
+          >
             <div className="flex items-start justify-between gap-3">
               <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
                 {title}
@@ -299,6 +317,9 @@ export interface EditCompanyDialogProps {
    */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Feedback 12/10: quando o lapis veio do card "Proximos passos", abre ja com o foco no
+   * campo `nextAction` em vez do topo do formulario. */
+  initialFocus?: "nextAction";
 }
 
 /** "Editar" real (Fase 2) — no protótipo (Gate D) este botão só abria um toast "fora do escopo deste protótipo". */
@@ -307,6 +328,7 @@ export function EditCompanyDialog({
   onUpdated,
   open: openProp,
   onOpenChange: onOpenChangeProp,
+  initialFocus,
 }: EditCompanyDialogProps) {
   const [openInterno, setOpenInterno] = useState(false);
   const open = openProp ?? openInterno;
@@ -380,6 +402,7 @@ export function EditCompanyDialog({
       title={`Editar ${company.name}`}
       open={open}
       onOpenChange={handleOpenChange}
+      initialFocusId={initialFocus === "nextAction" ? "edit-company-next" : undefined}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
         <Field

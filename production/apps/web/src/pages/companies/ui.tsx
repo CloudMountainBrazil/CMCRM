@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { Pencil } from "lucide-react";
 
 /*
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
@@ -129,6 +130,25 @@ export function SectionCard({
 }
 
 /** Estado vazio — porta de `EmptyState.tsx`. */
+/**
+ * Lapis de card — feedback do dono em 12/10 ("inclua um pequeno botao nos cards de editar.
+ * para editar as informacoes"): so icone, sem rotulo visivel, mas com area de clique >= 24px
+ * e `aria-label`/`title` explicitos para quem navega por teclado ou leitor de tela.
+ */
+export function CardEditButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+    >
+      <Pencil aria-hidden className="h-3.5 w-3.5" />
+    </button>
+  );
+}
+
 export function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">

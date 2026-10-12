@@ -15,6 +15,7 @@ import {
   Target,
   Users,
 } from "lucide-react";
+import { CardEditButton } from "./ui.js";
 import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { getCompany, type CompanyDetailDto } from "../../api/companies.js";
@@ -179,6 +180,8 @@ export function CompanyDetailPage() {
   const [company, setCompany] = useState<CompanyDetailDto | null>(null);
   /** F03 (doc 21): "Cadastrar CNPJ", no card de enriquecimento, abre este mesmo diálogo. */
   const [editandoEmpresa, setEditandoEmpresa] = useState(false);
+  /** Feedback 12/10: qual campo o lapis do card pediu foco; undefined = abertura normal. */
+  const [editCompanyFocus, setEditCompanyFocus] = useState<"nextAction" | undefined>(undefined);
   const [people, setPeople] = useState<PersonListItemDto[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
   const [communications, setCommunications] = useState<CommunicationDto[]>([]);
@@ -310,7 +313,11 @@ export function CompanyDetailPage() {
             company={company}
             onUpdated={setCompany}
             open={editandoEmpresa}
-            onOpenChange={setEditandoEmpresa}
+            onOpenChange={(next) => {
+              setEditandoEmpresa(next);
+              if (!next) setEditCompanyFocus(undefined);
+            }}
+            initialFocus={editCompanyFocus}
           />
         </div>
       </header>
@@ -324,7 +331,15 @@ export function CompanyDetailPage() {
             icon: <LayoutDashboard />,
             content: (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <AccountCard title="Dados da empresa">
+                <AccountCard
+                  title="Dados da empresa"
+                  action={
+                    <CardEditButton
+                      label="Editar dados da empresa"
+                      onClick={() => setEditandoEmpresa(true)}
+                    />
+                  }
+                >
                   <ListRow name="CNPJ" meta={company.taxId ?? "—"} />
                   <ListRow name="Domínio" meta={company.domain ?? "—"} />
                   <ListRow name="Origem" meta={company.origin ?? "—"} />
@@ -347,7 +362,16 @@ export function CompanyDetailPage() {
                     <ListRow name="Grupo econômico" meta="—" />
                   )}
                 </AccountCard>
-                <AccountCard title="Pessoas-chave">
+                <AccountCard
+                  title="Pessoas-chave"
+                  action={
+                    <CreatePersonDialog
+                      companyId={company.id}
+                      triggerLabel="+ Adicionar"
+                      onCreated={(person) => setPeople((current) => [person, ...current])}
+                    />
+                  }
+                >
                   {people.length === 0 ? (
                     <CardEmpty>Nenhuma pessoa cadastrada para esta empresa ainda.</CardEmpty>
                   ) : (
@@ -382,7 +406,18 @@ export function CompanyDetailPage() {
                     onCadastrarCnpj={() => setEditandoEmpresa(true)}
                   />
                 </div>
-                <AccountCard title="Próximos passos">
+                <AccountCard
+                  title="Próximos passos"
+                  action={
+                    <CardEditButton
+                      label="Editar próximos passos"
+                      onClick={() => {
+                        setEditCompanyFocus("nextAction");
+                        setEditandoEmpresa(true);
+                      }}
+                    />
+                  }
+                >
                   {company.nextAction ? (
                     <ListRow name={company.nextAction} meta="Empresa" />
                   ) : (

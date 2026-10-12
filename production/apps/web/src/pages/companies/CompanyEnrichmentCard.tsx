@@ -413,7 +413,7 @@ function FieldRow({
         </span>
         <button
           type="button"
-          className="shrink-0 self-start text-text-muted hover:text-accent"
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center self-start rounded-md text-text-muted hover:bg-mist hover:text-accent"
           onClick={() => onEdit(field)}
           aria-label={`Corrigir ${label} à mão`}
           title={`Corrigir ${label} à mão`}
