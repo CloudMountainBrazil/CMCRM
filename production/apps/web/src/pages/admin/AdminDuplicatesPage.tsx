@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Badge, Button, Dialog, EmptyState, SkeletonStack, Tabs } from "design-system";
+import { Badge, Button, Dialog, EmptyState, SkeletonStack, Tabs } from "./ui.js";
 import { Building2, Users } from "lucide-react";
 
 import { ApiError } from "../../api/client.js";
@@ -83,7 +83,7 @@ function MergeBanner({
   onUndo: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-ds border border-accent bg-mist px-3.5 py-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-accent bg-mist px-3.5 py-2.5">
       <p className="font-sans text-[12.5px] text-text">
         {undoDone ? (
           <>
@@ -124,7 +124,7 @@ function CandidateList({
   noun: string;
   onCompare: (candidate: DedupCandidateDto) => void;
 }) {
-  if (loading) return <SkeletonStack widths={["40%", "80%", "60%"]} />;
+  if (loading) return <SkeletonStack />;
   if (loadError) return <InlineError message={loadError} className="text-[12.5px]" />;
   if (candidates.length === 0) {
     return (
@@ -139,7 +139,7 @@ function CandidateList({
       {candidates.map((candidate) => (
         <div
           key={`${candidate.a.id}:${candidate.b.id}`}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-ds border border-border bg-surface px-3.5 py-3"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3.5 py-3"
         >
           <div className="flex flex-col gap-0.5">
             <span className="font-sans text-[13px] text-text">
@@ -188,12 +188,12 @@ function ComparePreview({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  if (previewLoading) return <SkeletonStack widths={["70%", "50%"]} />;
+  if (previewLoading) return <SkeletonStack />;
   if (previewError) return <InlineError message={previewError} className="text-[12.5px]" />;
   if (!preview) return null;
   return (
     <div className="flex flex-col gap-2.5">
-      <p className="rounded-ds border border-border bg-mist px-3 py-2 font-sans text-[11.5px] text-text-soft">
+      <p className="rounded-lg border border-border bg-mist px-3 py-2 font-sans text-[11.5px] text-text-soft">
         {preview.rule}
       </p>
 
@@ -394,7 +394,6 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
         }}
         title="Comparar e mesclar"
         description="O merge só executa depois de você revisar a prévia abaixo. É destrutivo, mas reversível logo em seguida."
-        className="max-w-[640px]"
       >
         {winner && loser ? (
           <div className="flex flex-col gap-3.5">
@@ -444,7 +443,7 @@ function CompareCard({
   return (
     <div
       className={
-        "flex flex-col gap-1.5 rounded-ds border p-3 " +
+        "flex flex-col gap-1.5 rounded-lg border p-3 " +
         (isWinner ? "border-accent bg-mist" : "border-border bg-surface")
       }
     >
