@@ -14,7 +14,7 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "format": "prettier --write .",
-    "verify:ds-css": "node scripts/check-design-system-css.mjs"
+    "verify:theme-css": "node scripts/check-theme-css.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -23,7 +23,6 @@
     "@sentry/react": "10.70.0",
     "@tanstack/react-router": "^1.170.0",
     "@tanstack/react-table": "^8.21.3",
-    "design-system": "workspace:*",
     "dompurify": "^3.4.16",
     "lucide-react": "^1.30.0",
     "password-policy": "workspace:*",
