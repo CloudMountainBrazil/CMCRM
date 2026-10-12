@@ -288,7 +288,7 @@ function PainelDeVinculo({
             type="checkbox"
             checked={criarGrupo}
             onChange={(event) => onToggleCriarGrupo(event.target.checked)}
-            className="mt-0.5 text-xs"
+            className="mt-0.5"
           />
           <span>
             Criar o grupo com{" "}

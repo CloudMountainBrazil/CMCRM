@@ -187,7 +187,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
         checked={isControlled ? checked : undefined}
         defaultChecked={!isControlled ? defaultChecked : undefined}
         onChange={handleChange}
-        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed text-xs"
+        className="absolute -inset-[3px] z-[2] cursor-pointer opacity-0 disabled:cursor-not-allowed"
         {...props}
       />
       <span
