@@ -393,7 +393,7 @@ export function AppBar({
             <button
               type="button"
               aria-label="Criar"
-              className="flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-2.5 font-sans text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover md:px-3.5 min-[1520px]:max-[1699px]:px-2.5"
+              className="flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover md:px-3.5 min-[1520px]:max-[1699px]:px-2.5"
             >
               <PlusIcon style={{ stroke: "var(--brand-action-contrast)" }} />
               {/* Faixa compacta 1520-1699 (Fase 5 item a): só ícone, como a lupa -- o texto

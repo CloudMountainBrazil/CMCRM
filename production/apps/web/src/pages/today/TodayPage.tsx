@@ -287,6 +287,7 @@ function PendingCounter({
   expanded,
   controls,
   onClick,
+  className,
 }: {
   icon: LucideIcon;
   label: string;
@@ -294,6 +295,7 @@ function PendingCounter({
   expanded?: boolean;
   controls?: string;
   onClick: () => void;
+  className?: string;
 }) {
   return (
     <button
@@ -304,11 +306,13 @@ function PendingCounter({
       aria-controls={controls}
       // Padding vertical menor (feedback F1, 2a rodada): ~56px por contador contra ~76px
       // antes, pros 7 contadores caberem no orcamento de 128px da Central de pendencias.
-      className="flex flex-col items-start gap-0.5 px-3.5 py-2 text-left disabled:cursor-default disabled:opacity-50"
+      className={`flex flex-col items-start gap-0.5 px-3.5 py-2 text-left disabled:cursor-default disabled:opacity-50 ${className ?? ""}`}
     >
-      <span className="flex items-center gap-1.5 type-aux text-text-muted">
+      <span className="flex min-w-0 items-center gap-1.5 type-aux text-text-muted">
         <Icon aria-hidden className="h-4 w-4 shrink-0" />
-        {label}
+        <span className="truncate" title={label}>
+          {label}
+        </span>
       </span>
       <span className="type-kpi text-text tabular-nums">{count}</span>
     </button>
@@ -377,7 +381,7 @@ function PendingSection({
         navegam para a fila própria — aprovar/rejeitar saiu do Meu Dia. Os outros 5 abrem, aqui
         embaixo, a mesma lista de sempre.
       */}
-      <div className="grid grid-cols-2 divide-y divide-border rounded-lg border border-border sm:grid-cols-4 sm:divide-y-0 sm:divide-x xl:grid-cols-7">
+      <div className="grid grid-cols-2 divide-x divide-y divide-border rounded-lg border border-border md:grid-cols-7 md:divide-y-0">
         <PendingCounter
           icon={FileCheck}
           label="Aprovações"
@@ -429,6 +433,7 @@ function PendingSection({
           expanded={openPanel === "pendingOpportunityMessages"}
           controls="pendencias-painel-mensagens"
           onClick={() => togglePanel("pendingOpportunityMessages")}
+          className="col-span-2 md:col-span-1"
         />
       </div>
 
