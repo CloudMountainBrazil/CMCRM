@@ -50,7 +50,7 @@ const badgeDotClasses: Record<BadgeVariant, string> = {
 function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -178,9 +178,7 @@ function SectionCard({
     <section className="flex flex-col rounded-lg border border-border bg-surface shadow-sm">
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
-          {title ? (
-            <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
-          ) : null}
+          {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
       ) : null}
@@ -415,7 +413,7 @@ function FieldRow({
         </span>
         <button
           type="button"
-          className="shrink-0 self-start text-text-muted hover:text-accent"
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center self-start rounded-md text-text-muted hover:bg-mist hover:text-accent"
           onClick={() => onEdit(field)}
           aria-label={`Corrigir ${label} à mão`}
           title={`Corrigir ${label} à mão`}

@@ -41,7 +41,7 @@ const badgeDotClasses: Record<BadgeVariant, string> = {
 function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -132,7 +132,7 @@ function DataTable<TData>({
                             ? "descending"
                             : "none"
                       }
-                      className="h-9 whitespace-nowrap border-b border-border px-2.5 text-left text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted"
+                      className="h-9 whitespace-nowrap border-b border-border px-2.5 text-left type-eyebrow text-text-muted"
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button

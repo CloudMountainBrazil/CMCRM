@@ -72,7 +72,7 @@ const badgeDotClasses: Record<BadgeVariant, string> = {
 function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -185,9 +185,7 @@ function SectionCard({
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
           <div className="min-w-0">
-            {title ? (
-              <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
-            ) : null}
+            {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
@@ -287,9 +285,7 @@ function NodeRow({
         </div>
         {/* `nivelDecisao` é vocabulário da Econodata — exibido como veio, não traduzido. */}
         {node.decisionLevel ? (
-          <span className="font-sans text-[10px] uppercase tracking-wide text-text-muted">
-            {node.decisionLevel}
-          </span>
+          <span className="type-eyebrow text-text-muted">{node.decisionLevel}</span>
         ) : null}
         {influence ? <Badge variant={influence.variant}>{influence.label}</Badge> : null}
         {stance ? <Badge variant={stance.variant}>{stance.label}</Badge> : null}

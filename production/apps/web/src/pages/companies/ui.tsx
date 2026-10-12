@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { Pencil } from "lucide-react";
 
 /*
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
@@ -32,7 +33,7 @@ const badgeDotClasses: Record<BadgeVariant, string> = {
 export function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -113,11 +114,9 @@ export function SectionCard({
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-3.5">
           <div className="min-w-0">
-            {title ? (
-              <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
-            ) : null}
+            {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
             {description ? (
-              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">{description}</p>
+              <p className="mt-0.5 max-w-[68ch] type-aux text-text-soft">{description}</p>
             ) : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -131,11 +130,30 @@ export function SectionCard({
 }
 
 /** Estado vazio — porta de `EmptyState.tsx`. */
+/**
+ * Lapis de card — feedback do dono em 12/10 ("inclua um pequeno botao nos cards de editar.
+ * para editar as informacoes"): so icone, sem rotulo visivel, mas com area de clique >= 24px
+ * e `aria-label`/`title` explicitos para quem navega por teclado ou leitor de tela.
+ */
+export function CardEditButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+    >
+      <Pencil aria-hidden className="h-3.5 w-3.5" />
+    </button>
+  );
+}
+
 export function EmptyState({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-      <h4 className="font-sans text-sm font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
+      <h4 className="type-body text-text">{title}</h4>
+      <p className="max-w-[46ch] type-body text-text-soft">{description}</p>
     </div>
   );
 }
