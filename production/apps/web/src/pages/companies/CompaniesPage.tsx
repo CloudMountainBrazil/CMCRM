@@ -666,10 +666,13 @@ function ActionButton({
     variant === "ghost"
       ? "border-transparent bg-transparent text-accent hover:bg-mist"
       : "border-border-strong bg-surface text-text hover:bg-neutral-100";
+  // regra: se o chamador ja pede type-button-sm, a peca nao soma o type-button da base — as
+  // duas utilities coexistindo deixavam o botao pequeno preso na familia mono do type-button.
+  const isSmall = className?.includes("type-button-sm") ?? false;
   return (
     <button
       type={type}
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${variantClasses} ${className ?? ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 ${isSmall ? "" : "type-button"} transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${variantClasses} ${className ?? ""}`}
       {...props}
     />
   );

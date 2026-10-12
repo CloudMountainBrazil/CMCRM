@@ -229,7 +229,7 @@
 /* cabecalho de tabela (th): mesma mono/caixa-alta do type-eyebrow, sem negrito — Fase 2 dos
  * feedbacks do dono (12/10/2026), censo do PreSales (item 5, TH/THEAD). */
 @utility type-th {
-  @apply text-[10px] uppercase font-mono;
+  @apply text-[10px] font-normal uppercase font-mono;
 }
 
 /* codigo, referencia, dado secundario mono — Fase 2 (censo item 13, font-mono). */
@@ -244,7 +244,7 @@
 
 /* botao pequeno de linha / aba em pilula — Fase 2 (censo item 10B). */
 @utility type-button-sm {
-  @apply text-[11px] font-semibold;
+  @apply text-[11px] font-semibold font-sans;
 }
 
 @utility type-badge {

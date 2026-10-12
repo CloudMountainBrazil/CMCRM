@@ -68,10 +68,13 @@ function ActionButton({
   type = "button",
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  // regra: se o chamador ja pede type-button-sm, a peca nao soma o type-button da base — as
+  // duas utilities coexistindo deixavam o botao pequeno preso na familia mono do type-button.
+  const isSmall = className?.includes("type-button-sm") ?? false;
   return (
     <button
       type={type}
-      className={`inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45 ${className ?? ""}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 ${isSmall ? "" : "type-button"} text-text transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45 ${className ?? ""}`}
       {...props}
     />
   );
