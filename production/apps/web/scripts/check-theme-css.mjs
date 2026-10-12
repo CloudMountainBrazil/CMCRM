@@ -65,6 +65,16 @@ const SENTINELAS = [
   { classe: "type-aux", origem: "@utility type-aux" },
   { classe: "type-badge", origem: "@utility type-badge" },
   { classe: "type-kpi", origem: "@utility type-kpi" },
+
+  /*
+   * Fase 2 dos feedbacks do dono (12/10/2026): a escala ganha 4 papeis que o censo do
+   * PreSales tinha e a Fase 1 ainda nao nomeava — th, dado mono secundario e os dois botoes.
+   * Mesmo risco das 8 acima: so nascem pelo `@source inline(...)`.
+   */
+  { classe: "type-th", origem: "@utility type-th" },
+  { classe: "type-meta", origem: "@utility type-meta" },
+  { classe: "type-button", origem: "@utility type-button" },
+  { classe: "type-button-sm", origem: "@utility type-button-sm" },
 ];
 
 console.log("build de produção…");
