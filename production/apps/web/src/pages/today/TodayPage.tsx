@@ -1,5 +1,16 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
+import {
+  ArrowUpRight,
+  CalendarX,
+  Clock,
+  FileCheck,
+  MessageSquare,
+  RefreshCw,
+  Sparkles,
+  Tag,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, type NavigateFn } from "@tanstack/react-router";
 import {
@@ -30,7 +41,6 @@ import {
   type TodayBlockKey,
   type TodayOverviewDto,
 } from "../../api/today.js";
-import { decideApprovalItem } from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
 import { CreateSalesTargetDialog } from "../../shared/CreateSalesTargetDialog.js";
 import { formatEventDateShort, formatEventTime } from "../../shared/datetime.js";
@@ -220,19 +230,84 @@ function BlockError({
 }
 
 /** BLOCO 1 — central de pendências. Sempre visível (não é desligável). */
+
+/** As 5 chaves de `pending` por trás dos contadores com painel — tudo que não navega direto. */
+type PendingPanelKey =
+  | "overdueTasks"
+  | "overdueClosings"
+  | "waitingCommunications"
+  | "ambiguousLeads"
+  | "pendingOpportunityMessages";
+
+/**
+ * Um dos 7 contadores da faixa — ícone, rótulo e número na mesma anatomia, para a linha ficar
+ * simétrica (feedback do dono, F1: "encaixar as informacoes simetricamente igual o print").
+ * Dois contadores (Aprovações, Recomendações de IA) navegam direto para a fila própria — a
+ * decisão saiu do Meu Dia. Os outros 5 alternam um painel logo abaixo, via `aria-expanded` /
+ * `aria-controls`. Sem itens, o contador fica `disabled` em vez de levar a lugar nenhum vazio.
+ */
+function PendingCounter({
+  icon: Icon,
+  label,
+  count,
+  expanded,
+  controls,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  count: number;
+  expanded?: boolean;
+  controls?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={count === 0}
+      aria-expanded={controls ? expanded : undefined}
+      aria-controls={controls}
+      className="flex flex-col items-start gap-1 px-3.5 py-3 text-left disabled:cursor-default disabled:opacity-50"
+    >
+      <span className="flex items-center gap-1.5 type-aux text-text-muted">
+        <Icon aria-hidden className="h-4 w-4 shrink-0" />
+        {label}
+      </span>
+      <span className="type-kpi text-text tabular-nums">{count}</span>
+    </button>
+  );
+}
+
+/** Um dos dois links de texto do cabeçalho — mesma anatomia, só muda rótulo e destino. */
+function PendingHeaderLink({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-1 font-sans text-[11px] font-medium text-accent hover:underline"
+    >
+      {label}
+      <ArrowUpRight aria-hidden className="h-3.5 w-3.5" />
+    </button>
+  );
+}
+
 function PendingSection({
   pending,
   pendingCount,
   blockErrors,
   navigate,
-  onDecide,
 }: {
   pending: TodayOverviewDto["pending"];
   pendingCount: number;
   blockErrors: TodayOverviewDto["blockErrors"];
   navigate: NavigateFn;
-  onDecide: (approvalId: string, itemId: string, decision: "aprovado" | "rejeitado") => void;
 }) {
+  const [openPanel, setOpenPanel] = useState<PendingPanelKey | null>(null);
+  const togglePanel = (panel: PendingPanelKey) =>
+    setOpenPanel((current) => (current === panel ? null : panel));
+
   return (
     <SectionCard
       title="Central de pendências"
@@ -241,151 +316,142 @@ function PendingSection({
           ? "Nada exige sua decisão agora."
           : `${pendingCount} ${pendingCount === 1 ? "item espera" : "itens esperam"} por você`
       }
+      actions={
+        <>
+          <PendingHeaderLink
+            label="Fila de aprovações"
+            onClick={() => navigate({ to: "/app/approvals" })}
+          />
+          <PendingHeaderLink
+            label="Abrir Inteligência"
+            onClick={() => navigate({ to: "/app/intelligence/ai-analysis" })}
+          />
+        </>
+      }
       bodyClassName="flex flex-col gap-3.5"
     >
       <BlockError blockErrors={blockErrors} block="pendencias" />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="type-eyebrow text-text-muted">Aprovações ({pending.approvals.length})</h3>
-          {pending.approvals.length === 0 && canAssertEmpty(blockErrors, "pendencias") ? (
-            <EmptyState
-              className={EMPTY_INLINE}
-              title="Nenhuma aprovação pendente"
-              description="Nada esperando a sua alçada agora."
-              action={
-                <Button variant="secondary" onClick={() => navigate({ to: "/app/approvals" })}>
-                  Abrir fila de aprovações
-                </Button>
-              }
-            />
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {pending.approvals.slice(0, 6).map((approval) => {
-                const primaryItem = approval.items[0];
-                return (
-                  <li
-                    key={approval.id}
-                    className="flex flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={approval.overdue ? "danger" : "warning"}>
-                        {approval.categoryLabel}
-                      </Badge>
-                      <span className="type-body font-medium text-text">{approval.subject}</span>
-                      <span className="font-sans text-[11px] text-text-muted">
-                        {approval.pendingItems} de {approval.totalItems} pendente(s)
-                      </span>
-                    </div>
-                    {primaryItem ? (
-                      <div className="flex gap-2">
-                        <Button onClick={() => onDecide(approval.id, primaryItem.id, "aprovado")}>
-                          Aprovar
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          onClick={() => onDecide(approval.id, primaryItem.id, "rejeitado")}
-                        >
-                          Rejeitar
-                        </Button>
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="type-eyebrow text-text-muted">
-            Recomendações de IA ({pending.aiRecommendations.length})
-          </h3>
-          {pending.aiRecommendations.length === 0 && canAssertEmpty(blockErrors, "pendencias") ? (
-            <EmptyState
-              className={EMPTY_INLINE}
-              title="Nenhuma recomendação pendente"
-              description="Os agentes não propuseram nada que precise da sua decisão agora."
-              action={
-                <Button
-                  variant="secondary"
-                  onClick={() => navigate({ to: "/app/intelligence/ai-analysis" })}
-                >
-                  Abrir Inteligência
-                </Button>
-              }
-            />
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {pending.aiRecommendations.slice(0, 4).map((item) => (
-                <li
-                  key={item.itemId}
-                  className="flex flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
-                >
-                  <span className="type-body font-medium text-text">{item.title}</span>
-                  {item.reason ? (
-                    <p className="font-sans text-[11px] text-text-muted">{item.reason}</p>
-                  ) : null}
-                  <div className="flex gap-2">
-                    <Button onClick={() => onDecide(item.approvalId, item.itemId, "aprovado")}>
-                      Aprovar
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => onDecide(item.approvalId, item.itemId, "rejeitado")}
-                    >
-                      Rejeitar
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <PendingList
-          title="Tarefas vencidas"
-          items={pending.overdueTasks.map((task) => ({
-            id: task.id,
-            label: task.title,
-            detail: `venceu em ${formatDayMonth(task.dueAt)}`,
-          }))}
-          onOpen={() => navigate({ to: "/app/tasks" })}
+      {/*
+        7 contadores de mesma largura (feedback F1 do dono). Aprovações e Recomendações de IA
+        navegam para a fila própria — aprovar/rejeitar saiu do Meu Dia. Os outros 5 abrem, aqui
+        embaixo, a mesma lista de sempre.
+      */}
+      <div className="grid grid-cols-2 divide-y divide-border rounded-lg border border-border sm:grid-cols-4 sm:divide-y-0 sm:divide-x xl:grid-cols-7">
+        <PendingCounter
+          icon={FileCheck}
+          label="Aprovações"
+          count={pending.approvals.length}
+          onClick={() => navigate({ to: "/app/approvals" })}
         />
-        <PendingList
-          title="Fechamentos atrasados"
-          items={pending.overdueClosings.map((opportunity) => ({
-            id: opportunity.id,
-            label: opportunity.name,
-            detail: `${opportunity.daysOverdue} dia(s) · ${formatCurrencyBRL(opportunity.value)}`,
-          }))}
-          onOpen={() => navigate({ to: "/app/opportunities" })}
+        <PendingCounter
+          icon={Sparkles}
+          label="Recomendações de IA"
+          count={pending.aiRecommendations.length}
+          onClick={() => navigate({ to: "/app/intelligence/ai-analysis" })}
         />
-        <PendingList
-          title="Aguardando resposta"
-          items={pending.waitingCommunications.map((communication) => ({
-            id: communication.id,
-            label: communication.contactName ?? communication.channel,
-            detail: `última mensagem ${formatDayMonth(communication.lastMessageAt)}`,
-          }))}
-          onOpen={() => navigate({ to: "/app/communications" })}
+        <PendingCounter
+          icon={Clock}
+          label="Tarefas vencidas"
+          count={pending.overdueTasks.length}
+          expanded={openPanel === "overdueTasks"}
+          controls="pendencias-painel-tarefas"
+          onClick={() => togglePanel("overdueTasks")}
         />
-        <PendingList
-          title="Revisões pendentes"
-          items={pending.ambiguousLeads.map((lead) => ({
-            id: lead.id,
-            label: lead.contactName ?? "Lead sem nome",
-            detail: `${lead.matches} correspondência(s)`,
-          }))}
-          onOpen={() => navigate({ to: "/app/leads" })}
+        <PendingCounter
+          icon={CalendarX}
+          label="Fechamentos atrasados"
+          count={pending.overdueClosings.length}
+          expanded={openPanel === "overdueClosings"}
+          controls="pendencias-painel-fechamentos"
+          onClick={() => togglePanel("overdueClosings")}
         />
-        <PendingOpportunityMessagesList
-          items={pending.pendingOpportunityMessages}
-          navigate={navigate}
+        <PendingCounter
+          icon={MessageSquare}
+          label="Aguardando resposta"
+          count={pending.waitingCommunications.length}
+          expanded={openPanel === "waitingCommunications"}
+          controls="pendencias-painel-comunicacoes"
+          onClick={() => togglePanel("waitingCommunications")}
+        />
+        <PendingCounter
+          icon={RefreshCw}
+          label="Revisões pendentes"
+          count={pending.ambiguousLeads.length}
+          expanded={openPanel === "ambiguousLeads"}
+          controls="pendencias-painel-leads"
+          onClick={() => togglePanel("ambiguousLeads")}
+        />
+        <PendingCounter
+          icon={Tag}
+          label="Pré-vendas"
+          count={pending.pendingOpportunityMessages.length}
+          expanded={openPanel === "pendingOpportunityMessages"}
+          controls="pendencias-painel-mensagens"
+          onClick={() => togglePanel("pendingOpportunityMessages")}
         />
       </div>
+
+      {openPanel === "overdueTasks" ? (
+        <div id="pendencias-painel-tarefas">
+          <PendingList
+            title="Tarefas vencidas"
+            items={pending.overdueTasks.map((task) => ({
+              id: task.id,
+              label: task.title,
+              detail: `venceu em ${formatDayMonth(task.dueAt)}`,
+            }))}
+            onOpen={() => navigate({ to: "/app/tasks" })}
+          />
+        </div>
+      ) : null}
+      {openPanel === "overdueClosings" ? (
+        <div id="pendencias-painel-fechamentos">
+          <PendingList
+            title="Fechamentos atrasados"
+            items={pending.overdueClosings.map((opportunity) => ({
+              id: opportunity.id,
+              label: opportunity.name,
+              detail: `${opportunity.daysOverdue} dia(s) · ${formatCurrencyBRL(opportunity.value)}`,
+            }))}
+            onOpen={() => navigate({ to: "/app/opportunities" })}
+          />
+        </div>
+      ) : null}
+      {openPanel === "waitingCommunications" ? (
+        <div id="pendencias-painel-comunicacoes">
+          <PendingList
+            title="Aguardando resposta"
+            items={pending.waitingCommunications.map((communication) => ({
+              id: communication.id,
+              label: communication.contactName ?? communication.channel,
+              detail: `última mensagem ${formatDayMonth(communication.lastMessageAt)}`,
+            }))}
+            onOpen={() => navigate({ to: "/app/communications" })}
+          />
+        </div>
+      ) : null}
+      {openPanel === "ambiguousLeads" ? (
+        <div id="pendencias-painel-leads">
+          <PendingList
+            title="Revisões pendentes"
+            items={pending.ambiguousLeads.map((lead) => ({
+              id: lead.id,
+              label: lead.contactName ?? "Lead sem nome",
+              detail: `${lead.matches} correspondência(s)`,
+            }))}
+            onOpen={() => navigate({ to: "/app/leads" })}
+          />
+        </div>
+      ) : null}
+      {openPanel === "pendingOpportunityMessages" ? (
+        <div id="pendencias-painel-mensagens">
+          <PendingOpportunityMessagesList
+            items={pending.pendingOpportunityMessages}
+            navigate={navigate}
+          />
+        </div>
+      ) : null}
     </SectionCard>
   );
 }
@@ -1297,15 +1363,6 @@ export function TodayPage() {
     }
   }
 
-  async function decide(approvalId: string, itemId: string, decision: "aprovado" | "rejeitado") {
-    try {
-      await decideApprovalItem(approvalId, itemId, decision);
-      setData(await load());
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível registrar a decisão.");
-    }
-  }
-
   if (loading) return <SkeletonStack />;
   if (!data) {
     /*
@@ -1365,7 +1422,6 @@ export function TodayPage() {
         pendingCount={pendingCount}
         blockErrors={blockErrors}
         navigate={navigate}
-        onDecide={(approvalId, itemId, decision) => void decide(approvalId, itemId, decision)}
       />
 
       {isVisible("painel_comercial") ? (

@@ -237,8 +237,8 @@ describe("TodayPage", () => {
     await waitFor(() => expect(screen.getByText("Central de pendências")).toBeInTheDocument());
 
     expect(screen.getByText("5 itens esperam por você")).toBeInTheDocument();
-    expect(screen.getByText("Desconto de 15% — Empresa Azul")).toBeInTheDocument();
-    expect(screen.getByText("Enviar proposta para Empresa Verde")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Aprovações/ })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: /Recomendações de IA/ })).toHaveTextContent("1");
 
     expect(screen.getByText("Painel comercial")).toBeInTheDocument();
     expect(screen.getByText("R$ 1,25M")).toBeInTheDocument();
@@ -299,20 +299,17 @@ describe("TodayPage", () => {
     expect(indicador.className).not.toContain("text-success");
   });
 
-  it("aprovar um item chama decideApprovalItem e recarrega a visão geral", async () => {
+  it("contador de pendência abre a lista correspondente e o cabeçalho leva à fila própria", async () => {
     const user = userEvent.setup();
     renderWithPageChrome(<TodayPage />);
     await waitFor(() => expect(screen.getByText("Central de pendências")).toBeInTheDocument());
 
-    getTodayOverviewMock.mockResolvedValueOnce(
-      buildOverview({ pending: { ...buildOverview().pending, approvals: [] } }),
-    );
-    await user.click(screen.getAllByRole("button", { name: "Aprovar" })[0]!);
+    expect(screen.getByRole("button", { name: /Aprovações/ })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: "Fila de aprovações" })).toBeInTheDocument();
 
-    await waitFor(() =>
-      expect(decideApprovalItemMock).toHaveBeenCalledWith("appr-1", "item-1", "aprovado"),
-    );
-    expect(getTodayOverviewMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Ligar para cliente X")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Tarefas vencidas/ }));
+    expect(screen.getByText("Ligar para cliente X")).toBeInTheDocument();
   });
 
   it("desmarcar um bloco na personalização esconde a seção e persiste a preferência", async () => {
