@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { Badge, LineChart, SectionCard, SkeletonStack, type LineChartDatum } from "./ui.js";
+import type { ReactNode } from "react";
+import { Cpu, HardDrive, MemoryStick, ServerCog } from "lucide-react";
+import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { Badge, SkeletonStack } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
@@ -20,33 +23,59 @@ import { HistoricoDeMetricaModal, type MetricaDeHardware } from "./HistoricoDeMe
  * amostragem — perguntar mais rápido não muda o dado). Clicar em CPU/Memória/Disco abre o popup
  * de histórico com atalhos de período e granularidade. Serviços fica sem popup por ora: usa a
  * MESMA leitura do card compacto (não tem endpoint dedicado de histórico filtrável ainda).
+ *
+ * Anatomia 1:1 com `AdminHardwareLocal.tsx` do Presales (feedback do dono 12/10, "veja a
+ * diferenca entre a tela dentro de administracao do presales e do cmcrm"): grade de 12
+ * colunas com os 4 cartões `h-full`, área sem ponto por amostra, disco em barra segmentada.
+ * O cartão é construído aqui direto (não com `SectionCard` de `ui.tsx`) porque `SectionCard`
+ * não tem `h-full`/hover e o `aspect-[2/1]` do `LineChart` de `ui.tsx` é o que fazia os 4
+ * cartões saírem com alturas diferentes na Fase 2.
  */
 
 const ATUALIZACAO_MS = 60_000;
+const TOTAL_DE_SEGMENTOS = 30;
 
 function percentual(usado: number | null, total: number | null): number | null {
   if (usado === null || total === null || total <= 0) return null;
   return Math.min(100, Math.round((usado / total) * 100));
 }
 
-function corDaFaixa(pct: number | null): "success" | "warning" | "danger" | "inactive" {
+type FaixaDeUso = "success" | "warning" | "danger" | "inactive";
+
+function corDaFaixa(pct: number | null): FaixaDeUso {
   if (pct === null) return "inactive";
   if (pct >= 90) return "danger";
   if (pct >= 70) return "warning";
   return "success";
 }
 
+// Mesma faixa de `corDaFaixa`, em utilitário de texto/fundo — o valor do cabeçalho do PreSales
+// é número colorido, não selo, então não reaproveita `badgeToneClasses` de `ui.tsx`.
+const CLASSE_DE_TEXTO: Record<FaixaDeUso, string> = {
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-danger",
+  inactive: "text-inactive",
+};
+const CLASSE_DE_FUNDO: Record<FaixaDeUso, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-danger",
+  inactive: "bg-inactive",
+};
+
 const HORA_MINUTO = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-function serieParaLinha(
+function rotuloDoEixo(v: string): string {
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? "" : HORA_MINUTO.format(d);
+}
+
+function serieDeArea(
   pontos: PontoDeHardwareDto[],
-  chave: "cpu" | "memoria",
   valor: (p: PontoDeHardwareDto) => number | null,
-): LineChartDatum[] {
-  return pontos.map((p) => ({
-    category: HORA_MINUTO.format(new Date(p.medido_em)),
-    [chave]: valor(p) ?? 0,
-  }));
+): { tempo: string; valor: number }[] {
+  return pontos.map((p) => ({ tempo: p.medido_em, valor: valor(p) ?? 0 }));
 }
 
 const CORES_DO_SERVICO: Record<
@@ -65,6 +94,13 @@ const ROTULO_DO_SERVICO: Record<ServicoDeHardwareDto["status"], string> = {
   down: "Fora",
   unknown: "Sem resposta",
 };
+
+function corDosServicos(servicos: ServicoDeHardwareDto[]): FaixaDeUso {
+  if (servicos.length === 0) return "inactive";
+  if (servicos.some((s) => s.status === "down")) return "danger";
+  if (servicos.some((s) => s.status !== "operational")) return "warning";
+  return "success";
+}
 
 export function AdminSystemHealthPage() {
   const [pontos, setPontos] = useState<PontoDeHardwareDto[] | null>(null);
@@ -106,10 +142,15 @@ export function AdminSystemHealthPage() {
   const pctDisco = ultimo ? percentual(ultimo.disk_used_mb, ultimo.disk_total_mb) : null;
   const servicos = ultimo?.servicos ?? [];
 
-  const serieCpu = pontos ? serieParaLinha(pontos, "cpu", (p) => p.cpu_load_percent) : [];
+  const serieCpu = pontos ? serieDeArea(pontos, (p) => p.cpu_load_percent) : [];
   const serieMemoria = pontos
-    ? serieParaLinha(pontos, "memoria", (p) => percentual(p.memory_used_mb, p.total_memory_mb))
+    ? serieDeArea(pontos, (p) => percentual(p.memory_used_mb, p.total_memory_mb))
     : [];
+
+  const legendaDeDisco =
+    ultimo?.disk_used_mb != null && ultimo?.disk_total_mb != null
+      ? `${(ultimo.disk_used_mb / 1024).toFixed(1)} GB / ${(ultimo.disk_total_mb / 1024).toFixed(1)} GB`
+      : "Sem leitura de disco.";
 
   return (
     <AdminLayout
@@ -120,25 +161,42 @@ export function AdminSystemHealthPage() {
     >
       {erro ? <InlineError message={erro} variant="banner" /> : null}
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-        <CartaoDeLinha
+      <div className="grid grid-cols-12 gap-3">
+        <Cartao
+          icone={<Cpu size={13} className="text-text-muted" />}
           titulo="CPU"
-          chave="cpu"
-          pct={pctCpu}
-          serie={serieCpu}
-          rotulo="CPU %"
+          valor={pctCpu === null ? "—" : `${pctCpu}%`}
+          corDoValor={corDaFaixa(pctCpu)}
           aoClicar={() => setMetricaAberta("cpu")}
-        />
-        <CartaoDeLinha
+        >
+          <GraficoDeArea serie={serieCpu} />
+        </Cartao>
+        <Cartao
+          icone={<MemoryStick size={13} className="text-text-muted" />}
           titulo="Memória"
-          chave="memoria"
-          pct={pctMemoria}
-          serie={serieMemoria}
-          rotulo="Memória %"
+          valor={pctMemoria === null ? "—" : `${Math.round(pctMemoria)}%`}
+          corDoValor={corDaFaixa(pctMemoria)}
           aoClicar={() => setMetricaAberta("memoria")}
-        />
-        <CartaoDeDisco pct={pctDisco} ultimo={ultimo} aoClicar={() => setMetricaAberta("disco")} />
-        <CartaoDeServicos servicos={servicos} />
+        >
+          <GraficoDeArea serie={serieMemoria} />
+        </Cartao>
+        <Cartao
+          icone={<HardDrive size={13} className="text-text-muted" />}
+          titulo="Disco"
+          valor={pctDisco === null ? "—" : `${pctDisco}%`}
+          corDoValor={corDaFaixa(pctDisco)}
+          aoClicar={() => setMetricaAberta("disco")}
+        >
+          <BarraDeDisco pct={pctDisco} legenda={legendaDeDisco} />
+        </Cartao>
+        <Cartao
+          icone={<ServerCog size={13} className="text-text-muted" />}
+          titulo="Serviços"
+          valor={`${servicos.filter((s) => s.status === "operational").length}/${servicos.length || "—"}`}
+          corDoValor={corDosServicos(servicos)}
+        >
+          <ListaDeServicos servicos={servicos} />
+        </Cartao>
       </div>
 
       {metricaAberta && (
@@ -148,110 +206,146 @@ export function AdminSystemHealthPage() {
   );
 }
 
-function CartaoDeLinha({
+/**
+ * Cartão — `col-span-12 sm:col-span-6 xl:col-span-3` + `h-full` direto no elemento clicável
+ * (sem `div` de wrapper em volta), para os 4 esticarem igual pela linha do grid. `aoClicar`
+ * ausente (caso Serviços) vira `div`, sem foco/hover de botão.
+ */
+function Cartao({
+  icone,
   titulo,
-  chave,
-  pct,
-  serie,
-  rotulo,
+  valor,
+  corDoValor,
   aoClicar,
+  children,
 }: {
+  icone: ReactNode;
   titulo: string;
-  chave: string;
-  pct: number | null;
-  serie: LineChartDatum[];
-  rotulo: string;
-  aoClicar: () => void;
+  valor: string;
+  corDoValor: FaixaDeUso;
+  aoClicar?: () => void;
+  children: ReactNode;
 }) {
+  const classes = `col-span-12 sm:col-span-6 xl:col-span-3 flex h-full flex-col rounded-xl border border-border bg-surface p-4 text-left shadow-sm transition-shadow${
+    aoClicar
+      ? " hover:border-accent hover:shadow-md cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+      : ""
+  }`;
+  const conteudo = (
+    <>
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="flex items-center gap-1.5 type-sub-title text-text">
+          {icone}
+          {titulo}
+        </h3>
+        <span
+          className={`text-sm font-black font-mono tabular-nums ${CLASSE_DE_TEXTO[corDoValor]}`}
+        >
+          {valor}
+        </span>
+      </div>
+      {children}
+    </>
+  );
+  if (aoClicar) {
+    return (
+      <button type="button" onClick={aoClicar} className={classes}>
+        {conteudo}
+      </button>
+    );
+  }
+  return <div className={classes}>{conteudo}</div>;
+}
+
+/** Gráfico de área de CPU/Memória — mesma margem/eixo de 9px do Presales, sem ponto por amostra. */
+function GraficoDeArea({ serie }: { serie: { tempo: string; valor: number }[] }) {
+  if (serie.length === 0) {
+    return (
+      <p className="flex h-32 items-center justify-center type-aux text-text-soft">
+        Sem leitura ainda.
+      </p>
+    );
+  }
   return (
-    <button type="button" onClick={aoClicar} className="text-left">
-      <SectionCard
-        title={titulo}
-        density="compacta"
-        actions={
-          <Badge variant={corDaFaixa(pct)}>{pct === null ? "—" : `${Math.round(pct)}%`}</Badge>
-        }
-      >
-        {serie.length === 0 ? (
-          <p className="py-6 text-center type-aux text-text-soft">Sem leitura ainda.</p>
-        ) : (
-          <LineChart
-            data={serie}
-            series={[{ key: chave, label: rotulo }]}
-            formatValue={(v) => `${Math.round(v)}%`}
-            className="max-h-32"
-            animate={false}
+    <div className="h-32">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={serie} margin={{ top: 4, right: 4, bottom: 0, left: -18 }}>
+          <XAxis
+            dataKey="tempo"
+            tickFormatter={rotuloDoEixo}
+            tick={{ fontSize: 9 }}
+            minTickGap={30}
+            axisLine={false}
+            tickLine={false}
           />
-        )}
-      </SectionCard>
-    </button>
+          <YAxis
+            domain={[0, 100]}
+            tick={{ fontSize: 9 }}
+            width={28}
+            axisLine={false}
+            tickLine={false}
+          />
+          <Area
+            type="monotone"
+            dataKey="valor"
+            stroke="var(--color-accent)"
+            fill="var(--color-accent)"
+            fillOpacity={0.18}
+            isAnimationActive={false}
+            connectNulls
+            dot={false}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
 
-function corDaBarraDeDisco(pct: number | null): string {
-  if (pct === null) return "bg-inactive";
-  if (pct >= 90) return "bg-danger";
-  if (pct >= 70) return "bg-warning";
-  return "bg-success";
+/** Barra segmentada do disco — mesma anatomia (30 pílulas) do `MedidorSegmentado` do Presales. */
+function BarraDeDisco({ pct, legenda }: { pct: number | null; legenda: string }) {
+  const faixa = corDaFaixa(pct);
+  const acesos = pct === null ? 0 : Math.round((pct / 100) * TOTAL_DE_SEGMENTOS);
+  return (
+    <div className="flex h-32 flex-col justify-center gap-2.5">
+      <div className="flex gap-[3px]">
+        {Array.from({ length: TOTAL_DE_SEGMENTOS }).map((_, i) => (
+          <span
+            key={i}
+            className={`h-5 flex-1 rounded-sm ${i < acesos ? CLASSE_DE_FUNDO[faixa] : "bg-neutral-100"}`}
+          />
+        ))}
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="type-aux text-text-muted">{legenda}</span>
+        <span className={`type-meta font-bold ${CLASSE_DE_TEXTO[faixa]}`}>
+          {pct === null ? "—" : `${pct}%`}
+        </span>
+      </div>
+    </div>
+  );
 }
 
-function CartaoDeDisco({
-  pct,
-  ultimo,
-  aoClicar,
-}: {
-  pct: number | null;
-  ultimo: PontoDeHardwareDto | null;
-  aoClicar: () => void;
-}) {
-  const legenda =
-    ultimo?.disk_used_mb != null && ultimo?.disk_total_mb != null
-      ? `${(ultimo.disk_used_mb / 1024).toFixed(1)} GB / ${(ultimo.disk_total_mb / 1024).toFixed(1)} GB`
-      : "Sem leitura de disco.";
+function ListaDeServicos({ servicos }: { servicos: ServicoDeHardwareDto[] }) {
+  if (servicos.length === 0) {
+    return (
+      <p className="flex h-32 items-center justify-center type-aux text-text-soft">
+        Nenhum serviço monitorado.
+      </p>
+    );
+  }
   return (
-    <button type="button" onClick={aoClicar} className="text-left">
-      <SectionCard
-        title="Disco"
-        density="compacta"
-        actions={<Badge variant={corDaFaixa(pct)}>{pct === null ? "—" : `${pct}%`}</Badge>}
-      >
-        <div className="flex h-32 flex-col justify-center gap-2">
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-neutral-200">
-            <div
-              className={`h-full rounded-full ${corDaBarraDeDisco(pct)}`}
-              style={{ width: `${pct ?? 0}%` }}
-            />
+    <ul className="flex h-32 flex-col justify-center gap-1.5 overflow-y-auto">
+      {servicos.map((s) => (
+        <li key={s.key} className="flex items-center justify-between gap-2">
+          <span className="truncate text-xs text-text">{s.label}</span>
+          <div className="flex items-center gap-2">
+            {s.latency_ms != null ? (
+              <span className="type-meta text-text-muted">{s.latency_ms}ms</span>
+            ) : null}
+            <Badge variant={CORES_DO_SERVICO[s.status]}>{ROTULO_DO_SERVICO[s.status]}</Badge>
           </div>
-          <p className="type-aux text-text-soft">{legenda}</p>
-        </div>
-      </SectionCard>
-    </button>
-  );
-}
-
-function CartaoDeServicos({ servicos }: { servicos: ServicoDeHardwareDto[] }) {
-  return (
-    <SectionCard
-      title="Serviços"
-      density="compacta"
-      actions={
-        <Badge variant="inactive">
-          {servicos.filter((s) => s.status === "operational").length}/{servicos.length || "—"}
-        </Badge>
-      }
-    >
-      {servicos.length === 0 ? (
-        <p className="py-6 text-center type-aux text-text-soft">Nenhum serviço monitorado.</p>
-      ) : (
-        <ul className="flex h-32 flex-col justify-center gap-1.5 overflow-y-auto">
-          {servicos.map((s) => (
-            <li key={s.key} className="flex items-center justify-between gap-2 type-aux">
-              <span className="truncate text-text">{s.label}</span>
-              <Badge variant={CORES_DO_SERVICO[s.status]}>{ROTULO_DO_SERVICO[s.status]}</Badge>
-            </li>
-          ))}
-        </ul>
-      )}
-    </SectionCard>
+        </li>
+      ))}
+    </ul>
   );
 }
