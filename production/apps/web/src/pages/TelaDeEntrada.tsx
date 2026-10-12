@@ -127,25 +127,21 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
       <div className="pointer-events-none absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[14px] border border-white/10 bg-[rgba(10,18,32,0.42)] px-[1.15rem] py-[0.6rem] backdrop-blur-[10px]">
         {marca ? (
           <>
-            <span className="font-mono text-[9px] uppercase leading-none tracking-[0.12em] text-white/80">
-              Licensed to
-            </span>
+            <span className="type-badge leading-none text-white/80">Licensed to</span>
             <div className="flex items-center gap-2">
               {marca.logoBase64 ? (
                 /* `alt` vazio de propósito: o nome do cliente está escrito ao lado, e um leitor
                    de tela anunciando os dois leria a mesma informação duas vezes. */
                 <img src={marca.logoBase64} alt="" className="block h-6 w-auto" />
               ) : null}
-              <span className="font-sans text-[12px] font-semibold leading-tight text-white">
+              <span className="font-sans text-xs font-semibold leading-tight text-white">
                 {marca.nome}
               </span>
             </div>
             <div aria-hidden="true" className="my-1 h-px w-full bg-white/15" />
           </>
         ) : null}
-        <span className="font-mono text-[9px] uppercase leading-none tracking-[0.12em] text-white/80">
-          Powered by
-        </span>
+        <span className="type-badge leading-none text-white/80">Powered by</span>
         <img
           src="/logo-cloudmountain.png"
           alt="CloudMountain"

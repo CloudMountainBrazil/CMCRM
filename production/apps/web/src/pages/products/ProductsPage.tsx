@@ -119,7 +119,7 @@ export function ProductsPage() {
     <div className="flex w-full flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-text">Produtos</h2>
+          <h2 className="type-page-title text-text">Produtos</h2>
           <p className="mt-0.5 font-sans text-sm text-text-soft">
             {loading
               ? "Carregando…"
@@ -168,9 +168,7 @@ export function ProductsPage() {
         />
       ) : products.length === 0 ? (
         <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
-          <h4 className="font-sans text-sm font-semibold text-text">
-            Nenhum produto cadastrado ainda
-          </h4>
+          <h4 className="type-card-title text-text">Nenhum produto cadastrado ainda</h4>
           <p className="max-w-[46ch] font-sans text-sm text-text-soft">
             Crie o primeiro item do catálogo para poder usá-lo em propostas.
           </p>

@@ -59,7 +59,7 @@ function Field({
 }) {
   return (
     <div className={`flex flex-col gap-1.5 ${className ?? "max-w-80"}`}>
-      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+      <label htmlFor={htmlFor} className="font-sans type-eyebrow text-text-soft">
         {label}
       </label>
       {children}
@@ -189,9 +189,7 @@ function Dialog({
             className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none ${className ?? "max-w-[380px]"}`}
           >
             <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
-                {title}
-              </RadixDialog.Title>
+              <RadixDialog.Title className="type-card-title text-text">{title}</RadixDialog.Title>
               <RadixDialog.Close
                 aria-label="Fechar"
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"

@@ -82,7 +82,7 @@ export interface FieldProps {
 export function Field({ label, htmlFor, help, error, className = "", children }: FieldProps) {
   return (
     <div className={`flex max-w-80 flex-col gap-1.5 ${className}`}>
-      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+      <label htmlFor={htmlFor} className="font-sans type-eyebrow text-text-soft">
         {label}
       </label>
       {children}

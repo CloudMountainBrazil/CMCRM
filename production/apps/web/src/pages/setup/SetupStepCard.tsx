@@ -27,10 +27,8 @@ export function SetupStepCard({
 }: SetupStepCardProps) {
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-6 shadow-sm">
-      <h2 className="font-sans text-[17px] font-semibold text-text">{title}</h2>
-      {description ? (
-        <p className="font-sans text-[12.5px] text-text-muted">{description}</p>
-      ) : null}
+      <h2 className="type-card-title text-text">{title}</h2>
+      {description ? <p className="font-sans text-xs text-text-muted">{description}</p> : null}
       {children}
       <div className="flex items-center justify-between">
         <Button type="button" variant="secondary" onClick={onBack} disabled={backDisabled}>

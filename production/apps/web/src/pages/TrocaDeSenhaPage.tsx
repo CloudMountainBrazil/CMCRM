@@ -117,14 +117,14 @@ export function TrocaDeSenhaPage() {
       <form onSubmit={enviar} className="flex w-full flex-col gap-3.5">
         <div className="text-center">
           <p className="font-sans text-sm font-semibold text-text">Defina uma senha nova</p>
-          <p className="mt-1 font-sans text-[13px] text-text-soft">
+          <p className="mt-1 font-sans text-sm text-text-soft">
             {nome ? `${nome}, para` : "Para"} continuar, escolha uma senha que cumpra a política
             desta organização.
           </p>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="senha-atual" className="font-sans text-xs font-medium text-text-soft">
+          <label htmlFor="senha-atual" className="font-sans type-eyebrow text-text-soft">
             Senha atual
           </label>
           <input
@@ -141,7 +141,7 @@ export function TrocaDeSenhaPage() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="senha-nova" className="font-sans text-xs font-medium text-text-soft">
+          <label htmlFor="senha-nova" className="font-sans type-eyebrow text-text-soft">
             Senha nova
           </label>
           <input
@@ -161,10 +161,7 @@ export function TrocaDeSenhaPage() {
         <RequisitosDeSenha senha={senhaNova} politica={politica} />
 
         <div className="flex flex-col gap-1.5">
-          <label
-            htmlFor="senha-confirmacao"
-            className="font-sans text-xs font-medium text-text-soft"
-          >
+          <label htmlFor="senha-confirmacao" className="font-sans type-eyebrow text-text-soft">
             Repita a senha nova
           </label>
           <input

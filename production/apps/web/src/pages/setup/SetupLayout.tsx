@@ -8,7 +8,7 @@ function SetupShell() {
   return (
     <div className="flex min-h-screen flex-col items-center bg-neutral-50 px-4 py-6 sm:py-10">
       <div className="flex w-full max-w-[620px] flex-col gap-4">
-        <h1 className="flex items-center gap-2 font-sans text-[13px] font-semibold text-text-soft">
+        <h1 className="flex items-center gap-2 type-page-title text-text-soft">
           <img src={logoIcon} alt="CMCRM" className="h-8 w-auto" />
           CMCRM · Configuração inicial
         </h1>
