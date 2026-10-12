@@ -3,6 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { TodayOverviewDto } from "../../api/today.js";
 import { renderWithPageChrome } from "../../shell/renderWithPageChrome.js";
+import { computeTodayGridSpans } from "./ui.js";
 
 const navigateMock = vi.fn();
 
@@ -390,5 +391,92 @@ describe("TodayPage", () => {
     renderWithPageChrome(<TodayPage />);
 
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+  });
+});
+
+/**
+ * Feedback do dono (F1, doc 12/10): `computeTodayGridSpans` e o unico lugar que decide
+ * largura — desligar um bloco em "Personalizar blocos" tem de FECHAR o espaco dele, nunca
+ * deixar buraco. As combinacoes abaixo cobrem as 2 linhas que dividem espaco (funil/
+ * origem/briefing e metas/agenda); foco, pendencias, painel comercial e equipe nao entram
+ * aqui porque sao sempre `xl:col-span-12` sozinhos — "sem equipe" nao muda este calculo,
+ * o ultimo caso abaixo prova isso.
+ */
+describe("computeTodayGridSpans", () => {
+  it("tudo ligado: funil e origem dividem com o briefing, metas com a agenda", () => {
+    const spans = computeTodayGridSpans({
+      comercial: true,
+      briefing: true,
+      metas: true,
+      agenda: true,
+    });
+    expect(spans).toEqual({
+      funnelClassName: "xl:col-span-4",
+      originClassName: "xl:col-span-4",
+      briefingClassName: "xl:col-span-4",
+      metasClassName: "xl:col-span-4",
+      agendaClassName: "xl:col-span-8",
+    });
+  });
+
+  it("sem briefing: funil e origem tomam a linha inteira, 6 e 6", () => {
+    const spans = computeTodayGridSpans({
+      comercial: true,
+      briefing: false,
+      metas: true,
+      agenda: true,
+    });
+    expect(spans.funnelClassName).toBe("xl:col-span-6");
+    expect(spans.originClassName).toBe("xl:col-span-6");
+  });
+
+  it("sem painel comercial: briefing sozinho ocupa a linha inteira", () => {
+    const spans = computeTodayGridSpans({
+      comercial: false,
+      briefing: true,
+      metas: true,
+      agenda: true,
+    });
+    expect(spans.briefingClassName).toBe("xl:col-span-12");
+  });
+
+  it("sem metas: agenda sozinha ocupa a linha inteira", () => {
+    const spans = computeTodayGridSpans({
+      comercial: true,
+      briefing: true,
+      metas: false,
+      agenda: true,
+    });
+    expect(spans.agendaClassName).toBe("xl:col-span-12");
+  });
+
+  it("sem agenda: metas sozinha ocupa a linha inteira", () => {
+    const spans = computeTodayGridSpans({
+      comercial: true,
+      briefing: true,
+      metas: true,
+      agenda: false,
+    });
+    expect(spans.metasClassName).toBe("xl:col-span-12");
+  });
+
+  it("sem equipe: equipe nao e parametro da funcao, o calculo nao muda", () => {
+    // Equipe (e foco, pendencias e painel comercial em si) nunca dividem linha com outro
+    // bloco — ficam de fora da assinatura e usam `xl:col-span-12` fixo em `TodayPage`.
+    // Desligar "equipe" em "Personalizar blocos" so some com a ultima linha da grade, sem
+    // afetar nenhum span calculado aqui.
+    const spans = computeTodayGridSpans({
+      comercial: true,
+      briefing: true,
+      metas: true,
+      agenda: true,
+    });
+    expect(spans).toEqual({
+      funnelClassName: "xl:col-span-4",
+      originClassName: "xl:col-span-4",
+      briefingClassName: "xl:col-span-4",
+      metasClassName: "xl:col-span-4",
+      agendaClassName: "xl:col-span-8",
+    });
   });
 });

@@ -18,6 +18,7 @@ import {
   type BadgeVariant,
   Button,
   Checkbox,
+  computeTodayGridSpans,
   DistributionPieChart,
   EmptyState,
   KpiCard,
@@ -310,6 +311,7 @@ function PendingSection({
 
   return (
     <SectionCard
+      className="xl:col-span-12"
       title="Central de pendências"
       description={
         pendingCount === 0
@@ -514,173 +516,180 @@ function CommercialPanelSection({
   hasRealOrigins,
   blockErrors,
   navigate,
+  funnelClassName,
+  originClassName,
 }: {
   commercial: TodayOverviewDto["commercial"];
   funnelTotal: number;
   hasRealOrigins: boolean;
   blockErrors: TodayOverviewDto["blockErrors"];
   navigate: NavigateFn;
+  funnelClassName: string;
+  originClassName: string;
 }) {
   const coverage = commercial.stakeholderCoverage;
   return (
-    <SectionCard title="Painel comercial" bodyClassName="flex flex-col gap-3.5">
-      <BlockError blockErrors={blockErrors} block="painel_comercial" />
+    /*
+      Feedback do dono (F1, doc 12/10): "painel comercial" continua UM bloco logico (um
+      toggle, um BlockError, um titulo), mas vira TRES cartoes na grade — os indicadores
+      numa linha propria, funil e origem dividindo a linha de baixo com o briefing.
+      `div.contents` tira este wrapper do fluxo: os tres `SectionCard` abaixo sao filhos
+      diretos da grade de `PAGE_FRAME`, nao um filho so. `funnelClassName`/
+      `originClassName` vem de `computeTodayGridSpans`, calculados em `TodayPage`.
+    */
+    <div className="contents">
+      <SectionCard
+        title="Painel comercial"
+        className="xl:col-span-12"
+        bodyClassName="flex flex-col gap-3.5"
+      >
+        <BlockError blockErrors={blockErrors} block="painel_comercial" />
 
-      {/*
+        {/*
         Os quatro indicadores passam pela MESMA anatomia (`KpiCard`), que é o entregável 1 da
         Fase 1 do doc 19. `delta.trend` vem do backend já como direção SEMÂNTICA — em "tempo
         médio de resposta", uma queda chega como `positivo`, porque menor é melhor ali.
       */}
-      <KpiRow columns={4}>
-        <KpiCard
-          label="Pipeline sob sua responsabilidade"
-          value={formatCurrencyBRL(commercial.pipelineOwned.value)}
-          delta={
-            commercial.pipelineOwned.deltaPct !== undefined
-              ? {
-                  text: formatDeltaPct(commercial.pipelineOwned.deltaPct),
-                  trend: commercial.pipelineOwned.trend,
-                }
-              : undefined
-          }
-          caption={
-            commercial.pipelineOwned.deltaPct !== undefined
-              ? "vs. 7 dias atrás"
-              : "Oportunidades abertas na sua carteira"
-          }
-          sparklinePoints={commercial.pipelineOwned.sparkline}
-        />
-        <KpiCard
-          label="Tempo médio de resposta"
-          value={`${commercial.avgResponseTimeHours.value.toLocaleString("pt-BR", {
-            minimumFractionDigits: 1,
-            maximumFractionDigits: 1,
-          })} h`}
-          delta={
-            commercial.avgResponseTimeHours.deltaPct !== undefined
-              ? {
-                  text: formatDeltaPct(commercial.avgResponseTimeHours.deltaPct),
-                  trend: commercial.avgResponseTimeHours.trend,
-                }
-              : undefined
-          }
-          caption="Média dos últimos 7 dias"
-          sparklinePoints={commercial.avgResponseTimeHours.sparkline}
-        />
-        <KpiCard
-          label="Aprovação das recomendações de IA"
-          value={formatPercentFromPoints(commercial.aiRecommendationApprovalRate.value)}
-          delta={
-            commercial.aiRecommendationApprovalRate.deltaPts !== undefined
-              ? {
-                  text: formatDeltaPts(commercial.aiRecommendationApprovalRate.deltaPts),
-                  trend: commercial.aiRecommendationApprovalRate.trend,
-                }
-              : undefined
-          }
-          caption="Itens de IA decididos nos últimos 7 dias"
-          sparklinePoints={commercial.aiRecommendationApprovalRate.sparkline}
-        />
-        {commercial.monthTarget ? (
+        <KpiRow columns={4}>
           <KpiCard
-            label={`Meta: ${commercial.monthTarget.label}`}
-            value={formatPercentFromRatio(commercial.monthTarget.attainmentRatio)}
-            scale="do alvo"
-            caption={formatTargetProgress(
-              commercial.monthTarget.actualValue,
-              commercial.monthTarget.targetValue,
-              commercial.monthTarget.unit,
-            )}
+            label="Pipeline sob sua responsabilidade"
+            value={formatCurrencyBRL(commercial.pipelineOwned.value)}
+            delta={
+              commercial.pipelineOwned.deltaPct !== undefined
+                ? {
+                    text: formatDeltaPct(commercial.pipelineOwned.deltaPct),
+                    trend: commercial.pipelineOwned.trend,
+                  }
+                : undefined
+            }
+            caption={
+              commercial.pipelineOwned.deltaPct !== undefined
+                ? "vs. 7 dias atrás"
+                : "Oportunidades abertas na sua carteira"
+            }
+            sparklinePoints={commercial.pipelineOwned.sparkline}
           />
-        ) : (
-          /*
+          <KpiCard
+            label="Tempo médio de resposta"
+            value={`${commercial.avgResponseTimeHours.value.toLocaleString("pt-BR", {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            })} h`}
+            delta={
+              commercial.avgResponseTimeHours.deltaPct !== undefined
+                ? {
+                    text: formatDeltaPct(commercial.avgResponseTimeHours.deltaPct),
+                    trend: commercial.avgResponseTimeHours.trend,
+                  }
+                : undefined
+            }
+            caption="Média dos últimos 7 dias"
+            sparklinePoints={commercial.avgResponseTimeHours.sparkline}
+          />
+          <KpiCard
+            label="Aprovação das recomendações de IA"
+            value={formatPercentFromPoints(commercial.aiRecommendationApprovalRate.value)}
+            delta={
+              commercial.aiRecommendationApprovalRate.deltaPts !== undefined
+                ? {
+                    text: formatDeltaPts(commercial.aiRecommendationApprovalRate.deltaPts),
+                    trend: commercial.aiRecommendationApprovalRate.trend,
+                  }
+                : undefined
+            }
+            caption="Itens de IA decididos nos últimos 7 dias"
+            sparklinePoints={commercial.aiRecommendationApprovalRate.sparkline}
+          />
+          {commercial.monthTarget ? (
+            <KpiCard
+              label={`Meta: ${commercial.monthTarget.label}`}
+              value={formatPercentFromRatio(commercial.monthTarget.attainmentRatio)}
+              scale="do alvo"
+              caption={formatTargetProgress(
+                commercial.monthTarget.actualValue,
+                commercial.monthTarget.targetValue,
+                commercial.monthTarget.unit,
+              )}
+            />
+          ) : (
+            /*
             Era o quarto ladrilho que INVERTIA rótulo e valor: um `MeterTile` cujo `valueLabel`
             era "12/40", com o rótulo pesando mais que o número que ele nomeia. Agora o valor é
             o número coberto e "de 40" é a escala, na tipografia de escala — a mesma resposta
             que `formatScore` dá para o "48 de quanto".
           */
-          <KpiCard
-            label="Cobertura de stakeholders"
-            value={formatCount(coverage.coveredCount)}
-            scale={`de ${formatCount(coverage.totalCount)}`}
-            caption="Oportunidades abertas com decisor mapeado"
-          />
-        )}
-      </KpiRow>
+            <KpiCard
+              label="Cobertura de stakeholders"
+              value={formatCount(coverage.coveredCount)}
+              scale={`de ${formatCount(coverage.totalCount)}`}
+              caption="Oportunidades abertas com decisor mapeado"
+            />
+          )}
+        </KpiRow>
+      </SectionCard>
 
-      {/*
-       * Feedback do dono (F01, doc 21): "o gráfico de pipeline deve usar toda a extensão da
-       * página e não ficar só na metade". Eram duas colunas iguais, então o funil recebia
-       * metade da linha (medido: 483px de 1064 úteis a 1280px de viewport, 803 de 1704 a
-       * 1920) enquanto a pizza ao lado, limitada a 300px por decisão anterior, deixava ~500px
-       * de vazio à direita.
-       *
-       * A segunda coluna passa a valer exatamente a largura que a pizza usa; o funil fica com
-       * todo o resto da linha. Não é "funil em linha própria" porque isso jogaria a pizza
-       * sozinha numa linha inteira — o mesmo buraco, só que embaixo.
-       */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18.75rem]">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="type-eyebrow text-text-muted">Funil</h3>
-          {funnelTotal > 0 ? (
-            // O funil tem largura mínima real (6 etapas com rótulo): em 390px ele
-            // transbordava, sobrepondo os rótulos. Rola por dentro, como o resto do
-            // conteúdo largo do produto — a página nunca rola na horizontal.
-            <div className="overflow-x-auto">
-              <div className="min-w-[520px]">
-                <PipelineFunnelChart
-                  stages={commercial.pipelineOwned.funnel.map((stage) => ({
-                    key: stage.key,
-                    label: stage.label,
-                    value: stage.value,
-                  }))}
-                  formatValue={(value) => formatCurrencyBRL(value)}
-                />
-              </div>
-            </div>
-          ) : null}
-          {funnelTotal === 0 && canAssertEmpty(blockErrors, "painel_comercial") ? (
-            <EmptyState
-              className={EMPTY_INLINE}
-              title="Sem funil para mostrar"
-              description="Nenhuma oportunidade aberta na sua carteira — o funil desenha o que existe, não um exemplo."
-              action={
-                <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
-                  Criar oportunidade
-                </Button>
-              }
+      <SectionCard
+        title="Funil"
+        headingLevel={3}
+        className={`${funnelClassName} h-full`}
+        bodyClassName="flex flex-1 min-w-0 flex-col gap-2"
+      >
+        {funnelTotal > 0 ? (
+          // O funil cabe em ~400–590px (ver `computeTodayGridSpans`, em `ui.tsx`); a
+          // rolagem por dentro fica so como rede — nenhuma largura minima forca mais do
+          // que isso.
+          <div className="overflow-x-auto">
+            <PipelineFunnelChart
+              stages={commercial.pipelineOwned.funnel.map((stage) => ({
+                key: stage.key,
+                label: stage.label,
+                value: stage.value,
+              }))}
+              formatValue={(value) => formatCurrencyBRL(value)}
             />
-          ) : null}
-        </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="type-eyebrow text-text-muted">Oportunidades abertas por origem</h3>
-          {hasRealOrigins ? (
-            // Largura limitada: sem isto, a pizza esticava para a coluna inteira e ficava
-            // com o dobro da altura do funil ao lado, desalinhando a linha inteira. O teto
-            // continua aqui porque abaixo de `lg` a grade é de uma coluna só — sem ele, a
-            // pizza voltaria a esticar na largura inteira do telefone (F01, doc 21).
-            <div className="max-w-[300px]">
-              <DistributionPieChart
-                slices={commercial.originDistribution}
-                formatValue={(value) => formatCount(value)}
-              />
-            </div>
-          ) : null}
-          {!hasRealOrigins && canAssertEmpty(blockErrors, "painel_comercial") ? (
-            <EmptyState
-              className={EMPTY_INLINE}
-              title="Sem origem registrada"
-              description="Nenhuma oportunidade aberta tem origem preenchida — uma pizza de uma fatia só não diz nada."
-              action={
-                <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
-                  Preencher origem
-                </Button>
-              }
-            />
-          ) : null}
-        </div>
-      </div>
-    </SectionCard>
+          </div>
+        ) : null}
+        {funnelTotal === 0 && canAssertEmpty(blockErrors, "painel_comercial") ? (
+          <EmptyState
+            className={EMPTY_INLINE}
+            title="Sem funil para mostrar"
+            description="Nenhuma oportunidade aberta na sua carteira — o funil desenha o que existe, não um exemplo."
+            action={
+              <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
+                Criar oportunidade
+              </Button>
+            }
+          />
+        ) : null}
+      </SectionCard>
+
+      <SectionCard
+        title="Origem das oportunidades"
+        headingLevel={3}
+        className={`${originClassName} h-full`}
+        bodyClassName="flex flex-1 min-w-0 flex-col gap-2"
+      >
+        {hasRealOrigins ? (
+          <DistributionPieChart
+            size={180}
+            slices={commercial.originDistribution}
+            formatValue={(value) => formatCount(value)}
+          />
+        ) : null}
+        {!hasRealOrigins && canAssertEmpty(blockErrors, "painel_comercial") ? (
+          <EmptyState
+            className={EMPTY_INLINE}
+            title="Sem origem registrada"
+            description="Nenhuma oportunidade aberta tem origem preenchida — uma pizza de uma fatia só não diz nada."
+            action={
+              <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
+                Preencher origem
+              </Button>
+            }
+          />
+        ) : null}
+      </SectionCard>
+    </div>
   );
 }
 
@@ -703,16 +712,19 @@ function BriefingSection({
   briefingBusy,
   blockErrors,
   onGenerate,
+  className,
 }: {
   briefing: TodayOverviewDto["briefing"];
   briefingBusy: boolean;
   blockErrors: TodayOverviewDto["blockErrors"];
   onGenerate: () => void;
+  className: string;
 }) {
   const generating = briefingBusy || briefing.status === "em_execucao";
   return (
     <SectionCard
       title="Briefing do dia"
+      className={`${className} h-full`}
       description={briefingDescription(briefing)}
       actions={
         briefing.status === "concluido" || briefing.lines.length === 0 ? null : (
@@ -760,7 +772,11 @@ function FocusSection({
   navigate: NavigateFn;
 }) {
   return (
-    <SectionCard title="Foco e contas em risco" bodyClassName="flex flex-col gap-2">
+    <SectionCard
+      title="Foco e contas em risco"
+      className="xl:col-span-12 h-full"
+      bodyClassName="flex flex-1 flex-col gap-2"
+    >
       <BlockError blockErrors={blockErrors} block="foco" />
       {focus.riskSeriesIncomplete && focus.accountsAtRisk.length > 0 ? (
         <p className="font-sans text-[11px] text-warning">
@@ -774,7 +790,8 @@ function FocusSection({
         alturas livres, o segundo item da esquerda começava no meio do segundo da direita, e a
         faixa inteira parecia desalinhada mesmo com os dois lados corretos.
       */}
-      <div className="grid grid-cols-1 gap-x-4 gap-y-2 lg:grid-cols-2">
+      {/* 60/40 (feedback F1, como no print): foco pesa mais que contas em risco. */}
+      <div className="grid grid-cols-1 gap-x-4 gap-y-2 lg:grid-cols-[3fr_2fr]">
         <div className="flex min-w-0 flex-col gap-2">
           <h3 className="type-eyebrow text-text-muted">As 3 oportunidades do dia</h3>
           {focus.opportunities.length === 0 && canAssertEmpty(blockErrors, "foco") ? (
@@ -815,7 +832,8 @@ function FocusSection({
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-2">
+        {/* Divisoria vertical entre as duas metades, so onde a grade ja e 2 colunas. */}
+        <div className="flex min-w-0 flex-col gap-2 lg:border-l lg:border-border lg:pl-4">
           <h3 className="type-eyebrow text-text-muted">Contas em risco</h3>
           {focus.accountsAtRisk.length === 0 && canAssertEmpty(blockErrors, "foco") ? (
             <EmptyState
@@ -873,14 +891,21 @@ function PersonalTargetsSection({
   personalTargets,
   blockErrors,
   onCreated,
+  className,
+  wide,
 }: {
   personalTargets: TodayOverviewDto["personalTargets"];
   blockErrors: TodayOverviewDto["blockErrors"];
   onCreated: () => void;
+  className: string;
+  /** A grade interna so cabe em 2-3 colunas quando o cartao tem a linha inteira (sem
+   * agenda visivel); dividindo a linha com "Agenda e tarefas" (span 4), vira 1 coluna. */
+  wide: boolean;
 }) {
   return (
     <SectionCard
       title="Minhas metas"
+      className={`${className} h-full`}
       description="Metas pessoais — visíveis só para você, inclusive para o administrador."
       actions={
         personalTargets.length > 0 ? (
@@ -903,7 +928,7 @@ function PersonalTargetsSection({
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={`grid grid-cols-1 gap-3 ${wide ? "sm:grid-cols-2 lg:grid-cols-3" : ""}`}>
           {personalTargets.map((target) => (
             <div key={target.id} className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -937,60 +962,74 @@ function AgendaSection({
   agenda,
   blockErrors,
   navigate,
+  className,
 }: {
   agenda: TodayOverviewDto["agenda"];
   blockErrors: TodayOverviewDto["blockErrors"];
   navigate: NavigateFn;
+  className: string;
 }) {
   return (
-    <SectionCard title="Agenda e tarefas" bodyClassName="flex flex-col gap-2">
+    <SectionCard
+      title="Agenda e tarefas"
+      className={`${className} h-full`}
+      bodyClassName="flex flex-1 flex-col gap-2"
+    >
       <BlockError blockErrors={blockErrors} block="agenda" />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="type-eyebrow text-text-muted">Reuniões de hoje</h3>
-          {agenda.meetings.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
-            <EmptyState
-              className={EMPTY_INLINE}
-              title="Nenhuma reunião hoje"
-              description="Nada marcado para hoje na agenda do CRM."
-              action={
-                <Button variant="secondary" onClick={() => navigate({ to: "/app/meetings" })}>
-                  Agendar reunião
-                </Button>
-              }
-            />
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {agenda.meetings.map((meeting) => (
-                <li key={meeting.id} className="type-aux text-text">
-                  {formatEventTime(meeting.scheduledAt)} · {meeting.title}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="type-eyebrow text-text-muted">Agenda sincronizada</h3>
-          {agenda.calendarEvents.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
-            <EmptyState
-              className={EMPTY_INLINE}
-              title="Nenhum evento hoje"
-              description="O calendário conectado não trouxe nenhum evento para hoje."
-              action={
-                <Button variant="secondary" onClick={() => navigate({ to: "/app/calendar" })}>
-                  Abrir calendário
-                </Button>
-              }
-            />
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {agenda.calendarEvents.map((event) => (
-                <li key={event.id} className="type-aux text-text">
-                  {formatEventTime(event.startsAt)} · {event.title}
-                </li>
-              ))}
-            </ul>
-          )}
+      {/*
+        Feedback F1: duas colunas iguais em `lg`, nao tres — reunioes e agenda
+        sincronizada empilham na coluna da esquerda (as duas sao "compromisso no
+        calendario"), tarefas ocupa a direita sozinha. Abaixo de `lg` as tres listas
+        empilham, como sempre.
+      */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-2">
+            <h3 className="type-eyebrow text-text-muted">Reuniões de hoje</h3>
+            {agenda.meetings.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
+              <EmptyState
+                className={EMPTY_INLINE}
+                title="Nenhuma reunião hoje"
+                description="Nada marcado para hoje na agenda do CRM."
+                action={
+                  <Button variant="secondary" onClick={() => navigate({ to: "/app/meetings" })}>
+                    Agendar reunião
+                  </Button>
+                }
+              />
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {agenda.meetings.map((meeting) => (
+                  <li key={meeting.id} className="type-aux text-text">
+                    {formatEventTime(meeting.scheduledAt)} · {meeting.title}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <h3 className="type-eyebrow text-text-muted">Agenda sincronizada</h3>
+            {agenda.calendarEvents.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
+              <EmptyState
+                className={EMPTY_INLINE}
+                title="Nenhum evento hoje"
+                description="O calendário conectado não trouxe nenhum evento para hoje."
+                action={
+                  <Button variant="secondary" onClick={() => navigate({ to: "/app/calendar" })}>
+                    Abrir calendário
+                  </Button>
+                }
+              />
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {agenda.calendarEvents.map((event) => (
+                  <li key={event.id} className="type-aux text-text">
+                    {formatEventTime(event.startsAt)} · {event.title}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
         <div className="flex min-w-0 flex-col gap-2">
           <h3 className="type-eyebrow text-text-muted">Tarefas</h3>
@@ -1039,6 +1078,7 @@ function TeamSection({
   return (
     <SectionCard
       title="Equipe"
+      className="xl:col-span-12"
       description="Visível para quem gerencia equipe — ranking e onde intervir."
       bodyClassName="flex flex-col gap-2"
     >
@@ -1131,6 +1171,7 @@ function PersonalizationPanel({
   return (
     <SectionCard
       title="Personalização"
+      className="xl:col-span-12"
       description="O layout é fixo; escolha quais blocos aparecem. A preferência é salva para o seu usuário. A central de pendências não pode ser desligada."
       bodyClassName="flex flex-col gap-2"
     >
@@ -1373,7 +1414,11 @@ export function TodayPage() {
      */
     return (
       <div className={PAGE_FRAME}>
-        <InlineError message={error ?? "Não foi possível carregar o Meu Dia."} variant="banner" />
+        <InlineError
+          className="xl:col-span-12"
+          message={error ?? "Não foi possível carregar o Meu Dia."}
+          variant="banner"
+        />
       </div>
     );
   }
@@ -1392,6 +1437,16 @@ export function TodayPage() {
     pending.pendingOpportunityMessages.length +
     pending.ambiguousLeads.length;
 
+  // Feedback F1: so as linhas 4 (funil/origem/briefing) e 5 (metas/agenda) dividem espaco
+  // entre blocos opcionais — o resto e `xl:col-span-12` fixo, direto no `className` de
+  // cada `SectionCard` abaixo (ver `computeTodayGridSpans`, em `ui.tsx`).
+  const gridSpans = computeTodayGridSpans({
+    comercial: isVisible("painel_comercial"),
+    briefing: isVisible("briefing"),
+    metas: isVisible("metas_pessoais"),
+    agenda: isVisible("agenda"),
+  });
+
   return (
     <div className={PAGE_FRAME}>
       {/*
@@ -1400,9 +1455,13 @@ export function TodayPage() {
         nada.
       */}
       {blockErrors.preferencias ? (
-        <InlineError message={blockErrors.preferencias} variant="banner" />
+        <InlineError
+          className="xl:col-span-12"
+          message={blockErrors.preferencias}
+          variant="banner"
+        />
       ) : null}
-      {error ? <InlineError message={error} variant="banner" /> : null}
+      {error ? <InlineError className="xl:col-span-12" message={error} variant="banner" /> : null}
 
       {customizing ? (
         <PersonalizationPanel
@@ -1424,6 +1483,14 @@ export function TodayPage() {
         navigate={navigate}
       />
 
+      {/*
+        Ordem do print (F1): foco vem ANTES do painel comercial — a ordem no DOM e a
+        ordem de leitura, a grade so decide largura.
+      */}
+      {isVisible("foco") ? (
+        <FocusSection focus={focus} blockErrors={blockErrors} navigate={navigate} />
+      ) : null}
+
       {isVisible("painel_comercial") ? (
         <CommercialPanelSection
           commercial={commercial}
@@ -1431,6 +1498,8 @@ export function TodayPage() {
           hasRealOrigins={hasRealOrigins}
           blockErrors={blockErrors}
           navigate={navigate}
+          funnelClassName={gridSpans.funnelClassName}
+          originClassName={gridSpans.originClassName}
         />
       ) : null}
 
@@ -1440,11 +1509,8 @@ export function TodayPage() {
           briefingBusy={briefingBusy}
           blockErrors={blockErrors}
           onGenerate={handleBriefing}
+          className={gridSpans.briefingClassName}
         />
-      ) : null}
-
-      {isVisible("foco") ? (
-        <FocusSection focus={focus} blockErrors={blockErrors} navigate={navigate} />
       ) : null}
 
       {isVisible("metas_pessoais") ? (
@@ -1452,11 +1518,18 @@ export function TodayPage() {
           personalTargets={personalTargets}
           blockErrors={blockErrors}
           onCreated={reload}
+          className={gridSpans.metasClassName}
+          wide={gridSpans.metasClassName === "xl:col-span-12"}
         />
       ) : null}
 
       {isVisible("agenda") ? (
-        <AgendaSection agenda={agenda} blockErrors={blockErrors} navigate={navigate} />
+        <AgendaSection
+          agenda={agenda}
+          blockErrors={blockErrors}
+          navigate={navigate}
+          className={gridSpans.agendaClassName}
+        />
       ) : null}
 
       {team && isVisible("equipe") ? (
