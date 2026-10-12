@@ -7,6 +7,8 @@ import {
   Badge,
   type BadgeVariant,
   BarChart,
+  type BarChartSeries,
+  BarChartLegend,
   Button,
   DataTable,
   EmptyState,
@@ -57,6 +59,12 @@ function formatDays(value: number | null): string {
 function formatPercent(value: number | null): string {
   if (value === null) return "—";
   return formatPercentFromRatio(value);
+}
+
+/** Mesma abreviacao de `formatCurrencyBRL`, so que com espaco nao separavel: o tick do eixo Y
+ * quebrava em duas linhas ("R$" / "1,05M") quando o eixo fica estreito (achado do dono, 12/10). */
+function formatCurrencyAxisLabel(value: number): string {
+  return formatCurrencyBRL(value).replace(" ", "\u00A0");
 }
 
 function formatMonth(month: string): string {
@@ -285,6 +293,10 @@ export function PipelinePage() {
     bruto: Math.round(bucket.value),
     ponderado: Math.round(bucket.weighted),
   }));
+  const forecastSeries: BarChartSeries[] = [
+    { key: "bruto", label: "Valor bruto" },
+    { key: "ponderado", label: "Ponderado" },
+  ];
 
   const stageChartData = stageAnalytics.stages
     .filter((stage) => stage.stageType === "aberta")
@@ -389,9 +401,7 @@ export function PipelinePage() {
       <SectionCard
         title="Previsão de fechamento por mês"
         actions={
-          <span className="font-sans type-aux text-text-muted">
-            Bruto × ponderado pela probabilidade real
-          </span>
+          forecastChartData.length > 0 ? <BarChartLegend series={forecastSeries} /> : undefined
         }
       >
         {forecastChartData.length === 0 ? (
@@ -402,11 +412,9 @@ export function PipelinePage() {
         ) : (
           <BarChart
             data={forecastChartData}
-            series={[
-              { key: "bruto", label: "Valor bruto" },
-              { key: "ponderado", label: "Ponderado" },
-            ]}
-            formatValue={(value) => formatCurrencyBRL(value)}
+            series={forecastSeries}
+            formatValue={(value) => formatCurrencyAxisLabel(value)}
+            legend={false}
           />
         )}
       </SectionCard>
@@ -456,14 +464,10 @@ export function PipelinePage() {
               caption="Etapas do pipeline: permanência, espera e conversão"
             />
             {stageChartData.length > 0 ? (
-              // Altura menor que o padrão `aspect-[2/1]`: são poucas barras e um valor por
-              // etapa — com a proporção padrão o gráfico ocupava mais tela que a tabela que ele
-              // ilustra (achado da crítica visual).
               <BarChart
                 data={stageChartData}
                 series={[{ key: "conversao", label: "Conversão (%)" }]}
                 formatValue={(value) => `${value}%`}
-                className="aspect-auto h-56"
               />
             ) : null}
             {stageWaitChartData.length > 0 ? (

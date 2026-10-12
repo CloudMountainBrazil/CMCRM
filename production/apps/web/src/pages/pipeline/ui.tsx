@@ -416,6 +416,29 @@ function BarraLegenda({ payload }: { payload?: { value?: string; color?: string 
   );
 }
 
+/**
+ * Legenda no TOPO do cartao, junto do titulo (pedido do dono, 12/10, 3a rodada: a legenda
+ * ficava solta embaixo do grafico, sem relacao visual com ele). Mesmo marcador/cor de
+ * `BarraLegenda` — so muda onde mora: aqui vai em `actions` do `SectionCard`, nao depois
+ * das barras. Quem usa passa a MESMA lista de `series` do `BarChart` e chama `legend={false}`
+ * no grafico, para nao duplicar a legenda embaixo.
+ */
+export function BarChartLegend({ series }: { series: BarChartSeries[] }) {
+  return (
+    <div className="flex items-center gap-3 font-sans type-aux text-text-muted">
+      {series.map((s, index) => (
+        <div key={s.key} className="flex items-center gap-1.5">
+          <span
+            className="h-2 w-2 shrink-0 rounded-[2px]"
+            style={{ backgroundColor: corDaSerie(index) }}
+          />
+          {s.label}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Largura do eixo Y para caber o maior rotulo numerico — porta de `larguraDoEixoY`. */
 function larguraDoEixoY(
   data: BarChartDatum[],
@@ -435,8 +458,6 @@ function larguraDoEixoDeCategoria(data: BarChartDatum[]): number {
   return Math.min(176, Math.max(72, Math.ceil(maior * 6.2) + 12));
 }
 
-const LARGURA_POR_CATEGORIA_REM = 15;
-const LARGURA_DO_EIXO_REM = 6;
 const ALTURA_POR_CATEGORIA_PX = 34;
 const ALTURA_DE_MOLDURA_PX = 56;
 
@@ -448,6 +469,8 @@ export interface BarChartProps {
   orientation?: "colunas" | "barras";
   colorOf?: (datum: BarChartDatum) => string;
   threshold?: { value: number; label: string };
+  /** Falso quando o cartao ja mostra a legenda no topo (`BarChartLegend`) — evita duplicar embaixo. */
+  legend?: boolean;
 }
 
 /**
@@ -465,6 +488,7 @@ export function BarChart({
   orientation = "colunas",
   colorOf,
   threshold,
+  legend = true,
 }: BarChartProps) {
   if (data.length === 0 || series.length === 0) return null;
 
@@ -478,7 +502,7 @@ export function BarChart({
       name={s.label}
       fill={corDaSerie(index)}
       radius={deitado ? [0, 4, 4, 0] : [4, 4, 0, 0]}
-      maxBarSize={deitado ? 24 : 72}
+      maxBarSize={deitado ? 24 : 48}
     >
       {corPorPonto
         ? data.map((datum) => <Cell key={String(datum.category)} fill={corPorPonto(datum)} />)
@@ -520,6 +544,7 @@ export function BarChart({
             <CartesianGrid horizontal={false} stroke="var(--chart-grid)" />
             <XAxis
               type="number"
+              tick={{ fontSize: 9 }}
               tickLine={false}
               axisLine={false}
               tickMargin={8}
@@ -528,13 +553,14 @@ export function BarChart({
             <YAxis
               type="category"
               dataKey="category"
+              tick={{ fontSize: 9 }}
               tickLine={false}
               axisLine={false}
               tickMargin={8}
               width={larguraDoEixoDeCategoria(data)}
             />
             <Tooltip content={<BarraTooltip formatValue={formatValue} />} />
-            {series.length > 1 ? <Legend content={<BarraLegenda />} /> : null}
+            {series.length > 1 && legend ? <Legend content={<BarraLegenda />} /> : null}
             {barras}
             {linhaDeLimite}
           </RechartsBarChart>
@@ -544,15 +570,19 @@ export function BarChart({
   }
 
   return (
-    <div
-      className={`aspect-[2/1] max-h-[22.5rem] min-h-[12.5rem] w-full ${moldura} ${className ?? ""}`}
-      style={{ maxWidth: `${LARGURA_POR_CATEGORIA_REM * data.length + LARGURA_DO_EIXO_REM}rem` }}
-    >
+    <div className={`h-56 w-full ${moldura} ${className ?? ""}`}>
       <ResponsiveContainer width="100%" height="100%">
-        <RechartsBarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <RechartsBarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
-          <XAxis dataKey="category" tickLine={false} axisLine={false} tickMargin={8} />
+          <XAxis
+            dataKey="category"
+            tick={{ fontSize: 9 }}
+            tickLine={false}
+            axisLine={false}
+            tickMargin={8}
+          />
           <YAxis
+            tick={{ fontSize: 9 }}
             tickLine={false}
             axisLine={false}
             tickMargin={8}
@@ -560,7 +590,7 @@ export function BarChart({
             width={larguraDoEixoY(data, series, formatValue)}
           />
           <Tooltip content={<BarraTooltip formatValue={formatValue} />} />
-          {series.length > 1 ? <Legend content={<BarraLegenda />} /> : null}
+          {series.length > 1 && legend ? <Legend content={<BarraLegenda />} /> : null}
           {barras}
           {linhaDeLimite}
         </RechartsBarChart>
