@@ -393,7 +393,7 @@ export function KpiCard({
         <span className="type-kpi text-text tabular-nums">
           {value}
           {scale ? (
-            <span className="ml-1 font-sans text-[11px] font-medium text-text-muted">{scale}</span>
+            <span className="ml-1 font-sans text-xs font-medium text-text-muted">{scale}</span>
           ) : null}
         </span>
         {delta ? (
@@ -681,10 +681,7 @@ export function DistributionPieChart({
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
         {data.map((d) => (
-          <span
-            key={d.key}
-            className="flex items-center gap-1.5 font-sans text-[11px] text-text-muted"
-          >
+          <span key={d.key} className="flex items-center gap-1.5 font-sans text-xs text-text-muted">
             <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: d.color }} />
             {d.label}
           </span>
