@@ -74,7 +74,7 @@ const badgeToneClasses: Record<BadgeVariant, string> = {
 function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
     >
       {children}
     </span>
@@ -265,7 +265,7 @@ function DataTable<TData>({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -313,7 +313,7 @@ function DataTable<TData>({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
+        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>
@@ -404,7 +404,7 @@ export function UnassignedOpportunitiesPage() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.name}</span>
-          <span className="text-[11px] text-text-muted">{row.original.companyName}</span>
+          <span className="text-xs text-text-muted">{row.original.companyName}</span>
         </div>
       ),
     },

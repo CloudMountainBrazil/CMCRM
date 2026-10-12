@@ -174,7 +174,7 @@ const badgeToneClasses: Record<BadgeVariant, string> = {
 function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
     >
       {children}
     </span>
@@ -390,12 +390,12 @@ function CandidateRow({
     >
       <div className="flex flex-col gap-1">
         <span className="font-sans text-xs font-semibold text-text">{candidate.personName}</span>
-        <span className="font-sans text-[11px] text-text-muted">
+        <span className="font-sans text-xs text-text-muted">
           {candidate.personTitle ?? "—"}
           {candidate.companyDepartment ? ` · ${candidate.companyDepartment}` : ""}
         </span>
         {hasSuggestion ? (
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-xs text-text-muted">
             Sugestão herdada do cadastro da empresa:{" "}
             {candidate.suggestedRole ? decisionRoleLabel(candidate.suggestedRole) : "—"}
             {candidate.suggestedInfluence
@@ -504,12 +504,12 @@ function StakeholderCard({
           <span className="font-sans text-xs font-semibold text-text">
             {stakeholder.personName}
           </span>
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-xs text-text-muted">
             {stakeholder.personTitle ?? "—"}
             {stakeholder.role ? ` · ${decisionRoleLabel(stakeholder.role)}` : ""}
           </span>
           {stakeholder.reportsToPersonName ? (
-            <span className="font-sans text-[11px] text-text-muted">
+            <span className="font-sans text-xs text-text-muted">
               Reporta a {stakeholder.reportsToPersonName}
             </span>
           ) : null}
@@ -518,7 +518,7 @@ function StakeholderCard({
           <Button
             type="button"
             variant="secondary"
-            className="h-7 px-2 text-[11px]"
+            className="h-7 px-2 text-xs"
             onClick={() => handleEditOpenChange(true)}
             data-testid="stakeholder-edit-trigger"
           >
@@ -527,7 +527,7 @@ function StakeholderCard({
           <Button
             type="button"
             variant="ghost"
-            className="h-7 px-2 text-[11px]"
+            className="h-7 px-2 text-xs"
             disabled={submitting}
             onClick={() => void onRemove()}
             data-testid="stakeholder-remove"
@@ -541,7 +541,7 @@ function StakeholderCard({
         {interest ? <Badge variant={interest.variant}>Interesse {interest.label}</Badge> : null}
         {stance ? <Badge variant={stance.variant}>{stance.label}</Badge> : null}
       </div>
-      {error ? <InlineError message={error} className="text-[11px]" /> : null}
+      {error ? <InlineError message={error} className="text-xs" /> : null}
 
       <Dialog
         title={`Editar ${stakeholder.personName}`}

@@ -17,10 +17,17 @@ export interface OpportunityCardContentProps {
 export function OpportunityCardContent({ opportunity, riskLevel }: OpportunityCardContentProps) {
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-start justify-between gap-2">
-        <span className="font-sans type-body font-semibold text-text">{opportunity.name}</span>
+      <div className="flex min-h-[2.5rem] items-start justify-between gap-2">
+        <span
+          className="line-clamp-2 font-sans type-body font-semibold text-text"
+          title={opportunity.name}
+        >
+          {opportunity.name}
+        </span>
       </div>
-      <span className="font-sans text-[11px] text-text-muted">{opportunity.companyName}</span>
+      <span className="truncate font-sans text-xs text-text-muted" title={opportunity.companyName}>
+        {opportunity.companyName}
+      </span>
       <span className="font-sans type-body font-semibold text-text">
         {formatCurrencyBRL(opportunityValueNumber(opportunity))}
       </span>
@@ -36,7 +43,7 @@ export function OpportunityCardContent({ opportunity, riskLevel }: OpportunityCa
                 .toUpperCase()
             : "—"}
         </span>
-        <span className="font-sans text-[10.5px] text-text-muted">
+        <span className="font-sans text-xs text-text-muted">
           {opportunity.presalesUserName ?? opportunity.ownerName ?? "—"}
         </span>
       </div>
@@ -53,14 +60,14 @@ function StatusLine({
 }) {
   if (opportunity.status === "ganha") {
     return (
-      <span className="font-sans text-[11px] font-medium text-success">
+      <span className="font-sans text-xs font-medium text-success">
         ✓ {opportunity.outcomeReason ?? "Fechada"}
       </span>
     );
   }
   if (opportunity.status === "perdida") {
     return (
-      <span className="font-sans text-[11px] font-medium text-danger">
+      <span className="font-sans text-xs font-medium text-danger">
         ✕ {opportunity.outcomeReason ?? "Perdida"}
       </span>
     );
@@ -68,14 +75,14 @@ function StatusLine({
   if (riskLevel === "alto" || riskLevel === "atencao") {
     return (
       <span
-        className={`font-sans text-[11px] font-medium ${riskLevel === "alto" ? "text-danger" : "text-warning"}`}
+        className={`font-sans text-xs font-medium ${riskLevel === "alto" ? "text-danger" : "text-warning"}`}
       >
         ⚠ {opportunity.risks?.join(" · ") ?? "Risco identificado"}
       </span>
     );
   }
   return (
-    <span className="font-sans text-[11px] text-text-muted">
+    <span className="font-sans text-xs text-text-muted">
       {opportunity.nextAction ?? "Sem próxima ação registrada"}
     </span>
   );

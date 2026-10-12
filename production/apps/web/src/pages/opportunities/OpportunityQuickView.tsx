@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { OpportunityListItemDto } from "../../api/opportunities.js";
+import { DEAL_TYPE_LABEL, type DealType } from "../../api/pipelines.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
   OPPORTUNITY_RISK_LABEL,
@@ -104,7 +105,7 @@ export function OpportunityQuickView({
             value={formatCurrencyBRL(opportunityValueNumber(opportunity))}
           />
           <QuickViewField label="Etapa" value={opportunity.stageName} />
-          <QuickViewField label="Tipo" value={opportunity.dealType} />
+          <QuickViewField label="Tipo" value={DEAL_TYPE_LABEL[opportunity.dealType as DealType]} />
           <QuickViewField label="Origem" value={opportunity.origin ?? "—"} />
         </QuickViewCard>
 
@@ -115,7 +116,7 @@ export function OpportunityQuickView({
             <span className="type-eyebrow text-text-muted">Empresa</span>
             <button
               type="button"
-              className="w-fit font-sans type-body text-accent hover:underline"
+              className="w-fit text-left font-sans type-body text-accent hover:underline"
               onClick={() =>
                 void navigate({
                   to: "/app/companies/$companyId",
@@ -141,19 +142,24 @@ export function OpportunityQuickView({
         </QuickViewCard>
 
         <QuickViewCard title="Riscos">
-          <div className="flex items-center justify-between">
-            <span className="type-eyebrow text-text-muted">Nível</span>
-            <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[riskLevel]}>
-              {OPPORTUNITY_RISK_LABEL[riskLevel]}
-            </Badge>
-          </div>
           {opportunity.risks.length > 0 ? (
-            opportunity.risks.map((risk, index) => (
-              <div key={index} className="flex items-start gap-1.5 font-sans text-xs text-warning">
-                <span aria-hidden="true">⚠</span>
-                <span>{risk}</span>
+            <>
+              <div className="flex items-center justify-between">
+                <span className="type-eyebrow text-text-muted">Nível</span>
+                <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[riskLevel]}>
+                  {OPPORTUNITY_RISK_LABEL[riskLevel]}
+                </Badge>
               </div>
-            ))
+              {opportunity.risks.map((risk, index) => (
+                <div
+                  key={index}
+                  className="flex items-start gap-1.5 font-sans text-xs text-warning"
+                >
+                  <span aria-hidden="true">⚠</span>
+                  <span>{risk}</span>
+                </div>
+              ))}
+            </>
           ) : (
             <span className="font-sans text-xs text-text-muted">Nenhum risco sinalizado.</span>
           )}

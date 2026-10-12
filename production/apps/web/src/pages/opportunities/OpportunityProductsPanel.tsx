@@ -91,7 +91,7 @@ const badgeToneClasses: Record<BadgeTone, string> = {
 function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
     >
       {children}
     </span>
@@ -270,16 +270,16 @@ function ItemRow({
           <span className="font-sans text-xs font-semibold text-text">
             {item.productName ?? "Produto removido do catálogo"}
             {item.productCode ? (
-              <span className="ml-1 font-mono text-[11px] font-normal text-text-muted">
+              <span className="ml-1 font-mono text-xs font-normal text-text-muted">
                 ({item.productCode})
               </span>
             ) : null}
           </span>
-          <span className="font-mono text-[11px] text-text-muted">
+          <span className="font-mono text-xs text-text-muted">
             Qtd. {item.quantity} · {formatCurrencyBRL(Number(item.estimatedPrice))}
           </span>
           {item.notes ? (
-            <span className="font-sans text-[11px] text-text-muted">{item.notes}</span>
+            <span className="font-sans text-xs text-text-muted">{item.notes}</span>
           ) : null}
         </div>
         <div className="flex items-center gap-2">
@@ -290,7 +290,7 @@ function ItemRow({
                 opportunityId={opportunityId}
                 item={item}
                 trigger={
-                  <Button type="button" variant="secondary" className="h-7 px-2 text-[11px]">
+                  <Button type="button" variant="secondary" className="h-7 px-2 text-xs">
                     Editar
                   </Button>
                 }
@@ -299,7 +299,7 @@ function ItemRow({
               <Button
                 type="button"
                 variant="ghost"
-                className="h-7 px-2 text-[11px]"
+                className="h-7 px-2 text-xs"
                 disabled={removing}
                 onClick={() => void onRemove()}
               >
@@ -309,7 +309,7 @@ function ItemRow({
           ) : null}
         </div>
       </div>
-      {error ? <InlineError message={error} className="text-[11px]" /> : null}
+      {error ? <InlineError message={error} className="text-xs" /> : null}
     </div>
   );
 }

@@ -55,7 +55,7 @@ const badgeDotClasses: Record<BadgeTone, string> = {
 function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -268,7 +268,7 @@ export function PresalesTimelineAnimada({ demanda }: { demanda: DemandaDto }) {
                     >
                       {ROTULO_DO_EVENTO[evento.event] ?? evento.event}
                     </span>
-                    <span className="font-mono text-[10px] text-text-soft">
+                    <span className="font-mono text-xs text-text-soft">
                       {horaCurta(evento.occurredAt)}
                     </span>
                   </button>
@@ -370,7 +370,7 @@ function RodapeRotativo({
         ›
       </span>
       <div className="flex min-w-0 flex-col">
-        <span className="font-sans text-[10px] uppercase tracking-wide text-text-soft">
+        <span className="font-sans text-xs uppercase tracking-wide text-text-soft">
           {atual.rotulo}
         </span>
         <span className="truncate font-sans text-xs text-text">{atual.valor}</span>
