@@ -304,7 +304,18 @@ export function PeoplePage() {
       id: "nome",
       header: "Nome",
       accessorFn: (row) => row.name,
-      cell: ({ row }) => <span className="font-semibold text-text">{row.original.name}</span>,
+      cell: ({ row }) => (
+        <button
+          type="button"
+          className="text-left font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          onClick={(event) => {
+            event.stopPropagation();
+            navigate({ to: `/app/people/${row.original.id}` });
+          }}
+        >
+          {row.original.name}
+        </button>
+      ),
     },
     { id: "cargo", header: "Cargo", accessorFn: (row) => row.title ?? "—" },
     {
