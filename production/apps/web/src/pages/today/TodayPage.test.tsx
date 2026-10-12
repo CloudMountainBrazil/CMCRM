@@ -300,6 +300,39 @@ describe("TodayPage", () => {
     expect(indicador.className).not.toContain("text-success");
   });
 
+  /**
+   * Feedback F1 (2a rodada): a coluna de contas em risco so cabia 5 itens na linha — e a
+   * quinta conta nunca era a pior. Agora mostra no maximo 3 e o link do cabecalho leva o
+   * total, pra ninguem perder dado nenhum, so um clique a mais.
+   */
+  it("mostra no máximo 3 contas em risco e o link leva o total quando há mais", async () => {
+    getTodayOverviewMock.mockReset().mockResolvedValue(
+      buildOverview({
+        focus: {
+          opportunities: [],
+          riskSeriesIncomplete: false,
+          accountsAtRisk: Array.from({ length: 5 }, (_, index) => ({
+            companyId: `conta-${index + 1}`,
+            name: `Conta ${index + 1}`,
+            score: 40,
+            severity: "risco",
+            previousScore: 40,
+            delta: 0,
+            capturedOn: "2026-09-29",
+            previousCapturedOn: "2026-09-28",
+            topFactor: "Conta sem decisor mapeado",
+          })),
+        },
+      }),
+    );
+    renderWithPageChrome(<TodayPage />);
+
+    await waitFor(() => expect(screen.getByText("Conta 1")).toBeInTheDocument());
+    expect(screen.getByText("Conta 3")).toBeInTheDocument();
+    expect(screen.queryByText("Conta 4")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ver contas (5)" })).toBeInTheDocument();
+  });
+
   it("contador de pendência abre a lista correspondente e o cabeçalho leva à fila própria", async () => {
     const user = userEvent.setup();
     renderWithPageChrome(<TodayPage />);

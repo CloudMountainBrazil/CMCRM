@@ -15,6 +15,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from "recharts";
+import type { LucideIcon } from "lucide-react";
 
 /*
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md) — peças locais do Meu Dia,
@@ -160,6 +161,10 @@ export interface SectionCardProps {
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
+  /** Titulo e descricao na MESMA linha (feedback F1, 2a rodada): a Central de pendencias
+   * ganha de volta a altura que a descricao ocupava numa linha propria. Default false — os
+   * outros cartoes continuam empilhando titulo/descricao como antes. */
+  inlineDescription?: boolean;
 }
 
 /** Cartão local — mesma anatomia do `SectionCard` do pacote compartilhado, sem o import. */
@@ -172,6 +177,7 @@ export function SectionCard({
   children,
   className = "",
   bodyClassName = "",
+  inlineDescription = false,
 }: SectionCardProps) {
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
   const hasHead = Boolean(title || description || actions);
@@ -181,10 +187,24 @@ export function SectionCard({
     >
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
-          <div className="min-w-0">
+          <div
+            className={
+              inlineDescription
+                ? "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5"
+                : "min-w-0"
+            }
+          >
             {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
             {description ? (
-              <p className="mt-0.5 max-w-[68ch] type-aux text-text-soft">{description}</p>
+              <p
+                className={
+                  inlineDescription
+                    ? "max-w-[68ch] type-aux text-text-soft"
+                    : "mt-0.5 max-w-[68ch] type-aux text-text-soft"
+                }
+              >
+                {description}
+              </p>
             ) : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -212,6 +232,39 @@ export function EmptyState({ title, description, action, className = "" }: Empty
       <h4 className="type-sub-title text-text">{title}</h4>
       <p className="max-w-[46ch] type-body text-text-soft">{description}</p>
       {action ? <div className="pt-1">{action}</div> : null}
+    </div>
+  );
+}
+
+export interface CompactEmptyStateProps {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  action?: ReactNode;
+  className?: string;
+}
+
+/**
+ * Estado vazio compacto — mesma informacao do `EmptyState` (titulo + descricao + acao), sem a
+ * moldura tracejada de pagina inteira: icone a esquerda, texto e acao a direita numa linha so
+ * (feedback F1, 2a rodada). Funil/origem/briefing dividem 190px de altura na linha 4; a
+ * moldura cheia do `EmptyState` (`py-7` sozinho) ja tomava mais que isso.
+ */
+export function CompactEmptyState({
+  icon: Icon,
+  title,
+  description,
+  action,
+  className = "",
+}: CompactEmptyStateProps) {
+  return (
+    <div className={`flex items-start gap-3 ${className}`}>
+      <Icon aria-hidden className="mt-0.5 h-8 w-8 shrink-0 text-text-muted" />
+      <div className="flex min-w-0 flex-col gap-1">
+        <h4 className="type-sub-title text-text">{title}</h4>
+        <p className="type-aux text-text-soft">{description}</p>
+        {action ? <div className="pt-1">{action}</div> : null}
+      </div>
     </div>
   );
 }
@@ -334,10 +387,10 @@ export function KpiCard({
   sparklinePoints?: number[];
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
+    <div className="flex flex-col gap-1 px-3 py-1">
       <span className="type-eyebrow text-text-muted">{label}</span>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="font-sans text-lg font-semibold text-text tabular-nums">
+        <span className="type-kpi text-text tabular-nums">
           {value}
           {scale ? (
             <span className="ml-1 font-sans text-[11px] font-medium text-text-muted">{scale}</span>
@@ -347,20 +400,35 @@ export function KpiCard({
           <span className={`type-badge ${kpiDeltaTrendClasses[delta.trend]}`}>{delta.text}</span>
         ) : null}
       </div>
-      {caption ? <span className="type-badge text-text-muted">{caption}</span> : null}
-      {sparklinePoints ? <Sparkline points={sparklinePoints} className="mt-0.5" /> : null}
+      {/* Legenda explica o numero, nao e etiqueta (feedback F1, 2a rodada: maiuscula mono
+         lia como rotulo, nao como texto auxiliar — "erro de papel"). */}
+      {caption ? <span className="type-aux text-text-soft">{caption}</span> : null}
+      {/* A 1850x950 so sobra ~120px pra esta linha (feedback F1, 2a rodada); o sparkline some
+         a partir de xl para nao estourar — numero e variacao ja carregam o essencial ali. */}
+      {sparklinePoints ? <Sparkline points={sparklinePoints} className="mt-0.5 xl:hidden" /> : null}
     </div>
   );
 }
 
-/** Faixa de indicadores — porta de `KpiRow.tsx`. */
+/**
+ * Faixa de indicadores — porta de `KpiRow.tsx`. Sem cartao por indicador (feedback F1, 2a
+ * rodada, como no print): a separacao vira divisoria, mesma tecnica `divide-y`→`divide-x` da
+ * faixa de pendencias (`PendingSection`, em `TodayPage.tsx`) pra nao sobrar borda solta quando
+ * a grade quebra em 2 colunas antes do breakpoint de colunas cheias.
+ */
 export function KpiRow({ columns = 4, children }: { columns?: NumericLevel; children: ReactNode }) {
   const columnClasses: Record<NumericLevel, string> = {
     2: "grid-cols-2",
     3: "grid-cols-2 lg:grid-cols-3",
     4: "grid-cols-2 lg:grid-cols-4",
   };
-  return <div className={`grid gap-2.5 ${columnClasses[columns]}`}>{children}</div>;
+  return (
+    <div
+      className={`grid divide-y divide-border lg:divide-y-0 lg:divide-x ${columnClasses[columns]}`}
+    >
+      {children}
+    </div>
+  );
 }
 
 export interface MeterTileProps {
@@ -526,7 +594,8 @@ export function DistributionPieChart({
   formatValue?: (value: number) => string;
   className?: string;
   /** Lado maximo do quadrado do grafico, em px — 260 e o tamanho original; o Meu Dia
-   * usa 180 (feedback F1) para caber na linha de 1/3 sem cortar fatia nem legenda. */
+   * usa 132 (feedback F1, 2a rodada — era 180) para caber nos 190px de altura da linha 4
+   * sem cortar fatia nem legenda. */
   size?: number;
 }) {
   const total = slices.reduce((sum, d) => sum + d.value, 0);
@@ -684,7 +753,9 @@ export function PipelineFunnelChart({
   return (
     <div
       className={`relative w-full select-none ${className ?? ""}`}
-      style={{ aspectRatio: "10 / 1", minHeight: "5.5rem" }}
+      // Barra mais baixa (feedback F1, 2a rodada): 190px pra funil/origem/briefing na linha
+      // 4, contra 5.5rem (88px) do original.
+      style={{ aspectRatio: "12 / 1", minHeight: "4.5rem" }}
     >
       <svg
         aria-hidden="true"
