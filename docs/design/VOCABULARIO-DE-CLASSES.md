@@ -48,10 +48,13 @@ depois pensando que é inconsistência.
 ## D. Botão primário
 
 ```
-bg-brand-action hover:bg-brand-action-hover text-brand-action-contrast rounded-lg font-semibold shadow-sm
+bg-brand-action hover:bg-brand-action-hover text-brand-action-contrast rounded-lg shadow-sm px-3 py-1.5 type-button
 ```
 
-Mais a altura: `h-10` (40px, decisão do dono — ver `--control-height-button` em `tokens.css`).
+**Corrigido no censo de 12/10/2026 (Fase 2):** o botão não tem altura fixa — a frase antiga
+("`h-10`, 40px, decisão do dono") estava errada; o PreSales não fixa altura de botão, só
+padding (`px-3 py-1.5`) e a tipografia `type-button` (item I) definem a caixa. `h-10` saiu do
+vocabulário.
 
 A cor vai pelo token **semântico** `brand-action`, nunca por `bg-brand-600` literal na tela.
 É isso que permite o tema escuro apontar `--brand-action` para outra parada da escala
@@ -111,48 +114,66 @@ Escala nomeada do Tailwind para tamanho de base: `text-xs` (12) / `text-sm` (14)
 `text-base` (16) / `text-lg` (18) / `text-xl` (20) / `text-2xl` (24). Base 16px
 (`--font-size-base` em `tokens.css`).
 
-**Desde a Fase 1 dos feedbacks do dono (12/10/2026)**, PAPEL de texto tem nome próprio — a
-escala abaixo (8 `@utility type-*` em `apps/web/src/styles.css`), ordem MANDATÓRIA do dono,
-padrão PreSales. Cor NUNCA entra na utility (item A continua valendo: cor é token, separado):
+**Desde a Fase 1 dos feedbacks do dono (12/10/2026)**, PAPEL de texto tem nome próprio. A
+**Fase 2 (mesma data), pelo censo do código inteiro do PreSales** (`CENSO-PRESALES.md`),
+corrigiu valores que a Fase 1 tinha errado e acrescentou utilities novas — a escala abaixo é a
+vigente, 12 `@utility type-*` em `apps/web/src/styles.css`, ordem MANDATÓRIA do dono, padrão
+PreSales. Cor NUNCA entra na utility (item A continua valendo: cor é token, separado):
 
-| Utility             | Classes                                                      | Papel                                   |
-| -------------------- | ------------------------------------------------------------ | ---------------------------------------- |
-| `type-page-title`    | `text-lg font-bold`                                          | título de página                         |
-| `type-card-title`    | `text-sm font-bold uppercase tracking-wider font-mono`       | título de card/seção/modal               |
-| `type-sub-title`     | `text-xs font-bold uppercase tracking-wider font-mono`       | subtítulo                                |
-| `type-eyebrow`       | `text-[11px] font-bold uppercase tracking-[0.05em] font-mono`| etiqueta, label de campo, cabeçalho de tabela |
-| `type-body`          | `text-sm`                                                     | valor de campo, dado, corpo              |
-| `type-aux`           | `text-xs`                                                     | auxiliar, célula de tabela               |
-| `type-badge`         | `text-[10px] font-bold uppercase font-mono`                  | badge                                    |
-| `type-kpi`           | `text-2xl font-bold font-mono tabular-nums`                  | número de indicador                      |
+| Utility          | Classes                                                       | Papel                                      |
+| ---------------- | -------------------------------------------------------------- | ------------------------------------------- |
+| `type-page-title`| `text-lg font-bold`                                             | título de página                           |
+| `type-card-title`| `text-sm font-bold uppercase tracking-wider font-mono`          | título de card/seção/modal                 |
+| `type-sub-title` | `text-xs font-bold uppercase tracking-wider font-mono`          | subtítulo                                  |
+| `type-eyebrow`   | `text-[10px] font-bold uppercase tracking-wider font-mono`      | rótulo, etiqueta, label de campo           |
+| `type-th`        | `text-[10px] uppercase font-mono`                               | cabeçalho de tabela (th/thead), sem negrito |
+| `type-body`      | `text-xs`                                                       | valor, célula, linha, campo                |
+| `type-aux`       | `text-[11px]`                                                   | texto de apoio                             |
+| `type-meta`      | `text-[10px] font-mono`                                         | dado secundário mono (código, referência)  |
+| `type-button`    | `text-xs font-bold font-mono`, com `px-3 py-1.5`, sem altura fixa | botão                                    |
+| `type-button-sm` | `text-[11px] font-semibold`, com `px-2.5 py-1`, sem altura fixa | botão pequeno, aba em pílula               |
+| `type-badge`     | `text-[10px] font-bold uppercase font-mono`                     | selo                                       |
+| `type-kpi`       | `text-2xl font-bold font-mono tabular-nums`                     | indicador                                  |
 
-Não mudam: aba/item de menu = `text-sm font-medium`; botão = `text-sm font-semibold` — não têm
-utility própria porque já são a escala nomeada do Tailwind, sem pixel arbitrário.
+**Corrigido no censo de 12/10/2026** — a Fase 1 tinha frases que a leitura linha a linha do
+PreSales desfez: a etiqueta não é `text-[11px]`, é `text-[10px]` (o 11px pertence ao
+`type-aux`, que a Fase 1 nem tinha); o valor/célula/linha/campo não é `text-sm` (14px), é
+`text-xs` (12px) — o PreSales só usa 14px em título de card; e "11px e 10px não existem"
+(frase antiga, Fase 1) estava simplesmente errada — são os dois tamanhos mais comuns do
+PreSales depois do 12px, e agora têm nome: `type-aux` (11) e `type-th`/`type-meta`/
+`type-badge`/`type-eyebrow` (10).
 
-**Proibido depois de 12/10/2026** usar `text-[13px]`, `text-[12px]`, `text-[9px]` ou qualquer
-`text-[14px]` a `text-[19px]` fora das 8 utilities acima — o papel que parecia precisar de um
-pixel novo já tem nome na tabela. `text-[11px]` fica como a classe interna de `type-eyebrow`,
-nunca escrito solto numa tela (ver item F).
+**Não mudam mais** só o botão e a aba: a frase antiga ("aba/botão = `text-sm font-medium`/
+`font-semibold`, sem utility própria") ficou errada com a Fase 2 — `type-button` e
+`type-button-sm` (tabela acima) substituem as duas, inclusive o padding e a ausência de
+altura fixa.
 
-O número que justifica a proibição: o app tinha, antes desta fase, **1011** marcações de
+**Proibido** usar `text-[13px]`, `text-[12px]`, `text-[14px]` a `text-[19px]`, ou qualquer
+pixel fora das 12 utilities acima — o papel que parecia precisar de um pixel novo já tem nome
+na tabela. `text-[10px]` e `text-[11px]` ficam só como as classes INTERNAS de `type-eyebrow` /
+`type-th` / `type-meta` / `type-badge` (10) e `type-aux` / `type-button-sm` (11) — nunca
+escritos soltos numa tela (ver item F).
+
+O número que justifica a proibição: o app tinha, antes da Fase 1, **1011** marcações de
 tamanho de fonte, **653** delas em pixel arbitrário, concentradas em 13 valores (**303x** 11px,
 **136x** 12px, **125x** 13px). Foi essa fuga de escala que tornou a migração cara.
 
 E o fato que impede um falso aceite: **trocar o token global não alcança nenhuma dessas
 ocorrências literais, nem criar a utility sozinha migra uma tela.** Quem disser "tipografia
-migrada" porque `styles.css` ganhou os 8 `@utility type-*` está errado — a migração real é
-tela a tela, trocando cada `text-[Npx]` por uma das 8 utilities da tabela.
+migrada" porque `styles.css` ganhou os 12 `@utility type-*` está errado — a migração real é
+tela a tela, trocando cada `text-[Npx]` por uma das 12 utilities da tabela, e cada botão com
+`h-N` fixo pela anatomia sem altura de `type-button`/`type-button-sm`.
 
-**Confirmado em 12/10/2026**: `grep -rnE "text-\[[0-9.]+px\]" apps/web/src --include=*.tsx --include=*.ts`
-= 0 — nenhuma tela escreve pixel arbitrário de texto. As únicas 2 ocorrências que sobram no
+**Confirmado em 12/10/2026 (Fase 2)**: `grep -rnE "text-\[[0-9.]+px\]" apps/web/src --include=*.tsx --include=*.ts`
+= 0 — nenhuma tela escreve pixel arbitrário de texto. As únicas 6 ocorrências que sobram no
 grep sem o filtro de extensão são as definições das próprias utilities em `styles.css`
-(`text-[11px]` dentro de `type-eyebrow`, `text-[10px]` dentro de `type-badge`) — não contam
-como regressão, são a origem da utility.
+(`text-[10px]` dentro de `type-eyebrow`/`type-th`/`type-meta`/`type-badge`, `text-[11px]`
+dentro de `type-aux`/`type-button-sm`) — não contam como regressão, são a origem da utility.
 
-O gate `pnpm --filter web verify:theme-css` (`scripts/check-theme-css.mjs`) tem 13 sentinelas
-no total; 8 cobrem as utilities `type-*` desta tabela. Elas são `@utility` em `styles.css`, e a
-emissão no build de produção é garantida por
-`@source inline("type-page-title type-card-title type-sub-title type-eyebrow type-body type-aux type-badge type-kpi")`
+O gate `pnpm --filter web verify:theme-css` (`scripts/check-theme-css.mjs`) tem 17 sentinelas
+no total; 12 cobrem as utilities `type-*` desta tabela. Elas são `@utility` em `styles.css`, e
+a emissão no build de produção é garantida por
+`@source inline("type-page-title type-card-title type-sub-title type-eyebrow type-body type-aux type-badge type-kpi type-th type-meta type-button type-button-sm")`
 — sem essa linha, o Tailwind v4 varre só o próprio `src` do pacote `web` e pode não emitir a
 classe mesmo com a tela usando-a; o dev server não mostra isso, só o build revela.
 
