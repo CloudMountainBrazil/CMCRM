@@ -143,6 +143,19 @@ ocorrências literais, nem criar a utility sozinha migra uma tela.** Quem disser
 migrada" porque `styles.css` ganhou os 8 `@utility type-*` está errado — a migração real é
 tela a tela, trocando cada `text-[Npx]` por uma das 8 utilities da tabela.
 
+**Confirmado em 12/10/2026**: `grep -rnE "text-\[[0-9.]+px\]" apps/web/src --include=*.tsx --include=*.ts`
+= 0 — nenhuma tela escreve pixel arbitrário de texto. As únicas 2 ocorrências que sobram no
+grep sem o filtro de extensão são as definições das próprias utilities em `styles.css`
+(`text-[11px]` dentro de `type-eyebrow`, `text-[10px]` dentro de `type-badge`) — não contam
+como regressão, são a origem da utility.
+
+O gate `pnpm --filter web verify:theme-css` (`scripts/check-theme-css.mjs`) tem 13 sentinelas
+no total; 8 cobrem as utilities `type-*` desta tabela. Elas são `@utility` em `styles.css`, e a
+emissão no build de produção é garantida por
+`@source inline("type-page-title type-card-title type-sub-title type-eyebrow type-body type-aux type-badge type-kpi")`
+— sem essa linha, o Tailwind v4 varre só o próprio `src` do pacote `web` e pode não emitir a
+classe mesmo com a tela usando-a; o dev server não mostra isso, só o build revela.
+
 ## J. O que NÃO fazer
 
 - Não introduzir fonte customizada — os dois produtos usam a pilha de sistema (`--font-ui`),
@@ -150,6 +163,56 @@ tela a tela, trocando cada `text-[Npx]` por uma das 8 utilities da tabela.
 - Não introduzir biblioteca de componentes.
 - Não criar pacote compartilhado entre produtos.
 - Não escrever `dark:` em classe de tela — a cor resolve no token, nunca na classe.
+
+## K. Página que preenche a altura (12/10/2026)
+
+`usePageChrome({ fills: true })` (shell/PageChromeContext.tsx) é opção da própria tela, não do
+shell. Com `fills: true`, o `PageViewport` (pages/AppShellLayout.tsx) deixa de rolar e passa a
+ser `flex min-h-0 flex-1 flex-col` — quem rola, se algo rolar, é a própria tela por dentro. Os
+filhos elásticos usam `min-h-0 flex-1` (o Calendário, pages/calendar/CalendarPage.tsx, é o
+exemplo vivo). Sem `fills` (o padrão, hoje a maioria das telas), o `PageViewport` continua
+`min-h-0 flex-1 overflow-y-auto` como sempre foi.
+
+PROIBIDO `calc(100dvh - Npx)`, `zoom`/`scale` e `position: fixed` para uma tela "caber" na
+altura — o mecanismo certo é `fills: true` + `min-h-0 flex-1` na cascata.
+
+## L. Responsividade da barra de navegação (12/10/2026)
+
+Abaixo de 1520px a navegação completa (shell/AppBar.tsx) desaparece e só sobra o botão "Abrir
+menu", que abre a gaveta (shell/NavDrawer.tsx) com os mesmos itens. De 1520 a 1699px a barra
+fica compacta (só ícone/avatar); a partir de 1700px ela volta inteira. A navegação completa
+mede 942px — acrescentar item de menu ou aumentar fonte de item exige remedir essa largura
+antes de decidir o corte.
+
+Variante que "desliga" perde na cascata do Tailwind v4 quando combinada com outra faixa no
+MESMO elemento (`min-[1520px]:max-[1699px]:hidden` colidiu com `sm:flex` em 12/10). O padrão
+em que cada variante só LIGA evita a colisão: `sm:max-[1519px]:flex min-[1700px]:flex`.
+
+## M. Estouro horizontal (12/10/2026)
+
+Item de coluna flex com `mx-auto` precisa de `w-full` explícito — margem automática desliga o
+esticamento (`flex-1`/`grow`) e o item passa a assumir a largura do próprio conteúdo. Foi a
+causa do estouro horizontal de toda a tela de Administração em janela estreita; o conserto
+está em pages/admin/AdminLayout.tsx: `mx-auto flex w-full min-w-0 flex-1 flex-col`.
+
+Filho com `overflow-x-auto` só rola por dentro se TODOS os ancestrais flex/grid entre ele e o
+contêiner com `overflow` tiverem `min-w-0` — sem isso, o item flex recusa encolher e o estouro
+sobe pela árvore. Medir estouro no contêiner que de fato rola (`main > div`, o `PageViewport`),
+nunca no `documentElement` — ele não estoura mesmo quando o conteúdo interno já ultrapassou a
+viewport.
+
+## N. Padrões novos de tela (12/10/2026)
+
+- **Botão de editar de card** — `CardEditButton` (pages/companies/ui.tsx): só-ícone, área de
+  clique 28×28 (`h-7 w-7`), `aria-label`/`title` explícitos, no slot `action` do `AccountCard`.
+  Pedido do dono em 12/10: "inclua um pequeno botão nos cards de editar".
+- **Visão rápida de entidade** — modal central, não gaveta lateral. `OpportunityQuickView`
+  (pages/opportunities/OpportunityQuickView.tsx) é o exemplo: `max-w-[960px]`, grade de cards
+  de mesma anatomia (`h-full` para igualar altura na mesma linha), rótulo `type-eyebrow` ACIMA
+  do valor, "—" para campo vazio.
+- **Grade de página do Meu Dia** — 12 colunas (`xl:col-span-12` por bloco), com os spans
+  DERIVADOS dos blocos visíveis por `computeTodayGridSpans` (pages/today/ui.tsx), nunca fixos
+  no `className` da tela.
 
 ---
 
