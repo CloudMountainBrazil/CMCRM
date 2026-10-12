@@ -1,4 +1,15 @@
-import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import {
   DndContext,
   PointerSensor,
@@ -19,7 +30,6 @@ import {
   FilterIcon,
   GridIcon,
   ListViewIcon,
-  PlusIcon,
   SearchIcon,
   XIcon,
 } from "./icons";
@@ -131,6 +141,16 @@ export interface EventManagerProps {
   availableTags?: string[];
 }
 
+/**
+ * Fase 2 (feedbacks do dono 12/10): "Novo evento" saiu da faixa de ferramentas e foi
+ * publicado em `actions` do `PageChrome` por `CalendarPage.tsx` -- mas o estado/handler
+ * que abre o dialogo de criacao continua aqui dentro, sem duplicar. Este handle expoe
+ * so o suficiente para `CalendarPage` disparar a abertura.
+ */
+export interface EventManagerHandle {
+  openCreateDialog: () => void;
+}
+
 export const defaultCalendarColors: EventColor[] = [
   { name: "Azul", value: "azul", dot: "bg-chart-1", border: "border-chart-1" },
   { name: "Roxo", value: "roxo", dot: "bg-chart-2", border: "border-chart-2" },
@@ -178,17 +198,20 @@ function proximoIdDeEvento(): string {
   return `evento-${sequenciaDeEventos}`;
 }
 
-export function EventManager({
-  events: initialEvents = [],
-  onEventCreate,
-  onEventUpdate,
-  onEventDelete,
-  categories = defaultCategories,
-  colors = defaultCalendarColors,
-  defaultView = "month",
-  className,
-  availableTags = defaultTags,
-}: EventManagerProps) {
+export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(function EventManager(
+  {
+    events: initialEvents = [],
+    onEventCreate,
+    onEventUpdate,
+    onEventDelete,
+    categories = defaultCategories,
+    colors = defaultCalendarColors,
+    defaultView = "month",
+    className,
+    availableTags = defaultTags,
+  },
+  ref,
+) {
   const [events, setEvents] = useState<CalendarEvent[]>(initialEvents);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<CalendarViewMode>(defaultView);
@@ -267,10 +290,12 @@ export function EventManager({
     setSelectedCategories((prev) => prev.filter((c) => c !== category));
   }, []);
 
-  const openCreateDialog = () => {
+  const openCreateDialog = useCallback(() => {
     setIsCreating(true);
     setIsDialogOpen(true);
-  };
+  }, []);
+
+  useImperativeHandle(ref, () => ({ openCreateDialog }), [openCreateDialog]);
 
   const openEventDialog = useCallback((event: CalendarEvent) => {
     setSelectedEvent(event);
@@ -391,28 +416,25 @@ export function EventManager({
     else setSelectedEvent((prev) => (prev ? { ...prev, ...patch } : null));
   };
 
-  const heading =
-    view === "month"
-      ? currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
-      : view === "week"
-        ? `Semana de ${currentDate.toLocaleDateString("pt-BR", { month: "short", day: "numeric" })}`
-        : view === "day"
-          ? currentDate.toLocaleDateString("pt-BR", {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })
-          : "Todos os eventos";
+  let heading = "Todos os eventos";
+  if (view === "month") {
+    heading = currentDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  } else if (view === "week") {
+    heading = `Semana de ${currentDate.toLocaleDateString("pt-BR", { month: "short", day: "numeric" })}`;
+  } else if (view === "day") {
+    heading = currentDate.toLocaleDateString("pt-BR", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  }
 
   return (
-    <div className={cx("flex flex-col gap-4", className)}>
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <h2 className="font-sans text-lg font-semibold capitalize text-text sm:text-xl">
-            {heading}
-          </h2>
-          <div className="flex items-center gap-2">
+    <div className={cx("flex min-h-0 flex-1 flex-col gap-3", className)}>
+      <div className="flex flex-shrink-0 flex-col gap-3 xl:flex-row xl:items-center">
+        <div className="flex flex-wrap items-center justify-between gap-2 xl:contents">
+          <div className="flex items-center gap-2 xl:order-1">
             <Button
               variant="secondary"
               onClick={() => navigateDate("prev")}
@@ -432,123 +454,126 @@ export function EventManager({
             >
               <ChevronRightIcon />
             </Button>
+            <h2 className="type-card-title text-text">{heading}</h2>
+          </div>
+
+          <div className="flex items-center gap-2 xl:order-3">
+            <div className="sm:hidden">
+              <Select
+                aria-label="Selecionar visualização do calendário"
+                value={view}
+                onValueChange={(value) => setView(value as CalendarViewMode)}
+                options={[
+                  { value: "month", label: "Mês" },
+                  { value: "week", label: "Semana" },
+                  { value: "day", label: "Dia" },
+                  { value: "list", label: "Lista" },
+                ]}
+              />
+            </div>
+
+            <div className="hidden items-center gap-1 rounded-lg border border-border-strong bg-surface p-1 sm:flex">
+              {(
+                [
+                  { value: "month", label: "Mês", icon: <CalendarViewIcon /> },
+                  { value: "week", label: "Semana", icon: <GridIcon /> },
+                  { value: "day", label: "Dia", icon: <ClockIcon /> },
+                  { value: "list", label: "Lista", icon: <ListViewIcon /> },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setView(item.value)}
+                  className={cx(
+                    "flex h-8 items-center gap-1.5 rounded px-2.5 font-sans text-xs font-medium transition-colors",
+                    view === item.value
+                      ? "bg-mist text-accent"
+                      : "text-text-muted hover:bg-neutral-100",
+                  )}
+                >
+                  {item.icon}
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="sm:hidden">
-            <Select
-              aria-label="Selecionar visualização do calendário"
-              value={view}
-              onValueChange={(value) => setView(value as CalendarViewMode)}
-              options={[
-                { value: "month", label: "Mês" },
-                { value: "week", label: "Semana" },
-                { value: "day", label: "Dia" },
-                { value: "list", label: "Lista" },
-              ]}
+        {/*
+         * Feedback do dono (F04, doc 21): "organize melhor os filtros, deixa muito espaço vazio;
+         * coloque o botão cores, tags, categorias ao lado do campo de busca". Eram duas linhas
+         * empilhadas — a busca sozinha na primeira (ocupando ~200px de 1300 disponíveis) e os
+         * três filtros na segunda.
+         *
+         * Uma linha só, com a busca dimensionada pelo que ela precisa em vez de `flex-1`. O
+         * `flex-wrap` mantém o comportamento antigo onde ele ainda faz sentido: no telefone os
+         * filtros descem para a linha de baixo sozinhos.
+         *
+         * Fase 2 (feedbacks do dono 12/10): a faixa inteira cabe numa linha só a partir de
+         * 1280px (`xl:`) — o wrapper acima (`xl:contents`) sai da caixa e devolve os dois
+         * grupos (navegação/seletor de visão) como itens diretos deste flex, reordenados por
+         * `xl:order-*` para ficarem nas pontas enquanto este grupo (busca+filtros) ocupa o
+         * meio (`xl:flex-1`). "Novo evento" saiu da faixa — vive em `actions` do `PageChrome`
+         * (`CalendarPage.tsx`), que é quem decide se cabe.
+         */}
+        <div className="flex flex-wrap items-center gap-2 xl:order-2 xl:flex-1">
+          <div className="relative w-full sm:w-72">
+            <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
+            <Input
+              placeholder="Buscar eventos…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-8"
             />
-          </div>
-
-          <div className="hidden items-center gap-1 rounded-lg border border-border-strong bg-surface p-1 sm:flex">
-            {(
-              [
-                { value: "month", label: "Mês", icon: <CalendarViewIcon /> },
-                { value: "week", label: "Semana", icon: <GridIcon /> },
-                { value: "day", label: "Dia", icon: <ClockIcon /> },
-                { value: "list", label: "Lista", icon: <ListViewIcon /> },
-              ] as const
-            ).map((item) => (
+            {searchQuery && (
               <button
-                key={item.value}
                 type="button"
-                onClick={() => setView(item.value)}
-                className={cx(
-                  "flex h-8 items-center gap-1.5 rounded px-2.5 font-sans text-xs font-medium transition-colors",
-                  view === item.value
-                    ? "bg-mist text-accent"
-                    : "text-text-muted hover:bg-neutral-100",
-                )}
+                onClick={() => setSearchQuery("")}
+                aria-label="Limpar busca"
+                className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-text-muted hover:bg-neutral-100"
               >
-                {item.icon}
-                {item.label}
+                <XIcon />
               </button>
-            ))}
+            )}
           </div>
 
-          <Button onClick={openCreateDialog} className="w-full sm:w-auto">
-            <PlusIcon />
-            Novo evento
-          </Button>
-        </div>
-      </div>
-
-      {/*
-       * Feedback do dono (F04, doc 21): "organize melhor os filtros, deixa muito espaço vazio;
-       * coloque o botão cores, tags, categorias ao lado do campo de busca". Eram duas linhas
-       * empilhadas — a busca sozinha na primeira (ocupando ~200px de 1300 disponíveis) e os
-       * três filtros na segunda.
-       *
-       * Uma linha só, com a busca dimensionada pelo que ela precisa em vez de `flex-1`. O
-       * `flex-wrap` mantém o comportamento antigo onde ele ainda faz sentido: no telefone os
-       * filtros descem para a linha de baixo sozinhos.
-       */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-72">
-          <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
-          <Input
-            placeholder="Buscar eventos…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Limpar busca"
-              className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-text-muted hover:bg-neutral-100"
-            >
-              <XIcon />
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Ordem pedida por ele, literalmente: cores, tags, categorias. */}
-          <FilterDropdown
-            label="Cores"
-            count={selectedColors.length}
-            items={colors.map((c) => ({ value: c.value, label: c.name, dot: c.dot }))}
-            selected={selectedColors}
-            onChange={setSelectedColors}
-          />
-          <FilterDropdown
-            label="Tags"
-            count={selectedTags.length}
-            items={availableTags.map((tag) => ({ value: tag, label: tag }))}
-            selected={selectedTags}
-            onChange={setSelectedTags}
-          />
-          <FilterDropdown
-            label="Categorias"
-            count={selectedCategories.length}
-            items={categories.map((category) => ({ value: category, label: category }))}
-            selected={selectedCategories}
-            onChange={setSelectedCategories}
-          />
-          {hasActiveFilters && (
-            <Button variant="ghost" onClick={clearFilters} className="h-8">
-              <XIcon />
-              Limpar filtros
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Ordem pedida por ele, literalmente: cores, tags, categorias. */}
+            <FilterDropdown
+              label="Cores"
+              count={selectedColors.length}
+              items={colors.map((c) => ({ value: c.value, label: c.name, dot: c.dot }))}
+              selected={selectedColors}
+              onChange={setSelectedColors}
+            />
+            <FilterDropdown
+              label="Tags"
+              count={selectedTags.length}
+              items={availableTags.map((tag) => ({ value: tag, label: tag }))}
+              selected={selectedTags}
+              onChange={setSelectedTags}
+            />
+            <FilterDropdown
+              label="Categorias"
+              count={selectedCategories.length}
+              items={categories.map((category) => ({ value: category, label: category }))}
+              selected={selectedCategories}
+              onChange={setSelectedCategories}
+            />
+            {hasActiveFilters && (
+              <Button variant="ghost" onClick={clearFilters} className="h-8">
+                <XIcon />
+                Limpar filtros
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
       {hasActiveFilters && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-sans text-xs text-text-muted">Filtros ativos:</span>
+        <div className="flex flex-shrink-0 flex-wrap items-center gap-2">
+          <span className="type-eyebrow text-text-muted">Filtros ativos:</span>
           {selectedColors.map((value) => {
             const color = getColor(value);
             return (
@@ -592,35 +617,43 @@ export function EventManager({
         </div>
       )}
 
-      <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-        {view === "month" && (
-          <MonthView
-            currentDate={currentDate}
-            events={filteredEvents}
-            onEventClick={openEventDialog}
-            getColor={getColor}
-          />
+      {/*
+       * Item 2 do plano de fidelidade (feedbacks do dono 12/10): com a faixa de ferramentas e
+       * os chips de filtro em `flex-shrink-0` acima, esta é a única área elástica da coluna
+       * (`min-h-0 flex-1`) — cada visão decide por dentro se rola (Semana/Dia/Lista) ou se
+       * encaixa sem rolagem (Mês, por cálculo de quantos eventos cabem por célula).
+       */}
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+          {view === "month" && (
+            <MonthView
+              currentDate={currentDate}
+              events={filteredEvents}
+              onEventClick={openEventDialog}
+              getColor={getColor}
+            />
+          )}
+          {view === "week" && (
+            <WeekView
+              currentDate={currentDate}
+              events={filteredEvents}
+              onEventClick={openEventDialog}
+              getColor={getColor}
+            />
+          )}
+          {view === "day" && (
+            <DayView
+              currentDate={currentDate}
+              events={filteredEvents}
+              onEventClick={openEventDialog}
+              getColor={getColor}
+            />
+          )}
+        </DndContext>
+        {view === "list" && (
+          <ListView events={filteredEvents} onEventClick={openEventDialog} getColor={getColor} />
         )}
-        {view === "week" && (
-          <WeekView
-            currentDate={currentDate}
-            events={filteredEvents}
-            onEventClick={openEventDialog}
-            getColor={getColor}
-          />
-        )}
-        {view === "day" && (
-          <DayView
-            currentDate={currentDate}
-            events={filteredEvents}
-            onEventClick={openEventDialog}
-            getColor={getColor}
-          />
-        )}
-      </DndContext>
-      {view === "list" && (
-        <ListView events={filteredEvents} onEventClick={openEventDialog} getColor={getColor} />
-      )}
+      </div>
 
       <Dialog
         open={isDialogOpen}
@@ -714,7 +747,7 @@ export function EventManager({
                     type="button"
                     onClick={() => toggleTag(tag, isCreating)}
                     className={cx(
-                      "rounded-full border px-2.5 py-1 font-sans text-xs font-semibold transition-colors",
+                      "rounded-full border px-2.5 py-1 type-badge transition-colors",
                       isSelected
                         ? "border-transparent bg-accent text-accent-contrast"
                         : "border-border-strong bg-surface text-text-soft hover:bg-neutral-100",
@@ -748,7 +781,7 @@ export function EventManager({
       </Dialog>
     </div>
   );
-}
+});
 
 interface FilterDropdownProps {
   label: string;
@@ -777,7 +810,7 @@ function FilterDropdown({ label, count, items, selected, onChange }: FilterDropd
           align="start"
           className="z-50 min-w-[200px] rounded-lg border border-border bg-surface p-1.5 shadow-sm"
         >
-          <DropdownMenu.Label className="px-2.5 py-1.5 font-sans text-xs font-semibold uppercase text-text-muted">
+          <DropdownMenu.Label className="px-2.5 py-1.5 type-eyebrow text-text-muted">
             Filtrar por {label.toLowerCase()}
           </DropdownMenu.Label>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
@@ -822,12 +855,12 @@ function EventChip({ event, onEventClick, getColor, variant = "default" }: Event
     }
   }
 
-  const sizeClasses =
-    variant === "compact"
-      ? "px-1.5 py-0.5 text-xs"
-      : variant === "detailed"
-        ? "px-2.5 py-2 text-xs"
-        : "px-2 py-1 text-xs";
+  let sizeClasses = "px-2 py-1 text-xs";
+  if (variant === "compact") {
+    sizeClasses = "px-1.5 py-0.5 text-xs";
+  } else if (variant === "detailed") {
+    sizeClasses = "px-2.5 py-2 text-xs";
+  }
 
   return (
     <div
@@ -884,56 +917,115 @@ interface ViewProps {
 
 const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
-function MonthView({ currentDate, events, onEventClick, getColor }: ViewProps) {
+/**
+ * Item 2 do plano de fidelidade (feedbacks do dono 12/10): "caber na tela sem scroll" exigiu
+ * trocar as 6 semanas fixas (42 dias) por só as semanas que o mês realmente ocupa (5 ou 6) —
+ * um mês de 6 semanas não pode mais "roubar" linha de um mês de 5. `grid-rows-[...]` precisa
+ * das DUAS classes completas aqui, por extenso: o scanner do Tailwind não executa o
+ * template literal, só reconhece string literal presente no código-fonte.
+ */
+function weeksInMonth(currentDate: Date): number {
   const firstDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+  const lastDay = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
   const startDate = new Date(firstDay);
   startDate.setDate(startDate.getDate() - startDate.getDay());
+  const endDate = new Date(lastDay);
+  endDate.setDate(endDate.getDate() + (6 - endDate.getDay()));
+  const totalDays = Math.round((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1;
+  return totalDays / 7;
+}
 
+/**
+ * Altura aproximada (px) de um chip compacto dentro da célula do mês (variant "compact" do
+ * `EventChip`: ~20px de texto+padding) somada ao `space-y-1` (4px) entre chips — usada só
+ * para estimar quantos chips cabem antes de medir a célula de verdade pelo `ResizeObserver`
+ * abaixo. Overhead da célula = padding `p-1.5` (12px) + número do dia (`h-6 mb-1`, 28px).
+ */
+const MONTH_CHIP_ROW_PX = 24;
+const MONTH_CELL_HEADER_PX = 40;
+
+function MonthView({ currentDate, events, onEventClick, getColor }: ViewProps) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [rowHeight, setRowHeight] = useState<number | null>(null);
+  const weeksCount = weeksInMonth(currentDate);
+
+  /*
+   * Mede a altura real da grade (não da célula isolada, que ainda não existe antes do
+   * primeiro render) e divide pelo número de semanas — refeito a cada mudança de tamanho da
+   * janela/painel pelo próprio ResizeObserver, sem depender de media query.
+   */
+  useEffect(() => {
+    const node = gridRef.current;
+    if (!node) return undefined;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) setRowHeight(entry.contentRect.height / weeksCount);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [weeksCount]);
+
+  // Antes da primeira medição (SSR/primeiro paint), mantém os 3 de sempre.
+  const maxChipsPerCell = rowHeight
+    ? Math.max(1, Math.floor((rowHeight - MONTH_CELL_HEADER_PX) / MONTH_CHIP_ROW_PX))
+    : 3;
+
+  const startDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+  startDate.setDate(startDate.getDate() - startDate.getDay());
   const days: Date[] = [];
   const cursor = new Date(startDate);
-  for (let i = 0; i < 42; i += 1) {
+  for (let i = 0; i < weeksCount * 7; i += 1) {
     days.push(new Date(cursor));
     cursor.setDate(cursor.getDate() + 1);
   }
 
   const eventsByDay = (day: Date) => events.filter((event) => sameDay(event.startTime, day));
+  const rowsClass =
+    weeksCount === 6
+      ? "grid-rows-[repeat(6,minmax(0,1fr))]"
+      : "grid-rows-[repeat(5,minmax(0,1fr))]";
 
   return (
-    <div className={surfaceCardClass}>
-      <div className="grid grid-cols-7 border-b border-border">
+    <div className={cx(surfaceCardClass, "flex h-full flex-col overflow-hidden")}>
+      <div className="grid flex-shrink-0 grid-cols-7 border-b border-border">
         {WEEKDAY_LABELS.map((day) => (
           <div
             key={day}
-            className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text-muted last:border-r-0"
+            className="border-r border-border p-2 text-center type-eyebrow text-text-muted last:border-r-0"
           >
             {day}
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7">
+      <div ref={gridRef} className={cx("grid min-h-0 flex-1 grid-cols-7", rowsClass)}>
         {days.map((day) => {
           const dayEvents = eventsByDay(day);
           const isCurrentMonth = day.getMonth() === currentDate.getMonth();
           const isToday = sameDay(day, new Date());
+          const hasOverflow = dayEvents.length > maxChipsPerCell;
+          const visibleEvents = hasOverflow
+            ? dayEvents.slice(0, Math.max(1, maxChipsPerCell - 1))
+            : dayEvents.slice(0, maxChipsPerCell);
+          const hiddenCount = dayEvents.length - visibleEvents.length;
           return (
             <DropZone
               key={dateKey(day)}
               id={`day::${day.toISOString()}`}
               className={cx(
-                "min-h-24 border-b border-r border-border p-1.5 transition-colors last:border-r-0",
+                "flex min-h-0 flex-col border-b border-r border-border p-1.5 transition-colors last:border-r-0",
                 !isCurrentMonth && "bg-neutral-50",
               )}
             >
               <div
                 className={cx(
-                  "mb-1 flex h-6 w-6 items-center justify-center rounded-full font-sans text-xs",
+                  "mb-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full font-sans text-xs",
                   isToday ? "bg-accent font-semibold text-accent-contrast" : "text-text",
                 )}
               >
                 {day.getDate()}
               </div>
-              <div className="space-y-1">
-                {dayEvents.slice(0, 3).map((event) => (
+              <div className="min-h-0 flex-1 space-y-1 overflow-hidden">
+                {visibleEvents.map((event) => (
                   <EventChip
                     key={event.id}
                     event={event}
@@ -942,10 +1034,8 @@ function MonthView({ currentDate, events, onEventClick, getColor }: ViewProps) {
                     variant="compact"
                   />
                 ))}
-                {dayEvents.length > 3 && (
-                  <div className="font-sans text-xs text-text-muted">
-                    +{dayEvents.length - 3} mais
-                  </div>
+                {hiddenCount > 0 && (
+                  <div className="font-sans text-xs text-text-muted">+{hiddenCount} mais</div>
                 )}
               </div>
             </DropZone>
@@ -956,7 +1046,12 @@ function MonthView({ currentDate, events, onEventClick, getColor }: ViewProps) {
   );
 }
 
+// `min-h-14` = 3.5rem = 56px — usado só para calcular o scroll inicial (08:00), a altura
+// real da linha continua vindo da classe Tailwind, nunca de um cálculo de viewport.
+const WEEK_HOUR_PX = 56;
+
 function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
   const startOfWeek = new Date(currentDate);
   startOfWeek.setDate(currentDate.getDate() - currentDate.getDay());
   const weekDays = Array.from({ length: 7 }, (_, i) => {
@@ -969,88 +1064,106 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
   const eventsForSlot = (day: Date, hour: number) =>
     events.filter((event) => sameDay(event.startTime, day) && event.startTime.getHours() === hour);
 
+  // Item 2 do plano (feedbacks do dono 12/10): abre em 08:00 em vez do topo (00:00) — a
+  // rolagem acontece no MESMO contêiner (`scrollRef`) que carrega o cabeçalho `sticky`.
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 8 * WEEK_HOUR_PX;
+  }, [currentDate]);
+
   return (
-    <div className={cx(surfaceCardClass, "overflow-x-auto")}>
-      <div className="grid grid-cols-8 border-b border-border">
-        <div className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text-muted">
-          Hora
+    <div className={cx(surfaceCardClass, "flex h-full flex-col overflow-hidden")}>
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-x-auto overflow-y-auto">
+        <div className="sticky top-0 z-10 grid grid-cols-8 border-b border-border bg-surface">
+          <div className="border-r border-border p-2 text-center type-eyebrow text-text-muted">
+            Hora
+          </div>
+          {weekDays.map((day) => (
+            <div
+              key={dateKey(day)}
+              className="border-r border-border p-2 text-center type-eyebrow text-text last:border-r-0"
+            >
+              <div>{day.toLocaleDateString("pt-BR", { weekday: "short" })}</div>
+              <div className="font-sans text-xs text-text-muted">
+                {day.toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}
+              </div>
+            </div>
+          ))}
         </div>
-        {weekDays.map((day) => (
-          <div
-            key={dateKey(day)}
-            className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text last:border-r-0"
-          >
-            <div>{day.toLocaleDateString("pt-BR", { weekday: "short" })}</div>
-            <div className="font-sans text-xs text-text-muted">
-              {day.toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}
+        <div className="grid grid-cols-8">
+          {hours.map((hour) => (
+            <div key={hour} className="contents">
+              <div className="border-b border-r border-border p-1 font-sans text-xs text-text-muted">
+                {hour.toString().padStart(2, "0")}:00
+              </div>
+              {weekDays.map((day) => (
+                <DropZone
+                  key={`${dateKey(day)}-${hour}`}
+                  id={`slot::${day.toISOString()}::${hour}`}
+                  className="min-h-14 border-b border-r border-border p-0.5 transition-colors last:border-r-0"
+                >
+                  <div className="space-y-1">
+                    {eventsForSlot(day, hour).map((event) => (
+                      <EventChip
+                        key={event.id}
+                        event={event}
+                        onEventClick={onEventClick}
+                        getColor={getColor}
+                        variant="default"
+                      />
+                    ))}
+                  </div>
+                </DropZone>
+              ))}
             </div>
-          </div>
-        ))}
-      </div>
-      <div className="grid grid-cols-8">
-        {hours.map((hour) => (
-          <div key={hour} className="contents">
-            <div className="border-b border-r border-border p-1 font-sans text-xs text-text-muted">
-              {hour.toString().padStart(2, "0")}:00
-            </div>
-            {weekDays.map((day) => (
-              <DropZone
-                key={`${dateKey(day)}-${hour}`}
-                id={`slot::${day.toISOString()}::${hour}`}
-                className="min-h-14 border-b border-r border-border p-0.5 transition-colors last:border-r-0"
-              >
-                <div className="space-y-1">
-                  {eventsForSlot(day, hour).map((event) => (
-                    <EventChip
-                      key={event.id}
-                      event={event}
-                      onEventClick={onEventClick}
-                      getColor={getColor}
-                      variant="default"
-                    />
-                  ))}
-                </div>
-              </DropZone>
-            ))}
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   );
 }
 
+// `min-h-16` = 4rem = 64px — mesmo papel de WEEK_HOUR_PX, só para o scroll inicial.
+const DAY_HOUR_PX = 64;
+
 function DayView({ currentDate, events, onEventClick, getColor }: ViewProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
   const hours = Array.from({ length: 24 }, (_, i) => i);
   const eventsForHour = (hour: number) =>
     events.filter(
       (event) => sameDay(event.startTime, currentDate) && event.startTime.getHours() === hour,
     );
 
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 8 * DAY_HOUR_PX;
+  }, [currentDate]);
+
   return (
-    <div className={cx(surfaceCardClass, "overflow-y-auto")}>
-      {hours.map((hour) => (
-        <div key={hour} className="flex border-b border-border last:border-b-0">
-          <div className="w-16 flex-shrink-0 border-r border-border p-2 font-sans text-xs text-text-muted">
-            {hour.toString().padStart(2, "0")}:00
-          </div>
-          <DropZone
-            id={`slot::${currentDate.toISOString()}::${hour}`}
-            className="min-h-16 flex-1 p-1.5 transition-colors"
-          >
-            <div className="space-y-1.5">
-              {eventsForHour(hour).map((event) => (
-                <EventChip
-                  key={event.id}
-                  event={event}
-                  onEventClick={onEventClick}
-                  getColor={getColor}
-                  variant="detailed"
-                />
-              ))}
+    <div className={cx(surfaceCardClass, "flex h-full flex-col overflow-hidden")}>
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        {hours.map((hour) => (
+          <div key={hour} className="flex border-b border-border last:border-b-0">
+            <div className="w-16 flex-shrink-0 border-r border-border p-2 font-sans text-xs text-text-muted">
+              {hour.toString().padStart(2, "0")}:00
             </div>
-          </DropZone>
-        </div>
-      ))}
+            <DropZone
+              id={`slot::${currentDate.toISOString()}::${hour}`}
+              className="min-h-16 flex-1 p-1.5 transition-colors"
+            >
+              <div className="space-y-1.5">
+                {eventsForHour(hour).map((event) => (
+                  <EventChip
+                    key={event.id}
+                    event={event}
+                    onEventClick={onEventClick}
+                    getColor={getColor}
+                    variant="detailed"
+                  />
+                ))}
+              </div>
+            </DropZone>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -1078,10 +1191,10 @@ function ListView({ events, onEventClick, getColor }: Omit<ViewProps, "currentDa
   }
 
   return (
-    <div className={cx(surfaceCardClass, "space-y-5 p-4")}>
+    <div className={cx(surfaceCardClass, "h-full space-y-5 overflow-y-auto p-4")}>
       {Object.entries(grouped).map(([date, dateEvents]) => (
         <div key={date} className="space-y-2">
-          <h3 className="font-sans text-xs font-semibold capitalize text-text-muted">{date}</h3>
+          <h3 className="type-sub-title text-text-muted">{date}</h3>
           <div className="space-y-2">
             {dateEvents.map((event) => {
               const color = getColor(event.color);
@@ -1106,9 +1219,7 @@ function ListView({ events, onEventClick, getColor }: Omit<ViewProps, "currentDa
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
-                          <h4 className="truncate font-sans text-sm font-semibold text-text">
-                            {event.title}
-                          </h4>
+                          <h4 className="truncate type-card-title text-text">{event.title}</h4>
                           {event.description && (
                             <p className="mt-0.5 line-clamp-2 font-sans text-xs text-text-muted">
                               {event.description}
