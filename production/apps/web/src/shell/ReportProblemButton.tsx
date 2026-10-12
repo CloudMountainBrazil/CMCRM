@@ -72,7 +72,7 @@ export function ReportProblemButton() {
       trigger={
         <button
           type="button"
-          className="font-sans text-[11px] text-text-muted underline-offset-2 hover:underline"
+          className="type-aux text-text-muted underline-offset-2 hover:underline"
         >
           Reportar problema
         </button>
@@ -98,9 +98,7 @@ export function ReportProblemButton() {
           ref={(el) => el?.focus()}
           className="flex flex-col gap-3 outline-none"
         >
-          <p className="font-sans text-xs text-text">
-            Relato enviado. Guarde o código para acompanhar:
-          </p>
+          <p className="type-aux text-text">Relato enviado. Guarde o código para acompanhar:</p>
           <p className="font-mono text-sm font-semibold text-text">{confirmationCode}</p>
           <Button type="button" onClick={() => handleOpenChange(false)}>
             Fechar
@@ -125,7 +123,7 @@ export function ReportProblemButton() {
                   : "Anexar captura de tela"}
             </Button>
             {screenshot ? (
-              <span className="font-sans text-[11px] text-text-muted">{screenshot.name}</span>
+              <span className="type-aux text-text-muted">{screenshot.name}</span>
             ) : null}
           </div>
           {captureError ? <InlineError message={captureError} /> : null}

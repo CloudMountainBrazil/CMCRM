@@ -127,7 +127,7 @@ function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isA
         // permite ao usuário guardar/compartilhar o link daquela aba.
         void navigate({ to: item.path, search: item.tab ? { tab: item.tab } : {} });
       }}
-      className="flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+      className="flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
     >
       <Icon />
       <span className="flex-1 truncate">{item.label}</span>
@@ -240,7 +240,7 @@ export function Sidebar({
         <div className="flex h-9 flex-1 items-center gap-2 overflow-hidden rounded-md px-1.5">
           <OrgMark />
           {!effectiveCollapsed ? (
-            <span className="flex-1 truncate font-sans text-[13px] font-semibold text-text">
+            <span className="flex-1 truncate font-sans text-sm font-semibold text-text">
               {organization?.name ?? "…"}
             </span>
           ) : null}

@@ -60,7 +60,7 @@ function DrawerLink({
       <Icon />
       <span className="flex-1 truncate">{item.label}</span>
       {count ? (
-        <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-text-muted">
+        <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 type-badge text-text-muted">
           {count}
         </span>
       ) : null}
@@ -110,9 +110,7 @@ export function NavDrawer({
           className="fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[85vw] flex-col gap-0.5 overflow-y-auto border-r border-border bg-surface p-2 shadow-2xl outline-none"
         >
           <div className="mb-1 flex items-center justify-between gap-3 px-2 py-1.5">
-            <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
-              Menu
-            </RadixDialog.Title>
+            <RadixDialog.Title className="type-card-title text-text">Menu</RadixDialog.Title>
             <RadixDialog.Close
               aria-label="Fechar menu"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
@@ -136,9 +134,7 @@ export function NavDrawer({
           {navGroups.map((group) => (
             <div key={group.title ?? ""} className="mt-1 flex flex-col gap-0.5">
               {group.title ? (
-                <div className="px-2.5 pb-1 pt-2 font-mono text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                  {group.title}
-                </div>
+                <div className="px-2.5 pb-1 pt-2 type-eyebrow text-text-muted">{group.title}</div>
               ) : null}
               {group.items.filter(isNavItemVisible).map((item) => (
                 <DrawerLink
