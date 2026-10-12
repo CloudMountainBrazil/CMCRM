@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, SectionCard, SkeletonStack } from "./ui.js";
+import {
+  Badge,
+  Button,
+  DataPanel,
+  DataPanelGrid,
+  type DataPanelTone,
+  SectionCard,
+  SkeletonStack,
+} from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -67,44 +75,6 @@ async function buscarDados(): Promise<DadosDaSubscricao> {
   return { platform, credential, messages, commands };
 }
 
-type TomDePainel = "neutro" | "sucesso" | "alerta" | "perigo";
-
-const TOM_DE_VALOR: Record<TomDePainel, string> = {
-  neutro: "text-text",
-  sucesso: "text-success",
-  alerta: "text-warning",
-  perigo: "text-danger",
-};
-
-/**
- * Painel de dado — rótulo pequeno mono em caixa alta em cima, valor mono em destaque embaixo,
- * anatomia literal do cartão "Plano e Contrato" do PreSales. Substitui `InfoRow` (linha com
- * rótulo à esquerda / valor à direita) nos quatro cartões desta tela.
- */
-function DataPanel({
-  label,
-  value,
-  tone = "neutro",
-  testId,
-}: {
-  label: string;
-  value: string;
-  tone?: TomDePainel;
-  testId?: string;
-}) {
-  return (
-    <div className="rounded-lg border border-border bg-page-bg p-3">
-      <span className="block type-meta uppercase text-text-muted">{label}</span>
-      <span
-        className={`mt-1 block text-sm font-extrabold font-mono ${TOM_DE_VALOR[tone]}`}
-        data-testid={testId}
-      >
-        {value || "—"}
-      </span>
-    </div>
-  );
-}
-
 function formatDateTimeBR(iso: string | null): string {
   if (!iso) return "—";
   return formatEventTimestamp(iso);
@@ -169,7 +139,7 @@ function rotuloDeStatusDaLicenca(status: string | null): string {
 
 /** Mesmo critério de cor do PreSales para "Status da Assinatura": ativa é sucesso, bloqueio
  * somente-leitura é alerta, qualquer outro estado conhecido é perigo. */
-function tomDeStatusDaLicenca(status: string | null, blockMode: string | null): TomDePainel {
+function tomDeStatusDaLicenca(status: string | null, blockMode: string | null): DataPanelTone {
   if (status === "active") return "sucesso";
   if (blockMode === "read_only") return "alerta";
   if (status) return "perigo";
@@ -200,7 +170,7 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
           </Badge>
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <DataPanelGrid count={6}>
         <DataPanel label="Plano" value={platform.plan_name ?? "—"} />
         <DataPanel label="Identificador da instalação" value={platform.installation_id ?? "—"} />
         <DataPanel
@@ -229,7 +199,7 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
               : "Nenhum — operação normal"
           }
         />
-      </div>
+      </DataPanelGrid>
       <div>
         <span className="mb-1 block type-meta uppercase text-text-muted">Módulos habilitados</span>
         <div className="flex flex-wrap gap-1.5">
@@ -265,10 +235,10 @@ function CartaoCliente({ platform }: { platform: PlatformInstallationStatusDto }
         Migrado de "Dados e branding" (ADR 0013 §2.3): nome, cidade e logo vêm assinados dentro da
         licença do CMSaaS — são dado da instalação, não do tenant.
       */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <DataPanelGrid count={2}>
         <DataPanel label="Nome de exibição" value={platform.customer_name ?? "—"} />
         <DataPanel label="Cidade / Estado" value={cidadeEstado || "—"} />
-      </div>
+      </DataPanelGrid>
       {platform.customer_logo_base64 ? (
         <img
           src={platform.customer_logo_base64}
@@ -406,9 +376,7 @@ function CartaoConexao({
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
       <h4 className="type-card-title text-text">Conexão com o CMSaaS</h4>
-      <div
-        className={`grid grid-cols-1 gap-4 ${erroHeartbeatVisivel ? "md:grid-cols-3" : "md:grid-cols-2"}`}
-      >
+      <DataPanelGrid count={erroHeartbeatVisivel ? 3 : 2}>
         <DataPanel
           label="Último heartbeat"
           value={formatDateTimeBR(platform?.last_heartbeat_at ?? null)}
@@ -421,7 +389,7 @@ function CartaoConexao({
           /* O erro REAL, não "não foi possível conectar": é o que distingue chave errada de rede fora. */
           <DataPanel label="Erro do último heartbeat" value={platform.last_heartbeat_error} />
         ) : null}
-      </div>
+      </DataPanelGrid>
 
       <div className="flex flex-wrap gap-2 border-t border-border pt-3">
         <Button
@@ -542,7 +510,7 @@ function CartaoChave({
         — o worker do Temporal (heartbeat e IA governada) e a API (consumo de IA). O worker relê a
         cada execução: trocar aqui vale imediatamente, sem reiniciar nada.
       </p>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <DataPanelGrid count={4}>
         <DataPanel
           label="Origem da chave em uso"
           value={ROTULO_ORIGEM_CHAVE[credential?.source ?? "ausente"] ?? "—"}
@@ -554,7 +522,7 @@ function CartaoChave({
         />
         <DataPanel label="Trocada em" value={formatDateTimeBR(credential?.updatedAt ?? null)} />
         <DataPanel label="Trocada por" value={credential?.updatedByName ?? "—"} />
-      </div>
+      </DataPanelGrid>
 
       <div className="flex flex-col gap-2 border-t border-border pt-3">
         <label className="flex flex-col gap-1.5">

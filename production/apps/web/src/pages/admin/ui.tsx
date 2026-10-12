@@ -708,6 +708,70 @@ export function KpiRow({ columns = 4, children }: { columns?: KpiColumns; childr
   return <div className={`grid gap-2.5 ${columnClasses[columns]}`}>{children}</div>;
 }
 
+export type DataPanelTone = "neutro" | "sucesso" | "alerta" | "perigo";
+
+const dataPanelToneClasses: Record<DataPanelTone, string> = {
+  neutro: "text-text",
+  sucesso: "text-success",
+  alerta: "text-warning",
+  perigo: "text-danger",
+};
+
+/**
+ * Painel de dado — rotulo pequeno mono em caixa alta em cima, valor mono em destaque embaixo;
+ * porta da peca criada em AdminSubscriptionPage.tsx (Fase de feedback 12/10, censo do PreSales)
+ * para o resto do lote Administracao. Substitui `InfoRow` (linha com rotulo a esquerda / valor a
+ * direita, reprovada pelo dono em telas de 1600px) nas telas que ainda a usavam.
+ */
+export function DataPanel({
+  label,
+  value,
+  tone = "neutro",
+  testId,
+}: {
+  label: string;
+  value: string;
+  tone?: DataPanelTone;
+  testId?: string;
+}) {
+  return (
+    <div className="rounded-lg border border-border bg-page-bg p-3">
+      <span className="block type-meta uppercase text-text-muted">{label}</span>
+      <span
+        className={`mt-1 block text-sm font-extrabold font-mono ${dataPanelToneClasses[tone]}`}
+        data-testid={testId}
+      >
+        {value || "—"}
+      </span>
+    </div>
+  );
+}
+
+type DataPanelGridCount = 1 | 2 | 3 | 4 | 5 | 6;
+
+const dataPanelGridColumnClasses: Record<DataPanelGridCount, string> = {
+  1: "",
+  2: "md:grid-cols-2",
+  3: "md:grid-cols-3",
+  4: "md:grid-cols-2 xl:grid-cols-4",
+  5: "md:grid-cols-2 xl:grid-cols-3",
+  6: "md:grid-cols-2 xl:grid-cols-3",
+};
+
+/** Grade de `DataPanel` — o numero de colunas acompanha o numero de paineis visiveis, nunca uma
+ * coluna vazia (ver anatomia em `DataPanel`, acima). */
+export function DataPanelGrid({
+  count,
+  children,
+}: {
+  count: DataPanelGridCount;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`grid grid-cols-1 gap-4 ${dataPanelGridColumnClasses[count]}`}>{children}</div>
+  );
+}
+
 export interface DialogProps {
   trigger?: ReactNode;
   title: string;
