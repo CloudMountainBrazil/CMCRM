@@ -310,19 +310,17 @@ export function KpiCard({
   caption?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
-      <span className="font-sans text-xs font-medium text-text-muted">{label}</span>
+    <div className="flex h-full min-w-0 flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
+      <span className="type-eyebrow text-text-muted">{label}</span>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="font-sans text-lg font-semibold text-text tabular-nums">
+        <span className="type-kpi text-text">
           {value}
           {scale ? (
             <span className="ml-1 font-sans text-xs font-medium text-text-muted">{scale}</span>
           ) : null}
         </span>
         {delta ? (
-          <span className={`font-sans text-xs font-semibold ${kpiDeltaTrendClasses[delta.trend]}`}>
-            {delta.text}
-          </span>
+          <span className={`type-badge ${kpiDeltaTrendClasses[delta.trend]}`}>{delta.text}</span>
         ) : null}
       </div>
       {caption ? <span className="font-sans type-aux text-text-muted">{caption}</span> : null}
@@ -349,12 +347,15 @@ export interface FilterBarProps {
 }
 
 /**
- * Barra de filtros — porta de `FilterBar.tsx`: busca + filtros compostos. O campo de busca nao
- * reusa o `Input` acima porque o icone exige `pl-7` no lugar do `px-2.5` padrao — duas classes
- * de padding-left na mesma string de `className` disputam a mesma propriedade sem `cx`/
+ * Barra de filtros — porta de `FilterBar.tsx`: busca + filtros compostos, UMA linha so (mesma
+ * anatomia da barra de pages/companies/CompaniesPage.tsx). O campo de busca nao reusa o
+ * `Input` acima porque o icone exige `pl-7` no lugar do `px-2.5` padrao — duas classes de
+ * padding-left na mesma string de `className` disputam a mesma propriedade sem `cx`/
  * `tailwind-merge` (ausente em `apps/web`), o mesmo defeito que a Fase 15 do pacote
  * compartilhado corrigiu lá; aqui evitamos recriar o bug escrevendo o campo com classes
- * proprias, sem herdar o padding do `Input`.
+ * proprias, sem herdar o padding do `Input`. Busca e filhos (Select, botao "Limpar filtros")
+ * sao irmaos diretos do mesmo `flex flex-wrap`: a div extra que embrulhava os filhos forcava
+ * cada filtro para a propria linha (nunca lado a lado na captura reprovada pelo dono).
  */
 export function FilterBar({
   searchValue,
@@ -374,11 +375,11 @@ export function FilterBar({
             placeholder={searchPlaceholder}
             value={searchValue}
             onChange={(event) => onSearchChange(event.target.value)}
-            className="h-[34px] w-56 rounded-lg border border-border-strong bg-surface pl-7 pr-2.5 font-sans text-xs text-text focus:border-accent"
+            className="h-[34px] w-64 rounded-lg border border-border-strong bg-surface pl-7 pr-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
       ) : null}
-      {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
+      {children}
     </div>
   );
 }
