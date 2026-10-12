@@ -373,13 +373,13 @@ export function PipelinePage() {
       ) : null}
 
       {data.truncated && data.truncationNote ? (
-        <p className="rounded-ds border border-warning-border bg-warning-surface px-4 py-2.5 font-sans text-[12px] text-warning-text">
+        <p className="rounded-lg border border-warning-border bg-warning-surface px-4 py-2.5 font-sans text-[12px] text-warning-text">
           {data.truncationNote}
         </p>
       ) : null}
 
       {data.opportunitiesWithoutProbability > 0 ? (
-        <p className="rounded-ds border border-border bg-surface px-4 py-2.5 font-sans text-[12px] text-text-soft">
+        <p className="rounded-lg border border-border bg-surface px-4 py-2.5 font-sans text-[12px] text-text-soft">
           {data.opportunitiesWithoutProbability} oportunidade(s) aberta(s) não têm probabilidade
           própria nem probabilidade sugerida na etapa — elas entram na previsão ponderada com peso
           zero, então o número acima é conservador.
@@ -422,13 +422,13 @@ export function PipelinePage() {
         }
       >
         {historyWarning ? (
-          <p className="mb-3 rounded-ds border border-warning-border bg-warning-surface px-3 py-2 font-sans text-[12px] text-warning-text">
+          <p className="mb-3 rounded-lg border border-warning-border bg-warning-surface px-3 py-2 font-sans text-[12px] text-warning-text">
             {historyWarning}
           </p>
         ) : null}
 
         {stageAnalytics.bottleneck ? (
-          <div className="mb-3 rounded-ds border border-border bg-mist px-3 py-2.5">
+          <div className="mb-3 rounded-lg border border-border bg-mist px-3 py-2.5">
             <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
               Gargalo
             </span>
@@ -512,7 +512,7 @@ export function PipelinePage() {
               {data.pipelineComparison.map((pipeline) => (
                 <li
                   key={pipeline.pipelineId}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -555,7 +555,7 @@ export function PipelinePage() {
               {data.sellerComparison.map((seller) => (
                 <li
                   key={seller.sellerId}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
                 >
                   <div className="min-w-0">
                     <span className="truncate font-sans text-[13px] font-medium text-text">
@@ -592,7 +592,7 @@ export function PipelinePage() {
             {data.stalledOpportunities.map((opportunity) => (
               <li
                 key={opportunity.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
               >
                 <div className="min-w-0">
                   <button
