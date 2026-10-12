@@ -485,7 +485,10 @@ export function PipelinePage() {
                   data={stageWaitChartData}
                   orientation="barras"
                   series={[{ key: "espera", label: "Espera (dias)" }]}
-                  formatValue={(value) => `${value} d`}
+                  /* Espaco nao separavel entre numero e unidade: mesmo motivo de
+                   * `formatCurrencyAxisLabel` — sem ele o rotulo quebra em duas linhas
+                   * ("0" / "d") quando o eixo fica estreito (achado do dono, 12/10). */
+                  formatValue={(value) => `${value}\u00A0d`}
                   colorOf={(datum) => corDaEspera(Number(datum.espera), staleLimite)}
                   threshold={{ value: staleLimite, label: `${staleLimite} dias` }}
                 />
