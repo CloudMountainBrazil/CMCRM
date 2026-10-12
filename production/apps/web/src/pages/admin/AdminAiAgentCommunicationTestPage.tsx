@@ -123,9 +123,7 @@ export function AdminAiAgentCommunicationTestPage() {
           {run.output?.summary ? (
             <p className="font-sans text-xs text-text">{String(run.output.summary)}</p>
           ) : null}
-          {run.errorMessage ? (
-            <InlineError message={run.errorMessage} className="text-[11px]" />
-          ) : null}
+          {run.errorMessage ? <InlineError message={run.errorMessage} className="text-xs" /> : null}
         </div>
       ) : null}
     </AdminLayout>

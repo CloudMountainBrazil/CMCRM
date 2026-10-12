@@ -184,7 +184,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                             <span className="flex flex-col items-start gap-1">
                               <Badge variant={badge.variant}>{badge.label}</Badge>
                               {user.deactivationReason ? (
-                                <span className="text-[11px] text-text-muted">
+                                <span className="text-xs text-text-muted">
                                   {user.deactivationReason}
                                 </span>
                               ) : null}
@@ -193,7 +193,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                           <td className="w-px whitespace-nowrap px-3 py-2 align-top">
                             <div className="flex justify-end gap-1.5">
                               {user.status === "removido" ? (
-                                <span className="text-[11px] text-text-muted">—</span>
+                                <span className="text-xs text-text-muted">—</span>
                               ) : user.status === "inativo" ? (
                                 <>
                                   <ReactivateUserButton user={user} onDone={data.refetch} />
@@ -291,7 +291,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                             >
                               <span className="flex flex-col">
                                 <span className="text-text">{capabilityLabel(capability.key)}</span>
-                                <span className="text-[11px] text-text-muted">
+                                <span className="text-xs text-text-muted">
                                   {capability.category}
                                 </span>
                               </span>

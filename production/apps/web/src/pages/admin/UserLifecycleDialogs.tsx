@@ -179,7 +179,7 @@ export function ReactivateUserButton({ user, onDone }: { user: UserDto; onDone: 
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
         {submitting ? "Reativando…" : "Reativar"}
       </Button>
-      {error ? <InlineError message={error} className="text-[11px]" /> : null}
+      {error ? <InlineError message={error} className="text-xs" /> : null}
     </div>
   );
 }
@@ -284,7 +284,7 @@ export function ResetPasswordButton({ user, onDone }: { user: UserDto; onDone: (
         </div>
       </Dialog>
 
-      {error && !confirmando ? <InlineError message={error} className="text-[11px]" /> : null}
+      {error && !confirmando ? <InlineError message={error} className="text-xs" /> : null}
     </div>
   );
 }

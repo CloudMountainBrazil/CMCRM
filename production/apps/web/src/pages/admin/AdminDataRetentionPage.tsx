@@ -238,9 +238,7 @@ export function AdminDataRetentionPage() {
                           <td className="px-3 py-2">
                             <span className="flex flex-col gap-0.5">
                               <span className="font-medium text-text">{policy.label}</span>
-                              <span className="text-[11px] text-text-muted">
-                                {policy.description}
-                              </span>
+                              <span className="text-xs text-text-muted">{policy.description}</span>
                             </span>
                           </td>
                           <td className="px-3 py-2 align-top">
@@ -365,7 +363,7 @@ export function AdminDataRetentionPage() {
                                     </Button>
                                   </div>
                                 ) : (
-                                  <span className="block text-right text-[11px] text-text-muted">
+                                  <span className="block text-right text-xs text-text-muted">
                                     —
                                   </span>
                                 )}

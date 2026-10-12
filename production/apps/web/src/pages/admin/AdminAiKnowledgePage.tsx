@@ -143,7 +143,7 @@ export function AdminAiKnowledgePage() {
               <div>
                 <Button
                   variant="secondary"
-                  className="h-7 px-2.5 text-[11px]"
+                  className="h-7 px-2.5 text-xs"
                   onClick={() => void handleArchiveToggle(entry)}
                 >
                   {entry.archivedAt ? "Reativar" : "Arquivar"}

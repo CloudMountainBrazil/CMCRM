@@ -186,7 +186,7 @@ export function AdminAiAutonomyPage() {
               />
               <Button
                 variant="secondary"
-                className="h-8 px-2.5 text-[11px]"
+                className="h-8 px-2.5 text-xs"
                 disabled={savingKey === agent.key}
                 onClick={() => void handleAgentToggle(agent)}
               >

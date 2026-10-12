@@ -103,11 +103,9 @@ function CollapsedMessageRow({
       <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-mist type-badge text-accent">
         {label.slice(0, 2).toUpperCase()}
       </span>
-      <span className="flex-shrink-0 font-sans text-[11.5px] font-semibold text-text-soft">
-        {label}
-      </span>
-      <span className="flex-1 truncate font-sans text-[11.5px] text-text-muted">{snippet}</span>
-      <span className="flex-shrink-0 font-sans text-[10.5px] text-text-muted">
+      <span className="flex-shrink-0 font-sans text-xs font-semibold text-text-soft">{label}</span>
+      <span className="flex-1 truncate font-sans text-xs text-text-muted">{snippet}</span>
+      <span className="flex-shrink-0 font-sans text-xs text-text-muted">
         {formatTimestamp(message.sentAt)}
       </span>
     </button>
@@ -139,19 +137,17 @@ function FolderRail({
           type="button"
           data-testid={`email-folder-${f}`}
           onClick={() => onSelectFolder(f)}
-          className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left font-sans text-[12.5px] ${
+          className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left font-sans text-xs ${
             folder === f
               ? "bg-mist font-semibold text-accent"
               : "text-text-soft hover:bg-neutral-100"
           }`}
         >
           {FOLDER_LABEL[f]}
-          <span className="font-mono text-[10.5px] text-text-muted">{folderCounts[f]}</span>
+          <span className="type-eyebrow text-text-muted">{folderCounts[f]}</span>
         </button>
       ))}
-      <div className="mt-2.5 px-2.5 pb-1 font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-        Status
-      </div>
+      <div className="mt-2.5 px-2.5 pb-1 font-sans type-eyebrow text-text-muted">Status</div>
       {(["aguardando_humano", "em_atendimento", "resolvida"] as CommunicationStatus[]).map(
         (status) => (
           <button
@@ -159,7 +155,7 @@ function FolderRail({
             type="button"
             data-testid={`email-status-filter-${status}`}
             onClick={() => onSelectStatus(status)}
-            className={`flex items-center gap-2 rounded-md px-2.5 py-1 text-left font-sans text-[11.5px] ${
+            className={`flex items-center gap-2 rounded-md px-2.5 py-1 text-left font-sans text-xs ${
               statusFilter === status
                 ? "bg-neutral-100 text-text"
                 : "text-text-muted hover:bg-neutral-100"
@@ -216,7 +212,7 @@ function ThreadList({
             </span>
             {communication.messageCount > 1 ? (
               <span
-                className="flex-shrink-0 rounded-full bg-mist px-1.5 font-sans text-[10.5px] font-semibold text-accent"
+                className="flex-shrink-0 rounded-full bg-mist px-1.5 font-sans text-xs font-semibold text-accent"
                 data-testid="email-thread-message-count"
                 title={`${communication.messageCount} mensagens nesta conversa`}
               >
@@ -237,7 +233,7 @@ function ThreadList({
           <span className="truncate font-sans text-xs text-text-muted">
             {communication.lastMessagePreview ?? "—"}
           </span>
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-xs text-text-muted">
             {formatTimestamp(communication.lastMessageAt)}
           </span>
         </button>
@@ -378,7 +374,7 @@ function ComposerPanel({
         {composerMode !== "note" ? (
           <>
             <div className="flex items-center gap-2 border-b border-border pb-2">
-              <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">Para</span>
+              <span className="w-10 flex-shrink-0 font-sans text-xs text-text-muted">Para</span>
               <Input
                 value={to}
                 onChange={(event) => onToChange(event.target.value)}
@@ -389,7 +385,7 @@ function ComposerPanel({
                 <button
                   type="button"
                   onClick={onShowCcBcc}
-                  className="flex-shrink-0 font-sans text-[11px] text-accent"
+                  className="flex-shrink-0 font-sans text-xs text-accent"
                 >
                   Cc/Cco
                 </button>
@@ -398,9 +394,7 @@ function ComposerPanel({
             {ccBccVisible ? (
               <>
                 <div className="flex items-center gap-2 border-b border-border pb-2">
-                  <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
-                    Cc
-                  </span>
+                  <span className="w-10 flex-shrink-0 font-sans text-xs text-text-muted">Cc</span>
                   <Input
                     value={cc}
                     onChange={(event) => onCcChange(event.target.value)}
@@ -409,9 +403,7 @@ function ComposerPanel({
                   />
                 </div>
                 <div className="flex items-center gap-2 border-b border-border pb-2">
-                  <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
-                    Cco
-                  </span>
+                  <span className="w-10 flex-shrink-0 font-sans text-xs text-text-muted">Cco</span>
                   <Input
                     value={bcc}
                     onChange={(event) => onBccChange(event.target.value)}
@@ -422,9 +414,7 @@ function ComposerPanel({
               </>
             ) : null}
             <div className="flex items-center gap-2 border-b border-border pb-2">
-              <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
-                Assunto
-              </span>
+              <span className="w-10 flex-shrink-0 font-sans text-xs text-text-muted">Assunto</span>
               <Input
                 value={subject}
                 onChange={(event) => onSubjectChange(event.target.value)}
@@ -520,7 +510,7 @@ function ReaderPane({
           <span className="min-w-0 truncate type-card-title text-text">
             {threadDisplaySubject(selected.subject)}
           </span>
-          <span className="truncate font-sans text-[11px] text-text-muted">
+          <span className="truncate font-sans text-xs text-text-muted">
             {selected.contactName ? `${selected.contactName} · ` : ""}
             {selected.contactEmail ?? "sem e-mail de contato"}
           </span>
@@ -1039,7 +1029,7 @@ function MessageCard({
           <span className="font-sans text-xs font-semibold text-text">
             {message.authorName ?? "Você"}
           </span>
-          <span className="flex-shrink-0 font-sans text-[11px] text-text-muted">
+          <span className="flex-shrink-0 font-sans text-xs text-text-muted">
             {formatTimestamp(message.sentAt)}
           </span>
         </div>

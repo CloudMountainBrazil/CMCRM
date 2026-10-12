@@ -40,7 +40,7 @@ const badgeDotClasses: Record<BadgeVariant, string> = {
 export function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -330,7 +330,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
                 <th
                   key={hour}
                   scope="col"
-                  className="p-0 pb-1 text-center font-mono text-[10px] font-medium tabular-nums text-text-muted"
+                  className="p-0 pb-1 text-center type-eyebrow tabular-nums text-text-muted"
                 >
                   <span aria-hidden={hour % 3 !== 0}>{hour % 3 === 0 ? hour : ""}</span>
                   <span className="sr-only">{rotuloDaHora(hour)}</span>
@@ -343,7 +343,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
               <tr key={dia}>
                 <th
                   scope="row"
-                  className="p-0 pr-1.5 text-right font-sans text-[11px] font-medium text-text-muted"
+                  className="p-0 pr-1.5 text-right font-sans type-eyebrow text-text-muted"
                 >
                   {DIAS_CURTOS[weekday]}
                 </th>
@@ -374,7 +374,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-        <p className="font-sans text-[11px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           {total === 0 ? (
             "Nenhuma resposta recebida ainda — a grade se preenche conforme os contatos respondem."
           ) : (
@@ -394,7 +394,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
           <div className="flex items-center gap-1.5" data-testid="contact-heatmap-legend">
             {escalaDeUmValorSo ? (
               <>
-                <span className="font-sans text-[11px] text-text-muted">
+                <span className="font-sans text-xs text-text-muted">
                   Todas as horas com {maior}
                 </span>
                 <span
@@ -405,7 +405,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
               </>
             ) : (
               <>
-                <span className="font-sans text-[11px] text-text-muted">menos</span>
+                <span className="font-sans text-xs text-text-muted">menos</span>
                 {Array.from({ length: DEGRAUS }, (_, i) => i + 1).map((degrau) => (
                   <span
                     key={degrau}
@@ -414,7 +414,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
                     style={{ backgroundColor: corDoDegrau(degrau) }}
                   />
                 ))}
-                <span className="font-sans text-[11px] text-text-muted">
+                <span className="font-sans text-xs text-text-muted">
                   mais <span className="font-mono tabular-nums">({maior})</span>
                 </span>
               </>
