@@ -257,6 +257,33 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+
+  /*
+   * O Tailwind v4 mudou o padrao do v3: `button` e `[role="button"]` nascem com
+   * `cursor: default`, nao `pointer`. Pedido do dono em 12/10/2026: todo elemento
+   * clicavel tem de DIZER que e clicavel. Por estar em `@layer base`, qualquer utilitario
+   * (`cursor-grab` do kanban, `cursor-default`) continua vencendo por camada.
+   */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"],
+  input[type="radio"],
+  a[href] {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
