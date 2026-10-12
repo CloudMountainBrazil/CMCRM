@@ -482,7 +482,7 @@ function ItemDialog({
                   id="opportunity-product-notes"
                   value={form.notes}
                   onChange={(event) => setForm({ ...form, notes: event.target.value })}
-                  className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
+                  className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-sm text-text outline-none focus:border-accent"
                 />
               </div>
               {error ? <InlineError message={error} /> : null}

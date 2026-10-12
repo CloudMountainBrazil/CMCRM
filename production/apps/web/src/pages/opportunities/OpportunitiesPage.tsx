@@ -1,5 +1,11 @@
-import { useEffect, type CSSProperties, type KeyboardEvent, type ReactNode, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import {
+  useEffect,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  useRef,
+  useState,
+} from "react";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   flexRender,
@@ -44,7 +50,7 @@ import {
 import { CreateOpportunityDialog } from "./CreateOpportunityDialog.js";
 import { InfoPopover, InfoPopoverField } from "./InfoPopover.js";
 import { OpportunityCardContent } from "./OpportunityCard.js";
-import { OpportunitySidePanel } from "./OpportunitySidePanel.js";
+import { OpportunityQuickView } from "./OpportunityQuickView.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
   OPPORTUNITY_RISK_LABEL,
@@ -131,7 +137,7 @@ const badgeDotClasses: Record<BadgeTone, string> = {
 function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -306,8 +312,6 @@ function KanbanCardView({
 
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc34 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function OpportunitiesPage() {
-  const navigate = useNavigate();
-
   const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
   const [pipelinesLoaded, setPipelinesLoaded] = useState(false);
   const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
@@ -317,7 +321,9 @@ export function OpportunitiesPage() {
   const [searchQuery, setSearchQuery] = useState(readQueryFromUrl);
   const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
   const [view, setView] = useState<OpportunityView>(readViewFromUrl);
-  const [sidePanelOpportunityId, setSidePanelOpportunityId] = useState<string | null>(null);
+  const [quickViewOpportunityId, setQuickViewOpportunityId] = useState<string | null>(null);
+  /** Cartão do kanban ou linha da tabela que abriu o popup — o foco volta para cá ao fechar. */
+  const quickViewTriggerRef = useRef<HTMLElement | null>(null);
   const [pendingValidation, setPendingValidation] = useState<PendingValidation | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
 
@@ -502,13 +508,8 @@ export function OpportunitiesPage() {
     if (success) setPendingValidation(null);
   }
 
-  function handleOpen360(opportunityId: string) {
-    setSidePanelOpportunityId(null);
-    void navigate({ to: "/app/opportunities/$opportunityId", params: { opportunityId } });
-  }
-
-  const sidePanelOpportunity =
-    opportunities.find((opportunity) => opportunity.id === sidePanelOpportunityId) ?? null;
+  const quickViewOpportunity =
+    opportunities.find((opportunity) => opportunity.id === quickViewOpportunityId) ?? null;
 
   const kanbanColumns: KanbanColumn[] = stages.map((stage) => {
     const cardsInStage = filteredOpportunities.filter(
@@ -536,7 +537,7 @@ export function OpportunitiesPage() {
    * O conteúdo de cada cartão do Kanban — shine por `tone` REAL da etapa (não o `tone` já
    * achatado da coluna) + o card clicável, igual ao `renderCard` que a página antes passava
    * ao `KanbanBoard`. Fica como função (não componente) e desce como prop para
-   * `KanbanColumnView`, que não tem acesso a este closure (`stageById`/`setSidePanelOpportunityId`
+   * `KanbanColumnView`, que não tem acesso a este closure (`stageById`/`setQuickViewOpportunityId`
    * vivem aqui, em `OpportunitiesPage`).
    */
   function renderKanbanCard(card: OpportunityKanbanCard): ReactNode {
@@ -545,7 +546,18 @@ export function OpportunitiesPage() {
       <>
         <ShineBorder shineColor={shineColorForTone(stageTone)} />
         <div
-          onClick={() => setSidePanelOpportunityId(card.opportunity.id)}
+          role="button"
+          tabIndex={0}
+          onClick={(event) => {
+            quickViewTriggerRef.current = event.currentTarget;
+            setQuickViewOpportunityId(card.opportunity.id);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            quickViewTriggerRef.current = event.currentTarget;
+            setQuickViewOpportunityId(card.opportunity.id);
+          }}
           className="cursor-pointer"
         >
           <OpportunityCardContent
@@ -575,7 +587,7 @@ export function OpportunitiesPage() {
       cell: ({ row }) => (
         <span className="flex flex-col">
           <span className="font-semibold text-text">{row.original.opportunity.name}</span>
-          <span className="text-sm text-text-muted">{row.original.opportunity.companyName}</span>
+          <span className="type-aux text-text-muted">{row.original.opportunity.companyName}</span>
         </span>
       ),
     },
@@ -694,7 +706,7 @@ export function OpportunitiesPage() {
       {loading || opportunities.length === 0 ? null : (
         <div className="flex flex-col gap-3">
           <div className="min-w-0">
-            <h2 className="font-sans text-sm font-semibold text-text">Carteira de negócios</h2>
+            <h2 className="type-card-title text-text">Carteira de negócios</h2>
             <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">
               Onde o dinheiro está e o que ainda não tem próximo passo — calculado sobre as
               oportunidades já carregadas.
@@ -702,24 +714,20 @@ export function OpportunitiesPage() {
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
-              <span className="font-sans text-sm text-text-muted">Negócios abertos</span>
-              <span className="font-sans text-xl font-semibold text-text tabular-nums">
-                {formatCount(carteira.abertas)}
-              </span>
-              <span className="font-sans text-sm text-text-muted">
+              <span className="type-eyebrow text-text-muted">Negócios abertos</span>
+              <span className="type-kpi text-text">{formatCount(carteira.abertas)}</span>
+              <span className="type-eyebrow text-text-muted">
                 de {formatCount(carteira.total)} no total
               </span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
-              <span className="font-sans text-sm text-text-muted">Valor aberto</span>
-              <span className="font-sans text-xl font-semibold text-text tabular-nums">
-                {formatCurrencyBRL(carteira.valorAberto)}
-              </span>
+              <span className="type-eyebrow text-text-muted">Valor aberto</span>
+              <span className="type-kpi text-text">{formatCurrencyBRL(carteira.valorAberto)}</span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
-              <span className="font-sans text-sm text-text-muted">Em risco</span>
+              <span className="type-eyebrow text-text-muted">Em risco</span>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="font-sans text-xl font-semibold text-text tabular-nums">
+                <span className="type-kpi text-text">
                   {formatPercentFromRatio(proporcaoDeAbertas(carteira.emRisco))}
                 </span>
                 {carteira.emRisco > 0 ? (
@@ -728,16 +736,14 @@ export function OpportunitiesPage() {
                   </span>
                 ) : null}
               </div>
-              <span className="font-sans text-sm text-text-muted">
+              <span className="type-eyebrow text-text-muted">
                 {formatCount(carteira.emRisco)} de {formatCount(carteira.abertas)} abertas
               </span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
-              <span className="font-sans text-sm text-text-muted">Sem próxima ação</span>
-              <span className="font-sans text-xl font-semibold text-text tabular-nums">
-                {formatCount(carteira.semProximaAcao)}
-              </span>
-              <span className="font-sans text-sm text-text-muted">entre as abertas</span>
+              <span className="type-eyebrow text-text-muted">Sem próxima ação</span>
+              <span className="type-kpi text-text">{formatCount(carteira.semProximaAcao)}</span>
+              <span className="type-eyebrow text-text-muted">entre as abertas</span>
             </div>
           </div>
         </div>
@@ -767,12 +773,12 @@ export function OpportunitiesPage() {
             </span>
           </div>
           <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
-            <h4 className="font-sans text-xs font-semibold text-text">
+            <h4 className="type-card-title text-text">
               Dados obrigatórios para {targetStage.name}
             </h4>
             {targetStage.requiresNextAction ? (
-              <label className="flex flex-col gap-1.5 font-sans text-xs">
-                <span className="font-medium text-text-soft">Próxima ação</span>
+              <label className="flex flex-col gap-1.5 font-sans">
+                <span className="type-eyebrow text-text-soft">Próxima ação</span>
                 <input
                   value={pendingValidation.nextAction}
                   onChange={(event) =>
@@ -784,8 +790,8 @@ export function OpportunitiesPage() {
               </label>
             ) : null}
             {targetStage.requiresExpectedCloseDate ? (
-              <label className="flex flex-col gap-1.5 font-sans text-xs">
-                <span className="font-medium text-text-soft">Previsão de fechamento</span>
+              <label className="flex flex-col gap-1.5 font-sans">
+                <span className="type-eyebrow text-text-soft">Previsão de fechamento</span>
                 <input
                   type="date"
                   value={pendingValidation.expectedCloseDate}
@@ -800,8 +806,8 @@ export function OpportunitiesPage() {
               </label>
             ) : null}
             {targetStage.type === "perdida" ? (
-              <label className="flex flex-col gap-1.5 font-sans text-xs">
-                <span className="font-medium text-text-soft">Motivo da perda</span>
+              <label className="flex flex-col gap-1.5 font-sans">
+                <span className="type-eyebrow text-text-soft">Motivo da perda</span>
                 <input
                   value={pendingValidation.outcomeReason}
                   onChange={(event) =>
@@ -936,7 +942,7 @@ export function OpportunitiesPage() {
                                  * mexer no desenho — o `relative` é o que faz o pseudo-elemento se
                                  * ancorar neste botão, e não no cabeçalho da coluna.
                                  */
-                                className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent before:absolute before:-inset-[5px] before:content-['']"
+                                className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist type-badge text-accent before:absolute before:-inset-[5px] before:content-['']"
                               >
                                 i
                               </button>
@@ -982,17 +988,20 @@ export function OpportunitiesPage() {
             <OpportunityTable
               columns={columns}
               rows={rows}
-              onRowClick={(row) => setSidePanelOpportunityId(row.opportunity.id)}
+              onRowClick={(row, element) => {
+                quickViewTriggerRef.current = element;
+                setQuickViewOpportunityId(row.opportunity.id);
+              }}
             />
           )}
         </>
       )}
 
-      <OpportunitySidePanel
-        opportunity={sidePanelOpportunity}
-        riskLevel={sidePanelOpportunity ? opportunityRiskLevel(sidePanelOpportunity) : "none"}
-        onOpenChange={(open) => !open && setSidePanelOpportunityId(null)}
-        onOpen360={handleOpen360}
+      <OpportunityQuickView
+        opportunity={quickViewOpportunity}
+        open={quickViewOpportunity !== null}
+        onOpenChange={(open) => !open && setQuickViewOpportunityId(null)}
+        triggerRef={quickViewTriggerRef}
       />
     </div>
   );
@@ -1032,7 +1041,7 @@ function OpportunityTable({
 }: {
   columns: ColumnDef<OpportunityRowForTable>[];
   rows: OpportunityRowForTable[];
-  onRowClick: (row: OpportunityRowForTable) => void;
+  onRowClick: (row: OpportunityRowForTable, element: HTMLElement) => void;
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
 
@@ -1085,7 +1094,7 @@ function OpportunityTable({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -1128,11 +1137,11 @@ function OpportunityTable({
                   tabIndex={0}
                   aria-label={`Abrir detalhes da linha ${row.index + 1}`}
                   className="cursor-pointer border-b border-border last:border-b-0 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-                  onClick={() => onRowClick(row.original)}
+                  onClick={(event) => onRowClick(row.original, event.currentTarget)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      onRowClick(row.original);
+                      onRowClick(row.original, event.currentTarget);
                     }
                   }}
                 >

@@ -161,7 +161,7 @@ function MessageBubble({ message }: { message: OpportunityMessageDto }) {
   return (
     <div
       data-testid="opportunity-message-bubble"
-      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-[13px] ${messageBubbleClassName(message.senderSide)}`}
+      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-sm ${messageBubbleClassName(message.senderSide)}`}
     >
       <span className="mb-0.5 block font-sans text-[11px] font-semibold">
         {message.senderDisplayName}
@@ -231,7 +231,7 @@ function MessageComposer({
         onChange={(event) => onDraftChange(event.target.value)}
         placeholder="Escreva uma mensagem para o Pré-vendas…"
         disabled={sending}
-        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text focus:border-accent"
+        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-sm text-text focus:border-accent"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <input
