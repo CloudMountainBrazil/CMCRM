@@ -132,7 +132,7 @@ function MessageAttachmentsList({
             type="button"
             disabled={!downloadable}
             onClick={() => void handleDownloadAttachment(messageId, attachment)}
-            className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left font-sans text-[11.5px] ${
+            className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left font-sans text-xs ${
               downloadable ? "cursor-pointer hover:bg-black/5" : "cursor-not-allowed opacity-60"
             }`}
             title={downloadable ? "Baixar anexo" : ATTACHMENT_STATUS_LABEL[attachment.status]}
@@ -163,14 +163,12 @@ function MessageBubble({ message }: { message: OpportunityMessageDto }) {
       data-testid="opportunity-message-bubble"
       className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-sm ${messageBubbleClassName(message.senderSide)}`}
     >
-      <span className="mb-0.5 block font-sans text-[11px] font-semibold">
+      <span className="mb-0.5 block font-sans text-xs font-semibold">
         {message.senderDisplayName}
       </span>
       {message.body ? <p className="whitespace-pre-wrap break-words">{message.body}</p> : null}
       <MessageAttachmentsList messageId={message.id} attachments={message.attachments} />
-      <span className="mt-1 block font-sans text-[10.5px]">
-        {formatTimestamp(message.createdAt)}
-      </span>
+      <span className="mt-1 block font-sans text-xs">{formatTimestamp(message.createdAt)}</span>
     </div>
   );
 }

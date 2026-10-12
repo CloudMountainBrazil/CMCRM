@@ -68,7 +68,7 @@ export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
                   : `${formatCurrencyExactBRL(entrada.previousValue)} → ${formatCurrencyExactBRL(entrada.newValue)}`}{" "}
                 <span className="text-text-muted">({variacao(entrada)})</span>
               </span>
-              <span className="font-sans text-[11px] text-text-muted">
+              <span className="font-sans text-xs text-text-muted">
                 {ROTULO_DA_ORIGEM[entrada.source]}
                 {entrada.changedByName ? ` · ${entrada.changedByName}` : ""}
                 {/*
@@ -80,7 +80,7 @@ export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
                 {new Date(entrada.occurredAt).toLocaleString("pt-BR")}
               </span>
               {entrada.note ? (
-                <span className="font-sans text-[11px] text-text-muted">{entrada.note}</span>
+                <span className="font-sans text-xs text-text-muted">{entrada.note}</span>
               ) : null}
             </li>
           ))}

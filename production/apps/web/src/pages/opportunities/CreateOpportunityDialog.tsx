@@ -169,7 +169,7 @@ export function CreateOpportunityDialog({
                   {...register("name")}
                 />
                 {errors.name ? (
-                  <span className="font-sans text-[11px] text-danger">{errors.name.message}</span>
+                  <span className="font-sans text-xs text-danger">{errors.name.message}</span>
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
@@ -187,12 +187,12 @@ export function CreateOpportunityDialog({
                   }}
                 />
                 {companyName ? (
-                  <p className="mt-1 font-sans text-[11px] text-text-muted">
+                  <p className="mt-1 font-sans text-xs text-text-muted">
                     Selecionada: {companyName}
                   </p>
                 ) : null}
                 {!companyId && error ? (
-                  <span className="font-sans text-[11px] text-danger">Selecione uma empresa.</span>
+                  <span className="font-sans text-xs text-danger">Selecione uma empresa.</span>
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">

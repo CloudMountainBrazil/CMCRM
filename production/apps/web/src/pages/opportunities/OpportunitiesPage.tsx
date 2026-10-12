@@ -246,7 +246,7 @@ function KanbanColumnView({
         className={`flex flex-col gap-0.5 rounded-t-lg px-2.5 py-2 ${kanbanColumnToneHeadClasses[tone]}`}
       >
         <span className="font-sans text-xs font-semibold text-text">{column.title}</span>
-        <span className="font-sans text-[11px] text-text-muted">{column.meta ?? cards.length}</span>
+        <span className="font-sans text-xs text-text-muted">{column.meta ?? cards.length}</span>
       </div>
       <div
         ref={setNodeRef}
@@ -1163,7 +1163,7 @@ function OpportunityTable({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
+        <div className="flex items-center justify-between font-sans text-xs text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>
