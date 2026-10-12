@@ -63,7 +63,7 @@ export function Badge({
   return (
     <span
       title={title}
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]} ${className}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]} ${className}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -133,13 +133,9 @@ export function SectionCard({
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
           <div className="min-w-0">
-            {title ? (
-              <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
-            ) : null}
+            {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
             {description ? (
-              <p className="mt-0.5 max-w-[68ch] font-sans text-[12px] text-text-soft">
-                {description}
-              </p>
+              <p className="mt-0.5 max-w-[68ch] type-aux text-text-soft">{description}</p>
             ) : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -164,8 +160,8 @@ export function EmptyState({ title, description, action, className = "" }: Empty
     <div
       className={`flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7 ${className}`}
     >
-      <h4 className="font-sans text-[13px] font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-[13px] text-text-soft">{description}</p>
+      <h4 className="type-sub-title text-text">{title}</h4>
+      <p className="max-w-[46ch] type-body text-text-soft">{description}</p>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
   );
@@ -290,7 +286,7 @@ export function KpiCard({
 }) {
   return (
     <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
-      <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
+      <span className="type-eyebrow text-text-muted">{label}</span>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="font-sans text-lg font-semibold text-text tabular-nums">
           {value}
@@ -299,14 +295,10 @@ export function KpiCard({
           ) : null}
         </span>
         {delta ? (
-          <span
-            className={`font-sans text-[10.5px] font-semibold ${kpiDeltaTrendClasses[delta.trend]}`}
-          >
-            {delta.text}
-          </span>
+          <span className={`type-badge ${kpiDeltaTrendClasses[delta.trend]}`}>{delta.text}</span>
         ) : null}
       </div>
-      {caption ? <span className="font-sans text-[10px] text-text-muted">{caption}</span> : null}
+      {caption ? <span className="type-badge text-text-muted">{caption}</span> : null}
       {sparklinePoints ? <Sparkline points={sparklinePoints} className="mt-0.5" /> : null}
     </div>
   );
@@ -338,8 +330,8 @@ export function MeterTile({ label, valueLabel, pct, caption, className = "" }: M
       className={`flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm ${className}`}
     >
       <div className="flex items-baseline justify-between">
-        <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
-        <span className="font-sans text-[15px] font-semibold text-text">{valueLabel}</span>
+        <span className="type-eyebrow text-text-muted">{label}</span>
+        <span className="type-body font-semibold text-text">{valueLabel}</span>
       </div>
       <div
         className="h-1.5 overflow-hidden rounded-full bg-mist"
@@ -351,7 +343,7 @@ export function MeterTile({ label, valueLabel, pct, caption, className = "" }: M
       >
         <div className="h-full rounded-full bg-accent" style={{ width: `${clampedPct}%` }} />
       </div>
-      <span className="font-sans text-[10px] text-text-muted">{caption}</span>
+      <span className="type-badge text-text-muted">{caption}</span>
     </div>
   );
 }

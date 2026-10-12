@@ -247,9 +247,7 @@ function PendingSection({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-sans text-[11px] font-medium text-text-muted">
-            Aprovações ({pending.approvals.length})
-          </h3>
+          <h3 className="type-eyebrow text-text-muted">Aprovações ({pending.approvals.length})</h3>
           {pending.approvals.length === 0 && canAssertEmpty(blockErrors, "pendencias") ? (
             <EmptyState
               className={EMPTY_INLINE}
@@ -274,9 +272,7 @@ function PendingSection({
                       <Badge variant={approval.overdue ? "danger" : "warning"}>
                         {approval.categoryLabel}
                       </Badge>
-                      <span className="font-sans text-[13px] font-medium text-text">
-                        {approval.subject}
-                      </span>
+                      <span className="type-body font-medium text-text">{approval.subject}</span>
                       <span className="font-sans text-[11px] text-text-muted">
                         {approval.pendingItems} de {approval.totalItems} pendente(s)
                       </span>
@@ -302,7 +298,7 @@ function PendingSection({
         </div>
 
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-sans text-[11px] font-medium text-text-muted">
+          <h3 className="type-eyebrow text-text-muted">
             Recomendações de IA ({pending.aiRecommendations.length})
           </h3>
           {pending.aiRecommendations.length === 0 && canAssertEmpty(blockErrors, "pendencias") ? (
@@ -326,7 +322,7 @@ function PendingSection({
                   key={item.itemId}
                   className="flex flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
                 >
-                  <span className="font-sans text-[13px] font-medium text-text">{item.title}</span>
+                  <span className="type-body font-medium text-text">{item.title}</span>
                   {item.reason ? (
                     <p className="font-sans text-[11px] text-text-muted">{item.reason}</p>
                   ) : null}
@@ -416,9 +412,7 @@ function PendingOpportunityMessagesList({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-page-bg px-3 py-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-sans text-[11px] font-medium text-text-muted">
-          Mensagens do Pré-vendas
-        </h3>
+        <h3 className="type-eyebrow text-text-muted">Mensagens do Pré-vendas</h3>
         <span className="font-sans text-[11px] font-semibold text-text tabular-nums">
           {items.length}
         </span>
@@ -434,9 +428,7 @@ function PendingOpportunityMessagesList({
                 onClick={() => void navigate({ to: `/app/opportunities/${item.opportunityId}` })}
                 className="flex min-w-0 flex-col text-left hover:text-accent"
               >
-                <span className="truncate font-sans text-[12px] text-text">
-                  {item.opportunityName}
-                </span>
+                <span className="truncate type-aux text-text">{item.opportunityName}</span>
                 <span className="truncate font-sans text-[10px] text-text-muted">
                   {item.lastMessagePreview ?? "sem prévia"} · {formatDayMonth(item.lastMessageAt)}
                 </span>
@@ -563,7 +555,7 @@ function CommercialPanelSection({
        */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18.75rem]">
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-sans text-[11px] font-medium text-text-muted">Funil</h3>
+          <h3 className="type-eyebrow text-text-muted">Funil</h3>
           {funnelTotal > 0 ? (
             // O funil tem largura mínima real (6 etapas com rótulo): em 390px ele
             // transbordava, sobrepondo os rótulos. Rola por dentro, como o resto do
@@ -595,9 +587,7 @@ function CommercialPanelSection({
           ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-sans text-[11px] font-medium text-text-muted">
-            Oportunidades abertas por origem
-          </h3>
+          <h3 className="type-eyebrow text-text-muted">Oportunidades abertas por origem</h3>
           {hasRealOrigins ? (
             // Largura limitada: sem isto, a pizza esticava para a coluna inteira e ficava
             // com o dobro da altura do funil ao lado, desalinhando a linha inteira. O teto
@@ -670,7 +660,7 @@ function BriefingSection({
       {briefing.lines.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
           {briefing.lines.map((line) => (
-            <li key={line} className="font-sans text-[13px] text-text">
+            <li key={line} className="type-body text-text">
               • {line}
             </li>
           ))}
@@ -720,9 +710,7 @@ function FocusSection({
       */}
       <div className="grid grid-cols-1 gap-x-4 gap-y-2 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-sans text-[11px] font-medium text-text-muted">
-            As 3 oportunidades do dia
-          </h3>
+          <h3 className="type-eyebrow text-text-muted">As 3 oportunidades do dia</h3>
           {focus.opportunities.length === 0 && canAssertEmpty(blockErrors, "foco") ? (
             <EmptyState
               className={EMPTY_INLINE}
@@ -742,7 +730,7 @@ function FocusSection({
                   className="flex min-h-[68px] flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 truncate font-sans text-[13px] font-medium text-text">
+                    <span className="min-w-0 truncate type-body font-medium text-text">
                       {opportunity.name}
                     </span>
                     <Badge
@@ -762,7 +750,7 @@ function FocusSection({
         </div>
 
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-sans text-[11px] font-medium text-text-muted">Contas em risco</h3>
+          <h3 className="type-eyebrow text-text-muted">Contas em risco</h3>
           {focus.accountsAtRisk.length === 0 && canAssertEmpty(blockErrors, "foco") ? (
             <EmptyState
               className={EMPTY_INLINE}
@@ -782,7 +770,7 @@ function FocusSection({
                   className="flex min-h-[68px] flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 truncate font-sans text-[13px] font-medium text-text">
+                    <span className="min-w-0 truncate type-body font-medium text-text">
                       {account.name}
                     </span>
                     {/*
@@ -853,7 +841,7 @@ function PersonalTargetsSection({
           {personalTargets.map((target) => (
             <div key={target.id} className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate font-sans text-[12px] font-medium text-text">
+                <span className="min-w-0 truncate type-aux font-medium text-text">
                   {target.label}
                 </span>
                 <Badge variant={TARGET_BADGE[target.status] ?? "inactive"}>
@@ -893,7 +881,7 @@ function AgendaSection({
       <BlockError blockErrors={blockErrors} block="agenda" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-sans text-[11px] font-medium text-text-muted">Reuniões de hoje</h3>
+          <h3 className="type-eyebrow text-text-muted">Reuniões de hoje</h3>
           {agenda.meetings.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
             <EmptyState
               className={EMPTY_INLINE}
@@ -908,7 +896,7 @@ function AgendaSection({
           ) : (
             <ul className="flex flex-col gap-1">
               {agenda.meetings.map((meeting) => (
-                <li key={meeting.id} className="font-sans text-[12px] text-text">
+                <li key={meeting.id} className="type-aux text-text">
                   {formatEventTime(meeting.scheduledAt)} · {meeting.title}
                 </li>
               ))}
@@ -916,7 +904,7 @@ function AgendaSection({
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-sans text-[11px] font-medium text-text-muted">Agenda sincronizada</h3>
+          <h3 className="type-eyebrow text-text-muted">Agenda sincronizada</h3>
           {agenda.calendarEvents.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
             <EmptyState
               className={EMPTY_INLINE}
@@ -931,7 +919,7 @@ function AgendaSection({
           ) : (
             <ul className="flex flex-col gap-1">
               {agenda.calendarEvents.map((event) => (
-                <li key={event.id} className="font-sans text-[12px] text-text">
+                <li key={event.id} className="type-aux text-text">
                   {formatEventTime(event.startsAt)} · {event.title}
                 </li>
               ))}
@@ -939,7 +927,7 @@ function AgendaSection({
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-sans text-[11px] font-medium text-text-muted">Tarefas</h3>
+          <h3 className="type-eyebrow text-text-muted">Tarefas</h3>
           {agenda.tasks.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
             /*
               ⚠ O título é literalmente o texto que `tasks-and-my-day.spec.ts:115` espera
@@ -959,7 +947,7 @@ function AgendaSection({
           ) : (
             <ul className="flex flex-col gap-1">
               {agenda.tasks.slice(0, 8).map((task) => (
-                <li key={task.id} className="font-sans text-[12px] text-text">
+                <li key={task.id} className="type-aux text-text">
                   {task.title}{" "}
                   <span className="text-text-muted">· {formatDayMonth(task.dueAt)}</span>
                 </li>
@@ -991,7 +979,7 @@ function TeamSection({
       <BlockError blockErrors={blockErrors} block="equipe" />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-sans text-[11px] font-medium text-text-muted">Ranking</h3>
+          <h3 className="type-eyebrow text-text-muted">Ranking</h3>
           {team.ranking.length === 0 && canAssertEmpty(blockErrors, "equipe") ? (
             <EmptyState
               className={EMPTY_INLINE}
@@ -1014,7 +1002,7 @@ function TeamSection({
             <ul className="flex flex-col gap-1.5">
               {team.ranking.map((member, index) => (
                 <li key={member.userId} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate font-sans text-[12px] text-text">
+                  <span className="min-w-0 truncate type-aux text-text">
                     {index + 1}. {member.name}
                   </span>
                   <span className="flex-shrink-0 font-sans text-[11px] text-text-muted tabular-nums">
@@ -1027,14 +1015,14 @@ function TeamSection({
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          <h3 className="font-sans text-[11px] font-medium text-text-muted">Onde intervir</h3>
+          <h3 className="type-eyebrow text-text-muted">Onde intervir</h3>
           {team.interventions.length === 0 ? (
             /*
               Vazio SAUDÁVEL: ninguém com oportunidade parada é o resultado desejado, não uma
               lacuna de cadastro. Ver a nota de `PendingList` sobre por que este caso não ganha
               um botão de criação.
             */
-            <p className="font-sans text-[12px] text-text-muted">
+            <p className="type-aux text-text-muted">
               Nenhum ponto de intervenção detectado — ninguém da equipe está com oportunidade parada
               ou sem próxima ação.
             </p>
@@ -1042,7 +1030,7 @@ function TeamSection({
             <ul className="flex flex-col gap-1.5">
               {team.interventions.map((item) => (
                 <li key={item.userId} className="flex flex-col">
-                  <span className="font-sans text-[12px] text-text">{item.name}</span>
+                  <span className="type-aux text-text">{item.name}</span>
                   <span className="font-sans text-[11px] text-text-muted">{item.reason}</span>
                 </li>
               ))}
@@ -1085,7 +1073,7 @@ function PersonalizationPanel({
           <label
             key={block}
             htmlFor={`block-${block}`}
-            className="flex items-center gap-2 font-sans text-[12px] text-text"
+            className="flex items-center gap-2 type-aux text-text"
           >
             <Checkbox
               id={`block-${block}`}
@@ -1099,10 +1087,7 @@ function PersonalizationPanel({
 
       {/* Fase 7 do doc 14 — digest proativo: entrega o briefing por e-mail de manhã, sem esperar o usuário abrir a tela. */}
       <div className="flex flex-col gap-2 border-t border-border pt-3">
-        <label
-          htmlFor="digest-toggle"
-          className="flex items-center gap-2 font-sans text-[12px] text-text"
-        >
+        <label htmlFor="digest-toggle" className="flex items-center gap-2 type-aux text-text">
           <Checkbox
             id="digest-toggle"
             checked={digestPrefs?.digestEnabled ?? false}
@@ -1117,7 +1102,7 @@ function PersonalizationPanel({
         </label>
         {digestPrefs?.digestEnabled ? (
           <div className="ml-6 flex flex-wrap items-center gap-2">
-            <span className="font-sans text-[11px] text-text-muted">Canal:</span>
+            <span className="type-eyebrow text-text-muted">Canal:</span>
             <select
               id="digest-channel"
               value={digestPrefs.digestChannel ?? ""}
@@ -1447,7 +1432,7 @@ function PendingList({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-page-bg px-3 py-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-sans text-[11px] font-medium text-text-muted">{title}</h3>
+        <h3 className="type-eyebrow text-text-muted">{title}</h3>
         <span className="font-sans text-[11px] font-semibold text-text tabular-nums">
           {items.length}
         </span>
@@ -1459,7 +1444,7 @@ function PendingList({
           <ul className="flex flex-col gap-1">
             {items.slice(0, 4).map((item) => (
               <li key={item.id} className="flex min-w-0 flex-col">
-                <span className="truncate font-sans text-[12px] text-text">{item.label}</span>
+                <span className="truncate type-aux text-text">{item.label}</span>
                 <span className="truncate font-sans text-[10px] text-text-muted">
                   {item.detail}
                 </span>
