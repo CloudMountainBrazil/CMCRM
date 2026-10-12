@@ -3,6 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { TodayOverviewDto } from "../../api/today.js";
 import { renderWithPageChrome } from "../../shell/renderWithPageChrome.js";
+import { computeTodayGridSpans } from "./ui.js";
 
 const navigateMock = vi.fn();
 
@@ -237,8 +238,8 @@ describe("TodayPage", () => {
     await waitFor(() => expect(screen.getByText("Central de pendências")).toBeInTheDocument());
 
     expect(screen.getByText("5 itens esperam por você")).toBeInTheDocument();
-    expect(screen.getByText("Desconto de 15% — Empresa Azul")).toBeInTheDocument();
-    expect(screen.getByText("Enviar proposta para Empresa Verde")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Aprovações/ })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: /Recomendações de IA/ })).toHaveTextContent("1");
 
     expect(screen.getByText("Painel comercial")).toBeInTheDocument();
     expect(screen.getByText("R$ 1,25M")).toBeInTheDocument();
@@ -299,20 +300,17 @@ describe("TodayPage", () => {
     expect(indicador.className).not.toContain("text-success");
   });
 
-  it("aprovar um item chama decideApprovalItem e recarrega a visão geral", async () => {
+  it("contador de pendência abre a lista correspondente e o cabeçalho leva à fila própria", async () => {
     const user = userEvent.setup();
     renderWithPageChrome(<TodayPage />);
     await waitFor(() => expect(screen.getByText("Central de pendências")).toBeInTheDocument());
 
-    getTodayOverviewMock.mockResolvedValueOnce(
-      buildOverview({ pending: { ...buildOverview().pending, approvals: [] } }),
-    );
-    await user.click(screen.getAllByRole("button", { name: "Aprovar" })[0]!);
+    expect(screen.getByRole("button", { name: /Aprovações/ })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: "Fila de aprovações" })).toBeInTheDocument();
 
-    await waitFor(() =>
-      expect(decideApprovalItemMock).toHaveBeenCalledWith("appr-1", "item-1", "aprovado"),
-    );
-    expect(getTodayOverviewMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Ligar para cliente X")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Tarefas vencidas/ }));
+    expect(screen.getByText("Ligar para cliente X")).toBeInTheDocument();
   });
 
   it("desmarcar um bloco na personalização esconde a seção e persiste a preferência", async () => {
@@ -393,5 +391,92 @@ describe("TodayPage", () => {
     renderWithPageChrome(<TodayPage />);
 
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+  });
+});
+
+/**
+ * Feedback do dono (F1, doc 12/10): `computeTodayGridSpans` e o unico lugar que decide
+ * largura — desligar um bloco em "Personalizar blocos" tem de FECHAR o espaco dele, nunca
+ * deixar buraco. As combinacoes abaixo cobrem as 2 linhas que dividem espaco (funil/
+ * origem/briefing e metas/agenda); foco, pendencias, painel comercial e equipe nao entram
+ * aqui porque sao sempre `xl:col-span-12` sozinhos — "sem equipe" nao muda este calculo,
+ * o ultimo caso abaixo prova isso.
+ */
+describe("computeTodayGridSpans", () => {
+  it("tudo ligado: funil e origem dividem com o briefing, metas com a agenda", () => {
+    const spans = computeTodayGridSpans({
+      comercial: true,
+      briefing: true,
+      metas: true,
+      agenda: true,
+    });
+    expect(spans).toEqual({
+      funnelClassName: "xl:col-span-4",
+      originClassName: "xl:col-span-4",
+      briefingClassName: "xl:col-span-4",
+      metasClassName: "xl:col-span-4",
+      agendaClassName: "xl:col-span-8",
+    });
+  });
+
+  it("sem briefing: funil e origem tomam a linha inteira, 6 e 6", () => {
+    const spans = computeTodayGridSpans({
+      comercial: true,
+      briefing: false,
+      metas: true,
+      agenda: true,
+    });
+    expect(spans.funnelClassName).toBe("xl:col-span-6");
+    expect(spans.originClassName).toBe("xl:col-span-6");
+  });
+
+  it("sem painel comercial: briefing sozinho ocupa a linha inteira", () => {
+    const spans = computeTodayGridSpans({
+      comercial: false,
+      briefing: true,
+      metas: true,
+      agenda: true,
+    });
+    expect(spans.briefingClassName).toBe("xl:col-span-12");
+  });
+
+  it("sem metas: agenda sozinha ocupa a linha inteira", () => {
+    const spans = computeTodayGridSpans({
+      comercial: true,
+      briefing: true,
+      metas: false,
+      agenda: true,
+    });
+    expect(spans.agendaClassName).toBe("xl:col-span-12");
+  });
+
+  it("sem agenda: metas sozinha ocupa a linha inteira", () => {
+    const spans = computeTodayGridSpans({
+      comercial: true,
+      briefing: true,
+      metas: true,
+      agenda: false,
+    });
+    expect(spans.metasClassName).toBe("xl:col-span-12");
+  });
+
+  it("sem equipe: equipe nao e parametro da funcao, o calculo nao muda", () => {
+    // Equipe (e foco, pendencias e painel comercial em si) nunca dividem linha com outro
+    // bloco — ficam de fora da assinatura e usam `xl:col-span-12` fixo em `TodayPage`.
+    // Desligar "equipe" em "Personalizar blocos" so some com a ultima linha da grade, sem
+    // afetar nenhum span calculado aqui.
+    const spans = computeTodayGridSpans({
+      comercial: true,
+      briefing: true,
+      metas: true,
+      agenda: true,
+    });
+    expect(spans).toEqual({
+      funnelClassName: "xl:col-span-4",
+      originClassName: "xl:col-span-4",
+      briefingClassName: "xl:col-span-4",
+      metasClassName: "xl:col-span-4",
+      agendaClassName: "xl:col-span-8",
+    });
   });
 });

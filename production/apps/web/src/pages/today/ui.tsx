@@ -26,7 +26,56 @@ import {
  * esta tela consome, mesma simplificação (sem `motion/react`) de `pages/reports/ui.tsx`.
  */
 
-export const PAGE_FRAME = "flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8";
+/*
+ * Feedback do dono (F1, doc 12/10): o Meu Dia empilhava os 7 blocos em largura total —
+ * 2,8 telas de altura a 1850x950. `PAGE_FRAME` vira uma grade de 12 colunas (`xl` por
+ * cima); abaixo de `xl` continua 1 coluna, pilha como antes. `computeTodayGridSpans`
+ * deriva a largura das duas linhas que DIVIDEM espaço entre blocos opcionais
+ * (funil/origem/briefing e metas/agenda) a partir de quem esta visivel — nunca span
+ * fixo, para "Personalizar blocos" nao deixar buraco. As demais linhas (pendencias,
+ * foco, painel comercial, equipe) tem um item so e usam `xl:col-span-12` direto no
+ * `className` do `SectionCard`.
+ */
+export const PAGE_FRAME = "grid grid-cols-1 gap-3.5 px-4 py-4 xl:grid-cols-12 lg:px-6 lg:py-5";
+
+export interface TodayGridVisibility {
+  comercial: boolean;
+  briefing: boolean;
+  metas: boolean;
+  agenda: boolean;
+}
+
+export interface TodayGridSpans {
+  funnelClassName: string;
+  originClassName: string;
+  briefingClassName: string;
+  metasClassName: string;
+  agendaClassName: string;
+}
+
+/**
+ * Larguras das linhas 4 (funil/origem/briefing) e 5 (metas/agenda) do Meu Dia — a
+ * unica decisao real de layout e "quem divide a linha com quem", entao a funcao so
+ * olha o vizinho: funil e origem encolhem de 6 para 4 colunas quando o briefing entra
+ * na mesma linha; o briefing ocupa 4 quando o painel comercial esta na linha, 12
+ * quando esta sozinho. Mesma logica para metas/agenda. Classe sempre LITERAL (nunca
+ * `col-span-${n}` via template): o Tailwind so enxerga classe que aparece escrita no
+ * codigo-fonte.
+ */
+export function computeTodayGridSpans({
+  comercial,
+  briefing,
+  metas,
+  agenda,
+}: TodayGridVisibility): TodayGridSpans {
+  return {
+    funnelClassName: briefing ? "xl:col-span-4" : "xl:col-span-6",
+    originClassName: briefing ? "xl:col-span-4" : "xl:col-span-6",
+    briefingClassName: comercial ? "xl:col-span-4" : "xl:col-span-12",
+    metasClassName: agenda ? "xl:col-span-4" : "xl:col-span-12",
+    agendaClassName: metas ? "xl:col-span-8" : "xl:col-span-12",
+  };
+}
 
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
 
@@ -63,7 +112,7 @@ export function Badge({
   return (
     <span
       title={title}
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]} ${className}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]} ${className}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -133,13 +182,9 @@ export function SectionCard({
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
           <div className="min-w-0">
-            {title ? (
-              <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
-            ) : null}
+            {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
             {description ? (
-              <p className="mt-0.5 max-w-[68ch] font-sans text-[12px] text-text-soft">
-                {description}
-              </p>
+              <p className="mt-0.5 max-w-[68ch] type-aux text-text-soft">{description}</p>
             ) : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -164,8 +209,8 @@ export function EmptyState({ title, description, action, className = "" }: Empty
     <div
       className={`flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7 ${className}`}
     >
-      <h4 className="font-sans text-[13px] font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-[13px] text-text-soft">{description}</p>
+      <h4 className="type-sub-title text-text">{title}</h4>
+      <p className="max-w-[46ch] type-body text-text-soft">{description}</p>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
   );
@@ -290,7 +335,7 @@ export function KpiCard({
 }) {
   return (
     <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
-      <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
+      <span className="type-eyebrow text-text-muted">{label}</span>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="font-sans text-lg font-semibold text-text tabular-nums">
           {value}
@@ -299,14 +344,10 @@ export function KpiCard({
           ) : null}
         </span>
         {delta ? (
-          <span
-            className={`font-sans text-[10.5px] font-semibold ${kpiDeltaTrendClasses[delta.trend]}`}
-          >
-            {delta.text}
-          </span>
+          <span className={`type-badge ${kpiDeltaTrendClasses[delta.trend]}`}>{delta.text}</span>
         ) : null}
       </div>
-      {caption ? <span className="font-sans text-[10px] text-text-muted">{caption}</span> : null}
+      {caption ? <span className="type-badge text-text-muted">{caption}</span> : null}
       {sparklinePoints ? <Sparkline points={sparklinePoints} className="mt-0.5" /> : null}
     </div>
   );
@@ -338,8 +379,8 @@ export function MeterTile({ label, valueLabel, pct, caption, className = "" }: M
       className={`flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm ${className}`}
     >
       <div className="flex items-baseline justify-between">
-        <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
-        <span className="font-sans text-[15px] font-semibold text-text">{valueLabel}</span>
+        <span className="type-eyebrow text-text-muted">{label}</span>
+        <span className="type-body font-semibold text-text">{valueLabel}</span>
       </div>
       <div
         className="h-1.5 overflow-hidden rounded-full bg-mist"
@@ -351,7 +392,7 @@ export function MeterTile({ label, valueLabel, pct, caption, className = "" }: M
       >
         <div className="h-full rounded-full bg-accent" style={{ width: `${clampedPct}%` }} />
       </div>
-      <span className="font-sans text-[10px] text-text-muted">{caption}</span>
+      <span className="type-badge text-text-muted">{caption}</span>
     </div>
   );
 }
@@ -479,10 +520,14 @@ export function DistributionPieChart({
   slices,
   formatValue = defaultFormatBRL,
   className,
+  size = 260,
 }: {
   slices: DistributionSlice[];
   formatValue?: (value: number) => string;
   className?: string;
+  /** Lado maximo do quadrado do grafico, em px — 260 e o tamanho original; o Meu Dia
+   * usa 180 (feedback F1) para caber na linha de 1/3 sem cortar fatia nem legenda. */
+  size?: number;
 }) {
   const total = slices.reduce((sum, d) => sum + d.value, 0);
   if (slices.length === 0 || total <= 0) return null;
@@ -519,7 +564,10 @@ export function DistributionPieChart({
       {/* `w-full` é essencial: sem ele, o wrapper `items-center` encolhe o filho flex para
          largura de conteúdo e o `aspect-square` calcula altura sobre largura 0 — o gráfico
          nunca aparece, só a legenda embaixo (achado real do pacote, mesmo motivo aqui). */}
-      <div className="mx-auto aspect-square max-h-[260px] w-full max-w-[260px] [&_.recharts-text]:fill-surface">
+      <div
+        className="mx-auto aspect-square w-full [&_.recharts-text]:fill-surface"
+        style={{ maxHeight: size, maxWidth: size }}
+      >
         <ResponsiveContainer width="100%" height="100%">
           <RechartsPieChart>
             <Tooltip
