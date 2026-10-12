@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
+import { Badge, Button, SectionCard, SkeletonStack } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
@@ -221,7 +221,7 @@ export function AutonomyMeasurement() {
             return (
               <li
                 key={item.actionType}
-                className="min-w-0 rounded-ds border border-border px-3 py-2"
+                className="min-w-0 rounded-lg border border-border px-3 py-2"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-sans text-[13px] font-semibold text-text">
@@ -282,7 +282,7 @@ export function AutonomyMeasurement() {
             {automatic.map((item) => (
               <div
                 key={item.actionType}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2"
               >
                 <div className="min-w-0">
                   <div className="font-sans text-[13px] font-semibold text-text">{item.label}</div>
@@ -317,7 +317,7 @@ export function AutonomyMeasurement() {
           <div
             key={item.actionType}
             id={`promotion-proposal-${item.actionType}`}
-            className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3 py-3"
+            className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3 py-3"
           >
             <div>
               <div className="font-sans text-[13px] font-semibold text-text">{item.label}</div>
@@ -353,7 +353,7 @@ export function AutonomyMeasurement() {
           .map((item) => (
             <div
               key={item.actionType}
-              className="rounded-ds border border-border bg-surface px-3 py-2"
+              className="rounded-lg border border-border bg-surface px-3 py-2"
             >
               <div className="font-sans text-[12px] font-semibold text-text">{item.label}</div>
               <ul className="mt-1 list-disc pl-4 font-sans text-[11px] text-text-muted">
@@ -374,7 +374,7 @@ export function AutonomyMeasurement() {
           <div
             key={item.actionType}
             id={`eligibility-${item.actionType}`}
-            className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-3 py-2"
+            className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-sans text-[13px] font-semibold text-text">{item.label}</div>
