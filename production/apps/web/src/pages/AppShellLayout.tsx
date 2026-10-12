@@ -68,9 +68,15 @@ import { useShellData } from "../shell/useSession.js";
  * shrink-0` nelas jogava todo o aperto no bloco do título, truncando a frase bem antes do fim
  * (672px de 825px necessários em `/app/pipeline`). Na linha própria ele recebe a largura cheia
  * do cabeçalho, e só trunca se nem isso bastar.
+ *
+ * `hideHeader` (Fase 5 da casca, feedbacks do dono 12/10/2026): a Administração passou a
+ * desenhar o próprio cartão de cabeçalho (cópia do PreSales, `AdminLayout.tsx`) — publicar
+ * `hideHeader: true` apaga este `<h1>` do shell para não duplicar o título. Sem publicação, o
+ * comportamento é idêntico ao de hoje para as demais rotas.
  */
 export function PageHeader({ pageTitle }: { pageTitle: string }) {
-  const { title, subtitle, actions } = usePageChromeValue();
+  const { title, subtitle, actions, hideHeader } = usePageChromeValue();
+  if (hideHeader) return null;
   return (
     // flex-shrink-0: inerte fora de um ancestral flex-col (rota normal, hoje); em PageViewport
     // com fills=true o ancestral passa a ser flex-col e isto evita o cabecalho ser espremido.

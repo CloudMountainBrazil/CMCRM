@@ -200,7 +200,7 @@
  * mesmo antes de qualquer consumidor existir -- sem isso, verify:theme-css nao teria o que
  * sentinelar até a primeira tela aplicar a classe.
  */
-@source inline("type-page-title type-card-title type-sub-title type-eyebrow type-body type-aux type-badge type-kpi type-th type-meta type-button type-button-sm");
+@source inline("type-page-title type-card-title type-sub-title type-eyebrow type-body type-aux type-badge type-kpi type-th type-meta type-button type-button-sm type-caption");
 
 @utility type-page-title {
   @apply text-lg font-bold;
@@ -253,6 +253,13 @@
 
 @utility type-kpi {
   @apply text-2xl font-bold font-mono tabular-nums;
+}
+
+/* descricao de segunda linha em item de menu (sidebar da Administracao) — Fase 5 da casca
+ * (feedbacks do dono, 12/10/2026): copia do `text-[10px] text-slate-400` do PreSales, sans-
+ * serif (ao contrario de type-eyebrow/type-meta, que sao mono). */
+@utility type-caption {
+  @apply text-[10px];
 }
 
 @layer base {
@@ -343,6 +350,10 @@ svg [tabindex]:focus-visible {
  * em 16px. A regra mora FORA de `@layer base`, junto da regra de foco acima, pelo mesmo
  * motivo: sem camada, vence por precedencia sem precisar de `!important`. Cor nao muda aqui,
  * ja vem por token.
+ *
+ * Fonte corrigida na 4a rodada de feedback (mesmo dia): o PreSales usa sans em 9px, nao mono
+ * em 10px -- a 3a rodada tinha copiado o padrao mono que o resto do app usa para dado tecnico
+ * (type-meta), nao o que o grafico do PreSales de fato mostra.
  */
 .recharts-cartesian-axis-tick-value,
 .recharts-cartesian-axis-tick text,
@@ -350,8 +361,8 @@ svg [tabindex]:focus-visible {
 .recharts-text,
 .recharts-polar-angle-axis-tick-value,
 .recharts-pie-label-text {
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-family: var(--font-sans);
+  font-size: 9px;
 }
 .recharts-legend-item-text {
   font-family: var(--font-sans);
