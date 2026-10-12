@@ -347,7 +347,7 @@ export function TasksPage() {
 
   return (
     <div className={PAGE_FRAME}>
-      {feedback ? <p className="font-sans text-[12px] text-text-soft">{feedback}</p> : null}
+      {feedback ? <p className="font-sans text-xs text-text-soft">{feedback}</p> : null}
 
       {loading ? null : (
         <KpiRow columns={4}>

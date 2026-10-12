@@ -107,7 +107,7 @@ export function MeetingDetailPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-semibold text-text">{meeting.title}</h2>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 font-sans text-sm text-text-soft">
             {/* Data e hora são metadado (doc VOCABULARIO §F) — mono; empresa/oportunidade são dado de leitura. */}
             <span className="font-mono">{formatMeetingDateLabel(meeting.scheduledAt)}</span> ·{" "}
             {meeting.companyName ?? "Interna"}

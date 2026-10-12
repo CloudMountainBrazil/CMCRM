@@ -145,9 +145,7 @@ export function ApprovalsPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-sans text-[13px] font-semibold text-text">
-                  {approval.subject}
-                </div>
+                <div className="type-card-title text-text">{approval.subject}</div>
                 <div className="font-sans text-[11px] text-text-muted">
                   {requesterLabel(approval)} · {formatApprovalDate(approval.createdAt)}
                 </div>

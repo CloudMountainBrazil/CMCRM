@@ -137,7 +137,7 @@ export function EconomicGroupsPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold text-text">Grupos econômicos</h2>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 font-sans text-sm text-text-soft">
             {loading
               ? "Carregando…"
               : `${groups.length} ${groups.length === 1 ? "grupo" : "grupos"}`}

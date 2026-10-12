@@ -68,14 +68,14 @@ function ThreadList({
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-sans text-[13px] font-semibold text-text">
+            <span className="type-card-title text-text">
               {communication.contactName ?? communication.contactPhone}
             </span>
             <Badge variant={STATUS_VARIANT[communication.status]}>
               {STATUS_LABEL[communication.status]}
             </Badge>
           </div>
-          <span className="truncate font-sans text-[12px] text-text-muted">
+          <span className="truncate font-sans text-xs text-text-muted">
             {communication.lastMessagePreview ?? "—"}
           </span>
           <span className="font-sans text-[11px] text-text-muted">
@@ -92,7 +92,7 @@ function ThreadHeader({ selected, onClaim }: { selected: CommunicationDto; onCla
   return (
     <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
       <div className="flex flex-col">
-        <span className="font-sans text-[13px] font-semibold text-text">
+        <span className="type-card-title text-text">
           {selected.contactName ?? selected.contactPhone}
         </span>
         <span className="font-sans text-[11px] text-text-muted">{selected.contactPhone}</span>
@@ -120,7 +120,7 @@ function MessageBubble({ message }: { message: CommunicationMessageDto }) {
   return (
     <div
       data-testid="message-bubble"
-      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-[13px] ${messageBubbleClassName(message)}`}
+      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-sm ${messageBubbleClassName(message)}`}
     >
       {message.bodyHtml ? (
         <EmailBodyHtml
@@ -158,7 +158,7 @@ function MessageThread({
   if (messagesLoading) return <SkeletonStack widths={["40%", "60%", "30%"]} />;
   if (messages.length === 0) {
     return (
-      <span className="font-sans text-[12px] text-text-muted">
+      <span className="font-sans text-xs text-text-muted">
         Nenhuma mensagem nesta conversa ainda.
       </span>
     );
@@ -212,7 +212,7 @@ function Composer({
         placeholder={
           composerMode === "note" ? "Escreva uma nota interna…" : "Escreva uma resposta…"
         }
-        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text focus:border-accent"
+        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-sm text-text focus:border-accent"
       />
       <div className="flex justify-end">
         <Button variant="primary" disabled={sending || !draft.trim()} onClick={onSend}>
@@ -360,7 +360,7 @@ export function CommunicationsQueueView({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <div className="flex-shrink-0 border-b border-border bg-surface px-4 py-1.5">
-        <h2 className="font-sans text-[13px] font-semibold text-text">{pageTitle}</h2>
+        <h2 className="type-card-title text-text">{pageTitle}</h2>
       </div>
 
       {estadoDeCargaDaFila({
@@ -392,7 +392,7 @@ export function CommunicationsQueueView({
                 </div>
 
                 {feedback ? (
-                  <p className="px-4 font-sans text-[12px] text-text-soft">{feedback}</p>
+                  <p className="px-4 font-sans text-xs text-text-soft">{feedback}</p>
                 ) : null}
 
                 {/*
@@ -416,7 +416,7 @@ export function CommunicationsQueueView({
                 />
               </>
             ) : (
-              <div className="flex flex-1 items-center justify-center text-[12px] text-text-muted">
+              <div className="flex flex-1 items-center justify-center text-xs text-text-muted">
                 Selecione uma conversa.
               </div>
             )}

@@ -231,7 +231,7 @@ export function EconomicGroupDetailPage() {
             Grupo econômico
           </div>
           <h2 className="text-xl font-semibold text-text">{group.name}</h2>
-          <p className="mt-0.5 flex flex-wrap items-center gap-2 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 flex flex-wrap items-center gap-2 font-sans text-sm text-text-soft">
             {group.potential ? (
               <Badge variant={POTENTIAL_VARIANT[group.potential] ?? "inactive"}>
                 Potencial {POTENTIAL_LABEL[group.potential] ?? group.potential}

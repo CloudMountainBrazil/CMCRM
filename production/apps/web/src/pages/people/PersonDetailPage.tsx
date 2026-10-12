@@ -92,7 +92,7 @@ export function PersonDetailPage() {
   return (
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
-        <h2 className="text-[19px] font-semibold text-text">{person.name}</h2>
+        <h2 className="type-card-title text-text">{person.name}</h2>
         <span className="font-sans text-xs text-text-soft">
           {[person.title, person.department].filter(Boolean).join(" · ") || "—"}
         </span>
