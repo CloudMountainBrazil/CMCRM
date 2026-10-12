@@ -75,7 +75,7 @@ const badgeDotClasses: Record<BadgeVariant, string> = {
 function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -197,11 +197,9 @@ function SectionCard({
       {hasHead ? (
         <div className={`flex flex-wrap items-start justify-between gap-3 ${padding} pb-0`}>
           <div className="min-w-0">
-            {title ? (
-              <h2 className="font-sans text-[13px] font-semibold text-text">{title}</h2>
-            ) : null}
+            {title ? <h2 className="type-card-title text-text">{title}</h2> : null}
             {description ? (
-              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">{description}</p>
+              <p className="mt-0.5 max-w-[68ch] type-aux text-text-soft">{description}</p>
             ) : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -567,7 +565,7 @@ function CompanyTable({
                             ? "descending"
                             : "none"
                       }
-                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
+                      className={`h-9 whitespace-nowrap border-b border-border px-2.5 type-eyebrow text-text-muted ${align === "right" ? "text-right" : "text-left"}`}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
@@ -1180,7 +1178,7 @@ export function CompaniesPage() {
           />
           <ActionButton
             variant="secondary"
-            className="h-7 px-2.5 text-[12px]"
+            className="h-7 px-2.5 type-aux"
             onClick={handleBulkAssignOwner}
             disabled={assigning || !bulkOwnerId}
           >

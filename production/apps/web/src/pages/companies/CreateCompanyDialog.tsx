@@ -277,13 +277,13 @@ function PainelDeVinculo({
       className="flex flex-col gap-2 rounded-lg border border-border bg-mist p-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="font-sans text-[12px] font-semibold text-text">Vínculo econômico</p>
+        <p className="type-card-title text-text">Vínculo econômico</p>
         <Badge variant={variante}>{texto}</Badge>
       </div>
-      <p className="font-sans text-[12px] text-text-muted">{analysis.explanation}</p>
+      <p className="type-aux text-text-muted">{analysis.explanation}</p>
 
       {analysis.verdict === "grupo-por-holding" && analysis.holding ? (
-        <label className="flex items-start gap-2 font-sans text-[12px] text-text">
+        <label className="flex items-start gap-2 type-aux text-text">
           <input
             type="checkbox"
             checked={criarGrupo}
@@ -310,7 +310,7 @@ function PainelDeVinculo({
       {analysis.personSuggestions.length > 0 ? (
         <ul className="flex flex-col gap-1 pl-4">
           {analysis.personSuggestions.map((suggestion) => (
-            <li key={suggestion.partnerDocument} className="font-sans text-[12px] text-text-muted">
+            <li key={suggestion.partnerDocument} className="type-aux text-text-muted">
               {suggestion.partnerName} também é sócio de{" "}
               {suggestion.companies.map((company) => company.name).join(", ")}
             </li>
@@ -321,7 +321,7 @@ function PainelDeVinculo({
       {analysis.sameRootCompanies.length > 0 ? (
         <ul className="flex flex-col gap-1 pl-4">
           {analysis.sameRootCompanies.map((company) => (
-            <li key={company.id} className="font-sans text-[12px] text-text-muted">
+            <li key={company.id} className="type-aux text-text-muted">
               {company.name} — {company.taxId ?? "sem CNPJ"}
             </li>
           ))}
@@ -489,9 +489,7 @@ export function CreateCompanyDialog({
               });
           }}
         />
-        {analysisError ? (
-          <p className="font-sans text-[12px] text-danger">{analysisError}</p>
-        ) : null}
+        {analysisError ? <p className="type-aux text-danger">{analysisError}</p> : null}
         {analysis ? (
           <PainelDeVinculo
             analysis={analysis}

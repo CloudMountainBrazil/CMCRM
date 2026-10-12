@@ -298,7 +298,7 @@ export function CompanyDetailPage() {
             Empresa
           </div>
           <h2 className="text-xl font-semibold text-text">{company.name}</h2>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 type-body text-text-soft">
             <span className="flex flex-wrap items-center gap-2">
               <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
               <span>{linhaDeContexto}</span>
