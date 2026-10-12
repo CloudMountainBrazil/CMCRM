@@ -19,11 +19,11 @@
  * declará-lo.
  *
  * Fase 4 do refactor de interface (etapa A, dono 10/10/2026): esta folha saiu do pacote e
- * passou a viver em `apps/web/src/styles.css`. O pacote ainda existe (a etapa B remove) e
- * ainda é consumido por `shell/Topbar.tsx`, então o `@source` continua apontando para
- * `packages/design-system/src`, agora relativo ao novo endereço desta folha.
+ * passou a viver em `apps/web/src/styles.css`. Na etapa B (mesma fase) o pacote
+ * `design-system` saiu do app — `shell/Topbar.tsx`, seu único consumidor, foi apagado — e
+ * este `@source` apontando para `packages/design-system/src` deixou de ter razão de existir;
+ * removido aqui.
  */
-@source "../../../packages/design-system/src";
 
 /*
  * Mapeamento dos tokens para o Tailwind v4 (CSS-first, @theme). Os nomes dos

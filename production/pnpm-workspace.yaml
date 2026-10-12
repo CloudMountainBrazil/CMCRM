@@ -1,6 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+  - "!packages/design-system"
   - "infra/temporal"
   - "e2e"
   # doc 19 Fase 0 (D07): o design system deixou de ser "reaproveitado por referência"
@@ -8,7 +9,15 @@ packages:
   # aqui (production/packages/design-system), coberto pelo glob `packages/*` acima. A linha
   # que apontava para fora desta árvore, para aquela árvore já removida do repositório em
   # 08/10/2026, era a última dependência estrutural da produção numa pasta externa — é ela
-  # que este plano existe para cortar.
+  # que este plano existia para cortar.
+  #
+  # Fase 4 do refactor de interface (etapa B, dono 10/10/2026): o pacote foi aposentado — o
+  # app (`apps/web`) era o único consumidor e deixou de importá-lo (`shell/Topbar.tsx`, seu
+  # único ponto de uso, foi apagado). A pasta `packages/design-system` continua no disco, de
+  # propósito (a remoção do disco é outro contrato), só não faz mais parte do workspace: o
+  # glob `packages/*` continuaria cobrindo-a, então a linha de negação acima (`!packages/...`,
+  # sintaxe de exclusão que o `packages` do pnpm aceita) a tira sem precisar listar cada pacote
+  # que fica.
 allowBuilds:
   '@scarf/scarf': false
   '@swc/core': true
