@@ -39,6 +39,15 @@ import { AdminLayout } from "./AdminLayout.js";
  * workflow no worker Temporal. Os dois liam a chave de `process.env` de arquivos `.env`
  * separados — agora leem do banco. Ter os dois botões é o que permite a um administrador provar,
  * sem reiniciar nada, que uma troca de chave chegou aos dois lugares (item 6, decisão D8).
+ *
+ * ## Anatomia dos painéis de dado (Fase de feedback 12/10, censo do PreSales)
+ *
+ * Toda lista de pares rótulo/valor desta tela era uma pilha de linhas com o rótulo à esquerda e
+ * o valor na extrema direita — em 1600px o olho precisa atravessar a tela inteira para ligar os
+ * dois. `DataPanel` é a mesma anatomia do cartão "Plano e Contrato" do PreSales
+ * (`AdminConsole.tsx`, `activeAdminSection === "subscription"`): rótulo e valor ficam no MESMO
+ * quadrado, em painéis de largura igual lado a lado. Fonte do dado, handler de botão e máscara
+ * da chave não mudaram — só a apresentação.
  */
 
 interface DadosDaSubscricao {
@@ -58,12 +67,39 @@ async function buscarDados(): Promise<DadosDaSubscricao> {
   return { platform, credential, messages, commands };
 }
 
-function InfoRow({ name, value, testId }: { name: string; value: string; testId?: string }) {
+type TomDePainel = "neutro" | "sucesso" | "alerta" | "perigo";
+
+const TOM_DE_VALOR: Record<TomDePainel, string> = {
+  neutro: "text-text",
+  sucesso: "text-success",
+  alerta: "text-warning",
+  perigo: "text-danger",
+};
+
+/**
+ * Painel de dado — rótulo pequeno mono em caixa alta em cima, valor mono em destaque embaixo,
+ * anatomia literal do cartão "Plano e Contrato" do PreSales. Substitui `InfoRow` (linha com
+ * rótulo à esquerda / valor à direita) nos quatro cartões desta tela.
+ */
+function DataPanel({
+  label,
+  value,
+  tone = "neutro",
+  testId,
+}: {
+  label: string;
+  value: string;
+  tone?: TomDePainel;
+  testId?: string;
+}) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-border py-2 font-sans type-aux last:border-b-0">
-      <span className="flex-shrink-0 text-text-muted">{name}</span>
-      <span className="text-right font-medium text-text" data-testid={testId}>
-        {value}
+    <div className="rounded-lg border border-border bg-page-bg p-3">
+      <span className="block type-meta uppercase text-text-muted">{label}</span>
+      <span
+        className={`mt-1 block text-sm font-extrabold font-mono ${TOM_DE_VALOR[tone]}`}
+        data-testid={testId}
+      >
+        {value || "—"}
       </span>
     </div>
   );
@@ -131,6 +167,15 @@ function rotuloDeStatusDaLicenca(status: string | null): string {
   return status ?? "—";
 }
 
+/** Mesmo critério de cor do PreSales para "Status da Assinatura": ativa é sucesso, bloqueio
+ * somente-leitura é alerta, qualquer outro estado conhecido é perigo. */
+function tomDeStatusDaLicenca(status: string | null, blockMode: string | null): TomDePainel {
+  if (status === "active") return "sucesso";
+  if (blockMode === "read_only") return "alerta";
+  if (status) return "perigo";
+  return "neutro";
+}
+
 function rotuloDeVigencia(inicio: string | null, fim: string | null): string {
   if (!inicio && !fim) return "—";
   return `${formatDateBR(inicio)} → ${formatDateBR(fim)}`;
@@ -143,7 +188,7 @@ function rotuloDeHeartbeat(ok: boolean | null | undefined): string {
 
 function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto }) {
   return (
-    <SectionCard bodyClassName="flex flex-col gap-3">
+    <SectionCard bodyClassName="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="type-card-title text-text">Contrato e licença</h4>
         <div className="flex flex-wrap gap-1.5">
@@ -155,31 +200,53 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
           </Badge>
         </div>
       </div>
-      <InfoRow name="Plano" value={platform.plan_name ?? "—"} />
-      <InfoRow name="Identificador da instalação" value={platform.installation_id ?? "—"} />
-      <InfoRow
-        name="Vigência do contrato"
-        value={rotuloDeVigencia(platform.contract_start_date, platform.contract_end_date)}
-      />
-      <InfoRow name="Licença válida até" value={formatDateTimeBR(platform.license_valid_until)} />
-      <InfoRow name="Status da licença" value={rotuloDeStatusDaLicenca(platform.license_status)} />
-      <InfoRow
-        name="Módulos habilitados"
-        value={platform.modules.length > 0 ? platform.modules.join(", ") : "—"}
-      />
-      {/*
-        `block_mode` nulo é o estado NORMAL (nada bloqueado) e por isso é dito com palavras, e não
-        com um traço: um "—" aqui leria como "não sei", que é a leitura errada do campo mais
-        consequente desta tela.
-      */}
-      <InfoRow
-        name="Modo de bloqueio"
-        value={
-          platform.block_mode
-            ? (ROTULO_BLOCK_MODE[platform.block_mode] ?? platform.block_mode)
-            : "Nenhum — operação normal"
-        }
-      />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <DataPanel label="Plano" value={platform.plan_name ?? "—"} />
+        <DataPanel label="Identificador da instalação" value={platform.installation_id ?? "—"} />
+        <DataPanel
+          label="Vigência do contrato"
+          value={rotuloDeVigencia(platform.contract_start_date, platform.contract_end_date)}
+        />
+        <DataPanel
+          label="Licença válida até"
+          value={formatDateTimeBR(platform.license_valid_until)}
+        />
+        <DataPanel
+          label="Status da licença"
+          value={rotuloDeStatusDaLicenca(platform.license_status)}
+          tone={tomDeStatusDaLicenca(platform.license_status, platform.block_mode)}
+        />
+        {/*
+          `block_mode` nulo é o estado NORMAL (nada bloqueado) e por isso é dito com palavras, e não
+          com um traço: um "—" aqui leria como "não sei", que é a leitura errada do campo mais
+          consequente desta tela.
+        */}
+        <DataPanel
+          label="Modo de bloqueio"
+          value={
+            platform.block_mode
+              ? (ROTULO_BLOCK_MODE[platform.block_mode] ?? platform.block_mode)
+              : "Nenhum — operação normal"
+          }
+        />
+      </div>
+      <div>
+        <span className="mb-1 block type-meta uppercase text-text-muted">Módulos habilitados</span>
+        <div className="flex flex-wrap gap-1.5">
+          {platform.modules.length > 0 ? (
+            platform.modules.map((m) => (
+              <span
+                key={m}
+                className="type-badge rounded border border-border bg-mist px-2 py-0.5 text-accent"
+              >
+                {m}
+              </span>
+            ))
+          ) : (
+            <span className="type-aux text-text-muted">Nenhum</span>
+          )}
+        </div>
+      </div>
     </SectionCard>
   );
 }
@@ -198,8 +265,10 @@ function CartaoCliente({ platform }: { platform: PlatformInstallationStatusDto }
         Migrado de "Dados e branding" (ADR 0013 §2.3): nome, cidade e logo vêm assinados dentro da
         licença do CMSaaS — são dado da instalação, não do tenant.
       */}
-      <InfoRow name="Nome de exibição" value={platform.customer_name ?? "—"} />
-      <InfoRow name="Cidade / Estado" value={cidadeEstado || "—"} />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <DataPanel label="Nome de exibição" value={platform.customer_name ?? "—"} />
+        <DataPanel label="Cidade / Estado" value={cidadeEstado || "—"} />
+      </div>
       {platform.customer_logo_base64 ? (
         <img
           src={platform.customer_logo_base64}
@@ -334,18 +403,20 @@ function CartaoConexao({
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
       <h4 className="type-card-title text-text">Conexão com o CMSaaS</h4>
-      <InfoRow
-        name="Último heartbeat"
-        value={formatDateTimeBR(platform?.last_heartbeat_at ?? null)}
-      />
-      <InfoRow
-        name="Resultado do último heartbeat"
-        value={rotuloDeHeartbeat(platform?.last_heartbeat_ok)}
-      />
-      {platform && !platform.last_heartbeat_ok && platform.last_heartbeat_error ? (
-        /* O erro REAL, não "não foi possível conectar": é o que distingue chave errada de rede fora. */
-        <InfoRow name="Erro do último heartbeat" value={platform.last_heartbeat_error} />
-      ) : null}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <DataPanel
+          label="Último heartbeat"
+          value={formatDateTimeBR(platform?.last_heartbeat_at ?? null)}
+        />
+        <DataPanel
+          label="Resultado do último heartbeat"
+          value={rotuloDeHeartbeat(platform?.last_heartbeat_ok)}
+        />
+        {platform && !platform.last_heartbeat_ok && platform.last_heartbeat_error ? (
+          /* O erro REAL, não "não foi possível conectar": é o que distingue chave errada de rede fora. */
+          <DataPanel label="Erro do último heartbeat" value={platform.last_heartbeat_error} />
+        ) : null}
+      </div>
 
       <div className="flex flex-wrap gap-2 border-t border-border pt-3">
         <Button
@@ -466,28 +537,30 @@ function CartaoChave({
         — o worker do Temporal (heartbeat e IA governada) e a API (consumo de IA). O worker relê a
         cada execução: trocar aqui vale imediatamente, sem reiniciar nada.
       </p>
-      <InfoRow
-        name="Origem da chave em uso"
-        value={ROTULO_ORIGEM_CHAVE[credential?.source ?? "ausente"] ?? "—"}
-        testId="origem-chave-cmsaas"
-      />
-      <InfoRow
-        name="Final da chave"
-        value={credential?.maskedHint ? `••••${credential.maskedHint}` : "—"}
-      />
-      <InfoRow name="Trocada em" value={formatDateTimeBR(credential?.updatedAt ?? null)} />
-      <InfoRow name="Trocada por" value={credential?.updatedByName ?? "—"} />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <DataPanel
+          label="Origem da chave em uso"
+          value={ROTULO_ORIGEM_CHAVE[credential?.source ?? "ausente"] ?? "—"}
+          testId="origem-chave-cmsaas"
+        />
+        <DataPanel
+          label="Final da chave"
+          value={credential?.maskedHint ? `••••${credential.maskedHint}` : "—"}
+        />
+        <DataPanel label="Trocada em" value={formatDateTimeBR(credential?.updatedAt ?? null)} />
+        <DataPanel label="Trocada por" value={credential?.updatedByName ?? "—"} />
+      </div>
 
       <div className="flex flex-col gap-2 border-t border-border pt-3">
         <label className="flex flex-col gap-1.5">
-          <span className="font-sans text-xs font-medium text-text">Nova chave</span>
+          <span className="type-eyebrow text-text-muted">Nova chave</span>
           <input
             type="password"
             autoComplete="off"
             value={novaChave}
             onChange={(event) => setNovaChave(event.target.value)}
             placeholder="Cole a chave da instalação gerada no CMSaaS"
-            className="h-9 rounded-lg border border-border bg-surface px-3 font-sans text-xs text-text"
+            className="h-9 w-full rounded-lg border border-border bg-surface px-3 font-mono text-xs text-text"
             data-testid="nova-chave-cmsaas"
           />
         </label>
