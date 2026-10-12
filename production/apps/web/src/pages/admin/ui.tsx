@@ -720,8 +720,8 @@ const dataPanelToneClasses: Record<DataPanelTone, string> = {
 /**
  * Painel de dado — rotulo pequeno mono em caixa alta em cima, valor mono em destaque embaixo;
  * porta da peca criada em AdminSubscriptionPage.tsx (Fase de feedback 12/10, censo do PreSales)
- * para o resto do lote Administracao. Substitui `InfoRow` (linha com rotulo a esquerda / valor a
- * direita, reprovada pelo dono em telas de 1600px) nas telas que ainda a usavam.
+ * para o resto do lote Administracao. Substitui a antiga linha de rotulo a esquerda / valor a
+ * direita (reprovada pelo dono em telas de 1600px) nas telas que ainda a usavam.
  */
 export function DataPanel({
   label,
