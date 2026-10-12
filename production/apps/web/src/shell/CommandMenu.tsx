@@ -174,7 +174,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
             role="dialog"
             aria-modal="true"
             aria-label="Busca e comandos"
-            className="pointer-events-auto w-full max-w-[520px] overflow-hidden rounded-lg border border-border bg-surface shadow-ds-card outline-none"
+            className="pointer-events-auto w-full max-w-[520px] overflow-hidden rounded-lg border border-border bg-surface shadow-sm outline-none"
           >
             <RadixDialog.Title className="sr-only">Busca e comandos</RadixDialog.Title>
             <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
