@@ -605,7 +605,7 @@ export function ReportsPage() {
       ) : null}
 
       {risky && !risky.historyAvailable ? (
-        <p className="rounded-lg border border-border bg-surface px-4 py-2.5 font-sans text-[12px] text-text-soft">
+        <p className="rounded-lg border border-border bg-surface px-4 py-2.5 font-sans text-xs text-text-soft">
           Ainda não há histórico de movimentação de etapa nesta organização: o fator "parada na
           mesma etapa" não entra no cálculo até as primeiras movimentações acontecerem.
         </p>
@@ -706,7 +706,7 @@ export function ReportsPage() {
     <div className="flex flex-col gap-3">
       {actionError ? <InlineError message={actionError} /> : null}
       {bulkResult ? (
-        <p className="rounded-lg border border-border bg-mist px-3 py-2 font-sans text-[12px] text-text">
+        <p className="rounded-lg border border-border bg-mist px-3 py-2 font-sans text-xs text-text">
           {bulkResult}
         </p>
       ) : null}
@@ -751,7 +751,7 @@ export function ReportsPage() {
             ]}
           />
         ) : (
-          <p className="font-sans text-[12px] text-text-soft">
+          <p className="font-sans text-xs text-text-soft">
             {trend?.note ??
               "A série começa a acumular na primeira varredura diária — ainda não há histórico para comparar."}
           </p>
@@ -772,16 +772,16 @@ export function ReportsPage() {
                   <Badge variant={SEVERITY_VARIANT[group.severity]}>
                     {SEVERITY_LABEL[group.severity]}
                   </Badge>
-                  <h4 className="font-sans text-[13px] font-semibold text-text">
+                  <h4 className="type-card-title text-text">
                     {group.label} ({group.count})
                   </h4>
                 </div>
-                <p className="mt-0.5 max-w-2xl font-sans text-[12px] text-text-soft">
+                <p className="mt-0.5 max-w-2xl font-sans text-xs text-text-soft">
                   {group.description}
                 </p>
               </div>
               {group.financialImpact > 0 ? (
-                <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
+                <span className="whitespace-nowrap font-sans text-xs text-text-muted">
                   Impacto: {formatCurrencyBRL(group.financialImpact)}
                 </span>
               ) : null}
@@ -1156,12 +1156,12 @@ export function ReportsPage() {
       )}
 
       <SectionCard title="Minhas metas pessoais">
-        <p className="mb-2 font-sans text-[12px] text-text-soft">
+        <p className="mb-2 font-sans text-xs text-text-soft">
           Visíveis só para você e fora do forecast oficial. Aparecem também como indicadores no Meu
           Dia.
         </p>
         {personalTargets.length === 0 ? (
-          <p className="font-sans text-[12px] text-text-muted">
+          <p className="font-sans text-xs text-text-muted">
             Você ainda não definiu nenhuma meta pessoal.
           </p>
         ) : (

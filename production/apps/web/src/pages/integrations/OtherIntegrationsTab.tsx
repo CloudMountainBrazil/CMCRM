@@ -137,7 +137,7 @@ function IntegrationCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex max-w-2xl flex-col gap-1">
-          <span className="font-sans text-[13px] font-semibold text-text">{entry.name}</span>
+          <span className="type-card-title text-text">{entry.name}</span>
           <span className="font-sans text-xs text-text-soft">{entry.description}</span>
         </div>
         <Badge variant={entry.configured ? "success" : "inactive"}>
@@ -160,7 +160,7 @@ function IntegrationCard({
       {hasFields
         ? (entry.fields ?? []).map((field) => (
             <label key={field.key} className="flex flex-col gap-1.5">
-              <span className="font-sans text-xs font-medium text-text">
+              <span className="type-eyebrow text-text">
                 {field.label}
                 {field.required ? <span className="text-danger"> *</span> : null}
               </span>
@@ -205,7 +205,7 @@ function IntegrationCard({
       ) : null}
 
       {error ? <InlineError message={error} /> : null}
-      {saved && !error ? <p className="font-sans text-[12px] text-success">Salvo.</p> : null}
+      {saved && !error ? <p className="font-sans text-xs text-success">Salvo.</p> : null}
 
       {canConfigure ? (
         <Button

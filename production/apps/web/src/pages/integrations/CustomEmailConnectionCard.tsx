@@ -127,7 +127,7 @@ export function CustomEmailConnectionCard({
     <SectionCard bodyClassName="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
-          <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
+          <span className="type-card-title text-text">{title}</span>
           <span className="font-sans text-xs text-text-muted">{description}</span>
         </div>
         <Badge variant={badge.variant}>{badge.label}</Badge>
@@ -252,7 +252,7 @@ function CustomEmailConnectionDialog({
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-2.5">
-          <span className="font-sans text-[13px] font-semibold text-text">IMAP (recebimento)</span>
+          <span className="type-card-title text-text">IMAP (recebimento)</span>
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Host"
@@ -285,7 +285,7 @@ function CustomEmailConnectionDialog({
         </div>
 
         <div className="flex flex-col gap-2.5 border-t border-border pt-3">
-          <span className="font-sans text-[13px] font-semibold text-text">SMTP (envio)</span>
+          <span className="type-card-title text-text">SMTP (envio)</span>
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Host"
@@ -318,7 +318,7 @@ function CustomEmailConnectionDialog({
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border pt-3">
-          <span className="font-sans text-[13px] font-semibold text-text">Credenciais</span>
+          <span className="type-card-title text-text">Credenciais</span>
           <Field
             label="Usuário"
             htmlFor="ce-username"

@@ -87,13 +87,9 @@ export function SectionCard({
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
           <div className="min-w-0">
-            {title ? (
-              <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
-            ) : null}
+            {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
             {description ? (
-              <p className="mt-0.5 max-w-[68ch] font-sans text-[12px] text-text-soft">
-                {description}
-              </p>
+              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">{description}</p>
             ) : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

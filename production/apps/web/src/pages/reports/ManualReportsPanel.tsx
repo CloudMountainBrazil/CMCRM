@@ -242,7 +242,7 @@ export function ManualReportsPanel() {
             <SectionCard bodyClassName="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="font-sans text-[13px] font-medium text-text">{def.name}</p>
+                  <p className="font-sans text-sm font-medium text-text">{def.name}</p>
                   <p className="font-sans text-[11px] text-text-muted">
                     {REPORT_METRIC_LABELS[def.metric]}
                     {def.dimension ? ` · ${REPORT_DIMENSION_LABELS[def.dimension]}` : ""} ·{" "}
@@ -376,7 +376,7 @@ export function ManualReportsPanel() {
       </SectionCard>
 
       <div className="flex flex-col gap-3">
-        <h3 className="font-sans text-sm font-semibold text-text">Relatórios salvos</h3>
+        <h3 className="type-card-title text-text">Relatórios salvos</h3>
         {renderSavedReportsBody()}
       </div>
     </div>

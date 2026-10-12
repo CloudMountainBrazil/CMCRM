@@ -151,13 +151,9 @@ export function SectionCard({
       {hasHead ? (
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 pb-0">
           <div className="min-w-0">
-            {title ? (
-              <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
-            ) : null}
+            {title ? <Heading className="type-card-title text-text">{title}</Heading> : null}
             {description ? (
-              <p className="mt-0.5 max-w-[68ch] font-sans text-[12px] text-text-soft">
-                {description}
-              </p>
+              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">{description}</p>
             ) : null}
           </div>
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -183,8 +179,8 @@ export function StatTile({
     <div
       className={`flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm ${className}`}
     >
-      <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
-      <span className="font-sans text-lg font-semibold text-text">{value}</span>
+      <span className="font-sans type-eyebrow text-text-muted">{label}</span>
+      <span className="font-sans type-kpi text-text">{value}</span>
     </div>
   );
 }
@@ -202,8 +198,8 @@ export function EmptyState({ title, description, action, className = "" }: Empty
     <div
       className={`flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7 ${className}`}
     >
-      <h4 className="font-sans text-[13px] font-semibold text-text">{title}</h4>
-      <p className="max-w-[46ch] font-sans text-[13px] text-text-soft">{description}</p>
+      <h4 className="type-card-title text-text">{title}</h4>
+      <p className="max-w-[46ch] font-sans text-sm text-text-soft">{description}</p>
       {action ? <div className="pt-1">{action}</div> : null}
     </div>
   );
@@ -243,7 +239,7 @@ export interface FieldProps {
 export function Field({ label, htmlFor, help, error, className = "", children }: FieldProps) {
   return (
     <div className={`flex max-w-80 flex-col gap-1.5 ${className}`}>
-      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+      <label htmlFor={htmlFor} className="font-sans type-eyebrow text-text-soft">
         {label}
       </label>
       {children}

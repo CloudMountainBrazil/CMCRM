@@ -209,7 +209,7 @@ export function PipelinePage() {
     actions: data ? (
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1">
-          <span className="font-sans text-[11px] font-medium text-text-muted">Pipeline</span>
+          <span className="font-sans type-eyebrow text-text-muted">Pipeline</span>
           <Select
             value={pipelineFilter}
             onValueChange={setPipelineFilter}
@@ -224,7 +224,7 @@ export function PipelinePage() {
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="font-sans text-[11px] font-medium text-text-muted">Tipo de negócio</span>
+          <span className="font-sans type-eyebrow text-text-muted">Tipo de negócio</span>
           <Select
             value={dealTypeFilter}
             onValueChange={setDealTypeFilter}
@@ -373,13 +373,13 @@ export function PipelinePage() {
       ) : null}
 
       {data.truncated && data.truncationNote ? (
-        <p className="rounded-lg border border-warning-border bg-warning-surface px-4 py-2.5 font-sans text-[12px] text-warning-text">
+        <p className="rounded-lg border border-warning-border bg-warning-surface px-4 py-2.5 font-sans text-xs text-warning-text">
           {data.truncationNote}
         </p>
       ) : null}
 
       {data.opportunitiesWithoutProbability > 0 ? (
-        <p className="rounded-lg border border-border bg-surface px-4 py-2.5 font-sans text-[12px] text-text-soft">
+        <p className="rounded-lg border border-border bg-surface px-4 py-2.5 font-sans text-xs text-text-soft">
           {data.opportunitiesWithoutProbability} oportunidade(s) aberta(s) não têm probabilidade
           própria nem probabilidade sugerida na etapa — elas entram na previsão ponderada com peso
           zero, então o número acima é conservador.
@@ -422,23 +422,21 @@ export function PipelinePage() {
         }
       >
         {historyWarning ? (
-          <p className="mb-3 rounded-lg border border-warning-border bg-warning-surface px-3 py-2 font-sans text-[12px] text-warning-text">
+          <p className="mb-3 rounded-lg border border-warning-border bg-warning-surface px-3 py-2 font-sans text-xs text-warning-text">
             {historyWarning}
           </p>
         ) : null}
 
         {stageAnalytics.bottleneck ? (
           <div className="mb-3 rounded-lg border border-border bg-mist px-3 py-2.5">
-            <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-              Gargalo
-            </span>
-            <p className="mt-0.5 font-sans text-[13px] text-text">
+            <span className="type-sub-title text-text-muted">Gargalo</span>
+            <p className="mt-0.5 font-sans text-sm text-text">
               <strong className="font-semibold">{stageAnalytics.bottleneck.stageName}</strong> —{" "}
               {stageAnalytics.bottleneck.reason}
             </p>
           </div>
         ) : stageAnalytics.transitionsCount > 0 ? (
-          <p className="mb-3 font-sans text-[12px] text-text-soft">
+          <p className="mb-3 font-sans text-xs text-text-soft">
             Nenhuma etapa tem saídas medidas suficientes (mínimo de 3) para ser apontada como
             gargalo com honestidade.
           </p>
@@ -470,9 +468,7 @@ export function PipelinePage() {
             ) : null}
             {stageWaitChartData.length > 0 ? (
               <div className="flex flex-col gap-1.5">
-                <h3 className="font-sans text-[13px] font-semibold text-text">
-                  Espera das abertas por etapa
-                </h3>
+                <h3 className="type-card-title text-text">Espera das abertas por etapa</h3>
                 {/*
                  * Deitado: o rótulo é o nome da etapa. Em pé, "Proposta enviada" sai na
                  * diagonal ou cortado, e o eixo passa a exigir esforço para ser lido.
@@ -516,7 +512,7 @@ export function PipelinePage() {
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate font-sans text-[13px] font-medium text-text">
+                      <span className="truncate font-sans text-sm font-medium text-text">
                         {pipeline.pipelineName}
                       </span>
                       {pipeline.dealType ? (
@@ -535,7 +531,7 @@ export function PipelinePage() {
                         : `${formatPercent(pipeline.winRate)} de vitória`}
                     </p>
                   </div>
-                  <span className="font-sans text-[13px] font-semibold text-text">
+                  <span className="font-sans text-sm font-semibold text-text">
                     {formatCurrencyBRL(pipeline.openValue)}
                   </span>
                 </li>
@@ -558,7 +554,7 @@ export function PipelinePage() {
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <span className="truncate font-sans text-[13px] font-medium text-text">
+                    <span className="truncate font-sans text-sm font-medium text-text">
                       {seller.sellerName}
                     </span>
                     <p className="mt-0.5 font-sans text-[11.5px] text-text-muted">
@@ -567,7 +563,7 @@ export function PipelinePage() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <div className="font-sans text-[13px] font-semibold text-text">
+                    <div className="font-sans text-sm font-semibold text-text">
                       {formatCurrencyBRL(seller.openValue)}
                     </div>
                     <div className="font-sans text-[11px] text-text-muted">
@@ -597,7 +593,7 @@ export function PipelinePage() {
                 <div className="min-w-0">
                   <button
                     type="button"
-                    className="truncate text-left font-sans text-[13px] font-medium text-accent underline underline-offset-2"
+                    className="truncate text-left font-sans text-sm font-medium text-accent underline underline-offset-2"
                     onClick={() =>
                       void navigate({
                         to: "/app/opportunities/$opportunityId",
@@ -616,7 +612,7 @@ export function PipelinePage() {
                   <Badge variant={badgeForDays(opportunity.daysInStage)}>
                     {opportunity.daysInStage} dias
                   </Badge>
-                  <span className="font-sans text-[13px] font-semibold text-text">
+                  <span className="font-sans text-sm font-semibold text-text">
                     {formatCurrencyBRL(opportunity.value)}
                   </span>
                 </div>
@@ -644,11 +640,9 @@ export function PipelinePage() {
 
         {aiRun && !aiError ? (
           <div className="flex flex-col gap-2">
-            <p className="whitespace-pre-wrap font-sans text-[13px] text-text">
-              {aiSummaryOf(aiRun)}
-            </p>
+            <p className="whitespace-pre-wrap font-sans text-sm text-text">{aiSummaryOf(aiRun)}</p>
             {aiRun.evidence ? (
-              <p className="whitespace-pre-wrap font-sans text-[12px] text-text-soft">
+              <p className="whitespace-pre-wrap font-sans text-xs text-text-soft">
                 <span className="font-semibold">Evidência: </span>
                 {aiRun.evidence}
               </p>
@@ -662,7 +656,7 @@ export function PipelinePage() {
         ) : null}
 
         {!aiRun && !aiError && !aiLoading ? (
-          <p className="font-sans text-[12px] text-text-muted">
+          <p className="font-sans text-xs text-text-muted">
             Nenhuma análise nesta sessão. A execução consome orçamento de IA da organização.
           </p>
         ) : null}
