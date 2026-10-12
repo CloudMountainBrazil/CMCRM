@@ -550,7 +550,7 @@ export function AppBar({
             <span className="truncate type-body font-semibold text-nav-text">
               {user?.name ?? "Carregando…"}
             </span>
-            <span className="truncate font-sans text-[11.5px] text-nav-text-muted">
+            <span className="truncate font-sans text-xs text-nav-text-muted">
               {user?.email ?? ""}
             </span>
           </div>
