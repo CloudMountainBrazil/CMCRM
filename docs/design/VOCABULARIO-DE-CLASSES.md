@@ -69,14 +69,18 @@ Altura 38px — `--control-height-field` em `tokens.css`.
 
 ## F. Etiqueta / rótulo mono
 
-```
-text-[11px] font-mono uppercase tracking-[0.05em] text-text-muted
-```
-
-Variante com fundo:
+Desde a Fase 1 dos feedbacks do dono (12/10/2026), este papel tem nome: `type-eyebrow`
+(item I). A classe antiga abaixo é o que `type-eyebrow` substitui — não escreva as duas,
+escreva a utility:
 
 ```
-bg-neutral-100 text-text-muted px-1.5 py-0.5 rounded font-mono uppercase text-[11px]
+type-eyebrow text-text-muted
+```
+
+Variante com fundo (o fundo/raio/padding continuam Tailwind puro, só o texto vem da utility):
+
+```
+bg-neutral-100 text-text-muted px-1.5 py-0.5 rounded type-eyebrow
 ```
 
 Por quê, e é a parte que se perde ao copiar só a classe: no PreSales a fonte monoespaçada é
@@ -103,19 +107,41 @@ nossa barra existe nos dois temas e não pode virar literal.
 
 ## I. Tipografia
 
-Escala nomeada do Tailwind: `text-xs` (12) / `text-sm` (14) / `text-base` (16) / `text-lg` (18) /
-`text-xl` (20) / `text-2xl` (24). Base 16px (`--font-size-base` em `tokens.css`).
+Escala nomeada do Tailwind para tamanho de base: `text-xs` (12) / `text-sm` (14) /
+`text-base` (16) / `text-lg` (18) / `text-xl` (20) / `text-2xl` (24). Base 16px
+(`--font-size-base` em `tokens.css`).
 
-**Proibido** introduzir pixel arbitrário novo do tipo `text-[13px]`. A única exceção autorizada
-é o `text-[11px]` do rótulo mono do item F.
+**Desde a Fase 1 dos feedbacks do dono (12/10/2026)**, PAPEL de texto tem nome próprio — a
+escala abaixo (8 `@utility type-*` em `apps/web/src/styles.css`), ordem MANDATÓRIA do dono,
+padrão PreSales. Cor NUNCA entra na utility (item A continua valendo: cor é token, separado):
 
-O número que justifica a proibição: o app tem hoje **1011** marcações de tamanho de fonte,
-**653** delas em pixel arbitrário, concentradas em 13 valores (**303x** 11px, **136x** 12px,
-**125x** 13px). Foi essa fuga de escala que tornou a migração cara.
+| Utility             | Classes                                                      | Papel                                   |
+| -------------------- | ------------------------------------------------------------ | ---------------------------------------- |
+| `type-page-title`    | `text-lg font-bold`                                          | título de página                         |
+| `type-card-title`    | `text-sm font-bold uppercase tracking-wider font-mono`       | título de card/seção/modal               |
+| `type-sub-title`     | `text-xs font-bold uppercase tracking-wider font-mono`       | subtítulo                                |
+| `type-eyebrow`       | `text-[11px] font-bold uppercase tracking-[0.05em] font-mono`| etiqueta, label de campo, cabeçalho de tabela |
+| `type-body`          | `text-sm`                                                     | valor de campo, dado, corpo              |
+| `type-aux`           | `text-xs`                                                     | auxiliar, célula de tabela               |
+| `type-badge`         | `text-[10px] font-bold uppercase font-mono`                  | badge                                    |
+| `type-kpi`           | `text-2xl font-bold font-mono tabular-nums`                  | número de indicador                      |
 
-E o fato que impede um falso aceite: **trocar o token global não alcança nenhuma dessas 653
-ocorrências literais.** Quem disser "tipografia migrada" porque mudou `--font-size-base` está
-errado — a migração real é tela a tela, trocando cada `text-[Npx]` pela escala nomeada.
+Não mudam: aba/item de menu = `text-sm font-medium`; botão = `text-sm font-semibold` — não têm
+utility própria porque já são a escala nomeada do Tailwind, sem pixel arbitrário.
+
+**Proibido depois de 12/10/2026** usar `text-[13px]`, `text-[12px]`, `text-[9px]` ou qualquer
+`text-[14px]` a `text-[19px]` fora das 8 utilities acima — o papel que parecia precisar de um
+pixel novo já tem nome na tabela. `text-[11px]` fica como a classe interna de `type-eyebrow`,
+nunca escrito solto numa tela (ver item F).
+
+O número que justifica a proibição: o app tinha, antes desta fase, **1011** marcações de
+tamanho de fonte, **653** delas em pixel arbitrário, concentradas em 13 valores (**303x** 11px,
+**136x** 12px, **125x** 13px). Foi essa fuga de escala que tornou a migração cara.
+
+E o fato que impede um falso aceite: **trocar o token global não alcança nenhuma dessas
+ocorrências literais, nem criar a utility sozinha migra uma tela.** Quem disser "tipografia
+migrada" porque `styles.css` ganhou os 8 `@utility type-*` está errado — a migração real é
+tela a tela, trocando cada `text-[Npx]` por uma das 8 utilities da tabela.
 
 ## J. O que NÃO fazer
 

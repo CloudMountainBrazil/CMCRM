@@ -48,6 +48,23 @@ const SENTINELAS = [
   { classe: "text-text-muted", origem: "@theme --color-text-muted" },
   { classe: "shadow-ds-card", origem: "@theme --shadow-ds-card" },
   { classe: "skeleton-line", origem: "@utility skeleton-line" },
+
+  /*
+   * Escala tipográfica do CMCRM (Fase 1, feedbacks do dono 12/10/2026). Mesmo risco das
+   * sentinelas acima, com uma volta extra: o `@utility type-*` só é emitido porque
+   * `@source inline(...)` força a emissão em `styles.css` — sem essa linha, nem o `@utility`
+   * sozinho bastaria, já que `type-page-title`/`type-sub-title`/`type-kpi` ainda não têm
+   * nenhum consumidor real em `shared/*`. Perder o `@utility` OU o `@source inline(...)` é
+   * invisível no dev server, igual ao achado original deste gate.
+   */
+  { classe: "type-page-title", origem: "@utility type-page-title" },
+  { classe: "type-card-title", origem: "@utility type-card-title" },
+  { classe: "type-sub-title", origem: "@utility type-sub-title" },
+  { classe: "type-eyebrow", origem: "@utility type-eyebrow" },
+  { classe: "type-body", origem: "@utility type-body" },
+  { classe: "type-aux", origem: "@utility type-aux" },
+  { classe: "type-badge", origem: "@utility type-badge" },
+  { classe: "type-kpi", origem: "@utility type-kpi" },
 ];
 
 console.log("build de produção…");
