@@ -154,7 +154,7 @@ export function AdminLayout({
           ))}
         </div>
       </aside>
-      <div className="mx-auto flex min-w-0 flex-1 flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
+      <div className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
         {children}
       </div>
     </div>
