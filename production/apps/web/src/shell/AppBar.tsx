@@ -23,6 +23,7 @@ import {
 import type { Theme } from "./theme";
 import type { NavCounts, ShellUser } from "./useSession.js";
 import logo from "../assets/logo-lockup-dark.png";
+import logoIcon from "../assets/logo-icon.png";
 import { NavDrawer } from "./NavDrawer.js";
 
 export interface AppBarProps {
@@ -100,8 +101,8 @@ function NavMenuLink({
     ? "flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text data-[active]:bg-nav-active-bg data-[active]:font-semibold data-[active]:text-nav-active-text"
     : "flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-sm text-text-soft transition-colors hover:bg-neutral-100 hover:text-text data-[active]:bg-mist data-[active]:font-semibold data-[active]:text-accent";
   const classesDoContador = emBarra
-    ? "rounded-full bg-nav-hover-bg px-1.5 py-0.5 text-[11px] font-semibold text-nav-text"
-    : "rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-text-muted";
+    ? "rounded-full bg-nav-hover-bg px-1.5 py-0.5 type-badge text-nav-text"
+    : "rounded-full bg-neutral-100 px-1.5 py-0.5 type-badge text-text-muted";
   return (
     <NavigationMenu.Link asChild active={isActive}>
       <a
@@ -125,7 +126,7 @@ function NavMenuLink({
 /**
  * Ícone de hambúrguer — mesma anatomia dos ícones de `icons.tsx` (viewBox 16x16, className
  * "icon", que `styles.css` já define com stroke/fill por `currentColor`), mas local: só a
- * gaveta de navegação (abaixo de `xl`, decisão do dono 12/10/2026) o usa.
+ * gaveta de navegação (abaixo de 1400px, decisão do dono 12/10/2026) o usa.
  */
 function MenuIcon() {
   return (
@@ -160,6 +161,16 @@ function MenuIcon() {
  * de `px-1.5` para `px-2.5` (valor original, mais confortável), e o bloco do usuário volta a
  * mostrar nome e e-mail ao lado do avatar — igual a `Topbar.tsx` — em vez de só o avatar. A
  * busca continua só a lupa: foi escolha explícita do dono, não falta de espaço.
+ *
+ * Fase 5 (feedbacks do dono 12/10): 3 defeitos medidos pelo master no navegador. (1) a barra
+ * larga só cabia inteira a partir de ~1680px — o corte para a gaveta (`NavDrawer.tsx`) era
+ * `xl` (1280px), expondo-a quebrada de 1280 a 1679; agora o corte é 1400px, e de 1400 a
+ * 1699 a barra fica numa faixa COMPACTA (nome/e-mail do usuário e texto do botão "Criar"
+ * somem, só o avatar e o ícone ficam — `min-[1400px]:max-[1699px]:`), voltando ao normal a
+ * partir de 1700. (2) abaixo de 480px o "Menu do usuário" ficava fora da janela — a marca
+ * virou só o símbolo (`logo-icon.png`) e o botão de tema foi para o menu do usuário, ambos
+ * só até 480px. (3) fechar a gaveta por Esc não devolvia o foco ao botão que abriu — ver
+ * `onCloseAutoFocus` em `NavDrawer.tsx`.
  */
 export function AppBar({
   navCounts,
@@ -249,6 +260,9 @@ export function AppBar({
   const [openValue, setOpenValue] = useState("");
   const [viewportLeft, setViewportLeft] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Fase 5 item c: o botão não é um `Dialog.Trigger` do Radix (mora num componente, a
+  // gaveta mora noutro) -- sem isso o Radix não sabe para onde devolver o foco ao fechar.
+  const abrirMenuButtonRef = useRef<HTMLButtonElement | null>(null);
 
   function abrirEAlinhar(valor: string) {
     setOpenValue(valor);
@@ -264,14 +278,29 @@ export function AppBar({
   }
 
   return (
-    <div className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-nav-border bg-nav-bg px-2 md:gap-3 md:px-4">
-      <img src={logo} alt="CMCRM" className="h-9 w-auto max-w-[210px] shrink-0 object-contain" />
+    <div className="flex h-14 flex-shrink-0 items-center gap-1.5 border-b border-nav-border bg-nav-bg px-1.5 min-[480px]:gap-2 min-[480px]:px-2 min-[1400px]:max-[1699px]:gap-2 min-[1400px]:max-[1699px]:px-2 md:gap-3 md:px-4">
+      {/*
+       * Abaixo de 480px (Fase 5 item b, defeito medido a 375/414: "Menu do usuário" cortado
+       * fora da janela) a marca vira só o símbolo — mesmo PNG que `SetupLayout.tsx` já usa
+       * fora do shell. A partir de 480px volta o lockup completo (texto + símbolo).
+       */}
+      <img
+        src={logoIcon}
+        alt="CMCRM"
+        className="h-9 w-auto shrink-0 object-contain min-[480px]:hidden"
+      />
+      <img
+        src={logo}
+        alt="CMCRM"
+        className="hidden h-9 w-auto max-w-[210px] shrink-0 object-contain min-[480px]:block"
+      />
 
       <button
+        ref={abrirMenuButtonRef}
         type="button"
         onClick={() => setDrawerOpen(true)}
         aria-label="Abrir menu"
-        className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text xl:hidden"
+        className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text min-[1400px]:hidden"
       >
         <MenuIcon />
       </button>
@@ -279,11 +308,14 @@ export function AppBar({
       <NavigationMenu.Root
         ref={rootRef}
         aria-label="Navegação principal"
-        className="relative hidden min-w-0 shrink items-center xl:flex"
+        className="relative hidden min-w-0 shrink items-center min-[1400px]:flex"
         value={openValue}
         onValueChange={abrirEAlinhar}
       >
-        <div className="min-w-0 flex-1" onScroll={() => setOpenValue("")}>
+        {/* min-w-0 + overflow-hidden: rede de seguranca contra sobreposicao (medido pelo
+         * master no navegador, 1280-1679px) -- se a lista nao couber, ela CORTA, nunca
+         * cobre a Administracao ao lado nem e coberta pelo bloco da direita. */}
+        <div className="min-w-0 flex-1 overflow-hidden" onScroll={() => setOpenValue("")}>
           <NavigationMenu.List className="flex w-max items-center gap-0">
             {visibleNavTop.map((item) => (
               <NavigationMenu.Item key={item.label} className="flex-shrink-0">
@@ -350,10 +382,12 @@ export function AppBar({
             <button
               type="button"
               aria-label="Criar"
-              className="flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-2.5 font-sans text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover md:px-3.5"
+              className="flex h-10 items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-2.5 font-sans text-sm font-semibold text-brand-action-contrast shadow-sm hover:bg-brand-action-hover md:px-3.5 min-[1400px]:max-[1699px]:px-2.5"
             >
               <PlusIcon style={{ stroke: "var(--brand-action-contrast)" }} />
-              <span className="hidden md:inline">Criar</span>
+              {/* Faixa compacta 1400-1699 (Fase 5 item a): só ícone, como a lupa -- o texto
+               * volta a partir de 1700px, igual abaixo de 1400 (a gaveta cobre o espaço). */}
+              <span className="hidden md:inline min-[1400px]:max-[1699px]:hidden">Criar</span>
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -428,9 +462,7 @@ export function AppBar({
               align="end"
               className="z-50 max-h-[360px] w-[320px] overflow-y-auto rounded-lg border border-border bg-surface p-1.5 shadow-sm"
             >
-              <div className="px-2.5 py-1.5 font-sans text-[12px] font-semibold text-text">
-                Notificações
-              </div>
+              <div className="px-2.5 py-1.5 type-card-title text-text">Notificações</div>
               {notifications.length === 0 ? (
                 <p className="px-2.5 py-3 font-sans text-[12.5px] text-text-soft">
                   Nenhuma notificação.
@@ -473,7 +505,7 @@ export function AppBar({
           onClick={onToggleTheme}
           aria-label="Alternar tema claro/escuro"
           title="Alternar tema claro/escuro"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text"
+          className="hidden h-8 w-8 items-center justify-center rounded-md text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text min-[480px]:flex"
         >
           {theme === "light" ? <SunIcon /> : <MoonIcon />}
         </button>
@@ -495,11 +527,11 @@ export function AppBar({
          * reticências, igual à peça original.
          */}
         <div className="ml-1 flex flex-shrink-0 items-center gap-2 border-l border-nav-border pl-2 md:pl-3">
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[12px] font-semibold text-accent">
+          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist type-badge text-accent">
             {user ? initials(user.name) : "…"}
           </div>
-          <div className="hidden min-w-0 flex-col sm:flex">
-            <span className="truncate font-sans text-[13px] font-semibold text-nav-text">
+          <div className="hidden min-w-0 flex-col sm:flex min-[1400px]:max-[1699px]:hidden">
+            <span className="truncate type-body font-semibold text-nav-text">
               {user?.name ?? "Carregando…"}
             </span>
             <span className="truncate font-sans text-[11.5px] text-nav-text-muted">
@@ -522,7 +554,7 @@ export function AppBar({
                 className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-sm"
               >
                 <div className="flex min-w-0 flex-col px-2.5 py-2 sm:hidden">
-                  <span className="truncate font-sans text-[13px] font-semibold text-text">
+                  <span className="truncate type-body font-semibold text-text">
                     {user?.name ?? "Carregando…"}
                   </span>
                   <span className="truncate font-sans text-[11.5px] text-text-muted">
@@ -533,19 +565,27 @@ export function AppBar({
                   onSelect={() => {
                     void navigate({ to: "/app/my-account" });
                   }}
-                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                  className="cursor-pointer rounded-md px-2.5 py-2 type-body text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
                 >
                   Minha conta
                 </DropdownMenu.Item>
-                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
+                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 type-body text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
                   Ajuda
+                </DropdownMenu.Item>
+                {/* Só existe abaixo de 480px (Fase 5 item b): ali o botão de tema some da
+                 * barra por falta de espaço, e este item é o único outro caminho até ele. */}
+                <DropdownMenu.Item
+                  onSelect={onToggleTheme}
+                  className="cursor-pointer rounded-md px-2.5 py-2 type-body text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent min-[480px]:hidden"
+                >
+                  Alternar tema claro/escuro
                 </DropdownMenu.Item>
                 <DropdownMenu.Separator className="my-1 h-px bg-border" />
                 <DropdownMenu.Item
                   onSelect={() => {
                     void signOut();
                   }}
-                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-danger outline-none data-[highlighted]:bg-danger-bg"
+                  className="cursor-pointer rounded-md px-2.5 py-2 type-body text-danger outline-none data-[highlighted]:bg-danger-bg"
                 >
                   Sair
                 </DropdownMenu.Item>
@@ -558,6 +598,7 @@ export function AppBar({
       <NavDrawer
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
+        triggerRef={abrirMenuButtonRef}
         navTop={visibleNavTop}
         navGroups={NAV_GROUPS}
         navAdmin={NAV_ADMIN}

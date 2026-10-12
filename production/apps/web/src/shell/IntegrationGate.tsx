@@ -73,8 +73,8 @@ export function IntegrationGate({ requires, children }: IntegrationGateProps) {
         segundo `h1` aqui duplicaria o cabeçalho de documento da mesma rota — a hierarquia certa
         é `h1` = a página (na barra), `h2` = o conteúdo que o gate está substituindo.
       */}
-      <h2 className="font-sans text-base font-semibold text-text">{copy.title}</h2>
-      <p className="font-sans text-sm text-text-soft">{copy.body}</p>
+      <h2 className="type-card-title text-text">{copy.title}</h2>
+      <p className="type-body text-text-soft">{copy.body}</p>
       {/*
         doc 19 Fase 7: o `<Button>` era filho do `<Link>` — conteúdo interativo dentro de
         âncora. O alvo que o axe mediu era o do `<a>`, e ele tinha 2,5px de altura: a área
@@ -86,7 +86,7 @@ export function IntegrationGate({ requires, children }: IntegrationGateProps) {
           <Link to="/app/admin/integrations">Configurar {copy.integrationName}</Link>
         </Button>
       ) : (
-        <p className="font-sans text-xs text-text-muted">
+        <p className="type-aux text-text-muted">
           Peça a quem administra a organização para habilitar “{copy.integrationName}” em
           Administração &gt; Integrações.
         </p>

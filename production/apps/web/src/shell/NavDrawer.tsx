@@ -1,11 +1,16 @@
 import { Dialog as RadixDialog } from "radix-ui";
 import { X } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
+import type { RefObject } from "react";
 import type { NavGroup, NavItem } from "./nav.js";
 
 export interface NavDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Ref do botão "Abrir menu" (`AppBar.tsx`) — não é um `Dialog.Trigger` do Radix (mora
+   * noutro componente), então o devolver-foco automático do Radix não alcança; usado em
+   * `onCloseAutoFocus`, abaixo (Fase 5 item c, feedbacks do dono 12/10). */
+  triggerRef: RefObject<HTMLButtonElement | null>;
   /** Já filtrado por `isNavItemVisible` — mesma lista que a barra larga mostra fora dos grupos. */
   navTop: NavItem[];
   /** Cru: cada item ainda passa por `isNavItemVisible` aqui dentro, igual à barra larga. */
@@ -55,7 +60,7 @@ function DrawerLink({
       <Icon />
       <span className="flex-1 truncate">{item.label}</span>
       {count ? (
-        <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-text-muted">
+        <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 type-badge text-text-muted">
           {count}
         </span>
       ) : null}
@@ -64,20 +69,26 @@ function DrawerLink({
 }
 
 /**
- * Gaveta de navegação — abaixo de `xl` (1280px) a barra larga some (`AppBar.tsx`) e este
- * botão/gaveta é o único caminho até o menu (decisão do dono, "toda interface do CMCRM deve
- * ser responsiva", 12/10/2026). Lista EXATAMENTE os mesmos itens da barra larga: quem chama
- * já filtra (`isNavItemVisible`) e já resolve `isActive`/contador — esta peça só desenha, não
- * decide o que aparece, para não duplicar a lógica de gate em dois lugares.
+ * Gaveta de navegação — abaixo de 1400px (Fase 5 ajustou de `xl`/1280px, feedbacks do dono
+ * 12/10: a barra larga não cabia inteira entre 1280 e 1679px) a barra larga some
+ * (`AppBar.tsx`) e este botão/gaveta é o único caminho até o menu (decisão do dono, "toda
+ * interface do CMCRM deve ser responsiva", 12/10/2026). Lista EXATAMENTE os mesmos itens da
+ * barra larga: quem chama já filtra (`isNavItemVisible`) e já resolve `isActive`/contador —
+ * esta peça só desenha, não decide o que aparece, para não duplicar a lógica de gate em dois
+ * lugares.
  *
- * `RadixDialog` cuida de `role="dialog"`, da armadilha de foco, do Esc e de devolver o foco
- * ao botão que abriu — mesmo padrão do `Dialog` de `ui.tsx`, aqui como painel lateral (slide
- * da esquerda) em vez de modal centrado, porque a lista de itens é alta e o modal de 380px é
- * estreito demais para o grupo "Relacionamentos".
+ * `RadixDialog` cuida de `role="dialog"`, da armadilha de foco e do Esc — mesmo padrão do
+ * `Dialog` de `ui.tsx`, aqui como painel lateral (slide da esquerda) em vez de modal
+ * centrado, porque a lista de itens é alta e o modal de 380px é estreito demais para o grupo
+ * "Relacionamentos". Devolver o foco ao fechar é manual (`onCloseAutoFocus` + `triggerRef`):
+ * o botão que abre esta gaveta não é um `Dialog.Trigger`, então o Radix não sabe para onde
+ * voltar (defeito medido pelo master no navegador, 12/10 — Esc fechava mas o foco ficava
+ * solto).
  */
 export function NavDrawer({
   open,
   onOpenChange,
+  triggerRef,
   navTop,
   navGroups,
   navAdmin,
@@ -91,11 +102,15 @@ export function NavDrawer({
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <RadixDialog.Content className="fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[85vw] flex-col gap-0.5 overflow-y-auto border-r border-border bg-surface p-2 shadow-2xl outline-none">
+        <RadixDialog.Content
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            triggerRef.current?.focus();
+          }}
+          className="fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[85vw] flex-col gap-0.5 overflow-y-auto border-r border-border bg-surface p-2 shadow-2xl outline-none"
+        >
           <div className="mb-1 flex items-center justify-between gap-3 px-2 py-1.5">
-            <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
-              Menu
-            </RadixDialog.Title>
+            <RadixDialog.Title className="type-card-title text-text">Menu</RadixDialog.Title>
             <RadixDialog.Close
               aria-label="Fechar menu"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
@@ -119,9 +134,7 @@ export function NavDrawer({
           {navGroups.map((group) => (
             <div key={group.title ?? ""} className="mt-1 flex flex-col gap-0.5">
               {group.title ? (
-                <div className="px-2.5 pb-1 pt-2 font-mono text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                  {group.title}
-                </div>
+                <div className="px-2.5 pb-1 pt-2 type-eyebrow text-text-muted">{group.title}</div>
               ) : null}
               {group.items.filter(isNavItemVisible).map((item) => (
                 <DrawerLink

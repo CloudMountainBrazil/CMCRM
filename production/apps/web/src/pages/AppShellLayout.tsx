@@ -76,9 +76,7 @@ export function PageHeader({ pageTitle }: { pageTitle: string }) {
     // com fills=true o ancestral passa a ser flex-col e isto evita o cabecalho ser espremido.
     <div className="flex-shrink-0 px-4 pt-4 lg:px-6">
       <div className="flex items-center gap-3">
-        <h1 className="min-w-0 flex-1 truncate font-sans text-xl font-semibold text-text">
-          {title ?? pageTitle}
-        </h1>
+        <h1 className="min-w-0 flex-1 truncate type-page-title text-text">{title ?? pageTitle}</h1>
         {actions ? <div className="flex flex-shrink-0 items-center gap-2">{actions}</div> : null}
       </div>
       {subtitle ? <p className="truncate font-sans text-sm text-text-muted">{subtitle}</p> : null}

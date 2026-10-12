@@ -108,11 +108,11 @@ describe("AppBar", () => {
   });
 
   /**
-   * Fase 1 do contrato "feedbacks do dono 12/10": abaixo de `xl` (1280px) a barra larga
-   * some e a gaveta (`NavDrawer.tsx`) é o único caminho até o menu. jsdom não aplica CSS de
-   * largura — o botão existe sempre no DOM, quem o esconde por largura é o `xl:hidden`. A
+   * Fase 1 do contrato "feedbacks do dono 12/10": abaixo de 1400px a barra larga some e a
+   * gaveta (`NavDrawer.tsx`) é o único caminho até o menu. jsdom não aplica CSS de largura —
+   * o botão existe sempre no DOM, quem o esconde por largura é o `min-[1400px]:hidden`. A
    * prova aqui é a gaveta em si: abrir mostra os mesmos itens da barra larga, clicar fecha,
-   * Esc fecha.
+   * Esc fecha e devolve o foco ao botão que abriu.
    */
   it("o botão Abrir menu existe e abre a gaveta com os mesmos itens da barra larga", async () => {
     const user = userEvent.setup();
@@ -145,10 +145,11 @@ describe("AppBar", () => {
     });
   });
 
-  it("Esc fecha a gaveta", async () => {
+  it("Esc fecha a gaveta e devolve o foco ao botão Abrir menu", async () => {
     const user = userEvent.setup();
     renderAppBar();
-    await user.click(await screen.findByRole("button", { name: "Abrir menu" }));
+    const botaoAbrir = await screen.findByRole("button", { name: "Abrir menu" });
+    await user.click(botaoAbrir);
     await screen.findByRole("dialog", { name: "Menu" });
 
     await user.keyboard("{Escape}");
@@ -156,5 +157,9 @@ describe("AppBar", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Menu" })).not.toBeInTheDocument();
     });
+    // Defeito medido pelo master no navegador, 12/10: o botão não é um `Dialog.Trigger` do
+    // Radix (mora noutro componente), então sem `onCloseAutoFocus` (`NavDrawer.tsx`) o foco
+    // ficava solto depois do Esc.
+    expect(botaoAbrir).toHaveFocus();
   });
 });

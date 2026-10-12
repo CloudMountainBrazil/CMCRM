@@ -198,7 +198,7 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {batchGroups.map((group) => (
           <div key={group.kind} className="flex items-center gap-2">
-            <span className="font-sans text-[11px] text-text-muted">
+            <span className="type-aux text-text-muted">
               {group.label}
               {statusSuffix(group)}
             </span>
@@ -209,7 +209,7 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
               />
             </div>
             {group.totalSteps > 0 ? (
-              <span className="font-sans text-[11px] text-text-muted tabular-nums">
+              <span className="type-aux text-text-muted tabular-nums">
                 {group.completedSteps}/{group.totalSteps} ({group.percent}%)
               </span>
             ) : null}
@@ -218,7 +218,7 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
         {aiGroups.map((group) => (
           <div key={group.agentKey} className="flex items-center gap-1.5">
             <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-            <span className="font-sans text-[11px] text-text-muted">
+            <span className="type-aux text-text-muted">
               IA ({AI_AGENT_LABEL[group.agentKey] ?? group.agentKey}) rodando
               {group.count > 1 ? ` · ${group.count} chamadas` : ""}…
             </span>
@@ -230,7 +230,7 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
       <div className="flex flex-shrink-0 items-center gap-3">
         {reportIssueSlot}
         {user ? (
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="type-aux text-text-muted">
             {user.name} · {ROLE_LABEL[user.role]}
           </span>
         ) : null}
@@ -239,7 +239,7 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
             href={manualUrl}
             target="_blank"
             rel="noreferrer"
-            className="font-sans text-[11px] text-text-muted underline-offset-2 hover:underline"
+            className="type-aux text-text-muted underline-offset-2 hover:underline"
           >
             Manual do usuário
           </a>
@@ -249,13 +249,13 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
             href={privacyPolicyUrl}
             target="_blank"
             rel="noreferrer"
-            className="font-sans text-[11px] text-text-muted underline-offset-2 hover:underline"
+            className="type-aux text-text-muted underline-offset-2 hover:underline"
           >
             Política de privacidade
           </a>
         ) : null}
         {commitSha ? (
-          <span className="font-sans text-[11px] text-text-muted" title={commitSha}>
+          <span className="type-aux text-text-muted" title={commitSha}>
             v{commitSha.slice(0, 7)}
           </span>
         ) : null}
