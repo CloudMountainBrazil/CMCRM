@@ -51,6 +51,8 @@ export interface TodayGridSpans {
   originClassName: string;
   briefingClassName: string;
   metasClassName: string;
+  /** Mesma classe para os tres cartoes da agenda (Reunioes de hoje/Agenda sincronizada/
+   * Tarefas) — eles sempre dividem a linha em partes iguais entre si. */
   agendaClassName: string;
 }
 
@@ -59,7 +61,11 @@ export interface TodayGridSpans {
  * unica decisao real de layout e "quem divide a linha com quem", entao a funcao so
  * olha o vizinho: funil e origem encolhem de 6 para 4 colunas quando o briefing entra
  * na mesma linha; o briefing ocupa 4 quando o painel comercial esta na linha, 12
- * quando esta sozinho. Mesma logica para metas/agenda. Classe sempre LITERAL (nunca
+ * quando esta sozinho. Mesma logica na linha 5: metas e os tres cartoes da agenda
+ * (Reunioes de hoje/Agenda sincronizada/Tarefas, mesma classe para os tres) dividem a
+ * linha em 4 partes iguais quando os dois blocos estao visiveis; sozinho, metas vira 12
+ * e cada cartao da agenda vira 4, alinhado com a linha de cima (Funil/Origem/Briefing).
+ * Classe sempre LITERAL (nunca
  * `col-span-${n}` via template): o Tailwind so enxerga classe que aparece escrita no
  * codigo-fonte.
  */
@@ -74,7 +80,7 @@ export function computeTodayGridSpans({
     originClassName: briefing ? "lg:col-span-4" : "lg:col-span-6",
     briefingClassName: comercial ? "lg:col-span-4" : "lg:col-span-12",
     metasClassName: agenda ? "lg:col-span-3" : "lg:col-span-12",
-    agendaClassName: metas ? "lg:col-span-9" : "lg:col-span-12",
+    agendaClassName: metas ? "lg:col-span-3" : "lg:col-span-4",
   };
 }
 
