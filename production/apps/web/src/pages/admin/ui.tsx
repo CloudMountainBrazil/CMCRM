@@ -554,7 +554,7 @@ export function SectionCard({
   const hasHead = Boolean(title || description || actions);
   return (
     <section
-      className={`flex flex-col rounded-lg border border-border bg-surface shadow-sm ${className ?? ""}`}
+      className={`flex min-w-0 flex-col rounded-lg border border-border bg-surface shadow-sm ${className ?? ""}`}
     >
       {hasHead ? (
         <div className={`flex flex-wrap items-start justify-between gap-3 ${padding} pb-0`}>
@@ -567,7 +567,7 @@ export function SectionCard({
           {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
       ) : null}
-      <div className={`${padding} ${hasHead ? "pt-2.5" : ""} ${bodyClassName ?? ""}`}>
+      <div className={`min-w-0 ${padding} ${hasHead ? "pt-2.5" : ""} ${bodyClassName ?? ""}`}>
         {children}
       </div>
     </section>
@@ -678,7 +678,7 @@ export function KpiCard({
     neutro: "text-text-muted",
   };
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
+    <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2.5 shadow-sm">
       <span className="type-eyebrow text-text-muted">{label}</span>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
         <span className="type-kpi text-text">
@@ -799,7 +799,7 @@ export function Tabs({
       ? { value, onValueChange }
       : { defaultValue: defaultValue ?? items[0]?.value, onValueChange: setUncontrolledValue };
   return (
-    <RadixTabs.Root {...rootProps}>
+    <RadixTabs.Root {...rootProps} className="min-w-0">
       <RadixTabs.List
         aria-label={ariaLabel}
         className="flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1"

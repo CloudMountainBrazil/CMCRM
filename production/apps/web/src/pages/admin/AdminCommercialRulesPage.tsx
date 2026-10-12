@@ -157,7 +157,7 @@ export function AdminCommercialRulesPage() {
         headingLevel={3}
         bodyClassName="mt-4 flex max-w-2xl flex-col gap-2"
       >
-        <div className="overflow-x-auto">
+        <div className="min-w-0 overflow-x-auto">
           <table className="w-full min-w-[32rem] border-collapse font-sans text-xs">
             <thead>
               <tr className="text-left text-text-muted">
