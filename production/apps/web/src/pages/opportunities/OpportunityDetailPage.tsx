@@ -96,7 +96,7 @@ const badgeDotClasses: Record<BadgeVariant, string> = {
 function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 type-badge ${badgeToneClasses[variant]}`}
     >
       <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
       {children}
@@ -389,8 +389,8 @@ function PendingAdvanceFields({
   return (
     <>
       {stage.requiresNextAction ? (
-        <label className="flex flex-col gap-1.5 font-sans text-xs">
-          <span className="font-medium text-text-soft">Próxima ação</span>
+        <label className="flex flex-col gap-1.5 font-sans">
+          <span className="type-eyebrow text-text-soft">Próxima ação</span>
           <Input
             value={pendingAdvance.nextAction}
             onChange={(event) => onChangeNextAction(event.target.value)}
@@ -399,8 +399,8 @@ function PendingAdvanceFields({
         </label>
       ) : null}
       {stage.requiresExpectedCloseDate ? (
-        <label className="flex flex-col gap-1.5 font-sans text-xs">
-          <span className="font-medium text-text-soft">Previsão de fechamento</span>
+        <label className="flex flex-col gap-1.5 font-sans">
+          <span className="type-eyebrow text-text-soft">Previsão de fechamento</span>
           <Input
             type="date"
             value={pendingAdvance.expectedCloseDate}
@@ -409,8 +409,8 @@ function PendingAdvanceFields({
         </label>
       ) : null}
       {stage.type === "perdida" ? (
-        <label className="flex flex-col gap-1.5 font-sans text-xs">
-          <span className="font-medium text-text-soft">Motivo da perda</span>
+        <label className="flex flex-col gap-1.5 font-sans">
+          <span className="type-eyebrow text-text-soft">Motivo da perda</span>
           <Input
             value={pendingAdvance.outcomeReason}
             onChange={(event) => onChangeOutcomeReason(event.target.value)}
@@ -507,10 +507,8 @@ function OpportunityHeader({
       {/* PageHeader do pacote compartilhado, inline — único uso nesta página. */}
       <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
         <div className="min-w-0">
-          <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-text-muted">
-            Oportunidade
-          </div>
-          <h2 className="text-xl font-semibold text-text">
+          <div className="type-eyebrow text-text-muted">Oportunidade</div>
+          <h2 className="type-page-title text-text">
             {opportunity.name} · {opportunity.companyName}
           </h2>
           <p className="mt-0.5 font-sans text-sm text-text-soft">
@@ -577,7 +575,7 @@ function OverviewTab({
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       <AccountCard title="Situação atual">
         {opportunity.latestProposalSummary ? (
-          <p className="font-sans text-xs text-text">{opportunity.latestProposalSummary}</p>
+          <p className="font-sans type-body text-text">{opportunity.latestProposalSummary}</p>
         ) : (
           <CardEmpty>Sem resumo de situação registrado para esta oportunidade ainda.</CardEmpty>
         )}
@@ -609,9 +607,7 @@ function OverviewTab({
       <ValueTrailPanel opportunityId={opportunity.id} />
       <AccountCard title="Riscos">
         <div className="flex items-center justify-between">
-          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Nível
-          </span>
+          <span className="type-eyebrow text-text-muted">Nível</span>
           <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[riskLevel]}>
             {OPPORTUNITY_RISK_LABEL[riskLevel]}
           </Badge>
@@ -659,7 +655,7 @@ function CommunicationsTab({
           className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
           onClick={onOpenQueue}
         >
-          <span className="flex-1 font-sans text-xs font-semibold text-text">
+          <span className="flex-1 font-sans type-body font-semibold text-text">
             {communication.contactName ?? communication.contactPhone} ·{" "}
             {communication.channel === "whatsapp" ? "WhatsApp" : communication.channel}
           </span>
@@ -702,9 +698,7 @@ function MeetingsTab({
     <div className="flex flex-col gap-3">
       {/* Fase 7 do doc 14 — nota de voz vira reunião real, mesmo pipeline de gravação. */}
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Nota de voz
-        </h4>
+        <h4 className="type-eyebrow text-text-muted">Nota de voz</h4>
         <div className="flex flex-wrap items-center gap-2">
           {canRecordAudio ? (
             <Button
@@ -768,7 +762,7 @@ function MeetingsTab({
               className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
               onClick={() => onOpenMeeting(meeting.id)}
             >
-              <span className="flex-1 font-sans text-xs font-semibold text-text">
+              <span className="flex-1 font-sans type-body font-semibold text-text">
                 {meeting.title} · {formatMeetingDateLabel(meeting.scheduledAt)}
               </span>
               <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
@@ -823,7 +817,7 @@ function HistoryTab({
               <span>·</span>
               <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
             </div>
-            <span className="font-sans text-xs text-text">{summary}</span>
+            <span className="font-sans type-body text-text">{summary}</span>
           </div>
         );
       })}
