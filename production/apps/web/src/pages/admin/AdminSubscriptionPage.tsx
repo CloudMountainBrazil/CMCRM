@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
+import { Badge, Button, SectionCard, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -204,7 +204,7 @@ function CartaoCliente({ platform }: { platform: PlatformInstallationStatusDto }
         <img
           src={platform.customer_logo_base64}
           alt={`Logo de ${platform.customer_name ?? "cliente"}`}
-          className="h-12 w-auto self-start rounded-ds border border-border bg-white p-1"
+          className="h-12 w-auto self-start rounded-lg border border-border bg-surface p-1"
         />
       ) : null}
     </SectionCard>
@@ -213,7 +213,7 @@ function CartaoCliente({ platform }: { platform: PlatformInstallationStatusDto }
 
 function ItemDeMensagem({ mensagem }: { mensagem: PlatformMessageDto }) {
   return (
-    <li className="rounded-ds border border-border bg-surface p-3">
+    <li className="rounded-lg border border-border bg-surface p-3">
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
         <Badge variant={mensagem.audience === "admin_only" ? "warning" : "inactive"}>
           {mensagem.audience === "admin_only" ? "Só administradores" : "Todos os usuários"}
@@ -255,7 +255,7 @@ function badgeDeAck(ackOk: boolean | null): {
 function ItemDeComando({ comando }: { comando: PlatformCommandDto }) {
   const ack = badgeDeAck(comando.ackOk);
   return (
-    <li className="rounded-ds border border-border bg-surface p-3">
+    <li className="rounded-lg border border-border bg-surface p-3">
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
         <span className="font-mono text-[11.5px] font-semibold text-accent">{comando.type}</span>
         <Badge variant={ack.variant}>{ack.texto}</Badge>
@@ -368,7 +368,7 @@ function CartaoConexao({
       {erroTeste ? <InlineError message={erroTeste} /> : null}
       {resultadoTeste ? (
         <p
-          className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-[12px] text-text"
+          className="rounded-lg border border-border bg-neutral-50 p-2 font-sans text-[12px] text-text"
           data-testid="resultado-teste-conexao"
         >
           {resultadoTeste}
@@ -377,7 +377,7 @@ function CartaoConexao({
       {erroHeartbeat ? <InlineError message={erroHeartbeat} /> : null}
       {resultadoHeartbeat ? (
         <p
-          className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-[12px] text-text"
+          className="rounded-lg border border-border bg-neutral-50 p-2 font-sans text-[12px] text-text"
           data-testid="resultado-heartbeat"
         >
           {resultadoHeartbeat}
@@ -487,7 +487,7 @@ function CartaoChave({
             value={novaChave}
             onChange={(event) => setNovaChave(event.target.value)}
             placeholder="Cole a chave da instalação gerada no CMSaaS"
-            className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
+            className="h-9 rounded-lg border border-border bg-surface px-3 font-sans text-sm text-text"
             data-testid="nova-chave-cmsaas"
           />
         </label>
@@ -561,7 +561,7 @@ export function AdminSubscriptionPage() {
           <CartaoCliente platform={platform} />
         </>
       ) : (
-        <div className="rounded-ds border border-border bg-surface p-4 font-sans text-xs text-text-muted">
+        <div className="rounded-lg border border-border bg-surface p-4 font-sans text-xs text-text-muted">
           Nenhum heartbeat real chegou ainda do CMSaaS (o worker do Temporal ainda não rodou o
           ciclo, ou a instalação não está registrada) — sem dado fabricado aqui. Use "Forçar
           heartbeat agora", abaixo.
