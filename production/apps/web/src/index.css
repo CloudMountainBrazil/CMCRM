@@ -11,7 +11,9 @@
  *
  * Fase 4 do refactor de interface (etapa A, dono 10/10/2026): o CSS do app volta a morar no
  * app. Esta folha agora importa `./styles.css`, local a `apps/web/src` (cópia do que era
- * `packages/design-system/src/styles.css`), que continua declarando o `@source` que mantém o
- * pacote escaneado — ele ainda existe e ainda é consumido por `shell/Topbar.tsx` até a etapa B.
+ * `packages/design-system/src/styles.css`). Na etapa A esta folha ainda declarava o `@source`
+ * que mantinha o pacote escaneado, consumido por `shell/Topbar.tsx`; na etapa B (mesma fase)
+ * `Topbar.tsx` foi apagado, o pacote `design-system` saiu do app e esse `@source` foi
+ * removido — histórico completo em `styles.css`.
  */
 @import "./styles.css";

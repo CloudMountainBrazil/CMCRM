@@ -119,7 +119,8 @@
 
   /* Fase 2-A do refactor de interface (dono 10/10/2026): alias namespaced dos tokens de
    * navegacao declarados em tokens.css — habilita bg-nav-bg, text-nav-text,
-   * border-nav-border etc., primeiro consumo real da casca escura (TopNav.tsx). */
+   * border-nav-border etc., primeiro consumo real da casca escura (TopNav.tsx, apagado na
+   * Fase 4, etapa C1, 12/10/2026); quem consome esses alias hoje e o AppBar. */
   --color-nav-bg: var(--nav-bg);
   --color-nav-text: var(--nav-text);
   --color-nav-text-muted: var(--nav-text-muted);

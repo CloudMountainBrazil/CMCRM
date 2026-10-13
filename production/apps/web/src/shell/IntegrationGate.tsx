@@ -68,10 +68,12 @@ export function IntegrationGate({ requires, children }: IntegrationGateProps) {
   return (
     <div className="flex max-w-xl flex-col gap-3 rounded-lg border border-border bg-surface p-6">
       {/*
-        `h2`, não `h1` (ordem do dono, 29/09/2026): o `h1` da rota agora vive na `Topbar`
-        (`shell/Topbar.tsx`), publicado uma única vez pelo shell antes deste gate montar. Um
-        segundo `h1` aqui duplicaria o cabeçalho de documento da mesma rota — a hierarquia certa
-        é `h1` = a página (na barra), `h2` = o conteúdo que o gate está substituindo.
+        `h2`, não `h1` (ordem do dono, 29/09/2026): o `h1` da rota vive no `PageHeader`
+        (`pages/AppShellLayout.tsx`), publicado uma única vez pelo shell antes deste gate
+        montar — `TopNav.tsx`/`Topbar.tsx`, que faziam esse papel, foram aposentados na Fase 4
+        (etapa C1, 12/10/2026). Um segundo `h1` aqui duplicaria o cabeçalho de documento da
+        mesma rota — a hierarquia certa é `h1` = a página (no cabeçalho), `h2` = o conteúdo que
+        o gate está substituindo.
       */}
       <h2 className="type-card-title text-text">{copy.title}</h2>
       <p className="type-body text-text-soft">{copy.body}</p>
