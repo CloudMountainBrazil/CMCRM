@@ -605,13 +605,38 @@ export async function ingestMicrosoftNotificationWorkflow(input: activities.Inge
 // `maximumAttempts` sobe de 2 para 3 e o intervalo inicial de 5s para 15s: o caso típico é
 // rate limit do provedor, que não passa em 5 segundos. `startToCloseTimeout` sobe para 5
 // minutos porque o loop agora pode gastar até 8 passos de 30s mais os backoffs internos.
-const { runAiAgentActivity } = proxyActivities<typeof activities>({
+const { runAiAgentActivity, finishAiRunOnWorkflowFailureActivity } = proxyActivities<typeof activities>({
   startToCloseTimeout: "5 minutes",
   retry: { initialInterval: "15 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 
+// Achado real (13/10/2026): quando as 3 tentativas acima se esgotam depois de falha
+// transitória em TODOS os provedores, a exceção sobe de `runAiAgentActivity` sem que nenhum
+// `finishAiRun` interno tenha gravado um status terminal — o workflow virava Failed e a linha
+// de `ai_runs` ficava em 'em_execucao' para sempre (rodando na tela, pra sempre). Mesmo molde
+// de `cnpjOcrWorkflow` abaixo: try/catch real, não retry de Activity — o catch fecha a linha
+// com 'falha' e a mensagem real do erro.
+//
+// O Temporal SEMPRE entrega a falha de Activity aqui como `ActivityFailure` (mensagem fixa
+// "Activity task failed", @temporalio/common) — a mensagem real do erro original fica em
+// `.cause`. Sem este unwrap, toda linha reconciliada mostraria o mesmo texto inútil em vez do
+// motivo de verdade (rate limit, 5xx etc).
+function realActivityErrorMessage(err: unknown): string {
+  const cause = err instanceof Error ? (err as { cause?: unknown }).cause : undefined;
+  if (cause instanceof Error) return cause.message;
+  return err instanceof Error ? err.message : String(err);
+}
+
 export async function aiAgentRunWorkflow(input: activities.RunAiAgentActivityInput): Promise<activities.RunAiAgentActivityResult> {
-  return runAiAgentActivity(input);
+  try {
+    return await runAiAgentActivity(input);
+  } catch (err) {
+    return await finishAiRunOnWorkflowFailureActivity({
+      organizationId: input.organizationId,
+      runId: input.runId,
+      errorMessage: realActivityErrorMessage(err),
+    });
+  }
 }
 
 // =============================================================================================

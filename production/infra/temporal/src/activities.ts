@@ -1902,6 +1902,35 @@ async function finishAiRun(db: Kysely<Database>, organizationId: string, runId: 
   );
 }
 
+export interface FinishAiRunOnWorkflowFailureInput {
+  organizationId: string;
+  runId: string;
+  errorMessage: string;
+}
+
+/**
+ * Activity de fechamento terminal para `aiAgentRunWorkflow` (workflows.ts), no mesmo molde de
+ * `finishCnpjOcrRunActivity`/`cnpjOcrWorkflow`: quando as tentativas de retry do Temporal se
+ * esgotam após uma falha transitória em TODOS os provedores, a exceção sobe de
+ * `runAiAgentActivity` sem que nenhum `finishAiRun` interno tenha gravado um status terminal —
+ * a linha de `ai_runs` ficava em 'em_execucao' para sempre (achado real, 13/10/2026). O
+ * workflow chama esta Activity no `catch`.
+ *
+ * Guarda de idempotência igual à de `runAiAgentActivity`: só grava se a linha ainda estiver
+ * 'em_execucao' — nunca sobrescreve um status terminal que outra tentativa já tenha gravado.
+ */
+export async function finishAiRunOnWorkflowFailureActivity(input: FinishAiRunOnWorkflowFailureInput): Promise<{ status: string }> {
+  const db = getDb();
+  const existingRun = await withTenant(db, { organizationId: input.organizationId }, (trx) =>
+    trx.selectFrom("ai_runs").select(["status"]).where("id", "=", input.runId).executeTakeFirst(),
+  );
+  if (existingRun && existingRun.status !== "em_execucao") {
+    return { status: existingRun.status };
+  }
+  await finishAiRun(db, input.organizationId, input.runId, { status: "falha", errorMessage: input.errorMessage.slice(0, 1000) });
+  return { status: "falha" };
+}
+
 /**
  * Controles reais ANTES de qualquer chamada de modelo (doc 06 §11.6, ADR 0005 §3.7): (1) IA
  * desativada pela organização (doc 00 §5 regra 9 — produto funciona sem IA) — `ai_enabled`;
