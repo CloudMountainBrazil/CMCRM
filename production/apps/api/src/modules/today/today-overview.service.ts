@@ -16,6 +16,11 @@ import { MeetingsService } from "../meetings/meetings.service.js";
 import { OpportunityMessagingService } from "../opportunity-messaging/opportunity-messaging.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import { TodayBriefingService, type DailyBriefingDto } from "./today-briefing.service.js";
+import {
+  pickCurrentOrgTarget,
+  sortCalendarEventsForAgenda,
+  sortPersonalTargets,
+} from "./today-overview-targets.js";
 import { TodayPreferencesService, type MyDayPreferences } from "./today-preferences.service.js";
 import {
   TodayService,
@@ -184,7 +189,13 @@ export interface TodayOverviewDto {
   }>;
   agenda: {
     meetings: Array<{ id: string; title: string; scheduledAt: string; status: string }>;
-    calendarEvents: Array<{ id: string; title: string; startsAt: string; endsAt: string | null }>;
+    calendarEvents: Array<{
+      id: string;
+      title: string;
+      startsAt: string;
+      endsAt: string | null;
+      allDay: boolean;
+    }>;
     tasks: Array<{
       id: string;
       title: string;
@@ -605,22 +616,23 @@ export class TodayOverviewService {
       [],
     );
 
-    const personalTargets = forecast
-      .filter((target) => target.source === "pessoal")
-      .map((target) => ({
-        id: target.id,
-        label: target.label ?? target.metricLabel,
-        metricLabel: target.metricLabel,
-        unit: target.unit,
-        targetValue: Number(target.targetValue ?? 0),
-        actualValue: Number(target.actualValue ?? 0),
-        attainmentRatio: Number(target.attainmentRatio ?? 0),
-        status: target.status,
-      }));
+    const personalTargets = sortPersonalTargets(
+      forecast.filter((target) => target.source === "pessoal"),
+      now,
+    ).map((target) => ({
+      id: target.id,
+      label: target.label ?? target.metricLabel,
+      metricLabel: target.metricLabel,
+      unit: target.unit,
+      targetValue: Number(target.targetValue ?? 0),
+      actualValue: Number(target.actualValue ?? 0),
+      attainmentRatio: Number(target.attainmentRatio ?? 0),
+      status: target.status,
+    }));
 
-    const orgTarget = forecast.find(
-      (target) => target.source !== "pessoal" && target.targetType === "organizacao",
-    );
+    // Meta de organização VIGENTE, não a primeira do array — ver `today-overview-targets.ts`
+    // (achado medido: mês/trimestre/ano/trimestres passados convivem no mesmo forecast).
+    const orgTarget = pickCurrentOrgTarget(forecast, now);
 
     const team =
       isManager && canSeeTeamData
@@ -707,12 +719,16 @@ export class TodayOverviewService {
           scheduledAt: new Date(meeting.scheduledAt).toISOString(),
           status: meeting.status,
         })),
-        calendarEvents: calendarEvents.slice(0, 10).map((event) => ({
-          id: event.id,
-          title: event.title,
-          startsAt: new Date(event.startsAt).toISOString(),
-          endsAt: event.endsAt ? new Date(event.endsAt).toISOString() : null,
-        })),
+        // Dia inteiro antes dos com hora — ver `sortCalendarEventsForAgenda`.
+        calendarEvents: sortCalendarEventsForAgenda(calendarEvents)
+          .slice(0, 10)
+          .map((event) => ({
+            id: event.id,
+            title: event.title,
+            startsAt: new Date(event.startsAt).toISOString(),
+            endsAt: event.endsAt ? new Date(event.endsAt).toISOString() : null,
+            allDay: event.allDay,
+          })),
         tasks: allMyDayTasks.slice(0, 15).map((task) => ({
           id: task.id,
           title: task.title,

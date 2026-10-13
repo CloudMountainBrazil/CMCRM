@@ -178,7 +178,13 @@ export interface TodayOverviewDto {
   }>;
   agenda: {
     meetings: Array<{ id: string; title: string; scheduledAt: string; status: string }>;
-    calendarEvents: Array<{ id: string; title: string; startsAt: string; endsAt: string | null }>;
+    calendarEvents: Array<{
+      id: string;
+      title: string;
+      startsAt: string;
+      endsAt: string | null;
+      allDay: boolean;
+    }>;
     tasks: Array<{
       id: string;
       title: string;

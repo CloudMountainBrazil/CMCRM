@@ -1033,8 +1033,14 @@ function PersonalTargetsSection({
           }
         />
       ) : (
+        /*
+          Feedback dono 12/10 + achado medido 13/10: com 6 metas o cartao media ~720px e
+          estirava a linha inteira (vizinhos com ~250px). A lista passa a rolar DENTRO do
+          cartao a partir de `lg` (onde a grade de 12 colunas existe) — piso de `min-h-56`
+          mostra 2 metas inteiras, teto de `max-h-64` para nao ditar a altura da linha.
+        */
         <div
-          className={`flex-1 grid grid-cols-1 gap-3 ${wide ? "sm:grid-cols-2 lg:grid-cols-3" : ""}`}
+          className={`flex-1 grid grid-cols-1 gap-3 lg:min-h-56 lg:max-h-64 lg:overflow-y-auto ${wide ? "sm:grid-cols-2 lg:grid-cols-3" : ""}`}
         >
           {personalTargets.map((target) => (
             <div key={target.id} className="flex flex-col gap-1.5">
@@ -1142,7 +1148,7 @@ function AgendaSection({
           <ul className="flex flex-1 flex-col divide-y divide-border">
             {agenda.calendarEvents.map((event) => (
               <li key={event.id} className="type-aux text-text py-1.5">
-                {formatEventTime(event.startsAt)} · {event.title}
+                {event.allDay ? "Dia inteiro" : formatEventTime(event.startsAt)} · {event.title}
               </li>
             ))}
           </ul>
