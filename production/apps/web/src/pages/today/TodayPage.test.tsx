@@ -194,7 +194,13 @@ function buildOverview(overrides: Partial<TodayOverviewDto> = {}): TodayOverview
         },
       ],
       calendarEvents: [
-        { id: "e1", title: "Bloqueio agenda", startsAt: "2026-08-15T16:00:00.000Z", endsAt: null },
+        {
+          id: "e1",
+          title: "Bloqueio agenda",
+          startsAt: "2026-08-15T16:00:00.000Z",
+          endsAt: null,
+          allDay: false,
+        },
       ],
       tasks: [
         {
@@ -264,6 +270,32 @@ describe("TodayPage", () => {
     expect(screen.getByText("Equipe")).toBeInTheDocument();
     expect(screen.getByText("Bruno Vendas", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Carla Vendas")).toBeInTheDocument();
+  });
+
+  it('evento de dia inteiro mostra "Dia inteiro" em vez de hora — achado medido 13/10', async () => {
+    getTodayOverviewMock.mockReset().mockResolvedValue(
+      buildOverview({
+        agenda: {
+          meetings: [],
+          calendarEvents: [
+            {
+              id: "e2",
+              title: "Visita técnica",
+              startsAt: "2026-08-15T00:00:00.000Z",
+              endsAt: null,
+              allDay: true,
+            },
+          ],
+          tasks: [],
+        },
+      }),
+    );
+
+    renderWithPageChrome(<TodayPage />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Dia inteiro · Visita técnica")).toBeInTheDocument(),
+    );
   });
 
   it("colore a conta em risco pela faixa de saúde (severity), não pelo sinal da variação do dia — A-03", async () => {
