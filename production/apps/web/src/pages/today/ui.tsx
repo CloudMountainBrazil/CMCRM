@@ -4,6 +4,7 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type ChangeEvent,
+  type CSSProperties,
   type InputHTMLAttributes,
   type ReactNode,
 } from "react";
@@ -663,17 +664,29 @@ export function DistributionPieChart({
   slices: DistributionSlice[];
   formatValue?: (value: number) => string;
   className?: string;
-  /** Lado maximo do quadrado do grafico, em px — 260 e o tamanho original; o Meu Dia
-   * usa 132 (feedback F1, 2a rodada — era 180) para caber nos 190px de altura da linha 4
-   * sem cortar fatia nem legenda. */
+  /** Lado do quadrado no MOBILE (coluna única), em px — 260 é o tamanho original; o Meu
+   * Dia passa 132. A partir de `sm` o layout vira LINHA (grafico | legenda) e o quadrado
+   * passa a usar a altura real do cartão (`sm:h-full` + `aspect-square`), que hoje é
+   * maior que este valor — ver nota de 13/10, 2ª rodada, abaixo. */
   size?: number;
 }) {
-  // Defeito medido (dono, 13/10): o SVG travava em 132×132 — o `aspect-square w-full`
-  // dependia do pai resolver uma largura percentual dentro de um flex `items-center`
-  // (cross-axis "hug", não "stretch"), e o `ResponsiveContainer` do recharts não tinha o
-  // que medir. `width`/`height` abaixo são px EXPLÍCITO, não percentual nem aspect-ratio
-  // computado — o pai do SVG passa a ter altura > 0 garantida pelo próprio número de
-  // `size`, sem depender de nenhum ancestral.
+  // Defeito medido (dono, 13/10, 1ª rodada): o SVG travava em 132×132 — o `aspect-square
+  // w-full` dependia do pai resolver uma largura percentual dentro de um flex
+  // `items-center` (cross-axis "hug", não "stretch"), e o `ResponsiveContainer` do
+  // recharts não tinha o que medir.
+  //
+  // Defeito medido (dono, 13/10, 2ª rodada): a correção da 1ª rodada tirou o pai 0×0 mas
+  // FIXOU o quadrado em exatamente `size` (132px = 22% do cartão de 591px) — trocou um
+  // sintoma por outro, e a fatia ainda encostava na borda do viewBox (raio fixo em px,
+  // ver `outerRadiusPctFor` abaixo). Agora, a partir de `sm`, o layout vira LINHA
+  // (gráfico à esquerda, legenda à direita) e o quadrado usa `sm:h-full` — a altura REAL
+  // do cartão (definida pelo `flex-1` do corpo do `SectionCard` em `TodayPage.tsx`), com
+  // `aspect-square` derivando a largura dessa altura. CSS puro, sem JS de medição: a
+  // variável `--pie-size` só alimenta o fallback de telas estreitas (`size`, via
+  // `h-[var(--pie-size)]`), que o `sm:h-full`/`sm:w-auto` sobrescreve em telas largas —
+  // inline `style` teria especificidade maior que qualquer classe `sm:` e nunca seria
+  // sobrescrito, por isso o valor entra como variável CSS, não como `width`/`height`
+  // diretos no `style`.
   const total = slices.reduce((sum, d) => sum + d.value, 0);
   if (slices.length === 0 || total <= 0) return null;
 
@@ -685,9 +698,21 @@ export function DistributionPieChart({
   // Ordem ascendente por valor (a menor fatia primeiro): é essa ordem que dirige o raio
   // externo crescente. `slice()` antes de `sort()` para não mutar o array recebido via prop.
   const ordenadas = data.slice().sort((a, b) => a.value - b.value);
-  const innerRadius = 30;
-  const baseRadius = 50;
-  const sizeIncrement = 10;
+  const n = ordenadas.length;
+  // Defeito medido (dono, 13/10, 2ª rodada): raio em PX fixo (30 interno, 50+10×índice no
+  // externo) foi desenhado para poucas categorias — com as 9 origens reais, a maior fatia
+  // (índice 8) chegava a outerRadius 130, exatamente metade de um contêiner de 260px: ZERO
+  // margem, encostando na borda em qualquer tamanho de quadrado (o defeito não dependia só
+  // do tamanho, dependia do NÚMERO de fatias). Percentual — que o recharts resolve sempre
+  // relativo à metade do menor lado do contêiner — interpolado pelo número real de fatias
+  // (não mais um incremento fixo) garante 8% de margem sempre, com qualquer `n`.
+  const innerRadiusPct = "20%";
+  const MIN_OUTER_PCT = 45;
+  const MAX_OUTER_PCT = 92;
+  const outerRadiusPctFor = (index: number) => {
+    const fracao = n <= 1 ? 1 : index / (n - 1);
+    return `${(MIN_OUTER_PCT + (MAX_OUTER_PCT - MIN_OUTER_PCT) * fracao).toFixed(1)}%`;
+  };
 
   // Soma de prefixo pura (sem acumulador mutável durante o render): cada fatia começa onde a
   // anterior terminou, e o próprio array acumula o resultado em vez de uma variável reatribuída.
@@ -705,10 +730,12 @@ export function DistributionPieChart({
   }, []);
 
   return (
-    <div className={`flex w-full flex-col items-center gap-2 ${className ?? ""}`}>
+    <div
+      className={`flex w-full flex-col items-center gap-3 sm:h-full sm:flex-row sm:items-stretch ${className ?? ""}`}
+    >
       <div
-        className="shrink-0 [&_.recharts-text]:fill-surface"
-        style={{ width: size, height: size }}
+        className="aspect-square h-[var(--pie-size)] w-[var(--pie-size)] shrink-0 [&_.recharts-text]:fill-surface sm:h-full sm:w-auto"
+        style={{ "--pie-size": `${size}px` } as CSSProperties}
       >
         <ResponsiveContainer width="100%" height="100%">
           <RechartsPieChart>
@@ -734,8 +761,8 @@ export function DistributionPieChart({
                 data={[slice]}
                 nameKey="label"
                 dataKey="value"
-                innerRadius={innerRadius}
-                outerRadius={baseRadius + index * sizeIncrement}
+                innerRadius={innerRadiusPct}
+                outerRadius={outerRadiusPctFor(index)}
                 cornerRadius={4}
                 startAngle={startAngle}
                 endAngle={endAngle}
@@ -757,8 +784,9 @@ export function DistributionPieChart({
       {/* Grade (não `flex-wrap` solto): com 9 origens reais a quebra de linha era
          imprevisível — 2 colunas (3 a partir de `sm`) alinham item com item. Rótulo humano
          via `humanizeOriginLabel`; `truncate` + `title` cobre o nome mais longo
-         ("Integração") sem forçar a legenda a crescer o cartão. */}
-      <div className="grid w-full grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
+         ("Integração") sem forçar a legenda a crescer o cartão. A partir de `sm` a legenda
+         fica ao LADO do gráfico (`sm:flex-1`), não mais embaixo — ver nota de layout acima. */}
+      <div className="grid w-full min-w-0 grid-cols-2 gap-x-3 gap-y-1 sm:flex-1 sm:grid-cols-3 sm:self-center">
         {data.map((d) => {
           const rotulo = humanizeOriginLabel(d.label);
           return (
@@ -827,8 +855,18 @@ export function PipelineFunnelChart({
 
   if (stages.length === 0) return null;
 
-  const REF_W = 1000;
+  // Defeito medido (dono, 13/10, 2ª rodada): a altura virou "3 / 1" (ver nota no `style`
+  // abaixo) mas o viewBox continuava "1000 100" (proporção 10:1) — com
+  // `preserveAspectRatio="none"`, o SVG estica os dois eixos para preencher a caixa
+  // IGNORANDO a proporção do viewBox; 10:1 esticado em 3:1 é ~3,3x mais na vertical que no
+  // horizontal (medido: 557×186 real contra 1000×100 de viewBox), o mesmo tipo de distorção
+  // que o Sparkline tinha. REF_W passa a ser REF_H×3 — viewBox e caixa renderizada com a
+  // MESMA proporção — e `preserveAspectRatio="none"` sai: com as proporções iguais ele não
+  // fazia mais nada (escala uniforme nos dois eixos de qualquer jeito); sem ele, se o
+  // `minHeight: 9rem` alguma vez forçar uma proporção diferente de 3:1 no mobile, o SVG
+  // encolhe mantendo a forma (letterbox) em vez de esticar/distorcer de novo.
   const REF_H = 100;
+  const REF_W = REF_H * 3;
   const n = stages.length;
   const max = Math.max(...stages.map((s) => s.value)) || 1;
   const norms = stages.map((s) => s.value / max);
@@ -849,7 +887,6 @@ export function PipelineFunnelChart({
       <svg
         aria-hidden="true"
         className="absolute inset-0 h-full w-full overflow-visible"
-        preserveAspectRatio="none"
         viewBox={`0 0 ${REF_W} ${REF_H}`}
       >
         <defs>
@@ -901,27 +938,34 @@ export function PipelineFunnelChart({
           return (
             <div
               key={stage.key}
-              className="flex flex-1 cursor-pointer flex-col items-center justify-center"
+              className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center"
               onMouseEnter={() => setHoveredIndex(index)}
               onMouseLeave={() => setHoveredIndex(null)}
               style={{ opacity: hoveredIndex !== null && hoveredIndex !== index ? 0.4 : 1 }}
             >
-              {/* Defeito medido (dono, 13/10): o texto ficava direto sobre o gradiente
-                 colorido do segmento — `text-text`/`text-text-muted` têm contraste pensado
-                 para fundo `bg-surface`, não para uma faixa que muda de cor por estágio.
-                 Chip opaco (`bg-surface`) atrás do texto garante AA com qualquer cor de
-                 segmento por baixo, igual a pílula do percentual já fazia. Tipografia do
-                 censo (`type-body`/`type-eyebrow`/`type-badge`), sem `text-xs` cru. */}
-              <span className="flex h-[max(18%,1.75rem)] items-end whitespace-nowrap">
-                <span className="rounded bg-surface px-1.5 py-0.5 font-sans type-body text-text shadow-sm">
+              {/* Defeito medido (dono, 13/10, 1ª rodada): o texto ficava direto sobre o
+                 gradiente colorido do segmento — `text-text`/`text-text-muted` têm
+                 contraste pensado para fundo `bg-surface`, não para uma faixa que muda de
+                 cor por estágio. Chip opaco (`bg-surface`) atrás do texto garante AA com
+                 qualquer cor de segmento por baixo, igual a pílula do percentual já fazia.
+                 Tipografia do censo (`type-body`/`type-eyebrow`/`type-badge`), sem
+                 `text-xs` cru.
+                 Defeito medido (dono, 13/10, 2ª rodada): "nenhum texto ultrapassando a
+                 direita do SVG" — `whitespace-nowrap` sem limite deixava um valor longo
+                 (ex. moeda de 7 dígitos) vazar pela direita na última etapa, que tem o
+                 segmento mais estreito. `min-w-0` no item (acima) + `max-w-full truncate`
+                 no chip fazem o texto cortar com reticência dentro do próprio segmento, em
+                 vez de vazar — sem tocar no FORMATO do número. */}
+              <span className="flex h-[max(18%,1.75rem)] w-full items-end justify-center">
+                <span className="max-w-full truncate rounded bg-surface px-1.5 py-0.5 font-sans type-body text-text shadow-sm">
                   {formatValue(stage.value)}
                 </span>
               </span>
-              <span className="rounded-full bg-text px-3 py-1 font-sans type-badge text-surface shadow-sm">
+              <span className="whitespace-nowrap rounded-full bg-text px-3 py-1 font-sans type-badge text-surface shadow-sm">
                 {pct}%
               </span>
-              <span className="flex h-[max(18%,1.5rem)] items-start whitespace-nowrap">
-                <span className="rounded bg-surface px-1.5 py-0.5 font-sans type-eyebrow text-text-muted shadow-sm">
+              <span className="flex h-[max(18%,1.5rem)] w-full items-start justify-center">
+                <span className="max-w-full truncate rounded bg-surface px-1.5 py-0.5 font-sans type-eyebrow text-text-muted shadow-sm">
                   {stage.label}
                 </span>
               </span>
