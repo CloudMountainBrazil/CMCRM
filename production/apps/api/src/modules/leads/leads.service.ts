@@ -13,6 +13,12 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import type { ConvertLeadDto } from "./dto/convert-lead.dto.js";
 import type { CreateLeadDto } from "./dto/create-lead.dto.js";
 import type { UpdateLeadDto } from "./dto/update-lead.dto.js";
+import {
+  computeLeadScore,
+  type LeadScoreFactor,
+  type LeadScoreInput,
+  type LeadScoreSeverity,
+} from "./lead-score.js";
 
 interface ViewerScope {
   userId: string;
@@ -90,6 +96,19 @@ export class LeadsService {
     return null;
   }
 
+  /**
+   * Pontuação (doc 13/10/2026, decisão do dono): calculada em memória sobre as colunas que
+   * `DETAIL_COLUMNS` já traz, sem consulta extra — obrigatório para `list()`, que devolve até
+   * 500 linhas por chamada. Ver `lead-score.ts` para os pesos e a classificação MEDIDO/
+   * EMPRESTADO/ZERO de cada fator.
+   */
+  private withScore<T extends LeadScoreInput>(
+    row: T,
+  ): T & { score: number; scoreSeverity: LeadScoreSeverity; scoreFactors: LeadScoreFactor[] } {
+    const { score, severity, factors } = computeLeadScore(row);
+    return { ...row, score, scoreSeverity: severity, scoreFactors: factors };
+  }
+
   async list(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
@@ -104,7 +123,8 @@ export class LeadsService {
         .select(DETAIL_COLUMNS);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
-      return builder.orderBy("leads.created_at", "desc").limit(500).execute();
+      const rows = await builder.orderBy("leads.created_at", "desc").limit(500).execute();
+      return rows.map((row) => this.withScore(row));
     });
   }
 
@@ -129,7 +149,7 @@ export class LeadsService {
       if (scopeCondition) builder = builder.where(scopeCondition);
       const lead = await builder.executeTakeFirst();
       if (!lead) throw new NotFoundException("lead não encontrado");
-      return lead;
+      return this.withScore(lead);
     });
   }
 

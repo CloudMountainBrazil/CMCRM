@@ -98,3 +98,36 @@ nao funciona de dentro do container).
 completou com status `Completed`; a tabela `hardware_samples` ganhou linha nova
 (`measured_at = 2026-10-06 21:40:03`) depois da mudanca -- nao verificada a tela da Visao Geral
 ao vivo nesta entrega, so a tabela.
+
+## Decisão do dono — pontuação de lead vira mecanismo: número determinístico agora, IA só na explicação depois (13/10/2026)
+
+**13/10/2026, decisão do dono**: aprovado o desenho medido pelo lead do CMCRM (relatório de
+análise, mesma data) — a pontuação de lead é um **número determinístico calculado no banco**;
+a explicação em texto por IA ("De acordo sob a pontuação do lead") e a tela saem num contrato
+separado, ainda não entregue.
+
+**Decisão do agent-master sobre os pesos, mesma data, em cima da medição real** (tenant
+30c1dade-538f-4626-91b1-9abe9b51f5c9, 90 leads): entram com os pesos conservadores propostos
+(origem do lead, ±5, único fator com variação medida) e os fatores que a medição mostrou **não
+serem medíveis nesta base** (contato nomeado, responsável atribuído, correspondência ambígua —
+variância zero nos 90 leads) entram com **peso ZERO, declarado no código, não removido**. Idade
+do lead também entra com peso zero, mas por razão diferente: é o único fator com amostra
+suficiente (n=90) e a medição aponta claramente para excluí-lo (corr=0,008; taxa de conversão
+oscila 33%-46% por faixa de idade sem tendência). Motivo de declarar em vez de remover: o
+mecanismo já existe e passa a discriminar sozinho quando a base ganhar variância — recalibrar
+um peso então é mudar um número num objeto único, não redesenhar a função.
+
+**O que foi implementado nesta rodada** (`production/apps/api/src/modules/leads/lead-score.ts`):
+função pura `computeLeadScore()`, mesmo molde de `assessOpportunityRisk`
+(`analytics/risk-assessment.ts`) e `assessAccountHealth` (`account-intelligence/account-health.ts`)
+— base neutra 50 (não 100: não há "lead perfeito" óbvio do qual descontar), resultado limitado a
+[0, 100], pesos num único objeto exportado `LEAD_SCORE_WEIGHTS` com comentário por fator
+classificando MEDIDO/EMPRESTADO/ZERO. `GET /leads` e `GET /leads/:id` passam a devolver
+`score`/`scoreSeverity`/`scoreFactors` (calculado em memória sobre as colunas já trazidas, sem
+consulta extra — obrigatório para `list()`, que devolve até 500 linhas). Nenhuma migration:
+o cálculo é em leitura, não persiste.
+
+**Fora desta rodada, de propósito** (**PROIBIDO** pelo mandato): tela, agente de IA, migration.
+O relatório completo da medição e do desenho (fatores testados, consultas, exemplo real de
+prompt/resposta ilustrativo) está em `/tmp/retorno-pontuacao-lead-cmcrm-13-10.txt` no host
+`cmcrm-dev-01` — não versionado (é artefato de análise, não de produto).
