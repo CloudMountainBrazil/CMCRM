@@ -144,7 +144,7 @@ export function AdminAuditTrailPage() {
               setEntityTable(value);
             }}
             options={ENTITY_TABLE_OPTIONS}
-            className="w-52"
+            className="w-44"
           />
           <Select
             aria-label="Filtrar por ação"
@@ -154,7 +154,7 @@ export function AdminAuditTrailPage() {
               setAction(value);
             }}
             options={ACTION_OPTIONS}
-            className="w-40"
+            className="w-44"
           />
         </div>
       }
@@ -174,12 +174,12 @@ export function AdminAuditTrailPage() {
             <table className="w-full font-sans text-xs">
               <thead>
                 <tr className="border-b border-border text-left text-text-muted">
-                  <th className="px-3 py-2 font-medium">Quando</th>
-                  <th className="px-3 py-2 font-medium">Quem</th>
-                  <th className="px-3 py-2 font-medium">Ação</th>
-                  <th className="px-3 py-2 font-medium">Tabela</th>
-                  <th className="px-3 py-2 font-medium">Registro</th>
-                  <th className="px-3 py-2 font-medium">O que mudou</th>
+                  <th className="px-3 py-2 type-th text-text-muted">Quando</th>
+                  <th className="px-3 py-2 type-th text-text-muted">Quem</th>
+                  <th className="px-3 py-2 type-th text-text-muted">Ação</th>
+                  <th className="px-3 py-2 type-th text-text-muted">Tabela</th>
+                  <th className="px-3 py-2 type-th text-text-muted">Registro</th>
+                  <th className="px-3 py-2 type-th text-text-muted">O que mudou</th>
                 </tr>
               </thead>
               <tbody>

@@ -143,22 +143,22 @@ export function AutonomyMeasurement() {
             </caption>
             <thead>
               <tr className="border-b border-border text-left type-eyebrow text-text-muted">
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th scope="col" className="py-2 pr-3 type-th text-text-muted">
                   Tipo de ação
                 </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th scope="col" className="py-2 pr-3 type-th text-text-muted">
                   Aceite
                 </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th scope="col" className="py-2 pr-3 type-th text-text-muted">
                   Decisões humanas
                 </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th scope="col" className="py-2 pr-3 type-th text-text-muted">
                   Pessoas
                 </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
+                <th scope="col" className="py-2 pr-3 type-th text-text-muted">
                   Pendentes
                 </th>
-                <th scope="col" className="py-2 font-medium">
+                <th scope="col" className="py-2 type-th text-text-muted">
                   Desfazer
                 </th>
               </tr>

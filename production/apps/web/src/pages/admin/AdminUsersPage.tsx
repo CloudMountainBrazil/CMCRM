@@ -155,11 +155,11 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                 <table className="w-full border-collapse font-sans text-xs">
                   <thead>
                     <tr className="border-b border-border text-left type-eyebrow text-text-muted">
-                      <th className="px-3 py-2">Nome</th>
-                      <th className="px-3 py-2">Perfil</th>
-                      <th className="px-3 py-2">Equipe</th>
-                      <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2 text-right">Ações</th>
+                      <th className="px-3 py-2 type-th text-text-muted">Nome</th>
+                      <th className="px-3 py-2 type-th text-text-muted">Perfil</th>
+                      <th className="px-3 py-2 type-th text-text-muted">Equipe</th>
+                      <th className="px-3 py-2 type-th text-text-muted">Status</th>
+                      <th className="px-3 py-2 text-right type-th text-text-muted">Ações</th>
                     </tr>
                   </thead>
                   <tbody>

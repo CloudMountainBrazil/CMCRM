@@ -64,7 +64,7 @@ function renderReportData(data: ReportDataDto) {
           <thead>
             <tr className="border-b border-border bg-neutral-100">
               {data.table.columns.map((col) => (
-                <th key={col} className="px-3 py-2 text-left font-semibold text-text-muted">
+                <th key={col} className="px-3 py-2 text-left type-th text-text-muted">
                   {col}
                 </th>
               ))}

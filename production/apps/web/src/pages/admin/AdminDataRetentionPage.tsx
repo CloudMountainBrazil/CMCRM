@@ -223,10 +223,10 @@ export function AdminDataRetentionPage() {
                   <table className="w-full border-collapse font-sans text-xs">
                     <thead>
                       <tr className="border-b border-border text-left type-eyebrow text-text-muted">
-                        <th className="px-3 py-2">Tipo de dado</th>
-                        <th className="px-3 py-2">Prazo (dias)</th>
-                        <th className="px-3 py-2">Estado</th>
-                        <th className="px-3 py-2 text-right">Ações</th>
+                        <th className="px-3 py-2 type-th text-text-muted">Tipo de dado</th>
+                        <th className="px-3 py-2 type-th text-text-muted">Prazo (dias)</th>
+                        <th className="px-3 py-2 type-th text-text-muted">Estado</th>
+                        <th className="px-3 py-2 text-right type-th text-text-muted">Ações</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -309,12 +309,12 @@ export function AdminDataRetentionPage() {
                     <table className="w-full border-collapse font-sans text-xs">
                       <thead>
                         <tr className="border-b border-border text-left type-eyebrow text-text-muted">
-                          <th className="px-3 py-2">Titular</th>
-                          <th className="px-3 py-2">Tipo</th>
-                          <th className="px-3 py-2">Registrado em</th>
-                          <th className="px-3 py-2">Executado em</th>
-                          <th className="px-3 py-2">Status</th>
-                          <th className="px-3 py-2 text-right">Ações</th>
+                          <th className="px-3 py-2 type-th text-text-muted">Titular</th>
+                          <th className="px-3 py-2 type-th text-text-muted">Tipo</th>
+                          <th className="px-3 py-2 type-th text-text-muted">Registrado em</th>
+                          <th className="px-3 py-2 type-th text-text-muted">Executado em</th>
+                          <th className="px-3 py-2 type-th text-text-muted">Status</th>
+                          <th className="px-3 py-2 text-right type-th text-text-muted">Ações</th>
                         </tr>
                       </thead>
                       <tbody>
