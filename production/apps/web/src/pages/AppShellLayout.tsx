@@ -27,7 +27,9 @@ import { useShellData } from "../shell/useSession.js";
  * Tarefa B2 (plano de remoção da barra lateral): a `Sidebar` deu lugar ao `TopNav` (mesmos
  * dados de `nav.ts`, menu de topo do Radix em vez de coluna fixa de 216px) — largura de tela
  * que antes era barra lateral volta a ser conteúdo. O rodapé de usuário que morava na
- * `Sidebar` migrou para dentro da `Topbar`.
+ * `Sidebar` migrou para dentro da `Topbar`. `TopNav.tsx` e `Topbar.tsx` foram aposentados na
+ * Fase 4 (etapa C1, 12/10/2026): quem faz esse papel hoje é o `AppBar` (menu + rodapé de
+ * usuário), com a `NavDrawer` para a gaveta mobile — ver o cabeçalho de `AppBar.tsx`.
  *
  * `pageTitle` (`deriveNavPageTitle`, abaixo): produção não tem `ALL_SHELL_ROUTES` com título
  * por rota como o protótipo — deriva do item de `nav.ts` cujo `path` bate com o pathname atual
@@ -197,10 +199,11 @@ export function AppShellLayout() {
     <PageChromeProvider>
       <div className="flex h-screen w-full flex-col overflow-hidden bg-neutral-50">
         {/*
-          Tarefa 2 (barra única, decisão do dono 11/10): `AppBar` substitui a dupla
+          Tarefa 2 (barra única, decisão do dono 11/10): `AppBar` substituiu a dupla
           `<TopNav/><Topbar/>` NO MESMO PONTO da árvore — filho do `PageChromeProvider`,
-          irmão do `<main><Outlet/></main>` abaixo. `TopNav.tsx`/`Topbar.tsx` continuam no
-          repo, sem uso, só para rollback trocando esta linha de volta.
+          irmão do `<main><Outlet/></main>` abaixo. `TopNav.tsx`/`Topbar.tsx` foram apagados
+          na Fase 4 (etapa C1, 12/10/2026); rollback hoje é pelo histórico do git, não
+          trocando esta linha de volta.
         */}
         <AppBar
           navCounts={navCounts}

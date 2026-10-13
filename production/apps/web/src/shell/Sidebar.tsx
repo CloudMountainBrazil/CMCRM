@@ -151,9 +151,11 @@ function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isA
  *
  * Tarefa B2 (remoção da barra lateral): o rodapé de usuário (avatar, nome,
  * menu da conta — antiga `RodapeDoUsuario`) migrou para `Topbar.tsx`, junto
- * de tema/notificações/ajuda. Este componente não é mais montado por
- * `AppShellLayout.tsx` (que agora usa `TopNav.tsx`); segue aqui até a
- * remoção do arquivo, decisão de fecho que não é desta tarefa.
+ * de tema/notificações/ajuda. `TopNav.tsx` e `Topbar.tsx` foram aposentados na
+ * Fase 4 (etapa C1, 12/10/2026): este componente não é mais montado por
+ * `AppShellLayout.tsx` (que hoje usa `AppBar.tsx`, com o rodapé de usuário
+ * dentro dele); segue aqui até a remoção do arquivo, decisão de fecho que
+ * não é desta tarefa.
  */
 export function Sidebar({
   collapsed,

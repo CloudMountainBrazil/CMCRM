@@ -21,7 +21,8 @@ vi.mock("../api/notifications.js", () => ({
 
 /**
  * jsdom não implementa `ResizeObserver` — o Radix usa esse hook dentro de
- * `NavigationMenu.Viewport` (mesmo stub de `TopNav.test.tsx`).
+ * `NavigationMenu.Viewport` (mesmo stub que já existia em `TopNav.test.tsx`,
+ * aposentado na Fase 4, etapa C1, 12/10/2026).
  */
 class ResizeObserverStub {
   observe() {}
@@ -32,7 +33,7 @@ globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserv
 
 const NAV_COUNTS_ZERADO: NavCounts = { communications: 0, approvals: 0, leads: 0, messages: 0 };
 
-/** Mesma topologia mínima de `TopNav.test.tsx`: uma rota-raiz que renderiza o componente sob teste. */
+/** Mesma topologia mínima que `TopNav.test.tsx` usava (aposentado na Fase 4, 12/10/2026): uma rota-raiz que renderiza o componente sob teste. */
 function renderAppBar() {
   function Chrome() {
     return (

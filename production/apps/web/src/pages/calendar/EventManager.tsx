@@ -113,6 +113,14 @@ export interface CalendarEvent {
   description?: string;
   startTime: Date;
   endTime: Date;
+  /**
+   * Feedbacks do dono (13/10/2026): evento de dia inteiro não tem hora — a agenda tratava
+   * `allDay` como evento com hora (meia-noite local), e um all_day gravado assim mostrava
+   * "00:00" nas 4 visões. `allDay` opcional porque o `EventManager` adaptado do 21st.dev
+   * nunca teve esse campo: eventos criados pela própria tela (sem seletor de "dia inteiro"
+   * no formulário, gap já registrado em `calendar-events.ts`) continuam `undefined`/`false`.
+   */
+  allDay?: boolean;
   color: string;
   category?: string;
   attendees?: string[];
@@ -183,6 +191,38 @@ function toLocalInputValue(date: Date): string {
 
 function formatTime(date: Date): string {
   return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+/**
+ * Feedbacks do dono (13/10/2026): comparador puro usado pelo `.sort()` de Mês e Lista —
+ * dia inteiro sempre antes dos eventos com hora; dentro do mesmo grupo, ordena por horário
+ * de início (preserva o comportamento anterior da Lista). Exportada para o teste unitário em
+ * `EventManager.test.ts`.
+ */
+export function compararPorDiaInteiroPrimeiro(a: CalendarEvent, b: CalendarEvent): number {
+  if (Boolean(a.allDay) !== Boolean(b.allDay)) return a.allDay ? -1 : 1;
+  return a.startTime.getTime() - b.startTime.getTime();
+}
+
+/**
+ * Rótulo visível de horário (Lista, chip "detailed" do Dia). Dia inteiro não tem hora —
+ * mostra "Dia inteiro" no lugar de "00:00 - 00:00".
+ */
+function eventTimeLabel(event: CalendarEvent): string {
+  return event.allDay
+    ? "Dia inteiro"
+    : `${formatTime(event.startTime)} - ${formatTime(event.endTime)}`;
+}
+
+/**
+ * Mesma regra de `eventTimeLabel`, só que para o `aria-label` do `EventChip` (presente em
+ * TODAS as variantes, inclusive Mês/Semana, que não mostram a hora por extenso na tela) —
+ * sem isso o leitor de tela anunciaria "00:00 a 00:00" para um evento de dia inteiro.
+ */
+function eventTimeDescription(event: CalendarEvent): string {
+  return event.allDay
+    ? "dia inteiro"
+    : `${formatTime(event.startTime)} a ${formatTime(event.endTime)}`;
 }
 
 /**
@@ -869,7 +909,7 @@ function EventChip({ event, onEventClick, getColor, variant = "default" }: Event
       {...attributes}
       tabIndex={0}
       role="button"
-      aria-label={`${event.title}, ${formatTime(event.startTime)} a ${formatTime(event.endTime)}. Enter para abrir e reagendar.`}
+      aria-label={`${event.title}, ${eventTimeDescription(event)}. Enter para abrir e reagendar.`}
       onClick={() => onEventClick(event)}
       onKeyDown={handleKeyDown}
       style={{ transform: transform ? CSS.Translate.toString(transform) : undefined }}
@@ -886,7 +926,7 @@ function EventChip({ event, onEventClick, getColor, variant = "default" }: Event
       {variant === "detailed" && (
         <div className="mt-1 flex items-center gap-1 type-aux text-text-muted">
           <ClockIcon />
-          {formatTime(event.startTime)} - {formatTime(event.endTime)}
+          {eventTimeLabel(event)}
         </div>
       )}
     </div>
@@ -979,7 +1019,13 @@ function MonthView({ currentDate, events, onEventClick, getColor }: ViewProps) {
     cursor.setDate(cursor.getDate() + 1);
   }
 
-  const eventsByDay = (day: Date) => events.filter((event) => sameDay(event.startTime, day));
+  /**
+   * Feedbacks do dono (13/10/2026): dia inteiro vem PRIMEIRO na célula — a célula do Mês só
+   * mostra o título (nenhuma variante aqui exibe hora), então a ordem é o único jeito de dar
+   * destaque ao evento de dia inteiro.
+   */
+  const eventsByDay = (day: Date) =>
+    events.filter((event) => sameDay(event.startTime, day)).sort(compararPorDiaInteiroPrimeiro);
   const rowsClass =
     weeksCount === 6
       ? "grid-rows-[repeat(6,minmax(0,1fr))]"
@@ -1061,8 +1107,15 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
   });
   const hours = Array.from({ length: 24 }, (_, i) => i);
 
+  // Feedbacks do dono (13/10/2026): dia inteiro não entra na grade de horas.
   const eventsForSlot = (day: Date, hour: number) =>
-    events.filter((event) => sameDay(event.startTime, day) && event.startTime.getHours() === hour);
+    events.filter(
+      (event) =>
+        !event.allDay && sameDay(event.startTime, day) && event.startTime.getHours() === hour,
+    );
+  const allDayEventsForDay = (day: Date) =>
+    events.filter((event) => event.allDay && sameDay(event.startTime, day));
+  const hasAnyAllDay = weekDays.some((day) => allDayEventsForDay(day).length > 0);
 
   // Item 2 do plano (feedbacks do dono 12/10): abre em 08:00 em vez do topo (00:00) — a
   // rolagem acontece no MESMO contêiner (`scrollRef`) que carrega o cabeçalho `sticky`.
@@ -1072,6 +1125,35 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
 
   return (
     <div className={cx(surfaceCardClass, "flex h-full flex-col overflow-hidden")}>
+      {/*
+       * Feedbacks do dono (13/10/2026): faixa "Dia inteiro" fora do `scrollRef` — fica
+       * sempre visível no topo da coluna, sem entrar na conta de `scrollTop` que abre a
+       * grade em 08:00 (ficaria errada se a faixa somasse altura ao conteúdo rolável). Só
+       * aparece quando a semana tem pelo menos um evento de dia inteiro.
+       */}
+      {hasAnyAllDay && (
+        <div className="grid flex-shrink-0 grid-cols-8 border-b border-border">
+          <div className="border-r border-border p-2 text-center type-eyebrow text-text-muted">
+            Dia inteiro
+          </div>
+          {weekDays.map((day) => (
+            <div
+              key={`${dateKey(day)}-allday`}
+              className="min-h-8 space-y-1 border-r border-border p-1 last:border-r-0"
+            >
+              {allDayEventsForDay(day).map((event) => (
+                <EventChip
+                  key={event.id}
+                  event={event}
+                  onEventClick={onEventClick}
+                  getColor={getColor}
+                  variant="compact"
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-x-auto overflow-y-auto">
         <div className="sticky top-0 z-10 grid grid-cols-8 border-b border-border bg-surface">
           <div className="border-r border-border p-2 text-center type-eyebrow text-text-muted">
@@ -1128,10 +1210,17 @@ const DAY_HOUR_PX = 64;
 function DayView({ currentDate, events, onEventClick, getColor }: ViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const hours = Array.from({ length: 24 }, (_, i) => i);
+  // Feedbacks do dono (13/10/2026): dia inteiro não entra na grade de horas.
   const eventsForHour = (hour: number) =>
     events.filter(
-      (event) => sameDay(event.startTime, currentDate) && event.startTime.getHours() === hour,
+      (event) =>
+        !event.allDay &&
+        sameDay(event.startTime, currentDate) &&
+        event.startTime.getHours() === hour,
     );
+  const allDayEvents = events.filter(
+    (event) => event.allDay && sameDay(event.startTime, currentDate),
+  );
 
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 8 * DAY_HOUR_PX;
@@ -1139,6 +1228,25 @@ function DayView({ currentDate, events, onEventClick, getColor }: ViewProps) {
 
   return (
     <div className={cx(surfaceCardClass, "flex h-full flex-col overflow-hidden")}>
+      {/* Mesma faixa da Semana (ver `WeekView`), fora do contêiner que rola em 08:00. */}
+      {allDayEvents.length > 0 && (
+        <div className="flex flex-shrink-0 border-b border-border">
+          <div className="w-16 flex-shrink-0 border-r border-border p-2 font-sans type-aux text-text-muted">
+            Dia inteiro
+          </div>
+          <div className="flex-1 space-y-1.5 p-1.5">
+            {allDayEvents.map((event) => (
+              <EventChip
+                key={event.id}
+                event={event}
+                onEventClick={onEventClick}
+                getColor={getColor}
+                variant="default"
+              />
+            ))}
+          </div>
+        </div>
+      )}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         {hours.map((hour) => (
           <div key={hour} className="flex border-b border-border last:border-b-0">
@@ -1169,7 +1277,8 @@ function DayView({ currentDate, events, onEventClick, getColor }: ViewProps) {
 }
 
 function ListView({ events, onEventClick, getColor }: Omit<ViewProps, "currentDate">) {
-  const sorted = [...events].sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
+  // Feedbacks do dono (13/10/2026): dia inteiro antes dos eventos com hora, mesmo comparador do Mês.
+  const sorted = [...events].sort(compararPorDiaInteiroPrimeiro);
   const grouped = sorted.reduce<Record<string, CalendarEvent[]>>((acc, event) => {
     const key = event.startTime.toLocaleDateString("pt-BR", {
       weekday: "long",
@@ -1231,7 +1340,7 @@ function ListView({ events, onEventClick, getColor }: Omit<ViewProps, "currentDa
                       <div className="mt-1.5 flex flex-wrap items-center gap-2 font-sans type-aux text-text-muted">
                         <span className="flex items-center gap-1">
                           <ClockIcon />
-                          {formatTime(event.startTime)} - {formatTime(event.endTime)}
+                          {eventTimeLabel(event)}
                         </span>
                         {event.tags?.map((tag) => (
                           <Badge key={tag} variant="inactive">

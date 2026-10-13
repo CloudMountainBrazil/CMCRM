@@ -67,6 +67,9 @@ function toCalendarEvent(dto: CalendarEventDto): CalendarEvent {
     description: dto.description ?? undefined,
     startTime: new Date(dto.startsAt),
     endTime: new Date(dto.endsAt),
+    // Feedbacks do dono (13/10/2026): faltava repassar `allDay` do DTO real — as 4 visões
+    // tratavam todo evento como se tivesse hora (ver `EventManager.tsx`).
+    allDay: dto.allDay,
     color: SOURCE_COLOR[dto.source],
     category: SOURCE_LABEL[dto.source],
   };
