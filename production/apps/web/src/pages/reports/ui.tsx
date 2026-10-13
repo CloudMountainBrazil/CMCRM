@@ -1023,10 +1023,13 @@ export function DistributionPieChart({
 
   return (
     <div className={`flex flex-col items-center gap-2 ${className ?? ""}`}>
-      {/* `w-full` é essencial: sem ele, o wrapper `items-center` encolhe o filho flex para
-         largura de conteúdo e o `aspect-square` calcula altura sobre largura 0 — o gráfico
-         nunca aparece, só a legenda embaixo (achado real do pacote, mesmo motivo aqui). */}
-      <div className="mx-auto aspect-square max-h-[260px] w-full max-w-[260px] [&_.recharts-text]:fill-surface">
+      {/* Defeito medido (dono, 13/10, mesma causa do Meu Dia): `aspect-square w-full` dentro
+         de um flex `items-center` (cross-axis "hug", não "stretch") deixava o pai do
+         `ResponsiveContainer` medindo 0×0 — o gráfico cortava ou sumia. `width`/`height`
+         explícitos em px (260, igual ao `max-w/max-h` anterior) tiram essa dependência de
+         percentual/aspect-ratio computado: o pai passa a ter altura > 0 garantida pelo
+         próprio número fixo, sem depender de nenhum ancestral. */}
+      <div className="shrink-0 [&_.recharts-text]:fill-surface" style={{ width: 260, height: 260 }}>
         <ResponsiveContainer width="100%" height="100%">
           <RechartsPieChart>
             <Tooltip
@@ -1215,8 +1218,15 @@ export function PipelineFunnelChart({
               <span className="rounded-full bg-text px-3 py-1 font-sans text-xs font-bold text-surface shadow-sm">
                 {pct}%
               </span>
-              <span className="hidden w-full truncate text-center font-sans text-xs font-medium text-text-muted sm:flex sm:h-[max(16%,1.25rem)] sm:items-start">
-                {stage.label}
+              {/* Defeito medido (dono, 13/10): o nome da etapa ficava em texto solto
+                 (`text-text-muted`) direto sobre a faixa colorida do gradiente — contraste
+                 insuficiente com qualquer cor de segmento por baixo. Chip opaco (`bg-surface`)
+                 garante AA independente da cor; tipografia do censo (`type-eyebrow` no lugar
+                 de `text-xs` cru). */}
+              <span className="hidden w-full justify-center truncate text-center sm:flex sm:h-[max(16%,1.25rem)] sm:items-start">
+                <span className="truncate rounded bg-surface px-1.5 py-0.5 font-sans type-eyebrow text-text-muted shadow-sm">
+                  {stage.label}
+                </span>
               </span>
             </div>
           );

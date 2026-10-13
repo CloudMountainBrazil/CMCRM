@@ -64,7 +64,11 @@ export function deltaDeCompletude(
  * Série só quando ela existe. O backend já devolve `[]` para "não apurada" (regra de
  * `EMPTY_METRICS`: meia série é pior que série nenhuma); aqui isso vira `undefined`, que é o
  * que faz o `KpiCard` não desenhar nada — passar `[]` desenharia um `Sparkline` vazio no lugar.
+ *
+ * Defeito medido (dono, 13/10): o limite era `>= 2`, e dois pontos só traçam uma reta — não
+ * é tendência, é um segmento de reta entre dois valores quaisquer, e o olho lê como "subindo"
+ * ou "caindo" sem base. `>= 3` é o mínimo que ainda desenha uma FORMA (dois segmentos).
  */
 export function serieOuNada(pontos: number[] | undefined): number[] | undefined {
-  return pontos && pontos.length >= 2 ? pontos : undefined;
+  return pontos && pontos.length >= 3 ? pontos : undefined;
 }

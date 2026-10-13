@@ -606,6 +606,32 @@ const CHART_COLOR_CYCLE = [
   "var(--chart-6)",
 ];
 
+/**
+ * Defeito medido (dono, 13/10): a legenda de "Origem das oportunidades" mostrava o slug cru
+ * do `LeadOrigin` (`api/leads.ts`) — `importacao`, `api`, `whatsapp`… Mesmos 9 rótulos humanos
+ * já usados em `ORIGIN_OPTIONS` (`pages/leads/CreateLeadDialog.tsx`), copiados aqui (sem
+ * import cross-page) porque este componente é local a `today/ui.tsx`.
+ */
+const ORIGIN_LABELS: Record<string, string> = {
+  whatsapp: "WhatsApp",
+  formulario: "Formulário",
+  email: "E-mail",
+  evento: "Evento",
+  indicacao: "Indicação",
+  importacao: "Importação",
+  api: "API",
+  integracao: "Integração",
+  manual: "Manual",
+};
+
+/** Fallback defensivo para qualquer chave que o backend crie antes da UI ganhar o rótulo. */
+function humanizeOriginLabel(raw: string): string {
+  const conhecido = ORIGIN_LABELS[raw];
+  if (conhecido) return conhecido;
+  const texto = raw.replace(/[_-]+/g, " ").trim();
+  return texto.length > 0 ? texto.charAt(0).toUpperCase() + texto.slice(1) : raw;
+}
+
 function defaultFormatBRL(value: number): string {
   return value.toLocaleString("pt-BR", {
     style: "currency",
@@ -642,6 +668,12 @@ export function DistributionPieChart({
    * sem cortar fatia nem legenda. */
   size?: number;
 }) {
+  // Defeito medido (dono, 13/10): o SVG travava em 132×132 — o `aspect-square w-full`
+  // dependia do pai resolver uma largura percentual dentro de um flex `items-center`
+  // (cross-axis "hug", não "stretch"), e o `ResponsiveContainer` do recharts não tinha o
+  // que medir. `width`/`height` abaixo são px EXPLÍCITO, não percentual nem aspect-ratio
+  // computado — o pai do SVG passa a ter altura > 0 garantida pelo próprio número de
+  // `size`, sem depender de nenhum ancestral.
   const total = slices.reduce((sum, d) => sum + d.value, 0);
   if (slices.length === 0 || total <= 0) return null;
 
@@ -673,13 +705,10 @@ export function DistributionPieChart({
   }, []);
 
   return (
-    <div className={`flex flex-col items-center gap-2 ${className ?? ""}`}>
-      {/* `w-full` é essencial: sem ele, o wrapper `items-center` encolhe o filho flex para
-         largura de conteúdo e o `aspect-square` calcula altura sobre largura 0 — o gráfico
-         nunca aparece, só a legenda embaixo (achado real do pacote, mesmo motivo aqui). */}
+    <div className={`flex w-full flex-col items-center gap-2 ${className ?? ""}`}>
       <div
-        className="mx-auto aspect-square w-full [&_.recharts-text]:fill-surface"
-        style={{ maxHeight: size, maxWidth: size }}
+        className="shrink-0 [&_.recharts-text]:fill-surface"
+        style={{ width: size, height: size }}
       >
         <ResponsiveContainer width="100%" height="100%">
           <RechartsPieChart>
@@ -689,7 +718,9 @@ export function DistributionPieChart({
                 const slice = payload[0]?.payload as DistributionSlice | undefined;
                 return (
                   <div className="flex min-w-[8rem] items-center justify-between gap-3 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-sans type-aux shadow-sm">
-                    <span className="text-text-muted">{slice?.label}</span>
+                    <span className="text-text-muted">
+                      {humanizeOriginLabel(slice?.label ?? "")}
+                    </span>
                     <span className="font-mono font-medium text-text tabular-nums">
                       {formatValue(Number(slice?.value ?? 0))}
                     </span>
@@ -723,16 +754,27 @@ export function DistributionPieChart({
           </RechartsPieChart>
         </ResponsiveContainer>
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-        {data.map((d) => (
-          <span
-            key={d.key}
-            className="flex items-center gap-1.5 font-sans type-aux text-text-muted"
-          >
-            <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: d.color }} />
-            {d.label}
-          </span>
-        ))}
+      {/* Grade (não `flex-wrap` solto): com 9 origens reais a quebra de linha era
+         imprevisível — 2 colunas (3 a partir de `sm`) alinham item com item. Rótulo humano
+         via `humanizeOriginLabel`; `truncate` + `title` cobre o nome mais longo
+         ("Integração") sem forçar a legenda a crescer o cartão. */}
+      <div className="grid w-full grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
+        {data.map((d) => {
+          const rotulo = humanizeOriginLabel(d.label);
+          return (
+            <span
+              key={d.key}
+              title={rotulo}
+              className="flex min-w-0 items-center gap-1.5 font-sans type-aux text-text-muted"
+            >
+              <span
+                className="h-2 w-2 shrink-0 rounded-[2px]"
+                style={{ backgroundColor: d.color }}
+              />
+              <span className="truncate">{rotulo}</span>
+            </span>
+          );
+        })}
       </div>
     </div>
   );
@@ -797,9 +839,12 @@ export function PipelineFunnelChart({
   return (
     <div
       className={`relative w-full select-none ${className ?? ""}`}
-      // Barra mais baixa (feedback F1, 2a rodada): 190px pra funil/origem/briefing na linha
-      // 4, contra 5.5rem (88px) do original.
-      style={{ aspectRatio: "12 / 1", minHeight: "4.5rem" }}
+      // Defeito medido (dono, 13/10): a proporção "12 / 1" dava 72px de altura num cartão
+      // de 237px — a comentário antigo já dizia "190px pra funil/origem/briefing" mas a
+      // proporção nunca entregava isso. "3 / 1" repõe ~190px na largura real do cartão
+      // (~590px a 1850px de tela); `minHeight: 9rem` (144px) é o piso no mobile, onde a
+      // largura encolhe e "3 / 1" sozinho ficaria raso demais para o texto caber.
+      style={{ aspectRatio: "3 / 1", minHeight: "9rem" }}
     >
       <svg
         aria-hidden="true"
@@ -861,14 +906,24 @@ export function PipelineFunnelChart({
               onMouseLeave={() => setHoveredIndex(null)}
               style={{ opacity: hoveredIndex !== null && hoveredIndex !== index ? 0.4 : 1 }}
             >
-              <span className="flex h-[max(16%,1.5rem)] items-end whitespace-nowrap font-sans text-xs font-semibold text-text">
-                {formatValue(stage.value)}
+              {/* Defeito medido (dono, 13/10): o texto ficava direto sobre o gradiente
+                 colorido do segmento — `text-text`/`text-text-muted` têm contraste pensado
+                 para fundo `bg-surface`, não para uma faixa que muda de cor por estágio.
+                 Chip opaco (`bg-surface`) atrás do texto garante AA com qualquer cor de
+                 segmento por baixo, igual a pílula do percentual já fazia. Tipografia do
+                 censo (`type-body`/`type-eyebrow`/`type-badge`), sem `text-xs` cru. */}
+              <span className="flex h-[max(18%,1.75rem)] items-end whitespace-nowrap">
+                <span className="rounded bg-surface px-1.5 py-0.5 font-sans type-body text-text shadow-sm">
+                  {formatValue(stage.value)}
+                </span>
               </span>
-              <span className="rounded-full bg-text px-3 py-1 font-sans text-xs font-bold text-surface shadow-sm">
+              <span className="rounded-full bg-text px-3 py-1 font-sans type-badge text-surface shadow-sm">
                 {pct}%
               </span>
-              <span className="flex h-[max(16%,1.25rem)] items-start whitespace-nowrap font-sans text-xs font-medium text-text-muted">
-                {stage.label}
+              <span className="flex h-[max(18%,1.5rem)] items-start whitespace-nowrap">
+                <span className="rounded bg-surface px-1.5 py-0.5 font-sans type-eyebrow text-text-muted shadow-sm">
+                  {stage.label}
+                </span>
               </span>
             </div>
           );

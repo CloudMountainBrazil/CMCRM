@@ -2,7 +2,9 @@ import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type ChangeEvent,
@@ -244,55 +246,91 @@ function SkeletonStack({ widths }: { widths: string[] }) {
   );
 }
 
-/** Série curta do indicador — porta de `Sparkline.tsx`, só o traço (sem `StatTile`/`MeterTile`). */
+const SPARKLINE_HEIGHT = 22;
+/** Abaixo de 3 pontos não há forma para traçar — ver `serieOuNada` em `api/trends.ts`. */
+const SPARKLINE_MIN_POINTS = 3;
+
+/**
+ * Série curta do indicador — porta de `Sparkline.tsx`, só o traço (sem `StatTile`/`MeterTile`).
+ *
+ * Defeito medido (dono, 13/10): o `viewBox="0 0 64 22"` com `preserveAspectRatio="none"`
+ * esticava para `w-full` (~400px no cartão real) — eixo X escalado ~6x mais que o eixo Y,
+ * achatando a inclinação real da série (uma alta forte parecia quase reta). Medindo a
+ * largura real do contêiner (`ResizeObserver`, com leitura síncrona inicial em
+ * `useLayoutEffect` para não piscar) e usando essa largura em PX como `viewBox`, 1 unidade
+ * de X passa a valer 1px, igual ao eixo Y — sem escala assimétrica, sem distorção.
+ */
 function Sparkline({ points }: { points: number[] }) {
-  if (points.length === 0) return null;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    const observer = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (w) setWidth(w);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Série curta não é tendência — dois pontos só traçam uma reta entre dois valores
+  // quaisquer (ver `serieOuNada`, mesmo limite, defesa em profundidade aqui).
+  if (points.length < SPARKLINE_MIN_POINTS) return null;
   const min = Math.min(...points);
   const max = Math.max(...points);
   // Série constante não tem variação para desenhar — sem esta guarda o fallback nivelaria
   // todo ponto na mesma altura, uma linha reta que o olho lê como "cartão cheio" sem motivo.
   if (max === min) return null;
   const range = max - min;
-  const stepX = 64 / (points.length - 1 || 1);
+  // `width || 1` so no quadro de 1px antes da primeira medição (useLayoutEffect já evita
+  // isso na prática, mas protege contra divisão por zero se o ref ainda não montou).
+  const w = width || 1;
+  const stepX = w / (points.length - 1 || 1);
   const coords = points.map((value, index) => {
     const x = index * stepX;
-    const y = 20 - ((value - min) / range) * 18;
+    const y = SPARKLINE_HEIGHT - 2 - ((value - min) / range) * (SPARKLINE_HEIGHT - 4);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
   const headCoords = coords.slice(-3).join(" ");
   const lastCoord = coords.at(-1)!;
   return (
-    <svg
-      className="mt-0.5 h-[22px] w-full"
-      viewBox="0 0 64 22"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <polyline
-        points={coords.join(" ")}
-        fill="none"
-        stroke="var(--neutral-300)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <polyline
-        points={headCoords}
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        cx={Number(lastCoord.split(",")[0])}
-        cy={Number(lastCoord.split(",")[1])}
-        r="2.5"
-        fill="var(--accent)"
-        stroke="var(--surface)"
-        strokeWidth="1.5"
-      />
-    </svg>
+    <div ref={containerRef} className="mt-0.5 w-full">
+      {width > 0 ? (
+        <svg
+          className="h-[22px] w-full"
+          viewBox={`0 0 ${w} ${SPARKLINE_HEIGHT}`}
+          aria-hidden="true"
+        >
+          <polyline
+            points={coords.join(" ")}
+            fill="none"
+            stroke="var(--neutral-300)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <polyline
+            points={headCoords}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle
+            cx={Number(lastCoord.split(",")[0])}
+            cy={Number(lastCoord.split(",")[1])}
+            r="2.5"
+            fill="var(--accent)"
+            stroke="var(--surface)"
+            strokeWidth="1.5"
+          />
+        </svg>
+      ) : null}
+    </div>
   );
 }
 
