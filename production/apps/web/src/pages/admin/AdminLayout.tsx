@@ -27,170 +27,136 @@ export type AdminSection =
   | "auditoria-geral"
   | "duplicatas";
 
-interface AdminNavItem {
+export interface AdminGroupPage {
   section: AdminSection;
-  label: string;
+  /** Rótulo da aba dentro do grupo — some em grupo de página única (sem faixa de abas). */
+  tab: string;
   path: string;
-  /**
-   * Fase 5 da casca (feedbacks do dono, 12/10/2026 — "veja a diferenca entre a tela dentro de
-   * administracao do presales e do CMCRM"): o PreSales mostra uma segunda linha sob cada item
-   * do menu lateral, dizendo o que a tela FAZ. Frase curta, sem repetir o `label`; o texto vem
-   * do `description=` real que cada página passa a este layout (`grep -n "description=" Admin*.tsx`).
-   */
+}
+
+export interface AdminGroup {
+  id: string;
+  label: string;
   description: string;
+  pages: AdminGroupPage[];
 }
 
 /**
- * Evolução de `a tela navegável de validação do Gate E/src/pages/admin/AdminLayout.tsx` (Gate D, Fase 11/12):
- * mesma disciplina de lá ("sidebar só lista o que a fase implementa de fato"). "Dados e
- * branding" e "Usuários e equipes" desde a Fase 1; "Integrações" desde a Fase 7; "Regras
- * comerciais" desde a Fase 9. Fase 10 (doc 10 §3) adiciona o segundo grupo "Inteligência
- * Artificial" — as 8 rotas antes `StubPage` (doc 09 §2) ganham conteúdo real aqui; a 8ª
- * (`/app/admin/ai/agents/communication/test`) não tem item de nav próprio — é alcançada a
- * partir de um botão "Testar" na tela de Skills/Agentes (mesmo padrão de navegação
- * secundária já usado em `AdminUsersPage`/`initialTab`).
+ * Curadoria do menu lateral (pedido do dono, 12/10/2026 — "tem muita coisa que pode ficar
+ * junta, ou virar abas dentro do submenu, precisa de uma reorganizacao"): os 20 itens soltos
+ * das antigas `NAV_ITEMS`/`AI_NAV_ITEMS` (Fase 10) virão 9 GRUPOS; dentro de um grupo com mais
+ * de uma página, elas aparecem como ABAS no cartão de cabeçalho (`AdminGroupTabs`), nunca mais
+ * no menu lateral. Nenhuma página mudou de rota: cada `path`/`section` abaixo é o MESMO
+ * endereço e a MESMA marcação de ativo de antes — só a casca que os agrupa mudou.
  */
-const NAV_ITEMS: AdminNavItem[] = [
+const GRUPOS: AdminGroup[] = [
   {
-    section: "organizacao",
-    label: "Dados e branding",
-    path: "/app/admin/organization",
-    description: "Nome, logo e identidade",
-  },
-  // F11 (01/09/2026): CPU/memória/disco/serviços DESTE processo - dado próprio da instalação
-  // (não vem do CMSaaS, ao contrário de Subscrição/Atualizações logo abaixo), mas vizinho por
-  // ser a mesma pergunta ("como esta instalação está indo?").
-  {
-    section: "saude-do-sistema",
-    label: "Saúde do Sistema",
-    path: "/app/admin/system-health",
-    description: "CPU, memória, disco e serviços",
-  },
-  // Fase 2 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.3): área nova, separada por DONO DO DADO —
-  // tudo o que vem do CMSaaS (contrato, licença, módulos, credencial, mensagens) sai de "Dados e
-  // branding" e vem para cá. Logo abaixo dela de propósito: quem procurar plano/contrato onde
-  // sempre esteve encontra a vizinha na linha seguinte.
-  {
-    section: "subscricao",
-    label: "Subscrição",
-    path: "/app/admin/subscription",
-    description: "Plano, chave e limites",
-  },
-  // Fase 5 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.8): Sistema de Atualização de Produção.
-  // Vizinha da Subscrição porque é o mesmo dono de dado — o que o CMSaaS oferece a esta
-  // instalação — e porque quem procura "em que versão eu estou" procura perto do contrato.
-  {
-    section: "atualizacoes",
-    label: "Atualizações",
-    path: "/app/admin/updates",
-    description: "Versão, agendamento e histórico",
+    id: "visao-geral",
+    label: "Visão Geral",
+    description: "Saúde e identidade da instalação",
+    pages: [
+      { section: "saude-do-sistema", tab: "Saúde do Sistema", path: "/app/admin/system-health" },
+      { section: "organizacao", tab: "Dados e branding", path: "/app/admin/organization" },
+    ],
   },
   {
-    section: "usuarios",
-    label: "Usuários e equipes",
-    path: "/app/admin/users",
+    id: "usuarios-acessos",
+    label: "Usuários e Acessos",
     description: "Perfis, equipes e permissões",
+    pages: [{ section: "usuarios", tab: "Usuários e equipes", path: "/app/admin/users" }],
   },
   {
-    section: "integracoes",
-    label: "Integrações",
-    path: "/app/admin/integrations",
-    description: "E-mail, calendário e conectores",
-  },
-  // Fase 7 do doc 14: fila de resolução manual das reuniões do Read.ai sem casamento automático.
-  {
-    section: "readai-fila",
-    label: "Read.ai — reuniões pendentes",
-    path: "/app/admin/integrations/read-ai/unmatched",
-    description: "Reuniões sem vínculo",
+    id: "comercial-cadastros",
+    label: "Comercial e Cadastros",
+    description: "Alçadas, funis e duplicatas",
+    pages: [
+      { section: "comercial", tab: "Regras comerciais", path: "/app/admin/commercial-rules" },
+      { section: "pipelines", tab: "Pipelines e etapas", path: "/app/admin/pipelines" },
+      { section: "duplicatas", tab: "Duplicatas", path: "/app/admin/duplicates" },
+    ],
   },
   {
-    section: "comercial",
-    label: "Regras comerciais",
-    path: "/app/admin/commercial-rules",
-    description: "Alçadas e limites de desconto",
+    id: "agentes-ia",
+    label: "Agentes de IA",
+    description: "Catálogo, conhecimento e autonomia",
+    pages: [
+      { section: "ia-skills", tab: "Agentes e skills", path: "/app/admin/ai/skills" },
+      { section: "ia-conhecimento", tab: "Conhecimento", path: "/app/admin/ai/knowledge" },
+      { section: "ia-autonomia", tab: "Autonomia", path: "/app/admin/ai/autonomy" },
+    ],
   },
   {
-    section: "pipelines",
-    label: "Pipelines e etapas",
-    path: "/app/admin/pipelines",
-    description: "Funis, etapas e probabilidades",
+    id: "consumo-ia",
+    label: "Consumo de IA",
+    description: "Tokens, custo e ciclo",
+    pages: [{ section: "ia-consumo", tab: "Consumo de IA", path: "/app/admin/ai/usage" }],
   },
   {
-    section: "auditoria-geral",
-    label: "Trilha de auditoria",
-    path: "/app/admin/audit-trail",
-    description: "Quem fez o quê e quando",
+    id: "subscricao-licenca",
+    label: "Subscrição e Licença",
+    description: "Plano, chave e atualizações",
+    pages: [
+      { section: "subscricao", tab: "Licença", path: "/app/admin/subscription" },
+      { section: "atualizacoes", tab: "Atualizações", path: "/app/admin/updates" },
+    ],
   },
-  // Fase 1 do doc 14 (LGPD): retenção, pedidos de titular e exportação do tenant.
   {
-    section: "retencao",
-    label: "Dados e retenção",
-    path: "/app/admin/data-retention",
-    description: "Prazos, expurgo e exportação",
+    id: "integracoes-apis",
+    label: "Integrações e APIs",
+    description: "Conectores e reuniões pendentes",
+    pages: [
+      { section: "integracoes", tab: "Integrações", path: "/app/admin/integrations" },
+      {
+        section: "readai-fila",
+        tab: "Reuniões pendentes (Read.ai)",
+        path: "/app/admin/integrations/read-ai/unmatched",
+      },
+    ],
   },
-  // Fase 7 do doc 14: deduplicação assistida de empresas/pessoas.
   {
-    section: "duplicatas",
-    label: "Duplicatas",
-    path: "/app/admin/duplicates",
-    description: "Comparar e mesclar cadastros",
+    id: "auditoria-diagnostico",
+    label: "Auditoria e Diagnóstico",
+    description: "Trilhas, execuções e ações da IA",
+    pages: [
+      { section: "auditoria-geral", tab: "Trilha de auditoria", path: "/app/admin/audit-trail" },
+      { section: "auditoria", tab: "Auditoria de IA", path: "/app/admin/audit" },
+      { section: "ia-execucoes", tab: "Execuções passo a passo", path: "/app/admin/ai/runs" },
+      { section: "ia-acoes", tab: "Ações da IA", path: "/app/admin/ai/actions" },
+    ],
+  },
+  {
+    id: "privacidade-retencao",
+    label: "Privacidade e Retenção",
+    description: "Dados pessoais e acesso da IA",
+    pages: [
+      { section: "retencao", tab: "Dados e retenção", path: "/app/admin/data-retention" },
+      { section: "privacidade", tab: "Privacidade da IA", path: "/app/admin/privacy" },
+    ],
   },
 ];
 
-const AI_NAV_ITEMS: AdminNavItem[] = [
-  {
-    section: "ia-skills",
-    label: "Agentes e skills",
-    path: "/app/admin/ai/skills",
-    description: "O que cada agente pode fazer",
-  },
-  {
-    section: "ia-conhecimento",
-    label: "Conhecimento",
-    path: "/app/admin/ai/knowledge",
-    description: "Base usada pelos agentes",
-  },
-  {
-    section: "ia-autonomia",
-    label: "Autonomia",
-    path: "/app/admin/ai/autonomy",
-    description: "Limites de ação sem aprovação",
-  },
-  // doc 19: a chave de IA passou a viver no CMSaaS (uma por instalacao, com markup e ciclo
-  // proprios), entao a instalacao nao cadastra credencial — ela pergunta quanto consumiu.
-  {
-    section: "ia-consumo",
-    label: "Consumo de IA",
-    path: "/app/admin/ai/usage",
-    description: "Tokens, custo e ciclo",
-  },
-  {
-    section: "ia-execucoes",
-    label: "Execuções (trace)",
-    path: "/app/admin/ai/runs",
-    description: "Passo a passo de cada execução",
-  },
-  // Fase 7 do doc 14: "desfazer ação de IA" em um clique — lista geral, mais recentes primeiro.
-  {
-    section: "ia-acoes",
-    label: "Ações da IA recentes",
-    path: "/app/admin/ai/actions",
-    description: "O que os agentes fizeram",
-  },
-  {
-    section: "privacidade",
-    label: "Privacidade",
-    path: "/app/admin/privacy",
-    description: "Dados pessoais: exportar e eliminar",
-  },
-  {
-    section: "auditoria",
-    label: "Auditoria de IA",
-    path: "/app/admin/audit",
-    description: "Decisões e justificativas",
-  },
-];
+export interface AdminActiveLocation {
+  group: AdminGroup;
+  page: AdminGroupPage;
+}
+
+/** Todo grupo nasce com ao menos uma página (ver `GRUPOS` acima) — evita o `pages[0]` opcional. */
+function firstPagePath(group: AdminGroup): string {
+  return group.pages[0]!.path;
+}
+
+/**
+ * Função pura (testada à parte em `AdminLayout.test.ts`): acha o grupo e a página ativos a
+ * partir do `section` que a página corrente passa ao layout. Devolve `undefined` só se algum
+ * dia existir um `section` sem página em nenhum grupo — hoje os 20 caem todos em algum.
+ */
+export function findActiveLocation(section: AdminSection): AdminActiveLocation | undefined {
+  for (const group of GRUPOS) {
+    const page = group.pages.find((candidate) => candidate.section === section);
+    if (page) return { group, page };
+  }
+  return undefined;
+}
 
 /** Mesmo rótulo de `shell/JobsFooter.tsx` (`ROLE_LABEL`) — não exportado de lá, repetido aqui. */
 const ROLE_LABEL: Record<ShellUser["role"], string> = {
@@ -225,6 +191,9 @@ export function AdminLayout({
 }: AdminLayoutProps) {
   const navigate = useNavigate();
   const { user } = useShellData();
+  const location = findActiveLocation(active);
+  const activeGroup = location?.group;
+
   /**
    * Fase 5 da casca (feedbacks do dono, 12/10/2026): a Administração passa a ser cópia do
    * PreSales — menu lateral e conteúdo rolam SEPARADOS, e o cabeçalho vem num cartão dentro do
@@ -246,12 +215,12 @@ export function AdminLayout({
         aria-label="Navegação de Administração"
         className="flex flex-shrink-0 flex-wrap gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-2 lg:hidden"
       >
-        {[...NAV_ITEMS, ...AI_NAV_ITEMS].map((item) => (
+        {GRUPOS.map((group) => (
           <AdminNavPill
-            key={item.section}
-            item={item}
-            active={active === item.section}
-            onNavigate={() => navigate({ to: item.path })}
+            key={group.id}
+            label={group.label}
+            active={activeGroup?.id === group.id}
+            onNavigate={() => navigate({ to: firstPagePath(group) })}
           />
         ))}
       </nav>
@@ -267,50 +236,44 @@ export function AdminLayout({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           <div className="flex flex-col gap-1">
-            <span className="block px-3 pt-3 pb-1 type-eyebrow text-nav-text-muted">
-              Organização
-            </span>
-            {NAV_ITEMS.map((item) => (
+            {GRUPOS.map((group) => (
               <AdminNavLink
-                key={item.section}
-                item={item}
-                active={active === item.section}
-                onNavigate={() => navigate({ to: item.path })}
-              />
-            ))}
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
-            <span className="block px-3 pt-3 pb-1 type-eyebrow text-nav-text-muted">
-              Inteligência Artificial
-            </span>
-            {AI_NAV_ITEMS.map((item) => (
-              <AdminNavLink
-                key={item.section}
-                item={item}
-                active={active === item.section}
-                onNavigate={() => navigate({ to: item.path })}
+                key={group.id}
+                label={group.label}
+                description={group.description}
+                active={activeGroup?.id === group.id}
+                onNavigate={() => navigate({ to: firstPagePath(group) })}
               />
             ))}
           </div>
         </div>
       </aside>
       <div className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-page-bg p-3 sm:p-4 lg:p-5">
-        <header className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="type-meta uppercase tracking-[0.2em] text-text-muted">
-              Administração do sistema
-            </p>
-            <h1 className="mt-0.5 text-base font-bold text-text">{title}</h1>
-            {description ? <p className="mt-0.5 type-aux text-text-soft">{description}</p> : null}
+        <header className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-sm">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="type-meta uppercase tracking-[0.2em] text-text-muted">
+                {activeGroup ? activeGroup.label.toUpperCase() : "Administração do sistema"}
+              </p>
+              <h1 className="mt-0.5 text-base font-bold text-text">{title}</h1>
+              {description ? <p className="mt-0.5 type-aux text-text-soft">{description}</p> : null}
+            </div>
+            <div className="flex flex-shrink-0 items-center gap-2">
+              {actions}
+              {user ? (
+                <span className="type-aux rounded-full bg-brand-action px-2.5 py-1 font-mono font-bold uppercase text-brand-action-contrast">
+                  {ROLE_LABEL[user.role]}
+                </span>
+              ) : null}
+            </div>
           </div>
-          <div className="flex flex-shrink-0 items-center gap-2">
-            {actions}
-            {user ? (
-              <span className="type-aux rounded-full bg-brand-action px-2.5 py-1 font-mono font-bold uppercase text-brand-action-contrast">
-                {ROLE_LABEL[user.role]}
-              </span>
-            ) : null}
-          </div>
+          {activeGroup && activeGroup.pages.length > 1 ? (
+            <AdminGroupTabs
+              pages={activeGroup.pages}
+              activeSection={active}
+              onNavigate={(path) => navigate({ to: path })}
+            />
+          ) : null}
         </header>
         {children}
       </div>
@@ -319,17 +282,19 @@ export function AdminLayout({
 }
 
 function AdminNavLink({
-  item,
+  label,
+  description,
   active,
   onNavigate,
 }: {
-  item: AdminNavItem;
+  label: string;
+  description: string;
   active: boolean;
   onNavigate: () => void;
 }) {
   return (
     <a
-      href={item.path}
+      href="#"
       aria-current={active ? "page" : undefined}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -342,26 +307,26 @@ function AdminNavLink({
           : "border-transparent text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text"
       }`}
     >
-      <span className="block text-xs font-bold">{item.label}</span>
+      <span className="block text-xs font-bold">{label}</span>
       <span className={`mt-0.5 block type-caption ${active ? "text-text-muted" : ""}`}>
-        {item.description}
+        {description}
       </span>
     </a>
   );
 }
 
 function AdminNavPill({
-  item,
+  label,
   active,
   onNavigate,
 }: {
-  item: AdminNavItem;
+  label: string;
   active: boolean;
   onNavigate: () => void;
 }) {
   return (
     <a
-      href={item.path}
+      href="#"
       aria-current={active ? "page" : undefined}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -370,7 +335,55 @@ function AdminNavPill({
       }}
       className="flex h-8 flex-shrink-0 items-center whitespace-nowrap rounded-full border border-border px-3 font-sans text-xs text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:border-accent aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
     >
-      {item.label}
+      {label}
     </a>
+  );
+}
+
+/**
+ * Faixa de abas do GRUPO, dentro do cartão de cabeçalho — desenho sublinhado (`border-b-2`) de
+ * propósito DIFERENTE das pílulas internas que algumas páginas já têm (Usuários e equipes,
+ * Integrações, Dados e retenção, Duplicatas, Consumo de IA), para os dois níveis não se
+ * confundirem na mesma tela.
+ */
+function AdminGroupTabs({
+  pages,
+  activeSection,
+  onNavigate,
+}: {
+  pages: AdminGroupPage[];
+  activeSection: AdminSection;
+  onNavigate: (path: string) => void;
+}) {
+  return (
+    <nav
+      aria-label="Abas do grupo"
+      role="tablist"
+      className="-mx-2.5 mt-1 flex gap-4 overflow-x-auto border-t border-border px-2.5 pt-1"
+    >
+      {pages.map((page) => {
+        const active = page.section === activeSection;
+        return (
+          <a
+            key={page.section}
+            href={page.path}
+            role="tab"
+            aria-current={active ? "page" : undefined}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              onNavigate(page.path);
+            }}
+            className={`type-button-sm -mb-px flex-shrink-0 whitespace-nowrap border-b-2 px-3 py-2 transition-colors ${
+              active
+                ? "border-accent text-accent"
+                : "border-transparent text-text-muted hover:border-border-strong hover:text-text"
+            }`}
+          >
+            {page.tab}
+          </a>
+        );
+      })}
+    </nav>
   );
 }
