@@ -15,3 +15,4 @@
 7de52a4f-6fc8-47ac-a7ca-343061f25922   # CMCRM Dev — abriga admin@cmcrm-dev.test, a conta com
                                        # TOTP que a suíte e2e dirige; sem ela a suíte perde o
                                        # login e a limpeza quebra o ambiente em vez de arrumá-lo
+30c1dade-538f-4626-91b1-9abe9b51f5c9   # Painéis doc 21 — tenant de trabalho do dono, abriga alvaro.sakae@gmail.com e prova-visual@cmcrm-dev.test; acrescentado em 13/10/2026 porque não estava protegido
