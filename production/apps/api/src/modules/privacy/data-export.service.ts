@@ -8,6 +8,7 @@ import {
   EXCLUDED_COLUMNS,
   EXCLUDED_TABLES_REASON,
   EXPORTED_TABLES,
+  redactAuditLogRow,
   TENANT_EXPORT_FORMAT,
   TENANT_EXPORT_VERSION,
   type TenantExportFile,
@@ -42,7 +43,7 @@ export class DataExportService {
           trx,
         );
         const excluded = EXCLUDED_COLUMNS[table] ?? [];
-        collected[table] =
+        const rows =
           excluded.length === 0
             ? result.rows
             : result.rows.map((row) => {
@@ -50,6 +51,9 @@ export class DataExportService {
                 for (const column of excluded) delete copy[column];
                 return copy;
               });
+        // `audit_log` guarda o segredo DENTRO do jsonb `changes`, não numa coluna de topo —
+        // `EXCLUDED_COLUMNS` não alcança isso. Defesa em profundidade da migration 0090.
+        collected[table] = table === "audit_log" ? rows.map(redactAuditLogRow) : rows;
       }
 
       const organization = collected.organizations?.[0];

@@ -439,6 +439,69 @@ export const EXCLUDED_COLUMNS: Record<string, readonly string[]> = {
    */
 };
 
+/**
+ * Achado da migration 0090 (12/10/2026): `audit_log` guarda o segredo DENTRO de um jsonb
+ * (`changes->'old'`/`changes->'new'`, uma fotografia da linha inteira da tabela auditada), não
+ * numa coluna própria — por isso `EXCLUDED_COLUMNS` acima, que só sabe apagar coluna de topo,
+ * não alcança este caso: `audit_log` nunca aparece nele, e não poderia (a chave teria que ser
+ * "changes", apagando a trilha inteira, não o segredo).
+ *
+ * Mesma lista de colunas da 0088/0090 — `users.password_hash`,
+ * `integration_connections.{access_token_encrypted,refresh_token_encrypted}`,
+ * `integration_watches.client_state_encrypted` — porque é o mesmo trigger genérico
+ * (`audit_log_capture()`, migration 0013) que copiava a linha inteira antes de cada uma ganhar
+ * a função dedicada. Esta lista é defesa em PROFUNDIDADE: a 0090 já redigiu o histórico
+ * gravado até ela; isto aqui cobre qualquer linha que escape por outro caminho (trigger futuro
+ * reescrito sem a projeção, coluna sensível nova em tabela já auditada) — um export nunca deve
+ * carregar o valor, redigido na origem ou não.
+ */
+export const AUDIT_LOG_SENSITIVE_KEYS = [
+  "password_hash",
+  "access_token_encrypted",
+  "refresh_token_encrypted",
+  "client_state_encrypted",
+] as const;
+
+const AUDIT_LOG_EXPORT_REDACTED_MARKER = "[redigido na exportação]";
+
+/**
+ * Formato gravado pelos triggers (`audit_log_capture*()`, migrations 0013/0088): `changes` é
+ * sempre `{ old, new }`, cada lado a fotografia da linha (ou `null`, em `insert`/`delete`).
+ */
+interface AuditLogChanges {
+  old?: Record<string, unknown> | null;
+  new?: Record<string, unknown> | null;
+}
+
+function redactAuditLogSide(
+  side: Record<string, unknown> | null | undefined,
+): Record<string, unknown> | null | undefined {
+  if (!side) return side;
+  let redacted: Record<string, unknown> | undefined;
+  for (const key of AUDIT_LOG_SENSITIVE_KEYS) {
+    if (side[key] !== undefined && side[key] !== null) {
+      redacted ??= { ...side };
+      redacted[key] = AUDIT_LOG_EXPORT_REDACTED_MARKER;
+    }
+  }
+  return redacted ?? side;
+}
+
+/**
+ * Aplicada só a `table === "audit_log"` em `DataExportService` — nunca às demais tabelas, que
+ * seguem só por `EXCLUDED_COLUMNS`. Troca o VALOR do segredo, nunca remove a chave: o arquivo
+ * exportado continua documentando que aquele campo mudou, igual ao padrão da migration 0090
+ * para o dado já em repouso no banco.
+ */
+export function redactAuditLogRow(row: Record<string, unknown>): Record<string, unknown> {
+  const changes = row.changes as AuditLogChanges | null | undefined;
+  if (!changes) return row;
+  const old = redactAuditLogSide(changes.old);
+  const next = redactAuditLogSide(changes.new);
+  if (old === changes.old && next === changes.new) return row;
+  return { ...row, changes: { ...changes, old, new: next } };
+}
+
 export const TENANT_EXPORT_FORMAT = "cmcrm-tenant-export";
 export const TENANT_EXPORT_VERSION = 1;
 
