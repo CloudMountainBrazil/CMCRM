@@ -65,7 +65,7 @@ function Field({
 }) {
   return (
     <div className="flex max-w-80 flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="font-sans text-xs font-medium text-text-soft">
+      <label htmlFor={htmlFor} className="type-eyebrow text-text-soft">
         {label}
       </label>
       {children}

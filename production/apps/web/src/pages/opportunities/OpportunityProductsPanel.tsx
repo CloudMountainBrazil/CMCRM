@@ -422,7 +422,7 @@ function ItemDialog({
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="opportunity-product-product"
-                    className="font-sans text-xs font-medium text-text-soft"
+                    className="type-eyebrow text-text-soft"
                   >
                     Produto
                   </label>
@@ -444,7 +444,7 @@ function ItemDialog({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="opportunity-product-quantity"
-                  className="font-sans text-xs font-medium text-text-soft"
+                  className="type-eyebrow text-text-soft"
                 >
                   Quantidade
                 </label>
@@ -457,10 +457,7 @@ function ItemDialog({
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="opportunity-product-price"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="opportunity-product-price" className="type-eyebrow text-text-soft">
                   Preço estimado (R$)
                 </label>
                 <input
@@ -472,10 +469,7 @@ function ItemDialog({
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="opportunity-product-notes"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="opportunity-product-notes" className="type-eyebrow text-text-soft">
                   Observações (opcional)
                 </label>
                 <textarea

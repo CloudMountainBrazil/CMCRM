@@ -119,7 +119,6 @@ export function ProductsPage() {
     <div className="flex w-full flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="type-page-title text-text">Produtos</h2>
           <p className="mt-0.5 font-sans text-xs text-text-soft">
             {loading
               ? "Carregando…"

@@ -115,10 +115,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
             </RadixDialog.Description>
             <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="group-name"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="group-name" className="type-eyebrow text-text-soft">
                   Nome
                 </label>
                 <input
@@ -131,10 +128,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
                 ) : null}
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="group-sector"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="group-sector" className="type-eyebrow text-text-soft">
                   Setor
                 </label>
                 <input
@@ -144,10 +138,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="group-classification"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="group-classification" className="type-eyebrow text-text-soft">
                   Classificação (opcional)
                 </label>
                 <input
@@ -158,10 +149,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="group-potential"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="group-potential" className="type-eyebrow text-text-soft">
                   Potencial
                 </label>
                 <select
@@ -178,10 +166,7 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
                 </select>
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="group-summary"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="group-summary" className="type-eyebrow text-text-soft">
                   Resumo (opcional)
                 </label>
                 <textarea

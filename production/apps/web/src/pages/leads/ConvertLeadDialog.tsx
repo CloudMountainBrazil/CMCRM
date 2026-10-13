@@ -104,10 +104,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
             </RadixDialog.Description>
             <div className="flex flex-col gap-3">
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="convert-lead-company"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="convert-lead-company" className="type-eyebrow text-text-soft">
                   Empresa
                 </label>
                 <CompanySearchField
@@ -126,7 +123,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
               <div className="flex max-w-80 flex-col gap-1.5">
                 <label
                   htmlFor="convert-lead-opportunity-name"
-                  className="font-sans text-xs font-medium text-text-soft"
+                  className="type-eyebrow text-text-soft"
                 >
                   Nome da oportunidade
                 </label>
@@ -138,10 +135,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                 />
               </div>
               <div className="flex max-w-80 flex-col gap-1.5">
-                <label
-                  htmlFor="convert-lead-value"
-                  className="font-sans text-xs font-medium text-text-soft"
-                >
+                <label htmlFor="convert-lead-value" className="type-eyebrow text-text-soft">
                   Valor (opcional)
                 </label>
                 <input
