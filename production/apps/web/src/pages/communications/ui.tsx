@@ -325,7 +325,7 @@ export function ContactHeatmap({ cells, timezone, className = "" }: ContactHeatm
           </caption>
           <thead>
             <tr>
-              <th className="w-11 p-0" />
+              <th className="w-11 p-0 type-th text-text-muted" />
               {HORAS.map((hour) => (
                 <th
                   key={hour}

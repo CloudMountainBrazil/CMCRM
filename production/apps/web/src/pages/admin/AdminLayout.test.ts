@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findActiveLocation } from "./AdminLayout.js";
+import { findActiveLocation, resolveHeaderText } from "./AdminLayout.js";
 import type { AdminSection } from "./AdminLayout.js";
 
 /**
@@ -73,5 +73,35 @@ describe("findActiveLocation", () => {
     const groupIds = sections.map((section) => findActiveLocation(section)?.group.id);
     expect(groupIds.every(Boolean)).toBe(true);
     expect(new Set(groupIds).size).toBe(9);
+  });
+});
+
+/**
+ * Item 1 do R4 (12/10/2026): o cartao de cabecalho parava de repetir o `title` da pagina e
+ * passava a mostrar o rotulo da aba ativa em grupo com mais de uma pagina, ou o nome do grupo
+ * em grupo de pagina unica (sem aba para repetir).
+ */
+describe("resolveHeaderText", () => {
+  it("grupo com mais de uma pagina: heading = rotulo da aba, overline = nome do grupo", () => {
+    const location = findActiveLocation("subscricao");
+    expect(resolveHeaderText(location, "Subscrição")).toEqual({
+      heading: "Licença",
+      overline: "SUBSCRIÇÃO E LICENÇA",
+    });
+  });
+
+  it("grupo de pagina unica: heading = nome do grupo, overline volta ao padrao", () => {
+    const location = findActiveLocation("ia-consumo");
+    expect(resolveHeaderText(location, "Consumo de IA")).toEqual({
+      heading: "Consumo de IA",
+      overline: "Administração do sistema",
+    });
+  });
+
+  it("section sem grupo (location undefined): heading cai no title, overline no padrao", () => {
+    expect(resolveHeaderText(undefined, "Qualquer título")).toEqual({
+      heading: "Qualquer título",
+      overline: "Administração do sistema",
+    });
   });
 });

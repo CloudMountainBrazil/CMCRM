@@ -237,9 +237,9 @@ export function Select({
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? ""}`}
+        className={`flex h-[34px] items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? "w-full"}`}
       >
-        <RadixSelect.Value />
+        <RadixSelect.Value className="whitespace-nowrap" />
         <RadixSelect.Icon>
           <SelectChevronIcon />
         </RadixSelect.Icon>

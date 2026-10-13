@@ -158,6 +158,32 @@ export function findActiveLocation(section: AdminSection): AdminActiveLocation |
   return undefined;
 }
 
+export interface AdminHeaderText {
+  heading: string;
+  overline: string;
+}
+
+/**
+ * Função pura (testada à parte em `AdminLayout.test.ts`): decide o texto do cartão de
+ * cabeçalho. Defeito medido 12/10/2026 (R4): o `<h1>` repetia o `title` da página, que às
+ * vezes divergia do rótulo da aba ativa (ex.: aba "Licença" × h1 "Subscrição"). Em grupo com
+ * mais de uma página, o `heading` passa a ser o rótulo da aba (`location.page.tab`), igual ao
+ * que a faixa de abas já mostra abaixo; em grupo de página única não há aba para repetir,
+ * então o `heading` vira o nome do grupo e o `overline` volta ao padrão "Administração do
+ * sistema" para não duplicar o mesmo texto duas vezes no cartão.
+ */
+export function resolveHeaderText(
+  location: AdminActiveLocation | undefined,
+  title: string,
+): AdminHeaderText {
+  const activeGroup = location?.group;
+  const isMultiPageGroup = !!activeGroup && activeGroup.pages.length > 1;
+  return {
+    heading: isMultiPageGroup ? location!.page.tab : activeGroup ? activeGroup.label : title,
+    overline: isMultiPageGroup ? activeGroup!.label.toUpperCase() : "Administração do sistema",
+  };
+}
+
 /** Mesmo rótulo de `shell/JobsFooter.tsx` (`ROLE_LABEL`) — não exportado de lá, repetido aqui. */
 const ROLE_LABEL: Record<ShellUser["role"], string> = {
   org_admin: "Administrador",
@@ -193,6 +219,7 @@ export function AdminLayout({
   const { user } = useShellData();
   const location = findActiveLocation(active);
   const activeGroup = location?.group;
+  const { heading, overline } = resolveHeaderText(location, title);
 
   /**
    * Fase 5 da casca (feedbacks do dono, 12/10/2026): a Administração passa a ser cópia do
@@ -252,10 +279,8 @@ export function AdminLayout({
         <header className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-sm">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <p className="type-meta uppercase tracking-[0.2em] text-text-muted">
-                {activeGroup ? activeGroup.label.toUpperCase() : "Administração do sistema"}
-              </p>
-              <h1 className="mt-0.5 text-base font-bold text-text">{title}</h1>
+              <p className="type-meta uppercase tracking-[0.2em] text-text-muted">{overline}</p>
+              <h1 className="mt-0.5 text-base font-bold text-text">{heading}</h1>
               {description ? <p className="mt-0.5 type-aux text-text-soft">{description}</p> : null}
             </div>
             <div className="flex flex-shrink-0 items-center gap-2">

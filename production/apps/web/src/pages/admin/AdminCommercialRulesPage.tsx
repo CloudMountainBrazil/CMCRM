@@ -161,10 +161,10 @@ export function AdminCommercialRulesPage() {
           <table className="w-full min-w-[32rem] border-collapse font-sans text-xs">
             <thead>
               <tr className="text-left text-text-muted">
-                <th className="py-1.5 pr-3 font-medium">Faixa</th>
-                <th className="py-1.5 pr-3 font-medium">Desconto</th>
-                <th className="py-1.5 pr-3 font-medium">Quem decide</th>
-                <th className="py-1.5 font-medium">Prazo</th>
+                <th className="py-1.5 pr-3 type-th text-text-muted">Faixa</th>
+                <th className="py-1.5 pr-3 type-th text-text-muted">Desconto</th>
+                <th className="py-1.5 pr-3 type-th text-text-muted">Quem decide</th>
+                <th className="py-1.5 type-th text-text-muted">Prazo</th>
               </tr>
             </thead>
             <tbody>

@@ -63,13 +63,13 @@ export function AdminAuditPage() {
           <table className="w-full font-sans text-xs">
             <thead>
               <tr className="border-b border-border text-left text-text-muted">
-                <th className="px-3 py-2 font-medium">Quando</th>
-                <th className="px-3 py-2 font-medium">Agente</th>
-                <th className="px-3 py-2 font-medium">Alvo</th>
-                <th className="px-3 py-2 font-medium">Evidência</th>
-                <th className="px-3 py-2 font-medium">Confiança</th>
-                <th className="px-3 py-2 font-medium">Custo real</th>
-                <th className="px-3 py-2 font-medium">Resultado</th>
+                <th className="px-3 py-2 type-th text-text-muted">Quando</th>
+                <th className="px-3 py-2 type-th text-text-muted">Agente</th>
+                <th className="px-3 py-2 type-th text-text-muted">Alvo</th>
+                <th className="px-3 py-2 type-th text-text-muted">Evidência</th>
+                <th className="px-3 py-2 type-th text-text-muted">Confiança</th>
+                <th className="px-3 py-2 type-th text-text-muted">Custo real</th>
+                <th className="px-3 py-2 type-th text-text-muted">Resultado</th>
               </tr>
             </thead>
             <tbody>

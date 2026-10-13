@@ -154,7 +154,7 @@ export const NAV_GROUPS: NavGroup[] = [
 
 export const NAV_ADMIN: NavItem = {
   label: "Administração",
-  path: "/app/admin/organization",
+  path: "/app/admin/system-health",
   icon: AdminIcon,
   requiresManageTeam: true,
 };
