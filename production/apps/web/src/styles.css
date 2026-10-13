@@ -320,6 +320,55 @@
       transition-duration: 0.001ms !important;
     }
   }
+
+  /*
+   * Barra de rolagem fina e nas cores do sistema (pedido do dono em 12/10/2026): hoje
+   * toda area que rola (conteudo, menu da Administracao, gaveta, dialogo, kanban,
+   * calendario, tabela) usa a barra PADRAO do navegador -- larga, cinza clara, com
+   * setas -- que destoa do resto, sobretudo em cima do menu lateral escuro. Thumb e
+   * hover saem de --border-strong/--text-muted (ja tem valor proprio por tema em
+   * tokens.css, nenhum token novo). scrollbar-color/scrollbar-width cobre o Firefox; os
+   * pseudo-elementos ::-webkit-scrollbar* cobrem Chrome/Edge/Safari. Quando os dois
+   * primeiros estao definidos o Chrome recente IGNORA os pseudo-elementos, por isso o
+   * par padrao fica dentro de @supports not selector(::-webkit-scrollbar) e a versao
+   * arredondada fica fora, sem @supports.
+   */
+  :root {
+    --scrollbar-thumb: var(--border-strong);
+    --scrollbar-thumb-hover: var(--text-muted);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* superficie escura (menu da Administracao, bg-nav-bg): thumb claro-sobre-escuro a
+   * partir de --nav-text-muted, so opacidade via color-mix -- nao e token novo. */
+  .bg-nav-bg {
+    --scrollbar-thumb: color-mix(in srgb, var(--nav-text-muted) 45%, transparent);
+    --scrollbar-thumb-hover: color-mix(in srgb, var(--nav-text-muted) 70%, transparent);
+  }
 }
 
 /*
