@@ -1117,19 +1117,36 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
     events.filter((event) => event.allDay && sameDay(event.startTime, day));
   const hasAnyAllDay = weekDays.some((day) => allDayEventsForDay(day).length > 0);
 
-  // Item 2 do plano (feedbacks do dono 12/10): abre em 08:00 em vez do topo (00:00) — a
-  // rolagem acontece no MESMO contêiner (`scrollRef`) que carrega o cabeçalho `sticky`.
+  // Item 2 do plano (feedbacks do dono 12/10): abre em 08:00 em vez do topo (00:00) — o
+  // cabeçalho dos dias e a faixa "Dia inteiro" ficam fora do `scrollRef`, que contém só a
+  // grade de horas (ver retorno da função, abaixo).
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 8 * WEEK_HOUR_PX;
   }, [currentDate]);
 
   return (
     <div className={cx(surfaceCardClass, "flex h-full flex-col overflow-hidden")}>
+      <div className="grid flex-shrink-0 grid-cols-8 border-b border-border bg-surface">
+        <div className="border-r border-border p-2 text-center type-eyebrow text-text-muted">
+          Hora
+        </div>
+        {weekDays.map((day) => (
+          <div
+            key={dateKey(day)}
+            className="border-r border-border p-2 text-center type-eyebrow text-text last:border-r-0"
+          >
+            <div>{day.toLocaleDateString("pt-BR", { weekday: "short" })}</div>
+            <div className="font-sans type-aux text-text-muted">
+              {day.toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}
+            </div>
+          </div>
+        ))}
+      </div>
       {/*
-       * Feedbacks do dono (13/10/2026): faixa "Dia inteiro" fora do `scrollRef` — fica
-       * sempre visível no topo da coluna, sem entrar na conta de `scrollTop` que abre a
-       * grade em 08:00 (ficaria errada se a faixa somasse altura ao conteúdo rolável). Só
-       * aparece quando a semana tem pelo menos um evento de dia inteiro.
+       * Feedbacks do dono (13/10/2026): faixa "Dia inteiro" depois do cabeçalho dos dias,
+       * ambos fora do `scrollRef` e fixos no topo enquanto a grade rola — sem entrar na
+       * conta de `scrollTop` que abre a grade em 08:00. Só aparece quando a semana tem pelo
+       * menos um evento de dia inteiro.
        */}
       {hasAnyAllDay && (
         <div className="grid flex-shrink-0 grid-cols-8 border-b border-border">
@@ -1155,22 +1172,6 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
         </div>
       )}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-x-auto overflow-y-auto">
-        <div className="sticky top-0 z-10 grid grid-cols-8 border-b border-border bg-surface">
-          <div className="border-r border-border p-2 text-center type-eyebrow text-text-muted">
-            Hora
-          </div>
-          {weekDays.map((day) => (
-            <div
-              key={dateKey(day)}
-              className="border-r border-border p-2 text-center type-eyebrow text-text last:border-r-0"
-            >
-              <div>{day.toLocaleDateString("pt-BR", { weekday: "short" })}</div>
-              <div className="font-sans type-aux text-text-muted">
-                {day.toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}
-              </div>
-            </div>
-          ))}
-        </div>
         <div className="grid grid-cols-8">
           {hours.map((hour) => (
             <div key={hour} className="contents">
