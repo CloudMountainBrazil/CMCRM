@@ -136,6 +136,55 @@ suíte e2e não foi executada (alvo é uma instância viva fora do host autoriza
 exigiria Playwright/navegador, fora do mandato) — devolvido ao `agent-master` para decidir o
 destino do teste (reescrever contra o endpoint real ou remover).
 
+## Decisão do dono — escolha de provedor/modelo de IA sai do CMCRM, Fase 3 (P3) do fechamento pós-vistoria, onda 1/3 (18/10/2026)
+
+**Premissa do dono, 18/10/2026, verbatim: "A escolha do provedor do CMCRM não deve existir nele
+mesmo. A escolha é feita no CMSaaS."** O CMSaaS já resolve o par `(provider, model)` a partir de
+`(instalação, task_type)` desde a Fase 1 (P1) e nunca grava o par pela metade ou incoerente
+desde a Fase 2 (P2) — as duas do lado do CMSaaS, fora deste repositório. Esta entrega é o lado
+CMCRM: parar de mandar `provider`/`model` nos call sites, deixando `task_type` decidir por
+curadoria do outro lado.
+
+**Onda 1/3 — as duas vias menos críticas:**
+`transcreverViaGateway` (`infra/temporal/src/activities.ts:1335`,
+`transcribeMeetingRecordingActivity`) e `gerarEmbeddingsViaGateway`
+(`infra/temporal/src/activities.ts:956`, `embedDocumentChunksActivity`) deixam de enviar
+`provider`/`model` ao proxy; `task_type` continua obrigatório e inalterado
+(`sistema:transcricao-reuniao`, `sistema:embeddings-documento`). `packages/ai-gateway/src/gateway.ts` tornou os dois campos opcionais na assinatura de `transcreverViaGateway` e
+`gerarEmbeddingsViaGateway` — sem string vazia, sem valor inventado, porque `JSON.stringify`
+descarta uma chave `undefined` e omitir o campo é o que faz o CMSaaS contar a origem do par como
+"curadoria" em vez de "consumidor" (telemetria do P1). `EMBEDDING_PROVIDER`/`EMBEDDING_MODEL` e
+`TRANSCRICAO_PROVIDER`/`TRANSCRICAO_MODEL` continuam existindo e sendo gravados em
+`recordSystemAiRun` — são o registro de faturamento local (`ai_runs`), não o pedido ao proxy; não
+fazem parte do contrato de saída desta onda.
+
+**Prova de aceite (medida contra `saasmanager-01` real, instalação de desenvolvimento, não
+simulada):** chamada direta aos dois endpoints do ai-proxy sem `provider`/`model` — só
+`task_type` — devolveu HTTP 200 nos dois: `embed-text` com vetores reais
+(`openai/text-embedding-3-small`) e `transcribe-audio` com transcrição real de áudio de 1s
+(`openai/whisper-1`, `billed_cost_usd: 0.00013`). O contador de consumo do CMSaaS
+(`GET /api/ai-usage/summary`) confirma as duas chamadas somadas ao ciclo corrente, por `task` e
+por `provider` (`openai`). A dimensão dedicada de origem (`consumidor`/`curadoria`/`ausente`) não
+é exposta por essa API pública (`group_by=origin`/`pair_origin` devolve HTTP 400 — só
+`actor`/`task`/`agent`/`trigger`/`provider`/`day`); o contador de origem por par vive numa tabela
+interna do CMSaaS (`ai_task_pair_origin_stats`), em host de outro produto, fora do mandato deste
+agente. A prova aqui é o par mais barato que ainda prova dentro do que é alcançável: corpo real
+de sucesso sem enviar o par, e o mesmo par batendo no contador de faturamento público.
+
+**Teste de paridade (`infra/temporal/test/agent-catalog-parity.spec.ts`) e suíte de
+`infra/temporal` (114 testes) verdes** — a mudança não toca catálogo de agente nem tipo
+compartilhado entre `apps/api` e `infra/temporal`, e os dois call sites só existem no worker.
+
+**O que não entra nesta onda, de propósito, não por esquecimento:** `generate-text`
+(`briefing.ts`, `opportunity-enrichment.ts`, `presales.service.ts`), chat de visão
+(`cnpj-vision.ts`, `vision-cnpj-extractor.ts`) e chat de agente (`agent-runtime.ts:1091`) ficam
+para as ondas 2 e 3 — o chat de agente é o último de todos porque ali o par vem do *spec* do
+agente, e tirar o par muda a semântica do catálogo, não só o transporte. `PROVIDER_FALLBACK_ORDER`
+(`infra/temporal/src/ai/model-catalog.ts:271-274`) e o laço `for (const tentativa of
+AI_PROVIDERS)` (`activities.ts:2063`) também não saem nesta onda nem na próxima: só depois de o
+retry existir dentro do proxy do CMSaaS (P4, em andamento em paralelo) — tirá-los antes trocaria
+resiliência por fragilidade.
+
 ## Decisão do dono — pontuação de lead vira mecanismo: número determinístico agora, IA só na explicação depois (13/10/2026)
 
 **13/10/2026, decisão do dono**: aprovado o desenho medido pelo lead do CMCRM (relatório de

@@ -367,8 +367,8 @@ export async function transcreverViaGateway(
   opts: GatewayOptions,
   entrada: {
     taskType: string;
-    provider: string;
-    model: string;
+    provider?: string;
+    model?: string;
     mimeType: string;
     base64Data: string;
     durationSeconds?: number;
@@ -407,7 +407,7 @@ export interface EmbeddingResultado {
  */
 export async function gerarEmbeddingsViaGateway(
   opts: GatewayOptions,
-  entrada: { taskType: string; provider: string; model: string; texts: string[] },
+  entrada: { taskType: string; provider?: string; model?: string; texts: string[] },
   atribuicao?: Atribuicao,
 ): Promise<ResultadoDoGateway<EmbeddingResultado>> {
   if (entrada.texts.length === 0)

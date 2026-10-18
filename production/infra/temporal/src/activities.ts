@@ -955,7 +955,7 @@ export async function embedDocumentChunksActivity(input: { chunks: ReturnType<ty
     const lote = input.chunks.slice(inicio, inicio + TAMANHO_LOTE_EMBEDDINGS).map((c) => c.text);
     const resultado = await gerarEmbeddingsViaGateway(
       await opcoesDoGateway("assincrono"),
-      { taskType: "sistema:embeddings-documento", provider: EMBEDDING_PROVIDER, model: EMBEDDING_MODEL, texts: lote },
+      { taskType: "sistema:embeddings-documento", texts: lote },
       { agentKey: "sistema:embeddings-documento", triggerType: "automation" }
     );
     // `assincrono` nunca devolve `ok: false` — ele lança. Este ramo existe para o dia em que alguém
@@ -1336,8 +1336,6 @@ export async function transcribeMeetingRecordingActivity(input: TranscribeMeetin
     await opcoesDoGateway("assincrono"),
     {
       taskType: "sistema:transcricao-reuniao",
-      provider: TRANSCRICAO_PROVIDER,
-      model: TRANSCRICAO_MODEL,
       mimeType: input.declaredMimeType,
       base64Data: data.toString("base64"),
     },
