@@ -14,10 +14,10 @@ import { Client } from "pg";
  *
  * `POST /organizations/bootstrap` cria uma organização e um administrador no Postgres E no
  * realm do Keycloak. 49 dos specs e2e o chamam, nenhum remove o que criou, e a suíte aponta
- * para a stack de desenvolvimento (`:5173`/`:3000` → `cmcrm_prod` na 5545), não para a de
- * teste. O resultado se acumula: em 22/08/2026 o banco tinha 320 organizações para 2 reais, e
- * o realm — que nenhuma limpeza anterior tinha tocado — tinha 3.028 organizações e 3.726
- * usuários, o lixo de todas as rodadas desde sempre.
+ * para a stack de desenvolvimento (`:5173`/`:3000` → `cmcrm` no cmcrm-dedicated-postgres,
+ * 127.0.0.1:5648), não para a de teste. O resultado se acumula: em 22/08/2026 o banco tinha
+ * 320 organizações para 2 reais, e o realm — que nenhuma limpeza anterior tinha tocado — tinha
+ * 3.028 organizações e 3.726 usuários, o lixo de todas as rodadas desde sempre.
  *
  * Das três saídas avaliadas na Fase 4 do doc 21, o dono escolheu esta: aceitar que a sujeira
  * seja criada e removê-la periodicamente. As outras duas — apontar a suíte para a stack de

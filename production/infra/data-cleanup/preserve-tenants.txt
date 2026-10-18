@@ -11,8 +11,11 @@
 #
 # Formato: um UUID de organização por linha. `#` começa comentário. Lista vazia aborta o script.
 
-1bfa9a1f-a5ba-4717-9bbd-2b488d75da1f   # CloudMountain — tenant de trabalho do dono
-7de52a4f-6fc8-47ac-a7ca-343061f25922   # CMCRM Dev — abriga admin@cmcrm-dev.test, a conta com
+1dbdf52d-558f-4f77-91d3-d9a6eb0fd9e3   # CMCRM Auditoria Dev — abriga admin@cmcrm-dev.test hoje, a conta com
                                        # TOTP que a suíte e2e dirige; sem ela a suíte perde o
-                                       # login e a limpeza quebra o ambiente em vez de arrumá-lo
+                                       # login e a limpeza quebra o ambiente em vez de arrumá-lo.
+                                       # Medido em 18/10/2026: o ambiente dedicado foi recriado
+                                       # em ou após 17/09/2026 e os UUIDs antigos de CloudMountain
+                                       # (1bfa9a1f…) e CMCRM Dev (7de52a4f…) não existem mais
+                                       # neste banco — removidos desta lista.
 30c1dade-538f-4626-91b1-9abe9b51f5c9   # Painéis doc 21 — tenant de trabalho do dono, abriga alvaro.sakae@gmail.com e prova-visual@cmcrm-dev.test; acrescentado em 13/10/2026 porque não estava protegido
