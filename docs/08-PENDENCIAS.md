@@ -344,3 +344,17 @@ estarem prontos no ambiente de desenvolvimento antes de publicar; o CMCRM é um 
 está pronto. Nenhum prazo foi dado para quando os outros dois ficam prontos nem para a publicação em
 si. Até lá, o caminho novo em `heartbeat-inbox.ts` não é exercitado por reentrega real — só pelos
 testes.
+
+## Dois testes fechados sem pendência nova — commit `fa8b168`, 18/10/2026
+
+`infra/temporal/test/imap-sync-real.spec.ts`: os 2 casos contra Greenmail real
+(`ECONNREFUSED 127.0.0.1:13143`, já registrado acima como falta de container de mail neste
+host, não regressão) passam a sondar a porta antes de rodar e pular com o motivo nomeado
+(host, porta, Greenmail ausente) em vez de falhar em vermelho sem dizer por quê.
+
+`e2e/tests/phase3-admin-integrations-and-tiers.spec.ts`: o bloco que afirmava
+`GET /api/ai/credentials` sempre listar `openai`/`anthropic` exercitava endpoint removido na
+Fase 4 do doc 14 (D11/D17) — a escolha de provedor saiu do CMCRM. Por decisão do dono, não foi
+reescrito para afirmar "2 provedores" (reinscreveria capacidade que não deve existir); foi
+substituído por uma asserção de que a rota responde 404, provando a remoção em vez de deixar
+capacidade removida como não testada.

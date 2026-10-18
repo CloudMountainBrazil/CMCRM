@@ -258,14 +258,12 @@ test("a tela mostra os indicadores do ciclo, a linha sem pessoa e troca de recor
   // na tela, que é onde ele importa.
   await expect(page.locator('[data-slot="kpi-card"]').first()).toContainText("US$");
 
-  // O valor faturado cobre so o que passou pelo `ai-proxy` do CMSaaS, e o runtime de IA do
-  // CMCRM chama o provedor direto — entao existe consumo real fora da fatura. A tela precisa
-  // dizer isso ao lado do numero, senao o mes fecha com uma base de cobranca que nao cobre o
-  // uso (medido no ciclo 10/08→10/09 de 2026: 122 execucoes reais contra 68 faturadas).
-  await expect(page.getByText("Consumo fora da fatura")).toBeVisible();
-  await expect(
-    page.getByText(/não passaram pela plataforma e, portanto, não estão no valor faturado/),
-  ).toBeVisible();
+  // `ai_runs` conta EXECUCAO e o `ai-proxy` conta CHAMADA (varias por execucao) -- 21 runs
+  // contra 27 chamadas e normal, nao e dinheiro faltando (achado do dono, 18/10/2026: o
+  // faturado do ciclo fechava exato com as chamadas do proxy). Sem identificador comum entre
+  // as duas tabelas, a tela nao afirma mais isso -- a regressao que este teste guarda agora e
+  // a ausencia do aviso falso, nao a presenca dele.
+  await expect(page.getByText("Consumo fora da fatura")).toHaveCount(0);
 
   await expect(page.getByRole("cell", { name: "Automático (sem pessoa)" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Usuário" })).toBeVisible();

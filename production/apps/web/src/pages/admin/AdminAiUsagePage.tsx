@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Bot, Cloud, ListChecks, User, Zap } from "lucide-react";
 import {
-  Badge,
   Button,
   DataTable,
   Dialog,
@@ -344,24 +343,6 @@ export function AdminAiUsagePage() {
       */}
       {dados?.cmsaasAvailable === false && dados.cmsaasError ? (
         <InlineError message={dados.cmsaasError} variant="banner" />
-      ) : null}
-
-      {/*
-        Execução registrada aqui é execução que NÃO passou pela plataforma — o `ai-proxy` do
-        CMSaaS não grava em `ai_runs`, então as duas populações não se cruzam hoje. Enquanto
-        forem maiores que zero, o valor faturado ao lado não cobre o uso do período.
-      */}
-      {dados?.cmsaasAvailable && dados.totalLocalRuns > 0 ? (
-        <SectionCard density="compacta" bodyClassName="flex flex-wrap items-center gap-2.5">
-          <Badge variant="warning">Consumo fora da fatura</Badge>
-          <span className="type-aux text-text">
-            {formatCount(dados.totalLocalRuns)}{" "}
-            {dados.totalLocalRuns === 1 ? "execução registrada" : "execuções registradas"} neste
-            período {dados.totalLocalRuns === 1 ? "não passou" : "não passaram"} pela plataforma e,
-            portanto, {dados.totalLocalRuns === 1 ? "não está" : "não estão"} no valor faturado. A
-            cobrança do ciclo cobre apenas o que foi roteado pelo CMSaaS.
-          </span>
-        </SectionCard>
       ) : null}
 
       <SectionCard
