@@ -358,3 +358,19 @@ Fase 4 do doc 14 (D11/D17) — a escolha de provedor saiu do CMCRM. Por decisão
 reescrito para afirmar "2 provedores" (reinscreveria capacidade que não deve existir); foi
 substituído por uma asserção de que a rota responde 404, provando a remoção em vez de deixar
 capacidade removida como não testada.
+
+## Retry entre provedores do proxy (P4) não cobre par enviado pelo consumidor — achado de medição, P3 onda 3/3, 18/10/2026
+
+Medido com chamada real contra `saasmanager-01` (ver `docs/05-DECISOES.md`, seção da onda 3):
+quando o CONSUMIDOR manda `provider`/`model` explícitos e o provedor falha de forma definitiva
+(modelo inexistente), o retry entre provedores do ai-proxy **não** tenta um segundo provedor —
+só há "para onde cair" quando é a própria curadoria quem escolheu o par. Isso bloqueia a remoção
+do laço de fallback local do CMCRM (`PROVIDER_FALLBACK_ORDER`/`providerChain` em
+`infra/temporal/src/ai/model-catalog.ts:271-274`, o laço `for (const tentativa of AI_PROVIDERS)`
+em `infra/temporal/src/activities.ts:2063`) enquanto `ocr-cnpj`, `enriquecimento-edital` e o
+agente `qualidade-crm` (ver item 1 da mesma onda) continuarem mandando o par. Dois caminhos
+possíveis para a próxima fase, nenhum decidido: (1) o retry do CMSaaS aprender a trocar também
+de modelo, não só de provedor, quando o consumidor fixou um par; ou (2) resolver os impedimentos
+que ainda obrigam estes três call sites a mandar o par (curadoria sem entrada para
+`enriquecimento-edital`; corpo em dialeto fixo para OCR; `qualidade-crm` resolvendo para um
+modelo que não aceita `tools` em Chat Completions) para então poder remover o laço local.

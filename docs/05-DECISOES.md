@@ -284,3 +284,69 @@ o cálculo é em leitura, não persiste.
 O relatório completo da medição e do desenho (fatores testados, consultas, exemplo real de
 prompt/resposta ilustrativo) está em `/tmp/retorno-pontuacao-lead-cmcrm-13-10.txt` no host
 `cmcrm-dev-01` — não versionado (é artefato de análise, não de produto).
+
+## Decisão do dono — escolha de provedor/modelo de IA sai do CMCRM, Fase 3 (P3) do fechamento pós-vistoria, onda 3/3, ÚLTIMA (18/10/2026)
+
+**Mesma premissa das ondas 1 e 2** (seções acima). Esta entrega fecha os dois itens finais do
+plano — e os dois ficam **bloqueados por medição**, não por falta de tentativa.
+
+**Item 1 — chat de agente (`agent-runtime.ts:1091`), NÃO convertido.**
+
+Portão (a) — resolve pela curadoria, chamada sem `provider`/`model`: **passou** para os três
+agentes com execução real em produção (`qualidade-crm`, `analise-ia`, `comunicacao`) — nenhum
+devolveu `pair_unresolved`. Só o rótulo de fallback `"agente"` (usado quando `agentKey` é nulo)
+não tem par cadastrado; é caminho de borda, não o caminho real.
+
+Portão (b) — conclui com o corpo real que `agent-runtime.ts` monta hoje (dialeto OpenAI, com
+`tools`/`tool_choice`/`parallel_tool_calls`, já que `"openai"` é sempre o primeiro da ordem de
+fallback): **passou para `analise-ia` e `comunicacao`** (curadoria resolveu os dois para
+`gpt-5-mini`, HTTP 200, resposta real) **e FALHOU para `qualidade-crm`** — curadoria resolveu
+para `gpt-6-luna`, e a chamada devolveu HTTP 502 `provider_error`: *"OpenAI: Function tools with
+reasoning_effort are not supported for gpt-6-luna in /v1/chat/completions. To use function
+tools, use /v1/responses or set reasoning_effort to 'none'."* Mesma classe de defeito do OCR de
+CNPJ na onda 2 (achado do dono: "o par resolve" não é prova suficiente) — aqui não é dialeto
+OpenAI-vs-Anthropic, é Chat Completions-vs-Responses API dentro do próprio OpenAI, e
+`callOpenAi()` só fala Chat Completions. Converter quebraria toda execução real do agente
+`qualidade-crm` (o mais usado dos três, por task_type `extracao`). **Decisão: não converter.** O
+par continua sendo enviado como hoje; nenhum código de `agent-runtime.ts`/`model-catalog.ts`
+mudou para este item.
+
+**Item 2 — laço de fallback do CMCRM (`PROVIDER_FALLBACK_ORDER`/`providerChain` em
+`model-catalog.ts:271-274`, laço `for (const tentativa of AI_PROVIDERS)` em
+`activities.ts:2063`), NÃO removido.**
+
+Portão obrigatório: o retry do proxy (P4) cobre o caso em que o CONSUMIDOR manda o par e o
+primeiro provedor falha de forma definitiva? Prova real: chamada a `generate-text`
+(`task_type: "sistema:briefing-reuniao"`) com `provider: "openai"` e um `model` inexistente,
+par explícito como o CMCRM ainda manda em `ocr-cnpj`/`enriquecimento-edital`/`qualidade-crm`
+(item 1). Resultado: HTTP 502 `provider_error`, mensagem *"Nenhum provedor da ordem de tentativa
+concluiu a chamada - (1) OpenAI/gpt-9-modelo-inexistente-prova-p3: OpenAI: o modelo configurado
+não existe ou não está disponível para esse provedor."* — só a tentativa **(1)** aparece; o
+proxy não tentou um segundo provedor com um modelo diferente. **O retry de P4 funciona quando é
+o PRÓPRIO proxy quem escolhe o par (curadoria); não cobre o caso em que o consumidor fixou um
+modelo específico de um provedor específico e ele falha** — não há para onde "cair" sem trocar
+também o modelo, e o proxy não faz essa substituição por conta própria. **Decisão: não remover
+o laço.** Removê-lo agora faria `ocr-cnpj`, `enriquecimento-edital` e o agente `qualidade-crm`
+perderem resiliência real a falha definitiva de provedor — exatamente o risco que o portão deste
+item existia para medir. Achado de desenho para a próxima fase, registrado em
+`docs/08-PENDENCIAS.md`: o retry de P4 precisaria aprender a trocar de modelo (não só de
+provedor) para cobrir também o par enviado pelo consumidor, ou os call sites que ainda mandam
+par precisariam parar de mandar — o que depende de resolver os dois impedimentos deste item e
+do item 1.
+
+**Prova de aceite:** as cinco chamadas reais acima, direto contra `saasmanager-01` (instalação de
+desenvolvimento), feitas por um script de uso único (`infra/temporal/scripts/_prova-p3-onda3.ts`,
+apagado depois de rodar, nunca comitado), mesma disciplina das ondas 1 e 2: leu `apiKey`/`baseUrl`
+da mesma fonte que o produto usa em runtime (banco + `.env`), sem este agente ler o valor da
+credencial em nenhum momento.
+
+**Nenhum código de produto mudou nesta onda** — os dois itens do escopo, medidos, não passaram
+no portão que autorizaria a mudança. `agent-catalog-parity.spec.ts` e a suíte de
+`infra/temporal` permanecem no estado da onda 2 (não há diff para re-testar); não executada de
+novo nesta entrega por não haver mudança de código que a afete.
+
+**Com isto, a Fase 3 (P3) do fechamento pós-vistoria do lado CMCRM está encerrada.** Das seis
+vias de IA do produto, quatro convertidas (ondas 1 e 2) e duas permanecem enviando `provider`/
+`model` por medição, não por omissão: `enriquecimento-edital` (curadoria sem par), OCR de CNPJ e
+chat de agente (dialeto/API incompatível com o que a curadoria resolve) — e o laço de fallback
+local permanece porque o retry do proxy não cobre o caso em que o consumidor ainda manda o par.
