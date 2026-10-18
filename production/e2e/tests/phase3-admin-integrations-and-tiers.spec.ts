@@ -9,8 +9,10 @@ import { obterAccessToken } from "./helpers/sessao.js";
  * contra a instância real (HTTPS, Keycloak real, Postgres real).
  *
  * Cobre, na ordem do §2:
- * - **escopo 1**: as 2 credenciais de IA sempre listadas, chave nunca voltando ao front,
- *   audit_log recebendo a operação, e o card de billing respondendo com a soma de `ai_runs`.
+ * - **escopo 1**: `GET/PUT/DELETE /ai/credentials/:provider` e `POST /ai/credentials/:provider/test`
+ *   foram REMOVIDOS na Fase 4 do doc 14 (D11/D17) — a escolha de provedor de IA sai do CMCRM,
+ *   quem quiser chave própria a cadastra no CMSaaS. Este teste não lista mais "os 2 provedores":
+ *   prova que a rota deixou de existir (404), para a remoção ficar provada e não apenas não-testada.
  * - **escopo 3** (critério "WhatsApp configurável pela UI → item Mensagens aparece; rota
  *   bloqueada quando não"): o gate de rota antes, o formulário, e o item de menu depois.
  * - **escopo 4**: mesmo mecanismo para Produtos/Propostas.
@@ -180,71 +182,13 @@ test("Gate do Pre-Sales: Produtos fora, Propostas dentro (D37), e o aviso que di
   await expect(sidebar.getByText("Produtos", { exact: true })).toBeVisible();
 });
 
-test("Credenciais de IA: sempre os 2 provedores, chave nunca volta ao front, audit_log registra (escopo 1, D01/D03)", async ({
-  page,
+test("Credenciais de IA: GET /ai/credentials foi removido (Fase 4 do doc 14, D11/D17 — escolha de provedor sai do CMCRM)", async ({
   request,
 }) => {
-  const { adminEmail, adminPassword } = await bootstrapOrg(request, "fase3-ai-creds");
-  await login(page, adminEmail, adminPassword);
-  const authed = { Authorization: `Bearer ${await tokenFromBrowser(page)}` };
-
-  // D01: a lista SEMPRE traz os 2, configurados ou não.
-  const before = await request.get(`${apiBase}/ai/credentials`, { headers: authed });
-  expect(before.ok()).toBeTruthy();
-  const beforeBody = (await before.json()) as Array<{
-    provider: string;
-    configured: boolean;
-    maskedHint: string | null;
-  }>;
-  expect(beforeBody.map((row) => row.provider).sort()).toEqual([
-    "anthropic",
-    "openai",
-  ]);
-  expect(beforeBody.every((row) => row.configured === false)).toBe(true);
-
-  // Cadastra uma chave OpenAI deliberadamente inválida: o objetivo aqui é provar armazenamento e
-  // write-only, não a validade da credencial (o "testar conexão" real é exercitado no fechamento
-  // da fase, com credencial de verdade).
-  const secret = `sk-e2e-nao-e-uma-chave-real-${stamp}`;
-  const put = await request.put(`${apiBase}/ai/credentials/openai`, {
-    headers: authed,
-    data: { apiKey: secret },
-  });
-  expect(put.ok()).toBeTruthy();
-
-  const after = (await put.json()) as Array<{
-    provider: string;
-    configured: boolean;
-    maskedHint: string | null;
-  }>;
-  const openai = after.find((row) => row.provider === "openai")!;
-  expect(openai.configured).toBe(true);
-  // D03 write-only: só os últimos 4 caracteres voltam, e a chave inteira não aparece em lugar
-  // nenhum da resposta.
-  expect(openai.maskedHint).toBe(secret.slice(-4));
-  expect(JSON.stringify(after)).not.toContain(secret);
-
-  // D03 audit_log: a operação foi registrada, e o ledger NÃO contém o segredo (o trigger da
-  // migration 0040 projeta a linha sem `api_key_ciphertext`).
-  const audit = await request.get(`${apiBase}/audit-log?entityTable=ai_credentials`, {
-    headers: authed,
-  });
-  expect(audit.ok()).toBeTruthy();
-  const auditText = await audit.text();
-  expect(auditText).toContain("ai_credentials");
-  expect(auditText).not.toContain(secret);
-
-  // Card de billing responde e soma o que existe em `ai_runs` (zero numa org nova, mas o
-  // contrato e as duas fontes lado a lado têm de estar lá).
-  const card = await request.get(`${apiBase}/billing/ai-card`, { headers: authed });
-  expect(card.ok()).toBeTruthy();
-  const cardBody = (await card.json()) as {
-    ownKeyEstimated: { totalCostUsd: number; systemCostUsd: number };
-    platformBilled: { billedCostUsd: number | null };
-    budget: { monthlyBudgetUsd: number };
-  };
-  expect(cardBody.ownKeyEstimated.totalCostUsd).toBe(0);
-  expect(cardBody.budget.monthlyBudgetUsd).toBeGreaterThan(0);
+  // Sem bootstrap de org nem login: o Nest 404 numa rota inexistente antes de qualquer guard de
+  // autenticação rodar — a ausência da rota é o fato a provar, não o que um token autorizaria.
+  const response = await request.get(`${apiBase}/ai/credentials`);
+  expect(response.status()).toBe(404);
 });
 
 test("SLA por organização: limite de uma org não afeta a outra (escopo 5, critério de aceite A3)", async ({
