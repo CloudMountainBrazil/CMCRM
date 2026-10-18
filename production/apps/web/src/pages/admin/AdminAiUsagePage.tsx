@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Bot, Cloud, ListChecks, User, Zap } from "lucide-react";
+import { Bot, ListChecks, User, Zap } from "lucide-react";
 import {
   Button,
   DataTable,
@@ -59,7 +59,6 @@ const RECORTES: { value: AiUsageGroupBy; label: string; coluna: string; icon: Re
   { value: "agent", label: "Por agente", coluna: "Agente", icon: <Bot /> },
   { value: "task", label: "Por tarefa", coluna: "Tarefa", icon: <ListChecks /> },
   { value: "trigger", label: "Por gatilho", coluna: "Gatilho", icon: <Zap /> },
-  { value: "provider", label: "Por provedor", coluna: "Provedor", icon: <Cloud /> },
 ];
 
 /** `—` em célula de número é ausência de dado naquela fonte, nunca zero medido. */

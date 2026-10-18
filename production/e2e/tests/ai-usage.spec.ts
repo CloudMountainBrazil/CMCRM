@@ -268,9 +268,11 @@ test("a tela mostra os indicadores do ciclo, a linha sem pessoa e troca de recor
   await expect(page.getByRole("cell", { name: "Automático (sem pessoa)" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Usuário" })).toBeVisible();
 
-  await page.getByRole("tab", { name: "Por provedor" }).click();
-  await expect(page.getByRole("columnheader", { name: "Provedor" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "openai" })).toBeVisible();
+  // doc 21 Fase 3 (decisao do dono, 18/10/2026): o recorte "Por provedor" sai da INTERFACE --
+  // o produto nao mostra provedor ao administrador -- mas group_by=provider continua aceito e
+  // funcional no lado servidor (prova disso no teste de "cinco recortes" acima, que chama a API
+  // direto). Esta e a regressao que guarda a ausencia da aba.
+  await expect(page.getByRole("tab", { name: "Por provedor" })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Por gatilho" }).click();
   await expect(page.getByRole("columnheader", { name: "Gatilho" })).toBeVisible();
