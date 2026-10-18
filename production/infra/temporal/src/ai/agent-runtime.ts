@@ -45,7 +45,7 @@ import {
  * Fase 2 (doc 14 §2) — a tabela de preços e a escolha de modelo saíram daqui para
  * `model-catalog.ts`, onde cada preço tem procedência e data de verificação
  * (`PRICING_VERIFIED_AT`). O comentário antigo neste ponto admitia que os preços de
- * Anthropic/Gemini nunca haviam sido conferidos — era literalmente o achado do plano.
+ * Anthropic nunca haviam sido conferidos — era literalmente o achado do plano.
  */
 // Controles reais (doc 06 §11.6, ADR 0005 §3.7 "checkBeforeStep roda antes de qualquer chamada de modelo"):
 // nenhum número pronto em doc/ADR para o limite de passos/timeout de execução de agente de produção —
@@ -1054,12 +1054,10 @@ async function callWithRetry(label: string, attemptFn: () => Promise<ModelCallRe
  * real do seu provedor — o loop em si nunca muda por provedor.
  *
  * Fase 2: recebe o `ModelSpec` resolvido (`model-catalog.ts`) em vez de olhar um mapa fixo de
- * modelo por provedor, e recebe `callIdPrefix` para o Gemini, que não devolve id de tool call
- * (ver `callGemini`).
+ * modelo por provedor.
  */
-async function callModel(provider: AiProvider, gateway: GatewayOptions, atribuicao: Atribuicao, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], callIdPrefix: string, timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
+async function callModel(provider: AiProvider, gateway: GatewayOptions, atribuicao: Atribuicao, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
   if (provider === "anthropic") return callAnthropic(gateway, atribuicao, spec, messages, tools, timeoutMs);
-  if (provider === "gemini") return callGemini(gateway, atribuicao, spec, messages, tools, callIdPrefix, timeoutMs);
   return callOpenAi(gateway, atribuicao, spec, messages, tools, timeoutMs);
 }
 
@@ -1180,7 +1178,7 @@ interface AnthropicContentBlock {
  * marca o provedor como não verificado enquanto isso for verdade (doc 14 §2, "Escopo —
  * adapters não provados").
  *
- * Fase 2 (doc 14 §2 item 2) — **cache de prompt**: diferente da OpenAI/Gemini, a Anthropic
+ * Fase 2 (doc 14 §2 item 2) — **cache de prompt**: diferente da OpenAI, a Anthropic
  * exige marcador explícito. O breakpoint vai no ÚLTIMO bloco de system (a ordem de render é
  * `tools` → `system` → `messages`, então um único breakpoint ali cacheia tools + system
  * juntos, que é exatamente o prefixo estável de todo agente). ⚠ O mínimo cacheável varia por
@@ -1258,108 +1256,6 @@ async function callAnthropic(gateway: GatewayOptions, atribuicao: Atribuicao, sp
         outputTokens: body.usage.output_tokens,
         cachedInputTokens: body.usage.cache_read_input_tokens ?? 0,
         cacheWriteTokens: body.usage.cache_creation_input_tokens ?? 0,
-      },
-    };
-  }
-}
-
-interface GeminiPart {
-  text?: string;
-  functionCall?: { name: string; args: Record<string, unknown> };
-  functionResponse?: { name: string; response: Record<string, unknown> };
-}
-
-/**
- * Google Gemini `generateContent` — outro formato de fio próprio: roles "user"/"model" (não
- * "assistant"), `system` vira `systemInstruction` fora de `contents`, e resultado de tool
- * volta como role "function" com uma parte `functionResponse` (não role "tool").
- *
- * ⚠ **Ainda NÃO provado com credencial real** (`PROVIDER_VERIFICATION.gemini`) — mesma
- * ressalva do adaptador Anthropic.
- *
- * Fase 2 (doc 14 §2, "Escopo — adapters não provados") — **colisão de `tool_call_id`
- * corrigida**. O Gemini não devolve id de chamada de tool: o adaptador sintetizava
- * `gemini-call-${i}` com `i` reiniciando em 0 a CADA passo do loop. Duas tools diferentes em
- * passos diferentes recebiam o mesmo id, e `toolNameByCallId` (montado varrendo o histórico
- * inteiro) passava a resolver o nome errado — o modelo recebia o resultado de uma tool
- * rotulado com o nome de outra, silenciosamente. Agora o id carrega um prefixo único por
- * PASSO (`callIdPrefix`, gerado em `runAgentToolLoop`), então nunca se repete dentro de uma
- * execução. O `Map` também passa a ser preenchido na ordem do histórico, mantendo a última
- * definição de cada id — que agora é sempre a única.
- *
- * Cache de prompt: o Gemini faz "implicit caching" sozinho a partir de
- * `spec.promptCacheMinTokens` (2048 nos modelos 2.5), sem marcador nenhum na requisição; o
- * retorno vem em `usageMetadata.cachedContentTokenCount`.
- */
-async function callGemini(gateway: GatewayOptions, atribuicao: Atribuicao, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], callIdPrefix: string, _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
-  {
-    const systemText = messages.filter((m) => m.role === "system").map((m) => m.content ?? "").join("\n\n");
-    const toolNameByCallId = new Map<string, string>();
-    for (const m of messages) {
-      for (const tc of m.tool_calls ?? []) toolNameByCallId.set(tc.id, tc.function.name);
-    }
-
-    const contents: Array<{ role: "user" | "model" | "function"; parts: GeminiPart[] }> = [];
-    for (const m of messages) {
-      if (m.role === "system") continue;
-      if (m.role === "tool") {
-        let response: Record<string, unknown> = {};
-        try {
-          response = JSON.parse(m.content || "{}");
-        } catch {
-          response = { raw: m.content ?? "" };
-        }
-        contents.push({ role: "function", parts: [{ functionResponse: { name: toolNameByCallId.get(m.tool_call_id ?? "") ?? "", response } }] });
-        continue;
-      }
-      if (m.role === "assistant" && m.tool_calls?.length) {
-        const parts: GeminiPart[] = [];
-        if (m.content) parts.push({ text: m.content });
-        for (const tc of m.tool_calls) {
-          let args: Record<string, unknown> = {};
-          try {
-            args = JSON.parse(tc.function.arguments || "{}");
-          } catch {
-            args = {};
-          }
-          parts.push({ functionCall: { name: tc.function.name, args } });
-        }
-        contents.push({ role: "model", parts });
-        continue;
-      }
-      contents.push({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content ?? "" }] });
-    }
-
-    const geminiTools = [{ functionDeclarations: tools.map((t) => ({ name: t.function.name, description: t.function.description, parameters: t.function.parameters })) }];
-
-    const body = (await enviarPeloGateway(
-      gateway,
-      atribuicao,
-      "gemini",
-      spec,
-      { systemInstruction: { parts: [{ text: systemText }] }, contents, tools: geminiTools },
-      "Gemini generateContent (ai-agents)",
-    )) as {
-      candidates: Array<{ content: { parts: GeminiPart[] } }>;
-      usageMetadata: { promptTokenCount: number; candidatesTokenCount: number; cachedContentTokenCount?: number };
-    };
-    const parts = body.candidates[0]?.content?.parts ?? [];
-    const textParts = parts.filter((p) => p.text).map((p) => p.text as string);
-    const functionCalls = parts.filter((p) => p.functionCall);
-    const message: ChatMessage = {
-      role: "assistant",
-      content: textParts.length > 0 ? textParts.join("\n") : null,
-      tool_calls:
-        functionCalls.length > 0
-          ? functionCalls.map((p, i) => ({ id: `${callIdPrefix}-${i}`, type: "function", function: { name: p.functionCall?.name ?? "", arguments: JSON.stringify(p.functionCall?.args ?? {}) } }))
-          : undefined,
-    };
-    return {
-      message,
-      usage: {
-        inputTokens: body.usageMetadata.promptTokenCount,
-        outputTokens: body.usageMetadata.candidatesTokenCount,
-        cachedInputTokens: body.usageMetadata.cachedContentTokenCount ?? 0,
       },
     };
   }
@@ -2526,9 +2422,6 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
   const usageTotal: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 };
   const toolTrace: Array<{ tool: string; args: Record<string, unknown> }> = [];
   const retryTrace: Array<{ step: number; attempt: number; delayMs: number; error: string }> = [];
-  /** Prefixo único por execução — base do id sintético de tool call do Gemini (ver `callGemini`). */
-  const runCallIdBase = `${input.runId}-${Date.now().toString(36)}`;
-
   /** Fechamento comum de todo retorno: custo calculado do usage acumulado, com preço do modelo real. */
   const finish = (patch: Partial<RunAiAgentOutcome> & { status: string; output: Record<string, unknown> }): RunAiAgentOutcome => ({
     evidence: null,
@@ -2552,7 +2445,7 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
       // anteriores continua em `usageTotal` — um 429 transitório não descarta mais tokens pagos.
       result = await callWithRetry(
         `${input.agentKey} passo ${step + 1}`,
-        () => callModel(provider, gateway, atribuicao, spec, messages, tools, `${runCallIdBase}-s${step}`, stepTimeoutFor(input.agentKey)),
+        () => callModel(provider, gateway, atribuicao, spec, messages, tools, stepTimeoutFor(input.agentKey)),
         (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactSecrets(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {

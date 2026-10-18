@@ -98,3 +98,40 @@ nao funciona de dentro do container).
 completou com status `Completed`; a tabela `hardware_samples` ganhou linha nova
 (`measured_at = 2026-10-06 21:40:03`) depois da mudanca -- nao verificada a tela da Visao Geral
 ao vivo nesta entrega, so a tabela.
+
+
+## Decisão do dono — aposentadoria do Gemini (29/09/2026), capacidade removida do código (18/10/2026)
+
+**29/09/2026, decisão do dono: aposentar o provedor Gemini.** O ai-proxy do CMSaaS passou a
+recusar o provedor com HTTP 400 a partir dessa data. O CMCRM, porém, seguiu carregando o
+adaptador e oferecendo "gemini" como provedor válido no tipo `AiProvider`/`AiProviderKey`/
+`AiByoProvider` — capacidade que já não existia do outro lado do gateway.
+
+**18/10/2026 (Contrato D, Fase 2/5 do fechamento do backlog pós-vistoria de 13-16/10/2026):**
+capacidade removida dos 5 pontos que a declaravam ou a exerciam —
+`infra/temporal/src/ai/model-catalog.ts` (união `AiProvider`, entrada no catálogo de preços,
+`PROVIDER_FALLBACK_ORDER`, `PROVIDER_VERIFICATION`), `infra/temporal/src/ai/agent-runtime.ts`
+(adaptador `callGemini`, tipos `GeminiPart`, e a plumbing de `callIdPrefix`/`runCallIdBase` que
+só existia para sintetizar id de tool call do Gemini), `infra/temporal/src/activities.ts` (cadeia
+de fallback `AI_PROVIDERS`), `apps/web/src/api/ai.ts` e
+`apps/api/src/modules/ai-agents/provider-verification.ts` (união `AiByoProvider`/
+`AiProviderKey`, mais a entrada em `PROVIDER_VERIFICATION`).
+
+**O que não mudou, de propósito:** `PROVIDER_VERIFICATION.anthropic.verified` continua `false`
+(achado conhecido, fora desta fase); linha antiga em `ai_runs` continua registrando `"gemini"`
+como o que de fato aconteceu — não é migração de dado, é o histórico correto; não há migration
+nem credencial a desligar (`ai_credentials` já não existe desde a migration `0072`, e `provider`
+nunca foi `enum`/`CHECK` — migration `0040` declarou `TEXT` de propósito). A tela de
+Administração → Integrações já não oferecia escolha de provedor desde a Fase 4 (rota
+`/app/admin/ai/credentials` virou redirect para `/app/admin/ai/usage`): esta entrega fecha a
+capacidade no backend/runtime, não uma tela.
+
+**Teste de contrato desatualizado, achado nesta entrega:** `e2e/tests/phase3-admin-integrations-
+and-tiers.spec.ts` ainda assertava `GET /api/ai/credentials` devolvendo exatamente
+`["anthropic","gemini","openai"]` — mas esse endpoint (`GET/PUT/DELETE /ai/credentials/:provider`)
+já tinha sido **removido do controller** na própria Fase 4 (doc 14, D11/D17), antes mesmo da
+aposentadoria do Gemini. O teste já estava quebrado por um motivo maior e anterior ao desta
+entrega; o texto foi ajustado para refletir só 2 provedores (consequência mecânica), mas a
+suíte e2e não foi executada (alvo é uma instância viva fora do host autorizado desta entrega, e
+exigiria Playwright/navegador, fora do mandato) — devolvido ao `agent-master` para decidir o
+destino do teste (reescrever contra o endpoint real ou remover).

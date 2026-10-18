@@ -18,7 +18,7 @@ export type AutonomyLevel =
   | "n5_opcional";
 export type AgentTargetType = "lead" | "opportunity" | "company" | "none";
 export type AgentRunMode = "real" | "dry_run";
-export type AiByoProvider = "openai" | "anthropic" | "gemini";
+export type AiByoProvider = "openai" | "anthropic";
 
 /** Fase 2 (doc 14 §2) — estado real de verificação de cada adaptador de provedor. */
 export interface ProviderVerificationDto {

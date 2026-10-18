@@ -264,7 +264,7 @@ function corpoComAtribuicao(
 
 export interface ChatResultado {
   /** A resposta NATIVA do provedor, no formato que o chamador já sabe ler — não tipada aqui de
-   * propósito: os três formatos de fio (OpenAI/Anthropic/Gemini) são diferentes, e quem lê já
+   * propósito: os dois formatos de fio (OpenAI/Anthropic) são diferentes, e quem lê já
    * sabe qual está lendo. */
   providerResponse: unknown;
   inputTokens: number;

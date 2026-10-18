@@ -36,8 +36,8 @@ import { Logger } from "@nestjs/common";
  *
  * ⚠ **`perfilNegocio` é o único bucket NÃO exercitado ao vivo**: sozinho custa 10.900 tokens e
  * o saldo da conta de teste não cobria. Está implementado contra o contrato publicado (§6 do
- * guia oficial) e **marcado como não verificado** — mesma disciplina dos adapters Anthropic/
- * Gemini na Fase 2. Não simula sucesso: se o bucket vier ausente, nenhum campo é gravado.
+ * guia oficial) e **marcado como não verificado** — mesma disciplina do adapter Anthropic
+ * na Fase 2. Não simula sucesso: se o bucket vier ausente, nenhum campo é gravado.
  *
  * --- Cota (D07) ------------------------------------------------------------------------------
  * A cobrança é **por campo/item entregue**, não por chamada, e o saldo é da conta inteira. Duas

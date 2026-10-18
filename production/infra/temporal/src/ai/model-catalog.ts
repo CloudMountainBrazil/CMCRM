@@ -8,11 +8,10 @@
  *
  * ## Procedência dos preços — NÃO editar de memória
  * Todos os números abaixo foram lidos das referências de API oficiais (skills `claude-api`,
- * `openai-api`, `gemini-api`) em **2026-08-12** (`PRICING_VERIFIED_AT`), que por sua vez
+ * `openai-api`) em **2026-08-12** (`PRICING_VERIFIED_AT`), que por sua vez
  * carregam a data de coleta de cada provedor:
  * - Anthropic: tabela de modelos da referência `claude-api` (cache 2026-06-24).
  * - OpenAI: `openai-api/models.md` (cache 2026-08-08, de `developers.openai.com/api/docs/pricing`).
- * - Google: `gemini-api/models.md` (cache 2026-08-08, de `ai.google.dev/gemini-api/docs/models`).
  *
  * Preço muda rápido: ao revisar, reconsulte as três referências e mova `PRICING_VERIFIED_AT`
  * junto — um preço desatualizado aqui faz o painel de orçamento mentir de novo, que é
@@ -24,7 +23,7 @@
  * superestimar, e o promocional expira em três semanas.
  */
 
-export type AiProvider = "openai" | "anthropic" | "gemini";
+export type AiProvider = "openai" | "anthropic";
 
 /**
  * Eixo de decisão do doc 14 §2 ("Escopo — modelo por tarefa"). O nome do tipo descreve a
@@ -54,7 +53,7 @@ export interface ModelPricing {
   cachedInputPer1M: number | null;
   /**
    * USD por 1M tokens gravados no cache (Anthropic cobra 1,25x a entrada no write de 5min).
-   * `null` = provedor não cobra write separado (OpenAI/Gemini).
+   * `null` = provedor não cobra write separado (OpenAI).
    */
   cacheWritePer1M: number | null;
 }
@@ -72,7 +71,7 @@ export interface ModelSpec {
   /**
    * `true` = o cache exige marcador explícito na requisição (Anthropic `cache_control`).
    * `false` = o provedor cacheia sozinho o prefixo repetido (OpenAI automático a partir de
-   * 1024 tokens; Gemini "implicit caching" a partir de 2048 nos modelos 2.5).
+   * 1024 tokens).
    */
   requiresExplicitCacheControl: boolean;
   /** Aceita imagem na entrada — obrigatório para o OCR de CNPJ. */
@@ -160,29 +159,6 @@ export const MODEL_CATALOG: Record<AiProvider, Partial<Record<AiTaskType, ModelS
       supportsVision: true,
     },
   },
-  gemini: {
-    extracao: {
-      model: "gemini-2.5-flash-lite",
-      pricing: { inputPer1M: 0.1, outputPer1M: 0.4, cachedInputPer1M: 0.01, cacheWritePer1M: null },
-      promptCacheMinTokens: 2048,
-      requiresExplicitCacheControl: false,
-      supportsVision: true,
-    },
-    redacao: {
-      model: "gemini-2.5-flash",
-      pricing: { inputPer1M: 0.3, outputPer1M: 2.5, cachedInputPer1M: 0.03, cacheWritePer1M: null },
-      promptCacheMinTokens: 2048,
-      requiresExplicitCacheControl: false,
-      supportsVision: true,
-    },
-    raciocinio: {
-      model: "gemini-2.5-pro",
-      pricing: { inputPer1M: 1.25, outputPer1M: 10.0, cachedInputPer1M: 0.125, cacheWritePer1M: null },
-      promptCacheMinTokens: 2048,
-      requiresExplicitCacheControl: false,
-      supportsVision: true,
-    },
-  },
 };
 
 /**
@@ -235,7 +211,7 @@ export interface ResolvedModel {
 
 /**
  * Resolve provedor+tipo de tarefa para um modelo real. Cai para `extracao` quando o provedor
- * não tem entrada para aquele tipo (ex. Anthropic/Gemini não fazem embeddings aqui).
+ * não tem entrada para aquele tipo (ex. Anthropic não faz embeddings aqui).
  */
 export function resolveModelSpec(provider: AiProvider, taskType: AiTaskType, overrides?: ModelOverrides | null): ResolvedModel {
   const byProvider = MODEL_CATALOG[provider];
@@ -256,7 +232,7 @@ export function resolveModelSpec(provider: AiProvider, taskType: AiTaskType, ove
 export interface TokenUsage {
   inputTokens: number;
   outputTokens: number;
-  /** Tokens de entrada servidos do cache (subconjunto de `inputTokens` na contabilidade da OpenAI/Gemini; campo próprio na Anthropic). */
+  /** Tokens de entrada servidos do cache (subconjunto de `inputTokens` na contabilidade da OpenAI; campo próprio na Anthropic). */
   cachedInputTokens?: number;
   /** Tokens gravados no cache nesta chamada (só Anthropic cobra separado). */
   cacheWriteTokens?: number;
@@ -292,7 +268,7 @@ export function computeCostUsd(spec: ModelSpec, usage: TokenUsage): number {
  * houver credencial REAL disponível para eles — quem monta a lista de credenciais é a
  * Activity (`runAiAgentActivity`), este módulo só define a ordem de preferência.
  */
-export const PROVIDER_FALLBACK_ORDER: AiProvider[] = ["openai", "anthropic", "gemini"];
+export const PROVIDER_FALLBACK_ORDER: AiProvider[] = ["openai", "anthropic"];
 
 export function providerChain(primary: AiProvider): AiProvider[] {
   return [primary, ...PROVIDER_FALLBACK_ORDER.filter((p) => p !== primary)];
@@ -301,7 +277,7 @@ export function providerChain(primary: AiProvider): AiProvider[] {
 /**
  * Estado de verificação REAL de cada adaptador (doc 14 §2 "Escopo — adapters não provados").
  * `openai` está provado desde a Fase 10 (doc 10) e continua sendo exercitado por toda a suíte.
- * Anthropic e Gemini nunca foram executados contra uma credencial verdadeira — enquanto isso
+ * Anthropic nunca foi executado contra uma credencial verdadeira — enquanto isso
  * for verdade, a UI de credenciais mostra o provedor como NÃO VERIFICADO em vez de oferecer
  * como se estivesse provado. Este é o valor que a API expõe em `GET /ai-agents/providers`.
  */
@@ -315,10 +291,5 @@ export const PROVIDER_VERIFICATION: Record<AiProvider, { verified: boolean; veri
     verified: false,
     verifiedAt: null,
     note: "Adaptador implementado contra o contrato documentado da Messages API, mas NUNCA executado com credencial Anthropic real. Não use em produção sem antes rodar a verificação de conexão.",
-  },
-  gemini: {
-    verified: false,
-    verifiedAt: null,
-    note: "Adaptador implementado contra o contrato documentado de generateContent, mas NUNCA executado com credencial Google real. Não use em produção sem antes rodar a verificação de conexão.",
   },
 };

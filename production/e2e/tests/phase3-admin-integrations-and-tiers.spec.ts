@@ -9,7 +9,7 @@ import { obterAccessToken } from "./helpers/sessao.js";
  * contra a instância real (HTTPS, Keycloak real, Postgres real).
  *
  * Cobre, na ordem do §2:
- * - **escopo 1**: as 3 credenciais de IA sempre listadas, chave nunca voltando ao front,
+ * - **escopo 1**: as 2 credenciais de IA sempre listadas, chave nunca voltando ao front,
  *   audit_log recebendo a operação, e o card de billing respondendo com a soma de `ai_runs`.
  * - **escopo 3** (critério "WhatsApp configurável pela UI → item Mensagens aparece; rota
  *   bloqueada quando não"): o gate de rota antes, o formulário, e o item de menu depois.
@@ -180,7 +180,7 @@ test("Gate do Pre-Sales: Produtos fora, Propostas dentro (D37), e o aviso que di
   await expect(sidebar.getByText("Produtos", { exact: true })).toBeVisible();
 });
 
-test("Credenciais de IA: sempre os 3 provedores, chave nunca volta ao front, audit_log registra (escopo 1, D01/D03)", async ({
+test("Credenciais de IA: sempre os 2 provedores, chave nunca volta ao front, audit_log registra (escopo 1, D01/D03)", async ({
   page,
   request,
 }) => {
@@ -188,7 +188,7 @@ test("Credenciais de IA: sempre os 3 provedores, chave nunca volta ao front, aud
   await login(page, adminEmail, adminPassword);
   const authed = { Authorization: `Bearer ${await tokenFromBrowser(page)}` };
 
-  // D01: a lista SEMPRE traz os 3, configurados ou não.
+  // D01: a lista SEMPRE traz os 2, configurados ou não.
   const before = await request.get(`${apiBase}/ai/credentials`, { headers: authed });
   expect(before.ok()).toBeTruthy();
   const beforeBody = (await before.json()) as Array<{
@@ -198,7 +198,6 @@ test("Credenciais de IA: sempre os 3 provedores, chave nunca volta ao front, aud
   }>;
   expect(beforeBody.map((row) => row.provider).sort()).toEqual([
     "anthropic",
-    "gemini",
     "openai",
   ]);
   expect(beforeBody.every((row) => row.configured === false)).toBe(true);

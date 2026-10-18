@@ -294,6 +294,5 @@ describe("Fase 2 — catálogo de modelos por tipo de tarefa", () => {
     expect(PROVIDER_VERIFICATION.openai.verified).toBe(true);
     // Enquanto não houver credencial real, a UI precisa dizer isto ao admin.
     expect(PROVIDER_VERIFICATION.anthropic.verified).toBe(false);
-    expect(PROVIDER_VERIFICATION.gemini.verified).toBe(false);
   });
 });

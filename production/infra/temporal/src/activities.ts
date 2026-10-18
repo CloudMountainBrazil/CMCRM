@@ -1997,11 +1997,11 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // qual provedor "tem credencial", porque a resposta passou a ser sempre "todos, via o mesmo
   // gateway". A LISTA de provedores a tentar continua existindo — é o fallback da Fase 2, que
   // segue valioso: se o pool do CMSaaS não atender OpenAI de forma definitiva (401/403/404),
-  // cai para Anthropic, depois Gemini.
+  // cai para Anthropic.
   //
   // ⚠ A ordem NÃO considera o override de modelo por tarefa (`ai_model_overrides`) — mesmo
   // achado da revisão de segurança de fases anteriores, ainda registrado como pendente no §4.3.
-  const AI_PROVIDERS: AiProvider[] = ["openai", "anthropic", "gemini"];
+  const AI_PROVIDERS: AiProvider[] = ["openai", "anthropic"];
   const provider = AI_PROVIDERS[0]!;
   const modelOverrides = parseModelOverrides(org.modelOverrides);
 
