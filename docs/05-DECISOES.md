@@ -185,6 +185,73 @@ AI_PROVIDERS)` (`activities.ts:2063`) também não saem nesta onda nem na próxi
 retry existir dentro do proxy do CMSaaS (P4, em andamento em paralelo) — tirá-los antes trocaria
 resiliência por fragilidade.
 
+## Decisão do dono — escolha de provedor/modelo de IA sai do CMCRM, Fase 3 (P3) do fechamento pós-vistoria, onda 2/3 (18/10/2026)
+
+**Mesma premissa da onda 1** (seção acima). Esta entrega avança os dois itens seguintes do plano:
+`generate-text` (três call sites) e chat de visão (dois call sites).
+
+**Convertidos — 2 de 3 de `generate-text`:**
+`generateMeetingBriefing` (`infra/temporal/src/documents/briefing.ts:66`, task_type
+`sistema:briefing-reuniao`) e `PresalesService.rascunharFicha`
+(`apps/api/src/modules/presales/presales.service.ts:225`, task_type `sistema:ficha-presales`)
+deixam de enviar `provider`/`model`. `MODELO_DA_FICHA` ("gpt-4o-mini") foi removida de
+`presales.service.ts` — não tinha outro uso. `gerarTextoViaGateway`
+(`packages/ai-gateway/src/gateway.ts`) ganhou os dois campos opcionais, mesmo padrão da onda 1
+(sem string vazia). `BRIEFING_MODEL`/`BRIEFING_MODEL_SPEC` continuam existindo porque
+`recordSystemAiRun` (`activities.ts:1388`, bookkeeping local de `ai_runs`, não o pedido ao proxy)
+ainda grava `provider: "openai", model: BRIEFING_MODEL` — **risco residual, não corrigido nesta
+onda:** se a curadoria escolher outro par para `sistema:briefing-reuniao`, esse registro local
+passa a mentir, porque `TextoResultado` (retorno de `generate-json`/`generate-text` no
+`ai-gateway`) não devolve o par efetivamente usado. Corrigir isso exigiria o proxy devolver o par
+no corpo da resposta — fora do escopo desta onda.
+
+**Bloqueado, não convertido — `extractOpportunityEnrichment`
+(`infra/temporal/src/documents/opportunity-enrichment.ts:88`, task_type
+`sistema:enriquecimento-edital`):** prova real contra `saasmanager-01` (instalação de
+desenvolvimento) sem `provider`/`model` devolveu HTTP 400, `code: "pair_unresolved"`, mensagem
+literal: *"provider/model não informados e a curadoria não tem par definido para a tarefa
+'sistema:enriquecimento-edital' na instalação 'cmcrm-dev-01 (dev)' (inst_bed57121b7635e0c)."* Por
+desenho (P4), a chamada falha fechada, sem cair em provedor nenhum por padrão. Continua enviando
+`provider: "anthropic", model: ...` como hoje. Fica para quando a curadoria tiver par cadastrado
+para essa tarefa — cadastrar esse par é tarefa do CMSaaS, host de outro produto, fora do mandato
+deste agente.
+
+**Bloqueado, não convertido — chat de visão (`infra/temporal/src/ai/cnpj-vision.ts:44` e
+`apps/api/src/modules/cnpj-enrichment/vision-cnpj-extractor.ts:29`, os dois com task_type
+`sistema:ocr-cnpj`):** achado diferente do anterior — aqui a curadoria **tem** par (não é
+"ausente"). Prova real sem `provider`/`model`, com corpo no formato nativo da Anthropic
+(`max_tokens` + `content` do tipo `text`), devolveu HTTP 200 com `provider_response.model:
+"claude-sonnet-5-5"` — um modelo que este agente não enviou. O problema é outro: os dois call
+sites montam o corpo no dialeto NATIVO da OpenAI (`image_url`, `response_format: json_schema`
+`strict: true`), de propósito, porque a rota `chat` transporta o corpo como está, sem tradução
+(documentado no próprio cabeçalho de `cnpj-vision.ts`). Repetindo a prova com o corpo exatamente
+como os dois call sites o montam hoje (imagem via `image_url`), sem `provider`/`model`, a
+resposta foi HTTP 502, `code: "provider_error"`, mensagem da Anthropic: *"messages.0.content.1:
+Input tag 'image_url' found using 'type' does not match any of the expected tags"*. Ou seja: a
+curadoria escolheu Anthropic para `sistema:ocr-cnpj`, mas o corpo que o CMCRM monta hoje só fala
+o dialeto da OpenAI — tirar `provider`/`model` destes dois call sites, como estão, quebraria o
+OCR de CNPJ em produção a cada chamada. Convertê-los exigiria reescrever o corpo para um formato
+agnóstico de provedor (ou a rota `chat` aceitar tradução do lado do CMSaaS) — mudança de corpo,
+não de transporte, fora do escopo desta onda ("param de enviar provider e model", não "mude o
+formato da chamada"). Fica para uma decisão própria do dono, possivelmente junto da onda 3.
+
+**Prova de aceite:** as quatro chamadas reais acima, direto contra `saasmanager-01` (instalação de
+desenvolvimento), feitas por um script de uso único (`infra/temporal/scripts/_prova-p3-onda2*.ts`,
+apagado depois de rodar, nunca comitado) que leu `apiKey`/`baseUrl` da mesma fonte que o produto
+usa em runtime (banco + `.env`), sem este agente ler o valor da credencial em nenhum momento.
+
+**Teste de paridade (`infra/temporal/test/agent-catalog-parity.spec.ts`, 3 testes), a suíte de
+`packages/ai-gateway` (9 testes) e a suíte de área de `apps/api` presales
+(`presales-sheet.spec.ts` + `presales-pair.spec.ts`, 22 testes) verdes.** `tsc --noEmit` limpo nos
+dois processos (`infra/temporal`, `apps/api`) depois de rebuildar `packages/ai-gateway/dist`. Não
+foi executada a suíte inteira do repositório, por mandato.
+
+**O que ainda não entra, de propósito:** `extractOpportunityEnrichment` e o chat de visão (ver
+acima, bloqueados por medição desta onda, não por ordem), chat de agente
+(`agent-runtime.ts:1091`) e o laço de fallback (`model-catalog.ts:271-274`, `activities.ts:2063`)
+— estes dois últimos na onda 3, como já registrado na onda 1.
+
+
 ## Decisão do dono — pontuação de lead vira mecanismo: número determinístico agora, IA só na explicação depois (13/10/2026)
 
 **13/10/2026, decisão do dono**: aprovado o desenho medido pelo lead do CMCRM (relatório de

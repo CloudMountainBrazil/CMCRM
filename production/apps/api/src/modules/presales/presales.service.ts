@@ -61,13 +61,6 @@ import {
 /** Texto extraído por documento. Teto por documento, e o corte é DECLARADO no próprio texto. */
 const TETO_DE_TEXTO_POR_DOCUMENTO = 300_000;
 
-/**
- * Extração estruturada sobre texto já pronto — a mesma classe de tarefa do OCR de CNPJ, e o mesmo
- * modelo. A leitura pesada do PDF já aconteceu na ingestão do documento; aqui é uma passada leve
- * sobre texto (D36, e o item 4 do §7 do plano estimou centavos de dólar por envio).
- */
-const MODELO_DA_FICHA = "gpt-4o-mini";
-
 export interface DocumentoElegivel {
   id: string;
   fileName: string;
@@ -232,8 +225,6 @@ export class PresalesService {
       },
       {
         taskType: "sistema:ficha-presales",
-        provider: "openai",
-        model: MODELO_DA_FICHA,
         prompt: `${PROMPT_DA_FICHA}\n\nOportunidade: "${oportunidade.name}"\nEmpresa: "${oportunidade.companyName ?? ""}"\n\n${conteudo}`,
         json: true,
       },

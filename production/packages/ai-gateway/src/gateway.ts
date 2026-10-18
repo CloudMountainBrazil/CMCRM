@@ -317,8 +317,8 @@ export async function gerarTextoViaGateway(
   opts: GatewayOptions,
   entrada: {
     taskType: string;
-    provider: string;
-    model: string;
+    provider?: string;
+    model?: string;
     prompt: string;
     json?: boolean;
     files?: { mimeType: string; base64Data: string }[];

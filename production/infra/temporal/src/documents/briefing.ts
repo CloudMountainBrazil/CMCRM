@@ -67,8 +67,6 @@ export async function generateMeetingBriefing(
     gateway,
     {
       taskType: "sistema:briefing-reuniao",
-      provider: "openai",
-      model: BRIEFING_MODEL,
       prompt: `${instrucao}\n\n${conteudo}`,
       json: true,
     },
