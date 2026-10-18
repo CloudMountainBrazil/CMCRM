@@ -68,7 +68,6 @@ export function AdminAuditPage() {
                 <th className="px-3 py-2 type-th text-text-muted">Alvo</th>
                 <th className="px-3 py-2 type-th text-text-muted">Evidência</th>
                 <th className="px-3 py-2 type-th text-text-muted">Confiança</th>
-                <th className="px-3 py-2 type-th text-text-muted">Custo real</th>
                 <th className="px-3 py-2 type-th text-text-muted">Resultado</th>
               </tr>
             </thead>
@@ -92,9 +91,6 @@ export function AdminAuditPage() {
                     {formatPercentFromRatio(
                       run.confidence === null ? null : Number(run.confidence),
                     )}
-                  </td>
-                  <td className="px-3 py-2 text-text-soft">
-                    US$ {run.costUsd ? Number(run.costUsd).toFixed(6) : "0"}
                   </td>
                   <td className="px-3 py-2">
                     <Badge variant={STATUS_BADGE[run.status]?.variant ?? "inactive"}>

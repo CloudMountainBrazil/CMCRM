@@ -208,7 +208,7 @@ function escalaDoOrcamento(card: AiBillingCardDto | null): string | undefined {
  * e a Fase 1 já registrou que este é o cartão onde as bases se parecem demais entre si.
  */
 function legendaDoFaturado(dados: AiUsageDto | null): string {
-  const base = "o que a plataforma cobra no ciclo, já com markup";
+  const base = "o que a plataforma cobra no ciclo";
   const anterior = dados?.billedTrend;
   if (!anterior?.previousCycleEnd || anterior.deltaPct === undefined) return base;
   return `${base} · ante ${formatEventDateShort(anterior.previousCycleStart ?? "")} → ${formatEventDateShort(anterior.previousCycleEnd)}`;
