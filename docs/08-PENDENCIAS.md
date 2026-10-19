@@ -378,6 +378,8 @@ os impedimentos que ainda obrigam estes dois call sites a mandar o par (corpo em
 para OCR; `qualidade-crm` resolvendo para um modelo que não aceita `tools` em Chat Completions)
 para então poder remover o laço local.
 
+**Atualização, Fase 4 K-V3, 19/10/2026:** medição mais fina separou os dois itens que este achado tratava como um bloco só. `PROVIDER_FALLBACK_ORDER`/`providerChain` (`model-catalog.ts:271-274`) nunca teve um único chamador em todo o repositório — não era parte do laço de resiliência, era código morto, nunca ligado a ele. Removido (`model-catalog.ts`, ver `docs/05-DECISOES.md`). O laço real — `AI_PROVIDERS` (`activities.ts:2031`) e o `for (const tentativa of AI_PROVIDERS)` que o percorre (`activities.ts:2090`) — continua intacto: é ele, sozinho, que cobre `ocr-cnpj`, `qualidade-crm` e o chat de agente enquanto o retry de P4 não aprender a trocar de modelo. A pendência em si (os dois caminhos acima) não muda.
+
 ## `sistema:explicacao-pontuacao-lead` aguarda par (provider, model) da curadoria do CMSaaS — 19/10/2026
 
 Tarefa nova declarada no catálogo (Fase 4, K-E2, `docs/05-DECISOES.md`, mesma data). Medido direto

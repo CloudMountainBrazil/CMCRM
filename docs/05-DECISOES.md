@@ -551,3 +551,31 @@ em `apps/api` e `apps/web`. ESLint limpo nos arquivos tocados. Não executada a 
 repositório, por mandato. Achados pré-existentes e não tocados: 1 aviso de lint
 `no-useless-assignment`, 1 aviso `sonarjs/no-nested-conditional` (ternário de conversão da ficha do
 lead, já existia antes desta entrega) e o arquivo solto `infra/temporal/internal-ca.crt.bak.20261006`.
+
+---
+
+**19/10/2026 (Fase 4 do fechamento pos-vistoria, tarefa K-V3 - correcao de item 2 da onda 3 acima):**
+
+Medicao de hoje separou o que a entrada de 18/10/2026 ("Item 2") tratava como um bloco so.
+`PROVIDER_FALLBACK_ORDER`/`providerChain` (`model-catalog.ts:271-274`) nunca teve um unico
+chamador em todo o repositorio: `grep -rn 'providerChain' --include='*.ts' .` (fora
+`node_modules`) so encontrava a propria definicao, e `PROVIDER_FALLBACK_ORDER` so era lido
+dentro de `providerChain`. Nao era parte do laco de resiliencia que o item 2 discutia - era
+codigo morto, escrito e nunca ligado a ele. **Removido** (12 linhas: o comentario, a constante e
+a funcao).
+
+O laco real - `AI_PROVIDERS` (`activities.ts:2031`) e o `for (const tentativa of AI_PROVIDERS)`
+que o percorre (`activities.ts:2090`, antes referenciado como `:2063`; a linha moveu por edicoes
+anteriores nao relacionadas) - **nao foi tocado**. Continua sendo ele, sozinho, a resiliencia de
+`ocr-cnpj`, `qualidade-crm` e do chat de agente enquanto o retry de P4 nao cobrir par explicito
+(mesmo impedimento registrado na onda 3, `docs/08-PENDENCIAS.md`). A decisao de 18/10 de nao
+remover o laco continua de pe - ela nunca dependia de `providerChain` existir.
+
+**Prova:** grep por `providerChain` e `PROVIDER_FALLBACK_ORDER` em todo `*.ts` (fora
+`node_modules`) vazio depois da remocao; `tsc --noEmit` limpo em `infra/temporal`;
+`agent-catalog-parity.spec.ts` (suite de area, nao a inteira - dois processos de deploy
+independentes, worker do Temporal e `apps/api`, sem modulos compartilhados) verde, 3 testes.
+`git diff --stat`: um arquivo, `model-catalog.ts`, 12 linhas removidas, nada mais.
+
+Achados pre-existentes e nao tocados, por mandato: 1 aviso de lint `no-useless-assignment` e o
+arquivo solto `infra/temporal/internal-ca.crt.bak.20261006`.

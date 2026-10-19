@@ -263,18 +263,6 @@ export function computeCostUsd(spec: ModelSpec, usage: TokenUsage): number {
 }
 
 /**
- * Ordem de tentativa entre provedores (doc 14 §2: "com fallback entre provedores (hoje
- * inexistente)"). O primeiro é o provedor escolhido pela organização; os demais só entram se
- * houver credencial REAL disponível para eles — quem monta a lista de credenciais é a
- * Activity (`runAiAgentActivity`), este módulo só define a ordem de preferência.
- */
-export const PROVIDER_FALLBACK_ORDER: AiProvider[] = ["openai", "anthropic"];
-
-export function providerChain(primary: AiProvider): AiProvider[] {
-  return [primary, ...PROVIDER_FALLBACK_ORDER.filter((p) => p !== primary)];
-}
-
-/**
  * Estado de verificação REAL de cada adaptador (doc 14 §2 "Escopo — adapters não provados").
  * `openai` está provado desde a Fase 10 (doc 10) e continua sendo exercitado por toda a suíte.
  * Anthropic nunca foi executado contra uma credencial verdadeira — enquanto isso
