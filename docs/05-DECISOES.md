@@ -412,3 +412,51 @@ por medição (dialeto fixo), não por omissão. O chat de agente (`agent-runtim
 categoria separada por ser tool-calling e não uma das seis vias de `generate-text`/`json`/
 `transcribe`/`embed`, continua bloqueado pela mesma razão medida na onda 3 (`gpt-6-luna` exige
 `/v1/responses`).
+
+## Decisão do dono — pontuação de lead ganha tela: coluna + nota de limitação explícita, Fase 4 (K-E1+E3) (19/10/2026)
+
+**Retoma a decisão de 13/10/2026 (seção acima)**, que entregou só o mecanismo
+(`computeLeadScore()`) e deixou a tela **PROIBIDA** por mandato daquela rodada. Hoje o dono
+aprovou o desenho da tela e pediu os dois itens que faltavam: a coluna de pontuação na lista de
+leads e a declaração, na própria tela, da limitação medida do dado.
+
+**O que foi implementado** (`production/apps/web/src/pages/leads/LeadsPage.tsx`,
+`production/apps/web/src/api/leads.ts`): nova coluna "Pontuação" na lista de leads,
+consumindo `score`/`scoreSeverity` que `GET /leads` já devolvia desde 13/10 — **nenhuma
+mudança na API**. A coluna mostra o número, um selo "parcial" colorido pela severidade
+(`quente`→verde, `neutro`→cinza, `frio`→vermelho, mesmo mapeamento de tom já usado em
+`companies/ui.tsx`/`OpportunitiesPage.tsx` para risco de oportunidade) e um botão "i" que
+abre um popover com a nota de limitação:
+
+> "Só a origem do lead é mensurável hoje. Idade foi excluída (correlação 0,008)."
+
+Texto fixo, não gerado a partir de `scoreFactors` — o dono decidiu a frase, não um resumo
+dinâmico dos fatores. Popover local (`ScoreInfoPopover`), radix-ui direto, mesma anatomia do
+`InfoPopover` de `pages/opportunities/` — **não importado de lá** (aquele componente é
+deliberadamente local à pasta, por comentário do próprio arquivo); reimplementado em
+`LeadsPage.tsx` seguindo a mesma técnica já usada no `Badge` local desta página (Fase 3, doc
+VOCABULARIO-DE-CLASSES.md: duplicar por página, não promover a um pacote compartilhado).
+`radix-ui` já era dependência direta de `apps/web` (adicionada para o `InfoPopover` de
+oportunidades) — nenhuma dependência nova.
+
+**Fora desta rodada, por mandato explícito**: nenhum peso de `LEAD_SCORE_WEIGHTS` mudou,
+nenhum fator novo entrou, o botão "Analisar com IA" (`LeadDetailPage.tsx`, outra keytask)
+não foi tocado, nenhuma tela de provedor/par de IA foi criada.
+
+**Prova de determinismo:** duas chamadas seguidas a `GET /leads/:id` (via login real,
+`DEV_USER_EMAIL`/`DEV_USER_PASSWORD` de `e2e/.env`, contra a API de `cmcrm-dev-01` já no
+ar) para o mesmo lead devolveram o mesmo número — `score: 55, scoreSeverity: "neutro"` nas
+duas consultas. Script de uso único, rodado dentro de `apps/api` para reusar o carregamento de
+`.env` do próprio produto (sem este agente ler o valor de nenhuma credencial), apagado depois
+de rodar, nunca comitado — mesma disciplina das ondas de P3. O lead criado para a prova
+(`channelHandle: "prova-determinismo-f4@teste.local"`) ficou no tenant de desenvolvimento,
+dado de teste reversível, não apagado (sem rota de exclusão de lead no contrato atual).
+
+**Teste de paridade (`infra/temporal/test/agent-catalog-parity.spec.ts`) não roda**: mudança é
+só de `apps/web`, não toca nenhum dos dois processos de deploy (`infra/temporal`/`apps/api`).
+Suíte de área verde: `apps/web` (`pnpm test`, 27 arquivos/196 testes) e o unit de
+`apps/api/test/unit/lead-score.spec.ts` (8 testes, inalterado). `tsc -b` limpo em
+`apps/web`. Não executada a suíte inteira do repositório, por mandato. Achados pré-existentes
+e não tocados: 1 aviso de lint `no-useless-assignment` e o arquivo solto
+`infra/temporal/internal-ca.crt.bak.20261006`.
+

@@ -12,6 +12,8 @@ export type LeadOrigin =
   | "manual";
 export type LeadStatus = "novo" | "em-qualificacao" | "qualificado" | "descartado" | "convertido";
 
+export type LeadScoreSeverity = "frio" | "neutro" | "quente";
+
 export interface LeadAmbiguousMatch {
   companyId: string;
   confidence?: number;
@@ -33,6 +35,9 @@ export interface LeadDto {
   ambiguousMatches: LeadAmbiguousMatch[];
   /** Fase 10 (doc 10 §3): true enquanto existe uma sugestão real de agente de IA pendente de decisão na fila de Aprovações (categoria 'ia') para este lead. */
   aiSuggestionPending: boolean;
+  /** Doc 05 "pontuação de lead vira mecanismo" (13/10/2026): calculado em memória pela API, sem coluna própria. */
+  score: number;
+  scoreSeverity: LeadScoreSeverity;
   createdAt: string;
   updatedAt: string;
 }

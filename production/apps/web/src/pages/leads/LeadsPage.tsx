@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { Popover as RadixPopover } from "radix-ui";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   flexRender,
@@ -11,23 +12,30 @@ import {
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
-import { listLeads, type LeadDto, type LeadStatus } from "../../api/leads.js";
+import {
+  listLeads,
+  type LeadDto,
+  type LeadScoreSeverity,
+  type LeadStatus,
+} from "../../api/leads.js";
 import { formatEventDateTime } from "../../shared/datetime.js";
 import { formatCount } from "../../shared/number.js";
 import { CreateLeadDialog } from "./CreateLeadDialog.js";
 
 /** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import (Fase 3). */
-type BadgeTone = "success" | "warning" | "inactive";
+type BadgeTone = "success" | "warning" | "danger" | "inactive";
 
 const badgeToneClasses: Record<BadgeTone, string> = {
   success: "bg-success-bg text-success",
   warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
   inactive: "bg-inactive-bg text-inactive",
 };
 
 const badgeDotClasses: Record<BadgeTone, string> = {
   success: "bg-success",
   warning: "bg-warning",
+  danger: "bg-danger",
   inactive: "bg-inactive",
 };
 
@@ -57,6 +65,52 @@ const STATUS_LABEL: Record<LeadStatus, string> = {
   convertido: "Convertido",
   descartado: "Descartado",
 };
+
+const SCORE_SEVERITY_VARIANT: Record<LeadScoreSeverity, BadgeTone> = {
+  quente: "success",
+  neutro: "inactive",
+  frio: "danger",
+};
+
+/**
+ * Nota de limitação (doc 05 "pontuação de lead vira mecanismo", 13/10/2026): só a origem tem
+ * peso medido hoje (±5); idade foi medida e EXCLUÍDA (correlação 0,008, n=90), não "ainda não
+ * medida". Decisão do dono, 19/10/2026: a tela não pode prometer discriminação que o dado não
+ * sustenta — a nota fica alcançável na própria lista, não só em documentação.
+ */
+const SCORE_LIMITATION_TEXT =
+  "Só a origem do lead é mensurável hoje. Idade foi excluída (correlação 0,008).";
+
+/**
+ * Popover local — mesma anatomia do `InfoPopover` de `pages/opportunities/` (radix-ui
+ * direto), sem o import cross-página: mesma técnica de reimplementação local já usada no
+ * `Badge` acima (Fase 3, doc VOCABULARIO-DE-CLASSES.md).
+ */
+function ScoreInfoPopover({
+  trigger,
+  triggerLabel,
+  text,
+}: {
+  trigger: ReactNode;
+  triggerLabel: string;
+  text: string;
+}) {
+  return (
+    <RadixPopover.Root>
+      <RadixPopover.Trigger asChild aria-label={triggerLabel}>
+        {trigger}
+      </RadixPopover.Trigger>
+      <RadixPopover.Portal>
+        <RadixPopover.Content
+          sideOffset={6}
+          className="z-50 w-64 rounded-lg border border-border bg-surface p-3.5 font-sans type-aux text-text shadow-sm outline-none"
+        >
+          {text}
+        </RadixPopover.Content>
+      </RadixPopover.Portal>
+    </RadixPopover.Root>
+  );
+}
 
 /**
  * Leads (Fase 3, doc 10 §3, módulo `leads`) — evolução real da lista do protótipo
@@ -158,6 +212,34 @@ export function LeadsPage() {
           {STATUS_LABEL[row.original.status]}
         </Badge>
       ),
+    },
+    {
+      id: "pontuacao",
+      header: "Pontuação",
+      accessorFn: (lead) => lead.score,
+      cell: ({ row }) => {
+        const lead = row.original;
+        return (
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-xs font-semibold text-text">{lead.score}</span>
+            <span className="text-text-muted">·</span>
+            <Badge variant={SCORE_SEVERITY_VARIANT[lead.scoreSeverity]}>parcial</Badge>
+            <ScoreInfoPopover
+              trigger={
+                <button
+                  type="button"
+                  onClick={(event) => event.stopPropagation()}
+                  className="flex h-4 w-4 items-center justify-center rounded-full border border-border-strong font-mono text-[10px] font-semibold text-text-muted hover:text-text"
+                >
+                  i
+                </button>
+              }
+              triggerLabel={`Sobre a pontuação de ${lead.contactName ?? lead.channelHandle}`}
+              text={SCORE_LIMITATION_TEXT}
+            />
+          </div>
+        );
+      },
     },
     {
       id: "responsavel",
