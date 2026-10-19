@@ -389,3 +389,17 @@ para ela, mesmo padrão já visto em `sistema:enriquecimento-edital` antes da on
 seção da onda 4 em `docs/05-DECISOES.md`). Enquanto isso não muda, o botão "Por que esta
 pontuação?" sempre devolve o estado de indisponibilidade (mensagem legível, nenhum cache gravado).
 Não depende de nenhuma mudança no CMCRM — é a curadoria do lado de lá que precisa rodar.
+
+## `no-useless-assignment` — 4 ocorrências reais em `infra/temporal`, fora do escopo do `pnpm lint` da raiz — pendência aberta em 19/10/2026
+
+`pnpm lint` (raiz) roda só `eslint apps/api apps/web packages` — nunca passou por
+`infra/temporal`, por isso nenhuma Fase anterior viu isto. `npx eslint .` (escopo completo)
+encontra 4: `infra/temporal/src/ai/agent-runtime.ts:1202`,
+`infra/temporal/src/documents/opportunity-enrichment.ts:99`,
+`infra/temporal/src/presales/port-client.ts:83`, `infra/temporal/src/workflows.ts:848` — todas
+de 08/2026-09/2026 por `git log -L`, nenhuma regressão de hoje. Detalhe completo e a decisão de
+não tocar (contrato da Fase 5/P5-R2 falava em 1 ocorrência só, e uma das 4 está em
+`agent-runtime.ts`, vetado a essa tarefa) em `docs/05-DECISOES.md`, entrada "Fase 5 do
+fechamento pós-vistoria — P5-R2", 19/10/2026. Falta: decidir se as 3 fora de
+`agent-runtime.ts` entram num conserto dedicado, e se `pnpm lint` da raiz deveria passar a
+cobrir `infra/temporal`.

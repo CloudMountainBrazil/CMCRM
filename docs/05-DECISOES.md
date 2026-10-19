@@ -579,3 +579,65 @@ independentes, worker do Temporal e `apps/api`, sem modulos compartilhados) verd
 
 Achados pre-existentes e nao tocados, por mandato: 1 aviso de lint `no-useless-assignment` e o
 arquivo solto `infra/temporal/internal-ca.crt.bak.20261006`.
+
+## Fase 5 do fechamento pós-vistoria — P5-R2, as 3 pendências pequenas herdadas — 19/10/2026
+
+**Item 1 — lint `no-useless-assignment`: contrato dizia "1 ocorrência pré-existente", medição
+achou 4.** `npx eslint .` (escopo completo do workspace, não só `pnpm lint` — que roda só
+`eslint apps/api apps/web packages` e por isso nunca viu nenhuma das quatro) encontra 4 erros
+reais da regra, todas em `infra/temporal`, nenhuma em `apps/api`/`apps/web`/`packages` (onde
+`pnpm lint` roda hoje limpo, 0 erros, 219 avisos): `src/ai/agent-runtime.ts:1202`,
+`src/documents/opportunity-enrichment.ts:99`, `src/presales/port-client.ts:83`,
+`src/workflows.ts:848`. `git log -L` em cada linha confirma que as 4 são antigas, não
+regressão de hoje nem de nenhuma tarefa paralela desta fase: `11bba3e` (09/08/2026),
+`cc31bc0` (23/09/2026) e `9d8548c` (27/08/2026, as duas últimas). Uma delas
+(`agent-runtime.ts`) está no arquivo explicitamente vetado a este contrato ("outra tarefa
+desta fase é dona"). Por mandato explícito do contrato ("se a medição contradisser qualquer
+parágrafo, pare e devolva"), **nenhuma das 4 foi tocada** — nem as 3 fora do arquivo vetado,
+para não decidir sozinho qual delas é "a" ocorrência que o contrato tinha em mente. Fica como
+achado medido, não como conserto: devolvido ao dono/`agent-master` decidir se quer as 3
+(exceto `agent-runtime.ts`) corrigidas numa tarefa própria, e se o `pnpm lint` da raiz deveria
+cobrir `infra/temporal` (hoje não cobre, por isso o achado nunca apareceu em nenhuma Fase
+anterior que só rodou o script padrão).
+
+**Item 2 — `infra/temporal/internal-ca.crt.bak.20261006` (arquivo solto, não versionado,
+backup da rotação de CA de 06/10/2026): removido.** `grep -rn "internal-ca.crt.bak"
+--include=* . --exclude-dir=node_modules` só encontra prosa em `docs/05-DECISOES.md` e
+`docs/08-PENDENCIAS.md` — nenhum código, `.env`, compose ou script lê o arquivo. Confirmado
+nominalmente que o worker aponta para `internal-ca.crt` (sem `.bak`): `infra/temporal/.env`
+(`NODE_EXTRA_CA_CERTS=.../internal-ca.crt`) e o script `worker` do `package.json`
+(`NODE_EXTRA_CA_CERTS=./internal-ca.crt tsx src/worker.ts`). `lsof` confirmou nenhum processo
+com o arquivo aberto antes da remoção. Por ter mexido sob `infra/temporal/`, o worker foi
+reiniciado por inteiro (PID antigo 1965095/1965096/1965112 morto por PID, nunca por
+`pkill -f`; novo grupo 2092676/2092677/2092693 no ar) e o efeito provado no destino, não no
+repositório: contagem de processos do host antes/depois igual (116→117, a diferença é o
+processo novo), log `/home/sakae/logs/dev-worker.log` mostra `Worker state changed →
+RUNNING` e `worker pronto, aguardando tasks` depois do restart, sem nenhum erro de CA/TLS.
+
+**Item 3 — login do e2e em 401: eram DOIS problemas, não um, e os dois foram corrigidos.**
+(a) `e2e/.env` → `CMCRM_API_URL_BASE` apontava para `https://192.168.3.197:3000/api` — um IP
+que hoje não serve a API (conexão recusada; `192.168.3.197` responde a `ping`, mas não é mais
+este host). A API real está em `https://192.168.3.110:3000/api` (confirmado: `ss -ltn` mostra
+`0.0.0.0:3000` em escuta, `/api/health` responde 200 por HTTPS neste host — o mesmo IP já
+presente em `WEB_ORIGIN` de `apps/api/.env`). Corrigido o host na variável. (b) A senha de
+teste (`DEV_USER_PASSWORD`) não batia mais com o `password_hash` gravado (`password_changed_at`
+em 17/09/2026, antes da própria data que o achado da Fase 4 registrou como "parada desde
+18/09"). **Trocada só a senha da conta de TESTE do e2e** — nunca `cmcrm_app` (role do Postgres,
+não tocada, não rotacionada) nem nenhuma credencial de produção — pelo MESMO caminho de escrita
+que o produto usa (`withTenant()`, não `withAuth()`: a primeira tentativa de conserto usou
+`withAuth()` por engano, que é SÓ-SELECT por desenho — RLS aceitou a query e devolveu 0 linhas
+atualizadas, em silêncio, sem erro; `password_changed_at` continuava com a data antiga depois,
+achado medido na própria verificação, não presumido), com senha gerada aleatoriamente por este
+agente e nunca lida ou digitada por ele — script descartável em
+`apps/api/_fix-e2e-login2.ts`, apagado depois de rodar, nunca comitado, mesma disciplina das
+ondas de P3/P4. Linha de histórico gravada em `password_history` e podada ao limite da política
+da organização, mesmo comportamento de `AuthService.definirSenha`. **Prova pelo CORPO, não só
+pelo código**: `POST /auth/login` contra a API real, com o `e2e/.env` corrigido, devolveu
+`HTTP/1.1 200 OK` e corpo com `{accessToken, expiresIn: 900, mustChangePassword: false,
+refreshToken, user: {email, id, name, organizationId, role}}` — sessão real, emitida de
+verdade, não suposta. Conta: `ea1f527f-4fcf-4182-9efd-67498b9fb557`, organização
+`1dbdf52d-558f-4f77-91d3-d9a6eb0fd9e3` (a mesma conta de referência da suíte desde a F5 do doc
+17). Nem `e2e/.env` nem o `password_hash` são rastreados pelo git (`.env` fora do
+versionamento, `password_hash` é dado, não código) — esta entrega não tem `git diff` de
+produto para os itens 2 e 3, só a remoção do arquivo solto (que também não estava versionado) e
+este registro de decisão.
