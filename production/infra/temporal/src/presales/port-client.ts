@@ -80,7 +80,7 @@ async function chamar<T>(
     );
   }
   const bruto = await resposta.text();
-  let corpo: T | null = null;
+  let corpo: T | null;
   try {
     corpo = bruto ? (JSON.parse(bruto) as T) : null;
   } catch {

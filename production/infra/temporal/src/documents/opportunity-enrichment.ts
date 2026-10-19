@@ -96,7 +96,7 @@ export async function extractOpportunityEnrichment(
   );
   if (!resultado.ok) throw new Error(resultado.motivo);
 
-  let bruto: Record<string, unknown> = {};
+  let bruto: Record<string, unknown>;
   try {
     bruto = JSON.parse(resultado.dados.text || "{}") as Record<string, unknown>;
   } catch {

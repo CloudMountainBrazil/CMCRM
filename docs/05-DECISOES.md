@@ -641,3 +641,57 @@ verdade, não suposta. Conta: `ea1f527f-4fcf-4182-9efd-67498b9fb557`, organizaç
 versionamento, `password_hash` é dado, não código) — esta entrega não tem `git diff` de
 produto para os itens 2 e 3, só a remoção do arquivo solto (que também não estava versionado) e
 este registro de decisão.
+
+## Fase 5 do fechamento pós-vistoria — P5-R3, última pendência (lint `no-useless-assignment`) fechada — 19/10/2026
+
+As 4 ocorrências medidas em P5-R2 (`src/ai/agent-runtime.ts:1202`,
+`src/documents/opportunity-enrichment.ts:99`, `src/presales/port-client.ts:83`,
+`src/workflows.ts:848`, todas em `infra/temporal`) foram lidas uma a uma antes de qualquer
+edição — eram o MESMO padrão nas 4: uma variável recebe um valor inicial (`= null`, `= {}`) e,
+logo em seguida, um `try { x = A } catch { x = B }` reatribui `x` nos DOIS ramos antes do
+primeiro uso real (sempre um `return`/`push` depois do bloco). O valor inicial nunca é lido por
+caminho nenhum — é atribuição morta de verdade, não uma guarda de legibilidade disfarçada. A
+regra estava certa nas 4; não havia comportamento a preservar por trás do inicializador. Conserto
+aplicado: remover o inicializador (`let x: T | null;` / `let x: Record<string, unknown>;`),
+deixando a análise de atribuição definitiva do próprio TypeScript confirmar que os dois ramos do
+try/catch cobrem todo caminho até o uso — nenhuma supressão, nenhuma mudança de comportamento.
+
+O veto a `agent-runtime.ts` (aberto em P5-R2, "outra tarefa desta fase é dona do arquivo") foi
+levantado pelo dono para esta tarefa: a conversão do chat de agente para conversa multi-turno
+foi medida e não entra nesta obra (exige o proxy ganhar suporte a conversa multi-turno — outro
+escopo), então nenhuma tarefa concorrente toca o arquivo.
+
+**Prova**: `tsc --noEmit` limpo em `infra/temporal` (0 erros). `npx eslint infra/temporal`
+depois do conserto: 0 ocorrências de `no-useless-assignment` (restam 84 problemas
+pré-existentes e fora de escopo — complexidade cognitiva, template literal aninhado,
+`sonarjs/pseudo-random`, `@typescript-eslint/no-explicit-any` — nenhum deles tocado, nenhum novo
+introduzido pelo conserto). Testes da ÁREA dos 4 arquivos (não a suite inteira, já rodada nesta
+obra): `agent-runtime.spec.ts`, `ai-runtime-fase2.spec.ts`,
+`ai-agent-run-workflow-failure.spec.ts`, `sla-sweep-workflow.spec.ts`,
+`agent-catalog-parity.spec.ts` — 5 arquivos, 20 testes, todos verdes. Não existe teste dedicado
+para `opportunity-enrichment.ts` nem `port-client.ts` hoje (medido por `grep -rl` em `test/`,
+nenhum resultado) — achado registrado aqui, fora do mandato desta tarefa criar teste novo que
+não foi pedido.
+
+**Reinício do worker, por mexer sob `infra/temporal/src/`** (sem `tsx watch`, ao contrário de
+`apps/api`): identificado o grupo de processos do worker em execução pelo RECURSO, não por
+`pkill -f` — `cwd` do processo raiz (`/home/sakae/projects/cmcrm/production`) e seus
+descritores de saída apontando para `/home/sakae/logs/dev-worker.log` confirmaram que PGID
+2092647 (7 processos, raiz `pnpm temporal:worker` desde 10:13:41) era o worker deste repositório
+e não outro processo de outro lead na mesma máquina. Terminado com `kill -TERM -2092647` (grupo
+inteiro, nunca `pkill -f` por linha de comando); log mostrou `Worker state changed → DRAINING →
+DRAINED → STOPPED` antes do processo cair, encerramento gracioso confirmado, não um corte a
+seco. Novo worker subido com `nohup pnpm temporal:worker >> /home/sakae/logs/dev-worker.log 2>&1
+& disown` a partir da raiz do repositório (`production/`). Grupo novo: PGID 2123584, 8
+processos. Prova no DESTINO: `/home/sakae/logs/dev-worker.log` mostra bundle de workflow
+recompilado (inclui `workflows.ts` com o conserto), `Worker state changed → RUNNING` às
+10:46:27Z e `worker pronto, aguardando tasks` logo depois, sem nenhum erro de bundling ou de
+conexão.
+
+**Sem hardening por conta própria**: o laço de `AI_PROVIDERS` em `activities.ts:2031/2090` não
+foi tocado (fora do escopo dos 2 itens e explicitamente protegido pelo contrato). Nenhuma das 4
+ocorrências exigiu mudança de comportamento para o lint passar — não houve necessidade de
+supressão com motivo escrito em nenhuma das 4.
+
+Com isto, a Fase 5 (P5) do fechamento pós-vistoria do lado CMCRM não tem mais pendência aberta
+desta frente.

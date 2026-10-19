@@ -845,7 +845,7 @@ export async function presalesDemandDeliveryWorkflow(
 
   // Uma leitura final para a tela nascer com o estado real do outro lado, e não com o que este
   // workflow supõe. Falhar aqui não desfaz nada do que foi entregue.
-  let remoteStatus: string | null = null;
+  let remoteStatus: string | null;
   try {
     const r = await reconciliarDemandaPresalesActivity({ organizationId: input.organizationId, demandId: input.demandId });
     remoteStatus = r.remoteStatus;

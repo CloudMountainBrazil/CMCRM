@@ -390,16 +390,32 @@ seção da onda 4 em `docs/05-DECISOES.md`). Enquanto isso não muda, o botão "
 pontuação?" sempre devolve o estado de indisponibilidade (mensagem legível, nenhum cache gravado).
 Não depende de nenhuma mudança no CMCRM — é a curadoria do lado de lá que precisa rodar.
 
-## `no-useless-assignment` — 4 ocorrências reais em `infra/temporal`, fora do escopo do `pnpm lint` da raiz — pendência aberta em 19/10/2026
+## `no-useless-assignment` — 4 ocorrências reais em `infra/temporal`, fechada em 19/10/2026 (P5-R3)
 
-`pnpm lint` (raiz) roda só `eslint apps/api apps/web packages` — nunca passou por
-`infra/temporal`, por isso nenhuma Fase anterior viu isto. `npx eslint .` (escopo completo)
-encontra 4: `infra/temporal/src/ai/agent-runtime.ts:1202`,
-`infra/temporal/src/documents/opportunity-enrichment.ts:99`,
-`infra/temporal/src/presales/port-client.ts:83`, `infra/temporal/src/workflows.ts:848` — todas
-de 08/2026-09/2026 por `git log -L`, nenhuma regressão de hoje. Detalhe completo e a decisão de
-não tocar (contrato da Fase 5/P5-R2 falava em 1 ocorrência só, e uma das 4 está em
-`agent-runtime.ts`, vetado a essa tarefa) em `docs/05-DECISOES.md`, entrada "Fase 5 do
-fechamento pós-vistoria — P5-R2", 19/10/2026. Falta: decidir se as 3 fora de
-`agent-runtime.ts` entram num conserto dedicado, e se `pnpm lint` da raiz deveria passar a
-cobrir `infra/temporal`.
+Pendência aberta em 19/10/2026 (P5-R2) e fechada no mesmo dia (P5-R3), com o veto a
+`agent-runtime.ts` levantado pelo dono porque nenhuma outra tarefa desta obra converte o chat de
+agente (exigiria o proxy ganhar conversa multi-turno, outro escopo). As 4 ocorrências eram o
+MESMO padrão: `let x = <valor-inicial>` seguido de um `try { x = ... } catch { x = <outro-valor>
+}` que sempre reatribui `x` nos dois ramos antes do primeiro uso — o valor inicial nunca é lido,
+só mascarava a falta de inicialização aos olhos de quem lê. Conserto: remover o inicializador
+(`let x: T;`), deixando o TypeScript provar a atribuição definitiva pelos dois ramos do
+try/catch — nenhuma mudança de comportamento, confirmado por `tsc --noEmit` limpo e pelos testes
+da área (20 testes, 5 arquivos) verdes:
+
+- `infra/temporal/src/ai/agent-runtime.ts:1202` (`input`, montagem de `tool_use` para a
+  Anthropic) — removido o inicializador.
+- `infra/temporal/src/documents/opportunity-enrichment.ts:99` (`bruto`, parse da resposta do
+  gateway) — removido o inicializador.
+- `infra/temporal/src/presales/port-client.ts:83` (`corpo`, parse da resposta HTTP do PreSales)
+  — removido o inicializador.
+- `infra/temporal/src/workflows.ts:848` (`remoteStatus`, reconciliação pós-entrega de demanda)
+  — removido o inicializador.
+
+`npx eslint infra/temporal` depois do conserto: 0 ocorrências de `no-useless-assignment` (84
+problemas restantes, todos pré-existentes e fora do escopo desta tarefa — complexidade
+cognitiva, template literal aninhado, `any`, etc.). Por mexer sob `infra/temporal/src/` (worker
+sem `tsx watch`), o worker foi reiniciado por inteiro: grupo antigo (PGID 2092647, 7 processos,
+terminado por SIGTERM ao grupo — nunca `pkill -f` por linha de comando) deu lugar ao grupo novo
+(PGID 2123584), `Worker state changed → RUNNING` e `worker pronto, aguardando tasks` em
+`/home/sakae/logs/dev-worker.log` depois do restart, sem erro. Detalhe completo da decisão em
+`docs/05-DECISOES.md`, entrada "Fase 5 do fechamento pós-vistoria — P5-R3", 19/10/2026.

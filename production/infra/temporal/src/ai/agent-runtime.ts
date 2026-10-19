@@ -1199,7 +1199,7 @@ async function callAnthropic(gateway: GatewayOptions, atribuicao: Atribuicao, sp
         const blocks: AnthropicContentBlock[] = [];
         if (m.content) blocks.push({ type: "text", text: m.content });
         for (const tc of m.tool_calls) {
-          let input: Record<string, unknown> = {};
+          let input: Record<string, unknown>;
           try {
             input = JSON.parse(tc.function.arguments || "{}");
           } catch {
