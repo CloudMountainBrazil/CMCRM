@@ -1032,7 +1032,6 @@ export interface ExtractCnpjFromImageInput {
 
 export interface ExtractCnpjFromImageResult {
   cnpj: string | null;
-  model: string;
   tokensInput: number;
   tokensOutput: number;
   tokensCachedInput: number;
@@ -1048,10 +1047,9 @@ export async function extractCnpjFromImageActivity(input: ExtractCnpjFromImageIn
   // (`finishCnpjOcrRunActivity`), que roda uma única vez, com sucesso ou com falha definitiva.
   await assertAiAllowance(db, input.organizationId, "ocr-cnpj");
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
-  const { cnpj, usage, model } = await extractCnpjFromImage(await opcoesDoGateway("assincrono"), data, input.mimeType);
+  const { cnpj, usage } = await extractCnpjFromImage(await opcoesDoGateway("assincrono"), data, input.mimeType);
   return {
     cnpj,
-    model,
     tokensInput: usage.inputTokens,
     tokensOutput: usage.outputTokens,
     tokensCachedInput: usage.cachedInputTokens ?? 0,
@@ -1087,8 +1085,15 @@ export async function finishCnpjOcrRunActivity(input: FinishCnpjOcrRunInput): Pr
           tokensInput: input.extraction.tokensInput,
           tokensOutput: input.extraction.tokensOutput,
           tokensCachedInput: input.extraction.tokensCachedInput,
-          provider: "openai",
-          model: input.extraction.model,
+          // Fase 5 (P5-2A, decisão do dono 19/10/2026): quem escolhe o par para
+          // `sistema:ocr-cnpj` é a curadoria do CMSaaS, não o CMCRM — gravar aqui um provider/
+          // model fixo (herdado de quando a chamada falava direto com a OpenAI) tornou-se um
+          // valor FALSO depois da conversão para `generate-json` (hoje fatura na Anthropic,
+          // `ai_proxy_usage_logs` confirma `anthropic|claude-sonnet-5-5`). `null` é o mesmo
+          // valor que qualquer execução anterior à migration 0039 já grava — os consumidores
+          // (`ai-runs.service.ts`, `ai-billing-card.service.ts`) já tratam esse caso.
+          provider: null,
+          model: null,
           pricingSource: "catalog",
           costUsd,
         }
@@ -1719,8 +1724,8 @@ interface FinishRunPatch {
   /** Fase 2 (migration 0039) — cache de prompt e proveniência real do custo. */
   tokensCachedInput?: number;
   tokensCacheWrite?: number;
-  provider?: string;
-  model?: string;
+  provider?: string | null;
+  model?: string | null;
   pricingSource?: string;
   costUsd?: number;
   relatedApprovalId?: string;

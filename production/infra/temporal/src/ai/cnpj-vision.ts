@@ -1,5 +1,5 @@
 import { gerarTextoViaGateway, type GatewayOptions } from "ai-gateway";
-import { resolveModelSpec, type TokenUsage } from "./model-catalog.js";
+import type { TokenUsage } from "./model-catalog.js";
 
 /**
  * Fase 2 (doc 14 §2 item 13) — OCR real de CNPJ por visão, agora executado dentro de uma
@@ -11,21 +11,24 @@ import { resolveModelSpec, type TokenUsage } from "./model-catalog.js";
  * sessão para acompanhar um job assíncrono). Mesma duplicação deliberada já usada por
  * `filesystem-storage.ts`, que também existe nos dois pacotes.
  *
- * Diferenças reais em relação à cópia da API, todas exigidas por esta fase:
- * - devolve o `usage` real (tokens + custo) em vez de descartá-lo;
- * - `model` abaixo é só BOOKKEEPING local (grava na Activity/`ai_runs`) — desde a conversão
- *   para `generate-json` (ver header de `extractCnpjFromImage` abaixo) ele não é mais o par que
- *   de fato atende a chamada. Mesmo risco residual já aceito em `briefing.ts`/
- *   `opportunity-enrichment.ts` (`docs/05-DECISOES.md`): se a curadoria trocar o par, este valor
- *   passa a mentir. Corrigir isso exigiria o proxy devolver o par usado no corpo da resposta —
- *   fora do escopo desta fase.
+ * Diferença real em relação à cópia da API: devolve o `usage` real (tokens + custo) em vez de
+ * descartá-lo.
+ *
+ * Fase 5 (P5-2A, fechamento pós-vistoria, decisão do dono 19/10/2026) — esta função NÃO resolve
+ * nem devolve mais o par provedor/modelo: quem escolhe o par é a curadoria do CMSaaS
+ * (`sistema:ocr-cnpj`), não o CMCRM, e o produto não mostra provedor em tela nenhuma (provedor é
+ * detalhe de infraestrutura, como o host). O `model` que esta função devolvia antes era só
+ * bookkeeping local de catálogo OpenAI — desde a conversão para `generate-json` ele já não era o
+ * par que de fato atendia a chamada (`ai_proxy_usage_logs` no CMSaaS confirma `anthropic|
+ * claude-sonnet-5-5`), então gravar aquele valor em `ai_runs` era um dado FALSO, não uma
+ * aproximação. `ai_runs.provider`/`.model` ficam `null` para esta tarefa — exatamente como já
+ * ficam para qualquer execução anterior à migration 0039, caso que os consumidores
+ * (`ai-runs.service.ts`, `ai-billing-card.service.ts`) já tratam como "não registrado".
  */
 export class CnpjVisionExtractionError extends Error {}
 
-
 export interface CnpjVisionResult {
   cnpj: string | null;
-  model: string;
   usage: TokenUsage & { costUsd: number };
 }
 
@@ -49,8 +52,6 @@ export interface CnpjVisionResult {
  * sabe, e não precisa saber, se vai para OpenAI ou Anthropic.
  */
 export async function extractCnpjFromImage(gateway: GatewayOptions, imageBuffer: Buffer, mimeType: string): Promise<CnpjVisionResult> {
-  const spec = resolveModelSpec("openai", "extracao").spec;
-
   const resultado = await gerarTextoViaGateway(
     gateway,
     {
@@ -87,7 +88,7 @@ export async function extractCnpjFromImage(gateway: GatewayOptions, imageBuffer:
     costUsd: resultado.custoCobradoUsd,
   };
 
-  if (!resultado.dados.text) return { cnpj: null, model: spec.model, usage };
+  if (!resultado.dados.text) return { cnpj: null, usage };
   const parsed = JSON.parse(resultado.dados.text) as { cnpj: string | null };
-  return { cnpj: parsed.cnpj, model: spec.model, usage };
+  return { cnpj: parsed.cnpj, usage };
 }

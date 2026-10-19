@@ -771,3 +771,91 @@ conversa multi-turno com tool_result, fora de escopo).
 
 Com isto, a última via de escolha de provedor/modelo hardcoded identificada no fechamento
 pós-vistoria (P3/P5) está convertida. Não há pendência conhecida restante desta frente.
+
+
+## Fase 5 do fechamento pós-vistoria — P5-2A, item D1, `ai_runs.provider`/`.model` passam a `null` em `sistema:ocr-cnpj` (19/10/2026)
+
+**O que motivou**: a entrada anterior deste documento (P5-2A, 19/10/2026) já tinha registrado o
+risco como conhecido e deliberadamente não corrigido — o `model` que `cnpj-vision.ts` devolvia
+para bookkeeping em `ai_runs` vinha do catálogo local (`resolveModelSpec("openai", "extracao")`),
+não do par que de fato atendeu a chamada depois da conversão para `generate-json`. O risco deixou
+de ser hipotético: medido no banco do CMSaaS, `ai_proxy_usage_logs` já tem 3 chamadas de
+`sistema:ocr-cnpj` como `anthropic|claude-sonnet-5-5`, enquanto `ai_runs` continuava gravando
+`provider:"openai"` fixo e um `model` que nunca foi o par real. **Perguntado o que fazer, o dono
+decidiu GRAVAR NULO** — recusou expor o par real na resposta do proxy para não pôr o provedor
+numa tela do produto, decorrência direta da ordem permanente "o produto não mostra o provedor em
+uso; provedor é detalhe de infraestrutura, como o host".
+
+**O que mudou, só em `infra/temporal` (o caminho de `apps/api`/`vision-cnpj-extractor.ts`, wizard
+de Setup sem tenant, nunca escreveu em `ai_runs` e já não devolvia `model` — nada a fazer lá):**
+
+- `infra/temporal/src/ai/cnpj-vision.ts`: `extractCnpjFromImage` deixou de chamar
+  `resolveModelSpec` e de devolver `model` em `CnpjVisionResult`. `resolveModelSpec` continua
+  existindo em `model-catalog.ts` — `briefing.ts`, `opportunity-enrichment.ts`, `agent-runtime.ts`
+  e os testes de `ai-runtime-fase2.spec.ts` ainda chamam, não foi removido do catálogo.
+- `infra/temporal/src/activities.ts`: `ExtractCnpjFromImageResult` perdeu o campo `model`;
+  `extractCnpjFromImageActivity` não propaga mais o que não existe. `finishCnpjOcrRunActivity`
+  passa a gravar `provider: null, model: null` explicitamente (antes: `"openai"` fixo e
+  `input.extraction.model`) — `FinishRunPatch.provider`/`.model` (interno, usado só por
+  `finishAiRun`) ganharam `| null` no tipo para permitir a gravação explícita do nulo (os outros
+  chamadores — agente, briefing, transcrição, embeddings — continuam mandando string, não
+  afetados). `pricing_source: "catalog"` **não foi tocado** — fora do escopo dos 2 itens pedidos;
+  fica como recomendação (ver abaixo), não como pendência.
+
+**Os consumidores já sabiam lidar com nulo, por desenho anterior**: a migration 0039
+(`packages/db/migrations/0039_ai_model_selection_and_cost.ts`) já documentava, em 06/10 (data da
+migration), que "execuções antigas continuam com `provider`/`model` nulos, que a UI [trata]" —
+isto é, qualquer execução anterior à Fase 2 já grava nulo nesses campos, e os dois consumidores já
+foram construídos para esse caso, não só para `ocr-cnpj`:
+- `apps/api/src/modules/ai-runs/ai-runs.service.ts` apenas seleciona a coluna (`ai_runs.provider`,
+  `ai_runs.model`) e devolve — sem transformação, sem acesso que quebre com `null`.
+- `apps/api/src/modules/billing/ai-billing-card.service.ts`: `AiBillingBreakdownRow.provider`/
+  `.model` já eram tipados `string | null`; a chave do agrupamento já usa `row.provider ?? ""`; já
+  existe a nota condicional `if (breakdown.some((row) => row.provider === null))` que adiciona o
+  aviso "execuções anteriores à Fase 2 não registram provedor/modelo — aparecem como não
+  registrado, nunca com um provedor presumido". Nenhuma linha dos dois arquivos precisou mudar.
+
+**Prova real**, contra `cmcrm-dev-01`, organização de dev `30c1dade-538f-4626-91b1-9abe9b51f5c9`,
+com o mesmo cartão de CNPJ real usado na entrega anterior (`e2e/fixtures/cartao-cnpj-seara.pdf`,
+convertido para PNG via `pdftoppm`), pela via HTTP completa (não script direto): sessão de teste
+emitida com `SessionTokenService` (mesmo formato de claims do login real, para um usuário
+`org_admin` já existente — nenhuma senha nem credencial foi criada ou alterada), upload real em
+`POST /api/cnpj-enrichment/extract` (HTTPS dev, `API_DEV_HTTPS=true`), job assíncrono no Temporal
+(worker reiniciado antes — ver abaixo), poll em `GET /api/cnpj-enrichment/extract/:runId`:
+
+- Job concluído (`runId 40d92786-6950-4cae-9618-b0c4ed72beef`): `"status":"concluido"`,
+  `"cnpj":"02914460000150"` — mesmo CNPJ real do cartão, enriquecimento BrasilAPI junto
+  (`SEARA ALIMENTOS LTDA`).
+- Linha de `ai_runs` (consulta direta, `packages/db`): `provider: null`, `model: null`,
+  `cost_usd: "0.013491"` (custo real cobrado, não descartado), `tokens_input: 5079`,
+  `tokens_output: 22`, `status: "concluido"`.
+- Tela de governança (`GET /api/ai-runs/:id`, o mesmo endpoint que `/app/admin/ai/runs` consome):
+  HTTP 200, corpo com `"provider":null,"model":null"` — JSON `null`, nunca a string `"undefined"`,
+  nenhum erro.
+- Card de billing (`GET /api/billing/ai-card`): HTTP 200; `breakdown` tem a entrada
+  `{"provider":null,"model":null,"pricingSource":"catalog","runCount":1,"costUsd":0.013491,...}`
+  e o custo aparece corretamente somado em `ownKeyEstimated.systemCostUsd` (0.013491) e em
+  `totalCostUsd` — confirma que o custo nunca dependeu de `provider`/`model` (vem de
+  `billed_cost_usd`/`custoCobradoUsd`, devolvido pelo proxy).
+
+**Reinício do worker, por mexer em `infra/temporal/src/`** (sem `tsx watch`, não recarrega):
+grupo antigo identificado pelo RECURSO (cwd + saída em `/home/sakae/logs/dev-worker.log`), PGID
+2146957 (7 processos). Terminado com `kill -TERM -- -2146957` (grupo inteiro, não `pkill -f`).
+Novo worker: `nohup pnpm temporal:worker >> /home/sakae/logs/dev-worker.log 2>&1 & disown`, PGID
+2265647 (6 processos). Log confirma bundle recompilado, `Worker state changed → RUNNING` e
+`worker pronto, aguardando tasks`, sem erro — e processou o job real do CNPJ acima.
+
+**Testes da área**: `infra/temporal` — `pnpm typecheck` limpo, `pnpm test` 114 passed / 2 skipped
+(nenhum teste dedicado a `cnpj-vision.ts`/`finishCnpjOcrRunActivity` existe hoje — mesmo achado já
+registrado na entrega anterior, não criado por não ter sido pedido). `apps/api` — `pnpm typecheck`
+limpo, `vision-cnpj-extractor.spec.ts` (caminho do wizard, não tocado) 4 testes, todos verdes.
+
+**Sem hardening por conta própria, fora dos 2 itens pedidos — fica como recomendação**:
+`pricing_source: "catalog"` em `finishCnpjOcrRunActivity` já era uma simplificação antes desta
+tarefa (o custo real vem do proxy, não de preço de catálogo) e continua assim — não foi pedido
+corrigir, e corrigir isso teria exigido decidir um terceiro valor (`"proxy"`? `"billed"`?) fora do
+contrato de hoje. Mesmo padrão de "detalhe de infraestrutura" poderia um dia se aplicar a
+`briefing.ts`/`opportunity-enrichment.ts` (que ainda gravam par fixo, risco já aceito na entrega
+anterior) — não reaberto aqui por decisão explícita do dono ("Nao reabra").
+
+Com isto, o item D1 do fechamento pós-vistoria (Fase 5) está encerrado.
