@@ -695,3 +695,79 @@ supressão com motivo escrito em nenhuma das 4.
 
 Com isto, a Fase 5 (P5) do fechamento pós-vistoria do lado CMCRM não tem mais pendência aberta
 desta frente.
+
+## Fase 5 do fechamento pós-vistoria — P5-2A, última conversão de via, retomada e fechada (19/10/2026)
+
+**Por que esta tarefa voltou**: a onda 2 do P3 (seção acima, "chat de visão") tinha ficado
+**bloqueada por medição**, não por falta de tentativa — a curadoria resolve
+`anthropic/claude-sonnet-5-5` para `sistema:ocr-cnpj`, mas o corpo que `cnpj-vision.ts` e
+`vision-cnpj-extractor.ts` montavam era o dialeto NATIVO da OpenAI (`image_url` +
+`response_format: json_schema` `strict: true`), e a rota `chat` transporta esse corpo sem
+tradução — contra a Anthropic isso dava HTTP 502. Horas antes desta entrega, uma tentativa real
+mediu e confirmou o mesmo bloqueio (3 de 3 falhas, `tool_choice: type "tool" and "any" are not
+supported for this model`) e parou antes de editar arquivo de produção — corretamente: o defeito
+era do CMSaaS. **O CMSaaS mediu os 5 modelos Anthropic do catálogo e corrigiu**: `generate-json`
+deixou de montar a chamada com `tool_choice` forçado e passou a usar Structured Outputs nativo
+(`output_config.format: {type:"json_schema", schema}`), que os 5 aceitam. Confirmado pelo corpo
+de `/api/ready` servindo o commit `eab0b34`.
+
+**Mudança em `packages/ai-gateway/src/gateway.ts`**: `gerarTextoViaGateway` ganhou um campo
+opcional `schema?: {name, schema, strict?}`, forwardado no corpo só quando presente — mesmo
+padrão já usado para `provider`/`model` opcionais nas ondas 1/2 do P3. Sem essa adição não havia
+como os dois call sites pedirem um schema estrito por `generate-json`; nenhuma outra função do
+pacote foi tocada. Teste novo em `gateway.spec.ts` prova o forward condicional (schema presente
+vai; ausente não aparece no corpo). 10 testes da suíte, todos verdes. `dist/` reconstruído
+(`pnpm build`) para os consumidores locais — gitignored, não entra no commit.
+
+**Os dois call sites convertidos**, mesmo formato nos dois:
+`infra/temporal/src/ai/cnpj-vision.ts:40` e
+`apps/api/src/modules/cnpj-enrichment/vision-cnpj-extractor.ts:22`. Deixam de montar
+`messages`/`image_url`/`response_format` (dialeto OpenAI) e de mandar `provider`/`model` —
+passam a mandar `prompt` (texto puro) + `files: [{mimeType, base64Data}]` + o `schema` novo, via
+`gerarTextoViaGateway(..., {json: true, files, schema})`. A resposta deixa de precisar de
+unwrapping por provedor (`provider_response.choices[0].message.content`): `resultado.dados.text`
+já é a string JSON, agnóstica de quem respondeu. `OPENAI_VISION_MODEL` (`vision-cnpj-extractor.ts`)
+foi removida — não tinha outro uso, mesmo padrão de `MODELO_DA_FICHA` na onda 2.
+
+**Risco residual, não corrigido nesta tarefa (mesmo já aceito em `briefing.ts` e
+`opportunity-enrichment.ts`)**: o campo `model` devolvido por `CnpjVisionResult`
+(`cnpj-vision.ts`, usado para bookkeeping em `ai_runs`) continua vindo do catálogo local
+(`resolveModelSpec("openai", "extracao")`), não do par que de fato atendeu a chamada —
+`generate-json` não devolve isso. Se a curadoria trocar o par para `sistema:ocr-cnpj`, o registro
+local passa a dizer "openai"/"gpt-4o-mini" mesmo quando quem respondeu foi outro provedor.
+Corrigir exigiria o proxy devolver o par usado no corpo — fora do escopo desta tarefa.
+
+**Prova real, contra `saasmanager-01` (instalação `cmcrm-dev-01 (dev)`), com o cartão de CNPJ
+real `e2e/fixtures/cartao-cnpj-seara.pdf` (convertido para PNG via `pdftoppm`)**, por script de
+uso único em cada pacote (`apps/api/scripts/_prova-p52a-api.ts`,
+`infra/temporal/scripts/_prova-p52a-temporal.ts`, os dois apagados depois de rodar, nunca
+comitados — mesmo padrão da onda 2):
+
+- via `infra/temporal` (worker, assíncrono): `{"cnpj":"02.914.460/0001-50","model":"gpt-4o-mini","usage":{"inputTokens":5079,"outputTokens":22,"cachedInputTokens":0,"costUsd":0.013491}}`
+- via `apps/api` (wizard de Setup, síncrono): `{"cnpj":"02.914.460/0001-50"}`
+
+Os dois concordam no CNPJ real do documento. HTTP 200 nos dois, custo real cobrado na primeira
+chamada (a segunda não expõe `billed_cost_usd` no retorno de `extractCnpjFromImage` desta via,
+por desenho — só o CNPJ sai para o wizard).
+
+**Reinício do worker, por mexer sob `infra/temporal/src/`** (sem `tsx watch`): grupo antigo
+identificado pelo RECURSO (cwd + saída em `/home/sakae/logs/dev-worker.log`), PGID 2123584 (5
+processos). Terminado com `kill -TERM -- -2123584` (grupo inteiro). Novo worker subido com
+`nohup pnpm temporal:worker >> /home/sakae/logs/dev-worker.log 2>&1 & disown`: PGID 2146957 (3
+processos). Log confirma bundle recompilado, `Worker state changed → RUNNING` e `worker pronto,
+aguardando tasks`, sem erro.
+
+**Verificação**: `tsc --noEmit` limpo em `apps/api` e `infra/temporal`. `npx eslint` nos dois
+arquivos convertidos: 0 ocorrências. Testes da ÁREA: `packages/ai-gateway` (10 testes, 1 novo),
+`apps/api/test/unit/vision-cnpj-extractor.spec.ts` (atualizado para o novo contrato, 4 testes),
+`infra/temporal/test/agent-catalog-parity.spec.ts` (3 testes) — todos verdes. Não existe teste
+dedicado para `cnpj-vision.ts` (worker) hoje — achado registrado, não criado por não ter sido
+pedido (fora do escopo de 3 itens desta tarefa).
+
+**Sem hardening por conta própria**: `agent-runtime.ts` e o laço de `AI_PROVIDERS` em
+`activities.ts:2031/2090` não foram tocados — protegidos pelo contrato desta tarefa, mesma
+decisão do dono já registrada nas ondas anteriores (o chat de agente exige o proxy ganhar
+conversa multi-turno com tool_result, fora de escopo).
+
+Com isto, a última via de escolha de provedor/modelo hardcoded identificada no fechamento
+pós-vistoria (P3/P5) está convertida. Não há pendência conhecida restante desta frente.

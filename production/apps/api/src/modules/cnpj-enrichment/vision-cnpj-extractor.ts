@@ -1,4 +1,4 @@
-import { chatViaGateway, type GatewayOptions } from "ai-gateway";
+import { gerarTextoViaGateway, type GatewayOptions } from "ai-gateway";
 
 /**
  * OCR real via visão — passou a ir pelo ai-proxy do CMSaaS na Fase 4 do doc 14 (D11).
@@ -14,50 +14,41 @@ import { chatViaGateway, type GatewayOptions } from "ai-gateway";
  * `natureza: "sincrono"` (D16): há uma pessoa parada no wizard esperando a extração. Falha vira
  * `{ok:false, motivo}` com texto legível, nunca uma exceção crua — quem chama decide o que fazer
  * (aqui, `BadGatewayException` com a mesma mensagem de fallback manual que já existia).
+ *
+ * Fase 5 (P5-2A) — convertido de `chat` para `generate-json`, mesma conversão e mesmo motivo de
+ * `cnpj-vision.ts` (worker): a curadoria escolhe `anthropic/claude-sonnet-5-5` para
+ * `sistema:ocr-cnpj`, e o corpo no dialeto NATIVO da OpenAI (`image_url` + `response_format:
+ * json_schema`) que esta chamada montava não atravessava a rota `chat` sem tradução — 502 contra
+ * a Anthropic. `generate-json` passou a usar Structured Outputs nativo do provedor
+ * (`output_config.format: {type:"json_schema", schema}`, aceito pelos 5 modelos Anthropic do
+ * catálogo, incluindo `sonnet-5-5`), o que destrava pedir um schema ESTRITO sem precisar do
+ * dialeto de um provedor específico. `files`/`schema` são agnósticos no contrato do proxy — ele
+ * traduz para quem a curadoria escolher.
  */
 export class CnpjVisionExtractionError extends Error {}
-
-const OPENAI_VISION_MODEL = "gpt-4o-mini";
 
 export async function extractCnpjFromImage(
   gateway: GatewayOptions,
   imageBuffer: Buffer,
   mimeType: string,
 ): Promise<string | null> {
-  const dataUri = `data:${mimeType};base64,${imageBuffer.toString("base64")}`;
-
-  const resultado = await chatViaGateway(
+  const resultado = await gerarTextoViaGateway(
     gateway,
     {
       taskType: "sistema:ocr-cnpj",
-      provider: "openai",
-      model: OPENAI_VISION_MODEL,
-      body: {
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: "Esta imagem é um documento oficial brasileiro (Cartão CNPJ, comprovante de inscrição ou similar). Extraia SOMENTE o número de CNPJ (14 dígitos) que aparece no documento. Se não conseguir identificar um CNPJ real na imagem, responda com cnpj null.",
-              },
-              { type: "image_url", image_url: { url: dataUri } },
-            ],
-          },
-        ],
-        response_format: {
-          type: "json_schema",
-          json_schema: {
-            name: "cnpj_extraction",
-            schema: {
-              type: "object",
-              properties: { cnpj: { type: ["string", "null"] } },
-              required: ["cnpj"],
-              additionalProperties: false,
-            },
-            strict: true,
-          },
+      prompt:
+        "Esta imagem é um documento oficial brasileiro (Cartão CNPJ, comprovante de inscrição ou similar). Extraia SOMENTE o número de CNPJ (14 dígitos) que aparece no documento. Se não conseguir identificar um CNPJ real na imagem, responda com cnpj null.",
+      json: true,
+      files: [{ mimeType, base64Data: imageBuffer.toString("base64") }],
+      schema: {
+        name: "cnpj_extraction",
+        schema: {
+          type: "object",
+          properties: { cnpj: { type: ["string", "null"] } },
+          required: ["cnpj"],
+          additionalProperties: false,
         },
+        strict: true,
       },
     },
     { agentKey: "sistema:ocr-cnpj", triggerType: "automation" },
@@ -65,11 +56,7 @@ export async function extractCnpjFromImage(
 
   if (!resultado.ok) throw new CnpjVisionExtractionError(resultado.motivo);
 
-  const corpo = resultado.dados.providerResponse as {
-    choices?: Array<{ message?: { content?: string | null } }>;
-  };
-  const raw = corpo?.choices?.[0]?.message?.content;
-  if (!raw) return null;
-  const parsed = JSON.parse(raw) as { cnpj: string | null };
+  if (!resultado.dados.text) return null;
+  const parsed = JSON.parse(resultado.dados.text) as { cnpj: string | null };
   return parsed.cnpj;
 }

@@ -331,6 +331,12 @@ export async function gerarTextoViaGateway(
     prompt: string;
     json?: boolean;
     files?: { mimeType: string; base64Data: string }[];
+    /**
+     * Fase 5 (P5-2A) — Structured Outputs nativo do proxy em `generate-json` (schema ESTRITO,
+     * não só "devolva um JSON qualquer"). Só faz sentido com `json: true`; o proxy ignora o
+     * campo em `generate-text`.
+     */
+    schema?: { name: string; schema: Record<string, unknown>; strict?: boolean };
   },
   atribuicao?: Atribuicao,
 ): Promise<ResultadoDoGateway<TextoResultado>> {
@@ -351,6 +357,7 @@ export async function gerarTextoViaGateway(
               })),
             }
           : {}),
+        ...(entrada.schema ? { schema: entrada.schema } : {}),
       },
       atribuicao,
     ),

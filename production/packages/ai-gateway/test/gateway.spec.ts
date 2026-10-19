@@ -274,4 +274,48 @@ describe("sucesso: cada função extrai o campo certo da resposta do proxy", () 
     expect(corpoSemAtribuicao).not.toHaveProperty("actor_ref");
     expect(corpoSemAtribuicao).not.toHaveProperty("agent_key");
   });
+
+  it("schema (Structured Outputs, P5-2A) viaja no corpo de generate-json só quando presente", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            text: "{}",
+            input_tokens: 1,
+            output_tokens: 1,
+            billed_cost_usd: 0,
+          }),
+          { status: 200 },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await gerarTextoViaGateway(baseAssincrono, {
+      taskType: "sistema:ocr-cnpj",
+      prompt: "oi",
+      json: true,
+      schema: { name: "cnpj_extraction", schema: { type: "object" }, strict: true },
+    });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(String(url)).toMatch(/\/generate-json$/);
+    const corpo = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(corpo.schema).toEqual({
+      name: "cnpj_extraction",
+      schema: { type: "object" },
+      strict: true,
+    });
+
+    const semSchema = await gerarTextoViaGateway(baseAssincrono, {
+      taskType: "sistema:briefing-reuniao",
+      prompt: "oi",
+      json: true,
+    });
+    const corpoSemSchema = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body)) as Record<
+      string,
+      unknown
+    >;
+    expect(corpoSemSchema).not.toHaveProperty("schema");
+    expect(semSchema.ok).toBe(true);
+  });
 });

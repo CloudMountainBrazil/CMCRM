@@ -14,6 +14,9 @@ import type { GatewayOptions } from "ai-gateway";
  *
  * Zero teste cobria este arquivo antes desta fase — nem a versão antiga (chamada direta à
  * OpenAI), nem esta.
+ *
+ * Fase 5 (P5-2A) — atualizado para o contrato de `generate-json` (texto + schema Structured
+ * Outputs), depois da conversão que tirou `chat`/`response_format`/`image_url` daqui.
  */
 
 const gateway: GatewayOptions = {
@@ -26,7 +29,7 @@ function proxyResponse(cnpj: string | null): Response {
   return new Response(
     JSON.stringify({
       success: true,
-      provider_response: { choices: [{ message: { content: JSON.stringify({ cnpj }) } }] },
+      text: JSON.stringify({ cnpj }),
       input_tokens: 500,
       output_tokens: 10,
       billed_cost_usd: 0.002,
@@ -56,19 +59,26 @@ describe("extractCnpjFromImage (apps/api — caminho síncrono do wizard de Setu
     expect(cnpj).toBeNull();
   });
 
-  it("a chamada usa o schema fechado — o proxy transporta o corpo nativo intacto", async () => {
+  it("vai por generate-json, sem provider/model (P5-2A) — a escolha é da curadoria do CMSaaS", async () => {
     const fetchMock = vi.fn(async () => proxyResponse("11222333000181"));
     vi.stubGlobal("fetch", fetchMock);
     await extractCnpjFromImage(gateway, Buffer.from("imagem-fake"), "image/jpeg");
 
-    const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
-    const envelope = JSON.parse(String(init?.body)) as {
-      body: { response_format: { json_schema: { strict: boolean } } };
-      provider: string;
-      model: string;
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(String(url)).toMatch(/\/generate-json$/);
+    const envelope = JSON.parse(String(init.body)) as {
+      task_type: string;
+      provider?: string;
+      model?: string;
+      files: { mime_type: string; base64_data: string }[];
+      schema: { name: string; strict: boolean };
     };
-    expect(envelope.provider).toBe("openai");
-    expect(envelope.body.response_format.json_schema.strict).toBe(true);
+    expect(envelope.task_type).toBe("sistema:ocr-cnpj");
+    expect(envelope).not.toHaveProperty("provider");
+    expect(envelope).not.toHaveProperty("model");
+    expect(envelope.files).toHaveLength(1);
+    expect(envelope.files[0]?.mime_type).toBe("image/jpeg");
+    expect(envelope.schema.strict).toBe(true);
   });
 
   it("D16 síncrono: falha do CMSaaS vira CnpjVisionExtractionError com mensagem legível, nunca uma exceção crua", async () => {
