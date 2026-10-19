@@ -128,6 +128,15 @@ function motivoLegivel(httpStatus: number, codigo: string, mensagemCrua: string)
     return "O provedor de IA atingiu o limite de uso no momento. Tente novamente em instantes.";
   if (codigo === "capability_unsupported")
     return `Esta tarefa não pode ser executada pelo provedor escolhido: ${mensagemCrua}`;
+  // Fase 4, keytask K-E2 (ordem do dono, 19/10/2026, e invariante medido no fleet-manager:
+  // "tarefa de IA deve mandatoriamente ter provider e model. Se não tem é erro!"): uma tarefa
+  // nova nasce SEM par (provider, model) até a curadoria do CMSaaS gravar um, em contrato
+  // paralelo a este. Falha FECHADA de propósito — nunca cai num provedor/modelo por padrão —,
+  // e a mensagem fica genérica (este módulo é compartilhado por toda chamada de IA do produto,
+  // não só a que motivou este código) para não prometer uma causa que `mensagemCrua` talvez não
+  // confirme.
+  if (codigo === "pair_unresolved")
+    return "A IA está indisponível para esta tarefa (nenhum modelo foi configurado ainda para esta instalação). Tente novamente mais tarde.";
   if (httpStatus >= 500)
     return "A IA está indisponível: o CMSaaS não conseguiu completar a chamada. Tente novamente em instantes.";
   return `A IA recusou a chamada: ${mensagemCrua}`;

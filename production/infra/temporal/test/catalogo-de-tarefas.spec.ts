@@ -9,14 +9,14 @@ import { catalogoDeTarefasDeIa } from "../src/platform/catalogo-de-tarefas.js";
  * ainda seria "sem nome errado", e passaria num teste que só checasse ausência.
  */
 describe("catalogoDeTarefasDeIa (o que o heartbeat declara ao CMSaaS)", () => {
-  it("declara as 15 chaves reais — os 9 agentes mais as 6 sistema:*", () => {
+  it("declara as 16 chaves reais — os 9 agentes mais as 7 sistema:*", () => {
     const chaves = catalogoDeTarefasDeIa().map((t) => t.key);
-    // 15 desde a ADR 0015 (`sistema:enriquecimento-edital`, ordem do dono em 23/09/2026): antes
-    // dela já eram 14, pela F2 do doc 16 (`sistema:ficha-presales`). O número é conferido de
-    // propósito: o CMSaaS SUBSTITUI o catálogo dele por esta lista, então uma tarefa que deixe de
-    // ser declarada some do painel de quem paga.
-    expect(chaves).toHaveLength(15);
-    expect(new Set(chaves).size).toBe(15); // nenhuma duplicada
+    // 16 desde a Fase 4 keytask K-E2 (`sistema:explicacao-pontuacao-lead`, ordem do dono em
+    // 19/10/2026): antes dela já eram 15, pela ADR 0015 (`sistema:enriquecimento-edital`,
+    // 23/09/2026). O número é conferido de propósito: o CMSaaS SUBSTITUI o catálogo dele por
+    // esta lista, então uma tarefa que deixe de ser declarada some do painel de quem paga.
+    expect(chaves).toHaveLength(16);
+    expect(new Set(chaves).size).toBe(16); // nenhuma duplicada
 
     for (const agente of [
       "assistente-comercial",
@@ -39,6 +39,7 @@ describe("catalogoDeTarefasDeIa (o que o heartbeat declara ao CMSaaS)", () => {
     expect(chaves).toContain("sistema:embeddings-documento");
     expect(chaves).toContain("sistema:ficha-presales");
     expect(chaves).toContain("sistema:enriquecimento-edital");
+    expect(chaves).toContain("sistema:explicacao-pontuacao-lead");
     expect(chaves).not.toContain("sistema:transcricao");
     expect(chaves).not.toContain("sistema:briefing");
   });
@@ -49,6 +50,7 @@ describe("catalogoDeTarefasDeIa (o que o heartbeat declara ao CMSaaS)", () => {
     expect(porChave.get("sistema:embeddings-documento")?.capability).toBe("embedding");
     expect(porChave.get("sistema:ocr-cnpj")?.capability).toBe("vision");
     expect(porChave.get("sistema:briefing-reuniao")?.capability).toBe("text");
+    expect(porChave.get("sistema:explicacao-pontuacao-lead")?.capability).toBe("text");
   });
 
   it("os 9 agentes são 'text' — nenhum deles fala áudio, vetor ou imagem diretamente", () => {

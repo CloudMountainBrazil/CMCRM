@@ -72,4 +72,25 @@ export class LeadsController {
   ) {
     return this.leads.convert(tenantContext, viewerEmail, id, dto);
   }
+
+  /**
+   * Fase 4, keytask K-E2: explicação em texto da pontuação do lead, sob demanda e cacheada —
+   * botão "Por que esta pontuação?" da ficha, DISTINTO do "Analisar com IA"
+   * (`POST /ai-agents/agents/:agentKey/run`, outra keytask, laço de ferramentas, não tocado
+   * aqui). Mesmo guard do run de agente: quem só visualiza não dispara chamada faturada.
+   */
+  @Post(":id/score-explanation")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Explicação em texto da pontuação do lead (IA, sob demanda, cacheada em ai_runs — Fase 4 K-E2)",
+  })
+  getScoreExplanation(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.leads.getScoreExplanation(tenantContext, viewerEmail, id);
+  }
 }

@@ -93,3 +93,19 @@ export function updateLead(id: string, payload: UpdateLeadPayload): Promise<Lead
 export function convertLead(id: string, payload: ConvertLeadPayload): Promise<ConvertLeadResult> {
   return apiPost(`/leads/${id}/convert`, payload);
 }
+
+/**
+ * Explicação em texto da pontuação do lead (Fase 4, K-E2) — botão "Por que esta pontuação?"
+ * da ficha, DISTINTO do "Analisar com IA" (`runAgent`, `api/ai.ts`): uma chamada de prompt
+ * único, faturável pelo CMSaaS, sob demanda e cacheada no backend (`ai_runs`). Chamar de novo
+ * para o mesmo lead não gera uma segunda cobrança — o backend devolve `cached: true`.
+ */
+export interface LeadScoreExplanationDto {
+  explanation: string;
+  cached: boolean;
+  generatedAt: string;
+}
+
+export function getLeadScoreExplanation(id: string): Promise<LeadScoreExplanationDto> {
+  return apiPost(`/leads/${id}/score-explanation`);
+}

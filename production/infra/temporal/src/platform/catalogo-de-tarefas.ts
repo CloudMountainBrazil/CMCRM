@@ -39,5 +39,11 @@ export function catalogoDeTarefasDeIa(): TarefaDoCatalogo[] {
     // cedo (assim que o documento termina de processar, não só quando o vendedor abre o envio
     // ao PreSales) e persiste em `opportunity_enrichment_suggestions`, não numa tela.
     { key: "sistema:enriquecimento-edital", label: "Enriquecimento de Oportunidade por Edital", capability: "text" as const },
+    // Fase 4, keytask K-E2 (doc 05, decisao do dono 19/10/2026): explicacao em texto de
+    // computeLeadScore() (apps/api/src/modules/leads/lead-score.ts) -- o numero e
+    // deterministico, so a explicacao em linguagem natural passa por IA. Sob demanda (botao
+    // proprio na ficha do lead) e cacheada em leads.score_explanation; nunca a chamada em
+    // lote nem automatica na abertura da ficha, as duas recusadas por custo pelo dono.
+    { key: "sistema:explicacao-pontuacao-lead", label: "Explicacao da Pontuacao do Lead", capability: "text" as const },
   ];
 }

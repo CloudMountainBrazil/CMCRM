@@ -460,3 +460,94 @@ Suíte de área verde: `apps/web` (`pnpm test`, 27 arquivos/196 testes) e o unit
 e não tocados: 1 aviso de lint `no-useless-assignment` e o arquivo solto
 `infra/temporal/internal-ca.crt.bak.20261006`.
 
+## Explicação da pontuação do lead sob demanda, com cache — Fase 4 (K-E2), 19/10/2026
+
+**Entrega**: bloco "Por que esta pontuação?" na ficha do lead (`production/apps/web/src/pages/leads/LeadDetailPage.tsx`),
+DISTINTO do botão "Analisar com IA" já existente (laço de ferramentas do agente `qualidade-crm`,
+`runAgent`) — os dois convivem na mesma tela, em cartões separados, sem compartilhar estado nem
+rótulo. O novo botão chama `POST /leads/:id/score-explanation`
+(`production/apps/api/src/modules/leads/leads.controller.ts`/`leads.service.ts`), que:
+
+1. Lê a linha do lead já com RLS/escopo de visibilidade (`selectDetail`) e recalcula
+   `computeLeadScore()` (determinístico, já existia desde 13/10) para pegar `score`/`severity`/
+   `scoreFactors` reais.
+2. Procura cache em `ai_runs` (`agent_key = "sistema:explicacao-pontuacao-lead"`,
+   `target_type = "lead"`, `target_id = <leadId>`, `status = "concluido"`) — **não** uma coluna
+   nova em `leads`: reaproveitar o ledger que já existe evita qualquer migration (ver "Por que não
+   há migration" abaixo). Se achar, devolve o texto gravado, `cached: true`, sem chamar o CMSaaS.
+3. Se não achar, chama `gerarTextoViaGateway` (`generate-text`, `natureza: "sincrono"`) com
+   `taskType: "sistema:explicacao-pontuacao-lead"` e **sem `provider`/`model`** — o par é resolvido
+   pela curadoria do CMSaaS a partir de (instalação, task_type), premissa de projeto do dono
+   (18-19/10/2026): a escolha de provedor não existe no CMCRM. O prompt
+   (`buildScoreExplanationPrompt`) é montado só a partir dos `scoreFactors` reais devolvidos por
+   `computeLeadScore()` — nunca inventa um fator que não esteja na lista, nunca menciona modelo/
+   provedor/custo, só fala do lead.
+4. Em sucesso, grava UMA linha em `ai_runs` (status `concluido`, `output: {explanation}`) — é essa
+   linha que vira o cache do próximo clique/abertura. **Em falha, nenhuma linha é gravada** — o
+   desenho do dono proíbe cache de erro, e o próximo clique tenta de novo.
+
+**Catálogo** (`infra/temporal/src/platform/catalogo-de-tarefas.ts`): nova chave
+`sistema:explicacao-pontuacao-lead`, capability `text`, 16ª entrada (era 15 desde a ADR 0015).
+Só um lado precisava mudar — `catalogoDeTarefasDeIa()` só existe em `infra/temporal`, o heartbeat
+a envia ao CMSaaS (`heartbeat-payload.ts`); não há cópia em `apps/api` para esta lista (diferente
+do catálogo de AGENTES, que é duplicado de propósito entre os dois processos e por isso tem teste
+de paridade). `agent-catalog-parity.spec.ts` continua verde porque não testa `sistema:*` — só os
+9 agentes de chat.
+
+**Por que não há migration**: a primeira versão desta entrega adicionava duas colunas a `leads`
+(`score_explanation`/`score_explanation_generated_at`) com a migration `0091`. Foi revertida —
+aplicar essa migration no banco de desenvolvimento seria "migrar banco", fora do que este agente
+pode fazer no host (`cmcrm-dev-01`) por mandato do dono. Reaproveitar `ai_runs` (que já existe,
+já tem `target_type`/`target_id`/`output`/RLS por organização desde a migration `0012`) resolve o
+mesmo problema sem precisar de nenhuma mudança de schema — e é o MESMO padrão que
+`cnpj-enrichment.service.ts` já usa para o job assíncrono de OCR.
+
+**Armadilha evitada**: o botão "Analisar com IA" (`agent-runtime.ts`, laço de `tools`) não foi
+tocado — nem renomeado, nem movido. A nova chamada vai por `generate-text`, caminho de
+faturamento diferente no CMSaaS; reaproveitar o laço de ferramentas quebraria a cobrança deste
+bloco, exatamente o risco nomeado no plano da fase.
+
+**Prova real (sem o agente ler nenhuma credencial)** — mesma disciplina das ondas de P3: script de
+uso único (`apps/api/_prova-k-e2-direct.ts`, apagado depois de rodar, nunca comitado), executado
+com o MESMO `NODE_EXTRA_CA_CERTS`/`.env` que o processo real da API usa, contra o tenant real de
+desenvolvimento (`30c1dade-538f-4626-91b1-9abe9b51f5c9`, o mesmo medido na pontuação de 13/10) e o
+lead real "Lucas Rocha":
+
+- **Fase A (chamada real, sem par ainda)**: `gerarTextoViaGateway` contra `saasmanager-01` de
+  verdade devolveu `{"ok":false,"codigo":"pair_unresolved","httpStatus":400,"motivo":"A IA está
+  indisponível para esta tarefa (nenhum modelo foi configurado ainda para esta instalação). Tente
+  novamente mais tarde."}` — a mensagem crua do CMSaaS confirmava "nenhum par definido para a
+  tarefa sistema:explicacao-pontuacao-lead", exatamente o estado previsto (tarefa nova, curadoria
+  ainda não gravou o par). A primeira execução deste teste caiu em `codigo: "network"` por dois
+  problemas do SCRIPT, não do produto — faltava `NODE_EXTRA_CA_CERTS` (TLS com a CA interna) e
+  faltava recompilar `packages/ai-gateway/dist` depois de editar `src/gateway.ts` (o pacote só é
+  consumido compilado, "Cada consumidor importa o dist/ compilado" no próprio `package.json`);
+  corrigidos os dois, a chamada chegou de verdade ao CMSaaS. Cache antes e depois: 0 — nenhuma
+  linha foi gravada no erro.
+- **Fase B (cache não repete a chamada)**: 1 linha semeada manualmente em `ai_runs` (simulando uma
+  geração bem-sucedida futura, já que o par ainda não existe para gerar uma de verdade); duas
+  leituras seguidas devolveram `cached: true` com o mesmo texto, sem nenhuma chamada nova ao
+  gateway (nenhum log de "cache miss" nas duas); contagem de linhas ficou em 1 antes e depois das
+  duas tentativas. Linha de semente removida ao final — nenhum dado de teste ficou no tenant.
+
+**O que falta, e não depende deste agente**: a curadoria do CMSaaS ainda não gravou um par
+(provider, model) para `sistema:explicacao-pontuacao-lead` — contrato paralelo, de quem administra
+o CMSaaS, não deste código. Até lá, todo clique real do botão devolve o estado de indisponibilidade
+acima, nunca uma explicação inventada, nunca stack. Registrado em `docs/08-PENDENCIAS.md`.
+
+**Não verificado em navegador**: login real E2E (`DEV_USER_EMAIL`/`DEV_USER_PASSWORD` de
+`e2e/.env`) voltou 401 "e-mail ou senha inválidos" — credencial pré-existente, parada desde
+18/09/2026 por timestamp do arquivo, não tocada por mandato ("não mexer em credencial de produto
+já existente"). A prova acima cobre a lógica de ponta a ponta (chamada real ao CMSaaS, cache real
+em `ai_runs`) sem precisar da sessão HTTP; falta só o clique visual na tela, bloqueado por essa
+credencial — recomendação para o dono, não commit.
+
+**Suíte de área**: `infra/temporal` (`catalogo-de-tarefas.spec.ts` + `agent-catalog-parity.spec.ts`,
+7 testes) verde; `packages/ai-gateway` (9 testes) verde depois do rebuild; `apps/api`
+(`test/unit/lead-score.spec.ts`, 8 testes, inalterado) verde; `apps/api/test/migrations/migrate-lifecycle.spec.ts`
+verde (confirmou que a migration `0091` revertida não deixou rastro — suíte continua em 90);
+`apps/web` (`pnpm test`, 27 arquivos/196 testes, mesmo número do K-E1) verde. `tsc --noEmit` limpo
+em `apps/api` e `apps/web`. ESLint limpo nos arquivos tocados. Não executada a suíte inteira do
+repositório, por mandato. Achados pré-existentes e não tocados: 1 aviso de lint
+`no-useless-assignment`, 1 aviso `sonarjs/no-nested-conditional` (ternário de conversão da ficha do
+lead, já existia antes desta entrega) e o arquivo solto `infra/temporal/internal-ca.crt.bak.20261006`.

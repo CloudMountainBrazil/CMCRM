@@ -3,23 +3,39 @@ import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { getAiRun, runAgent, type AiRunDto } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
-import { getLead, type ConvertLeadResult, type LeadDto, type LeadStatus } from "../../api/leads.js";
+import {
+  getLead,
+  getLeadScoreExplanation,
+  type ConvertLeadResult,
+  type LeadDto,
+  type LeadScoreSeverity,
+  type LeadStatus,
+} from "../../api/leads.js";
 import { ConvertLeadDialog } from "./ConvertLeadDialog.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 
 /** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import (Fase 3). */
-type BadgeTone = "success" | "warning" | "inactive";
+type BadgeTone = "success" | "warning" | "danger" | "inactive";
 
 const badgeToneClasses: Record<BadgeTone, string> = {
   success: "bg-success-bg text-success",
   warning: "bg-warning-bg text-warning",
+  danger: "bg-danger-bg text-danger",
   inactive: "bg-inactive-bg text-inactive",
 };
 
 const badgeDotClasses: Record<BadgeTone, string> = {
   success: "bg-success",
   warning: "bg-warning",
+  danger: "bg-danger",
   inactive: "bg-inactive",
+};
+
+/** Fase 4 K-E2 — mesmo mapeamento de tom já usado na coluna "Pontuação" de `LeadsPage.tsx`. */
+const SCORE_SEVERITY_VARIANT: Record<LeadScoreSeverity, BadgeTone> = {
+  quente: "success",
+  neutro: "inactive",
+  frio: "danger",
 };
 
 /** Selo local — mesma anatomia (ponto + rótulo) do `Badge` do pacote compartilhado, sem o import. */
@@ -70,6 +86,16 @@ export function LeadDetailPage() {
   const [aiRun, setAiRun] = useState<AiRunDto | null>(null);
   const [aiRunning, setAiRunning] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+
+  /**
+   * Fase 4, keytask K-E2 — bloco "Por que esta pontuação?", DISTINTO do "Analisar com IA"
+   * acima (`aiRun`/`aiRunning`/`aiError`): aquele é o laço de ferramentas do agente
+   * `qualidade-crm` (`runAgent`); este é uma chamada de prompt único, sob demanda e cacheada
+   * no backend (`ai_runs`), nunca a mesma via de faturamento do CMSaaS.
+   */
+  const [scoreExplanation, setScoreExplanation] = useState<string | null>(null);
+  const [scoreExplanationLoading, setScoreExplanationLoading] = useState(false);
+  const [scoreExplanationError, setScoreExplanationError] = useState<string | null>(null);
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` para `useAsyncData` — `lead`
@@ -146,6 +172,32 @@ export function LeadDetailPage() {
       );
     } finally {
       setAiRunning(false);
+    }
+  }
+
+  /**
+   * Busca a explicação em texto da pontuação. O backend decide o cache (`ai_runs`) — um
+   * segundo clique no mesmo lead não gera uma segunda chamada faturada, só devolve o texto já
+   * gravado. Falha (inclusive `pair_unresolved`, estado esperado enquanto a curadoria do
+   * CMSaaS não grava um par para esta tarefa nova) vira mensagem legível aqui, nunca stack,
+   * nunca explicação inventada.
+   */
+  async function handleScoreExplanation() {
+    if (!leadId) return;
+    setScoreExplanationLoading(true);
+    setScoreExplanationError(null);
+    try {
+      const resultado = await getLeadScoreExplanation(leadId);
+      setScoreExplanation(resultado.explanation);
+    } catch (err) {
+      setScoreExplanation(null);
+      setScoreExplanationError(
+        err instanceof ApiError
+          ? err.message
+          : "A explicação da pontuação está indisponível agora. Tente novamente mais tarde.",
+      );
+    } finally {
+      setScoreExplanationLoading(false);
     }
   }
 
@@ -261,6 +313,43 @@ export function LeadDetailPage() {
           ) : null}
         </div>
       ) : null}
+
+      {/*
+       * Fase 4, keytask K-E2 — bloco próprio, visualmente separado do "Analisar com IA"
+       * acima: botões e resultados nunca se misturam, para não sugerir que são a mesma
+       * chamada (não são — vias de faturamento diferentes no CMSaaS).
+       */}
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="type-eyebrow tracking-[0.05em] text-text-muted">Pontuação</h4>
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-xs font-semibold text-text">{lead.score}</span>
+            <span className="text-text-muted">·</span>
+            <Badge variant={SCORE_SEVERITY_VARIANT[lead.scoreSeverity]}>parcial</Badge>
+          </div>
+        </div>
+        <div>
+          <button
+            type="button"
+            id="score-explanation-button"
+            disabled={scoreExplanationLoading}
+            onClick={() => void handleScoreExplanation()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {scoreExplanationLoading ? "Explicando…" : "Por que esta pontuação?"}
+          </button>
+        </div>
+        {scoreExplanationError ? (
+          <p id="score-explanation-unavailable" className="font-sans type-aux text-text-muted">
+            {scoreExplanationError}
+          </p>
+        ) : null}
+        {scoreExplanation ? (
+          <p id="score-explanation-text" className="font-sans type-aux text-text">
+            {scoreExplanation}
+          </p>
+        ) : null}
+      </div>
 
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
         <h4 className="type-eyebrow tracking-[0.05em] text-text-muted">Mensagem original</h4>

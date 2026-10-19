@@ -1,14 +1,20 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { ConfigService } from "@nestjs/config";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { gerarTextoViaGateway } from "ai-gateway";
+import { resolveCmsaasApiKey, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { requireEnv } from "../../config/require-env.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import type { ConvertLeadDto } from "./dto/convert-lead.dto.js";
 import type { CreateLeadDto } from "./dto/create-lead.dto.js";
@@ -24,6 +30,43 @@ interface ViewerScope {
   userId: string;
   role: string;
   profileSlug: string | null;
+}
+
+/** `ai_runs.agent_key` desta tarefa (Fase 4, K-E2) — mesma chave declarada no catálogo do heartbeat (`infra/temporal/src/platform/catalogo-de-tarefas.ts`). */
+const SCORE_EXPLANATION_TASK_TYPE = "sistema:explicacao-pontuacao-lead";
+
+export interface LeadScoreExplanationDto {
+  explanation: string;
+  cached: boolean;
+  generatedAt: string;
+}
+
+/**
+ * Função pura (doc 05, mesma disciplina de `lead-score.ts`): monta o prompt só a partir dos
+ * `scoreFactors` REAIS que `computeLeadScore()` devolveu — nunca inventa um fator que não esteja
+ * na lista (ordem do dono, 19/10/2026: "a explicação não pode prometer o que o dado não
+ * sustenta"). Fica aqui, não em `lead-score.ts`, porque aquele arquivo é explicitamente sem I/O
+ * e este texto só existe para alimentar uma chamada de rede.
+ */
+function buildScoreExplanationPrompt(
+  score: number,
+  severity: LeadScoreSeverity,
+  factors: LeadScoreFactor[],
+): string {
+  const fatores =
+    factors.length > 0
+      ? factors.map((f) => `- ${f.label} (peso ${f.weight > 0 ? "+" : ""}${f.weight})`).join("\n")
+      : "- Nenhum fator com peso diferente de zero foi identificado para este lead.";
+  return (
+    `Você explica, em português do Brasil e em até 3 frases curtas, por que este lead de CRM ` +
+    `recebeu a pontuação ${score} (classificação "${severity}"), para o vendedor que vai ler na ` +
+    `ficha do lead.\n\n` +
+    `Baseie-se EXCLUSIVAMENTE nos fatores reais abaixo — nunca invente um fator que não esteja ` +
+    `nesta lista:\n${fatores}\n\n` +
+    `A pontuação parte de uma base neutra de 50 e cada fator soma ou subtrai pontos a partir ` +
+    `dela. Fale só do lead, nunca do modelo de IA, do provedor ou de custo. Não prometa ` +
+    `precisão que estes poucos fatores não sustentam.`
+  );
 }
 
 const DETAIL_COLUMNS = [
@@ -55,9 +98,12 @@ const DETAIL_COLUMNS = [
  */
 @Injectable()
 export class LeadsService {
+  private readonly logger = new Logger(LeadsService.name);
+
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
@@ -280,5 +326,118 @@ export class LeadsService {
         .where("id", "=", id)
         .execute();
     });
+  }
+
+  /**
+   * Fase 4, keytask K-E2 (ordem do dono, 19/10/2026) — explicação em texto da pontuação do
+   * lead, SOB DEMANDA e COM CACHE: uma chamada paga por clique, nunca repetida nas aberturas
+   * seguintes. O número (`computeLeadScore`) é determinístico e já existe; só a explicação em
+   * linguagem natural passa por IA, e só quando ainda não existe uma gravada.
+   *
+   * Cache em `ai_runs` (não uma coluna nova em `leads`) — mesma tabela que já é o ledger local
+   * de toda execução de IA por `target_type`/`target_id`, sem precisar de migration: uma linha
+   * `status: "concluido"` com `agent_key = ${SCORE_EXPLANATION_TASK_TYPE}` e
+   * `target_id = <leadId>` É o cache. Em falha, NENHUMA linha é gravada — o próximo clique tenta
+   * de novo, exatamente a disciplina "não grava cache de erro" do desenho do dono.
+   *
+   * Vai por `generate-text`/`generate-json` (`gerarTextoViaGateway`), nunca pelo laço de
+   * ferramentas do botão "Analisar com IA" (`runAgent`/`agent-runtime.ts`) — são caminhos de
+   * faturamento DIFERENTES no CMSaaS, e reaproveitar aquele quebraria a cobrança deste. Nunca
+   * manda `provider`/`model`: a curadoria do CMSaaS resolve o par a partir de
+   * (instalação, task_type); mandar o par faria o CONSUMIDOR vencer, o que a premissa de
+   * projeto ("a escolha do provedor não existe no CMCRM") proíbe.
+   */
+  async getScoreExplanation(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+  ): Promise<LeadScoreExplanationDto> {
+    const { score, severity, factors } = await withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx, id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      const lead = await builder.executeTakeFirst();
+      if (!lead) throw new NotFoundException("lead não encontrado");
+      return computeLeadScore(lead);
+    });
+
+    const cached = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("ai_runs")
+        .select(["output", "created_at as createdAt"])
+        .where("agent_key", "=", SCORE_EXPLANATION_TASK_TYPE)
+        .where("target_type", "=", "lead")
+        .where("target_id", "=", id)
+        .where("status", "=", "concluido")
+        .orderBy("created_at", "desc")
+        .limit(1)
+        .executeTakeFirst(),
+    );
+    if (cached) {
+      const output = cached.output as { explanation?: string } | null;
+      if (output?.explanation) {
+        this.logger.log(
+          `explicação de pontuação do lead ${id}: cache hit, nenhuma chamada nova ao CMSaaS`,
+        );
+        return {
+          explanation: output.explanation,
+          cached: true,
+          generatedAt: cached.createdAt.toISOString(),
+        };
+      }
+    }
+
+    const { apiKey } = await resolveCmsaasApiKey(this.db);
+    if (!apiKey) {
+      throw new BadGatewayException(
+        "a explicação por IA está indisponível (a chave da instalação no CMSaaS não está configurada)",
+      );
+    }
+
+    this.logger.log(`explicação de pontuação do lead ${id}: cache miss, chamando o CMSaaS`);
+    const resultado = await gerarTextoViaGateway(
+      {
+        baseUrl: requireEnv(this.config, "CMSAAS_BASE_URL"),
+        apiKey,
+        // D16: há uma pessoa parada na ficha esperando o clique responder.
+        natureza: "sincrono",
+      },
+      {
+        taskType: SCORE_EXPLANATION_TASK_TYPE,
+        prompt: buildScoreExplanationPrompt(score, severity, factors),
+        json: false,
+      },
+      { agentKey: SCORE_EXPLANATION_TASK_TYPE, triggerType: "user" },
+    );
+
+    if (!resultado.ok) {
+      // Inclui o estado esperado enquanto a curadoria do CMSaaS não grava um par
+      // (provider, model) para esta tarefa nova: `pair_unresolved`, mensagem legível vinda de
+      // `motivoLegivel` em `ai-gateway`. Nenhuma linha é gravada em `ai_runs` neste ramo.
+      throw new BadGatewayException(resultado.motivo);
+    }
+
+    const explanation = resultado.dados.text.trim();
+    const generatedAt = new Date();
+    await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .insertInto("ai_runs")
+        .values({
+          id: randomUUID(),
+          organization_id: tenantContext.organizationId,
+          agent_key: SCORE_EXPLANATION_TASK_TYPE,
+          trigger_type: "manual",
+          mode: "real",
+          target_type: "lead",
+          target_id: id,
+          status: "concluido",
+          output: JSON.stringify({ explanation }),
+          finished_at: generatedAt.toISOString(),
+        })
+        .execute(),
+    );
+
+    return { explanation, cached: false, generatedAt: generatedAt.toISOString() };
   }
 }

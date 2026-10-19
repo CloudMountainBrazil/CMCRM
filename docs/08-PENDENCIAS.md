@@ -377,3 +377,13 @@ trocar também de modelo, não só de provedor, quando o consumidor fixou um par
 os impedimentos que ainda obrigam estes dois call sites a mandar o par (corpo em dialeto fixo
 para OCR; `qualidade-crm` resolvendo para um modelo que não aceita `tools` em Chat Completions)
 para então poder remover o laço local.
+
+## `sistema:explicacao-pontuacao-lead` aguarda par (provider, model) da curadoria do CMSaaS — 19/10/2026
+
+Tarefa nova declarada no catálogo (Fase 4, K-E2, `docs/05-DECISOES.md`, mesma data). Medido direto
+contra `saasmanager-01` de desenvolvimento: `generate-text` para esta `task_type` devolve
+`{"codigo":"pair_unresolved","httpStatus":400}` — a curadoria do CMSaaS ainda não gravou um par
+para ela, mesmo padrão já visto em `sistema:enriquecimento-edital` antes da onda 4 de P3 (ver
+seção da onda 4 em `docs/05-DECISOES.md`). Enquanto isso não muda, o botão "Por que esta
+pontuação?" sempre devolve o estado de indisponibilidade (mensagem legível, nenhum cache gravado).
+Não depende de nenhuma mudança no CMCRM — é a curadoria do lado de lá que precisa rodar.
