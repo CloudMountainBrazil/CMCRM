@@ -367,10 +367,13 @@ quando o CONSUMIDOR manda `provider`/`model` explícitos e o provedor falha de f
 só há "para onde cair" quando é a própria curadoria quem escolheu o par. Isso bloqueia a remoção
 do laço de fallback local do CMCRM (`PROVIDER_FALLBACK_ORDER`/`providerChain` em
 `infra/temporal/src/ai/model-catalog.ts:271-274`, o laço `for (const tentativa of AI_PROVIDERS)`
-em `infra/temporal/src/activities.ts:2063`) enquanto `ocr-cnpj`, `enriquecimento-edital` e o
-agente `qualidade-crm` (ver item 1 da mesma onda) continuarem mandando o par. Dois caminhos
-possíveis para a próxima fase, nenhum decidido: (1) o retry do CMSaaS aprender a trocar também
-de modelo, não só de provedor, quando o consumidor fixou um par; ou (2) resolver os impedimentos
-que ainda obrigam estes três call sites a mandar o par (curadoria sem entrada para
-`enriquecimento-edital`; corpo em dialeto fixo para OCR; `qualidade-crm` resolvendo para um
-modelo que não aceita `tools` em Chat Completions) para então poder remover o laço local.
+em `infra/temporal/src/activities.ts:2063`) enquanto `ocr-cnpj` e o agente `qualidade-crm` (ver
+item 1 da mesma onda) continuarem mandando o par. **Atualização, P3 onda 4/4, 18/10/2026:**
+`enriquecimento-edital` saiu desta lista — a curadoria do CMSaaS passou a ter par para a
+tarefa e o call site (`infra/temporal/src/documents/opportunity-enrichment.ts:88`) parou de
+mandar `provider`/`model` (ver `docs/05-DECISOES.md`, seção da onda 4); restam dois, não três.
+Dois caminhos possíveis para a próxima fase, nenhum decidido: (1) o retry do CMSaaS aprender a
+trocar também de modelo, não só de provedor, quando o consumidor fixou um par; ou (2) resolver
+os impedimentos que ainda obrigam estes dois call sites a mandar o par (corpo em dialeto fixo
+para OCR; `qualidade-crm` resolvendo para um modelo que não aceita `tools` em Chat Completions)
+para então poder remover o laço local.

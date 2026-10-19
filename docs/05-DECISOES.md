@@ -350,3 +350,65 @@ vias de IA do produto, quatro convertidas (ondas 1 e 2) e duas permanecem envian
 `model` por medição, não por omissão: `enriquecimento-edital` (curadoria sem par), OCR de CNPJ e
 chat de agente (dialeto/API incompatível com o que a curadoria resolve) — e o laço de fallback
 local permanece porque o retry do proxy não cobre o caso em que o consumidor ainda manda o par.
+
+## Decisão do dono — escolha de provedor/modelo de IA sai do CMCRM, Fase 3 (P3) do fechamento pós-vistoria, onda 4/4 — reabertura pontual (18/10/2026)
+
+**A onda 3 havia declarado a Fase 3 (P3) encerrada** (seção acima) com `enriquecimento-edital`
+bloqueado por falta de par na curadoria. Esse bloqueio foi removido do lado do CMSaaS: a
+curadoria do produto rodou (mecanismo próprio de avaliação) e gravou
+`sistema:enriquecimento-edital -> anthropic/claude-sonnet-5-5` em `recommended_models`, 23:47:39
+de 18/10/2026 — mudança de dado, não de código, já valendo sem republicação. O dono mandou esta
+onda avulsa para converter só essa via, agora destravada.
+
+**Item único — `extractOpportunityEnrichment`
+(`infra/temporal/src/documents/opportunity-enrichment.ts:88`, task_type
+`sistema:enriquecimento-edital`), CONVERTIDO.**
+
+Portão (a) — chamada real contra `saasmanager-01` (instalação de desenvolvimento), sem
+`provider`/`model`, só `task_type`, pelo caminho real do produto (`extractOpportunityEnrichment`
+chamado com o mesmo shape de entrada de `activities.ts:1218`): HTTP 200, `success: true`.
+
+Portão (b) — corpo completo da resposta:
+`{"success":true,"text":"{\"vertical\": \"Saúde pública\", \"description\": \"Contratação de
+serviços de tecnologia da informação pela Secretaria Municipal de Saúde, com valor estimado de
+R$ 500.000,00 e prazo de execução de 12 meses.\", \"deadline\": null, \"procurement_modality\":
+\"Pregão Eletrônico\", \"procurement_subtype\": null}","input_tokens":599,"output_tokens":124,
+"billed_cost_usd":0.003169}`. A rota efetivamente usada foi `generate-json` (o call site manda
+`json: true`), não `generate-text` como a premissa inicial da tarefa supunha — mas o corpo
+montado é o mesmo (`task_type` + `prompt`, sem campo nativo de provedor), então o argumento de
+segurança (nenhum dialeto específico de provedor no corpo) se aplica igual. `TextoResultado`
+(tipo de retorno de `generate-json`/`generate-text`) não devolve o par efetivamente usado — mesmo
+risco residual já registrado na onda 2 para `briefing-reuniao` — mas a chamada concluída com
+texto real, tokens reais e custo real cobrado é a prova de que ALGUM modelo respondeu sem que
+este agente o tivesse enviado.
+
+**Mudança de código:** removidas as duas linhas `provider: ENRICHMENT_PROVIDER` e
+`model: ENRICHMENT_MODEL` da chamada a `gerarTextoViaGateway` em `opportunity-enrichment.ts:88`.
+`task_type` continua indo. Nenhuma string vazia no lugar — `gerarTextoViaGateway` já tinha os
+dois campos opcionais desde a onda 2, então não houve mudança de assinatura/tipo. `ENRICHMENT_
+PROVIDER`/`ENRICHMENT_MODEL` continuam existindo e exportados: `activities.ts` ainda os usa para
+gravar `provider`/`model` em `recordSystemAiRun` e na coluna `model` de
+`opportunity_enrichment_suggestions` — mesmo risco residual de registro local desatualizado já
+aceito nas ondas anteriores, fora do escopo desta onda (mudar isso seria mudar o que é gravado,
+não o que é enviado).
+
+**Prova de aceite:** a chamada real acima, direto contra `saasmanager-01` (instalação de
+desenvolvimento), feita por um script de uso único
+(`infra/temporal/scripts/_prova-p3-onda4.ts`, apagado depois de rodar, nunca comitado), mesma
+disciplina das ondas 1-3: leu `apiKey`/`baseUrl` da mesma fonte que o produto usa em runtime
+(banco + `.env`), sem este agente ler o valor da credencial em nenhum momento.
+`agent-catalog-parity.spec.ts` (3 testes) e a suíte de `packages/ai-gateway` (9 testes) verdes;
+`tsc --noEmit` limpo em `infra/temporal`. Não executada a suíte inteira, por mandato.
+
+**O que não mudou, de propósito:** OCR de CNPJ (`cnpj-vision.ts`,
+`vision-cnpj-extractor.ts`) e chat de agente (`agent-runtime.ts:1091`) continuam bloqueados pelas
+mesmas razões medidas na onda 2/3 (corpo em dialeto fixo; `gpt-6-luna` exige `/v1/responses`). O
+laço de fallback local (`model-catalog.ts:271-274`, `activities.ts:2063`) **não foi removido** —
+ainda cobre `ocr-cnpj` e `qualidade-crm`, que continuam mandando o par; `docs/08-PENDENCIAS.md`
+foi atualizado para refletir que agora são dois call sites nessa lista, não três.
+
+**Das seis vias de IA do produto (contagem da onda 3), cinco convertidas; resta OCR de CNPJ**,
+por medição (dialeto fixo), não por omissão. O chat de agente (`agent-runtime.ts:1091`),
+categoria separada por ser tool-calling e não uma das seis vias de `generate-text`/`json`/
+`transcribe`/`embed`, continua bloqueado pela mesma razão medida na onda 3 (`gpt-6-luna` exige
+`/v1/responses`).

@@ -89,8 +89,6 @@ export async function extractOpportunityEnrichment(
     gateway,
     {
       taskType: "sistema:enriquecimento-edital",
-      provider: ENRICHMENT_PROVIDER,
-      model: ENRICHMENT_MODEL,
       prompt: `${INSTRUCAO}\n\nOportunidade: "${input.opportunityName}"\n\n${input.text}`,
       json: true,
     },
