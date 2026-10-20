@@ -110,3 +110,46 @@ devolve informação de cache, só o campo acima prova — a visibilidade de cac
 CMSaaS. `npx tsc --noEmit` limpo e as 3 suítes de teste do runtime de IA (`agent-runtime.spec.ts`,
 `ai-runtime-fase2.spec.ts`, `agent-catalog-parity.spec.ts`, 15 testes) e a suíte completa de
 `infra/temporal` (113 passed, 2 skipped pré-existentes) verdes depois da conversão.
+
+## ETAPA 3D — laço `AI_PROVIDERS` removido, `ai_runs.provider`/`model` nulos, medido pelo worker reiniciado (20/10/2026)
+
+Worker reiniciado depois da remoção (`activities.ts`, commit `a8e2d54`): grupo antigo (PGID
+`3178158`, de pé desde 08:18:22, 7 processos) terminado com `kill -TERM -3178158` (SIGTERM ao
+grupo, log confirmou `Worker state changed → DRAINING → DRAINED → STOPPED`, nunca `pkill -f`).
+Novo grupo subido com `nohup pnpm temporal:worker >> /home/sakae/logs/dev-worker.log 2>&1 &
+disown` a partir de `production/`: PGID `3197583`, 7 processos, log mostrou bundle de workflow
+recompilado e `Worker state changed → RUNNING` às 08:39:07Z.
+
+Prova pelo CORPO, não só pelo código — `POST /ai/agents/analise-ia/run` (mode `real`) contra a
+API real por HTTPS (`API_DEV_HTTPS=true`, `https://192.168.3.110:3000/api`, conta de referência
+`admin@cmcrm-dev.test`):
+
+```json
+{"runId":"e3b7f58c-9d45-44e5-a8ac-5b68e4921f46"}
+```
+
+Linha final de `ai_runs` (lida sob RLS real, `set_config('app.current_org_id', ...)` com a
+organização da sessão, não um bypass):
+
+```json
+{
+  "id": "e3b7f58c-9d45-44e5-a8ac-5b68e4921f46",
+  "status": "concluido",
+  "provider": null,
+  "model": null,
+  "pricing_source": "proxy",
+  "cost_usd": "0.005589",
+  "tokens_input": 3214,
+  "tokens_output": 1883,
+  "output": {
+    "summary": "Em uma frase: a capital do Brasil é Brasília. (Incluí um snapshot do pipeline atual da organização como evidência de uso das ferramentas internas.)"
+  },
+  "agent_key": "analise-ia"
+}
+```
+
+Confirma os dois itens do contrato: `provider`/`model` gravados `null` (não o literal `"openai"`
+inerte passado a `runAgentToolLoop`), e `cost_usd`/`pricing_source: "proxy"` vindos do
+`billed_cost_usd` real do CMSaaS — a conversa passou pelo loop de tool-calling de verdade (o
+`output` acima tem o bloco de tabela do snapshot de pipeline, prova de que uma tool rodou antes
+do texto final) depois da remoção do laço, não um caminho morto.

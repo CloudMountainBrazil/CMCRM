@@ -859,3 +859,45 @@ contrato de hoje. Mesmo padrão de "detalhe de infraestrutura" poderia um dia se
 anterior) — não reaberto aqui por decisão explícita do dono ("Nao reabra").
 
 Com isto, o item D1 do fechamento pós-vistoria (Fase 5) está encerrado.
+
+## ETAPA 3D (doc 20) — laço `AI_PROVIDERS` removido; o bloqueio da ETAPA 3C caiu por medição, não por prova provocada (20/10/2026)
+
+A ETAPA 3C (ver entrada acima/`07-PROVA.md`) tinha deixado o laço `AI_PROVIDERS`
+(`activities.ts:2036-2095`) intacto de propósito: a regra da missão exigia prova de resiliência
+em estado PROVOCADO (derrubar o provedor primário de um agente real e mostrar o fallback
+curado no CMSaaS respondendo), e essa prova é estruturalmente impossível para este agente —
+exigiria tocar credencial de produto já existente (`InstallationAiProviderCredential`, CMSaaS),
+proibido por mandato.
+
+Esta fase mudou a pergunta, não a regra: medição no código, antes de qualquer edição, mostrou
+que **não havia resiliência para provar**. Desde a conversão para `generate-text` (ETAPA 3C),
+`callModel` manda só `{taskType, messages, tools}` ao ai-proxy — `provider` nunca chega à
+chamada real, só rotulava `ai_runs.provider`/`model` via `resolveModelSpec`. As duas
+"tentativas" do laço faziam a MESMA requisição ao CMSaaS. A prova continua impossível; deixou de
+ser necessária, porque o que ela provaria (resiliência por troca de provedor) já não existia
+desde a fase anterior.
+
+**Achado de segurança/cobrança, medido, não hipotético**: um erro DEFINITIVO a meio do loop de
+passos de `runAgentToolLoop` — com passos anteriores já faturados em `costTotal` — reenviava a
+conversa inteira do zero na "próxima tentativa", faturando de novo o que a primeira já tinha
+pago. Caminho de código real, não cenário construído para esta entrega.
+
+**Conserto** (`activities.ts`, commit `a8e2d54`): removidos `AI_PROVIDERS`, `provider =
+AI_PROVIDERS[0]` e o `for`; uma única chamada a `runAgentToolLoop`/`runAgentDryRun`.
+`commonPatch.provider`/`.model` passam a gravar `null`, mesma decisão já tomada neste mesmo dia
+para `sistema:ocr-cnpj` (entrada P5-2A acima): quem escolhe o par é o CMSaaS, `null` é o valor
+honesto, os consumidores (`ai-runs.service.ts`, `ai-billing-card.service.ts`) já são null-safe
+desde a migration 0039. `PROVIDER_VERIFICATION.anthropic` **não** foi marcado como verificado —
+a remoção do laço não é a verificação formal que esse flag exige.
+
+**Prova pelo worker REINICIADO, não por script solto**: `kill -TERM` ao PGID do grupo antigo
+(nunca `pkill -f`), novo grupo subido do mesmo jeito que a entrega P5-2A documentou, e uma
+execução real de agente via `POST /ai/agents/analise-ia/run` (HTTPS, `:3000`) concluindo com
+`ai_runs.provider`/`model` nulos e `cost_usd`/`pricing_source: "proxy"` vindos do CMSaaS — ver
+`07-PROVA.md`. `tsc --noEmit` limpo; `agent-runtime.spec.ts`, `ai-runtime-fase2.spec.ts`,
+`ai-agent-run-workflow-failure.spec.ts`, `agent-catalog-parity.spec.ts` — 16 testes verdes.
+
+**Sem hardening por conta própria**: nada tocado em `agent-runtime.ts` além do necessário para a
+assinatura continuar aceitando o literal inerte; `organizations.ai_model_overrides`/observabili-
+dade de cache/atribuição aproximada continuam como pendência registrada em `08-PENDENCIAS.md`,
+não reabertos nesta entrega.

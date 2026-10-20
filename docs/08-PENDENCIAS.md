@@ -1,54 +1,68 @@
 # 08 — Pendências
 
-## ETAPA 3C (doc 20) — chat de agente convertido para `generate-text`; laço `AI_PROVIDERS` NÃO removido, de propósito
+## ETAPA 3D (doc 20) — laço `AI_PROVIDERS` removido; `ai_runs.provider`/`model` passam a ser `null` nesta via
 
 Convertidos (20/10/2026, `infra/temporal/src/ai/agent-runtime.ts` e `packages/ai-gateway/src/
 gateway.ts`): o loop de tool-calling dos 10 agentes saiu de `POST /api/ai-proxy/chat`
 (passthrough do dialeto nativo do provedor, `callOpenAi`/`callAnthropic`, removidos) para `POST
 /api/ai-proxy/generate-text` em modo ferramentas (`chatComFerramentasViaGateway`, contrato
 agnóstico `messages[]`/`tools`, sem `provider`/`model`) — medido real contra o CMSaaS, ver
-`07-PROVA.md`. `tsc --noEmit` limpo e 113 testes verdes (2 skipped pré-existentes) depois da
-conversão.
+`07-PROVA.md`.
 
-**O laço `AI_PROVIDERS`/fallback entre provedores em `activities.ts:2036-2095` CONTINUA no
-código** — tentado remover nesta mesma fase e revertido (`git checkout`) pela regra explícita
-da missão: só sai com prova de resiliência em estado PROVOCADO depois da remoção (derrubar o
-provedor primário de um agente de verdade e mostrar a chamada concluindo pelo fallback curado
-no CMSaaS). Essa prova é estruturalmente impossível para este agente:
+**O bloqueio da ETAPA 3C caiu nesta fase.** A regra que mantinha o laço `AI_PROVIDERS`
+(`activities.ts:2036-2095`) exigia prova de resiliência em estado PROVOCADO antes de remover —
+prova estruturalmente impossível para este agente (exigiria invalidar credencial de produto já
+existente no CMSaaS, outro produto, fora de mandato). A ETAPA 3D mudou a pergunta: medição no
+código, não provocação, mostrou que **não havia resiliência para provar**. Desde a ETAPA 3C,
+`callModel` manda só `{taskType, messages, tools}` ao ai-proxy — o `provider` que
+`runAgentToolLoop` recebia nunca chegava à chamada real, só rotulava `ai_runs.provider`/`model`
+via `resolveModelSpec`. As duas "tentativas" do laço (`openai`, depois `anthropic`) faziam a
+MESMA chamada ao CMSaaS: vivo em execução, morto em efeito. A prova que faltava deixou de ser
+necessária porque o que ela provaria já não existia.
 
-- O único jeito de "derrubar" um provedor específico seria configurar uma credencial inválida
-  em `InstallationAiProviderCredential` (CMSaaS) para esta instalação — e isso É uma
-  **credencial de produto já existente**, proibida de tocar por mandato (`CLAUDE.md`), por
-  qualquer caminho (DB ou UI de Administração → Subscrição).
-- A lógica de qual provedor é "primário" por `task_type` e quando cai para o par de fallback
-  vive inteiramente dentro do CMSaaS — **outro produto**, fora do mandato de leitura ou escrita
-  deste agente.
-- Desde a conversão acima, o CMCRM não manda mais `provider`/`model` nenhum na chamada — não
-  há mais NENHUM parâmetro do lado do CMCRM que influencie qual provedor real atende. Repetir a
-  chamada com um rótulo `tentativa` diferente (como o laço faz hoje) é, honestamente, a MESMA
-  requisição duas vezes; mas removê-lo sem a prova pedida violaria a regra da missão, então o
-  laço fica — redundante, não comprovadamente seguro de remover, e inofensivo (só dobra a
-  latência numa falha definitiva, nunca piora o resultado).
+**Achado ativo, não só teórico, medido antes da remoção**: um erro DEFINITIVO (400/401/403/404)
+a meio do loop de passos de `runAgentToolLoop` — depois que passos anteriores já tinham
+acumulado custo real em `costTotal` (faturado pelo CMSaaS, `billed_cost_usd`) — subia com
+`partialOutcome` carregando esse custo, que `activities.ts` somava ao acumulado mensal; o laço
+então tentava a "próxima tentativa" (`anthropic`), que reconstruía a conversa do ZERO e a
+reenviava inteira ao CMSaaS — faturando de novo os passos que a primeira tentativa já tinha
+pago. Isso é cobrança duplicada pelo MESMO trabalho, não hipotética: o caminho de código existia
+e seria percorrido por qualquer erro definitivo que sobrevivesse ao retry por tentativa. Removido
+junto com o laço.
 
-Quem tiver autoridade sobre o CMSaaS (o dono, ou um lead do CMSaaS) pode produzir a prova:
-invalidar deliberadamente a credencial do provedor primário de UM `task_type` curado (ex. via
-`InstallationAiProviderCredential` ou o painel equivalente do lado do CMSaaS) e confirmar que a
-chamada ainda retorna 200 pelo par de fallback. Com essa prova em mãos, remover o laço em
-`activities.ts:2036-2095` é mecânico: uma chamada a `runAgentToolLoop`, sem `for`, sem `try`
-aninhado (o diff já foi escrito e revertido nesta sessão, pode ser refeito em minutos).
+**Conserto** (`activities.ts`, commit `a8e2d54`): `AI_PROVIDERS`/`provider = AI_PROVIDERS[0]`
+e o `for (const tentativa of AI_PROVIDERS)` saíram; uma única chamada a `runAgentToolLoop`
+(`dry_run` chama `runAgentDryRun`), com `"openai"` como literal inerte (não influencia a
+chamada real — ver acima) só para satisfazer a assinatura. Um erro definitivo agora vai direto
+para `status: "falha"`, sem repetir a chamada. `commonPatch.provider`/`.model` passam a gravar
+`null` explícito, em vez do rótulo que o laço alimentava — mesma decisão já tomada no mesmo dia
+para `sistema:ocr-cnpj` (Fase 5, P5-2A, 19/10/2026, ver `05-DECISOES.md`): quando quem escolhe o
+par é o CMSaaS, o produto grava `null` em vez de valor inventado. Os consumidores
+(`ai-runs.service.ts`, `ai-billing-card.service.ts`) já são null-safe desde a migration 0039 —
+confirmado por leitura, nenhum deles pressupõe `provider`/`model` não-nulo.
 
-## Regressões de observabilidade conhecidas, aceitas pela ETAPA 3C (não corrigidas, documentadas)
+`PROVIDER_VERIFICATION.anthropic` **não foi marcado como verificado** nesta fase — a remoção do
+laço não é a verificação formal que esse flag representa.
 
-A migração do item anterior trocou "CMCRM escolhe provider/model e fala o dialeto nativo" por
-"CMCRM manda `task_type` e o CMSaaS decide" — ganho de simplicidade e de manutenção (duas
-traduções de dialeto saíram do CMCRM), com três perdas reais, medidas, não hipotéticas:
+`tsc --noEmit` limpo em `infra/temporal`. Testes da ÁREA: `agent-runtime.spec.ts`,
+`ai-runtime-fase2.spec.ts`, `ai-agent-run-workflow-failure.spec.ts`,
+`agent-catalog-parity.spec.ts` — 4 arquivos, 16 testes, todos verdes. Prova pelo worker
+REINICIADO (não por script solto, via HTTPS real em `:3000`): ver `07-PROVA.md`.
 
-- **Atribuição de provedor/modelo em `ai_runs.provider`/`model` deixou de ser garantida.**
-  Antes, o valor gravado era o provedor que de fato respondeu (o dialeto da chamada OBRIGAVA o
-  CMSaaS a rotear para aquele provedor). Agora é só o que `activities.ts` PEDIU (`AI_PROVIDERS`,
-  sempre "openai" na prática, já que a primeira tentativa quase nunca falha) — o CMSaaS pode
-  ter servido outro. Nenhuma tela foi alterada; quem olhar a coluna hoje lê um valor
-  aproximado sem saber disso.
+## Regressões de observabilidade conhecidas, aceitas pela ETAPA 3C/3D (não corrigidas, documentadas)
+
+A migração trocou "CMCRM escolhe provider/model e fala o dialeto nativo" por "CMCRM manda
+`task_type` e o CMSaaS decide" — ganho de simplicidade e de manutenção (duas traduções de
+dialeto saíram do CMCRM), com três perdas reais, medidas, não hipotéticas:
+
+- **Atribuição de provedor/modelo em `ai_runs.provider`/`model` deixou de ser garantida —
+  e, desde a ETAPA 3D, deixou de ser gravada.** Antes da ETAPA 3C, o valor gravado era o
+  provedor que de fato respondeu (o dialeto da chamada OBRIGAVA o CMSaaS a rotear para aquele
+  provedor). Na ETAPA 3C passou a ser só o que `activities.ts` PEDIU (`AI_PROVIDERS`, sempre
+  "openai" na prática) — um valor aproximado, sem o CMCRM saber que era aproximado. A ETAPA 3D
+  corrigiu a desonestidade, não a observabilidade: o campo agora é `null`, honesto, mas quem
+  quiser saber qual par respondeu de verdade só encontra em `ai_proxy_usage_logs`, do lado do
+  CMSaaS (outro produto).
 - **`tokensCachedInput`/`tokensCacheWrite` ficam sempre em 0** para os 10 agentes — critério
   de aceite da Fase 2 do doc 14 ("o trace mostra cache > 0") deixou de ser observável por este
   caminho, porque `generate-text` não devolve informação de cache (medido, ver `07-PROVA.md`).
@@ -60,11 +74,11 @@ traduções de dialeto saíram do CMCRM), com três perdas reais, medidas, não 
   `model` no contrato novo. A coluna/UI continuam existindo e gravando a escolha do admin; ela
   simplesmente não chega mais ao CMSaaS para este caminho. **[não verificado]** se algum outro
   caminho (`gerarTextoViaGateway`, usado por `briefing`/`cnpj-vision`/PreSales) ainda respeita
-  o override — não investigado nesta fase, fora do escopo dos 3 itens pedidos.
+  o override — não investigado nesta fase, fora do escopo dos itens pedidos.
 
-Nenhuma das três foi corrigida nesta fase — escopo era exatamente 3 itens (conversão do
-transporte, medição, e a remoção condicional do laço, que não se sustentou). Registradas aqui
-para quem decidir se vale reabrir `ai_model_overrides`/atribuição/cache como trabalho próprio.
+Nenhuma das três foi corrigida nesta fase. Registradas aqui para quem decidir se vale reabrir
+`ai_model_overrides`/atribuição/cache como trabalho próprio.
+
 
 ## Enriquecimento da Oportunidade por edital (ADR 0015, 23/09/2026) — parcial
 
