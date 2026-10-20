@@ -98,7 +98,7 @@ import {
   type ReadaiTopic,
 } from "./integrations/readai-matching.js";
 import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyncSource, type CalendarSyncResult } from "./integrations/calendar-sync.js";
-import { ModelCallError, resolveActor, runAgentDryRun, runAgentToolLoop, type AiProvider, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
+import { ModelCallError, resolveActor, runAgentDryRun, runAgentToolLoop, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
 import { type ModelOverrides } from "./ai/model-catalog.js";
 import { triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
@@ -2027,14 +2027,16 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // CMSaaS, que resolve a chave real (pool compartilhado ou, se a instalação cadastrou a
   // própria em `InstallationAiProviderCredential`, essa) — o CMCRM não precisa mais saber para
   // qual provedor "tem credencial", porque a resposta passou a ser sempre "todos, via o mesmo
-  // gateway". A LISTA de provedores a tentar continua existindo — é o fallback da Fase 2, que
-  // segue valioso: se o pool do CMSaaS não atender OpenAI de forma definitiva (401/403/404),
-  // cai para Anthropic.
+  // gateway".
   //
-  // ⚠ A ordem NÃO considera o override de modelo por tarefa (`ai_model_overrides`) — mesmo
-  // achado da revisão de segurança de fases anteriores, ainda registrado como pendente no §4.3.
-  const AI_PROVIDERS: AiProvider[] = ["openai", "anthropic"];
-  const provider = AI_PROVIDERS[0]!;
+  // ETAPA 3D (doc 20) — o fallback entre "provedores" (`AI_PROVIDERS`) foi removido. Medição
+  // antes da remoção: desde a ETAPA 3C, `callModel` manda só `{taskType, messages, tools}` ao
+  // ai-proxy — o `provider` que `runAgentToolLoop` recebia nunca chegava à chamada real, só
+  // rotulava `ai_runs.provider`/`model` via `resolveModelSpec`. As duas "tentativas" (openai,
+  // depois anthropic) faziam a MESMA chamada ao CMSaaS: vivo em execução, morto em efeito — não
+  // havia resiliência para preservar, só risco de cobrança duplicada (um erro definitivo a meio
+  // do loop, com passos já faturados em `costTotal`, reenviava a conversa inteira do zero na
+  // "próxima tentativa", faturando de novo o que a primeira já tinha pago).
   const modelOverrides = parseModelOverrides(org.modelOverrides);
 
   const gateway = await opcoesDoGateway("assincrono");
@@ -2069,57 +2071,46 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   const loopOptions = { modelOverrides, autonomyLevel };
 
   /**
-   * Fase 2 (doc 14 §2 itens 1 e 6, e "fallback entre provedores"):
+   * Fase 2 (doc 14 §2 item 1) — `dry_run` roda seco, sem tocar em provedor nenhum (custo zero
+   * comprovável). Em modo real, UMA ÚNICA chamada: um erro TRANSITÓRIO que sobreviveu às 3
+   * tentativas com backoff do próprio loop (429/5xx) sobe como exceção para o Temporal
+   * retentar a Activity inteira mais tarde — comportamento que o retry do workflow sempre
+   * esperou e nunca recebia antes da Fase 2 (a Activity gravava 'falha' e retornava
+   * normalmente, então o retry jamais disparava). Um erro DEFINITIVO (400/401/403/404) não tem
+   * mais para onde cair: ETAPA 3D removeu o fallback entre "provedores", que já não existia de
+   * fato (ver acima) — vira 'falha' direto, sem repetir a chamada. Os tokens já pagos não somem:
+   * `partialOutcome` carrega o usage acumulado e ele é somado ao acumulado mensal antes de
+   * propagar o erro.
    *
-   * - `dry_run` roda seco, sem tocar em provedor nenhum (custo zero comprovável).
-   * - Em modo real, tenta as credenciais disponíveis em ordem. Um erro DEFINITIVO do provedor
-   *   (401/403/404: chave inválida, modelo inexistente) faz cair para o próximo provedor —
-   *   é o caso em que trocar de provedor resolve. Um erro TRANSITÓRIO que sobreviveu às 3
-   *   tentativas com backoff do próprio loop (429/5xx) NÃO cai para o próximo: sobe como
-   *   exceção para o Temporal retentar a Activity inteira mais tarde, que é o comportamento
-   *   que o retry do workflow sempre esperou e nunca recebia (a Activity gravava 'falha' e
-   *   retornava normalmente, então o retry jamais disparava).
-   * - Os tokens já pagos numa tentativa que falhou não somem: `partialOutcome` carrega o
-   *   usage acumulado e ele é somado ao acumulado mensal antes de propagar o erro.
+   * `"openai"` abaixo é um literal inerte: `resolveModelSpec`, dentro de `runAgentToolLoop`/
+   * `runAgentDryRun`, não influencia a chamada real (ver comentário acima) — e o rótulo que ele
+   * produzia em `ai_runs.provider`/`model` é sobrescrito para `null` em `commonPatch`, mesma
+   * decisão já tomada hoje para `sistema:ocr-cnpj` (quem escolhe o par é o CMSaaS, não o CMCRM).
    */
   let outcome: RunAiAgentOutcome;
   if (input.mode === "dry_run") {
-    outcome = await runAgentDryRun(provider, runtimeInput, actorId, db, loopOptions);
+    outcome = await runAgentDryRun("openai", runtimeInput, actorId, db, loopOptions);
   } else {
-    // Fase 4 (D11/D17): a lista que se percorre não é mais "credenciais que a organização
-    // cadastrou" — é sempre a canônica dos 3 provedores, porque o CMSaaS é quem decide qual
-    // credencial real atende cada um. `gateway`/`atribuicao` são os MESMOS em toda tentativa: é
-    // uma única chave (a da instalação no CMSaaS), não uma por provedor.
-    let lastDefinitiveError: unknown = null;
-    let selected: RunAiAgentOutcome | null = null;
-    for (const tentativa of AI_PROVIDERS) {
-      try {
-        selected = await runAgentToolLoop(tentativa, gateway, atribuicao, runtimeInput, actorId, db, loopOptions);
-        break;
-      } catch (err) {
-        const partial = (err as { partialOutcome?: RunAiAgentOutcome }).partialOutcome;
-        if (partial && partial.costUsd > 0) await addMonthlyUsage(db, organizationId, partial.costUsd);
+    try {
+      outcome = await runAgentToolLoop("openai", gateway, atribuicao, runtimeInput, actorId, db, loopOptions);
+    } catch (err) {
+      const partial = (err as { partialOutcome?: RunAiAgentOutcome }).partialOutcome;
+      if (partial && partial.costUsd > 0) await addMonthlyUsage(db, organizationId, partial.costUsd);
 
-        const status = err instanceof ModelCallError ? err.status : null;
-        const transient = err instanceof ModelCallError ? err.retryable : true;
-        if (transient) {
-          // Deixa o Temporal retentar (`workflows.ts` já configura o retry da Activity).
-          await finishAiRun(db, organizationId, input.runId, {
-            status: "em_execucao",
-            errorMessage: `falha transitória em ${tentativa} (HTTP ${status ?? "?"}) — aguardando retry do Temporal: ${err instanceof Error ? err.message.slice(0, 500) : String(err)}`,
-          });
-          throw err;
-        }
-        console.warn(`[ai-runtime] provedor ${tentativa} recusou definitivamente (HTTP ${status ?? "?"}); tentando o próximo provedor disponível`);
-        lastDefinitiveError = err;
+      const status = err instanceof ModelCallError ? err.status : null;
+      const transient = err instanceof ModelCallError ? err.retryable : true;
+      if (transient) {
+        // Deixa o Temporal retentar (`workflows.ts` já configura o retry da Activity).
+        await finishAiRun(db, organizationId, input.runId, {
+          status: "em_execucao",
+          errorMessage: `falha transitória (HTTP ${status ?? "?"}) — aguardando retry do Temporal: ${err instanceof Error ? err.message.slice(0, 500) : String(err)}`,
+        });
+        throw err;
       }
-    }
-    if (!selected) {
-      const message = lastDefinitiveError instanceof Error ? lastDefinitiveError.message : String(lastDefinitiveError);
-      await finishAiRun(db, organizationId, input.runId, { status: "falha", output: { reason: "nenhum provedor de IA disponível atendeu a execução (via CMSaaS)" }, errorMessage: message.slice(0, 1000) });
+      const message = err instanceof Error ? err.message : String(err);
+      await finishAiRun(db, organizationId, input.runId, { status: "falha", output: { reason: "a execução de IA falhou (via CMSaaS)" }, errorMessage: message.slice(0, 1000) });
       return { status: "falha" };
     }
-    outcome = selected;
   }
 
   // Uso mensal real atualizado mesmo em no_action — tokens reais foram gastos com o provider.
@@ -2131,12 +2122,17 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     confidence: outcome.confidence,
     tokensInput: outcome.tokensInput,
     tokensOutput: outcome.tokensOutput,
-    // Fase 2 — provedor/modelo/cache reais gravados na execução: sem isto, com fallback entre
-    // provedores e modelo por tarefa, seria impossível reconstruir de onde veio cada custo.
+    // Fase 2 — cache real gravado na execução.
     tokensCachedInput: outcome.tokensCachedInput,
     tokensCacheWrite: outcome.tokensCacheWrite,
-    provider: outcome.provider,
-    model: outcome.model,
+    // ETAPA 3D (doc 20) — outcome.provider/.model eram só o RÓTULO que o fallback entre
+    // "provedores" alimentava (removido acima); quem decide o par real é o CMSaaS, por
+    // task_type, sem receber provider/model nesta chamada. Gravar aqui o literal inerte
+    // seria o mesmo erro que a Fase 5 (P5-2A, decisão do dono 19/10/2026) já corrigiu para
+    // sistema:ocr-cnpj: null é o valor honesto; os consumidores (ai-runs.service.ts,
+    // ai-billing-card.service.ts) já são null-safe desde a migration 0039.
+    provider: null,
+    model: null,
     pricingSource: outcome.pricingSource,
     costUsd: outcome.costUsd,
   };
