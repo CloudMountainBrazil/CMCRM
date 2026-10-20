@@ -53,7 +53,7 @@ REINICIADO (não por script solto, via HTTPS real em `:3000`): ver `07-PROVA.md`
 
 A migração trocou "CMCRM escolhe provider/model e fala o dialeto nativo" por "CMCRM manda
 `task_type` e o CMSaaS decide" — ganho de simplicidade e de manutenção (duas traduções de
-dialeto saíram do CMCRM), com três perdas reais, medidas, não hipotéticas:
+dialeto saíram do CMCRM), com duas perdas reais, medidas, não hipotéticas:
 
 - **Atribuição de provedor/modelo em `ai_runs.provider`/`model` deixou de ser garantida —
   e, desde a ETAPA 3D, deixou de ser gravada.** Antes da ETAPA 3C, o valor gravado era o
@@ -68,16 +68,91 @@ dialeto saíram do CMCRM), com três perdas reais, medidas, não hipotéticas:
   caminho, porque `generate-text` não devolve informação de cache (medido, ver `07-PROVA.md`).
   O cache pode continuar acontecendo do lado do CMSaaS — só não é mais visível nem comprovável
   do lado do CMCRM.
-- **`organizations.ai_model_overrides` (seleção de modelo por tarefa, UI de Administração)
-  ficou sem efeito nenhum no loop de agente.** O override só influenciava `spec.model`, que
-  era enviado ao provedor no corpo da chamada antiga — e não é mais enviado nada parecido com
-  `model` no contrato novo. A coluna/UI continuam existindo e gravando a escolha do admin; ela
-  simplesmente não chega mais ao CMSaaS para este caminho. **[não verificado]** se algum outro
-  caminho (`gerarTextoViaGateway`, usado por `briefing`/`cnpj-vision`/PreSales) ainda respeita
-  o override — não investigado nesta fase, fora do escopo dos itens pedidos.
 
-Nenhuma das três foi corrigida nesta fase. Registradas aqui para quem decidir se vale reabrir
-`ai_model_overrides`/atribuição/cache como trabalho próprio.
+Nenhuma das duas foi corrigida nesta fase. Registradas aqui para quem decidir se vale reabrir
+atribuição/cache como trabalho próprio. (A terceira perda desta lista, `ai_model_overrides` sem
+efeito, foi corrigida — ver item abaixo.)
+
+## `organizations.ai_model_overrides` sem efeito no chat de agente — CORRIGIDO (20/10/2026)
+
+**Medição, não suposição**: a base de desenvolvimento (`cmcrm-dedicated-postgres`, a mesma que
+o worker usa) está com **zero organizações** hoje (`select count(*) from organizations` = 0,
+estado documentado em `02-DOMINIO.md` — "banco de desenvolvimento vazio de dado de negócio").
+Logo, **zero organizações com override ativo**, neste ambiente — produção não foi medida (fora
+do mandato deste agente sem aval do dono).
+
+**Era regressão, não "nunca funcionou"**: lido no código do commit anterior à ETAPA 3C
+(`git show 32c0627^:production/infra/temporal/src/ai/agent-runtime.ts`), `callOpenAi`/
+`callAnthropic` chamavam `enviarPeloGateway(..., spec, ...)`, que repassava a `chatViaGateway`
+`{provider, model: spec.model, body}` — `spec.model` é exatamente o resultado de
+`resolveModelSpec`, que aplica o override. O par chegava à chamada real. A ETAPA 3C (`32c0627`)
+trocou isso por `chatComFerramentasViaGateway(gateway, {taskType, messages, tools})` — sem
+`provider`/`model` nenhum — e `resolveModelSpec`/`spec.model` continuaram calculados só para
+rotular `ai_runs`/`emptyOutcomeBase`, nunca mais viajando ao CMSaaS. Três commits bem
+intencionados (`32c0627`, `a8e2d54`, `37a3125`) tornaram a configuração do admin, entre a
+ETAPA 3C e este conserto, inerte sem que nenhum deles tenha mudado `ai_model_overrides` nem a
+tela que o grava.
+
+**Conserto, sem tocar no ai-proxy/CMSaaS**: o próprio contrato `generate-text` já aceita
+`provider`/`model` opcionais — é o que `gerarTextoViaGateway` (briefing/OCR/PreSales) sempre
+mandou. `chatComFerramentasViaGateway` (`packages/ai-gateway/src/gateway.ts`) ganhou os mesmos
+dois campos opcionais, só incluídos no corpo quando presentes. `runAgentToolLoop`
+(`agent-runtime.ts`) monta `modelPin` a partir de `options.modelOverrides?.[taskType]` — **só**
+quando a organização configurou um override para aquele tipo de tarefa — e repassa a `callModel`
+→ `chatComFerramentasViaGateway`. Sem override, nada muda: a chamada continua 100% agnóstica,
+o CMSaaS decide por `task_type` como hoje. Isto NÃO reabre a escolha de provedor pelo produto
+(doc 00 §5) — é a configuração explícita da organização sendo respeitada em vez de
+silenciosamente descartada. `ai_runs.provider`/`model` continuam `null` (decisão da ETAPA 3D,
+não alterada aqui — são perguntas diferentes: "o par chega à chamada" vs. "o CMCRM rotula a
+atribuição").
+
+Confirmado ANTES de editar código, por chamada HTTP real e direta a `POST /api/ai-proxy/
+generate-text` (`saasmanager-01`, chave da instalação): o mesmo corpo `{task_type, messages,
+tools}` sem `provider`/`model` dá `pair_unresolved` para um `task_type` não curado, e o MESMO
+endpoint aceita `provider`/`model` lado a lado com `messages`/`tools` e resolve de fato para o
+par pedido (resposta do próprio modelo, Anthropic, se autoidentificando) — contrato já suportado
+pela rota viva, nenhuma mudança no CMSaaS necessária.
+
+`chatComFerramentasViaGateway`'s rebuild (`pnpm --filter ai-gateway build`) + `tsc --noEmit`
+limpo em `infra/temporal`, `apps/api` e `packages/ai-gateway`. Testes: suíte de `ai-gateway`
+(10/10) e da ÁREA em `infra/temporal` (`agent-runtime.spec.ts` — com 2 casos novos, cobrindo
+"com override: provider/model viajam no corpo" e "sem override: nenhum dos dois viaja" —,
+`ai-runtime-fase2.spec.ts`, `ai-agent-run-workflow-failure.spec.ts`,
+`agent-catalog-parity.spec.ts`), 4 arquivos, 18 testes, todos verdes.
+
+**Prova pelo worker REINICIADO** (SIGTERM ao PGID antigo `3197583`, `DRAINING → DRAINED →
+STOPPED` confirmado no log; novo grupo `nohup pnpm temporal:worker` a partir de `production/`,
+log confirmou `RUNNING` às 10:04:26Z): organização de teste descartável criada via
+`POST /organizations/bootstrap` (ambiente já roda com `ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE=
+true`, usado pela própria suíte e2e), override configurado via `PATCH /ai/org-settings`
+(`{"raciocinio": {"provider": "anthropic", "model": "claude-opus-5"}}` — base de `raciocinio`
+é `openai`/`gpt-5`), e `POST /ai/agents/analise-ia/run` (mode `real`, HTTPS real em `:3000`,
+`API_DEV_HTTPS=true`) com um prompt pedindo ao próprio agente que se identificasse. Linha final
+de `ai_runs` (runId `20082625-130b-41b0-bf29-f0476021a312`, lida sob RLS real):
+
+```json
+{
+  "status": "concluido",
+  "agent_key": "analise-ia",
+  "pricing_source": "proxy",
+  "cost_usd": "0.002627",
+  "tokens_input": 173,
+  "tokens_output": 967,
+  "output": {
+    "summary": "Em uma frase: fui desenvolvido pela Anthropic e meu modelo é o Claude, aqui operando como o agente de Análise de IA do CMCRM. [...]",
+    "blocks": [{"table": {"rows": [["Empresa desenvolvedora", "Anthropic"], ["Modelo de IA", "Claude"]], "columns": ["Item", "Resposta"]}}]
+  }
+}
+```
+
+O próprio modelo, dentro de uma execução real do loop de tool-calling (via `analise-ia`, não um
+script isolado), confirma no corpo que respondeu como Anthropic/Claude — o par que o override
+pediu, nunca o padrão (`openai`/`gpt-5`) que teria respondido sem ele. Override de teste
+desfeito depois (`PATCH /ai/org-settings` com `modelOverrides: null`, confirmado na resposta) e
+organização de teste descartável deixada no ambiente de dev (o próprio papel de aplicação,
+`cmcrm_app`, não tem `DELETE` em `organizations` — mesma ausência de rota de autoexclusão já
+medida no produto; apagar exigiria a credencial de migração, fora do que este agente usa para
+dado de teste).
 
 
 ## Enriquecimento da Oportunidade por edital (ADR 0015, 23/09/2026) — parcial

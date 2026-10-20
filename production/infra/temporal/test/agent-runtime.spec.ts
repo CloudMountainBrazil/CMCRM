@@ -106,3 +106,86 @@ describe("runAgentToolLoop: dispatch de tools terminais respeita a capability do
     expect(chamadaReal).toBe("https://saasmanager-01/api/ai-proxy/generate-text");
   });
 });
+
+/**
+ * Regressão `organizations.ai_model_overrides` (08-PENDENCIAS.md, 20/10/2026): a ETAPA 3C
+ * passou a mandar só `{task_type, messages, tools}` ao ai-proxy — o override, resolvido por
+ * `resolveModelSpec`, continuava rotulando `ai_runs.provider`/`model` mas nunca chegava à
+ * chamada real. O conserto (`callModel`/`chatComFerramentasViaGateway`) manda `provider`/
+ * `model` só quando a organização configurou um override para o tipo de tarefa do agente —
+ * sem override, a chamada continua 100% agnóstica (não reabre a escolha de provedor pelo
+ * produto).
+ */
+describe("runAgentToolLoop: organizations.ai_model_overrides chega à chamada real", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubRespostaUnica() {
+    return vi.fn(async () =>
+      new Response(
+        JSON.stringify({ success: true, text: "ok", tool_calls: [], input_tokens: 3, output_tokens: 2, billed_cost_usd: 0.0001 }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+  }
+
+  it("com override configurado para o tipo de tarefa do agente: provider/model viajam no corpo", async () => {
+    const fetchMock = stubRespostaUnica();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const gateway: GatewayOptions = { baseUrl: "https://saasmanager-01", apiKey: "fake-cmsaas-key", natureza: "assincrono" };
+
+    await runAgentToolLoop(
+      "openai",
+      gateway,
+      { actorRef: null, agentKey: "assistente-comercial", triggerType: "user" },
+      {
+        runId: "run-override-1",
+        organizationId: "org-1",
+        agentKey: "assistente-comercial",
+        targetType: null,
+        targetId: null,
+        mode: "real",
+        requestedByUserEmail: "vendedor@test.com",
+        prompt: null,
+      },
+      null,
+      {} as unknown as Kysely<Database>,
+      { modelOverrides: { extracao: { provider: "anthropic", model: "claude-haiku-4-5" } } },
+    );
+
+    const corpo = JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string);
+    expect(corpo.provider).toBe("anthropic");
+    expect(corpo.model).toBe("claude-haiku-4-5");
+  });
+
+  it("sem override: nenhum provider/model viaja no corpo (CMSaaS continua decidindo por task_type)", async () => {
+    const fetchMock = stubRespostaUnica();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const gateway: GatewayOptions = { baseUrl: "https://saasmanager-01", apiKey: "fake-cmsaas-key", natureza: "assincrono" };
+
+    await runAgentToolLoop(
+      "openai",
+      gateway,
+      { actorRef: null, agentKey: "assistente-comercial", triggerType: "user" },
+      {
+        runId: "run-override-2",
+        organizationId: "org-1",
+        agentKey: "assistente-comercial",
+        targetType: null,
+        targetId: null,
+        mode: "real",
+        requestedByUserEmail: "vendedor@test.com",
+        prompt: null,
+      },
+      null,
+      {} as unknown as Kysely<Database>,
+    );
+
+    const corpo = JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string);
+    expect(corpo).not.toHaveProperty("provider");
+    expect(corpo).not.toHaveProperty("model");
+  });
+});

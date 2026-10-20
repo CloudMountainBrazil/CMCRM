@@ -153,3 +153,21 @@ inerte passado a `runAgentToolLoop`), e `cost_usd`/`pricing_source: "proxy"` vin
 `billed_cost_usd` real do CMSaaS — a conversa passou pelo loop de tool-calling de verdade (o
 `output` acima tem o bloco de tabela do snapshot de pipeline, prova de que uma tool rodou antes
 do texto final) depois da remoção do laço, não um caminho morto.
+
+## Conserto de `organizations.ai_model_overrides` (20/10/2026) — override chega à chamada real
+
+Detalhe completo da regressão e do conserto em `08-PENDENCIAS.md` ("`organizations.
+ai_model_overrides` sem efeito no chat de agente — CORRIGIDO"). Resumo da prova, mesmo padrão
+de worker reiniciado desta seção: organização de teste (`POST /organizations/bootstrap`),
+override `{"raciocinio": {"provider": "anthropic", "model": "claude-opus-5"}}` via
+`PATCH /ai/org-settings`, `POST /ai/agents/analise-ia/run` (mode `real`, HTTPS `:3000`) pedindo
+ao agente que se identificasse. Base de `raciocinio` é `openai`/`gpt-5` — sem o conserto, a
+resposta teria vindo da OpenAI. `ai_runs.output.summary` real:
+
+> "Em uma frase: fui desenvolvido pela Anthropic e meu modelo é o Claude, aqui operando como o
+> agente de Análise de IA do CMCRM. [...]"
+
+com uma tabela estruturada no mesmo `output` confirmando `Empresa desenvolvedora: Anthropic` /
+`Modelo de IA: Claude`. `pricing_source: "proxy"`, `cost_usd: 0.002627`, `tokens_input: 173`,
+`tokens_output: 967`, `status: "concluido"`. Override de teste desfeito ao final (`PATCH
+/ai/org-settings` com `modelOverrides: null`).

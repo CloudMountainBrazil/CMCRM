@@ -351,10 +351,21 @@ export interface ChatComFerramentasResultado {
  * CMSaaS), não por `chat`: o corpo é o contrato AGNÓSTICO — `messages[]`/`tools` no formato
  * canônico (tool_calls com `arguments` já OBJETO, nunca string serializada; tools como
  * `{name, description, parameters}`, sem o envelope `{type:"function", function:{...}}` da
- * OpenAI), **sem `provider`/`model`**: é o CMSaaS quem decide, por `task_type`, qual par
- * (provedor, modelo) atende — curado nos 9 agentes com fallback, o mesmo que sustenta a
+ * OpenAI). Por padrão, **sem `provider`/`model`**: é o CMSaaS quem decide, por `task_type`, qual
+ * par (provedor, modelo) atende — curado nos 9 agentes com fallback, o mesmo que sustenta a
  * remoção do laço `AI_PROVIDERS` do lado do CMCRM. Nunca mandar `tool_choice`/
  * `parallel_tool_calls`/`cache_control` aqui: são decisão do CMSaaS, fixados por ele.
+ *
+ * `provider`/`model` são o ÚNICO par que esta função deixa o chamador fixar — existem para
+ * `organizations.ai_model_overrides` (seleção de modelo por tarefa, tela de Administração):
+ * quando o admin configurou um override para o tipo de tarefa do agente, o CMCRM precisa
+ * REPASSAR essa escolha ao CMSaaS, não só rotulá-la localmente (ver `runAgentToolLoop`,
+ * `agent-runtime.ts` — achado de regressão, doc 20 §08-PENDENCIAS, 20/10/2026: antes da ETAPA
+ * 3C o par ia no corpo nativo do provedor e valia; a conversão para este contrato agnóstico
+ * parou de mandar o par e o override silenciosamente deixou de ter efeito). Omitidos (ausentes
+ * do corpo, não `undefined` explícito), a escolha do provedor CONTINUA do lado do CMSaaS — isto
+ * não reabre a escolha de provedor pelo produto, só deixa a configuração explícita da
+ * organização atravessar quando ela existe.
  *
  * A tradução para o dialeto real (OpenAI Chat Completions, Anthropic Messages, ou outro) sai
  * deste pacote — `callOpenAi`/`callAnthropic` em `agent-runtime.ts` existiam exatamente para
@@ -362,7 +373,13 @@ export interface ChatComFerramentasResultado {
  */
 export async function chatComFerramentasViaGateway(
   opts: GatewayOptions,
-  entrada: { taskType: string; messages: ChatMensagem[]; tools: ChatFerramenta[] },
+  entrada: {
+    taskType: string;
+    messages: ChatMensagem[];
+    tools: ChatFerramenta[];
+    provider?: string;
+    model?: string;
+  },
   atribuicao?: Atribuicao,
 ): Promise<ResultadoDoGateway<ChatComFerramentasResultado>> {
   return chamar(
@@ -371,6 +388,8 @@ export async function chatComFerramentasViaGateway(
     corpoComAtribuicao(
       {
         task_type: entrada.taskType,
+        ...(entrada.provider ? { provider: entrada.provider } : {}),
+        ...(entrada.model ? { model: entrada.model } : {}),
         messages: entrada.messages,
         tools: entrada.tools,
       },

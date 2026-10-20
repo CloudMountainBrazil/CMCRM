@@ -1064,21 +1064,31 @@ async function callWithRetry(label: string, attemptFn: () => Promise<ModelCallRe
  * OpenAI) para o contrato AGNÓSTICO de `generate-text` (`messages[]`/`tools` com
  * `tool_calls[].arguments` OBJETO, tools como `{name, description, parameters}`) e de volta.
  *
- * `provider`/`spec` não entram mais na chamada — ficam só como RÓTULO do que `runAgentToolLoop`
- * pediu (`AI_PROVIDERS`, em `activities.ts`), não mais uma garantia de quem respondeu: o
- * CMSaaS decide o par real por `task_type`, não por este parâmetro. `ai_runs.provider`/`model`
- * passam a ser aproximados por esta fase — a atribuição exata é das 9 curadorias no CMSaaS, não
- * deste código (mesmo padrão já aceito por `gerarTextoViaGateway`/`transcreverViaGateway`, que
- * nunca souberam o par real e não impediram a ida a produção). `cachedInputTokens`/
- * `cacheWriteTokens` (critério de aceite da Fase 2 do doc 14, "o trace mostra cache > 0") saem
- * zerados pela mesma razão — a visibilidade de cache passou para o CMSaaS, que não a devolve
- * nesta rota. `timeoutMs` continua só para `stepTimeoutFor` orçar o passo; a chamada em si é
- * controlada do lado do proxy.
+ * `provider`/`spec` não entram mais na chamada por padrão — ficam só como RÓTULO do que
+ * `runAgentToolLoop` pediu (`AI_PROVIDERS`, em `activities.ts`), não mais uma garantia de quem
+ * respondeu: o CMSaaS decide o par real por `task_type`, não por este parâmetro. `ai_runs.
+ * provider`/`model` passam a ser aproximados por esta fase — a atribuição exata é das 9
+ * curadorias no CMSaaS, não deste código (mesmo padrão já aceito por `gerarTextoViaGateway`/
+ * `transcreverViaGateway`, que nunca souberam o par real e não impediram a ida a produção).
+ * `cachedInputTokens`/`cacheWriteTokens` (critério de aceite da Fase 2 do doc 14, "o trace
+ * mostra cache > 0") saem zerados pela mesma razão — a visibilidade de cache passou para o
+ * CMSaaS, que não a devolve nesta rota. `timeoutMs` continua só para `stepTimeoutFor` orçar o
+ * passo; a chamada em si é controlada do lado do proxy.
+ *
+ * `modelPin` é a EXCEÇÃO deliberada à regra acima — conserta a regressão registrada em
+ * `08-PENDENCIAS.md` (20/10/2026): `organizations.ai_model_overrides` continuava sendo
+ * resolvido (`resolveModelSpec`) e gravado como rótulo, mas nunca chegava à chamada real depois
+ * da ETAPA 3C, porque este transporte não mandava mais `provider`/`model` nenhum. Quando
+ * `runAgentToolLoop` encontra um override configurado para o tipo de tarefa do agente, ele monta
+ * `modelPin` e este repassa ao CMSaaS — não é o produto escolhendo provedor por conta própria
+ * (isso continua proibido, doc 00 §5), é a configuração explícita da organização sendo
+ * RESPEITADA em vez de silenciosamente ignorada. Sem override, `modelPin` é `undefined` e o
+ * comportamento de hoje (CMSaaS decide por `task_type`) continua idêntico.
  *
  * Nunca mandar `tool_choice`/`parallel_tool_calls`/`cache_control` aqui — são decisão do CMSaaS,
  * fixados por ele (ver o cabeçalho de `chatComFerramentasViaGateway`).
  */
-async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messages: ChatMessage[], tools: ToolSchema[], rotulo: string, _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
+async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messages: ChatMessage[], tools: ToolSchema[], rotulo: string, modelPin: { provider: AiProvider; model: string } | undefined, _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
   const wireMessages: ChatMensagem[] = messages.map((m) => {
     if (m.role === "assistant" && m.tool_calls?.length) {
       return {
@@ -1100,7 +1110,11 @@ async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messag
   const wireTools: ChatFerramenta[] = tools.map((t) => ({ name: t.function.name, description: t.function.description, parameters: t.function.parameters }));
 
   try {
-    const resultado = await chatComFerramentasViaGateway(gateway, { taskType: atribuicao.agentKey ?? "agente", messages: wireMessages, tools: wireTools }, atribuicao);
+    const resultado = await chatComFerramentasViaGateway(
+      gateway,
+      { taskType: atribuicao.agentKey ?? "agente", messages: wireMessages, tools: wireTools, provider: modelPin?.provider, model: modelPin?.model },
+      atribuicao,
+    );
     // O laço roda em Activity do Temporal, então o gateway é `assincrono` e já teria lançado no
     // catch abaixo. Este ramo guarda a mudança de natureza que alguém possa fazer sem perceber
     // que o retorno passou a poder ser falha.
@@ -2241,6 +2255,12 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
   const taskType = taskTypeForAgent(input.agentKey);
   const resolved: ResolvedModel = resolveModelSpec(provider, taskType, options.modelOverrides ?? null);
   const spec = resolved.spec;
+  // Conserto da regressão de `ai_model_overrides` (ver docblock de `callModel`): só manda
+  // `provider`/`model` reais ao CMSaaS quando a organização configurou um override EXPLÍCITO
+  // para este tipo de tarefa — sem override, `modelPin` é `undefined` e a chamada segue 100%
+  // agnóstica (comportamento de hoje, inalterado).
+  const override = options.modelOverrides?.[taskType];
+  const modelPin = override?.model ? { provider: override.provider ?? provider, model: override.model } : undefined;
   const emptyOutcomeBase = {
     tokensInput: 0,
     tokensOutput: 0,
@@ -2341,7 +2361,7 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
       // anteriores continua em `usageTotal` — um 429 transitório não descarta mais tokens pagos.
       result = await callWithRetry(
         `${input.agentKey} passo ${step + 1}`,
-        () => callModel(gateway, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", stepTimeoutFor(input.agentKey)),
+        () => callModel(gateway, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", modelPin, stepTimeoutFor(input.agentKey)),
         (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactSecrets(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {
