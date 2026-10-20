@@ -57,3 +57,56 @@ ssh sakae@192.168.3.110 'cd /home/sakae/projects/cmcrm/production && find . -nam
 Saída esperada: `150` (contagem de arquivo `.spec.ts`, sem contar `.test.tsx` do web nem a suíte e2e separadamente — ver `01-ARQUITETURA.md` §8 para o total combinado).
 
 **Não incluído aqui, por não ter sido executado nesta varredura**: rodar a suíte de teste (`pnpm test`), subir o `docker-compose.yml` do zero, ou rodar o build de produção (`Dockerfile.api`/`.web`/`.worker`). Esta varredura foi de leitura e consulta, não de execução — mandato de escrita, mas sem autorização para reiniciar serviço. Quem for verificar isso deve rodar os comandos acima e os de build/teste separadamente, e atualizar este arquivo com o resultado.
+
+## `/api/ai-proxy/generate-text` em modo ferramentas é o contrato agnóstico — medido em 20/10/2026
+
+ETAPA 3C (conversão do chat de agente para o contrato `messages[]`/`tools`, doc 20): antes de
+qualquer edição, chamada real contra o CMSaaS, de `cmcrm-dev-01`, com `task_type` na raiz e
+`messages`/`tools` sem `provider`/`model`:
+
+```json
+{"task_type":"assistente-comercial","messages":[...],"tools":[{"name":"get_weather","description":"...","parameters":{...}}]}
+```
+
+Saída medida (`POST /api/ai-proxy/generate-text`, HTTP 200):
+```json
+{"success":true,"text":"","tool_calls":[{"id":"call_SkhnVofHJ8IepYFRjRoznHpD","name":"get_weather","arguments":{"city":"Fortaleza"}}],"input_tokens":159,"output_tokens":88,"billed_cost_usd":0.000265}
+```
+
+Confirma: a rota devolve o formato PRÓPRIO do proxy (`{success, text, tool_calls, ...}`), nunca
+o `choices[0].message` nativo da OpenAI que a rota `chat` devolve — quem consome precisa trocar
+o PARSE da resposta, não só o envio. Sem `provider`/`model`/`cache` nenhum no corpo — ver
+`08-PENDENCIAS.md` para o que isso custou em observabilidade.
+
+## Loop de tool-calling do agente `assistente-comercial` concluindo via `generate-text` real
+
+Mesma data, `runAgentToolLoop` (`infra/temporal/src/ai/agent-runtime.ts`, já convertido para o
+contrato agnóstico) chamado direto, sem passar pela Activity, contra uma organização real de
+`cmcrm-dev-01` (`CMCRM Auditoria Dev`), sem alvo e sem prompt — a pauta do dia. Dois passos: 5
+tool calls paralelas (`list_my_open_tasks`/`list_my_leads`/`list_my_opportunities`/
+`list_my_stalled_opportunities`/`list_my_pipeline_gaps`) seguidas de `no_action`:
+
+```json
+{
+  "status": "concluido",
+  "tokensInput": 1501, "tokensOutput": 696,
+  "tokensCachedInput": 0, "tokensCacheWrite": 0,
+  "provider": "openai", "model": "gpt-4o-mini",
+  "pricingSource": "proxy", "costUsd": 0.002228,
+  "toolTrace": [
+    {"tool": "list_my_open_tasks", "args": {}},
+    {"tool": "list_my_leads", "args": {}},
+    {"tool": "list_my_opportunities", "args": {}},
+    {"tool": "list_my_stalled_opportunities", "args": {}},
+    {"tool": "list_my_pipeline_gaps", "args": {}}
+  ]
+}
+```
+
+`costUsd` veio de `billed_cost_usd` do proxy (campo real da chamada), não de cálculo local por
+tabela de preço — `pricingSource: "proxy"` é novo (ver `model-catalog.ts`/`agent-runtime.ts`).
+`tokensCachedInput`/`tokensCacheWrite` ficam sempre em 0 por este caminho: `generate-text` não
+devolve informação de cache, só o campo acima prova — a visibilidade de cache passou para o
+CMSaaS. `npx tsc --noEmit` limpo e as 3 suítes de teste do runtime de IA (`agent-runtime.spec.ts`,
+`ai-runtime-fase2.spec.ts`, `agent-catalog-parity.spec.ts`, 15 testes) e a suíte completa de
+`infra/temporal` (113 passed, 2 skipped pré-existentes) verdes depois da conversão.

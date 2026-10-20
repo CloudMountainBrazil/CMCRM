@@ -282,12 +282,15 @@ export interface ChatResultado {
 }
 
 /**
- * Uma conversa com ferramentas — o laço de tool-calling dos 10 agentes.
+ * Uma conversa com ferramentas, no formato de fio NATIVO do provedor — passthrough puro
+ * (`server/utils/aiProxyChat.ts`, do lado do CMSaaS, não traduz nada).
  *
- * O `corpo` vai no formato nativo do provedor porque as conversões entre os três protocolos já
- * existem, testadas, em `infra/temporal/src/ai/agent-runtime.ts`. Duplicá-las do lado do CMSaaS
- * criaria uma segunda implementação para envelhecer sozinha — ver o cabeçalho de
- * `server/utils/aiProxyChat.ts` lá.
+ * ETAPA 3C (doc 20): o laço de tool-calling dos 10 agentes (`infra/temporal/src/ai/
+ * agent-runtime.ts`) saiu deste caminho e passou a usar `chatComFerramentasViaGateway`
+ * (abaixo), que fala o contrato AGNÓSTICO de `generate-text` — é o CMSaaS que traduz para o
+ * dialeto do provedor real, não mais este arquivo. Esta função fica como o que sempre foi,
+ * passthrough de corpo nativo, para quem precisar falar diretamente o protocolo de um
+ * provedor específico; hoje nenhum chamador deste pacote usa.
  */
 export async function chatViaGateway(
   opts: GatewayOptions,
@@ -311,6 +314,73 @@ export async function chatViaGateway(
       inputTokens: Number(c.input_tokens ?? 0),
       outputTokens: Number(c.output_tokens ?? 0),
       cachedInputTokens: Number(c.cached_input_tokens ?? 0),
+    }),
+  );
+}
+
+export interface ChatToolCall {
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
+export interface ChatMensagem {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string | null;
+  tool_calls?: ChatToolCall[];
+  tool_call_id?: string;
+}
+
+export interface ChatFerramenta {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+export interface ChatComFerramentasResultado {
+  text: string;
+  toolCalls: ChatToolCall[];
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/**
+ * Uma conversa com ferramentas — o laço de tool-calling dos 10 agentes (ETAPA 3C, doc 20).
+ *
+ * Vai por `generate-text` (`ProxyRequestSchema`/`handleProxyCall`, modo "text", do lado do
+ * CMSaaS), não por `chat`: o corpo é o contrato AGNÓSTICO — `messages[]`/`tools` no formato
+ * canônico (tool_calls com `arguments` já OBJETO, nunca string serializada; tools como
+ * `{name, description, parameters}`, sem o envelope `{type:"function", function:{...}}` da
+ * OpenAI), **sem `provider`/`model`**: é o CMSaaS quem decide, por `task_type`, qual par
+ * (provedor, modelo) atende — curado nos 9 agentes com fallback, o mesmo que sustenta a
+ * remoção do laço `AI_PROVIDERS` do lado do CMCRM. Nunca mandar `tool_choice`/
+ * `parallel_tool_calls`/`cache_control` aqui: são decisão do CMSaaS, fixados por ele.
+ *
+ * A tradução para o dialeto real (OpenAI Chat Completions, Anthropic Messages, ou outro) sai
+ * deste pacote — `callOpenAi`/`callAnthropic` em `agent-runtime.ts` existiam exatamente para
+ * essa tradução e saem com esta fase. Quem chama só conhece o formato canônico `ChatMensagem`.
+ */
+export async function chatComFerramentasViaGateway(
+  opts: GatewayOptions,
+  entrada: { taskType: string; messages: ChatMensagem[]; tools: ChatFerramenta[] },
+  atribuicao?: Atribuicao,
+): Promise<ResultadoDoGateway<ChatComFerramentasResultado>> {
+  return chamar(
+    opts,
+    "generate-text",
+    corpoComAtribuicao(
+      {
+        task_type: entrada.taskType,
+        messages: entrada.messages,
+        tools: entrada.tools,
+      },
+      atribuicao,
+    ),
+    (c) => ({
+      text: String(c.text ?? ""),
+      toolCalls: Array.isArray(c.tool_calls) ? (c.tool_calls as ChatToolCall[]) : [],
+      inputTokens: Number(c.input_tokens ?? 0),
+      outputTokens: Number(c.output_tokens ?? 0),
     }),
   );
 }

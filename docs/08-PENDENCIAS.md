@@ -1,5 +1,71 @@
 # 08 — Pendências
 
+## ETAPA 3C (doc 20) — chat de agente convertido para `generate-text`; laço `AI_PROVIDERS` NÃO removido, de propósito
+
+Convertidos (20/10/2026, `infra/temporal/src/ai/agent-runtime.ts` e `packages/ai-gateway/src/
+gateway.ts`): o loop de tool-calling dos 10 agentes saiu de `POST /api/ai-proxy/chat`
+(passthrough do dialeto nativo do provedor, `callOpenAi`/`callAnthropic`, removidos) para `POST
+/api/ai-proxy/generate-text` em modo ferramentas (`chatComFerramentasViaGateway`, contrato
+agnóstico `messages[]`/`tools`, sem `provider`/`model`) — medido real contra o CMSaaS, ver
+`07-PROVA.md`. `tsc --noEmit` limpo e 113 testes verdes (2 skipped pré-existentes) depois da
+conversão.
+
+**O laço `AI_PROVIDERS`/fallback entre provedores em `activities.ts:2036-2095` CONTINUA no
+código** — tentado remover nesta mesma fase e revertido (`git checkout`) pela regra explícita
+da missão: só sai com prova de resiliência em estado PROVOCADO depois da remoção (derrubar o
+provedor primário de um agente de verdade e mostrar a chamada concluindo pelo fallback curado
+no CMSaaS). Essa prova é estruturalmente impossível para este agente:
+
+- O único jeito de "derrubar" um provedor específico seria configurar uma credencial inválida
+  em `InstallationAiProviderCredential` (CMSaaS) para esta instalação — e isso É uma
+  **credencial de produto já existente**, proibida de tocar por mandato (`CLAUDE.md`), por
+  qualquer caminho (DB ou UI de Administração → Subscrição).
+- A lógica de qual provedor é "primário" por `task_type` e quando cai para o par de fallback
+  vive inteiramente dentro do CMSaaS — **outro produto**, fora do mandato de leitura ou escrita
+  deste agente.
+- Desde a conversão acima, o CMCRM não manda mais `provider`/`model` nenhum na chamada — não
+  há mais NENHUM parâmetro do lado do CMCRM que influencie qual provedor real atende. Repetir a
+  chamada com um rótulo `tentativa` diferente (como o laço faz hoje) é, honestamente, a MESMA
+  requisição duas vezes; mas removê-lo sem a prova pedida violaria a regra da missão, então o
+  laço fica — redundante, não comprovadamente seguro de remover, e inofensivo (só dobra a
+  latência numa falha definitiva, nunca piora o resultado).
+
+Quem tiver autoridade sobre o CMSaaS (o dono, ou um lead do CMSaaS) pode produzir a prova:
+invalidar deliberadamente a credencial do provedor primário de UM `task_type` curado (ex. via
+`InstallationAiProviderCredential` ou o painel equivalente do lado do CMSaaS) e confirmar que a
+chamada ainda retorna 200 pelo par de fallback. Com essa prova em mãos, remover o laço em
+`activities.ts:2036-2095` é mecânico: uma chamada a `runAgentToolLoop`, sem `for`, sem `try`
+aninhado (o diff já foi escrito e revertido nesta sessão, pode ser refeito em minutos).
+
+## Regressões de observabilidade conhecidas, aceitas pela ETAPA 3C (não corrigidas, documentadas)
+
+A migração do item anterior trocou "CMCRM escolhe provider/model e fala o dialeto nativo" por
+"CMCRM manda `task_type` e o CMSaaS decide" — ganho de simplicidade e de manutenção (duas
+traduções de dialeto saíram do CMCRM), com três perdas reais, medidas, não hipotéticas:
+
+- **Atribuição de provedor/modelo em `ai_runs.provider`/`model` deixou de ser garantida.**
+  Antes, o valor gravado era o provedor que de fato respondeu (o dialeto da chamada OBRIGAVA o
+  CMSaaS a rotear para aquele provedor). Agora é só o que `activities.ts` PEDIU (`AI_PROVIDERS`,
+  sempre "openai" na prática, já que a primeira tentativa quase nunca falha) — o CMSaaS pode
+  ter servido outro. Nenhuma tela foi alterada; quem olhar a coluna hoje lê um valor
+  aproximado sem saber disso.
+- **`tokensCachedInput`/`tokensCacheWrite` ficam sempre em 0** para os 10 agentes — critério
+  de aceite da Fase 2 do doc 14 ("o trace mostra cache > 0") deixou de ser observável por este
+  caminho, porque `generate-text` não devolve informação de cache (medido, ver `07-PROVA.md`).
+  O cache pode continuar acontecendo do lado do CMSaaS — só não é mais visível nem comprovável
+  do lado do CMCRM.
+- **`organizations.ai_model_overrides` (seleção de modelo por tarefa, UI de Administração)
+  ficou sem efeito nenhum no loop de agente.** O override só influenciava `spec.model`, que
+  era enviado ao provedor no corpo da chamada antiga — e não é mais enviado nada parecido com
+  `model` no contrato novo. A coluna/UI continuam existindo e gravando a escolha do admin; ela
+  simplesmente não chega mais ao CMSaaS para este caminho. **[não verificado]** se algum outro
+  caminho (`gerarTextoViaGateway`, usado por `briefing`/`cnpj-vision`/PreSales) ainda respeita
+  o override — não investigado nesta fase, fora do escopo dos 3 itens pedidos.
+
+Nenhuma das três foi corrigida nesta fase — escopo era exatamente 3 itens (conversão do
+transporte, medição, e a remoção condicional do laço, que não se sustentou). Registradas aqui
+para quem decidir se vale reabrir `ai_model_overrides`/atribuição/cache como trabalho próprio.
+
 ## Enriquecimento da Oportunidade por edital (ADR 0015, 23/09/2026) — parcial
 
 Escrito e com `tsc --noEmit` limpo (`db`, `infra-temporal`): migration

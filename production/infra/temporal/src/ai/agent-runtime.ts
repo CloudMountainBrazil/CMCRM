@@ -29,14 +29,12 @@ import {
  */
 
 export type { AiProvider } from "./model-catalog.js";
-import { chatViaGateway, GatewayIndisponivelError, type GatewayOptions, type Atribuicao } from "ai-gateway";
+import { chatComFerramentasViaGateway, GatewayIndisponivelError, type GatewayOptions, type Atribuicao, type ChatMensagem, type ChatFerramenta } from "ai-gateway";
 import {
-  computeCostUsd,
   resolveModelSpec,
   taskTypeForAgent,
   type AiProvider,
   type ModelOverrides,
-  type ModelSpec,
   type ResolvedModel,
   type TokenUsage,
 } from "./model-catalog.js";
@@ -960,7 +958,15 @@ interface ChatMessage {
   tool_call_id?: string;
 }
 
-type ModelCallResult = { message: ChatMessage; usage: TokenUsage };
+/**
+ * ETAPA 3C (doc 20) — `costUsd` passou a vir de `billed_cost_usd` do proxy (`resultado.
+ * custoCobradoUsd` em `ai-gateway`, mesmo campo que `gerarTextoViaGateway`/`transcreverViaGateway`
+ * já expõem para os demais chamadores do gateway): o CMSaaS decide o par (provedor, modelo) por
+ * `task_type` desde esta fase, então o preço do lado do CMCRM (`model-catalog.ts`,
+ * `computeCostUsd`) deixaria de corresponder ao modelo real que atendeu — e o acumulado mensal
+ * (`addMonthlyUsage`) precisa do custo REAL, não de uma estimativa sobre o modelo errado.
+ */
+type ModelCallResult = { message: ChatMessage; usage: TokenUsage; costUsd: number };
 
 /**
  * Fase 2 (doc 14 §2 item 1) — erro de chamada de modelo classificado. O que decide se vale a
@@ -996,9 +1002,9 @@ function redactSecrets(text: string): string {
 }
 
 // `readError` existia aqui para construir `ModelCallError` a partir do `Response` cru do
-// `fetch` direto ao provedor. Removida na Fase 4 do doc 14 (D11): os três adaptadores passaram a
-// falar com o provedor através do ai-proxy do CMSaaS (`enviarPeloGateway`, mais abaixo), que
-// reclassifica a falha em `ModelCallError` a partir de `GatewayIndisponivelError.providerHttpStatus`.
+// `fetch` direto ao provedor. Removida na Fase 4 do doc 14 (D11): a chamada passou a falar com
+// o provedor através do ai-proxy do CMSaaS (`callModel`, mais abaixo), que reclassifica a
+// falha em `ModelCallError` a partir de `GatewayIndisponivelError.providerHttpStatus`.
 //
 // `parseRetryAfterMs` continua — o `Retry-After` cru do provedor atravessa a fronteira do CMSaaS
 // (`GatewayIndisponivelError.providerRetryAfter`) pelo mesmo motivo do status: sem ele, todo
@@ -1048,58 +1054,74 @@ async function callWithRetry(label: string, attemptFn: () => Promise<ModelCallRe
 }
 
 /**
- * Fix 3 (painel de fidelidade) — despacha para o adaptador real do provedor configurado.
- * O restante do loop (`runAgentToolLoop`) só conhece o formato canônico `ChatMessage`
- * (moldado na Chat Completions API da OpenAI); cada adaptador traduz para/do formato de fio
- * real do seu provedor — o loop em si nunca muda por provedor.
+ * ETAPA 3C (doc 20) — transporte único, agnóstico de provedor.
  *
- * Fase 2: recebe o `ModelSpec` resolvido (`model-catalog.ts`) em vez de olhar um mapa fixo de
- * modelo por provedor.
+ * Até esta fase existiam DOIS adaptadores (`callOpenAi`/`callAnthropic`) que montavam o corpo
+ * no dialeto de fio de cada provedor e chamavam `chat` (passthrough nativo do CMSaaS). Essa
+ * tradução saiu do CMCRM: agora é o CMSaaS quem traduz, por `task_type`, para o par real
+ * (provedor, modelo) curado para este agente — `callModel` só converte o formato canônico
+ * `ChatMessage`/`ToolSchema` (usado pelo resto deste arquivo, moldado na Chat Completions da
+ * OpenAI) para o contrato AGNÓSTICO de `generate-text` (`messages[]`/`tools` com
+ * `tool_calls[].arguments` OBJETO, tools como `{name, description, parameters}`) e de volta.
+ *
+ * `provider`/`spec` não entram mais na chamada — ficam só como RÓTULO do que `runAgentToolLoop`
+ * pediu (`AI_PROVIDERS`, em `activities.ts`), não mais uma garantia de quem respondeu: o
+ * CMSaaS decide o par real por `task_type`, não por este parâmetro. `ai_runs.provider`/`model`
+ * passam a ser aproximados por esta fase — a atribuição exata é das 9 curadorias no CMSaaS, não
+ * deste código (mesmo padrão já aceito por `gerarTextoViaGateway`/`transcreverViaGateway`, que
+ * nunca souberam o par real e não impediram a ida a produção). `cachedInputTokens`/
+ * `cacheWriteTokens` (critério de aceite da Fase 2 do doc 14, "o trace mostra cache > 0") saem
+ * zerados pela mesma razão — a visibilidade de cache passou para o CMSaaS, que não a devolve
+ * nesta rota. `timeoutMs` continua só para `stepTimeoutFor` orçar o passo; a chamada em si é
+ * controlada do lado do proxy.
+ *
+ * Nunca mandar `tool_choice`/`parallel_tool_calls`/`cache_control` aqui — são decisão do CMSaaS,
+ * fixados por ele (ver o cabeçalho de `chatComFerramentasViaGateway`).
  */
-async function callModel(provider: AiProvider, gateway: GatewayOptions, atribuicao: Atribuicao, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
-  if (provider === "anthropic") return callAnthropic(gateway, atribuicao, spec, messages, tools, timeoutMs);
-  return callOpenAi(gateway, atribuicao, spec, messages, tools, timeoutMs);
-}
+async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messages: ChatMessage[], tools: ToolSchema[], rotulo: string, _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
+  const wireMessages: ChatMensagem[] = messages.map((m) => {
+    if (m.role === "assistant" && m.tool_calls?.length) {
+      return {
+        role: "assistant",
+        content: m.content,
+        tool_calls: m.tool_calls.map((tc) => {
+          let args: Record<string, unknown>;
+          try {
+            args = JSON.parse(tc.function.arguments || "{}");
+          } catch {
+            args = {};
+          }
+          return { id: tc.id, name: tc.function.name, arguments: args };
+        }),
+      };
+    }
+    return { role: m.role, content: m.content, ...(m.tool_call_id ? { tool_call_id: m.tool_call_id } : {}) };
+  });
+  const wireTools: ChatFerramenta[] = tools.map((t) => ({ name: t.function.name, description: t.function.description, parameters: t.function.parameters }));
 
-/**
- * Fase 4 do doc 14 (D11) — o transporte dos três adaptadores, num lugar só.
- *
- * O que mudou nesta fase foi SÓ o transporte: cada adaptador continua montando o corpo no
- * formato de fio do provedor dele (as conversões entre os três protocolos são a parte cara e
- * testada deste arquivo, e não saíram do lugar), mas o envio deixou de ser um `fetch` direto ao
- * provedor com a chave da organização e passou a ser uma chamada ao ai-proxy do CMSaaS.
- *
- * É aqui que estava o buraco de bilhetagem que a fase fecha: das três chaves com execuções reais
- * em produção — `analise-ia`, `qualidade-crm` e `comunicacao` — as três são agentes, e as três
- * passavam por estes adaptadores. Cem por cento do consumo real do produto saía por fora da
- * governança.
- *
- * `timeoutMs` deixou de ser aplicado aqui e passou a ser do lado do proxy — mantê-lo dos dois
- * lados faria o mais curto vencer sempre, e o de lá já é maior de propósito (uma conversa com
- * ferramentas pode legitimamente demorar). O parâmetro continua na assinatura porque o laço o
- * usa para decidir seu próprio orçamento por passo (`stepTimeoutFor`).
- */
-async function enviarPeloGateway(
-  gateway: GatewayOptions,
-  atribuicao: Atribuicao,
-  provider: AiProvider,
-  spec: ModelSpec,
-  corpo: Record<string, unknown>,
-  rotulo: string,
-): Promise<any> {
   try {
-    const resultado = await chatViaGateway(gateway, { taskType: atribuicao.agentKey ?? "agente", provider, model: spec.model, body: corpo }, atribuicao);
+    const resultado = await chatComFerramentasViaGateway(gateway, { taskType: atribuicao.agentKey ?? "agente", messages: wireMessages, tools: wireTools }, atribuicao);
     // O laço roda em Activity do Temporal, então o gateway é `assincrono` e já teria lançado no
     // catch abaixo. Este ramo guarda a mudança de natureza que alguém possa fazer sem perceber
     // que o retorno passou a poder ser falha.
     if (!resultado.ok) throw new Error(`${rotulo}: ${resultado.motivo}`);
-    return resultado.dados.providerResponse;
+    const dados = resultado.dados;
+    const message: ChatMessage = {
+      role: "assistant",
+      content: dados.text.length > 0 ? dados.text : null,
+      tool_calls: dados.toolCalls.length > 0 ? dados.toolCalls.map((tc) => ({ id: tc.id, type: "function", function: { name: tc.name, arguments: JSON.stringify(tc.arguments ?? {}) } })) : undefined,
+    };
+    return {
+      message,
+      usage: { inputTokens: dados.inputTokens, outputTokens: dados.outputTokens, cachedInputTokens: 0, cacheWriteTokens: 0 },
+      costUsd: resultado.custoCobradoUsd,
+    };
   } catch (err) {
     if (err instanceof GatewayIndisponivelError) {
       // Reclassifica como `ModelCallError`, com a MESMA distinção definitivo/transitório que
-      // `readError` construía antes desta fase a partir do status cru do `fetch` direto ao
-      // provedor. `callWithRetry` (retry de 3 tentativas dentro de um passo) e o fallback entre
-      // provedores em `activities.ts` dependem dela — sem isto, um `GatewayIndisponivelError`
+      // `readError` construía antes da Fase 4 do doc 14 a partir do status cru do `fetch` direto
+      // ao provedor. `callWithRetry` (retry de 3 tentativas dentro de um passo) e o fallback
+      // entre provedores em `activities.ts` dependem dela — sem isto, um `GatewayIndisponivelError`
       // qualquer cairia no `isAbort || err instanceof TypeError` de `callWithRetry`, que é
       // `false` para um erro deste tipo, e a chamada nunca seria retentada nem cairia para o
       // próximo provedor: falharia direto, sempre.
@@ -1117,147 +1139,6 @@ async function enviarPeloGateway(
       throw new ModelCallError(`${rotulo}: ${err.message}${prefixoStatus}`, status, retryable, parseRetryAfterMs(err.providerRetryAfter));
     }
     throw err;
-  }
-}
-
-/**
- * Chamada real e direta à API de Chat Completions da OpenAI com function-calling — `fetch`
- * puro, sem SDK (mesma decisão de `briefing.ts`). Tools NUNCA levam `execute` embutido
- * (ADR 0005 §4 item 3) — a execução real acontece aqui, no runtime, nunca dentro do provider.
- *
- * Fase 2 (doc 14 §2 item 2) — **cache de prompt**: a OpenAI cacheia sozinha, sem nenhum
- * marcador na requisição, qualquer prefixo repetido ≥1024 tokens (`promptCacheMinTokens` do
- * catálogo). O que faz o cache funcionar é a ORDEM: guardrail + system prompt + schemas de
- * tools são idênticos byte a byte entre execuções do mesmo agente e vêm primeiro; só o alvo
- * da execução varia, e vem por último. Isso já é verdade em `runAgentToolLoop`. O retorno
- * real vem em `usage.prompt_tokens_details.cached_tokens` e é o que prova a economia.
- */
-async function callOpenAi(gateway: GatewayOptions, atribuicao: Atribuicao, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
-  const body = (await enviarPeloGateway(
-    gateway,
-    atribuicao,
-    "openai",
-    spec,
-    { messages, tools, tool_choice: "auto", parallel_tool_calls: true },
-    "OpenAI chat completions (ai-agents)",
-  )) as {
-    choices: Array<{ message: ChatMessage }>;
-    usage: { prompt_tokens: number; completion_tokens: number; prompt_tokens_details?: { cached_tokens?: number } };
-  };
-  const message = body.choices?.[0]?.message ?? { role: "assistant", content: "" };
-  return {
-    message,
-    usage: {
-      inputTokens: body.usage?.prompt_tokens ?? 0,
-      outputTokens: body.usage?.completion_tokens ?? 0,
-      cachedInputTokens: body.usage?.prompt_tokens_details?.cached_tokens ?? 0,
-    },
-  };
-}
-
-interface AnthropicContentBlock {
-  type: "text" | "tool_use" | "tool_result";
-  text?: string;
-  id?: string;
-  name?: string;
-  input?: Record<string, unknown>;
-  tool_use_id?: string;
-  content?: string;
-  cache_control?: { type: "ephemeral" };
-}
-
-/**
- * Anthropic Messages API — formato de fio real bem diferente da OpenAI: `system` é campo
- * próprio (não uma mensagem de role "system" dentro de `messages`), não existe role "tool"
- * (resultado de tool vira mensagem role "user" com um bloco `tool_result`), e chamadas de tool
- * do modelo vêm como blocos `tool_use` dentro do `content` da mensagem assistant (não um campo
- * `tool_calls` separado). Convertido aqui, nas duas pontas, para o `ChatMessage` canônico.
- *
- * ⚠ **Ainda NÃO provado com credencial real** (`PROVIDER_VERIFICATION.anthropic` em
- * `model-catalog.ts`): segue o contrato documentado da Messages API, e a UI de credenciais
- * marca o provedor como não verificado enquanto isso for verdade (doc 14 §2, "Escopo —
- * adapters não provados").
- *
- * Fase 2 (doc 14 §2 item 2) — **cache de prompt**: diferente da OpenAI, a Anthropic
- * exige marcador explícito. O breakpoint vai no ÚLTIMO bloco de system (a ordem de render é
- * `tools` → `system` → `messages`, então um único breakpoint ali cacheia tools + system
- * juntos, que é exatamente o prefixo estável de todo agente). ⚠ O mínimo cacheável varia por
- * modelo (`spec.promptCacheMinTokens`): em `claude-haiku-4-5` são 4096 tokens e um prefixo
- * menor NÃO cacheia — sem erro nenhum, só `cache_read_input_tokens: 0`.
- */
-async function callAnthropic(gateway: GatewayOptions, atribuicao: Atribuicao, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
-  {
-    const systemText = messages.filter((m) => m.role === "system").map((m) => m.content ?? "").join("\n\n");
-    const wireMessages: Array<{ role: "user" | "assistant"; content: string | AnthropicContentBlock[] }> = [];
-    for (const m of messages) {
-      if (m.role === "system") continue;
-      if (m.role === "tool") {
-        wireMessages.push({ role: "user", content: [{ type: "tool_result", tool_use_id: m.tool_call_id, content: m.content ?? "" }] });
-        continue;
-      }
-      if (m.role === "assistant" && m.tool_calls?.length) {
-        const blocks: AnthropicContentBlock[] = [];
-        if (m.content) blocks.push({ type: "text", text: m.content });
-        for (const tc of m.tool_calls) {
-          let input: Record<string, unknown>;
-          try {
-            input = JSON.parse(tc.function.arguments || "{}");
-          } catch {
-            input = {};
-          }
-          blocks.push({ type: "tool_use", id: tc.id, name: tc.function.name, input });
-        }
-        wireMessages.push({ role: "assistant", content: blocks });
-        continue;
-      }
-      wireMessages.push({ role: m.role === "assistant" ? "assistant" : "user", content: m.content ?? "" });
-    }
-
-    // `strict: true` (doc 14 §2 item 9) não existe na Anthropic com esse nome; o equivalente
-    // real é o mesmo schema fechado (`additionalProperties: false` + `required`), que as
-    // definições em `READ_TOOL_SCHEMAS`/terminais já usam.
-    const anthropicTools = tools.map((t) => ({ name: t.function.name, description: t.function.description, input_schema: t.function.parameters }));
-
-    const body = (await enviarPeloGateway(
-      gateway,
-      atribuicao,
-      "anthropic",
-      spec,
-      {
-        max_tokens: 4096,
-        // Breakpoint único no fim do system: cacheia `tools` + `system` de uma vez (ver o
-        // comentário do cabeçalho da função). Volátil (o alvo da execução) fica em `messages`,
-        // depois do breakpoint, e nunca invalida o prefixo. O marcador atravessa o proxy
-        // intacto porque o corpo viaja no formato nativo — era o motivo de a rota `chat` do
-        // CMSaaS ser passagem, e não uma tradução dela.
-        system: [{ type: "text", text: systemText, cache_control: { type: "ephemeral" } }],
-        messages: wireMessages,
-        tools: anthropicTools,
-      },
-      "Anthropic messages (ai-agents)",
-    )) as {
-      content: AnthropicContentBlock[];
-      usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
-    };
-    const textParts = body.content.filter((b) => b.type === "text").map((b) => b.text ?? "");
-    const toolUseBlocks = body.content.filter((b) => b.type === "tool_use");
-    const message: ChatMessage = {
-      role: "assistant",
-      content: textParts.length > 0 ? textParts.join("\n") : null,
-      tool_calls: toolUseBlocks.length > 0 ? toolUseBlocks.map((b) => ({ id: b.id ?? "", type: "function", function: { name: b.name ?? "", arguments: JSON.stringify(b.input ?? {}) } })) : undefined,
-    };
-    return {
-      message,
-      usage: {
-        // Na Anthropic `input_tokens` já EXCLUI o que veio do cache — somamos de volta para
-        // que `inputTokens` signifique a mesma coisa nos três provedores (total de entrada),
-        // e `computeCostUsd` desconte a parte cacheada pelo preço de cache.
-        inputTokens: body.usage.input_tokens + (body.usage.cache_read_input_tokens ?? 0),
-        outputTokens: body.usage.output_tokens,
-        cachedInputTokens: body.usage.cache_read_input_tokens ?? 0,
-        cacheWriteTokens: body.usage.cache_creation_input_tokens ?? 0,
-      },
-    };
   }
 }
 
@@ -2222,10 +2103,17 @@ export interface RunAiAgentOutcome {
   tokensCachedInput: number;
   /** Fase 2 — tokens gravados no cache nesta execução (só a Anthropic cobra separado). */
   tokensCacheWrite: number;
-  /** Fase 2 — provedor/modelo que realmente atendeu (pode não ser o primário, se houve fallback). */
+  /**
+   * Fase 2 — provedor/modelo que realmente atendeu (pode não ser o primário, se houve fallback).
+   * ETAPA 3C (doc 20): em `runAgentToolLoop`, deixou de ser garantia — é o que `activities.ts`
+   * PEDIU (`AI_PROVIDERS`), não mais o que o CMSaaS de fato usou (ele decide o par real por
+   * `task_type`, sem receber `provider`/`model` na chamada). `runAgentDryRun` continua exato,
+   * porque nunca chama o provedor.
+   */
   provider: AiProvider;
   model: string;
-  pricingSource: "catalog" | "fallback";
+  /** ETAPA 3C — `"proxy"`: `costUsd` é o `billed_cost_usd` que o CMSaaS de fato bilhetou, não uma estimativa por tabela de preço local. */
+  pricingSource: "catalog" | "fallback" | "proxy";
   costUsd: number;
   approvalCreated?: { approvalId: string; itemId: string };
   errorMessage?: string;
@@ -2420,9 +2308,17 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
   ];
 
   const usageTotal: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 };
+  let costTotal = 0;
   const toolTrace: Array<{ tool: string; args: Record<string, unknown> }> = [];
   const retryTrace: Array<{ step: number; attempt: number; delayMs: number; error: string }> = [];
-  /** Fechamento comum de todo retorno: custo calculado do usage acumulado, com preço do modelo real. */
+  /**
+   * Fechamento comum de todo retorno. ETAPA 3C (doc 20): `costUsd` deixou de ser calculado
+   * aqui a partir do usage acumulado e de `spec` (preço estático por modelo, `model-catalog.ts`)
+   * — o CMSaaS decide o par (provedor, modelo) real por `task_type`, então `spec.model` pode já
+   * não ser o modelo que respondeu, e aplicar o preço dele seria cobrar a organização pelo preço
+   * ERRADO. `costTotal` soma `billed_cost_usd` de cada chamada (`callModel`, via `resultado.
+   * custoCobradoUsd`), que é o valor que o próprio CMSaaS bilhetou de verdade.
+   */
   const finish = (patch: Partial<RunAiAgentOutcome> & { status: string; output: Record<string, unknown> }): RunAiAgentOutcome => ({
     evidence: null,
     confidence: null,
@@ -2433,8 +2329,8 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
     tokensCacheWrite: usageTotal.cacheWriteTokens ?? 0,
     provider,
     model: spec.model,
-    pricingSource: resolved.pricingSource,
-    costUsd: computeCostUsd(spec, usageTotal),
+    pricingSource: "proxy",
+    costUsd: costTotal,
     toolTrace,
   });
 
@@ -2445,7 +2341,7 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
       // anteriores continua em `usageTotal` — um 429 transitório não descarta mais tokens pagos.
       result = await callWithRetry(
         `${input.agentKey} passo ${step + 1}`,
-        () => callModel(provider, gateway, atribuicao, spec, messages, tools, stepTimeoutFor(input.agentKey)),
+        () => callModel(gateway, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", stepTimeoutFor(input.agentKey)),
         (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactSecrets(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {
@@ -2463,6 +2359,7 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
     usageTotal.outputTokens += result.usage.outputTokens;
     usageTotal.cachedInputTokens = (usageTotal.cachedInputTokens ?? 0) + (result.usage.cachedInputTokens ?? 0);
     usageTotal.cacheWriteTokens = (usageTotal.cacheWriteTokens ?? 0) + (result.usage.cacheWriteTokens ?? 0);
+    costTotal += result.costUsd;
 
     const toolCalls = result.message.tool_calls ?? [];
     if (toolCalls.length === 0) {

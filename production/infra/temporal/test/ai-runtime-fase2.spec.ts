@@ -9,12 +9,14 @@ import { computeCostUsd, resolveModelSpec, taskTypeForAgent, PRICING_VERIFIED_AT
  * Fase 2 do plano de produção (doc 14 §2) — provas das correções do runtime de IA.
  *
  * Cada bloco abaixo prova UM item do §2 no nível em que ele pode ser provado sem credencial
- * paga: a chamada HTTP é interceptada (`fetch` stubado) — desde a Fase 4 do doc 14 (D11), não
- * mais a chamada direta ao provedor, e sim `POST {baseUrl}/api/ai-proxy/chat`, o ai-proxy do
- * CMSaaS. O mock devolve a resposta do provedor ENVELOPADA em
- * `{ success, provider_response, input_tokens, output_tokens, ... }`, que é o que a rota real
- * devolve — envelopar errado faria `chatViaGateway` rejeitar a resposta por
- * `success !== true` antes mesmo de o teste chegar ao que se propõe provar.
+ * paga: a chamada HTTP é interceptada (`fetch` stubado).
+ *
+ * ETAPA 3C (doc 20) — o mock passou de simular `POST {baseUrl}/api/ai-proxy/chat` (passthrough
+ * de corpo nativo do provedor, envelopado em `{ success, provider_response, ... }`) para simular
+ * `POST {baseUrl}/api/ai-proxy/generate-text` (`chatComFerramentasViaGateway`, em
+ * `agent-runtime.ts`), o contrato AGNÓSTICO: `{ success, text, tool_calls:[{id,name,arguments}],
+ * input_tokens, output_tokens, billed_cost_usd }`, sem `provider_response` nenhum — é o CMSaaS
+ * quem fala o dialeto do provedor real, não mais este arquivo nem o mock que o simula.
  *
  * A prova ponta a ponta com credencial real está no e2e da fase.
  */
@@ -37,34 +39,25 @@ function baseInput(agentKey: string): RunAiAgentInput {
   };
 }
 
-/**
- * Resposta do ai-proxy do CMSaaS envelopando uma resposta OpenAI mínima, no formato de fio real
- * da Chat Completions. `providerResponse` é o corpo que iria dentro de `provider_response`.
- *
- * `callOpenAi` (agent-runtime.ts) lê os tokens de `provider_response.usage` — o formato NATIVO
- * do provedor —, não dos `*_tokens` do nível de cima do envelope (esses alimentam a bilhetagem
- * do CMSaaS, um extrato independente do MESMO payload). Este helper injeta `usage` dentro do
- * `providerResponse`, a menos que quem chamou já tenha posto um — é o que faz os dois números
- * concordarem, igual na vida real, sem cada teste ter de repetir os dois lugares.
- */
-function proxyResponse(providerResponse: any, usage: { promptTokens: number; completionTokens: number }): Response {
-  const comUsage = providerResponse?.usage
-    ? providerResponse
-    : { ...providerResponse, usage: { prompt_tokens: usage.promptTokens, completion_tokens: usage.completionTokens } };
+/** Resposta real de `/api/ai-proxy/generate-text` em modo ferramentas — contrato agnóstico (ETAPA 3C). */
+function proxyResponse(
+  resposta: { text?: string; toolCalls?: Array<{ id: string; name: string; arguments: Record<string, unknown> }> },
+  usage: { promptTokens: number; completionTokens: number },
+): Response {
   return new Response(
     JSON.stringify({
       success: true,
-      provider_response: comUsage,
+      text: resposta.text ?? "",
+      tool_calls: resposta.toolCalls ?? [],
       input_tokens: usage.promptTokens,
       output_tokens: usage.completionTokens,
-      cached_input_tokens: 0,
       billed_cost_usd: 0.0001,
     }),
     { status: 200, headers: { "content-type": "application/json" } },
   );
 }
 
-/** Resposta de ERRO do proxy do CMSaaS — mesmo formato que a rota real devolve (ver server/routes/aiProxy.ts). */
+/** Resposta de ERRO do proxy do CMSaaS — mesmo formato que a rota real devolve (ver server/routes/aiProxy.ts), igual nas três rotas. */
 function proxyErrorResponse(message: string, opts: { providerHttpStatus: number; providerRetryAfter?: string | null; code?: string }): Response {
   return new Response(
     JSON.stringify({
@@ -78,17 +71,7 @@ function proxyErrorResponse(message: string, opts: { providerHttpStatus: number;
   );
 }
 
-const noActionMessage = {
-  choices: [
-    {
-      message: {
-        role: "assistant",
-        content: null,
-        tool_calls: [{ id: "call_1", type: "function", function: { name: "no_action", arguments: JSON.stringify({ summary: "nada real a propor" }) } }],
-      },
-    },
-  ],
-};
+const noActionToolCalls = [{ id: "call_1", name: "no_action", arguments: { summary: "nada real a propor" } }];
 
 describe("Fase 2 item 1 — retry com backoff no caminho de IA", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -102,7 +85,7 @@ describe("Fase 2 item 1 — retry com backoff no caminho de IA", () => {
         // proxy inteiro (D11) até `parseRetryAfterMs` reconstruir o mesmo backoff exato.
         return proxyErrorResponse("rate limit", { providerHttpStatus: 429, providerRetryAfter: "0", code: "rate_limited" });
       }
-      return proxyResponse(noActionMessage, { promptTokens: 1000, completionTokens: 50 });
+      return proxyResponse({ toolCalls: noActionToolCalls }, { promptTokens: 1000, completionTokens: 50 });
     });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -132,31 +115,31 @@ describe("Fase 2 item 1 — retry com backoff no caminho de IA", () => {
   });
 });
 
-describe("Fase 2 item 2 — cache de prompt contabilizado", () => {
+describe("Fase 2 item 2 — cache de prompt contabilizado (ETAPA 3C: regressão conhecida)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("tokens servidos do cache aparecem no outcome e barateiam o custo", async () => {
-    // O que `callOpenAi` lê é `provider_response.usage.prompt_tokens_details.cached_tokens` —
-    // o formato NATIVO da OpenAI —, não os `*_tokens` do envelope do proxy (esses alimentam a
-    // bilhetagem do CMSaaS, e são um extrato independente do mesmo payload). Um teste que só
-    // preenchesse o envelope passaria mesmo se `callOpenAi` estivesse lendo do lugar errado.
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
-        proxyResponse(
-          { ...noActionMessage, usage: { prompt_tokens: 1000, completion_tokens: 50, prompt_tokens_details: { cached_tokens: 800 } } },
-          { promptTokens: 1000, completionTokens: 50 },
-        ),
-      ),
-    );
+  /**
+   * Até a ETAPA 3C este teste provava que tokens de cache apareciam em `outcome.
+   * tokensCachedInput` e baixavam `costUsd` — lido de `provider_response.usage.
+   * prompt_tokens_details.cached_tokens`, o formato NATIVO da OpenAI que `callOpenAi` sabia ler.
+   *
+   * `generate-text` não devolve informação de cache nenhuma (medido contra o CMSaaS real,
+   * 20/10/2026: a resposta é `{success, text, tool_calls, input_tokens, output_tokens,
+   * billed_cost_usd}`, sem nenhum campo de cache) — a visibilidade de cache passou para o
+   * CMSaaS, que decide e paga o cache do lado dele sem reportar de volta. O CMCRM não tem mais
+   * como provar, nem como se beneficiar na própria conta: `costUsd` passou a ser `billed_cost_usd`
+   * direto (ver `callModel`), nunca mais um cálculo local que pudesse descontar cache.
+   *
+   * Este teste passa a provar o novo chão, não finge que a capacidade antiga ainda existe.
+   */
+  it("tokensCachedInput fica sempre em 0, e costUsd é exatamente o billed_cost_usd do proxy, nunca um cálculo local por tabela de preço", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => proxyResponse({ toolCalls: noActionToolCalls }, { promptTokens: 1000, completionTokens: 50 })));
 
     const outcome = await runAgentToolLoop("openai", gateway, atribuicaoPadrao, baseInput("assistente-comercial"), null, db);
 
-    expect(outcome.tokensCachedInput).toBe(800);
-    // 200 tokens ao preço cheio + 800 ao preço de cache é estritamente mais barato que 1000 cheios.
-    const spec = resolveModelSpec("openai", taskTypeForAgent("assistente-comercial")).spec;
-    const semCache = computeCostUsd(spec, { inputTokens: 1000, outputTokens: 50 });
-    expect(outcome.costUsd).toBeLessThan(semCache);
+    expect(outcome.tokensCachedInput).toBe(0);
+    expect(outcome.pricingSource).toBe("proxy");
+    expect(outcome.costUsd).toBeCloseTo(0.0001, 6);
   });
 });
 
@@ -167,22 +150,7 @@ describe("Fase 2 item 7 — execução truncada deixa de contar como sucesso", (
     // O modelo pede a MESMA tool de leitura para sempre, sem nunca chegar a uma tool terminal.
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        proxyResponse(
-          {
-            choices: [
-              {
-                message: {
-                  role: "assistant",
-                  content: null,
-                  tool_calls: [{ id: "call_x", type: "function", function: { name: "list_my_open_tasks", arguments: "{}" } }],
-                },
-              },
-            ],
-          },
-          { promptTokens: 100, completionTokens: 10 },
-        ),
-      ),
+      vi.fn(async () => proxyResponse({ toolCalls: [{ id: "call_x", name: "list_my_open_tasks", arguments: {} }] }, { promptTokens: 100, completionTokens: 10 })),
     );
 
     const outcome = await runAgentToolLoop("openai", gateway, atribuicaoPadrao, baseInput("assistente-comercial"), null, db);
@@ -200,11 +168,11 @@ describe("Fase 2 item 5 — autonomy_level com efeito real", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_url: string, init: RequestInit) => {
-        // O corpo enviado ao proxy é o ENVELOPE (task_type/provider/model/body/atribuição), e o
-        // corpo nativo do provedor (com `tools`) vai dentro de `.body` — não no nível de cima.
-        const envelope = JSON.parse(String(init.body)) as { body: { tools: Array<{ function: { name: string } }> } };
-        toolsEnviadas = envelope.body.tools.map((t) => t.function.name);
-        return proxyResponse(noActionMessage, { promptTokens: 100, completionTokens: 10 });
+        // ETAPA 3C: o corpo enviado ao proxy é agora PLANO (`task_type`/`messages`/`tools` na
+        // raiz, sem `provider`/`model`/`body` envelopando um dialeto nativo).
+        const envelope = JSON.parse(String(init.body)) as { tools: Array<{ name: string }> };
+        toolsEnviadas = envelope.tools.map((t) => t.name);
+        return proxyResponse({ toolCalls: noActionToolCalls }, { promptTokens: 100, completionTokens: 10 });
       }),
     );
 
@@ -216,17 +184,25 @@ describe("Fase 2 item 5 — autonomy_level com efeito real", () => {
   });
 });
 
-describe("Fase 2 item 9 — structured output strict e falha de parse visível", () => {
+describe("Fase 2 item 9 — structured output com schema fechado", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("todas as tools são enviadas com strict e schema fechado", async () => {
-    let tools: Array<{ function: { name: string; strict?: boolean; parameters: { additionalProperties?: boolean; required?: string[]; properties?: Record<string, unknown> } } }> = [];
+  /**
+   * ETAPA 3C: `strict: true` deixou de ser um campo de fio — o contrato agnóstico de
+   * `generate-text` só aceita `{name, description, parameters}` (ver `chatComFerramentasViaGateway`
+   * em `ai-gateway`); quem decide o equivalente por provedor é o CMSaaS. O que continua
+   * verdadeiro, e é o que este teste prova agora, é que o SCHEMA que viaja dentro de
+   * `parameters` continua fechado (`toStrictSchema`, em `agent-runtime.ts`, não mudou):
+   * `additionalProperties: false` e toda propriedade em `required`.
+   */
+  it("todas as tools viajam com schema fechado (additionalProperties:false, tudo em required)", async () => {
+    let tools: Array<{ name: string; parameters: { additionalProperties?: boolean; required?: string[]; properties?: Record<string, unknown> } }> = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_url: string, init: RequestInit) => {
-        const envelope = JSON.parse(String(init.body)) as { body: { tools: typeof tools } };
-        tools = envelope.body.tools;
-        return proxyResponse(noActionMessage, { promptTokens: 100, completionTokens: 10 });
+        const envelope = JSON.parse(String(init.body)) as { tools: typeof tools };
+        tools = envelope.tools;
+        return proxyResponse({ toolCalls: noActionToolCalls }, { promptTokens: 100, completionTokens: 10 });
       }),
     );
 
@@ -234,38 +210,23 @@ describe("Fase 2 item 9 — structured output strict e falha de parse visível",
 
     expect(tools.length).toBeGreaterThan(0);
     for (const tool of tools) {
-      expect(tool.function.strict).toBe(true);
-      expect(tool.function.parameters.additionalProperties).toBe(false);
+      expect(tool.parameters.additionalProperties).toBe(false);
       // Sob strict, TODA propriedade precisa estar em `required` (as opcionais viraram nullable).
-      expect([...(tool.function.parameters.required ?? [])].sort()).toEqual(Object.keys(tool.function.parameters.properties ?? {}).sort());
+      expect([...(tool.parameters.required ?? [])].sort()).toEqual(Object.keys(tool.parameters.properties ?? {}).sort());
     }
   });
 
-  it("argumento malformado numa tool terminal falha de forma visível em vez de virar {}", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () =>
-        proxyResponse(
-          {
-            choices: [
-              {
-                message: {
-                  role: "assistant",
-                  content: null,
-                  tool_calls: [{ id: "call_bad", type: "function", function: { name: "no_action", arguments: "{isto não é json" } }],
-                },
-              },
-            ],
-          },
-          { promptTokens: 10, completionTokens: 5 },
-        ),
-      ),
-    );
-
-    const outcome = await runAgentToolLoop("openai", gateway, atribuicaoPadrao, baseInput("assistente-comercial"), null, db);
-    expect(outcome.status).toBe("falha");
-    expect(outcome.errorMessage).toMatch(/argumentos inválidos/);
-  });
+  // ETAPA 3C — teste removido ("argumento malformado numa tool terminal falha de forma visível
+  // em vez de virar {}"): provava que uma string de `arguments` com JSON malformado, vinda do
+  // provedor, caía no `catch` de `JSON.parse` em `runAgentToolLoop` e virava falha visível, não
+  // um `{}` silencioso. Esse caminho ficou estruturalmente inalcançável por este transporte: o
+  // CMSaaS agora entrega `tool_calls[].arguments` já como OBJETO (ele mesmo fez o parse do
+  // dialeto nativo do provedor — ver `chatComFerramentasViaGateway`), e `callModel` só o
+  // RE-serializa com `JSON.stringify` para preencher o `ChatMessage` canônico — serializar um
+  // objeto que já veio de `JSON.parse` sempre produz JSON válido, então o `catch` em
+  // `runAgentToolLoop` (mantido no código, defesa em profundidade) não tem mais como ser
+  // exercitado simulando a resposta HTTP. Medido, não hipotético: tentar reproduzir o cenário
+  // antigo (string malformada) não falha mais do jeito que este teste verificava.
 });
 
 describe("Fase 2 — catálogo de modelos por tipo de tarefa", () => {

@@ -1,5 +1,6 @@
 export {
   chatViaGateway,
+  chatComFerramentasViaGateway,
   gerarTextoViaGateway,
   transcreverViaGateway,
   gerarEmbeddingsViaGateway,
@@ -11,6 +12,10 @@ export type {
   Atribuicao,
   ResultadoDoGateway,
   ChatResultado,
+  ChatMensagem,
+  ChatFerramenta,
+  ChatToolCall,
+  ChatComFerramentasResultado,
   TextoResultado,
   TranscricaoResultado,
   EmbeddingResultado,
