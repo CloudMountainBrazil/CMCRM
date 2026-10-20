@@ -171,3 +171,53 @@ com uma tabela estruturada no mesmo `output` confirmando `Empresa desenvolvedora
 `Modelo de IA: Claude`. `pricing_source: "proxy"`, `cost_usd: 0.002627`, `tokens_input: 173`,
 `tokens_output: 967`, `status: "concluido"`. Override de teste desfeito ao final (`PATCH
 /ai/org-settings` com `modelOverrides: null`).
+
+## Revisão das 35 `description` de ferramenta de agente — inventário, conserto e worker reiniciado (20/10/2026)
+
+Decisão do dono, mesma data: achado em `query_pipeline_hygiene` (ver `06-LICOES.md`) virou revisão
+das 35 ferramentas dos 9 agentes (`infra/temporal/src/ai/agent-runtime.ts` +
+`agent-catalog.ts`). Classificação: 29 OK, 1 incompleta (`query_pipeline_hygiene` — faltava a
+condição de uso que só vivia no `systemPrompt`), 5 enganosas (`get_company`,
+`list_open_opportunities_summary`, `copilot_list_tasks`, `copilot_list_meetings`,
+`copilot_list_communications` — detalhe de cada uma em `06-LICOES.md`). As 6 corrigidas só no
+texto de `description`; nenhum comportamento de ferramenta nem `systemPrompt` tocado — diff de
+`git diff --stat`: 1 arquivo, 9 inserções/6 remoções.
+
+`npm run typecheck` (`tsc --noEmit`) limpo. `vitest run` verde nas suítes da área: 4 arquivos,
+18 testes (`agent-catalog-parity.spec.ts`, `agent-runtime.spec.ts`, `ai-runtime-fase2.spec.ts`,
+`ai-agent-run-workflow-failure.spec.ts`) — a primeira é a trava de paridade entre os dois
+catálogos de agente, continua comparando só nomes de ferramenta, não `description`.
+
+Worker reiniciado para a prova valer no destino, não só no código: grupo antigo (PGID `3271177`,
+7 processos) terminado com `kill -TERM -3271177` — log confirmou `Worker state changed` →
+`DRAINING` → `DRAINED` → `STOPPED` para a fila `cmcrm-prod-crm`, nunca `pkill -f`. Novo grupo
+subido com `nohup pnpm temporal:worker >> /home/sakae/logs/dev-worker.log 2>&1 & disown` a
+partir de `production/`: PGID `3303415`, 7 processos, `Worker state changed → RUNNING` às
+10:37:51Z.
+
+Prova pelo CORPO, contra a API real por HTTPS (`API_DEV_HTTPS=true`, `https://127.0.0.1:3000/api`,
+login real com a conta de referência `admin@cmcrm-dev.test` — e-mail/senha bastam, o fluxo de
+TOTP descrito nos planos do Keycloak (`CMCRM_16`/`CMCRM_17`) não existe mais em
+`auth.controller.ts`/`auth.service.ts` depois da Fase 4 do doc 22, autenticação própria):
+`POST /ai/agents/qualidade-crm/run` (mode `real`) com `targetType: "company"` — exatamente o
+caso que a condição nova de `query_pipeline_hygiene` descreve ("não tiver um lead como alvo").
+`ai_runs` real (lido sob RLS, `SET app.current_org_id` com a organização da sessão, não um
+bypass):
+
+```json
+{
+  "id": "2816212e-219a-402c-8c9d-d67d78dd56b3",
+  "status": "concluido",
+  "agent_key": "qualidade-crm",
+  "pricing_source": "proxy",
+  "cost_usd": 0.025729,
+  "tokens_input": 1211,
+  "tokens_output": 458
+}
+```
+
+`output.summary` real confirma que a ferramenta certa foi chamada pela condição certa: "A
+execução não tinha um lead como alvo (get_lead retornou erro) [...] A higiene do funil na
+organização inteira está limpa: 0 oportunidades abertas, 0 sem próxima ação, 0 sem responsável,
+0 sem data de fechamento, 0 paradas há mais de 21 dias e 0 empresas com CNPJ irregular." — os
+números vieram de `query_pipeline_hygiene` de verdade, não de texto inventado.

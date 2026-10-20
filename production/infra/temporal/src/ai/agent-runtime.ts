@@ -190,7 +190,7 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     function: {
       name: "get_company",
       description:
-        "Lê os dados reais da empresa ligada ao alvo (a própria empresa, se o alvo for uma empresa; a empresa convertida, se o alvo for um lead já convertido) — inclui o enriquecimento real por CNPJ (CNAE/ramo de atuação, situação cadastral, porte), quando disponível (doc 12 Fase 15).",
+        "Lê os dados reais da empresa ligada ao alvo (a própria empresa, se o alvo for uma empresa; a empresa já vinculada ao lead, quando houver — não exige que o lead tenha sido formalmente convertido, só que já exista uma empresa vinculada a ele) — inclui o enriquecimento real por CNPJ (CNAE/ramo de atuação, situação cadastral, porte), quando disponível (doc 12 Fase 15).",
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
@@ -215,7 +215,7 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
-  list_open_opportunities_summary: { type: "function", function: { name: "list_open_opportunities_summary", description: "Resumo agregado real das oportunidades abertas da organização (valor total, paradas há mais de 7 dias, por etapa).", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  list_open_opportunities_summary: { type: "function", function: { name: "list_open_opportunities_summary", description: "Resumo agregado real das oportunidades abertas da organização: quantidade, valor total, quantas estão paradas há mais de 7 dias sem contato, e a oportunidade de maior valor com sua participação percentual sobre o pipeline aberto (`topConcentration`/`shareOfPipeline`) — use para apontar concentração de risco no pipeline.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   query_stage_bottlenecks: {
     type: "function",
     function: {
@@ -239,7 +239,7 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     function: {
       name: "query_pipeline_hygiene",
       description:
-        "Higiene real do funil: quantas oportunidades abertas estão sem próxima ação, sem responsável, sem data de fechamento, paradas há mais de 21 dias na etapa, e quantas empresas têm CNPJ irregular. Números da organização inteira, contados no banco.",
+        "Higiene real do funil: quantas oportunidades abertas estão sem próxima ação, sem responsável, sem data de fechamento, paradas há mais de 21 dias na etapa, e quantas empresas têm CNPJ irregular. Números da organização inteira, contados no banco — use quando a pergunta for sobre a saúde geral do funil/cadastro, não sobre um lead ou oportunidade específico.",
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
@@ -466,7 +466,8 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     type: "function",
     function: {
       name: "copilot_list_tasks",
-      description: "Lista tarefas reais atribuídas a você (usuário que está conversando), opcionalmente filtradas por status.",
+      description:
+        "Lista tarefas reais dentro do seu escopo real de visibilidade por perfil — não é só o que é seu: gestor comercial vê a própria equipe, admin/executivo/visualizador veem a organização inteira, outros perfis seguem o mesmo recorte do resto do produto. Opcionalmente filtradas por status.",
       parameters: {
         type: "object",
         properties: { status: { type: "string", description: "Status real a filtrar, opcional (ex. 'aberta', 'concluida')." } },
@@ -478,7 +479,8 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     type: "function",
     function: {
       name: "copilot_list_meetings",
-      description: "Lista reuniões reais criadas por você (usuário que está conversando), opcionalmente filtradas por status.",
+      description:
+        "Lista reuniões reais dentro do seu escopo real de visibilidade por perfil — não é só as que você criou: gestor comercial vê a própria equipe, admin/executivo/visualizador veem a organização inteira, outros perfis seguem o mesmo recorte do resto do produto. Opcionalmente filtradas por status.",
       parameters: {
         type: "object",
         properties: { status: { type: "string", description: "Status real a filtrar, opcional." } },
@@ -490,7 +492,8 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
     type: "function",
     function: {
       name: "copilot_list_communications",
-      description: "Lista comunicações reais atribuídas a você (usuário que está conversando), opcionalmente filtradas por status.",
+      description:
+        "Lista comunicações reais dentro do seu escopo real de visibilidade por perfil — não é só as que são suas: gestor comercial vê a própria equipe, admin/executivo/visualizador veem a organização inteira, outros perfis seguem o mesmo recorte do resto do produto. Opcionalmente filtradas por status.",
       parameters: {
         type: "object",
         properties: { status: { type: "string", description: "Status real a filtrar, opcional." } },
