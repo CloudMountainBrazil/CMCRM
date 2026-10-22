@@ -901,3 +901,47 @@ execução real de agente via `POST /ai/agents/analise-ia/run` (HTTPS, `:3000`) 
 assinatura continuar aceitando o literal inerte; `organizations.ai_model_overrides`/observabili-
 dade de cache/atribuição aproximada continuam como pendência registrada em `08-PENDENCIAS.md`,
 não reabertos nesta entrega.
+
+## MANUT-20261022 Onda 4 — `hardware_samples_hourly`: 4 colunas voltam a ser `double precision`, laço do rollup isolado por bucket
+
+Defeito mapeado em análise prévia do mesmo dia (`/tmp/analise-20261022-CMCRM.md`, não versionado
+— é rascunho de investigação): `cpu_load_percent` já era `double precision` desde a migration
+0085, mas `memory_used_mb`/`total_memory_mb`/`disk_used_mb`/`disk_total_mb` ficaram `integer` por
+cópia direta de `hardware_samples` (a amostra bruta, 1/minuto, onde esses 4 campos SÃO inteiros
+de verdade). Em `hardware_samples_hourly` eles guardam a MÉDIA de N amostras
+(`mediaDeHardware()`, `activities.ts`) — grandeza contínua, não amostra — e `Math.round(x*100)/100`
+já tratava o resultado como decimal; só o tipo da coluna divergia. Toda vez que a média de uma
+hora não caía em número inteiro, o insert falhava com `invalid input syntax for type integer` —
+1285 ocorrências no log do Postgres desde 25/09/2026.
+
+**Migration** `production/packages/db/migrations/0091_f11_hardware_hourly_double.ts`: os 4 campos
+para `double precision`, igualando `cpu_load_percent`. `down()` arredonda antes de voltar a
+`integer` (perda de precisão documentada no próprio arquivo, mesmo padrão de
+`0030_sla_closing_overdue.ts`). `packages/db/src/types.ts` já usava `number | null` para esses
+campos — nenhuma mudança de tipo TS necessária.
+
+**Causa do represamento de 29.103 amostras brutas (18/09→15/10)**: não era "uma hora perde o
+dado" — era a esteira inteira travando a cada disparo. O `for` de `runHardwareRollup()`
+(`activities.ts`) não tinha `try/catch` por iteração; a primeira hora com média não-inteira
+lançava, a exceção saía do `for`, e todas as horas mais novas (iteradas em ordem crescente de
+`measured_at`) nunca eram tentadas naquele disparo — repetido toda hora, por quase um mês. Hoje
+cada bucket roda em `try/catch` próprio: erro vira `logger.error` (chave da hora + mensagem) e
+`continue` para o próximo, sem abortar os buckets seguintes. `HardwareRollupResult` ganhou
+`bucketsComErro` para o chamador saber se algo ficou pendente. Único consumidor do tipo
+(`hardwareRollupWorkflow`, `workflows.ts`) só repassa o retorno — sem quebra de contrato.
+
+**Reprocessamento do acumulado**, script versionado
+`production/infra/temporal/scripts/reprocessar-hardware-rollup-20261022.ts` (chama
+`runHardwareRollup()` direto contra o Postgres real, sem passar pelo worker do Temporal — evita
+reiniciar um serviço vivo fora do escopo do contrato que autorizou esta correção): 652 buckets
+criados, 29.103 amostras brutas absorvidas, 0 erro. `hardware_samples_hourly` tem série contínua
+2026-09-18 02:00 → 2026-10-15 11:00 (o intervalo de 16/10 até hoje continua só na bruta, dentro
+da janela de retenção de 7 dias — comportamento esperado, não lacuna).
+
+**Importante para quem administra o host**: o worker do Temporal (`infra/temporal/src/worker.ts`)
+já estava rodando em memória com o código ANTIGO quando esta correção foi aplicada, e não foi
+reiniciado (reinício de serviço saiu desta frente por decisão do contrato — sai numa onda
+coordenada à parte). O rollup horário automático só vai usar o código corrigido depois que esse
+worker (ou o container/host) reiniciar. Prova completa, corpo real do endpoint
+`GET /system-health/hardware` antes/depois, em `/tmp/correcao-20261022-CMCRM.md` (host de
+controle do agente, não neste repositório).

@@ -574,3 +574,22 @@ terminado por SIGTERM ao grupo — nunca `pkill -f` por linha de comando) deu lu
 (PGID 2123584), `Worker state changed → RUNNING` e `worker pronto, aguardando tasks` em
 `/home/sakae/logs/dev-worker.log` depois do restart, sem erro. Detalhe completo da decisão em
 `docs/05-DECISOES.md`, entrada "Fase 5 do fechamento pós-vistoria — P5-R3", 19/10/2026.
+
+## Worker do Temporal em memória segue com o código ANTIGO do rollup de hardware até o reinício coordenado — aberta 22/10/2026
+
+A correção do defeito de `hardware_samples_hourly` (ver `05-DECISOES.md`, entrada "MANUT-20261022
+Onda 4") mudou `infra/temporal/src/activities.ts`, mas o worker do Temporal já estava vivo em
+memória (`src/worker.ts`, rodando desde 20/10) e não foi reiniciado — reinício de serviço saiu
+desta frente por decisão do contrato que autorizou a correção, agendado numa onda única
+coordenada por outro executor. Até esse reinício acontecer, o `schedule` horário real
+(`cmcrm-hardware-rollup`) continua chamando a versão antiga da função em memória — sem o
+`try/catch` por bucket nem (indiretamente) qualquer benefício da migration de tipo, já que a
+função antiga nem chega a tentar de novo um bucket que falhou antes. O reprocessamento do
+acumulado (652 buckets, 29.103 amostras) foi feito por script separado, direto no banco, sem
+depender do worker — então o buraco histórico já está fechado independente deste reinício. O que
+falta é só o worker passar a rodar o código novo para o rollup horário ROTINEIRO (daqui para
+frente) não voltar a travar numa futura média não-inteira de outra coluna.
+
+Ação: nenhuma por este contrato (reinício não autorizado aqui). Quem executar a onda de reinício
+coordenada deve confirmar, depois de reiniciar `cmcrm-dev-01`, que o worker voltou e que
+`hardware_samples` não volta a acumular além dos 7 dias de retenção.

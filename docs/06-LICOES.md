@@ -305,3 +305,26 @@ restart, etc.) estava atualizando o schedule em produção por conta propria.
 - **Conserto**: só texto de `description`, nas 6 ferramentas — nenhum comportamento de código mudou, nenhum `systemPrompt` foi tocado. `query_pipeline_hygiene` ganhou a condição de uso. `get_company` e `list_open_opportunities_summary` tiveram a frase errada substituída pela real. As três `copilot_list_*` passaram a descrever o recorte por perfil, no mesmo padrão que `copilot_seller_performance` já usava corretamente (prova de que o padrão certo já existia ao lado do errado, sem ter sido copiado).
 - **Severidade**: Média — não afeta produção hoje (nenhum run real quebrou), mas rege escolha de modelo e comportamento de agente em qualquer avaliação ou integração futura que leia só a `description`.
 - **Teste que hoje pega**: nenhum automatizado novo — é texto, não comportamento (`agent-catalog-parity.spec.ts` continua comparando só nomes de ferramenta, não `description`). Prova pelo worker reiniciado em `07-PROVA.md`: `qualidade-crm` chamado com alvo `company` (sem lead) chamou `query_pipeline_hygiene` de verdade e citou os números reais da organização na resposta.
+
+## Agregado de uma série temporal não herda o TIPO da amostra bruta, e um laço que agrega N unidades independentes precisa isolar a falha por unidade — achado, 22/10/2026
+
+- **O que quebrou**: `hardware_samples_hourly` (migration 0085) copiou o tipo `integer` de 4
+  colunas de `hardware_samples` sem reparar que, na tabela horária, elas guardam MÉDIA de N
+  amostras — grandeza contínua — e não uma leitura bruta. Primeiro insert com média não-inteira
+  falhou com `invalid input syntax for type integer`; dentro de um `for` sem `try/catch` por
+  bucket, essa falha abortava a Activity inteira e travava TODAS as horas mais novas atrás da
+  primeira hora ruim, a cada disparo horário — 29.103 amostras brutas represadas por quase um mês
+  (25/09 a 22/10/2026) antes de ser notado.
+- **Por que não foi pego antes**: o teste de integração do módulo (`system-health.spec.ts`)
+  exercita `consultarHistorico` (leitura), não `runHardwareRollup` (escrita/agregação) — o rollup
+  nunca teve cobertura automatizada que inserisse uma média real com casas decimais.
+- **Lição, generalizável**: (1) ao desenhar uma tabela agregada, o tipo de cada coluna é uma
+  decisão SEPARADA do tipo da fonte — "cópia da bruta" só está certo se a operação de agregação
+  preserva a grandeza (ex. "pior status" é categórico e não muda; "média" é contínua e muda,
+  mesmo que a amostra de origem fosse inteira). (2) um laço que processa N unidades
+  independentes (aqui, N horas) nunca deve deixar uma exceção de uma unidade abortar as
+  seguintes — `try/catch` por iteração, log e `continue`, é o padrão mínimo; sem isso, "um erro
+  isolado" e "a esteira inteira parada" ficam indistinguíveis de fora.
+- **Conserto**: migration `0091_f11_hardware_hourly_double.ts` (tipo) + `try/catch` por bucket em
+  `runHardwareRollup()` (`activities.ts`) + reprocessamento do acumulado via script versionado.
+  Detalhe completo em `05-DECISOES.md`, entrada "MANUT-20261022 Onda 4".

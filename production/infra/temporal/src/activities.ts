@@ -2662,6 +2662,7 @@ export async function runHardwareSample(): Promise<HardwareSampleResult> {
 export interface HardwareRollupResult {
   buckets: number;
   amostrasApagadas: number;
+  bucketsComErro: number;
 }
 
 const RETENCAO_BRUTA_HARDWARE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -2716,6 +2717,11 @@ function inicioDaHoraDeHardware(d: Date): Date {
  * Sem a ressalva de "manter a leitura mais recente" que o rollup do CMSaaS tem: o CMCRM e uma
  * unica instalacao por deploy, nao uma frota - nao ha lista de instalacoes que dependa de achar
  * "a ultima leitura" desta serie especificamente.
+ *
+ * Cada bucket e isolado num try/catch proprio: uma hora que falhar (ex. erro de dado, falha
+ * transitoria de conexao) fica intacta na bruta para o proximo disparo tentar de novo, mas NAO
+ * pode travar as horas mais novas atras dela na mesma execucao - esse travamento em cadeia foi
+ * o que represou 29k amostras entre 18/09 e 15/10/2026 (ver /tmp/analise-20261022-CMCRM.md).
  */
 export async function runHardwareRollup(): Promise<HardwareRollupResult> {
   const db = getDb();
@@ -2728,7 +2734,7 @@ export async function runHardwareRollup(): Promise<HardwareRollupResult> {
     .orderBy("measured_at", "asc")
     .execute();
 
-  if (antigas.length === 0) return { buckets: 0, amostrasApagadas: 0 };
+  if (antigas.length === 0) return { buckets: 0, amostrasApagadas: 0, bucketsComErro: 0 };
 
   const porHora = new Map<string, typeof antigas>();
   for (const amostra of antigas) {
@@ -2739,42 +2745,53 @@ export async function runHardwareRollup(): Promise<HardwareRollupResult> {
   }
 
   let amostrasApagadas = 0;
-  for (const [, amostrasDaHora] of porHora) {
+  let bucketsComErro = 0;
+  let bucketsOk = 0;
+  for (const [chave, amostrasDaHora] of porHora) {
     const inicio = inicioDaHoraDeHardware(amostrasDaHora[0]!.measured_at);
     const ids = amostrasDaHora.map((a) => a.id);
 
-    await db.transaction().execute(async (tx) => {
-      const jaExiste = await tx
-        .selectFrom("hardware_samples_hourly")
-        .select("id")
-        .where("bucket_start", "=", inicio)
-        .executeTakeFirst();
+    try {
+      await db.transaction().execute(async (tx) => {
+        const jaExiste = await tx
+          .selectFrom("hardware_samples_hourly")
+          .select("id")
+          .where("bucket_start", "=", inicio)
+          .executeTakeFirst();
 
-      if (!jaExiste) {
-        const servicosDaHora = amostrasDaHora.map((a) => a.services as unknown as ServicoDeHardware[]);
-        await tx
-          .insertInto("hardware_samples_hourly")
-          .values({
-            id: randomUUID(),
-            bucket_start: inicio.toISOString(),
-            cpu_load_percent: mediaDeHardware(amostrasDaHora.map((a) => a.cpu_load_percent)),
-            memory_used_mb: mediaDeHardware(amostrasDaHora.map((a) => a.memory_used_mb)),
-            total_memory_mb: mediaDeHardware(amostrasDaHora.map((a) => a.total_memory_mb)),
-            disk_used_mb: mediaDeHardware(amostrasDaHora.map((a) => a.disk_used_mb)),
-            disk_total_mb: mediaDeHardware(amostrasDaHora.map((a) => a.disk_total_mb)),
-            services_summary: JSON.stringify(piorServicoDeHardwarePorChave(servicosDaHora)),
-            sample_count: amostrasDaHora.length,
-          })
-          .execute();
-      }
+        if (!jaExiste) {
+          const servicosDaHora = amostrasDaHora.map((a) => a.services as unknown as ServicoDeHardware[]);
+          await tx
+            .insertInto("hardware_samples_hourly")
+            .values({
+              id: randomUUID(),
+              bucket_start: inicio.toISOString(),
+              cpu_load_percent: mediaDeHardware(amostrasDaHora.map((a) => a.cpu_load_percent)),
+              memory_used_mb: mediaDeHardware(amostrasDaHora.map((a) => a.memory_used_mb)),
+              total_memory_mb: mediaDeHardware(amostrasDaHora.map((a) => a.total_memory_mb)),
+              disk_used_mb: mediaDeHardware(amostrasDaHora.map((a) => a.disk_used_mb)),
+              disk_total_mb: mediaDeHardware(amostrasDaHora.map((a) => a.disk_total_mb)),
+              services_summary: JSON.stringify(piorServicoDeHardwarePorChave(servicosDaHora)),
+              sample_count: amostrasDaHora.length,
+            })
+            .execute();
+        }
 
-      await tx.deleteFrom("hardware_samples").where("id", "in", ids).execute();
-    });
+        await tx.deleteFrom("hardware_samples").where("id", "in", ids).execute();
+      });
 
-    amostrasApagadas += ids.length;
+      amostrasApagadas += ids.length;
+      bucketsOk += 1;
+    } catch (erro) {
+      bucketsComErro += 1;
+      logger.error(
+        { chave, inicio: inicio.toISOString(), erro: erro instanceof Error ? erro.message : String(erro) },
+        "rollup de hardware falhou para um bucket, seguindo para o proximo sem travar a esteira",
+      );
+    }
   }
 
-  return { buckets: porHora.size, amostrasApagadas };
+  return { buckets: bucketsOk, amostrasApagadas, bucketsComErro };
 }
 
 interface PlatformInstallationStatusPatch {
