@@ -136,6 +136,13 @@ export default defineConfig(({ mode }) => ({
   // esvaziá-la; a superfície real de produção é `preview`/build estático atrás de proxy.
   preview: {
     headers: buildSecurityHeaders(mode),
+    // `vite preview` tem a MESMA checagem de Host que o `server` (ver comentario em
+    // `server.allowedHosts` acima) mas uma allowlist propria -- faltava aqui, e e o
+    // preview quem o compose de infra/dedicated roda de verdade. Achado real 27/10/2026
+    // (MANUT-20261022): acesso pelo nome do Tailscale devolvia 403 "Blocked request"
+    // mesmo com o host local funcionando, porque so o Host literal default (localhost)
+    // era aceito.
+    allowedHosts: hostsAlternativos(loadEnv(mode, process.cwd(), "")),
   },
   // Até a Fase 4 (etapa B), `design-system` era consumido como pacote workspace linkado
   // (`@fs/...`, código-fonte, não pré-empacotado) — o crawler de dependências do Vite parte do
