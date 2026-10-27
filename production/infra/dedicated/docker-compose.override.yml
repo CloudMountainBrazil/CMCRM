@@ -1,3 +1,6 @@
+# Override deste HOST (cmcrm-dev-01, LXC). Nao versiona para a demo nem para instalacao de
+# cliente -- so entra aqui porque e um override de infra/dedicated/docker-compose.yml que o
+# cmcrm-dev-01 usa sozinho.
 services:
   postgres:
     security_opt:
@@ -5,3 +8,28 @@ services:
   temporal:
     security_opt:
       - apparmor=unconfined
+  # 27/10/2026 (MANUT-20261022, CMCRM-DEV-COMPLETO) -- mesma causa do `postgres`/`temporal`
+  # acima: o LXC nao tem privilegio para o apparmor_parser recarregar o perfil
+  # docker-default, e sem isso o container nem INICIA (nao e so o build classico que falha
+  # por isso, ver README-build.md). So postgres/temporal tinham esta entrada, de uma subida
+  # anterior; os quatro abaixo faltavam e cada um falhou na primeira vez que tentei subir.
+  temporal-ui:
+    security_opt:
+      - apparmor=unconfined
+  clamav:
+    security_opt:
+      - apparmor=unconfined
+  api:
+    security_opt:
+      - apparmor=unconfined
+  worker:
+    security_opt:
+      - apparmor=unconfined
+  web:
+    security_opt:
+      - apparmor=unconfined
+    environment:
+      # Hostnames por onde ESTE host e alcancado (ver vite.config.ts, hostsAlternativos) --
+      # sem isso o `vite preview` devolve 403 "Blocked request" pra quem acessa pelo nome do
+      # Tailscale (achado 27/10/2026, mesma entrega).
+      VITE_HOSTS_ALTERNATIVOS: "cmcrm-dev-01.tail7af88b.ts.net,192.168.3.110,100.106.236.106"
