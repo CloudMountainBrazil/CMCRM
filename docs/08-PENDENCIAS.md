@@ -593,3 +593,24 @@ frente) não voltar a travar numa futura média não-inteira de outra coluna.
 Ação: nenhuma por este contrato (reinício não autorizado aqui). Quem executar a onda de reinício
 coordenada deve confirmar, depois de reiniciar `cmcrm-dev-01`, que o worker voltou e que
 `hardware_samples` não volta a acumular além dos 7 dias de retenção.
+
+## Role `cmcrm_app` com senha dessincronizada do `api.env` em `cmcrm-dev-01` — 500 estável em qualquer rota autenticada da API que toque o banco, aberta 27/10/2026 (MANUT-20261022/CMCRM-PAIR)
+
+Medido: `pair/verify` com a chave real do par devolve `500 {"statusCode":500,"message":"Erro interno do servidor"}` — estável, não intermitente (reproduzido 4 vezes seguidas). Sem chave, continua `401` correto (esse caminho nunca toca o banco, ver `pair-key-verifier.service.ts::verificar`). O log do container `cmcrm-dedicated-api` no momento da chamada mostra a causa exata, dentro de `PairKeyVerifierService.instalacaoLocal`:
+
+```
+password authentication failed for user "cmcrm_app"
+  at ... PostgresDriver.acquireConnection ...
+  at async PairKeyVerifierService.instalacaoLocal (.../pair-key-verifier.service.js:111:23)
+  at async PairKeyVerifierService.verificar (.../pair-key-verifier.service.js:135:28)
+```
+
+Confirmado que não é falha de rede/timeout: um `pg.Client` novo, criado DENTRO do próprio container `cmcrm-dedicated-api` com a mesma `APP_DATABASE_URL` do processo, reproduz o mesmo erro na hora. E confirmado que a senha do `api.env` não é "errada em geral" — testada por `psql` via `127.0.0.1` dentro do container `cmcrm-dedicated-postgres` ela AUTENTICA, mas só porque `pg_hba.conf` tem `host all all 127.0.0.1/32 trust` (sem checar senha); pelo caminho real (rede do compose, `scram-sha-256`), a mesma senha é rejeitada. Ou seja: a role `cmcrm_app` no Postgres tem hoje uma senha diferente da que está em `api.env`.
+
+Linha do tempo pelo log do Postgres: as falhas começam exatamente em `2026-10-27 14:03:19 UTC` — o mesmo segundo em que `cmcrm-dedicated-postgres` (14:02:19) e `cmcrm-dedicated-api` (14:03:00) foram recriados, provavelmente por um `docker compose up -d` mais amplo de outra frente do mesmo dia. 1.115 ocorrências desde então até agora. Isso não é exclusivo do pareamento: **qualquer** rota autenticada da API que precise do Kysely/`APP_DATABASE_URL` está quebrada do mesmo jeito desde as 14:03 de hoje — o pareamento só foi a primeira a ser medida.
+
+O próprio produto já tem o mecanismo de reparo — `packages/db/scripts/bootstrap-roles.ts`: se a role já existe, ele roda `ALTER ROLE cmcrm_app WITH PASSWORD <a de APP_DATABASE_URL>`, sincronizando-a de novo com o `.env`. Não foi executado aqui porque faz exatamente o que este contrato proíbe — mexer em credencial de produto já existente — e a pool da API, se tiver conexões vivas de antes, pode também precisar reconectar, o que também não foi tentado (reinício de serviço, idem proibido). **GATE, não tentativa**: medido e localizado, não corrigido.
+
+**Ação pendente**: quem tiver autorização de credencial roda `bootstrap-roles.ts` (ou `ALTER ROLE` equivalente) com a senha atual de `api.env` contra `cmcrm-dedicated-postgres` — `MIGRATOR_DATABASE_URL`/`cmcrm_admin` autentica normalmente hoje, só `cmcrm_app` está dessincronizada — e confirma que a pool da API já volta a funcionar sem reinício (o pool do Node reconecta a cada query; só precisa de reinício se alguma conexão antiga ficar presa, o que deve ser conferido depois do `ALTER ROLE`).
+
+**Teste que fecha**: `curl -H "X-Pair-Key: <chave real>" http://127.0.0.1:3200/api/external/presales/v1/pair/verify` devolvendo corpo com `installation_id`/`organizations` (200), não `{"statusCode":500,...}`.
