@@ -42,6 +42,18 @@ Medido no código (`apps/api/src/modules/integrations/`, `production/infra/tempo
 - **Direção**: CMCRM chama (`GET https://brasilapi.com.br/api/cnpj/v1/{cnpj}`), síncrono, sem autenticação, sem custo.
 - **Contrato**: JSON público, mesma base de dados da Receita Federal; requer `User-Agent` identificável (o WAF Fastly da BrasilAPI devolve 403 para o UA default do `fetch` do Node).
 - **Credencial**: nenhuma.
+- **Vazão: sem cache, sem limite, chamada direta (TAREFA X1 do roadmap, 28/10/2026)** — todo
+  caminho acima chama `fetchCnpjFromBrasilApi` sem cache e sem limite próprio; a única defesa
+  hoje é o timeout de 10s e a validação local do dígito verificador antes de gastar uma
+  consulta. `fetchCnpjFromBrasilApi` ganhou registro estruturado por chamada (instalação,
+  fornecedor, hash do CNPJ — nunca em claro —, sucesso/erro/429, latência) para medir o volume
+  real; a medição em `cmcrm-dev-01`/`cmcrm-demo-01` não achou tráfego real suficiente para
+  extrapolar uma taxa (ambos quase vazios — ver `/tmp/obra-f1/X1-volume.md` no agente que fez a
+  medição). O limite recomendado para o proxy de enriquecimento que o CMSaaS está construindo
+  foi dimensionado pelo TETO ARQUITETURAL (nenhum caminho hoje é automático/em lote —
+  `EnrichmentService.listCompaniesDueForRefresh` existe e não é chamado por nada, achado
+  registrado aqui, não corrigido nesta tarefa), não por média observada: 1 req/s e burst 5 por
+  instalação, 5 req/s e burst 20 globais para o fornecedor.
 - **O que quebra se cair**: `enrichCompany` grava o problema em `enrichment_runs.error_message` e segue só com a Econodata (se configurada); o cadastro de empresa nunca é bloqueado por isto (`CnpjEnrichmentService.tryEnrich`, "melhor esforço").
 - **Mapeamento integral, 23/09/2026 (ordem do dono)**: até esta data o cliente extraía 16 dos 45+ campos de primeiro nível da resposta, e `enrichment-fields.ts::fieldsFromBrasilApi` só empurrava 9 deles para `company_enrichment_fields` — **`partners` (o quadro societário, `qsa`) chegava extraído e nunca era gravado**, apesar de `CompanyEnrichmentCard.tsx` já saber renderizar "Quadro societário". Corrigido: o cliente agora extrai o CNPJ inteiro (sócios com `data_entrada_sociedade`/`faixa_etaria`/representante legal, capital social, regime tributário por ano, Simples/MEI com datas, telefones, e-mail, código IBGE do município, códigos de natureza jurídica e porte) e `fieldsFromBrasilApi` empurra todos os campos que a Receita publica. Ver `06-LICOES.md` (caso "quadro societário nunca chegava à tela") e `docs/adr/` para o desenho de proveniência de sugestão de oportunidade que este mapeamento passou a alimentar.
 - **Sócios viram candidato a stakeholder, não stakeholder confirmado**: sócio pessoa física do `qsa` é gravado em `people`/`company_people` (`link_type: "socio"`) pelo mesmo caminho que já existia para decisores da Econodata (`PeopleService.upsertEnrichedContact`) — ele aparece em `StakeholdersService.listCandidates()` para qualquer oportunidade da empresa, mas só vira `opportunity_stakeholders` quando um vendedor confirma pelo clique real (migration 0079, regra deliberada e não relaxada por este trabalho). Sócio pessoa jurídica não entra em `people` — é outra empresa, tratada pelas regras de grupo econômico (`economic-link.ts`).

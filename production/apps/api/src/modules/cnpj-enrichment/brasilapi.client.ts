@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import { classifyPartner } from "./economic-link.js";
 import type {
   CnpjEnrichmentResult,
@@ -100,6 +101,45 @@ const logger = new Logger("BrasilApiClient");
 const BRASILAPI_TIMEOUT_MS = 10_000;
 
 /**
+ * Contexto opcional da chamada — só para o registro estruturado (obra do roadmap, Fase 1,
+ * TAREFA X1: medir o volume real para dimensionar o proxy de enriquecimento do CMSaaS).
+ * Nunca influencia a consulta em si; `organizationId` fica `null` nos caminhos que legitimamente
+ * não têm tenant ainda (preview público do wizard de Setup, por exemplo).
+ */
+export interface BrasilApiCallContext {
+  organizationId?: string | null;
+}
+
+/** CNPJ nunca aparece em claro em log — hash estável, permite contar CNPJs distintos sem reidentificar nenhum. */
+function hashCnpj(digits: string): string {
+  return createHash("sha256").update(digits).digest("hex");
+}
+
+type BrasilApiCallOutcome = "sucesso" | "nao_encontrado" | "limite_excedido" | "erro";
+
+/**
+ * Registro estruturado por chamada ao fornecedor (TAREFA X1). Só observa o que já aconteceu —
+ * nunca decide retry nem altera o resultado devolvido a quem chamou `fetchCnpjFromBrasilApi`.
+ */
+function logBrasilApiCall(fields: {
+  organizationId: string | null;
+  cnpjDigits: string;
+  outcome: BrasilApiCallOutcome;
+  httpStatus: number | null;
+  latencyMs: number;
+}): void {
+  logger.log({
+    event: "brasilapi_call",
+    provider: "brasilapi",
+    organizationId: fields.organizationId,
+    cnpjHash: hashCnpj(fields.cnpjDigits),
+    outcome: fields.outcome,
+    httpStatus: fields.httpStatus,
+    latencyMs: fields.latencyMs,
+  });
+}
+
+/**
  * Achado real desta fase: o WAF (Fastly) da BrasilAPI devolve 403 Forbidden para o
  * User-Agent default do `fetch` do Node (undici) — confirmado reproduzindo com/sem header
  * a partir do próprio host de produção; `curl` (UA próprio) passa normalmente. Um
@@ -173,91 +213,115 @@ function mapTaxRegimeHistory(regime: BrasilApiTaxRegimeYear[] | null): CnpjTaxRe
     .map((entry) => ({ year: entry.ano, taxationMethod: entry.forma_de_tributacao ?? null }));
 }
 
-export async function fetchCnpjFromBrasilApi(cnpjDigits: string): Promise<CnpjEnrichmentResult> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), BRASILAPI_TIMEOUT_MS);
-  let response: Response;
+export async function fetchCnpjFromBrasilApi(
+  cnpjDigits: string,
+  context: BrasilApiCallContext = {},
+): Promise<CnpjEnrichmentResult> {
+  const startedAt = Date.now();
+  let httpStatus: number | null = null;
+  let outcome: BrasilApiCallOutcome = "erro";
   try {
-    response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpjDigits}`, {
-      signal: controller.signal,
-      headers: { "User-Agent": USER_AGENT },
-    });
-  } catch (err) {
-    throw new CnpjLookupUpstreamError(
-      `falha ao consultar BrasilAPI: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), BRASILAPI_TIMEOUT_MS);
+    let response: Response;
+    try {
+      response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpjDigits}`, {
+        signal: controller.signal,
+        headers: { "User-Agent": USER_AGENT },
+      });
+    } catch (err) {
+      throw new CnpjLookupUpstreamError(
+        `falha ao consultar BrasilAPI: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    httpStatus = response.status;
+
+    if (response.status === 404) {
+      outcome = "nao_encontrado";
+      throw new CnpjLookupNotFoundError("CNPJ não encontrado na base da Receita Federal");
+    }
+    if (!response.ok) {
+      /**
+       * O corpo cru do provedor NÃO sobe (Baixo B1 da revisão de segurança da Fase 4). Esta
+       * mensagem passou a ser persistida em `enrichment_runs.error_message` e renderizada na ficha
+       * da empresa desde a Fase 4 — repassar resposta de terceiro para dentro do CRM é a mesma
+       * classe de achado que a Fase 2 corrigiu no provedor de IA. Fica no log, onde é útil.
+       */
+      logger.warn(`[brasilapi] ${response.status}: ${(await response.text()).slice(0, 500)}`);
+      outcome = response.status === 429 ? "limite_excedido" : "erro";
+      throw new CnpjLookupUpstreamError(
+        `a BrasilAPI respondeu ${response.status} e não entregou os dados da Receita Federal`,
+      );
+    }
+
+    const body = (await response.json()) as BrasilApiResponse;
+    outcome = "sucesso";
+
+    return {
+      cnpj: cnpjDigits,
+      legalName: body.razao_social,
+      tradeName: body.nome_fantasia,
+      cnaeCode:
+        body.cnae_fiscal !== null && body.cnae_fiscal !== undefined
+          ? String(body.cnae_fiscal)
+          : null,
+      cnaeDescription: body.cnae_fiscal_descricao,
+      cnaeSecondary: (body.cnaes_secundarios ?? []).map((item) => ({
+        code: String(item.codigo),
+        description: item.descricao,
+      })),
+      registrationStatus: body.descricao_situacao_cadastral,
+      registrationStatusReason: body.descricao_motivo_situacao_cadastral,
+      registrationStatusDate: body.data_situacao_cadastral,
+      legalNature: body.natureza_juridica,
+      legalNatureCode: toStringOrNull(body.codigo_natureza_juridica),
+      companySize: body.porte,
+      companySizeCode: toStringOrNull(body.codigo_porte),
+      address:
+        body.logradouro || body.municipio
+          ? {
+              street: body.logradouro,
+              number: body.numero,
+              complement: body.complemento,
+              neighborhood: body.bairro,
+              city: body.municipio,
+              state: body.uf,
+              zipCode: body.cep,
+            }
+          : null,
+      municipalityIbgeCode: toStringOrNull(body.codigo_municipio_ibge),
+      partners: mapPartners(body.qsa),
+      branchType: parseBranchType(body.descricao_identificador_matriz_filial),
+      shareCapital:
+        body.capital_social === null || body.capital_social === undefined
+          ? null
+          : Number(body.capital_social),
+      phones: mapPhones(body),
+      email: body.email?.trim() || null,
+      openedOn: body.data_inicio_atividade,
+      simplesStatus: mapSimplesOrMei(
+        body.opcao_pelo_simples,
+        body.data_opcao_pelo_simples,
+        body.data_exclusao_do_simples,
+      ),
+      meiStatus: mapSimplesOrMei(
+        body.opcao_pelo_mei,
+        body.data_opcao_pelo_mei,
+        body.data_exclusao_do_mei,
+      ),
+      taxRegimeHistory: mapTaxRegimeHistory(body.regime_tributario),
+      source: "brasilapi",
+    };
   } finally {
-    clearTimeout(timeout);
+    logBrasilApiCall({
+      organizationId: context.organizationId ?? null,
+      cnpjDigits,
+      outcome,
+      httpStatus,
+      latencyMs: Date.now() - startedAt,
+    });
   }
-
-  if (response.status === 404)
-    throw new CnpjLookupNotFoundError("CNPJ não encontrado na base da Receita Federal");
-  if (!response.ok) {
-    /**
-     * O corpo cru do provedor NÃO sobe (Baixo B1 da revisão de segurança da Fase 4). Esta
-     * mensagem passou a ser persistida em `enrichment_runs.error_message` e renderizada na ficha
-     * da empresa desde a Fase 4 — repassar resposta de terceiro para dentro do CRM é a mesma
-     * classe de achado que a Fase 2 corrigiu no provedor de IA. Fica no log, onde é útil.
-     */
-    logger.warn(`[brasilapi] ${response.status}: ${(await response.text()).slice(0, 500)}`);
-    throw new CnpjLookupUpstreamError(
-      `a BrasilAPI respondeu ${response.status} e não entregou os dados da Receita Federal`,
-    );
-  }
-
-  const body = (await response.json()) as BrasilApiResponse;
-
-  return {
-    cnpj: cnpjDigits,
-    legalName: body.razao_social,
-    tradeName: body.nome_fantasia,
-    cnaeCode:
-      body.cnae_fiscal !== null && body.cnae_fiscal !== undefined ? String(body.cnae_fiscal) : null,
-    cnaeDescription: body.cnae_fiscal_descricao,
-    cnaeSecondary: (body.cnaes_secundarios ?? []).map((item) => ({
-      code: String(item.codigo),
-      description: item.descricao,
-    })),
-    registrationStatus: body.descricao_situacao_cadastral,
-    registrationStatusReason: body.descricao_motivo_situacao_cadastral,
-    registrationStatusDate: body.data_situacao_cadastral,
-    legalNature: body.natureza_juridica,
-    legalNatureCode: toStringOrNull(body.codigo_natureza_juridica),
-    companySize: body.porte,
-    companySizeCode: toStringOrNull(body.codigo_porte),
-    address:
-      body.logradouro || body.municipio
-        ? {
-            street: body.logradouro,
-            number: body.numero,
-            complement: body.complemento,
-            neighborhood: body.bairro,
-            city: body.municipio,
-            state: body.uf,
-            zipCode: body.cep,
-          }
-        : null,
-    municipalityIbgeCode: toStringOrNull(body.codigo_municipio_ibge),
-    partners: mapPartners(body.qsa),
-    branchType: parseBranchType(body.descricao_identificador_matriz_filial),
-    shareCapital:
-      body.capital_social === null || body.capital_social === undefined
-        ? null
-        : Number(body.capital_social),
-    phones: mapPhones(body),
-    email: body.email?.trim() || null,
-    openedOn: body.data_inicio_atividade,
-    simplesStatus: mapSimplesOrMei(
-      body.opcao_pelo_simples,
-      body.data_opcao_pelo_simples,
-      body.data_exclusao_do_simples,
-    ),
-    meiStatus: mapSimplesOrMei(
-      body.opcao_pelo_mei,
-      body.data_opcao_pelo_mei,
-      body.data_exclusao_do_mei,
-    ),
-    taxRegimeHistory: mapTaxRegimeHistory(body.regime_tributario),
-    source: "brasilapi",
-  };
 }

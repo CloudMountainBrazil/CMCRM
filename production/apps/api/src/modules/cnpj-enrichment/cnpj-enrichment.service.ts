@@ -153,7 +153,7 @@ export class CnpjEnrichmentService {
         runId,
         status: "concluido",
         cnpj: normalized,
-        enrichment: await this.lookup(normalized),
+        enrichment: await this.lookup(normalized, tenantContext.organizationId),
         errorMessage: null,
       };
     }
@@ -177,13 +177,13 @@ export class CnpjEnrichmentService {
   }
 
   /** Fail-fast real (dígito verificador) antes de qualquer chamada externa — nunca gasta uma consulta com CNPJ obviamente inválido. */
-  async lookup(rawCnpj: string): Promise<CnpjEnrichmentResult> {
+  async lookup(rawCnpj: string, organizationId?: string | null): Promise<CnpjEnrichmentResult> {
     const digits = normalizeCnpj(rawCnpj);
     if (!isValidCnpj(digits))
       throw new BadRequestException("CNPJ inválido (dígito verificador não confere)");
 
     try {
-      return await fetchCnpjFromBrasilApi(digits);
+      return await fetchCnpjFromBrasilApi(digits, { organizationId: organizationId ?? null });
     } catch (err) {
       if (err instanceof CnpjLookupNotFoundError) throw new NotFoundException(err.message);
       if (err instanceof CnpjLookupUpstreamError) throw new BadGatewayException(err.message);
@@ -198,12 +198,15 @@ export class CnpjEnrichmentService {
    * indisponível", doc 00 §5 regra 9) — só resulta em colunas de enriquecimento nulas,
    * registrado em log real, nunca em erro silencioso disfarçado de sucesso.
    */
-  async tryEnrich(rawCnpj: string | null | undefined): Promise<CnpjEnrichmentResult | null> {
+  async tryEnrich(
+    rawCnpj: string | null | undefined,
+    organizationId?: string | null,
+  ): Promise<CnpjEnrichmentResult | null> {
     if (!rawCnpj) return null;
     const digits = normalizeCnpj(rawCnpj);
     if (!isValidCnpj(digits)) return null;
     try {
-      return await fetchCnpjFromBrasilApi(digits);
+      return await fetchCnpjFromBrasilApi(digits, { organizationId: organizationId ?? null });
     } catch (err) {
       this.logger.warn(
         `enriquecimento de CNPJ ${digits} falhou (não bloqueia o cadastro): ${err instanceof Error ? err.message : String(err)}`,
