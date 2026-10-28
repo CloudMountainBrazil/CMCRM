@@ -54,7 +54,7 @@
     "pino-http": "11.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "sanitize-html": "2.17.7",
+    "sanitize-html": "2.18.0",
     "update-plan": "workspace:*"
   },
   "devDependencies": {
