@@ -262,3 +262,51 @@ com sucesso — `cmcrm-api:96f8550` (3.16GB), `cmcrm-worker:96f8550` (3.2GB), `c
 depois (157G total). Script rodado com `nohup` (sobrevive a queda de SSH) e acompanhado em
 primeiro plano, em chamadas curtas, por cerca de 35 minutos (etapa de exportação/envio de cada
 imagem para o daemon local, ~4-5 min cada, é o trecho mais lento).
+
+## CDEV — master integrado posto a rodar no dev; achado de imagem travada no nome padrão do compose (28/10/2026)
+
+Sequência à entrada anterior (CIC — integração da Fase 1... 96f8550): o conserto do
+`agent-admrede` (ADM4) em `docker-compose.yml` (`extra_hosts` fixo → `dns:` com Tailscale
+100.100.100.100 + fallback AdGuard .210/.220, em `api`/`worker`) estava com o merge da CIC
+porque `ADM4-retorno.md` não existia ainda (ver achado registrado na entrada anterior). Commit
+único em `master` (`0625523`, filho direto de `afa022d`) aplicando o MESMO diff já testado
+pelo ADM4 (validado byte-a-byte contra a árvore onde ele editou antes de committar), push para
+`forge` e `origin` confirmado por `git ls-remote` nos dois. `git diff --stat 96f8550..0625523`
+só tocou `docs/07-PROVA.md` e o compose — sem código de app, dispensando novo build.
+
+**Achado real, não previsto pelo contrato**: as imagens que os containers do dev de fato usam
+(`cmcrm-dedicated-api`, `cmcrm-dedicated-worker`, `cmcrm-dedicated-web` — nome padrão do
+Compose para serviço com `build:` e sem `image:`) **não são** as mesmas que
+`production/infra/dedicated/build.sh` constrói e marca (`cmcrm-api:<sha>`, etc.) — são duas
+famílias de tag paralelas e desconectadas. As primeiras estavam de 27/10 (um dia inteiro
+desatualizadas, sem as features de C3/C5 da integração) porque `docker compose up -d` sem
+`--build` reaproveita a imagem já existente sob aquele nome, sem comparar conteúdo. Confirmado
+na prática: depois de recriar `api`/`worker`/`web` com o compose normal, o bundle servido
+NÃO tinha as strings novas de C3 (Sem análise ainda) nem de C5 (Aprovado no Pre-Sales).
+**Conserto**: `docker tag cmcrm-{api,worker,web}:0625523 cmcrm-dedicated-{api,worker,web}:latest`
+(aponta o nome que o compose usa para a imagem que a CIC de fato construiu em 96f8550/0625523,
+sem alterar `docker-compose.yml`) + `docker compose up -d --no-build api worker web` — as três
+recriadas, `api`/`web` `healthy`. Depois do conserto, as duas strings aparecem no bundle
+servido (`OpportunityDetailPage-*.js`, `CompanyDetailPage-*.js`). Risco generalizável: todo
+próximo `build.sh <sha>` continua invisível para o `docker compose up` do dev enquanto o
+nome de imagem não for sincronizado manualmente — ver `06-LICOES.md`.
+
+**Prova (corpo)**:
+- `GET /api/health`: `200` `{ok:true,service:cmcrm-api,timestamp:2026-10-28T23:44:54.557Z}`.
+- Bundle do `web` (dentro do próprio container, `dist/assets`): string de C5 em
+  `OpportunityDetailPage-CRmvp6vo.js`, string de C3 em `CompanyDetailPage-Hn1DlIue.js`.
+- `kysely_migration`: `91` linhas, última `0091_f11_hardware_hourly_double` — sem migration
+  nova nesta entrega, consistente com a pasta `packages/db/migrations`.
+- `sudo systemctl reload caddy`: recarregado, `active`.
+- Servidores `vite` órfãos de C3 (porta 5174, PID 410046) e C5 (porta 5175, PID 432252 + wrappers
+  432238/432239) encerrados; portas confirmadas livres depois.
+
+**Lacuna, não perseguida**: a prova pedida da rota nova de C5
+(`GET /opportunity-products/approved-bom?opportunityId=1f65b994-ae4f-40d1-9cce-d24cf8bd3561`,
+caso sem proposta) exige login (`POST /auth/login`) com a conta de referência
+`admin@cmcrm-dev.test`; a senha de prova visual (`/tmp/cmcrm-dev-provavisual.senha`, 600
+`sakae`) foi testada sem expor o valor e devolveu `401 e-mail ou senha inválidos` — a conta
+pode estar com outra senha hoje. Sem credencial e sem ir atrás de uma (regra de segredo deste
+mandato), a chamada confirma só o código HTTP esperado sem login (`401`, rota existe — antes do
+deploy devolvia `404`); o corpo do estado vazio ("Nenhuma proposta aprovada ainda") fica
+registrado como pendência em `08-PENDENCIAS.md`.

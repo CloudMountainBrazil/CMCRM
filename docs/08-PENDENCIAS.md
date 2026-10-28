@@ -742,3 +742,17 @@ então uma linha nova em `ai_runs` (`agent_key` iniciando com `enriquecimento-ed
 equivalente) — só nesse ponto fica provado (ou refutado) se a ACTIVITY de enriquecimento em si
 tem algum defeito próprio, pergunta que esta entrega não conseguiu alcançar porque o bloqueio é
 anterior a ela.
+
+## Prova viva da rota nova de C5 (`approved-bom`, estado vazio) não concluída — senha de teste parece desatualizada (28/10/2026, CDEV)
+
+`admin@cmcrm-dev.test` com a senha em `/tmp/cmcrm-dev-provavisual.senha` (dev, `sakae`, 600)
+devolveu `401 e-mail ou senha inválidos` em `POST /auth/login` — testado sem expor o valor
+(lido só por variável de ambiente no próprio host, nunca em argv/arquivo/retorno). Antes disso a
+mesma conta/arquivo era usada com sucesso por outras entregas (ver `07-PROVA.md`, várias
+entradas login real com a conta de referência); algo mudou a senha dela ou invalidou a
+sessão entre essas entregas e agora. Sem essa credencial não é possível pegar, pelo CORPO, o
+estado vazio (Nenhuma proposta aprovada ainda) de `GET /opportunity-products/approved-bom`
+para a oportunidade `1f65b994-ae4f-40d1-9cce-d24cf8bd3561` — só o código HTTP ficou provado
+(`401` por falta de login, não mais `404`, confirmando que a rota nova existe no deploy atual).
+**Quem resolve**: o dono da credencial (redefinir a senha de `admin@cmcrm-dev.test` ou indicar
+onde está a atual) — este mandato não autoriza ir atrás/adivinhar senha.

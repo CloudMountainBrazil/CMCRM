@@ -336,3 +336,27 @@ restart, etc.) estava atualizando o schedule em produção por conta propria.
 - **Conserto**: `extra_hosts` em `docker-compose.install.yml` (serviços `api` e `worker`, instalação local da demo, fora deste repositório) mapeando `cmsaas-demo-01.tail7af88b.ts.net` para o IP Tailscale fixo `100.105.149.6` — não é IP de LAN, é o endereço Tailscale do próprio peer já indicado pelo contrato. `CMSAAS_BASE_URL` **não foi alterado** (já estava certo); nada de DNS, firewall ou Tailscale da casa foi tocado — o contorno fica inteiramente dentro da configuração do CMCRM. Backup do compose antes do conserto: `docker-compose.install.yml.bak-20261027-cmsaas-dns`. Containers `api`/`worker` recriados (`docker compose up -d --no-deps api worker`), `cmcrm-dedicated-proxy` recarregado (`nginx -s reload` — mesma lição de [[project_demo_proxy_reload_after_swap]], proxy não acompanha IP novo de container sem reload).
 - **Prova**: chamada real (chave do par decifrada de `platform_presales_pair` pelo próprio código do produto, `resolvePairKey`, nunca impressa) contra `GET /api/external/presales/v1/pair/verify` dentro do container `api` devolveu `200` com corpo de sucesso (`installation_id`, `customer_id`, `organizations: [{"name":"CloudMountain"}]` etc.) — corpo, não só o código HTTP.
 - **Pendência residual, fora do escopo desta entrega**: a causa de fundo (por que o encaminhamento de DNS do Tailscale não funciona neste host, nem para o próprio nome dele) continua sem explicação. `extra_hosts` é um contorno local e pontual (um FQDN), não a correção do mecanismo de DNS — se outro peer novo precisar ser alcançado por nome no futuro, o mesmo sintoma deve se repetir até alguém com autorização de infraestrutura investigar o host. Ver `08-PENDENCIAS.md`.
+
+## Compose do dev reaproveita imagem velha sob o nome padrão — `build.sh` e `docker compose up` do dev vivem em famílias de tag desconectadas (achado 28/10/2026, CDEV)
+
+- **O que aconteceu**: `production/infra/dedicated/docker-compose.yml` define `api`/`worker`/`web`
+  só com `build:`, sem `image:` — o Compose então nomeia a imagem resultante
+  `cmcrm-dedicated-<serviço>` (convenção `<projeto>-<serviço>`) e, se essa imagem JÁ existe,
+  `docker compose up` (sem `--build`) a reusa sem comparar com o código atual. Já
+  `build.sh` (usado pela integração/CIC) builda e marca uma família de tag TOTALMENTE separada
+  (`cmcrm-api:<sha>`, `cmcrm-worker:<sha>`, `cmcrm-web:<sha>`) — as duas nunca se encontram
+  sozinhas. Resultado medido: o dev rodou um bundle de 27/10 (sem as features de C3/C5 só
+  mescladas em 28/10) mesmo depois do `build.sh 96f8550` ter construído as imagens certas —
+  nenhum comando normal (`docker compose up -d`) ia detectar a diferença.
+- **Lição, generalizável**: quando duas ferramentas de build do mesmo projeto usam convenções de
+  tag diferentes, a imagem existe não significa a imagem está atualizada — Compose não
+  compara conteúdo/commit, só existência do nome. Depois de qualquer `build.sh <sha>`, confirmar
+  que o dev está rodando aquele conteúdo pelo CORPO (grep de uma string nova no bundle servido,
+  não só `docker ps`/`docker images`), nunca assumir que `docker compose up -d` sozinho
+  promove a imagem nova.
+- **Contorno usado, não é a correção definitiva**: `docker tag cmcrm-{api,worker,web}:<sha>
+  cmcrm-dedicated-{api,worker,web}:latest` antes do `docker compose up -d --no-build` — aponta o
+  nome que o Compose procura para a imagem que a CIC já construiu, sem mexer em
+  `docker-compose.yml`. Fica como pendência de arquitetura (fora do mandato desta entrega)
+  decidir se o compose do dev deveria ganhar um `image:` fixo (padrão de
+  `docker-compose.install.yml`) para este risco parar de se repetir a cada ciclo de build.
