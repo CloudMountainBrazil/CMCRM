@@ -41,7 +41,7 @@ import { formatPercentFromRatio } from "../../shared/number.js";
  * quando nunca houve geração de IA, e cada bloco gerado carrega a data e o modelo (princípio 6:
  * proveniência sempre).
  *
- * Abrir a conta **não** dispara geração — regenerar custa dinheiro real e D16 manda a IA
+ * Abrir a conta **não** dispara geração — regerar custa dinheiro real e D16 manda a IA
  * sugerir, não agir. O cache velho aparece com o motivo ("entrou comunicação nova", "gerada há
  * 9 dias") e o botão ao lado.
  *
@@ -51,9 +51,21 @@ import { formatPercentFromRatio } from "../../shared/number.js";
  * do componente principal ficou só composição, sem ternário aninhado. Nenhuma marcação JSX
  * mudou — mesmo teste de baseline (`AccountIntelligencePanel.test.tsx`, escrito antes desta
  * decomposição) roda sem alterar nenhuma asserção.
+ *
+ * Item C3 do roadmap (Fase 1, decisão do dono 24/09/2026 — "Essas informações precisam estar
+ * no perfil do cliente. Não adianta ter e não mostrar"): a busca + polling que este arquivo já
+ * fazia virou o hook exportado `useAccountIntelligencePanelData` (abaixo), e os 3 cards que a
+ * Visão geral precisa (`ShareOfWalletCard`, `PurchasingPowerCard`, `HealthScoreCard`) ganharam
+ * `export`. `CompanyDetailPage.tsx` consome os dois para mostrar SOW/poder de compra/saúde na
+ * Visão geral sem reimplementar a chamada a `getAccountIntelligencePanel`. Esta aba continua
+ * exatamente como estava — nenhuma marcação JSX mudou.
  */
 
-const HEALTH_TONE: Record<
+/**
+ * Exportado para a Visão geral (item C3 do roadmap, Fase 1) montar o mesmo selo de saúde sem
+ * recalcular a tradução severidade→tom.
+ */
+export const HEALTH_TONE: Record<
   AccountHealthSeverity,
   { badge: BadgeVariant; bar: string; label: string }
 > = {
@@ -168,7 +180,11 @@ function ExecutiveSummaryCard({ sections }: { sections?: AccountGeneratedSection
   );
 }
 
-function ShareOfWalletCard({ sections }: { sections?: AccountGeneratedSections }) {
+/**
+ * Exportado para a Visão geral (item C3 do roadmap, Fase 1) mostrar o mesmo card de SOW sem
+ * duplicar a marcação nem a regra de "depende da análise de IA".
+ */
+export function ShareOfWalletCard({ sections }: { sections?: AccountGeneratedSections }) {
   return (
     <Card title="Share of Wallet" origin="ia">
       {sections?.sowEstimate ? (
@@ -219,7 +235,11 @@ function cacheStatusLabel(hasGenerated: boolean): string {
   return hasGenerated ? "Análise de IA em cache" : "Análise de IA ainda não gerada";
 }
 
-function PurchasingPowerCard({ sections }: { sections?: AccountGeneratedSections }) {
+/**
+ * Exportado para a Visão geral (item C3 do roadmap, Fase 1) mostrar o mesmo card de poder de
+ * compra sem duplicar a marcação nem a regra de "depende da análise de IA".
+ */
+export function PurchasingPowerCard({ sections }: { sections?: AccountGeneratedSections }) {
   return (
     <Card title="Poder de compra" origin="ia">
       {sections?.purchasingPower ? (
@@ -278,7 +298,11 @@ function InfluenceMapCard({ sections }: { sections?: AccountGeneratedSections })
   );
 }
 
-function HealthScoreCard({
+/**
+ * Exportado para a Visão geral (item C3 do roadmap, Fase 1) mostrar o mesmo card de saúde da
+ * conta — `facts.health` não depende de IA, sempre tem conteúdo real.
+ */
+export function HealthScoreCard({
   facts,
   tone,
 }: {
@@ -620,70 +644,63 @@ function BenchmarkCard({ facts }: { facts: AccountFacts }) {
   );
 }
 
-export function AccountIntelligencePanel({ company }: { company: CompanyDetailDto }) {
+export interface AccountIntelligencePanelData {
+  panel: AccountIntelligencePanelDto | null;
+  loading: boolean;
+  busy: boolean;
+  error: string | null;
+  notice: string | null;
+  handleGenerate: () => Promise<void>;
+  pollRun: (
+    runId: string,
+    onFinish: (run: Awaited<ReturnType<typeof getAccountIntelligenceRun>>) => void,
+  ) => void;
+  setError: (value: string | null) => void;
+  setNotice: (value: string | null) => void;
+}
+
+/**
+ * Busca + polling do painel de inteligência da conta — extraído do corpo de
+ * `AccountIntelligencePanel` (item C3 do roadmap, Fase 1) para ser o ÚNICO ponto que chama
+ * `getAccountIntelligencePanel`. A Visão geral (`CompanyDetailPage.tsx`) mostra os mesmos 3
+ * cards (`ShareOfWalletCard`, `PurchasingPowerCard`, `HealthScoreCard`) chamando este MESMO
+ * hook, em vez de reimplementar a regra de quando buscar/repetir polling — duas implementações
+ * do mesmo contrato é o padrão de defeito já visto neste produto (`WEB_ORIGIN` como URL única,
+ * registrado em memória do lead). Cada chamador monta sua própria instância (React não
+ * compartilha estado entre hooks) — a Visão geral e a aba Inteligência nunca ficam montadas ao
+ * mesmo tempo (Radix Tabs desmonta o conteúdo da aba inativa), então para qualquer tela aberta
+ * existe só UMA chamada em voo por vez, nunca duas correndo juntas pela mesma instância.
+ */
+export function useAccountIntelligencePanelData(companyId: string): AccountIntelligencePanelData {
   const [panel, setPanel] = useState<AccountIntelligencePanelDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState<{ text: string; evidence: string | null } | null>(null);
-  const [asking, setAsking] = useState(false);
   const pollRef = useRef<number | null>(null);
 
-  // Fase 7 do doc 14 — objeções REAIS da conta, independentes do ciclo de geração de IA (não
-  // custam nada, vêm de `account_objections`, carregadas junto com o resto da aba).
-  const [objectionBusyId, setObjectionBusyId] = useState<string | null>(null);
-
   const load = useCallback(async () => {
-    const data = await getAccountIntelligencePanel(company.id);
+    const data = await getAccountIntelligencePanel(companyId);
     setPanel(data);
     return data;
-  }, [company.id]);
+  }, [companyId]);
 
-  /**
-   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect(() => void loadObjections(), [...])`
-   * para `useAsyncData` (`shared/useAsyncData.ts`) — caso puro de "buscar ao montar". A lista
-   * exibida (`objections`) continua em `useState` própria porque `handleObjectionStatus`
-   * precisa de atualização otimista local (marcar resolvida/descartada sem esperar um novo
-   * fetch) — `useAsyncData` não expõe um setter, só `refetch`. Sincroniza com o padrão já
-   * usado em `useCommunicationsQueue.ts`: ajuste de estado durante o RENDER (não dentro de um
-   * efeito) quando a referência de `data` muda de verdade.
-   */
-  const objectionsQuery = useAsyncData<AccountObjectionDto[]>(async () => {
-    try {
-      return await listAccountObjections(company.id);
-    } catch (err) {
-      throw new Error(mensagemDeCarregamento(err, "as objeções reais"), { cause: err });
-    }
-  }, [company.id]);
-  const [objections, setObjections] = useState<AccountObjectionDto[]>([]);
-  const [prevObjectionsData, setPrevObjectionsData] = useState(objectionsQuery.data);
-  if (objectionsQuery.data !== prevObjectionsData) {
-    setPrevObjectionsData(objectionsQuery.data);
-    setObjections(objectionsQuery.data ?? []);
-  }
-  const [objectionsError, setObjectionsError] = useState<string | null>(null);
-  const [prevObjectionsQueryError, setPrevObjectionsQueryError] = useState(objectionsQuery.error);
-  if (objectionsQuery.error !== prevObjectionsQueryError) {
-    setPrevObjectionsQueryError(objectionsQuery.error);
-    setObjectionsError(objectionsQuery.error?.message ?? null);
-  }
-
-  async function handleObjectionStatus(objectionId: string, status: "resolvida" | "descartada") {
-    setObjectionBusyId(objectionId);
-    setObjectionsError(null);
-    try {
-      const updated = await updateAccountObjectionStatus(objectionId, status);
-      setObjections((current) => current.map((o) => (o.id === updated.id ? updated : o)));
-    } catch (err) {
-      setObjectionsError(
-        err instanceof ApiError ? err.message : "Não foi possível atualizar a objeção.",
-      );
-    } finally {
-      setObjectionBusyId(null);
-    }
-  }
+  const pollRun = useCallback(
+    (
+      runId: string,
+      onFinish: (run: Awaited<ReturnType<typeof getAccountIntelligenceRun>>) => void,
+    ) => {
+      if (pollRef.current) window.clearInterval(pollRef.current);
+      pollRef.current = window.setInterval(async () => {
+        const run = await getAccountIntelligenceRun(companyId, runId).catch(() => null);
+        if (!run || run.status === "em_execucao") return;
+        if (pollRef.current) window.clearInterval(pollRef.current);
+        pollRef.current = null;
+        onFinish(run);
+      }, 2000);
+    },
+    [companyId],
+  );
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` (mesmo padrão
@@ -734,26 +751,12 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
-  function pollRun(
-    runId: string,
-    onFinish: (run: Awaited<ReturnType<typeof getAccountIntelligenceRun>>) => void,
-  ) {
-    if (pollRef.current) window.clearInterval(pollRef.current);
-    pollRef.current = window.setInterval(async () => {
-      const run = await getAccountIntelligenceRun(company.id, runId).catch(() => null);
-      if (!run || run.status === "em_execucao") return;
-      if (pollRef.current) window.clearInterval(pollRef.current);
-      pollRef.current = null;
-      onFinish(run);
-    }, 2000);
-  }
-
   async function handleGenerate() {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const result = await generateAccountIntelligence(company.id);
+      const result = await generateAccountIntelligence(companyId);
       await load();
       pollRun(result.runId, async (run) => {
         setBusy(false);
@@ -767,6 +770,64 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
       setError(
         err instanceof ApiError ? err.message : "Não foi possível gerar a análise desta conta.",
       );
+    }
+  }
+
+  return { panel, loading, busy, error, notice, handleGenerate, pollRun, setError, setNotice };
+}
+
+export function AccountIntelligencePanel({ company }: { company: CompanyDetailDto }) {
+  const { panel, loading, busy, error, notice, handleGenerate, pollRun, setError, setNotice } =
+    useAccountIntelligencePanelData(company.id);
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState<{ text: string; evidence: string | null } | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  // Fase 7 do doc 14 — objeções REAIS da conta, independentes do ciclo de geração de IA (não
+  // custam nada, vêm de `account_objections`, carregadas junto com o resto da aba).
+  const [objectionBusyId, setObjectionBusyId] = useState<string | null>(null);
+
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect(() => void loadObjections(), [...])`
+   * para `useAsyncData` (`shared/useAsyncData.ts`) — caso puro de "buscar ao montar". A lista
+   * exibida (`objections`) continua em `useState` própria porque `handleObjectionStatus`
+   * precisa de atualização otimista local (marcar resolvida/descartada sem esperar um novo
+   * fetch) — `useAsyncData` não expõe um setter, só `refetch`. Sincroniza com o padrão já
+   * usado em `useCommunicationsQueue.ts`: ajuste de estado durante o RENDER (não dentro de um
+   * efeito) quando a referência de `data` muda de verdade.
+   */
+  const objectionsQuery = useAsyncData<AccountObjectionDto[]>(async () => {
+    try {
+      return await listAccountObjections(company.id);
+    } catch (err) {
+      throw new Error(mensagemDeCarregamento(err, "as objeções reais"), { cause: err });
+    }
+  }, [company.id]);
+  const [objections, setObjections] = useState<AccountObjectionDto[]>([]);
+  const [prevObjectionsData, setPrevObjectionsData] = useState(objectionsQuery.data);
+  if (objectionsQuery.data !== prevObjectionsData) {
+    setPrevObjectionsData(objectionsQuery.data);
+    setObjections(objectionsQuery.data ?? []);
+  }
+  const [objectionsError, setObjectionsError] = useState<string | null>(null);
+  const [prevObjectionsQueryError, setPrevObjectionsQueryError] = useState(objectionsQuery.error);
+  if (objectionsQuery.error !== prevObjectionsQueryError) {
+    setPrevObjectionsQueryError(objectionsQuery.error);
+    setObjectionsError(objectionsQuery.error?.message ?? null);
+  }
+
+  async function handleObjectionStatus(objectionId: string, status: "resolvida" | "descartada") {
+    setObjectionBusyId(objectionId);
+    setObjectionsError(null);
+    try {
+      const updated = await updateAccountObjectionStatus(objectionId, status);
+      setObjections((current) => current.map((o) => (o.id === updated.id ? updated : o)));
+    } catch (err) {
+      setObjectionsError(
+        err instanceof ApiError ? err.message : "Não foi possível atualizar a objeção.",
+      );
+    } finally {
+      setObjectionBusyId(null);
     }
   }
 
@@ -929,8 +990,11 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
   );
 }
 
-/** Linha de proveniência da análise — montada fora do JSX para não aninhar templates. */
-function describeGeneration(
+/**
+ * Linha de proveniência da análise — montada fora do JSX para não aninhar templates. Exportada
+ * para a Visão geral (item C3 do roadmap, Fase 1) mostrar a mesma confiança/data/modelo.
+ */
+export function describeGeneration(
   generated: NonNullable<AccountIntelligencePanelDto["generated"]>,
 ): string {
   const parts = [`Gerada em ${formatDateTime(generated.generatedAt)}`];

@@ -32,7 +32,16 @@ import { ActivityTimeline } from "../activities/ActivityTimeline.js";
 import { DocumentsPanel } from "../documents/DocumentsPanel.js";
 import { formatCurrencyBRL, opportunityValueNumber } from "../opportunities/format.js";
 import { CreatePersonDialog } from "../people/CreatePersonDialog.js";
-import { AccountIntelligencePanel } from "./AccountIntelligencePanel.js";
+import {
+  AccountIntelligencePanel,
+  describeGeneration,
+  HealthScoreCard,
+  HEALTH_TONE,
+  PurchasingPowerCard,
+  ShareOfWalletCard,
+  useAccountIntelligencePanelData,
+  type AccountIntelligencePanelData,
+} from "./AccountIntelligencePanel.js";
 import { CompanyEnrichmentCard } from "./CompanyEnrichmentCard.js";
 import { CompanyHierarchyTab } from "./CompanyHierarchyTab.js";
 import { CompanyPeopleTable } from "./CompanyPeopleTable.js";
@@ -97,6 +106,76 @@ function SkeletonStack({ widths }: { widths: string[] }) {
   );
 }
 
+/**
+ * Item C3 do roadmap (Fase 1, decisão do dono 24/09/2026 — "Essas informações precisam estar
+ * no perfil do cliente. Não adianta ter e não mostrar"): os mesmos 3 cards da aba Inteligência
+ * (`ShareOfWalletCard`, `PurchasingPowerCard`, `HealthScoreCard`, importados de
+ * `AccountIntelligencePanel.tsx`), alimentados pelo `intelligence` que `CompanyDetailPage`
+ * já busca com `useAccountIntelligencePanelData` — nenhuma segunda chamada a
+ * `getAccountIntelligencePanel` aqui. Extraído num subcomponente próprio (mesma técnica da
+ * Fase 2.5 de `AccountIntelligencePanel.tsx`) só para não empurrar a complexidade cognitiva de
+ * `CompanyDetailPage` para cima do limite — não busca nada por conta própria.
+ */
+function CompanyIntelligenceOverview({
+  intelligence,
+  onOpenIntelligenceTab,
+}: {
+  intelligence: AccountIntelligencePanelData;
+  onOpenIntelligenceTab: () => void;
+}) {
+  if (intelligence.loading) {
+    return (
+      <div className="md:col-span-2 flex flex-col gap-3">
+        <h3 className="type-card-title text-text">Inteligência da conta</h3>
+        <SkeletonStack widths={["30%", "70%", "50%"]} />
+      </div>
+    );
+  }
+  if (intelligence.error || !intelligence.panel) {
+    return (
+      <div className="md:col-span-2 flex flex-col gap-3">
+        <h3 className="type-card-title text-text">Inteligência da conta</h3>
+        <InlineError
+          message={intelligence.error ?? "Não foi possível carregar os dados desta conta."}
+          variant="banner"
+        />
+      </div>
+    );
+  }
+
+  const { panel } = intelligence;
+  const { generated, cache, facts } = panel;
+
+  return (
+    <div className="md:col-span-2 flex flex-col gap-3">
+      <h3 className="type-card-title text-text">Inteligência da conta</h3>
+      {generated ? (
+        <p className="font-sans type-aux text-text-muted">{describeGeneration(generated)}</p>
+      ) : (
+        <p className="rounded-lg border border-border bg-warning-bg px-3.5 py-2.5 type-body text-text">
+          Sem análise ainda — gere a análise de IA na{" "}
+          <button
+            type="button"
+            className="font-semibold text-accent hover:underline"
+            onClick={onOpenIntelligenceTab}
+          >
+            aba Inteligência
+          </button>{" "}
+          para ver Share of Wallet e poder de compra desta conta.
+        </p>
+      )}
+      {cache.isStale && cache.staleLabel ? (
+        <p className="font-sans type-aux text-warning">{cache.staleLabel}</p>
+      ) : null}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <ShareOfWalletCard sections={generated?.sections} />
+        <PurchasingPowerCard sections={generated?.sections} />
+        <HealthScoreCard facts={facts} tone={HEALTH_TONE[facts.health.severity]} />
+      </div>
+    </div>
+  );
+}
+
 interface TabItem {
   value: string;
   label: string;
@@ -109,8 +188,28 @@ interface TabItem {
  * controlado); mesma técnica já usada em `pages/admin/ui.tsx`, sem a camada de animação
  * (`motion/react`, que não é dependência direta de `apps/web`).
  */
-function Tabs({ items, ariaLabel }: { items: TabItem[]; ariaLabel: string }) {
-  const [active, setActive] = useState<string | undefined>(() => items[0]?.value);
+/**
+ * `value`/`onValueChange` opcionais (item C3 do roadmap, Fase 1): a Visão geral precisa de um
+ * jeito de levar quem está lendo até a aba Inteligência (estado "sem análise ainda"). Único
+ * call site deste componente é `CompanyDetailPage` abaixo, que agora controla a aba ativa;
+ * sem os dois props a aba volta ao estado não controlado de antes (primeiro item).
+ */
+function Tabs({
+  items,
+  ariaLabel,
+  value,
+  onValueChange,
+}: {
+  items: TabItem[];
+  ariaLabel: string;
+  value?: string;
+  onValueChange?: (value: string) => void;
+}) {
+  const [uncontrolledActive, setUncontrolledActive] = useState<string | undefined>(
+    () => items[0]?.value,
+  );
+  const active = value ?? uncontrolledActive;
+  const setActive = onValueChange ?? setUncontrolledActive;
   const listRef = useRef<HTMLDivElement>(null);
   const [hasMoreTabs, setHasMoreTabs] = useState(false);
 
@@ -228,7 +327,26 @@ export function CompanyDetailPage() {
   const [generation, setGeneration] = useState(0);
   const reload = useCallback(() => setGeneration((current) => current + 1), []);
 
+  /**
+   * Item C3 do roadmap (Fase 1): a aba ativa precisa ser controlada de fora para o card "sem
+   * análise ainda" da Visão geral conseguir levar quem está lendo até a aba Inteligência.
+   */
+  const [activeTab, setActiveTab] = useState("visao");
+
   const companyId = params.companyId;
+
+  /**
+   * Item C3 do roadmap (Fase 1): a Visão geral mostra SOW, poder de compra e saúde da conta
+   * (decisão do dono, 24/09/2026 — "Essas informações precisam estar no perfil do cliente. Não
+   * adianta ter e não mostrar") chamando o MESMO hook que a aba Inteligência usa
+   * (`useAccountIntelligencePanelData`, extraído de `AccountIntelligencePanel.tsx`) — não existe
+   * uma segunda implementação da busca a `getAccountIntelligencePanel`. Chamado aqui, antes dos
+   * `return` condicionais de carregamento/erro/não encontrada abaixo, porque hooks não podem
+   * vir depois de um `return` — por isso usa `companyId` (parâmetro da rota, sempre presente
+   * quando esta página monta) em vez de `company?.id` (que só existe depois do fetch de
+   * `getCompany`).
+   */
+  const intelligence = useAccountIntelligencePanelData(companyId ?? "");
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` (mesmo padrão
@@ -350,6 +468,8 @@ export function CompanyDetailPage() {
 
       <Tabs
         ariaLabel={`Abas de ${company.name}`}
+        value={activeTab}
+        onValueChange={setActiveTab}
         items={[
           {
             value: "visao",
@@ -432,6 +552,11 @@ export function CompanyDetailPage() {
                     onCadastrarCnpj={() => setEditandoEmpresa(true)}
                   />
                 </div>
+                {/** Item C3 do roadmap — ver `CompanyIntelligenceOverview` acima. */}
+                <CompanyIntelligenceOverview
+                  intelligence={intelligence}
+                  onOpenIntelligenceTab={() => setActiveTab("inteligencia")}
+                />
                 <AccountCard
                   title="Próximos passos"
                   action={

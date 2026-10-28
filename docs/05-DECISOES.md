@@ -945,3 +945,38 @@ coordenada à parte). O rollup horário automático só vai usar o código corri
 worker (ou o container/host) reiniciar. Prova completa, corpo real do endpoint
 `GET /system-health/hardware` antes/depois, em `/tmp/correcao-20261022-CMCRM.md` (host de
 controle do agente, não neste repositório).
+
+## F1-C3 — SOW, poder de compra e saúde da conta migram para a Visão geral (roadmap Fase 1)
+
+Decisão do dono, 24/09/2026: "Essas informações precisam estar no perfil do cliente. Não
+adianta ter e não mostrar". Até aqui, Share of Wallet, poder de compra e health score só
+apareciam na aba "Inteligência" de `CompanyDetailPage.tsx` — três cliques depois de abrir a
+ficha da empresa. Os dados em si já existiam prontos (`GET /companies/:id/intelligence`,
+`AccountIntelligenceService.getPanel`); faltava só mostrar.
+
+**Sem segunda implementação da busca**: a lógica de buscar + repetir polling de execução em
+andamento (que vivia só dentro do componente `AccountIntelligencePanel`) virou o hook exportado
+`useAccountIntelligencePanelData(companyId)` (`AccountIntelligencePanel.tsx`). `CompanyDetailPage`
+chama esse MESMO hook — não existe um segundo código que chame
+`getAccountIntelligencePanel` de outro jeito. Os 3 cards (`ShareOfWalletCard`,
+`PurchasingPowerCard`, `HealthScoreCard`) ganharam `export` e são os mesmos usados pela aba
+Inteligência, sem cópia de marcação. A aba Inteligência não mudou — o teste de baseline
+(`AccountIntelligencePanel.test.tsx`, 7 casos) roda sem alterar nenhuma asserção.
+
+**Estados na Visão geral, extraídos em `CompanyIntelligenceOverview` (subcomponente local de
+`CompanyDetailPage.tsx`, só para não empurrar a complexidade cognitiva do componente da página
+acima do limite do lint)**: carregando (esqueleto), erro (banner, nunca um "vazio" de sucesso —
+diferença deliberada do padrão já aceito na aba Inteligência, que hoje funde os dois), sem
+análise gerada ainda (aviso com link que troca a aba ativa para "Inteligência", via
+`Tabs`/`RadixTabs.Root` agora controlado por `CompanyDetailPage` em vez de estado interno —
+único call site do componente `Tabs` neste arquivo, então controlar não afeta outro
+consumidor), cache velho (reaproveita `cache.staleLabel`, já calculado pelo backend) e, quando
+há análise, a linha de proveniência (`describeGeneration`, exportada) com data/modelo/confiança
+— o selo "Gerado por IA"/"Calculado no banco" já vem de dentro de cada card reaproveitado.
+
+**Prova**: `pnpm --filter web run typecheck` limpo; `npx eslint` nos dois arquivos tocados — 0
+erro (3 warnings novos de `react-refresh/only-export-components`, aceitos: o hook e os dois
+helpers exportados do mesmo arquivo do componente não são componentes, a regra é só sobre Fast
+Refresh em dev, não falha o lint); `vitest run src/pages/companies` — 7/7 verdes, mesmas
+asserções de antes. Commit em `obra-f1/c3`, worktree `/home/sakae/wt-f1-c3` em
+`cmcrm-dev-01`, sem tocar `master`.
