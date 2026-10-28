@@ -1000,3 +1000,24 @@ novo, 5 casos (vazio, erro, com dados, duas variações do casamento por `promot
 5/5. `tsc --noEmit` limpo em `apps/api` e `apps/web`. `eslint` limpo nos arquivos tocados.
 Suíte de integração (`test/integration/`) não roda em worktree (`.env` incompleto) — fora do
 escopo desta entrega, fica para o contrato de integração.
+
+## F1-C5 — ajuste pós-revisão de UX: separação visual do BOM aprovado (28/10/2026)
+
+Achado do `ui-ux-reviewer` sobre a entrega F1-C5 (acima): o "somente leitura" da segunda seção
+da aba Produtos dependia só de um `Badge`, com o mesmo peso visual de qualquer badge de status —
+risco apontado pelo dono (24/09/2026) de alguém tentar editar o BOM por engano.
+
+**Correção, só em `ApprovedBomSection` (`OpportunityProductsPanel.tsx`)**: a seção ganhou
+cabeçalho próprio com a proveniência da proposta — `describeApprovedBomOrigin()`, nova,
+monta "Aprovado no Pre-Sales — proposta v{versão no CRM}, versão {versão no Pre-Sales}, em
+{data curta}" a partir de `proposal.version` e `proposal.presales.presalesVersion` (os mesmos
+campos/rótulos já usados em `ProposalsPage.tsx` e `ProposalsPanel.tsx`, nenhum campo novo) —
+e um contêiner com fundo/borda `bg-neutral-50` (mesmo token de `OrigemPresales` em
+`ProposalsPanel.tsx`, usado ali para "isto veio de fora, é read-only"), diferente do
+`bg-surface` da lista editável de cima. Um divisor (`border-t`) separa as duas seções. A tabela
+em si já não tinha affordance de edição (sem hover de linha, sem cursor de texto) — não
+precisou mudar.
+
+**Prova**: `OpportunityProductsPanel.test.tsx` ajustado (1 asserção, nova frase de
+proveniência) — 5/5. `tsc -b` limpo. `eslint` sem erro novo (173 avisos pré-existentes, nenhum
+nas linhas tocadas). Commit `8a16110`, branch `obra-f1/c5`, forge e GitHub.
