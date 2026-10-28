@@ -136,8 +136,7 @@ describe("OpportunityProductsPanel — BOM aprovado (C5)", () => {
     render(<OpportunityProductsPanel opportunityId="opp-1" />);
 
     const section = await screen.findByTestId("opportunity-products-approved-bom");
-    expect(section).toHaveTextContent("Proposta v3");
-    expect(section).toHaveTextContent("10/09/2026");
+    expect(section).toHaveTextContent("Aprovado no Pre-Sales — proposta v3, versão 2, em 10/09");
     expect(section).toHaveTextContent("Licença Base");
     expect(section).toHaveTextContent("Total geral");
     expect(section).toHaveTextContent("R$ 900,00");

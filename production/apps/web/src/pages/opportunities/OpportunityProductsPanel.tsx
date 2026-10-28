@@ -15,7 +15,7 @@ import {
 import { listProducts, type ProductDto } from "../../api/products.js";
 import type { ProposalDetailDto } from "../../api/proposals.js";
 import { formatCurrencyBRL } from "./format.js";
-import { formatEventDate } from "../../shared/datetime.js";
+import { formatEventDateShort } from "../../shared/datetime.js";
 
 interface ItemFormState {
   productId: string;
@@ -264,6 +264,8 @@ export function OpportunityProductsPanel({
           </div>
         </section>
       ) : null}
+
+      <div className="border-t border-border" aria-hidden="true" />
 
       <ApprovedBomSection proposal={bomProposal} loading={bomLoading} error={bomError} />
     </div>
@@ -555,6 +557,24 @@ function ItemDialog({
 }
 
 /**
+ * Proveniência do BOM aprovado (achado da revisão de UX, item C5): a linha `source: "proposal"`
+ * da trilha de valor só é gravada pela ingestão do Pre-Sales depois de aprovação confirmada
+ * (`opportunity-products.service.ts`, `escolherPropostaAprovada`) — por isso sempre há
+ * `proposal.version` (número da proposta no CRM, mesmo rótulo usado em `ProposalsPage.tsx`) e,
+ * na prática, `proposal.presales.presalesVersion` (versão do lado do Pre-Sales, mesmo rótulo de
+ * `ProposalsPanel.tsx`). `presales`/`approvedAt` continuam opcionais no tipo — a frase se ajusta
+ * sem os dois, nunca inventa dado.
+ */
+function describeApprovedBomOrigin(proposal: ProposalDetailDto): string {
+  const parts = [`proposta v${proposal.version}`];
+  if (proposal.presales) parts.push(`versão ${proposal.presales.presalesVersion}`);
+  if (proposal.presales?.approvedAt) {
+    parts.push(`em ${formatEventDateShort(proposal.presales.approvedAt)}`);
+  }
+  return `Aprovado no Pre-Sales — ${parts.join(", ")}`;
+}
+
+/**
  * Segunda seção da aba Produtos (C5, decisão do dono 24/09/2026) — o BOM da proposta aprovada,
  * somente leitura. "Aprovada" é a MESMA proposta que a D21 já usou para o valor corrente da
  * oportunidade (`ValueTrailService` via `GET /opportunity-products/approved-bom`); esta seção
@@ -563,6 +583,13 @@ function ItemDialog({
  * Os três estados que NÃO podem desaparecer em silêncio: carregando, erro (API falhou — nunca
  * mostrado como "sem proposta") e "sem proposta aprovada ainda" (estado real, não ausência de
  * dado).
+ *
+ * Achado da revisão de UX (item C5): só o Badge "Somente leitura" não deixava óbvio que esta
+ * seção não é editável — risco apontado pelo dono (24/09) de alguém tentar editar o BOM. Fundo
+ * `bg-neutral-50` (mesmo token já usado em `ProposalsPanel.tsx`, componente `OrigemPresales`,
+ * para "isto veio de fora, é read-only") separa visualmente esta seção da lista editável de
+ * rascunho/histórico acima, que usa `bg-surface` (ver `ItemRow`). A tabela em si já não tinha
+ * nenhum affordance de edição (sem hover de linha, sem cursor de texto) — não precisou mudar.
  */
 function ApprovedBomSection({
   proposal,
@@ -574,11 +601,21 @@ function ApprovedBomSection({
   error: string | null;
 }) {
   return (
-    <section className="flex flex-col gap-2" data-testid="opportunity-products-approved-bom">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-sans text-xs font-semibold text-text-soft">BOM aprovado</h3>
+    <section
+      className="flex flex-col gap-3 rounded-xl border border-border bg-neutral-50 p-4"
+      data-testid="opportunity-products-approved-bom"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="font-sans text-xs font-semibold text-text-soft">BOM aprovado</h3>
+          {!loading && !error && proposal ? (
+            <p className="font-sans type-aux text-text-muted">
+              {describeApprovedBomOrigin(proposal)}
+            </p>
+          ) : null}
+        </div>
         <Badge variant="inactive">Somente leitura</Badge>
-      </div>
+      </header>
 
       {loading ? <SkeletonStack widths={["60%", "90%", "40%"]} /> : null}
 
@@ -593,12 +630,6 @@ function ApprovedBomSection({
 
       {!loading && !error && proposal ? (
         <div className="flex flex-col gap-2">
-          <p className="type-aux text-text-muted">
-            Proposta v{proposal.version}
-            {proposal.presales?.approvedAt
-              ? ` · aprovada em ${formatEventDate(proposal.presales.approvedAt)}`
-              : null}
-          </p>
           <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
             <table className="w-full border-collapse font-sans text-xs">
               <caption className="sr-only">Itens da proposta aprovada v{proposal.version}</caption>
