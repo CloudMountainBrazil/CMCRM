@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import {
   createOpportunityProduct,
+  getApprovedBom,
   listOpportunityProducts,
   promoteOpportunityProducts,
   removeOpportunityProduct,
@@ -12,7 +13,9 @@ import {
   type OpportunityProductDto,
 } from "../../api/opportunity-products.js";
 import { listProducts, type ProductDto } from "../../api/products.js";
+import type { ProposalDetailDto } from "../../api/proposals.js";
 import { formatCurrencyBRL } from "./format.js";
+import { formatEventDateShort } from "../../shared/datetime.js";
 
 interface ItemFormState {
   productId: string;
@@ -122,6 +125,10 @@ export function OpportunityProductsPanel({
   const [promoting, setPromoting] = useState(false);
   const [promoteError, setPromoteError] = useState<string | null>(null);
 
+  const [bomProposal, setBomProposal] = useState<ProposalDetailDto | null>(null);
+  const [bomLoading, setBomLoading] = useState(true);
+  const [bomError, setBomError] = useState<string | null>(null);
+
   const load = useCallback(() => {
     if (!opportunityId) return Promise.resolve();
     return listOpportunityProducts(opportunityId)
@@ -137,9 +144,33 @@ export function OpportunityProductsPanel({
       .finally(() => setLoading(false));
   }, [opportunityId]);
 
+  /**
+   * Busca separada da intenção acima (C5): fonte (Proposta aprovada, D21) e recorte de erro
+   * próprios — uma 404 ou 500 aqui não pode aparecer como "sem produtos vinculados" nem
+   * derrubar a seção de rascunho/histórico, que é outra pergunta.
+   */
+  const loadBom = useCallback(() => {
+    if (!opportunityId) return Promise.resolve();
+    return getApprovedBom(opportunityId)
+      .then((result) => {
+        setBomProposal(result.proposal);
+        setBomError(null);
+      })
+      .catch((err) => {
+        setBomError(
+          err instanceof ApiError ? err.message : "Não foi possível carregar o BOM aprovado.",
+        );
+      })
+      .finally(() => setBomLoading(false));
+  }, [opportunityId]);
+
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    void loadBom();
+  }, [loadBom]);
 
   async function onPromote() {
     if (!opportunityId) return;
@@ -164,6 +195,7 @@ export function OpportunityProductsPanel({
 
   const draftItems = items.filter((item) => !item.promotedProposalId);
   const promotedItems = items.filter((item) => item.promotedProposalId);
+  const approvedProposalId = bomProposal?.id ?? null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -203,7 +235,13 @@ export function OpportunityProductsPanel({
       ) : (
         <div className="flex flex-col gap-2" data-testid="opportunity-products-draft-list">
           {draftItems.map((item) => (
-            <ItemRow key={item.id} item={item} opportunityId={opportunityId} onChanged={load} />
+            <ItemRow
+              key={item.id}
+              item={item}
+              opportunityId={opportunityId}
+              onChanged={load}
+              approvedProposalId={approvedProposalId}
+            />
           ))}
         </div>
       )}
@@ -215,17 +253,36 @@ export function OpportunityProductsPanel({
           </h3>
           <div className="flex flex-col gap-2" data-testid="opportunity-products-promoted-list">
             {promotedItems.map((item) => (
-              <ItemRow key={item.id} item={item} opportunityId={opportunityId} onChanged={load} />
+              <ItemRow
+                key={item.id}
+                item={item}
+                opportunityId={opportunityId}
+                onChanged={load}
+                approvedProposalId={approvedProposalId}
+              />
             ))}
           </div>
         </section>
       ) : null}
+
+      <div className="border-t border-border" aria-hidden="true" />
+
+      <ApprovedBomSection proposal={bomProposal} loading={bomLoading} error={bomError} />
     </div>
   );
 }
 
-function statusBadge(item: OpportunityProductDto): { label: string; variant: BadgeTone } {
+function statusBadge(
+  item: OpportunityProductDto,
+  approvedProposalId: string | null,
+): { label: string; variant: BadgeTone } {
   if (item.promotedProposalId) {
+    if (approvedProposalId && item.promotedProposalId === approvedProposalId) {
+      return {
+        label: `Nesta proposta aprovada (v${item.promotedProposalVersion ?? "?"})`,
+        variant: "success",
+      };
+    }
     return {
       label: `Virou Proposta v${item.promotedProposalVersion ?? "?"}`,
       variant: "success",
@@ -238,14 +295,16 @@ function ItemRow({
   item,
   opportunityId,
   onChanged,
+  approvedProposalId,
 }: {
   item: OpportunityProductDto;
   opportunityId: string;
   onChanged: () => void;
+  approvedProposalId: string | null;
 }) {
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const badge = statusBadge(item);
+  const badge = statusBadge(item, approvedProposalId);
   const promoted = Boolean(item.promotedProposalId);
 
   async function onRemove() {
@@ -494,5 +553,139 @@ function ItemDialog({
         </div>
       </RadixDialog.Portal>
     </RadixDialog.Root>
+  );
+}
+
+/**
+ * Proveniência do BOM aprovado (achado da revisão de UX, item C5): a linha `source: "proposal"`
+ * da trilha de valor só é gravada pela ingestão do Pre-Sales depois de aprovação confirmada
+ * (`opportunity-products.service.ts`, `escolherPropostaAprovada`) — por isso sempre há
+ * `proposal.version` (número da proposta no CRM, mesmo rótulo usado em `ProposalsPage.tsx`) e,
+ * na prática, `proposal.presales.presalesVersion` (versão do lado do Pre-Sales, mesmo rótulo de
+ * `ProposalsPanel.tsx`). `presales`/`approvedAt` continuam opcionais no tipo — a frase se ajusta
+ * sem os dois, nunca inventa dado.
+ */
+function describeApprovedBomOrigin(proposal: ProposalDetailDto): string {
+  const parts = [`proposta v${proposal.version}`];
+  if (proposal.presales) parts.push(`versão ${proposal.presales.presalesVersion}`);
+  if (proposal.presales?.approvedAt) {
+    parts.push(`em ${formatEventDateShort(proposal.presales.approvedAt)}`);
+  }
+  return `Aprovado no Pre-Sales — ${parts.join(", ")}`;
+}
+
+/**
+ * Segunda seção da aba Produtos (C5, decisão do dono 24/09/2026) — o BOM da proposta aprovada,
+ * somente leitura. "Aprovada" é a MESMA proposta que a D21 já usou para o valor corrente da
+ * oportunidade (`ValueTrailService` via `GET /opportunity-products/approved-bom`); esta seção
+ * nunca recalcula preço/desconto, só mostra o que `ProposalsService.findById` já devolve.
+ *
+ * Os três estados que NÃO podem desaparecer em silêncio: carregando, erro (API falhou — nunca
+ * mostrado como "sem proposta") e "sem proposta aprovada ainda" (estado real, não ausência de
+ * dado).
+ *
+ * Achado da revisão de UX (item C5): só o Badge "Somente leitura" não deixava óbvio que esta
+ * seção não é editável — risco apontado pelo dono (24/09) de alguém tentar editar o BOM. Fundo
+ * `bg-neutral-50` (mesmo token já usado em `ProposalsPanel.tsx`, componente `OrigemPresales`,
+ * para "isto veio de fora, é read-only") separa visualmente esta seção da lista editável de
+ * rascunho/histórico acima, que usa `bg-surface` (ver `ItemRow`). A tabela em si já não tinha
+ * nenhum affordance de edição (sem hover de linha, sem cursor de texto) — não precisou mudar.
+ */
+function ApprovedBomSection({
+  proposal,
+  loading,
+  error,
+}: {
+  proposal: ProposalDetailDto | null;
+  loading: boolean;
+  error: string | null;
+}) {
+  return (
+    <section
+      className="flex flex-col gap-3 rounded-xl border border-border bg-neutral-50 p-4"
+      data-testid="opportunity-products-approved-bom"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="font-sans text-xs font-semibold text-text-soft">BOM aprovado</h3>
+          {!loading && !error && proposal ? (
+            <p className="font-sans type-aux text-text-muted">
+              {describeApprovedBomOrigin(proposal)}
+            </p>
+          ) : null}
+        </div>
+        <Badge variant="inactive">Somente leitura</Badge>
+      </header>
+
+      {loading ? <SkeletonStack widths={["60%", "90%", "40%"]} /> : null}
+
+      {!loading && error ? <InlineError message={error} variant="banner" /> : null}
+
+      {!loading && !error && !proposal ? (
+        <EmptyState
+          title="Nenhuma proposta aprovada ainda"
+          description="O BOM aparece aqui quando uma proposta comercial ou técnico-comercial do Pre-Sales for aprovada, enviada, aceita ou vencer dentro da validade (D21) — o mesmo evento que passa a valer como valor da oportunidade."
+        />
+      ) : null}
+
+      {!loading && !error && proposal ? (
+        <div className="flex flex-col gap-2">
+          <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
+            <table className="w-full border-collapse font-sans text-xs">
+              <caption className="sr-only">Itens da proposta aprovada v{proposal.version}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="h-9 px-2.5 text-left type-th text-text-muted">
+                    Descrição
+                  </th>
+                  <th scope="col" className="h-9 px-2.5 text-right type-th text-text-muted">
+                    Qtd.
+                  </th>
+                  <th scope="col" className="h-9 px-2.5 text-right type-th text-text-muted">
+                    Preço unit.
+                  </th>
+                  <th scope="col" className="h-9 px-2.5 text-right type-th text-text-muted">
+                    Desconto
+                  </th>
+                  <th scope="col" className="h-9 px-2.5 text-right type-th text-text-muted">
+                    Total da linha
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {proposal.items.map((item) => (
+                  <tr key={item.id} className="border-b border-border last:border-b-0">
+                    <td className="h-9 px-2.5 text-text">{item.description}</td>
+                    <td className="h-9 px-2.5 text-right text-text">{item.quantity}</td>
+                    <td className="h-9 px-2.5 text-right text-text">
+                      {formatCurrencyBRL(Number(item.unitPrice))}
+                    </td>
+                    <td className="h-9 px-2.5 text-right text-text">
+                      {Number(item.discountPercent) > 0 ? `${item.discountPercent}%` : "—"}
+                    </td>
+                    <td className="h-9 px-2.5 text-right text-text">
+                      {formatCurrencyBRL(Number(item.lineTotal))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td
+                    colSpan={4}
+                    className="h-9 px-2.5 text-right font-sans font-semibold text-text"
+                  >
+                    Total geral
+                  </td>
+                  <td className="h-9 px-2.5 text-right font-sans font-semibold text-text">
+                    {formatCurrencyBRL(Number(proposal.totalValue))}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      ) : null}
+    </section>
   );
 }

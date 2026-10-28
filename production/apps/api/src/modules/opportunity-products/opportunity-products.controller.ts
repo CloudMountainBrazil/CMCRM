@@ -95,6 +95,21 @@ export class OpportunityProductsController {
     return this.opportunityProducts.remove(tenantContext, viewerEmail, opportunityId, id);
   }
 
+  @Get("approved-bom")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "BOM somente leitura da proposta aprovada mais recente (D21, mesma proposta que decidiu o valor da oportunidade; { proposal: null } quando não há nenhuma)",
+  })
+  approvedBom(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("opportunityId") opportunityId?: string,
+  ) {
+    return this.opportunityProducts.approvedBom(tenantContext, viewerEmail, opportunityId);
+  }
+
   @Post("promote")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()

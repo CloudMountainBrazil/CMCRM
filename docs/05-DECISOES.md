@@ -1007,3 +1007,78 @@ forge e GitHub.
 **Fora do escopo desta correção**: o mesmo padrão (dupla mensagem "sem análise") existe hoje no
 cabeçalho da própria aba Inteligência (`AccountIntelligencePanel.tsx`, ~linha 900) — não foi
 tocado, pois a revisão de UX e o contrato citaram só `CompanyDetailPage.tsx`.
+## Obra do roadmap, Fase 1, item C5 — BOM da proposta aprovada, segunda seção da aba Produtos (decisão do dono 24/09/2026; implementado 28/10/2026)
+
+**Decisão do dono (24/09/2026)**: dentro da aba Produtos que já existia (F3), como SEGUNDA
+seção — não aba separada. A de cima continua a INTENÇÃO do vendedor (`opportunity_products`,
+editável); a de baixo é o BOM **aprovado**, vindo do PreSales, somente leitura. Qual proposta:
+a comercial ou técnico-comercial aprovada mais recente, pela MESMA regra que decide o valor da
+oportunidade (D21) — para que o total do BOM e o valor da oportunidade sempre venham da mesma
+fonte.
+
+**Por que "aprovada" não é `proposals.status`**: `STATUS_NO_CRM`
+(`presales-inbound/inbound-contract.ts:562-571`) mapeia `approved` E `rejected` para o MESMO
+valor no CRM (`"rascunho"`) — o `status` da Proposta nunca permite distinguir as duas. Quem
+sabe se uma proposta vale preço é a trilha de valor (`opportunity_value_trail`,
+`ValueTrailService`, D21): toda vez que a ingestão do PreSales confirma `VALOR_VALE`
+(approved/sent/accepted/expired) **e** `tipoCarregaPreco` (proposal_type ≠ `technical`) —
+regras privadas de `presales-inbound.service.ts:99-122`, não exportadas —, ela grava uma linha
+com `source: "proposal"` e `proposal_id`, e só então sobrescreve `opportunities.value`.
+Rascunho/em aprovação/revisão/rejeitada nunca chegam a gravar essa linha.
+
+**O que foi implementado, sem duplicar a regra do D21 em dois lugares**:
+- `OpportunityProductsService.approvedBom()` (nova, `opportunity-products.service.ts`) chama
+  `ValueTrailService.listarDaOportunidade()` (já existente, já ordenada por `occurredAt` DESC) e
+  passa o resultado para a função pura nova `escolherPropostaAprovada()` — pega o `proposalId`
+  da primeira linha com `source === "proposal"`; `null` se não houver nenhuma. Com o id em
+  mãos, reaproveita 100% `ProposalsService.findById()` (já existente) para itens, totais e
+  `presales.approvedAt` — nenhum cálculo de preço/desconto novo.
+- Rota nova, só leitura: `GET /opportunity-products/approved-bom?opportunityId=`
+  (`JwtAuthGuard`, mesmo `assertOpportunityReadAccess` do resto do módulo).
+- Cliente web: `getApprovedBom()` em `apps/web/src/api/opportunity-products.ts`.
+- `OpportunityProductsPanel.tsx` ganha a segunda seção ("BOM aprovado", selo "Somente
+  leitura"): estados de carregando, erro (nunca vira "sem proposta" em silêncio), "nenhuma
+  proposta aprovada ainda" (estado real) e, com proposta, tabela (descrição, quantidade, preço
+  unitário, desconto, total da linha), total geral, versão da proposta e data de aprovação.
+  Linha de intenção já promovida (`promotedProposalId`) ganha o selo "Nesta proposta aprovada"
+  quando o id bate com o da proposta aprovada mostrada abaixo — comparação direta de id, nenhuma
+  regra nova.
+
+**Achado de dado, não de regra**: o banco de `cmcrm-dev-01` tinha, na data desta entrega, 0
+linhas em `presales_proposal_provenance` e 0 em `opportunity_value_trail` com `source =
+'proposal'` — as 75 propostas existentes eram todas `origin: "crm"` (criadas por "Promover a
+Proposta"), nunca passaram pelo fluxo do PreSales. Nenhuma oportunidade do dev tinha, portanto,
+uma proposta aprovada pela regra D21 para servir de exemplo numérico real nesta entrega — a
+prova de "total do BOM = valor da oportunidade" veio do teste de unidade de
+`escolherPropostaAprovada()` (dado sintético, mesma regra), não de um número colado do dev.
+
+**Prova**: `test/unit/opportunity-products-approved-bom.spec.ts` (3 casos: mais recente
+aprovada; ignora origem que não é proposta; sem nenhuma — 3/3). `test/unit/
+opportunity-products.spec.ts` ganhou um 7º caso (`approvedBom()` sem proposta aprovada) e
+teve o construtor do service atualizado (novo parâmetro `valueTrail`) — 7/7, todos passando
+contra banco de teste real. `apps/web/src/pages/opportunities/OpportunityProductsPanel.test.tsx`
+novo, 5 casos (vazio, erro, com dados, duas variações do casamento por `promotedProposalId`) —
+5/5. `tsc --noEmit` limpo em `apps/api` e `apps/web`. `eslint` limpo nos arquivos tocados.
+Suíte de integração (`test/integration/`) não roda em worktree (`.env` incompleto) — fora do
+escopo desta entrega, fica para o contrato de integração.
+
+## F1-C5 — ajuste pós-revisão de UX: separação visual do BOM aprovado (28/10/2026)
+
+Achado do `ui-ux-reviewer` sobre a entrega F1-C5 (acima): o "somente leitura" da segunda seção
+da aba Produtos dependia só de um `Badge`, com o mesmo peso visual de qualquer badge de status —
+risco apontado pelo dono (24/09/2026) de alguém tentar editar o BOM por engano.
+
+**Correção, só em `ApprovedBomSection` (`OpportunityProductsPanel.tsx`)**: a seção ganhou
+cabeçalho próprio com a proveniência da proposta — `describeApprovedBomOrigin()`, nova,
+monta "Aprovado no Pre-Sales — proposta v{versão no CRM}, versão {versão no Pre-Sales}, em
+{data curta}" a partir de `proposal.version` e `proposal.presales.presalesVersion` (os mesmos
+campos/rótulos já usados em `ProposalsPage.tsx` e `ProposalsPanel.tsx`, nenhum campo novo) —
+e um contêiner com fundo/borda `bg-neutral-50` (mesmo token de `OrigemPresales` em
+`ProposalsPanel.tsx`, usado ali para "isto veio de fora, é read-only"), diferente do
+`bg-surface` da lista editável de cima. Um divisor (`border-t`) separa as duas seções. A tabela
+em si já não tinha affordance de edição (sem hover de linha, sem cursor de texto) — não
+precisou mudar.
+
+**Prova**: `OpportunityProductsPanel.test.tsx` ajustado (1 asserção, nova frase de
+proveniência) — 5/5. `tsc -b` limpo. `eslint` sem erro novo (173 avisos pré-existentes, nenhum
+nas linhas tocadas). Commit `8a16110`, branch `obra-f1/c5`, forge e GitHub.

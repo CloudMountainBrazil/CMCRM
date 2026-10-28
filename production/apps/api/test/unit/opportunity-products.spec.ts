@@ -4,6 +4,7 @@ import { OpportunityProductsService } from "../../src/modules/opportunity-produc
 import { ProductsService } from "../../src/modules/products/products.service.js";
 import { ProposalsService } from "../../src/modules/proposals/proposals.service.js";
 import { ApprovalTiersService } from "../../src/modules/permissions/approval-tiers.service.js";
+import { ValueTrailService } from "../../src/modules/value-trail/value-trail.service.js";
 import {
   closeTestDbConnections,
   createSyntheticCompany,
@@ -54,11 +55,13 @@ describe("OpportunityProductsService (F3 — aba Produtos da Oportunidade 360)",
     const products = new ProductsService(db);
     const approvalTiers = new ApprovalTiersService(db);
     const proposals = new ProposalsService(db, opportunities, products, approvalTiers);
+    const valueTrail = new ValueTrailService(db);
     const opportunityProducts = new OpportunityProductsService(
       db,
       opportunities,
       products,
       proposals,
+      valueTrail,
     );
     return { org, admin, companyId, opportunityId, opportunityProducts, products };
   }
@@ -169,6 +172,19 @@ describe("OpportunityProductsService (F3 — aba Produtos da Oportunidade 360)",
     await expect(
       opportunityProducts.promote(tenantOf(org, admin), admin.email, opportunityId),
     ).rejects.toThrow(/nenhum item de rascunho/);
+    await deleteSyntheticOrg(org.id);
+  });
+
+  it("approvedBom() sem nenhuma proposta aprovada na trilha devolve { proposal: null } — nunca 404, nunca vazio em silêncio", async () => {
+    const { org, admin, opportunityId, opportunityProducts } = await buildScenario(
+      "fase03-op-produtos-bom-sem-aprovada",
+    );
+    const resultado = await opportunityProducts.approvedBom(
+      tenantOf(org, admin),
+      admin.email,
+      opportunityId,
+    );
+    expect(resultado).toEqual({ proposal: null });
     await deleteSyntheticOrg(org.id);
   });
 

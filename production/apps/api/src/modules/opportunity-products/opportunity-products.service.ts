@@ -5,8 +5,29 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { ProductsService } from "../products/products.service.js";
 import { ProposalsService } from "../proposals/proposals.service.js";
+import { ValueTrailService, type LinhaDaTrilha } from "../value-trail/value-trail.service.js";
 import type { CreateOpportunityProductDto } from "./dto/create-opportunity-product.dto.js";
 import type { UpdateOpportunityProductDto } from "./dto/update-opportunity-product.dto.js";
+
+/**
+ * O BOM aprovado (C5, decisão do dono 24/09/2026) é a proposta que pela D21 já decidiu o VALOR
+ * da oportunidade — nunca uma regra nova. `ValueTrailService.listarDaOportunidade` só grava
+ * `source: "proposal"` quando a ingestão do PreSales (`presales-inbound.service.ts`, `VALOR_VALE`
+ * + `tipoCarregaPreco`, privados daquele módulo) já confirmou que a proposta é comercial/
+ * técnico-comercial E está num estado que vale preço — rascunho, em aprovação e rejeitada NUNCA
+ * chegam a gravar essa linha. Por isso a escolha aqui é só "a linha `proposal` mais recente":
+ * o filtro já foi aplicado antes de a linha existir, e repeti-lo aqui duplicaria a regra do D21
+ * em dois lugares que podem divergir.
+ *
+ * `linhas` chega ordenada DESC por `occurredAt` (contrato de `listarDaOportunidade`) — a busca
+ * não reordena, só filtra a origem.
+ */
+export function escolherPropostaAprovada(
+  linhas: readonly Pick<LinhaDaTrilha, "source" | "proposalId">[],
+): string | null {
+  const linha = linhas.find((l) => l.source === "proposal" && l.proposalId);
+  return linha?.proposalId ?? null;
+}
 
 const COLUMNS = [
   "opportunity_products.id",
@@ -58,6 +79,7 @@ export class OpportunityProductsService {
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(ProductsService) private readonly products: ProductsService,
     @Inject(ProposalsService) private readonly proposals: ProposalsService,
+    @Inject(ValueTrailService) private readonly valueTrail: ValueTrailService,
   ) {}
 
   private async assertOpportunityReadAccess(
@@ -81,6 +103,24 @@ export class OpportunityProductsService {
         .orderBy("opportunity_products.created_at", "asc")
         .execute(),
     );
+  }
+
+  /**
+   * O BOM aprovado (C5, decisão do dono 24/09/2026, segunda seção da aba Produtos) — somente
+   * leitura, nunca a intenção do vendedor. "Aprovada" aqui é a MESMA proposta que já decidiu o
+   * valor corrente da oportunidade (D21): busca a trilha (`listarDaOportunidade`, já existente,
+   * já ordenada pelo instante do fato) e pega a Proposta real da última linha `source:
+   * "proposal"` via `escolherPropostaAprovada` — sem reaplicar `VALOR_VALE`/`tipoCarregaPreco`
+   * aqui. `ProposalsService.findById` já traz itens, totais e `presales.approvedAt`; nenhum
+   * cálculo de preço/desconto é refeito nesta classe.
+   */
+  async approvedBom(tenantContext: TenantContext, viewerEmail: string, opportunityId?: string) {
+    await this.assertOpportunityReadAccess(tenantContext, viewerEmail, opportunityId);
+    const trilha = await this.valueTrail.listarDaOportunidade(tenantContext, opportunityId!, 200);
+    const proposalId = escolherPropostaAprovada(trilha);
+    if (!proposalId) return { proposal: null };
+    const proposal = await this.proposals.findById(tenantContext, viewerEmail, proposalId);
+    return { proposal };
   }
 
   async create(
