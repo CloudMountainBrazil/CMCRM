@@ -134,3 +134,21 @@ fase: aplicar a migration no banco de `cmcrm-dev-01` ("não pode migrar banco" �
 para este agente); reiniciar o worker para validar em execução real; tela de revisão (§6);
 `rascunharFicha` consumindo a sugestão persistida (§3/§6). A validação disponível sem os dois
 primeiros é estática: typecheck limpo nos dois pacotes tocados.
+
+## 8. Validação real tentada — 28/10/2026 (obra-f1/c1), bloqueada por infraestrutura, não pela activity
+
+A migration 0086/0087 foi aplicada em 10/10/2026 (`kysely_migration`, confirmado) — a frase do
+§7 ("não aplicada") está desatualizada, mantida ali como registro histórico do estado em
+23/09/2026, não como estado atual.
+
+Tentativa de ponta a ponta com documento real (upload autenticado pela API, oportunidade real
+`9da44d17-6722-488e-8ecd-71c32214ac2e`) encontrou DOIS bloqueios de infraestrutura no
+`cmcrm-dev-01`, nenhum deles na lógica desta ADR — detalhados em `docs/08-PENDENCIAS.md`
+("`TEMPORAL_ADDRESS` ausente em `api.env`" e "`saasmanager-01` não resolve por DNS dentro dos
+containers"). O segundo explica, sozinho, por que `opportunity_enrichment_suggestions`/`ai_runs`
+continuam vazias: nenhum documento real com `opportunity_id` jamais completou os passos
+anteriores (embeddings) nos containers dedicados deste host, então `proposeOpportunityEnrichmentActivity`
+nunca chegou a ser chamada por um upload real. A lógica da própria activity (campos, filtro de
+`null`, inserção linha-a-linha, `recordSystemAiRun`) não pôde ser exercitada com dado real por
+este motivo — fica sem validação de execução até os dois bloqueios de infraestrutura serem
+corrigidos (exigem recriar `api`/`worker`, fora do mandato deste agente).

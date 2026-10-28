@@ -614,3 +614,112 @@ O próprio produto já tem o mecanismo de reparo — `packages/db/scripts/bootst
 **Ação pendente**: quem tiver autorização de credencial roda `bootstrap-roles.ts` (ou `ALTER ROLE` equivalente) com a senha atual de `api.env` contra `cmcrm-dedicated-postgres` — `MIGRATOR_DATABASE_URL`/`cmcrm_admin` autentica normalmente hoje, só `cmcrm_app` está dessincronizada — e confirma que a pool da API já volta a funcionar sem reinício (o pool do Node reconecta a cada query; só precisa de reinício se alguma conexão antiga ficar presa, o que deve ser conferido depois do `ALTER ROLE`).
 
 **Teste que fecha**: `curl -H "X-Pair-Key: <chave real>" http://127.0.0.1:3200/api/external/presales/v1/pair/verify` devolvendo corpo com `installation_id`/`organizations` (200), não `{"statusCode":500,...}`.
+
+## `TEMPORAL_ADDRESS` ausente em `infra/dedicated/api.env` no `cmcrm-dev-01` — upload de documento (e toda feature da API que inicia workflow) devolve 500, aberta 28/10/2026 (obra-f1/c1)
+
+Medido tentando provar de ponta a ponta o enriquecimento de oportunidade por edital (ADR 0015):
+upload real de um PDF pela rota `POST /api/documents?opportunityId=<uuid>`, autenticado como
+usuário real do dev, devolveu `500 {"statusCode":500,"message":"Erro interno do servidor"}`. O
+log do container `cmcrm-dedicated-api` no momento mostra a causa exata:
+
+```
+Error: Failed to connect before the deadline
+    at checkState (.../@grpc/grpc-js/src/client.ts:177:18)
+```
+
+Todo cliente Temporal deste `api` (`documents-temporal-client.service.ts` e os outros nove
+módulos com o mesmo padrão — billing, cnpj-enrichment, presales, meetings, ai-agents, privacy,
+integrations, opportunity-messaging, readai) resolve o endereço assim:
+`process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233"`. `docker exec cmcrm-dedicated-api printenv`
+confirma que `TEMPORAL_ADDRESS` **não existe** no ambiente do container — cai no default
+`127.0.0.1:7233`, que dentro do namespace de rede do próprio container `api` não tem nada
+escutando (o Temporal real está no container `cmcrm-dedicated-temporal`, acessível pela rede do
+compose só em `temporal:7233`). `worker.env` TEM a linha (`TEMPORAL_ADDRESS=temporal:7233`);
+`api.env` nunca teve.
+
+Confirmado que não é intermitente: o mesmo upload, repetido depois de me afastar da rota HTTP
+(ver próxima entrada), falha sempre da mesma forma enquanto a variável estiver ausente. Não é
+caso de credencial (regra deste contrato que proíbe tocar) — é uma variável de endereço de
+serviço interno ao compose, ausente de um arquivo (`api.env`) que já é gitignored e não tem
+template versionado equivalente ao `shared.env.example` (que só lista `APP_DATABASE_URL`).
+
+**Ação não tomada aqui**: acrescentar `TEMPORAL_ADDRESS=temporal:7233` a `api.env` (ou, mais
+corretamente, mover para `shared.env` — o valor é o MESMO exigido por `worker.env`, mesmo
+raciocínio de menor privilégio que já moveu `APP_DATABASE_URL` para lá) exige recriar o
+container `api` (`docker compose up -d --no-deps api`) para o processo ler a variável nova —
+reinício de serviço, fora do mandato deste agente.
+
+**Teste que fecha**: `curl -X POST ".../api/documents?opportunityId=<uuid>" -F "file=@edital.pdf"`
+autenticado devolvendo `2xx` com o `id` do documento, e o workflow `document-processing-<id>`
+aparecendo em execução no Temporal (UI em `127.0.0.1:8183` ou `temporal workflow show`) em vez de
+nunca ser iniciado.
+
+**Precedente**: 23/09/2026 já foi encontrado um achado do mesmo formato (ver `06-LICOES.md`,
+achado "Path traversal..." / linha 84) — "nenhuma verificação existente exercitava o caminho
+documento→worker até o fim", lá por volume de storage não compartilhado entre `api`/`worker` na
+demo. Este é o mesmo padrão recorrente, peça diferente: o caminho completo (upload real →
+workflow real) continua sem nenhum teste de instalação que o exercite neste ambiente, e cada vez
+que alguém o tenta de verdade aparece uma peça nova faltando.
+
+## `saasmanager-01` (CMSaaS, nome Tailscale/MagicDNS) não resolve por DNS dentro dos containers `api`/`worker` em `cmcrm-dev-01` — quebra embeddings e, por consequência, qualquer enriquecimento por IA do pipeline de documento, aberta 28/10/2026 (obra-f1/c1)
+
+Depurado contornando a pendência anterior (iniciei o workflow real `documentProcessingWorkflow`
+direto via `@temporalio/client`, mesmo `taskQueue`/`workflowId` que `api` usaria, sem reiniciar
+nenhum container, só para medir o worker de ponta a ponta com um documento real). `scanDocumentActivity`
+e `extractAndChunkDocumentActivity` completaram normalmente; `embedDocumentChunksActivity` falhou
+nas 3 tentativas e o documento terminou `status: 'falha'`, `scan_verdict: 'error'`. O log do
+worker mostra a causa exata:
+
+```
+GatewayIndisponivelError: A IA está indisponível: não foi possível falar com o CMSaaS.
+Tente novamente em instantes. (causa: fetch failed)
+    at chamar (.../packages/ai-gateway/dist/gateway.js:134:19)
+    at async embedDocumentChunksActivity (infra/temporal/src/activities.ts:956:23)
+```
+
+`CMSAAS_BASE_URL=https://saasmanager-01` no ambiente do worker (valor confirmado, chave só —
+nunca a `CMSAAS_INSTALLATION_API_KEY` ao lado dela, que é segredo). Dentro do container
+`cmcrm-dedicated-worker`, `getent hosts saasmanager-01` não devolve nada — o resolver do
+container é só o DNS embutido do Docker mais os servidores da LAN (`/etc/resolv.conf`:
+`nameserver 127.0.0.11`, `ExtServers: [host(192.168.3.220) host(192.168.3.210)]`), sem acesso ao
+MagicDNS do Tailscale. No HOST `cmcrm-dev-01` (fora do container), `saasmanager-01` resolve
+normalmente por Tailscale (`tailscale status` mostra o peer com IP `100.x.x.x`) — é exatamente
+por isso que processos antigos rodando DIRETO no host (os dois órfãos parados nesta mesma
+entrega, ver `05-DECISOES.md`/retorno deste contrato) conseguiam falar com o CMSaaS e o container
+não consegue: a rede do Docker Compose não herda a resolução Tailscale do host, e nenhum
+`extra_hosts` compensa isso aqui. `docker-compose.yml` deste repositório não tem nenhuma entrada
+`extra_hosts` hoje (`grep -n extra_hosts` vazio).
+
+**Mesma causa-raiz já corrigida uma vez, em outro ambiente**: `06-LICOES.md` (achado
+27/10/2026) documenta exatamente este sintoma para `cmcrm-demo-01` (lá, `cmsaas-demo-01.
+tail7af88b.ts.net`, não resolvido dentro de `api`/`worker` da demo) e o próprio registro já
+avisa: "se outro peer novo precisar ser alcançado por nome no futuro, o mesmo sintoma deve se
+repetir até alguém com autorização de infraestrutura investigar o host" — é o que aconteceu
+aqui, no dev, com `saasmanager-01`. O contorno lá foi `extra_hosts` no compose mapeando o FQDN
+para o IP Tailscale fixo do peer (não IP de LAN, por doutrina da casa).
+
+**Ação não tomada aqui**: acrescentar `extra_hosts` (`saasmanager-01:<IP Tailscale do peer>`,
+mesmo IP que `tailscale status` já mostra no host) a `api`/`worker` em
+`infra/dedicated/docker-compose.yml` e recriar os dois containers — reinício/recriação de
+serviço, fora do mandato deste agente. É também, possivelmente, decisão de infraestrutura mais
+ampla (por que o Compose deste host nunca herdou resolução Tailscale, diferente do host em si),
+não só um `extra_hosts` pontual — mesma pendência residual que `06-LICOES.md` já registra para a
+demo.
+
+**Consequência direta para a Tarefa C1 (ADR 0015)**: com este bloqueio ativo,
+`proposeOpportunityEnrichmentActivity` nunca é alcançada por um upload real — o documento já
+falha na etapa de embeddings, antes de chegar à etapa de persistência que habilitaria a
+tentativa de enriquecimento (o `try/catch` que protege o enriquecimento, em
+`infra/temporal/src/workflows.ts`, só envolve a chamada de enriquecimento em si; uma falha
+ANTES dela, na etapa de embeddings, segue o caminho de erro normal do workflow e marca o
+documento `falha` sem chegar lá). Isso explica, sem precisar de nenhuma outra causa, por que
+`opportunity_enrichment_suggestions` e `ai_runs` (tarefa `enriquecimento-edital`) estão vazias
+hoje: nenhum documento real com `opportunity_id` jamais completou o pipeline nos containers
+dedicados deste host.
+
+**Teste que fecha**: depois do `extra_hosts` e da recriação, repetir o upload real de um edital
+(rota normal da API) e ver `documents.status` terminar `processado` com `embedded_chunks > 0`, e
+então uma linha nova em `ai_runs` (`agent_key` iniciando com `enriquecimento-edital` ou
+equivalente) — só nesse ponto fica provado (ou refutado) se a ACTIVITY de enriquecimento em si
+tem algum defeito próprio, pergunta que esta entrega não conseguiu alcançar porque o bloqueio é
+anterior a ela.
