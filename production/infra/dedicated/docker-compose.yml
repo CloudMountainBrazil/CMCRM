@@ -92,14 +92,19 @@ services:
     env_file:
       - ./shared.env
       - ./api.env
-    # ADM2 (28/10/2026), mesmo achado e mesmo conserto da demo (06-LICOES.md,
-    # "MagicDNS do Tailscale não resolvia..."): o encaminhamento de `*.ts.net` para o
-    # resolver do Tailscale (100.100.100.100) não chega dentro do container, só no host
-    # (que resolve via entrada manual em /etc/hosts, não propagada ao container). IP
-    # Tailscale fixo do próprio peer (`tailscale status`), não IP de LAN — `api` usa esse
-    # nome em CMSAAS_BASE_URL (vários módulos, ver ADM2-09) hoje ou no futuro.
-    extra_hosts:
-      - "saasmanager-01.tail7af88b.ts.net:100.123.127.33"
+    # ADM4 (28/10/2026): substitui o extra_hosts do ADM2 (IP Tailscale fixo, que a política
+    # do dono de 27/10/2026 pede para evitar — pode mudar). Testado NESTE host, nesta rede
+    # bridge (`cmcrm_dedicated`), com container efêmero, antes de aplicar: dns:[100.100.100.100]
+    # SOZINHO resolve MagicDNS mas devolve SERVFAIL para domínio público (api.openai.com) —
+    # quebraria OpenAI/Google/MS Graph. Com fallback para os MESMOS nameservers que o host já
+    # usa (/etc/resolv.conf: AdGuard primário .210, secundário .220), os dois casos resolvem
+    # certo. `api` precisa de MagicDNS porque usa CMSAAS_BASE_URL e agora PRESALES_BASE_URL
+    # (via presalesBaseUrl(), presales.service.ts) — mesmo que hoje só reporte estado, não
+    # chame a rede ela mesma.
+    dns:
+      - 100.100.100.100
+      - 192.168.3.210
+      - 192.168.3.220
     ports:
       - "127.0.0.1:3200:3000"
     # Achado 23/09/2026 (instalação por imagem, docker-compose.install.yml): sem volume aqui
@@ -151,11 +156,14 @@ services:
     env_file:
       - ./shared.env
       - ./worker.env
-    # ADM2 (28/10/2026) — mesmo conserto do `api` acima, mesmo motivo (ver comentário lá).
-    # Aqui é o caso medido pelo agent-cmcrm: `CMSAAS_BASE_URL` (worker.env) chamando
-    # `gerarTextoViaGateway` falhava com DNS não resolvido dentro do container.
-    extra_hosts:
-      - "saasmanager-01.tail7af88b.ts.net:100.123.127.33"
+    # ADM4 (28/10/2026) — mesmo conserto do `api` acima, mesmo motivo (ver comentário lá).
+    # Aqui o worker precisa resolver tanto CMSAAS_BASE_URL (CMSaaS, saasmanager-01) quanto o
+    # novo PRESALES_BASE_URL (PreSales dev, comercial-01 — nome MagicDNS real do peer, ver
+    # ADM4-analise.md) para as chamadas reais de port-client.ts.
+    dns:
+      - 100.100.100.100
+      - 192.168.3.210
+      - 192.168.3.220
     # Mesmo volume do `api` acima, MESMO caminho (achado 23/09/2026, ver comentário em `api`).
     volumes:
       - cmcrm_dedicated_data:/workspace/data
