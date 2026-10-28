@@ -975,3 +975,35 @@ de `sanitizeEmailHtml` verdes, 9/9). Efeito colateral do bump do vitest, não do
 `packages/ai-gateway/test/gateway.spec.ts` que só compilava por tipagem frouxa da versão
 anterior — corrigido com a mesma assinatura `(_url: string, _init: RequestInit)` já usada nos
 outros dois `fetchMock` do mesmo arquivo. `typecheck` (10/11 workspaces) verde.
+
+## C8B — segunda rodada de Dependabot: sanitize-html 2.18.0, vite 8.3.5 (28/10/2026)
+
+**`sanitize-html` 2.17.7 → 2.18.0** (`apps/api`, consumidor outbound em
+`outbound-email-sanitize.ts`, e `infra/temporal`, consumidor inbound em
+`email-sanitize.ts` — mesma allowlist, duas entradas separadas no lockfile).
+Fecha GHSA-374f-7chj-9948 (bypass de `svg:animate` com prefixo de namespace),
+GHSA-x3q4-9hxx-gx8m (região de descarte de `nonTextTags` termina cedo num
+`<noscript>`) e GHSA-cv27-6wvh-8x7j (`meta http-equiv=refresh` escapa o
+scheme-check), alertas 140/141/145/146/147/148. Analisado antes de subir: as
+três exigem uma opção/tag que NENHUM dos dois sanitizadores usa (`svg`/`animate*`
+e `meta` não estão em `allowedTags`; nenhum dos dois passa `nonTextTags`
+customizado) — confirmado empiricamente comparando `2.17.7` (empacotado
+isolado via `npm pack`, fora do repo) com `2.18.0` lado a lado: saída idêntica
+para HTML representativo (parágrafo, lista, tabela, link, `span style`) e para
+os PoCs das três advisories reproduzidos com a NOSSA config; só o PoC oficial
+da x3q4 (que exige `nonTextTags` customizado) muda de resultado entre as
+versões, confirmando que o pacote 2.18.0 traz o fix mas que não havia bypass
+ativo em produção antes deste bump. Upgrade é higiene de dependência, não
+correção de um bypass explorável no uso atual.
+
+**`vite` → 8.3.5** (transitiva, dependência de build/dev — `apps/web` e demais
+workspaces via `vitest`/`@vitejs/plugin-react`/`@tailwindcss/vite`). Fecha
+alertas 142/143/144/149/150/151 (faixa vulnerável `>= 8.2.0 <= 8.2.3`). Não
+entra no runtime servido ao usuário; `pnpm build` de `apps/web` e `tsc --noEmit`
+de `apps/api` verdes depois do bump.
+
+Sem teste automatizado dedicado a `sanitizeOutboundEmailHtml`/`sanitizeEmailHtml`
+inbound nesta base (`apps/api/src/modules/communications`,
+`apps/api/src/modules/organizations` e `infra/temporal/src/integrations` não
+têm `*.spec.ts` cobrindo sanitização) — lacuna de cobertura registrada, não
+decidida nesta tarefa (fora do escopo de um bump de dependência).
