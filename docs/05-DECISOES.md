@@ -945,3 +945,33 @@ coordenada à parte). O rollup horário automático só vai usar o código corri
 worker (ou o container/host) reiniciar. Prova completa, corpo real do endpoint
 `GET /system-health/hardware` antes/depois, em `/tmp/correcao-20261022-CMCRM.md` (host de
 controle do agente, não neste repositório).
+
+## C68B — retomada da C6C8: shared.env, EXPECTED_MIGRATIONS 91, dompurify/vitest 4.1.12 (28/10/2026)
+
+**`shared.env` (production/infra/dedicated/)**: trabalho do `agent-admrede`, decisão do dono
+28/10/2026 ("da forma mais profissional para um sistema corporativo") — `env_file` de `api` e
+`worker` no `docker-compose.yml` passa a ler `./shared.env` antes do arquivo próprio
+(`api.env`/`worker.env`), para a credencial comum aos dois serviços (hoje só
+`APP_DATABASE_URL`) não viver duplicada em dois arquivos que podem divergir silenciosamente —
+foi exatamente essa divergência que causou o `authentication failed for user "cmcrm_app"`
+registrado em `08-PENDENCIAS.md`. `shared.env.example` versiona só os NOMES das chaves;
+`.gitignore` cobre `shared.env` (tem segredo). `PUBLICACAO-DEMO.md` ganhou nota: a demo precisa
+do seu próprio `shared.env`, mesmo desenho, nunca copiado do dev (credencial diferente).
+`INTEGRATIONS_TOKEN_ENCRYPTION_KEY` **não** entrou em `shared.env` — nenhuma das duas cópias
+hoje em disco (`api.env`/`worker.env`) decifra a única linha cifrada que existe
+(`platform_presales_pair`); pendência devolvida ao dono, não decidida por este agente.
+
+**`EXPECTED_MIGRATIONS` 90 → 91** (`production/apps/api/test/migrations/migrate-lifecycle.
+spec.ts`): o número tinha sido bumpado em commit isolado (89→90, 13/10/2026) sem atualizar o
+comentário explicativo. `packages/db/migrations/` tem 91 arquivos hoje; o comentário passou a
+documentar as três migrations que faltavam (`0089_platform_commands_started_at`,
+`0090_audit_log_redact_historical_secrets`, `0091_f11_hardware_hourly_double`, esta última já
+registrada acima). `migrateToLatest()`/`migrateDown()` verdes contra as 91.
+
+**`dompurify` 3.4.17 (apps/web) e `vitest`/`@vitest/mocker`/`@vitest/coverage-v8` 4.1.12 (todos
+os workspaces)**: bump de patch, sem mudança de comportamento de sanitização observada (testes
+de `sanitizeEmailHtml` verdes, 9/9). Efeito colateral do bump do vitest, não do dompurify:
+`mock.calls` ficou mais estrito e expôs um `vi.fn()` sem assinatura de parâmetros em
+`packages/ai-gateway/test/gateway.spec.ts` que só compilava por tipagem frouxa da versão
+anterior — corrigido com a mesma assinatura `(_url: string, _init: RequestInit)` já usada nos
+outros dois `fetchMock` do mesmo arquivo. `typecheck` (10/11 workspaces) verde.
