@@ -221,3 +221,44 @@ execução não tinha um lead como alvo (get_lead retornou erro) [...] A higiene
 organização inteira está limpa: 0 oportunidades abertas, 0 sem próxima ação, 0 sem responsável,
 0 sem data de fechamento, 0 paradas há mais de 21 dias e 0 empresas com CNPJ irregular." — os
 números vieram de `query_pipeline_hygiene` de verdade, não de texto inventado.
+
+## CIC — integração da Fase 1 (c1, c3, c5, x1, c6-c8) em `master` e build das três imagens (28/10/2026)
+
+Contrato de integração do roadmap Fase 1: as cinco frentes já commitadas separadamente
+(`obra-f1/c1` 88e885a, `obra-f1/c3` 4396553, `obra-f1/c5` 3a0df6c, `obra-f1/x1` cd22866,
+`obra-f1/c6-c8` f5f6d3b) foram mescladas em `master`, numa worktree nova
+(`/home/sakae/wt-f1-integracao`) criada a partir do `master` então corrente (2f3200e), sem
+tocar a árvore principal (`/home/sakae/projects/cmcrm`, branch `obra-f1/c6-c8`). Dois conflitos,
+os dois em `docs/05-DECISOES.md` (seções independentes de C3/C5/C6-C8/X1 ancoradas no mesmo
+ponto de inserção, sem conflito de conteúdo) — resolvidos mantendo as duas seções de cada vez.
+Nenhum outro arquivo conflitou; só `obra-f1/c6-c8` toca `pnpm-lock.yaml`, nenhuma branch duplica
+número de migration.
+
+**Achado que ficou de fora, deliberadamente**: a árvore principal tinha, no momento desta
+integração, uma alteração NÃO commitada do `agent-admrede` em
+`production/infra/dedicated/docker-compose.yml` (marcador "ADM4", troca do `extra_hosts` fixo
+por uma lista `dns:`) — como `/tmp/obra-f1/ADM4-retorno.md` não existia, essa mudança ficou de
+fora do merge (mesclamos os COMMITS de `obra-f1/c6-c8`, que ainda tem a forma `extra_hosts`
+anterior). O trabalho do `agent-admrede` não foi tocado nem apagado, só não entrou aqui.
+
+**Suíte inteira, uma vez, em `/home/sakae/wt-f1-integracao/production`** (precisou buildar
+`packages/{db,ai-gateway,integrations-security,update-plan}` antes — os testes da API importam
+os `dist/` desses workspaces, que uma worktree nova não tem prontos):
+- `pnpm --filter api run test`: 88 arquivos / 663 testes, 0 falha.
+- `pnpm --filter web run test`: 29 arquivos / 203 testes, 0 falha.
+- `pnpm run typecheck` (todos os workspaces): limpo.
+- `pnpm --filter web run build`: build de produção concluído (avisos de chunk >500kB,
+  pré-existentes, nenhum erro).
+
+**Push para os dois remotos**, `master` 2f3200e → 96f8550:
+- `git push forge master`: `2f3200e..96f8550 master -> master`.
+- `git push origin master`: `2f3200e..96f8550 master -> master`.
+- `git ls-remote` nos dois confirma a mesma ponta: `96f8550da6d632384601310e44de5e1060766767`.
+
+**Build das três imagens** via `production/infra/dedicated/build.sh 96f8550` (buildx, driver
+`docker-container`, clone isolado em `/tmp`, nunca a árvore de trabalho): as três construíram
+com sucesso — `cmcrm-api:96f8550` (3.16GB), `cmcrm-worker:96f8550` (3.2GB), `cmcrm-web:96f8550`
+(3.22GB), cada uma também com a tag `latest`. Disco do dev (`/`): 35G livres antes, 29G livres
+depois (157G total). Script rodado com `nohup` (sobrevive a queda de SSH) e acompanhado em
+primeiro plano, em chamadas curtas, por cerca de 35 minutos (etapa de exportação/envio de cada
+imagem para o daemon local, ~4-5 min cada, é o trecho mais lento).
