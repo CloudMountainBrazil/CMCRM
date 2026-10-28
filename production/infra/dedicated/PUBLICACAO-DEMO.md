@@ -112,14 +112,19 @@ docker load -i cmcrm-images-<tag>.tar
 docker images --filter reference='cmcrm-*'
 ```
 
-### 2.5 `api.env`/`worker.env`/`.env` — como chegam ao host sem versionar e sem vazar
+### 2.5 `api.env`/`worker.env`/`.env`/`shared.env` — como chegam ao host sem versionar e sem vazar
 
 **Resposta direta ao critério de aceite (4): eles não chegam pela publicação — já estão lá, e
 continuam.** São gitignored de propósito (`production/infra/dedicated/.gitignore`: `.env`,
-`api.env`, `worker.env`) porque contêm segredo específico desta instalação (`AUTH_JWT_SECRET`,
-senhas de Postgres, chaves de integração). Este roteiro:
+`api.env`, `worker.env`, `shared.env`) porque contêm segredo específico desta instalação
+(`AUTH_JWT_SECRET`, senhas de Postgres, chaves de integração). Este roteiro:
 
-- **Nunca copia, nunca sobrescreve, nunca commita** esses três arquivos.
+- `shared.env` (desde 28/10/2026, `docker-compose.yml`: `env_file` de `api` e `worker` lê
+  `./shared.env` antes do arquivo próprio) tem o mesmo desenho em `cmcrm-dev-01` e na demo: é a
+  credencial comum às duas aplicações (hoje, `APP_DATABASE_URL`). A demo precisa de um
+  `shared.env` próprio, com o mesmo conjunto de NOMES do `shared.env.example` versionado nesta
+  pasta — nunca copiado do dev, porque a credencial de banco da demo não é a mesma do dev.
+- **Nunca copia, nunca sobrescreve, nunca commita** esses quatro arquivos.
 - Se a nova versão do compose introduzir uma chave nova obrigatória (não é o caso desta
   reconciliação — `CLAMAV_HOST`/`CLAMAV_PORT` são opcionais e o serviço `clamav` já sobe com
   nome/porta padrão que o código espera, ver INSTALACAO.md §3.2), a chave é adicionada **à

@@ -90,6 +90,7 @@ services:
       temporal:
         condition: service_started
     env_file:
+      - ./shared.env
       - ./api.env
     ports:
       - "127.0.0.1:3200:3000"
@@ -140,6 +141,7 @@ services:
       clamav:
         condition: service_healthy
     env_file:
+      - ./shared.env
       - ./worker.env
     # Mesmo volume do `api` acima, MESMO caminho (achado 23/09/2026, ver comentário em `api`).
     volumes:
