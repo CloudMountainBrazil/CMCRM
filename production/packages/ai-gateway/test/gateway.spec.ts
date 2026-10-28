@@ -277,7 +277,7 @@ describe("sucesso: cada função extrai o campo certo da resposta do proxy", () 
 
   it("schema (Structured Outputs, P5-2A) viaja no corpo de generate-json só quando presente", async () => {
     const fetchMock = vi.fn(
-      async () =>
+      async (_url: string, _init: RequestInit) =>
         new Response(
           JSON.stringify({
             success: true,
