@@ -116,7 +116,8 @@ function SkeletonStack({ widths }: { widths: string[] }) {
  * Fase 2.5 de `AccountIntelligencePanel.tsx`) só para não empurrar a complexidade cognitiva de
  * `CompanyDetailPage` para cima do limite — não busca nada por conta própria.
  */
-function CompanyIntelligenceOverview({
+/** Exportado so para o teste cobrir o estado "sem analise" sem montar a pagina inteira. */
+export function CompanyIntelligenceOverview({
   intelligence,
   onOpenIntelligenceTab,
 }: {
@@ -164,12 +165,18 @@ function CompanyIntelligenceOverview({
           para ver Share of Wallet e poder de compra desta conta.
         </p>
       )}
-      {cache.isStale && cache.staleLabel ? (
+      {generated && cache.isStale && cache.staleLabel ? (
         <p className="font-sans type-aux text-warning">{cache.staleLabel}</p>
       ) : null}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <ShareOfWalletCard sections={generated?.sections} />
-        <PurchasingPowerCard sections={generated?.sections} />
+      <div
+        className={generated ? "grid grid-cols-1 gap-3 lg:grid-cols-3" : "grid grid-cols-1 gap-3"}
+      >
+        {generated ? (
+          <>
+            <ShareOfWalletCard sections={generated.sections} />
+            <PurchasingPowerCard sections={generated.sections} />
+          </>
+        ) : null}
         <HealthScoreCard facts={facts} tone={HEALTH_TONE[facts.health.severity]} />
       </div>
     </div>
