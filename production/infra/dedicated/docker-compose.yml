@@ -90,7 +90,16 @@ services:
       temporal:
         condition: service_started
     env_file:
+      - ./shared.env
       - ./api.env
+    # ADM2 (28/10/2026), mesmo achado e mesmo conserto da demo (06-LICOES.md,
+    # "MagicDNS do Tailscale não resolvia..."): o encaminhamento de `*.ts.net` para o
+    # resolver do Tailscale (100.100.100.100) não chega dentro do container, só no host
+    # (que resolve via entrada manual em /etc/hosts, não propagada ao container). IP
+    # Tailscale fixo do próprio peer (`tailscale status`), não IP de LAN — `api` usa esse
+    # nome em CMSAAS_BASE_URL (vários módulos, ver ADM2-09) hoje ou no futuro.
+    extra_hosts:
+      - "saasmanager-01.tail7af88b.ts.net:100.123.127.33"
     ports:
       - "127.0.0.1:3200:3000"
     # Achado 23/09/2026 (instalação por imagem, docker-compose.install.yml): sem volume aqui
@@ -140,7 +149,13 @@ services:
       clamav:
         condition: service_healthy
     env_file:
+      - ./shared.env
       - ./worker.env
+    # ADM2 (28/10/2026) — mesmo conserto do `api` acima, mesmo motivo (ver comentário lá).
+    # Aqui é o caso medido pelo agent-cmcrm: `CMSAAS_BASE_URL` (worker.env) chamando
+    # `gerarTextoViaGateway` falhava com DNS não resolvido dentro do container.
+    extra_hosts:
+      - "saasmanager-01.tail7af88b.ts.net:100.123.127.33"
     # Mesmo volume do `api` acima, MESMO caminho (achado 23/09/2026, ver comentário em `api`).
     volumes:
       - cmcrm_dedicated_data:/workspace/data

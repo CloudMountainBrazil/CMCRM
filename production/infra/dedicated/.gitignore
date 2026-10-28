@@ -1,3 +1,4 @@
 .env
 api.env
 worker.env
+shared.env

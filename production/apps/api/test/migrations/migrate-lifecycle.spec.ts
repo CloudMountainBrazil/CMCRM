@@ -44,8 +44,22 @@ function lifecycleUrl(): string {
  * source_cnpj` e `0088_audit_log_hash_and_token_redaction` (esta última aplicada em 03/10/2026).
  * Conferidas uma a uma contra `packages/db/migrations/` antes de subir o número — este teste
  * existe para PEGAR migration inesperada, não para ser ajustado às cegas.
+ *
+ * Foi de 88 para 91 com três migrations legítimas não documentadas aqui (o número subiu em
+ * commits isolados, sem atualizar este comentário — conferidas agora uma a uma contra
+ * `packages/db/migrations/`):
+ * `0089_platform_commands_started_at` (10/10/2026) acrescenta `started_at` em
+ * `platform_commands`, contrato 1 de 2 da idempotência de comando por `cmsaas_command_id`
+ * (ordem do dono, 10/10/2026) — distingue "morreu em execução" de "está executando agora".
+ * `0090_audit_log_redact_historical_secrets` (12/10/2026, autorizado pelo dono) redige, só no
+ * HISTÓRICO anterior à 0088, o valor de segredo (`password_hash`/tokens cifrados) dentro de
+ * `changes` em `audit_log`, sem apagar linha — ledger de auditoria continua íntegro.
+ * `0091_f11_hardware_hourly_double` (22/10/2026) troca 4 colunas de `hardware_samples_hourly`
+ * de `integer` para `double precision` — a tabela guarda MÉDIA, não amostra bruta, e
+ * `mediaDeHardware()` falhava com `invalid input syntax for type integer` em todo valor não
+ * redondo, 1285x nos logs do Postgres desde 25/09/2026.
  */
-const EXPECTED_MIGRATIONS = 90;
+const EXPECTED_MIGRATIONS = 91;
 
 describe(`migrations: up() e down() de verdade, todas as ${EXPECTED_MIGRATIONS}`, () => {
   beforeAll(async () => {
