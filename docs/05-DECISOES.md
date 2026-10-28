@@ -945,3 +945,58 @@ coordenada à parte). O rollup horário automático só vai usar o código corri
 worker (ou o container/host) reiniciar. Prova completa, corpo real do endpoint
 `GET /system-health/hardware` antes/depois, em `/tmp/correcao-20261022-CMCRM.md` (host de
 controle do agente, não neste repositório).
+
+## Obra do roadmap, Fase 1, item C5 — BOM da proposta aprovada, segunda seção da aba Produtos (decisão do dono 24/09/2026; implementado 28/10/2026)
+
+**Decisão do dono (24/09/2026)**: dentro da aba Produtos que já existia (F3), como SEGUNDA
+seção — não aba separada. A de cima continua a INTENÇÃO do vendedor (`opportunity_products`,
+editável); a de baixo é o BOM **aprovado**, vindo do PreSales, somente leitura. Qual proposta:
+a comercial ou técnico-comercial aprovada mais recente, pela MESMA regra que decide o valor da
+oportunidade (D21) — para que o total do BOM e o valor da oportunidade sempre venham da mesma
+fonte.
+
+**Por que "aprovada" não é `proposals.status`**: `STATUS_NO_CRM`
+(`presales-inbound/inbound-contract.ts:562-571`) mapeia `approved` E `rejected` para o MESMO
+valor no CRM (`"rascunho"`) — o `status` da Proposta nunca permite distinguir as duas. Quem
+sabe se uma proposta vale preço é a trilha de valor (`opportunity_value_trail`,
+`ValueTrailService`, D21): toda vez que a ingestão do PreSales confirma `VALOR_VALE`
+(approved/sent/accepted/expired) **e** `tipoCarregaPreco` (proposal_type ≠ `technical`) —
+regras privadas de `presales-inbound.service.ts:99-122`, não exportadas —, ela grava uma linha
+com `source: "proposal"` e `proposal_id`, e só então sobrescreve `opportunities.value`.
+Rascunho/em aprovação/revisão/rejeitada nunca chegam a gravar essa linha.
+
+**O que foi implementado, sem duplicar a regra do D21 em dois lugares**:
+- `OpportunityProductsService.approvedBom()` (nova, `opportunity-products.service.ts`) chama
+  `ValueTrailService.listarDaOportunidade()` (já existente, já ordenada por `occurredAt` DESC) e
+  passa o resultado para a função pura nova `escolherPropostaAprovada()` — pega o `proposalId`
+  da primeira linha com `source === "proposal"`; `null` se não houver nenhuma. Com o id em
+  mãos, reaproveita 100% `ProposalsService.findById()` (já existente) para itens, totais e
+  `presales.approvedAt` — nenhum cálculo de preço/desconto novo.
+- Rota nova, só leitura: `GET /opportunity-products/approved-bom?opportunityId=`
+  (`JwtAuthGuard`, mesmo `assertOpportunityReadAccess` do resto do módulo).
+- Cliente web: `getApprovedBom()` em `apps/web/src/api/opportunity-products.ts`.
+- `OpportunityProductsPanel.tsx` ganha a segunda seção ("BOM aprovado", selo "Somente
+  leitura"): estados de carregando, erro (nunca vira "sem proposta" em silêncio), "nenhuma
+  proposta aprovada ainda" (estado real) e, com proposta, tabela (descrição, quantidade, preço
+  unitário, desconto, total da linha), total geral, versão da proposta e data de aprovação.
+  Linha de intenção já promovida (`promotedProposalId`) ganha o selo "Nesta proposta aprovada"
+  quando o id bate com o da proposta aprovada mostrada abaixo — comparação direta de id, nenhuma
+  regra nova.
+
+**Achado de dado, não de regra**: o banco de `cmcrm-dev-01` tinha, na data desta entrega, 0
+linhas em `presales_proposal_provenance` e 0 em `opportunity_value_trail` com `source =
+'proposal'` — as 75 propostas existentes eram todas `origin: "crm"` (criadas por "Promover a
+Proposta"), nunca passaram pelo fluxo do PreSales. Nenhuma oportunidade do dev tinha, portanto,
+uma proposta aprovada pela regra D21 para servir de exemplo numérico real nesta entrega — a
+prova de "total do BOM = valor da oportunidade" veio do teste de unidade de
+`escolherPropostaAprovada()` (dado sintético, mesma regra), não de um número colado do dev.
+
+**Prova**: `test/unit/opportunity-products-approved-bom.spec.ts` (3 casos: mais recente
+aprovada; ignora origem que não é proposta; sem nenhuma — 3/3). `test/unit/
+opportunity-products.spec.ts` ganhou um 7º caso (`approvedBom()` sem proposta aprovada) e
+teve o construtor do service atualizado (novo parâmetro `valueTrail`) — 7/7, todos passando
+contra banco de teste real. `apps/web/src/pages/opportunities/OpportunityProductsPanel.test.tsx`
+novo, 5 casos (vazio, erro, com dados, duas variações do casamento por `promotedProposalId`) —
+5/5. `tsc --noEmit` limpo em `apps/api` e `apps/web`. `eslint` limpo nos arquivos tocados.
+Suíte de integração (`test/integration/`) não roda em worktree (`.env` incompleto) — fora do
+escopo desta entrega, fica para o contrato de integração.

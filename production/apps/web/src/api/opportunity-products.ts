@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPatch, apiPost } from "./client.js";
+import type { ProposalDetailDto } from "./proposals.js";
 
 export interface OpportunityProductDto {
   id: string;
@@ -79,5 +80,18 @@ export function promoteOpportunityProducts(opportunityId: string): Promise<{ id:
   return apiPost(
     `/opportunity-products/promote?opportunityId=${encodeURIComponent(opportunityId)}`,
     {},
+  );
+}
+
+/**
+ * O BOM aprovado (C5) — a mesma Proposta que, pela D21, já decidiu o valor corrente da
+ * oportunidade. `proposal: null` é um estado real ("nenhuma proposta aprovada ainda"), não
+ * ausência de dado — a tela precisa dizer isso, não sumir.
+ */
+export function getApprovedBom(
+  opportunityId: string,
+): Promise<{ proposal: ProposalDetailDto | null }> {
+  return apiGet(
+    `/opportunity-products/approved-bom?opportunityId=${encodeURIComponent(opportunityId)}`,
   );
 }
