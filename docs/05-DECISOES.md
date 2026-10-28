@@ -980,3 +980,30 @@ helpers exportados do mesmo arquivo do componente não são componentes, a regra
 Refresh em dev, não falha o lint); `vitest run src/pages/companies` — 7/7 verdes, mesmas
 asserções de antes. Commit em `obra-f1/c3`, worktree `/home/sakae/wt-f1-c3` em
 `cmcrm-dev-01`, sem tocar `master`.
+
+## F1-C3 — ajuste pós-revisão de UX: staleLabel e cards de IA duplicavam o aviso de "sem análise" (28/10/2026)
+
+Achado do `ui-ux-reviewer` sobre a entrega F1-C3 (24/09/2026, acima): no estado "nunca gerado",
+`CompanyIntelligenceOverview` mostrava DUAS mensagens de "sem análise" ao mesmo tempo — o banner
+("Sem análise ainda — gere a análise de IA na aba Inteligência...") e `cache.staleLabel` do
+backend ("A análise de IA desta conta ainda não foi gerada."). Raiz: o contrato do backend
+(`account-intelligence.service.ts`) marca `isStale: true` tanto para "nunca gerado"
+(`staleReason: "nunca_gerado"`) quanto para cache realmente velho (`"evento_novo"`/`"idade"`) —
+os três casos compartilham o mesmo campo `isStale`, mas só os dois últimos são "cache velho" de
+verdade.
+
+**Correção, só em `CompanyIntelligenceOverview` (`CompanyDetailPage.tsx`)**: `staleLabel` agora
+só aparece quando `generated` existe (ou seja, quando `isStale` é verdade por idade/evento novo,
+nunca por "nunca gerado"). `ShareOfWalletCard`/`PurchasingPowerCard` — que sem `generated` só
+mostram "Depende da análise de IA." — deixam de renderizar nesse estado; o banner já cobre a
+ação. `HealthScoreCard` continua sempre (vem do banco, não depende de IA).
+
+**Prova**: `CompanyIntelligenceOverview.test.tsx` novo (2 casos: sem análise — sem staleLabel,
+sem os dois cards, com Health score; análise velha por idade — com staleLabel e os 3 cards).
+`vitest run src/pages/companies` — 9/9 (2 arquivos). `tsc -b` limpo. `eslint` sem erro novo
+(176 avisos pré-existentes, nenhum nas linhas tocadas). Commit `bc3d496`, branch `obra-f1/c3`,
+forge e GitHub.
+
+**Fora do escopo desta correção**: o mesmo padrão (dupla mensagem "sem análise") existe hoje no
+cabeçalho da própria aba Inteligência (`AccountIntelligencePanel.tsx`, ~linha 900) — não foi
+tocado, pois a revisão de UX e o contrato citaram só `CompanyDetailPage.tsx`.
