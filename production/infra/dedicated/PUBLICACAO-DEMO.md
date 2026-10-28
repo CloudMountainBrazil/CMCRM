@@ -135,6 +135,13 @@ continuam.** São gitignored de propósito (`production/infra/dedicated/.gitigno
 - `check-release-env.sh .env api.env worker.env` roda **antes** de qualquer `up` (passo 2.7)
   para garantir que nenhuma chave de desenvolvimento (`ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE`,
   `API_DEV_HTTPS`, `VITE_DEV_HTTPS`) foi introduzida por engano.
+- **`TEMPORAL_ADDRESS` (achado 28/10/2026 em `cmcrm-dev-01`, `08-PENDENCIAS.md`)**: faltava em
+  `api.env` — a chave só existia hardcoded para o `temporal-ui` no compose, nunca para `api`/
+  `worker`. Mesmo caso do `CLAMAV_HOST`/`CLAMAV_PORT` acima (chave nova obrigatória): confirme
+  que o `api.env` da demo já declara `TEMPORAL_ADDRESS=temporal:7233` (mesmo nome de
+  serviço/porta do `docker-compose.install.yml`) antes de publicar — se faltar, some do mesmo
+  jeito que faltou em dev, e qualquer workflow do Temporal iniciado pela `api` falha ao
+  conectar.
 
 ### 2.6 Migrar o dado do bind mount para o volume nomeado (ponto de reconciliação `a`)
 
