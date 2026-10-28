@@ -1803,7 +1803,10 @@ export class PresalesInboundService {
     // O enriquecimento que o CRM já faz quando alguém cadastra empresa pelo formulário. Melhor
     // esforço por construção (`tryEnrich` nunca lança): a empresa nasce com colunas nulas se a
     // BrasilAPI estiver fora, e não deixa de nascer.
-    const enriquecimento = await this.enriquecimento.tryEnrich(empresa.tax_id ?? null);
+    const enriquecimento = await this.enriquecimento.tryEnrich(
+      empresa.tax_id ?? null,
+      org.organizationId,
+    );
 
     let resposta: RespostaDaPorta;
     try {

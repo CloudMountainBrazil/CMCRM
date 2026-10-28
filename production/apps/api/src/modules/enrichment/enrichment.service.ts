@@ -830,7 +830,9 @@ export class EnrichmentService {
 
     // --- fonte 1: BrasilAPI (gratuita, sem cota) -------------------------------------------
     try {
-      const result = await fetchCnpjFromBrasilApi(digits);
+      const result = await fetchCnpjFromBrasilApi(digits, {
+        organizationId: tenantContext.organizationId,
+      });
       collected.push(...fieldsFromBrasilApi(result));
       sourcesUsed.push("brasilapi");
       // Ordem do dono, 23/09/2026: os sócios chegam à empresa como CANDIDATOS a stakeholder —

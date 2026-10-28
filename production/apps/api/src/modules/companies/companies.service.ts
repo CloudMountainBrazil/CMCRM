@@ -402,7 +402,7 @@ export class CompaniesService {
    * nunca lança, uma falha na fonte externa nunca bloqueia a criação da empresa).
    */
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateCompanyDto) {
-    const enrichment = await this.cnpjEnrichment.tryEnrich(dto.taxId);
+    const enrichment = await this.cnpjEnrichment.tryEnrich(dto.taxId, tenantContext.organizationId);
     /**
      * Fase 4 do doc 19, entregável 4 — **razão social é o nome; fantasia é o apelido**. O
      * `dto.name` continua vencendo quando quem cadastra escreveu um nome: sobrescrever o que
@@ -596,7 +596,7 @@ export class CompaniesService {
   async analyzeCnpj(tenantContext: TenantContext, rawCnpj: string): Promise<CompanyCnpjAnalysis> {
     // `lookup` (e não `tryEnrich`) de propósito: aqui a pessoa está esperando uma resposta,
     // então dígito inválido e CNPJ inexistente precisam VIRAR ERRO, não silêncio.
-    const enrichment = await this.cnpjEnrichment.lookup(rawCnpj);
+    const enrichment = await this.cnpjEnrichment.lookup(rawCnpj, tenantContext.organizationId);
 
     /**
      * ⚠ Varre as empresas do tenant inteiro, e isso é deliberado com prazo: a regra da raiz
@@ -645,7 +645,10 @@ export class CompaniesService {
      * a ninguém. A consulta da matriz é a mesma BrasilAPI gratuita; se ela falhar, o vínculo
      * continua válido e o grupo nasce sem o nome resolvido, em vez de o fluxo inteiro cair.
      */
-    const holdingEnrichment = await this.cnpjEnrichment.tryEnrich(analysis.holding.cnpjMatriz);
+    const holdingEnrichment = await this.cnpjEnrichment.tryEnrich(
+      analysis.holding.cnpjMatriz,
+      tenantContext.organizationId,
+    );
     const raizDaHolding = analysis.holding.partnerRoot;
     const existingHolding = existingCompanies.find((company) => company.cnpjRoot === raizDaHolding);
     return {

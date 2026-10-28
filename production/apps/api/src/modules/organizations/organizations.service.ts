@@ -410,7 +410,7 @@ export class OrganizationsService {
      * chamada externa desta função. Sobrou uma só, e o paralelismo com ela.
      */
     const [enrichment, passwordHash] = await Promise.all([
-      this.cnpjEnrichment.tryEnrich(dto.organization.cnpj),
+      this.cnpjEnrichment.tryEnrich(dto.organization.cnpj, organizationId),
       // ~100ms de scrypt fora da transação, e não dentro: uma transação aberta segurando uma
       // conexão do pool privilegiado enquanto o CPU deriva uma chave é desperdício puro.
       hashPassword(dto.admin.senha),

@@ -1,5 +1,24 @@
 # 08 — Pendências
 
+## TAREFA X1 (obra do roadmap, Fase 1, 28/10/2026) — limite do proxy de enriquecimento dimensionado sem tráfego real para medir
+
+Medido para dimensionar o limite de vazão do proxy de enriquecimento de EMPRESA que o CMSaaS
+está construindo (decisão do dono 28/10, Q1: "Proxy completo no ciclo"): `enrichment_runs` (o
+histórico do botão "Enriquecer agora") tinha **0 linhas** em `cmcrm-dev-01` e **2 linhas** em
+`cmcrm-demo-01` (23–24/09/2026); `companies.enriched_at` populado em 1 empresa no dev e 6 na
+demo. Nenhum dos dois ambientes tem volume real de uso — são dev e demo, não produção (não
+existe servidor de produção nesta casa). A recomendação de limite em
+`docs/04-INTEGRACOES.md` § BrasilAPI foi construída pelo teto arquitetural do que o código
+permite hoje (nenhum caminho automático/em lote; todas as chamadas são 1:1 com uma ação humana
+— clique, blur, submit), não por média observada.
+
+**Pendência real**: quando a instalação dev ou algum ambiente do CMCRM passar a ter uso real
+recorrente (ou quando o proxy do CMSaaS entrar em produção e puder medir pelo próprio lado),
+re-medir `enrichment_runs`/instrumentação nova de `brasilapi.client.ts` (registro estruturado
+por chamada, adicionado nesta tarefa) e comparar com o limite fixado — o número desta tarefa é
+um ponto de partida seguro, não uma medição definitiva. Ver `/tmp/obra-f1/X1-volume.md`
+(produzido pelo agente que mediu) para o mapa completo de chamadas e a conta do limite.
+
 ## ETAPA 3D (doc 20) — laço `AI_PROVIDERS` removido; `ai_runs.provider`/`model` passam a ser `null` nesta via
 
 Convertidos (20/10/2026, `infra/temporal/src/ai/agent-runtime.ts` e `packages/ai-gateway/src/
