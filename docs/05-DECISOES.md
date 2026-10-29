@@ -1261,3 +1261,104 @@ contornado só no PROCESSO do script de prova, nunca no host), 7 estados confirm
 oportunidade real (`9ad0c41b-08b9-4135-909c-2d405f13200f`) + estado "sem sugestão" numa segunda
 (`20046c42-198e-4fb4-94b1-7d3595aa9da3`) + "sem permissão" confirmado via `BusinessWriteGuard`
 real (usuário novo, perfil `visualizador` já existente na organização, sem senha criada).
+
+## Obra do roadmap, Fase 2, item C4 — SOW e poder de compra comparáveis entre contas (decisão do dono C4-6, 29/10/2026)
+
+**Decisão do dono (C4-6, AskUserQuestion da abertura da Fase 2)**: "conta sem análise: rótulo
+'sem estimativa' (nunca zero), filtro E ordenação, sempre ao fim da ordenação." SOW
+(`sowEstimate`) e poder de compra (`purchasingPower`) viviam só dentro do jsonb
+`account_intelligence_snapshots.sections` (migration 0054) — impossível ordenar/filtrar a lista
+de empresas por eles sem materializar coluna.
+
+**Migration 0093**: duas colunas novas em `account_intelligence_snapshots` —
+`sow_percent numeric(5,2)` e `purchasing_power_level text`, as duas nullable, com `check`
+replicando os limites/enum do contrato do agente. Backfill das 15 linhas já existentes no
+mesmo `up()`. Gravadas no MESMO ponto/transação que `sections`
+(`AccountIntelligenceService.consolidateRun`), sem trigger nem job separado.
+
+**A regra central — como "sem base" virou NULL em vez de 0**: o agente `inteligencia-conta`
+(`submit_account_analysis`) zera os QUATRO campos numéricos de `sowEstimate`
+(`percent`/`potentialAnnual`/`currentAnnual`/`gap`) quando não há base real ("sem base, zeros e
+o porquê no rationale", `agent-runtime.ts`) — um SOW real de 0% só zera `percent`. `NULL` (=
+"sem estimativa") só quando os QUATRO são zero simultaneamente (`deriveSowPercent`,
+`account-intelligence.service.ts`); qualquer outro caso materializa o `percent` real, mesmo que
+seja 0. `purchasingPower.level` é diferente: o schema do agente não tem sentinela equivalente
+(classificação categórica sempre obrigatória) — `purchasing_power_level` só é `NULL` quando a
+empresa não tem NENHUMA análise (sem linha; o `LEFT JOIN` da lista já resolve isso de graça).
+Limite conhecido e aceito, documentado em `/tmp/obra-f2/C4-analise.md`: um SOW real cujos
+quatro campos coincidissem em zero seria indistinguível do sentinela — ambiguidade que já
+existe no contrato do próprio agente, não introduzida por esta coluna.
+
+**`CompaniesService.list()`**: `LEFT JOIN account_intelligence_snapshots` (nunca `JOIN` — empresa
+sem análise continua na lista, com as colunas vindas `null` do join). Filtros novos
+(`sowMin`/`sowMax`, `sowSemEstimativa`, `purchasingPowerLevel`, `purchasingPowerSemEstimativa`)
+aplicados com o combinador `$if` do Kysely (mesmo padrão já usado em
+`people.service.ts`/`health-series.service.ts`) para não estourar a complexidade cognitiva do
+método. Ordenação por `sow`/`poder_compra` usa `nulls last` explícito nos dois sentidos —
+Postgres só dá isso de graça em ASC; em DESC o default é `NULLS FIRST`. `model` da análise
+(dado de governança de IA, achado M3 da Fase 6 do doc 14) continua escondido de quem não tem
+`ai.governance`, mesmo critério de `AccountIntelligenceService.getPanel` — `viewerHasAiGovernance`
+virou `public` para `CompaniesService` reusar; `viewerEmail` entra como parâmetro OPCIONAL no
+FIM da assinatura de `list()` (nunca no meio) porque `economic-groups.service.ts` e
+`analytics.service.ts` já chamavam `list(tenantContext)` sem ele — inserir um parâmetro
+obrigatório teria quebrado os 4 call sites existentes.
+
+**`AccountIntelligencePanel.tsx` (`ShareOfWalletCard`)**: mesma regra duplicada no front
+(a web não importa `apps/api`) — sentinela "sem base" mostra "Sem estimativa (sem base
+suficiente para calcular)." em vez de "0%"/barra zerada.
+
+**`CompaniesPage.tsx`**: coluna nova "SOW / Poder de compra" com confiança/data/marca de IA
+sempre visíveis ao lado do valor (mesma disciplina de proveniência já exigida em C3); filtros
+(SOW faixa/sem estimativa, poder de compra/sem estimativa) e ordenação (SOW/poder de compra,
+asc/desc) resolvidos no BACKEND, mesmo padrão dos filtros de enriquecimento (Fase 4 do doc 14)
+— nunca filtro em memória sobre as 500 linhas que por acaso vieram. O estado de erro de
+carregamento (`erroDeCarregamento`, Fase 8 do doc 19 — "uma leitura que falhou não pode virar
+lista vazia") já vinha antes de qualquer checagem de lista vazia; não foi tocado.
+
+**Tenant-export/import**: medido, sem mudança necessária — `tenant-export.ts` faz
+`select * from <table>` (não enumera coluna) e `import-tenant-export.ts` usa
+`Object.keys(payload)` + `assertKnownColumn` contra `information_schema.columns` — coluna nova
+entra sozinha, desde que a migration já tenha corrido no banco de destino.
+
+**Ambiente de dev — dois achados operacionais, não de produto**:
+- O container `cmcrm-test-postgres` (nome fixo, `container_name`, compartilhado por TODAS as
+  worktrees do host) tinha a migration 0092 (C2, outra frente da mesma Fase 2) aplicada de uma
+  sessão anterior, sem o arquivo correspondente nesta worktree/branch — o migrator do Kysely
+  recusa com "corrupted migrations: previously executed migration ... is missing". Resolvido
+  como o próprio `docker-compose.test.yml` já documenta (banco efêmero, `tmpfs`, "nunca precisa
+  sobreviver entre execuções"): `db:test:down` + `test:setup` recriou do zero, só com as
+  migrations desta branch.
+- Para aplicar a 0093 no banco de DEV (container persistente, não efêmero), a mesma situação
+  se repetiu: `kysely_migration` já tinha a 0092 (C2 aplicou antes), mas o arquivo não existe
+  nesta worktree. Resolvido copiando TEMPORARIAMENTE o arquivo de migration de
+  `/home/sakae/wt-f2-c2` para rodar `migrate:up` (reconciliação de disco, nunca de banco — o
+  arquivo nunca foi commitado nem editado) e removendo-o em seguida; `git status` confirmado
+  limpo depois. `pg_dump -Fc` antes de aplicar.
+- `apps/api/.env`/`apps/web/.env`/`packages/db/.env` não existem em worktree nova (mesmo achado
+  já registrado nesta página por outra frente) — copiados de uma worktree já funcionando
+  (`wt-f2-c2`), nunca exibidos.
+
+**Prova de ponta a ponta, dado real no dev**: migration aplicada (`kysely_migration` lista
+`0093_account_intelligence_sow_purchasing_power`); backfill das 15 linhas pré-existentes (todas
+com SOW real, nenhum sentinela antes desta obra); duas linhas novas gravadas pelo caminho real
+de escrita (`AiRunsService.create`/`complete` + `AccountIntelligenceService.consolidateRun`,
+replicado via SQL equivalente ao INSERT real — conteúdo da análise escrito por mim, sem gastar
+orçamento de IA só para popular um estado de tela, gravação pela MESMA forma de linha que o
+código produz) para cobrir os dois estados que os 15 reais não tinham: confiança baixa
+("Metalúrgica Vale do Aço", 18%, confiança 0,32) e o sentinela "sem base"
+("Transportes Rodoviários Integrados", sem estimativa, confiança 0,35). API (porta 3101) e web
+(porta 4101) da worktree `/home/sakae/wt-f2-c4` em pé no dev, confirmado por `/api/health`,
+`/api/health/readiness` e uma chamada real a `GET /companies?sortBy=sow&sortDir=desc`
+autenticada (usuário `prova-c4@cmcrm-dev.test`, org "Painéis doc 21 1789680974698", senha num
+arquivo 600 em `/tmp/obra-f2/`, nunca exibida).
+
+**Testes**: `account-intelligence-sow-purchasing-power.spec.ts` (4 casos: SOW real materializa;
+sentinela "sem base" materializa NULL; SOW real de 0% não cai no sentinela; empresa sem análise
+não tem linha) e `companies-sow-purchasing-power-list.spec.ts` (4 casos: ordenação asc/desc com
+NULLS LAST; filtro sem estimativa; faixa; filtro por nível) — 8/8 verdes contra o banco de
+teste. `AccountIntelligencePanel.test.tsx` ganhou 1 caso novo (sentinela mostra "sem
+estimativa", nunca "0%") — 8/8 (era 7/7). `tsc`/`eslint` limpos nos arquivos tocados (0 erro).
+
+**Fronteira respeitada**: nenhum arquivo de `opportunities`/`opportunity_enrichment_suggestions`
+(C2) tocado; nenhuma worktree de outra frente (C2/C10/X2) alterada — só lida, para resolver a
+reconciliação de migration acima.

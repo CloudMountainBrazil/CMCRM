@@ -56,6 +56,7 @@ export class CompaniesController {
   })
   list(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Query("q") q?: string,
     /**
      * Fase 4 do doc 14 (escopo 4) — filtros de enriquecimento resolvidos no BANCO. Os filtros
@@ -68,19 +69,48 @@ export class CompaniesController {
     @Query("headcountMin") headcountMin?: string,
     @Query("headcountMax") headcountMax?: string,
     @Query("enrichment") enrichment?: string,
+    /**
+     * Obra F2 C4 (decisão do dono C4-6, 29/10/2026) — SOW/poder de compra comparáveis entre
+     * contas: faixa, "sem estimativa" e ordenação resolvidos no BANCO, mesmo padrão dos
+     * filtros de enriquecimento acima.
+     */
+    @Query("sowMin") sowMin?: string,
+    @Query("sowMax") sowMax?: string,
+    @Query("sowSemEstimativa") sowSemEstimativa?: string,
+    @Query("purchasingPowerLevel") purchasingPowerLevel?: string,
+    @Query("purchasingPowerSemEstimativa") purchasingPowerSemEstimativa?: string,
+    @Query("sortBy") sortBy?: string,
+    @Query("sortDir") sortDir?: string,
   ) {
     const toInt = (value: string | undefined): number | undefined => {
       if (value === undefined || value.trim() === "") return undefined;
       const parsed = Number(value);
       return Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined;
     };
-    return this.companies.list(tenantContext, q, {
-      irregularOnly: irregular === "true",
-      businessSize: businessSize?.trim() || undefined,
-      headcountMin: toInt(headcountMin),
-      headcountMax: toInt(headcountMax),
-      enrichment: enrichment?.trim() || undefined,
-    });
+    const toNumber = (value: string | undefined): number | undefined => {
+      if (value === undefined || value.trim() === "") return undefined;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : undefined;
+    };
+    return this.companies.list(
+      tenantContext,
+      q,
+      {
+        irregularOnly: irregular === "true",
+        businessSize: businessSize?.trim() || undefined,
+        headcountMin: toInt(headcountMin),
+        headcountMax: toInt(headcountMax),
+        enrichment: enrichment?.trim() || undefined,
+        sowMin: toNumber(sowMin),
+        sowMax: toNumber(sowMax),
+        sowSemEstimativa: sowSemEstimativa === "true",
+        purchasingPowerLevel: purchasingPowerLevel?.trim() || undefined,
+        purchasingPowerSemEstimativa: purchasingPowerSemEstimativa === "true",
+        sortBy: sortBy?.trim() || undefined,
+        sortDir: sortDir === "desc" ? "desc" : sortDir === "asc" ? "asc" : undefined,
+      },
+      viewerEmail,
+    );
   }
 
   @Get("summary")

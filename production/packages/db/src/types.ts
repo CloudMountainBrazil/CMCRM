@@ -2162,6 +2162,14 @@ export interface AccountIntelligenceSnapshotsTable {
   generated_at: ColumnType<Date, string | undefined, string>;
   watermark_at: ColumnType<Date | null, string | undefined | null, string | null>;
   generated_by_user_id: string | null;
+  /**
+   * Obra F2 C4 (migration 0093) — SOW materializado de `sections.sowEstimate.percent`, `null`
+   * quando "sem estimativa" (sem linha, ou sentinela "sem base" do agente). Ver 0093 para a
+   * regra completa.
+   */
+  sow_percent: string | null;
+  /** Obra F2 C4 (migration 0093) — `sections.purchasingPower.level`, `null` só sem análise. */
+  purchasing_power_level: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, string>;
 }

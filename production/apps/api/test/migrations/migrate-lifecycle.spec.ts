@@ -63,8 +63,14 @@ function lifecycleUrl(): string {
  * as 5 colunas de enriquecimento por edital em `opportunities` (decisão do dono C2-1),
  * `ai_run_id`/`previous_value` e o status `'superada'` em
  * `opportunity_enrichment_suggestions` (decisões C2-3/C2-4/C2-5).
+ *
+ * De 92 para 93 (29/10/2026, Fase 2 tarefa C4, integração CMI1): `0093_account_intelligence_
+ * sow_purchasing_power` acrescenta `sow_percent`/`purchasing_power_level` em
+ * `account_intelligence_snapshots` (decisão do dono C4-6) — numerada depois da 0092 (C2) por
+ * ser outra frente da mesma Fase 2, aplicada no dev NA ORDEM 0092 → 0093; esta constante só foi
+ * atualizada aqui, na integração, porque a branch C4 nunca tocou este arquivo isoladamente.
  */
-const EXPECTED_MIGRATIONS = 92;
+const EXPECTED_MIGRATIONS = 93;
 
 describe(`migrations: up() e down() de verdade, todas as ${EXPECTED_MIGRATIONS}`, () => {
   beforeAll(async () => {

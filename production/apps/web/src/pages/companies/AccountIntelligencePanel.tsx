@@ -184,28 +184,54 @@ function ExecutiveSummaryCard({ sections }: { sections?: AccountGeneratedSection
  * Exportado para a Visão geral (item C3 do roadmap, Fase 1) mostrar o mesmo card de SOW sem
  * duplicar a marcação nem a regra de "depende da análise de IA".
  */
+/**
+ * Obra F2 C4 (decisão do dono C4-6, 29/10/2026) — mesma regra de
+ * `AccountIntelligenceService.deriveSowPercent` (backend, `account-intelligence.service.ts`):
+ * o agente `inteligencia-conta` zera os QUATRO campos numéricos de `sowEstimate` quando não há
+ * base real ("sem base, zeros e o porquê no rationale"); um SOW real de 0% só zera `percent`.
+ * Duplicado aqui (não importado do backend — a web não importa `apps/api`) de propósito: é a
+ * MESMA regra, não uma segunda definição independente que pudesse divergir sem aviso.
+ */
+function sowIsSemEstimativa(sow: {
+  percent: number;
+  potentialAnnual: number;
+  currentAnnual: number;
+  gap: number;
+}): boolean {
+  return sow.percent === 0 && sow.potentialAnnual === 0 && sow.currentAnnual === 0 && sow.gap === 0;
+}
+
 export function ShareOfWalletCard({ sections }: { sections?: AccountGeneratedSections }) {
+  const sow = sections?.sowEstimate;
   return (
     <Card title="Share of Wallet" origin="ia">
-      {sections?.sowEstimate ? (
+      {sow && !sowIsSemEstimativa(sow) ? (
         <div className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="type-kpi text-text">{Math.round(sections.sowEstimate.percent)}%</span>
+            <span className="type-kpi text-text">{Math.round(sow.percent)}%</span>
             <span className="font-sans type-aux text-text-muted">
-              {currency.format(sections.sowEstimate.currentAnnual)} de{" "}
-              {currency.format(sections.sowEstimate.potentialAnnual)}
+              {currency.format(sow.currentAnnual)} de {currency.format(sow.potentialAnnual)}
             </span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-mist">
             <div
               className="h-full rounded-full bg-accent"
-              style={{ width: `${Math.max(0, Math.min(100, sections.sowEstimate.percent))}%` }}
+              style={{ width: `${Math.max(0, Math.min(100, sow.percent))}%` }}
             />
           </div>
           <p className="type-aux text-text-soft">
-            Gap estimado: <strong>{currency.format(sections.sowEstimate.gap)}</strong>
+            Gap estimado: <strong>{currency.format(sow.gap)}</strong>
           </p>
-          <p className="font-sans type-aux text-text-muted">{sections.sowEstimate.rationale}</p>
+          <p className="font-sans type-aux text-text-muted">{sow.rationale}</p>
+        </div>
+      ) : sow ? (
+        // Obra F2 C4 — o sentinela "sem base" do agente: nunca mostrar "0%"/barra zerada como
+        // se fosse uma estimativa real (decisão do dono C4-6, "nunca zero").
+        <div className="flex flex-col gap-2">
+          <p className="type-body text-text-muted">
+            Sem estimativa (sem base suficiente para calcular).
+          </p>
+          <p className="font-sans type-aux text-text-muted">{sow.rationale}</p>
         </div>
       ) : (
         <p className="type-body text-text-muted">Depende da análise de IA.</p>

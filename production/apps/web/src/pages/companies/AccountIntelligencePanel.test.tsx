@@ -373,4 +373,42 @@ describe("AccountIntelligencePanel", () => {
       expect(screen.getByText("Tarefa criada: Agendar reunião de expansão")).toBeInTheDocument(),
     );
   });
+
+  /**
+   * Obra F2 C4 (decisão do dono C4-6, 29/10/2026) — o sentinela "sem base" do agente
+   * (`inteligencia-conta`: os quatro campos numéricos de `sowEstimate` zerados ao mesmo
+   * tempo) nunca pode renderizar como "0%"/barra zerada — vira o rótulo "sem estimativa".
+   */
+  it('SOW com sentinela "sem base" (quatro campos zerados) mostra "sem estimativa", nunca 0%', async () => {
+    getAccountIntelligencePanelMock.mockReset().mockResolvedValue(
+      buildPanel({
+        generated: {
+          sections: {
+            executiveSummary: "Conta nova, sem histórico de compras.",
+            sowEstimate: {
+              percent: 0,
+              potentialAnnual: 0,
+              currentAnnual: 0,
+              gap: 0,
+              rationale: "sem histórico de compras suficiente para estimar",
+            },
+          },
+          evidence: "Evidência.",
+          confidence: 0.3,
+          generatedAt: "2026-08-15T00:00:00.000Z",
+          model: "modelo-x",
+          costUsd: 0.01,
+        },
+      }),
+    );
+
+    render(<AccountIntelligencePanel company={company} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Sem estimativa (sem base suficiente para calcular)."),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.queryByText("0%")).not.toBeInTheDocument();
+  });
 });
