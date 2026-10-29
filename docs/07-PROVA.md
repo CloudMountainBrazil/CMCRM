@@ -356,3 +356,94 @@ publicações anteriores deste produto).
 
 **Lacuna, não perseguida**: nenhuma — procedimento da casa seguido ponta a ponta sem achado
 novo nesta publicação.
+
+## C2 — tela de revisão do enriquecimento da oportunidade por edital (Fase 2, 2026-10-29)
+
+Entrega completa: migration `0092_opportunity_enrichment_review` (5 colunas em `opportunities` +
+`ai_run_id`/`previous_value`/status `'superada'` em `opportunity_enrichment_suggestions`),
+supersede nos dois caminhos de inserção (`proposeOpportunityEnrichmentActivity` e
+`EnrichmentService.proposeIrregularRegistrationRisk`), `OpportunityEnrichmentSuggestionsService`/
+`.controller` (decidir/desfazer, uma transação só) e `EnrichmentSuggestionsPanel.tsx` (aba nova
+"Enriquecimento" na página de detalhe da oportunidade). Análise de regra de negócio completa em
+`/tmp/obra-f2/C2-analise.md`.
+
+**Migration aplicada no dev**: `pg_dump -Fc` do banco ANTES (`/home/sakae/backups/
+cmcrm-pre-0092-20261029-083555.dump`, 2,8 MB), depois `npx tsx scripts/migrate.ts up` por
+`packages/db` da worktree `/home/sakae/wt-f2-c2`. `kysely_migration` confirma
+`0092_opportunity_enrichment_review` como última linha. `cmcrm-dedicated-api` (imagem 512d6a7,
+rodando) continuou `healthy` depois — confirmado por leitura de código ANTES de aplicar:
+`EXPECTED_MIGRATIONS` só é lido por `apps/api/test/migrations/migrate-lifecycle.spec.ts`
+(91→92 no mesmo commit); nenhum caminho de runtime/health conta linha de `kysely_migration` para
+decidir saúde (`system-info.ts` só REPORTA `schema_version` num heartbeat, via
+`Promise.allSettled`, nunca falha o processo).
+
+**Achado novo, nível HOST (não só container)**: `saasmanager-01.tail7af88b.ts.net` (CMSaaS do
+dev) **não resolve** pelo resolver padrão do próprio HOST `cmcrm-dev-01` — `getent hosts`
+devolve vazio, mesmo com `tailscale status` mostrando o peer `idle` e alcançável. O achado de
+28/10 (`08-PENDENCIAS.md`) só tinha medido isso DENTRO dos containers `api`/`worker`; esta tarefa
+mediu o mesmo sintoma um nível abaixo, no host — contradiz a frase da ADR 0015 §8 ("No HOST
+cmcrm-dev-01... `saasmanager-01` resolve normalmente por Tailscale"), que valia para outro
+momento ou não foi medida com `getent hosts` direto. O stub DNS do próprio Tailscale
+(`100.100.100.100`) resolve o nome na hora (`dig`/`resolve4` contra ele: `100.123.127.33`,
+confirmado também por `curl --resolve`). Contorno usado, de escopo de PROCESSO, nunca de host
+(`/etc/resolv.conf`/`/etc/hosts` nunca tocados, infra compartilhada com outros agentes): um
+script de prova de uso único interceptou `dns.lookup()` só para este hostname, resolvendo via
+`100.100.100.100` e repassando qualquer outro host ao resolver original. Registrado como achado
+em `08-PENDENCIAS.md`; conserto real (DNS do host herdar o stub do Tailscale) é tarefa de
+infraestrutura, fora deste mandato.
+
+**Prova de ponta a ponta, dado real, sem subir nem reiniciar container**: API própria da
+worktree rodando via `nohup` no host (porta 3210, PID do processo Node por trás do `tsx watch`
+confirmado por `ss -tlnp`), web próprio também via `nohup` (porta 4280, `vite --host 0.0.0.0`).
+Corrigido no caminho: `APP_DATABASE_URL` nos `.env` copiados dos checkouts de referência estava
+com a senha de `cmcrm_app` desatualizada (achado já em memória do produto, "Dev cmcrm_app
+password mismatch" — aqui confirmado de novo, valor atual sincronizado a partir de
+`infra/dedicated/shared.env`, nunca exibido).
+
+- Documento real já `processado` antes desta tarefa, com 2 chunks reais extraídos
+  (`17b39fc7-0df4-474b-a567-5fc64f310b3a`), vinculado à oportunidade real
+  `9ad0c41b-08b9-4135-909c-2d405f13200f` ("Governo Estadual" — CRM para Secretaria de Fazenda).
+  `proposeOpportunityEnrichmentActivity` chamada DIRETO (função pura, sem workflow — os dois
+  bloqueios de Temporal/DNS já documentados seguem abertos, fora do mandato corrigir), com
+  chamada REAL a `claude-opus-5` via `saasmanager-01`: 2ª rodada gerou 5 sugestões novas reais,
+  cada uma com `ai_run_id` real preenchido (antes: sempre `null`) — e superou as 3 sugestões
+  antigas que ainda estavam `sugerido` (`deadline`, `description`, `vertical` → `status =
+  'superada'`), sem tocar as que já tinham sido decididas (`procurement_modality` `aceito`,
+  `procurement_subtype` `rejeitado`, nenhuma das duas superada — regra C2-4 confirmada com dado
+  real, nos dois ramos).
+- Decisão via API real (sessão de teste emitida por `SessionTokenService`, formato idêntico ao
+  login real, para o usuário já existente `gustavo.ribeiro@cmcrm-dev.test`,
+  `executivo-comercial` — nenhuma senha criada, alterada nem exposta): `PATCH .../decidir`
+  aplicou `vertical="Governo Estadual"` e `procurement_modality="Pregão Eletrônico"` de verdade
+  em `opportunities` (`aceito`, `previousValue: null` — campo nascia vazio); `rejeitado` em
+  `procurement_subtype` não tocou a oportunidade. `POST .../desfazer` em `vertical` reverteu a
+  coluna a `null` e a sugestão voltou a `sugerido` — confirmado por `SELECT` direto no Postgres
+  antes/depois dos três.
+- `GET .../enrichment-suggestions` devolve, na MESMA oportunidade, os 7 estados pedidos de uma
+  vez: `sugerido`/`currentValue: null` (`deadline`, `description`, uma linha de `vertical`),
+  `sugerido`/`currentValue` preenchido (`procurement_modality`, atual = "Pregão Eletrônico"),
+  `aceito` (`procurement_modality`, com `desfazer` disponível), `rejeitado`
+  (`procurement_subtype`), `superada` (as 3 linhas antigas). Oportunidade real sem sugestão
+  nenhuma: `20046c42-198e-4fb4-94b1-7d3595aa9da3` — `GET` devolve `{"canDecide":true,
+  "suggestions":[]}`, nunca erro.
+- `canDecide`/permissão: usuário novo `c2-revisor-sem-permissao@cmcrm-dev.test` (perfil
+  `visualizador`, já existente na organização, sem `business.write`) — `GET` devolve
+  `canDecide:false`; `PATCH .../decidir` com a sessão dele devolve `403
+  {"message":"perfil de acesso sem permissão de escrita em dados comerciais"}`. Prova pelo
+  `BusinessWriteGuard` real, não simulada.
+
+**URL viva para captura (agent-master)**: `http://192.168.3.110:4280/`, aba "Enriquecimento" da
+oportunidade. Sessões de teste (tokens, nunca senha) em `/home/sakae/.c2-tokens.json` (600,
+`sakae`) — `tokenComPermissao` cobre sem-sugestão/pendente-vazio/pendente-preenchido/aprovado-
+com-desfazer/rejeitado/superada (oportunidades `9ad0c41b-...` e `20046c42-...`);
+`tokenSemPermissao` cobre o estado sem permissão. Injeção manual em `sessionStorage` (chave
+`cmcrm.sessao`, formato `{access_token, refresh_token: "x", expira_em: <epoch ms futuro>,
+usuario: {...}}`) — nenhum token impresso neste documento nem em retorno, por regra do mandato.
+
+**Lacuna, não perseguida**: estado "erro da api" não capturado com screenshot — provável só
+parando o processo próprio (`nohup`) momentaneamente durante a captura; o comportamento em si
+(banner de erro, nunca lista vazia) já está coberto por teste automatizado
+(`EnrichmentSuggestionsPanel.test.tsx`). Captura visual do estado "sem permissão" (botões
+escondidos) depende do agent-master autenticar com `tokenSemPermissao` via injeção de sessão —
+a prova de que o estado é CORRETO já está feita (API + teste de frontend), falta só o
+screenshot.

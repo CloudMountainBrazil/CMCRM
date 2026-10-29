@@ -1214,3 +1214,50 @@ Sem o `TEMPORAL_ADDRESS` do `.env`, a sonda de readiness caía no default de có
 da porta real do Temporal de dev (7333) e `health-readiness.spec.ts` falhava com 503 — confirmado
 não ser regressão desta rodada comparando com outra worktree já configurada no mesmo commit
 base. Resolvido copiando os três `.env` da worktree já configurada; nenhum valor foi exibido.
+
+## Obra do roadmap, Fase 2, tarefa C2 — revisão e aplicação do enriquecimento da oportunidade por edital (decisões do dono 29/10/2026, implementado 29/10/2026)
+
+Decisões do dono (AskUserQuestion, 29/10/2026, todas na recomendação do mapa funcional da Fase 1
+— `/tmp/obra-f2/C2-mapa.md`, medido em `2f3200e`): (1) valor aprovado grava em `opportunities`,
+migration com as 5 colunas novas, nomes iguais aos de `ProjectSheet` — `deadline` é prazo de
+ENTREGA da proposta, nunca `expected_close_date`; (2) quem aprova/rejeita é quem já edita a
+oportunidade (`business.write`, sem papel novo); (3) campo já preenchido exige decisão explícita
+(atual × sugerido), aplicar grava o valor anterior para desfazer; (4) sugestão `sugerido` nova
+do mesmo campo supera as anteriores pendentes (status `'superada'`, não `'rejeitado'`), nos dois
+caminhos de inserção; (5) `ai_run_id` novo em `opportunity_enrichment_suggestions`, preenchido
+pela activity de IA no mesmo INSERT (`null` no caminho `'cnpj'`, que não chama IA).
+
+**Migration `0092_opportunity_enrichment_review`**: 5 colunas nulas em `opportunities`
+(`vertical`/`description`/`deadline`/`procurement_modality`/`procurement_subtype`) + `ai_run_id`
+(FK `ai_runs`, `on delete set null`) + `previous_value` (texto) em
+`opportunity_enrichment_suggestions` + `status` ganha `'superada'` no `check`. `EXPECTED_MIGRATIONS`
+91→92 no mesmo commit. Aplicada no dev (`pg_dump -Fc` antes,
+`/home/sakae/backups/cmcrm-pre-0092-20261029-083555.dump`) — `kysely_migration` confirma
+`0092` como última linha; `cmcrm-dedicated-api` (imagem 512d6a7, em produção no dev) continuou
+`healthy` depois (nenhum caminho de runtime conta linha de `kysely_migration` para saúde, só um
+teste de ciclo de vida fora do processo da aplicação).
+
+**Desenho da decisão/desfazer**: NUNCA via `OpportunitiesService.update()` — esse método dispara
+`avisarMudancaDaOportunidade` (aviso ao PreSales), fora do escopo desta fase pelo próprio mapa
+funcional (item a). `OpportunityEnrichmentSuggestionsService.decide()`/`.desfazer()` fazem o
+UPDATE em `opportunities` e o UPDATE da sugestão (status/reviewed_by/reviewed_at) na MESMA
+transação (regra 11 do contrato). Desfazer é mecanismo próprio (a missão autoriza "equivalente"
+ao `ai_action_undo_log`): `previous_value` para campo escalar, remoção do item específico do
+array para `risks` (mesmo princípio de `executeMarkOpportunityAtRisk`, que também não guarda um
+array anterior inteiro).
+
+**Achado de ambiente, mesma classe já registrada na memória do produto** ("Dev cmcrm_app
+password mismatch"): `APP_DATABASE_URL` nos `.env` copiados dos checkouts de referência
+(`apps/api/.env`, `infra/temporal/.env`, datados de 18/09) estava com a senha de `cmcrm_app`
+desatualizada — `packages/db/.env` (datado de 10/10) tinha o MESMO valor desatualizado nos dois.
+A senha atual está em `infra/dedicated/shared.env` (usado pelos containers, hostname interno
+`postgres:5432`); sincronizado para os `.env` desta worktree trocando só host/porta para
+`127.0.0.1:5648` (a porta do Postgres exposta no host) — nenhum valor exibido em nenhum momento.
+
+**Prova de ponta a ponta com dado real**: ver `docs/07-PROVA.md`, entrada "C2" — API/web
+próprios da worktree via `nohup` (portas 3210/4280), chamada REAL a `claude-opus-5` via
+`saasmanager-01` (achado novo de DNS a nível de HOST, não só container — ver `08-PENDENCIAS.md`,
+contornado só no PROCESSO do script de prova, nunca no host), 7 estados confirmados numa
+oportunidade real (`9ad0c41b-08b9-4135-909c-2d405f13200f`) + estado "sem sugestão" numa segunda
+(`20046c42-198e-4fb4-94b1-7d3595aa9da3`) + "sem permissão" confirmado via `BusinessWriteGuard`
+real (usuário novo, perfil `visualizador` já existente na organização, sem senha criada).

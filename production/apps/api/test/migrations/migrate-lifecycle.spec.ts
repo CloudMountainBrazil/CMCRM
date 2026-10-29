@@ -58,8 +58,13 @@ function lifecycleUrl(): string {
  * de `integer` para `double precision` — a tabela guarda MÉDIA, não amostra bruta, e
  * `mediaDeHardware()` falhava com `invalid input syntax for type integer` em todo valor não
  * redondo, 1285x nos logs do Postgres desde 25/09/2026.
+ *
+ * De 91 para 92 (29/10/2026, Fase 2 tarefa C2): `0092_opportunity_enrichment_review` acrescenta
+ * as 5 colunas de enriquecimento por edital em `opportunities` (decisão do dono C2-1),
+ * `ai_run_id`/`previous_value` e o status `'superada'` em
+ * `opportunity_enrichment_suggestions` (decisões C2-3/C2-4/C2-5).
  */
-const EXPECTED_MIGRATIONS = 91;
+const EXPECTED_MIGRATIONS = 92;
 
 describe(`migrations: up() e down() de verdade, todas as ${EXPECTED_MIGRATIONS}`, () => {
   beforeAll(async () => {

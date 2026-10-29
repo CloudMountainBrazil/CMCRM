@@ -177,4 +177,66 @@ describe("enriquecimento de CNPJ real — mapeamento integral + oportunidade (23
     expect(after.stage_id).toBe(before.stage_id);
     expect(String(after.value)).toBe(String(before.value));
   }, 20000);
+
+  /**
+   * Fase 2 do roadmap, tarefa C2, decisão do dono C2-4: sugestão `'sugerido'` nova do MESMO
+   * campo supera a anterior (status `'superada'`) — achado do mapa funcional da Fase 1: antes
+   * desta fase, uma situação cadastral que mudasse de texto inseria uma segunda linha e
+   * deixava a antiga `'sugerido'` para sempre, as duas vivas ao mesmo tempo.
+   */
+  it("sugestão de risco por CNPJ: valor que muda supera a anterior; valor igual não duplica nem supera", async () => {
+    const companyId = await createSyntheticCompany(org, "Empresa irregular que piora (teste)", {
+      taxId: REAL_CNPJ,
+    });
+    const opportunityId = await createSyntheticOpportunity(
+      org,
+      companyId,
+      stage,
+      "Oportunidade com risco cadastral mutável",
+    );
+    const db = getMigratorDb();
+
+    await service.setManualField(tenantOf(org), companyId, "registrationStatus", "BAIXADA");
+    await service.enrichCompany(tenantOf(org), companyId, { trigger: "manual" });
+
+    const primeira = await db
+      .selectFrom("opportunity_enrichment_suggestions")
+      .selectAll()
+      .where("opportunity_id", "=", opportunityId)
+      .where("field", "=", "risks")
+      .where("status", "=", "sugerido")
+      .execute();
+    expect(primeira).toHaveLength(1);
+
+    // Mesmo valor de novo (a varredura roda de novo sem o fato mudar): nem duplica, nem supera
+    // a sugestão que já está lá — sem isto, cada execução da varredura geraria uma linha
+    // 'superada' nova mesmo sem nenhum fato novo da Receita.
+    await service.enrichCompany(tenantOf(org), companyId, { trigger: "manual" });
+    const aindaSoUma = await db
+      .selectFrom("opportunity_enrichment_suggestions")
+      .selectAll()
+      .where("opportunity_id", "=", opportunityId)
+      .where("field", "=", "risks")
+      .execute();
+    expect(aindaSoUma).toHaveLength(1);
+    expect(aindaSoUma[0]!.status).toBe("sugerido");
+
+    // Agora o fato muda de verdade (situação cadastral troca de texto) — a sugestão antiga,
+    // nunca revisada, precisa virar 'superada', e uma nova 'sugerido' toma o lugar.
+    await service.setManualField(tenantOf(org), companyId, "registrationStatus", "INAPTA");
+    await service.enrichCompany(tenantOf(org), companyId, { trigger: "manual" });
+
+    const todas = await db
+      .selectFrom("opportunity_enrichment_suggestions")
+      .selectAll()
+      .where("opportunity_id", "=", opportunityId)
+      .where("field", "=", "risks")
+      .orderBy("created_at", "asc")
+      .execute();
+    expect(todas).toHaveLength(2);
+    expect(todas[0]!.id).toBe(primeira[0]!.id);
+    expect(todas[0]!.status).toBe("superada");
+    expect(todas[1]!.status).toBe("sugerido");
+    expect(todas[1]!.value).not.toBe(todas[0]!.value);
+  }, 30000);
 });
