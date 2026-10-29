@@ -40,7 +40,11 @@ import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./forma
 import { ImportCompaniesDialog } from "./ImportCompaniesDialog.js";
 import { formatEventDate } from "../../shared/datetime.js";
 import { useResumoDeFaixa } from "../../shared/useResumoDeFaixa.js";
-import { formatCount, formatPercentFromPoints } from "../../shared/number.js";
+import {
+  formatCount,
+  formatPercentFromPoints,
+  formatPercentFromRatio,
+} from "../../shared/number.js";
 
 const ALL_FILTER = "todos";
 
@@ -83,6 +87,26 @@ function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNo
       {children}
     </span>
   );
+}
+
+/**
+ * Obra F2 C4 — mesmo mapeamento de `purchasingPowerBadge`/`purchasingPowerLabel` em
+ * `AccountIntelligencePanel.tsx`, copiado em vez de importado: aquele arquivo não exporta as
+ * duas funções (são locais ao módulo), e `BadgeVariant` deste arquivo é um tipo próprio —
+ * importar de lá puxaria o `Badge`/`BadgeVariant` errado para esta tabela.
+ */
+type PurchasingPowerLevel = "alto" | "medio" | "baixo";
+
+function purchasingPowerBadgeVariant(level: PurchasingPowerLevel): BadgeVariant {
+  if (level === "alto") return "success";
+  if (level === "medio") return "warning";
+  return "inactive";
+}
+
+function purchasingPowerLabel(level: PurchasingPowerLevel): string {
+  if (level === "alto") return "Alto";
+  if (level === "medio") return "Médio";
+  return "Baixo";
 }
 
 export interface SelectOption {
@@ -759,6 +783,18 @@ export function CompaniesPage() {
    */
   const [registrationFilter, setRegistrationFilter] = useState(ALL_FILTER);
   const [enrichmentFilter, setEnrichmentFilter] = useState(ALL_FILTER);
+  /**
+   * Obra F2 C4 (decisão do dono C4-6, 29/10/2026) — SOW/poder de compra comparáveis entre
+   * contas. Mesma classe de `registrationFilter`/`enrichmentFilter`: vai para o BACKEND
+   * (`account_intelligence_snapshots.sow_percent`/`purchasing_power_level`, migration 0093),
+   * nunca filtro em memória sobre as 500 linhas que por acaso vieram.
+   */
+  const [sowFilter, setSowFilter] = useState(ALL_FILTER);
+  const [sowMinInput, setSowMinInput] = useState("");
+  const [sowMaxInput, setSowMaxInput] = useState("");
+  const [purchasingPowerFilter, setPurchasingPowerFilter] = useState(ALL_FILTER);
+  /** `${sortBy}:${sortDir}` — um único Select cobre as 4 combinações + "padrão" sem duplicar estado. */
+  const [sortOption, setSortOption] = useState(ALL_FILTER);
   const [selectedCompanies, setSelectedCompanies] = useState<CompanyListItemDto[]>([]);
   const [bulkOwnerId, setBulkOwnerId] = useState("");
   const [assigning, setAssigning] = useState(false);
@@ -794,10 +830,28 @@ export function CompaniesPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
     setLoading(true);
     const handle = setTimeout(() => {
-      listCompanies(searchQuery, {
-        irregular: registrationFilter === "irregular",
-        enrichment: enrichmentFilter === ALL_FILTER ? undefined : enrichmentFilter,
-      }).then(
+      const sowMin = sowFilter === "faixa" && sowMinInput.trim() ? Number(sowMinInput) : undefined;
+      const sowMax = sowFilter === "faixa" && sowMaxInput.trim() ? Number(sowMaxInput) : undefined;
+      const [sortBy, sortDir] =
+        sortOption === ALL_FILTER ? [undefined, undefined] : sortOption.split(":");
+      listCompanies(
+        searchQuery,
+        {
+          irregular: registrationFilter === "irregular",
+          enrichment: enrichmentFilter === ALL_FILTER ? undefined : enrichmentFilter,
+          sowSemEstimativa: sowFilter === "sem_estimativa",
+          sowMin: Number.isFinite(sowMin) ? sowMin : undefined,
+          sowMax: Number.isFinite(sowMax) ? sowMax : undefined,
+          purchasingPowerSemEstimativa: purchasingPowerFilter === "sem_estimativa",
+          purchasingPowerLevel:
+            purchasingPowerFilter === ALL_FILTER || purchasingPowerFilter === "sem_estimativa"
+              ? undefined
+              : (purchasingPowerFilter as PurchasingPowerLevel),
+        },
+        sortBy
+          ? { sortBy: sortBy as "sow" | "poder_compra", sortDir: sortDir as "asc" | "desc" }
+          : undefined,
+      ).then(
         (data) => {
           if (cancelled) return;
           setCompanies(data);
@@ -815,7 +869,17 @@ export function CompaniesPage() {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [searchQuery, generation, registrationFilter, enrichmentFilter]);
+  }, [
+    searchQuery,
+    generation,
+    registrationFilter,
+    enrichmentFilter,
+    sowFilter,
+    sowMinInput,
+    sowMaxInput,
+    purchasingPowerFilter,
+    sortOption,
+  ]);
 
   function refetch() {
     setGeneration((g) => g + 1);
@@ -901,7 +965,10 @@ export function CompaniesPage() {
     segmentFilter !== ALL_FILTER ||
     ownerFilter !== ALL_FILTER ||
     registrationFilter !== ALL_FILTER ||
-    enrichmentFilter !== ALL_FILTER;
+    enrichmentFilter !== ALL_FILTER ||
+    sowFilter !== ALL_FILTER ||
+    purchasingPowerFilter !== ALL_FILTER ||
+    sortOption !== ALL_FILTER;
 
   /**
    * `generation` também recarrega o resumo: criar, importar ou atribuir empresa muda os
@@ -928,6 +995,11 @@ export function CompaniesPage() {
     setOwnerFilter(ALL_FILTER);
     setRegistrationFilter(ALL_FILTER);
     setEnrichmentFilter(ALL_FILTER);
+    setSowFilter(ALL_FILTER);
+    setSowMinInput("");
+    setSowMaxInput("");
+    setPurchasingPowerFilter(ALL_FILTER);
+    setSortOption(ALL_FILTER);
   }
 
   const columns: ColumnDef<CompanyListItemDto>[] = [
@@ -1040,6 +1112,50 @@ export function CompaniesPage() {
       cell: ({ row }) => (
         <span className="text-text-muted">{formatEventDate(row.original.enrichedAt)}</span>
       ),
+    },
+    {
+      /**
+       * Obra F2 C4 (decisão do dono C4-6, 29/10/2026) — SOW e poder de compra COMPARÁVEIS
+       * entre contas, mesma linha de proveniência que `AccountIntelligencePanel.tsx` já exige
+       * (data/confiança/marca de IA sempre visíveis ao lado do valor). `sowPercent`/
+       * `purchasingPowerLevel` nulos (join sem linha OU sentinela "sem base" do agente) viram
+       * o rótulo "sem estimativa" — NUNCA "0%"/um nível fabricado.
+       */
+      id: "estimativas",
+      header: "SOW / Poder de compra",
+      accessorFn: (row) => row.sowPercent ?? "-1",
+      cell: ({ row }) => {
+        const company = row.original;
+        const sowPercent = company.sowPercent === null ? null : Number(company.sowPercent);
+        const hasAnyEstimate = sowPercent !== null || company.purchasingPowerLevel !== null;
+        return (
+          <div className="flex flex-col gap-1 type-aux">
+            <span className={sowPercent === null ? "text-text-muted" : "text-text"}>
+              SOW: {sowPercent === null ? "Sem estimativa" : formatPercentFromPoints(sowPercent)}
+            </span>
+            {company.purchasingPowerLevel === null ? (
+              <span className="text-text-muted">Poder de compra: sem estimativa</span>
+            ) : (
+              <Badge variant={purchasingPowerBadgeVariant(company.purchasingPowerLevel)}>
+                {purchasingPowerLabel(company.purchasingPowerLevel)}
+              </Badge>
+            )}
+            {hasAnyEstimate ? (
+              <span className="text-text-muted">
+                {[
+                  company.aiConfidence !== null
+                    ? `confiança ${formatPercentFromRatio(Number(company.aiConfidence))}`
+                    : null,
+                  company.aiGeneratedAt ? formatEventDate(company.aiGeneratedAt) : null,
+                  "Gerado por IA",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       /**
@@ -1202,6 +1318,67 @@ export function CompaniesPage() {
             { value: "nao-enriquecida", label: "Nunca enriquecidas" },
           ]}
           className="w-48"
+        />
+        <Select
+          aria-label="Filtrar por SOW"
+          value={sowFilter}
+          onValueChange={setSowFilter}
+          options={[
+            { value: ALL_FILTER, label: "SOW: todas" },
+            { value: "sem_estimativa", label: "Sem estimativa" },
+            { value: "faixa", label: "Faixa personalizada…" },
+          ]}
+          className="w-44"
+        />
+        {sowFilter === "faixa" ? (
+          <>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              aria-label="SOW mínimo"
+              placeholder="SOW mín. %"
+              value={sowMinInput}
+              onChange={(event) => setSowMinInput(event.target.value)}
+              className="h-[34px] w-24 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            />
+            <input
+              type="number"
+              min={0}
+              max={100}
+              aria-label="SOW máximo"
+              placeholder="SOW máx. %"
+              value={sowMaxInput}
+              onChange={(event) => setSowMaxInput(event.target.value)}
+              className="h-[34px] w-24 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+            />
+          </>
+        ) : null}
+        <Select
+          aria-label="Filtrar por poder de compra"
+          value={purchasingPowerFilter}
+          onValueChange={setPurchasingPowerFilter}
+          options={[
+            { value: ALL_FILTER, label: "Poder de compra: todos" },
+            { value: "sem_estimativa", label: "Sem estimativa" },
+            { value: "alto", label: "Alto" },
+            { value: "medio", label: "Médio" },
+            { value: "baixo", label: "Baixo" },
+          ]}
+          className="w-52"
+        />
+        <Select
+          aria-label="Ordenar lista"
+          value={sortOption}
+          onValueChange={setSortOption}
+          options={[
+            { value: ALL_FILTER, label: "Ordenar: padrão" },
+            { value: "sow:asc", label: "SOW: menor → maior" },
+            { value: "sow:desc", label: "SOW: maior → menor" },
+            { value: "poder_compra:asc", label: "Poder de compra: menor → maior" },
+            { value: "poder_compra:desc", label: "Poder de compra: maior → menor" },
+          ]}
+          className="w-56"
         />
         {filtersActive ? (
           <ActionButton

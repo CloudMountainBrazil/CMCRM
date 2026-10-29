@@ -30,6 +30,43 @@ export interface AccountIntelligenceCompanyRef {
 
 export type CacheStaleReason = "nunca_gerado" | "evento_novo" | "idade" | null;
 
+/**
+ * Obra F2 C4 (decisão do dono C4-6, 29/10/2026) — SOW comparável entre contas exige uma
+ * coluna materializada (`account_intelligence_snapshots.sow_percent`, migration 0093), gravada
+ * aqui no MESMO ponto/transação que `sections`. Regra: o agente `inteligencia-conta`
+ * (`submit_account_analysis`) zera os QUATRO campos numéricos de `sowEstimate` quando não há
+ * base real ("sem base, zeros e o porquê no rationale" — `agent-runtime.ts`); um SOW real de
+ * 0% só zera `percent`, nunca os quatro juntos. Por isso: `null` ("sem estimativa") só quando
+ * os quatro são zero simultaneamente; senão, o `percent` real. Limite conhecido (a mesma
+ * ambiguidade já existe no contrato do agente) documentado em `/tmp/obra-f2/C4-analise.md`.
+ */
+export function deriveSowPercent(output: Record<string, unknown>): number | null {
+  const sow = output.sowEstimate as
+    | { percent?: unknown; potentialAnnual?: unknown; currentAnnual?: unknown; gap?: unknown }
+    | undefined;
+  if (!sow) return null;
+  const percent = Number(sow.percent ?? 0);
+  const potentialAnnual = Number(sow.potentialAnnual ?? 0);
+  const currentAnnual = Number(sow.currentAnnual ?? 0);
+  const gap = Number(sow.gap ?? 0);
+  const semBase = percent === 0 && potentialAnnual === 0 && currentAnnual === 0 && gap === 0;
+  return semBase ? null : percent;
+}
+
+/**
+ * Obra F2 C4 — diferente de `deriveSowPercent`: o schema do agente para `purchasingPower.level`
+ * é uma classificação obrigatória e categórica, SEM sentinela equivalente de "sem dado" (o
+ * único campo do contrato com um valor explícito de ausência é `conversation.sentiment` =
+ * `'sem_dado'`, que `purchasingPower` não tem). Inferir "sem base" a partir de texto livre de
+ * `rationale`/`basedOn` seria menos confiável que aceitar a classificação real do modelo — por
+ * isso este valor só é `null` quando NÃO há análise nenhuma (chamador passa `output` vazio).
+ */
+export function derivePurchasingPowerLevel(output: Record<string, unknown>): string | null {
+  const purchasingPower = output.purchasingPower as { level?: unknown } | undefined;
+  const level = purchasingPower?.level;
+  return typeof level === "string" ? level : null;
+}
+
 export interface AccountIntelligencePanelDto {
   facts: AccountFacts;
   generated: {
@@ -198,10 +235,13 @@ export class AccountIntelligenceService {
     };
   }
 
-  private async viewerHasAiGovernance(
-    tenantContext: TenantContext,
-    viewerEmail: string,
-  ): Promise<boolean> {
+  /**
+   * Visibilidade de governança de IA (achado M3, Fase 6 do doc 14) — `public` desde a obra F2
+   * C4: `CompaniesService.list()` precisa do MESMO critério para decidir se devolve `model` da
+   * análise na lista (mesma informação sensível que `getPanel` já esconde de quem não tem
+   * `ai.governance`). Nenhuma regra nova — reuso do critério existente.
+   */
+  async viewerHasAiGovernance(tenantContext: TenantContext, viewerEmail: string): Promise<boolean> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await trx
         .selectFrom("users")
@@ -350,6 +390,10 @@ export class AccountIntelligenceService {
     if (typeof output.executiveSummary !== "string") return { consolidated: false as const, run };
 
     const facts = await this.facts.collect(tenantContext, companyId, null);
+    // Obra F2 C4 (migration 0093) — materializado no MESMO ponto/transação que `sections`,
+    // sem trigger/job separado. Ver `deriveSowPercent`/`derivePurchasingPowerLevel` acima.
+    const sowPercent = deriveSowPercent(output);
+    const purchasingPowerLevel = derivePurchasingPowerLevel(output);
     await withTenant(this.db, tenantContext, async (trx) => {
       await trx
         .insertInto("account_intelligence_snapshots")
@@ -365,6 +409,8 @@ export class AccountIntelligenceService {
           generated_at: new Date().toISOString(),
           watermark_at: facts.watermarkAt,
           generated_by_user_id: run.createdByUserId ?? null,
+          sow_percent: sowPercent === null ? null : String(sowPercent),
+          purchasing_power_level: purchasingPowerLevel,
         })
         .onConflict((oc) =>
           oc.columns(["organization_id", "company_id"]).doUpdateSet({
@@ -375,6 +421,8 @@ export class AccountIntelligenceService {
             model: run.model ?? null,
             cost_usd: String(run.costUsd ?? 0),
             generated_at: new Date().toISOString(),
+            sow_percent: sowPercent === null ? null : String(sowPercent),
+            purchasing_power_level: purchasingPowerLevel,
             watermark_at: facts.watermarkAt,
             generated_by_user_id: run.createdByUserId ?? null,
           }),

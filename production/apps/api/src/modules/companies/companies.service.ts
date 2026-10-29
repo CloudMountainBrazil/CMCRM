@@ -150,13 +150,48 @@ export class CompaniesService {
       headcountMax?: number;
       /** 'enriquecida' | 'nao-enriquecida' */
       enrichment?: string;
+      /**
+       * Obra F2 C4 (decisão do dono C4-6, 29/10/2026) — SOW/poder de compra comparáveis entre
+       * contas. Faixa aplica SÓ sobre `sow_percent` real (nunca sobre "sem estimativa" — um
+       * filtro de faixa não deve devolver quem não tem base nenhuma). `*SemEstimativa` é o
+       * filtro oposto e explícito, nunca inferido de faixa vazia.
+       */
+      sowMin?: number;
+      sowMax?: number;
+      sowSemEstimativa?: boolean;
+      /** 'alto' | 'medio' | 'baixo' */
+      purchasingPowerLevel?: string;
+      purchasingPowerSemEstimativa?: boolean;
+      /** 'sow' | 'poder_compra' — ausente mantém a ordenação de hoje (busca ou created_at). */
+      sortBy?: string;
+      sortDir?: "asc" | "desc";
     },
+    /**
+     * Obra F2 C4 — opcional e no FIM da assinatura de propósito: `economic-groups.service.ts`
+     * e `analytics.service.ts` já chamam `this.companies.list(tenantContext)` para agregação
+     * interna (nunca leem `aiModel`) — inserir um parâmetro obrigatório no meio teria quebrado
+     * os 4 call sites existentes. Sem `viewerEmail`, o padrão é esconder `aiModel` (mesma
+     * postura segura do achado M3: na dúvida, nega governança, nunca libera por omissão).
+     */
+    viewerEmail?: string,
   ) {
-    return withTenant(this.db, tenantContext, async (trx) => {
+    const canSeeAiCost = viewerEmail
+      ? await this.accountIntelligence.viewerHasAiGovernance(tenantContext, viewerEmail)
+      : false;
+    const rows = await withTenant(this.db, tenantContext, async (trx) => {
       let builder = trx
         .selectFrom("companies")
         .leftJoin("users", "users.id", "companies.owner_user_id")
         .leftJoin("economic_groups", "economic_groups.id", "companies.economic_group_id")
+        // Obra F2 C4 — `LEFT JOIN` (nunca `JOIN`): empresa sem nenhuma análise de IA tem que
+        // continuar na lista, com as colunas de estimativa vindas `null` do join — é
+        // exatamente o sinal que materializa "sem estimativa" sem precisar de um `CASE`
+        // adicional para o caso "nunca gerado".
+        .leftJoin(
+          "account_intelligence_snapshots",
+          "account_intelligence_snapshots.company_id",
+          "companies.id",
+        )
         .select([
           "companies.id",
           "companies.name",
@@ -177,6 +212,11 @@ export class CompaniesService {
           "economic_groups.name as economicGroupName",
           "companies.created_at as createdAt",
           ...COMPANY_ENRICHMENT_COLUMNS,
+          "account_intelligence_snapshots.sow_percent as sowPercent",
+          "account_intelligence_snapshots.purchasing_power_level as purchasingPowerLevel",
+          "account_intelligence_snapshots.confidence as aiConfidence",
+          "account_intelligence_snapshots.generated_at as aiGeneratedAt",
+          "account_intelligence_snapshots.model as aiModel",
         ]);
 
       if (filters?.irregularOnly) {
@@ -202,6 +242,34 @@ export class CompaniesService {
         builder = builder.where("companies.enriched_at", "is", null);
       }
 
+      // Obra F2 C4 — `$if` (mesmo combinador já usado em `people.service.ts`/
+      // `health-series.service.ts`) em vez de `if`/`else` imperativo: preserva o tipo do
+      // builder a cada passo sem precisar reatribuir `builder =` oito vezes, e não soma à
+      // complexidade cognitiva do método do mesmo jeito que um bloco `if` faz.
+      const sowRangeActive = !filters?.sowSemEstimativa;
+      builder = builder
+        .$if(Boolean(filters?.sowSemEstimativa), (qb) =>
+          qb.where("account_intelligence_snapshots.sow_percent", "is", null),
+        )
+        .$if(sowRangeActive && filters?.sowMin !== undefined, (qb) =>
+          qb.where("account_intelligence_snapshots.sow_percent", ">=", String(filters?.sowMin)),
+        )
+        .$if(sowRangeActive && filters?.sowMax !== undefined, (qb) =>
+          qb.where("account_intelligence_snapshots.sow_percent", "<=", String(filters?.sowMax)),
+        )
+        .$if(Boolean(filters?.purchasingPowerSemEstimativa), (qb) =>
+          qb.where("account_intelligence_snapshots.purchasing_power_level", "is", null),
+        )
+        .$if(
+          !filters?.purchasingPowerSemEstimativa && Boolean(filters?.purchasingPowerLevel),
+          (qb) =>
+            qb.where(
+              "account_intelligence_snapshots.purchasing_power_level",
+              "=",
+              filters!.purchasingPowerLevel!,
+            ),
+        );
+
       const trimmed = query?.trim();
       if (trimmed) {
         // Busca full-text real (FTS + pg_trgm, ADR 0002 §3.7) — nunca filtro em array em
@@ -209,20 +277,41 @@ export class CompaniesService {
         // tsquery` tolera texto livre digitado por usuário (sem exigir sintaxe de operador);
         // `f_unaccent(name) % termo` (pg_trgm) cobre erro de digitação/busca parcial que FTS
         // sozinho não pega — mesmo padrão comprovado no Spike 2.
-        builder = builder
-          .where(
-            sql<boolean>`(companies.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(companies.name) % f_unaccent(${trimmed}))`,
-          )
-          .orderBy(
-            sql`ts_rank(companies.search_vector, websearch_to_tsquery('portuguese', ${trimmed}))`,
-            "desc",
-          );
+        builder = builder.where(
+          sql<boolean>`(companies.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(companies.name) % f_unaccent(${trimmed}))`,
+        );
+      }
+
+      // Obra F2 C4 (decisão do dono C4-6) — "sem estimativa" SEMPRE ao fim, nos dois sentidos.
+      // Postgres só faz isso por padrão em ASC (NULLS LAST é o default ali); em DESC o default
+      // é NULLS FIRST, por isso o `nulls last` explícito nos dois ramos, não só no desc.
+      if (filters?.sortBy === "sow") {
+        const dir = filters.sortDir === "desc" ? sql`desc` : sql`asc`;
+        builder = builder.orderBy(
+          sql`account_intelligence_snapshots.sow_percent ${dir} nulls last`,
+        );
+      } else if (filters?.sortBy === "poder_compra") {
+        const dir = filters.sortDir === "desc" ? sql`desc` : sql`asc`;
+        builder = builder.orderBy(
+          sql`(case account_intelligence_snapshots.purchasing_power_level when 'baixo' then 1 when 'medio' then 2 when 'alto' then 3 else null end) ${dir} nulls last`,
+        );
+      } else if (trimmed) {
+        builder = builder.orderBy(
+          sql`ts_rank(companies.search_vector, websearch_to_tsquery('portuguese', ${trimmed}))`,
+          "desc",
+        );
       } else {
         builder = builder.orderBy("companies.created_at", "desc");
       }
 
       return builder.limit(500).execute();
     });
+
+    // Obra F2 C4 — mesmo critério de `AccountIntelligenceService.getPanel` (achado M3, Fase 6
+    // do doc 14): `model` da análise é dado de governança de IA, não vai para quem não tem
+    // `ai.governance`. `sowPercent`/`purchasingPowerLevel`/`aiConfidence`/`aiGeneratedAt`
+    // continuam visíveis — são a própria resposta à decisão do dono, não custo/modelo.
+    return canSeeAiCost ? rows : rows.map((row) => ({ ...row, aiModel: null }));
   }
 
   /**

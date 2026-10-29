@@ -64,6 +64,20 @@ export interface CompanyListItemDto {
   enrichmentSource: string | null;
   enrichmentSources: string[];
   enrichedAt: string | null;
+  /**
+   * Obra F2 C4 (decisão do dono C4-6, 29/10/2026) — SOW/poder de compra materializados de
+   * `account_intelligence_snapshots` (migration 0093). `null` = "sem estimativa" (sem análise,
+   * ou o sentinela "sem base" do próprio agente) — NUNCA renderizar como 0%/"baixo", sempre o
+   * rótulo "sem estimativa". `numeric` do Postgres chega como string, mesma regra de
+   * `annualRevenue` acima.
+   */
+  sowPercent: string | null;
+  purchasingPowerLevel: "alto" | "medio" | "baixo" | null;
+  /** Confiança/data/modelo da MESMA análise que originou as duas estimativas acima. */
+  aiConfidence: string | null;
+  aiGeneratedAt: string | null;
+  /** `null` quando a análise existe mas o viewer não tem `ai.governance` (mesma regra da aba Inteligência). */
+  aiModel: string | null;
 }
 
 export interface CompanyDetailDto extends Omit<CompanyListItemDto, "lastInteractionAt"> {
@@ -95,6 +109,18 @@ export interface CompanyListFilters {
   headcountMax?: number;
   /** 'enriquecida' | 'nao-enriquecida' */
   enrichment?: string;
+  /** Obra F2 C4 — faixa aplica só sobre SOW real; `sowSemEstimativa` é o filtro oposto explícito. */
+  sowMin?: number;
+  sowMax?: number;
+  sowSemEstimativa?: boolean;
+  purchasingPowerLevel?: "alto" | "medio" | "baixo";
+  purchasingPowerSemEstimativa?: boolean;
+}
+
+/** Obra F2 C4 — ausente mantém a ordenação de hoje (busca por relevância ou mais recente primeiro). */
+export interface CompanyListSort {
+  sortBy: "sow" | "poder_compra";
+  sortDir: "asc" | "desc";
 }
 
 export interface CreateCompanyPayload {
@@ -126,9 +152,25 @@ export interface ImportCompaniesResult {
   skipped: { row: number; reason: string }[];
 }
 
+/** Obra F2 C4 — extraído de `listCompanies` só para não passar o limite de complexidade cognitiva do lint. */
+function applyEstimateFilterParams(params: URLSearchParams, filters?: CompanyListFilters): void {
+  if (filters?.sowSemEstimativa) {
+    params.set("sowSemEstimativa", "true");
+  } else {
+    if (filters?.sowMin !== undefined) params.set("sowMin", String(filters.sowMin));
+    if (filters?.sowMax !== undefined) params.set("sowMax", String(filters.sowMax));
+  }
+  if (filters?.purchasingPowerSemEstimativa) {
+    params.set("purchasingPowerSemEstimativa", "true");
+  } else if (filters?.purchasingPowerLevel) {
+    params.set("purchasingPowerLevel", filters.purchasingPowerLevel);
+  }
+}
+
 export function listCompanies(
   query?: string,
   filters?: CompanyListFilters,
+  sort?: CompanyListSort,
 ): Promise<CompanyListItemDto[]> {
   const params = new URLSearchParams();
   if (query?.trim()) params.set("q", query.trim());
@@ -137,6 +179,11 @@ export function listCompanies(
   if (filters?.headcountMin !== undefined) params.set("headcountMin", String(filters.headcountMin));
   if (filters?.headcountMax !== undefined) params.set("headcountMax", String(filters.headcountMax));
   if (filters?.enrichment) params.set("enrichment", filters.enrichment);
+  applyEstimateFilterParams(params, filters);
+  if (sort) {
+    params.set("sortBy", sort.sortBy);
+    params.set("sortDir", sort.sortDir);
+  }
   const search = params.toString();
   const suffix = search ? `?${search}` : "";
   return apiGet(`/companies${suffix}`);
