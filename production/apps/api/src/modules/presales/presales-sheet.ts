@@ -151,6 +151,74 @@ export function normalizarFichaDaIa(bruto: Record<string, unknown>): Partial<Pro
   return ficha;
 }
 
+/**
+ * Os 5 campos de `ProjectSheet` que o enriquecimento automático por edital cobre (ADR 0015 §2) —
+ * exatamente o recorte que `opportunity_enrichment_suggestions.field` grava. Os outros campos da
+ * ficha (`proposal_validity_date`, `output_language`, `proposal_language`, `ai_orientation_mode`,
+ * `ai_orientation_text`) são preferência do vendedor sobre a proposta a escrever, não fato que o
+ * edital declara (mesmo ADR) — por desenho, nenhuma sugestão os alimenta.
+ */
+export const CAMPOS_DO_EDITAL = [
+  "vertical",
+  "description",
+  "deadline",
+  "procurement_modality",
+  "procurement_subtype",
+] as const;
+export type CampoDoEdital = (typeof CAMPOS_DO_EDITAL)[number];
+const CAMPOS_DO_EDITAL_SET: ReadonlySet<string> = new Set(CAMPOS_DO_EDITAL);
+
+/** O que a precedência precisa de cada linha de `opportunity_enrichment_suggestions` — não a tabela inteira. */
+export interface SugestaoDeCampo {
+  field: string;
+  value: string;
+  status: string;
+  createdAt: Date;
+}
+
+/**
+ * Peso de cada status na disputa por campo — maior vence. Qualquer status fora deste mapa
+ * (`rejeitado`, e qualquer status futuro que a Fase 2 venha a introduzir, ex. `superada`) vale 0:
+ * nunca alimenta a ficha, o mesmo tratamento de "não existe sugestão para este campo".
+ */
+const PRIORIDADE_DA_SUGESTAO: Record<string, number> = { aceito: 2, sugerido: 1 };
+
+/**
+ * Resolve, por campo do edital, qual sugestão vence (Fase 2, C10): `aceito` mais recente >
+ * `sugerido` mais recente > nenhuma. Função pura — sem I/O, de propósito, para o teste da
+ * precedência não depender de mock de banco; quem lê o banco
+ * (`valoresSugeridosDaOportunidade` em `presales.service.ts`) só busca as linhas e entrega aqui.
+ */
+export function resolverValoresPorPrecedencia(sugestoes: SugestaoDeCampo[]): {
+  valores: Partial<Pick<ProjectSheet, CampoDoEdital>>;
+  existeSugestaoDoEdital: boolean;
+} {
+  const relevantes = sugestoes.filter((s) => CAMPOS_DO_EDITAL_SET.has(s.field));
+  const melhores = new Map<string, { value: string; prioridade: number; createdAt: Date }>();
+  for (const sugestao of relevantes) {
+    const prioridade = PRIORIDADE_DA_SUGESTAO[sugestao.status] ?? 0;
+    if (prioridade === 0) continue;
+    const atual = melhores.get(sugestao.field);
+    if (
+      !atual ||
+      prioridade > atual.prioridade ||
+      (prioridade === atual.prioridade && sugestao.createdAt > atual.createdAt)
+    ) {
+      melhores.set(sugestao.field, {
+        value: sugestao.value,
+        prioridade,
+        createdAt: sugestao.createdAt,
+      });
+    }
+  }
+  const valores: Partial<Pick<ProjectSheet, CampoDoEdital>> = {};
+  for (const campo of CAMPOS_DO_EDITAL) {
+    const melhor = melhores.get(campo);
+    if (melhor) valores[campo] = melhor.value;
+  }
+  return { valores, existeSugestaoDoEdital: relevantes.length > 0 };
+}
+
 export const PROMPT_DA_FICHA =
   "Você lê editais e documentos de licitação/compra em português do Brasil e extrai uma ficha técnica para a equipe de pré-vendas. " +
   "Responda SÓ com um objeto JSON, sem texto em volta, com estas chaves: " +
