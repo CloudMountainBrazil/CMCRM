@@ -29,6 +29,8 @@ import {
   faltamNaFicha,
   normalizarFichaDaIa,
   PROMPT_DA_FICHA,
+  resolverValoresPorPrecedencia,
+  type CampoDoEdital,
   type ProjectSheet,
 } from "./presales-sheet.js";
 import { calcularMediaDaEquipe, type EventoParaMedia } from "./presales-response-times.js";
@@ -126,6 +128,30 @@ function ehUrlUnicaValida(valor: string): boolean {
   }
 }
 
+/**
+ * Fase 2, tarefa C10 (ADR 0015 §3) — a leitura do cache já resolvido pelo pipeline automático
+ * (`proposeOpportunityEnrichmentActivity`), isolada nesta função para a integração acrescentar
+ * depois a precedência "valor aprovado na oportunidade > sugestão" sem tocar `rascunharFicha`.
+ * Nunca escreve em `opportunity_enrichment_suggestions` — é só leitura (a escrita é da C2).
+ */
+export async function valoresSugeridosDaOportunidade(
+  db: Kysely<Database>,
+  tenantContext: TenantContext,
+  opportunityId: string,
+): Promise<{
+  valores: Partial<Pick<ProjectSheet, CampoDoEdital>>;
+  existeSugestaoDoEdital: boolean;
+}> {
+  const linhas = await withTenant(db, tenantContext, (trx) =>
+    trx
+      .selectFrom("opportunity_enrichment_suggestions")
+      .select(["field", "value", "status", "created_at as createdAt"])
+      .where("opportunity_id", "=", opportunityId)
+      .execute(),
+  );
+  return resolverValoresPorPrecedencia(linhas);
+}
+
 @Injectable()
 export class PresalesService {
   private readonly logger = new Logger(PresalesService.name);
@@ -190,6 +216,27 @@ export class PresalesService {
       tenantContext,
       opportunityId,
     );
+
+    // Fase 2, C10 (ADR 0015 §3): se o edital já foi lido pelo pipeline automático, a ficha herda
+    // o resultado já extraído em vez de pagar a mesma leitura de novo a cada abertura da tela.
+    const { valores, existeSugestaoDoEdital } = await valoresSugeridosDaOportunidade(
+      this.db,
+      tenantContext,
+      opportunityId,
+    );
+    if (existeSugestaoDoEdital) {
+      const sheet: Partial<ProjectSheet> = { title: oportunidade.name, ...valores };
+      return {
+        sheet,
+        faltando: faltamNaFicha(sheet),
+        documentos,
+        caracteresLidos: 0,
+        custoUsd: null,
+        aviso:
+          "Vertical, descrição, prazo de entrega, modalidade e subtipo vieram das sugestões já extraídas do edital, sem nova chamada à IA. Validade da proposta e orientação de marca não vêm do edital — preencha à mão.",
+      };
+    }
+
     const caracteresLidos = textos.reduce((soma, t) => soma + t.texto.length, 0);
 
     if (caracteresLidos === 0) {
@@ -245,6 +292,27 @@ export class PresalesService {
     }
     const sheet = normalizarFichaDaIa(bruto);
     if (!sheet.title) sheet.title = oportunidade.name;
+
+    // Ledger local de custo/rastreabilidade (mesmo padrão de `LeadsService.getScoreExplanation`)
+    // — só quando a IA é realmente chamada; o caminho de cache acima não grava nada, de propósito,
+    // para a prova "ai_runs antes/depois" (delta 0 com sugestão, delta 1 sem) se sustentar.
+    await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .insertInto("ai_runs")
+        .values({
+          id: randomUUID(),
+          organization_id: tenantContext.organizationId,
+          agent_key: "sistema:ficha-presales",
+          trigger_type: "manual",
+          mode: "real",
+          target_type: "opportunity",
+          target_id: opportunityId,
+          status: "concluido",
+          output: JSON.stringify({ caracteresLidos, custoUsd: resultado.custoCobradoUsd }),
+          finished_at: new Date().toISOString(),
+        })
+        .execute(),
+    );
 
     return {
       sheet,

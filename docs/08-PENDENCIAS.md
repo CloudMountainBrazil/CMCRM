@@ -189,10 +189,13 @@ Escrito e com `tsc --noEmit` limpo (`db`, `infra-temporal`): migration
 - **Tela de revisão** das sugestões (aceitar/rejeitar por campo, só aí um humano decide se o
   valor entra em `opportunities` ou no rascunho da ficha de PreSales) — não existe hoje; sem ela
   a tabela nova acumula sugestão que ninguém vê.
-- **`PresalesService.rascunharFicha`** (`apps/api/src/modules/presales/presales.service.ts`)
-  continua chamando `gpt-4o-mini` direto a cada abertura da tela de envio — não foi alterado
-  para ler `opportunity_enrichment_suggestions` primeiro, o que pagaria a extração uma vez só
-  e tiraria essa chamada do modelo fora do catálogo `provider→tarefa→modelo`.
+- ~~**`PresalesService.rascunharFicha`** continua chamando `gpt-4o-mini` direto...~~ **Resolvido
+  em 29/10/2026 (obra-f2/c10, ADR 0015 §9):** o modelo fixo já tinha saído do código antes desta
+  tarefa (outra frente, migração do ai-proxy); esta tarefa fez `rascunharFicha` ler
+  `opportunity_enrichment_suggestions` antes de chamar a IA (precedência `aceito` > `sugerido` >
+  vazio) e passou a registrar `ai_run` quando a IA é mesmo chamada. Prova real com duas
+  oportunidades (`9ad0c41b...`/com sugestão, delta 0 em `ai_runs`; `e555453a...`/sem sugestão,
+  delta 1) em `docs/adr/0015-enriquecimento-oportunidade-por-edital.md` §9.
 
 ## Branches locais e remotas ainda não mescladas em `master`
 

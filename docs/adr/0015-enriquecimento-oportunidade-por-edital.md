@@ -177,3 +177,44 @@ prova ponta a ponta em `docs/07-PROVA.md` ("C2 — tela de revisão...").
 **`rascunharFicha` consumindo a sugestão aprovada (pendência do §6/§3)**: continua FORA desta
 fase — não pedido pelas decisões do dono de 29/10, e tocar `presales.service.ts`/
 `PresalesPanel.tsx` está fora da fronteira desta tarefa (dono: tarefa C10 da mesma obra).
+
+## 10. `rascunharFicha` passa a consumir a sugestão persistida — 29/10/2026 (obra-f2/c10)
+
+A pendência do §3/§6 ("`rascunharFicha` consumindo a sugestão persistida") e o item 4 do §1
+("`gpt-4o-mini` fixo, fora do catálogo") foram medidos de novo nesta tarefa, em `512d6a7`
+(branch `master`, depois de `63a317f`): o item 4 **já estava resolvido** por outra tarefa (a
+migração do ai-proxy) — `rascunharFicha` já chamava `gerarTextoViaGateway` (`taskType:
+"sistema:ficha-presales"`), sem nenhum nome de modelo literal; `grep` por `gpt-4o-mini`/`gpt-4o`
+em `apps/api/src/modules/presales/` já devolvia vazio antes desta tarefa.
+
+O que esta tarefa implementou: `rascunharFicha` (`presales.service.ts`) agora lê
+`opportunity_enrichment_suggestions` (via `valoresSugeridosDaOportunidade`, isolada para a
+integração acrescentar depois "valor aprovado na oportunidade > sugestão") ANTES de decidir se
+chama a IA. Existindo ao menos uma sugestão nos 5 campos do edital para a oportunidade
+(`vertical`, `description`, `deadline`, `procurement_modality`, `procurement_subtype` — qualquer
+status, mesmo `rejeitado`, conta como "edital já processado"; uma sugestão de `risks`/`source:
+'cnpj'` NÃO conta, porque não vem de edital), a ficha herda os valores já extraídos
+(precedência: `aceito` mais recente > `sugerido` mais recente > vazio, em
+`resolverValoresPorPrecedencia`, `presales-sheet.ts`, função pura) e **não paga IA de novo**.
+Sem nenhuma sugestão, o comportamento de hoje continua (chama a IA sob demanda), e passa a gravar
+um `ai_run` (`agent_key: "sistema:ficha-presales"`, `target_type: "opportunity"`) — mesmo padrão
+de `LeadsService.getScoreExplanation` (Fase 4, K-E2) — para o ledger de custo não ficar cego a
+esta chamada, como estava até aqui.
+
+**Campos de `ProjectSheet` fora do recorte do edital** (`proposal_validity_date`,
+`output_language`, `proposal_language`, `ai_orientation_mode`, `ai_orientation_text`): o §2 já
+havia decidido que são preferência do vendedor sobre a proposta a escrever, não fato do edital —
+não há lacuna aqui. Quando existe sugestão, estes campos ficam vazios na ficha (vendedor preenche
+à mão), porque chamar a IA de novo só para eles ainda pagaria a cada abertura, o que é exatamente
+o problema que esta tarefa resolve.
+
+**Prova real, `cmcrm-dev-01`, organização `30c1dade-538f-4626-91b1-9abe9b51f5c9`:**
+oportunidade `9ad0c41b-08b9-4135-909c-2d405f13200f` (5 sugestões `sugerido` já gravadas pelo
+pipeline automático) — `POST /presales/opportunities/:id/sheet-draft` devolveu os 5 campos sem
+nenhuma linha nova em `ai_runs` (contagem antes/depois: 0/0). Oportunidade
+`e555453a-9795-4b27-a746-a6d5b98582f2` (documento real processado, sem nenhuma sugestão porque o
+conteúdo não é edital) — a mesma rota chamou a IA de verdade pelo catálogo e gravou 1 `ai_run`
+novo (contagem antes/depois: 0/1), com `provider`/`model`/`cost_usd` vazios na linha local (o
+CMSaaS é quem resolve e fatura, mesma disciplina de `LeadsService`).
+
+Teste de unidade da precedência: `apps/api/test/unit/presales-enrichment-precedence.spec.ts`.
