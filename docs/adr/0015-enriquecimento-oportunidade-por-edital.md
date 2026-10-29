@@ -1,8 +1,8 @@
 # ADR 0015 — Enriquecimento da Oportunidade a partir da análise do edital
 
-**Status:** aceito para a parte de desenho; implementação parcial (ver §7) — schema e activity
-escritos, migration **não aplicada** (fora do escopo de escrita deste agente: "não pode migrar
-banco", `CLAUDE.md` do agente-lead do CMCRM) e revisão humana das sugestões **não** construída.
+**Status:** implementado por completo, incluindo a revisão humana (ver §9, Fase 2 tarefa C2,
+29/10/2026) — migration aplicada no dev, tela de revisão construída e provada com dado real.
+Histórico de implementação parcial em §7/§8 mantido como registro, não como estado atual.
 **Data:** 23 de setembro de 2026.
 **Origem:** ordem do dono, 23/09/2026, textual: *"com a analise do edital ele deve enriquecer a
 oportunidade com as informacoes, incluindo as que vao ser enviadas ao pre-sales!"*.
@@ -152,3 +152,28 @@ nunca chegou a ser chamada por um upload real. A lógica da própria activity (c
 `null`, inserção linha-a-linha, `recordSystemAiRun`) não pôde ser exercitada com dado real por
 este motivo — fica sem validação de execução até os dois bloqueios de infraestrutura serem
 corrigidos (exigem recriar `api`/`worker`, fora do mandato deste agente).
+
+**Correção de 29/10/2026 (tarefa C2)**: esta frase ficou desatualizada no mesmo dia em que foi
+escrita — outra tentativa, mais tarde em 28/10, conseguiu contornar os dois bloqueios (chamando
+a activity direto, sem workflow) e gerou 5 sugestões reais (`opportunity_id
+9ad0c41b-08b9-4135-909c-2d405f13200f`, `model: claude-opus-5`), confirmadas por `SELECT` direto
+no Postgres em 29/10. A tabela NÃO está mais vazia desde então. Ver §9 para a prova completa e
+um achado novo (o mesmo bloqueio de DNS também existe um nível abaixo, no HOST, não só nos
+containers).
+
+## 9. Fase 2, tarefa C2 — tela de revisão construída e provada com dado real (29/10/2026)
+
+**O que esta fase implementou** (fecha o §6 desta ADR): migration `0092` (5 colunas de
+`opportunities` — decisão do dono C2-1; `ai_run_id`/`previous_value`/status `'superada'` em
+`opportunity_enrichment_suggestions` — decisões C2-3/C2-4/C2-5); supersede nos DOIS caminhos de
+inserção (`proposeOpportunityEnrichmentActivity` e `EnrichmentService.
+proposeIrregularRegistrationRisk`); `OpportunityEnrichmentSuggestionsService`/`.controller`
+(decidir/desfazer, uma transação só, nunca via `OpportunitiesService.update()` — esse método
+dispara `avisarMudancaDaOportunidade` ao PreSales, que o mapa funcional da Fase 1 já tinha
+medido como gap fora de escopo nesta fase); aba "Enriquecimento" em `OpportunityDetailPage.tsx`.
+Detalhe completo da regra de negócio em `/tmp/obra-f2/C2-analise.md` (fora do repositório) e
+prova ponta a ponta em `docs/07-PROVA.md` ("C2 — tela de revisão...").
+
+**`rascunharFicha` consumindo a sugestão aprovada (pendência do §6/§3)**: continua FORA desta
+fase — não pedido pelas decisões do dono de 29/10, e tocar `presales.service.ts`/
+`PresalesPanel.tsx` está fora da fronteira desta tarefa (dono: tarefa C10 da mesma obra).

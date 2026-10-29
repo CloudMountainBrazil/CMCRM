@@ -1135,7 +1135,23 @@ export class EnrichmentService {
         .where("value", "=", value)
         .where("status", "=", "sugerido")
         .executeTakeFirst();
+      // Mesma situação cadastral já sugerida e ainda não revisada: nada muda, nada a superar —
+      // sem isto, a varredura (que roda de novo a cada prazo de refresh) geraria uma linha
+      // "superada" por execução mesmo quando o fato da Receita não mudou.
       if (existing) continue;
+
+      // Decisão do dono C2-4 (Fase 2, tarefa C2): a sugestão nova supera as pendentes
+      // anteriores do MESMO campo. Só chega aqui quando o valor MUDOU (o `continue` acima já
+      // tratou "sem mudança") — antes, uma situação cadastral que mudasse de texto (ex. de uma
+      // irregularidade para outra) inseria uma segunda linha e deixava a antiga `sugerido`
+      // para sempre (achado do mapa funcional, item d).
+      await trx
+        .updateTable("opportunity_enrichment_suggestions")
+        .set({ status: "superada" })
+        .where("opportunity_id", "=", opportunity.id)
+        .where("field", "=", "risks")
+        .where("status", "=", "sugerido")
+        .execute();
 
       await trx
         .insertInto("opportunity_enrichment_suggestions")

@@ -743,6 +743,36 @@ equivalente) — só nesse ponto fica provado (ou refutado) se a ACTIVITY de enr
 tem algum defeito próprio, pergunta que esta entrega não conseguiu alcançar porque o bloqueio é
 anterior a ela.
 
+**Atualização e achado novo, 29/10/2026 (tarefa C2)**: a frase "estão vazias hoje" acima já
+ficou desatualizada no mesmo dia em que foi escrita — mais tarde em 28/10, outra tentativa
+contornou os dois bloqueios chamando a activity direto (sem workflow) e gerou 5 sugestões reais
+para `opportunity_id 9ad0c41b-08b9-4135-909c-2d405f13200f`; confirmado hoje por `SELECT` direto,
+a tabela NÃO está mais vazia. Isso não fecha esta pendência (os dois bloqueios de infraestrutura
+continuam abertos para o caminho NORMAL — upload real pela API — que é o único que importa para
+quem usa o produto).
+
+**Achado novo, um nível abaixo**: o sintoma de DNS não é só dos containers. No próprio HOST
+`cmcrm-dev-01`, `getent hosts saasmanager-01.tail7af88b.ts.net` também devolve vazio — o
+resolver padrão do host não enxerga o MagicDNS do Tailscale, mesmo com `tailscale status`
+mostrando o peer alcançável (`100.123.127.33`, `idle`). Isto contradiz a frase da ADR 0015 §8
+("No HOST... `saasmanager-01` resolve normalmente por Tailscale") — ou essa medição valia para
+outro momento, ou não foi feita com `getent hosts` direto. O stub DNS do próprio Tailscale
+(`100.100.100.100`) resolve o nome imediatamente quando consultado direto (confirmado por
+`dns.resolve4`/`curl --resolve`) — o host tem o cliente Tailscale rodando e sabe o peer, só não
+está configurado para CONSULTAR o MagicDNS por padrão (`/etc/resolv.conf` não aponta para o
+stub). Mesma causa-raiz, mesmo padrão já registrado 2x na memória deste produto
+(`cmcrm-demo-01`/`cmsaas-demo-01`, achado de 27/10; containers deste mesmo host, achado de
+28/10) — terceira ocorrência, agora no host em si. **Ação não tomada aqui** (infraestrutura de
+rede do host, fora do mandato de um lead de produto): apontar `/etc/resolv.conf` (ou o
+equivalente de `systemd-resolved`) para `100.100.100.100` resolveria os três casos de uma vez
+(host, e por herança os containers que usam a rede do host — os que usam rede isolada do
+Compose continuam precisando de `extra_hosts` separado). Contorno usado nesta tarefa, só para a
+prova de ponta a ponta de C2, de escopo de PROCESSO (nunca editado `/etc/resolv.conf`/
+`/etc/hosts`, que são infraestrutura compartilhada com os outros agentes rodando neste mesmo
+host agora): um script de uso único interceptou `dns.lookup()` só para este hostname,
+resolvendo via `100.100.100.100` e repassando qualquer outro host ao resolver original — ver
+`docs/07-PROVA.md`, entrada "C2".
+
 ## Prova viva da rota nova de C5 (`approved-bom`, estado vazio) não concluída — senha de teste parece desatualizada (28/10/2026, CDEV)
 
 `admin@cmcrm-dev.test` com a senha em `/tmp/cmcrm-dev-provavisual.senha` (dev, `sakae`, 600)

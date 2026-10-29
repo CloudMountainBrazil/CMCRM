@@ -668,6 +668,18 @@ export interface OpportunitiesTable {
   outcome_reason: string | null;
   latest_proposal_summary: string | null;
   risks: ColumnType<string[], string[] | undefined, string[]>;
+  /**
+   * Migration 0092 (Fase 2, tarefa C2, decisão do dono C2-1) — valor aprovado de uma sugestão
+   * de `opportunity_enrichment_suggestions` (mesmos nomes de `ProjectSheet`,
+   * `apps/api/.../presales-sheet.ts`). `deadline` é o prazo de ENTREGA da proposta do edital,
+   * nunca `expected_close_date` (quando o vendedor espera FECHAR a venda) — semânticas
+   * diferentes, mesma classe de bug já registrada antes neste produto.
+   */
+  vertical: string | null;
+  description: string | null;
+  deadline: ColumnType<Date, string | undefined | null, string | null>;
+  procurement_modality: string | null;
+  procurement_subtype: string | null;
   last_contact_at: ColumnType<Date, string | undefined, string>;
   search_vector: ColumnType<unknown, never, never>;
   created_at: ColumnType<Date, string | undefined, never>;
@@ -2445,7 +2457,8 @@ export interface OpportunityMessageAttachmentsTable {
  * pela leitura do edital por IA — nunca um UPDATE em `opportunities` (migration 0086 explica o
  * porquê). `field`: mesmos nomes de `ProjectSheet` (`apps/api/.../presales-sheet.ts`) que
  * descrevem a oportunidade — hoje `vertical` | `description` | `deadline` |
- * `procurement_modality` | `procurement_subtype`. `status`: 'sugerido' | 'aceito' | 'rejeitado'.
+ * `procurement_modality` | `procurement_subtype`. `status`: 'sugerido' | 'aceito' | 'rejeitado'
+ * | 'superada' (migration 0092, Fase 2 tarefa C2, decisão do dono C2-4).
  */
 export interface OpportunityEnrichmentSuggestionsTable {
   id: Generated<string>;
@@ -2460,6 +2473,18 @@ export interface OpportunityEnrichmentSuggestionsTable {
   status: ColumnType<string, string | undefined, string>;
   reviewed_by_user_id: string | null;
   reviewed_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  /**
+   * Migration 0092 (decisão do dono C2-5) — correlação direta com o `ai_runs` que gerou esta
+   * sugestão. NULL para `source = 'cnpj'` (`proposeIrregularRegistrationRisk` não chama IA).
+   */
+  ai_run_id: string | null;
+  /**
+   * Migration 0092 (decisão do dono C2-3) — valor da oportunidade imediatamente ANTES do
+   * UPDATE de aprovação, para o desfazer. NULL para `field = 'risks'` (lá o "anterior" é o
+   * array sem o item desta sugestão, não um escalar — ver `opportunity-enrichment-suggestions
+   * .service.ts`).
+   */
+  previous_value: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 

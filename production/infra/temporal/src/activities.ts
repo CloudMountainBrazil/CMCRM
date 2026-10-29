@@ -1229,7 +1229,7 @@ export async function proposeOpportunityEnrichmentActivity(
     (par): par is [string, string] => typeof par[1] === "string" && par[1].length > 0,
   );
 
-  await recordSystemAiRun(db, input.organizationId, {
+  const aiRunId = await recordSystemAiRun(db, input.organizationId, {
     task: "enriquecimento-edital",
     targetType: "opportunity",
     targetId: opportunityId,
@@ -1243,8 +1243,25 @@ export async function proposeOpportunityEnrichmentActivity(
 
   if (linhas.length === 0) return { proposed: false, fields: [] };
 
-  await withTenant(db, { organizationId: input.organizationId }, (trx) =>
-    trx
+  await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    // Decisão do dono C2-4 (Fase 2, tarefa C2): a sugestão nova supera as pendentes
+    // anteriores do MESMO campo — sem isto, uma sugestão `sugerido` de um edital antigo nunca
+    // revisado continuaria lado a lado com a nova, para sempre (achado do mapa funcional,
+    // item d). Roda ANTES do insert, na mesma transação do INSERT: nunca duas sugestões
+    // `sugerido` simultâneas do mesmo campo.
+    await trx
+      .updateTable("opportunity_enrichment_suggestions")
+      .set({ status: "superada" })
+      .where("opportunity_id", "=", opportunityId)
+      .where(
+        "field",
+        "in",
+        linhas.map(([field]) => field),
+      )
+      .where("status", "=", "sugerido")
+      .execute();
+
+    await trx
       .insertInto("opportunity_enrichment_suggestions")
       .values(
         linhas.map(([field, value]) => ({
@@ -1254,10 +1271,11 @@ export async function proposeOpportunityEnrichmentActivity(
           field,
           value,
           model: ENRICHMENT_MODEL,
+          ai_run_id: aiRunId,
         })),
       )
-      .execute(),
-  );
+      .execute();
+  });
 
   return { proposed: true, fields: linhas.map(([campo]) => campo) };
 }
@@ -1851,8 +1869,8 @@ async function recordSystemAiRun(
     costUsd: number;
     summary: Record<string, unknown>;
   },
-): Promise<void> {
-  await withTenant(db, { organizationId }, (trx) =>
+): Promise<string> {
+  const aiRunId = await withTenant(db, { organizationId }, (trx) =>
     trx
       .insertInto("ai_runs")
       .values({
@@ -1874,9 +1892,11 @@ async function recordSystemAiRun(
         pricing_source: "catalog",
         finished_at: new Date().toISOString(),
       })
-      .execute(),
+      .returning(["id"])
+      .executeTakeFirstOrThrow(),
   );
   await addMonthlyUsage(db, organizationId, params.costUsd);
+  return aiRunId.id;
 }
 
 async function finishAiRun(db: Kysely<Database>, organizationId: string, runId: string, patch: FinishRunPatch): Promise<void> {

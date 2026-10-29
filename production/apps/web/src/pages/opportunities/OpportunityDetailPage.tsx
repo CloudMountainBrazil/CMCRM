@@ -15,6 +15,7 @@ import { Tabs as RadixTabs } from "radix-ui";
 import {
   Activity,
   CalendarClock,
+  FileSearch,
   FileSignature,
   FileText,
   History,
@@ -58,6 +59,7 @@ import {
   formatMeetingDateLabel,
 } from "../meetings/format.js";
 import { ProposalsPanel } from "../proposals/ProposalsPanel.js";
+import { EnrichmentSuggestionsPanel } from "./EnrichmentSuggestionsPanel.js";
 import { OpportunityProductsPanel } from "./OpportunityProductsPanel.js";
 import { StakeholdersPanel } from "./StakeholdersPanel.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
@@ -1249,6 +1251,16 @@ export function OpportunityDetailPage() {
                 }}
               />
             ),
+          },
+          {
+            value: "enriquecimento",
+            label: "Enriquecimento",
+            icon: <FileSearch />,
+            // Fase 2 do roadmap, tarefa C2: revisão das sugestões de campo vindas da leitura
+            // de edital por IA ou do enriquecimento de CNPJ (`opportunity_enrichment_
+            // suggestions`). Aba dedicada, não dentro de "Visão geral": diferente da trilha
+            // de valor (informativa), aqui há ação por item (aceitar/rejeitar/desfazer).
+            content: <EnrichmentSuggestionsPanel opportunityId={opportunityId} />,
           },
           {
             value: "propostas",

@@ -107,6 +107,38 @@ type GuardedRequest = FastifyRequest & {
  * `identity.controller.ts:51`), e barrá-lo transformaria o convite num usuário inútil.
  */
 const BLOCKED_STATUSES = new Set(["inativo", "removido"]);
+/**
+ * Núcleo de `assertCapability`, sem lançar: usado tanto pelos guards (que decidem 403) quanto
+ * por telas que precisam saber, de antemão, se o usuário logado decide algo — ex.
+ * `opportunity-enrichment-suggestions.service.ts`, que esconde os botões de aceitar/rejeitar
+ * (em vez de deixar a pessoa clicar e só então descobrir, por um 403, que não pode). Mesma
+ * regra de fail-closed de `assertCapability`: erro de banco devolve `false`, nunca propaga.
+ */
+export async function hasCapability(
+  db: Kysely<Database>,
+  tenantContext: TenantContext,
+  email: string,
+  capability: CapabilityKey,
+): Promise<boolean> {
+  try {
+    return await withTenant(db, tenantContext, async (trx) => {
+      const user = await trx
+        .selectFrom("users")
+        .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+        .select(["users.role", "users.status", "permission_profiles.capabilities as capabilities"])
+        .where("users.email", "=", email)
+        .executeTakeFirst();
+      if (!user) return false;
+      if (BLOCKED_STATUSES.has(user.status)) return false;
+      if (user.role === "org_admin") return true;
+      const capabilities = Array.isArray(user.capabilities) ? user.capabilities : [];
+      return capabilities.includes(capability);
+    });
+  } catch {
+    return false;
+  }
+}
+
 export async function assertCapability(
   db: Kysely<Database>,
   context: { switchToHttp(): { getRequest<T>(): T } },

@@ -246,6 +246,28 @@ export class OpportunitiesService {
       .where("opportunities.id", "=", id);
   }
 
+  /**
+   * Fase 2, tarefa C2 — mesma checagem de existência+escopo de `update()` (linhas acima),
+   * extraída para ser chamada de DENTRO de uma transação já aberta por outro módulo
+   * (`OpportunityEnrichmentSuggestionsService.decide()`/`.desfazer()`). `findById()`/`update()`
+   * não servem para isso: cada um abre a PRÓPRIA transação via `withTenant(this.db, ...)` —
+   * chamar um deles de dentro de outra transação abriria uma SEGUNDA conexão/transação
+   * independente, quebrando a garantia de "aprovar é uma transação só" (UPDATE em
+   * `opportunities` + status da sugestão, nunca dois commits separados).
+   */
+  async assertEditableInTransaction(
+    trx: Transaction<Database>,
+    viewerEmail: string,
+    id: string,
+  ): Promise<void> {
+    const viewer = await this.resolveViewer(trx, viewerEmail);
+    let builder = trx.selectFrom("opportunities").select(["id"]).where("id", "=", id);
+    const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+    if (scopeCondition) builder = builder.where(scopeCondition);
+    const existing = await builder.executeTakeFirst();
+    if (!existing) throw new NotFoundException("oportunidade não encontrada");
+  }
+
   async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
