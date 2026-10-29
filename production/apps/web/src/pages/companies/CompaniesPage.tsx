@@ -1123,11 +1123,30 @@ export function CompaniesPage() {
        */
       id: "estimativas",
       header: "SOW / Poder de compra",
+      /*
+       * Obra F2 UIF, achado 5 (revisão de interface independente, 29/10/2026): este cabeçalho
+       * tinha ordenação própria em memória (TanStack, só a página carregada) COMPETINDO com o
+       * seletor "Ordenar" abaixo da tabela, que já é o único caminho que implementa a decisão
+       * do dono C4-6 (nulos sempre ao fim, nos dois sentidos, no banco inteiro —
+       * `companies.service.ts`). Reimplementar a mesma regra aqui duplicaria regra de negócio
+       * em dois lugares; por isso o cabeçalho perde a ordenação (`enableSorting: false`, mesmo
+       * mecanismo já usado pela coluna "Enriquecer") e o seletor fica como único caminho.
+       */
+      enableSorting: false,
       accessorFn: (row) => row.sowPercent ?? "-1",
       cell: ({ row }) => {
         const company = row.original;
         const sowPercent = company.sowPercent === null ? null : Number(company.sowPercent);
         const hasAnyEstimate = sowPercent !== null || company.purchasingPowerLevel !== null;
+        /*
+         * Obra F2 UIF, achado 4: as duas colunas sem estimativa repetiam a mesma informação
+         * ("não sei") duas vezes — a maioria das empresas sem nenhuma análise (ver
+         * C4-retorno.md) via isso em toda linha. Sem estimativa nenhuma, uma linha só; com
+         * qualquer uma das duas, mantém as duas linhas completas + proveniência, como antes.
+         */
+        if (!hasAnyEstimate) {
+          return <span className="type-aux text-text-muted">Sem estimativa</span>;
+        }
         return (
           <div className="flex flex-col gap-1 type-aux">
             <span className={sowPercent === null ? "text-text-muted" : "text-text"}>
@@ -1140,19 +1159,17 @@ export function CompaniesPage() {
                 {purchasingPowerLabel(company.purchasingPowerLevel)}
               </Badge>
             )}
-            {hasAnyEstimate ? (
-              <span className="text-text-muted">
-                {[
-                  company.aiConfidence !== null
-                    ? `confiança ${formatPercentFromRatio(Number(company.aiConfidence))}`
-                    : null,
-                  company.aiGeneratedAt ? formatEventDate(company.aiGeneratedAt) : null,
-                  "Gerado por IA",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            ) : null}
+            <span className="text-text-muted">
+              {[
+                company.aiConfidence !== null
+                  ? `confiança ${formatPercentFromRatio(Number(company.aiConfidence))}`
+                  : null,
+                company.aiGeneratedAt ? formatEventDate(company.aiGeneratedAt) : null,
+                "Gerado por IA",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
           </div>
         );
       },

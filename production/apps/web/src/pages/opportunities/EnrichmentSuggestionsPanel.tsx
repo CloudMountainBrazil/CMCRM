@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../../api/client.js";
 import {
   decideEnrichmentSuggestion,
@@ -9,6 +9,7 @@ import {
 } from "../../api/opportunity-enrichment-suggestions.js";
 import { Badge, Button, EmptyState, SkeletonStack, type BadgeVariant } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { formatEventDate } from "../../shared/datetime.js";
 
 /**
  * Fase 2 do roadmap, tarefa C2 — tela de revisão do enriquecimento da oportunidade por
@@ -32,8 +33,16 @@ const FIELD_LABEL: Record<EnrichmentSuggestionField, string> = {
   risks: "Risco",
 };
 
+/**
+ * Achado 3 (revisão de interface, obra F2 UIF, 29/10/2026): vocabulário de proveniência único
+ * com a C4 (`CompaniesPage.tsx`, coluna SOW/poder de compra) — data + rótulo de origem, numa
+ * linha própria. `ia` usa o MESMO texto literal da C4 ("Gerado por IA"); `cnpj` NÃO é IA — é uma
+ * consulta determinística à Receita Federal (`EnrichmentService.
+ * proposeIrregularRegistrationRisk`) — chamar isso de "Gerado por IA" inventaria proveniência,
+ * a mesma classe de erro que este achado proíbe para `confidence` (nunca populada, não exibida).
+ */
 const SOURCE_LABEL: Record<EnrichmentSuggestionDto["source"], string> = {
-  ia: "leitura do edital por IA",
+  ia: "Gerado por IA",
   cnpj: "situação cadastral (Receita Federal)",
 };
 
@@ -47,6 +56,24 @@ const STATUS_BADGE: Record<
   superada: { variant: "inactive", label: "Superada" },
 };
 
+/**
+ * Achado 6 (revisão de interface, obra F2 UIF): padrão de foco visível já usado na pasta
+ * (`ui.tsx`, botão de fechar do `Dialog`) — replicado aqui, não inventado. Só nos três botões
+ * de ação deste painel (Aceitar/Rejeitar/Desfazer); o `Button` partilhado por outras abas da
+ * oportunidade (`PresalesPanel`, `StakeholdersPanel` etc.) não é tocado — fora do escopo desta
+ * revisão, ver `/tmp/obra-f2/UIF-analise.md`.
+ */
+const FOCO_VISIVEL =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2";
+
+/** Ordem de prioridade do achado 1: pendente > aceito/rejeitado (mesmo nível) > superada. */
+const STATUS_PRIORIDADE: Record<EnrichmentSuggestionDto["status"], number> = {
+  sugerido: 0,
+  aceito: 1,
+  rejeitado: 1,
+  superada: 2,
+};
+
 function formatCurrentValue(suggestion: EnrichmentSuggestionDto): string {
   if (suggestion.field === "risks") {
     const riscos = Array.isArray(suggestion.currentValue) ? suggestion.currentValue : [];
@@ -55,6 +82,27 @@ function formatCurrentValue(suggestion: EnrichmentSuggestionDto): string {
   }
   const atual = typeof suggestion.currentValue === "string" ? suggestion.currentValue : null;
   return atual && atual.trim() ? atual : "campo vazio hoje";
+}
+
+/**
+ * Achado 2: sugestão pendente cujo valor sugerido já é igual ao atual (ex. IA sugere "Pregão
+ * Eletrônico" e o campo já é "Pregão Eletrônico") não é conflito — é a IA confirmando o que já
+ * está lá. Decisão do dono (texto do contrato): mostrar "igual ao valor atual", nunca descartar
+ * nem aplicar por omissão — Aceitar/Rejeitar continuam exigindo decisão explícita.
+ */
+function sugestaoIgualAoAtual(suggestion: EnrichmentSuggestionDto): boolean {
+  if (suggestion.field === "risks") {
+    return (
+      Array.isArray(suggestion.currentValue) && suggestion.currentValue.includes(suggestion.value)
+    );
+  }
+  return (
+    typeof suggestion.currentValue === "string" && suggestion.currentValue === suggestion.value
+  );
+}
+
+function provenanceLine(suggestion: EnrichmentSuggestionDto): string {
+  return [formatEventDate(suggestion.createdAt), SOURCE_LABEL[suggestion.source]].join(" · ");
 }
 
 function SuggestionCard({
@@ -119,18 +167,31 @@ function SuggestionCard({
         Atual: <span className="text-text">{formatCurrentValue(suggestion)}</span>
       </p>
       <p className="font-sans type-aux text-text-soft">
-        Sugerido ({SOURCE_LABEL[suggestion.source]}):{" "}
-        <span className="text-text">{suggestion.value}</span>
+        Sugerido: <span className="text-text">{suggestion.value}</span>
+        {suggestion.status === "sugerido" && sugestaoIgualAoAtual(suggestion) ? (
+          <span className="text-text-muted"> (igual ao valor atual)</span>
+        ) : null}
       </p>
+      <p className="font-sans type-aux text-text-muted">{provenanceLine(suggestion)}</p>
 
       {actionError ? <InlineError message={actionError} /> : null}
 
       {suggestion.status === "sugerido" && canDecide ? (
         <div className="mt-1 flex gap-2">
-          <Button variant="primary" disabled={busy} onClick={() => decidir("aceito")}>
+          <Button
+            variant="primary"
+            className={FOCO_VISIVEL}
+            disabled={busy}
+            onClick={() => decidir("aceito")}
+          >
             Aceitar
           </Button>
-          <Button variant="danger" disabled={busy} onClick={() => decidir("rejeitado")}>
+          <Button
+            variant="danger"
+            className={FOCO_VISIVEL}
+            disabled={busy}
+            onClick={() => decidir("rejeitado")}
+          >
             Rejeitar
           </Button>
         </div>
@@ -143,7 +204,7 @@ function SuggestionCard({
 
       {suggestion.status === "aceito" && canDecide ? (
         <div className="mt-1">
-          <Button variant="secondary" disabled={busy} onClick={desfazer}>
+          <Button variant="secondary" className={FOCO_VISIVEL} disabled={busy} onClick={desfazer}>
             Desfazer
           </Button>
         </div>
@@ -157,6 +218,7 @@ export function EnrichmentSuggestionsPanel({ opportunityId }: { opportunityId?: 
   const [canDecide, setCanDecide] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [historicoAberto, setHistoricoAberto] = useState(false);
 
   const load = useCallback(() => {
     if (!opportunityId) return Promise.resolve();
@@ -182,6 +244,27 @@ export function EnrichmentSuggestionsPanel({ opportunityId }: { opportunityId?: 
     void load();
   }, [load]);
 
+  /**
+   * Achado 1 (revisão de interface, obra F2 UIF): a tela mostra TODAS as sugestões, qualquer
+   * status (decisão de C2, mantida) — mas quem abre a aba precisa ver primeiro o que exige
+   * decisão, não histórico morto. Reordeno e separo aqui, no componente, porque o recolhimento
+   * de "superada" num bloco à parte é estado de UI (aberto/fechado); o `orderBy` do backend
+   * (`opportunity-enrichment-suggestions.service.ts:213-214`) continua existindo mas deixa de
+   * importar, porque a ordem de chegada é sempre reordenada abaixo.
+   */
+  const { ativas, historico } = useMemo(() => {
+    const porPrioridadeEEntao = (a: EnrichmentSuggestionDto, b: EnrichmentSuggestionDto) => {
+      const porStatus = STATUS_PRIORIDADE[a.status] - STATUS_PRIORIDADE[b.status];
+      if (porStatus !== 0) return porStatus;
+      return FIELD_LABEL[a.field].localeCompare(FIELD_LABEL[b.field], "pt-BR");
+    };
+    const ativasList = suggestions.filter((s) => s.status !== "superada").sort(porPrioridadeEEntao);
+    const historicoList = suggestions
+      .filter((s) => s.status === "superada")
+      .sort(porPrioridadeEEntao);
+    return { ativas: ativasList, historico: historicoList };
+  }, [suggestions]);
+
   if (!opportunityId) return null;
   if (loading) return <SkeletonStack />;
   if (loadError) return <InlineError message={loadError} variant="banner" />;
@@ -196,16 +279,46 @@ export function EnrichmentSuggestionsPanel({ opportunityId }: { opportunityId?: 
   }
 
   return (
-    <div className="flex flex-col gap-2" data-testid="enrichment-suggestions-list">
-      {suggestions.map((suggestion) => (
-        <SuggestionCard
-          key={suggestion.id}
-          opportunityId={opportunityId}
-          suggestion={suggestion}
-          canDecide={canDecide}
-          onChanged={load}
-        />
-      ))}
+    <div className="flex flex-col gap-2.5">
+      {ativas.length > 0 ? (
+        <div className="flex flex-col gap-2" data-testid="enrichment-suggestions-list">
+          {ativas.map((suggestion) => (
+            <SuggestionCard
+              key={suggestion.id}
+              opportunityId={opportunityId}
+              suggestion={suggestion}
+              canDecide={canDecide}
+              onChanged={load}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      {historico.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            className={`self-start font-sans type-aux font-semibold text-text-soft hover:text-text ${FOCO_VISIVEL}`}
+            aria-expanded={historicoAberto}
+            onClick={() => setHistoricoAberto((aberto) => !aberto)}
+          >
+            Histórico ({historico.length})
+          </button>
+          {historicoAberto ? (
+            <div className="flex flex-col gap-2" data-testid="enrichment-suggestions-historico">
+              {historico.map((suggestion) => (
+                <SuggestionCard
+                  key={suggestion.id}
+                  opportunityId={opportunityId}
+                  suggestion={suggestion}
+                  canDecide={canDecide}
+                  onChanged={load}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
