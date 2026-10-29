@@ -8,7 +8,8 @@ import { obterAccessToken } from "./helpers/sessao.js";
  * doc 12 Fase 15: critério de validação real — "cadastro real de organização com CNPJ real
  * (empresa real conhecida) preenchendo CNAE/razão social/endereço automaticamente —
  * organização E Empresa do CRM". Usa 2 CNPJs reais e distintos (Magazine Luiza para a
- * organização, Petrobras para a Empresa do CRM) contra a fonte real (BrasilAPI) — nada
+ * organização, Petrobras para a Empresa do CRM) contra a fonte real (hoje via data-proxy do
+ * CMSaaS, TAREFA X2 da Fase 2) — nada
  * mockado, mesma disciplina anti-mock do resto da suíte. O wizard de Setup roda 100% via UI
  * real (não via `page.request`, ao contrário de `companies-people.spec.ts`) porque é
  * exatamente o campo novo desta fase que precisa ser exercitado.

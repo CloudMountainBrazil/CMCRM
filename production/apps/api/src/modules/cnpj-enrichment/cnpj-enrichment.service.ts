@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { Inject } from "@nestjs/common";
@@ -15,10 +16,10 @@ import { requireEnv } from "../../config/require-env.js";
 import { buildStorageKey, putObject } from "../documents/storage/filesystem-storage.js";
 import { CnpjOcrTemporalClientService } from "./cnpj-ocr-temporal-client.service.js";
 import {
-  fetchCnpjFromBrasilApi,
+  fetchCnpjFromDataProxy,
   CnpjLookupNotFoundError,
-  CnpjLookupUpstreamError,
-} from "./brasilapi.client.js";
+  CnpjLookupUnavailableError,
+} from "./data-proxy.client.js";
 import { extractPdfFullText } from "./pdf-cnpj-extractor.js";
 import { extractCnpjFromImage } from "./vision-cnpj-extractor.js";
 import { findCnpjCandidateInText, isValidCnpj, normalizeCnpj } from "./cnpj.util.js";
@@ -124,7 +125,7 @@ export class CnpjEnrichmentService {
   }
 
   /**
-   * Estado real do job de OCR. O enriquecimento (BrasilAPI, gratuito) é feito aqui, na
+   * Estado real do job de OCR. O enriquecimento (data-proxy do CMSaaS) é feito aqui, na
    * consulta, e não no worker — assim o worker fica responsável só pela parte paga.
    */
   async getExtractionStatus(
@@ -176,6 +177,18 @@ export class CnpjEnrichmentService {
     };
   }
 
+  /**
+   * Monta as credenciais do data-proxy (TAREFA X2) — mesmo padrão de
+   * `resolveCmsaasApiKey`/`requireEnv` já usado pelo OCR de imagem deste módulo
+   * (`extractFromDocument`, abaixo). Relê a cada chamada, sem cache (mesma decisão D8 de
+   * `resolveCmsaasApiKey`): trocar a chave pela tela tem efeito na próxima consulta.
+   */
+  private async dataProxyDeps(): Promise<{ baseUrl: string; apiKey: string }> {
+    const baseUrl = requireEnv(this.config, "CMSAAS_BASE_URL");
+    const { apiKey } = await resolveCmsaasApiKey(this.db);
+    return { baseUrl, apiKey };
+  }
+
   /** Fail-fast real (dígito verificador) antes de qualquer chamada externa — nunca gasta uma consulta com CNPJ obviamente inválido. */
   async lookup(rawCnpj: string, organizationId?: string | null): Promise<CnpjEnrichmentResult> {
     const digits = normalizeCnpj(rawCnpj);
@@ -183,10 +196,14 @@ export class CnpjEnrichmentService {
       throw new BadRequestException("CNPJ inválido (dígito verificador não confere)");
 
     try {
-      return await fetchCnpjFromBrasilApi(digits, { organizationId: organizationId ?? null });
+      const deps = await this.dataProxyDeps();
+      return await fetchCnpjFromDataProxy(digits, deps, { organizationId: organizationId ?? null });
     } catch (err) {
       if (err instanceof CnpjLookupNotFoundError) throw new NotFoundException(err.message);
-      if (err instanceof CnpjLookupUpstreamError) throw new BadGatewayException(err.message);
+      // Estado próprio (TAREFA X2, ponto 3): nunca aparece como "não encontrado" nem vazio —
+      // 503, para o chamador poder diferenciar de um 404 real sem depender só da mensagem.
+      if (err instanceof CnpjLookupUnavailableError)
+        throw new ServiceUnavailableException(err.message);
       throw err;
     }
   }
@@ -206,7 +223,8 @@ export class CnpjEnrichmentService {
     const digits = normalizeCnpj(rawCnpj);
     if (!isValidCnpj(digits)) return null;
     try {
-      return await fetchCnpjFromBrasilApi(digits, { organizationId: organizationId ?? null });
+      const deps = await this.dataProxyDeps();
+      return await fetchCnpjFromDataProxy(digits, deps, { organizationId: organizationId ?? null });
     } catch (err) {
       this.logger.warn(
         `enriquecimento de CNPJ ${digits} falhou (não bloqueia o cadastro): ${err instanceof Error ? err.message : String(err)}`,

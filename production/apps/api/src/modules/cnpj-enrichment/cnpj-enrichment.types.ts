@@ -36,7 +36,17 @@ export interface CnpjSimplesStatus {
   exclusionDate: string | null;
 }
 
-/** Resultado real de enriquecimento — mesmo shape persistido em `organizations`/`companies` (migration 0022) e devolvido pelos endpoints de preview. */
+/**
+ * Resultado real de enriquecimento — mesmo shape persistido em `organizations`/`companies`
+ * (migration 0022) e devolvido pelos endpoints de preview.
+ *
+ * `source` continua fixo em `"brasilapi"` desde a TAREFA X2 (Fase 2): não é mais o nome de um
+ * fornecedor (o dado passou a vir do data-proxy do CMSaaS, que escolhe entre `opencnpj`,
+ * `minhareceita` ou `brasilapi` por trás), é a CATEGORIA que `EnrichmentService` usa na regra
+ * de precedência fixa contra a Econodata (`BRASILAPI_PRECEDENCE`) — mudar este valor quebraria
+ * essa regra sem necessidade. O fornecedor REAL e a data real da observação vêm em
+ * `provider`/`observedAt`, novos nesta fase.
+ */
 export interface CnpjEnrichmentResult {
   cnpj: string;
   legalName: string | null;
@@ -74,4 +84,19 @@ export interface CnpjEnrichmentResult {
   meiStatus: CnpjSimplesStatus | null;
   taxRegimeHistory: CnpjTaxRegimeYear[];
   source: "brasilapi";
+  /**
+   * TAREFA X2 (Fase 2) — o fornecedor REAL que o data-proxy do CMSaaS usou nesta chamada
+   * (`"opencnpj"` | `"minhareceita"` | `"brasilapi"`, o que o proxy informar). `null` quando o
+   * resultado não vem de uma chamada ao proxy (não deveria acontecer em `found`, mas o tipo
+   * fica honesto para quem testar com fixture incompleta).
+   */
+  provider: string | null;
+  /**
+   * TAREFA X2 — quando o PROXY observou este dado (`fetched_at`), não quando o CMCRM
+   * consultou. Antes desta fase a BrasilAPI direta nunca informava isso (sempre `null` em
+   * `fieldsFromBrasilApi`); agora alimenta `EnrichedField.observedAt` de verdade, inclusive
+   * para resposta `stale` do cache do proxy (a data antiga é o próprio rótulo de "não é de
+   * agora").
+   */
+  observedAt: string | null;
 }

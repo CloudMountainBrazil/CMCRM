@@ -396,9 +396,12 @@ function FieldRow({
       ? field.sourceDetail
       : null;
   /**
-   * `observedAt` é quando a FONTE viu o dado; `updatedAt` é quando NÓS consultamos. A BrasilAPI
-   * não informa o primeiro, então cair no segundo é o comportamento certo — mas rotular os dois
-   * igual faria a tela afirmar que o dado da Receita é de hoje, o que não se sabe.
+   * `observedAt` é quando a FONTE viu o dado; `updatedAt` é quando NÓS consultamos. Até a
+   * TAREFA X2 (Fase 2) a BrasilAPI direta nunca informava o primeiro, e cair no segundo era o
+   * comportamento certo; agora o data-proxy do CMSaaS informa `fetched_at` de verdade (inclusive
+   * numa resposta `stale` do cache dele — a data antiga É o aviso), então `observedAt` passa a
+   * vir preenchido na maioria dos campos cadastrais. O fallback para `updatedAt` continua
+   * existindo para quem não tiver a data real (fixture antiga, campo editado à mão).
    */
   const observed = formatDate(field.observedAt);
   const fetched = formatDate(field.updatedAt);

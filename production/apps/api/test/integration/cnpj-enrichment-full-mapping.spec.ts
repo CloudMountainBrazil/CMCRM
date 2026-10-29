@@ -24,12 +24,21 @@ import {
  * dos sócios [...] claramente o trabalho foi feito pela metade" + "além do enriquecimento da
  * empresa, o enriquecimento da oportunidade também".
  *
- * O defeito medido era exato: `brasilapi.client.ts` sempre extraiu `qsa` corretamente,
+ * O defeito medido era exato: o cliente de enriquecimento sempre extraiu `qsa` corretamente,
  * `CompanyEnrichmentCard.tsx` sempre soube renderizar "Quadro societário", e
  * `fieldsFromBrasilApi()` nunca empurrava `partners` — a única das ~30 chamadas de `push` que
- * faltava. Esta suíte usa uma consulta REAL à BrasilAPI (CNPJ 47.960.950/0001-21, Magazine
- * Luiza — o mesmo CNPJ público já usado como fixture no doc 14) para provar o caso que falhava
- * de ponta a ponta: banco real, execução real, sem mock da fonte externa.
+ * faltava. Esta suíte usa uma consulta REAL (CNPJ 47.960.950/0001-21, Magazine Luiza — o mesmo
+ * CNPJ público já usado como fixture no doc 14) para provar o caso que falhava de ponta a
+ * ponta: banco real, execução real, sem mock da fonte externa.
+ *
+ * TAREFA X2 (Fase 2, 29/10/2026): a consulta deixou de ir direto a `brasilapi.com.br` e passou
+ * a ir pelo data-proxy do CMSaaS (ordem do dono, 23/09/2026: "o produto instalado nunca fala
+ * com fornecedor externo") — exige rede real até o CMSaaS dev (Tailscale) para rodar, mesma
+ * exigência de "sem mock da fonte externa" de antes, só que a fonte agora é interna à casa.
+ * Medido ao vivo contra o proxy (`/tmp/obra-f2/X2-campos.md`): para este CNPJ o provider real
+ * respondendo hoje é `opencnpj`, que não devolve `legalNatureCode`/`companySizeCode`/
+ * `municipalityIbgeCode`/`taxRegime` — por isso a lista `otherKeys` abaixo só cobra os campos
+ * que o proxy efetivamente entrega hoje; cobrar um campo ausente seria o teste inventar dado.
  */
 describe("enriquecimento de CNPJ real — mapeamento integral + oportunidade (23/09/2026)", () => {
   let org: SyntheticOrg;
@@ -62,7 +71,7 @@ describe("enriquecimento de CNPJ real — mapeamento integral + oportunidade (23
     await closeTestDbConnections();
   });
 
-  it("consulta real à BrasilAPI grava 'partners' em company_enrichment_fields — o caso que falhava", async () => {
+  it("consulta real (data-proxy do CMSaaS) grava 'partners' em company_enrichment_fields — o caso que falhava", async () => {
     const companyId = await createSyntheticCompany(org, "Magazine Luiza (teste real)", {
       taxId: REAL_CNPJ,
     });
@@ -79,7 +88,7 @@ describe("enriquecimento de CNPJ real — mapeamento integral + oportunidade (23
       .executeTakeFirst();
 
     // O ACHADO: antes desta fase esta linha não existia — `field_key = 'partners'` nunca era
-    // gravado, apesar de `qsa` chegar preenchido da BrasilAPI.
+    // gravado, apesar de `qsa` chegar preenchido da fonte cadastral gratuita.
     expect(partnersRow).toBeDefined();
     expect(partnersRow!.source).toBe("brasilapi");
     const partners = partnersRow!.value as { name: string; document: string | null }[];
@@ -87,17 +96,12 @@ describe("enriquecimento de CNPJ real — mapeamento integral + oportunidade (23
     expect(partners.length).toBeGreaterThan(0);
     expect(partners[0]!.name).toBeTruthy();
 
-    // Mapeamento integral (parte 1 da ordem): outros campos que a BrasilAPI sempre devolveu e
-    // nunca eram gravados.
-    const otherKeys = [
-      "shareCapital",
-      "taxRegime",
-      "openedOn",
-      "legalNatureCode",
-      "companySizeCode",
-      "municipalityIbgeCode",
-      "branchType",
-    ];
+    // Mapeamento integral (parte 1 da ordem): campos que a fonte cadastral gratuita devolve e
+    // precisam ser gravados. TAREFA X2: `taxRegime`/`legalNatureCode`/`companySizeCode`/
+    // `municipalityIbgeCode` saíram desta lista porque o provider real que responde hoje
+    // (`opencnpj`, via data-proxy) não devolve esses campos (ver X2-campos.md) — cobrá-los
+    // aqui seria o teste exigir um dado que a fonte atual honestamente não tem.
+    const otherKeys = ["shareCapital", "openedOn", "branchType"];
     for (const key of otherKeys) {
       const row = await db
         .selectFrom("company_enrichment_fields")
@@ -148,7 +152,8 @@ describe("enriquecimento de CNPJ real — mapeamento integral + oportunidade (23
 
     // Situação cadastral marcada manualmente como irregular — mesmo mecanismo de "campo editado
     // à mão" que protege qualquer outro campo enriquecido (regra 1 de `EnrichmentService`).
-    // Depois desta chamada, a BrasilAPI (que devolve "ATIVA" para este CNPJ) NÃO pode sobrescrevê-la.
+    // Depois desta chamada, a fonte cadastral gratuita (que devolve "Ativa" para este CNPJ, via
+    // data-proxy) NÃO pode sobrescrevê-la.
     await service.setManualField(tenantOf(org), companyId, "registrationStatus", "BAIXADA");
 
     const run = await service.enrichCompany(tenantOf(org), companyId, { trigger: "manual" });

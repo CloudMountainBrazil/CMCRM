@@ -14,10 +14,43 @@ permite hoje (nenhum caminho automático/em lote; todas as chamadas são 1:1 com
 
 **Pendência real**: quando a instalação dev ou algum ambiente do CMCRM passar a ter uso real
 recorrente (ou quando o proxy do CMSaaS entrar em produção e puder medir pelo próprio lado),
-re-medir `enrichment_runs`/instrumentação nova de `brasilapi.client.ts` (registro estruturado
-por chamada, adicionado nesta tarefa) e comparar com o limite fixado — o número desta tarefa é
-um ponto de partida seguro, não uma medição definitiva. Ver `/tmp/obra-f1/X1-volume.md`
-(produzido pelo agente que mediu) para o mapa completo de chamadas e a conta do limite.
+re-medir `enrichment_runs`/instrumentação por chamada (hoje em
+`data-proxy.client.ts` — o arquivo era `brasilapi.client.ts` até a TAREFA X2, Fase 2,
+29/10/2026, quando a chamada deixou de ir direto à BrasilAPI e passou a ir pelo data-proxy do
+CMSaaS) e comparar com o limite fixado — o número desta tarefa é um ponto de partida seguro,
+não uma medição definitiva. Ver `/tmp/obra-f1/X1-volume.md` (produzido pelo agente que mediu)
+para o mapa completo de chamadas e a conta do limite.
+
+## TAREFA X2 (obra do roadmap, Fase 2, 29/10/2026) — campos que o data-proxy do CMSaaS ainda não devolve
+
+Medido ao vivo contra o proxy do dev (dois CNPJs reais, `/tmp/obra-f2/X2-campos.md` no agente
+que fez a tarefa): o provider que responde hoje (`opencnpj`) não devolve descrição do CNAE,
+CNAEs secundários, motivo da situação cadastral, códigos de natureza jurídica/porte,
+complemento de endereço, código IBGE do município, Simples Nacional, MEI, nem histórico de
+regime tributário — campos que a BrasilAPI direta sempre devolveu e que o CMCRM mapeava antes
+desta tarefa (ver `docs/06-LICOES.md`, caso "quadro societário nunca chegava à tela", mesma
+fase que completou esse mapeamento). Hoje ficam `null`/`[]` em `CnpjEnrichmentResult` —
+honesto, não um bug. **Pendência real**: quando o data-proxy passar a devolver esses campos
+(outra fonte configurada com prioridade maior, ou `opencnpj` ganhar os campos), o único lugar
+que precisa de ajuste é `data-proxy.client.ts::buildResult` — o contrato público
+(`CnpjEnrichmentResult`) já tem onde esses valores caber.
+
+## TAREFA X2 (obra do roadmap, Fase 2, 29/10/2026) — host bare (fora de container) não resolve MagicDNS do CMSaaS
+
+`cmcrm-dev-01` fora dos containers Docker (`nohup` direto no host, como worktree de
+desenvolvimento) não resolve o FQDN MagicDNS de `CMSAAS_BASE_URL`
+(`saasmanager-01.tail7af88b.ts.net`) — `/etc/resolv.conf` do host usa só o AdGuard da casa
+(192.168.3.210/.220), sem o resolvedor Tailscale (100.100.100.100). O conserto do
+`agent-admrede` (ADM4, 28/10/2026, `dns:` no `docker-compose.yml` de `production/infra/
+dedicated/`) cobre só os containers `cmcrm-dedicated-*`, não um processo solto no host.
+**Pendência real**: qualquer frente desta Fase 2 que teste via `nohup` no host uma
+funcionalidade que fala com o CMSaaS (data-proxy desta tarefa, mas também ai-proxy/heartbeat)
+vai cair no mesmo buraco. Não corrigido aqui (DNS/infra não é mandato deste executor) — só
+contornado para a prova desta tarefa, localmente e sem tocar o host (Node `--import`
+preferindo o resolvedor Tailscale antes do padrão do SO, fora do repositório). Registrado para
+o dono avaliar um conserto permanente (`agent-admrede`) equivalente ao `dns:` do
+`docker-compose.yml`, mas para o host em si — ou para os scripts `dev:api`/`dev:web` do
+`package.json` raiz.
 
 ## ETAPA 3D (doc 20) — laço `AI_PROVIDERS` removido; `ai_runs.provider`/`model` passam a ser `null` nesta via
 

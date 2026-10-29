@@ -1214,3 +1214,63 @@ Sem o `TEMPORAL_ADDRESS` do `.env`, a sonda de readiness caía no default de có
 da porta real do Temporal de dev (7333) e `health-readiness.spec.ts` falhava com 503 — confirmado
 não ser regressão desta rodada comparando com outra worktree já configurada no mesmo commit
 base. Resolvido copiando os três `.env` da worktree já configurada; nenhum valor foi exibido.
+
+## Obra do roadmap, Fase 2, TAREFA X2 — enriquecimento de CNPJ passa a falar com o data-proxy do CMSaaS, nunca mais com a BrasilAPI direto (29/10/2026)
+
+Ordens do dono que esta tarefa materializa: 23/09/2026 ("o produto instalado nunca fala com
+fornecedor externo" — proxy no CMSaaS), 27/10/2026 ("comunicação entre sistemas sempre via
+Tailscale" e "dev com dev, demo com demo"), 28/10/2026 ("proxy completo no ciclo").
+
+**O que mudou**: `brasilapi.client.ts` (chamada direta a `brasilapi.com.br`) foi removido.
+`apps/api/src/modules/cnpj-enrichment/data-proxy.client.ts` (`fetchCnpjFromDataProxy`) é o
+único ponto de saída de rede para dado cadastral de CNPJ agora — `POST
+<CMSAAS_BASE_URL>/api/data-proxy/cnpj`, autenticado com a mesma chave de instalação
+(`resolveCmsaasApiKey`) já usada pelo OCR de imagem deste módulo. Os 7 caminhos mapeados na
+TAREFA X1 (`/tmp/obra-f1/X1-volume.md`) continuam todos passando por `CnpjEnrichmentService`/
+`EnrichmentService`, agora sobre o novo cliente — nenhuma rota pública, nenhum DTO do frontend
+mudou de formato.
+
+**Medido ao vivo contra o proxy do dev** (CNPJ real, `/tmp/obra-f2/X2-campos.md` no agente que
+fez a tarefa): o provider que respondeu hoje é `opencnpj` (não `brasilapi`), com nomes de
+campo parcialmente diferentes (`cnae_principal` em vez de `cnae_fiscal`, `telefones` como
+array de objetos em vez de duas strings concatenadas, `qsa` com rótulo textual em vez de
+código numérico de identificador, `capital_social` em formato BR com vírgula decimal) e ~10
+campos que a BrasilAPI direta sempre devolveu e o proxy, hoje, não devolve (descrição de CNAE,
+CNAEs secundários, motivo da situação cadastral, códigos de natureza jurídica/porte,
+complemento de endereço, código IBGE, Simples/MEI, histórico de regime tributário) — mapeados
+como `null`/`[]`, nunca inventados.
+
+**Três estados até a tela, nunca confundidos**: `found` (mapeia os campos presentes);
+`not_found` (`CnpjLookupNotFoundError`, mesma mensagem de antes); `unavailable`
+(`CnpjLookupUnavailableError`, estado NOVO) para `status: "unavailable"` explícito do proxy, e
+também para CMSaaS inalcançável, timeout, 5xx, 429, 401/403 — nunca aparece como "não
+encontrado" nem como resultado vazio. `CnpjEnrichmentService.lookup()` devolve 503 (antes 502)
+para este caso. Sem retry automático em nenhum caminho (nenhum existia antes; `Retry-After` só
+é capturado para log/diagnóstico).
+
+**Decisão de desenho — `source` continua `"brasilapi"`**: deixou de significar "o fornecedor
+que respondeu" (hoje normalmente `opencnpj`) e passou a significar só "a fonte cadastral
+gratuita da Receita Federal", a MESMA categoria que `EnrichmentService.BRASILAPI_PRECEDENCE`
+já usava para decidir, campo a campo, quem ganha contra a Econodata paga. Mudar esse valor
+para o fornecedor real quebraria essa regra de precedência sem necessidade. O fornecedor real
+e a data real da observação (`fetched_at` do proxy) passaram a viajar em
+`CnpjEnrichmentResult.provider`/`.observedAt` (campos novos) e de lá para
+`company_enrichment_fields.source_detail`/`.observed_at` por campo — sem migration nova (as
+duas colunas já existiam, migration 0050, fixas em `"Receita Federal"`/`null` desde sempre).
+Efeito colateral correto: a ficha da empresa (`CompanyEnrichmentCard.tsx`) já sabia renderizar
+`observedAt` quando presente e só não tinha o que mostrar — agora mostra a data real, inclusive
+quando o proxy serve uma resposta `stale` do próprio cache dele (a data antiga É o aviso, sem
+precisar de um estado novo na tela). `ENRICHMENT_SOURCE_LABELS.brasilapi` mudou de "Receita
+Federal (BrasilAPI)" para "Receita Federal" — o parêntese nomeava um fornecedor que o CMCRM não
+chama mais.
+
+**Gap de ambiente, registrado, não corrigido aqui**: `cmcrm-dev-01` fora de container (bare
+host) não resolve o FQDN MagicDNS de `CMSAAS_BASE_URL` — `/etc/resolv.conf` do host usa só o
+AdGuard da casa, sem o resolvedor Tailscale (100.100.100.100). O conserto do `agent-admrede`
+(ADM4, 28/10/2026, `dns:` no `docker-compose.yml`) cobre só os containers `cmcrm-dedicated-*`;
+um processo via `nohup` direto no host (como a prova de ponta a ponta desta tarefa exige) cai
+no mesmo buraco. Resolvido só para o teste/prova desta tarefa com uma técnica local reversível
+(Node `--import` tentando o resolvedor Tailscale antes do padrão do SO, fora do repositório,
+nunca commitada) — infra fora do mandato deste executor; registrado para o dono avaliar se as
+outras frentes da Fase 2 que também falam com o CMSaaS por `nohup` (C2/C4/C10) vão precisar do
+mesmo contorno.

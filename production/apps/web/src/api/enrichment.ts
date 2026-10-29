@@ -147,8 +147,15 @@ export const ENRICHMENT_FIELD_LABELS: Record<string, string> = {
   decisionMakerCount: "Decisores mapeados na fonte",
 };
 
+/**
+ * TAREFA X2 (Fase 2) — "brasilapi" deixou de significar o fornecedor BrasilAPI (o enriquecimento
+ * agora fala só com o data-proxy do CMSaaS, que escolhe entre opencnpj/minhareceita/brasilapi por
+ * trás); o rótulo da CATEGORIA ficou só "Receita Federal" e o provider real aparece à parte, em
+ * `sourceDetail` (`FieldRow`, `CompanyEnrichmentCard.tsx`) — "Receita Federal (BrasilAPI)" ficaria
+ * errado sempre que o provider real da chamada não fosse literalmente a BrasilAPI.
+ */
 export const ENRICHMENT_SOURCE_LABELS: Record<string, string> = {
-  brasilapi: "Receita Federal (BrasilAPI)",
+  brasilapi: "Receita Federal",
   econodata: "Econodata",
   manual: "Editado por você",
 };
