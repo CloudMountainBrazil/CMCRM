@@ -1507,3 +1507,77 @@ Prova: 22 testes de unidade novos/atualizados (`cnpj-lookup-rate-limit.guard.spe
 IP, cota global, isolamento autenticado/anônimo; `data-proxy-client.spec.ts` — mensagem fixa ao
 cliente, causa real só no log). Typecheck e eslint de `apps/api`/`apps/web` limpos. Detalhe em
 `/tmp/obra-f2/X2C-retorno.md`.
+
+## TAREFA UIF (obra do roadmap, Fase 2) — achados da revisão de interface independente aplicados em C2 e C4 (29/10/2026)
+
+Captura 1850×1000 do `agent-master` no dev integrado, 6 achados, nenhum bloqueante. Nenhuma
+migration, nenhuma mudança de API — todos de apresentação. Detalhe completo (o que cada item
+faz, de onde vem o dado, quem consome, invariante, como volta atrás) em
+`/tmp/obra-f2/UIF-analise.md`.
+
+**Achado 1 — hierarquia de status na lista de sugestões (C2)**: a aba de Enriquecimento mostrava
+TODAS as sugestões (decisão de C2, mantida) na ordem `field asc, created_at desc`
+(`opportunity-enrichment-suggestions.service.ts:213-214`) — uma `superada` (lixo histórico da
+decisão C2-4) podia aparecer antes de uma `sugerido` (que exige ação), só por ordem alfabética
+de campo. Corrigido no FRONTEND (`EnrichmentSuggestionsPanel.tsx`), não no `orderBy` do
+backend: o recolhimento de `superada` num bloco "Histórico (N)" é estado de UI (aberto/fechado),
+não propriedade de query SQL. Lista principal agora ordena `sugerido` → `aceito`/`rejeitado`
+(mesmo nível) → nada de `superada`; `superada` vai para "Histórico (N)", recolhido por padrão.
+
+**Achado 2 — sugestão pendente com valor igual ao atual (C2)**: quando `suggestion.value` já é
+igual ao campo atual (ex. IA confirma "Pregão Eletrônico" já cadastrado), a tela agora mostra
+"(igual ao valor atual)" ao lado do valor sugerido — Aceitar/Rejeitar continuam visíveis e
+exigindo decisão explícita (decisão do dono, texto do contrato), nunca aplicados por omissão.
+
+**Achado 3 — proveniência no vocabulário da C4 (C2)**: nova linha abaixo de "Sugerido",
+`{data} · {origem}`, mesmo formato da coluna SOW/poder de compra da C4. Decisão de execução
+registrada: `source: "ia"` usa o MESMO texto literal da C4 ("Gerado por IA"); `source: "cnpj"`
+NÃO usa esse texto — é consulta determinística à Receita Federal
+(`EnrichmentService.proposeIrregularRegistrationRisk`), não IA; chamar isso de "Gerado por IA"
+inventaria proveniência. `confidence` não aparece — nunca é populada (ADR, mapa C2 item c) e
+nem está exposta no DTO desta tela; não foi adicionada coluna nem valor inventado.
+
+**Achado 4 — densidade da célula SOW/Poder de compra sem estimativa (C4)**: quando os dois
+(`sowPercent`/`purchasingPowerLevel`) são nulos, a célula agora mostra UMA linha ("Sem
+estimativa"), em vez de repetir "sem estimativa" duas vezes — maioria das linhas na base hoje
+(58 de 74 empresas de prova, ver `C4-retorno.md`). Com qualquer um dos dois preenchido, a célula
+continua mostrando as duas linhas completas + proveniência (valor + confiança + data + "Gerado
+por IA"), como a decisão C4-6 já exigia — nenhum comportamento de filtro/ordenação por "sem
+estimativa" foi tocado.
+
+**Achado 5 — dois caminhos de ordenação para a mesma coluna (C4)**: o cabeçalho "SOW / Poder de
+compra" tinha ordenação própria em memória (TanStack, só a página carregada, nulos primeiro em
+asc) competindo com o seletor "Ordenar" (query real no backend, nulos sempre ao fim, decisão
+C4-6). Decisão de execução registrada: o SELETOR fica como único caminho — é o único que já
+implementa a regra do dono corretamente; reimplementar a mesma regra no `accessorFn` duplicaria
+regra de negócio em dois lugares. Cabeçalho perdeu `enableSorting` (mesmo mecanismo que a coluna
+"Enriquecer" já usa) — mantém o rótulo, perde clique/`aria-sort`. As outras colunas da tabela não
+foram tocadas.
+
+**Achado 6 — foco visível em Aceitar/Rejeitar/Desfazer (C2)**: o `Button` de
+`pages/opportunities/ui.tsx` não tinha nenhuma classe `focus-visible` (falha WCAG 2.4.7) — quem
+navega por teclado não via onde o foco estava nesses três botões. Corrigido com o padrão JÁ
+existente na pasta (`ui.tsx`, botão de fechar do `Dialog`:
+`focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent
+focus-visible:-outline-offset-2`), aplicado via `className` só nos três botões nomeados pelo
+achado — não no componente `Button` partilhado, que outras abas da oportunidade
+(`PresalesPanel`, `StakeholdersPanel` etc., fora do escopo desta revisão) também importam.
+Registrado como defeito estrutural a corrigir na raiz numa tarefa futura dedicada a
+acessibilidade transversal.
+
+**Testes (área web, uma vez)**:
+```
+src/pages/opportunities/EnrichmentSuggestionsPanel.test.tsx   14 passed (8 já existentes + 6 novos)
+src/pages/opportunities/OpportunityDetailPage.test.tsx        13 passed (regressão, baseline C2)
+```
+`tsc --noEmit` (apps/web): limpo. `eslint` nos 3 arquivos tocados: 0 erro, 0 warning novo (os 8
+warnings pré-existentes de `CompaniesPage.tsx`, nested-ternary/react-hooks/incompatible-library,
+conferidos linha a linha contra a versão base — mesmos 8, só deslocados pelas linhas novas).
+`CompaniesPage.tsx` não tem teste de frontend próprio (confirmado por grep antes de escrever
+este item — nenhum `.test.tsx` importa o componente); a prova de regressão dele é
+`tsc`/`eslint` limpos + os testes de backend da C4 (`companies-sow-purchasing-power-list.spec.ts`,
+`account-intelligence-sow-purchasing-power.spec.ts`), intocados por este diff.
+
+Nenhum arquivo de API/schema/migration tocado. Nenhuma lacuna de regra de negócio — os pontos
+"diga onde e por que" (achado 3) e "escolha e justifique" (achado 5) são decisões de execução
+que o próprio contrato autorizou, registradas acima e em `/tmp/obra-f2/UIF-analise.md`.
