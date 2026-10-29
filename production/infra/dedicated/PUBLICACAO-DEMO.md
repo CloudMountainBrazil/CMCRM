@@ -1,12 +1,12 @@
-# Publicação no servidor de demonstração (cmcrm-demo-01, 192.168.3.190)
+# Publicação no servidor de demonstração (cmcrm-demo-01, 192.168.3.192)
 
 Processo que **não existia** até 23/09/2026 (achado da auditoria: nenhum script de deploy no
 host, só `check-release-env.sh`, que é verificador). Este roteiro fecha esse buraco: leva um
-commit do repositório até o `.190` sem apagar os quatro consertos que hoje só vivem na camada
+commit do repositório até o `.192` sem apagar os quatro consertos que hoje só vivem na camada
 gravável dos containers e sem versionar nem sobrescrever segredo.
 
 **Pré-requisito ainda não satisfeito nesta entrega**: nenhuma sandbox de agente tem hoje
-credencial SSH para `192.168.3.190` — nem em `~/.ssh/known_hosts`, nem no acervo de memória da
+credencial SSH para `192.168.3.192` — nem em `~/.ssh/known_hosts`, nem no acervo de memória da
 casa, nem em nenhum dos três hosts Proxmox conhecidos (não é VM/LXC deles: é bare-metal na
 mesma rede, MAC AzureWave, confirmado por ARP). Quem for executar este roteiro precisa antes
 resolver esse acesso (dono ou `adm-rede` com contrato do `agent-master` autorizando escrita de
@@ -44,8 +44,13 @@ não só depois.
 
 Rode tudo a partir de `production/infra/dedicated/` no repositório clonado no host de build
 (`cmcrm-dev-01`, 192.168.3.110) para os passos 1-3, e no host de demonstração
-(`192.168.3.190`) para os passos 4-9. Nenhum passo deste roteiro deve ser executado nesta
-tarefa — é processo, não execução (ver proibições da ordem que criou este documento).
+(`192.168.3.192`) para os passos 4-9.
+
+**Nota (29/10/2026):** este roteiro é o procedimento vigente de publicação na demo — quem for
+publicar, dono ou agente autorizado para o ambiente, segue os passos abaixo na ordem. (A frase
+anterior aqui — "nenhum passo deve ser executado nesta tarefa" — vinha da tarefa que escreveu
+este documento em 23/09/2026, proibida de executar o próprio roteiro que estava descrevendo;
+não é uma proibição permanente de publicar.)
 
 ### 2.1 Build (em `cmcrm-dev-01`)
 
@@ -85,14 +90,14 @@ docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revisi
 docker save cmcrm-api:<tag> cmcrm-worker:<tag> cmcrm-web:<tag> -o cmcrm-images-<tag>.tar
 scp cmcrm-images-<tag>.tar production/infra/dedicated/docker-compose.install.yml \
     production/infra/dedicated/check-release-env.sh \
-    sakae@192.168.3.190:/caminho/da/instalacao/
+    root@192.168.3.192:/caminho/da/instalacao/
 ```
 
 `docker-compose.install.yml` e `check-release-env.sh` **vão junto** — são versionados e é assim
 que INSTALACAO.md §2 já documenta o canal (mesmo SCP das imagens). `api.env`, `worker.env` e
 `.env` do host **não entram nesta lista** — eles nunca saem do host de demonstração, ver §2.5.
 
-### 2.3 Backup antes de tocar em qualquer coisa (em `192.168.3.190`)
+### 2.3 Backup antes de tocar em qualquer coisa (em `192.168.3.192`)
 
 ```bash
 cd /caminho/da/instalacao
@@ -119,11 +124,15 @@ continuam.** São gitignored de propósito (`production/infra/dedicated/.gitigno
 `api.env`, `worker.env`, `shared.env`) porque contêm segredo específico desta instalação
 (`AUTH_JWT_SECRET`, senhas de Postgres, chaves de integração). Este roteiro:
 
-- `shared.env` (desde 28/10/2026, `docker-compose.yml`: `env_file` de `api` e `worker` lê
-  `./shared.env` antes do arquivo próprio) tem o mesmo desenho em `cmcrm-dev-01` e na demo: é a
-  credencial comum às duas aplicações (hoje, `APP_DATABASE_URL`). A demo precisa de um
-  `shared.env` próprio, com o mesmo conjunto de NOMES do `shared.env.example` versionado nesta
-  pasta — nunca copiado do dev, porque a credencial de banco da demo não é a mesma do dev.
+- `shared.env` existe e é usado em `cmcrm-dev-01` (desde 28/10/2026, `docker-compose.yml`: o
+  compose de DESENVOLVIMENTO tem `env_file` de `api` e `worker` lendo `./shared.env` antes do
+  arquivo próprio) para a credencial comum às duas aplicações (hoje, `APP_DATABASE_URL`).
+  **O `docker-compose.install.yml` — o compose que esta publicação leva para a demo — não
+  carrega `shared.env`**: `api` e `worker` nele declaram só `env_file: [./api.env]` e
+  `[./worker.env]`, cada um sozinho (conferido direto no arquivo, 29/10/2026). Nesta
+  configuração a credencial comum vive duplicada, com o MESMO valor, dentro de `api.env` e
+  `worker.env` (conferido por hash em 29/10/2026) — não há `shared.env` a criar, copiar nem
+  versionar para a demo enquanto ela rodar `docker-compose.install.yml`.
 - **Nunca copia, nunca sobrescreve, nunca commita** esses quatro arquivos.
 - Se a nova versão do compose introduzir uma chave nova obrigatória (não é o caso desta
   reconciliação — `CLAMAV_HOST`/`CLAMAV_PORT` são opcionais e o serviço `clamav` já sobe com
@@ -198,7 +207,7 @@ Reusa INSTALACAO.md §8/§9 sem modificação — é o mesmo produto, agora em i
 3. Upload de 25MB não dá `413` (prova o `client_max_body_size` novo, INSTALACAO.md §8 item 6).
 4. Um documento real termina em `status: processado`, não preso em `processando` nem `falha`
    (prova o volume compartilhado + `clamd`, INSTALACAO.md §8 item 7).
-5. De uma máquina FORA do host: `curl -sS http://192.168.3.190/api/health/readiness` — `200`
+5. De uma máquina FORA do host: `curl -sS http://192.168.3.192/api/health/readiness` — `200`
    (INSTALACAO.md §9).
 6. `docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' cmcrm-api:<tag>`
    bate com o commit publicado.

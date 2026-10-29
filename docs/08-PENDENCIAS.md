@@ -810,7 +810,7 @@ host agora): um script de uso único interceptou `dns.lookup()` só para este ho
 resolvendo via `100.100.100.100` e repassando qualquer outro host ao resolver original — ver
 `docs/07-PROVA.md`, entrada "C2".
 
-## Prova viva da rota nova de C5 (`approved-bom`, estado vazio) não concluída — senha de teste parece desatualizada (28/10/2026, CDEV)
+## Prova viva da rota nova de C5 (`approved-bom`, estado vazio) não concluída — senha de teste parece desatualizada (28/10/2026, CDEV) — RESOLVIDO em 29/10/2026 (TAREFA ZP1)
 
 `admin@cmcrm-dev.test` com a senha em `/tmp/cmcrm-dev-provavisual.senha` (dev, `sakae`, 600)
 devolveu `401 e-mail ou senha inválidos` em `POST /auth/login` — testado sem expor o valor
@@ -821,5 +821,13 @@ sessão entre essas entregas e agora. Sem essa credencial não é possível pega
 estado vazio (Nenhuma proposta aprovada ainda) de `GET /opportunity-products/approved-bom`
 para a oportunidade `1f65b994-ae4f-40d1-9cce-d24cf8bd3561` — só o código HTTP ficou provado
 (`401` por falta de login, não mais `404`, confirmando que a rota nova existe no deploy atual).
-**Quem resolve**: o dono da credencial (redefinir a senha de `admin@cmcrm-dev.test` ou indicar
-onde está a atual) — este mandato não autoriza ir atrás/adivinhar senha.
+
+**Resolvido**: senha de `admin@cmcrm-dev.test` redefinida pelo mecanismo do produto
+(`production/apps/api/scripts/f4-senha-do-master.ts`, o mesmo caminho que
+`AuthService.definirSenha`/`UsersTeamsService.redefinirSenha` usam pela API, sem precisar de
+sessão aberta). Nova senha só em `/home/sakae/.obra-f2/admin-dev.senha` (dev, `sakae`, 600) —
+`/tmp/cmcrm-dev-provavisual.senha` ficou obsoleto, não foi atualizado. Provado: `POST
+/auth/login` → `200`, `GET /session` → `200` com `user.email` igual à conta. A prova viva
+pendente de C5 (estado vazio de `approved-bom`) volta a ser possível com a credencial nova;
+não foi reexecutada nesta tarefa — o escopo de ZP1 era destravar a conta, não repetir a prova
+de C5.
