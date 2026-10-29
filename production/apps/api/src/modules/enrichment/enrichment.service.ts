@@ -6,12 +6,17 @@ import {
   Logger,
   NotFoundException,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { withTenant, resolveCmsaasApiKey, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { requireEnv } from "../../config/require-env.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
-import { fetchCnpjFromBrasilApi } from "../cnpj-enrichment/brasilapi.client.js";
+import {
+  fetchCnpjFromDataProxy,
+  CnpjLookupUnavailableError,
+} from "../cnpj-enrichment/data-proxy.client.js";
 import type { CnpjPartner } from "../cnpj-enrichment/cnpj-enrichment.types.js";
 import { decryptSecret } from "integrations-security";
 import { PeopleService } from "../people/people.service.js";
@@ -165,6 +170,7 @@ export class EnrichmentService {
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   // --- credencial (D05) --------------------------------------------------------------------
@@ -828,11 +834,18 @@ export class EnrichmentService {
     let tokensCharged = 0;
     let quotaBlocked = false;
 
-    // --- fonte 1: BrasilAPI (gratuita, sem cota) -------------------------------------------
+    // --- fonte 1: Receita Federal via data-proxy do CMSaaS (gratuita, sem cota) ------------
+    // TAREFA X2 (Fase 2) — antes chamava brasilapi.com.br direto; o dono fechou essa porta em
+    // 23/09/2026 ("o produto instalado nunca fala com fornecedor externo"). `source` continua
+    // "brasilapi" (categoria, ver cnpj-enrichment.types.ts) — só a chamada de rede mudou.
     try {
-      const result = await fetchCnpjFromBrasilApi(digits, {
-        organizationId: tenantContext.organizationId,
-      });
+      const dataProxyBaseUrl = requireEnv(this.config, "CMSAAS_BASE_URL");
+      const { apiKey: dataProxyApiKey } = await resolveCmsaasApiKey(this.db);
+      const result = await fetchCnpjFromDataProxy(
+        digits,
+        { baseUrl: dataProxyBaseUrl, apiKey: dataProxyApiKey },
+        { organizationId: tenantContext.organizationId },
+      );
       collected.push(...fieldsFromBrasilApi(result));
       sourcesUsed.push("brasilapi");
       // Ordem do dono, 23/09/2026: os sócios chegam à empresa como CANDIDATOS a stakeholder —
@@ -846,7 +859,10 @@ export class EnrichmentService {
         await this.upsertPartners(tenantContext, companyId, result.partners);
       }
     } catch (err) {
-      problems.push(`BrasilAPI: ${err instanceof Error ? err.message : String(err)}`);
+      // CnpjLookupUnavailableError já traz mensagem "indisponível agora" (TAREFA X2, ponto 3)
+      // — nunca precisa de rótulo extra, e nunca deve ser confundida com "não encontrado".
+      const rotulo = err instanceof CnpjLookupUnavailableError ? "" : "Receita Federal: ";
+      problems.push(`${rotulo}${err instanceof Error ? err.message : String(err)}`);
     }
 
     // --- fonte 2: Econodata (paga, com cota e credencial por organização) -------------------

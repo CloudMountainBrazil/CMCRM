@@ -224,6 +224,9 @@ const REAL_BRASILAPI_RESULT = {
   meiStatus: null,
   taxRegimeHistory: [{ year: 2024, taxationMethod: "LUCRO REAL" }],
   source: "brasilapi" as const,
+  // TAREFA X2 (Fase 2) — provider/observedAt reais do data-proxy do CMSaaS.
+  provider: "opencnpj",
+  observedAt: "2026-10-28T15:23:55.432Z",
 };
 
 describe("enrichment-fields — BrasilAPI", () => {
@@ -235,6 +238,13 @@ describe("enrichment-fields — BrasilAPI", () => {
     // Campo nulo não vira linha — nulo não é dado.
     expect(fields.find((field) => field.fieldKey === "registryEmail")).toBeUndefined();
     expect(fields.find((field) => field.fieldKey === "address")).toBeUndefined();
+  });
+
+  it("TAREFA X2 — sourceDetail/observedAt vêm do provider e da data reais do data-proxy, não mais fixos", () => {
+    const fields = fieldsFromBrasilApi(REAL_BRASILAPI_RESULT);
+    const legalName = fields.find((field) => field.fieldKey === "legalName");
+    expect(legalName?.sourceDetail).toBe("opencnpj");
+    expect(legalName?.observedAt).toBe("2026-10-28T15:23:55.432Z");
   });
 
   it("empurra o quadro societário — o defeito real desta fase (23/09/2026)", () => {

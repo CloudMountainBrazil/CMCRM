@@ -1362,3 +1362,105 @@ estimativa", nunca "0%") — 8/8 (era 7/7). `tsc`/`eslint` limpos nos arquivos t
 **Fronteira respeitada**: nenhum arquivo de `opportunities`/`opportunity_enrichment_suggestions`
 (C2) tocado; nenhuma worktree de outra frente (C2/C10/X2) alterada — só lida, para resolver a
 reconciliação de migration acima.
+
+## Obra do roadmap, Fase 2, TAREFA X2 — enriquecimento de CNPJ passa a falar com o data-proxy do CMSaaS, nunca mais com a BrasilAPI direto (29/10/2026)
+
+Ordens do dono que esta tarefa materializa: 23/09/2026 ("o produto instalado nunca fala com
+fornecedor externo" — proxy no CMSaaS), 27/10/2026 ("comunicação entre sistemas sempre via
+Tailscale" e "dev com dev, demo com demo"), 28/10/2026 ("proxy completo no ciclo").
+
+**O que mudou**: `brasilapi.client.ts` (chamada direta a `brasilapi.com.br`) foi removido.
+`apps/api/src/modules/cnpj-enrichment/data-proxy.client.ts` (`fetchCnpjFromDataProxy`) é o
+único ponto de saída de rede para dado cadastral de CNPJ agora — `POST
+<CMSAAS_BASE_URL>/api/data-proxy/cnpj`, autenticado com a mesma chave de instalação
+(`resolveCmsaasApiKey`) já usada pelo OCR de imagem deste módulo. Os 7 caminhos mapeados na
+TAREFA X1 (`/tmp/obra-f1/X1-volume.md`) continuam todos passando por `CnpjEnrichmentService`/
+`EnrichmentService`, agora sobre o novo cliente — nenhuma rota pública, nenhum DTO do frontend
+mudou de formato.
+
+**Medido ao vivo contra o proxy do dev** (CNPJ real, `/tmp/obra-f2/X2-campos.md` no agente que
+fez a tarefa): o provider que respondeu hoje é `opencnpj` (não `brasilapi`), com nomes de
+campo parcialmente diferentes (`cnae_principal` em vez de `cnae_fiscal`, `telefones` como
+array de objetos em vez de duas strings concatenadas, `qsa` com rótulo textual em vez de
+código numérico de identificador, `capital_social` em formato BR com vírgula decimal) e ~10
+campos que a BrasilAPI direta sempre devolveu e o proxy, hoje, não devolve (descrição de CNAE,
+CNAEs secundários, motivo da situação cadastral, códigos de natureza jurídica/porte,
+complemento de endereço, código IBGE, Simples/MEI, histórico de regime tributário) — mapeados
+como `null`/`[]`, nunca inventados.
+
+**Três estados até a tela, nunca confundidos**: `found` (mapeia os campos presentes);
+`not_found` (`CnpjLookupNotFoundError`, mesma mensagem de antes); `unavailable`
+(`CnpjLookupUnavailableError`, estado NOVO) para `status: "unavailable"` explícito do proxy, e
+também para CMSaaS inalcançável, timeout, 5xx, 429, 401/403 — nunca aparece como "não
+encontrado" nem como resultado vazio. `CnpjEnrichmentService.lookup()` devolve 503 (antes 502)
+para este caso. Sem retry automático em nenhum caminho (nenhum existia antes; `Retry-After` só
+é capturado para log/diagnóstico).
+
+**Decisão de desenho — `source` continua `"brasilapi"`**: deixou de significar "o fornecedor
+que respondeu" (hoje normalmente `opencnpj`) e passou a significar só "a fonte cadastral
+gratuita da Receita Federal", a MESMA categoria que `EnrichmentService.BRASILAPI_PRECEDENCE`
+já usava para decidir, campo a campo, quem ganha contra a Econodata paga. Mudar esse valor
+para o fornecedor real quebraria essa regra de precedência sem necessidade. O fornecedor real
+e a data real da observação (`fetched_at` do proxy) passaram a viajar em
+`CnpjEnrichmentResult.provider`/`.observedAt` (campos novos) e de lá para
+`company_enrichment_fields.source_detail`/`.observed_at` por campo — sem migration nova (as
+duas colunas já existiam, migration 0050, fixas em `"Receita Federal"`/`null` desde sempre).
+Efeito colateral correto: a ficha da empresa (`CompanyEnrichmentCard.tsx`) já sabia renderizar
+`observedAt` quando presente e só não tinha o que mostrar — agora mostra a data real, inclusive
+quando o proxy serve uma resposta `stale` do próprio cache dele (a data antiga É o aviso, sem
+precisar de um estado novo na tela). `ENRICHMENT_SOURCE_LABELS.brasilapi` mudou de "Receita
+Federal (BrasilAPI)" para "Receita Federal" — o parêntese nomeava um fornecedor que o CMCRM não
+chama mais.
+
+**Gap de ambiente, registrado, não corrigido aqui**: `cmcrm-dev-01` fora de container (bare
+host) não resolve o FQDN MagicDNS de `CMSAAS_BASE_URL` — `/etc/resolv.conf` do host usa só o
+AdGuard da casa, sem o resolvedor Tailscale (100.100.100.100). O conserto do `agent-admrede`
+(ADM4, 28/10/2026, `dns:` no `docker-compose.yml`) cobre só os containers `cmcrm-dedicated-*`;
+um processo via `nohup` direto no host (como a prova de ponta a ponta desta tarefa exige) cai
+no mesmo buraco. Resolvido só para o teste/prova desta tarefa com uma técnica local reversível
+(Node `--import` tentando o resolvedor Tailscale antes do padrão do SO, fora do repositório,
+nunca commitada) — infra fora do mandato deste executor; registrado para o dono avaliar se as
+outras frentes da Fase 2 que também falam com o CMSaaS por `nohup` (C2/C4/C10) vão precisar do
+mesmo contorno.
+
+## TAREFA X2B (obra do roadmap, Fase 2, 29/10/2026)
+
+**Segredo vazado da X2, corrigido**: a senha de `admin-x2-prova@teste.invalido` (conta de teste
+isolada, só usada pela prova da X2) tinha ficado em texto na mensagem final e em
+`/tmp/obra-f2/X2-retorno.md`. Trocada pelo próprio endpoint de autoatendimento do produto
+(`POST /api/auth/change-password`), não por `UPDATE` direto — é o único caminho que paga hash
+`scrypt`, política de senha e histórico de reuso ao mesmo tempo. O mesmo endpoint já revoga as
+outras sessões como efeito colateral (`change-password`), e a sessão sobrevivente foi encerrada
+com `logout` em seguida — zero sessão aberta ao final, sem desenhar mecanismo novo de revogação.
+Valor antigo redigido nos dois pontos onde aparecia no retorno da X2; valor novo em
+`/home/sakae/.obra-f2/x2-prova.senha` (600, sakae, `cmcrm-dev-01`), nunca em texto depois disso.
+
+**Os 10 campos ausentes (TAREFA X2) agora chegam**: o CMSaaS (`obra-f2/x2s`, `3be2f9a`) passou a
+emitir `cnae_principal_descricao`, `cnaes_secundarios`, `motivo_situacao_cadastral`,
+`codigo_natureza_juridica`, `codigo_porte`, `complemento`, `codigo_municipio_ibge`,
+`simples_optante`/`*_data_opcao`/`*_data_exclusao`, `mei_optante`/`*_data_opcao`/
+`*_data_exclusao` e `regime_tributario` dentro do mesmo `fields` do data-proxy;
+`data-proxy.client.ts::buildResult` passou a mapeá-los para `CnpjEnrichmentResult` (shape já
+existia, aditivo, zero migration). `companySizeCode`/`municipalityIbgeCode`/`taxRegimeHistory`
+continuam `null`/`[]` quando quem respondeu É o OpenCNPJ (gap real do fornecedor, não do
+mapeamento — ver `docs/08-PENDENCIAS.md`).
+
+**Achado da prova real — `qsa` quebrado por mudança paralela, corrigido na mesma entrega**: a
+mesma mudança da X2S normalizou `qsa` (quadro de sócios) de passthrough bruto — chaves em
+português, diferentes por fornecedor (`nome_socio`/`cnpj_cpf_socio`/`identificador_socio`) —
+para um objeto já achatado nas chaves em inglês que `CnpjPartner` usa (`name`/`document`/
+`qualification`/...). O `mapPartners`/`QsaEntryFromProxy` escrito na TAREFA X2 ainda lia as
+chaves antigas; a chamada real contra o proxy do dev devolvia os 8 sócios da Petrobras com
+`name: ""`, `document: null` — silenciosamente vazio, sem erro. Não é lacuna de regra de
+negócio (é o MESMO mapeamento 1:1 de sempre, só com os nomes de chave que a X2S de fato
+publica, documentados em `X2S-campos.md`): corrigido sem decisão nova, `kind`/
+`partnerIdentifier` continua `null` (decisão já registrada na X2 — os 3 fornecedores não
+compartilham um código comum aqui, o formato do documento decide em `classifyPartner`).
+Confirmado depois do fix: os 8 sócios saem com nome, documento mascarado, qualificação, data de
+entrada e faixa etária corretos.
+
+**Prova de ponta a ponta real (dev)**: `POST /api/cnpj-enrichment/lookup` na API da worktree
+(`/home/sakae/wt-f2-x2`), CNPJ `33000167000101` (Petrobras), contra o CMSaaS dev real (TLS com
+`NODE_EXTRA_CA_CERTS` para a CA interna, DNS resolvido por uma entrada estática em `/etc/hosts`
+do host que já existia — não criada por esta tarefa) — `201`, os 10 campos novos e os sócios
+corretos na mesma resposta. Detalhe em `/tmp/obra-f2/X2B-retorno.md`.

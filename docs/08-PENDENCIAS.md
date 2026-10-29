@@ -14,10 +14,44 @@ permite hoje (nenhum caminho automático/em lote; todas as chamadas são 1:1 com
 
 **Pendência real**: quando a instalação dev ou algum ambiente do CMCRM passar a ter uso real
 recorrente (ou quando o proxy do CMSaaS entrar em produção e puder medir pelo próprio lado),
-re-medir `enrichment_runs`/instrumentação nova de `brasilapi.client.ts` (registro estruturado
-por chamada, adicionado nesta tarefa) e comparar com o limite fixado — o número desta tarefa é
-um ponto de partida seguro, não uma medição definitiva. Ver `/tmp/obra-f1/X1-volume.md`
-(produzido pelo agente que mediu) para o mapa completo de chamadas e a conta do limite.
+re-medir `enrichment_runs`/instrumentação por chamada (hoje em
+`data-proxy.client.ts` — o arquivo era `brasilapi.client.ts` até a TAREFA X2, Fase 2,
+29/10/2026, quando a chamada deixou de ir direto à BrasilAPI e passou a ir pelo data-proxy do
+CMSaaS) e comparar com o limite fixado — o número desta tarefa é um ponto de partida seguro,
+não uma medição definitiva. Ver `/tmp/obra-f1/X1-volume.md` (produzido pelo agente que mediu)
+para o mapa completo de chamadas e a conta do limite.
+
+## TAREFA X2 (Fase 2, 29/10/2026) — campos que o data-proxy do CMSaaS ainda não devolvia — RESOLVIDA pela TAREFA X2B (29/10/2026)
+
+Medido ao vivo contra o proxy do dev (`/tmp/obra-f2/X2-campos.md`): o provider que respondia
+(`opencnpj`) não devolvia descrição do CNAE, CNAEs secundários, motivo da situação cadastral,
+códigos de natureza jurídica/porte, complemento de endereço, código IBGE do município, Simples
+Nacional, MEI, nem histórico de regime tributário.
+
+**Resolvida**: o CMSaaS (`obra-f2/x2s`, `3be2f9a`) passou a emitir as 10 chaves e
+`data-proxy.client.ts::buildResult` (TAREFA X2B) passou a mapeá-las — confirmado por chamada
+real ao proxy do dev (`33000167000101`, ver `/tmp/obra-f2/X2B-retorno.md`). **Gap real que
+sobra, não é bug**: `companySizeCode`, `municipalityIbgeCode` e `taxRegimeHistory` continuam
+`null`/`[]` quando o fornecedor que respondeu a ESTA chamada é o OpenCNPJ (hoje o de maior
+prioridade na cadeia do data-proxy) — ele não tem equivalente para os três; voltam quando o
+cache cair para `minhareceita`/`brasilapi` (ver `X2S-campos.md`, bloco Gaps que ficam).
+
+## TAREFA X2 (obra do roadmap, Fase 2, 29/10/2026) — host bare (fora de container) não resolve MagicDNS do CMSaaS
+
+`cmcrm-dev-01` fora dos containers Docker (`nohup` direto no host, como worktree de
+desenvolvimento) não resolve o FQDN MagicDNS de `CMSAAS_BASE_URL`
+(`saasmanager-01.tail7af88b.ts.net`) — `/etc/resolv.conf` do host usa só o AdGuard da casa
+(192.168.3.210/.220), sem o resolvedor Tailscale (100.100.100.100). O conserto do
+`agent-admrede` (ADM4, 28/10/2026, `dns:` no `docker-compose.yml` de `production/infra/
+dedicated/`) cobre só os containers `cmcrm-dedicated-*`, não um processo solto no host.
+**Pendência real**: qualquer frente desta Fase 2 que teste via `nohup` no host uma
+funcionalidade que fala com o CMSaaS (data-proxy desta tarefa, mas também ai-proxy/heartbeat)
+vai cair no mesmo buraco. Não corrigido aqui (DNS/infra não é mandato deste executor) — só
+contornado para a prova desta tarefa, localmente e sem tocar o host (Node `--import`
+preferindo o resolvedor Tailscale antes do padrão do SO, fora do repositório). Registrado para
+o dono avaliar um conserto permanente (`agent-admrede`) equivalente ao `dns:` do
+`docker-compose.yml`, mas para o host em si — ou para os scripts `dev:api`/`dev:web` do
+`package.json` raiz.
 
 ## ETAPA 3D (doc 20) — laço `AI_PROVIDERS` removido; `ai_runs.provider`/`model` passam a ser `null` nesta via
 

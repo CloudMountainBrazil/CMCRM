@@ -147,9 +147,17 @@ export function isIrregularRegistration(status: string | null | undefined): bool
 export function fieldsFromBrasilApi(result: CnpjEnrichmentResult): EnrichedField[] {
   const base = {
     source: "brasilapi" as const,
-    sourceDetail: "Receita Federal",
+    // TAREFA X2 (Fase 2) — o provider REAL que respondeu esta chamada ao data-proxy do CMSaaS
+    // (`opencnpj` | `minhareceita` | `brasilapi`, o que o proxy informar), não mais o texto
+    // fixo "Receita Federal": a Receita Federal é o DADO (as três fontes publicam o mesmo
+    // cadastro público), o provider é QUEM entregou agora.
+    sourceDetail: result.provider,
     confidence: "alta" as const,
-    observedAt: null,
+    // TAREFA X2 — antes sempre `null` (a BrasilAPI direta nunca informava quando observou o
+    // dado). Agora é o `fetched_at` real do data-proxy, inclusive numa resposta `stale` do
+    // cache dele — uma data antiga aqui JÁ é o rótulo de "isto não é de agora" que
+    // `CompanyEnrichmentCard.tsx` sabe renderizar, sem precisar de um estado novo na tela.
+    observedAt: result.observedAt,
   };
   const fields: EnrichedField[] = [];
   const push = (fieldKey: string, value: unknown) => {
