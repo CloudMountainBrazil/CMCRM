@@ -26,6 +26,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { requireEnv } from "../../config/require-env.js";
 import { PresalesTemporalClientService } from "./presales-temporal-client.service.js";
 import {
+  CAMPOS_DO_EDITAL,
   faltamNaFicha,
   normalizarFichaDaIa,
   PROMPT_DA_FICHA,
@@ -128,11 +129,19 @@ function ehUrlUnicaValida(valor: string): boolean {
   }
 }
 
+/** `deadline` volta do Postgres como `Date` (coluna `date`); o resto da ficha usa texto "AAAA-MM-DD" — mesma conversão de `opportunity-enrichment-suggestions.service.ts::dataParaTexto`. */
+function dataParaTexto(data: Date): string {
+  return data.toISOString().slice(0, 10);
+}
+
 /**
  * Fase 2, tarefa C10 (ADR 0015 §3) — a leitura do cache já resolvido pelo pipeline automático
- * (`proposeOpportunityEnrichmentActivity`), isolada nesta função para a integração acrescentar
- * depois a precedência "valor aprovado na oportunidade > sugestão" sem tocar `rascunharFicha`.
- * Nunca escreve em `opportunity_enrichment_suggestions` — é só leitura (a escrita é da C2).
+ * (`proposeOpportunityEnrichmentActivity`). Nunca escreve em `opportunity_enrichment_suggestions`
+ * nem em `opportunities` — é só leitura (a escrita é da C2).
+ *
+ * Integração CMI1 (ligação C2 → C10): também lê as 5 colunas aprovadas de `opportunities`
+ * (migration 0092) e entrega os dois conjuntos para `resolverValoresPorPrecedencia` decidir —
+ * ver o comentário dela para a precedência completa.
  */
 export async function valoresSugeridosDaOportunidade(
   db: Kysely<Database>,
@@ -142,14 +151,36 @@ export async function valoresSugeridosDaOportunidade(
   valores: Partial<Pick<ProjectSheet, CampoDoEdital>>;
   existeSugestaoDoEdital: boolean;
 }> {
-  const linhas = await withTenant(db, tenantContext, (trx) =>
-    trx
+  const { linhas, oportunidade } = await withTenant(db, tenantContext, async (trx) => {
+    const linhas = await trx
       .selectFrom("opportunity_enrichment_suggestions")
       .select(["field", "value", "status", "created_at as createdAt"])
       .where("opportunity_id", "=", opportunityId)
-      .execute(),
-  );
-  return resolverValoresPorPrecedencia(linhas);
+      .execute();
+    // Ligação C2 → C10 (integração CMI1): o valor já aprovado na oportunidade (migration 0092,
+    // só escrito por `OpportunityEnrichmentSuggestionsService.decide()`/`.desfazer()`) vence
+    // qualquer sugestão — ver o comentário de `resolverValoresPorPrecedencia`.
+    const oportunidade = await trx
+      .selectFrom("opportunities")
+      .select([
+        "vertical",
+        "description",
+        "deadline",
+        "procurement_modality",
+        "procurement_subtype",
+      ])
+      .where("id", "=", opportunityId)
+      .executeTakeFirst();
+    return { linhas, oportunidade };
+  });
+  const valoresAprovados: Partial<Record<CampoDoEdital, string | null>> = {};
+  if (oportunidade) {
+    for (const campo of CAMPOS_DO_EDITAL) {
+      const valor = oportunidade[campo];
+      valoresAprovados[campo] = valor instanceof Date ? dataParaTexto(valor) : valor;
+    }
+  }
+  return resolverValoresPorPrecedencia(linhas, valoresAprovados);
 }
 
 @Injectable()

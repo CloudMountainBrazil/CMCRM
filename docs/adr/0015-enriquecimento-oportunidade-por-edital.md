@@ -218,3 +218,33 @@ novo (contagem antes/depois: 0/1), com `provider`/`model`/`cost_usd` vazios na l
 CMSaaS é quem resolve e fatura, mesma disciplina de `LeadsService`).
 
 Teste de unidade da precedência: `apps/api/test/unit/presales-enrichment-precedence.spec.ts`.
+
+## 11. Ligação C2 → C10 — coluna aprovada de `opportunities` entra na precedência (29/10/2026, integração CMI1)
+
+Lacuna registrada pelas duas frentes (§9 fecha dizendo que `rascunharFicha` fica fora do
+escopo da C2; §10 isola `valoresSugeridosDaOportunidade` "para a integração acrescentar depois"
+a precedência com a coluna aprovada): a migration `0092` (C2) deu às 5 colunas de `opportunities`
+um "para onde ir" quando um humano aprova uma sugestão, mas a coluna podia divergir da sugestão
+`aceito` que a originou — `OpportunityEnrichmentSuggestionsService.desfazer()` já tratava a
+coluna como o estado VIVO do campo (só desfaz se ela ainda estiver EXATAMENTE como a aprovação
+deixou), mas `resolverValoresPorPrecedencia` (C10) nunca a lia, só as linhas de sugestão.
+
+**Precedência corrigida**: valor da coluna de `opportunities` (quando não-nulo) > `aceito` mais
+recente > `sugerido` mais recente (`superada`/`rejeitado`/status desconhecido não contam) >
+vazio. `resolverValoresPorPrecedencia` (`presales-sheet.ts`) ganhou um segundo parâmetro
+opcional (`valoresAprovados`, um valor por campo do edital) — função pura, retrocompatível
+(chamada sem o segundo argumento continua funcionando, mesmo teste de antes). Quem lê o banco
+(`valoresSugeridosDaOportunidade`, `presales.service.ts`) agora busca as 5 colunas de
+`opportunities` na MESMA transação em que já buscava as sugestões (`deadline` volta como
+`Date`, convertido para "AAAA-MM-DD" com a mesma função de
+`opportunity-enrichment-suggestions.service.ts::dataParaTexto`).
+
+**Segurança — os 5 campos são texto não confiável vindo de edital, lido por IA**: confirmado por
+leitura dos dois consumidores web — `EnrichmentSuggestionsPanel.tsx` renderiza
+`{suggestion.value}` em JSX puro (React escapa por padrão); `PresalesPanel.tsx` só usa esses
+valores como `value=` de `<input>` controlado (atributo, nunca HTML). Nenhum dos dois usos de
+`dangerouslySetInnerHTML` do repositório (`AdminOrganizationPage.tsx`,
+`communications-shared.tsx`) toca os campos do edital. Nenhum consumidor interpola em HTML.
+
+Teste de unidade: mesmo arquivo do §10, suite nova
+"resolverValoresPorPrecedencia — ligação C2 → C10 (integração CMI1)".

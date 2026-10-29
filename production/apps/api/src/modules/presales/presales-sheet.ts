@@ -184,12 +184,29 @@ export interface SugestaoDeCampo {
 const PRIORIDADE_DA_SUGESTAO: Record<string, number> = { aceito: 2, sugerido: 1 };
 
 /**
- * Resolve, por campo do edital, qual sugestão vence (Fase 2, C10): `aceito` mais recente >
- * `sugerido` mais recente > nenhuma. Função pura — sem I/O, de propósito, para o teste da
- * precedência não depender de mock de banco; quem lê o banco
- * (`valoresSugeridosDaOportunidade` em `presales.service.ts`) só busca as linhas e entrega aqui.
+ * Resolve, por campo do edital, qual valor vence (Fase 2, C10 + ligação C2→C10 na integração
+ * CMI1): valor já gravado na coluna de `opportunities` (aprovado pela C2, `decide()`/
+ * `desfazer()` em `opportunity-enrichment-suggestions.service.ts`) > `aceito` mais recente >
+ * `sugerido` mais recente (`superada`/`rejeitado`/status desconhecido não contam) > nenhuma.
+ *
+ * A coluna vence incondicionalmente quando preenchida porque ela é o estado VIVO do campo — a
+ * própria C2 trata assim em `desfazer()`, que só desfaz se a coluna ainda estiver EXATAMENTE
+ * como a aprovação deixou. A linha de sugestão `aceito` é um registro histórico congelado no
+ * instante da aprovação: pode ter ficado para trás se o `desfazer` rodou (a coluna volta ao
+ * `previous_value`, mas a sugestão `aceito` original — se outra existir no histórico — não
+ * reflete isso) ou se um edital novo foi reaprovado depois. `superada` nunca supera uma
+ * `aceito` (o supersede em `activities.ts`/`enrichment.service.ts` só atinge linhas
+ * `sugerido`), mas comparar direto contra a coluna cobre os casos daqui para frente sem
+ * depender dessa garantia se ela mudar.
+ *
+ * Função pura — sem I/O, de propósito, para o teste da precedência não depender de mock de
+ * banco; quem lê o banco (`valoresSugeridosDaOportunidade` em `presales.service.ts`) busca as
+ * linhas de sugestão E as colunas aprovadas, e entrega os dois aqui.
  */
-export function resolverValoresPorPrecedencia(sugestoes: SugestaoDeCampo[]): {
+export function resolverValoresPorPrecedencia(
+  sugestoes: SugestaoDeCampo[],
+  valoresAprovados: Partial<Record<CampoDoEdital, string | null>> = {},
+): {
   valores: Partial<Pick<ProjectSheet, CampoDoEdital>>;
   existeSugestaoDoEdital: boolean;
 } {
@@ -212,11 +229,18 @@ export function resolverValoresPorPrecedencia(sugestoes: SugestaoDeCampo[]): {
     }
   }
   const valores: Partial<Pick<ProjectSheet, CampoDoEdital>> = {};
+  let existeAprovado = false;
   for (const campo of CAMPOS_DO_EDITAL) {
+    const aprovado = valoresAprovados[campo];
+    if (aprovado != null && aprovado !== "") {
+      valores[campo] = aprovado;
+      existeAprovado = true;
+      continue;
+    }
     const melhor = melhores.get(campo);
     if (melhor) valores[campo] = melhor.value;
   }
-  return { valores, existeSugestaoDoEdital: relevantes.length > 0 };
+  return { valores, existeSugestaoDoEdital: relevantes.length > 0 || existeAprovado };
 }
 
 export const PROMPT_DA_FICHA =

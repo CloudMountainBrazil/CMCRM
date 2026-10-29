@@ -135,3 +135,64 @@ describe("resolverValoresPorPrecedencia (C10)", () => {
     expect(Object.keys(valores).sort()).toEqual([...CAMPOS_DO_EDITAL].sort());
   });
 });
+
+/**
+ * Integração CMI1 (ligação C2 → C10, ADR 0015 §9/§10): o valor já gravado na coluna de
+ * `opportunities` (aprovado pela C2) vence qualquer sugestão — a coluna é o estado VIVO do
+ * campo, a sugestão `aceito` é um retrato congelado do instante da aprovação.
+ */
+describe("resolverValoresPorPrecedencia — ligação C2 → C10 (integração CMI1)", () => {
+  it("valor aprovado na oportunidade vence 'aceito', mesmo um 'aceito' mais recente que a aprovação", () => {
+    const { valores } = resolverValoresPorPrecedencia(
+      [
+        sugestao({
+          field: "description",
+          value: "texto aceito, mas a coluna foi corrigida à mão depois",
+          status: "aceito",
+          createdAt: new Date("2026-05-01"),
+        }),
+      ],
+      { description: "texto corrigido na tela normal da oportunidade" },
+    );
+    expect(valores.description).toBe("texto corrigido na tela normal da oportunidade");
+  });
+
+  it("valor aprovado na oportunidade vence 'sugerido' mais recente", () => {
+    const { valores } = resolverValoresPorPrecedencia(
+      [
+        sugestao({
+          field: "vertical",
+          value: "Governo",
+          status: "sugerido",
+          createdAt: new Date("2026-09-01"),
+        }),
+      ],
+      { vertical: "Saúde" },
+    );
+    expect(valores.vertical).toBe("Saúde");
+  });
+
+  it("campo sem valor aprovado (null/ausente/vazio) cai de volta para a precedência de sugestão", () => {
+    const { valores } = resolverValoresPorPrecedencia(
+      [sugestao({ field: "deadline", value: "2026-06-01", status: "aceito" })],
+      { deadline: null, vertical: "" },
+    );
+    expect(valores.deadline).toBe("2026-06-01");
+    expect(valores.vertical).toBeUndefined();
+  });
+
+  it("valor aprovado sozinho, sem nenhuma linha de sugestão, ainda assim marca existeSugestaoDoEdital", () => {
+    const { valores, existeSugestaoDoEdital } = resolverValoresPorPrecedencia([], {
+      procurement_subtype: "Menor Preço",
+    });
+    expect(valores.procurement_subtype).toBe("Menor Preço");
+    expect(existeSugestaoDoEdital).toBe(true);
+  });
+
+  it("sem segundo argumento (chamada antiga, C10), comportamento idêntico ao de antes da ligação", () => {
+    const { valores } = resolverValoresPorPrecedencia([
+      sugestao({ field: "vertical", value: "Educação", status: "aceito" }),
+    ]);
+    expect(valores.vertical).toBe("Educação");
+  });
+});
