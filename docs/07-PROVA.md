@@ -310,3 +310,49 @@ pode estar com outra senha hoje. Sem credencial e sem ir atrás de uma (regra de
 mandato), a chamada confirma só o código HTTP esperado sem login (`401`, rota existe — antes do
 deploy devolvia `404`); o corpo do estado vazio ("Nenhuma proposta aprovada ainda") fica
 registrado como pendência em `08-PENDENCIAS.md`.
+
+## CDEMO — publicação do master na demo (192.168.3.192), 2026-10-28
+
+Tarefa de publicação, não de código: as imagens `cmcrm-{api,worker,web}` já construídas em
+`cmcrm-dev-01` (label `org.opencontainers.image.revision` = `96f8550`, mesmo `IMAGE ID` que
+`0625523`/`latest` — `f470c28` não muda código de app, só docs/infra do dev) foram levadas para
+a demo e colocadas no ar, substituindo a tag `5b8fd81`.
+
+**Tag usada**: `96f8550` (não `f470c28` nem `0625523` — é o valor que o
+`org.opencontainers.image.revision` embutido na imagem de fato prova; publicar sob um nome que
+não bate com o label teria quebrado a rastreabilidade que esta mesma prova depende).
+
+**Antes de tocar em qualquer coisa**: `c0d90ad` (tag órfã de 13/10) removida das três imagens
+na demo — só `5b8fd81` (em uso) e a tag nova podiam coexistir, por regra do procedimento da
+casa. Nenhuma variável de ambiente nova obrigatória: vasculhado o diff `5b8fd81..f470c28` por
+`process.env` nos módulos alterados (`cnpj-enrichment`, `companies`, `enrichment`,
+`opportunity-products`) — `FILESYSTEM_STORAGE_ROOT` já existe em `api.env`/`worker.env` da
+demo, `COMPANIES_IMPORT_MAX_ROWS` tem default, `ECONODATA_API_KEY` é deliberadamente sem
+fallback (feature não conectada nesta obra). `docker-compose.install.yml` da demo não muda
+(não está no diff). Nenhuma migration nova (`packages/db/migrations` não muda no diff).
+
+**Transporte**: `docker save` em `cmcrm-dev-01` | `docker load` na demo, uma imagem por vez
+(api → worker → web). `.env` da demo salvo em `.env.bak-20261029-5b8fd81` antes de trocar
+`CMCRM_IMAGE_TAG` por `sed` (nunca por edição manual, nunca com o valor exibido). Proxy
+(`cmcrm-dedicated-proxy`, nginx em container) recarregado depois do `up -d` — sem isso, o
+nginx continuaria resolvendo o IP antigo dos containers recriados (achado já registrado em
+publicações anteriores deste produto).
+
+**Prova (corpo)**:
+- `docker ps`: `cmcrm-dedicated-{api,web}` `healthy`, `cmcrm-dedicated-worker` `Up`, todos na
+  imagem `cmcrm-{api,worker,web}:96f8550`.
+- `GET /api/health` via proxy: `200`
+  `{"ok":true,"service":"cmcrm-api","timestamp":"2026-10-29T00:36:26.805Z"}`.
+- Bundle do `web` servido pelo proxy (chunk por rota, não o `index.html` direto): string de C5
+  (`Aprovado no Pre-Sales`) em `GET /assets/OpportunityDetailPage-CRmvp6vo.js`; string de C3
+  (`Sem análise ainda`) em `GET /assets/CompanyDetailPage-Hn1DlIue.js`. Confirmado com `curl`
+  contra o `localhost` da própria demo, corpo real, não checado só dentro do container.
+- `kysely_migration`: `91` antes e depois da troca — sem migration nesta obra, consistente.
+- `df -h /` antes e depois: `23G`/`24G` usados de `48G` (sobra de disco confortável; a imagem
+  órfã removida compensou parte do espaço das imagens novas).
+- Tag de retorno `5b8fd81` preservada nas três imagens (`cmcrm-{api,worker,web}:5b8fd81` ainda
+  carregadas) — rollback é restaurar `.env.bak-20261029-5b8fd81` e `docker compose up -d`, sem
+  precisar `docker load` de novo.
+
+**Lacuna, não perseguida**: nenhuma — procedimento da casa seguido ponta a ponta sem achado
+novo nesta publicação.
