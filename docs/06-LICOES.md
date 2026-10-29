@@ -360,3 +360,37 @@ restart, etc.) estava atualizando o schedule em produção por conta propria.
   `docker-compose.yml`. Fica como pendência de arquitetura (fora do mandato desta entrega)
   decidir se o compose do dev deveria ganhar um `image:` fixo (padrão de
   `docker-compose.install.yml`) para este risco parar de se repetir a cada ciclo de build.
+
+## `desfazer()` do enriquecimento de oportunidade sobrescrevia edição humana em silêncio — 2 achados (MÉDIA/BAIXA) da revisão de segurança independente da Fase 2, corrigidos 29/10/2026 (C2B)
+
+- **O que quebrava (MÉDIA)**: `OpportunityEnrichmentSuggestionsService.desfazer()`
+  (`opportunity-enrichment-suggestions.service.ts`) restaurava `suggestion.previous_value` num
+  campo escalar (`vertical`/`description`/`deadline`/`procurement_modality`/
+  `procurement_subtype`) com um `UPDATE` incondicional, sem checar se o valor ATUAL do campo
+  ainda era o que a aprovação tinha aplicado (`suggestion.value`). Cenário real: aceita
+  sugestão de `description`; um humano edita o campo pela tela normal depois disso; alguém
+  clica "Desfazer" na sugestão antiga → sobrescreve a edição humana com o valor de ANTES da
+  aprovação, sem erro, sem aviso — perda silenciosa de dado editado por gente.
+- **O que quebrava (BAIXA)**: no mesmo método, o ramo `risks` fazia
+  `risks.filter((r) => r !== suggestion.value)` — remove QUALQUER ocorrência igual ao valor da
+  sugestão, não só a que esta aprovação específica acrescentou. Duas sugestões com o mesmo
+  texto de risco, ou uma edição manual duplicando o texto, e desfazer uma delas apagava as
+  duas.
+- **Conserto**: nos dois ramos, `desfazer()` agora lê o estado ATUAL antes de agir e recusa com
+  `ConflictException` (409) quando o estado mudou de um jeito que torna a reversão insegura —
+  mesma régua já usada em `ai-actions.service.ts` (`undoStageChange`: "só reverte se a
+  oportunidade ainda estiver EXATAMENTE em `toStageId`"; `undoRiskMark`: "só remove se o risco
+  ainda estiver presente"). Escalar: só restaura se o campo ainda for exatamente
+  `suggestion.value`. `risks`: conta quantas vezes `suggestion.value` aparece no array atual —
+  0 (já removido) ou mais de 1 (ambíguo, não dá para saber qual ocorrência é a desta aprovação)
+  recusam; exatamente 1 remove só aquela. Nenhuma mudança em `decide()` (não fazia parte dos
+  achados) nem no contrato de erro para o front — `EnrichmentSuggestionsPanel.tsx` já mostra
+  qualquer mensagem de `ApiError` via `InlineError`, sem precisar de ajuste.
+- **Severidade**: Média e Baixa — nenhum achado Alto nesta rodada. **Status**: corrigido na
+  branch `obra-f2/c2`.
+- **Teste que hoje pega**: `apps/api/test/integration/opportunity-enrichment-suggestions.spec.ts`
+  — dois casos novos: campo escalar editado por humano depois da aprovação (409, e o valor
+  editado continua intacto no banco) e risco já removido por humano depois da aprovação (409,
+  array intacto). Os dois testes antigos que exercitavam o caminho "sem edição humana" continuam
+  passando sem alteração — a guarda só muda o comportamento quando o campo de fato mudou desde
+  a aprovação.

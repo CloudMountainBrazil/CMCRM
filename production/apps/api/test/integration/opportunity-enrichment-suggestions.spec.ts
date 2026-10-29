@@ -286,4 +286,86 @@ describe("OpportunityEnrichmentSuggestionsService — decisão (Fase 2, tarefa C
       service.desfazer(tenantOf(org, admin), admin.email, opportunityId, suggestionId),
     ).rejects.toBeInstanceOf(ConflictException);
   });
+
+  /**
+   * Achado MÉDIA da revisão de segurança (Fase 2, C2B) — `/tmp/obra-f2/C2B-analise.md`.
+   * Cenário real: aceita sugestão de `description`, um humano edita o campo pela tela normal
+   * depois disso, e só então alguém clica "desfazer" na sugestão antiga. Sem a guarda, o
+   * desfazer sobrescreveria a edição humana em silêncio com `previous_value` (o valor de ANTES
+   * da aprovação, já nem o mais recente).
+   */
+  it("desfazer() em campo escalar editado por humano depois da aprovação: recusa com 409 e preserva a edição", async () => {
+    const opportunityId = await criarOportunidade("Desfazer escalar com edição humana");
+    await getMigratorDb()
+      .updateTable("opportunities")
+      .set({ description: "descrição original" })
+      .where("id", "=", opportunityId)
+      .execute();
+    const suggestionId = await inserirSugestao(
+      opportunityId,
+      "description",
+      "descrição sugerida pela IA",
+    );
+    await service.decide(tenantOf(org, admin), admin.email, opportunityId, suggestionId, "aceito");
+
+    // Edição humana pela tela normal, depois da aprovação — não passa por `decide()`.
+    await getMigratorDb()
+      .updateTable("opportunities")
+      .set({ description: "descrição editada por um humano depois da aprovação" })
+      .where("id", "=", opportunityId)
+      .execute();
+
+    await expect(
+      service.desfazer(tenantOf(org, admin), admin.email, opportunityId, suggestionId),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    const oportunidade = await getMigratorDb()
+      .selectFrom("opportunities")
+      .select(["description"])
+      .where("id", "=", opportunityId)
+      .executeTakeFirstOrThrow();
+    expect(oportunidade.description).toBe("descrição editada por um humano depois da aprovação");
+
+    const sugestao = await getMigratorDb()
+      .selectFrom("opportunity_enrichment_suggestions")
+      .select(["status"])
+      .where("id", "=", suggestionId)
+      .executeTakeFirstOrThrow();
+    expect(sugestao.status).toBe("aceito");
+  });
+
+  /**
+   * Achado BAIXA da revisão de segurança (Fase 2, C2B) — `/tmp/obra-f2/C2B-analise.md`. Mesma
+   * regra do achado MÉDIA aplicada a `risks`: se o item que a aprovação acrescentou já não
+   * consta mais no array (alguém removeu depois), desfazer recusa em vez de agir sobre um
+   * array que já não é mais o que a aprovação deixou.
+   */
+  it("desfazer() em 'risks' quando o item já foi removido depois da aprovação: recusa com 409", async () => {
+    const opportunityId = await criarOportunidade("Desfazer risco já removido");
+    await getMigratorDb()
+      .updateTable("opportunities")
+      .set({ risks: ["risco anterior"] })
+      .where("id", "=", opportunityId)
+      .execute();
+    const suggestionId = await inserirSugestao(opportunityId, "risks", "risco novo da sugestão");
+    await service.decide(tenantOf(org, admin), admin.email, opportunityId, suggestionId, "aceito");
+
+    // Alguém remove o risco pela tela normal, depois da aprovação — não passa por `desfazer()`.
+    await getMigratorDb()
+      .updateTable("opportunities")
+      .set({ risks: ["risco anterior"] })
+      .where("id", "=", opportunityId)
+      .execute();
+
+    await expect(
+      service.desfazer(tenantOf(org, admin), admin.email, opportunityId, suggestionId),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    const oportunidade = await getMigratorDb()
+      .selectFrom("opportunities")
+      .select(["risks"])
+      .where("id", "=", opportunityId)
+      .executeTakeFirstOrThrow();
+    expect(oportunidade.risks).toEqual(["risco anterior"]);
+  });
 });

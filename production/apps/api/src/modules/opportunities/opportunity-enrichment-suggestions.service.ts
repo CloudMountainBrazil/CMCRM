@@ -373,12 +373,48 @@ export class OpportunityEnrichmentSuggestionsService {
           .where("id", "=", opportunityId)
           .executeTakeFirstOrThrow();
         const risks = Array.isArray(opportunity.risks) ? opportunity.risks : [];
+        // Achado BAIXA da revisão de segurança (Fase 2, C2B): `filter` removeria QUALQUER
+        // ocorrência igual a `suggestion.value`, não só a que esta aprovação acrescentou. Conta
+        // antes de agir: 0 (já removido) ou >1 (ambíguo, não dá para saber qual é a desta
+        // aprovação) recusam com 409, mesma régua do ramo escalar abaixo — só remove quando há
+        // exatamente UMA ocorrência para remover.
+        const ocorrencias = risks.filter((risco) => risco === suggestion.value).length;
+        if (ocorrencias !== 1) {
+          throw new ConflictException(
+            ocorrencias === 0
+              ? `o risco "${suggestion.value}" já não consta na oportunidade (foi removido depois da aprovação); desfazer não se aplica mais`
+              : `o risco "${suggestion.value}" aparece mais de uma vez na oportunidade; não é possível saber qual ocorrência é a desta aprovação, desfazer não se aplica`,
+          );
+        }
+        const indice = risks.indexOf(suggestion.value);
         await trx
           .updateTable("opportunities")
-          .set({ risks: risks.filter((risco) => risco !== suggestion.value) })
+          .set({ risks: [...risks.slice(0, indice), ...risks.slice(indice + 1)] })
           .where("id", "=", opportunityId)
           .execute();
       } else if (isScalarField(suggestion.field)) {
+        // Achado MÉDIA da revisão de segurança (Fase 2, C2B): restaurar `previous_value` sem
+        // checar o valor atual sobrescrevia em silêncio uma edição humana feita depois da
+        // aprovação (ex.: aceitar sugestão de `description`, alguém edita o campo pela tela
+        // normal, e só então clica "desfazer" na sugestão antiga). Só restaura se o campo ainda
+        // estiver EXATAMENTE como a aprovação deixou (`suggestion.value`) — mesma régua de
+        // `undoStageChange`/`undoRiskMark` em `ai-actions.service.ts`.
+        const opportunity = await trx
+          .selectFrom("opportunities")
+          .select([
+            "vertical",
+            "description",
+            "deadline",
+            "procurement_modality",
+            "procurement_subtype",
+          ])
+          .where("id", "=", opportunityId)
+          .executeTakeFirstOrThrow();
+        if (lerCampoEscalar(opportunity, suggestion.field) !== suggestion.value) {
+          throw new ConflictException(
+            `o campo "${suggestion.field}" foi alterado depois da aprovação; desfazer não se aplica mais`,
+          );
+        }
         await escreverCampoEscalar(trx, opportunityId, suggestion.field, suggestion.previous_value);
       }
 
