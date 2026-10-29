@@ -46,8 +46,14 @@ async function tableExists(db: ReturnType<typeof createDb>, tableName: string): 
   return tables.some((t) => t.name === tableName);
 }
 
-/** Sobe a cada migration nova. Vive aqui e em `migrate-lifecycle.spec.ts` — os dois precisam subir juntos. */
-const TOTAL_DE_MIGRATIONS = 89;
+/**
+ * Sobe a cada migration nova. Vive aqui e em `migrate-lifecycle.spec.ts` (apps/api) — os dois
+ * precisam subir juntos. Achado na integração CMI1 (Fase 2): estava parado em 89 desde o
+ * commit `a3ef36c`, 2 migrations atrás do `EXPECTED_MIGRATIONS` de `apps/api` (que já estava em
+ * 91 antes desta integração) — drift pré-existente em `master`, não introduzido pelas 4 frentes
+ * (C2/C4/C10/X2) desta obra. Corrigido para o valor real: 91 (master) + 0092 (C2) + 0093 (C4).
+ */
+const TOTAL_DE_MIGRATIONS = 93;
 
 describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3, item 10)", () => {
   let ctx: ReturnType<typeof buildMigrator>;
