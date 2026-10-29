@@ -60,7 +60,9 @@ overrides:
   # Dependabot 30/09/2026: 4.1.3 fechava o CVE anterior mas nao os dois avisos ALTA seguintes
   # (injecao de autoridade por porta nao validada; confusao de host por colchete nao fechado).
   # Alvo sobe para o patch que fecha os dois.
-  "fast-uri": ">=4.1.4"
+  # Dependabot 29/10/2026 (C8C): alvo sobe de 4.2.1 (ja no patch anterior) para 4.2.3 -
+  # fecha GHSA-w74x-v6f9-j3xg/GHSA-xhq7-xmqj-769h/GHSA-wjr9-j795-jxcr/GHSA-333x-w4r6-6crp.
+  "fast-uri": ">=4.2.3"
   "@fastify/static": ">=10.1.2"
   "find-my-way": ">=9.7.0"
   # doc 12 Fase 1 (08/08/2026): >=4.3.0 já não cobre CVE-2026-59870 (quadratic CPU em !!omap), bump para o patch real.
@@ -85,7 +87,8 @@ overrides:
   # "missing... query, multipartErrors") mesmo o código estando correto. Força uma única
   # instância de `fastify` em toda a árvore, mesmo padrão já usado acima para as 4
   # dependências do achado Dependabot da Fase 1.
-  "fastify": "5.12.5"
+  # Dependabot 29/10/2026 (C8C): patch 5.12.5 -> 5.12.6, fecha GHSA-389g-gv7q-r4x8 (low).
+  "fastify": "5.12.6"
   # 19/09/2026 (GHSA/Dependabot): alvo sobe de 5.11.2 para 5.12.1 para fechar o CVE aberto; 03/10/2026 (3a rodada): alvo sobe de 5.12.1 para 5.12.5 para fechar os 10 alertas (8 altos <5.12.2, 2 medios <5.12.5); o proposito do override continua sendo a instancia unica de FastifyInstance, nao a versao em si.
   # Fase 5 (doc 14, 13/08/2026): GHSA-2v37-7h3g-55p8 (high) em `nanoid` <3.3.18, publicado
   # depois do merge da Fase 4 — o gate `sca (pnpm audit)` da CI passou a bloquear. Chega só por
@@ -109,12 +112,21 @@ overrides:
   # Node >= 20; este host roda Node 24). Override atualizado para a mesma faixa, senao a
   # copia transitiva fixa de mailparser reintroduziria a 9.0.5 vulneravel ao lado da 10.x
   # direta.
-  "nodemailer": ">=10.0.9 <11.0.0"
+  # Dependabot 29/10/2026 (C8C): piso sobe para 10.1.4 - fecha GHSA-4ffr-jq9g-5ffx,
+  # GHSA-g73g-hqqh-jr95, GHSA-8c8m-p3m8-cjg8, GHSA-m943-m63m-w62w, GHSA-85x2-q946-cp5h.
+  "nodemailer": ">=10.1.4 <11.0.0"
   # Dependabot 30/09/2026: `undici` major 8 chega transitivo por jsdom@30.0.1 (devDependency,
   # via vitest/@vitest/coverage-v8) e resolvia em 8.10.0 (GHSA: DoS no permessage-deflate do
   # WebSocket). jsdom aceita ^8.9.0 mas o pnpm nao promovia sozinho ao patch corrigido; forca
   # so a copia major 8 (a copia major 7, de jsdom@28 via vitest, ja resolve em 7.29.1 sem ajuda).
-  "undici@8": ">=8.10.2"
+  # Dependabot 29/10/2026 (C8C): sobe para 8.12.2 (fecha os GHSA altos desta rodada). A copia
+  # major 7 (jsdom@28) tambem ficou vulneravel - ganhou override proprio abaixo. ACHADO:
+  # selector sem teto superior (so ">=X", sem "<Y") deixa o pnpm colapsar as duas copias numa
+  # so, porque X.y tambem satisfaz ">=7.z" quando X>7 - medido ao testar "undici@7": ">=7.30.1"
+  # isolado (sem teto): as duas copias (major 7 E major 8) colapsaram para 8.11.0, violando o
+  # ^7.21.0 real de jsdom@28. Corrigido com teto explicito "<8.0.0"/"<9.0.0" nos dois.
+  "undici@7": ">=7.30.1 <8.0.0"
+  "undici@8": ">=8.12.2 <9.0.0"
   # Dependabot 06/10/2026 (5a rodada, 9 alertas, 2 CRITICOS): seroval tem DOIS avisos
   # abertos — critico em `>=0.12.0 <=1.6.0` (corrige em 1.6.2, ja instalado) e alto em
   # `<=1.6.2` (corrige em 1.6.3). Alvo vai para 1.6.3 para fechar os dois de uma vez.
@@ -126,10 +138,13 @@ overrides:
   # Testado ">=1.6.3" sem teto: resolveu 1.6.8 (ultima publicada) e quebrou de verdade —
   # `apps/web` src/pages/today/TodayPage.test.tsx (4 dos 7 casos) com "Invalid hook call"
   # dentro de <FunnelChart>, confirmado contra worktree limpo no mesmo commit (so passa
-  # sem o override). Fixado em "1.6.3" exato: mesma suite 149/149 de novo. Nao investigado
-  # qual patch 1.6.4-1.6.8 introduziu a regressao — so que 1.6.3 fecha os dois CVEs e nao
-  # quebra nada.
-  "seroval": "1.6.3"
+  # sem o override). Fixado em "1.6.3" exato na epoca.
+  # Dependabot 29/10/2026 (C8C): 3 novos avisos (2 high) pedem >=1.6.11
+  # (GHSA-97r2-qh9m-474h/GHSA-wp97-x4hv-qvhp/GHSA-7rv5-mrxv-xcr9 ate 1.6.8; GHSA-9wx9-5pv9-3349
+  # ate 1.6.10; GHSA-f86p-h4j2-7qgj ate 1.6.11). Reteste de `TodayPage.test.tsx` em 1.6.11:
+  # 16/16 passam, sem "Invalid hook call" — a regressao de 1.6.4-1.6.8 nao se repete aqui
+  # (nao investigado QUAL patch corrigiu; so que 1.6.11 nao quebra mais). Alvo sobe.
+  "seroval": "1.6.11"
   # Dependabot 06/10/2026 (5a rodada): smol-toml <1.9.0 tem vulnerabilidade media.
   # Transitivo so de knip@6.32.1 (devDependency, `smol-toml: ^1.7.1` — faixa ja permite
   # 1.9.0). Unica versao na arvore (`pnpm why smol-toml`); override forca o patch
@@ -145,6 +160,25 @@ overrides:
   # `@fastify/busboy: ^3.0.0` — faixa ja permite 3.2.2). Unica versao na arvore
   # (`pnpm why @fastify/busboy`); override forca o patch corrigido.
   "@fastify/busboy": ">=3.2.2"
+  # Dependabot 29/10/2026 (C8C): qs <=6.16.0 tem vulnerabilidade media (GHSA-6pq8-jhm2-2vcw).
+  # Transitivo de googleapis-common (api/infra-temporal, runtime real - integracao Google)
+  # e de supertest (dev). Unica versao na arvore; override forca o patch corrigido.
+  "qs": ">=6.16.1"
+  # Dependabot 29/10/2026 (C8C): ip-address <=10.7.3 tem vulnerabilidade media
+  # (GHSA-rxp7-6hxx-x8q5). Transitivo de socks < imapflow (api/infra-temporal, runtime
+  # real - sync IMAP de e-mail customizado). Override forca o patch corrigido.
+  "ip-address": ">=10.7.4"
+  # Dependabot 29/10/2026 (C8C): systeminformation <5.33.14 tem 2 vulnerabilidades
+  # (GHSA-4vjg-vx72-qq4g low, GHSA-7648-jmwf-vw7j medium). Transitivo de
+  # @opentelemetry/auto-instrumentations-node (api/infra-temporal, telemetria real do
+  # heartbeat). Override forca o patch corrigido.
+  "systeminformation": ">=5.33.14"
+  # Dependabot 29/10/2026 (C8C): zod <4.6.6 tem vulnerabilidade ALTA (GHSA-mrhx-c7xc-m3w5).
+  # `apps/web` ja sobe direto para ^4.6.6 (dependencia real de producao, nao so dev como o
+  # Dependabot rotula pelo lockfile), mas uma segunda copia 4.4.3 persistia so por
+  # ferramenta de DEV (knip, eslint-plugin-react-hooks, zod-validation-error, que fixam
+  # faixa propria). Override forca uma unica versao em toda a arvore.
+  "zod": ">=4.6.6"
   # Dependabot 08/10/2026 (6a rodada, alerta #131): source-map-js <1.2.2 tem
   # vulnerabilidade ALTA. Nao e dependencia direta: entra por toolchain de build
   # (postcss, css-tree, magicast, source-map-loader, zod — 7 caminhos, `pnpm why

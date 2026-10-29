@@ -33,7 +33,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@azure/msal-node": "5.5.0",
+    "@azure/msal-node": "7.1.0",
     "@opentelemetry/api": "1.9.1",
     "@opentelemetry/auto-instrumentations-node": "0.79.0",
     "@opentelemetry/exporter-metrics-otlp-http": "0.221.0",
@@ -54,10 +54,10 @@
     "integrations-security": "workspace:*",
     "kysely": "0.29.4",
     "mailparser": "^3.9.15",
-    "nodemailer": "^10.0.9",
+    "nodemailer": "^10.1.4",
     "pdfjs-dist": "4.9.155",
     "pino": "10.3.1",
-    "sanitize-html": "^2.18.0",
+    "sanitize-html": "^2.18.1",
     "update-plan": "workspace:*"
   },
   "devDependencies": {

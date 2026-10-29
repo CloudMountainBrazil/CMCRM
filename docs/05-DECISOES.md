@@ -1143,3 +1143,74 @@ inbound nesta base (`apps/api/src/modules/communications`,
 `apps/api/src/modules/organizations` e `infra/temporal/src/integrations` não
 têm `*.spec.ts` cobrindo sanitização) — lacuna de cobertura registrada, não
 decidida nesta tarefa (fora do escopo de um bump de dependência).
+
+
+## C8C — terceira rodada de Dependabot: 44 alertas, 12 pacotes (29/10/2026)
+
+Medido pela API no início (44 abertos, todos `production/`). Todos os alvos tinham correção
+publicada (patch/minor), exceto o salto de major do `@azure/msal-node` e o `deepmerge` sem
+versão corrigida — os dois analisados abaixo antes de qualquer bump.
+
+**`@azure/msal-node` 5.5.0 → 7.1.0** (`apps/api` e `infra/temporal`, direta — fecha
+GHSA-xcx6-jx8p-x3h5, high). SALTO MAJOR (pula o 6.x). Usado em
+`apps/api/src/modules/integrations/microsoft/oauth-client.ts` e
+`infra/temporal/src/integrations/microsoft-adapter.ts`: SDK oficial do login/integração
+Microsoft 365 (fluxo confidential-client/authorization-code — `getAuthCodeUrl`,
+`acquireTokenByCode`, `acquireTokenByRefreshToken`, e leitura do cache serializado via
+`getTokenCache().serialize()` para extrair o refresh token, porque o Temporal renova token sem
+o processo original vivo). Changelog completo do intervalo (5.6.0→7.1.0) lido: as duas mudanças
+"Major" (6.0.0, 7.0.0) tocam só `acquireTokenInteractive`/`ILoopbackClient` (fluxo desktop
+loopback, que o CMCRM não usa); a mudança em 7.0.2/7.1.0 é hardening do fluxo confidential
+client que usamos, sem remover API. Nenhuma menção a mudança no formato de
+`TokenCache.serialize()`/entrada `RefreshToken` no intervalo inteiro. Sem teste automatizado
+dedicado a este módulo (comentário do próprio código: sem App Registration real provisionada,
+ADR 0009) — prova disponível foi `typecheck` do monorepo inteiro verde (confirma que os tipos
+usados, `ConfidentialClientApplication`/`Configuration`/`AuthenticationResult`, não mudaram) e
+as suítes de `apps/api`/`infra/temporal` verdes (nada quebrou ao redor).
+
+**`sanitize-html` 2.18.0 → 2.18.1** (`apps/api`/`infra/temporal`, direta — fecha
+GHSA-c9rx-x947-fp3h, medium). Patch. Achado: a 2.18.1 **remove a dependência `deepmerge`**
+(confirmado no registry) — fecha GHSA-gcqx-w48m-w2h4 (deepmerge, sem versão corrigida própria)
+como efeito colateral, sem precisar de override para pacote sem correção nem decisão do dono.
+
+**`fastify` 5.12.5 → 5.12.6** (`apps/api`, direta — GHSA-389g-gv7q-r4x8, low) e **`nodemailer`
+^10.0.9 → ^10.1.4** (`apps/api`/`infra/temporal`, direta — fecha 5 GHSA, inclui
+GHSA-4ffr-jq9g-5ffx e GHSA-8c8m-p3m8-cjg8). Patches/minor dentro do mesmo major.
+
+**`zod` 4.4.3 → 4.6.6** (GHSA-mrhx-c7xc-m3w5, high). Dependabot rotula "development" pelo
+lockfile, mas é dependência de PRODUÇÃO real de `apps/web/package.json` (bloco `dependencies`,
+validação de formulário/schema do frontend). Minor dentro do mesmo major. Uma segunda cópia
+4.4.3 persistia só por ferramenta de dev (`knip`, `eslint-plugin-react-hooks`,
+`zod-validation-error`) — fechada com override em `pnpm-workspace.yaml` para uma única versão
+na árvore.
+
+**Transitivas, via `pnpm-workspace.yaml` overrides**: `fast-uri` 4.2.1→4.2.3 (ajv/fastify,
+runtime da API), `qs` 6.16.0→6.16.1 (googleapis, integração Google), `ip-address`
+10.7.2→10.7.4 (socks/imapflow, sync IMAP), `systeminformation` 5.33.1→5.33.16 (telemetria do
+heartbeat), `undici` 7.29.1→7.30.1 e 8.11.0→8.12.3 (jsdom/vitest, só devDependency — ambiente
+de teste, não entra no runtime do container).
+
+**Achado de ferramenta, registrado para não se repetir**: um override `pnpm-workspace.yaml`
+sem teto superior de versão (ex.: `"undici@7": ">=7.30.1"`, sem `<8.0.0`) faz o pnpm colapsar
+duas cópias de majors diferentes do mesmo pacote numa só — porque qualquer versão do major
+maior também satisfaz a desigualdade sem teto. Medido ao reproduzir: a cópia que `jsdom@28`
+precisa em `^7.21.0` virou `8.11.0`, violando o range real da dependência. Todo override desta
+rodada ganhou teto explícito (`<8.0.0`/`<9.0.0`/`<11.0.0`).
+
+**`seroval`**: a 5ª rodada (06/10/2026) tinha fixado `1.6.3` exato depois de uma regressão real
+("Invalid hook call" em `<FunnelChart>`, `TodayPage.test.tsx`) ao testar versões 1.6.4-1.6.8.
+Esta rodada precisa de `>=1.6.11` para fechar 3 avisos novos (2 high). Reteste de
+`TodayPage.test.tsx` em `1.6.11`: 16/16 passam, sem "Invalid hook call" — a regressão de
+1.6.4-1.6.8 não se repete em 1.6.11 (não investigado qual patch corrigiu). Override atualizado.
+
+**Prova**: `pnpm why` de cada pacote confirma a versão-alvo em toda a árvore (ou ausência, no
+caso do `deepmerge`). Suítes de `apps/api` (88/88 arquivos, 663/663 testes), `infra-temporal`
+(17/18, 1 skip pré-existente, 115/117) e `apps/web` (29/29, 203/203) verdes. `typecheck` dos 10
+workspaces verde. `pnpm --filter web build` verde.
+
+**Achado de ambiente, não de dependência**: a worktree nova (`obra-f1/c8c`) não tinha
+`apps/api/.env`/`infra/temporal/.env`/`apps/web/.env` (arquivos não versionados, por worktree).
+Sem o `TEMPORAL_ADDRESS` do `.env`, a sonda de readiness caía no default de código (7233) em vez
+da porta real do Temporal de dev (7333) e `health-readiness.spec.ts` falhava com 503 — confirmado
+não ser regressão desta rodada comparando com outra worktree já configurada no mesmo commit
+base. Resolvido copiando os três `.env` da worktree já configurada; nenhum valor foi exibido.
