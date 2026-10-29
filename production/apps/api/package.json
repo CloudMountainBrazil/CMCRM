@@ -11,9 +11,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:cov": "vitest run --coverage"
+    "test": "NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt vitest run",
+    "test:watch": "NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt vitest",
+    "test:cov": "NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt vitest run --coverage"
   },
   "dependencies": {
     "@azure/msal-node": "7.1.0",
