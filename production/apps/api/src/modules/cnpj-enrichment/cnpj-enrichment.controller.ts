@@ -19,16 +19,19 @@ import type { TenantContext } from "db";
 import { CnpjEnrichmentService } from "./cnpj-enrichment.service.js";
 import { LookupCnpjDto } from "./dto/lookup-cnpj.dto.js";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
+import { CnpjLookupRateLimitGuard } from "./cnpj-lookup-rate-limit.guard.js";
 import { PostInstallAuthGuard } from "./post-install-auth.guard.js";
 import { SimpleRateLimitGuard } from "./simple-rate-limit.guard.js";
 
 /**
- * doc 10 §6 item 1: `@Inject()` explícito em todo construtor Nest. `lookup` continua sem
- * `JwtAuthGuard` (consulta gratuita à BrasilAPI, precisa funcionar no wizard de Setup sem
- * sessão); rate limit real (`SimpleRateLimitGuard`) no lugar de autenticação para conter
- * abuso. `extract` chama a OpenAI de verdade (custo real) — CMCRM-P3-002 (Fase 3,
- * segurança): ganhou `PostInstallAuthGuard`, público só enquanto NENHUMA organização
- * existir (mesmo padrão de `organizations/bootstrap`), exigindo sessão real depois disso.
+ * doc 10 §6 item 1: `@Inject()` explícito em todo construtor Nest. `extract` chama a OpenAI
+ * de verdade (custo real) — CMCRM-P3-002 (Fase 3, segurança): ganhou `PostInstallAuthGuard`,
+ * público só enquanto NENHUMA organização existir (mesmo padrão de
+ * `organizations/bootstrap`), exigindo sessão real depois disso. `lookup` ganhou o MESMO
+ * `PostInstallAuthGuard` na revisão de segurança da Fase 2 (TAREFA X2C, achado Médio #2):
+ * era público para sempre e gastava a cota de instalação do CMSaaS compartilhada com o uso
+ * autenticado (`CreateCompanyDialog`/`ImportCompaniesDialog`) — ver
+ * `cnpj-lookup-rate-limit.guard.ts`.
  */
 /**
  * Fase 2 (doc 14 §2 item 13) — `PostInstallAuthGuard` deixa passar sem sessão SÓ enquanto
@@ -50,13 +53,14 @@ export class CnpjEnrichmentController {
   ) {}
 
   @Post("lookup")
-  @UseGuards(SimpleRateLimitGuard)
+  @UseGuards(PostInstallAuthGuard, CnpjLookupRateLimitGuard)
   @ApiOperation({
     summary:
-      "Preview real de enriquecimento por CNPJ digitado (BrasilAPI) — dígito verificador validado antes de qualquer chamada externa.",
+      "Preview real de enriquecimento por CNPJ digitado (CMSaaS/Receita Federal) — dígito verificador validado antes de qualquer chamada externa. Público só durante o wizard de Setup (nenhuma organização ainda); depois disso exige sessão.",
   })
-  lookup(@Body() dto: LookupCnpjDto) {
-    return this.enrichment.lookup(dto.cnpj);
+  lookup(@Req() request: FastifyRequest, @Body() dto: LookupCnpjDto) {
+    const tenantContext = tenantContextFromRequest(request);
+    return this.enrichment.lookup(dto.cnpj, tenantContext?.organizationId ?? null);
   }
 
   /**
