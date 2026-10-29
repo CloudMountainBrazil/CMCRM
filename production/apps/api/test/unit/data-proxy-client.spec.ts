@@ -337,6 +337,32 @@ describe("fetchCnpjFromDataProxy — TAREFA X2", () => {
     expect(fields.httpStatus).toBeNull();
   });
 
+  it("falha de rede (fetch rejeita): mensagem ao cliente é fixa, causa real (err.message) só no log — achado Médio #1 da revisão de segurança da Fase 2 (TAREFA X2C)", async () => {
+    const warnSpy = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("connect ECONNREFUSED cmsaas-interno.ts.net:443");
+      }),
+    );
+
+    const erro = await fetchCnpjFromDataProxy(CNPJ_VALIDO, DEPS).catch((e) => e);
+
+    expect(erro).toBeInstanceOf(CnpjLookupUnavailableError);
+    // Nunca o err.message cru (hostname/porta/causa de conexão) na mensagem que o
+    // AllExceptionsFilter manda ao cliente — nos dois caminhos (público e autenticado), porque
+    // os dois chamam o MESMO fetchCnpjFromDataProxy.
+    expect((erro as Error).message).not.toContain("ECONNREFUSED");
+    expect((erro as Error).message).not.toContain("cmsaas-interno.ts.net");
+    expect((erro as Error).message).toBe(
+      "o enriquecimento de CNPJ está indisponível agora — tente novamente em instantes",
+    );
+    // A causa real continua acessível, só que no log do servidor.
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("connect ECONNREFUSED cmsaas-interno.ts.net:443"),
+    );
+  });
+
   it("sem chave de instalação configurada: unavailable, nunca tenta a rede", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);

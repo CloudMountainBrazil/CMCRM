@@ -377,8 +377,17 @@ export async function fetchCnpjFromDataProxy(
         body: JSON.stringify({ cnpj: cnpjDigits, dataset: DATASET }),
       });
     } catch (err) {
+      /** Achado Médio #1 da revisão de segurança da Fase 2 (TAREFA X2C): causa real (erro de
+       * rede/DNS ao chamar o CMSaaS) só no log do servidor — nunca na mensagem que o
+       * `AllExceptionsFilter` manda ao cliente. `POST /cnpj-enrichment/lookup` é público
+       * durante o wizard de Setup (`PostInstallAuthGuard`), então um `err.message` cru aqui
+       * seria oráculo de rede interna (hostname/porta/causa de conexão) para qualquer
+       * anônimo. Mesma disciplina do corpo de resposta não-OK, algumas linhas abaixo. */
+      logger.warn(
+        `[data-proxy] falha de rede ao chamar o CMSaaS: ${err instanceof Error ? err.message : String(err)}`,
+      );
       throw new CnpjLookupUnavailableError(
-        `o enriquecimento de CNPJ está indisponível agora: não foi possível falar com o CMSaaS (${err instanceof Error ? err.message : String(err)}) — tente novamente em instantes`,
+        "o enriquecimento de CNPJ está indisponível agora — tente novamente em instantes",
       );
     } finally {
       clearTimeout(timeout);

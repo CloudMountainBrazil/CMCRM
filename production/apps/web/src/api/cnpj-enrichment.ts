@@ -53,11 +53,14 @@ export interface CnpjExtractionDto {
 }
 
 /**
- * doc 12 Fase 15 — `cnpj-enrichment` é deliberadamente PÚBLICO no backend (precisa funcionar
- * no wizard de Setup, antes de qualquer sessão existir), então usa `fetch` direto aqui (nunca
- * `request()`/`apiUpload()` de `client.ts`, que sempre tentam anexar um token — inofensivo
- * quando não há usuário logado, mas o endpoint nunca exige, mesmo padrão de
- * `apiPublicPost`/`apiPublicGet`).
+ * doc 12 Fase 15 — `cnpj-enrichment` usa `fetch` direto aqui (nunca `request()`/`apiUpload()` de
+ * `client.ts`), porque o backend só exige sessão A PARTIR da primeira organização existir
+ * (`PostInstallAuthGuard`, mesmo padrão de `organizations/bootstrap`): o wizard de Setup roda
+ * ANTES de qualquer organização/sessão existir, e `publicRequest` nunca anexa token por conta
+ * própria. Quem chama DEPOIS de logado (`CreateCompanyDialog`/`ImportCompaniesDialog`) precisa
+ * anexar o próprio token — revisão de segurança da Fase 2 (TAREFA X2C, achado Médio #2): o
+ * enriquecimento de CNPJ autenticado não pode mais viajar sem o header, senão o backend não
+ * consegue separar o orçamento anônimo do autenticado.
  */
 async function publicRequest<T>(path: string, init: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
@@ -71,10 +74,16 @@ async function publicRequest<T>(path: string, init: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export function lookupCnpj(cnpj: string): Promise<CnpjEnrichmentDto> {
+export async function lookupCnpj(cnpj: string): Promise<CnpjEnrichmentDto> {
+  // `getActiveUser()` só para não quebrar o fluxo autenticado (Empresas do CRM) — o wizard
+  // de Setup (sem sessão) segue funcionando normalmente sem token, mesmo padrão de
+  // `extractCnpjFromDocument`, abaixo.
+  const user = await getActiveUser();
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
   return publicRequest("/cnpj-enrichment/lookup", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ cnpj }),
   });
 }

@@ -3,6 +3,7 @@ import { IdentityModule } from "../identity/identity.module.js";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { CnpjEnrichmentController } from "./cnpj-enrichment.controller.js";
 import { CnpjEnrichmentService } from "./cnpj-enrichment.service.js";
+import { CnpjLookupRateLimitGuard } from "./cnpj-lookup-rate-limit.guard.js";
 import { CnpjOcrTemporalClientService } from "./cnpj-ocr-temporal-client.service.js";
 import { PostInstallAuthGuard } from "./post-install-auth.guard.js";
 import { SimpleRateLimitGuard } from "./simple-rate-limit.guard.js";
@@ -21,6 +22,7 @@ import { SimpleRateLimitGuard } from "./simple-rate-limit.guard.js";
     CnpjEnrichmentService,
     CnpjOcrTemporalClientService,
     SimpleRateLimitGuard,
+    CnpjLookupRateLimitGuard,
     JwtAuthGuard,
     PostInstallAuthGuard,
   ],

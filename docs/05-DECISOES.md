@@ -1316,3 +1316,46 @@ entrada e faixa etária corretos.
 `NODE_EXTRA_CA_CERTS` para a CA interna, DNS resolvido por uma entrada estática em `/etc/hosts`
 do host que já existia — não criada por esta tarefa) — `201`, os 10 campos novos e os sócios
 corretos na mesma resposta. Detalhe em `/tmp/obra-f2/X2B-retorno.md`.
+
+## TAREFA X2C (obra do roadmap, Fase 2) — 2 achados Médios da revisão de segurança independente, corrigidos (29/10/2026)
+
+**Achado Médio #1 — `data-proxy.client.ts` embutia `err.message` cru na exceção que chega ao
+cliente**: o `catch` do `fetch()` para o CMSaaS (erro de rede/DNS) montava a mensagem de
+`CnpjLookupUnavailableError` com `err.message` interpolado; `CnpjEnrichmentService.lookup()`
+propaga essa mensagem via `ServiceUnavailableException`, e `AllExceptionsFilter` manda
+`message` cru na resposta — e `POST /cnpj-enrichment/lookup` é público. Corrigido: a causa real
+vai só para `logger.warn()` do servidor; o cliente recebe a mesma frase fixa que os outros dois
+estados de indisponibilidade deste arquivo já usavam ("o enriquecimento de CNPJ está
+indisponível agora — tente novamente em instantes"), nos dois caminhos (público e autenticado,
+porque os dois passam pela mesma função). Prova real: chamada direta a `fetchCnpjFromDataProxy`
+com a chave de instalação real e `baseUrl` numa porta fechada (`127.0.0.1:59999`) — a causa real
+("fetch failed"/ECONNREFUSED) aparece no log do `Logger` do Nest, a mensagem do erro devolvido é
+a frase fixa. Detalhe em `/tmp/obra-f2/X2C-retorno.md`.
+
+**Achado Médio #2 — `lookup` anônimo gastava a mesma cota/chave do uso autenticado no
+CMSaaS**: `POST /cnpj-enrichment/lookup` não tinha `PostInstallAuthGuard` (só `extract` tinha,
+desde CMCRM-P3-002 na Fase 3) — era público PARA SEMPRE, não só durante o wizard de Setup, e
+`SimpleRateLimitGuard` (20/min por IP) dava a MESMA cota, isolada por IP, a quem não tem sessão
+e a quem tem. Mapeamento real de quem chama `lookupCnpj()` (componente único
+`CnpjEnrichmentField.tsx`): `OrganizationStepPage.tsx` (wizard, sem sessão, correto ser
+anônimo) e `CreateCompanyDialog.tsx`/`ImportCompaniesDialog.tsx` (dentro de `/app`, que
+`shell.tsx` já exige sessão para renderizar — só que o front nunca anexava o token nessa
+chamada específica). Corrigido com o MESMO padrão que `extract` já usa, sem decisão de produto
+nova:
+- `lookup` ganhou `PostInstallAuthGuard` — público só enquanto NENHUMA organização existe
+  (wizard); a partir da primeira organização, exige sessão real.
+- front (`api/cnpj-enrichment.ts::lookupCnpj`) passou a anexar `Authorization: Bearer` quando
+  há sessão ativa (`getActiveUser()`), mesmo padrão que `extractCnpjFromDocument` já usava.
+- novo guard `CnpjLookupRateLimitGuard` lê `request.tenantContext` (populado pelo
+  `PostInstallAuthGuard`/`JwtAuthGuard` que roda antes) e aplica DOIS orçamentos isolados no
+  mesmo `RateLimitBucketStore`: autenticado continua com 20/min por IP (o teto de sempre, só que
+  num balde que não compete mais com o anônimo); anônimo cai para 5/min por IP E 30/min no
+  TOTAL do caminho anônimo (teto global que não existia antes — o cenário medido era vários IPs
+  abaixo do teto por IP, juntos esgotando a instalação).
+- `extract` (guard e motivo diferentes — custo real de OpenAI, não orçamento do data-proxy) não
+  foi tocado.
+
+Prova: 22 testes de unidade novos/atualizados (`cnpj-lookup-rate-limit.guard.spec.ts` — cota por
+IP, cota global, isolamento autenticado/anônimo; `data-proxy-client.spec.ts` — mensagem fixa ao
+cliente, causa real só no log). Typecheck e eslint de `apps/api`/`apps/web` limpos. Detalhe em
+`/tmp/obra-f2/X2C-retorno.md`.
