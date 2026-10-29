@@ -21,19 +21,20 @@ CMSaaS) e comparar com o limite fixado — o número desta tarefa é um ponto de
 não uma medição definitiva. Ver `/tmp/obra-f1/X1-volume.md` (produzido pelo agente que mediu)
 para o mapa completo de chamadas e a conta do limite.
 
-## TAREFA X2 (obra do roadmap, Fase 2, 29/10/2026) — campos que o data-proxy do CMSaaS ainda não devolve
+## TAREFA X2 (Fase 2, 29/10/2026) — campos que o data-proxy do CMSaaS ainda não devolvia — RESOLVIDA pela TAREFA X2B (29/10/2026)
 
-Medido ao vivo contra o proxy do dev (dois CNPJs reais, `/tmp/obra-f2/X2-campos.md` no agente
-que fez a tarefa): o provider que responde hoje (`opencnpj`) não devolve descrição do CNAE,
-CNAEs secundários, motivo da situação cadastral, códigos de natureza jurídica/porte,
-complemento de endereço, código IBGE do município, Simples Nacional, MEI, nem histórico de
-regime tributário — campos que a BrasilAPI direta sempre devolveu e que o CMCRM mapeava antes
-desta tarefa (ver `docs/06-LICOES.md`, caso "quadro societário nunca chegava à tela", mesma
-fase que completou esse mapeamento). Hoje ficam `null`/`[]` em `CnpjEnrichmentResult` —
-honesto, não um bug. **Pendência real**: quando o data-proxy passar a devolver esses campos
-(outra fonte configurada com prioridade maior, ou `opencnpj` ganhar os campos), o único lugar
-que precisa de ajuste é `data-proxy.client.ts::buildResult` — o contrato público
-(`CnpjEnrichmentResult`) já tem onde esses valores caber.
+Medido ao vivo contra o proxy do dev (`/tmp/obra-f2/X2-campos.md`): o provider que respondia
+(`opencnpj`) não devolvia descrição do CNAE, CNAEs secundários, motivo da situação cadastral,
+códigos de natureza jurídica/porte, complemento de endereço, código IBGE do município, Simples
+Nacional, MEI, nem histórico de regime tributário.
+
+**Resolvida**: o CMSaaS (`obra-f2/x2s`, `3be2f9a`) passou a emitir as 10 chaves e
+`data-proxy.client.ts::buildResult` (TAREFA X2B) passou a mapeá-las — confirmado por chamada
+real ao proxy do dev (`33000167000101`, ver `/tmp/obra-f2/X2B-retorno.md`). **Gap real que
+sobra, não é bug**: `companySizeCode`, `municipalityIbgeCode` e `taxRegimeHistory` continuam
+`null`/`[]` quando o fornecedor que respondeu a ESTA chamada é o OpenCNPJ (hoje o de maior
+prioridade na cadeia do data-proxy) — ele não tem equivalente para os três; voltam quando o
+cache cair para `minhareceita`/`brasilapi` (ver `X2S-campos.md`, bloco Gaps que ficam).
 
 ## TAREFA X2 (obra do roadmap, Fase 2, 29/10/2026) — host bare (fora de container) não resolve MagicDNS do CMSaaS
 

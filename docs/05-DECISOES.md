@@ -1274,3 +1274,45 @@ no mesmo buraco. Resolvido só para o teste/prova desta tarefa com uma técnica 
 nunca commitada) — infra fora do mandato deste executor; registrado para o dono avaliar se as
 outras frentes da Fase 2 que também falam com o CMSaaS por `nohup` (C2/C4/C10) vão precisar do
 mesmo contorno.
+
+## TAREFA X2B (obra do roadmap, Fase 2, 29/10/2026)
+
+**Segredo vazado da X2, corrigido**: a senha de `admin-x2-prova@teste.invalido` (conta de teste
+isolada, só usada pela prova da X2) tinha ficado em texto na mensagem final e em
+`/tmp/obra-f2/X2-retorno.md`. Trocada pelo próprio endpoint de autoatendimento do produto
+(`POST /api/auth/change-password`), não por `UPDATE` direto — é o único caminho que paga hash
+`scrypt`, política de senha e histórico de reuso ao mesmo tempo. O mesmo endpoint já revoga as
+outras sessões como efeito colateral (`change-password`), e a sessão sobrevivente foi encerrada
+com `logout` em seguida — zero sessão aberta ao final, sem desenhar mecanismo novo de revogação.
+Valor antigo redigido nos dois pontos onde aparecia no retorno da X2; valor novo em
+`/home/sakae/.obra-f2/x2-prova.senha` (600, sakae, `cmcrm-dev-01`), nunca em texto depois disso.
+
+**Os 10 campos ausentes (TAREFA X2) agora chegam**: o CMSaaS (`obra-f2/x2s`, `3be2f9a`) passou a
+emitir `cnae_principal_descricao`, `cnaes_secundarios`, `motivo_situacao_cadastral`,
+`codigo_natureza_juridica`, `codigo_porte`, `complemento`, `codigo_municipio_ibge`,
+`simples_optante`/`*_data_opcao`/`*_data_exclusao`, `mei_optante`/`*_data_opcao`/
+`*_data_exclusao` e `regime_tributario` dentro do mesmo `fields` do data-proxy;
+`data-proxy.client.ts::buildResult` passou a mapeá-los para `CnpjEnrichmentResult` (shape já
+existia, aditivo, zero migration). `companySizeCode`/`municipalityIbgeCode`/`taxRegimeHistory`
+continuam `null`/`[]` quando quem respondeu É o OpenCNPJ (gap real do fornecedor, não do
+mapeamento — ver `docs/08-PENDENCIAS.md`).
+
+**Achado da prova real — `qsa` quebrado por mudança paralela, corrigido na mesma entrega**: a
+mesma mudança da X2S normalizou `qsa` (quadro de sócios) de passthrough bruto — chaves em
+português, diferentes por fornecedor (`nome_socio`/`cnpj_cpf_socio`/`identificador_socio`) —
+para um objeto já achatado nas chaves em inglês que `CnpjPartner` usa (`name`/`document`/
+`qualification`/...). O `mapPartners`/`QsaEntryFromProxy` escrito na TAREFA X2 ainda lia as
+chaves antigas; a chamada real contra o proxy do dev devolvia os 8 sócios da Petrobras com
+`name: ""`, `document: null` — silenciosamente vazio, sem erro. Não é lacuna de regra de
+negócio (é o MESMO mapeamento 1:1 de sempre, só com os nomes de chave que a X2S de fato
+publica, documentados em `X2S-campos.md`): corrigido sem decisão nova, `kind`/
+`partnerIdentifier` continua `null` (decisão já registrada na X2 — os 3 fornecedores não
+compartilham um código comum aqui, o formato do documento decide em `classifyPartner`).
+Confirmado depois do fix: os 8 sócios saem com nome, documento mascarado, qualificação, data de
+entrada e faixa etária corretos.
+
+**Prova de ponta a ponta real (dev)**: `POST /api/cnpj-enrichment/lookup` na API da worktree
+(`/home/sakae/wt-f2-x2`), CNPJ `33000167000101` (Petrobras), contra o CMSaaS dev real (TLS com
+`NODE_EXTRA_CA_CERTS` para a CA interna, DNS resolvido por uma entrada estática em `/etc/hosts`
+do host que já existia — não criada por esta tarefa) — `201`, os 10 campos novos e os sócios
+corretos na mesma resposta. Detalhe em `/tmp/obra-f2/X2B-retorno.md`.

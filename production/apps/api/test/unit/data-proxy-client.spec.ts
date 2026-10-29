@@ -61,19 +61,20 @@ function foundBody(overrides: Partial<Record<string, unknown>> = {}) {
         provider: "opencnpj",
         fetched_at: "2026-10-28T15:23:55.432Z",
       },
+      // TAREFA X2B: chaves já achatadas pela X2S (obra-f2/x2s, 3be2f9a) — ver
+      // /tmp/obra-f2/X2S-campos.md, linha "partners[]".
       qsa: {
         value: [
           {
-            nome_socio: "Sócio Teste",
-            cnpj_cpf_socio: "***123456**",
-            qualificacao_socio: "Diretor",
-            data_entrada_sociedade: "2020-01-01",
-            faixa_etaria: "31 a 40 anos",
-            identificador_socio: "Pessoa Física",
-            codigo_pais: "",
-            pais: { codigo: "", descricao: "" },
-            nome_representante: "",
-            qualificacao_representante: { codigo: "00", descricao: "Não informada" },
+            name: "Sócio Teste",
+            document: "***123456**",
+            qualification: "Diretor",
+            country: null,
+            kind: "Pessoa Física",
+            joinedOn: "2020-01-01",
+            ageRange: "31 a 40 anos",
+            legalRepresentativeName: null,
+            legalRepresentativeQualification: null,
           },
         ],
         provider: "opencnpj",
@@ -114,12 +115,23 @@ describe("fetchCnpjFromDataProxy — TAREFA X2", () => {
     expect(result.shareCapital).toBe(1000);
     expect(result.phones).toEqual(["11999999999"]);
     expect(result.partners).toHaveLength(1);
+    expect(result.partners[0]!.name).toBe("Sócio Teste");
+    expect(result.partners[0]!.document).toBe("***123456**");
+    expect(result.partners[0]!.qualification).toBe("Diretor");
     expect(result.partners[0]!.kind).toBe("pessoa-fisica");
     expect(result.source).toBe("brasilapi");
     expect(result.provider).toBe("opencnpj");
     expect(result.observedAt).toBe("2026-10-28T15:23:55.432Z");
-    // Campo que o proxy não devolve hoje: ausente, nunca inventado.
+    // Campo cuja chave o proxy não devolveu NESTA resposta (TAREFA X2B): ausente, nunca
+    // inventado — mesmo comportamento para qualquer um dos 10 campos novos.
+    expect(result.cnaeDescription).toBeNull();
+    expect(result.cnaeSecondary).toEqual([]);
+    expect(result.registrationStatusReason).toBeNull();
     expect(result.legalNatureCode).toBeNull();
+    expect(result.companySizeCode).toBeNull();
+    expect(result.municipalityIbgeCode).toBeNull();
+    expect(result.simplesStatus).toBeNull();
+    expect(result.meiStatus).toBeNull();
     expect(result.taxRegimeHistory).toEqual([]);
 
     const fields = logSpy.mock.calls[0]![0] as Record<string, unknown>;
@@ -129,6 +141,95 @@ describe("fetchCnpjFromDataProxy — TAREFA X2", () => {
     expect(fields.organizationId).toBe("org-1");
     expect(fields.cnpjHash).not.toBe(CNPJ_VALIDO);
     expect(JSON.stringify(fields)).not.toContain(CNPJ_VALIDO);
+  });
+
+  it("found com os 10 campos que a X2S (CMSaaS, obra-f2/x2s) passou a emitir: mapeados 1:1, nenhum inventado — TAREFA X2B", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        proxyResponse(
+          200,
+          foundBody({
+            logradouro: {
+              value: "Av. Teste",
+              provider: "opencnpj",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+            municipio: {
+              value: "São Paulo",
+              provider: "opencnpj",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+            cnae_principal_descricao: {
+              value: "Extração de petróleo e gás natural",
+              provider: "opencnpj",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+            cnaes_secundarios: {
+              value: [{ codigo: "4681801", descricao: "Comércio por grosso de combustíveis" }],
+              provider: "opencnpj",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+            motivo_situacao_cadastral: {
+              value: "SEM MOTIVO",
+              provider: "opencnpj",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+            codigo_natureza_juridica: {
+              value: "2038",
+              provider: "opencnpj",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+            codigo_porte: {
+              value: "05",
+              provider: "minhareceita",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+            complemento: {
+              value: "ANDAR 10",
+              provider: "opencnpj",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+            codigo_municipio_ibge: {
+              value: "3304557",
+              provider: "minhareceita",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+            simples_optante: {
+              value: false,
+              provider: "opencnpj",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+            mei_optante: {
+              value: false,
+              provider: "opencnpj",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+            regime_tributario: {
+              value: [{ ano: 2025, forma_tributacao: "Lucro Real" }],
+              provider: "minhareceita",
+              fetched_at: "2026-10-28T15:23:55.432Z",
+            },
+          }),
+        ),
+      ),
+    );
+
+    const result = await fetchCnpjFromDataProxy(CNPJ_VALIDO, DEPS);
+
+    expect(result.cnaeDescription).toBe("Extração de petróleo e gás natural");
+    expect(result.cnaeSecondary).toEqual([
+      { code: "4681801", description: "Comércio por grosso de combustíveis" },
+    ]);
+    expect(result.registrationStatusReason).toBe("SEM MOTIVO");
+    expect(result.legalNatureCode).toBe("2038");
+    expect(result.companySizeCode).toBe("05");
+    expect(result.address?.complement).toBe("ANDAR 10");
+    expect(result.municipalityIbgeCode).toBe("3304557");
+    // false é um valor REAL (optante=não), não ausência — não pode virar null por engano.
+    expect(result.simplesStatus).toEqual({ optIn: false, optInDate: null, exclusionDate: null });
+    expect(result.meiStatus).toEqual({ optIn: false, optInDate: null, exclusionDate: null });
+    expect(result.taxRegimeHistory).toEqual([{ year: 2025, taxationMethod: "Lucro Real" }]);
   });
 
   it("capital_social em formato BR (vírgula decimal, ponto de milhar) é convertido corretamente", async () => {

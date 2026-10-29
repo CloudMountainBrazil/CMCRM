@@ -1,7 +1,13 @@
 import { Logger } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { classifyPartner } from "./economic-link.js";
-import type { CnpjEnrichmentResult, CnpjPartner } from "./cnpj-enrichment.types.js";
+import type { CnaeSecondaryEntry } from "db";
+import type {
+  CnpjEnrichmentResult,
+  CnpjPartner,
+  CnpjSimplesStatus,
+  CnpjTaxRegimeYear,
+} from "./cnpj-enrichment.types.js";
 
 /**
  * data-proxy do CMSaaS (`POST /api/data-proxy/cnpj`) — ponto único de saída para dado
@@ -16,11 +22,14 @@ import type { CnpjEnrichmentResult, CnpjPartner } from "./cnpj-enrichment.types.
  *
  * Medido ao vivo contra o proxy do dev (29/10/2026, `/tmp/obra-f2/X2-campos.md`): o shape de
  * campo mudou em relação à BrasilAPI direta (nomes diferentes, `qsa` com outro formato,
- * `capital_social` em formato BR com vírgula decimal) e ~10 campos que a BrasilAPI direta
- * sempre devolveu (CNAE secundário, motivo da situação cadastral, códigos de natureza/porte,
- * complemento de endereço, código IBGE, Simples/MEI, regime tributário) **não vêm do proxy
- * hoje** — mapeados como ausentes (`null`/`[]`), nunca inventados. Quando o proxy passar a
- * devolvê-los, basta preencher aqui; o contrato público (`CnpjEnrichmentResult`) já tem onde.
+ * `capital_social` em formato BR com vírgula decimal). Na TAREFA X2 (Fase 2), ~10 campos que a
+ * BrasilAPI direta sempre devolveu (CNAE secundário, motivo da situação cadastral, códigos de
+ * natureza/porte, complemento de endereço, código IBGE, Simples/MEI, regime tributário) ainda
+ * não vinham do proxy; a TAREFA X2B (mesma fase, depois que o CMSaaS — `obra-f2/x2s`,
+ * `3be2f9a` — passou a emiti-los) os mapeia aqui. Campo que o FORNECEDOR que respondeu a esta
+ * chamada não devolver (ex.: OpenCNPJ nunca tem `codigo_porte`/`codigo_municipio_ibge`/
+ * `regime_tributario` — gap real do fornecedor, ver `/tmp/obra-f2/X2S-campos.md`) continua
+ * `null`/`[]`, nunca inventado.
  */
 
 export class CnpjLookupNotFoundError extends Error {}
@@ -111,21 +120,39 @@ interface DataProxyBody {
   message?: string;
 }
 
+/**
+ * TAREFA X2B — chaves atualizadas: a X2S (`obra-f2/x2s`, `3be2f9a`) deixou de fazer passthrough
+ * do `qsa` bruto (que divergia por fornecedor) e passou a devolver o item já achatado nestas
+ * mesmas chaves em inglês (ver `/tmp/obra-f2/X2S-campos.md`, linha `partners[]`). `kind` aqui é
+ * o valor NATIVO do fornecedor (rótulo no OpenCNPJ, código em minhaReceita/BrasilAPI — os 3 não
+ * compartilham enum), por isso continua ignorado (ver `mapPartners`).
+ */
 interface QsaEntryFromProxy {
-  nome_socio?: string | null;
-  cnpj_cpf_socio?: string | null;
-  qualificacao_socio?: string | null;
-  pais?: { codigo?: string | null; descricao?: string | null } | null;
-  data_entrada_sociedade?: string | null;
-  faixa_etaria?: string | null;
-  nome_representante?: string | null;
-  qualificacao_representante?: { codigo?: string | null; descricao?: string | null } | null;
+  name?: string | null;
+  document?: string | null;
+  qualification?: string | null;
+  country?: string | null;
+  kind?: unknown;
+  joinedOn?: string | null;
+  ageRange?: string | null;
+  legalRepresentativeName?: string | null;
+  legalRepresentativeQualification?: string | null;
 }
 
 interface TelefoneEntryFromProxy {
   ddd?: string | null;
   numero?: string | null;
   is_fax?: boolean;
+}
+
+interface CnaeSecondaryEntryFromProxy {
+  codigo?: string | number | null;
+  descricao?: string | null;
+}
+
+interface TaxRegimeEntryFromProxy {
+  ano?: string | number | null;
+  forma_tributacao?: string | null;
 }
 
 function fieldValue<T>(fields: DataProxyFields, key: string): T | null {
@@ -190,14 +217,16 @@ function mapPhones(telefones: TelefoneEntryFromProxy[] | null): string[] {
  */
 function mapPartners(qsa: QsaEntryFromProxy[] | null): CnpjPartner[] {
   return (qsa ?? []).map((socio) => {
-    const document = toStringOrNull(socio.cnpj_cpf_socio);
-    const qualification = toStringOrNull(socio.qualificacao_socio);
-    const country = toStringOrNull(socio.pais?.descricao);
+    const document = toStringOrNull(socio.document);
+    const qualification = toStringOrNull(socio.qualification);
+    const country = toStringOrNull(socio.country);
     return {
-      name: toStringOrNull(socio.nome_socio) ?? "",
+      name: toStringOrNull(socio.name) ?? "",
       document,
       qualification,
       country,
+      // `kind` nativo do fornecedor não é um código comum confiável (X2S-campos.md) — mesma
+      // decisão da X2: o formato do documento, no classifyPartner, continua o critério.
       kind: classifyPartner({
         document,
         qualification,
@@ -205,12 +234,48 @@ function mapPartners(qsa: QsaEntryFromProxy[] | null): CnpjPartner[] {
         countryCode: null,
         partnerIdentifier: null,
       }),
-      joinedOn: toStringOrNull(socio.data_entrada_sociedade),
-      ageRange: toStringOrNull(socio.faixa_etaria),
-      legalRepresentativeName: toStringOrNull(socio.nome_representante),
-      legalRepresentativeQualification: toStringOrNull(socio.qualificacao_representante?.descricao),
+      joinedOn: toStringOrNull(socio.joinedOn),
+      ageRange: toStringOrNull(socio.ageRange),
+      legalRepresentativeName: toStringOrNull(socio.legalRepresentativeName),
+      legalRepresentativeQualification: toStringOrNull(socio.legalRepresentativeQualification),
     };
   });
+}
+
+/** `{codigo, descricao}` do proxy → `{code, description}` do contrato público (packages/db). */
+function mapCnaeSecondary(raw: CnaeSecondaryEntryFromProxy[] | null): CnaeSecondaryEntry[] {
+  return (raw ?? [])
+    .map((item) => ({
+      code: toStringOrNull(item.codigo) ?? "",
+      description: toStringOrNull(item.descricao) ?? "",
+    }))
+    .filter((item) => item.code.length > 0 || item.description.length > 0);
+}
+
+/** `{ano, forma_tributacao}` do proxy → `{year, taxationMethod}` do contrato público. */
+function mapTaxRegimeHistory(raw: TaxRegimeEntryFromProxy[] | null): CnpjTaxRegimeYear[] {
+  return (raw ?? [])
+    .map((item) => {
+      const year = Number(item.ano);
+      return Number.isFinite(year)
+        ? { year, taxationMethod: toStringOrNull(item.forma_tributacao) }
+        : null;
+    })
+    .filter((item): item is CnpjTaxRegimeYear => item !== null);
+}
+
+/**
+ * Simples/MEI carregam status E as datas de opção/exclusão juntos (comentário já existente em
+ * `CnpjSimplesStatus`) — `null` só quando as 3 chaves estão ausentes (fornecedor não respondeu
+ * nada sobre o assunto), nunca `{optIn: false, ...}` forjado para "não informado".
+ */
+function buildSimplesOrMeiStatus(
+  optIn: boolean | null,
+  optInDate: string | null,
+  exclusionDate: string | null,
+): CnpjSimplesStatus | null {
+  if (optIn === null && optInDate === null && exclusionDate === null) return null;
+  return { optIn, optInDate, exclusionDate };
 }
 
 function buildResult(cnpjDigits: string, fields: DataProxyFields): CnpjEnrichmentResult {
@@ -223,38 +288,53 @@ function buildResult(cnpjDigits: string, fields: DataProxyFields): CnpjEnrichmen
     legalName: fieldValue<string>(fields, "razao_social"),
     tradeName: fieldValue<string>(fields, "nome_fantasia"),
     cnaeCode: toStringOrNull(fieldValue(fields, "cnae_principal")),
-    // Ausentes na resposta do proxy hoje (X2-campos.md) — nunca inventados.
-    cnaeDescription: null,
-    cnaeSecondary: [],
+    cnaeDescription: fieldValue<string>(fields, "cnae_principal_descricao"),
+    cnaeSecondary: mapCnaeSecondary(
+      fieldValue<CnaeSecondaryEntryFromProxy[]>(fields, "cnaes_secundarios"),
+    ),
     registrationStatus: fieldValue<string>(fields, "situacao_cadastral"),
-    registrationStatusReason: null,
+    registrationStatusReason: fieldValue<string>(fields, "motivo_situacao_cadastral"),
     registrationStatusDate: fieldValue<string>(fields, "data_situacao_cadastral"),
     legalNature: fieldValue<string>(fields, "natureza_juridica"),
-    legalNatureCode: null,
+    legalNatureCode: toStringOrNull(fieldValue(fields, "codigo_natureza_juridica")),
     companySize: fieldValue<string>(fields, "porte_empresa"),
-    companySizeCode: null,
+    // Ausente quando o fornecedor que respondeu é o OpenCNPJ — gap real do fornecedor, não
+    // omissão de mapeamento (X2S-campos.md).
+    companySizeCode: toStringOrNull(fieldValue(fields, "codigo_porte")),
     address:
       logradouro || municipio
         ? {
             street: logradouro,
             number: fieldValue<string>(fields, "numero"),
-            complement: null,
+            complement: fieldValue<string>(fields, "complemento"),
             neighborhood: fieldValue<string>(fields, "bairro"),
             city: municipio,
             state: fieldValue<string>(fields, "uf"),
             zipCode: fieldValue<string>(fields, "cep"),
           }
         : null,
-    municipalityIbgeCode: null,
+    // Mesmo gap do OpenCNPJ que `companySizeCode` (X2S-campos.md).
+    municipalityIbgeCode: toStringOrNull(fieldValue(fields, "codigo_municipio_ibge")),
     partners: mapPartners(fieldValue<QsaEntryFromProxy[]>(fields, "qsa")),
     branchType: parseBranchType(fieldValue<string>(fields, "matriz_filial")),
     shareCapital: parseBrlNumber(fieldValue(fields, "capital_social")),
     phones: mapPhones(fieldValue<TelefoneEntryFromProxy[]>(fields, "telefones")),
     email: fieldValue<string>(fields, "email")?.trim() || null,
     openedOn: fieldValue<string>(fields, "data_inicio_atividade"),
-    simplesStatus: null,
-    meiStatus: null,
-    taxRegimeHistory: [],
+    simplesStatus: buildSimplesOrMeiStatus(
+      fieldValue<boolean>(fields, "simples_optante"),
+      fieldValue<string>(fields, "simples_data_opcao"),
+      fieldValue<string>(fields, "simples_data_exclusao"),
+    ),
+    meiStatus: buildSimplesOrMeiStatus(
+      fieldValue<boolean>(fields, "mei_optante"),
+      fieldValue<string>(fields, "mei_data_opcao"),
+      fieldValue<string>(fields, "mei_data_exclusao"),
+    ),
+    // Ausente para OpenCNPJ — não expõe histórico de regime tributário (X2S-campos.md).
+    taxRegimeHistory: mapTaxRegimeHistory(
+      fieldValue<TaxRegimeEntryFromProxy[]>(fields, "regime_tributario"),
+    ),
     source: "brasilapi",
     provider: provenance?.provider ?? null,
     observedAt: provenance?.fetched_at ?? null,

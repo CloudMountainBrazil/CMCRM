@@ -48,7 +48,22 @@ instalado nunca fala com fornecedor externo". A chamada passou a ir só para o C
 - **Direção**: CMCRM chama, síncrono, autenticado com a mesma chave de instalação do CMSaaS (`resolveCmsaasApiKey` — banco cifrado, fallback `.env`, sem cache; mesmo padrão já usado pelo OCR de imagem deste módulo e por `ai-gateway`). Tailscale, FQDN MagicDNS (`CMSAAS_BASE_URL`) — nunca IP de LAN.
 - **Contrato**: `POST /api/data-proxy/cnpj`, body `{cnpj, dataset:"cadastro"}`. Três estados: `found` (`fields.<chave>.{value,provider,fetched_at}`), `not_found`, `unavailable` — mais qualquer HTTP que não seja 200 (rede, timeout, 5xx, 429, 401/403), que o cliente trata como o MESMO estado `unavailable` (`CnpjLookupUnavailableError`). Medido ao vivo contra o proxy do dev: hoje o provider real é `opencnpj`, com nomes de campo e alguns shapes (telefones em array de objetos, `qsa` com rótulos em vez de código numérico, `capital_social` em formato BR com vírgula decimal) diferentes da BrasilAPI direta — mapeamento completo em `/tmp/obra-f2/X2-campos.md` (agente que fez a tarefa).
 - **Credencial**: `CMSAAS_INSTALLATION_API_KEY` (nome, nunca valor) — mesma do resto da integração CMSaaS, não uma chave nova.
-- **Campos que a resposta de hoje NÃO traz** (mapeados como ausentes, nunca inventados — ver `/tmp/obra-f2/X2-campos.md`): descrição do CNAE, CNAEs secundários, motivo da situação cadastral, códigos de natureza jurídica e de porte, complemento de endereço, código IBGE do município, Simples Nacional, MEI, histórico de regime tributário. Ficam `null`/`[]` em `CnpjEnrichmentResult`; se o proxy passar a devolvê-los, o mapeamento em `data-proxy.client.ts::buildResult` é o único lugar que precisa mudar.
+- **TAREFA X2B (29/10/2026) — os 10 campos passaram a ser mapeados.** O CMSaaS (`obra-f2/x2s`,
+  `3be2f9a`) passou a emitir descrição do CNAE, CNAEs secundários, motivo da situação
+  cadastral, códigos de natureza jurídica e de porte, complemento de endereço, código IBGE do
+  município, Simples Nacional, MEI e histórico de regime tributário — `data-proxy.client.ts::buildResult`
+  mapeia todos agora (ver `/tmp/obra-f2/X2-campos.md`/`X2S-campos.md`). **Gap real que
+  continua**: quando o fornecedor que respondeu nesta chamada é o OpenCNPJ (hoje o de maior
+  prioridade na cadeia), ele não tem equivalente para código de porte, código IBGE do
+  município nem histórico de regime tributário — ficam `null`/`[]` só nesse caso, não porque o
+  CMCRM deixou de mapear; voltam a aparecer quando o cache do data-proxy cair para
+  `minhareceita`/`brasilapi`.
+- **Achado da prova real da X2B**: a mesma mudança da X2S normalizou `qsa` (quadro de sócios) de
+  passthrough bruto (chaves em português, diferentes por fornecedor) para um objeto já
+  achatado nas chaves em inglês de `CnpjPartner`. O mapeamento de sócios da TAREFA X2 ainda
+  lia as chaves antigas — corrigido na mesma entrega (`mapPartners`/`QsaEntryFromProxy` em
+  `data-proxy.client.ts`), confirmado contra o proxy real (8 sócios da Petrobras com nome,
+  documento mascarado, qualificação e data de entrada corretos).
 - **`source` continua `"brasilapi"` (categoria, não fornecedor)**: é o valor que `EnrichmentService.BRASILAPI_PRECEDENCE` usa para decidir, campo a campo, quem ganha entre a fonte cadastral gratuita e a Econodata paga — trocar esse valor pelo fornecedor real quebraria essa regra. O fornecedor real (`opencnpj`/`minhareceita`/`brasilapi`, o que o proxy informar) e a data real da observação (`fetched_at`) viajam em `CnpjEnrichmentResult.provider`/`.observedAt` (novos) e chegam a `company_enrichment_fields.source_detail`/`.observed_at` por campo — sem migration nova, as duas colunas já existiam (migration 0050) fixas em `"Receita Federal"`/`null`.
 - **Vazão/rate limit**: desenho e limite (token bucket, cache compartilhado, circuit breaker por fornecedor) são do PRÓPRIO data-proxy, do lado do CMSaaS (S3A-analise.md da Fase 2) — o CMCRM não implementa retry nem rate limit novo para esta chamada; `Retry-After` é só capturado para log/diagnóstico (`CnpjLookupUnavailableError.retryAfter`), nunca usado para retry automático.
 - **O que quebra se cair**: `enrichCompany` grava o problema em `enrichment_runs.error_message` e segue só com a Econodata (se configurada); o cadastro de empresa nunca é bloqueado por isto (`CnpjEnrichmentService.tryEnrich`, "melhor esforço"). O preview síncrono (`lookup`) devolve 503 com mensagem "indisponível agora" — nunca 404 nem vazio — quando o CMSaaS/provedor não responde.
