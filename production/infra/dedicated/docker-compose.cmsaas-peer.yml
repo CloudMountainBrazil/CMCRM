@@ -1,0 +1,23 @@
+# Override opcional: declara o peer CMSaaS (extra_hosts em `api`/`worker`) só para a
+# instalação que precisa dele. Causa-raiz (ponto de reconciliação 3,
+# `/tmp/cmcrm-reconciliacao-compose-20261107.md` §3; mesmo sintoma em `docs/08-PENDENCIAS.md`
+# para `saasmanager-01`/dev): a rede isolada do Compose não herda o resolver MagicDNS do
+# Tailscale do host, então `CMSAAS_BASE_URL` (lido por `api`/`worker`, `cmsaas-client.ts`/
+# `pair-key-verifier.service.ts`) não resolve o FQDN do peer sem ajuda. Nenhum IP fica
+# versionado aqui — cada instalação declara o próprio peer em DUAS variáveis no `.env` ao
+# lado (nunca neste arquivo, que é canônico e comum a todas): CMSAAS_PEER_HOST (o FQDN
+# MagicDNS do peer, mantido como Host/SNI para `pair-key-verifier.service.ts`) e
+# CMSAAS_PEER_IP (o IP Tailscale fixo do peer — nunca IP de LAN, doutrina da casa). Instalação
+# que não precisa de CMSaaS (dev padrão, cliente sem essa integração) nunca referencia este
+# arquivo e não muda em nada.
+#
+# Uso: docker compose -f docker-compose.install.yml -f docker-compose.cmsaas-peer.yml <comando>
+
+services:
+  api:
+    extra_hosts:
+      - ${CMSAAS_PEER_HOST:?defina CMSAAS_PEER_HOST no .env desta instalação}:${CMSAAS_PEER_IP:?defina CMSAAS_PEER_IP no .env desta instalação}
+
+  worker:
+    extra_hosts:
+      - ${CMSAAS_PEER_HOST:?defina CMSAAS_PEER_HOST no .env desta instalação}:${CMSAAS_PEER_IP:?defina CMSAAS_PEER_IP no .env desta instalação}

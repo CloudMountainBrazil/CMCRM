@@ -52,6 +52,12 @@ anterior aqui — "nenhum passo deve ser executado nesta tarefa" — vinha da ta
 este documento em 23/09/2026, proibida de executar o próprio roteiro que estava descrevendo;
 não é uma proibição permanente de publicar.)
 
+**Nota (07/11/2026):** a mesma ressalva vale para a tarefa que adicionou o override de peer
+CMSaaS (§2.7 abaixo, `docker-compose.cmsaas-peer.yml`) — preparou o compose/roteiro para a
+publicação, validou com `docker compose config` contra um `.env` temporário fora do repo, mas
+não executou nenhum passo deste roteiro em `192.168.3.192`. Vale só para aquela tarefa, não
+para quem publicar depois.
+
 ### 2.1 Build (em `cmcrm-dev-01`)
 
 ```bash
@@ -174,11 +180,33 @@ mv docker-compose.install.yml docker-compose.install.yml.pre-publicacao.bak
 mv docker-compose.install.yml.novo docker-compose.install.yml   # o que veio do repo, passo 2.2
 echo "CMCRM_IMAGE_TAG=<tag>" >> .env    # ou edite a linha existente — nunca duplique a chave
 
+# Peer CMSaaS (ponto de reconciliação 3, `/tmp/cmcrm-reconciliacao-compose-20261107.md` §3):
+# o extra_hosts que a demo usava hardcoded (`MANUT-20261022/CMCRM-PAIR`, editado à mão no
+# compose antigo) agora é um override versionado no repo, `docker-compose.cmsaas-peer.yml`,
+# que só entra se declarado. Duas variáveis novas no `.env` desta instalação (nunca no
+# compose, nunca commitadas) — mesmos valores que o compose antigo tinha fixos:
+cat >> .env <<'ENVEOF'
+CMSAAS_PEER_HOST=cmsaas-demo-01.tail7af88b.ts.net
+CMSAAS_PEER_IP=100.105.149.6
+ENVEOF
+
 ./check-release-env.sh .env api.env worker.env      # tem que sair "OK"
 
-docker compose -f docker-compose.install.yml up -d --wait
-docker compose -f docker-compose.install.yml ps
+docker compose -f docker-compose.install.yml -f docker-compose.cmsaas-peer.yml up -d --wait
+docker compose -f docker-compose.install.yml -f docker-compose.cmsaas-peer.yml ps
 ```
+
+**Por que um override, e não `extra_hosts` direto em `docker-compose.install.yml`**: a demo é
+a única instalação, hoje, que precisa falar com um peer CMSaaS por MagicDNS — dev usa `dns:`
+(ver `docker-compose.yml`) e uma instalação de cliente sem essa integração não precisa de
+nada disto. `docker-compose.cmsaas-peer.yml` fica fora do compose canônico para que nenhum IP
+de peer entre versionado por padrão e para que quem não declara `CMSAAS_PEER_HOST`/
+`CMSAAS_PEER_IP` no próprio `.env` continue exatamente como hoje — `docker compose -f
+docker-compose.install.yml config -q` sem o override não muda em nada. Depois deste passo,
+todo comando `docker compose` desta instalação (passos 2.8/2.9, manutenção futura) deveria
+repetir os mesmos dois `-f`; `exec`/`ps` ainda funcionam com um só, porque atuam sobre
+containers já em execução pelo nome do projeto, não recomputam o `extra_hosts` — mas manter os
+dois evita confundir o operador sobre qual config está de fato valendo.
 
 Ordem que o próprio compose já garante via `depends_on`/`condition: service_healthy`:
 `postgres` → `temporal`/`clamav` → `api`/`worker` → `web` → `proxy`. O `clamav` novo baixa a
