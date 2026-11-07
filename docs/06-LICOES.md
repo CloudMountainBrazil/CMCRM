@@ -402,3 +402,11 @@ restart, etc.) estava atualizando o schedule em produção por conta propria.
 - **Conserto**: `apps/api/package.json` — `test`, `test:watch` e `test:cov` passam a exportar `NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt` do mesmo jeito que `dev`/`start` já fazem. Nenhum outro arquivo tocado.
 - **Severidade**: Média (achado de processo, não de produto — nenhum dado de cliente em risco, mas suíte intermitente esconde regressão real no mesmo caminho). **Status**: corrigido nesta entrega, branch `obra-f2/tfm2`.
 - **Teste que hoje pega**: `test/integration/cnpj-enrichment-full-mapping.spec.ts`, rodado via `pnpm run test` numa sessão de shell NOVA, sem `NODE_EXTRA_CA_CERTS` exportada manualmente — 3/3 passam agora; antes do conserto, 2/3 falhavam na mesma condição.
+
+## Container `temporal` sem rotação de log — json-log acumulado sem limite num ambiente de demo — achado e corrigido 07/11/2026
+
+- **O que quebrava**: nenhum compose desta pasta declarava `logging` para o serviço `temporal` — o driver padrão do Docker (`json-file`) grava sem limite de tamanho nem de arquivos. Na demo `cmcrm-demo-01`, o log do container acumulou cerca de 507MB sem rotação.
+- **Sintoma visível**: disco crescendo sem correlação com uso do produto, só com o tempo de atividade do container Temporal.
+- **Conserto**: `production/infra/dedicated/docker-compose.install.yml`, serviço `temporal` — adiciona `logging: driver: json-file, options: max-size: "50m", max-file: "3"`. Mesma correção aplicada na demo (`cmcrm-demo-01`) por outro executor; esta entrega leva o mesmo ajuste ao repositório para a próxima publicação não desfazê-lo. Nenhum outro serviço tocado.
+- **Severidade**: Baixa (disco, não dado de cliente). **Status**: corrigido na `master`.
+- **Teste que hoje pega**: `docker compose -f production/infra/dedicated/docker-compose.install.yml config -q` mostra o bloco `logging` presente no serviço `temporal`; `docker inspect cmcrm-dedicated-temporal --format '{{json .HostConfig.LogConfig}}'` confirma `max-size`/`max-file` em qualquer instalação futura a partir deste compose.

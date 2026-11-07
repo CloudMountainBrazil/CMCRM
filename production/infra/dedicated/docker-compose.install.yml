@@ -83,6 +83,11 @@ services:
     # 6) precisa alcançá-lo, e alcança de dentro do próprio host.
     ports:
       - "127.0.0.1:7333:7233"
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     networks:
       - cmcrm_dedicated
 
