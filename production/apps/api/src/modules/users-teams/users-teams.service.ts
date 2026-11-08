@@ -500,17 +500,24 @@ export class UsersTeamsService {
           .executeTakeFirst();
         if (!team) throw new BadRequestException("equipe inválida");
       }
-      return trx
-        .updateTable("users")
-        .set({
-          ...(dto.permissionProfileId !== undefined
-            ? { permission_profile_id: dto.permissionProfileId }
-            : {}),
-          ...(dto.teamId !== undefined ? { team_id: dto.teamId } : {}),
-        })
-        .where("id", "=", userId)
-        .returningAll()
-        .executeTakeFirstOrThrow();
+      return (
+        trx
+          .updateTable("users")
+          .set({
+            ...(dto.permissionProfileId !== undefined
+              ? { permission_profile_id: dto.permissionProfileId }
+              : {}),
+            ...(dto.teamId !== undefined ? { team_id: dto.teamId } : {}),
+          })
+          .where("id", "=", userId)
+          // Mesma classe de CMCRM-002 (achado da revisão de segurança, trilha 1b): `.returningAll()`
+          // devolvia a linha inteira de `users`, inclusive `password_hash`. Nenhum chamador (backend
+          // ou apps/web) lê o corpo desta resposta — `updateUserAssignment` em apps/web/src/api/
+          // users-teams.ts tipa o retorno como `Promise<unknown>` e nenhuma tela usa o valor — por
+          // isso a lista abaixo é só o suficiente para confirmar o resultado, nunca a linha crua.
+          .returning(["id", "team_id as teamId", "permission_profile_id as permissionProfileId"])
+          .executeTakeFirstOrThrow()
+      );
     });
   }
 

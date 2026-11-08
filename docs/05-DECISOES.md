@@ -1615,3 +1615,21 @@ Prova: `apps/api/test/integration/users-teams.spec.ts` — membro e admin recebe
 `GET /users?includeInactive=true` (mesma mensagem do `OrgAdminGuard`); admin continua recebendo a
 listagem completa (e-mail incluído) com `includeInactive=true`. `tsc --noEmit` de `apps/api`
 limpo.
+
+
+## QA E2E das demos (08/11/2026) — U-CRMA-02 completada — `updateUserAssignment` também vazava password_hash (CMCRM-002)
+
+Achado novo da revisão de segurança independente feita na própria trilha 1b (registrado em
+`/tmp/f1-cmcrm1b-a.txt` quando ainda não tinha unidade própria): `updateUserAssignment`
+(`PATCH /users/:id/assignment`) usava o MESMO `.returningAll()` que `inviteUser` usava antes da
+U-CRMA-02 — a linha inteira de `users`, password_hash incluso, no corpo da resposta HTTP. O dono
+determinou que este achado completa a U-CRMA-02 em vez de abrir unidade nova, por ser o mesmo
+defeito em outro ponto.
+
+Troquei por `.returning(["id", "team_id as teamId", "permission_profile_id as permissionProfileId"])`
+— nenhum chamador lê o corpo desta resposta (`updateUserAssignment` em
+`apps/web/src/api/users-teams.ts` tipa o retorno como `Promise<unknown>` e nenhuma tela usa o
+valor), então a lista é só o suficiente para confirmar o resultado.
+
+Prova: novo teste em `apps/api/test/integration/users-teams.spec.ts` — `PATCH /users/:id/assignment`
+por um org_admin não devolve `password_hash`/`must_change_password`/`password_changed_at`.

@@ -154,6 +154,18 @@ describe("users-teams: autorização e regras de negócio reais (Supertest)", ()
     expect(res.body.email).toBe("convidado-seguro@users-teams.test");
   });
 
+  it("PATCH /users/:id/assignment também não devolve password_hash — mesma classe do achado de segurança, outro ponto (CMCRM-002)", async () => {
+    const res = await request(adminApp.getHttpServer())
+      .patch(`/users/${member.id}/assignment`)
+      .send({ teamId: null })
+      .expect(200);
+
+    expect(res.body.password_hash).toBeUndefined();
+    expect(res.body.must_change_password).toBeUndefined();
+    expect(res.body.password_changed_at).toBeUndefined();
+    expect(res.body.id).toBe(member.id);
+  });
+
   it("member (não org_admin) recebe 403 real ao tentar convidar — OrgAdminGuard, nunca esconder botão", async () => {
     const res = await request(memberApp.getHttpServer())
       .post("/users/invite")
