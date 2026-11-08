@@ -10,6 +10,7 @@ import { listOpportunities, type OpportunityListItemDto } from "../../api/opport
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { createTask, type TaskDto } from "../../api/tasks.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
+import { dateOnlyToIsoBusinessNoon } from "./format.js";
 
 const NONE = "";
 
@@ -111,7 +112,7 @@ export function CreateTaskDialog({
         description: values.description || undefined,
         assigneeUserId: values.assigneeUserId || undefined,
         priority: (values.priority || "media") as "alta" | "media" | "baixa",
-        dueAt: values.dueAt ? new Date(values.dueAt).toISOString() : undefined,
+        dueAt: dateOnlyToIsoBusinessNoon(values.dueAt ?? ""),
         companyId: values.companyId || undefined,
         opportunityId: values.opportunityId || undefined,
         personId: values.personId || undefined,

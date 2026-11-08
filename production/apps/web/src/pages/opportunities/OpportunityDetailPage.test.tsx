@@ -351,6 +351,52 @@ describe("OpportunityDetailPage", () => {
     expect(screen.queryByText(/faltam dados obrigatórios/)).not.toBeInTheDocument();
   });
 
+  it("segundo pipeline com etapas não interfere no Avançar do pipeline padrão (CMCRM-041)", async () => {
+    const user = userEvent.setup();
+    listPipelinesMock.mockReset().mockResolvedValue([
+      buildPipeline({
+        stages: [
+          buildStage({
+            id: "stage-1",
+            pipelineId: "pipeline-1",
+            key: "qualificacao",
+            name: "Qualificação",
+            order: 1,
+          }),
+          buildStage({ id: "stage-2", pipelineId: "pipeline-1", key: "proposta", order: 2 }),
+        ],
+      }),
+      buildPipeline({
+        id: "pipeline-2",
+        name: "Pipeline de renovação",
+        isDefault: false,
+        dealType: "renovacao",
+        stages: [
+          buildStage({
+            id: "stage-3",
+            pipelineId: "pipeline-2",
+            key: "outra-etapa",
+            name: "Outra etapa",
+            order: 1,
+          }),
+        ],
+      }),
+    ]);
+    moveOpportunityStageMock.mockResolvedValue(
+      buildOpportunity({ stageId: "stage-2", stageName: "Proposta" }),
+    );
+    render(<OpportunityDetailPage />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Avançar" })).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Avançar" }));
+
+    await waitFor(() =>
+      expect(moveOpportunityStageMock).toHaveBeenCalledWith("opp-1", { stageId: "stage-2" }),
+    );
+  });
+
   it("avançar com requisito pendente abre o formulário e só avança depois de preenchido", async () => {
     const user = userEvent.setup();
     getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity({ nextAction: null }));
