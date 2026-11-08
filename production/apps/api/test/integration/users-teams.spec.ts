@@ -102,6 +102,28 @@ describe("users-teams: autorização e regras de negócio reais (Supertest)", ()
     expect(emails).toContain(member.email);
   });
 
+  it("org_admin convida um usuário e a resposta NÃO contém password_hash nem coluna interna de credencial (CMCRM-002)", async () => {
+    const res = await request(adminApp.getHttpServer())
+      .post("/users/invite")
+      .send({
+        name: "Convidado Seguro",
+        email: "convidado-seguro@users-teams.test",
+        permissionProfileSlug: "executivo-comercial",
+      })
+      .expect(201);
+
+    // A afirmação central desta unidade: nenhuma coluna interna de credencial de `users`
+    // (o `.returningAll()` trazia a linha inteira) aparece no corpo da resposta HTTP.
+    expect(res.body.password_hash).toBeUndefined();
+    expect(res.body.must_change_password).toBeUndefined();
+    expect(res.body.password_changed_at).toBeUndefined();
+
+    // E a resposta continua útil: a senha temporária (o único motivo de existir) está lá.
+    expect(typeof res.body.temporaryPassword).toBe("string");
+    expect(res.body.temporaryPassword.length).toBeGreaterThan(0);
+    expect(res.body.email).toBe("convidado-seguro@users-teams.test");
+  });
+
   it("member (não org_admin) recebe 403 real ao tentar convidar — OrgAdminGuard, nunca esconder botão", async () => {
     const res = await request(memberApp.getHttpServer())
       .post("/users/invite")

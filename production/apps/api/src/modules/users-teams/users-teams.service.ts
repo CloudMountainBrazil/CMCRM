@@ -295,7 +295,21 @@ export class UsersTeamsService {
           // e só depois de já ser org_admin.
           is_master_email: false,
         })
-        .returningAll()
+        // CMCRM-002: era `.returningAll()` — a linha inteira de `users` (inclusive
+        // `password_hash`, `must_change_password`, `password_changed_at`) ia para o corpo
+        // da resposta HTTP. Só as colunas abaixo são necessárias: `id`/`organization_id`
+        // para o `definirSenha` logo adiante, e o resto para o retorno ao chamador.
+        .returning([
+          "id",
+          "organization_id",
+          "email",
+          "name",
+          "role",
+          "status",
+          "team_id",
+          "permission_profile_id",
+          "is_master_email",
+        ])
         .executeTakeFirstOrThrow(),
     );
 
