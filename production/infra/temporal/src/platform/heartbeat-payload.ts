@@ -74,14 +74,62 @@ interface LinhaDeEstado {
   last_log_sync_at: Date | null;
   vuln_scan_json: unknown;
   vuln_scan_at: Date | null;
+  block_mode: string | null;
+  modules: unknown;
+  license_status: string | null;
+  license_verified: boolean;
+  license_valid_until: Date | null;
 }
 
 async function lerEstado(db: Kysely<Database>): Promise<LinhaDeEstado | undefined> {
   return db
     .selectFrom("platform_installation_status")
-    .select(["last_log_sync_at", "vuln_scan_json", "vuln_scan_at"])
+    .select([
+      "last_log_sync_at",
+      "vuln_scan_json",
+      "vuln_scan_at",
+      "block_mode",
+      "modules",
+      "license_status",
+      "license_verified",
+      "license_valid_until",
+    ])
     .where("id", "=", "singleton")
     .executeTakeFirst();
+}
+
+/**
+ * U-INT-03-cmcrm (QA E2E 08/11/2026, INT-025) — monta `applied_license` a partir do que está
+ * EM VIGOR nesta instalação, não do literal gravado cru (mesmo critério de
+ * `deriveLicenseStatus`/`getEffectiveBlockMode`, D-LICENCA-FONTE). Sem linha nenhuma (primeiro
+ * heartbeat desta instalação) é o mesmo que "nunca verificou": tudo cai no ramo `!verified`.
+ *
+ * `verified_at` fica sempre `null` nesta entrega — ver o comentário do campo em
+ * `HeartbeatRequest.applied_license` (cmsaas-client.ts) sobre a coluna que falta.
+ */
+export function montarLicencaAplicada(
+  estado: LinhaDeEstado | undefined,
+): NonNullable<HeartbeatRequest["applied_license"]> {
+  const verified = estado?.license_verified === true;
+  if (!verified) {
+    return { verified: false, status: "unverified", block_mode: null, modules: [], valid_until: null, verified_at: null };
+  }
+
+  const validUntil = estado.license_valid_until ? new Date(estado.license_valid_until) : null;
+  const vencida = validUntil !== null && validUntil.getTime() < Date.now();
+  let status: "active" | "suspended" | "expired" = "active";
+  if (vencida) status = "expired";
+  else if (estado.license_status === "suspended") status = "suspended";
+  const blockMode = estado.block_mode === "read_only" || estado.block_mode === "full_lockout" ? estado.block_mode : null;
+
+  return {
+    verified: true,
+    status,
+    block_mode: blockMode,
+    modules: (estado.modules as string[] | null) ?? [],
+    valid_until: validUntil ? validUntil.toISOString() : null,
+    verified_at: null,
+  };
 }
 
 /**
@@ -176,6 +224,10 @@ export async function montarPayloadDoHeartbeat(db: Kysely<Database>, opts: Opcoe
     // (upsert de 14 linhas) e autocorretivo — se o catálogo do CMSaaS um dia divergir do real
     // por qualquer motivo, o próximo heartbeat conserta sozinho.
     ai_task_catalog: catalogoDeTarefasDeIa(),
+    // U-INT-03-cmcrm (INT-025) — o que esta instalação tem APLICADO agora, a partir do último
+    // heartbeat cuja assinatura verificou (nunca do que este heartbeat está prestes a receber:
+    // seria circular, a resposta ainda não chegou). O CMSaaS confronta contra o que ELE ordenou.
+    applied_license: montarLicencaAplicada(estado),
   };
   if (scan.laudo) body.vulnerabilities = scan.laudo;
   if (configSnapshot) body.config_snapshot = configSnapshot;
@@ -217,13 +269,12 @@ export async function invalidarCacheDoScan(db: Kysely<Database>): Promise<void> 
  * Recua o cursor de log para uma janela ampla. É o que `force_log_collection` precisa: sem isso o
  * comando devolveria os poucos minutos desde o último heartbeat — tecnicamente uma coleta, na
  * prática nada. Quem pede coleta forçada quer o histórico recente de volta.
+ *
+ * Mesmo UPDATE de `confirmarJanelaDeLogs` — nomes e docblocks diferentes de propósito (cada
+ * chamador tem um motivo distinto para mover o cursor), por isso delega em vez de duplicar.
  */
 export async function recuarCursorDeLogs(db: Kysely<Database>, ate: Date): Promise<void> {
-  await db
-    .updateTable("platform_installation_status")
-    .set({ last_log_sync_at: ate.toISOString() })
-    .where("id", "=", "singleton")
-    .execute();
+  await confirmarJanelaDeLogs(db, ate);
 }
 
 export type { LogParaHeartbeat };

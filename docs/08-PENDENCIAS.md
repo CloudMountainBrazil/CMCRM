@@ -936,3 +936,42 @@ porque todas passam por `resolveExecutionMode()` antes de qualquer escrita real.
 com o `actionType` já promovido (`listAutomaticActionTypes` simulado) resolvem para
 `"aprovacao"`; sem bloqueio, o mesmo `actionType` promovido resolve para `"automatico"`
 (prova de que o stub de promoção era real).
+
+## `applied_license.verified_at` do heartbeat sai sempre `null` — falta coluna `license_verified_at` (ou equivalente) em `platform_installation_status` — U-INT-03-cmcrm/INT-025, 08/11/2026 (qa-f1-cmcrm-t1)
+
+O contrato aditivo do heartbeat (acordado entre as trilhas CMCRM e CMSaaS, 08/11/2026 — ver
+`06-LICOES.md`, entrada "Heartbeat era de mão única para licença") pede `applied_license.
+verified_at` como ISO 8601 da ÚLTIMA VERIFICAÇÃO BEM-SUCEDIDA. `platform_installation_status`
+(migration 0014) não tem coluna nenhuma que grave ESTE instante especificamente.
+
+**Por que não dá para aproximar com uma coluna já existente**: `last_heartbeat_at`
+(`upsertPlatformInstallationStatus`, `infra/temporal/src/activities.ts`) avança em TODA
+tentativa de heartbeat, verificada ou não — inclusive quando o HTTP falha antes de chegar a
+verificar assinatura nenhuma. Usá-la como `verified_at` reportaria uma verificação mais
+recente do que a real sempre que (a) um heartbeat alcançar o CMSaaS mas a assinatura NÃO
+verificar (resposta de erro, par de chaves divergente), ou (b) a instalação ficar sem rede
+entre duas verificações boas (o relógio de `last_heartbeat_at` não andaria, mas também não
+corrigiria o viés já acumulado antes da falha). Mandar um "quando verificou" errado é pior do
+que não mandar — é exatamente a mentira que D-LICENCA-FONTE (08/11/2026) existe para evitar
+do outro lado (tela de Subscrição).
+
+**Por que não foi implementado nesta entrega**: exigiria migration nova (`license_verified_at
+timestamptz`, escrita em `upsertPlatformInstallationStatus` só quando `licenseVerified` for
+`true` nesta rodada). O próprio contrato f1-cmcrm1-c proíbe este executor de criar migration
+("NÃO edite... e NÃO crie migration; se precisar de uma, devolva") — a faixa de migrations
+desta fase é da trilha `qa-f1-cmcrm-t1b`.
+
+**O que esta entrega fez, mesmo sem a coluna**: `verified`/`status`/`block_mode`/`modules`/
+`valid_until` do `applied_license` — os cinco campos que o critério de aceite deste contrato
+exige testar — estão implementados e testados
+(`infra/temporal/test/heartbeat-applied-license.spec.ts`). Só `verified_at` fica `null` em
+TODO heartbeat até a coluna existir; o campo continua presente no corpo (contrato cumprido na
+forma), só sem o valor real.
+
+**Recomendação para o dono/agent-master**: se o lado CMSaaS (produto distinto, trilha
+separada) depender de `verified_at` para a tela "aguardando confirmação"/"não aplicado",
+abrir unidade própria (migration `license_verified_at` em `platform_installation_status` +
+escrita em `runCmsaasHeartbeat` + leitura em `montarLicencaAplicada`) na trilha que tem
+mandato de migration (`qa-f1-cmcrm-t1b` ou uma fase seguinte). Até lá, o lado CMSaaS pode
+inferir "aplicado recentemente" por `verified: true` + a presença do campo no heartbeat mais
+recente, sem precisar do instante exato.
