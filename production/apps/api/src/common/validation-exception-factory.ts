@@ -25,6 +25,7 @@ const ROTULOS_DE_CAMPO: Record<string, string> = {
   pipelineId: "o pipeline",
   stageId: "a etapa",
   currency: "a moeda",
+  taxId: "o CNPJ",
 };
 
 function rotuloDoCampo(campo: string): string {
@@ -78,7 +79,12 @@ function traduzirConstraint(
     case "isIn":
       return `${rotulo} tem um valor não permitido`;
     default:
-      return `${rotulo} é inválido`;
+      // Validador CUSTOMIZADO (nome de constraint fora da lista acima, ex.
+      // "isValidCnpjIfPresent") -- por convenção deste repositório, um `@ValidatorConstraint`
+      // próprio já escreve `defaultMessage()` em pt-BR (ver
+      // `companies/dto/is-valid-cnpj-if-present.decorator.ts`); reescrevê-la aqui jogaria
+      // fora o texto específico que o próprio decorator já produziu.
+      return mensagemOriginal;
   }
 }
 
