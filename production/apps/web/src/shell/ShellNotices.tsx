@@ -1,8 +1,27 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { getShellNotices, type PlatformMessageDto } from "../api/platform-operations.js";
+import {
+  getPlatformOperationsStatus,
+  getShellNotices,
+  type PlatformMessageDto,
+} from "../api/platform-operations.js";
 
 const CHAVE_DISPENSADAS = "cmcrm.avisos-cmsaas.dispensados";
+
+/**
+ * QA E2E 08/11/2026 (INT-022/INT-023) — a suspensão "Somente Leitura"/"Bloqueio Total" do
+ * CMSaaS (`block_mode`) passou a ser aplicada no backend (`LicenseEnforcementGuard`), mas até
+ * então era invisível na tela: quem recebia o 403 de uma escrita negada não tinha como saber
+ * se era um bug ou a instalação suspensa. Esta faixa é PERMANENTE (sem botão de dispensar, de
+ * propósito — diferente dos avisos abaixo): enquanto o bloqueio durar, ela não pode desaparecer
+ * atrás de um clique.
+ */
+const TEXTO_DO_BLOQUEIO: Record<"read_only" | "full_lockout", string> = {
+  read_only:
+    "Assinatura em Somente Leitura — o CMSaaS suspendeu a escrita desta instalação. Consulte a Subscrição para regularizar.",
+  full_lockout:
+    "Assinatura em Bloqueio Total — o CMSaaS suspendeu o acesso desta instalação. Consulte a Subscrição para regularizar.",
+};
 
 /**
  * Fase 2 de `fleet-manager:docs/cdc/14`, item 4 (ADR 0013 §2.2) — o aviso do CMSaaS no shell.
@@ -30,6 +49,7 @@ const CHAVE_DISPENSADAS = "cmcrm.avisos-cmsaas.dispensados";
 export function ShellNotices() {
   const navigate = useNavigate();
   const [avisos, setAvisos] = useState<PlatformMessageDto[]>([]);
+  const [blockMode, setBlockMode] = useState<"read_only" | "full_lockout" | null>(null);
   const [dispensados, setDispensados] = useState<string[]>(() => {
     try {
       const bruto = window.localStorage.getItem(CHAVE_DISPENSADAS);
@@ -49,6 +69,12 @@ export function ShellNotices() {
         if (!cancelado) setAvisos(lista);
       })
       .catch(() => undefined);
+    getPlatformOperationsStatus()
+      .then((status) => {
+        const modo = status?.block_mode;
+        if (!cancelado) setBlockMode(modo === "read_only" || modo === "full_lockout" ? modo : null);
+      })
+      .catch(() => undefined);
     return () => {
       cancelado = true;
     };
@@ -66,10 +92,34 @@ export function ShellNotices() {
   }
 
   const visiveis = avisos.filter((aviso) => !dispensados.includes(aviso.id));
-  if (visiveis.length === 0) return null;
+  if (visiveis.length === 0 && !blockMode) return null;
 
   return (
     <div className="flex flex-col" data-testid="avisos-cmsaas">
+      {blockMode && (
+        <div
+          role="alert"
+          data-testid="faixa-bloqueio-licenca"
+          className={
+            blockMode === "full_lockout"
+              ? "flex items-center gap-3 border-b border-danger bg-danger-bg px-4 py-2 lg:px-6"
+              : "flex items-center gap-3 border-b border-warning bg-warning/15 px-4 py-2 lg:px-6"
+          }
+        >
+          <p
+            className={`flex-1 font-sans type-aux ${blockMode === "full_lockout" ? "text-danger" : "text-text"}`}
+          >
+            {TEXTO_DO_BLOQUEIO[blockMode]}
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate({ to: "/app/admin/subscription" })}
+            className="flex-shrink-0 rounded-md px-2 py-1 font-sans text-xs text-text-soft transition-colors hover:bg-neutral-100 hover:text-text"
+          >
+            Ver na Subscrição
+          </button>
+        </div>
+      )}
       {visiveis.map((aviso) => (
         <div
           key={aviso.id}

@@ -3,6 +3,7 @@ import { ConfigModule } from "@nestjs/config";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { GlobalRateLimitGuard } from "./modules/shared/global-rate-limit.guard.js";
+import { LicenseEnforcementGuard } from "./modules/platform-operations/license-enforcement.guard.js";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter.js";
 import { DbModule } from "./db/db.module.js";
 import { ObservabilityLoggerModule } from "./observability/logger.module.js";
@@ -152,6 +153,14 @@ import { ReportProblemModule } from "./modules/report-problem/report-problem.mod
      * tenant é a primeira (§4.3 item 7).
      */
     { provide: APP_GUARD, useClass: GlobalRateLimitGuard },
+    /**
+     * QA E2E 08/11/2026 (INT-022/INT-023) — `block_mode` da licença (D-PROXY-IA-SUSPENSA /
+     * D-INT-SUSPENSAO, dono, 08/11/2026) era só armazenado e exibido: nenhum guard recusava
+     * nada a partir dele. `APP_GUARD` pelo mesmo motivo de `GlobalRateLimitGuard` — precisa
+     * valer em toda rota por default, inclusive a interna que o worker usa para executar ação
+     * automática por conta do usuário (ver o guard para o allowlist completo).
+     */
+    { provide: APP_GUARD, useClass: LicenseEnforcementGuard },
   ],
 })
 export class AppModule {}

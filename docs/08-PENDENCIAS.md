@@ -879,3 +879,34 @@ citada em terceiro nível.
 implementada — ver `06-LICOES.md`, entrada "`license_status` exibido era o literal gravado".
 Isso já faz a tela de Subscrição parar de mentir quando a verificação falha (mostra "Não
 verificada"/"Vencida" em vez de "Ativa"), independente de qual chave está configurada no build.
+
+## `POST /ai/agents/:agentKey/run` pode escapar do bloqueio de `read_only` quando o `actionType` já foi promovido para automático — lacuna observada no fechamento de INT-022/INT-023, não implementada (08/11/2026, qa-f1-cmcrm-t1)
+
+`LicenseEnforcementGuard` (ver `06-LICOES.md`, entrada do `block_mode`) isenta `/ai*` da
+negação de escrita em `read_only` (D-PROXY-IA-SUSPENSA: "a IA continua"), com uma exceção
+explícita: as duas rotas de execução automática do `ai-autonomy`
+(`/ai/autonomy/automatic-executions` e `/ai/autonomy/internal/automatic-executions`), que
+seguem a regra geral porque ali a IA está fazendo, sozinha, a mesma escrita de negócio que um
+usuário faria à mão.
+
+**O que não foi coberto**: `POST /ai/agents/:agentKey/run` (`ai-agents.controller.ts`) também
+está sob `/ai*` e por isso também fica isento em `read_only` — mas o agente disparado por essa
+rota pode, internamente, resolver para o MESMO modo "automático" (`AiAutomaticActionService
+.resolveExecutionMode`, a mesma função que o gatilho do worker consulta) quando o `actionType`
+já foi promovido pelo dono, e produzir o mesmo efeito de escrita de negócio sem aprovação — só
+chegando lá por outra porta HTTP. O guard decide por PATH + MÉTODO; não tem como, hoje, saber
+que um `POST` que entrou como "rodar agente" vai sair como "executar ação automática" sem
+acoplar-se ao resultado de `resolveExecutionMode()`, que só o serviço sabe depois de já ter
+decidido.
+
+**Por que não foi fechado nesta entrega**: nem INT-022 nem INT-023 (os achados deste contrato)
+nomeiam `ai-agents.controller.ts`; fechar a lacuna com precisão exigiria o guard consultar
+`AiAutomaticActionService` antes de decidir — acoplamento de um guard HTTP genérico a uma
+regra de negócio de um módulo específico, mudança maior que o que as duas unidades pediram.
+
+**Recomendação para o dono/agent-master**: decidir se vale abrir uma unidade própria para isto
+(ex. mover a decisão "automático × proposto" para ANTES do guard, ou fazer
+`AiAgentsController.run` consultar o guard/serviço de licença explicitamente antes de invocar
+o agente quando o `actionType` já está promovido) ou se o risco residual é aceitável — hoje só
+se materializa quando as duas condições coincidem: instalação em `read_only` E o `actionType`
+daquele agente já promovido para automático pelo dono da organização.
