@@ -138,4 +138,28 @@ describe("JwtAuthGuard: token antigo é recusado depois de logout/troca de senha
       .expect(401);
     expect(res.body.message).toBeTruthy();
   });
+
+  it("GET /auth/password-policy (SessaoPendenteGuard) com o access token antigo devolve 401 depois do logout — achado novo, mesma classe do CMCRM-040", async () => {
+    const alvo = await createSyntheticUser(org, "sessao-pendente@cmcrm-040.test", "member");
+    await definirSenhaDireta(alvo.id, senha);
+
+    const { accessToken, refreshToken } = await login(app, alvo.email, senha);
+
+    // Sanidade: SessaoPendenteGuard aceita o token antes do logout.
+    await request(app.getHttpServer())
+      .get("/auth/password-policy")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer()).post("/auth/logout").send({ refreshToken }).expect(204);
+
+    // A mesma sessão revogada que já derrubava `JwtAuthGuard` (GET /session, teste acima)
+    // também derruba `SessaoPendenteGuard` agora — antes desta correção, esta rota continuava
+    // aceitando o token revogado até o `exp` chegar sozinho.
+    const res = await request(app.getHttpServer())
+      .get("/auth/password-policy")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .expect(401);
+    expect(res.body.message).toBeTruthy();
+  });
 });

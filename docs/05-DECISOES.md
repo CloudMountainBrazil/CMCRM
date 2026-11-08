@@ -1633,3 +1633,24 @@ valor), então a lista é só o suficiente para confirmar o resultado.
 
 Prova: novo teste em `apps/api/test/integration/users-teams.spec.ts` — `PATCH /users/:id/assignment`
 por um org_admin não devolve `password_hash`/`must_change_password`/`password_changed_at`.
+
+
+## QA E2E das demos (08/11/2026) — U-CRMB-01 completada — `SessaoPendenteGuard` também aceitava sessão revogada (CMCRM-040)
+
+Achado novo da U-CRMB-01 original (registrado em `/tmp/f1-cmcrm1b-a.txt`): `sessao-pendente.guard.ts`
+é uma cópia deliberada do `JwtAuthGuard` DE ANTES da correção de CMCRM-040 — usado só por
+`POST /auth/change-password` e `GET /auth/password-policy` (as duas rotas que precisam funcionar
+com a senha pendente) — e tinha a mesma lacuna: nunca consultava `user_sessions` nem o
+`SessionRevocationCache`. Um token cuja sessão foi revogada (logout, troca de senha) continuava
+entrando nessas duas rotas até expirar por conta própria. O dono determinou que este achado
+completa a U-CRMB-01 em vez de abrir unidade nova.
+
+Corrigido com a MESMA checagem que o `JwtAuthGuard` já tinha (`sessaoRevogada(sid)`, mesmo
+`SessionRevocationCache` compartilhado — nunca duas fontes de verdade sobre revogação). Mantive
+o padrão de duplicação deliberada que o próprio arquivo já documentava para a verificação de
+claims (guard separado, não um decorator de exceção lido pelo `JwtAuthGuard`), em vez de extrair
+uma abstração nova não pedida pelo contrato.
+
+Prova: novo teste em `apps/api/test/integration/auth-session-revocation.spec.ts` — `GET
+/auth/password-policy` com o access token antigo devolve 401 depois do logout (mesmo padrão do
+teste já existente para `GET /session` via `JwtAuthGuard`).
