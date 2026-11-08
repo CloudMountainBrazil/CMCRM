@@ -880,6 +880,15 @@ implementada — ver `06-LICOES.md`, entrada "`license_status` exibido era o lit
 Isso já faz a tela de Subscrição parar de mentir quando a verificação falha (mostra "Não
 verificada"/"Vencida" em vez de "Ativa"), independente de qual chave está configurada no build.
 
+**Item B do contrato f1-cmcrm1-c (08/11/2026)**: pediu, sem reabrir a configurabilidade em
+runtime (continua recusada pelo motivo acima), o teste que faltava em
+`infra/temporal/test/cmsaas-license-public-key.spec.ts` — a prova inversa do 1º caso já
+existente: uma licença assinada pela privada de um par GERADO NO TESTE não verifica contra o
+literal padrão real (módulo sem cópia, sem troca), deixando explícito que "a chave que o build
+fixa" é o único par que uma licença precisa casar, e que gerar qualquer outro par no teste não
+cola por acidente. Os 3 casos pré-existentes (chave do build verifica, chave diferente não,
+`process.env` não muda o resultado) continuam verdes sem alteração.
+
 ## `POST /ai/agents/:agentKey/run` pode escapar do bloqueio de `read_only` quando o `actionType` já foi promovido para automático — lacuna observada no fechamento de INT-022/INT-023 — RESOLVIDO em 08/11/2026 (Item A, contrato f1-cmcrm1-c, qa-f1-cmcrm-t1)
 
 `LicenseEnforcementGuard` (ver `06-LICOES.md`, entrada do `block_mode`) isenta `/ai*` da
