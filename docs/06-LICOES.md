@@ -410,3 +410,15 @@ restart, etc.) estava atualizando o schedule em produção por conta propria.
 - **Conserto**: `production/infra/dedicated/docker-compose.install.yml`, serviço `temporal` — adiciona `logging: driver: json-file, options: max-size: "50m", max-file: "3"`. Mesma correção aplicada na demo (`cmcrm-demo-01`) por outro executor; esta entrega leva o mesmo ajuste ao repositório para a próxima publicação não desfazê-lo. Nenhum outro serviço tocado.
 - **Severidade**: Baixa (disco, não dado de cliente). **Status**: corrigido na `master`.
 - **Teste que hoje pega**: `docker compose -f production/infra/dedicated/docker-compose.install.yml config -q` mostra o bloco `logging` presente no serviço `temporal`; `docker inspect cmcrm-dedicated-temporal --format '{{json .HostConfig.LogConfig}}'` confirma `max-size`/`max-file` em qualquer instalação futura a partir deste compose.
+
+## QA E2E das demos, Fase 1 (08/11/2026) — trilha vendas (Pipeline/Oportunidades/Tarefas)
+
+Fonte: catalogação de 209 achados do QA ponta-a-ponta de 08/11/2026, causa mapeada no commit que roda na demo (`db9376f`).
+
+### Segundo pipeline com etapas quebra o "Avançar" do pipeline padrão — CMCRM-041 (U-CRMB-02)
+
+- **O que quebrava**: criar um segundo pipeline (funil) com etapas fazia o botão "Avançar" de oportunidades do pipeline padrão, para toda a organização, tentar mover para uma etapa do OUTRO pipeline (ou uma etapa desativada do próprio). O backend recusava a chamada corretamente, mas a interface ficava travada sem explicação.
+- **Causa raiz**: `findNextOpenStage` (`apps/web/src/pages/opportunities/OpportunityDetailPage.tsx`) recebia `stages` vindo de `pipelines.flatMap(pipeline => pipeline.stages)` — etapas de TODOS os pipelines concatenadas — e escolhia a próxima etapa aberta só por `order` global, sem restringir ao `pipelineId` da oportunidade nem filtrar `isActive`.
+- **Conserto**: o filtro de `findNextOpenStage` passa a exigir `stage.pipelineId === opportunity.pipelineId` e `stage.isActive`, além do `type === "aberta"` que já existia. Nenhum outro consumidor de `stages` (diálogo de avanço, seletor por id, Kanban) precisou mudar — todos já resolvem por `id` de etapa, que é único entre pipelines.
+- **Severidade**: Alta. **Status**: corrigido nesta entrega, branch `qa-f1-cmcrm-t2`.
+- **Teste que hoje pega**: `apps/web/src/pages/opportunities/OpportunityDetailPage.test.tsx`, caso "segundo pipeline com etapas não interfere no Avançar do pipeline padrão (CMCRM-041)" — falha antes do conserto (chamava `moveOpportunityStage` com a etapa do pipeline errado), passa depois.

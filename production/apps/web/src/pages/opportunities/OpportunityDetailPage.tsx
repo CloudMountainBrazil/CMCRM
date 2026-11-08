@@ -320,7 +320,10 @@ function findNextOpenStage(
   opportunity: OpportunityListItemDto,
 ): PipelineStageDto | undefined {
   const openStagesOrdered = stages
-    .filter((stage) => stage.type === "aberta")
+    .filter(
+      (stage) =>
+        stage.pipelineId === opportunity.pipelineId && stage.type === "aberta" && stage.isActive,
+    )
     .sort((a, b) => a.order - b.order);
   const currentOpenIndex = openStagesOrdered.findIndex(
     (candidate) => candidate.id === opportunity.stageId,
