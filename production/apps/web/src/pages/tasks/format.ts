@@ -50,6 +50,54 @@ export function formatDueAt(dueAt: string | null): string {
   return formatEventDateShort(dueAt);
 }
 
+const BUSINESS_TIME_ZONE = "America/Sao_Paulo";
+
+/**
+ * Deslocamento (em minutos) de um fuso IANA em relação a UTC, no instante dado — calculado
+ * via `Intl` em vez de hardcoded, pois o Brasil já mudou a regra de horário de verão mais de
+ * uma vez.
+ */
+function timeZoneOffsetMinutes(instant: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  })
+    .formatToParts(instant)
+    .reduce<Record<string, string>>((acc, part) => {
+      acc[part.type] = part.value;
+      return acc;
+    }, {});
+  const asUtc = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(parts.hour),
+    Number(parts.minute),
+    Number(parts.second),
+  );
+  return (asUtc - instant.getTime()) / 60_000;
+}
+
+/**
+ * Achado real (CMCRM-029, QA E2E Fase 1, 08/11/2026): `due_at` é `timestamptz` (ver
+ * `formatDueAt` acima), mas o formulário só coleta uma data (`<input type="date">`, ex.
+ * "2026-11-07") e a gravação fazia `new Date(value).toISOString()` — meia-noite UTC, que em
+ * América/São Paulo (UTC-3) já é 21h do dia ANTERIOR. O defeito era na ESCRITA, não na
+ * leitura. Esta função ancora o valor em meio-dia no fuso do negócio, não em meia-noite UTC.
+ */
+export function dateOnlyToIsoBusinessNoon(value: string): string | undefined {
+  if (!value.trim()) return undefined;
+  const naiveNoonUtc = new Date(`${value}T12:00:00.000Z`);
+  const offsetMinutes = timeZoneOffsetMinutes(naiveNoonUtc, BUSINESS_TIME_ZONE);
+  return new Date(naiveNoonUtc.getTime() - offsetMinutes * 60_000).toISOString();
+}
+
 export interface RelatedInfo {
   label: string;
   to: string | undefined;
