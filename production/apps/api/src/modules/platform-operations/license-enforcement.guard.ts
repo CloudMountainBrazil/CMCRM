@@ -10,8 +10,10 @@ import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import type { Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-
-type BlockMode = "read_only" | "full_lockout";
+import {
+  getEffectiveBlockMode as queryEffectiveBlockMode,
+  type BlockMode,
+} from "./license-block-mode.js";
 
 const CACHE_TTL_MS = 30_000;
 
@@ -90,6 +92,12 @@ const AUTOMATIC_EXECUTION_ROUTES: readonly string[] = [
  * está VERIFICADA e EM VIGOR. Um `block_mode` escrito num heartbeat antigo, com a licença já
  * vencida ou sem verificar desde então, não é enforced: é dado stale demais para confiar no
  * valor de bloqueio que carrega.
+ *
+ * A consulta em si (`getEffectiveBlockMode`) mora em `license-block-mode.ts` e não aqui: Item A
+ * do QA (08/11/2026) fechou a lacuna de `POST /ai/agents/:agentKey/run` escapando do bloqueio
+ * via promoção automática fazendo `AiAutomaticActionService.resolveExecutionMode` consultar a
+ * MESMA função — ter dois lugares computando "a licença está bloqueando" é o defeito que isto
+ * evita (ver docblock de `autonomy-api-client.ts` sobre duas noções de "automático").
  */
 @Injectable()
 export class LicenseEnforcementGuard implements CanActivate {
@@ -101,28 +109,11 @@ export class LicenseEnforcementGuard implements CanActivate {
     const now = Date.now();
     if (this.cached && now - this.cached.fetchedAt < CACHE_TTL_MS) return this.cached.mode;
 
-    let mode: BlockMode | null = null;
-    try {
-      const row = await this.db
-        .selectFrom("platform_installation_status")
-        .select(["block_mode", "license_verified", "license_valid_until"])
-        .where("id", "=", "singleton")
-        .executeTakeFirst();
-
-      const emVigor =
-        row?.license_verified === true &&
-        (!row.license_valid_until || new Date(row.license_valid_until).getTime() >= now);
-
-      if (emVigor && (row?.block_mode === "read_only" || row?.block_mode === "full_lockout")) {
-        mode = row.block_mode;
-      }
-    } catch {
-      // Falha ao ler o bloqueio não derruba a API nem abre a porta de propósito para tudo: fica
-      // sem enforcement até a próxima leitura (TTL abaixo) — mesma troca que
-      // `GlobalRateLimitGuard` já faz para `platform_settings`. Um banco oscilando não pode
-      // virar indisponibilidade total do produto.
-      mode = null;
-    }
+    // Falha ao ler o bloqueio não derruba a API nem abre a porta de propósito para tudo: fica
+    // sem enforcement até a próxima leitura (TTL abaixo) — mesma troca que `GlobalRateLimitGuard`
+    // já faz para `platform_settings`. Um banco oscilando não pode virar indisponibilidade total
+    // do produto.
+    const mode = await queryEffectiveBlockMode(this.db).catch(() => null);
 
     this.cached = { mode, fetchedAt: now };
     return mode;

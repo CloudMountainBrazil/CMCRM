@@ -880,7 +880,7 @@ implementada — ver `06-LICOES.md`, entrada "`license_status` exibido era o lit
 Isso já faz a tela de Subscrição parar de mentir quando a verificação falha (mostra "Não
 verificada"/"Vencida" em vez de "Ativa"), independente de qual chave está configurada no build.
 
-## `POST /ai/agents/:agentKey/run` pode escapar do bloqueio de `read_only` quando o `actionType` já foi promovido para automático — lacuna observada no fechamento de INT-022/INT-023, não implementada (08/11/2026, qa-f1-cmcrm-t1)
+## `POST /ai/agents/:agentKey/run` pode escapar do bloqueio de `read_only` quando o `actionType` já foi promovido para automático — lacuna observada no fechamento de INT-022/INT-023 — RESOLVIDO em 08/11/2026 (Item A, contrato f1-cmcrm1-c, qa-f1-cmcrm-t1)
 
 `LicenseEnforcementGuard` (ver `06-LICOES.md`, entrada do `block_mode`) isenta `/ai*` da
 negação de escrita em `read_only` (D-PROXY-IA-SUSPENSA: "a IA continua"), com uma exceção
@@ -910,3 +910,20 @@ regra de negócio de um módulo específico, mudança maior que o que as duas un
 o agente quando o `actionType` já está promovido) ou se o risco residual é aceitável — hoje só
 se materializa quando as duas condições coincidem: instalação em `read_only` E o `actionType`
 daquele agente já promovido para automático pelo dono da organização.
+
+**Como foi fechada (Item A do contrato f1-cmcrm1-c, 08/11/2026)**: em vez de acoplar o guard
+HTTP genérico à regra de negócio de um módulo (a opção descartada acima), a checagem de
+`block_mode` passou para DENTRO de `AiAutomaticActionService.resolveExecutionMode` — o único
+ponto que o worker (`POST .../internal/automatic-executions`) E a tela (`POST
+.../automatic-executions`) já consultavam para "isto é automático?". A consulta de
+`block_mode` (`getEffectiveBlockMode`, extraída para `platform-operations/license-block-mode.ts`
+e agora compartilhada com `LicenseEnforcementGuard`, que usava a mesma lógica duplicada)
+acontece ANTES de checar a promoção do dono: `read_only`/`full_lockout` sempre devolvem
+`"aprovacao"`, qualquer que seja `ai_agent_settings.auto_action_types`. Isso fecha a lacuna
+pela PORTA pela qual o efeito de escrita de fato acontece — não importa por qual rota HTTP a
+decisão foi alcançada (`/ai/agents/:agentKey/run`, o endpoint humano ou o gatilho do worker),
+porque todas passam por `resolveExecutionMode()` antes de qualquer escrita real. Teste:
+`apps/api/test/integration/automatic-action-license.spec.ts` — `read_only` e `full_lockout`
+com o `actionType` já promovido (`listAutomaticActionTypes` simulado) resolvem para
+`"aprovacao"`; sem bloqueio, o mesmo `actionType` promovido resolve para `"automatico"`
+(prova de que o stub de promoção era real).
