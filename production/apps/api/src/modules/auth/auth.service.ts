@@ -427,7 +427,7 @@ export class AuthService {
    * senha NOVA (as "últimas N" incluem a que acabou de valer).
    */
   async definirSenha(
-    tenantContext: Pick<TenantContext, "organizationId">,
+    tenantContext: Pick<TenantContext, "organizationId" | "actorUserId">,
     usuario: { id: string; organization_id: string },
     senhaNova: string,
     opcoes: { exigirTrocaDepois: boolean; manterSessao?: string } = {
@@ -453,18 +453,26 @@ export class AuthService {
     const hash = await hashPassword(nova);
     const agora = new Date().toISOString();
 
-    await withTenant(this.db, { organizationId: tenantContext.organizationId }, async (trx) => {
-      await trx
-        .updateTable("users")
-        .set({
-          password_hash: hash,
-          password_changed_at: agora,
-          must_change_password: opcoes.exigirTrocaDepois,
-        })
-        .where("id", "=", usuario.id)
-        .execute();
-      await this.registrarNoHistorico(trx, usuario, hash, politica.historico_de_reuso);
-    });
+    // CMCRM-004: faltava propagar `actorUserId` para esta `withTenant()` — a GUC
+    // `app.current_actor_user_id` ficava nula e `audit_log_capture_users()` gravava o ator
+    // como "Sistema" mesmo quando quem definiu a senha era um org_admin de verdade (convite,
+    // redefinição, troca voluntária).
+    await withTenant(
+      this.db,
+      { organizationId: tenantContext.organizationId, actorUserId: tenantContext.actorUserId },
+      async (trx) => {
+        await trx
+          .updateTable("users")
+          .set({
+            password_hash: hash,
+            password_changed_at: agora,
+            must_change_password: opcoes.exigirTrocaDepois,
+          })
+          .where("id", "=", usuario.id)
+          .execute();
+        await this.registrarNoHistorico(trx, usuario, hash, politica.historico_de_reuso);
+      },
+    );
 
     /**
      * Trocar a senha derruba as outras sessões. É o que a pessoa espera quando troca a senha
