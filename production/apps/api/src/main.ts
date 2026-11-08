@@ -18,6 +18,7 @@ import * as Sentry from "@sentry/node";
 import { AppModule } from "./app.module.js";
 import { initSentry } from "./observability/sentry.js";
 import { SECURITY_HEADERS_OPTIONS } from "./security-headers.config.js";
+import { exceptionFactoryEmPortugues } from "./common/validation-exception-factory.js";
 
 // Fase 6, item 5 (doc 10 §3): mesma razão do tracing acima -- inicializar o quanto antes
 // para capturar o máximo de contexto; diferente do tracing, não precisa ser
@@ -198,7 +199,15 @@ async function bootstrap() {
   // (400) em vez de descartar, expondo erro de integração cedo em vez de dado ignorado
   // silenciosamente.
   app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      // CMCRM-024 (QA E2E 08/11/2026): sem isto, erro de validação vai pra tela com a
+      // mensagem padrão do class-validator -- sempre em inglês, sempre com o nome técnico
+      // do campo ("value must not be less than 0").
+      exceptionFactory: exceptionFactoryEmPortugues,
+    }),
   );
 
   // OpenAPI real servido pela própria API (doc 06 §21.2 "OpenAPI integrado") — fonte do

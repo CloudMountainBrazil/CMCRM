@@ -372,7 +372,7 @@ export class CalendarEventsService {
     const startsAt = new Date(dto.startsAt);
     const endsAt = new Date(dto.endsAt);
     if (endsAt.getTime() <= startsAt.getTime())
-      throw new BadRequestException("endsAt precisa ser depois de startsAt.");
+      throw new BadRequestException("a data de término precisa ser depois da data de início.");
 
     const { viewerId, timezone, pushTarget } = await withTenant(
       this.db,
@@ -526,7 +526,7 @@ export class CalendarEventsService {
       timezone: dto.timezone ?? existing.row.timezone,
     };
     if (merged.endsAt.getTime() <= merged.startsAt.getTime())
-      throw new BadRequestException("endsAt precisa ser depois de startsAt.");
+      throw new BadRequestException("a data de término precisa ser depois da data de início.");
 
     let externalUpdatedAt: string | null = null;
     if (existing.pushTarget) {
