@@ -325,6 +325,10 @@ export function Dialog({
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content
+            // o Radix já marca o Content como role="dialog" por padrão, mas não marca
+            // aria-modal — os dois ficam explícitos aqui (mesmo padrão de CommandMenu.tsx).
+            role="dialog"
+            aria-modal="true"
             onCloseAutoFocus={onCloseAutoFocus}
             className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-3.5 overflow-hidden rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none ${className ?? "max-w-[380px]"}`}
           >
