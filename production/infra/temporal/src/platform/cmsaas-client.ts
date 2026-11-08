@@ -298,6 +298,36 @@ export interface HeartbeatRequest {
     capability: "vision" | "web_search" | "text" | "audio" | "embedding";
     requires_module?: string | null;
   }>;
+  /**
+   * U-INT-03-cmcrm (QA E2E 08/11/2026, INT-025) — contrato aditivo acordado entre as trilhas
+   * CMCRM e CMSaaS para o heartbeat deixar de ser de mão única para licença: até aqui a
+   * instalação só recebia ordem (`license`/`signature` na resposta) e nunca declarava o que
+   * de fato tinha APLICADO. Campo OPCIONAL — uma instalação antiga que não manda isto continua
+   * aceita (sem 400) do lado do CMSaaS; o CMSaaS guarda o último valor por instalação e a tela
+   * confronta ORDENADO × APLICADO.
+   *
+   * `verified`/`status` espelham o que `deriveLicenseStatus`
+   * (`apps/api/platform-operations.service.ts`) já deriva para a tela de Subscrição — mesma
+   * fonte (D-LICENCA-FONTE, dono, 08/11/2026): nunca "active" se vencida ou não verificada.
+   * `block_mode`/`modules`/`valid_until` são o que está EM VIGOR (do último heartbeat cuja
+   * assinatura verificou), não o literal gravado cru.
+   */
+  applied_license?: {
+    verified: boolean;
+    status: "active" | "suspended" | "expired" | "unverified";
+    block_mode: "read_only" | "full_lockout" | null;
+    modules: string[];
+    valid_until: string | null;
+    /**
+     * ISO 8601 da última verificação bem-sucedida. Sempre `null` nesta entrega: o banco não
+     * tem hoje uma coluna que grave ESTE instante (`last_heartbeat_at` avança em toda tentativa,
+     * verificada ou não — usá-la aqui reportaria uma verificação mais recente do que a real
+     * sempre que um heartbeat alcançar o CMSaaS sem a assinatura verificar, ou falhar de rede
+     * entre duas verificações boas). Requer coluna nova (`license_verified_at` ou equivalente)
+     * — migration fora do mandato desta entrega (ver `docs/08-PENDENCIAS.md`).
+     */
+    verified_at: string | null;
+  };
 }
 
 /** `POST /heartbeat` real (client-initiated, instalação → CMSaaS, ADR 0011 §5) — sem retry aqui (a Activity que chama isto já tem `proxyActivities` retry, doc 10 §3). */

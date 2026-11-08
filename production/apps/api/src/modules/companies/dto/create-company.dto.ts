@@ -10,6 +10,7 @@ import {
   MinLength,
   ValidateIf,
 } from "class-validator";
+import { IsValidCnpjIfPresent } from "./is-valid-cnpj-if-present.decorator.js";
 
 export const COMPANY_TYPES = [
   "prospect",
@@ -42,9 +43,13 @@ export class CreateCompanyDto {
   @IsString()
   tradeName?: string;
 
-  @ApiProperty({ required: false })
+  // CMCRM-022 (QA E2E 08/11/2026): nenhum ponto do caminho de criação validava o dígito
+  // verificador do CNPJ -- "11.111.111/1111-11" era aceito. `@IsOptional()` continua pulando
+  // a checagem quando o campo não vem no corpo (D-CNPJ-LEGADO).
+  @ApiProperty({ required: false, description: "CNPJ da empresa, formatado ou só dígitos" })
   @IsOptional()
   @IsString()
+  @IsValidCnpjIfPresent()
   taxId?: string;
 
   @ApiProperty({ required: false })

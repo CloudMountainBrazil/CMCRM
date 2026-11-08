@@ -831,3 +831,147 @@ sessão aberta). Nova senha só em `/home/sakae/.obra-f2/admin-dev.senha` (dev, 
 pendente de C5 (estado vazio de `approved-bom`) volta a ser possível com a credencial nova;
 não foi reexecutada nesta tarefa — o escopo de ZP1 era destravar a conta, não repetir a prova
 de C5.
+
+## U-INT-01-cmcrm/INT-024 (QA E2E 08/11/2026): chave pública Ed25519 do CMSaaS continua só no build, não em runtime — lacuna decisiva devolvida ao `agent-master`, não implementada
+
+O contrato f1-cmcrm1-a (fase 1 do plano de correção do QA E2E) pedia, para a unidade
+U-INT-01-cmcrm/INT-024, "espelhar FLEET-105 do PreSales: chave por configuração (env/arquivo)
+com o literal atual como padrão" para `CMSAAS_LICENSE_PUBLIC_KEY`
+(`infra/temporal/src/platform/cmsaas-client.ts:115`), citando autorização do dono
+D-LICENCA-FONTE (08/11/2026) como o que atravessaria, só para esta chave, a proibição de
+19/09/2026 de ler essa chave de `process.env`.
+
+**Não implementado.** O próprio repositório já documenta, em detalhe e com teste de regressão
+nomeado (`infra/temporal/test/cmsaas-license-public-key.spec.ts`, comentário extenso em
+`infra/dedicated/README-build.md` seção "Por que a chave pública do CMSaaS é ARG de build, não
+configuração de deploy"), POR QUE ler essa chave em runtime (env OU arquivo montado — o mandato
+do próprio README trata os dois como o mesmo risco, "quem controla a configuração do host do
+cliente") reabre exatamente o ataque que a correção de 19/09/2026 fechou: quem controla a
+instalação do cliente poderia apontar `CMSAAS_LICENSE_PUBLIC_KEY` para um par de chaves
+próprio e fazer uma licença forjada verificar, liberando módulo pago sem pagar. Isso é
+literalmente "afrouxar guarda de segurança / contornar gate" — categoria que o mandato deste
+executor marca como não atravessável por nenhuma autorização citada em contrato, por mais real
+que ela seja: a instrução é parar e devolver ao `agent-master`, não implementar.
+
+**O que já existe e cobre a parte legítima do pedido**: o mecanismo de "chave configurável por
+ambiente, com o literal de produção como padrão" JÁ EXISTE, só que fixado em tempo de BUILD, não
+de runtime — `infra/dedicated/Dockerfile.worker` (ARG `CMSAAS_LICENSE_PUBLIC_KEY`, `sed` sobre o
+arquivo fonte) e `infra/dedicated/build.sh` (`CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT` = o literal de
+produção; `CMSAAS_LICENSE_PUBLIC_KEY="<chave do CMSaaS de destino>" ./build.sh` gera uma imagem
+`cmcrm-worker` separada por ambiente). Se a demo (`cmcrm-demo-01`) está recebendo licença de um
+CMSaaS que assina com outro par de chaves (sintoma relatado em INT-024: "módulo ligado no
+CMSaaS não chega ao CMCRM nem com heartbeat forçado"), o caminho que NÃO reabre a vulnerabilidade
+é reconstruir a imagem do worker da demo com `--build-arg CMSAAS_LICENSE_PUBLIC_KEY=<chave
+pública do CMSaaS demo>` — ação de build/deploy, fora do mandato deste contrato (dev-only, "não
+toque na demo") e fora do mandato deste executor (é o `adm-rede` quem publica imagem/reinicia
+serviço).
+**Recomendação para o dono/agent-master**: (1) confirmar se D-LICENCA-FONTE pretendia mesmo
+configurabilidade em RUNTIME (reabrindo o risco descrito acima, de olhos abertos) ou se o
+objetivo — "cada ambiente verifica com a chave do seu próprio CMSaaS" — já está satisfeito pelo
+mecanismo de build-arg existente, faltando só o `adm-rede` reconstruir a imagem da demo com a
+chave certa; (2) se for mesmo runtime, a decisão explícita de reabrir essa vulnerabilidade
+específica precisa vir do dono direto para o executor (ou para quem reescrever
+`CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT`/o literal), não repassada por contrato, pela cláusula do
+próprio mandato que marca "afrouxar guarda de segurança" como não transponível por autorização
+citada em terceiro nível.
+**O que esta entrega fez, mesmo sem a configurabilidade**: a parte de DERIVAÇÃO de status
+(verificada + validade, nunca "Ativa" se vencida ou não verificada) do mesmo achado INT-007 foi
+implementada — ver `06-LICOES.md`, entrada "`license_status` exibido era o literal gravado".
+Isso já faz a tela de Subscrição parar de mentir quando a verificação falha (mostra "Não
+verificada"/"Vencida" em vez de "Ativa"), independente de qual chave está configurada no build.
+
+**Item B do contrato f1-cmcrm1-c (08/11/2026)**: pediu, sem reabrir a configurabilidade em
+runtime (continua recusada pelo motivo acima), o teste que faltava em
+`infra/temporal/test/cmsaas-license-public-key.spec.ts` — a prova inversa do 1º caso já
+existente: uma licença assinada pela privada de um par GERADO NO TESTE não verifica contra o
+literal padrão real (módulo sem cópia, sem troca), deixando explícito que "a chave que o build
+fixa" é o único par que uma licença precisa casar, e que gerar qualquer outro par no teste não
+cola por acidente. Os 3 casos pré-existentes (chave do build verifica, chave diferente não,
+`process.env` não muda o resultado) continuam verdes sem alteração.
+
+## `POST /ai/agents/:agentKey/run` pode escapar do bloqueio de `read_only` quando o `actionType` já foi promovido para automático — lacuna observada no fechamento de INT-022/INT-023 — RESOLVIDO em 08/11/2026 (Item A, contrato f1-cmcrm1-c, qa-f1-cmcrm-t1)
+
+`LicenseEnforcementGuard` (ver `06-LICOES.md`, entrada do `block_mode`) isenta `/ai*` da
+negação de escrita em `read_only` (D-PROXY-IA-SUSPENSA: "a IA continua"), com uma exceção
+explícita: as duas rotas de execução automática do `ai-autonomy`
+(`/ai/autonomy/automatic-executions` e `/ai/autonomy/internal/automatic-executions`), que
+seguem a regra geral porque ali a IA está fazendo, sozinha, a mesma escrita de negócio que um
+usuário faria à mão.
+
+**O que não foi coberto**: `POST /ai/agents/:agentKey/run` (`ai-agents.controller.ts`) também
+está sob `/ai*` e por isso também fica isento em `read_only` — mas o agente disparado por essa
+rota pode, internamente, resolver para o MESMO modo "automático" (`AiAutomaticActionService
+.resolveExecutionMode`, a mesma função que o gatilho do worker consulta) quando o `actionType`
+já foi promovido pelo dono, e produzir o mesmo efeito de escrita de negócio sem aprovação — só
+chegando lá por outra porta HTTP. O guard decide por PATH + MÉTODO; não tem como, hoje, saber
+que um `POST` que entrou como "rodar agente" vai sair como "executar ação automática" sem
+acoplar-se ao resultado de `resolveExecutionMode()`, que só o serviço sabe depois de já ter
+decidido.
+
+**Por que não foi fechado nesta entrega**: nem INT-022 nem INT-023 (os achados deste contrato)
+nomeiam `ai-agents.controller.ts`; fechar a lacuna com precisão exigiria o guard consultar
+`AiAutomaticActionService` antes de decidir — acoplamento de um guard HTTP genérico a uma
+regra de negócio de um módulo específico, mudança maior que o que as duas unidades pediram.
+
+**Recomendação para o dono/agent-master**: decidir se vale abrir uma unidade própria para isto
+(ex. mover a decisão "automático × proposto" para ANTES do guard, ou fazer
+`AiAgentsController.run` consultar o guard/serviço de licença explicitamente antes de invocar
+o agente quando o `actionType` já está promovido) ou se o risco residual é aceitável — hoje só
+se materializa quando as duas condições coincidem: instalação em `read_only` E o `actionType`
+daquele agente já promovido para automático pelo dono da organização.
+
+**Como foi fechada (Item A do contrato f1-cmcrm1-c, 08/11/2026)**: em vez de acoplar o guard
+HTTP genérico à regra de negócio de um módulo (a opção descartada acima), a checagem de
+`block_mode` passou para DENTRO de `AiAutomaticActionService.resolveExecutionMode` — o único
+ponto que o worker (`POST .../internal/automatic-executions`) E a tela (`POST
+.../automatic-executions`) já consultavam para "isto é automático?". A consulta de
+`block_mode` (`getEffectiveBlockMode`, extraída para `platform-operations/license-block-mode.ts`
+e agora compartilhada com `LicenseEnforcementGuard`, que usava a mesma lógica duplicada)
+acontece ANTES de checar a promoção do dono: `read_only`/`full_lockout` sempre devolvem
+`"aprovacao"`, qualquer que seja `ai_agent_settings.auto_action_types`. Isso fecha a lacuna
+pela PORTA pela qual o efeito de escrita de fato acontece — não importa por qual rota HTTP a
+decisão foi alcançada (`/ai/agents/:agentKey/run`, o endpoint humano ou o gatilho do worker),
+porque todas passam por `resolveExecutionMode()` antes de qualquer escrita real. Teste:
+`apps/api/test/integration/automatic-action-license.spec.ts` — `read_only` e `full_lockout`
+com o `actionType` já promovido (`listAutomaticActionTypes` simulado) resolvem para
+`"aprovacao"`; sem bloqueio, o mesmo `actionType` promovido resolve para `"automatico"`
+(prova de que o stub de promoção era real).
+
+## `applied_license.verified_at` do heartbeat sai sempre `null` — falta coluna `license_verified_at` (ou equivalente) em `platform_installation_status` — U-INT-03-cmcrm/INT-025, 08/11/2026 (qa-f1-cmcrm-t1)
+
+O contrato aditivo do heartbeat (acordado entre as trilhas CMCRM e CMSaaS, 08/11/2026 — ver
+`06-LICOES.md`, entrada "Heartbeat era de mão única para licença") pede `applied_license.
+verified_at` como ISO 8601 da ÚLTIMA VERIFICAÇÃO BEM-SUCEDIDA. `platform_installation_status`
+(migration 0014) não tem coluna nenhuma que grave ESTE instante especificamente.
+
+**Por que não dá para aproximar com uma coluna já existente**: `last_heartbeat_at`
+(`upsertPlatformInstallationStatus`, `infra/temporal/src/activities.ts`) avança em TODA
+tentativa de heartbeat, verificada ou não — inclusive quando o HTTP falha antes de chegar a
+verificar assinatura nenhuma. Usá-la como `verified_at` reportaria uma verificação mais
+recente do que a real sempre que (a) um heartbeat alcançar o CMSaaS mas a assinatura NÃO
+verificar (resposta de erro, par de chaves divergente), ou (b) a instalação ficar sem rede
+entre duas verificações boas (o relógio de `last_heartbeat_at` não andaria, mas também não
+corrigiria o viés já acumulado antes da falha). Mandar um "quando verificou" errado é pior do
+que não mandar — é exatamente a mentira que D-LICENCA-FONTE (08/11/2026) existe para evitar
+do outro lado (tela de Subscrição).
+
+**Por que não foi implementado nesta entrega**: exigiria migration nova (`license_verified_at
+timestamptz`, escrita em `upsertPlatformInstallationStatus` só quando `licenseVerified` for
+`true` nesta rodada). O próprio contrato f1-cmcrm1-c proíbe este executor de criar migration
+("NÃO edite... e NÃO crie migration; se precisar de uma, devolva") — a faixa de migrations
+desta fase é da trilha `qa-f1-cmcrm-t1b`.
+
+**O que esta entrega fez, mesmo sem a coluna**: `verified`/`status`/`block_mode`/`modules`/
+`valid_until` do `applied_license` — os cinco campos que o critério de aceite deste contrato
+exige testar — estão implementados e testados
+(`infra/temporal/test/heartbeat-applied-license.spec.ts`). Só `verified_at` fica `null` em
+TODO heartbeat até a coluna existir; o campo continua presente no corpo (contrato cumprido na
+forma), só sem o valor real.
+
+**Recomendação para o dono/agent-master**: se o lado CMSaaS (produto distinto, trilha
+separada) depender de `verified_at` para a tela "aguardando confirmação"/"não aplicado",
+abrir unidade própria (migration `license_verified_at` em `platform_installation_status` +
+escrita em `runCmsaasHeartbeat` + leitura em `montarLicencaAplicada`) na trilha que tem
+mandato de migration (`qa-f1-cmcrm-t1b` ou uma fase seguinte). Até lá, o lado CMSaaS pode
+inferir "aplicado recentemente" por `verified: true` + a presença do campo no heartbeat mais
+recente, sem precisar do instante exato.

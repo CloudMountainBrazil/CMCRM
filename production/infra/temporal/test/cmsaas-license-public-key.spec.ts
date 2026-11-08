@@ -25,6 +25,11 @@ import { verifyLicenseSignature as verificarComAChaveDeProducao } from "../src/p
  * provar: importa o módulo REAL (sem cópia, sem troca nenhuma) com `CMSAAS_LICENSE_PUBLIC_KEY`
  * setada no ambiente para uma chave que TORNARIA a assinatura válida se o ambiente fosse lido
  * — e mostra que não é: o resultado é o mesmo com ou sem a variável.
+ *
+ * Item B do contrato QA f1-cmcrm1-c (INT-024, 08/11/2026): faltava a prova inversa do 1º
+ * caso — que a privada de um par gerado no teste NÃO verifica contra o literal padrão real
+ * (módulo sem cópia, sem troca), para não deixar implícito que "chave configurada no build"
+ * e "qualquer chave gerada no teste" dessem o mesmo resultado.
  */
 
 const payload: LicenseStatusPayload = {
@@ -105,6 +110,16 @@ describe("CMSAAS_LICENSE_PUBLIC_KEY fixada no build (README-build.md)", () => {
     // Assina com o par do "atacante", mas o módulo só reconhece a chave pública fixada no
     // build — exatamente o achado real com o CMSaaS demo (pares diferentes, verificação falha).
     expect(verifyLicenseSignature(payload, assinar(parAtacante.privateKey))).toBe(false);
+  });
+
+  it("INT-024 (QA E2E 08/11/2026): licença assinada pela privada do par de teste NÃO verifica contra o literal padrão de produção", async () => {
+    // Módulo REAL, sem cópia e sem troca nenhuma: a chave que ele embute é o literal de
+    // produção (`CMSAAS_LICENSE_PUBLIC_KEY` em `cmsaas-client.ts`, o mesmo que o
+    // `Dockerfile.worker` usa como padrão do ARG quando nenhum `--build-arg` é passado).
+    // Faltava provar o lado "sem a troca do build, a chave de teste não cola" — os dois casos
+    // acima só comparam pares gerados no teste ENTRE si, nunca contra o literal real.
+    const parDeTeste = generateKeyPairSync("ed25519");
+    expect(verificarComAChaveDeProducao(payload, assinar(parDeTeste.privateKey))).toBe(false);
   });
 
   it("definir CMSAAS_LICENSE_PUBLIC_KEY no ambiente NÃO muda o resultado (correção 19/09/2026)", async () => {
