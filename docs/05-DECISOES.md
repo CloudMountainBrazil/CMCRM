@@ -1654,3 +1654,36 @@ uma abstração nova não pedida pelo contrato.
 Prova: novo teste em `apps/api/test/integration/auth-session-revocation.spec.ts` — `GET
 /auth/password-policy` com o access token antigo devolve 401 depois do logout (mesmo padrão do
 teste já existente para `GET /session` via `JwtAuthGuard`).
+
+
+## QA E2E das demos (08/11/2026) — Item B — `license_verified_at`: heartbeat passa a declarar QUANDO a licença verificou de verdade (lacuna da U-INT-03-cmcrm/INT-025, 42b4035)
+
+A trilha 1 (`qa-f1-cmcrm-t1`, commit `42b4035`) implementou `applied_license` no heartbeat mas
+devolveu `verified_at` sempre `null` como lacuna — faltava coluna nova em
+`platform_installation_status` e migration estava fora do mandato daquela sessão (a faixa de
+migrations desta fase é da `qa-f1-cmcrm-t1b`, ver `docs/08-PENDENCIAS.md`). Fiz merge de
+`forge/qa-f1-cmcrm-t1` nesta branch para trazer `heartbeat-payload.ts`/`cmsaas-client.ts` antes
+de fechar a lacuna.
+
+Migration 0095: `license_verified_at timestamptz` nullable em `platform_installation_status`.
+`runCmsaasHeartbeat` (`activities.ts`) grava `new Date().toISOString()` nesta coluna SÓ quando
+`licenseVerified` é `true` NESTA rodada (assinatura Ed25519 verificou de verdade) — numa falha de
+rede ou assinatura inválida, a coluna fica como estava (nunca avança, nunca é limpa para `null`).
+Não usei `last_heartbeat_at` (avança em toda tentativa, verificada ou não) nem `license_verified`
+isolada (viraria `false` sem preservar QUANDO foi a última verificação boa) — os dois eram
+exatamente o que a lacuna original já tinha descartado como aproximação errada.
+`montarLicencaAplicada` (`heartbeat-payload.ts`) agora lê `license_verified_at` e só reporta o
+valor quando `license_verified` da MESMA linha também é `true` (mesmo critério dos outros campos
+de `applied_license` — não verificada é stale demais para confiar).
+
+`EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (apps/api e packages/db, respectivamente) foram para
+95: achado um drift PRÉ-EXISTENTE nesta branch (a migration 0094 da U-CRMA-04, 723901f, tinha
+subido o contador real para 94 sem atualizar a constante, que ainda estava em 93) — corrigido
+junto com a 0095, pela mesma razão que a C68B já registrou para este mesmo par de constantes
+("sobe a cada migration nova. Vive aqui e em [...] — os dois precisam subir juntos").
+
+Prova: `infra/temporal/test/heartbeat-applied-license.spec.ts` — `verified_at` reflete
+`license_verified_at` em ISO 8601 quando a linha verificou; fica `null` quando `license_verified`
+da mesma linha é `false`, mesmo com `license_verified_at` preenchida de uma verificação anterior.
+Reversibilidade da migration provada por `packages/db/test/migrations-roundtrip.spec.ts` (round-trip
+completo down-all+up, 95 migrations) e `apps/api/test/migrations/migrate-lifecycle.spec.ts`.

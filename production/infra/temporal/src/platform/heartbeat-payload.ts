@@ -79,6 +79,7 @@ interface LinhaDeEstado {
   license_status: string | null;
   license_verified: boolean;
   license_valid_until: Date | null;
+  license_verified_at: Date | null;
 }
 
 async function lerEstado(db: Kysely<Database>): Promise<LinhaDeEstado | undefined> {
@@ -93,6 +94,7 @@ async function lerEstado(db: Kysely<Database>): Promise<LinhaDeEstado | undefine
       "license_status",
       "license_verified",
       "license_valid_until",
+      "license_verified_at",
     ])
     .where("id", "=", "singleton")
     .executeTakeFirst();
@@ -104,8 +106,9 @@ async function lerEstado(db: Kysely<Database>): Promise<LinhaDeEstado | undefine
  * `deriveLicenseStatus`/`getEffectiveBlockMode`, D-LICENCA-FONTE). Sem linha nenhuma (primeiro
  * heartbeat desta instalação) é o mesmo que "nunca verificou": tudo cai no ramo `!verified`.
  *
- * `verified_at` fica sempre `null` nesta entrega — ver o comentário do campo em
- * `HeartbeatRequest.applied_license` (cmsaas-client.ts) sobre a coluna que falta.
+ * `verified_at` (migration 0095, lacuna resolvida): vem de `license_verified_at`, gravada por
+ * `runCmsaasHeartbeat` (activities.ts) SÓ quando a verificação de assinatura daquele heartbeat
+ * teve sucesso — nunca de `last_heartbeat_at`, que avança em toda tentativa, verificada ou não.
  */
 export function montarLicencaAplicada(
   estado: LinhaDeEstado | undefined,
@@ -128,7 +131,7 @@ export function montarLicencaAplicada(
     block_mode: blockMode,
     modules: (estado.modules as string[] | null) ?? [],
     valid_until: validUntil ? validUntil.toISOString() : null,
-    verified_at: null,
+    verified_at: estado.license_verified_at ? new Date(estado.license_verified_at).toISOString() : null,
   };
 }
 

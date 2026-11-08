@@ -1612,6 +1612,7 @@ export interface PlatformInstallationStatusTable {
   license_issued_at: ColumnType<Date, string | undefined | null, string | null> | null;
   license_valid_until: ColumnType<Date, string | undefined | null, string | null> | null;
   license_verified: ColumnType<boolean, boolean | undefined, boolean>;
+  license_verified_at: ColumnType<Date, string | undefined | null, string | null> | null;
   ia_kb_billing: ColumnType<unknown, string, string> | null;
   last_heartbeat_at: ColumnType<Date, string | undefined | null, string | null> | null;
   last_heartbeat_ok: boolean | null;

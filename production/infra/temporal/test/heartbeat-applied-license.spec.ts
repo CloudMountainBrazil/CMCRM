@@ -102,4 +102,41 @@ describe("montarLicencaAplicada: o que a instalação tem APLICADO, para o CMSaa
     expect(aplicada.status).toBe("suspended");
     expect(aplicada.block_mode).toBe("full_lockout");
   });
+
+  it("migration 0095: verified_at reflete license_verified_at (ISO), nunca last_heartbeat_at", () => {
+    const validUntil = new Date(Date.now() + 86_400_000);
+    const verifiedAt = new Date("2026-11-08T12:00:00Z");
+    const aplicada = montarLicencaAplicada({
+      last_log_sync_at: null,
+      vuln_scan_json: null,
+      vuln_scan_at: null,
+      block_mode: "read_only",
+      modules: ["crm"],
+      license_status: "active",
+      license_verified: true,
+      license_valid_until: validUntil,
+      license_verified_at: verifiedAt,
+    });
+
+    expect(aplicada.verified_at).toBe(verifiedAt.toISOString());
+  });
+
+  it("migration 0095: license_verified=false (heartbeat atual não verificou) mantém verified_at null mesmo com license_verified_at preenchida de uma verificação anterior", () => {
+    const aplicada = montarLicencaAplicada({
+      last_log_sync_at: null,
+      vuln_scan_json: null,
+      vuln_scan_at: null,
+      block_mode: "read_only",
+      modules: ["crm"],
+      license_status: "active",
+      license_verified: false,
+      license_valid_until: new Date(Date.now() + 86_400_000),
+      license_verified_at: new Date("2026-11-01T00:00:00Z"),
+    });
+
+    // Mesmo critério de "license_verified=false -> nada em vigor": verified_at de uma rodada
+    // anterior não é "em vigor" se ESTA linha diz que a verificação mais recente falhou —
+    // reportar o instante antigo sugeriria uma licença que o estado atual já nega.
+    expect(aplicada.verified_at).toBeNull();
+  });
 });

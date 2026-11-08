@@ -937,7 +937,7 @@ com o `actionType` já promovido (`listAutomaticActionTypes` simulado) resolvem 
 `"aprovacao"`; sem bloqueio, o mesmo `actionType` promovido resolve para `"automatico"`
 (prova de que o stub de promoção era real).
 
-## `applied_license.verified_at` do heartbeat sai sempre `null` — falta coluna `license_verified_at` (ou equivalente) em `platform_installation_status` — U-INT-03-cmcrm/INT-025, 08/11/2026 (qa-f1-cmcrm-t1)
+## `applied_license.verified_at` do heartbeat sai sempre `null` — falta coluna `license_verified_at` (ou equivalente) em `platform_installation_status` — U-INT-03-cmcrm/INT-025, 08/11/2026 (qa-f1-cmcrm-t1) — RESOLVIDO em 08/11/2026 (Item B, contrato f1-cmcrm1b-b, qa-f1-cmcrm-t1b, migration 0095)
 
 O contrato aditivo do heartbeat (acordado entre as trilhas CMCRM e CMSaaS, 08/11/2026 — ver
 `06-LICOES.md`, entrada "Heartbeat era de mão única para licença") pede `applied_license.

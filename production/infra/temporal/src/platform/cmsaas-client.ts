@@ -319,12 +319,11 @@ export interface HeartbeatRequest {
     modules: string[];
     valid_until: string | null;
     /**
-     * ISO 8601 da última verificação bem-sucedida. Sempre `null` nesta entrega: o banco não
-     * tem hoje uma coluna que grave ESTE instante (`last_heartbeat_at` avança em toda tentativa,
-     * verificada ou não — usá-la aqui reportaria uma verificação mais recente do que a real
-     * sempre que um heartbeat alcançar o CMSaaS sem a assinatura verificar, ou falhar de rede
-     * entre duas verificações boas). Requer coluna nova (`license_verified_at` ou equivalente)
-     * — migration fora do mandato desta entrega (ver `docs/08-PENDENCIAS.md`).
+     * ISO 8601 da última verificação bem-sucedida (migration 0095,
+     * `platform_installation_status.license_verified_at`) — `null` só quando esta instalação
+     * nunca verificou a licença com sucesso. Não é `last_heartbeat_at`: aquela coluna avança em
+     * toda tentativa, verificada ou não, e reportaria aqui uma verificação mais recente do que
+     * a real.
      */
     verified_at: string | null;
   };
