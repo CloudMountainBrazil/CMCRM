@@ -1581,3 +1581,37 @@ este item — nenhum `.test.tsx` importa o componente); a prova de regressão de
 Nenhum arquivo de API/schema/migration tocado. Nenhuma lacuna de regra de negócio — os pontos
 "diga onde e por que" (achado 3) e "escolha e justifique" (achado 5) são decisões de execução
 que o próprio contrato autorizou, registradas acima e em `/tmp/obra-f2/UIF-analise.md`.
+
+
+## QA E2E das demos (08/11/2026) — U-CRMA-19 — `GET /users` parava de vazar e-mail/perfil para qualquer autenticado (CMCRM-019)
+
+Achado do QA de ponta a ponta nas demos, trilha 1b (`qa-f1-cmcrm-t1b`): `GET /users` ficava só
+atrás de `JwtAuthGuard`, sem `OrgAdminGuard`, e devolvia a linha inteira (e-mail, role, perfil de
+permissão, motivo de desativação, `isMasterEmail`) para QUALQUER usuário autenticado — diferente
+de `approval-tiers`/`pipelines`, que já separam leitura de negócio (qualquer autenticado) de
+escrita administrativa (`OrgAdminGuard`).
+
+Não dava para simplesmente pôr `OrgAdminGuard` na rota: o MESMO path (`apps/web` já fixo, sem
+`includeInactive` ou com `includeInactive=true`) alimenta dois usos reais — o seletor de
+responsável em Oportunidades/Tarefas/Empresas/Leads/Equipes/Alçadas/Pipelines/Meu Dia (qualquer
+autenticado, só precisa de id/nome) e a tela de Administração (listagem completa, só
+`org_admin`). Solução: `UsersListAdminGuard` novo
+(`apps/api/src/modules/users-teams/users-list-admin.guard.ts`) decide por `includeInactive` na
+query — sem o parâmetro, deixa passar; com `includeInactive=true` (o único caso real que já
+usava esse parâmetro, a tela de Administração), delega para o `OrgAdminGuard` de verdade, sem
+duplicar a checagem de role. `UsersTeamsService.listUsers` passou a devolver duas projeções: sem
+`includeInactive`, só `id`/`name`/`teamId`/`teamName`; com `includeInactive=true`, a linha
+completa de antes.
+
+`teamId`/`teamName` ficaram na projeção mínima apesar de não constarem no pedido original
+("projeção reduzida: id, nome"): `analytics.service.ts` e `economic-groups.service.ts` chamam
+`UsersTeamsService.listUsers` direto (sem HTTP, nunca passam pelo guard novo) e dependem desses
+dois campos para agrupar métricas por equipe — removê-los quebraria esses dois módulos (typecheck
+confirmou, `tsc` apontou os 5 call sites de `analytics.service.ts`). Nenhum dos dois campos é o
+dado sensível apontado no achado (que é e-mail/role/perfil), por isso ficou.
+
+Prova: `apps/api/test/integration/users-teams.spec.ts` — membro e admin recebem só `id`/`name`/
+`teamId`/`teamName` em `GET /users` sem `includeInactive`; membro recebe 403 em
+`GET /users?includeInactive=true` (mesma mensagem do `OrgAdminGuard`); admin continua recebendo a
+listagem completa (e-mail incluído) com `includeInactive=true`. `tsc --noEmit` de `apps/api`
+limpo.

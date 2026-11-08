@@ -15,6 +15,7 @@ import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
+import { UsersListAdminGuard } from "./users-list-admin.guard.js";
 import { DeactivateUserDto } from "./dto/deactivate-user.dto.js";
 import { InviteUserDto } from "./dto/invite-user.dto.js";
 import { RedefinirSenhaDto } from "./dto/redefinir-senha.dto.js";
@@ -29,13 +30,15 @@ export class UsersController {
   constructor(@Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService) {}
 
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, UsersListAdminGuard)
   @ApiBearerAuth()
   @ApiQuery({
     name: "includeInactive",
     required: false,
     description:
-      "true devolve também desativados e removidos (tela de Administração). Padrão false — listas de atribuição só enxergam quem pode receber trabalho.",
+      "true devolve também desativados e removidos, com projeção administrativa completa " +
+      "(e-mail, role, perfil) — só org_admin (CMCRM-019). Padrão false: qualquer autenticado, " +
+      "projeção mínima (id, nome) para listas de atribuição.",
   })
   @ApiOperation({ summary: "Lista usuários reais da organização do tenant autenticado" })
   list(

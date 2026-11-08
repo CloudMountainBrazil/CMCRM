@@ -161,10 +161,33 @@ export class UsersTeamsService {
    * (era o segundo pedaço do critério de aceite "usuário desativado ... some das listas de
    * atribuição"). A tela de Administração pede `includeInactive` explicitamente, porque lá o
    * ponto é justamente ver e reativar quem foi desligado.
+   *
+   * CMCRM-019 (QA E2E 08/11/2026): o mesmo path HTTP serve dois contratos bem diferentes, e
+   * `apps/web` já fixa os dois (`UsersListAdminGuard` decide qual roda, por `includeInactive`
+   * na query, sem mudar a rota). Sem `includeInactive`: seletor de responsável usado por
+   * Oportunidades/Tarefas/Empresas/Leads/Equipes/Alçadas/Pipelines/Meu Dia — qualquer membro
+   * autenticado, projeção mínima (id, nome), sem e-mail nem perfil. Com `includeInactive=true`:
+   * listagem administrativa completa (e-mail, role, perfil, motivo de desativação) — só quem
+   * `UsersListAdminGuard` deixar passar (`org_admin`), mesmo critério que approval-tiers e
+   * pipelines já usam para separar leitura de negócio vs. administração.
    */
   async listUsers(tenantContext: TenantContext, options: { includeInactive?: boolean } = {}) {
     return withTenant(this.db, tenantContext, (trx) => {
-      let query = trx
+      if (!options.includeInactive) {
+        // `analytics.service.ts` consome este mesmo retorno server-side (nunca pela rota
+        // HTTP, então nunca passa pelo `UsersListAdminGuard`) e precisa de `teamId`/`teamName`
+        // para agrupar métricas por equipe — não é o dado sensível apontado em CMCRM-019
+        // (e-mail/role/perfil), por isso continua na projeção mínima.
+        return trx
+          .selectFrom("users")
+          .leftJoin("teams", "teams.id", "users.team_id")
+          .select(["users.id", "users.name", "users.team_id as teamId", "teams.name as teamName"])
+          .where("users.status", "in", ["ativo", "convite-pendente"])
+          .orderBy("users.name")
+          .execute();
+      }
+
+      return trx
         .selectFrom("users")
         .leftJoin("teams", "teams.id", "users.team_id")
         .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
@@ -184,11 +207,9 @@ export class UsersTeamsService {
           "permission_profiles.slug as permissionProfileSlug",
           "permission_profiles.name as permissionProfileName",
           "permission_profiles.capabilities as permissionProfileCapabilities",
-        ]);
-      if (!options.includeInactive) {
-        query = query.where("users.status", "in", ["ativo", "convite-pendente"]);
-      }
-      return query.orderBy("users.name").execute();
+        ])
+        .orderBy("users.name")
+        .execute();
     });
   }
 
