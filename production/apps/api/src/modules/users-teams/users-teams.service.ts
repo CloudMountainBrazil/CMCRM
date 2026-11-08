@@ -161,10 +161,33 @@ export class UsersTeamsService {
    * (era o segundo pedaço do critério de aceite "usuário desativado ... some das listas de
    * atribuição"). A tela de Administração pede `includeInactive` explicitamente, porque lá o
    * ponto é justamente ver e reativar quem foi desligado.
+   *
+   * CMCRM-019 (QA E2E 08/11/2026): o mesmo path HTTP serve dois contratos bem diferentes, e
+   * `apps/web` já fixa os dois (`UsersListAdminGuard` decide qual roda, por `includeInactive`
+   * na query, sem mudar a rota). Sem `includeInactive`: seletor de responsável usado por
+   * Oportunidades/Tarefas/Empresas/Leads/Equipes/Alçadas/Pipelines/Meu Dia — qualquer membro
+   * autenticado, projeção mínima (id, nome), sem e-mail nem perfil. Com `includeInactive=true`:
+   * listagem administrativa completa (e-mail, role, perfil, motivo de desativação) — só quem
+   * `UsersListAdminGuard` deixar passar (`org_admin`), mesmo critério que approval-tiers e
+   * pipelines já usam para separar leitura de negócio vs. administração.
    */
   async listUsers(tenantContext: TenantContext, options: { includeInactive?: boolean } = {}) {
     return withTenant(this.db, tenantContext, (trx) => {
-      let query = trx
+      if (!options.includeInactive) {
+        // `analytics.service.ts` consome este mesmo retorno server-side (nunca pela rota
+        // HTTP, então nunca passa pelo `UsersListAdminGuard`) e precisa de `teamId`/`teamName`
+        // para agrupar métricas por equipe — não é o dado sensível apontado em CMCRM-019
+        // (e-mail/role/perfil), por isso continua na projeção mínima.
+        return trx
+          .selectFrom("users")
+          .leftJoin("teams", "teams.id", "users.team_id")
+          .select(["users.id", "users.name", "users.team_id as teamId", "teams.name as teamName"])
+          .where("users.status", "in", ["ativo", "convite-pendente"])
+          .orderBy("users.name")
+          .execute();
+      }
+
+      return trx
         .selectFrom("users")
         .leftJoin("teams", "teams.id", "users.team_id")
         .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
@@ -184,11 +207,9 @@ export class UsersTeamsService {
           "permission_profiles.slug as permissionProfileSlug",
           "permission_profiles.name as permissionProfileName",
           "permission_profiles.capabilities as permissionProfileCapabilities",
-        ]);
-      if (!options.includeInactive) {
-        query = query.where("users.status", "in", ["ativo", "convite-pendente"]);
-      }
-      return query.orderBy("users.name").execute();
+        ])
+        .orderBy("users.name")
+        .execute();
     });
   }
 
@@ -295,7 +316,21 @@ export class UsersTeamsService {
           // e só depois de já ser org_admin.
           is_master_email: false,
         })
-        .returningAll()
+        // CMCRM-002: era `.returningAll()` — a linha inteira de `users` (inclusive
+        // `password_hash`, `must_change_password`, `password_changed_at`) ia para o corpo
+        // da resposta HTTP. Só as colunas abaixo são necessárias: `id`/`organization_id`
+        // para o `definirSenha` logo adiante, e o resto para o retorno ao chamador.
+        .returning([
+          "id",
+          "organization_id",
+          "email",
+          "name",
+          "role",
+          "status",
+          "team_id",
+          "permission_profile_id",
+          "is_master_email",
+        ])
         .executeTakeFirstOrThrow(),
     );
 
@@ -465,17 +500,24 @@ export class UsersTeamsService {
           .executeTakeFirst();
         if (!team) throw new BadRequestException("equipe inválida");
       }
-      return trx
-        .updateTable("users")
-        .set({
-          ...(dto.permissionProfileId !== undefined
-            ? { permission_profile_id: dto.permissionProfileId }
-            : {}),
-          ...(dto.teamId !== undefined ? { team_id: dto.teamId } : {}),
-        })
-        .where("id", "=", userId)
-        .returningAll()
-        .executeTakeFirstOrThrow();
+      return (
+        trx
+          .updateTable("users")
+          .set({
+            ...(dto.permissionProfileId !== undefined
+              ? { permission_profile_id: dto.permissionProfileId }
+              : {}),
+            ...(dto.teamId !== undefined ? { team_id: dto.teamId } : {}),
+          })
+          .where("id", "=", userId)
+          // Mesma classe de CMCRM-002 (achado da revisão de segurança, trilha 1b): `.returningAll()`
+          // devolvia a linha inteira de `users`, inclusive `password_hash`. Nenhum chamador (backend
+          // ou apps/web) lê o corpo desta resposta — `updateUserAssignment` em apps/web/src/api/
+          // users-teams.ts tipa o retorno como `Promise<unknown>` e nenhuma tela usa o valor — por
+          // isso a lista abaixo é só o suficiente para confirmar o resultado, nunca a linha crua.
+          .returning(["id", "team_id as teamId", "permission_profile_id as permissionProfileId"])
+          .executeTakeFirstOrThrow()
+      );
     });
   }
 

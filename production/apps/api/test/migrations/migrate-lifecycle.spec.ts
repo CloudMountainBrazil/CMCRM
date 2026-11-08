@@ -70,7 +70,7 @@ function lifecycleUrl(): string {
  * ser outra frente da mesma Fase 2, aplicada no dev NA ORDEM 0092 → 0093; esta constante só foi
  * atualizada aqui, na integração, porque a branch C4 nunca tocou este arquivo isoladamente.
  */
-const EXPECTED_MIGRATIONS = 93;
+const EXPECTED_MIGRATIONS = 95;
 
 describe(`migrations: up() e down() de verdade, todas as ${EXPECTED_MIGRATIONS}`, () => {
   beforeAll(async () => {

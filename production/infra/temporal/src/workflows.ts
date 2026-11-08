@@ -341,12 +341,16 @@ export async function documentProcessingWorkflow(input: DocumentProcessingWorkfl
 
     return { status: "processado", scanVerdict: scan.verdict, numPages, numChunks: chunks.length, embeddedChunks, totalEmbeddingCostUsd: totalCostUsd };
   } catch (err) {
+    // CMCRM-031 (QA E2E 08/11/2026): `err` aqui e um `ActivityFailure` quando a falha vem de
+    // scan/extracao/embeddings -- `.message` fixo em ingles ("Activity task failed") vazava
+    // pra tela via `documents.error_message`. Mesmo unwrap de `.cause` ja usado em
+    // `aiAgentRunWorkflow` acima.
     await persistDocumentResultActivity({
       organizationId: input.organizationId,
       documentId: input.documentId,
       status: "falha",
       scanVerdict: "error",
-      errorMessage: err instanceof Error ? err.message : String(err),
+      errorMessage: realActivityErrorMessage(err),
     });
     throw err;
   }

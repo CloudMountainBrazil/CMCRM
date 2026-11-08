@@ -4,6 +4,7 @@ import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
 import { LoginRateLimitGuard } from "./login-rate-limit.guard.js";
 import { SessaoPendenteGuard } from "./sessao-pendente.guard.js";
+import { SessionRevocationCache } from "./session-revocation-cache.service.js";
 import { SessionTokenService } from "./session-token.service.js";
 
 /**
@@ -19,6 +20,10 @@ import { SessionTokenService } from "./session-token.service.js";
  * `AuthService` é exportado porque três outros módulos precisam dele por motivos que não são
  * "autenticar": `identity` (o gate no guard), `users-teams` (convite, redefinição, desativação
  * revogando sessões) e `organizations` (a senha do administrador no bootstrap).
+ *
+ * `SessionRevocationCache` (CMCRM-040) é exportado pelo mesmo motivo que `SessionTokenService`:
+ * `JwtAuthGuard`, em `identity`, precisa do MESMO singleton que `AuthService` invalida ao
+ * revogar — dois caches independentes (um por módulo) nunca se enxergariam.
  */
 @Module({
   // `PasswordPolicyCoreModule` e NÃO `PasswordPolicyModule`: o segundo importa `IdentityModule`,
@@ -26,7 +31,13 @@ import { SessionTokenService } from "./session-token.service.js";
   // before initialization`, sem o typecheck ver nada. Ver o comentário do módulo core.
   imports: [PasswordPolicyCoreModule],
   controllers: [AuthController],
-  providers: [AuthService, SessionTokenService, SessaoPendenteGuard, LoginRateLimitGuard],
-  exports: [AuthService, SessionTokenService],
+  providers: [
+    AuthService,
+    SessionTokenService,
+    SessionRevocationCache,
+    SessaoPendenteGuard,
+    LoginRateLimitGuard,
+  ],
+  exports: [AuthService, SessionTokenService, SessionRevocationCache],
 })
 export class AuthModule {}

@@ -137,4 +137,33 @@ describe("platform-operations: status real de instalação/heartbeat (Supertest)
     // Datas convertidas para ISO — não o formato cru do driver Postgres.
     expect(() => new Date(res.body.last_heartbeat_at).toISOString()).not.toThrow();
   });
+
+  it("QA 08/11/2026 (CMCRM-005/INT-007): licença vencida e não verificada nunca aparece como 'active' — deriva de license_verified + license_valid_until, não do literal gravado", async () => {
+    await getMigratorDb()
+      .insertInto("platform_installation_status")
+      .values({
+        id: "singleton",
+        installation_id: "inst-cmcrm-005",
+        customer_name: "CMCRM Teste QA F1",
+        // Snapshot representando o defeito real: o literal gravado é "active" (último valor
+        // verificado, de antes da licença vencer/parar de verificar) e NUNCA foi reescrito,
+        // porque `runCmsaasHeartbeat` só atualiza o snapshot quando a assinatura verifica.
+        license_status: "active",
+        block_mode: "nenhum",
+        modules: JSON.stringify(["crm"]),
+        plan_name: "Profissional",
+        license_verified: false,
+        license_valid_until: new Date("2026-09-25T00:00:00Z").toISOString(),
+        last_heartbeat_at: new Date().toISOString(),
+        last_heartbeat_ok: true,
+      })
+      .execute();
+
+    const res = await request(authenticatedApp.getHttpServer())
+      .get("/platform-operations/status")
+      .expect(200);
+    expect(res.body.license_verified).toBe(false);
+    expect(res.body.license_status).not.toBe("active");
+    expect(res.body.license_status).toBe("nao_verificada");
+  });
 });

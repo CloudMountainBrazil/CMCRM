@@ -2511,6 +2511,11 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     license_issued_at: license?.issued_at,
     license_valid_until: license?.valid_until,
     license_verified: httpOk ? licenseVerified : undefined,
+    // Migration 0095 (lacuna devolvida pela U-INT-03-cmcrm, 42b4035): só avança quando ESTA
+    // verificação teve sucesso de verdade — nunca em cima de `httpOk` sozinho (resposta boa com
+    // assinatura inválida não é verificação bem-sucedida) e nunca limpa para `null` numa falha,
+    // por isso não há ramo `: null` aqui, só `: undefined` (coluna fica como estava).
+    license_verified_at: licenseVerified ? new Date().toISOString() : undefined,
     ia_kb_billing: httpOk && result.data.ia_kb_billing ? JSON.stringify(result.data.ia_kb_billing) : undefined,
     last_heartbeat_ok: httpOk,
     last_heartbeat_error: httpOk ? null : (result.data.message ?? `HTTP ${result.status}`),
@@ -2829,6 +2834,7 @@ interface PlatformInstallationStatusPatch {
   license_issued_at?: string;
   license_valid_until?: string;
   license_verified?: boolean;
+  license_verified_at?: string;
   ia_kb_billing?: string;
   last_heartbeat_ok: boolean;
   last_heartbeat_error: string | null;

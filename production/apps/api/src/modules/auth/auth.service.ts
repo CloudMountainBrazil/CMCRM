@@ -16,6 +16,7 @@ import {
   violacoesDaPolitica,
 } from "../password-policy/password-policy.core.js";
 import { comparePasswords, hashPassword } from "./password-hash.js";
+import { SessionRevocationCache } from "./session-revocation-cache.service.js";
 import { SessionTokenService } from "./session-token.service.js";
 
 /**
@@ -93,6 +94,7 @@ export class AuthService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(SessionTokenService) private readonly tokens: SessionTokenService,
     @Inject(PasswordPolicyService) private readonly politicas: PasswordPolicyService,
+    @Inject(SessionRevocationCache) private readonly revocationCache: SessionRevocationCache,
   ) {}
 
   // ---------------------------------------------------------------------------------------
@@ -315,6 +317,9 @@ export class AuthService {
         .returning("id")
         .executeTakeFirstOrThrow();
     });
+    // CMCRM-040: a sessão antiga já está revogada no banco acima — sem isto, o access token que
+    // ela emitiu continuaria "válido" no cache do guard por até `TTL_VALIDO_MS`.
+    this.revocationCache.marcarRevogado(linha.id);
 
     return this.emitirResposta(usuario, nova.id, novoRefresh);
   }
@@ -327,12 +332,16 @@ export class AuthService {
    */
   async logout(refreshToken: string): Promise<void> {
     const agora = new Date().toISOString();
-    await this.db
+    const revogadas = await this.db
       .updateTable("user_sessions")
       .set({ revoked_at: agora, revoked_reason: MOTIVOS_DE_REVOGACAO.logout })
       .where("refresh_token_hash", "=", hashDoRefresh(refreshToken))
       .where("revoked_at", "is", null)
+      .returning("id")
       .execute();
+    // CMCRM-040: invalida AGORA, não só no banco — é o que faz o access token desta sessão
+    // parar de ser aceito no mesmo instante do logout, em vez de só quando o cache expirar.
+    for (const sessao of revogadas) this.revocationCache.marcarRevogado(sessao.id);
   }
 
   /**
@@ -350,7 +359,10 @@ export class AuthService {
       .where("user_id", "=", userId)
       .where("revoked_at", "is", null);
     if (exceto) consulta = consulta.where("id", "!=", exceto);
-    await consulta.execute();
+    // CMCRM-040: mesmo motivo do `logout()` acima — invalida cada sessão afetada no cache do
+    // guard no instante da revogação (convite, redefinição, desativação, reuso de refresh).
+    const revogadas = await consulta.returning("id").execute();
+    for (const sessao of revogadas) this.revocationCache.marcarRevogado(sessao.id);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -427,7 +439,7 @@ export class AuthService {
    * senha NOVA (as "últimas N" incluem a que acabou de valer).
    */
   async definirSenha(
-    tenantContext: Pick<TenantContext, "organizationId">,
+    tenantContext: Pick<TenantContext, "organizationId" | "actorUserId">,
     usuario: { id: string; organization_id: string },
     senhaNova: string,
     opcoes: { exigirTrocaDepois: boolean; manterSessao?: string } = {
@@ -453,18 +465,26 @@ export class AuthService {
     const hash = await hashPassword(nova);
     const agora = new Date().toISOString();
 
-    await withTenant(this.db, { organizationId: tenantContext.organizationId }, async (trx) => {
-      await trx
-        .updateTable("users")
-        .set({
-          password_hash: hash,
-          password_changed_at: agora,
-          must_change_password: opcoes.exigirTrocaDepois,
-        })
-        .where("id", "=", usuario.id)
-        .execute();
-      await this.registrarNoHistorico(trx, usuario, hash, politica.historico_de_reuso);
-    });
+    // CMCRM-004: faltava propagar `actorUserId` para esta `withTenant()` — a GUC
+    // `app.current_actor_user_id` ficava nula e `audit_log_capture_users()` gravava o ator
+    // como "Sistema" mesmo quando quem definiu a senha era um org_admin de verdade (convite,
+    // redefinição, troca voluntária).
+    await withTenant(
+      this.db,
+      { organizationId: tenantContext.organizationId, actorUserId: tenantContext.actorUserId },
+      async (trx) => {
+        await trx
+          .updateTable("users")
+          .set({
+            password_hash: hash,
+            password_changed_at: agora,
+            must_change_password: opcoes.exigirTrocaDepois,
+          })
+          .where("id", "=", usuario.id)
+          .execute();
+        await this.registrarNoHistorico(trx, usuario, hash, politica.historico_de_reuso);
+      },
+    );
 
     /**
      * Trocar a senha derruba as outras sessões. É o que a pessoa espera quando troca a senha

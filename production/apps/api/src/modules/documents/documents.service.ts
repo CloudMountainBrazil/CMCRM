@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
@@ -13,6 +14,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { putObject, getSignedUrl, buildStorageKey } from "./storage/filesystem-storage.js";
+import { detectMimeType, SIGNATURE_MIME_TYPES } from "./storage/mime.js";
 import { DocumentsTemporalClientService } from "./documents-temporal-client.service.js";
 
 interface ViewerScope {
@@ -216,6 +218,21 @@ export class DocumentsService {
     // propagada para cá). Chave derivada só de identificadores gerados pelo servidor (ver
     // `buildStorageKey`); o nome original do arquivo continua preservado na coluna
     // `file_name` para exibição.
+    // CMCRM-031 (QA E2E 08/11/2026): ate aqui a deteccao por magic bytes so rodava no WORKER
+    // do Temporal, depois da API ja ter respondido 201 e do documento ja estar listado -- a
+    // divergencia entre declarado e detectado nunca virava recusa, virava falha de activity
+    // (texto em ingles vazando pra tela). Verificar aqui, ANTES de gravar em disco ou criar o
+    // registro, so para os tipos de assinatura forte (pdf/png/jpeg/wav/executavel): os demais
+    // tipos aceitos (docx/xlsx/csv/txt/zip...) nao tem assinatura confiavel em detectMimeType
+    // e cairiam no fallback generico, que geraria falso positivo.
+    const detectedMimeType = detectMimeType(input.data);
+    if (SIGNATURE_MIME_TYPES.has(detectedMimeType) && detectedMimeType !== input.declaredMimeType) {
+      throw new UnprocessableEntityException(
+        `o conteúdo de "${input.fileName}" não corresponde ao tipo declarado ` +
+          `(detectado: ${detectedMimeType}, declarado: ${input.declaredMimeType})`,
+      );
+    }
+
     const storageKey = buildStorageKey("documents", documentId);
     const meta = await putObject(getStorageRoot(), {
       organizationId: tenantContext.organizationId,

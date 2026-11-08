@@ -72,3 +72,76 @@ describe("audit-trail: password_hash não é copiado para audit_log em UPDATE de
     expect(changes.new?.name).toBe(user.email);
   });
 });
+
+/**
+ * CMCRM-004 (QA E2E 08/11/2026): `audit_users`/`audit_teams` (migration 0013) nunca dispararam
+ * em `AFTER INSERT` — convidar um usuário (ou criar uma equipe) não deixava linha "Criação" na
+ * trilha de auditoria. A migration 0094 liga o INSERT ao mesmo par de funções já existente
+ * (`audit_log_capture_users()`/`audit_log_capture()`, migrations 0088/0035) — este teste prova
+ * as duas metades: a linha "Criação" passa a existir, E `users` continua sem nunca copiar
+ * `password_hash` para dentro dela (a função já redigia, só faltava disparar no INSERT).
+ */
+describe("audit-trail: INSERT em users/teams gera 'Criação' em audit_log (CMCRM-004)", () => {
+  let org: SyntheticOrg;
+
+  afterAll(async () => {
+    await deleteSyntheticOrg(org.id);
+    await closeTestDbConnections();
+  });
+
+  it("INSERT em users grava audit_log com action='insert' e sem password_hash no payload", async () => {
+    org = await createSyntheticOrg("audit-insert-users");
+    const fakeHash = "$argon2id$v=19$m=65536,t=3,p=4$outro-fake-hash-nunca-deve-ir-para-audit_log";
+
+    const inserted = await getMigratorDb()
+      .insertInto("users")
+      .values({
+        organization_id: org.id,
+        email: "insert-audit@audit-insert-users.test",
+        name: "Convidado da auditoria",
+        role: "member",
+        status: "convite-pendente",
+        is_master_email: false,
+        password_hash: fakeHash,
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    const rows = await getMigratorDb()
+      .selectFrom("audit_log")
+      .selectAll()
+      .where("entity_table", "=", "users")
+      .where("entity_id", "=", inserted.id)
+      .where("action", "=", "insert")
+      .execute();
+
+    expect(rows).toHaveLength(1);
+    const changes = rows[0].changes as AuditChanges;
+    expect(changes.old).toBeNull();
+    expect(changes.new).not.toHaveProperty("password_hash");
+    expect(JSON.stringify(changes)).not.toContain(fakeHash);
+    expect(changes.new?.name).toBe("Convidado da auditoria");
+  });
+
+  it("INSERT em teams grava audit_log com action='insert' (sem coluna sensível nesta tabela)", async () => {
+    const team = await getMigratorDb()
+      .insertInto("teams")
+      .values({ organization_id: org.id, name: "Equipe da auditoria" })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    const rows = await getMigratorDb()
+      .selectFrom("audit_log")
+      .selectAll()
+      .where("entity_table", "=", "teams")
+      .where("entity_id", "=", team.id)
+      .where("action", "=", "insert")
+      .execute();
+
+    expect(rows).toHaveLength(1);
+    expect((rows[0].changes as { old: unknown; new: { name?: string } }).old).toBeNull();
+    expect((rows[0].changes as { old: unknown; new: { name?: string } }).new?.name).toBe(
+      "Equipe da auditoria",
+    );
+  });
+});

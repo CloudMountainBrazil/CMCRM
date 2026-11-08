@@ -56,6 +56,29 @@ const TETO_DO_LOGO_EM_BYTES = 700_000;
 const LOGO_ACEITO = /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/;
 
 /**
+ * QA E2E 08/11/2026 (CMCRM-005/INT-007): `license_status` persistido é o que o CMSaaS mandou
+ * no ÚLTIMO heartbeat que teve assinatura verificada — uma licença que passa a falhar a
+ * verificação (ou que simplesmente venceu) não reescreve esse campo, porque
+ * `runCmsaasHeartbeat` só atualiza o snapshot quando `license` verificou (ver
+ * `infra/temporal/src/activities.ts`). O snapshot persistido, então, pode ficar "active" para
+ * sempre enquanto `license_verified`/`license_valid_until` (que SÃO reescritos a cada
+ * heartbeat) já contam a história real. D-LICENCA-FONTE (dono, 08/11/2026): o status EXIBIDO
+ * deriva de verificação + validade, nunca do literal gravado sozinho — licença vencida ou não
+ * verificada nunca aparece como "Ativa".
+ */
+function deriveLicenseStatus(row: {
+  license_status: string | null;
+  license_verified: boolean;
+  license_valid_until: Date | string | null;
+}): string | null {
+  if (!row.license_verified) return "nao_verificada";
+  if (row.license_valid_until && new Date(row.license_valid_until).getTime() < Date.now()) {
+    return "vencida";
+  }
+  return row.license_status;
+}
+
+/**
  * Dono de `platform_installation_status` (migration 0014, doc 10 §3 Fase 12) — só LEITURA
  * aqui (a escrita real é feita pela Activity `runCmsaasHeartbeat` do worker Temporal,
  * processo separado, mesmo padrão de `runSlaSweep`/`sla_events`, Fase 3). Sem `withTenant()`
@@ -83,7 +106,7 @@ export class PlatformOperationsService {
       customer_city: row.customer_city,
       customer_state: row.customer_state,
       customer_logo_base64: row.customer_logo_base64,
-      license_status: row.license_status,
+      license_status: deriveLicenseStatus(row),
       block_mode: row.block_mode,
       modules: (row.modules as unknown as string[] | null) ?? [],
       plan_name: row.plan_name,

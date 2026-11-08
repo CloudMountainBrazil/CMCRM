@@ -14,6 +14,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
 import { getCurrentTraceId } from "../../../observability/trace-propagation.js";
 import { AuthService } from "../../auth/auth.service.js";
+import { SessionRevocationCache } from "../../auth/session-revocation-cache.service.js";
 import { SessionTokenService } from "../../auth/session-token.service.js";
 import type { CmcrmTokenClaims } from "../../auth/token-claims.js";
 
@@ -54,6 +55,22 @@ import type { CmcrmTokenClaims } from "../../auth/token-claims.js";
  * mesmo caminho sem a última pergunta. Um decorator de exceção lido por `Reflector` teria sido o
  * outro desenho, e é o que se esquece ligado.
  */
+/**
+ * CMCRM-040 (QA E2E 08/11/2026): `verify()` só confere assinatura/iss/aud/exp — nunca consultou
+ * `user_sessions`, então um access token com `sid` já revogado (logout, troca de senha) continuava
+ * sendo aceito até expirar por conta própria (TTL grampeado em 5-60 min, `SessionTokenService`).
+ *
+ * `user_sessions` não tem RLS (mesmo motivo do comentário em `AuthService.revogarSessoesDoUsuario`
+ * — consulta direto por `this.db`, fora de `withTenant()`), e esta checagem roda em TODA requisição
+ * autenticada da API — daí `SessionRevocationCache` (compartilhado com `AuthService`, que o
+ * invalida ATIVAMENTE no instante de cada logout/rotação/troca de senha/desativação — ver aquele
+ * arquivo): só uma consulta nova por `sid` quando o cache não tem resposta confiável.
+ *
+ * Erro de banco na consulta é tratado como a resolução de `actorUserId` abaixo: nunca derruba a
+ * autenticação (mesma filosofia já registrada nesta classe — instabilidade pontual não pode
+ * desconectar todo mundo). O controle real contra token revogado continua sendo a leitura que
+ * funciona; esta é só a postura de falha quando a própria leitura não funciona.
+ */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   private readonly logger = new Logger(JwtAuthGuard.name);
@@ -62,7 +79,33 @@ export class JwtAuthGuard implements CanActivate {
     @Inject(SessionTokenService) private readonly sessionTokens: SessionTokenService,
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(SessionRevocationCache) private readonly revocationCache: SessionRevocationCache,
   ) {}
+
+  private async sessaoRevogada(sid: string): Promise<boolean> {
+    const emCache = this.revocationCache.estaRevogado(sid);
+    if (emCache !== undefined) return emCache;
+
+    let revogado: boolean;
+    try {
+      const linha = await this.db
+        .selectFrom("user_sessions")
+        .select(["revoked_at"])
+        .where("id", "=", sid)
+        .executeTakeFirst();
+      // Sessão inexistente conta como revogada: um `sid` que nunca existiu em `user_sessions`
+      // não pode ser mais confiável do que um que existiu e foi encerrado.
+      revogado = !linha || linha.revoked_at !== null;
+    } catch (error) {
+      this.logger.error(
+        `falha ao consultar revogação da sessão ${sid}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
+    if (revogado) this.revocationCache.marcarRevogado(sid);
+    else this.revocationCache.lembrarValido(sid);
+    return revogado;
+  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context
@@ -91,6 +134,14 @@ export class JwtAuthGuard implements CanActivate {
       // oráculo de configuração para um chamador anônimo (distingue issuer/audience/algoritmo/
       // assinatura esperados) — nunca sai na resposta, só no log acima.
       throw new UnauthorizedException("token inválido");
+    }
+
+    // CMCRM-040: o `sid` identifica a sessão que emitiu este access token — se ela já foi
+    // revogada (logout, troca de senha, desativação, reuso de refresh detectado), o token para
+    // de ser aceito AGORA, em vez de só quando `exp` chegar sozinho.
+    const sid = typeof claims.sid === "string" ? claims.sid : undefined;
+    if (sid && (await this.sessaoRevogada(sid))) {
+      throw new UnauthorizedException("sessão encerrada — faça login novamente");
     }
 
     /**

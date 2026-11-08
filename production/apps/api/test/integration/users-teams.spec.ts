@@ -95,11 +95,75 @@ describe("users-teams: autorização e regras de negócio reais (Supertest)", ()
     await closeTestDbConnections();
   });
 
-  it("org_admin lista usuários reais da própria organização (caminho principal)", async () => {
-    const res = await request(adminApp.getHttpServer()).get("/users").expect(200);
+  it("org_admin lista usuários reais da própria organização, projeção completa (caminho principal)", async () => {
+    const res = await request(adminApp.getHttpServer())
+      .get("/users?includeInactive=true")
+      .expect(200);
     const emails = (res.body as Array<{ email: string }>).map((u) => u.email);
     expect(emails).toContain(admin.email);
     expect(emails).toContain(member.email);
+  });
+
+  it("GET /users sem includeInactive devolve projeção mínima (id, nome), sem e-mail nem role, para QUALQUER autenticado (CMCRM-019)", async () => {
+    const resAdmin = await request(adminApp.getHttpServer()).get("/users").expect(200);
+    const resMember = await request(memberApp.getHttpServer()).get("/users").expect(200);
+    for (const res of [resAdmin, resMember]) {
+      const rows = res.body as Array<Record<string, unknown>>;
+      expect(rows.length).toBeGreaterThan(0);
+      const names = rows.map((u) => u.name);
+      // createSyntheticUser grava `name: email` — mesmo valor serve de nome e de e-mail.
+      expect(names).toContain(admin.email);
+      expect(names).toContain(member.email);
+      for (const row of rows) {
+        // teamId/teamName ficam (uso interno de analytics.service.ts, nao e o dado
+        // sensivel apontado em CMCRM-019); e-mail/role/perfil e que nao podem vir.
+        expect(Object.keys(row).sort()).toEqual(["id", "name", "teamId", "teamName"]);
+        expect(row.email).toBeUndefined();
+        expect(row.role).toBeUndefined();
+        expect(row.permissionProfileSlug).toBeUndefined();
+      }
+    }
+  });
+
+  it("member (não org_admin) recebe 403 real ao pedir a listagem administrativa completa — includeInactive=true (CMCRM-019)", async () => {
+    const res = await request(memberApp.getHttpServer())
+      .get("/users?includeInactive=true")
+      .expect(403);
+    expect(res.body.message).toContain("Administrador");
+  });
+
+  it("org_admin convida um usuário e a resposta NÃO contém password_hash nem coluna interna de credencial (CMCRM-002)", async () => {
+    const res = await request(adminApp.getHttpServer())
+      .post("/users/invite")
+      .send({
+        name: "Convidado Seguro",
+        email: "convidado-seguro@users-teams.test",
+        permissionProfileSlug: "executivo-comercial",
+      })
+      .expect(201);
+
+    // A afirmação central desta unidade: nenhuma coluna interna de credencial de `users`
+    // (o `.returningAll()` trazia a linha inteira) aparece no corpo da resposta HTTP.
+    expect(res.body.password_hash).toBeUndefined();
+    expect(res.body.must_change_password).toBeUndefined();
+    expect(res.body.password_changed_at).toBeUndefined();
+
+    // E a resposta continua útil: a senha temporária (o único motivo de existir) está lá.
+    expect(typeof res.body.temporaryPassword).toBe("string");
+    expect(res.body.temporaryPassword.length).toBeGreaterThan(0);
+    expect(res.body.email).toBe("convidado-seguro@users-teams.test");
+  });
+
+  it("PATCH /users/:id/assignment também não devolve password_hash — mesma classe do achado de segurança, outro ponto (CMCRM-002)", async () => {
+    const res = await request(adminApp.getHttpServer())
+      .patch(`/users/${member.id}/assignment`)
+      .send({ teamId: null })
+      .expect(200);
+
+    expect(res.body.password_hash).toBeUndefined();
+    expect(res.body.must_change_password).toBeUndefined();
+    expect(res.body.password_changed_at).toBeUndefined();
+    expect(res.body.id).toBe(member.id);
   });
 
   it("member (não org_admin) recebe 403 real ao tentar convidar — OrgAdminGuard, nunca esconder botão", async () => {

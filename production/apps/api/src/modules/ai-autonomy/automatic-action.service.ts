@@ -17,6 +17,7 @@ import {
 import { AiAutonomyService } from "./ai-autonomy.service.js";
 import { getActionTypeAudit, isEligibleForPromotion } from "./autonomy-catalog.js";
 import type { ExecuteAutomaticActionDto } from "./dto/execute-automatic-action.dto.js";
+import { getEffectiveBlockMode } from "../platform-operations/license-block-mode.js";
 
 /**
  * Fase 0 do doc 20, entregável 4 — **o contrato de ação automática**.
@@ -127,11 +128,24 @@ export class AiAutomaticActionService {
    * porque o worker precisa da MESMA resposta antes de decidir se cria a aprovação ou se
    * executa direto — e a resposta precisa ser a mesma nos dois pontos, sob pena de o produto
    * ter duas noções diferentes de "isto é automático".
+   *
+   * Item A do QA de 08/11/2026 (lacuna registrada no fechamento de INT-022/INT-023,
+   * `docs/08-PENDENCIAS.md`): `LicenseEnforcementGuard` isenta `/api/ai*` da negação de escrita
+   * em `read_only` (D-PROXY-IA-SUSPENSA: "a IA continua") — isso inclui `POST
+   * /ai/agents/:agentKey/run`, que não tem como saber, pelo PATH, que vai terminar resolvendo
+   * para "automático" aqui dentro. D-PROXY-IA-SUSPENSA manda a execução automática seguir a
+   * regra geral de escrita; a checagem fica AQUI, no único ponto que o worker E a tela
+   * consultam, para não depender de o guard (ou uma rota nova) lembrar de replicar a exceção —
+   * em `read_only`/`full_lockout` o modo cai para `aprovacao` (sugestão, sem efeito de
+   * escrita), qualquer que seja a promoção (D03) da organização.
    */
   async resolveExecutionMode(
     tenantContext: TenantContext,
     actionType: string,
   ): Promise<"aprovacao" | "automatico"> {
+    const blockMode = await getEffectiveBlockMode(this.db).catch(() => null);
+    if (blockMode === "read_only" || blockMode === "full_lockout") return "aprovacao";
+
     const entry = getActionTypeAudit(actionType);
     if (!entry || entry.blockedByD02 || !isEligibleForPromotion(entry)) return "aprovacao";
     if (!SUPPORTED_ACTION_TYPES.has(actionType)) return "aprovacao";

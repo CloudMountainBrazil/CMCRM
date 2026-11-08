@@ -1581,3 +1581,109 @@ este item — nenhum `.test.tsx` importa o componente); a prova de regressão de
 Nenhum arquivo de API/schema/migration tocado. Nenhuma lacuna de regra de negócio — os pontos
 "diga onde e por que" (achado 3) e "escolha e justifique" (achado 5) são decisões de execução
 que o próprio contrato autorizou, registradas acima e em `/tmp/obra-f2/UIF-analise.md`.
+
+
+## QA E2E das demos (08/11/2026) — U-CRMA-19 — `GET /users` parava de vazar e-mail/perfil para qualquer autenticado (CMCRM-019)
+
+Achado do QA de ponta a ponta nas demos, trilha 1b (`qa-f1-cmcrm-t1b`): `GET /users` ficava só
+atrás de `JwtAuthGuard`, sem `OrgAdminGuard`, e devolvia a linha inteira (e-mail, role, perfil de
+permissão, motivo de desativação, `isMasterEmail`) para QUALQUER usuário autenticado — diferente
+de `approval-tiers`/`pipelines`, que já separam leitura de negócio (qualquer autenticado) de
+escrita administrativa (`OrgAdminGuard`).
+
+Não dava para simplesmente pôr `OrgAdminGuard` na rota: o MESMO path (`apps/web` já fixo, sem
+`includeInactive` ou com `includeInactive=true`) alimenta dois usos reais — o seletor de
+responsável em Oportunidades/Tarefas/Empresas/Leads/Equipes/Alçadas/Pipelines/Meu Dia (qualquer
+autenticado, só precisa de id/nome) e a tela de Administração (listagem completa, só
+`org_admin`). Solução: `UsersListAdminGuard` novo
+(`apps/api/src/modules/users-teams/users-list-admin.guard.ts`) decide por `includeInactive` na
+query — sem o parâmetro, deixa passar; com `includeInactive=true` (o único caso real que já
+usava esse parâmetro, a tela de Administração), delega para o `OrgAdminGuard` de verdade, sem
+duplicar a checagem de role. `UsersTeamsService.listUsers` passou a devolver duas projeções: sem
+`includeInactive`, só `id`/`name`/`teamId`/`teamName`; com `includeInactive=true`, a linha
+completa de antes.
+
+`teamId`/`teamName` ficaram na projeção mínima apesar de não constarem no pedido original
+("projeção reduzida: id, nome"): `analytics.service.ts` e `economic-groups.service.ts` chamam
+`UsersTeamsService.listUsers` direto (sem HTTP, nunca passam pelo guard novo) e dependem desses
+dois campos para agrupar métricas por equipe — removê-los quebraria esses dois módulos (typecheck
+confirmou, `tsc` apontou os 5 call sites de `analytics.service.ts`). Nenhum dos dois campos é o
+dado sensível apontado no achado (que é e-mail/role/perfil), por isso ficou.
+
+Prova: `apps/api/test/integration/users-teams.spec.ts` — membro e admin recebem só `id`/`name`/
+`teamId`/`teamName` em `GET /users` sem `includeInactive`; membro recebe 403 em
+`GET /users?includeInactive=true` (mesma mensagem do `OrgAdminGuard`); admin continua recebendo a
+listagem completa (e-mail incluído) com `includeInactive=true`. `tsc --noEmit` de `apps/api`
+limpo.
+
+
+## QA E2E das demos (08/11/2026) — U-CRMA-02 completada — `updateUserAssignment` também vazava password_hash (CMCRM-002)
+
+Achado novo da revisão de segurança independente feita na própria trilha 1b (registrado em
+`/tmp/f1-cmcrm1b-a.txt` quando ainda não tinha unidade própria): `updateUserAssignment`
+(`PATCH /users/:id/assignment`) usava o MESMO `.returningAll()` que `inviteUser` usava antes da
+U-CRMA-02 — a linha inteira de `users`, password_hash incluso, no corpo da resposta HTTP. O dono
+determinou que este achado completa a U-CRMA-02 em vez de abrir unidade nova, por ser o mesmo
+defeito em outro ponto.
+
+Troquei por `.returning(["id", "team_id as teamId", "permission_profile_id as permissionProfileId"])`
+— nenhum chamador lê o corpo desta resposta (`updateUserAssignment` em
+`apps/web/src/api/users-teams.ts` tipa o retorno como `Promise<unknown>` e nenhuma tela usa o
+valor), então a lista é só o suficiente para confirmar o resultado.
+
+Prova: novo teste em `apps/api/test/integration/users-teams.spec.ts` — `PATCH /users/:id/assignment`
+por um org_admin não devolve `password_hash`/`must_change_password`/`password_changed_at`.
+
+
+## QA E2E das demos (08/11/2026) — U-CRMB-01 completada — `SessaoPendenteGuard` também aceitava sessão revogada (CMCRM-040)
+
+Achado novo da U-CRMB-01 original (registrado em `/tmp/f1-cmcrm1b-a.txt`): `sessao-pendente.guard.ts`
+é uma cópia deliberada do `JwtAuthGuard` DE ANTES da correção de CMCRM-040 — usado só por
+`POST /auth/change-password` e `GET /auth/password-policy` (as duas rotas que precisam funcionar
+com a senha pendente) — e tinha a mesma lacuna: nunca consultava `user_sessions` nem o
+`SessionRevocationCache`. Um token cuja sessão foi revogada (logout, troca de senha) continuava
+entrando nessas duas rotas até expirar por conta própria. O dono determinou que este achado
+completa a U-CRMB-01 em vez de abrir unidade nova.
+
+Corrigido com a MESMA checagem que o `JwtAuthGuard` já tinha (`sessaoRevogada(sid)`, mesmo
+`SessionRevocationCache` compartilhado — nunca duas fontes de verdade sobre revogação). Mantive
+o padrão de duplicação deliberada que o próprio arquivo já documentava para a verificação de
+claims (guard separado, não um decorator de exceção lido pelo `JwtAuthGuard`), em vez de extrair
+uma abstração nova não pedida pelo contrato.
+
+Prova: novo teste em `apps/api/test/integration/auth-session-revocation.spec.ts` — `GET
+/auth/password-policy` com o access token antigo devolve 401 depois do logout (mesmo padrão do
+teste já existente para `GET /session` via `JwtAuthGuard`).
+
+
+## QA E2E das demos (08/11/2026) — Item B — `license_verified_at`: heartbeat passa a declarar QUANDO a licença verificou de verdade (lacuna da U-INT-03-cmcrm/INT-025, 42b4035)
+
+A trilha 1 (`qa-f1-cmcrm-t1`, commit `42b4035`) implementou `applied_license` no heartbeat mas
+devolveu `verified_at` sempre `null` como lacuna — faltava coluna nova em
+`platform_installation_status` e migration estava fora do mandato daquela sessão (a faixa de
+migrations desta fase é da `qa-f1-cmcrm-t1b`, ver `docs/08-PENDENCIAS.md`). Fiz merge de
+`forge/qa-f1-cmcrm-t1` nesta branch para trazer `heartbeat-payload.ts`/`cmsaas-client.ts` antes
+de fechar a lacuna.
+
+Migration 0095: `license_verified_at timestamptz` nullable em `platform_installation_status`.
+`runCmsaasHeartbeat` (`activities.ts`) grava `new Date().toISOString()` nesta coluna SÓ quando
+`licenseVerified` é `true` NESTA rodada (assinatura Ed25519 verificou de verdade) — numa falha de
+rede ou assinatura inválida, a coluna fica como estava (nunca avança, nunca é limpa para `null`).
+Não usei `last_heartbeat_at` (avança em toda tentativa, verificada ou não) nem `license_verified`
+isolada (viraria `false` sem preservar QUANDO foi a última verificação boa) — os dois eram
+exatamente o que a lacuna original já tinha descartado como aproximação errada.
+`montarLicencaAplicada` (`heartbeat-payload.ts`) agora lê `license_verified_at` e só reporta o
+valor quando `license_verified` da MESMA linha também é `true` (mesmo critério dos outros campos
+de `applied_license` — não verificada é stale demais para confiar).
+
+`EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (apps/api e packages/db, respectivamente) foram para
+95: achado um drift PRÉ-EXISTENTE nesta branch (a migration 0094 da U-CRMA-04, 723901f, tinha
+subido o contador real para 94 sem atualizar a constante, que ainda estava em 93) — corrigido
+junto com a 0095, pela mesma razão que a C68B já registrou para este mesmo par de constantes
+("sobe a cada migration nova. Vive aqui e em [...] — os dois precisam subir juntos").
+
+Prova: `infra/temporal/test/heartbeat-applied-license.spec.ts` — `verified_at` reflete
+`license_verified_at` em ISO 8601 quando a linha verificou; fica `null` quando `license_verified`
+da mesma linha é `false`, mesmo com `license_verified_at` preenchida de uma verificação anterior.
+Reversibilidade da migration provada por `packages/db/test/migrations-roundtrip.spec.ts` (round-trip
+completo down-all+up, 95 migrations) e `apps/api/test/migrations/migrate-lifecycle.spec.ts`.
