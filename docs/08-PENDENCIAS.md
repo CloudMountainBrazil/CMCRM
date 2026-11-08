@@ -831,3 +831,51 @@ sessão aberta). Nova senha só em `/home/sakae/.obra-f2/admin-dev.senha` (dev, 
 pendente de C5 (estado vazio de `approved-bom`) volta a ser possível com a credencial nova;
 não foi reexecutada nesta tarefa — o escopo de ZP1 era destravar a conta, não repetir a prova
 de C5.
+
+## U-INT-01-cmcrm/INT-024 (QA E2E 08/11/2026): chave pública Ed25519 do CMSaaS continua só no build, não em runtime — lacuna decisiva devolvida ao `agent-master`, não implementada
+
+O contrato f1-cmcrm1-a (fase 1 do plano de correção do QA E2E) pedia, para a unidade
+U-INT-01-cmcrm/INT-024, "espelhar FLEET-105 do PreSales: chave por configuração (env/arquivo)
+com o literal atual como padrão" para `CMSAAS_LICENSE_PUBLIC_KEY`
+(`infra/temporal/src/platform/cmsaas-client.ts:115`), citando autorização do dono
+D-LICENCA-FONTE (08/11/2026) como o que atravessaria, só para esta chave, a proibição de
+19/09/2026 de ler essa chave de `process.env`.
+
+**Não implementado.** O próprio repositório já documenta, em detalhe e com teste de regressão
+nomeado (`infra/temporal/test/cmsaas-license-public-key.spec.ts`, comentário extenso em
+`infra/dedicated/README-build.md` seção "Por que a chave pública do CMSaaS é ARG de build, não
+configuração de deploy"), POR QUE ler essa chave em runtime (env OU arquivo montado — o mandato
+do próprio README trata os dois como o mesmo risco, "quem controla a configuração do host do
+cliente") reabre exatamente o ataque que a correção de 19/09/2026 fechou: quem controla a
+instalação do cliente poderia apontar `CMSAAS_LICENSE_PUBLIC_KEY` para um par de chaves
+próprio e fazer uma licença forjada verificar, liberando módulo pago sem pagar. Isso é
+literalmente "afrouxar guarda de segurança / contornar gate" — categoria que o mandato deste
+executor marca como não atravessável por nenhuma autorização citada em contrato, por mais real
+que ela seja: a instrução é parar e devolver ao `agent-master`, não implementar.
+
+**O que já existe e cobre a parte legítima do pedido**: o mecanismo de "chave configurável por
+ambiente, com o literal de produção como padrão" JÁ EXISTE, só que fixado em tempo de BUILD, não
+de runtime — `infra/dedicated/Dockerfile.worker` (ARG `CMSAAS_LICENSE_PUBLIC_KEY`, `sed` sobre o
+arquivo fonte) e `infra/dedicated/build.sh` (`CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT` = o literal de
+produção; `CMSAAS_LICENSE_PUBLIC_KEY="<chave do CMSaaS de destino>" ./build.sh` gera uma imagem
+`cmcrm-worker` separada por ambiente). Se a demo (`cmcrm-demo-01`) está recebendo licença de um
+CMSaaS que assina com outro par de chaves (sintoma relatado em INT-024: "módulo ligado no
+CMSaaS não chega ao CMCRM nem com heartbeat forçado"), o caminho que NÃO reabre a vulnerabilidade
+é reconstruir a imagem do worker da demo com `--build-arg CMSAAS_LICENSE_PUBLIC_KEY=<chave
+pública do CMSaaS demo>` — ação de build/deploy, fora do mandato deste contrato (dev-only, "não
+toque na demo") e fora do mandato deste executor (é o `adm-rede` quem publica imagem/reinicia
+serviço).
+**Recomendação para o dono/agent-master**: (1) confirmar se D-LICENCA-FONTE pretendia mesmo
+configurabilidade em RUNTIME (reabrindo o risco descrito acima, de olhos abertos) ou se o
+objetivo — "cada ambiente verifica com a chave do seu próprio CMSaaS" — já está satisfeito pelo
+mecanismo de build-arg existente, faltando só o `adm-rede` reconstruir a imagem da demo com a
+chave certa; (2) se for mesmo runtime, a decisão explícita de reabrir essa vulnerabilidade
+específica precisa vir do dono direto para o executor (ou para quem reescrever
+`CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT`/o literal), não repassada por contrato, pela cláusula do
+próprio mandato que marca "afrouxar guarda de segurança" como não transponível por autorização
+citada em terceiro nível.
+**O que esta entrega fez, mesmo sem a configurabilidade**: a parte de DERIVAÇÃO de status
+(verificada + validade, nunca "Ativa" se vencida ou não verificada) do mesmo achado INT-007 foi
+implementada — ver `06-LICOES.md`, entrada "`license_status` exibido era o literal gravado".
+Isso já faz a tela de Subscrição parar de mentir quando a verificação falha (mostra "Não
+verificada"/"Vencida" em vez de "Ativa"), independente de qual chave está configurada no build.
