@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
+import { Connection, WorkflowClient } from "@temporalio/client";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand, fetchReleaseNotes } from "./platform/cmsaas-client.js";
 import { processarEntradaDoHeartbeat, registrarDesfechoDoForcamento } from "./platform/heartbeat-inbox.js";
@@ -1952,6 +1953,122 @@ export async function finishAiRunOnWorkflowFailureActivity(input: FinishAiRunOnW
   }
   await finishAiRun(db, input.organizationId, input.runId, { status: "falha", errorMessage: input.errorMessage.slice(0, 1000) });
   return { status: "falha" };
+}
+
+/**
+ * Mesma janela de `ABANDONED_JOB_WINDOW_MS` (`apps/api/src/modules/jobs/jobs.service.ts`) —
+ * duplicada de propósito (infra/temporal não é consumido como dependência de workspace de
+ * apps/api, mesmo caso já registrado em `AiAgentRunWorkflowInput`). Fonte do conceito "isto
+ * está abandonado" continua sendo aquele comentário (achado do dono, 24/09/2026); mantenha os
+ * dois números em sincronia se um mudar.
+ */
+const AI_RUN_EXPIRATION_WINDOW_MS = 30 * 60_000;
+
+let aiWorkflowClientPromise: Promise<WorkflowClient> | undefined;
+
+function getAiWorkflowClient(): Promise<WorkflowClient> {
+  if (!aiWorkflowClientPromise) {
+    aiWorkflowClientPromise = Connection.connect({
+      address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
+    }).then(
+      (connection) =>
+        new WorkflowClient({
+          connection,
+          namespace: process.env.TEMPORAL_NAMESPACE ?? "default",
+        }),
+    );
+  }
+  return aiWorkflowClientPromise;
+}
+
+interface AiAgentRunWorkflowStatus {
+  status: string;
+}
+
+/**
+ * `workflowId` determinístico idêntico ao de `AiAgentsTemporalClientService.startRun`
+ * (apps/api) — mantenha os dois em sincronia. `null` = workflow não encontrado (história
+ * expirada na retenção do Temporal, ou nunca chegou a existir).
+ */
+async function describeAiAgentRunWorkflow(runId: string): Promise<AiAgentRunWorkflowStatus | null> {
+  const client = await getAiWorkflowClient();
+  try {
+    const description = await client.getHandle(`ai-agent-run-${runId}`).describe();
+    return { status: description.status.name };
+  } catch {
+    return null;
+  }
+}
+
+export interface ExpireStuckAiRunsResult {
+  checked: number;
+  expired: number;
+  skippedStillRunning: number;
+}
+
+export interface ExpireStuckAiRunsDeps {
+  /** Injeção só para teste — produção nunca define isto, usa a conexão real ao Temporal. */
+  describeWorkflow?: (runId: string) => Promise<AiAgentRunWorkflowStatus | null>;
+}
+
+/**
+ * CMCRM-008 (QA E2E 08/11/2026) — alvo do Schedule `cmcrm-ai-run-expiration`
+ * (`ensure-ai-run-expiration-schedule.ts`).
+ *
+ * `ai_runs` nasce 'em_execucao' e só fecha quando o worker conclui e escreve de volta
+ * (`finishAiRun`). `finishAiRunOnWorkflowFailureActivity` (13/10/2026, achado real) já fecha o
+ * caso comum — retry esgotado DENTRO do próprio workflow, que ainda está de pé para rodar o
+ * próprio `catch`. O que falta é o caso em que o WORKER morre (container reciclado, OOM,
+ * incidente) antes de chegar lá: nada mais reconcilia a linha contra o Temporal, e ela fica
+ * 'em_execucao' para sempre — foi exatamente assim que 2 execuções reais de
+ * `inteligencia-conta` ficaram presas desde 24/09/2026 (achado original desta unidade).
+ *
+ * Para toda run 'em_execucao' mais velha que `AI_RUN_EXPIRATION_WINDOW_MS`, consulta o
+ * workflow real no Temporal:
+ * - `RUNNING` de verdade → não é lixo, é só um agente lento. NÃO fecha (decorrer do tempo não
+ *   é, por si só, motivo para fechar nada).
+ * - Qualquer outro status, ou workflow não encontrado → fecha como `'falha'` (mesmo
+ *   vocabulário de `finishAiRunOnWorkflowFailureActivity`, já reconhecido pela tela Auditoria
+ *   de IA, `AdminAiRunsPage.tsx`), com o status real do Temporal no motivo. NUNCA `'concluido'`
+ *   — decorrer do tempo não é evidência de sucesso.
+ *
+ * `withScheduler` (não `withTenant`): a varredura é cross-tenant por natureza, mesmo padrão de
+ * `capturePipelineHealthSnapshots`. O fechamento em si, por linha, usa `finishAiRun` — que já
+ * escreve dentro do tenant certo — e a cláusula `status = 'em_execucao'` dela mesma evita
+ * fechar uma linha que tenha terminado de verdade entre a consulta e o fechamento.
+ */
+export async function expireStuckAiRunsActivity(
+  deps: ExpireStuckAiRunsDeps = {},
+): Promise<ExpireStuckAiRunsResult> {
+  const describeWorkflow = deps.describeWorkflow ?? describeAiAgentRunWorkflow;
+  const db = getDb();
+  const cutoff = new Date(Date.now() - AI_RUN_EXPIRATION_WINDOW_MS);
+
+  const stuck = await withScheduler(db, (trx) =>
+    trx
+      .selectFrom("ai_runs")
+      .select(["id", "organization_id as organizationId"])
+      .where("status", "=", "em_execucao")
+      .where("started_at", "<", cutoff)
+      .execute(),
+  );
+
+  let expired = 0;
+  let skippedStillRunning = 0;
+  for (const run of stuck) {
+    const workflow = await describeWorkflow(run.id);
+    if (workflow?.status === "RUNNING") {
+      skippedStillRunning += 1;
+      continue;
+    }
+    const motivo = workflow
+      ? `workflow Temporal encerrado (status=${workflow.status}) — run ficou presa em 'em_execucao'`
+      : "workflow Temporal não encontrado para esta run — ficou presa em 'em_execucao'";
+    await finishAiRun(db, run.organizationId, run.id, { status: "falha", errorMessage: motivo });
+    expired += 1;
+  }
+
+  return { checked: stuck.length, expired, skippedStillRunning };
 }
 
 /**

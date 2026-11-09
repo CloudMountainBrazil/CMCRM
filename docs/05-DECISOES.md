@@ -1864,3 +1864,63 @@ Prova (validação da lista): `apps/api/test/unit/opportunity-origin.spec.ts`, t
 casos (`it.each`), os 9 slugs de `OPPORTUNITY_ORIGINS` + `"lead-convertido"` aceitos,
 "Indicação"/"INDICACAO"/"outro-qualquer"/"" rejeitados pelo `CreateOpportunityDto`, e origin
 omitido continua válido (campo opcional).
+
+## QA E2E das demos (08/11/2026) — U-CRMA-08 — varredura fecha `ai_runs` presas em 'em_execucao' quando o worker do Temporal morre no meio (CMCRM-008)
+
+Achado: `ai_runs` nasce 'em_execucao' e só fecha quando o worker do Temporal conclui e escreve
+de volta. `finishAiRunOnWorkflowFailureActivity` (achado real de 13/10/2026) já fecha o caso
+comum — retry esgotado DENTRO do próprio workflow, que ainda está de pé para rodar o próprio
+`catch`. O que faltava: se o WORKER morre (container reciclado, OOM, incidente) ANTES de
+chegar lá, nada mais reconciliava a linha contra o status real do workflow — ela ficava
+'em_execucao' para sempre. Foi assim que 2 execuções reais de `inteligencia-conta` ficaram
+presas desde 24/09/2026 (ainda presas no QA de 08/11, já com o conserto de 13/10 em produção —
+prova de que aquele conserto não cobria este caso).
+
+Nota: já existia uma "janela de abandono" (`ABANDONED_JOB_WINDOW_MS`,
+`apps/api/src/modules/jobs/jobs.service.ts`, achado de 24/09/2026) — mas ela só REINTERPRETA a
+leitura em 2 lugares (`JobsService.listMyActiveAiJobs`, `AccountIntelligenceService.getPanel`),
+nunca escreve no banco. Os outros consumidores do achado (Auditoria de IA, Consumo de IA,
+expurgo, métricas) continuavam vendo a linha como presa para sempre, porque a coluna real
+nunca fechava.
+
+Conserto: `expireStuckAiRunsActivity` (nova, `infra/temporal/src/activities.ts`) — varredura
+que, para toda run 'em_execucao' mais velha que `AI_RUN_EXPIRATION_WINDOW_MS` (mesma janela de
+`ABANDONED_JOB_WINDOW_MS`, duplicada de propósito — `infra/temporal` não é dependência de
+workspace de `apps/api`), consulta o workflow real no Temporal (`ai-agent-run-<runId>`, mesmo
+`workflowId` determinístico de `AiAgentsTemporalClientService.startRun`):
+- `RUNNING` de verdade → NÃO fecha (não é lixo, é só um agente lento; decorrer do tempo não é,
+  por si só, motivo para fechar nada).
+- Qualquer outro status, ou workflow não encontrado → fecha como `'falha'` (mesmo vocabulário
+  de `finishAiRunOnWorkflowFailureActivity`, já reconhecido por `AdminAiRunsPage.tsx`/
+  Auditoria de IA), com o status real do Temporal no motivo. **Nunca `'concluido'`** —
+  decorrer do tempo não é evidência de sucesso.
+
+Infra nova (mesmo molde de `pipelineHealthSnapshotWorkflow`/`ensure-health-snapshot-schedule.ts`):
+`expireStuckAiRunsWorkflow` (workflows.ts) e `ensure-ai-run-expiration-schedule.ts` (Schedule
+`cmcrm-ai-run-expiration`, a cada 10min — mais frequente que a retenção porque uma run presa
+trava tela, não é um expurgo em dias). **O script NÃO foi executado** (criaria um Schedule
+real no Temporal do dev, fora do que este contrato autoriza nesta branch — registrar o
+Schedule de verdade é passo do adm-rede, à parte).
+
+Migração nova (0104, só o arquivo — Passo 0 do contrato): a varredura é cross-tenant por
+natureza (precisa achar runs presas em QUALQUER organização antes de decidir) — `ai_runs`
+nunca tinha policy de RLS para a conexão `app.is_scheduler` (`withScheduler()`), então o
+`SELECT` cross-tenant lia zero linhas sem ela. Revisão consciente do risco (CMCRM-P3-005,
+`with-scheduler-allowlist.spec.ts`, que já allowlista o ARQUIVO `activities.ts` — esta unidade
+documenta aqui o uso NOVO dentro dele, não coberto por nenhuma revisão anterior): a policy
+nova lê só `id`/`organization_id`, nunca `prompt`/`output`/`error_message`/`input_snapshot`; o
+fechamento real por linha continua dentro de `finishAiRun()` (`withTenant`, organização certa).
+
+Prova — sanidade dupla, as duas confirmadas nesta sessão (não só lidas no código): (1) com a
+policy da migration 0104 neutralizada (`using (false)`), as 3 provas abaixo que deveriam fechar
+ou pular uma run falham com "0 encontradas" — a varredura cross-tenant depende mesmo da policy
+nova. (2) `infra/temporal/test/expire-stuck-ai-runs.spec.ts`, 4 testes novos, contra o banco de
+teste real (`describeWorkflow` injetado, sem precisar de servidor Temporal):
+- run presa (31min) + Temporal `"COMPLETED"` → fecha `'falha'`, motivo cita "COMPLETED", nunca
+  `'concluido'`.
+- run presa + Temporal não encontra o workflow → fecha `'falha'`, motivo cita "não encontrado".
+- run presa + Temporal ainda `"RUNNING"` de verdade → continua `'em_execucao'`, não fecha.
+- run recente (1min, dentro da janela) → nunca consultada no Temporal, continua `'em_execucao'`.
+
+`EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (96→97) atualizados nos dois lugares que sobem
+juntos (lição já registrada da integração CMI1).
