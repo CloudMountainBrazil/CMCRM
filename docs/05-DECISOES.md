@@ -2383,3 +2383,91 @@ nenhuma das dependências do construtor, que entram como `null as never`) —
 (`npx vitest run test/unit/proposal-summary-currency-format.spec.ts`), incluindo o caso real do
 achado (R$ 2.400,80) e separador de milhar (R$ 125.000,00). `npx tsc --noEmit` de `apps/api`
 limpo.
+
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — ressalva S1 da revisão de segurança — U-CRMB-23, PATCH /users/:id/assignment contra teamId/permissionProfileId de outra organização (CMCRM-043)
+
+Ressalva da revisão de segurança sobre a unidade já fechada U-CRMB-23: confirmar que
+`teamId`/`permissionProfileId` em `PATCH /users/:id/assignment` são validados como da MESMA
+organização do ator antes de aceitos.
+
+Conferido antes de mudar código: `updateUserAssignment` (`users-teams.service.ts:480`) já SELECT
+`permission_profiles`/`teams` por id dentro de `withTenant()`, e as duas tabelas têm `force row
+level security` com policy `organization_id = current_org_id()` (migrations 0003 e 0036 — texto
+dessas migrations confirma, não presumido). Um id de outra organização já é invisível para essas
+consultas — o `SELECT` não encontra linha, e o service já lança `BadRequestException` ("equipe
+inválida"/"perfil de acesso inválido"), nunca grava. Achava-se documentado como achado de
+segurança independente da própria Fase 14 (comentário já existente no código). Nenhum
+consumidor de `updateUserAssignment` (`apps/web/src/api/users-teams.ts`, tipado como
+`Promise<unknown>`) lê o corpo da resposta, então manter o status 400 (em vez do 404/403
+sugerido na ressalva) não quebra nada — e é o MESMO status que o método já usa para "id que não
+existe", que é indistinguível de "id de outra organização" por desenho (a RLS nunca revela a
+diferença entre as duas, de propósito).
+
+**Nenhum código de produção mudou** — a validação já existia, só não tinha prova própria.
+Decisão: travar o comportamento existente com teste novo em vez de introduzir um status code
+novo e inconsistente com o resto do método.
+
+Prova (`users-teams.spec.ts`, teste novo "U-CRMB-23 (S1)"): cria organização B com equipe e
+membro (perfil `executivo-comercial`) sintéticos; org_admin da organização A tenta
+`PATCH /users/:id/assignment` com o `teamId` e depois o `permissionProfileId` da organização B
+— os dois recusam 400 com a mensagem esperada, e o `team_id`/`permission_profile_id` do membro
+da organização A no banco continuam intactos (consulta direta depois da tentativa).
+`npx vitest run test/integration/users-teams.spec.ts -t "U-CRMB-23"`: 1/1.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — ressalva S2 da revisão de segurança — U-CRMA-26, limite de envio em communications.service.ts#create (CMCRM-030)
+
+Ressalva da revisão de segurança sobre a unidade já fechada U-CRMA-26: `POST /communications`
+dispara SMTP real sem nenhum limite de taxa — diferente dos outros envios (raro/manual), este é
+o primeiro ponto de `communications` pensado para abrir thread nova a qualquer momento.
+
+Conferido antes de mudar: não existe `@nestjs/throttler` no repositório, mas existe motor
+próprio já consolidado (`RateLimitBucketStore`, `apps/api/src/modules/shared/`), usado por
+`CopilotRateLimitGuard`, `SimpleRateLimitGuard` (cnpj-enrichment) e `GlobalRateLimitGuard` —
+mesma janela fixa, mesma poda de memória, mesmo formato de erro 429 com `Retry-After`. Reusado
+tal qual, sem reimplementar.
+
+Corrigido: `CommunicationsService` ganha `private readonly sendRateLimit = new
+RateLimitBucketStore()` e `create()` consome dois baldes ANTES de qualquer trabalho (resolução
+de conexão SMTP, envio real): `communications:user:<email>` (30/hora) e
+`communications:org:<organizationId>` (200/hora). Erro 429 em pt-BR nos dois casos
+("muitos e-mails enviados por este usuário/esta organização em pouco tempo — tente novamente em
+Xs"), igual ao padrão dos outros 3 guards.
+
+Prova (`communications-create.spec.ts`, 2 testes novos): (1) 31 chamadas HTTP reais do MESMO
+usuário — as 30 primeiras recusam 400 (sem conexão de e-mail configurada, mesma causa já provada
+nos testes vizinhos), a 31ª recusa 429 com a mensagem por usuário; (2) 201 chamadas diretas ao
+serviço, intercaladas entre 7 usuários da MESMA organização (nenhum usuário sozinho passa de 29,
+abaixo do teto individual de 30) — as 200 primeiras recusam 400, a 201ª recusa 429 com a
+mensagem por organização, provando que o limite por organização é real e independente do limite
+por usuário. `npx vitest run test/integration/communications-create.spec.ts`: 5/5.
+`npx tsc --noEmit` de `apps/api` limpo.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — ressalva S3 da revisão de segurança — U-CRMA-15, blockRemoteEmailImages cobre <source srcset> e background-image inline (CMCRM-015)
+
+Ressalva da revisão de segurança sobre a unidade já fechada U-CRMA-15: o aviso "imagens
+bloqueadas" só cobria `<img src>` remota (e já removia `<img srcset>` incondicionalmente, achado
+já coberto na correção original). Faltava `<picture><source srcset>` e
+`style="background-image:url(...)"` inline — os dois sobrevivem a `sanitizeHtml()`
+(`DOMPurify.sanitize` com configuração padrão permite `style` e as tags HTML5 `picture`/`source`)
+e são o MESMO vetor de rede que `<img src>`: o navegador tenta buscar antes de qualquer CSS/JS
+rodar, a CSP (`img-src 'self' data:`) bloqueia, mas sem o aviso visível e com o mesmo ruído de
+console que a unidade original já tinha corrigido para `<img>`.
+
+Corrigido em `blockRemoteEmailImages()` (`communications-shared.tsx`): `<source>` (dentro ou
+fora de `<picture>`) perde `srcset`/`src` sempre, mesmo tratamento incondicional de `<img
+srcset>`. Novo helper `sanitizeInlineBackgroundImage()` troca qualquer `url(...)` remoto dentro
+de uma declaração `background`/`background-image` de um atributo `style` pelo MESMO placeholder
+local (`data:` SVG), em qualquer elemento com `style`. CSP não foi tocada.
+
+Prova (`communications-shared.test.tsx`, 3 testes novos, um por forma): `<picture><source
+srcset="http://...">` perde o `srcset`, com aviso; `<img src="data:..." srcset="http://...">`
+perde o `srcset` mesmo com `src` local; `<div style="background-image:url(http://...)">` tem o
+`style` trocado (sem `http://`, com `data:image/svg`), com aviso. `npx vitest run
+src/pages/communications/communications-shared.test.tsx`: 5/5 (2 testes originais + 3 novos).
+`npx tsc --noEmit` de `apps/web` limpo. `npx eslint` limpo (a primeira versão do regex de
+`url(...)` disparou `sonarjs/super-linear-regex`; reescrito sem backreference/classe de
+caracteres aninhada, mesmo resultado).
