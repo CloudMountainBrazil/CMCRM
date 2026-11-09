@@ -2129,3 +2129,40 @@ mas não roubei a execução verde. Registrado para o `agent-master`: os dois wo
 fase deveriam ter um `docker-compose.test.yml` com `container_name`/porta própria por
 worktree, não um nome fixo compartilhado — é bug de infraestrutura de teste, não desta unidade.
 
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMB-05 completada — confirmação antes de remover produto, equipe e evento (CMCRM-060)
+
+Achado do QA de ponta a ponta nas demos: "Remover produto" (mesmo em uso por proposta),
+"Remover equipe" e "Remover evento" executavam no 1º clique, sem confirmação. "Rejeitar
+aprovação de IA" (quarto item do mesmo achado) já ficou coberto pela U-CRMB-14 (acima): a
+justificativa obrigatória por decisão (textarea + botão só habilita com texto) cobre o mesmo
+"campo de motivo na rejeição" que este achado pedia, para QUALQUER categoria de aprovação —
+esta unidade cobriu só os outros três.
+
+Corrigido, um por um:
+
+1. **Produto** (`EditProductDialog.tsx`) — "Remover" agora abre uma confirmação (troca o
+   corpo do dialog) que busca `GET /products/:id/usage` (rota nova,
+   `products.controller.ts`/`products.service.ts`: conta `proposal_items` DISTINCT por
+   `proposal_id` com aquele `product_id`) e avisa "este produto aparece em N proposta(s) já
+   criada(s)… deixam de apontar para este produto" quando `proposalCount > 0` — o "aviso de
+   uso" que o achado pedia. `product_id` continua `on delete set null` (migration 0010, decisão
+   antiga, fora do escopo mudar): a proposta não quebra, mas o VÍNCULO desaparecia em silêncio
+   e agora é avisado antes.
+2. **Equipe** (`TeamDialogs.tsx`, `TeamStateActions`) — "Remover" passa a abrir um `Dialog`
+   real (Cancelar/Remover), mesmo padrão de `RemoveUserDialog.tsx`. O backend já recusa
+   remover equipe com membros ativos (`users-teams.service.ts:1130-1136`) — a confirmação não
+   precisou de aviso de uso adicional, o servidor já tinha essa trava.
+3. **Evento** (`EventManager.tsx`, usado por `CalendarPage.tsx`) — "Remover" no rodapé do
+   dialog de evento passa por um estado `confirmingDelete`: 1º clique troca o rodapé por "Tem
+   certeza que quer remover {título}?" com Cancelar/Remover; só o 2º clique chama
+   `handleDeleteEvent` de verdade.
+
+Prova: `apps/web/src/pages/products/EditProductDialog.test.tsx` (novo) — abre o dialog, clica
+"Remover" (nenhuma chamada real ainda, `deleteProduct` não chamado), confirma que
+`getProductUsage` foi chamado e que o aviso "aparece em 2 propostas já criadas" aparece, só
+então clica "Remover mesmo assim" e confirma que `deleteProduct` é chamado com o id certo —
+verde; `tsc --noEmit`/`tsc -b` de `apps/api`/`apps/web` limpos. Equipe e evento não ganharam
+teste de componente próprio nesta rodada (mesmo padrão já registrado nas unidades anteriores:
+a casa não tem suíte de componente para estas telas) — a prova ali é a leitura do código (dois
+dialogs reais, Cancelar/Remover, nenhuma chamada no primeiro clique) mais o `tsc` limpo.
+

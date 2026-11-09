@@ -258,6 +258,12 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  /**
+   * U-CRMB-05 (QA F2, 08/11/2026, CMCRM-060): "Remover evento" executava no 1º clique, sem
+   * confirmação — troca o rodapé do dialog por "Tem certeza?" antes de chamar
+   * `handleDeleteEvent` de verdade.
+   */
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [newEvent, setNewEvent] = useState<Partial<CalendarEvent>>({
     title: "",
     description: "",
@@ -333,6 +339,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
   const openCreateDialog = useCallback(() => {
     setIsCreating(true);
     setIsDialogOpen(true);
+    setConfirmingDelete(false);
   }, []);
 
   useImperativeHandle(ref, () => ({ openCreateDialog }), [openCreateDialog]);
@@ -341,6 +348,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
     setSelectedEvent(event);
     setIsCreating(false);
     setIsDialogOpen(true);
+    setConfirmingDelete(false);
   }, []);
 
   /*
@@ -355,6 +363,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
    */
   const closeDialog = (open: boolean) => {
     setIsDialogOpen(open);
+    if (!open) setConfirmingDelete(false);
   };
 
   const handleCreateEvent = useCallback(() => {
@@ -801,23 +810,40 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
           </div>
         </div>
 
-        <div className="mt-5 flex justify-end gap-2">
-          {!isCreating && selectedEvent && (
-            <Button
-              variant="danger"
-              onClick={() => handleDeleteEvent(selectedEvent.id)}
-              className="mr-auto"
-            >
-              Remover
+        {confirmingDelete && selectedEvent ? (
+          <div className="mt-5 flex flex-col gap-3">
+            <p className="font-sans type-aux text-text-soft">
+              Tem certeza que quer remover <strong>{selectedEvent.title}</strong>? Esta ação não tem
+              volta.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setConfirmingDelete(false)}>
+                Cancelar
+              </Button>
+              <Button variant="danger" onClick={() => handleDeleteEvent(selectedEvent.id)}>
+                Remover
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-5 flex justify-end gap-2">
+            {!isCreating && selectedEvent && (
+              <Button
+                variant="danger"
+                onClick={() => setConfirmingDelete(true)}
+                className="mr-auto"
+              >
+                Remover
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => closeDialog(false)}>
+              Cancelar
             </Button>
-          )}
-          <Button variant="secondary" onClick={() => closeDialog(false)}>
-            Cancelar
-          </Button>
-          <Button onClick={isCreating ? handleCreateEvent : handleUpdateEvent}>
-            {isCreating ? "Criar" : "Salvar"}
-          </Button>
-        </div>
+            <Button onClick={isCreating ? handleCreateEvent : handleUpdateEvent}>
+              {isCreating ? "Criar" : "Salvar"}
+            </Button>
+          </div>
+        )}
       </Dialog>
     </div>
   );

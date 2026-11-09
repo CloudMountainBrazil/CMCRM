@@ -53,3 +53,8 @@ export function updateProduct(id: string, payload: UpdateProductPayload): Promis
 export function deleteProduct(id: string): Promise<{ id: string }> {
   return apiDelete(`/products/${id}`);
 }
+
+/** U-CRMB-05 (QA F2, 08/11/2026, CMCRM-060) — em quantas propostas este produto aparece; usado para avisar antes de confirmar a remoção. */
+export function getProductUsage(id: string): Promise<{ proposalCount: number }> {
+  return apiGet(`/products/${id}/usage`);
+}

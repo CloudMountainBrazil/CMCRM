@@ -226,6 +226,12 @@ function TeamMembersPanel({
 export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * U-CRMB-05 (QA F2, 08/11/2026, CMCRM-060): "Remover equipe" executava no 1º clique, sem
+   * confirmação — mesmo padrão de `RemoveUserDialog.tsx` (dialog real, Cancelar/Remover),
+   * reaproveitado aqui.
+   */
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   async function run(action: () => Promise<unknown>, fallback: string) {
     setBusy(true);
@@ -238,6 +244,11 @@ export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () =
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleRemove() {
+    await run(() => deleteTeam(team.id), "Não foi possível remover a equipe.");
+    setConfirmingRemove(false);
   }
 
   return (
@@ -253,14 +264,28 @@ export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () =
         >
           {team.isActive ? "Desativar" : "Reativar"}
         </Button>
-        <Button
-          type="button"
-          variant="danger"
-          disabled={busy}
-          onClick={() => run(() => deleteTeam(team.id), "Não foi possível remover a equipe.")}
+        <Dialog
+          trigger={
+            <Button type="button" variant="danger" disabled={busy}>
+              Remover
+            </Button>
+          }
+          title={`Remover ${team.name}?`}
+          description="A equipe é apagada. Só é possível remover uma equipe sem membros ativos — o servidor recusa caso contrário."
+          open={confirmingRemove}
+          onOpenChange={setConfirmingRemove}
         >
-          Remover
-        </Button>
+          <div className="flex flex-col gap-3">
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setConfirmingRemove(false)}>
+                Cancelar
+              </Button>
+              <Button type="button" variant="danger" disabled={busy} onClick={handleRemove}>
+                {busy ? "Removendo…" : "Remover"}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
       </div>
       {error ? <InlineError message={error} className="type-aux" /> : null}
     </div>
