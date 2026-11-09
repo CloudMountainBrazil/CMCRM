@@ -11,8 +11,17 @@ import {
   setUserRole,
   type UserDto,
 } from "../../api/users-teams.js";
+import { useShellData } from "../../shell/useSession.js";
 
 const NO_REASSIGNMENT = "__manter__";
+
+/**
+ * CMCRM-018 (QA F2, U-CRMA-18): Desativar/Remover/Redefinir senha são só-`org_admin` no
+ * servidor (`OrgAdminGuard`) — até aqui os três botões ficavam ativos para qualquer membro
+ * logado, inclusive Visualizador, que só descobria a recusa (403) depois do clique. Mesmo
+ * `useShellData()` que `IntegrationGate.tsx` já usa para o mesmo tipo de decisão.
+ */
+const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
 
 /**
  * Fase 1 do doc 14 — ciclo de vida de usuário na interface. Desativar e remover são as duas
@@ -58,6 +67,8 @@ export function DeactivateUserDialog({
   users: UserDto[];
   onDone: () => void;
 }) {
+  const { user: actor } = useShellData();
+  const podeAdministrar = actor?.role === "org_admin";
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +95,12 @@ export function DeactivateUserDialog({
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="danger">
+        <Button
+          type="button"
+          variant="danger"
+          disabled={!podeAdministrar}
+          title={podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
+        >
           Desativar
         </Button>
       }
@@ -242,6 +258,8 @@ export function ReactivateUserButton({ user, onDone }: { user: UserDto; onDone: 
  * no meio do trabalho.
  */
 export function ResetPasswordButton({ user, onDone }: { user: UserDto; onDone: () => void }) {
+  const { user: actor } = useShellData();
+  const podeAdministrar = actor?.role === "org_admin";
   const [confirmando, setConfirmando] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [senha, setSenha] = useState<string | null>(null);
@@ -264,7 +282,13 @@ export function ResetPasswordButton({ user, onDone }: { user: UserDto; onDone: (
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button type="button" variant="secondary" onClick={() => setConfirmando(true)}>
+      <Button
+        type="button"
+        variant="secondary"
+        disabled={!podeAdministrar}
+        title={podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
+        onClick={() => setConfirmando(true)}
+      >
         Redefinir senha
       </Button>
 
@@ -337,6 +361,8 @@ export function RemoveUserDialog({
   users: UserDto[];
   onDone: () => void;
 }) {
+  const { user: actor } = useShellData();
+  const podeAdministrar = actor?.role === "org_admin";
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -365,7 +391,12 @@ export function RemoveUserDialog({
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="danger">
+        <Button
+          type="button"
+          variant="danger"
+          disabled={!podeAdministrar}
+          title={podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
+        >
           Remover
         </Button>
       }

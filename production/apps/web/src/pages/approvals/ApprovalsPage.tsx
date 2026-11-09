@@ -2,6 +2,7 @@ import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
+import { temCapacidade, useShellData } from "../../shell/useSession.js";
 import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "./ui.js";
 import {
   decideApprovalItem,
@@ -45,6 +46,14 @@ const STATUS_BADGE: Record<ApprovalStatus, { label: string; variant: BadgeVarian
 export function ApprovalsPage() {
   const [tab, setTab] = useState<ApprovalTab>("todas");
   const [decidingItemId, setDecidingItemId] = useState<string | null>(null);
+  /**
+   * CMCRM-020 (QA F2, U-CRMA-18/20) — o servidor já recusa (`ApprovalDeciderGuard`, exige
+   * `approvals.decide`), mas até aqui Visualizador via os botões ativos e só descobria a
+   * recusa DEPOIS do clique. D-VISUALIZADOR (dono, 08/11/2026): a fila continua visível para
+   * quem só lê — só os botões de decisão somem/desabilitam.
+   */
+  const { user } = useShellData();
+  const podeDecidir = temCapacidade(user, "approvals.decide");
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
@@ -244,23 +253,36 @@ export function ApprovalsPage() {
                   ) : null}
 
                   {item.status === "pendente" ? (
-                    <div className="flex gap-1.5">
-                      <Button
-                        variant="danger"
-                        className="h-6 px-2 type-aux"
-                        disabled={decidingItemId === item.id}
-                        onClick={() => void decide(approval, item.id, "rejeitado")}
-                      >
-                        Rejeitar
-                      </Button>
-                      <Button
-                        variant="primary"
-                        className="h-6 px-2 type-aux"
-                        disabled={decidingItemId === item.id}
-                        onClick={() => void decide(approval, item.id, "aprovado")}
-                      >
-                        Aprovar
-                      </Button>
+                    <div className="flex flex-col items-end gap-1">
+                      <div className="flex gap-1.5">
+                        <Button
+                          variant="danger"
+                          className="h-6 px-2 type-aux"
+                          disabled={!podeDecidir || decidingItemId === item.id}
+                          title={
+                            podeDecidir ? undefined : "Seu perfil de acesso não decide aprovações"
+                          }
+                          onClick={() => void decide(approval, item.id, "rejeitado")}
+                        >
+                          Rejeitar
+                        </Button>
+                        <Button
+                          variant="primary"
+                          className="h-6 px-2 type-aux"
+                          disabled={!podeDecidir || decidingItemId === item.id}
+                          title={
+                            podeDecidir ? undefined : "Seu perfil de acesso não decide aprovações"
+                          }
+                          onClick={() => void decide(approval, item.id, "aprovado")}
+                        >
+                          Aprovar
+                        </Button>
+                      </div>
+                      {podeDecidir ? null : (
+                        <span className="type-aux text-text-muted">
+                          Seu perfil de acesso não decide aprovações
+                        </span>
+                      )}
                     </div>
                   ) : null}
                 </div>

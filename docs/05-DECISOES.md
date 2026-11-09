@@ -1884,3 +1884,105 @@ aparece no banco até a confirmação com `dryRun: false`) — ambos verdes; `ts
 `apps/api` e `apps/web` limpos; sem teste de componente/E2E novo (a casa não tem teste de
 componente React — `grep` não achou nenhum `.spec.tsx` no repositório — e Playwright/E2E está
 fora do que esta unidade manda provar).
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — ressalva de segurança sobre a U-CRMA-01 (`09c752b`) — `assertNotLastOrgAdmin` ganha trava de agregado por organização
+
+A U-CRMA-01 (acima) corrigiu o caminho que faltava para promover/rebaixar Administrador da
+Organização, reaproveitando `assertNotLastOrgAdmin` com `for update` nas linhas
+"remanescentes" (`id != target.id`). A revisão de segurança independente desta fase achou que
+essa trava, por si só, não fecha a corrida que o comentário do método dizia fechar.
+
+Com dois `org_admin` ativos A e B: rebaixar A trava (`for update`) a linha de B; rebaixar B
+trava a linha de A. Os dois conjuntos travados são DISJUNTOS — nenhuma das duas transações
+contende pelo lock da outra. As duas liam a outra como "o remanescente" e passavam JUNTAS,
+deixando a organização com ZERO `org_admin` (achado "alto": trava a organização fora dela
+mesma, sem administrador nenhum capaz de reabrir — a recuperação seria manual no banco).
+
+Uma primeira tentativa de conserto — `for update` no AGREGADO inteiro (todos os `org_admin`
+ativos da organização, sem excluir o alvo) — parecia fechar a lacuna, mas reabriu outra: quem
+chama já trava a PRÓPRIA linha do alvo antes de entrar no método (`setUserRole`/
+`loadTargetUser`), então a desativação de A chega já com A travada e tenta travar {A,B}; a de B
+chega com B travada e tenta travar {A,B}. A trava A e quer B; B trava B e quer A — AB-BA, e o
+Postgres devolve `deadlock detected` em vez de recusar com a mensagem de negócio esperada
+(medido rodando o teste de corrida descrito abaixo contra essa versão intermediária).
+
+**Conserto final**: `pg_advisory_xact_lock(hashtext(organization_id))` — um recurso ÚNICO por
+organização (não uma linha de `users`), pedido ANTES de contar os administradores restantes.
+Como as duas transações concorrentes só disputam ESSE lock (nenhuma precisa de uma linha que a
+outra já tem), elas serializam sem nunca formar ciclo: a segunda fica bloqueada até a primeira
+comitar, e só então reconta — já vendo o alvo da primeira como `member`. Mesmo padrão já usado
+em `organizations.service.ts` (bootstrap, chave fixa `727001`), aqui com chave por
+`organization_id` porque o recurso disputado é por tenant, não global.
+
+Esta decisão **proíbe** voltar a travar só as linhas "remanescentes" (`id != target.id`, a
+versão original) ou o agregado inteiro via `for update` multi-linha (a tentativa intermediária,
+que reintroduz AB-BA contra o lock que o próprio chamador já tem) — qualquer trava nova em
+`assertNotLastOrgAdmin` precisa ser um recurso único por organização, pedido antes de qualquer
+outro lock da mesma transação.
+
+Prova: novo teste em `apps/api/test/integration/users-teams.spec.ts` ("duas rebaixas
+CONCORRENTES dos dois últimos org_admin não zeram a organização") — duas chamadas reais e
+concorrentes de `setUserRole(member)` (duas transações/conexões distintas) contra os dois
+últimos `org_admin` de uma organização sintética: exatamente uma é aceita, a outra é recusada
+com "administrador ativo", e a organização termina com exatamente 1 `org_admin` ativo (conferido
+direto no banco, via `getMigratorDb()`, ignorando RLS de propósito). Medido FALHAR nas duas
+versões anteriores (a original, com "ambas passam"/estado zerado; a intermediária, com
+`deadlock detected`) antes de fixar na versão final; `tsc --noEmit` de `apps/api` limpo.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-18/U-CRMA-20 completada — sessão devolve `capabilities`, e o front passa a desabilitar ação de escrita que o servidor já recusava (CMCRM-018, CMCRM-020)
+
+Achado do QA de ponta a ponta nas demos: as capacidades (`permission_profiles.capabilities`,
+migration 0036) já eram impostas de verdade no servidor — `OrgAdminGuard`, `BusinessWriteGuard`,
+`ApprovalDeciderGuard` — mas `GET /session` só devolvia `role`, nunca as capacidades do próprio
+usuário logado. Sem esse dado, nada no front podia condicionar menu ou botão: um Visualizador
+(perfil de sistema com só `reports.view`) via os botões de admin, da fila de aprovações e da
+caixa de e-mail compartilhada todos ATIVOS, e só descobria a recusa (403) depois do clique.
+
+**Decisão do dono aplicável, D-VISUALIZADOR (08/11/2026)**: o Visualizador LÊ (fila de
+aprovações e caixa de e-mail compartilhada inclusive), sem botão de AÇÃO. Ou seja: esconder o
+item de menu/a tela inteira seria ir além do que o dono decidiu — a postura certa é a mesma
+tela, com a ação de escrita desabilitada e o motivo visível, nunca escondida sem explicação.
+
+**Conserto, nos dois lados**:
+1. `GET /session` (`identity.controller.ts`) passa a devolver `user.capabilities: string[]` —
+   `org_admin` recebe o catálogo inteiro (`CAPABILITY_KEYS`, papel estrutural, nunca precisou de
+   `permission_profile_id`); qualquer outro usuário recebe as capacidades do próprio perfil
+   (`permission_profiles.capabilities`, `[]` sem perfil atribuído).
+2. `shell/useSession.ts` ganhou `ShellUser.capabilities` e a função `temCapacidade(user,
+   capability)` — único ponto de decisão "este usuário PODE fazer X" no front, espelhando a
+   regra do servidor (`org_admin` sempre passa, mesmo sem a chave na lista) para nenhuma tela
+   nova esquecer esse caso e reabrir o achado.
+3. Quatro ações nomeadas no achado original (CMCRM-018) passam a desabilitar com motivo quando
+   quem está logado não é `org_admin` (todas são só-`org_admin` no servidor, não uma
+   capacidade): "Convidar usuário" (`InviteUserDialog.tsx`), "Desativar"/"Remover"
+   (`UserLifecycleDialogs.tsx`), "Redefinir senha" (idem).
+4. CMCRM-020: "Aprovar"/"Rejeitar" na fila de aprovações (`ApprovalsPage.tsx`) passam a exigir
+   `approvals.decide` (a mesma capacidade de `ApprovalDeciderGuard`). "Assumir"/"Responder"/
+   "Encaminhar"/"Nota interna" na caixa de e-mail compartilhada (`EmailQueueView.tsx`) passam a
+   exigir `business.write` (a mesma capacidade de `BusinessWriteGuard` em `PATCH /:id/claim` e
+   `POST /:id/messages`) — a leitura da thread/histórico continua sem gate nenhum, conforme
+   D-VISUALIZADOR.
+
+**Lacuna explícita, registrada para quem ler depois**: o achado original (CMCRM-018) também
+citava "+ Pipeline", "Salvar alçadas", "+ Empresa" e "Importar" como botões que o Visualizador
+via ativos. Esta rodada NÃO tocou essas quatro telas (Pipelines, alçadas de aprovação, Empresas/
+importação de CSV) — ficaram sem o mesmo gate de `temCapacidade`/`role`. O servidor já recusa
+(cada uma tem o guard correspondente), então não há risco de escrita indevida, só a mesma
+experiência "botão ativo até o 403" que esta unidade corrigiu nos outros pontos. Repetir o
+mesmo padrão (`useShellData()` + `temCapacidade`/`role`, desabilitar com `title`) nessas quatro
+telas é trabalho que falta, não uma decisão de deixar assim.
+
+Prova: `apps/api/test/integration/identity-session-capabilities.spec.ts` (novo, 4 casos: sessão
+de `org_admin` devolve todas as capacidades do catálogo; sessão de Visualizador devolve só
+`reports.view`; sessão de membro com perfil de escrita comercial devolve
+`business.write`/`reports.view`/`sales_targets.write`; Visualizador tentando `POST
+/users/invite` recebe 403 real do `OrgAdminGuard`) — os 4 verdes. Front:
+`apps/web/src/pages/communications/EmailQueueView.visualizador.test.tsx` (novo) renderiza a
+fila com um usuário `capabilities: []` e confirma que a thread/histórico aparecem normalmente
+e que Responder/Encaminhar/Nota interna/Assumir vêm `disabled` com o `title` esperado — verde;
+os testes existentes que mockavam `useShellData()` (`EmailQueueView.test.tsx`,
+`CommunicationsPage.test.tsx`, `AppBar.test.tsx`, `JobsFooter.test.tsx`) foram ajustados para o
+novo campo `capabilities` e continuam verdes (28 testes). `tsc --noEmit`/`tsc -b` de `apps/api`
+e `apps/web` limpos.
+

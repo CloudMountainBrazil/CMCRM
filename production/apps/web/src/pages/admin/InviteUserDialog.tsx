@@ -6,6 +6,9 @@ import { z } from "zod";
 import { Button, Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { inviteUser, type PermissionProfileDto, type TeamDto } from "../../api/users-teams.js";
+import { useShellData } from "../../shell/useSession.js";
+
+const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
 
 /** Radix `Select.Item` proíbe `value=""` (reservado para "limpar seleção") — sentinelas não vazias, convertidas de volta para "" só no `setValue`, igual `AdminAuditTrailPage.tsx`. */
 const SELECIONE_PERFIL = "selecione-perfil";
@@ -40,6 +43,11 @@ export interface InviteUserDialogProps {
  * redesenho — mesmo botão, mesma posição, agora com efeito real).
  */
 export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialogProps) {
+  // CMCRM-018 (QA F2): `POST /users/invite` já é só-`org_admin` no servidor
+  // (`OrgAdminGuard`) — até aqui o botão ficava ativo para qualquer um, que só descobria a
+  // recusa depois do clique.
+  const { user } = useShellData();
+  const podeConvidar = user?.role === "org_admin";
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +95,12 @@ export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialo
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="primary">
+        <Button
+          type="button"
+          variant="primary"
+          disabled={!podeConvidar}
+          title={podeConvidar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
+        >
           Convidar usuário
         </Button>
       }

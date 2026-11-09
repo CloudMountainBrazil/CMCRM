@@ -46,6 +46,10 @@ vi.mock("../../shell/useSession.js", () => ({
       role: "member",
       phone: null,
       jobTitle: "Executiva de contas",
+      // CMCRM-020 (QA F2): Responder/Encaminhar/Assumir agora exigem `business.write`
+      // (mesma capacidade que `BusinessWriteGuard` já exige no servidor) — sem isto os
+      // testes abaixo clicariam em botões desabilitados.
+      capabilities: ["business.write"],
     },
     navCounts: { communications: 0, approvals: 0, leads: 0, messages: 0 },
     presalesConfigured: false,
@@ -53,6 +57,11 @@ vi.mock("../../shell/useSession.js", () => ({
     indisponivel: false,
     motivoDaIndisponibilidade: null,
   }),
+  temCapacidade: (user: ShellData["user"], capability: string): boolean => {
+    if (!user) return false;
+    if (user.role === "org_admin") return true;
+    return user.capabilities.includes(capability);
+  },
 }));
 
 const { CommunicationsPage } = await import("./CommunicationsPage.js");
