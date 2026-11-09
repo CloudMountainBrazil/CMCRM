@@ -279,13 +279,19 @@ describe("OpportunityDetailPage", () => {
     updateOpportunityMock.mockReset();
   });
 
+  /*
+   * U-NOVO-TESTE-CABECALHO-OPORTUNIDADE (QA F3, 09/11): este teste ficou parado em
+   * 'R$ 50mil' (sem espaço). O commit ec876e57 (U-CRMB-03, QA F2, CMCRM-034) mudou
+   * formatCurrencyBRL de propósito para 'R$ 50 mil' (com espaço antes de 'mil') — a tela
+   * está certa, o teste é que não acompanhou a mudança.
+   */
   it("carrega e mostra o cabeçalho com nome, empresa e resumo comercial", async () => {
     render(<OpportunityDetailPage />);
 
     await waitFor(() =>
       expect(screen.getByText("Expansão Empresa Azul · Empresa Azul")).toBeInTheDocument(),
     );
-    expect(screen.getByText(/Qualificação · R\$ 50mil · Fechamento/)).toBeInTheDocument();
+    expect(screen.getByText(/Qualificação · R\$ 50 mil · Fechamento/)).toBeInTheDocument();
   });
 
   it("oportunidade não encontrada mostra estado vazio com botão de voltar", async () => {
