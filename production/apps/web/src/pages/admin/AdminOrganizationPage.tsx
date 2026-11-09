@@ -260,10 +260,31 @@ export function AdminOrganizationPage() {
               variant="secondary"
               className="self-start"
               disabled={testing || !governance.ia_kb_enabled}
+              title={
+                governance.ia_kb_enabled
+                  ? undefined
+                  : "Add-on ia_kb não habilitado nesta instalação — sem ele o CMSaaS recusa a chamada de IA governada (403)."
+              }
               onClick={() => void handleTestAiProxy()}
             >
               {testing ? "Chamando…" : "Testar chamada de IA governada"}
             </Button>
+            {/* CMCRM-056 (QA F2, 08/11/2026): `title` sozinho não é visível sem passar o mouse —
+                o motivo do botão desabilitado e o caminho para habilitar ficam também em texto,
+                junto do controle, mesmo padrão da "Dados do cliente, plano e contrato" acima. */}
+            {governance.ia_kb_enabled ? null : (
+              <p className="font-sans type-aux text-text-muted">
+                Add-on <strong>ia_kb</strong> não habilitado para esta instalação —{" "}
+                <button
+                  type="button"
+                  className="underline hover:text-text"
+                  onClick={() => navigate({ to: "/app/admin/subscription" })}
+                >
+                  contrate em Administração → Subscrição
+                </button>{" "}
+                para testar a chamada de IA governada.
+              </p>
+            )}
             {testError ? <InlineError message={testError} /> : null}
             {testResult ? (
               <p className="rounded-lg border border-border bg-neutral-50 p-2 font-sans type-aux text-text">

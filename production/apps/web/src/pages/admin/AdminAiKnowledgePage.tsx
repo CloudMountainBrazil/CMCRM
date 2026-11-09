@@ -8,22 +8,33 @@ import {
   updateKnowledgeEntry,
   type KnowledgeEntryDto,
 } from "../../api/ai.js";
+import { getAiGovernanceStatus } from "../../api/billing.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 
 /**
  * `/app/admin/ai/knowledge` (Fase 10, doc 10 §3) — era `StubPage`. CRUD real da base de
- * conhecimento corporativo curado (doc 01 §10.4 "bases de conhecimento") — consumida como
- * grounding pelos agentes (`ai-agents`, retrieval textual simples, ver `ai-knowledge.
- * service.ts`). Restrito ao Administrador da Organização (mesmo padrão de `commercial-
- * rules`) — doc 01 §8.7: "conhecimento corporativo exige curadoria".
+ * conhecimento corporativo curado (doc 01 §10.4 "bases de conhecimento").
+ *
+ * CMCRM-053 (QA F2, 08/11/2026): a tela prometia grounding ATIVO pelos agentes — falso. A
+ * entrada é só gravada (ILIKE textual, `ai-knowledge.service.ts` `findRelevant()`, busca
+ * vetorial real "fica para trabalho futuro"), `findRelevant()` não é chamado por NENHUM agente
+ * (nenhuma tool de conhecimento no catálogo, `agent-catalog.ts`), e o grounding de verdade
+ * também dependeria do add-on `ia_kb` (`getAiGovernanceStatus`), que pode não estar habilitado.
+ * A tela agora avisa os dois antes de qualquer promessa, e cada entrada mostra "Pendente de
+ * indexação", nunca "Ativa" — honestidade sobre o que ainda não existe, não falta de curadoria.
+ * Restrito ao Administrador da Organização (mesmo padrão de `commercial-rules`) — doc 01 §8.7:
+ * "conhecimento corporativo exige curadoria".
  */
 export function AdminAiKnowledgePage() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [source, setSource] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const governanceQuery = useAsyncData(() => getAiGovernanceStatus(), []);
+  const iaKbHabilitado = governanceQuery.data?.ia_kb_enabled ?? false;
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
@@ -85,8 +96,20 @@ export function AdminAiKnowledgePage() {
       active="ia-conhecimento"
       title="Conhecimento"
       publishTitle
-      description="Base de conhecimento corporativo curado (doc 01 §10.4) — usada como grounding real pelos agentes de IA."
+      description="Base de conhecimento corporativo curado (doc 01 §10.4) — fica pronta para grounding; hoje nenhum agente consulta este conteúdo."
     >
+      <div
+        role="status"
+        className="rounded-lg border border-dashed border-border bg-neutral-50 px-3.5 py-2.5 font-sans type-aux text-text-soft"
+      >
+        Nenhum agente tem ferramenta de consulta a esta base ainda, e a busca vetorial real
+        (embeddings) fica para trabalho futuro — a entrada é gravada, mas sem efeito sobre a
+        resposta de nenhum agente. Quando essas duas existirem, o grounding real também vai depender
+        do add-on <strong>ia_kb</strong>, que{" "}
+        {iaKbHabilitado ? "já está habilitado" : "não está habilitado"} para esta instalação
+        (Administração → Subscrição).
+      </div>
+
       <SectionCard title="Nova entrada" headingLevel={3} bodyClassName="flex flex-col gap-2">
         <Input
           id="knowledge-title"
@@ -132,8 +155,8 @@ export function AdminAiKnowledgePage() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="type-card-title text-text">{entry.title}</div>
-                <Badge variant={entry.archivedAt ? "inactive" : "success"}>
-                  {entry.archivedAt ? "Arquivada" : "Ativa"}
+                <Badge variant={entry.archivedAt ? "inactive" : "warning"}>
+                  {entry.archivedAt ? "Arquivada" : "Pendente de indexação"}
                 </Badge>
               </div>
               <p className="font-sans type-aux text-text-soft">{entry.content}</p>

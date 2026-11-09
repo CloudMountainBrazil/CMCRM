@@ -2889,3 +2889,45 @@ organização; revertido o gate (`if (autonomyLevel === 'automatico_informativo'
 regressão. `tsc --noEmit` limpo em `infra/temporal`; `eslint`+`tsc -b` de `apps/web` sem erro
 novo (mesmo erro preexistente de `OtherIntegrationsTab.tsx:104` já registrado na U-CRMB-11, não
 tocado por esta unidade).
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-08 completada — Base de conhecimento deixa de prometer grounding que não existe, e o botão de teste de IA governada explica o próprio motivo (CMCRM-053, CMCRM-056)
+
+Dois achados da mesma unidade — a promessa que a tela faz não bate com o que o produto prova
+hoje.
+
+1. **CMCRM-053** — `/app/admin/ai/knowledge` dizia na descrição "usada como grounding real
+   pelos agentes de IA" e marcava toda entrada ativa como "Ativa". Nenhuma das duas é
+   verdade: `ai-knowledge.service.ts` confirma no próprio comentário que a busca vetorial real
+   (embeddings, pgvector já disponível) "fica para trabalho futuro" — o `findRelevant()` que
+   existe é ILIKE textual simples —, e medido agora: `findRelevant()` não tem NENHUM chamador
+   em todo `apps/api/src` (grep limpo). Nenhum agente do catálogo (`agent-catalog.ts`, os dois
+   lados, `apps/api` e `infra/temporal`) lista uma tool de conhecimento. A entrada é gravada e
+   fica exatamente como digitada, sem efeito sobre nenhuma resposta de agente.
+
+   Corrigido só na tela (nenhuma capacidade nova foi criada, porque nenhuma é usada):
+   descrição honesta ("fica pronta para grounding; hoje nenhum agente consulta este
+   conteúdo"), um aviso visível (não um banner de erro — `InlineError` é vermelho/`role=alert`,
+   errado para um estado que não é falha) explicando as duas lacunas reais (sem busca vetorial
+   ainda; sem nenhum agente com a ferramenta), e citando que o grounding real, quando as duas
+   existirem, também vai depender do add-on `ia_kb` — que a tela agora lê de verdade
+   (`getAiGovernanceStatus()`, já usado em `AdminOrganizationPage.tsx`) em vez de supor. O
+   badge de cada entrada deixou de dizer "Ativa" (falso: nada a ativou) e passou a dizer
+   "Pendente de indexação" (`variant="warning"`).
+
+2. **CMCRM-056** — o botão "Testar chamada de IA governada" (achado pelo QA em
+   `AdminSystemHealthPage.tsx`/`AdminSubscriptionPage.tsx`, mas o controle real mora em
+   `AdminOrganizationPage.tsx` — "Dados e branding"/"Governança de IA (CMSaaS)", arquivo
+   divergente do trecho, causa confirmada igual) fica `disabled` sem `title` quando o add-on
+   `ia_kb` não está habilitado — o único jeito de saber o motivo era notar o badge "Add-on
+   ia_kb não habilitado" em outro canto da tela, sem ligação visual com o botão.
+
+   Corrigido com o mesmo padrão já usado nesta casa para controle desabilitado por motivo que
+   não é óbvio (`title` explicando) — e, como `title` só aparece ao passar o mouse, um texto
+   VISÍVEL junto ao controle, com um link real para "Administração → Subscrição" (reaproveita
+   `navigate`, já importado e já usado no mesmo componente para o mesmo destino).
+
+Prova: trecho do diff das duas telas (`AdminAiKnowledgePage.tsx`, `AdminOrganizationPage.tsx`)
+mais `eslint`+`tsc -b` de `apps/web` limpos (único erro do pacote, preexistente em
+`OtherIntegrationsTab.tsx:104`, já registrado nas unidades anteriores desta trilha, não tocado
+aqui) — mesmo padrão já aceito nesta fase para tela de administração sem suíte de componente
+própria (U-CRMB-07, U-CRMB-11, U-CRMB-15).
