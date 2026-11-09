@@ -536,7 +536,7 @@ export class OpportunitiesService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let existingBuilder = trx
         .selectFrom("opportunities")
-        .select(["id"])
+        .select(["id", "company_id as companyId"])
         .where("id", "=", id)
         .where("deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
@@ -544,7 +544,17 @@ export class OpportunitiesService {
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("oportunidade não encontrada");
 
-      if (dto.companyId !== undefined) await this.assertCompanyInOrg(trx, dto.companyId);
+      /*
+       * U-CRMB-04-RESSALVA-UPDATE (QA F3, 09/11/2026): só valida a empresa quando o vínculo
+       * MUDA. Antes, qualquer PATCH que reenviasse o mesmo companyId (ou editasse outro campo
+       * junto, caso comum no formulário) caía em `assertCompanyInOrg` e recusava com 400 se a
+       * empresa já vinculada tivesse sido arquivada depois — mesmo sem reatribuir nada, o que
+       * contraria D-ARQUIVAR: registro antigo não é reescrito/recusado por arquivamento
+       * posterior, só referência NOVA a arquivado é.
+       */
+      if (dto.companyId !== undefined && dto.companyId !== existing.companyId) {
+        await this.assertCompanyInOrg(trx, dto.companyId);
+      }
       if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
       if (dto.presalesUserId) await this.assertUserInOrg(trx, dto.presalesUserId);
 

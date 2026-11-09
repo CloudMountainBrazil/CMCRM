@@ -323,4 +323,57 @@ describe("D-ARQUIVAR — U-CRMB-04-RESSALVAS", () => {
       await deleteSyntheticOrg(org.id);
     }
   });
+
+  // U-CRMB-04-RESSALVA-UPDATE (QA F3, 09/11/2026): `update()` só valida a empresa quando o
+  // vínculo MUDA — editar outro campo de uma oportunidade cuja empresa foi arquivada DEPOIS
+  // não é "referência nova a arquivado" e não pode ser recusado; reatribuir para uma empresa
+  // arquivada continua recusado.
+  it("editar oportunidade de empresa arquivada depois — 200; trocar para empresa arquivada — 400", async () => {
+    const org = await createSyntheticOrg("qa-f3-ressalva-update-opp-archived-company");
+    try {
+      const companies = buildCompaniesService();
+      const opportunities = buildOpportunitiesService();
+      const admin = await createSyntheticUser(org, "admin@qa-f3.test", "org_admin");
+      const companyId = await createSyntheticCompany(
+        org,
+        "Empresa Arquivada Depois Da Oportunidade",
+      );
+      const outraCompanyId = await createSyntheticCompany(org, "Outra Empresa Arquivada");
+      const stage = await createSyntheticPipelineStage(org);
+      const opportunityId = await createSyntheticOpportunity(
+        org,
+        companyId,
+        stage,
+        "Negócio Da Empresa Que Vai Arquivar",
+      );
+
+      // Empresa só arquiva sem oportunidade aberta (ressalva à parte, já coberta acima) —
+      // fecha a oportunidade ANTES de arquivar, para isolar só a ressalva desta unidade.
+      await getMigratorDb()
+        .updateTable("opportunities")
+        .set({ status: "ganha" })
+        .where("id", "=", opportunityId)
+        .execute();
+
+      await companies.update(tenantOf(org), companyId, { archived: true } as never);
+      await companies.update(tenantOf(org), outraCompanyId, { archived: true } as never);
+
+      const editada = await opportunities.update(tenantOf(org), admin.email, opportunityId, {
+        name: "Negócio Da Empresa Que Vai Arquivar (renomeado)",
+      } as never);
+      expect(editada.name).toBe("Negócio Da Empresa Que Vai Arquivar (renomeado)");
+
+      let erro: unknown;
+      try {
+        await opportunities.update(tenantOf(org), admin.email, opportunityId, {
+          companyId: outraCompanyId,
+        } as never);
+      } catch (e) {
+        erro = e;
+      }
+      expect(erro).toBeInstanceOf(BadRequestException);
+    } finally {
+      await deleteSyntheticOrg(org.id);
+    }
+  });
 });

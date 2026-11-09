@@ -452,12 +452,18 @@ export class PeopleService {
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       /**
-       * `.forUpdate()` só quando `dto.archived` está em jogo (mesma ressalva de
-       * `CompaniesService.update`, doc 10 §6 item 4): trava a linha da pessoa pelo resto
-       * desta transação, fechando a corrida com `StakeholdersService.confirm()` — que
-       * também trava a mesma linha antes de confirmar um stakeholder novo — e com
-       * `PeopleService.linkCompany()`. Edição comum (telefone, cargo, etc.) não paga esse
-       * lock.
+       * U-CRMB-04-RESSALVA-UPDATE (QA F3, 09/11/2026): comentário corrigido — a versão
+       * anterior dizia que este `.forUpdate()` também fechava a corrida com
+       * `PeopleService.linkCompany()`, o que é falso: `linkCompany()` valida o arquivamento
+       * via `assertNotArchived()`, que faz um `SELECT` comum (sem `FOR UPDATE`), e um
+       * `SELECT` comum nunca espera o lock de outra transação — ele lê o último snapshot
+       * committed e segue. `.forUpdate()` só quando `dto.archived` está em jogo (mesma
+       * ressalva de `CompaniesService.update`, doc 10 §6 item 4): trava a linha da pessoa
+       * pelo resto desta transação, fechando a corrida apenas com quem também trava a
+       * mesma linha antes de escrever — hoje só `StakeholdersService.confirm()`. Com
+       * `linkCompany()` a corrida permanece aberta (vínculo novo pode ser criado entre o
+       * `SELECT` sem lock e o commit deste `update()` arquivando a pessoa); não é fechada
+       * por este lock. Edição comum (telefone, cargo, etc.) não paga esse lock.
        */
       let existingBuilder = trx
         .selectFrom("people")
