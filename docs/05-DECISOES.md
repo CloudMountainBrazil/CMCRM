@@ -1924,3 +1924,63 @@ teste real (`describeWorkflow` injetado, sem precisar de servidor Temporal):
 
 `EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (96→97) atualizados nos dois lugares que sobem
 juntos (lição já registrada da integração CMI1).
+
+## QA E2E das demos (08/11/2026) — U-CRMA-23 — D-EXCLUIR-OPORTUNIDADE: exclusão lógica de oportunidade (CMCRM-026)
+
+Decisão do dono (08/11/2026), em resposta à divergência devolvida na primeira passada desta
+unidade (pipeline/etapa só "Desativar", nunca excluir — ver U-CRMB-06 abaixo — levantou a
+pergunta simétrica para oportunidade): oportunidade PODE ser excluída, mas só de forma
+LÓGICA — nunca `DELETE` físico —, só pelo Administrador da Organização, e só enquanto
+`status = aberta` (ganha/perdida não se desfazem). A excluída some das telas e dos
+relatórios/agregados; a linha continua no banco.
+
+Conserto: migration 0105 (`opportunities.deleted_at`, nulo = estado normal, + índice parcial
+`opportunities_not_deleted_idx` para a leitura que filtra `deleted_at is null`).
+`OpportunitiesService.remove()` (novo) — `DELETE /opportunities/:id`, atrás de `OrgAdminGuard`
+(mesma guarda já usada por `PipelinesController`, Fase 22; `member` recebe 403 antes de chegar
+no handler). Recusa com 400 se `status !== aberta`. Auditoria não é campo novo: o `UPDATE`
+que grava `deleted_at` cai no trigger genérico `audit_opportunities` (migration 0013), que já
+grava `old`/`new` completo em `audit_log` para toda escrita na tabela — nada para escrever
+aqui além do próprio `UPDATE`.
+
+Leitores de `opportunities` conferidos (doc comment do próprio arquivo diz "nenhum outro
+módulo consulta esta tabela direto" — na prática vários bypassam o módulo; mapeados um a um):
+
+- **Já filtravam por composição** (consomem só `OpportunitiesService.list/listClosed/
+  listStageTransitions`, nunca a tabela direto): `AnalyticsService` (relatórios, KPI "Em
+  risco", win rate, ciclo de venda, gargalo por etapa) — nenhuma edição necessária aqui, a
+  exclusão já chega filtrada.
+- **Passaram a filtrar `deleted_at is null` nesta unidade** (bypass real do módulo dono,
+  consertado): `OpportunitiesService` (todo método de leitura: `list`, `listClosed` fica
+  intocado de propósito — ver nota abaixo —, `selectDetail`/`findById`/`assertEditableInTransaction`/
+  `update`/`reroute`/`moveStage`/`listStageTransitions`/`listUnassigned`/`assignUnassigned`/
+  `listSlaEvents`), `SearchService.searchOpportunities` (busca global), `TodayOverviewService`
+  (painel "Meu Dia": foco, distribuição por origem, ranking de equipe), `AccountFactsService`
+  (Empresa 360/inteligência: saúde da conta, timeline de atividade recente, benchmarking de
+  pares, "última atividade"), `PresalesService` (integração com o PreSales: valores sugeridos
+  do edital, confirmação de acesso ao stream, etapa corrente ao despachar, contexto carregado
+  para notificação/demanda — `carregarContexto` passou a 404 numa oportunidade excluída, mesmo
+  comportamento de "não encontrada" que já tinha para id inexistente).
+- **Não precisaram de edição** (não alcançáveis por uma oportunidade excluída, dado que só
+  `status = aberta` pode ser excluída): `listClosed()` (filtra `status in (ganha, perdida)` —
+  uma linha excluída nunca está aí), `opportunity-enrichment-suggestions.service.ts` (todo
+  chamador passa primeiro por `assertEditableInTransaction`, já filtrado, na mesma transação).
+- **Mapeados, NÃO editados nesta unidade** (escopo/tempo desta entrega; bypass do mesmo tipo,
+  registrar como achado de arquitetura para unidade futura, não lacuna de regra de negócio):
+  `ai-actions`/`ai-analysis`/`ai-autonomy`/`ai-action-execution` (Agentes de IA), `infra/
+  temporal/src/ai/agent-runtime.ts` e `copilot-scoped-tools.ts` (runtime dos agentes),
+  `infra/temporal/src/activities.ts` e `health/*-snapshot.ts` (SLA, snapshots de saúde),
+  `calendar-events`, `dedup`, `enrichment`, `integrations/readai`, `opportunity-messaging`,
+  `presales-inbound`, `proposals`, `value-trail`, `privacy/tenant-export`, `users-teams`. Uma
+  oportunidade excluída é sempre `status = aberta` — qualquer um destes que leia `where
+  status = aberta` sem checar `deleted_at` pode, hoje, voltar a contá-la num agregado de IA
+  ou KPI operacional fora dos quatro consumidores já corrigidos.
+
+Prova: `apps/api/test/integration/opportunity-logical-delete.spec.ts`, 3 testes novos, via
+Supertest contra a rota real (`JwtAuthGuard` sobrescrito, `OrgAdminGuard` roda de verdade):
+`member` → 403 (linha não toca `deleted_at`); `ganha` → 400, "ganha/perdida não se desfazem"
+(linha intocada); `aberta` → 204, some de `GET /opportunities` e de `GET /opportunities/:id`
+(404), e a linha continua no banco com `deleted_at` preenchido e `status` ainda `aberta`.
+
+`EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (97→98) atualizados nos dois lugares que sobem
+juntos.

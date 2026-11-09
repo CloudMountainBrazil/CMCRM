@@ -170,6 +170,7 @@ export async function valoresSugeridosDaOportunidade(
         "procurement_subtype",
       ])
       .where("id", "=", opportunityId)
+      .where("deleted_at", "is", null)
       .executeTakeFirst();
     return { linhas, oportunidade };
   });
@@ -523,6 +524,7 @@ export class PresalesService {
         .selectFrom("opportunities")
         .select("id")
         .where("id", "=", opportunityId)
+        .where("deleted_at", "is", null)
         .executeTakeFirst(),
     );
     if (!existe) {
@@ -805,6 +807,7 @@ export class PresalesService {
           "stages.stage_order as stageOrder",
         ])
         .where("opportunities.id", "=", opportunityId)
+        .where("opportunities.deleted_at", "is", null)
         .executeTakeFirst();
       if (etapaCorrente) {
         const destino = await resolverEtapaPorChave(
@@ -1263,6 +1266,7 @@ export class PresalesService {
           "companies.type as companyType",
         ])
         .where("opportunities.id", "=", opportunityId)
+        .where("opportunities.deleted_at", "is", null)
         .executeTakeFirst();
       if (!oportunidade) throw new NotFoundException("oportunidade não encontrada");
 

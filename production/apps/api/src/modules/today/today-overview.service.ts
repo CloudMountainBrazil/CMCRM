@@ -549,7 +549,9 @@ export class TodayOverviewService {
               "owner_user_id as ownerUserId",
               "updated_at as updatedAt",
             ])
-            .where("status", "=", "aberta");
+            .where("status", "=", "aberta")
+            // D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): excluída (lógica) some do painel de hoje.
+            .where("deleted_at", "is", null);
           if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
           return builder.limit(500).execute();
         }),
@@ -610,7 +612,8 @@ export class TodayOverviewService {
           let builder = trx
             .selectFrom("opportunities")
             .select((eb) => ["origin", eb.fn.countAll<string>().as("total")])
-            .where("status", "=", "aberta");
+            .where("status", "=", "aberta")
+            .where("deleted_at", "is", null);
           if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
           return builder.groupBy("origin").execute();
         }),
@@ -868,6 +871,7 @@ export class TodayOverviewService {
           "updated_at as updatedAt",
         ])
         .where("owner_user_id", "in", memberIds)
+        .where("deleted_at", "is", null)
         .execute();
 
       const ranking = members

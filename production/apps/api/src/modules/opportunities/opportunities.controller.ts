@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Inject,
   Param,
   Patch,
@@ -15,6 +17,7 @@ import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
+import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { AssignOwnerDto } from "./dto/assign-owner.dto.js";
 import { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
 import { MoveStageDto } from "./dto/move-stage.dto.js";
@@ -149,6 +152,18 @@ export class OpportunitiesController {
     @Param("id") id: string,
   ) {
     return this.opportunities.reroute(tenantContext, viewerEmail, id);
+  }
+
+  @Delete(":id")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @HttpCode(204)
+  @ApiOperation({
+    summary:
+      "Exclusão lógica da oportunidade (D-EXCLUIR-OPORTUNIDADE) — só Administrador da Organização, só enquanto aberta; ganha/perdida não se desfazem",
+  })
+  remove(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
+    return this.opportunities.remove(tenantContext, id);
   }
 
   @Get(":id/sla-events")

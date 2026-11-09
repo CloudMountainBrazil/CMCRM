@@ -149,6 +149,11 @@ export class OpportunitiesService {
         .leftJoin("users as presales", "presales.id", "opportunities.presales_user_id")
         .select(DETAIL_COLUMNS);
 
+      // D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026, migration 0105): excluída (lógica, só
+      // org_admin, só enquanto aberta) some de toda listagem — a linha continua no banco
+      // (auditoria via `audit_opportunities`), só não é mais lida por aqui.
+      builder = builder.where("opportunities.deleted_at", "is", null);
+
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
 
@@ -243,7 +248,8 @@ export class OpportunitiesService {
       .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
       .leftJoin("users as presales", "presales.id", "opportunities.presales_user_id")
       .select(DETAIL_COLUMNS)
-      .where("opportunities.id", "=", id);
+      .where("opportunities.id", "=", id)
+      .where("opportunities.deleted_at", "is", null);
   }
 
   /**
@@ -261,7 +267,11 @@ export class OpportunitiesService {
     id: string,
   ): Promise<void> {
     const viewer = await this.resolveViewer(trx, viewerEmail);
-    let builder = trx.selectFrom("opportunities").select(["id"]).where("id", "=", id);
+    let builder = trx
+      .selectFrom("opportunities")
+      .select(["id"])
+      .where("id", "=", id)
+      .where("deleted_at", "is", null);
     const scopeCondition = await this.resolveScopeCondition(trx, viewer);
     if (scopeCondition) builder = builder.where(scopeCondition);
     const existing = await builder.executeTakeFirst();
@@ -379,7 +389,8 @@ export class OpportunitiesService {
           "opportunities.value",
           "opportunities.owner_user_id as ownerUserId",
           "opportunities.deal_type as dealType",
-        ]);
+        ])
+        .where("opportunities.deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       // Achado M4 da revisão de segurança da Fase 5: `opportunity_stage_history` é append-only e
@@ -508,7 +519,11 @@ export class OpportunitiesService {
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let existingBuilder = trx.selectFrom("opportunities").select(["id"]).where("id", "=", id);
+      let existingBuilder = trx
+        .selectFrom("opportunities")
+        .select(["id"])
+        .where("id", "=", id)
+        .where("deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
@@ -621,7 +636,8 @@ export class OpportunitiesService {
           "opportunities.stage_id as stageId",
           "stages.key as stageKey",
         ])
-        .where("opportunities.id", "=", id);
+        .where("opportunities.id", "=", id)
+        .where("opportunities.deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
@@ -709,7 +725,8 @@ export class OpportunitiesService {
           "expected_close_date as expectedCloseDate",
           "value",
         ])
-        .where("id", "=", id);
+        .where("id", "=", id)
+        .where("deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, actor);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
@@ -872,7 +889,8 @@ export class OpportunitiesService {
       let existsBuilder = trx
         .selectFrom("opportunities")
         .select("id")
-        .where("id", "=", opportunityId);
+        .where("id", "=", opportunityId)
+        .where("deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existsBuilder = existsBuilder.where(scopeCondition);
       const exists = await existsBuilder.executeTakeFirst();
@@ -939,6 +957,7 @@ export class OpportunitiesService {
           .leftJoin("users as presales", "presales.id", "opportunities.presales_user_id")
           .select(DETAIL_COLUMNS)
           .where("opportunities.owner_user_id", "is", null)
+          .where("opportunities.deleted_at", "is", null)
           // Só as ABERTAS: uma oportunidade perdida sem dono não espera adoção nenhuma, e enchê-la
           // na fila faria a fila crescer para sempre sem que ninguém pudesse esvaziá-la.
           .where("opportunities.status", "=", "aberta")
@@ -990,6 +1009,7 @@ export class OpportunitiesService {
         .selectFrom("opportunities")
         .select(["id", "owner_user_id as ownerUserId"])
         .where("id", "=", id)
+        .where("deleted_at", "is", null)
         .executeTakeFirst();
       if (!existente) throw new NotFoundException("oportunidade não encontrada");
       if (existente.ownerUserId !== null) {
@@ -1007,6 +1027,42 @@ export class OpportunitiesService {
       }
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * `DELETE /opportunities/:id` (D-EXCLUIR-OPORTUNIDADE, decisão do dono, 08/11/2026) —
+   * exclusão LÓGICA, nunca `DELETE` físico: a linha permanece no banco com `deleted_at`
+   * preenchido (migration 0105) e some de toda leitura (`list`, `listClosed`,
+   * `listStageTransitions`, `listUnassigned`, `findById`, `listSlaEvents` — todas já
+   * filtram `deleted_at is null`). `OrgAdminGuard` no controller é a fronteira de permissão
+   * (mesmo padrão de `PipelinesController`, Fase 22) — só o Administrador da Organização
+   * chega aqui, então não há recorte de escopo a aplicar (`resolveScopeCondition` de
+   * `org_admin` já é `null`, sempre viu a organização inteira).
+   *
+   * Ganha/perdida não se desfazem: só `status = 'aberta'` pode ser excluída. Auditoria não é
+   * um campo novo — o `UPDATE` cai no trigger genérico `audit_opportunities` (migration
+   * 0013), que já grava o `old`/`new` completo em `audit_log` para toda escrita nesta tabela.
+   */
+  async remove(tenantContext: TenantContext, id: string): Promise<void> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await trx
+        .selectFrom("opportunities")
+        .select(["status"])
+        .where("id", "=", id)
+        .where("deleted_at", "is", null)
+        .executeTakeFirst();
+      if (!existing) throw new NotFoundException("oportunidade não encontrada");
+      if (existing.status !== "aberta") {
+        throw new BadRequestException(
+          "só oportunidades abertas podem ser excluídas — ganha/perdida não se desfazem",
+        );
+      }
+      await trx
+        .updateTable("opportunities")
+        .set({ deleted_at: new Date().toISOString() })
+        .where("id", "=", id)
+        .execute();
     });
   }
 }

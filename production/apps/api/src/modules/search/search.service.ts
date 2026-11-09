@@ -195,7 +195,9 @@ export class SearchService {
       ])
       .where(
         sql<boolean>`((opportunities.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(opportunities.name) % f_unaccent(${q})))`,
-      );
+      )
+      // D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): excluída (lógica) some da busca global.
+      .where("opportunities.deleted_at", "is", null);
 
     const scopeCondition = await this.resolveOpportunityScope(trx, viewer);
     if (scopeCondition) builder = builder.where(scopeCondition);
