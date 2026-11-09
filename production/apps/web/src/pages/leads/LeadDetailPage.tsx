@@ -96,6 +96,18 @@ export function LeadDetailPage() {
   const [scoreExplanation, setScoreExplanation] = useState<string | null>(null);
   const [scoreExplanationLoading, setScoreExplanationLoading] = useState(false);
   const [scoreExplanationError, setScoreExplanationError] = useState<string | null>(null);
+  /**
+   * CMCRM-037 (QA F2, 08/11/2026, U-CRMB-15): o par provider+model desta tarefa é curadoria do
+   * CMSaaS (fora deste repo — ver `motivoLegivel`/`pair_unresolved` em `ai-gateway`), e o
+   * desenho do dono (K-E2, 19/10/2026) proíbe cachear ERRO em `ai_runs` para esta tarefa
+   * ("o próximo clique tenta de novo") — por isso não há como o backend saber de antemão, numa
+   * visita nova à ficha, se a tarefa está disponível, sem violar aquela decisão. O que dá para
+   * corrigir sem tocar nela: depois de UMA tentativa falhar nesta mesma visita, o botão some do
+   * caminho de clique repetido (fica desabilitado, com o motivo) até a página recarregar —
+   * nunca grava nada no servidor, então a próxima ABERTURA da ficha tenta de novo, exatamente a
+   * garantia que o dono pediu.
+   */
+  const [scoreExplanationUnavailable, setScoreExplanationUnavailable] = useState(false);
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` para `useAsyncData` — `lead`
@@ -196,6 +208,10 @@ export function LeadDetailPage() {
           ? err.message
           : "A explicação da pontuação está indisponível agora. Tente novamente mais tarde.",
       );
+      // 502 aqui é SEMPRE `BadGatewayException` de `LeadsService.getScoreExplanation` (a IA
+      // recusou ou não tem par configurado) — nunca erro de rede do próprio CMCRM, que vira
+      // outro status. Nesta visita à ficha, um 502 já visto não some sozinho no próximo clique.
+      if (err instanceof ApiError && err.status === 502) setScoreExplanationUnavailable(true);
     } finally {
       setScoreExplanationLoading(false);
     }
@@ -328,15 +344,20 @@ export function LeadDetailPage() {
             <Badge variant={SCORE_SEVERITY_VARIANT[lead.scoreSeverity]}>parcial</Badge>
           </div>
         </div>
-        <div>
+        <div className="flex flex-col gap-1">
           <button
             type="button"
             id="score-explanation-button"
-            disabled={scoreExplanationLoading}
+            disabled={scoreExplanationLoading || scoreExplanationUnavailable}
+            title={
+              scoreExplanationUnavailable
+                ? (scoreExplanationError ?? undefined)
+                : "Chama a IA configurada no CMSaaS desta instalação; a resposta fica cacheada depois da primeira vez"
+            }
             onClick={() => void handleScoreExplanation()}
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
           >
-            {scoreExplanationLoading ? "Explicando…" : "Por que esta pontuação?"}
+            {scoreExplanationLoading ? "Explicando…" : "Por que esta pontuação? (usa IA)"}
           </button>
         </div>
         {scoreExplanationError ? (

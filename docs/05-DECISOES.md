@@ -2757,3 +2757,44 @@ entradas que não são `presales` continuam com `technicalPair: null`; confirmad
 `apps/api/test/integration/presales-pair.spec.ts` (9 testes pré-existentes) continua verde —
 o refactor de `PresalesService.status()` não mudou o contrato. `tsc --noEmit` de `apps/api` e
 `apps/web` limpos.
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-15 PARCIAL — "Por que esta pontuação?" avisa que usa IA e para de insistir na mesma visita (CMCRM-037)
+
+Achado do QA: o botão "Por que esta pontuação?" (ficha do Lead) chama IA sem avisar e falha
+com 502 "nenhum modelo foi configurado". Confirmado o diagnóstico já mapeado: o 502 é falha
+FECHADA deliberada do gateway (`pair_unresolved`) porque a tarefa `sistema:explicacao-
+pontuacao-lead` ainda não tem par provider+model curado no CMSaaS — código do CMCRM correto,
+defeito de configuração + UX.
+
+**Abordagem pedida**: "expor disponibilidade da tarefa de IA ao front e desabilitar o botão
+com motivo". Ao implementar, apareceu uma colisão com uma decisão do dono JÁ CODIFICADA:
+`LeadsService.getScoreExplanation()` tem o comentário "Em falha, NENHUMA linha é gravada — o
+próximo clique tenta de novo, exatamente a disciplina 'não grava cache de erro' do desenho do
+dono" (K-E2, 19/10/2026). Saber de antemão, numa ABERTURA NOVA da ficha, se a tarefa está
+disponível exige alguma memória de falha anterior — e é exatamente isso que aquela decisão
+proíbe gravar para esta tarefa.
+
+**O que foi corrigido agora (não depende da decisão em conflito):**
+1. O botão passou a dizer que usa IA ("Por que esta pontuação? (usa IA)") e ganhou `title`
+   explicando o que acontece no clique — a metade "chama IA sem avisar" do achado.
+2. Depois de UMA tentativa falhar com 502 nesta mesma visita à ficha, o botão fica desabilitado
+   com o motivo real (`scoreExplanationError`) em vez de deixar a pessoa insistir no mesmo
+   clique que já disse por que não vai funcionar. Isto é estado de componente React, nunca
+   gravado no servidor — a próxima ABERTURA da ficha volta a tentar do zero, preservando ao pé
+   da letra a garantia que o dono pediu em K-E2.
+
+**O que ficou de fora, e por quê — devolvido com recomendação:** desabilitar o botão
+PROATIVAMENTE, ANTES do primeiro clique, numa visita nova à ficha (o resto do pedido da
+abordagem) exigiria o backend lembrar que a última tentativa falhou com `pair_unresolved` —
+ou seja, cachear o erro, o que a ordem do dono de 19/10/2026 proíbe explicitamente para esta
+tarefa. Não inventei uma excecão a essa regra por conta própria. Recomendação: se o dono quiser
+o aviso PROATIVO entre sessões, a forma que não contradiz K-E2 é um sinal SEPARADO do cache de
+explicação — por exemplo, uma marca "última tentativa: pair_unresolved, em <quando>" fora de
+`ai_runs` (não é a explicação, não é reaproveitada como cache dela), com um TTL curto para
+nunca travar o botão para sempre depois que a curadoria do CMSaaS resolver o par. Sem essa
+decisão explícita, a disciplina "não grava cache de erro" continua valendo por cima da
+abordagem.
+
+Prova: trecho do diff de `LeadDetailPage.tsx` (acima) e `tsc --noEmit` de `apps/web` limpo —
+a tela não tem suíte de componente própria (mesmo padrão já registrado nas unidades anteriores
+desta fase para páginas sem teste de componente).
