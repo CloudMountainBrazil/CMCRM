@@ -24,6 +24,7 @@ import {
   EditProfileDialog,
 } from "./PermissionProfileDialogs.js";
 import { EditTeamDialog, TeamStateActions } from "./TeamDialogs.js";
+import { EditUserAccessDialog } from "./EditUserAccessDialog.js";
 import { PasswordPolicyPanel } from "./PasswordPolicyPanel.js";
 import {
   DeactivateUserDialog,
@@ -214,6 +215,12 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                                   {user.isMasterEmail ? null : (
                                     <SetRoleButton user={user} onDone={data.refetch} />
                                   )}
+                                  <EditUserAccessDialog
+                                    user={user}
+                                    teams={teams}
+                                    profiles={accessProfiles}
+                                    onDone={data.refetch}
+                                  />
                                   {/* F4 do doc 17: só para conta ativa ou com convite pendente —
                                       redefinir a senha de quem está desativado criaria uma
                                       credencial que não entra em lugar nenhum (o servidor recusa,

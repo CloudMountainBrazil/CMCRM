@@ -2036,3 +2036,34 @@ os testes existentes que mockavam `useShellData()` (`EmailQueueView.test.tsx`,
 novo campo `capabilities` e continuam verdes (28 testes). `tsc --noEmit`/`tsc -b` de `apps/api`
 e `apps/web` limpos.
 
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMB-23 completada — editar acesso de usuário e gestão de membros de equipe (CMCRM-043)
+
+Achado do QA de ponta a ponta nas demos: depois do convite não havia como trocar o perfil de
+acesso nem a equipe de um usuário, e a edição de equipe não tinha gestão de membros. A causa
+real era mais estreita do que parecia: `PATCH /users/:id/assignment`
+(`users.controller.ts:76-88`) e o cliente web correspondente (`updateUserAssignment`,
+`api/users-teams.ts:83`) já existiam e já funcionavam — faltava só o PONTO DE ENTRADA na UI:
+nenhuma ação de linha abria esse caminho, e `EditTeamDialog` não lia `users` por `teamId`.
+
+Corrigido só no frontend (o backend já estava certo):
+
+1. `EditUserAccessDialog.tsx` (novo) — mesmo padrão de `InviteUserDialog.tsx`, mas para editar
+   quem já existe: abre com o perfil de acesso e a equipe ATUAIS pré-selecionados, salva
+   chamando o mesmo `PATCH /users/:id/assignment`. Ação "Editar acesso" adicionada na linha de
+   cada usuário ativo em `AdminUsersPage.tsx`, ao lado de "Redefinir senha"/"Desativar".
+2. `TeamDialogs.tsx`: `EditTeamDialog` ganhou abas ("Dados"/"Membros", `Tabs` de `ui.js`) — a
+   aba Membros (`TeamMembersPanel`, novo) lista quem tem `user.teamId === team.id` (sem
+   endpoint próprio: o recorte já está no `users` que `AdminUsersPage` carregou) e permite
+   adicionar/remover membro, chamando o MESMO `updateUserAssignment` só com `teamId` (nunca
+   muda o perfil de acesso da pessoa ao mover de equipe).
+
+Fora do escopo desta unidade: "+ Pipeline" (achado original também citava) é tela de
+Oportunidades/Pipeline — trilha 2 (vendas/IA), não tocada aqui.
+
+Prova: `apps/web/src/pages/admin/EditUserAccessDialog.test.tsx` (novo) — renderiza o diálogo,
+abre pelo botão "Editar acesso", confirma sem tocar nos campos (valores atuais já
+pré-selecionados) e verifica que `updateUserAssignment` é chamado com
+`(user.id, { permissionProfileId, teamId })` iguais aos da pessoa — prova a causa (o caminho
+não existia) e o conserto (agora existe e chama o endpoint real) — verde; `tsc -b` de
+`apps/web` limpo.
+

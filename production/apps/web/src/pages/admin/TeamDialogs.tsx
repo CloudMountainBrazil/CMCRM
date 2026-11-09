@@ -1,16 +1,19 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Button, Dialog, Field, Input, Select } from "./ui.js";
+import { Button, Dialog, Field, Input, Select, Tabs } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   deleteTeam,
   setTeamActive,
   updateTeam,
+  updateUserAssignment,
   type TeamDto,
   type UserDto,
 } from "../../api/users-teams.js";
+import { Users, UsersRound } from "lucide-react";
 
 const NO_MANAGER = "__sem_gestor__";
+const SELECIONE_MEMBRO = "__selecione_membro__";
 
 /** Fase 1 do doc 14: equipes ganharam renomear, trocar gestor, desativar e excluir. */
 export function EditTeamDialog({
@@ -73,39 +76,150 @@ export function EditTeamDialog({
         }
       }}
     >
-      <div className="flex flex-col gap-3">
-        <Field label="Nome" htmlFor={`team-name-${team.id}`}>
-          <Input
-            id={`team-name-${team.id}`}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </Field>
-        <Field label="Descrição" htmlFor={`team-description-${team.id}`}>
-          <Input
-            id={`team-description-${team.id}`}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </Field>
-        <Field label="Gestor" htmlFor={`team-manager-${team.id}`}>
+      {/*
+        U-CRMB-23 (QA F2, 08/11/2026, CMCRM-043): equipe não tinha gestão de membros — a
+        única forma de tirar/pôr alguém numa equipe era `PATCH /users/:id/assignment` direto
+        no banco. Reusa o MESMO endpoint que `EditUserAccessDialog.tsx` já chama para o
+        usuário, aqui do lado da equipe.
+      */}
+      <Tabs
+        ariaLabel={`Abas de edição da equipe ${team.name}`}
+        items={[
+          {
+            value: "dados",
+            label: "Dados",
+            icon: <UsersRound />,
+            content: (
+              <div className="flex flex-col gap-3">
+                <Field label="Nome" htmlFor={`team-name-${team.id}`}>
+                  <Input
+                    id={`team-name-${team.id}`}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </Field>
+                <Field label="Descrição" htmlFor={`team-description-${team.id}`}>
+                  <Input
+                    id={`team-description-${team.id}`}
+                    value={description}
+                    onChange={(event) => setDescription(event.target.value)}
+                  />
+                </Field>
+                <Field label="Gestor" htmlFor={`team-manager-${team.id}`}>
+                  <Select
+                    id={`team-manager-${team.id}`}
+                    value={managerUserId}
+                    onValueChange={setManagerUserId}
+                    options={managerOptions}
+                  />
+                </Field>
+                {error ? <InlineError message={error} /> : null}
+                <Button
+                  type="button"
+                  disabled={submitting || name.trim().length === 0}
+                  onClick={handleSubmit}
+                >
+                  {submitting ? "Salvando…" : "Salvar equipe"}
+                </Button>
+              </div>
+            ),
+          },
+          {
+            value: "membros",
+            label: "Membros",
+            icon: <Users />,
+            content: <TeamMembersPanel team={team} users={users} onDone={onDone} />,
+          },
+        ]}
+      />
+    </Dialog>
+  );
+}
+
+/**
+ * U-CRMB-23 (QA F2, 08/11/2026, CMCRM-043) — lista os membros lendo `users` por `teamId`
+ * (sem endpoint próprio: o recorte já está no `users` que a página carregou). Adicionar/
+ * remover é o MESMO `PATCH /users/:id/assignment` — só muda o `teamId`, nunca o perfil de
+ * acesso da pessoa.
+ */
+function TeamMembersPanel({
+  team,
+  users,
+  onDone,
+}: {
+  team: TeamDto;
+  users: UserDto[];
+  onDone: () => void;
+}) {
+  const [selectedUserId, setSelectedUserId] = useState(SELECIONE_MEMBRO);
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const members = users.filter((u) => u.teamId === team.id);
+  const candidatos = users.filter(
+    (u) => u.teamId !== team.id && (u.status === "ativo" || u.status === "convite-pendente"),
+  );
+
+  async function mudarEquipe(userId: string, novoTeamId: string | null) {
+    setBusyUserId(userId);
+    setError(null);
+    try {
+      await updateUserAssignment(userId, { teamId: novoTeamId });
+      setSelectedUserId(SELECIONE_MEMBRO);
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível atualizar a equipe.");
+    } finally {
+      setBusyUserId(null);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        {members.length === 0 ? (
+          <p className="font-sans type-aux text-text-muted">Nenhum membro nesta equipe.</p>
+        ) : (
+          members.map((member) => (
+            <div
+              key={member.id}
+              className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
+            >
+              <span className="font-sans type-aux text-text">{member.name}</span>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busyUserId === member.id}
+                onClick={() => mudarEquipe(member.id, null)}
+              >
+                {busyUserId === member.id ? "Removendo…" : "Remover da equipe"}
+              </Button>
+            </div>
+          ))
+        )}
+      </div>
+      <div className="flex items-end gap-1.5">
+        <Field label="Adicionar membro" htmlFor={`team-add-member-${team.id}`} className="flex-1">
           <Select
-            id={`team-manager-${team.id}`}
-            value={managerUserId}
-            onValueChange={setManagerUserId}
-            options={managerOptions}
+            id={`team-add-member-${team.id}`}
+            value={selectedUserId}
+            onValueChange={setSelectedUserId}
+            options={[
+              { value: SELECIONE_MEMBRO, label: "Selecione…" },
+              ...candidatos.map((u) => ({ value: u.id, label: u.name })),
+            ]}
           />
         </Field>
-        {error ? <InlineError message={error} /> : null}
         <Button
           type="button"
-          disabled={submitting || name.trim().length === 0}
-          onClick={handleSubmit}
+          disabled={selectedUserId === SELECIONE_MEMBRO || busyUserId === selectedUserId}
+          onClick={() => mudarEquipe(selectedUserId, team.id)}
         >
-          {submitting ? "Salvando…" : "Salvar equipe"}
+          Adicionar
         </Button>
       </div>
-    </Dialog>
+      {error ? <InlineError message={error} /> : null}
+    </div>
   );
 }
 
