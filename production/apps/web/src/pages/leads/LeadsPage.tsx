@@ -20,7 +20,7 @@ import {
 } from "../../api/leads.js";
 import { formatEventDateTime } from "../../shared/datetime.js";
 import { formatCount } from "../../shared/number.js";
-import { CreateLeadDialog } from "./CreateLeadDialog.js";
+import { CreateLeadDialog, LEAD_ORIGIN_LABEL } from "./CreateLeadDialog.js";
 
 /** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import (Fase 3). */
 type BadgeTone = "success" | "warning" | "danger" | "inactive";
@@ -194,7 +194,11 @@ export function LeadsPage() {
         </div>
       ),
     },
-    { id: "origem", header: "Origem", accessorFn: (lead) => lead.origin },
+    {
+      id: "origem",
+      header: "Origem",
+      accessorFn: (lead) => LEAD_ORIGIN_LABEL[lead.origin] ?? lead.origin,
+    },
     {
       id: "mensagem",
       header: "Mensagem",

@@ -5,6 +5,7 @@ import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { Badge, SkeletonStack } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { formatGb } from "../../shared/number.js";
 import {
   getHardwareHistory,
   type PontoDeHardwareDto,
@@ -153,7 +154,7 @@ export function AdminSystemHealthPage() {
 
   const legendaDeDisco =
     ultimo?.disk_used_mb != null && ultimo?.disk_total_mb != null
-      ? `${(ultimo.disk_used_mb / 1024).toFixed(1)} GB / ${(ultimo.disk_total_mb / 1024).toFixed(1)} GB`
+      ? `${formatGb(ultimo.disk_used_mb)} GB / ${formatGb(ultimo.disk_total_mb)} GB`
       : "Sem leitura de disco.";
 
   return (

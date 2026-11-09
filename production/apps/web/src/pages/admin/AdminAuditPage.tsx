@@ -6,6 +6,7 @@ import { listAiRuns, type AiRunDto } from "../../api/ai.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
+import { formatUsd } from "../../shared/currency.js";
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   em_execucao: { label: "Em execução", variant: "warning" },
@@ -94,7 +95,7 @@ export function AdminAuditPage() {
                     )}
                   </td>
                   <td className="px-3 py-2 text-text-soft">
-                    US$ {run.costUsd ? Number(run.costUsd).toFixed(6) : "0"}
+                    {formatUsd(run.costUsd === null ? null : Number(run.costUsd))}
                   </td>
                   <td className="px-3 py-2">
                     <Badge variant={STATUS_BADGE[run.status]?.variant ?? "inactive"}>

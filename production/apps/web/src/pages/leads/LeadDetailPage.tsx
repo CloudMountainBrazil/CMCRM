@@ -12,6 +12,7 @@ import {
   type LeadStatus,
 } from "../../api/leads.js";
 import { ConvertLeadDialog } from "./ConvertLeadDialog.js";
+import { LEAD_ORIGIN_LABEL } from "./CreateLeadDialog.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 
 /** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import (Fase 3). */
@@ -275,7 +276,7 @@ export function LeadDetailPage() {
             {lead.contactName ?? "Contato não identificado"}
           </h2>
           <p className="mt-0.5 font-sans text-xs text-text-soft">
-            {lead.channelHandle} · Origem: {lead.origin}
+            {lead.channelHandle} · Origem: {LEAD_ORIGIN_LABEL[lead.origin] ?? lead.origin}
             {lead.ownerName ? ` · Responsável: ${lead.ownerName}` : ""}
           </p>
         </div>
