@@ -126,7 +126,7 @@ export function AdminAiAutonomyPage() {
       active="ia-autonomia"
       title="Autonomia"
       publishTitle
-      description="Níveis de autonomia real por agente (doc 01 §11) — do desligamento total (N0) até pacotes de aprovação."
+      description="Níveis de autonomia real por agente — do desligamento total até pacotes de aprovação."
     >
       <SectionCard bodyClassName="flex flex-col gap-2">
         <div className="flex items-center justify-between">
@@ -134,7 +134,7 @@ export function AdminAiAutonomyPage() {
             <h4 className="type-card-title text-text">IA habilitada para esta organização (N0)</h4>
             <p className="type-aux text-text-muted">
               Desligando, nenhum agente chama nenhum provedor de IA — o produto continua funcional
-              normalmente (doc 00 §5 regra 9).
+              normalmente.
             </p>
           </div>
           <Button

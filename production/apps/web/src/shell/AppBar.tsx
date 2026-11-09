@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DropdownMenu, NavigationMenu } from "radix-ui";
+import { Dialog as RadixDialog, DropdownMenu, NavigationMenu } from "radix-ui";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { ShineBorder } from "./ShineBorder.js";
 import { signOut } from "../auth/sessao.js";
@@ -200,6 +200,9 @@ export function AppBar({
 
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const timerRef = useRef<number | null>(null);
+  // U-CRMB-18 (QA F3, 09/11/2026, CMCRM-045): os dois gatilhos "Ajuda" (botao da barra e
+  // item do menu do usuario) nao tinham destino -- este painel minimo e o conteudo real.
+  const [helpOpen, setHelpOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -521,6 +524,7 @@ export function AppBar({
 
         <button
           type="button"
+          onClick={() => setHelpOpen(true)}
           aria-label="Ajuda"
           title="Ajuda"
           className="hidden h-8 w-8 items-center justify-center rounded-md text-nav-text-muted hover:bg-nav-hover-bg hover:text-nav-text md:flex"
@@ -596,7 +600,10 @@ export function AppBar({
                 >
                   Trocar senha
                 </DropdownMenu.Item>
-                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 type-body text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
+                <DropdownMenu.Item
+                  onSelect={() => setHelpOpen(true)}
+                  className="cursor-pointer rounded-md px-2.5 py-2 type-body text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                >
                   Ajuda
                 </DropdownMenu.Item>
                 {/* Só existe abaixo de 480px (Fase 5 item b): ali o botão de tema some da
@@ -621,6 +628,41 @@ export function AppBar({
           </DropdownMenu.Root>
         </div>
       </div>
+
+      <RadixDialog.Root open={helpOpen} onOpenChange={setHelpOpen}>
+        <RadixDialog.Portal>
+          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+          <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+            <RadixDialog.Content
+              role="dialog"
+              aria-modal="true"
+              className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[420px] flex-col gap-3 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+                  Ajuda
+                </RadixDialog.Title>
+                <RadixDialog.Close
+                  aria-label="Fechar"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text"
+                >
+                  &times;
+                </RadixDialog.Close>
+              </div>
+              <div className="flex flex-col gap-2 font-sans type-aux text-text-soft">
+                <p>
+                  Use a busca (botão de lupa ou <span className="font-mono">⌘K</span>) para
+                  encontrar empresas, pessoas, oportunidades, leads ou um comando por nome.
+                </p>
+                <p>
+                  Em dúvida sobre uma tela específica, fale com o administrador da sua organização —
+                  ele conhece as regras configuradas para a sua equipe.
+                </p>
+              </div>
+            </RadixDialog.Content>
+          </div>
+        </RadixDialog.Portal>
+      </RadixDialog.Root>
 
       <NavDrawer
         open={drawerOpen}

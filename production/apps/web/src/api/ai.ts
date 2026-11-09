@@ -167,8 +167,8 @@ export function getAiRun(id: string): Promise<AiRunDto> {
   return apiGet(`/ai-runs/${id}`);
 }
 
-export function listKnowledgeEntries(): Promise<KnowledgeEntryDto[]> {
-  return apiGet("/ai-knowledge");
+export function listKnowledgeEntries(includeArchived = false): Promise<KnowledgeEntryDto[]> {
+  return apiGet(`/ai-knowledge${includeArchived ? "?includeArchived=true" : ""}`);
 }
 
 export function createKnowledgeEntry(payload: {

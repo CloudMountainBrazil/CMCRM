@@ -158,9 +158,18 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                   <thead>
                     <tr className="border-b border-border text-left type-eyebrow text-text-muted">
                       <th className="px-3 py-2 type-th text-text-muted">Nome</th>
-                      <th className="px-3 py-2 type-th text-text-muted">Função</th>
-                      <th className="px-3 py-2 type-th text-text-muted">Perfil</th>
-                      <th className="px-3 py-2 type-th text-text-muted">Equipe</th>
+                      {/* U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): colunas secundárias colapsam
+                          em telas estreitas (390px) em vez de depender só do scroll horizontal
+                          do wrapper acima — Nome/Status/Ações são as 3 que sobram sempre. */}
+                      <th className="hidden px-3 py-2 type-th text-text-muted sm:table-cell">
+                        Função
+                      </th>
+                      <th className="hidden px-3 py-2 type-th text-text-muted md:table-cell">
+                        Perfil
+                      </th>
+                      <th className="hidden px-3 py-2 type-th text-text-muted sm:table-cell">
+                        Equipe
+                      </th>
                       <th className="px-3 py-2 type-th text-text-muted">Status</th>
                       <th className="px-3 py-2 text-right type-th text-text-muted">Ações</th>
                     </tr>
@@ -181,9 +190,15 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                               <span className="font-normal text-text-muted">{user.email}</span>
                             </span>
                           </td>
-                          <td className="px-3 py-2 text-text-soft">{userRoleLabel(user)}</td>
-                          <td className="px-3 py-2 text-text-soft">{userProfileLabel(user)}</td>
-                          <td className="px-3 py-2 text-text-muted">{userTeamLabel(user)}</td>
+                          <td className="hidden px-3 py-2 text-text-soft sm:table-cell">
+                            {userRoleLabel(user)}
+                          </td>
+                          <td className="hidden px-3 py-2 text-text-soft md:table-cell">
+                            {userProfileLabel(user)}
+                          </td>
+                          <td className="hidden px-3 py-2 text-text-muted sm:table-cell">
+                            {userTeamLabel(user)}
+                          </td>
                           <td className="px-3 py-2">
                             <span className="flex flex-col items-start gap-1">
                               <Badge variant={badge.variant}>{badge.label}</Badge>

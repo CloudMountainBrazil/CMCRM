@@ -3253,3 +3253,34 @@ mais `eslint`+`tsc -b` de `apps/web` limpos (único erro do pacote, preexistente
 `OtherIntegrationsTab.tsx:104`, já registrado nas unidades anteriores desta trilha, não tocado
 aqui) — mesmo padrão já aceito nesta fase para tela de administração sem suíte de componente
 própria (U-CRMB-07, U-CRMB-11, U-CRMB-15).
+
+## QA E2E das demos (08/11/2026) — F3, trilha 2 — U-CRMB-16 completada — renderizador markdown restrito para resposta de IA + instrução de linguagem de usuário no prompt (CMCRM-038)
+
+A resposta do modelo (briefing do Meu Dia, Análise de IA) chegava em markdown e saía como
+texto puro — asteriscos de `**negrito**` visíveis na tela — e os prompts do catálogo não
+proibiam o modelo de citar nome de ferramenta/campo interno (`get_lead`, `contactName`,
+`daysSinceCreated`) no texto que o usuário final lê.
+
+Dois consertos, cada um resolvendo a metade que o outro não cobre:
+
+1. **`RestrictedMarkdown`** (novo, `apps/web/src/shared/RestrictedMarkdown.tsx`) — negrito,
+   itálico, lista, parágrafo e quebra de linha, e nada além disso. Nunca passa por
+   `dangerouslySetInnerHTML`: percorre o texto e monta `<strong>`/`<em>`/`<ul>`/`<li>`/`<p>`
+   direto como elementos React, então HTML cru (`<script>`, `<img>`) e sintaxe de
+   link/imagem do markdown não têm caminho de execução aqui — saem como texto literal, igual
+   a qualquer outro caractere. Dois pontos de entrada: `RestrictedMarkdown` (bloco, usado em
+   `ResultView` de `AiAnalysisPage.tsx`) e `RestrictedMarkdownInline` (sem parágrafo próprio,
+   para encaixar dentro do `<li>` que `TodayPage.tsx` já desenha por linha de briefing).
+
+2. **`USER_LANGUAGE_INSTRUCTION`** (novo, `infra/temporal/src/ai/agent-runtime.ts`) —
+   concatenada do mesmo jeito que o `PROMPT_INJECTION_GUARDRAIL` existente, nos dois pontos
+   reais de montagem do system prompt (`runAgentDryRun` e `runAgentToolLoop`): instrui os 9
+   agentes do catálogo a nunca citar nome de ferramenta/coluna/campo interno no texto livre
+   de resposta, sem tocar no formato de tool-call/`no_action`/terminal estruturado que o loop
+   espera (decisão do agent-master para esta unidade: mudar o formato de saída quebraria o
+   parser de todas as análises).
+
+Prova: `RestrictedMarkdown.test.tsx` (6 testes — negrito/itálico, lista em `<li>`, parágrafos
+separados por linha em branco, `<script>`/`<img>` saindo como texto literal, link/imagem em
+sintaxe markdown sem virar `<a>`/`<img>`, e a variante inline sem criar bloco próprio) +
+`tsc -b`/`tsc --noEmit` limpos em `apps/web` e `infra/temporal`.

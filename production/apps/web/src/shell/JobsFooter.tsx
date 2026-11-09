@@ -194,8 +194,13 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
 
   return (
     <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-neutral-50 px-4 py-1.5">
-      {/* Execuções em curso — vazio quando não há nenhuma, mas o rodapé em volta continua. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {/* Execuções em curso — vazio quando não há nenhuma, mas o rodapé em volta continua.
+          U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): abaixo de `sm` este bloco (aviso de
+          sincronização IMAP e demais jobs) some — é conteúdo transitório, e num rodapé
+          SEMPRE visível (Tarefa B3) ele brigava com o conteúdo da tela pelos poucos pixels
+          de altura disponíveis a 390px. O conteúdo permanente da Tarefa B3 (sessão, versão,
+          botão de reportar) continua sempre visível, aqui e abaixo. */}
+      <div className="hidden flex-wrap items-center gap-x-4 gap-y-1 sm:flex">
         {batchGroups.map((group) => (
           <div key={group.kind} className="flex items-center gap-2">
             <span className="type-aux text-text-muted">
