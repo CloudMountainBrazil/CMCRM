@@ -2798,3 +2798,53 @@ abordagem.
 Prova: trecho do diff de `LeadDetailPage.tsx` (acima) e `tsc --noEmit` de `apps/web` limpo —
 a tela não tem suíte de componente própria (mesmo padrão já registrado nas unidades anteriores
 desta fase para páginas sem teste de componente).
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-11 completada — modo "teste real, sem efeito" e seletor de agente/alvo deixam de ser uma armadilha (CMCRM-051, CMCRM-058)
+
+Dois achados da mesma unidade, ambos em `/app/admin/ai/runs` (e no botão "Testar" de
+`AdminAiSkillsPage.tsx`, que leva até lá já com `agentKey` na URL).
+
+1. **CMCRM-051** — só existiam dois modos: `dry_run` (nunca chama o provedor — útil para
+   inspecionar tools/prompt, inútil para testar o JULGAMENTO do modelo) e `real` (chama de
+   verdade e, se o modelo propuser uma ação, enfileira uma aprovação pendente REAL — sem
+   intenção, o admin "testando" o agente criava trabalho de verdade para um humano decidir).
+   Não havia meio-termo. Terceiro modo, `teste_real` ("Teste real, sem efeito"): chama o
+   provedor de verdade (tokens/custo reais, mesmo caminho de `real`), mas o gate de
+   `runAiAgentActivity` (`infra/temporal/src/activities.ts`) que hoje só poupava `dry_run` de
+   criar aprovação/efeito passa a poupar os dois — `if (outcome.status === "concluido" ||
+   input.mode === "dry_run" || input.mode === "teste_real")`. O literal do modo foi somado (não
+   substituído) em todo o trajeto duplicado entre os dois processos deployáveis (`apps/api`:
+   `RunAgentDto`, `AiAgentsService.run()`, `AiAgentsTemporalClientService`,
+   `CreateAiRunInput`; `infra/temporal`: `RunAiAgentActivityInput`, `RunAiAgentInput`,
+   `ai-agent-trigger.ts`) — nenhum consumidor existente (copiloto, read.ai, inteligência de
+   conta) passa `teste_real`, todos continuam hardcoded em `"real"`.
+
+   O botão "Testar" (`AdminAiSkillsPage.tsx`) sempre chega em `/app/admin/ai/runs` com
+   `agentKey` na URL — a página passou a abrir em `teste_real` quando chega assim (e em
+   `dry_run` numa visita direta, sem esse parâmetro), em vez de abrir sempre em `dry_run` como
+   antes.
+
+   O campo de alvo (lead/oportunidade/empresa), que exigia o admin já ter o UUID de outro
+   lugar, virou busca por nome: `TargetSearchField` (novo, local a `AdminAiRunsPage.tsx`)
+   reaproveita a MESMA busca global do ⌘K (`GET /search`, `search.ts`), filtrada ao tipo de
+   alvo escolhido — mesmo padrão de `CompanySearchField.tsx` (`CreateOpportunityDialog`/
+   `ConvertLeadDialog`), não promovido a componente compartilhado pelo mesmo motivo que aquele
+   já não é (um único consumidor cada).
+
+2. **CMCRM-058** — o seletor de agente da tela era uma lista estática (`AGENT_OPTIONS`, 7
+   itens) paralela ao catálogo real do backend (9 agentes): tinha `atendimento-inicial-
+   whatsapp` (nunca existiu em `AGENT_CATALOG`) e faltavam `inteligência de Conta`, `Análise de
+   IA` e `Copiloto`. O mesmo descompasso estava no TIPO `AgentKey` de `apps/web/src/api/ai.ts`.
+   Corrigido chamando `listAgents()` (já usado por `AdminAiSkillsPage.tsx`/
+   `AdminAiAutonomyPage.tsx`, `GET /ai/agents`, o catálogo real) para montar as opções do
+   `Select`, e corrigindo a união `AgentKey` para os 9 chaves reais do catálogo.
+
+Prova (um teste de integração novo, contra o Postgres de teste real — `infra/temporal/test/
+ai-run-teste-real-mode.spec.ts`): `gestor-comercial` em modo `teste_real` propõe uma ação real
+(`propose_suggestion`/`mark_opportunity_at_risk`, via `fetch` stubado) e a execução fecha como
+`concluido`, com custo > 0 (prova de que o provedor foi chamado de verdade) e ZERO linhas em
+`approvals` para a organização — revertido o gate em `activities.ts` (voltando a checar só
+`dry_run`), o mesmo teste falha (`status` vira `'falha'`, não `'concluido'`), confirmando que o
+teste prende a regressão. `tsc --noEmit` limpo em `apps/api` e `infra/temporal`; `tsc -b` de
+`apps/web` sem erro novo (o único erro do pacote, em `OtherIntegrationsTab.tsx:104`, é
+preexistente — não tocado por esta unidade, devolvido como achado novo).

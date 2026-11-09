@@ -17,7 +17,7 @@ export interface AiAgentRunWorkflowInput {
   agentKey: string;
   targetType: string | null;
   targetId: string | null;
-  mode: "real" | "dry_run";
+  mode: "real" | "dry_run" | "teste_real";
   requestedByUserEmail: string;
   /** Fase 1 do doc 20, entregável 4 — mantido em sincronia com `RunAiAgentActivityInput` (infra/temporal). */
   communicationId?: string | null;

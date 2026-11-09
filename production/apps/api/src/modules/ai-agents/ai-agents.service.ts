@@ -31,7 +31,7 @@ import type { UpdateOrgAiSettingsDto } from "./dto/update-org-ai-settings.dto.js
 export interface RunAgentTriggerInput {
   targetType?: "lead" | "opportunity" | "company";
   targetId?: string;
-  mode?: "real" | "dry_run";
+  mode?: "real" | "dry_run" | "teste_real";
   prompt?: string;
   conversationId?: string;
   history?: Array<{ role: "user" | "assistant"; content: string }>;
@@ -286,7 +286,7 @@ export class AiAgentsService {
 
     const run = await this.aiRuns.create(tenantContext, {
       agentKey,
-      triggerType: mode === "dry_run" ? "teste-admin" : "manual",
+      triggerType: mode === "dry_run" || mode === "teste_real" ? "teste-admin" : "manual",
       mode,
       targetType: dto.targetType ?? null,
       targetId: dto.targetId ?? null,

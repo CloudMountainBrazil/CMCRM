@@ -6,19 +6,21 @@ import {
   type BadgeVariant,
   Button,
   EmptyState,
-  Input,
   SectionCard,
   Select,
   SkeletonStack,
 } from "./ui.js";
 import {
   getAiRun,
+  listAgents,
   listAiRuns,
   runAgent,
+  type AgentDto,
   type AgentRunMode,
   type AgentTargetType,
   type AiRunDto,
 } from "../../api/ai.js";
+import { searchGlobal, type SearchResultDto } from "../../api/search.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
@@ -40,16 +42,6 @@ const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
 /** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinela não vazia, convertida para `""` só no estado (mesmo padrão de `AdminAuditTrailPage.tsx`). */
 const NO_TARGET = "sem-alvo";
 
-const AGENT_OPTIONS = [
-  { value: "assistente-comercial", label: "Assistente Comercial" },
-  { value: "comunicacao", label: "Comunicação" },
-  { value: "reunioes", label: "Reuniões" },
-  { value: "inteligencia-oportunidade", label: "Inteligência de Oportunidade" },
-  { value: "atendimento-inicial-whatsapp", label: "Atendimento Inicial WhatsApp" },
-  { value: "qualidade-crm", label: "Qualidade do CRM" },
-  { value: "gestor-comercial", label: "Gestor Comercial" },
-];
-
 const TARGET_TYPE_OPTIONS = [
   { value: NO_TARGET, label: "Sem alvo específico" },
   { value: "lead", label: "Lead" },
@@ -58,7 +50,8 @@ const TARGET_TYPE_OPTIONS = [
 ];
 
 const MODE_OPTIONS = [
-  { value: "dry_run", label: "Dry-run (trace, sem efeito real)" },
+  { value: "dry_run", label: "Dry-run (trace, nem chama o provedor)" },
+  { value: "teste_real", label: "Teste real, sem efeito (chama o modelo, não cria aprovação)" },
   { value: "real", label: "Real (produção)" },
 ];
 
@@ -86,6 +79,124 @@ function deveAfirmarQueNaoHaExecucoes(runs: AiRunDto[], erro: string | null): bo
   return runs.length === 0 && podeAfirmarVazio(erro);
 }
 
+/**
+ * CMCRM-051: chegar aqui pelo botão "Testar" (que sempre passa `agentKey` na URL, ver
+ * `AdminAiSkillsPage.tsx`) abria em `dry_run`, que nem chama o provedor — quem queria testar o
+ * julgamento real do modelo sem efeito real precisava saber trocar para `teste_real` à mão.
+ */
+function modoInicial(agentKeyNaUrl: string): AgentRunMode {
+  return agentKeyNaUrl ? "teste_real" : "dry_run";
+}
+
+function agentOptionsFrom(agents: AgentDto[]) {
+  return agents.map((agent) => ({ value: agent.key, label: agent.name }));
+}
+
+function precisaDeAlvo(
+  targetType: AgentTargetType | typeof NO_TARGET,
+): targetType is "lead" | "opportunity" | "company" {
+  return targetType !== NO_TARGET && targetType !== "none";
+}
+
+const TARGET_SEARCH_DEBOUNCE_MS = 250;
+
+/**
+ * CMCRM-051 — substitui o campo de uuid livre do alvo (o admin precisava já ter o id de outro
+ * lugar) por busca pelo nome, reaproveitando a mesma busca global do ⌘K (`GET /search`, doc 14
+ * Fase 7) filtrada ao tipo de alvo escolhido — mesmo padrão de `CompanySearchField.tsx`
+ * (`CreateOpportunityDialog`/`ConvertLeadDialog`), aqui sem promover a um componente
+ * compartilhado pelo mesmo motivo que ele próprio já não é: só este consumidor existe.
+ */
+function TargetSearchField({
+  targetType,
+  onSelect,
+}: {
+  targetType: "lead" | "opportunity" | "company";
+  onSelect: (result: SearchResultDto) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResultDto[]>([]);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!query.trim()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado abaixo: busca real com debounce de 250ms, mesmo padrão de `CompanySearchField.tsx`, não um fetch simples de `useAsyncData`.
+      setResults([]);
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    const handle = setTimeout(async () => {
+      const data = await searchGlobal(query);
+      if (!cancelled) {
+        setResults(data.filter((result) => result.type === targetType));
+        setLoading(false);
+      }
+    }, TARGET_SEARCH_DEBOUNCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
+  }, [query, targetType]);
+
+  return (
+    <div className="relative flex flex-col gap-1.5">
+      <input
+        id="run-target-search"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        placeholder="buscar alvo pelo nome"
+        autoComplete="off"
+        className="h-[34px] w-64 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+      />
+      {open && query.trim() ? (
+        <div className="absolute top-full z-10 mt-1 max-h-48 w-64 overflow-y-auto rounded-lg border border-border bg-surface shadow-sm">
+          {loading ? (
+            <p className="px-2.5 py-2 font-sans type-aux text-text-muted">Buscando…</p>
+          ) : results.length === 0 ? (
+            <p className="px-2.5 py-2 font-sans type-aux text-text-muted">Nada encontrado.</p>
+          ) : (
+            results.map((result) => (
+              <button
+                key={result.id}
+                type="button"
+                className="flex w-full flex-col items-start px-2.5 py-1.5 text-left hover:bg-mist"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onSelect(result);
+                  setQuery(result.title);
+                  setOpen(false);
+                }}
+              >
+                <span className="font-sans text-xs font-semibold text-text">{result.title}</span>
+              </button>
+            ))
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Só existe campo de busca quando o tipo de alvo exige um (lead/oportunidade/empresa) — fora de `AdminAiRunsPage` para não somar mais um ramo à complexidade cognitiva dela (doc 19 Fase 8, mesmo motivo de `deveAfirmarQueNaoHaExecucoes`). */
+function TargetField({
+  targetType,
+  onSelect,
+}: {
+  targetType: AgentTargetType | typeof NO_TARGET;
+  onSelect: (result: SearchResultDto) => void;
+}) {
+  if (!precisaDeAlvo(targetType)) return null;
+  return <TargetSearchField key={targetType} targetType={targetType} onSelect={onSelect} />;
+}
+
 export function AdminAiRunsPage() {
   const [runs, setRuns] = useState<AiRunDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,12 +204,19 @@ export function AdminAiRunsPage() {
   const [selected, setSelected] = useState<AiRunDto | null>(null);
   const [generation, setGeneration] = useState(0);
 
+  const [agents, setAgents] = useState<AgentDto[]>([]);
   const [agentKey, setAgentKey] = useState(queryParam("agentKey") || "assistente-comercial");
   const [targetType, setTargetType] = useState<AgentTargetType | typeof NO_TARGET>(NO_TARGET);
   const [targetId, setTargetId] = useState("");
-  const [mode, setMode] = useState<AgentRunMode>("dry_run");
+  const [mode, setMode] = useState<AgentRunMode>(modoInicial(queryParam("agentKey")));
   const [triggering, setTriggering] = useState(false);
   const [pollingRunId, setPollingRunId] = useState<string | null>(null);
+
+  useEffect(() => {
+    listAgents()
+      .then(setAgents)
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -172,7 +290,7 @@ export function AdminAiRunsPage() {
       active="ia-execucoes"
       title="Execuções (trace)"
       publishTitle
-      description="Trace real de cada execução de agente — dry-run testa sem criar aprovação/efeito; mode real segue o fluxo de produção."
+      description="Trace real de cada execução de agente — dry-run nem chama o provedor; teste real chama o modelo e as tools sem criar aprovação/efeito; modo real segue o fluxo de produção."
     >
       <SectionCard title="Nova execução" headingLevel={3} bodyClassName="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">
@@ -180,23 +298,20 @@ export function AdminAiRunsPage() {
             id="run-agent-key"
             value={agentKey}
             onValueChange={setAgentKey}
-            options={AGENT_OPTIONS}
+            options={agentOptionsFrom(agents)}
             className="w-56"
           />
           <Select
             id="run-target-type"
             value={targetType}
-            onValueChange={(value) => setTargetType(value as AgentTargetType | typeof NO_TARGET)}
+            onValueChange={(value) => {
+              setTargetType(value as AgentTargetType | typeof NO_TARGET);
+              setTargetId("");
+            }}
             options={TARGET_TYPE_OPTIONS}
             className="w-44"
           />
-          <Input
-            id="run-target-id"
-            placeholder="id do alvo (uuid, opcional)"
-            value={targetId}
-            onChange={(e) => setTargetId(e.target.value)}
-            className="w-64"
-          />
+          <TargetField targetType={targetType} onSelect={(result) => setTargetId(result.id)} />
           <Select
             id="run-mode"
             value={mode}

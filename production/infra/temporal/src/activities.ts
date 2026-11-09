@@ -1710,7 +1710,7 @@ export interface RunAiAgentActivityInput {
   agentKey: string;
   targetType: string | null;
   targetId: string | null;
-  mode: "real" | "dry_run";
+  mode: "real" | "dry_run" | "teste_real";
   requestedByUserEmail: string;
   /** Fase 19 (doc 12 §3, Parte B) — prompt livre, só usado pelo agente `analise-ia`. Fase 20 (copiloto): também o texto do novo turno de uma conversa. */
   prompt: string | null;
@@ -2291,8 +2291,8 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     return { status: "truncado" };
   }
 
-  if (outcome.status === "concluido" || input.mode === "dry_run") {
-    // dry_run nunca cria aprovação/efeito real (doc 10 §3: "trace/dry-run real") mesmo que o modelo tenha proposto uma ação.
+  if (outcome.status === "concluido" || input.mode === "dry_run" || input.mode === "teste_real") {
+    // dry_run/teste_real nunca criam aprovação/efeito real (doc 10 §3: "trace/dry-run real"; teste_real é o teste real sem efeito, CMCRM-051) mesmo que o modelo tenha proposto uma ação.
     await finishAiRun(db, organizationId, input.runId, { status: "concluido", output: outputWithTrace, ...commonPatch });
 
     // Fase 20 (copiloto flutuante) — a Activity é quem sabe o texto final real e o

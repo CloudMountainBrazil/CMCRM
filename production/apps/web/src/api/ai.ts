@@ -5,11 +5,11 @@ export type AgentKey =
   | "comunicacao"
   | "reunioes"
   | "inteligencia-oportunidade"
-  | "atendimento-inicial-whatsapp"
   | "qualidade-crm"
   | "gestor-comercial"
   | "inteligencia-conta"
-  | "analise-ia";
+  | "analise-ia"
+  | "copiloto";
 export type AutonomyLevel =
   | "automatico_informativo"
   | "pacote_aprovacao"
@@ -17,7 +17,8 @@ export type AutonomyLevel =
   | "sempre_humana"
   | "n5_opcional";
 export type AgentTargetType = "lead" | "opportunity" | "company" | "none";
-export type AgentRunMode = "real" | "dry_run";
+/** `teste_real` (CMCRM-051): chama o modelo e as tools de verdade, mas nunca enfileira aprovação nem escreve efeito no CRM — modo intermediário entre `dry_run` (nem chama o provedor) e `real` (efeito real). */
+export type AgentRunMode = "real" | "dry_run" | "teste_real";
 export type AiByoProvider = "openai" | "anthropic";
 
 /** Fase 2 (doc 14 §2) — estado real de verificação de cada adaptador de provedor. */

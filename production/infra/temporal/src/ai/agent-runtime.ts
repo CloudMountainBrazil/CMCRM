@@ -102,7 +102,7 @@ export interface RunAiAgentInput {
   agentKey: string;
   targetType: string | null;
   targetId: string | null;
-  mode: "real" | "dry_run";
+  mode: "real" | "dry_run" | "teste_real";
   requestedByUserEmail: string;
   /** Fase 19 (doc 12 §3, Parte B — "Inteligência - Análise de IA") — prompt livre em linguagem natural; só preenchido para o agente `analise-ia` (`targetType`/`targetId` nulos, sem alvo de entidade). Fase 20 (copiloto): também é o texto do novo turno do usuário. */
   prompt: string | null;
