@@ -146,6 +146,7 @@ function buildOpportunity(overrides: Partial<OpportunityListItemDto> = {}): Oppo
     lastContactAt: "2026-08-14T12:00:00.000Z",
     createdAt: "2026-08-01T12:00:00.000Z",
     updatedAt: "2026-08-14T12:00:00.000Z",
+    customFields: {},
     ...overrides,
   };
 }
