@@ -1,5 +1,6 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { RestrictedMarkdownInline } from "../../shared/RestrictedMarkdown.js";
 import {
   ArrowUpRight,
   CalendarClock,
@@ -790,7 +791,7 @@ function BriefingSection({
         <ul className="flex flex-col gap-1.5">
           {briefing.lines.map((line) => (
             <li key={line} className="type-body text-text">
-              • {line}
+              • <RestrictedMarkdownInline text={line} />
             </li>
           ))}
         </ul>
