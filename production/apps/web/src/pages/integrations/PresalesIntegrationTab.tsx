@@ -66,6 +66,13 @@ export function PresalesIntegrationTab() {
         O par com o PreSales é declarado na tela da instalação, no CMSaaS — aqui o CMCRM só reflete
         o estado atual. Nenhum campo abaixo é editável.
       </p>
+      {/* U-INT-09-cmcrm (QA F2, 08/11/2026, contexto INT-021): a tela não dizia o que acontece
+          com ESTA integração sob bloqueio da licença -- D-PROXY-IA-SUSPENSA/D-INT-SUSPENSAO
+          (dono, 08/11/2026) já garante isso no guard (`license-enforcement.guard.ts`,
+          `/api/presales` em READ_ONLY_EXEMPT); o texto só deixa de ser implícito. */}
+      <p className="max-w-2xl font-sans type-aux text-text-soft">
+        Em Somente Leitura a integração com o PreSales continua; em Bloqueio Total ela é derrubada.
+      </p>
 
       {erro ? <InlineError message={erro} variant="banner" /> : null}
 

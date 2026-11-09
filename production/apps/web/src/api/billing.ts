@@ -104,7 +104,6 @@ export interface AiBillingCardDto {
 }
 
 export interface AiGovernanceStatusDto {
-  ia_kb_enabled: boolean;
   plan_name: string | null;
   license_status: string | null;
   // Fase 14 (doc 10 §3): forma real confirmada contra o CMSaaS ao vivo (`saasmanager-01`,

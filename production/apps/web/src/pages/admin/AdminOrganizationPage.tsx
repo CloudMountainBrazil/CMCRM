@@ -54,7 +54,7 @@ const SIGNATURE_PLACEHOLDERS = [
  * habilitados, ciclo de billing real, e um botão real para provar a chamada de IA governada
  * ponta a ponta.
  */
-// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc29 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
+
 export function AdminOrganizationPage() {
   const navigate = useNavigate();
   const { organization: shellOrganization, user: shellUser } = useShellData();
@@ -216,12 +216,11 @@ export function AdminOrganizationPage() {
 
       {governance ? (
         <SectionCard bodyClassName="flex flex-col gap-3">
-          <h4 className="flex items-center gap-1.5 font-sans text-xs font-semibold text-text">
-            Governança de IA (CMSaaS)
-            <Badge variant={governance.ia_kb_enabled ? "success" : "inactive"}>
-              {governance.ia_kb_enabled ? "Add-on ia_kb habilitado" : "Add-on ia_kb não habilitado"}
-            </Badge>
-          </h4>
+          <h4 className="font-sans text-xs font-semibold text-text">Governança de IA (CMSaaS)</h4>
+          {/* U-INT-09-cmcrm (QA F2, 08/11/2026, INT-008/INT-017): a IA gerenciada é BASE do
+              produto para toda instalação (CMSaaS Fase 11) -- não é mais um add-on que possa
+              estar desabilitado, e o selo/aviso condicional que havia aqui dizia o contrário
+              enquanto o CMSaaS já roteava e faturava a chamada por trás do botão "desabilitado". */}
           {governance.billing_cycle ? (
             <>
               <DataPanelGrid count={2}>
@@ -259,32 +258,11 @@ export function AdminOrganizationPage() {
             <Button
               variant="secondary"
               className="self-start"
-              disabled={testing || !governance.ia_kb_enabled}
-              title={
-                governance.ia_kb_enabled
-                  ? undefined
-                  : "Add-on ia_kb não habilitado nesta instalação — sem ele o CMSaaS recusa a chamada de IA governada (403)."
-              }
+              disabled={testing}
               onClick={() => void handleTestAiProxy()}
             >
               {testing ? "Chamando…" : "Testar chamada de IA governada"}
             </Button>
-            {/* CMCRM-056 (QA F2, 08/11/2026): `title` sozinho não é visível sem passar o mouse —
-                o motivo do botão desabilitado e o caminho para habilitar ficam também em texto,
-                junto do controle, mesmo padrão da "Dados do cliente, plano e contrato" acima. */}
-            {governance.ia_kb_enabled ? null : (
-              <p className="font-sans type-aux text-text-muted">
-                Add-on <strong>ia_kb</strong> não habilitado para esta instalação —{" "}
-                <button
-                  type="button"
-                  className="underline hover:text-text"
-                  onClick={() => navigate({ to: "/app/admin/subscription" })}
-                >
-                  contrate em Administração → Subscrição
-                </button>{" "}
-                para testar a chamada de IA governada.
-              </p>
-            )}
             {testError ? <InlineError message={testError} /> : null}
             {testResult ? (
               <p className="rounded-lg border border-border bg-neutral-50 p-2 font-sans type-aux text-text">

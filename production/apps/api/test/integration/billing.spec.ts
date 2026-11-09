@@ -241,7 +241,22 @@ describe("billing: card de custo de IA e guardas de dinheiro real (Supertest)", 
       .get("/billing/ai-governance")
       .expect(200);
 
-    expect(res.body.ia_kb_enabled).toBe(false);
     expect(res.body.billing_cycle).toBeNull();
+  });
+
+  /**
+   * U-INT-09-cmcrm (QA F2, 08/11/2026, INT-008/INT-017): `ia_kb_enabled` gateava a tela pelo
+   * módulo `ia_kb` da licença -- módulo que o CMSaaS (Fase 11) PAROU de listar para toda
+   * instalação, porque a IA gerenciada passou a ser BASE do produto, não add-on. O campo saiu
+   * do DTO (nunca mais `false` por módulo ausente, que é o que este teste prova continuar
+   * ausente -- antes do conserto ele vinha `false` mesmo com a IA sendo roteada e faturada de
+   * verdade pelo CMSaaS por trás do botão "desabilitado").
+   */
+  it("governanca de IA nao gateia mais por modulo ia_kb (campo removido do DTO)", async () => {
+    const res = await request(governorApp.getHttpServer())
+      .get("/billing/ai-governance")
+      .expect(200);
+
+    expect(res.body.ia_kb_enabled).toBeUndefined();
   });
 });

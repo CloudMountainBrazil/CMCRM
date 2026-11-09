@@ -272,7 +272,7 @@ export class AiBillingCardService {
       const notes: string[] = [];
       if (platformBilledUsd === null) {
         notes.push(
-          "Sem ciclo de faturamento recebido do CMSaaS (heartbeat ausente ou módulo ia_kb desativado) — o faturado-plataforma não é exibido em vez de ser estimado.",
+          "Sem ciclo de faturamento recebido do CMSaaS (heartbeat ausente ou instalação sem resposta) — o faturado-plataforma não é exibido em vez de ser estimado.",
         );
       }
       if (fallbackPricedCostUsd > 0) {

@@ -8,7 +8,6 @@ import {
   updateKnowledgeEntry,
   type KnowledgeEntryDto,
 } from "../../api/ai.js";
-import { getAiGovernanceStatus } from "../../api/billing.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
@@ -19,11 +18,13 @@ import { useAsyncData } from "../../shared/useAsyncData.js";
  *
  * CMCRM-053 (QA F2, 08/11/2026): a tela prometia grounding ATIVO pelos agentes — falso. A
  * entrada é só gravada (ILIKE textual, `ai-knowledge.service.ts` `findRelevant()`, busca
- * vetorial real "fica para trabalho futuro"), `findRelevant()` não é chamado por NENHUM agente
- * (nenhuma tool de conhecimento no catálogo, `agent-catalog.ts`), e o grounding de verdade
- * também dependeria do add-on `ia_kb` (`getAiGovernanceStatus`), que pode não estar habilitado.
- * A tela agora avisa os dois antes de qualquer promessa, e cada entrada mostra "Pendente de
- * indexação", nunca "Ativa" — honestidade sobre o que ainda não existe, não falta de curadoria.
+ * vetorial real "fica para trabalho futuro"), e `findRelevant()` não é chamado por NENHUM agente
+ * (nenhuma tool de conhecimento no catálogo, `agent-catalog.ts`). A tela agora avisa isso antes
+ * de qualquer promessa, e cada entrada mostra "Pendente de indexação", nunca "Ativa" —
+ * honestidade sobre o que ainda não existe, não falta de curadoria. U-INT-09-cmcrm (QA F2,
+ * 08/11/2026, INT-008/INT-017): a frase sobre o grounding real "também depender do add-on
+ * ia_kb" saiu daqui — a IA gerenciada é BASE do produto (CMSaaS Fase 11), nunca um add-on que
+ * possa estar desabilitado.
  * Restrito ao Administrador da Organização (mesmo padrão de `commercial-rules`) — doc 01 §8.7:
  * "conhecimento corporativo exige curadoria".
  */
@@ -32,9 +33,6 @@ export function AdminAiKnowledgePage() {
   const [content, setContent] = useState("");
   const [source, setSource] = useState("");
   const [saving, setSaving] = useState(false);
-
-  const governanceQuery = useAsyncData(() => getAiGovernanceStatus(), []);
-  const iaKbHabilitado = governanceQuery.data?.ia_kb_enabled ?? false;
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
@@ -104,10 +102,7 @@ export function AdminAiKnowledgePage() {
       >
         Nenhum agente tem ferramenta de consulta a esta base ainda, e a busca vetorial real
         (embeddings) fica para trabalho futuro — a entrada é gravada, mas sem efeito sobre a
-        resposta de nenhum agente. Quando essas duas existirem, o grounding real também vai depender
-        do add-on <strong>ia_kb</strong>, que{" "}
-        {iaKbHabilitado ? "já está habilitado" : "não está habilitado"} para esta instalação
-        (Administração → Subscrição).
+        resposta de nenhum agente.
       </div>
 
       <SectionCard title="Nova entrada" headingLevel={3} bodyClassName="flex flex-col gap-2">

@@ -28,7 +28,6 @@ export interface AiBillingCycleDto {
 }
 
 export interface AiGovernanceStatusDto {
-  ia_kb_enabled: boolean;
   plan_name: string | null;
   license_status: string | null;
   billing_cycle: AiBillingCycleDto | null;
@@ -79,11 +78,18 @@ export class BillingService {
     @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
+  /**
+   * U-INT-09-cmcrm (QA F2, 08/11/2026, INT-008/INT-017): a IA gerenciada (e a KB global) é
+   * BASE do produto para toda instalação desde a Fase 11 do CMSaaS -- o heartbeat não lista
+   * mais `ia_kb` em `modules` (de propósito, nunca vai listar de novo) e o `/ai-proxy` do
+   * CMSaaS só recusa por instalação suspensa (`requireActiveInstallationForAi`), nunca por
+   * módulo ausente. Gatear esta tela pelo módulo era ler um sinal que o outro lado parou de
+   * mandar -- a IA continuava sendo roteada e faturada por trás do botão "desabilitado".
+   */
   async getAiGovernanceStatus(): Promise<AiGovernanceStatusDto> {
     const snapshot = await this.platformOperations.getIaKbBillingSnapshot();
     const cicloDoHeartbeat = recortarCiclo(snapshot.ia_kb_billing);
     return {
-      ia_kb_enabled: snapshot.modules.includes("ia_kb"),
       plan_name: snapshot.plan_name,
       license_status: snapshot.license_status,
       billing_cycle: (await this.buscarCicloVivo(cicloDoHeartbeat)) ?? cicloDoHeartbeat,

@@ -74,7 +74,7 @@ export class BillingController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Status real da governança de custo de IA centralizada no CMSaaS (módulo ia_kb, plano, ciclo de billing real)",
+      "Status real da governança de custo de IA centralizada no CMSaaS (plano, ciclo de billing real)",
   })
   getAiGovernanceStatus() {
     return this.billing.getAiGovernanceStatus();
