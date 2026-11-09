@@ -73,7 +73,7 @@ import type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snap
 // Reexportado para os workflows tiparem o retorno da activity (`typeof activities`).
 export type { RetentionSweepResult };
 import { scanWithClamav, type ScanResult } from "./scan/clamav-network-scan.js";
-import { extractPdfText } from "./documents/pdf.js";
+import { extractDocumentText } from "./documents/text-extraction.js";
 import { chunkDocument, DEFAULT_CHUNKING_OPTIONS } from "./documents/chunking.js";
 import { BRIEFING_MODEL, generateMeetingBriefing } from "./documents/briefing.js";
 import { ENRICHMENT_MODEL, ENRICHMENT_PROVIDER, extractOpportunityEnrichment } from "./documents/opportunity-enrichment.js";
@@ -907,10 +907,11 @@ export interface ExtractAndChunkDocumentResult {
   chunks: ReturnType<typeof chunkDocument>;
 }
 
-/** Extração real de PDF (`pdfjs-dist`) + chunking com overlap (ADR 0010 §4.4/§4.5). */
+/** Extração real (PDF via `pdfjs-dist`, texto puro lido direto -- U-INT-05/INT-012, ver
+ * `text-extraction.ts`) + chunking com overlap (ADR 0010 §4.4/§4.5). */
 export async function extractAndChunkDocumentActivity(input: ScanDocumentInput): Promise<ExtractAndChunkDocumentResult> {
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
-  const extracted = await extractPdfText(data);
+  const extracted = await extractDocumentText(data);
   const chunks = chunkDocument(extracted, DEFAULT_CHUNKING_OPTIONS);
   return { numPages: extracted.numPages, chunks };
 }
