@@ -10,6 +10,9 @@ import {
   type ApprovalTierDto,
 } from "../../api/organizations.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { useShellData } from "../../shell/useSession.js";
+
+const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
 
 /**
  * `/app/admin/commercial-rules` (Fase 9, doc 10 §3/§6, decisão nova desta fase): diferente de
@@ -26,6 +29,11 @@ import { AdminLayout } from "./AdminLayout.js";
  * só a capacidade sugeriria que qualquer detentor dela decide, o que deixou de ser verdade.
  */
 export function AdminCommercialRulesPage() {
+  // U-CRMA-18 resto (QA F2, 08/11/2026): `PATCH /organizations/me/approval-settings` já é
+  // só-`org_admin` no servidor (`OrgAdminGuard`) — até aqui o botão ficava ativo para
+  // qualquer um que abrisse a tela, que só descobria a recusa depois de editar os campos.
+  const { user } = useShellData();
+  const podeAdministrar = user?.role === "org_admin";
   const [thresholdInput, setThresholdInput] = useState("");
   const [tiers, setTiers] = useState<ApprovalTierDto[]>([]);
   const [escalationEnabled, setEscalationEnabled] = useState(true);
@@ -138,7 +146,8 @@ export function AdminCommercialRulesPage() {
         <Button
           variant="primary"
           className="self-start"
-          disabled={saving}
+          disabled={saving || !podeAdministrar}
+          title={podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
           onClick={() => void handleSave()}
         >
           {saving ? "Salvando…" : "Salvar"}

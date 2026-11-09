@@ -2006,6 +2006,23 @@ experiência "botão ativo até o 403" que esta unidade corrigiu nos outros pont
 mesmo padrão (`useShellData()` + `temCapacidade`/`role`, desabilitar com `title`) nessas quatro
 telas é trabalho que falta, não uma decisão de deixar assim.
 
+**Lacuna fechada (QA F2, 08/11/2026, mesma rodada U-CRMB-13/U-CRMB-23/U-CRMB-05)**: das
+quatro, três são desta trilha (plataforma) e passam a ter o mesmo gate:
+- "Salvar alçadas" (`AdminCommercialRulesPage.tsx`): `PATCH /organizations/me/approval-settings`
+  é só-`org_admin` (`OrgAdminGuard`) — botão desabilita com `role !== "org_admin"`, mesmo
+  padrão de `InviteUserDialog.tsx`.
+- "+ Empresa" (`CreateCompanyDialog.tsx`) e "Importar" (`ImportCompaniesDialog.tsx`):
+  `POST /companies` e `POST /companies/import` exigem `business.write` (`BusinessWriteGuard`) —
+  os dois gatilhos (`<button>`/`ActionButton`) desabilitam com `temCapacidade(user,
+  "business.write")`, mesma capacidade e mesma mensagem de título já usada em
+  `EmailQueueView.tsx`.
+"+ Pipeline" é tela de Oportunidades/Pipeline, fora desta trilha (dona: trilha 2,
+vendas/IA) — continua na lacuna, agora citada só por essa tela.
+
+Prova: trecho de cada arquivo alterado + `tsc -b` de `apps/web` limpo (sem teste de componente
+novo — mesma observação já registrada acima: a casa não tem suíte de componente para estas
+três telas).
+
 Prova: `apps/api/test/integration/identity-session-capabilities.spec.ts` (novo, 4 casos: sessão
 de `org_admin` devolve todas as capacidades do catálogo; sessão de Visualizador devolve só
 `reports.view`; sessão de membro com perfil de escrita comercial devolve

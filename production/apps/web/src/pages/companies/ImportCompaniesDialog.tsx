@@ -10,7 +10,7 @@ import {
 } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { X } from "lucide-react";
-import { useShellData } from "../../shell/useSession.js";
+import { temCapacidade, useShellData } from "../../shell/useSession.js";
 import { importCompaniesCsvWithProgress, type ImportCompaniesResult } from "../../api/companies.js";
 
 /*
@@ -445,8 +445,12 @@ export interface ImportCompaniesDialogProps {
  */
 export function ImportCompaniesDialog({ onImported }: ImportCompaniesDialogProps) {
   // Fase 3 (A6): limite real desta organização, não um número cravado no código.
-  const { organization } = useShellData();
+  const { organization, user } = useShellData();
   const uploadMaxBytes = organization?.uploadMaxBytes ?? 25 * 1024 * 1024;
+  // U-CRMA-18 resto (QA F2, 08/11/2026): `POST /companies/import` já exige `business.write`
+  // no servidor (`BusinessWriteGuard`) — até aqui o botão ficava ativo para quem não tem a
+  // capacidade, que só descobria a recusa depois de montar a prévia do arquivo.
+  const podeEscrever = temCapacidade(user, "business.write");
   const [open, setOpen] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportCompaniesResult | null>(null);
@@ -484,7 +488,14 @@ export function ImportCompaniesDialog({ onImported }: ImportCompaniesDialogProps
 
   return (
     <Dialog
-      trigger={<ActionButton>Importar</ActionButton>}
+      trigger={
+        <ActionButton
+          disabled={!podeEscrever}
+          title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em dados comerciais"}
+        >
+          Importar
+        </ActionButton>
+      }
       title="Importar empresas"
       description="CSV com cabeçalho 'nome' (obrigatório) e, opcionalmente, 'segmento', 'cnpj', 'setor', 'dominio'."
       open={open}
