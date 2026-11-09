@@ -29,6 +29,7 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
@@ -510,6 +511,35 @@ export function OpportunitiesPage() {
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
+  /**
+   * CMCRM-028: sem isto, o dnd-kit anuncia em inglês com o UUID do item
+   * ("Picked up draggable item opp-id."). Troca pelo nome do negócio e da etapa.
+   */
+  const dragAnnouncements: Announcements = {
+    onDragStart({ active }) {
+      const opportunity = opportunities.find((candidate) => candidate.id === active.id);
+      return opportunity ? `Arrastando o negócio ${opportunity.name}.` : undefined;
+    },
+    onDragOver({ active, over }) {
+      const opportunity = opportunities.find((candidate) => candidate.id === active.id);
+      const stage = over ? stageById(String(over.id)) : null;
+      if (!opportunity || !stage) return undefined;
+      return `${opportunity.name} está sobre a etapa ${stage.name}.`;
+    },
+    onDragEnd({ active, over }) {
+      const opportunity = opportunities.find((candidate) => candidate.id === active.id);
+      if (!opportunity) return undefined;
+      const stage = over ? stageById(String(over.id)) : null;
+      return stage
+        ? `${opportunity.name} foi movido para a etapa ${stage.name}.`
+        : `${opportunity.name} foi solto fora de uma etapa válida.`;
+    },
+    onDragCancel({ active }) {
+      const opportunity = opportunities.find((candidate) => candidate.id === active.id);
+      return opportunity ? `Movimentação de ${opportunity.name} cancelada.` : undefined;
+    },
+  };
+
   async function submitValidation() {
     if (!pendingValidation) return;
     const stage = stageById(pendingValidation.targetStageId);
@@ -948,7 +978,11 @@ export function OpportunitiesPage() {
               </div>
             </div>
           ) : view === "kanban" ? (
-            <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+            <DndContext
+              sensors={sensors}
+              onDragEnd={handleDragEnd}
+              accessibility={{ announcements: dragAnnouncements }}
+            >
               <div
                 className="grid gap-2 overflow-x-auto"
                 style={{

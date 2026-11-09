@@ -14,12 +14,18 @@ const SUPPORT_BADGE: Record<
   catalog_only: { label: "Catalogado — sem prova real nesta fase", variant: "inactive" },
 };
 
+/** CMCRM-010: nunca escreva a contagem a mão — ela conta `agents`, a resposta real da API. */
+function contagemDeAgentes(total: number): string {
+  return total > 0 ? `dos ${total} agentes` : "dos agentes";
+}
+
 /**
  * `/app/admin/ai/skills` (Fase 10, doc 10 §3) — era `StubPage` (doc 09 §2). Catálogo real dos
- * 8 agentes (7 da Release 1, doc 01 §10.2 + Inteligência de Conta, doc 12 Fase 16),
- * skills/ferramentas reais e o que cada um prova de ponta a ponta nesta fase
- * (`realExecutionSupport`, honesto — nem todos têm efeito real provado). "Testar" leva para
- * `/app/admin/ai/runs` já filtrado pelo agente (mesma tela dispara execução real).
+ * agentes de IA do produto (contagem vem de `AGENT_CATALOG`, nunca escrita a mão — achado
+ * CMCRM-010: ficou presa em "8" quando o Copiloto chegou como 9º agente), skills/ferramentas
+ * reais e o que cada um prova de ponta a ponta nesta fase (`realExecutionSupport`, honesto —
+ * nem todos têm efeito real provado). "Testar" leva para `/app/admin/ai/runs` já filtrado pelo
+ * agente (mesma tela dispara execução real).
  */
 export function AdminAiSkillsPage() {
   const [agents, setAgents] = useState<AgentDto[]>([]);
@@ -46,7 +52,7 @@ export function AdminAiSkillsPage() {
       active="ia-skills"
       title="Agentes e skills"
       publishTitle
-      description="Catálogo real dos 8 agentes (7 da Release 1, doc 01 §10.2 + Inteligência de Conta, doc 12 Fase 16) — responsabilidades, skills, ferramentas autorizadas e autonomia baseline."
+      description={`Catálogo real ${contagemDeAgentes(agents.length)} de IA do produto — responsabilidades, skills, ferramentas autorizadas e autonomia baseline.`}
     >
       {error ? <InlineError message={error} /> : null}
       <div className="flex flex-col gap-3">

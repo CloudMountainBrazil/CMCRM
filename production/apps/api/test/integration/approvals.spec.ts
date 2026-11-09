@@ -236,6 +236,58 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
   });
 
   /**
+   * U-CRMB-18 (QA F3, 09/11/2026, CMCRM-045) -- a notificacao "Aprovacao pendente: ..."
+   * (criada por `notifyOrgAdminsOfApproval` no submit) ficava com `read_at` nulo para sempre
+   * depois do item ser decidido, porque nada no fluxo de decisao a resolvia -- so o clique no
+   * sino (`PATCH /notifications/:id/read`) fazia isso, nunca a decisao em si.
+   */
+  it("decidir o unico item da aprovacao resolve (marca lida) a notificacao real ligada a ela", async () => {
+    const pipelineStage = await createSyntheticPipelineStage(org);
+    const companyId = await createSyntheticCompany(org, "Empresa notificacao resolvida");
+    const opportunityId = await createSyntheticOpportunity(
+      org,
+      companyId,
+      pipelineStage,
+      "Opp notificacao",
+    );
+    const proposal = await createSyntheticProposal(org, opportunityId, [
+      { description: "Licença enterprise", unitPrice: 8000, discountPercent: 25 },
+    ]);
+
+    const submit = await request(app.getHttpServer())
+      .post("/approvals/proposal-submissions")
+      .set("Authorization", "Bearer fake-token")
+      .send({ proposalId: proposal.id })
+      .expect(201);
+    const approvalId = submit.body.approval.id;
+    const itemId = submit.body.approval.items[0].id;
+
+    const antesDeDecidir = await getMigratorDb()
+      .selectFrom("notifications")
+      .select(["id", "read_at"])
+      .where("source_table", "=", "approvals")
+      .where("source_id", "=", approvalId)
+      .execute();
+    expect(antesDeDecidir.length).toBeGreaterThan(0);
+    expect(antesDeDecidir.every((n) => n.read_at === null)).toBe(true);
+
+    await request(app.getHttpServer())
+      .patch(`/approvals/${approvalId}/items/${itemId}`)
+      .set("Authorization", "Bearer fake-token")
+      .send({ decision: "aprovado", justification: "motivo de teste" })
+      .expect(200);
+
+    const depoisDeDecidir = await getMigratorDb()
+      .selectFrom("notifications")
+      .select(["id", "read_at"])
+      .where("source_table", "=", "approvals")
+      .where("source_id", "=", approvalId)
+      .execute();
+    expect(depoisDeDecidir).toHaveLength(antesDeDecidir.length);
+    expect(depoisDeDecidir.every((n) => n.read_at !== null)).toBe(true);
+  });
+
+  /**
    * **Fase 8 (doc 14 §8.2, D30) — a mudança central da fase.** Quem decide não é mais "qualquer
    * usuário com a capacidade da faixa" — é SEMPRE o gestor real do vendedor que criou a
    * proposta (`teams.manager_user_id`, resolvido a partir de `proposals.created_by_user_id`). A

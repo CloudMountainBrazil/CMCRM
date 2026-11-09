@@ -33,6 +33,7 @@ import {
   listPresalesDemands,
   MODOS_DE_ORIENTACAO,
   reconcilePresalesDemand,
+  ROTULO_DO_IDIOMA,
   requestPresalesCancellation,
   decidePresalesCancellation,
   retryPresalesDemand,
@@ -1119,7 +1120,13 @@ function FormularioDeEnvio({
       description={
         reeditando
           ? "O pré-vendas devolveu a demanda anterior. Revise a ficha abaixo e reenvie — o histórico de tentativas fica visível logo abaixo."
-          : "A IA leu o texto já extraído dos documentos e propôs esta ficha. Confira antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
+          : // U-INT-14-cmcrm (QA F3, 09/11/2026, INT-013): esta frase afirmava que a IA leu o
+            // texto mesmo quando `rascunho.caracteresLidos` é 0 (nenhum documento com texto
+            // extraído, ou a extração falhou) — mesmo sinal que `InfoDoRascunho` já usa abaixo
+            // para decidir se mostra "A IA leu N caracteres...".
+            rascunho && rascunho.caracteresLidos > 0
+            ? "A IA leu o texto já extraído dos documentos e propôs esta ficha. Confira antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
+            : "Preencha a ficha abaixo antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
       }
       className="max-w-3xl"
     >
@@ -1235,7 +1242,7 @@ function FormularioDeEnvio({
                   id="ficha-idioma-saida"
                   value={ficha.output_language ?? ""}
                   onValueChange={(v) => campo("output_language", v)}
-                  options={IDIOMAS.map((i) => ({ value: i, label: i }))}
+                  options={IDIOMAS.map((i) => ({ value: i, label: ROTULO_DO_IDIOMA[i] }))}
                   placeholder="Escolha"
                 />
               </Field>
@@ -1244,7 +1251,7 @@ function FormularioDeEnvio({
                   id="ficha-idioma"
                   value={ficha.proposal_language ?? ""}
                   onValueChange={(v) => campo("proposal_language", v)}
-                  options={IDIOMAS.map((i) => ({ value: i, label: i }))}
+                  options={IDIOMAS.map((i) => ({ value: i, label: ROTULO_DO_IDIOMA[i] }))}
                   placeholder="Escolha"
                 />
               </Field>

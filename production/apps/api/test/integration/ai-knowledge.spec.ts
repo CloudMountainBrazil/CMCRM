@@ -1,13 +1,14 @@
 import { ConfigModule } from "@nestjs/config";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
-import type { ExecutionContext } from "@nestjs/common";
+import { ValidationPipe, type ExecutionContext } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AiKnowledgeModule } from "../../src/modules/ai-knowledge/ai-knowledge.module.js";
 import { AiKnowledgeService } from "../../src/modules/ai-knowledge/ai-knowledge.service.js";
 import { DbModule } from "../../src/db/db.module.js";
 import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth.guard.js";
+import { exceptionFactoryEmPortugues } from "../../src/common/validation-exception-factory.js";
 import {
   assignProfileBySlug,
   closeTestDbConnections,
@@ -46,6 +47,17 @@ async function bootAppAs(user: SyntheticUser, org: SyntheticOrg): Promise<NestFa
     .useValue(overrideAuthAs(user, org))
     .compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  // U-CRMB-09 (QA F3, 09/11/2026, CMCRM-054): mesmo pipe global que main.ts usa -- sem ele,
+  // class-validator nunca roda e o DTO que exige title/content (ver create-knowledge-entry.dto.ts)
+  // nao e exercitado, mesmo padrao de approvals.spec.ts/U-CRMB-14.
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      exceptionFactory: exceptionFactoryEmPortugues,
+    }),
+  );
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   return app;
@@ -97,6 +109,17 @@ describe("ai-knowledge: base de conhecimento curada, restrita ao org_admin (Supe
     expect(res.body.source).toBe("manual-comercial-2026");
     expect(res.body.createdByUserId).toBe(admin.id);
     expect(res.body.archivedAt).toBeNull();
+  });
+
+  it("create: título/conteúdo ausente é 400 com mensagem em pt-BR (U-CRMB-09, CMCRM-054)", async () => {
+    const res = await request(adminApp.getHttpServer())
+      .post("/ai-knowledge")
+      .set("Authorization", "Bearer fake-token")
+      .send({})
+      .expect(400);
+    expect(res.body.message).toEqual(
+      expect.arrayContaining(["o título é obrigatório", expect.stringContaining("content")]),
+    );
   });
 
   it("create: gestor-comercial com ai.governance é recusado com 403 real — a rota é restrita a org_admin", async () => {

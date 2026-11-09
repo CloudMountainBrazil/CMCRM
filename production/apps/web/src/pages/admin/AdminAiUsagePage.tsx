@@ -187,13 +187,29 @@ function TabelaDeConsumo({
   );
 }
 
+/** "MM/AAAA" a partir de uma chave "AAAA-MM" — mesmo formato usado em PipelinePage.tsx. */
+function formatMonthKey(monthKey: string): string {
+  const [year, month] = monthKey.split("-");
+  if (!year || !month) return monthKey;
+  return `${month}/${year}`;
+}
+
 function legendaDoOrcamento(card: AiBillingCardDto | null): string {
   if (!card || card.budget.usedPercent === null) return "sem orçamento definido";
   // O acumulado do orçamento é `ai_runs.cost_usd` — custo estimado pelo catálogo do worker,
   // SEM markup, e por mês-calendário, não pelo ciclo de fatura (10 a 10). Chamar isso de
   // "consumido" ao lado dos indicadores de ciclo faturado convidaria a ler como proporção da
   // fatura, que é a leitura errada mais fácil de fazer nesta tela.
-  return `${formatPercentFromPoints(card.budget.usedPercent, 1)} do teto, por custo estimado do mês`;
+  const base = `${formatPercentFromPoints(card.budget.usedPercent, 1)} do teto, por custo estimado do mês`;
+  /*
+   * CMCRM-007: a seta de variação ("▼ 91%") deste cartão não dizia contra qual base foi
+   * medida — e como ela compara o mês corrente com o ANTERIOR (não o ciclo faturado, que é
+   * outro universo — ver `montarVariacaoDeConsumo` em ai-billing-card.service.ts), sem isso
+   * parecia estar relacionada ao "0 chamadas / 0 execuções" do ciclo ao lado.
+   */
+  const trend = card.budget.usageTrend;
+  if (!trend) return base;
+  return `${base} · variação ante ${formatMonthKey(trend.previousMonthKey)}`;
 }
 
 /** O absoluto que falta ao "% do teto" da legenda: quanto foi gasto, em dólar, no mês. */

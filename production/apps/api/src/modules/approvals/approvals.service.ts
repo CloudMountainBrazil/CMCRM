@@ -372,6 +372,27 @@ export class ApprovalsService {
   }
 
   /**
+   * U-CRMB-18 (QA F3, 09/11/2026, CMCRM-045) — a notificacao "Aprovacao pendente: ..." criada
+   * por `notifyOrgAdminsOfApproval` ficava com `read_at` nulo para sempre depois do item ser
+   * decidido: o unico jeito de marca-la lida era `PATCH /notifications/:id/read`, que exige o
+   * usuario abrir o sino e clicar, nao a decisao em si. Resolve (marca lida) todas as
+   * notificacoes desta aprovacao quando ela deixa de precisar de atencao (aprovada/rejeitada
+   * por completo) -- 'parcial' ainda tem item pendente, continua precisando de atencao.
+   */
+  private async resolveApprovalNotifications(
+    trx: Transaction<Database>,
+    approvalId: string,
+  ): Promise<void> {
+    await trx
+      .updateTable("notifications")
+      .set({ read_at: new Date().toISOString() })
+      .where("source_table", "=", "approvals")
+      .where("source_id", "=", approvalId)
+      .where("read_at", "is", null)
+      .execute();
+  }
+
+  /**
    * Decisão real por item — bifurca por categoria (doc 10 §6, Fase 10):
    * - 'comerciais' (Fase 9, comportamento INALTERADO): efeito imediato em
    *   `proposals`/`proposal_items` via `ProposalsService`, nunca escrita direta; ao decidir o
@@ -474,11 +495,15 @@ export class ApprovalsService {
           .select("status")
           .where("approval_id", "=", approvalId)
           .execute();
+        const overallStatus = this.deriveOverallStatus(rows.map((row) => row.status));
         await trx
           .updateTable("approvals")
-          .set({ status: this.deriveOverallStatus(rows.map((row) => row.status)) })
+          .set({ status: overallStatus })
           .where("id", "=", approvalId)
           .execute();
+        if (overallStatus === "aprovada" || overallStatus === "rejeitada") {
+          await this.resolveApprovalNotifications(trx, approvalId);
+        }
         return rows.map((row) => row.status);
       });
 
@@ -516,11 +541,15 @@ export class ApprovalsService {
           .select("status")
           .where("approval_id", "=", approvalId)
           .execute();
+        const overallStatus = this.deriveOverallStatus(rows.map((row) => row.status));
         await trx
           .updateTable("approvals")
-          .set({ status: this.deriveOverallStatus(rows.map((row) => row.status)) })
+          .set({ status: overallStatus })
           .where("id", "=", approvalId)
           .execute();
+        if (overallStatus === "aprovada" || overallStatus === "rejeitada") {
+          await this.resolveApprovalNotifications(trx, approvalId);
+        }
       });
 
       // Aguardado (emitAsync) — decisão continua síncrona para quem chamou este método

@@ -647,6 +647,32 @@ describe("OpportunityDetailPage", () => {
     expect(screen.getByText("Ana Vendas")).toBeInTheDocument();
   });
 
+  it("aba Histórico resolve stage_id para o nome real da etapa, nunca o UUID cru (U-INT-14-cmcrm, INT-021)", async () => {
+    const user = userEvent.setup();
+    listAuditLogMock.mockReset().mockResolvedValue({
+      items: [
+        buildAuditEntry({
+          actorUserId: null,
+          actorUserName: null,
+          changes: { old: { stage_id: "stage-1" }, new: { stage_id: "stage-2" } },
+        }),
+      ],
+      page: 1,
+      pageSize: 20,
+      total: 1,
+    });
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+
+    await waitFor(() => expect(screen.getByText("Histórico de alterações")).toBeInTheDocument());
+    const entrada = screen.getByText(/stage_id:/);
+    expect(entrada.textContent).toContain("Qualificação");
+    expect(entrada.textContent).toContain("Proposta");
+    expect(entrada.textContent).not.toContain("stage-1");
+    expect(entrada.textContent).not.toContain("stage-2");
+  });
+
   it("aba Histórico restrita mostra estado de acesso negado quando 403", async () => {
     const user = userEvent.setup();
     const { ApiError } = await import("../../api/client.js");

@@ -1,5 +1,6 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { RestrictedMarkdown } from "../../shared/RestrictedMarkdown.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import {
@@ -137,7 +138,9 @@ function ResultView({
   return (
     <div className="flex flex-col gap-3">
       {title ? <h3 className="type-card-title text-text">{title}</h3> : null}
-      <p className="font-sans text-xs text-text-soft">{summary ?? "(sem resumo)"}</p>
+      <div className="font-sans text-xs text-text-soft">
+        <RestrictedMarkdown text={summary ?? "(sem resumo)"} />
+      </div>
       {safeBlocks.length > 0 ? (
         <div className="flex flex-col gap-3">
           {safeBlocks.map((block, index) => renderBlock(block, index))}
