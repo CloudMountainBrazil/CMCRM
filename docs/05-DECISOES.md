@@ -2166,3 +2166,61 @@ teste de componente próprio nesta rodada (mesmo padrão já registrado nas unid
 a casa não tem suíte de componente para estas telas) — a prova ali é a leitura do código (dois
 dialogs reais, Cancelar/Remover, nenhuma chamada no primeiro clique) mais o `tsc` limpo.
 
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — lacuna fechada — Postgres de teste por worktree (infraestrutura, sem achado de produto)
+
+A unidade U-CRMB-14 (acima) registrou a pendência: `cmcrm-test-postgres` (porta 5546) era um
+contêiner único, nome/porta fixos em `docker-compose.test.yml`, compartilhado por TODAS as
+worktrees/trilhas no mesmo host de dev — a trilha 2 aplicando migrations próprias no mesmo
+contêiner impedia a trilha 1 de rodar `pnpm --filter db run test:setup` sem risco de corromper
+a sessão concorrente.
+
+Corrigido (`chore(qa-f2): Postgres de teste por worktree`, commit `05a0c6c`):
+`container_name`, porta e o NOME DO PROJETO Compose (`docker-compose.test.yml`) passam a ler
+`CMCRM_TEST_PG_CONTAINER_NAME`/`CMCRM_TEST_PG_PORT`/`CMCRM_TEST_PG_PROJECT`, default igual ao
+atual — nada muda para quem não define nada. A guarda que aborta teste fora da porta de teste
+(`test/setup.ts` e os specs de `infra/temporal/test/` + `migrations-roundtrip.spec.ts`, 9
+ocorrências) passa a ler o mesmo `CMCRM_TEST_PG_PORT` em vez de `5546` fixo.
+
+**Incidente real durante a correção, registrado por transparência**: a primeira tentativa só
+trocou `container_name`/porta, deixando o NOME DO PROJETO igual (`cmcrm-test-db`, fixo). O
+Compose identifica "o contêiner deste serviço" pelo par (nome do projeto, nome do serviço), não
+só por `container_name` — com o projeto igual, `docker compose up` da trilha 1 reconheceu o
+contêiner `cmcrm-test-postgres` já no ar (presumivelmente da trilha 2) como "a mesma instância
+desatualizada do serviço" e o RECRIOU, destruindo-o (e o `tmpfs`, dado de teste, junto).
+Restaurado imediatamente (`docker compose up` default, sem overrides) e corrigido com a
+terceira variável (`CMCRM_TEST_PG_PROJECT`). Confirmado depois, com os dois projetos ligados
+ao mesmo tempo (`cmcrm-test-db` padrão + `cmcrm-test-db-t1`): nenhum dos dois contêineres é
+afetado pelo outro. README (`production/packages/db/README.md`, seção "Banco de teste por
+worktree") documenta o roteiro completo e o próprio incidente, para a trilha 2 (ou qualquer
+sessão futura) não repetir o mesmo passo em falso.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — ACHADO NOVO sobre a U-CRMB-14 — teste "sem justificativa" falha de verdade, prova nunca tinha sido executada
+
+A U-CRMB-14 (acima, commit `160c8d1`) registrou "o teste está escrito e correto por leitura,
+mas não roubei a execução verde" — a verificação ficou bloqueada pelo contêiner de teste
+compartilhado (lacuna fechada no item imediatamente acima). Com o Postgres de teste isolado por
+worktree, a suíte `approvals.spec.ts` finalmente roda — e o caso "sem justificativa: 400, mesmo
+quando a exceção de autoaprovação está ligada" **falha de verdade**: `expected 400 "Bad
+Request", got 200 "OK"`. Reproduzido 2x (suíte inteira e sozinho com `-t "U-CRMB-14"`).
+
+Causa (confirmada por leitura, não corrigida aqui — U-CRMB-14 não é unidade deste contrato):
+`DecideApprovalItemDto.justification` é validada via `class-validator`
+(`@IsString()`/`@MinLength(3)`), mas essa validação só é aplicada se o app tiver
+`app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform:
+true }))` — o MESMO pipe de `main.ts`. `test/integration/billing.spec.ts` chama esse
+`useGlobalPipes` explicitamente no bootstrap do app de teste (com o comentário "sem ele, o app
+de teste aceita entrada que o app real recusa"); `test/integration/approvals.spec.ts`
+(`beforeAll`, `Test.createTestingModule(...).compile()` → `app.init()`) NUNCA chama
+`useGlobalPipes` — então o DTO nunca é validado em teste, e a requisição sem `justification`
+chega direta no serviço. Em produção (via `main.ts` real) a validação É aplicada; não há indício
+de que o bug exista fora do teste — mas a unidade nunca teve prova verde de que a regra funciona
+de ponta a ponta, porque a suíte que deveria provar isso tem essa lacuna.
+
+Recomendação: aplicar o mesmo `app.useGlobalPipes(new ValidationPipe({ whitelist: true,
+forbidNonWhitelisted: true, transform: true }))` no `beforeAll` de `approvals.spec.ts` (mesmo
+padrão de `billing.spec.ts`) e reexecutar a suíte. Não aplicado aqui por estar fora das unidades
+deste contrato (f2-cmcrm1-e: U-CRMB-03/U-CRMA-26/U-CRMA-15) — devolvido ao `agent-master` para
+decidir se entra como lacuna fechada da própria U-CRMB-14 ou unidade nova.
