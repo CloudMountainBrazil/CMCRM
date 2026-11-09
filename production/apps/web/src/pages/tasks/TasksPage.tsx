@@ -20,10 +20,12 @@ import { ApiError } from "../../api/client.js";
 import {
   bulkUpdateTasks,
   completeTask,
+  getTaskScope,
   listTasks,
   type BulkTaskAction,
   type TaskDto,
   type TaskPriority,
+  type TaskScope,
 } from "../../api/tasks.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateTaskDialog } from "./CreateTaskDialog.js";
@@ -40,6 +42,17 @@ import {
 import { formatCount } from "../../shared/number.js";
 
 const ALL_FILTER = "todos";
+
+/**
+ * U-CRMB-20 (QA F3, 09/11/2026, CMCRM-047): mesmos 3 recortes que `TasksService.describeScope`
+ * devolve — o rótulo do KPI "Tarefas" dizia "na sua carteira" para todo mundo, inclusive
+ * quando o recorte real era de equipe ou da organização inteira.
+ */
+const SCOPE_CAPTION: Record<TaskScope, string> = {
+  organizacao: "da organização",
+  equipe: "da sua equipe",
+  carteira: "na sua carteira",
+};
 
 function taskCountLabel(count: number): string {
   return `${count} ${count === 1 ? "tarefa" : "tarefas"}`;
@@ -95,6 +108,7 @@ export function TasksPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkAssignee, setBulkAssignee] = useState("");
   const [bulkPriority, setBulkPriority] = useState("");
+  const [scope, setScope] = useState<TaskScope>("carteira");
 
   useEffect(() => {
     let cancelled = false;
@@ -119,6 +133,14 @@ export function TasksPage() {
   useEffect(() => {
     /* Falha aqui só esvazia o seletor de responsável; a lista de tarefas não depende dela. */
     listUsers().then(setUsers, () => setUsers([]));
+  }, []);
+
+  useEffect(() => {
+    /* Falha aqui só mantém o rótulo padrão "na sua carteira" (o mais restritivo); a lista de tarefas não depende disto. */
+    getTaskScope().then(
+      (result) => setScope(result.scope),
+      () => setScope("carteira"),
+    );
   }, []);
 
   /**
@@ -351,7 +373,11 @@ export function TasksPage() {
 
       {loading ? null : (
         <KpiRow columns={4}>
-          <KpiCard label="Total" value={formatCount(summary.total)} caption="na sua carteira" />
+          <KpiCard
+            label="Total"
+            value={formatCount(summary.total)}
+            caption={SCOPE_CAPTION[scope]}
+          />
           <KpiCard
             label="Em aberto"
             value={formatCount(summary.open)}

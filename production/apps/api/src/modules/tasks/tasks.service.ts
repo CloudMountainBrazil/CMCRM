@@ -118,20 +118,34 @@ export class TasksService {
   }
 
   /**
+   * U-CRMB-20 (QA F3, 09/11/2026, CMCRM-047): mesma classificação que decide a condição SQL
+   * abaixo, extraída para esta função PURA (sem acesso a `trx`) — único motivo de existir é
+   * `describeScope` precisar do mesmo veredito sem reimplementar os três `if`, o que faria o
+   * rótulo da UI e o filtro real divergirem com o tempo.
+   */
+  private classifyScopeKind(viewer: ViewerScope): "organizacao" | "equipe" | "carteira" {
+    if (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "visualizador"
+    ) {
+      return "organizacao";
+    }
+    if (viewer.profileSlug === "gestor-comercial") return "equipe";
+    if (viewer.profileSlug === "pre-vendas") return "carteira";
+    return "organizacao";
+  }
+
+  /**
    * Recorte análogo ao de `opportunities` (doc 01 §13.3/§13.5), aplicado por
    * `assignee_user_id` — o campo de tasks equivalente a `owner_user_id` em oportunidades.
    * `gestor-comercial`: tarefas cujo responsável pertence a uma equipe que gerencia.
    * `pre-vendas`: só as próprias (responsável OU quem criou).
    */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (
-      viewer.role === "org_admin" ||
-      viewer.profileSlug === "executivo-comercial" ||
-      viewer.profileSlug === "visualizador"
-    ) {
-      return null;
-    }
-    if (viewer.profileSlug === "gestor-comercial") {
+    const kind = this.classifyScopeKind(viewer);
+    if (kind === "organizacao") return null;
+    if (kind === "equipe") {
       const managedTeams = await trx
         .selectFrom("teams")
         .select("id")
@@ -141,10 +155,23 @@ export class TasksService {
       if (teamIds.length === 0) return sql<boolean>`false`;
       return sql<boolean>`tasks.assignee_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
     }
-    if (viewer.profileSlug === "pre-vendas") {
-      return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
-    }
-    return null;
+    return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
+  }
+
+  /**
+   * U-CRMB-20 (QA F3, 09/11/2026, CMCRM-047): o KPI "Tarefas" de `TasksPage.tsx` media o
+   * recorte real (perfil de acesso) mas o rótulo era fixo "na sua carteira" — verdade só para
+   * `pre-vendas`. Devolve QUAL recorte foi/seria aplicado, sem tocar na consulta de `list()` —
+   * a tela usa isto só para escolher o texto certo, nunca para filtrar nada aqui.
+   */
+  async describeScope(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<"organizacao" | "equipe" | "carteira"> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      return this.classifyScopeKind(viewer);
+    });
   }
 
   /**

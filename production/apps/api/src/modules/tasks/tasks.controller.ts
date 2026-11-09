@@ -60,6 +60,19 @@ export class TasksController {
     });
   }
 
+  /**
+   * U-CRMB-20 (QA F3, 09/11/2026, CMCRM-047) — recorte aplicado a `list()` (organização,
+   * equipe ou carteira pessoal), para o KPI da tela escolher o rótulo certo. Registrada ANTES
+   * de `:id` para não ser engolida pelo parâmetro de rota.
+   */
+  @Get("scope")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Recorte de visibilidade de tarefas aplicado ao usuário autenticado" })
+  async scope(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return { scope: await this.tasks.describeScope(tenantContext, viewerEmail) };
+  }
+
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

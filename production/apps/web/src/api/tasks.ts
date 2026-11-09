@@ -77,6 +77,17 @@ export function listTasks(params?: {
   return apiGet(`/tasks${qs ? "?" + qs : ""}`);
 }
 
+export type TaskScope = "organizacao" | "equipe" | "carteira";
+
+/**
+ * U-CRMB-20 (QA F3, 09/11/2026, CMCRM-047): recorte de visibilidade aplicado a `listTasks`
+ * para o perfil do usuário autenticado — a tela usa isto só para escolher o rótulo certo do
+ * KPI "Tarefas" ("da organização"/"da sua equipe"/"na sua carteira"), nunca para filtrar.
+ */
+export function getTaskScope(): Promise<{ scope: TaskScope }> {
+  return apiGet("/tasks/scope");
+}
+
 export function getTask(id: string): Promise<TaskDto> {
   return apiGet(`/tasks/${id}`);
 }
