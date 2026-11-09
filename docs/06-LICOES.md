@@ -509,3 +509,26 @@ Fonte: catalogação de 209 achados do QA ponta-a-ponta de 08/11/2026, causa map
   - Campos que JÁ enviam a string de data crua, sem `new Date(...).toISOString()` (confirmado sem este bug): `PresalesPanel.tsx` (`deadline`, `proposal_validity_date`), `CreateProposalDialog.tsx` (`validUntil`).
 - **Severidade**: Alta. **Status**: corrigido nesta entrega, branch `qa-f1-cmcrm-t2`.
 - **Teste que hoje pega**: `apps/web/src/pages/tasks/format.test.ts`, 4 casos sobre `dateOnlyToIsoBusinessNoon` — falham 3/4 contra o padrão antigo (`new Date(value).toISOString()`), passam depois do conserto.
+
+## Citação de documento interno ("doc 01 §10.2") e contagem escrita a mão ("8 agentes") em texto de tela — achado QA E2E 08/11/2026 (CMCRM-009/CMCRM-010, U-CRMA-09), corrigido 08/11/2026 (qa-f3-cmcrm-t2)
+
+- **O que quebrava**: `AdminAiSkillsPage.tsx` (descrição da tela "Agentes e skills") e o `summary` do Swagger de `GET /ai/agents` citavam documento interno de planejamento ("doc 01 §10.2", "doc 12 Fase 16") e escreviam a mão a contagem de agentes do catálogo ("Catálogo real dos 8 agentes"). A contagem ficou errada assim que o Copiloto chegou como 9º agente — ninguém atualizou os três textos que repetiam o número, porque nenhum deles lê `AGENT_CATALOG`/`agents.length` de verdade.
+- **Causa raiz**: texto de interface escrito copiando a prosa do commit/doc de planejamento que introduziu a funcionalidade, em vez de linguagem para quem usa o produto — e um número que deveria ser DERIVADO (tamanho do catálogo) ficou LITERAL em três lugares independentes.
+- **Conserto**: `AdminAiSkillsPage.tsx` passa a montar a descrição com `agents.length` (a resposta real da API, já carregada na tela); os três textos (`AdminAiSkillsPage.tsx`, `ai-agents.controller.ts`, comentário de topo de `agent-catalog.ts`) trocam a citação de documento por linguagem de cliente/API.
+- **Mesmo padrão, não corrigido nesta entrega (fora do escopo desta unidade — arquivos de outra sessão)**: o achado original (`consumidores`) cita outras telas de Administração com o mesmo estilo de citação de doc interno (`AdminAiAutonomyPage.tsx`, `AdminAiKnowledgePage.tsx`, `AdminAuditPage.tsx`, `AdminAuditTrailPage.tsx`, `AdminPrivacyPage.tsx`, `InviteUserDialog.tsx`) — são "demais telas de Administração", escopo da sessão de plataforma (`qa-f3-cmcrm-t1b`), não desta trilha.
+- **Severidade**: Baixa. **Status**: corrigido nesta entrega (3 arquivos), branch `qa-f3-cmcrm-t2`.
+- **Teste que hoje pega**: nenhum teste automatizado existente dependia do texto antigo (conferido antes do conserto); prova é o trecho do diff + `tsc -b`/`tsc --noEmit` limpos em `apps/web`/`apps/api`.
+
+## Anúncio de arrastar-e-soltar do `dnd-kit` em inglês e com UUID do item — achado QA E2E 08/11/2026 (CMCRM-028/U-CRMA-11), corrigido 08/11/2026 (qa-f3-cmcrm-t2)
+
+- **O que quebrava**: o Kanban de Oportunidades e a agenda (arrastar evento) usam `DndContext` do `@dnd-kit/core` sem a prop `accessibility.announcements` — a biblioteca cai no texto padrão em inglês, citando o `id` (UUID) do item arrastado, lido por leitor de tela a cada início/fim de arrasto.
+- **Conserto**: `dragAnnouncements` em `OpportunitiesPage.tsx` e `EventManager.tsx` — monta a frase em pt-BR com o nome do negócio (`opportunity.name`) ou título do evento, e o nome da etapa/horário de destino, nos quatro callbacks (`onDragStart`/`onDragOver`/`onDragEnd`/`onDragCancel`) que `Announcements` do `@dnd-kit/core` espera.
+- **Severidade**: Baixa (acessibilidade). **Status**: corrigido nesta entrega, branch `qa-f3-cmcrm-t2`.
+- **Teste que hoje pega**: nenhum automatizado novo (texto só existe para leitor de tela, sem contrato de API/dado); prova é o trecho do diff + `tsc -b` limpo em `apps/web`.
+
+## Cartão "Orçamento mensal" de Consumo de IA mostrava variação (seta "▼ 91%") sem dizer contra qual período — achado QA E2E 08/11/2026 (CMCRM-007, U-CRMA-07), corrigido 08/11/2026 (qa-f3-cmcrm-t2)
+
+- **O que quebrava**: a tela já separava, em rótulo e legenda (doc 21 Fase 1/2, antes desta entrega), faturado-CMSaaS de estimado-local — "Chamadas faturadas" já tinha a legenda "N execuções registradas por esta instalação", e "Orçamento mensal" já dizia "X% do teto, por custo estimado do mês". Faltava só UM dado: a seta de variação do cartão de orçamento (`card.budget.usageTrend`, calculada contra o MÊS anterior) não dizia contra qual base foi medida, e ao lado do indicador "0 chamadas / 0 execuções" do ciclo parecia relacionada a ele — são universos diferentes (mês-calendário sem markup vs. ciclo de fatura com markup), o comentário em `ai-billing-card.service.ts` já registrava o porquê, só não chegava à tela.
+- **Conserto**: `legendaDoOrcamento` (`AdminAiUsagePage.tsx`) passa a citar o mês anterior (`usageTrend.previousMonthKey`, já calculado pelo backend) quando há variação.
+- **Severidade**: Baixa. **Status**: corrigido nesta entrega, branch `qa-f3-cmcrm-t2`.
+- **Teste que hoje pega**: nenhum automatizado existente dependia do texto antigo; prova é o trecho do diff + `tsc -b` limpo em `apps/web`.
