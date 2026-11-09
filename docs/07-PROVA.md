@@ -447,3 +447,30 @@ parando o processo próprio (`nohup`) momentaneamente durante a captura; o compo
 escondidos) depende do agent-master autenticar com `tokenSemPermissao` via injeção de sessão —
 a prova de que o estado é CORRETO já está feita (API + teste de frontend), falta só o
 screenshot.
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-CRMB-04 — D-ARQUIVAR (CMCRM-059)
+
+Postgres de teste PRÓPRIO desta worktree, isolado das outras duas sessões concorrentes
+(`qa-f3-cmcrm-t1a`/`qa-f3-cmcrm-t2`): `CMCRM_TEST_PG_PROJECT=cmcrm-test-db-t1b`,
+`CMCRM_TEST_PG_CONTAINER_NAME=cmcrm-test-postgres-t1b`, `CMCRM_TEST_PG_PORT=5552` (portas
+5546/5547/5549/5550/5551 já em uso por outras sessões/trilhas no mesmo host). `pnpm run
+db:test:reset` aplicou as 0115/0116 do zero (0117 foi removida — ver `06-LICOES.md`, causa
+divergente do código real). `pnpm vitest run test/unit/archive-d-arquivar.spec.ts
+--reporter=verbose`, os 5 cenários do critério de aceite, um por `it`, todos reais contra o
+banco (nunca mock de query):
+
+```
+✓ test/unit/archive-d-arquivar.spec.ts > D-ARQUIVAR — U-CRMB-04 (CMCRM-059) > arquivar empresa: some da lista default e aparece com includeArchived 277ms
+✓ test/unit/archive-d-arquivar.spec.ts > D-ARQUIVAR — U-CRMB-04 (CMCRM-059) > arquivar empresa com oportunidade ABERTA é recusado — 409 com a lista de vínculos 73ms
+✓ test/unit/archive-d-arquivar.spec.ts > D-ARQUIVAR — U-CRMB-04 (CMCRM-059) > criar tarefa para pessoa arquivada — 400 em pt-BR 128ms
+✓ test/unit/archive-d-arquivar.spec.ts > D-ARQUIVAR — U-CRMB-04 (CMCRM-059) > desarquivar com usuário não org_admin — 403; org_admin consegue 133ms
+✓ test/unit/archive-d-arquivar.spec.ts > D-ARQUIVAR — U-CRMB-04 (CMCRM-059) > arquivar grava audit_log — inclusive economic_groups 97ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+```
+
+`pnpm --filter db run build` (EXIT:0), `pnpm --filter api run typecheck` → `tsc --noEmit`
+(EXIT:0, com o spec novo incluído), `pnpm --filter infra-temporal run typecheck` → `tsc
+--noEmit` (EXIT:0, cobre `agent-runtime.ts`/`copilot-scoped-tools.ts`). Container de teste
+derrubado ao final (`pnpm run db:test:down`) — dado era `tmpfs`, não sobrevive de propósito.

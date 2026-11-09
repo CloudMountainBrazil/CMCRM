@@ -18,6 +18,7 @@ import { ApprovalTiersService } from "../permissions/approval-tiers.service.js";
 import { readStoredObject } from "../documents/storage/filesystem-storage.js";
 import type { CreateProposalDto } from "./dto/create-proposal.dto.js";
 import type { UpdateProposalDto } from "./dto/update-proposal.dto.js";
+import { assertOrgAdminForUnarchive } from "../permissions/archive.js";
 
 function getStorageRoot(): string {
   const root = process.env.FILESYSTEM_STORAGE_ROOT;
@@ -53,6 +54,7 @@ const LIST_COLUMNS = [
   "proposals.sent_at as sentAt",
   "proposals.created_at as createdAt",
   "proposals.updated_at as updatedAt",
+  "proposals.archived_at as archivedAt",
   sql<number>`(select count(*)::int from proposal_items where proposal_items.proposal_id = proposals.id)`.as(
     "itemCount",
   ),
@@ -245,7 +247,12 @@ export class ProposalsService {
    * `OpportunitiesService.list()` — `withTenant` + `resolveOpportunityScope` só quando
    * não-nulo + `orderBy` + `limit(500)` sem cursor.
    */
-  private async listAll(tenantContext: TenantContext, viewerEmail: string) {
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `includeArchived` default `false`. */
+  private async listAll(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    includeArchived?: boolean,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewerScope(trx, viewerEmail);
       let builder = trx
@@ -256,6 +263,7 @@ export class ProposalsService {
         .leftJoin("users as creator", "creator.id", "proposals.created_by_user_id")
         .select(GLOBAL_LIST_COLUMNS)
         .$call(whereOpportunityNotDeleted);
+      if (!includeArchived) builder = builder.where("proposals.archived_at", "is", null);
 
       const scopeCondition = await this.resolveOpportunityScope(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
@@ -272,15 +280,19 @@ export class ProposalsService {
     tenantContext: TenantContext,
     viewerEmail: string,
     opportunityId?: string,
+    includeArchived?: boolean,
   ) {
-    if (!opportunityId) return this.listAll(tenantContext, viewerEmail);
+    if (!opportunityId) return this.listAll(tenantContext, viewerEmail, includeArchived);
     await this.assertOpportunityReadAccess(tenantContext, viewerEmail, opportunityId);
-    return withTenant(this.db, tenantContext, (trx) =>
-      this.selectListBuilder(trx)
-        .where("proposals.opportunity_id", "=", opportunityId)
-        .orderBy("proposals.version", "desc")
-        .execute(),
-    );
+    return withTenant(this.db, tenantContext, (trx) => {
+      let builder = this.selectListBuilder(trx).where(
+        "proposals.opportunity_id",
+        "=",
+        opportunityId,
+      );
+      if (!includeArchived) builder = builder.where("proposals.archived_at", "is", null);
+      return builder.orderBy("proposals.version", "desc").execute();
+    });
   }
 
   async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
@@ -569,6 +581,15 @@ export class ProposalsService {
 
     await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.responsibleUserId) await this.assertUserInOrg(trx, dto.responsibleUserId);
+
+      /**
+       * D-ARQUIVAR (decisão do dono, 09/11/2026) — proposta não tem a regra de 409 (só
+       * companies/people); desarquivar é restrito ao Administrador da Organização.
+       */
+      if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
+
       await trx
         .updateTable("proposals")
         .set({
@@ -577,6 +598,9 @@ export class ProposalsService {
           ...(dto.validUntil !== undefined ? { valid_until: dto.validUntil } : {}),
           ...(dto.responsibleUserId !== undefined
             ? { responsible_user_id: dto.responsibleUserId }
+            : {}),
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
             : {}),
         })
         .where("id", "=", id)

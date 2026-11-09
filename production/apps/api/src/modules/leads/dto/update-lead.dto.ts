@@ -1,5 +1,5 @@
 import { ApiProperty, OmitType, PartialType } from "@nestjs/swagger";
-import { IsIn, IsOptional, IsString, IsUUID, ValidateIf } from "class-validator";
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, ValidateIf } from "class-validator";
 import { CreateLeadDto, LEAD_STATUSES } from "./create-lead.dto.js";
 
 export class UpdateLeadDto extends PartialType(
@@ -45,4 +45,13 @@ export class UpdateLeadDto extends PartialType(
   @ValidateIf((_object, value) => value !== null)
   @IsUUID()
   ownerUserId?: string | null;
+
+  /**
+   * D-ARQUIVAR (decisão do dono, 09/11/2026) — `true` arquiva; `false` desarquiva (só
+   * org_admin, `LeadsService.update`).
+   */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
 }

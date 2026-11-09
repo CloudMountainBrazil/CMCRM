@@ -38,8 +38,15 @@ export class ProposalsController {
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
     @Query("opportunityId") opportunityId?: string,
+    /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde proposta arquivada. */
+    @Query("includeArchived") includeArchived?: string,
   ) {
-    return this.proposals.listByOpportunity(tenantContext, viewerEmail, opportunityId);
+    return this.proposals.listByOpportunity(
+      tenantContext,
+      viewerEmail,
+      opportunityId,
+      includeArchived === "true",
+    );
   }
 
   @Get(":id")

@@ -233,6 +233,8 @@ export class AccountFactsService {
         ])
         .where("company_people.company_id", "=", company.id)
         .where("people.status", "=", "ativo")
+        // D-ARQUIVAR (decisão do dono, 09/11/2026) — pessoa arquivada some do painel.
+        .where("people.archived_at", "is", null)
         .execute(),
       trx
         .selectFrom("company_people")
@@ -242,6 +244,7 @@ export class AccountFactsService {
         .where("people.status", "=", "ativo")
         .where("people.stance", "in", ["opositor", "cetico"])
         .where("people.decision_role", "is not", null)
+        .where("people.archived_at", "is", null)
         .where((eb) =>
           eb.not(
             eb.exists(
@@ -249,7 +252,8 @@ export class AccountFactsService {
                 .selectFrom("tasks")
                 .select("tasks.id")
                 .whereRef("tasks.person_id", "=", "people.id")
-                .where("tasks.status", "=", "aberta"),
+                .where("tasks.status", "=", "aberta")
+                .where("tasks.archived_at", "is", null),
             ),
           ),
         )
@@ -258,17 +262,21 @@ export class AccountFactsService {
         .selectFrom("tasks")
         .select(["id", "status", "due_at as dueAt"])
         .where("company_id", "=", company.id)
+        // D-ARQUIVAR (decisão do dono, 09/11/2026) — tarefa arquivada some do painel.
+        .where("archived_at", "is", null)
         .execute(),
       trx
         .selectFrom("meetings")
         .select(["id"])
         .where("company_id", "=", company.id)
         .where("scheduled_at", ">=", ninetyDaysAgo)
+        .where("archived_at", "is", null)
         .execute(),
       trx
         .selectFrom("activities")
         .select([sql<Date | null>`max(occurred_at)`.as("lastOccurredAt")])
         .where("company_id", "=", company.id)
+        .where("archived_at", "is", null)
         .executeTakeFirst(),
     ]);
 
@@ -368,6 +376,7 @@ export class AccountFactsService {
         .where("people.status", "=", "ativo")
         .where("people.stance", "in", ["opositor", "cetico"])
         .where("people.decision_role", "is not", null)
+        .where("people.archived_at", "is", null)
         .execute();
       for (const person of hostile) {
         risks.push({
@@ -539,6 +548,7 @@ export class AccountFactsService {
           .select(["people.id", "people.name", "company_people.created_at as at"])
           .where("company_people.company_id", "=", companyId)
           .where("company_people.created_at", ">", since)
+          .where("people.archived_at", "is", null)
           .orderBy("company_people.created_at", "desc")
           .limit(10)
           .execute(),
@@ -547,6 +557,7 @@ export class AccountFactsService {
           .select(["id", "title", "scheduled_at as at", "status"])
           .where("company_id", "=", companyId)
           .where("updated_at", ">", since)
+          .where("archived_at", "is", null)
           .orderBy("scheduled_at", "desc")
           .limit(10)
           .execute(),
@@ -556,6 +567,7 @@ export class AccountFactsService {
           .where("company_id", "=", companyId)
           .where("status", "=", "concluida")
           .where("completed_at", ">", since)
+          .where("archived_at", "is", null)
           .orderBy("completed_at", "desc")
           .limit(10)
           .execute(),
@@ -564,6 +576,7 @@ export class AccountFactsService {
           .select(["id", "file_name as fileName", "created_at as at"])
           .where("company_id", "=", companyId)
           .where("created_at", ">", since)
+          .where("archived_at", "is", null)
           .orderBy("created_at", "desc")
           .limit(10)
           .execute(),
@@ -711,6 +724,8 @@ export class AccountFactsService {
         "opportunities.status",
       ])
       .where("proposal_items.product_id", "is not", null)
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — proposta arquivada some do whitespace/benchmark.
+      .where("proposals.archived_at", "is", null)
       .execute();
 
     const purchased = new Map<string, string>();
@@ -774,6 +789,8 @@ export class AccountFactsService {
       .selectFrom("companies")
       .select(["id", "last_interaction_at as lastInteractionAt"])
       .where("id", "!=", company.id)
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — empresa arquivada não entra no benchmark.
+      .where("archived_at", "is", null)
       .limit(200);
     query = company.sector
       ? query.where("sector", "=", company.sector)

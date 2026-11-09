@@ -36,6 +36,7 @@ import type {
 } from "../cnpj-enrichment/cnpj-enrichment.types.js";
 import type { CreateCompanyDto } from "./dto/create-company.dto.js";
 import type { UpdateCompanyDto } from "./dto/update-company.dto.js";
+import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 
 /**
  * `IMPORT_MAX_ROWS_PER_FILE` (doc 10 §3, critério "import de lista respeitando o limite/
@@ -174,6 +175,13 @@ export class CompaniesService {
       /** 'sow' | 'poder_compra' — ausente mantém a ordenação de hoje (busca ou created_at). */
       sortBy?: string;
       sortDir?: "asc" | "desc";
+      /**
+       * D-ARQUIVAR (decisão do dono, 09/11/2026) — default `false`: empresa arquivada some da
+       * listagem (mesmo padrão de `AiKnowledgeService.list`). Chamada interna de agregação
+       * (`economic-groups.service.ts`, `analytics.service.ts`) não passa este filtro e
+       * continua vendo só não-arquivadas, que é o comportamento correto para contagem/KPI.
+       */
+      includeArchived?: boolean;
     },
     /**
      * Obra F2 C4 — opcional e no FIM da assinatura de propósito: `economic-groups.service.ts`
@@ -220,6 +228,7 @@ export class CompaniesService {
           "companies.economic_group_id as economicGroupId",
           "economic_groups.name as economicGroupName",
           "companies.created_at as createdAt",
+          "companies.archived_at as archivedAt",
           ...COMPANY_ENRICHMENT_COLUMNS,
           "account_intelligence_snapshots.sow_percent as sowPercent",
           "account_intelligence_snapshots.purchasing_power_level as purchasingPowerLevel",
@@ -228,6 +237,9 @@ export class CompaniesService {
           "account_intelligence_snapshots.model as aiModel",
         ]);
 
+      if (!filters?.includeArchived) {
+        builder = builder.where("companies.archived_at", "is", null);
+      }
       if (filters?.irregularOnly) {
         // Mesma lista de `isIrregularRegistration` (`enrichment-fields.ts`), aplicada no banco.
         // A comparação é sem acento e em maiúsculas porque as duas fontes escrevem diferente:
@@ -464,6 +476,7 @@ export class CompaniesService {
         ...COMPANY_ENRICHMENT_COLUMNS,
         "companies.created_at as createdAt",
         "companies.updated_at as updatedAt",
+        "companies.archived_at as archivedAt",
       ])
       .where("companies.id", "=", id);
   }
@@ -492,6 +505,7 @@ export class CompaniesService {
       .where("id", "=", economicGroupId)
       .executeTakeFirst();
     if (!group) throw new BadRequestException("grupo econômico não encontrado");
+    await assertNotArchived(trx, "economic_groups", economicGroupId, "o grupo econômico");
   }
 
   /**
@@ -605,16 +619,44 @@ export class CompaniesService {
     const result = await withTenant(this.db, tenantContext, async (trx) => {
       const existing = await trx
         .selectFrom("companies")
-        .select(["id", "is_strategic as isStrategic"])
+        .select(["id", "is_strategic as isStrategic", "archived_at as archivedAt"])
         .where("id", "=", id)
         .executeTakeFirst();
       if (!existing) throw new NotFoundException("empresa não encontrada");
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
 
+      /**
+       * D-ARQUIVAR (decisão do dono, 09/11/2026): arquivar empresa com oportunidade ABERTA é
+       * RECUSADO — 409 com a lista dos vínculos abertos (nunca cascata, nunca bloqueio
+       * silencioso). Desarquivar é restrito ao Administrador da Organização
+       * (`assertOrgAdminForUnarchive`, `permissions/archive.ts`) — o `BusinessWriteGuard` do
+       * controller só garante que quem chega aqui pode EDITAR, não que pode desarquivar.
+       */
+      if (dto.archived === true && !existing.archivedAt) {
+        const openOpportunities = await trx
+          .selectFrom("opportunities")
+          .select(["id", "name"])
+          .where("company_id", "=", id)
+          .where("status", "=", "aberta")
+          .where("deleted_at", "is", null)
+          .execute();
+        if (openOpportunities.length > 0) {
+          throw new ConflictException({
+            message: "empresa tem oportunidade aberta — arquive ou feche antes de arquivar",
+            openOpportunities,
+          });
+        }
+      } else if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
+
       await trx
         .updateTable("companies")
         .set({
           ...(dto.name !== undefined ? { name: dto.name } : {}),
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
           ...(dto.legalName !== undefined ? { legal_name: dto.legalName } : {}),
           ...(dto.taxId !== undefined
             ? {

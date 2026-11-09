@@ -51,12 +51,15 @@ export class TasksController {
     @Query("opportunityId") opportunityId?: string,
     @Query("personId") personId?: string,
     @Query("status") status?: string,
+    /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde tarefa arquivada. */
+    @Query("includeArchived") includeArchived?: string,
   ) {
     return this.tasks.list(tenantContext, viewerEmail, {
       companyId,
       opportunityId,
       personId,
       status,
+      includeArchived: includeArchived === "true",
     });
   }
 

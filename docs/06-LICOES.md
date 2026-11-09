@@ -542,3 +542,49 @@ Fonte: catalogação de 209 achados do QA ponta-a-ponta de 08/11/2026, causa map
 - **Consumidores conferidos**: `GET /tasks` (`list()`) não foi tocado — mesma query, mesma resposta, mesmos consumidores de sempre. `GET /tasks/me/day` (Meu Dia) usa `listMyDay`, recorte pessoal fixo e correto, não tocado — fora desta unidade. Nenhum outro consumidor de `TasksService` chama `classifyScopeKind`/`describeScope` (novos).
 - **Severidade**: Baixa (KPI informativo, não filtra nem bloqueia nada — mas confunde gestor/executivo sobre de quem é a carteira mostrada). **Status**: corrigido na branch `qa-f3-cmcrm-t1b`.
 - **Prova**: diff dos arquivos tocados (`tasks.service.ts`, `tasks.controller.ts`, `api/tasks.ts`, `TasksPage.tsx`) + `pnpm --filter api typecheck` e `pnpm --filter web typecheck` limpos. Nenhum teste prévio de `TasksPage`/módulo `tasks` existia para regredir.
+
+### Nenhum dos 9 cadastros raiz tinha arquivamento — `meetings`/`documents` nem tinham `PATCH` — CMCRM-059 (U-CRMB-04)
+
+- **O que quebrava**: nenhum dos 9 controllers de cadastro raiz (companies, people, leads,
+  tasks, meetings, economic-groups, documents, proposals, activities) tinha `@Delete(":id")`
+  para o registro raiz — só `economic-groups.controller.ts` tinha `@Delete`, mas em
+  sub-recursos de vínculo (`:id/companies/:companyId`, `:id/key-people/:personId`), não no
+  grupo em si. Medido no inventário de rotas (mapa funcional em `/tmp/f3-cmcrm1b-a.txt`): a
+  causa é a ausência da própria coluna de arquivamento, não da UI. Achado lateral na
+  implementação: `meetings` e `documents` não tinham NENHUM `@Patch` — só `@Post`/`@Get` —
+  então "arquivar" nessas duas exigiu criar a primeira rota de atualização que qualquer uma
+  das duas jamais teve.
+- **Conserto**: `archived_at timestamptz` nulo (nunca `DELETE` físico) nas 9 tabelas
+  (migration 0115); índice parcial nas 4 maiores — companies/people/leads/tasks (0116).
+  **Causa mapeada divergiu do código**: o mapa funcional desta sessão media `economic_groups`
+  como a única das 9 sem o trigger genérico de auditoria (fora de `GENERIC_AUDIT_TABLES`,
+  migration 0013) — na prática a migration 0016 (que cria a própria tabela, DEPOIS da 0013)
+  já grava `create trigger audit_economic_groups ... execute function audit_log_capture()`
+  (comentário original: "Reaproveita `audit_log_capture()` — nenhuma função nova criada"),
+  confirmado ao tentar aplicar a migration nova e receber "trigger already exists" no
+  Postgres de teste. Migration de trigger removida desta entrega — as 9 já tinham auditoria
+  automática. `includeArchived` (default `false`) em `list()`; `findById` nunca
+  filtra (mesmo padrão de `ai_knowledge_entries.archived_at`). Campo `archived?: boolean` no
+  DTO de atualização de cada um dos 9 (sem rota `DELETE` nova); `meetings`/`documents`
+  ganharam um `PATCH :id` novo e mínimo só para esse campo. Arquivar empresa/pessoa com
+  oportunidade ABERTA é recusado com 409 (lista de vínculos); desarquivar é restrito a
+  org_admin (`assertOrgAdminForUnarchive`, novo `apps/api/src/modules/permissions/archive.ts`,
+  reaproveitando a mesma checagem de `role` de `OrgAdminGuard`, mas como função pura — não há
+  `ExecutionContext` de guard dentro de um service). Criar registro novo apontando para
+  cadastro arquivado é 400 (`assertNotArchived`, mesmo arquivo).
+- **Consumidores conferidos**: `dedup.service.ts` (já incluía arquivado — query sem filtro
+  nenhum, confirmado, não alterada), `enrichment.service.ts` (sweep automático de
+  reenriquecimento passa a pular empresa arquivada), `search.service.ts`,
+  `account-facts.service.ts` (Conta 360 — 7 pontos de leitura ajustados), `today-overview`
+  (via `TasksService.listMyDay`/`MeetingsService.listToday`), `infra/temporal/src/ai/
+  agent-runtime.ts` e `copilot-scoped-tools.ts` (tools de leitura do agente/copiloto).
+- **Lacuna devolvida (regra de negócio sem decisão do dono até o mapa funcional, resolvida
+  depois no próprio contrato)**: oportunidade aberta de empresa arquivada, criação nova
+  apontando para arquivado, cascata — as três perguntas e a decisão do dono estão registradas
+  em `05-DECISOES.md`, seção D-ARQUIVAR.
+- **Severidade**: Alta (arquitetura — ausência de capacidade básica de arquivamento em 9
+  cadastros). **Status**: capacidade de API/banco corrigida na branch `qa-f3-cmcrm-t1b`; UI
+  ("Arquivar"/"Desarquivar", filtro "Mostrar arquivados") fica para a próxima onda, fora do
+  mandato desta sessão (só API e banco).
+- **Prova**: testes de integração contra o Postgres de teste desta worktree — ver
+  `07-PROVA.md`.

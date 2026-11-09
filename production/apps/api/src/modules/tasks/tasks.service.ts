@@ -16,6 +16,7 @@ import { PeopleService } from "../people/people.service.js";
 import type { CreateTaskDto } from "./dto/create-task.dto.js";
 import type { UpdateTaskDto } from "./dto/update-task.dto.js";
 import type { BulkTaskActionDto } from "./dto/bulk-task-action.dto.js";
+import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 
 /**
  * Fase 7 do doc 14 — quando o chamador SABE que a criação está ligada a uma execução real de
@@ -77,6 +78,7 @@ const DETAIL_COLUMNS = [
   "tasks.completed_at as completedAt",
   "tasks.created_at as createdAt",
   "tasks.updated_at as updatedAt",
+  "tasks.archived_at as archivedAt",
 ] as const;
 
 const OPEN_STATUSES = ["aberta", "em-andamento", "aguardando"] as const;
@@ -205,13 +207,21 @@ export class TasksService {
   async list(
     tenantContext: TenantContext,
     viewerEmail: string,
-    filter: { companyId?: string; opportunityId?: string; personId?: string; status?: string },
+    filter: {
+      companyId?: string;
+      opportunityId?: string;
+      personId?: string;
+      status?: string;
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde tarefa arquivada. */
+      includeArchived?: boolean;
+    },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = this.selectDetail(trx);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
+      if (!filter.includeArchived) builder = builder.where("tasks.archived_at", "is", null);
       if (filter.companyId) builder = builder.where("tasks.company_id", "=", filter.companyId);
       if (filter.opportunityId)
         builder = builder.where("tasks.opportunity_id", "=", filter.opportunityId);
@@ -243,6 +253,9 @@ export class TasksService {
     } catch {
       throw new BadRequestException("empresa inválida");
     }
+    await withTenant(this.db, tenantContext, (trx) =>
+      assertNotArchived(trx, "companies", companyId, "a empresa"),
+    );
   }
 
   private async assertOpportunityRef(
@@ -263,6 +276,9 @@ export class TasksService {
     } catch {
       throw new BadRequestException("pessoa inválida");
     }
+    await withTenant(this.db, tenantContext, (trx) =>
+      assertNotArchived(trx, "people", personId, "a pessoa"),
+    );
   }
 
   private async assertAssigneeInOrg(trx: Transaction<Database>, userId: string) {
@@ -344,13 +360,21 @@ export class TasksService {
 
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let existingBuilder = trx.selectFrom("tasks").select(["id"]).where("id", "=", id);
+      let existingBuilder = trx
+        .selectFrom("tasks")
+        .select(["id", "archived_at as archivedAt"])
+        .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("tarefa não encontrada");
 
       if (dto.assigneeUserId) await this.assertAssigneeInOrg(trx, dto.assigneeUserId);
+
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — desarquivar é restrito ao org_admin. */
+      if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
 
       const completingNow = dto.status === "concluida";
       await trx
@@ -366,6 +390,9 @@ export class TasksService {
           ...(dto.opportunityId !== undefined ? { opportunity_id: dto.opportunityId } : {}),
           ...(dto.personId !== undefined ? { person_id: dto.personId } : {}),
           ...(dto.origin !== undefined ? { origin: dto.origin } : {}),
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
           ...(completingNow ? { completed_at: new Date().toISOString() } : {}),
         })
         .where("id", "=", id)
@@ -473,7 +500,9 @@ export class TasksService {
       const base = () =>
         this.selectDetail(trx)
           .where("tasks.assignee_user_id", "=", viewer.userId)
-          .where("tasks.status", "in", OPEN_STATUSES);
+          .where("tasks.status", "in", OPEN_STATUSES)
+          // D-ARQUIVAR (decisão do dono, 09/11/2026) — tarefa arquivada some de Meu Dia.
+          .where("tasks.archived_at", "is", null);
 
       const overdue = await base()
         .where("tasks.due_at", "is not", null)

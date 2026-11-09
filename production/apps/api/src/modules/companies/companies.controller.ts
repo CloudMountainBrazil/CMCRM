@@ -81,6 +81,8 @@ export class CompaniesController {
     @Query("purchasingPowerSemEstimativa") purchasingPowerSemEstimativa?: string,
     @Query("sortBy") sortBy?: string,
     @Query("sortDir") sortDir?: string,
+    /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde empresa arquivada. */
+    @Query("includeArchived") includeArchived?: string,
   ) {
     const toInt = (value: string | undefined): number | undefined => {
       if (value === undefined || value.trim() === "") return undefined;
@@ -108,6 +110,7 @@ export class CompaniesController {
         purchasingPowerSemEstimativa: purchasingPowerSemEstimativa === "true",
         sortBy: sortBy?.trim() || undefined,
         sortDir: sortDir === "desc" ? "desc" : sortDir === "asc" ? "asc" : undefined,
+        includeArchived: includeArchived === "true",
       },
       viewerEmail,
     );

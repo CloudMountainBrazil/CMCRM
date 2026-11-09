@@ -38,8 +38,15 @@ export class ActivitiesController {
     @Query("companyId") companyId?: string,
     @Query("opportunityId") opportunityId?: string,
     @Query("personId") personId?: string,
+    /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde atividade arquivada. */
+    @Query("includeArchived") includeArchived?: string,
   ) {
-    return this.activities.list(tenantContext, viewerEmail, { companyId, opportunityId, personId });
+    return this.activities.list(tenantContext, viewerEmail, {
+      companyId,
+      opportunityId,
+      personId,
+      includeArchived: includeArchived === "true",
+    });
   }
 
   @Get(":id")

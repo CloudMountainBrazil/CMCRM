@@ -1,4 +1,10 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -21,6 +27,7 @@ import { decisionLevelRank } from "../enrichment/enrichment-fields.js";
 import type { CreatePersonDto } from "./dto/create-person.dto.js";
 import type { LinkCompanyDto } from "./dto/link-company.dto.js";
 import type { UpdatePersonDto } from "./dto/update-person.dto.js";
+import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 
 /**
  * Fase 4 do doc 14 (escopos 5 e 6) — os campos que a API de enriquecimento **já devolvia** e a
@@ -108,12 +115,19 @@ export class PeopleService {
         "people.last_interaction_at as lastInteractionAt",
         "people.status",
         "people.created_at as createdAt",
+        "people.archived_at as archivedAt",
         ...PERSON_ENRICHED_COLUMNS,
       ])
       .where("people.id", "=", id);
   }
 
-  async list(tenantContext: TenantContext, query?: string, companyId?: string) {
+  async list(
+    tenantContext: TenantContext,
+    query?: string,
+    companyId?: string,
+    /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde pessoa arquivada. */
+    includeArchived?: boolean,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       let builder = trx
         .selectFrom("people")
@@ -132,6 +146,7 @@ export class PeopleService {
           "people.last_interaction_at as lastInteractionAt",
           "people.status",
           "people.created_at as createdAt",
+          "people.archived_at as archivedAt",
           ...PERSON_ENRICHED_COLUMNS,
           // doc 12 Fase 4: empresa vinculada não aparecia na lista (só no detalhe, via
           // `companyLinks`) — subquery escalar (não join) porque `company_people` é N:N e a
@@ -145,6 +160,7 @@ export class PeopleService {
             limit 1
           )`.as("companyName"),
         ])
+        .$if(!includeArchived, (qb) => qb.where("people.archived_at", "is", null))
         .$if(Boolean(companyId), (qb) =>
           qb.where((eb) =>
             eb.exists(
@@ -285,6 +301,7 @@ export class PeopleService {
           "people.status",
           "people.created_at as createdAt",
           "people.updated_at as updatedAt",
+          "people.archived_at as archivedAt",
           ...PERSON_ENRICHED_COLUMNS,
           ...PERSON_DETAIL_COLUMNS,
         ])
@@ -360,6 +377,7 @@ export class PeopleService {
   async create(tenantContext: TenantContext, dto: CreatePersonDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.assertPersonTaxonomies(trx, dto);
+      if (dto.companyId) await assertNotArchived(trx, "companies", dto.companyId, "a empresa");
       const inserted = await trx
         .insertInto("people")
         .values({
@@ -426,15 +444,44 @@ export class PeopleService {
     };
   }
 
-  async update(tenantContext: TenantContext, id: string, dto: UpdatePersonDto) {
+  async update(
+    tenantContext: TenantContext,
+    id: string,
+    dto: UpdatePersonDto,
+    viewerEmail?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const existing = await trx
         .selectFrom("people")
-        .select(["id"])
+        .select(["id", "archived_at as archivedAt"])
         .where("id", "=", id)
         .executeTakeFirst();
       if (!existing) throw new NotFoundException("pessoa não encontrada");
       await this.assertPersonTaxonomies(trx, dto);
+
+      /**
+       * D-ARQUIVAR (decisão do dono, 09/11/2026) — mesma regra de `CompaniesService.update`:
+       * arquivar pessoa com oportunidade ABERTA onde ela é stakeholder é RECUSADO (409 com a
+       * lista); desarquivar é restrito ao Administrador da Organização.
+       */
+      if (dto.archived === true && !existing.archivedAt) {
+        const openOpportunities = await trx
+          .selectFrom("opportunity_stakeholders")
+          .innerJoin("opportunities", "opportunities.id", "opportunity_stakeholders.opportunity_id")
+          .select(["opportunities.id", "opportunities.name"])
+          .where("opportunity_stakeholders.person_id", "=", id)
+          .where("opportunities.status", "=", "aberta")
+          .where("opportunities.deleted_at", "is", null)
+          .execute();
+        if (openOpportunities.length > 0) {
+          throw new ConflictException({
+            message: "pessoa é stakeholder de oportunidade aberta — resolva antes de arquivar",
+            openOpportunities,
+          });
+        }
+      } else if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
 
       await trx
         .updateTable("people")
@@ -451,6 +498,9 @@ export class PeopleService {
             ? { last_interaction_at: dto.lastInteractionAt }
             : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
           ...this.enrichedColumnsFromDto(dto),
         })
         .where("id", "=", id)

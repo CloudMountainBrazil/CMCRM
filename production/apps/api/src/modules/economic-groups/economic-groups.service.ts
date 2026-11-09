@@ -13,6 +13,7 @@ import type { CreateCompanyWithGroupDto } from "./dto/create-company-with-group.
 import type { CreateEconomicGroupDto } from "./dto/create-economic-group.dto.js";
 import type { LinkKeyPersonDto } from "./dto/link-key-person.dto.js";
 import type { UpdateEconomicGroupDto } from "./dto/update-economic-group.dto.js";
+import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 
 const DETAIL_COLUMNS = [
   "economic_groups.id",
@@ -32,6 +33,7 @@ const DETAIL_COLUMNS = [
   "economic_groups.last_reviewed_at as lastReviewedAt",
   "economic_groups.created_at as createdAt",
   "economic_groups.updated_at as updatedAt",
+  "economic_groups.archived_at as archivedAt",
 ] as const;
 
 /**
@@ -73,7 +75,13 @@ export class EconomicGroupsService {
     return builder;
   }
 
-  async list(tenantContext: TenantContext, viewerEmail: string, query?: string) {
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `includeArchived` default `false`. */
+  async list(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    query?: string,
+    includeArchived?: boolean,
+  ) {
     const [groups, allCompanies, allOpportunities, users] = await Promise.all([
       withTenant(this.db, tenantContext, async (trx) => {
         let builder = trx
@@ -84,6 +92,7 @@ export class EconomicGroupsService {
             "economic_groups.controlling_company_id",
           )
           .select(DETAIL_COLUMNS);
+        if (!includeArchived) builder = builder.where("economic_groups.archived_at", "is", null);
         const trimmed = query?.trim();
         if (trimmed) {
           builder = builder.where(
@@ -216,8 +225,11 @@ export class EconomicGroupsService {
   }
 
   async create(tenantContext: TenantContext, dto: CreateEconomicGroupDto) {
-    const inserted = await withTenant(this.db, tenantContext, (trx) =>
-      trx
+    const inserted = await withTenant(this.db, tenantContext, async (trx) => {
+      if (dto.controllingCompanyId) {
+        await assertNotArchived(trx, "companies", dto.controllingCompanyId, "a empresa");
+      }
+      return trx
         .insertInto("economic_groups")
         .values({
           organization_id: tenantContext.organizationId,
@@ -236,8 +248,8 @@ export class EconomicGroupsService {
           last_reviewed_at: dto.lastReviewedAt ?? null,
         })
         .returning(["id"])
-        .executeTakeFirstOrThrow(),
-    );
+        .executeTakeFirstOrThrow();
+    });
     return withTenant(this.db, tenantContext, (trx) =>
       this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow(),
     );
@@ -309,14 +321,31 @@ export class EconomicGroupsService {
     return row?.id ?? null;
   }
 
-  async update(tenantContext: TenantContext, id: string, dto: UpdateEconomicGroupDto) {
+  async update(
+    tenantContext: TenantContext,
+    id: string,
+    dto: UpdateEconomicGroupDto,
+    viewerEmail?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const existing = await trx
         .selectFrom("economic_groups")
-        .select(["id"])
+        .select(["id", "archived_at as archivedAt"])
         .where("id", "=", id)
         .executeTakeFirst();
       if (!existing) throw new NotFoundException("grupo econômico não encontrado");
+      if (dto.controllingCompanyId) {
+        await assertNotArchived(trx, "companies", dto.controllingCompanyId, "a empresa");
+      }
+
+      /**
+       * D-ARQUIVAR (decisão do dono, 09/11/2026) — grupo econômico não tem a regra de 409
+       * (só companies/people, quando há oportunidade aberta); desarquivar é restrito ao
+       * Administrador da Organização.
+       */
+      if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
 
       await trx
         .updateTable("economic_groups")
@@ -340,6 +369,9 @@ export class EconomicGroupsService {
           ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
           ...(dto.tags !== undefined ? { tags: dto.tags } : {}),
           ...(dto.lastReviewedAt !== undefined ? { last_reviewed_at: dto.lastReviewedAt } : {}),
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
         })
         .where("id", "=", id)
         .execute();

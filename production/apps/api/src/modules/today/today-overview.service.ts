@@ -791,6 +791,8 @@ export class TodayOverviewService {
             ? sql<boolean>`account_health_snapshots.captured_on in (${latestDay}::date, ${previousDay}::date)`
             : sql<boolean>`account_health_snapshots.captured_on = ${latestDay}::date`,
         )
+        // D-ARQUIVAR (decisão do dono, 09/11/2026) — empresa arquivada some de Meu Dia.
+        .where("companies.archived_at", "is", null)
         .execute();
 
       const byCompany = new Map<string, { name: string; latest?: unknown; previous?: unknown }>();

@@ -1286,14 +1286,16 @@ async function executeReadToolListMyOpenTasks(db: Kysely<Database>, input: RunAi
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
   return withTenant(db, { organizationId }, (trx) =>
-    trx.selectFrom("tasks").select(["id", "title", "priority", "due_at as dueAt", "status"]).where("assignee_user_id", "=", actorId).where("status", "in", ["aberta", "em-andamento", "aguardando"]).orderBy("due_at", "asc").limit(10).execute(),
+    // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista tarefa arquivada sem pedido explícito.
+    trx.selectFrom("tasks").select(["id", "title", "priority", "due_at as dueAt", "status"]).where("assignee_user_id", "=", actorId).where("status", "in", ["aberta", "em-andamento", "aguardando"]).where("archived_at", "is", null).orderBy("due_at", "asc").limit(10).execute(),
   );
 }
 
 async function executeReadToolListMyLeads(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
-  return withTenant(db, { organizationId }, (trx) => trx.selectFrom("leads").select(["id", "contact_name as contactName", "status", "created_at as createdAt"]).where("owner_user_id", "=", actorId).orderBy("created_at", "desc").limit(10).execute());
+  // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista lead arquivado sem pedido explícito.
+  return withTenant(db, { organizationId }, (trx) => trx.selectFrom("leads").select(["id", "contact_name as contactName", "status", "created_at as createdAt"]).where("owner_user_id", "=", actorId).where("archived_at", "is", null).orderBy("created_at", "desc").limit(10).execute());
 }
 
 async function executeReadToolListMyOpportunities(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
@@ -1333,6 +1335,8 @@ async function executeReadToolListOpportunityActivities(db: Kysely<Database>, in
       .selectFrom("activities")
       .select(["id", "kind", "subject", "notes", "occurred_at as occurredAt"])
       .where("opportunity_id", "=", input.targetId as string)
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista atividade arquivada sem pedido explícito.
+      .where("archived_at", "is", null)
       .orderBy("occurred_at", "desc")
       .limit(20)
       .execute();
@@ -1359,6 +1363,8 @@ async function executeReadToolListRecentMeetings(db: Kysely<Database>, input: Ru
       .selectFrom("meetings")
       .select(["id", "title", "status", "scheduled_at as scheduledAt", "briefing_summary as briefingSummary", "briefing_action_items as briefingActionItems", "company_id as companyId"])
       .where("opportunity_id", "=", input.targetId as string)
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista reunião arquivada sem pedido explícito.
+      .where("archived_at", "is", null)
       .orderBy("scheduled_at", "desc")
       .limit(5)
       .execute(),
@@ -1573,6 +1579,8 @@ async function executeReadToolGetAccountContacts(db: Kysely<Database>, input: Ru
         "people.enrichment_source as enrichmentSource",
       ])
       .where("company_people.company_id", "=", companyId)
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista pessoa arquivada sem pedido explícito.
+      .where("people.archived_at", "is", null)
       .execute();
   });
 }
@@ -1597,6 +1605,8 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
         .selectFrom("meetings")
         .select(["id", "title", "kind", "scheduled_at as scheduledAt", "status", "briefing_summary as briefingSummary", "briefing_action_items as briefingActionItems", "attendee_names as attendeeNames"])
         .where("company_id", "=", companyId)
+        // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista reunião arquivada sem pedido explícito.
+        .where("archived_at", "is", null)
         .orderBy("scheduled_at", "desc")
         .limit(10)
         .execute();
@@ -1612,6 +1622,8 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
         .leftJoin("users", "users.id", "tasks.assignee_user_id")
         .select(["tasks.id", "tasks.title", "tasks.status", "tasks.priority", "tasks.due_at as dueAt", "tasks.origin", "users.name as assigneeName"])
         .where("tasks.company_id", "=", companyId)
+        // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista tarefa arquivada sem pedido explícito.
+        .where("tasks.archived_at", "is", null)
         .orderBy("tasks.due_at", "asc")
         .limit(20)
         .execute();
@@ -1627,6 +1639,8 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
         .innerJoin("opportunities", "opportunities.id", "proposals.opportunity_id")
         .select(["proposals.id", "proposals.version", "proposals.status", "proposals.total_value as totalValue", "proposals.currency", "proposals.sent_at as sentAt", "opportunities.name as opportunityName", "opportunities.status as opportunityStatus"])
         .where("opportunities.company_id", "=", companyId)
+        // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista proposta arquivada sem pedido explícito.
+        .where("proposals.archived_at", "is", null)
         .$call(whereOpportunityNotDeleted)
         .orderBy("proposals.created_at", "desc")
         .limit(10)
@@ -1652,6 +1666,8 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
       .select(["documents.file_name as fileName", "document_chunks.page", "document_chunks.text"])
       .where("documents.company_id", "=", companyId)
       .where("documents.status", "=", "processado")
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca busca em documento arquivado sem pedido explícito.
+      .where("documents.archived_at", "is", null)
       .limit(8);
     // B3 da revisão de segurança: o valor É parametrizado (sem injeção), mas `%`/`_` vindos
     // do modelo viram curinga e transformam a busca numa varredura completa dos trechos da
@@ -1680,6 +1696,8 @@ async function executeReadToolQueryTopAccounts(db: Kysely<Database>, input: RunA
         sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days'), 0)`.as("wonValue12m"),
         sql<number>`count(*) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days')`.as("wonCount12m"),
       ])
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — empresa arquivada não entra no ranking de contas do agente de IA.
+      .where("companies.archived_at", "is", null)
       .$call(whereOpportunityNotDeleted)
       .groupBy(["companies.id", "companies.name"])
       .orderBy("openValue", "desc")
@@ -1879,6 +1897,8 @@ async function executeReadToolListAssignableUsers(db: Kysely<Database>, input: R
       .select((eb) => eb.fn.countAll<string>().as("abertos"))
       .where("status", "in", ["novo", "em-qualificacao"])
       .where("owner_user_id", "is not", null)
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — lead arquivado não pesa na carga de distribuição.
+      .where("archived_at", "is", null)
       .groupBy("owner_user_id")
       .execute();
     const porDono = new Map(carga.map((r) => [r.ownerUserId, Number(r.abertos)]));
