@@ -14,6 +14,7 @@ import { Observable, fromEvent, merge, interval } from "rxjs";
 import { filter, map } from "rxjs/operators";
 import { gerarTextoViaGateway } from "ai-gateway";
 import {
+  avaliarEstadoDoPar,
   lerEstadoDoPar,
   resolveCmsaasApiKey,
   withTenant,
@@ -204,26 +205,10 @@ export class PresalesService {
    */
   async status(): Promise<PresalesPairState & { integrado: boolean; motivo: string | null }> {
     const estado = await lerEstadoDoPar(this.db);
-    let motivo: string | null = null;
-    if (!estado.hasKey) {
-      motivo = estado.keyRemovedAt
-        ? "O par com o PreSales foi desfeito no CMSaaS — o histórico continua visível, e nada novo é enviado."
-        : "Nenhum par com o PreSales está declarado no CMSaaS para esta instalação.";
-    } else if (!estado.baseUrlConfigured) {
-      motivo =
-        "A chave do par chegou, mas o endereço do PreSales não está configurado nesta instalação (PRESALES_BASE_URL).";
-    } else if (estado.queueEnabled === false) {
-      motivo = "O PreSales respondeu que a fila ainda não está habilitada do lado dele.";
-    } else if (estado.queueEnabled === null) {
-      motivo = estado.verifyError
-        ? `A última verificação do par falhou: ${estado.verifyError}`
-        : "O par ainda não foi verificado contra o PreSales.";
-    }
-    return {
-      ...estado,
-      integrado: estado.hasKey && estado.baseUrlConfigured && estado.queueEnabled === true,
-      motivo,
-    };
+    // U-CRMB-25 (QA F2, 08/11/2026, CMCRM-035): a conta de "integrado"/`motivo` morava só
+    // aqui — extraída para `avaliarEstadoDoPar()` (packages/db) para a aba "Outras
+    // integrações" poder mostrar o MESMO par técnico sem reimplementar a conta.
+    return { ...estado, ...avaliarEstadoDoPar(estado) };
   }
 
   /** Dispara a verificação no worker e devolve o estado já atualizado. */

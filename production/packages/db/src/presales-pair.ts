@@ -206,6 +206,45 @@ export async function registrarVerificacao(
   await gravar(db, { verify_error: resultado.erro });
 }
 
+/** `avaliarEstadoDoPar()` — "integrado" e o motivo de não estar, quando não está. */
+export interface AvaliacaoDoPar {
+  integrado: boolean;
+  motivo: string | null;
+}
+
+/**
+ * U-CRMB-25 (QA F2, 08/11/2026, CMCRM-035): extraída de `PresalesService.status()` para ser a
+ * ÚNICA conta de "o par com o PreSales está integrado" — antes só existia lá, e a aba "Outras
+ * integrações" tinha a SUA PRÓPRIA noção de "configurada" (o interruptor comercial
+ * `integration_settings.enabled`, que libera o menu de Propostas e é DELIBERADAMENTE
+ * independente do par técnico — ver o comentário da entrada `presales`/`unlocks` em
+ * `integration-catalog.ts`). As duas coisas são verdades DIFERENTES e continuam sendo: esta
+ * função só evita que as telas que falam do PAR TÉCNICO (a aba dedicada do PreSales e o selo
+ * extra que a aba "Outras integrações" passou a mostrar) reimplementem a mesma conta duas
+ * vezes e divirjam entre si.
+ */
+export function avaliarEstadoDoPar(estado: PresalesPairState): AvaliacaoDoPar {
+  let motivo: string | null = null;
+  if (!estado.hasKey) {
+    motivo = estado.keyRemovedAt
+      ? "O par com o PreSales foi desfeito no CMSaaS — o histórico continua visível, e nada novo é enviado."
+      : "Nenhum par com o PreSales está declarado no CMSaaS para esta instalação.";
+  } else if (!estado.baseUrlConfigured) {
+    motivo =
+      "A chave do par chegou, mas o endereço do PreSales não está configurado nesta instalação (PRESALES_BASE_URL).";
+  } else if (estado.queueEnabled === false) {
+    motivo = "O PreSales respondeu que a fila ainda não está habilitada do lado dele.";
+  } else if (estado.queueEnabled === null) {
+    motivo = estado.verifyError
+      ? `A última verificação do par falhou: ${estado.verifyError}`
+      : "O par ainda não foi verificado contra o PreSales.";
+  }
+  return {
+    integrado: estado.hasKey && estado.baseUrlConfigured && estado.queueEnabled === true,
+    motivo,
+  };
+}
+
 export async function lerEstadoDoPar(db: Kysely<Database>): Promise<PresalesPairState> {
   const linha = await lerLinha(db);
   const ambienteLocal = linha?.environment ?? null;

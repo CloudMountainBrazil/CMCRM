@@ -1,7 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import {
+  avaliarEstadoDoPar,
+  lerEstadoDoPar,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { encryptSecret } from "integrations-security";
 import {
@@ -40,6 +46,18 @@ export interface IntegrationStatusDto {
   unlocks: IntegrationDef["unlocks"];
   unavailableReason: IntegrationDef["unavailableReason"];
   configuredAt: string | null;
+  /**
+   * U-CRMB-25 (QA F2, 08/11/2026, CMCRM-035): o par TÉCNICO com o CMSaaS/PreSales (mesma conta
+   * de `PresalesService.status()`, via `avaliarEstadoDoPar()`), null para toda entrada que não
+   * seja `presales`. NÃO é o mesmo conceito que `configured`/`enabled` desta entrada: aqueles
+   * são o interruptor COMERCIAL que libera o menu de Propostas (`integration_settings.enabled`,
+   * decisão do Administrador da Organização), e continuam podendo valer coisas diferentes do
+   * par técnico — a aba dedicada do PreSales mostrava um ("Integrado"/"Não integrado") e esta
+   * aba mostrava só o outro ("Configurada"/"Não configurada"), e pareciam discordar. Este campo
+   * deixa a MESMA leitura do par técnico visível nas duas telas, lado a lado com o interruptor
+   * comercial, em vez de uma delas ficar muda sobre ele.
+   */
+  technicalPair: { integrated: boolean; motivo: string | null; verifiedAt: string | null } | null;
 }
 
 export interface IntegrationCatalogDto {
@@ -53,6 +71,12 @@ export class IntegrationCatalogService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   async getCatalog(tenantContext: TenantContext): Promise<IntegrationCatalogDto> {
+    // Singleton, sem RLS de tenant (mesmo par para toda a instalação) -- lido fora da
+    // transação com `withTenant`, mesmo padrão que `AiUsageService.getUsage` já usa para a
+    // credencial do CMSaaS (também singleton).
+    const estadoDoPar = await lerEstadoDoPar(this.db);
+    const avaliacaoDoPar = avaliarEstadoDoPar(estadoDoPar);
+
     return withTenant(this.db, tenantContext, async (trx) => {
       const genericRows = await trx
         .selectFrom("integration_settings")
@@ -160,6 +184,14 @@ export class IntegrationCatalogService {
           unlocks: entry.unlocks,
           unavailableReason: entry.unavailableReason,
           configuredAt,
+          technicalPair:
+            entry.key === "presales"
+              ? {
+                  integrated: avaliacaoDoPar.integrado,
+                  motivo: avaliacaoDoPar.motivo,
+                  verifiedAt: estadoDoPar.verifiedAt,
+                }
+              : null,
         } satisfies IntegrationStatusDto;
       });
 

@@ -12,8 +12,9 @@ export {
   resolvePairKey,
   registrarVerificacao,
   lerEstadoDoPar,
+  avaliarEstadoDoPar,
 } from "./presales-pair.js";
-export type { PresalesPairState } from "./presales-pair.js";
+export type { PresalesPairState, AvaliacaoDoPar } from "./presales-pair.js";
 export type { RetentionDataType } from "./retention-catalog.js";
 export type {
   Database,

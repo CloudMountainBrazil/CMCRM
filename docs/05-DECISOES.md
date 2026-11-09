@@ -2711,3 +2711,49 @@ agente — antes da correção dava 1, só a de sistema); teste novo "governanç
 agregado vivo e degrada para o heartbeat sem erro" prova que `buscarCicloVivo()` não quebra a
 rota quando não há chave do CMSaaS (confirmado: 8/8 testes de integração verdes, incluindo os
 6 pré-existentes). `tsc --noEmit` de `apps/api` limpo.
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-25 completada — PreSales não aparece mais "Integrado" numa aba e "Não configurada" em outras (CMCRM-035)
+
+Achado do QA: a mesma integração PreSales parecia dizer coisas diferentes em telas diferentes.
+Investigando os TRÊS consumidores apontados no achado, a causa real não era "três fontes
+desencontradas de uma verdade só" — eram **duas verdades legítimas e deliberadamente
+independentes**, sem rótulo que avisasse qual é qual:
+
+1. **Par TÉCNICO** (`PresalesIntegrationTab.tsx` → `PresalesService.status()` → `lerEstadoDoPar`
+   + a conta "integrado"/`motivo`) — o que o CMSaaS declarou: há chave, endereço configurado,
+   fila habilitada do lado do PreSales. Ninguém liga isto na tela; é consequência do par.
+2. **Interruptor COMERCIAL** (`OtherIntegrationsTab.tsx` → `entry.configured`/`entry.enabled`,
+   e `AccountIntelligencePanel.tsx`/`buildWhitespace` → `integration_settings.enabled` direto)
+   — o Administrador da Organização liga manualmente para liberar o menu de Propostas
+   (`catalog.unlocked.proposals`). `integration-catalog.ts` já documentava isso como decisão
+   deliberada ("é gate comercial de interface, não fronteira de dado") — mudar para o par
+   técnico decidir o menu quebraria essa decisão. Confirmado: `AccountIntelligencePanel` e
+   `OtherIntegrationsTab` já liam a MESMA fonte (o interruptor) — eram consistentes ENTRE SI;
+   só o par técnico, numa aba separada, parecia contradizer os dois por nunca aparecer ali.
+
+Por isso a correção não unificou as duas verdades (seria piorar, misturando gate comercial com
+status técnico) — fez a mesma CONTA do par técnico ficar visível nos dois lugares que falam
+dele, para nunca mais divergir por reimplementação:
+
+- `avaliarEstadoDoPar()` (nova, `packages/db/src/presales-pair.ts`) — extraída de dentro de
+  `PresalesService.status()`, que passou a só chamá-la. ÚNICA conta de "integrado"/`motivo`.
+- `IntegrationCatalogService.getCatalog()` ganhou o campo `technicalPair` (null para toda
+  entrada que não seja `presales`), chamando a MESMA `lerEstadoDoPar()` + `avaliarEstadoDoPar()`
+  — nunca uma segunda leitura do par.
+- `OtherIntegrationsTab.tsx` mostra agora DOIS selos lado a lado na entrada PreSales: o
+  interruptor comercial (já existia) e "Par técnico: integrado/não integrado" (novo) — as duas
+  verdades, cada uma com o seu rótulo, na mesma tela que antes só mostrava uma.
+- `AccountIntelligencePanel.tsx` (whitespace) não mudou: já lia o interruptor comercial, o
+  conceito certo para decidir se o catálogo de produtos aparece (D37: catálogo é do CRM, não
+  sincronizado com o PreSales) — confirmado consumidor, sem causa para alterar.
+
+Prova: `apps/api/test/unit/presales-avaliar-estado-do-par.spec.ts` (novo, 7 testes) fixa o
+contrato da função isolada (todos os motivos, sem banco nem rede).
+`apps/api/test/integration/integration-catalog-technical-pair.spec.ts` (novo, 2 testes) — o
+CORPO de `GET /integrations/catalog`: a entrada `presales` carrega `technicalPair` (sem par
+declarado nesta org sintética: `integrated: false`, motivo honesto de ausência de chave),
+entradas que não são `presales` continuam com `technicalPair: null`; confirmado que falha
+(`technicalPair` fica `null` para `presales` também) se a atribuição for revertida.
+`apps/api/test/integration/presales-pair.spec.ts` (9 testes pré-existentes) continua verde —
+o refactor de `PresalesService.status()` não mudou o contrato. `tsc --noEmit` de `apps/api` e
+`apps/web` limpos.
