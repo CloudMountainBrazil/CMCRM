@@ -296,16 +296,22 @@ export class CompaniesController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Import real de lista de empresas via CSV (campo multipart 'file'), respeitando o limite de linhas por arquivo",
+      "Import real de lista de empresas via CSV (campo multipart 'file'), respeitando o limite de linhas por arquivo. '?dryRun=true' só valida e devolve a prévia, sem gravar nada (U-CRMB-13).",
   })
-  async importCsv(@TenantCtx() tenantContext: TenantContext, @Req() request: FastifyRequest) {
+  async importCsv(
+    @TenantCtx() tenantContext: TenantContext,
+    @Req() request: FastifyRequest,
+    @Query("dryRun") dryRun?: string,
+  ) {
     /**
      * Fase 3 (doc 14 §2, escopo 6 / A6): allowlist de tipo (só CSV) e limite de tamanho **por
      * organização** em vez dos 10MB cravados em `main.ts`.
      */
     const file = await readSingleUpload(request, this.db, tenantContext, "planilha");
     const buffer = file.data;
-    return this.companies.importCsv(tenantContext, buffer.toString("utf-8"));
+    return this.companies.importCsv(tenantContext, buffer.toString("utf-8"), {
+      dryRun: dryRun === "true",
+    });
   }
   /** doc 14 Fase 7 — candidatos a duplicata (heurística determinística: CNPJ igual ou nome muito similar via pg_trgm). */
   @Get("dedup-candidates")

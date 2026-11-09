@@ -22,7 +22,7 @@ import {
 import { HealthSeriesService } from "../shared/health-series.service.js";
 import { EnrichmentService } from "../enrichment/enrichment.service.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
-import { normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
+import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
 import {
   analyzeEconomicLink,
   cnpjRoot,
@@ -801,7 +801,18 @@ export class CompaniesService {
     );
   }
 
-  async importCsv(tenantContext: TenantContext, csvContent: string): Promise<ImportResult> {
+  /**
+   * U-CRMB-13 (QA F2, 08/11/2026, CMCRM-032): `options.dryRun` só valida e devolve a prévia
+   * (linha a linha, válido/inválido) SEM gravar nada — o dialogo chama com `dryRun: true` no
+   * drop do arquivo e só grava de verdade (`dryRun: false`, o padrão) quando a pessoa confirma
+   * a prévia. O formato de retorno é o MESMO nos dois modos de propósito: o dialogo reusa o
+   * mesmo componente de resultado para prévia e confirmação.
+   */
+  async importCsv(
+    tenantContext: TenantContext,
+    csvContent: string,
+    options: { dryRun?: boolean } = {},
+  ): Promise<ImportResult> {
     const lines = csvContent.split(/\r?\n/).filter((line) => line.trim().length > 0);
     if (lines.length === 0) throw new BadRequestException("arquivo CSV vazio");
 
@@ -830,16 +841,26 @@ export class CompaniesService {
         skipped.push({ row: index + 2, reason: "coluna 'nome' vazia" });
         return;
       }
+      const taxId = taxIdIdx >= 0 ? columns[taxIdIdx] || undefined : undefined;
+      /**
+       * CMCRM-032: nenhum ponto do caminho validava o CNPJ — o dígito verificador (o MESMO
+       * `isValidCnpj` que `CreateCompanyDto` já aplica no cadastro manual, CMCRM-022/U-CRMA-20)
+       * só existia no formulário. Uma linha com CNPJ obviamente inválido entrava calada.
+       */
+      if (taxId && !isValidCnpj(taxId)) {
+        skipped.push({ row: index + 2, reason: `CNPJ inválido (dígito verificador): ${taxId}` });
+        return;
+      }
       rows.push({
         name,
         segment: segmentIdx >= 0 ? columns[segmentIdx] || undefined : undefined,
-        taxId: taxIdIdx >= 0 ? columns[taxIdIdx] || undefined : undefined,
+        taxId,
         sector: sectorIdx >= 0 ? columns[sectorIdx] || undefined : undefined,
         domain: domainIdx >= 0 ? columns[domainIdx] || undefined : undefined,
       });
     });
 
-    if (rows.length === 0) return { imported: 0, skipped };
+    if (rows.length === 0 || options.dryRun) return { imported: rows.length, skipped };
 
     await withTenant(this.db, tenantContext, (trx) =>
       trx

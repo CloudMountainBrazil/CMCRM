@@ -1847,3 +1847,40 @@ Prova: `apps/api/test/unit/companies-duplicate-cnpj.spec.ts` (novo, 2 casos: 409
 empresa existente para CNPJ repetido mesmo formatado diferente; CNPJ diferente continua
 criando normal) e `apps/api/test/unit/economic-link-rules.spec.ts` (19 casos, 2 novos/1
 corrigido para CMCRM-023) — ambos verdes; `tsc --noEmit` de `apps/api` limpo.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMB-13 completada — import de CSV ganha prévia/confirmação e valida CNPJ (CMCRM-032)
+
+Achado do QA de ponta a ponta nas demos: o dropzone de `ImportCompaniesDialog` chamava
+`importCompaniesCsvWithProgress` direto no `onChange`/drop do arquivo — gravava na hora, sem
+prévia nem confirmação — e `CompaniesService.importCsv` só validava "coluna 'nome' vazia";
+CNPJ nunca era checado (o validador de dígito verificador, `isValidCnpj`, só existia no
+formulário manual via `CnpjEnrichmentField`/`CreateCompanyDto`).
+
+Corrigido dos dois lados:
+
+1. `CompaniesService.importCsv` (`companies.service.ts`) ganhou `options.dryRun`: quando
+   `true`, valida e devolve a prévia linha a linha (mesmo formato `ImportResult` de sempre) SEM
+   gravar nada; `false` (padrão) grava como antes. A validação de CNPJ reaproveita o MESMO
+   `isValidCnpj` de `cnpj.util.ts` que o cadastro manual já usa (CMCRM-022/U-CRMA-20) — linha
+   com dígito verificador inválido vai para `skipped`, nunca para o `insert`.
+2. `CompaniesController.importCsv` passa a ler `?dryRun=true` da query string e repassar ao
+   serviço (`companies.controller.ts`).
+3. `ImportCompaniesDialog.tsx`: o drop do arquivo agora chama com `dryRun: true` e mostra a
+   prévia ("X serão importadas, Y serão ignoradas, motivo") com dois botões — "Cancelar" (volta
+   ao dropzone, nada foi gravado) e "Confirmar importação" (chama de novo com `dryRun: false`,
+   só aí grava e recarrega a lista via `onImported()`).
+
+Fora do escopo desta unidade, registrado para quem ler depois: o achado também citava "empresa
+com CNPJ já cadastrado é criada de novo sem aviso" como consequência da importação sem prévia —
+a checagem de DUPLICIDADE por tax_id contra o banco (não apenas o dígito verificador) é da
+unidade U-CRMA-21 (`CompaniesService.create`); `importCsv` continua com caminho de insert
+PRÓPRIO (nunca chama `create`), então essa unidade não herda automaticamente a checagem de
+duplicidade — ficou só a validação de dígito, que é o que CMCRM-032 pediu.
+
+Prova: `apps/api/test/unit/companies-import-csv.spec.ts` (novo, 2 casos: linha com CNPJ de
+dígito inválido é ignorada e só a válida é gravada; `dryRun: true` devolve a prévia e NADA
+aparece no banco até a confirmação com `dryRun: false`) — ambos verdes; `tsc --noEmit` de
+`apps/api` e `apps/web` limpos; sem teste de componente/E2E novo (a casa não tem teste de
+componente React — `grep` não achou nenhum `.spec.tsx` no repositório — e Playwright/E2E está
+fora do que esta unidade manda provar).
