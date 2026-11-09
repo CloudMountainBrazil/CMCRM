@@ -21,6 +21,7 @@ import { AnalyticsModule } from "./modules/analytics/analytics.module.js";
 import { ApprovalsModule } from "./modules/approvals/approvals.module.js";
 import { AuditModule } from "./modules/audit/audit.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
+import { AutomationsModule } from "./modules/automations/automations.module.js";
 import { BillingModule } from "./modules/billing/billing.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
@@ -88,6 +89,7 @@ import { ReportProblemModule } from "./modules/report-problem/report-problem.mod
     UsersTeamsModule,
     OrganizationsModule,
     CustomFieldsModule,
+    AutomationsModule,
     CompaniesModule,
     CnpjEnrichmentModule,
     EnrichmentModule,

@@ -3309,3 +3309,103 @@ tenant-export-completeness.spec.ts` (guarda de sincronia `EXPORTED_TABLES`) — 
 `tsc --noEmit` de `packages/db` e de `apps/api` limpos. Migration aplicada e revertível no
 Postgres de teste desta worktree; NÃO aplicada no Postgres de dev (fora do mandato desta
 unidade).
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1a — U-CRMB-22 onda 2 — Motor de automação: condição, enfileirar, sweep, ações internas (CMCRM-050)
+
+**D-AUTOMACOES, decisão do dono, 09/11/2026**: gatilhos registro criado / mudança de etapa /
+mudança de campo; condição sobre campo nativo ou `custom:<field_definition_id>`; ações criar
+tarefa, notificar, preencher campo, enviar e-mail e chamar webhook — as duas últimas são a
+onda 3, não implementadas aqui. Onda 2 de 3 do U-CRMB-22 (ver onda 1 acima).
+
+Modelo escolhido: outbox clássico (`automation_rules` dono da configuração, `automation_runs`
+dono da execução, migrations 0113-0114) — o gancho de disparo (onda 3, nas 4 entidades) só
+grava um run 'pendente' NA MESMA transação do evento que o causou (`enqueueAutomationRuns`,
+`automation-enqueue.ts`, exportado como função solta, testada isolada); quem de fato EXECUTA
+a ação é um sweep do Temporal (`infra/temporal/src/automations/sweep.ts`,
+`runAutomationSweepActivity`, alvo de `automationSweepWorkflow` com Schedule próprio,
+`ensure-automation-sweep-schedule.ts`, mesmo desenho de `slaSweepWorkflow`). Dois processos
+separados (`apps/api` com NestJS DI, `infra/temporal` sem DI) nunca compartilham lógica de
+escrita — `infra/temporal/src/automations/actions.ts` grava `tasks`/`notifications`/
+`custom_field_values` direto via Kysely, mesmo padrão já estabelecido por `notifyUser`/
+`runSlaSweep` (`activities.ts`), nunca chamando `TasksService`/`NotificationsService`/
+`CustomFieldValuesService`.
+
+Idempotência tem DOIS mecanismos, para dois problemas diferentes: (1) `enqueueAutomationRuns`
+chamado 2x para o MESMO disparo — `automation_runs.idempotency_key` é UNIQUE
+(`${ruleId}:${entityType}:${entityId}:${triggerType}:${triggerField}:${dedupeToken}`,
+`dedupeToken` é responsabilidade de quem chama), `INSERT ... ON CONFLICT DO NOTHING` torna a
+segunda chamada um no-op; (2) a ACTIVITY inteira reexecutada (ex. retry do worker do Temporal)
+sobre um run que JÁ foi concluído — aqui não é idempotência por chave, é atomicidade de
+transação: `sweep.ts` trava o run com `SELECT ... FOR UPDATE` e reconfere `status = 'pendente'`
+DENTRO da trx; ação (`dispatchAction`) e `status = 'concluido'` commitam JUNTOS, então uma
+falha no meio desfaz a ação também (nunca fica pela metade) e um run já 'concluido' nunca
+volta a ser selecionado pela query de pendentes — é essa atomicidade, não um guard extra, que
+garante "criar tarefa cria UMA tarefa mesmo reexecutada".
+
+Validação nunca confia no texto que o admin digitou: `AutomationRulesService` (CRUD só
+`OrgAdminGuard`) resolve `custom:<id>` da condição e `fieldDefinitionId` da ação
+`preencher_campo` contra `custom_field_definitions` REAIS da organização/entidade antes de
+salvar a regra — o `actionPayload` gravado já sai coagido pelo `field_type` real (mesma
+disciplina de `CustomFieldValuesService.coerceValue`, onda 1, duplicada de propósito porque o
+executor do Temporal não tem DI para reabrir essa decisão). `trigger_type = 'mudanca_etapa'`
+só é aceito para `entity_type = 'opportunity'` (única das 4 entidades com `stage_id`/pipeline,
+migration 0005) — checado em código, não em `CHECK` de banco (cruzaria duas colunas de lista
+fechada cada).
+
+`action_type` no banco (migration 0113) só aceita os 3 valores desta onda
+(`criar_tarefa`/`notificar`/`preencher_campo`) — `CHECK` fechado de propósito, mesmo padrão
+incremental de `0103_opportunity_origin_closed_list.ts`: a onda 3 abre a lista numa migration
+própria, nunca a aplicação confiando sozinha num valor que o banco ainda rejeitaria. `origin:
+'automacao'` é um novo valor de `TASK_ORIGINS` (`create-task.dto.ts`), mesmo padrão de
+`'sistema'` para `runSlaSweep`.
+
+**D-CAMPOS-CRM** (coluna/dimensão de relatório, mesma decisão do dono referenciada na onda 1):
+`report-metrics.ts` ganhou SÓ o tipo/validador de `custom:<field_definition_id>`
+(`isValidCustomFieldDimensionId`, `parseCustomFieldReportDimensionId`) — aditivo, sem tocar
+`ReportDimension`/`METRIC_COMPAT` existentes. Quem de fato AGRUPA por dimensão
+(`AnalyticsService`/`report-definitions.service.ts`) tem outro dono e não foi tocado por este
+contrato (o "um escritor por arquivo" desta fase restringe esta sessão a `report-metrics.ts`);
+fica como groundwork para a sessão que vier a ligar a agregação, não uma lacuna desta unidade.
+
+Achado novo, resolvido nesta unidade por decisão do agent-master (09/11/2026): `EXPECTED_
+MIGRATIONS = 99` em `migrate-lifecycle.spec.ts` (registrado como pendência na onda 1, ver
+`08-PENDENCIAS.md`) virou contagem DINÂMICA dos arquivos de `packages/db/migrations/`, mesma
+lógica de `tenant-export-completeness.spec.ts` (consulta o estado real em vez de uma segunda
+lista à mão) — as 3 sessões da F3 podem acrescentar migration sem quebrar este teste.
+
+Achado novo, investigado e NÃO reproduzido: a onda 1 suspeitou que `organizations-
+bootstrap.spec.ts` ("no result") e o loop de `down()` de `migrate-lifecycle.spec.ts` tinham a
+mesma causa (o `EXPECTED_MIGRATIONS` desatualizado). Medido contra o master `7509ee1` limpo
+(`pnpm exec vitest run` só destes 2 arquivos, depois junto com todo `test/integration/`):
+`organizations-bootstrap.spec.ts` passa 4/4 nos dois casos — não reproduziu. Hipótese mais
+provável agora: o "no result" só aparece ao rodar a suíte `apps/api` COMPLETA (`test/
+migrations/` + `test/integration/` juntos, proibido nesta unidade pela regra "teste só o que
+corrigiu") — se o loop de `down()` de `migrate-lifecycle.spec.ts` se comportava mal pelo
+`EXPECTED_MIGRATIONS` cravado, pode ter deixado `cmcrm_test` ou variável de ambiente
+compartilhada (`APP_DATABASE_URL`/`BOOTSTRAP_DATABASE_URL`, que `organizations-bootstrap.spec.
+ts` muta em `process.env` durante o próprio `beforeAll`/`afterAll`) num estado que só se
+manifesta quando os dois arquivos rodam no mesmo processo. A contagem dinâmica desta unidade
+deve resolver isso como efeito colateral — fica para a F4 (que roda a suíte completa)
+confirmar; não reexecutei a suíte completa para não violar a regra do contrato.
+
+`health-readiness.spec.ts` (200 esperado, 503 recebido) REPRODUZIU no master `7509ee1` limpo —
+não é regressão de nenhuma fase anterior, é ambiente: `HealthReadinessService` lê
+`TEMPORAL_ADDRESS` (default `127.0.0.1:7233`), o `.env.test` não define a chave, e o Temporal
+real deste host de dev escuta em `127.0.0.1:7333` (`apps/api/.env`, fora do carregamento de
+teste). Corrigido o TESTE (não o produto, conforme a instrução do agent-master): sonda o
+mesmo endereço configurado antes de declarar o teste e usa `it.skipIf` com motivo escrito —
+hardcodar a porta de dev no `.env.test` só moveria a falha para o CI (que não tem Temporal
+algum), mentindo "ambiente" em vez do motivo real.
+
+Prova: `apps/api/test/integration/automations.spec.ts` (RLS cross-tenant de regra, condição
+falsa não enfileira run da própria regra, mesmo disparo 2x enfileira só 1 run) — 3/3.
+`infra/temporal/test/automation-sweep.spec.ts` (sweep processa run pendente e cria a tarefa;
+reexecutar o sweep sobre o mesmo run já 'concluido' NÃO duplica a tarefa) — 2/2, contra
+Postgres de teste real desta worktree (porta 5549), role `cmcrm_app` para o sweep e para
+`AutomationRulesService`, `cmcrm_migrator` só para fixture/asserção (RLS forçada não dá
+permissão de `INSERT` em `organizations` para `cmcrm_app`). `apps/api/test/integration/
+report-metrics-custom-dimension.spec.ts` (aceita id da própria organização, recusa id de
+outra) — 3/3. `apps/api/test/migrations/migrate-lifecycle.spec.ts` (`up()`/`down()` reais das
+105 migrations, incluindo 0113/0114) — 2/2. `tsc --noEmit` de `packages/db`, `apps/api` e
+`infra/temporal` limpos. Migrations 0113/0114 aplicadas e revertíveis no Postgres de teste
+desta worktree; NÃO aplicadas no Postgres de dev (fora do mandato desta unidade).

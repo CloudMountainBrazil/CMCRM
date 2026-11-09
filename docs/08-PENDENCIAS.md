@@ -977,52 +977,61 @@ mandato de migration (`qa-f1-cmcrm-t1b` ou uma fase seguinte). Até lá, o lado 
 inferir "aplicado recentemente" por `verified: true` + a presença do campo no heartbeat mais
 recente, sem precisar do instante exato.
 
-## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: só a onda 1 (fundação de dados) está pronta — 09/11/2026 (qa-f3-cmcrm-t1a)
+## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: ondas 1 e 2 prontas, falta onda 3 — 09/11/2026 (qa-f3-cmcrm-t1a)
 
-Dono, 09/11/2026: o U-CRMB-22 inteiro é feito na F3, em 3 ondas + telas. Esta entrega é só a
-onda 1 — migrations 0110-0112, `CustomFieldDefinitionsService`/`CustomFieldValuesService`,
-import CSV de Empresas com `custom:<key>`, entrada em `tenant-export.ts`. Ver `05-DECISOES.md`
-para o que foi decidido e implementado.
+Dono, 09/11/2026: o U-CRMB-22 inteiro é feito na F3, em 3 ondas + telas. Onda 1 — migrations
+0110-0112, `CustomFieldDefinitionsService`/`CustomFieldValuesService`, import CSV de Empresas
+com `custom:<key>`, entrada em `tenant-export.ts`. Onda 2 (esta entrega) — migrations
+0113-0114, `AutomationRulesService`/`enqueueAutomationRuns`/avaliador de condição,
+`infra/temporal/src/automations/` (sweep + 3 ações internas), tipo/validador de
+`custom:<field_id>` em `report-metrics.ts`. Ver `05-DECISOES.md` para o que foi decidido e
+implementado em cada onda.
 
 **Pendente, por decisão explícita de escopo (não lacuna encontrada à toa)**:
-- **Onda 2** — motor de automação (`automation_rules`/`automation_runs`, migrations
-  reservadas 0113-0114 ainda não criadas), disparo via Temporal, ações internas (criar
-  tarefa, notificar, preencher campo personalizado). Desenho completo em
-  `/tmp/f3-cmcrm1a-a.txt` item 3.
-- **Onda 2 também** (decisão do agent-master, 09/11/2026, por causa do "um escritor por
-  arquivo" desta fase): filtro de lista por campo personalizado na API de Empresas/Pessoas/
-  Leads/Oportunidades — exige editar `companies/people/leads/opportunities.service.ts`, fora
-  do escopo de arquivo desta sessão nesta onda.
 - **Onda 3** — ação de automação "enviar e-mail" e "chamar webhook" (com limite por
-  organização, decisão do dono 09/11/2026), painel admin de execução/erro de regra.
+  organização, decisão do dono 09/11/2026; abre o `CHECK` fechado de `action_type` da
+  migration 0113 numa migration nova), painel admin de execução/erro de regra.
+- **Onda 3 também** (decisão do agent-master, 09/11/2026, por causa do "um escritor por
+  arquivo" desta fase): os GANCHOS de disparo nas 4 entidades
+  (`companies/people/leads/opportunities.service.ts` chamando `enqueueAutomationRuns` em
+  registro criado/mudança de etapa/mudança de campo) e o filtro de lista por campo
+  personalizado na API das 4 entidades — os dois exigem editar os mesmos arquivos, fora do
+  escopo desta sessão nesta onda (sessões `t1b`/`t2` estavam neles nesta mesma janela).
+  `enqueueAutomationRuns` já existe e está testado isolado (`automations.spec.ts`), pronto
+  para os ganchos importarem tal como está.
+- **Agregação da dimensão `custom:<field_id>` em relatório** — `report-metrics.ts` ganhou só
+  o tipo/validador (`isValidCustomFieldDimensionId`); `AnalyticsService`/`report-definitions.
+  service.ts`, que de fato agrupam por dimensão, têm outro dono e não foram tocados por este
+  contrato (groundwork para a sessão que vier a ligar a agregação).
 - **Fora de qualquer onda desta unidade, decisão do dono registrada em `05-DECISOES.md`**:
-  campo personalizado como coluna/dimensão de relatório (`report-metrics.ts`, enum fechado
-  de métrica/dimensão); campo personalizado visível para agente de IA (`account-facts.
-  service.ts`, `copilot-scoped-tools.ts`) — NÃO entra na v1; import CSV de Pessoas/Leads/
-  Oportunidades (hoje só Empresas tem import real) — só Empresas ganhou `custom:<key>` nesta
-  onda.
-- **Telas** (`apps/web`) — formulário/detalhe/filtro de campo personalizado nas 4 entidades e
-  painel de administração de definição. Sequenciado DEPOIS do merge desta onda (mesmo arquivo
-  de tela, outra trilha/sessão) — ver `05-DECISOES.md`, item "(6) overlap com outras trilhas"
-  do desenho original.
-- **Migration não aplicada no Postgres de dev**: 0110-0112 existem só como arquivo nesta
+  campo personalizado visível para agente de IA (`account-facts.service.ts`,
+  `copilot-scoped-tools.ts`) — NÃO entra na v1; import CSV de Pessoas/Leads/Oportunidades
+  (hoje só Empresas tem import real) — só Empresas ganhou `custom:<key>`.
+- **Telas** (`apps/web`) — formulário/detalhe/filtro de campo personalizado e painel de
+  administração de regra de automação nas 4 entidades. Sequenciado DEPOIS do merge das 3
+  trilhas da F3 (mesmo arquivo de tela, outra trilha/sessão) — ver `05-DECISOES.md`, item "(6)
+  overlap com outras trilhas" do desenho original.
+- **Migration não aplicada no Postgres de dev**: 0110-0114 existem só como arquivo nesta
   branch (`qa-f3-cmcrm-t1a`), testadas no Postgres de teste isolado desta worktree — aplicar
   no dev real é passo do adm-rede, fora do mandato desta unidade.
 
-## `EXPECTED_MIGRATIONS = 99` em `apps/api/test/migrations/migrate-lifecycle.spec.ts` está desatualizado — achado novo, não desta unidade — 09/11/2026 (qa-f3-cmcrm-t1a)
+## `EXPECTED_MIGRATIONS = 99` em `apps/api/test/migrations/migrate-lifecycle.spec.ts` — RESOLVIDO (09/11/2026, qa-f3-cmcrm-t1a)
 
-Medido ao rodar (por engano, ver `05-DECISOES.md`/retorno desta unidade) a suíte completa de
-`apps/api`: `packages/db/migrations/*.ts` tem **103** arquivos no checkout desta worktree
-(incluindo as 3 desta unidade, 0110-0112), e a constante `EXPECTED_MIGRATIONS` do spec está
-cravada em **99** — já desatualizada mesmo SEM as 3 migrations desta unidade (100 ≠ 99): é
-drift pré-existente, de alguma migration adicionada em fase anterior sem atualizar esta
-constante, não uma regressão introduzida aqui. Mesma causa provavelmente explica
-`organizations-bootstrap.spec.ts` ("no result" ao buscar a organização recém-criada) e
-`test/migrations/migrate-lifecycle.spec.ts` ("loop de down() não convergiu") — não
-investigado a fundo (fora da unidade, regra "teste só o que corrigiu"). `health-readiness.
-spec.ts` (200 esperado, 503 recebido) parece depender de Temporal ativo no ambiente de teste,
-não de banco — também não investigado. Recomendação: abrir unidade própria para atualizar
-`EXPECTED_MIGRATIONS` (ou trocar por contagem dinâmica do diretório, mesma lógica que
-`tenant-export-completeness.spec.ts` já usa — consultar o estado real em vez de manter um
-número à mão) e para investigar as outras duas falhas.
+Achado na onda 1 (ver entrada anterior desta mesma seção, mantida acima por histórico), e
+decidido pelo agent-master: trocado por contagem DINÂMICA dos arquivos de
+`packages/db/migrations/`, mesma lógica de `tenant-export-completeness.spec.ts` (consulta o
+estado real em vez de uma segunda lista à mão) — agora as 3 sessões da F3 podem acrescentar
+migration sem quebrar este teste. Prova: `up()`/`down()` reais de 105 migrations (103 + as
+0113/0114 desta onda), 2/2 — ver `05-DECISOES.md`.
+
+A suspeita de causa comum com `organizations-bootstrap.spec.ts` ("no result") NÃO reproduziu:
+medido contra o master `7509ee1` limpo (arquivo isolado e junto com todo `test/integration/`),
+`organizations-bootstrap.spec.ts` passou 4/4 nos dois casos. Detalhe e hipótese revisada em
+`05-DECISOES.md` (entrada da onda 2) — fica para a F4 (que roda a suíte `apps/api` completa,
+coisa que esta unidade não podia fazer) confirmar se a contagem dinâmica também resolveu
+aquele sintoma por efeito colateral.
+
+`health-readiness.spec.ts` (200 esperado, 503 recebido) REPRODUZIU no master limpo e foi
+corrigido nesta unidade — era ambiente de teste (Temporal não escuta na porta default dentro
+do processo de teste), não banco. Ver `05-DECISOES.md`.
 recente, sem precisar do instante exato.
