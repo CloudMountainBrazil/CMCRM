@@ -2306,3 +2306,36 @@ e `subject: "QA CMCRM - U-CRMA-26"` fecha a prova, colando o `id` da mensagem de
 (`info.messageId` do nodemailer).
 
 Diff completo desta unidade (SEGURANÇA — envio via SMTP a terceiro): `/tmp/f2-cmcrm1-e-U-CRMA-26.diff`.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-15 completada — imagem remota do corpo de e-mail troca por placeholder local, CSP inalterada (CMCRM-015)
+
+Achado do QA de ponta a ponta: a Caixa de entrada gerava 12 erros de console por thread —
+`img-src 'self' data:` (`vite.config.ts:79`) é intencional (nunca deixar o corpo de um e-mail
+pedir recurso a terceiro) e já bloqueava o pedido; o ruído vinha de o HTML da thread chegar com
+`<img>` remotas intactas (assinatura, possível rastreador de abertura), o navegador tentar cada
+uma, a CSP bloquear, e cada tentativa logar um erro — sem nenhum aviso visível na tela.
+
+Corrigido: `blockRemoteEmailImages()` (novo, `communications-shared.tsx`), rodando DEPOIS de
+`sanitizeHtml()` e ANTES do `dangerouslySetInnerHTML` em `EmailBodyHtml` (o componente real que
+renderiza o HTML de uma thread, usado por `EmailQueueView`). Qualquer `<img src="http(s)://...">`
+(ou protocol-relative `//...`) tem o `src` trocado por um placeholder local (`data:` URI, SVG
+cinza "Imagem bloqueada") — nenhuma tentativa de rede sai do navegador. `srcset` é removido de
+TODA `<img>` pelo mesmo motivo (mesmo vetor de rede do `src`). Quando pelo menos uma imagem é
+trocada, aparece o aviso "Imagens bloqueadas por segurança." acima do corpo da mensagem.
+
+**CSP não foi tocada** (`vite.config.ts` sem diff, confirmado) — a correção é só do lado de
+renderização, nunca de afrouxar a política.
+
+Escopo deliberadamente restrito a `EmailBodyHtml` (Caixa de entrada/thread), não ao
+`sanitizeHtml()` genérico global: esse mesmo helper também é usado por
+`AdminOrganizationPage.tsx` (preview do próprio modelo de assinatura da organização — conteúdo
+autorado pelo Admin, contexto de confiança diferente de um HTML de thread que pode vir de
+QUALQUER remetente externo); mudar o comportamento ali seria fora desta unidade.
+
+Prova (`communications-shared.test.tsx`, 2/2): HTML com `<img src="http://...">` renderiza o
+aviso "imagens bloqueadas" e o `<img>` final tem `src` `data:` (nunca `http`); HTML sem imagem
+remota não mostra aviso nenhum. `pnpm --filter web run typecheck` limpo.
+
+Diff completo desta unidade (SEGURANÇA — toca a renderização do corpo de e-mail):
+`/tmp/f2-cmcrm1-e-U-CRMA-15.diff`.
