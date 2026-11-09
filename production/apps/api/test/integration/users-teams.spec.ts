@@ -166,6 +166,28 @@ describe("users-teams: autorização e regras de negócio reais (Supertest)", ()
     expect(res.body.id).toBe(member.id);
   });
 
+  it("CMCRM-003: convidar e-mail JÁ CADASTRADO na mesma organização devolve 409 em pt-BR, nunca 500", async () => {
+    const emailRepetido = "ja-convidado@users-teams.test";
+    await request(adminApp.getHttpServer())
+      .post("/users/invite")
+      .send({
+        name: "Primeiro Convite",
+        email: emailRepetido,
+        permissionProfileSlug: "executivo-comercial",
+      })
+      .expect(201);
+
+    const res = await request(adminApp.getHttpServer())
+      .post("/users/invite")
+      .send({
+        name: "Segundo Convite, Mesmo E-mail",
+        email: emailRepetido,
+        permissionProfileSlug: "executivo-comercial",
+      })
+      .expect(409);
+    expect(res.body.message).toMatch(/já existe um usuário com este e-mail/i);
+  });
+
   it("member (não org_admin) recebe 403 real ao tentar convidar — OrgAdminGuard, nunca esconder botão", async () => {
     const res = await request(memberApp.getHttpServer())
       .post("/users/invite")

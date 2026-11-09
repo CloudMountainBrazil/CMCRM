@@ -1723,3 +1723,25 @@ Prova: novo bloco `describe("POST /users/:id/role...")` em
 `apps/api/test/integration/users-teams.spec.ts` — promove e rebaixa com sucesso; `member` recebe
 403 real (`OrgAdminGuard`); rebaixar o ÚLTIMO `org_admin` ativo é recusado
 (`assertNotLastOrgAdmin`).
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-03 completada — convidar e-mail já cadastrado NA MESMA organização devolve 409, não mais 500 (CMCRM-003)
+
+Achado do QA de ponta a ponta nas demos: `inviteUser` já recusava e-mail repetido em OUTRA
+organização (`AuthService.emailJaUsadoEmOutraOrganizacao`), mas não tinha checagem nenhuma para
+o MESMO e-mail na MESMA organização — o `INSERT` estourava o unique index e o filtro global de
+exceções convertia a violação em 500 genérico, escondendo do administrador que a causa real era
+"esse e-mail já existe aqui".
+
+Corrigido com o mesmo idioma que `setMasterEmail` já usa para o mesmo tipo de erro
+(`isUniqueViolation(error)` → `ConflictException`, 409, mensagem em pt-BR), só que desta vez em
+volta do `INSERT INTO users` de `inviteUser`. Não há caminho novo de validação: é o padrão que
+já existia no arquivo, replicado no segundo ponto que faltava.
+
+Esta decisão **proíbe** um `INSERT` novo em `users` sem passar pelo mesmo idioma
+(`isUniqueViolation` → `ConflictException` em pt-BR) quando o e-mail é a chave de conflito —
+nunca deixar a violação de unicidade cair no filtro global de exceções.
+
+Prova: novo teste em `apps/api/test/integration/users-teams.spec.ts` — convidar duas vezes o
+MESMO e-mail na mesma organização devolve 409 com mensagem em pt-BR na segunda tentativa, nunca
+500.

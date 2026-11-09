@@ -302,38 +302,53 @@ export class UsersTeamsService {
       await this.passwordPolicy.lerPolitica(tenantContext),
     );
 
-    const row = await withTenant(this.db, tenantContext, (trx) =>
-      trx
-        .insertInto("users")
-        .values({
-          organization_id: tenantContext.organizationId,
-          email: dto.email,
-          name: dto.name,
-          role: "member",
-          status: "convite-pendente",
-          team_id: dto.teamId ?? null,
-          permission_profile_id: profile.id,
-          // Fase 9 (D32): convidado nunca nasce e-mail mestre — só vira via setMasterEmail,
-          // e só depois de já ser org_admin.
-          is_master_email: false,
-        })
-        // CMCRM-002: era `.returningAll()` — a linha inteira de `users` (inclusive
-        // `password_hash`, `must_change_password`, `password_changed_at`) ia para o corpo
-        // da resposta HTTP. Só as colunas abaixo são necessárias: `id`/`organization_id`
-        // para o `definirSenha` logo adiante, e o resto para o retorno ao chamador.
-        .returning([
-          "id",
-          "organization_id",
-          "email",
-          "name",
-          "role",
-          "status",
-          "team_id",
-          "permission_profile_id",
-          "is_master_email",
-        ])
-        .executeTakeFirstOrThrow(),
-    );
+    // CMCRM-003: a checagem acima só cobre e-mail repetido em OUTRA organização —
+    // repetido na MESMA organização não tinha checagem nenhuma, então o INSERT estourava o
+    // unique index (`users_email_organization_id_key`-like) e o filtro global de exceções
+    // convertia em 500 genérico. Mesmo idioma de `setMasterEmail` (isUniqueViolation ->
+    // ConflictException em pt-BR), só que aqui o alvo é a mesma organização.
+    let row;
+    try {
+      row = await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .insertInto("users")
+          .values({
+            organization_id: tenantContext.organizationId,
+            email: dto.email,
+            name: dto.name,
+            role: "member",
+            status: "convite-pendente",
+            team_id: dto.teamId ?? null,
+            permission_profile_id: profile.id,
+            // Fase 9 (D32): convidado nunca nasce e-mail mestre — só vira via setMasterEmail,
+            // e só depois de já ser org_admin.
+            is_master_email: false,
+          })
+          // CMCRM-002: era `.returningAll()` — a linha inteira de `users` (inclusive
+          // `password_hash`, `must_change_password`, `password_changed_at`) ia para o corpo
+          // da resposta HTTP. Só as colunas abaixo são necessárias: `id`/`organization_id`
+          // para o `definirSenha` logo adiante, e o resto para o retorno ao chamador.
+          .returning([
+            "id",
+            "organization_id",
+            "email",
+            "name",
+            "role",
+            "status",
+            "team_id",
+            "permission_profile_id",
+            "is_master_email",
+          ])
+          .executeTakeFirstOrThrow(),
+      );
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(
+          "já existe um usuário com este e-mail nesta organização — convide com outro endereço ou reative o usuário existente",
+        );
+      }
+      throw error;
+    }
 
     /**
      * F4: a senha temporária passou a ser gravada AQUI, e não no realm. A geração não mudou uma
