@@ -282,18 +282,28 @@ export class LeadsService {
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let leadBuilder = trx.selectFrom("leads").select(["id", "status"]).where("id", "=", id);
+      let leadBuilder = trx
+        .selectFrom("leads")
+        .select(["id", "status", "owner_user_id as ownerUserId"])
+        .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) leadBuilder = leadBuilder.where(scopeCondition);
       const lead = await leadBuilder.executeTakeFirst();
       if (!lead) throw new NotFoundException("lead não encontrado");
       if (lead.status === "convertido") throw new BadRequestException("lead já convertido");
 
+      // CMCRM-039 (QA E2E 08/11/2026): sem `dto.ownerUserId`, a oportunidade nascia sem
+      // responsável — o diálogo de conversão não tinha o campo, chegava `undefined`, e
+      // `OpportunitiesService.create()` grava `owner_user_id: null` quando ausente. Default:
+      // o dono do LEAD (se tiver), senão quem está convertendo — nunca fica sem dono por
+      // omissão de UI.
+      const ownerUserId = dto.ownerUserId ?? lead.ownerUserId ?? viewer.userId;
+
       const opportunity = await this.opportunities.create(tenantContext, viewerEmail, {
         name: dto.opportunityName,
         companyId: dto.companyId,
         value: dto.value,
-        ownerUserId: dto.ownerUserId,
+        ownerUserId,
         origin: "lead-convertido",
       });
 

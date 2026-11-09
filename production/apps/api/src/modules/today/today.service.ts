@@ -21,6 +21,7 @@ import {
   type PipelineFunnelStageDto,
 } from "../pipelines/pipeline-funnel.util.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
+import { StakeholdersService } from "../stakeholders/stakeholders.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import type { TodayAgendaItemDto } from "./dto/agenda.dto.js";
 
@@ -110,6 +111,9 @@ export class TodayService {
     // Fase 4 do doc 20 — a pauta precisa das tarefas do dia, com o recorte de perfil que
     // `TasksService.listMyDay` já aplica.
     @Inject(TasksService) private readonly tasks: TasksService,
+    // CMCRM-046: decisor confirmado NA OPORTUNIDADE (não só por empresa) — ver o comentário
+    // de `listOpportunityIdsWithConfirmedDecisionMaker`.
+    @Inject(StakeholdersService) private readonly stakeholders: StakeholdersService,
   ) {}
 
   /** Mesmo padrão de `resolveViewer`/`resolveActor` já duplicado em todo módulo do sistema (`tenantContext.userId` é o `sub` do Keycloak, não `users.id`). */
@@ -131,14 +135,21 @@ export class TodayService {
     const userId = await this.resolveViewerId(tenantContext, viewerEmail);
     const { dayKeys, cutoffStart, previousWindowStart } = buildTrendWindow();
 
-    const [allOpportunities, responseSamples, allApprovals, decisionMakerCompanyIds, allPipelines] =
-      await Promise.all([
-        this.opportunities.list(tenantContext, viewerEmail),
-        this.communications.getResponseTimeSamples(tenantContext, viewerEmail),
-        this.approvals.list(tenantContext, viewerEmail),
-        this.people.listCompanyIdsWithDecisionMaker(tenantContext),
-        this.pipelines.list(tenantContext),
-      ]);
+    const [
+      allOpportunities,
+      responseSamples,
+      allApprovals,
+      decisionMakerCompanyIds,
+      allPipelines,
+      decisionMakerOpportunityIds,
+    ] = await Promise.all([
+      this.opportunities.list(tenantContext, viewerEmail),
+      this.communications.getResponseTimeSamples(tenantContext, viewerEmail),
+      this.approvals.list(tenantContext, viewerEmail),
+      this.people.listCompanyIdsWithDecisionMaker(tenantContext),
+      this.pipelines.list(tenantContext),
+      this.stakeholders.listOpportunityIdsWithConfirmedDecisionMaker(tenantContext),
+    ]);
 
     // --- Pipeline sob sua responsabilidade ---
     const ownedOpen = allOpportunities.filter(
@@ -218,9 +229,13 @@ export class TodayService {
     const approvalDeltaPts = pointsDelta(currentApprovalRate, previousApprovalRate);
 
     // --- Cobertura de stakeholders ---
+    // CMCRM-046: sinal principal é o decisor confirmado NA PRÓPRIA oportunidade
+    // (`opportunity_stakeholders`, aba Stakeholders) — `decisionMakerCompanyIds`
+    // (`people.decision_role` por EMPRESA) continua de fallback para quem nunca abriu a aba
+    // Stakeholders mas já tinha um decisor cadastrado na empresa.
     const openOpportunities = allOpportunities.filter((o) => o.status === "aberta");
-    const coveredCount = openOpportunities.filter((o) =>
-      decisionMakerCompanyIds.has(o.companyId),
+    const coveredCount = openOpportunities.filter(
+      (o) => decisionMakerOpportunityIds.has(o.id) || decisionMakerCompanyIds.has(o.companyId),
     ).length;
 
     return {

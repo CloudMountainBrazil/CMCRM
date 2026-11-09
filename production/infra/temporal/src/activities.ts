@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
+import { Connection, WorkflowClient } from "@temporalio/client";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand, fetchReleaseNotes } from "./platform/cmsaas-client.js";
 import { processarEntradaDoHeartbeat, registrarDesfechoDoForcamento } from "./platform/heartbeat-inbox.js";
@@ -14,7 +15,7 @@ import {
   montarPayloadDoHeartbeat,
   recuarCursorDeLogs,
 } from "./platform/heartbeat-payload.js";
-import { createDb, createPool, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
+import { createDb, createPool, whereOpportunityNotDeleted, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
 import { aplicarChaveDaLicenca } from "db";
 import {
   entregarDemanda,
@@ -72,7 +73,7 @@ import type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snap
 // Reexportado para os workflows tiparem o retorno da activity (`typeof activities`).
 export type { RetentionSweepResult };
 import { scanWithClamav, type ScanResult } from "./scan/clamav-network-scan.js";
-import { extractPdfText } from "./documents/pdf.js";
+import { extractDocumentText } from "./documents/text-extraction.js";
 import { chunkDocument, DEFAULT_CHUNKING_OPTIONS } from "./documents/chunking.js";
 import { BRIEFING_MODEL, generateMeetingBriefing } from "./documents/briefing.js";
 import { ENRICHMENT_MODEL, ENRICHMENT_PROVIDER, extractOpportunityEnrichment } from "./documents/opportunity-enrichment.js";
@@ -621,6 +622,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
           .select(["id", "name", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"])
           .where("status", "=", "aberta")
           .where(sql<boolean>`last_contact_at < now() - (${alertThresholdDays} || ' days')::interval`)
+          .$call(whereOpportunityNotDeleted)
           .execute();
 
         for (const opportunity of stalled) {
@@ -732,6 +734,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
           .where("status", "=", "aberta")
           .where("expected_close_date", "is not", null)
           .where(sql<boolean>`expected_close_date < current_date`)
+          .$call(whereOpportunityNotDeleted)
           .execute();
 
         for (const opportunity of closingOverdue) {
@@ -904,10 +907,11 @@ export interface ExtractAndChunkDocumentResult {
   chunks: ReturnType<typeof chunkDocument>;
 }
 
-/** Extração real de PDF (`pdfjs-dist`) + chunking com overlap (ADR 0010 §4.4/§4.5). */
+/** Extração real (PDF via `pdfjs-dist`, texto puro lido direto -- U-INT-05/INT-012, ver
+ * `text-extraction.ts`) + chunking com overlap (ADR 0010 §4.4/§4.5). */
 export async function extractAndChunkDocumentActivity(input: ScanDocumentInput): Promise<ExtractAndChunkDocumentResult> {
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
-  const extracted = await extractPdfText(data);
+  const extracted = await extractDocumentText(data);
   const chunks = chunkDocument(extracted, DEFAULT_CHUNKING_OPTIONS);
   return { numPages: extracted.numPages, chunks };
 }
@@ -1197,6 +1201,7 @@ export async function proposeOpportunityEnrichmentActivity(
       .innerJoin("opportunities", "opportunities.id", "documents.opportunity_id")
       .select(["documents.opportunity_id as opportunityId", "opportunities.name as opportunityName"])
       .where("documents.id", "=", input.documentId)
+      .$call(whereOpportunityNotDeleted)
       .executeTakeFirst(),
   );
   if (!documento?.opportunityId) return { proposed: false, fields: [] };
@@ -1706,7 +1711,7 @@ export interface RunAiAgentActivityInput {
   agentKey: string;
   targetType: string | null;
   targetId: string | null;
-  mode: "real" | "dry_run";
+  mode: "real" | "dry_run" | "teste_real";
   requestedByUserEmail: string;
   /** Fase 19 (doc 12 §3, Parte B) — prompt livre, só usado pelo agente `analise-ia`. Fase 20 (copiloto): também o texto do novo turno de uma conversa. */
   prompt: string | null;
@@ -1955,6 +1960,122 @@ export async function finishAiRunOnWorkflowFailureActivity(input: FinishAiRunOnW
 }
 
 /**
+ * Mesma janela de `ABANDONED_JOB_WINDOW_MS` (`apps/api/src/modules/jobs/jobs.service.ts`) —
+ * duplicada de propósito (infra/temporal não é consumido como dependência de workspace de
+ * apps/api, mesmo caso já registrado em `AiAgentRunWorkflowInput`). Fonte do conceito "isto
+ * está abandonado" continua sendo aquele comentário (achado do dono, 24/09/2026); mantenha os
+ * dois números em sincronia se um mudar.
+ */
+const AI_RUN_EXPIRATION_WINDOW_MS = 30 * 60_000;
+
+let aiWorkflowClientPromise: Promise<WorkflowClient> | undefined;
+
+function getAiWorkflowClient(): Promise<WorkflowClient> {
+  if (!aiWorkflowClientPromise) {
+    aiWorkflowClientPromise = Connection.connect({
+      address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
+    }).then(
+      (connection) =>
+        new WorkflowClient({
+          connection,
+          namespace: process.env.TEMPORAL_NAMESPACE ?? "default",
+        }),
+    );
+  }
+  return aiWorkflowClientPromise;
+}
+
+interface AiAgentRunWorkflowStatus {
+  status: string;
+}
+
+/**
+ * `workflowId` determinístico idêntico ao de `AiAgentsTemporalClientService.startRun`
+ * (apps/api) — mantenha os dois em sincronia. `null` = workflow não encontrado (história
+ * expirada na retenção do Temporal, ou nunca chegou a existir).
+ */
+async function describeAiAgentRunWorkflow(runId: string): Promise<AiAgentRunWorkflowStatus | null> {
+  const client = await getAiWorkflowClient();
+  try {
+    const description = await client.getHandle(`ai-agent-run-${runId}`).describe();
+    return { status: description.status.name };
+  } catch {
+    return null;
+  }
+}
+
+export interface ExpireStuckAiRunsResult {
+  checked: number;
+  expired: number;
+  skippedStillRunning: number;
+}
+
+export interface ExpireStuckAiRunsDeps {
+  /** Injeção só para teste — produção nunca define isto, usa a conexão real ao Temporal. */
+  describeWorkflow?: (runId: string) => Promise<AiAgentRunWorkflowStatus | null>;
+}
+
+/**
+ * CMCRM-008 (QA E2E 08/11/2026) — alvo do Schedule `cmcrm-ai-run-expiration`
+ * (`ensure-ai-run-expiration-schedule.ts`).
+ *
+ * `ai_runs` nasce 'em_execucao' e só fecha quando o worker conclui e escreve de volta
+ * (`finishAiRun`). `finishAiRunOnWorkflowFailureActivity` (13/10/2026, achado real) já fecha o
+ * caso comum — retry esgotado DENTRO do próprio workflow, que ainda está de pé para rodar o
+ * próprio `catch`. O que falta é o caso em que o WORKER morre (container reciclado, OOM,
+ * incidente) antes de chegar lá: nada mais reconcilia a linha contra o Temporal, e ela fica
+ * 'em_execucao' para sempre — foi exatamente assim que 2 execuções reais de
+ * `inteligencia-conta` ficaram presas desde 24/09/2026 (achado original desta unidade).
+ *
+ * Para toda run 'em_execucao' mais velha que `AI_RUN_EXPIRATION_WINDOW_MS`, consulta o
+ * workflow real no Temporal:
+ * - `RUNNING` de verdade → não é lixo, é só um agente lento. NÃO fecha (decorrer do tempo não
+ *   é, por si só, motivo para fechar nada).
+ * - Qualquer outro status, ou workflow não encontrado → fecha como `'falha'` (mesmo
+ *   vocabulário de `finishAiRunOnWorkflowFailureActivity`, já reconhecido pela tela Auditoria
+ *   de IA, `AdminAiRunsPage.tsx`), com o status real do Temporal no motivo. NUNCA `'concluido'`
+ *   — decorrer do tempo não é evidência de sucesso.
+ *
+ * `withScheduler` (não `withTenant`): a varredura é cross-tenant por natureza, mesmo padrão de
+ * `capturePipelineHealthSnapshots`. O fechamento em si, por linha, usa `finishAiRun` — que já
+ * escreve dentro do tenant certo — e a cláusula `status = 'em_execucao'` dela mesma evita
+ * fechar uma linha que tenha terminado de verdade entre a consulta e o fechamento.
+ */
+export async function expireStuckAiRunsActivity(
+  deps: ExpireStuckAiRunsDeps = {},
+): Promise<ExpireStuckAiRunsResult> {
+  const describeWorkflow = deps.describeWorkflow ?? describeAiAgentRunWorkflow;
+  const db = getDb();
+  const cutoff = new Date(Date.now() - AI_RUN_EXPIRATION_WINDOW_MS);
+
+  const stuck = await withScheduler(db, (trx) =>
+    trx
+      .selectFrom("ai_runs")
+      .select(["id", "organization_id as organizationId"])
+      .where("status", "=", "em_execucao")
+      .where("started_at", "<", cutoff)
+      .execute(),
+  );
+
+  let expired = 0;
+  let skippedStillRunning = 0;
+  for (const run of stuck) {
+    const workflow = await describeWorkflow(run.id);
+    if (workflow?.status === "RUNNING") {
+      skippedStillRunning += 1;
+      continue;
+    }
+    const motivo = workflow
+      ? `workflow Temporal encerrado (status=${workflow.status}) — run ficou presa em 'em_execucao'`
+      : "workflow Temporal não encontrado para esta run — ficou presa em 'em_execucao'";
+    await finishAiRun(db, run.organizationId, run.id, { status: "falha", errorMessage: motivo });
+    expired += 1;
+  }
+
+  return { checked: stuck.length, expired, skippedStillRunning };
+}
+
+/**
  * Controles reais ANTES de qualquer chamada de modelo (doc 06 §11.6, ADR 0005 §3.7): (1) IA
  * desativada pela organização (doc 00 §5 regra 9 — produto funciona sem IA) — `ai_enabled`;
  * (2) orçamento mensal (`ai_monthly_budget_usd`/`ai_current_month_usage_usd`, reset real por
@@ -2171,8 +2292,8 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     return { status: "truncado" };
   }
 
-  if (outcome.status === "concluido" || input.mode === "dry_run") {
-    // dry_run nunca cria aprovação/efeito real (doc 10 §3: "trace/dry-run real") mesmo que o modelo tenha proposto uma ação.
+  if (outcome.status === "concluido" || input.mode === "dry_run" || input.mode === "teste_real") {
+    // dry_run/teste_real nunca criam aprovação/efeito real (doc 10 §3: "trace/dry-run real"; teste_real é o teste real sem efeito, CMCRM-051) mesmo que o modelo tenha proposto uma ação.
     await finishAiRun(db, organizationId, input.runId, { status: "concluido", output: outputWithTrace, ...commonPatch });
 
     // Fase 20 (copiloto flutuante) — a Activity é quem sabe o texto final real e o
@@ -2236,6 +2357,27 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // list()`/`findById()` (recorte de visibilidade herda de `relatedOpportunityId`, doc 12 §3
   // Fase 17, `approvals.service.ts`) e um `PATCH` de decisão devolvia 404 real.
   const relatedOpportunityId = input.targetType === "opportunity" ? input.targetId : typeof actionArgs?.opportunityId === "string" ? actionArgs.opportunityId : null;
+
+  // CMCRM-052 (QA E2E 08/11/2026): `baselineAutonomy: 'automatico_informativo'` (doc 01 §11.2)
+  // diz que o agente só informa, nunca propõe ação que peça decisão humana — mas nada aqui
+  // verificava isso: toda execução com `outcome.status === 'proposto'` virava aprovação
+  // pendente real, mesmo vinda de um agente classificado como informativo (ex. Gestor
+  // Comercial, único `canProposeAction: true` com este baseline, `agent-catalog.ts`). Entrega
+  // como informativo, igual a um `no_action`: fecha a execução, nunca enfileira aprovação —
+  // e, para o achado real não se perder, notifica pelo mesmo canal de 'aprovacao_pendente'.
+  if (autonomyLevel === "automatico_informativo") {
+    await finishAiRun(db, organizationId, input.runId, { status: "concluido", output: outputWithTrace, ...commonPatch });
+    await withTenant(db, { organizationId }, (trx) =>
+      notifyOrgAdmins(trx, organizationId, {
+        kind: "observacao_ia",
+        title: `Observação de IA (${input.agentKey}): ${summary.slice(0, 500)}`,
+        route: "/app/admin/ai/runs",
+        sourceTable: "ai_runs",
+        sourceId: input.runId,
+      }),
+    );
+    return { status: "concluido" };
+  }
 
   // ─────────────────────────────────────────────────────────────────────────────────────────
   // Fase 1 do doc 20, entregável 1 — O GATILHO.
@@ -2485,16 +2627,19 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   if (license) {
     try {
       parDoPresales = await aplicarChaveDaLicenca(db, license as { pair_key?: string; environment?: string });
-      // Chave nova (primeiro pareamento ou repareamento) verifica a porta na hora, em vez de
-      // esperar o próximo heartbeat: é a diferença entre o botão aparecer agora e aparecer em
-      // meia hora, para quem acabou de parear na tela do CMSaaS.
-      if (parDoPresales.estado === "recebida") await verificarParDoPresales(db);
     } catch (erro) {
       // Guardar a chave do par não pode derrubar o heartbeat: sem ele a instalação perde licença,
       // bloqueio e módulos — muito mais do que uma integração parada.
       logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "cdc16-f2: falha ao guardar a chave do par");
     }
   }
+
+  // U-INT-17 (QA F2, 08/11/2026, INT-006): reverifica o par a CADA heartbeat, nao so quando
+  // uma chave nova chega -- sem isso, o retrato (queue_enabled, verified_at) fica congelado
+  // desde o ultimo repareamento, mesmo com a licenca saudavel e o par ativo.
+  // verificarParDoPresales ja sai sem fazer nada quando nao ha chave guardada, e nunca lanca
+  // (try/catch interno).
+  await verificarParDoPresales(db);
 
   await upsertPlatformInstallationStatus(db, {
     installation_id: license?.installation_id,
@@ -3224,6 +3369,7 @@ export async function processReadAiMeetingActivity(
           .select(["id"])
           .where("company_id", "=", matchedCompanyId)
           .where("status", "=", "aberta")
+          .$call(whereOpportunityNotDeleted)
           .execute();
         if (openOpportunities.length === 1) {
           matchedOpportunityId = openOpportunities[0]!.id;

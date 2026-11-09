@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -69,6 +80,18 @@ export class PipelinesController {
     return this.pipelines.setDefaultPipeline(tenantContext, id);
   }
 
+  @Delete(":id")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @HttpCode(204)
+  @ApiOperation({
+    summary:
+      "Exclui um pipeline (409 se houver oportunidade usando ele) — só Administrador da Organização",
+  })
+  removePipeline(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
+    return this.pipelines.removePipeline(tenantContext, id);
+  }
+
   @Post(":pipelineId/stages")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
@@ -109,6 +132,18 @@ export class PipelinesController {
     @Body() dto: ReorderStageDto,
   ) {
     return this.pipelines.reorderStage(tenantContext, id, dto.order);
+  }
+
+  @Delete("stages/:id")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @HttpCode(204)
+  @ApiOperation({
+    summary:
+      "Exclui uma etapa (409 se houver oportunidade nela — desative em vez de excluir) — só Administrador da Organização",
+  })
+  removeStage(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
+    return this.pipelines.removeStage(tenantContext, id);
   }
 
   @Patch("stages/:id/active")

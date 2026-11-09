@@ -14,10 +14,19 @@ import { useAsyncData } from "../../shared/useAsyncData.js";
 
 /**
  * `/app/admin/ai/knowledge` (Fase 10, doc 10 §3) — era `StubPage`. CRUD real da base de
- * conhecimento corporativo curado (doc 01 §10.4 "bases de conhecimento") — consumida como
- * grounding pelos agentes (`ai-agents`, retrieval textual simples, ver `ai-knowledge.
- * service.ts`). Restrito ao Administrador da Organização (mesmo padrão de `commercial-
- * rules`) — doc 01 §8.7: "conhecimento corporativo exige curadoria".
+ * conhecimento corporativo curado (doc 01 §10.4 "bases de conhecimento").
+ *
+ * CMCRM-053 (QA F2, 08/11/2026): a tela prometia grounding ATIVO pelos agentes — falso. A
+ * entrada é só gravada (ILIKE textual, `ai-knowledge.service.ts` `findRelevant()`, busca
+ * vetorial real "fica para trabalho futuro"), e `findRelevant()` não é chamado por NENHUM agente
+ * (nenhuma tool de conhecimento no catálogo, `agent-catalog.ts`). A tela agora avisa isso antes
+ * de qualquer promessa, e cada entrada mostra "Pendente de indexação", nunca "Ativa" —
+ * honestidade sobre o que ainda não existe, não falta de curadoria. U-INT-09-cmcrm (QA F2,
+ * 08/11/2026, INT-008/INT-017): a frase sobre o grounding real "também depender do add-on
+ * ia_kb" saiu daqui — a IA gerenciada é BASE do produto (CMSaaS Fase 11), nunca um add-on que
+ * possa estar desabilitado.
+ * Restrito ao Administrador da Organização (mesmo padrão de `commercial-rules`) — doc 01 §8.7:
+ * "conhecimento corporativo exige curadoria".
  */
 export function AdminAiKnowledgePage() {
   const [title, setTitle] = useState("");
@@ -85,8 +94,17 @@ export function AdminAiKnowledgePage() {
       active="ia-conhecimento"
       title="Conhecimento"
       publishTitle
-      description="Base de conhecimento corporativo curado (doc 01 §10.4) — usada como grounding real pelos agentes de IA."
+      description="Base de conhecimento corporativo curado (doc 01 §10.4) — fica pronta para grounding; hoje nenhum agente consulta este conteúdo."
     >
+      <div
+        role="status"
+        className="rounded-lg border border-dashed border-border bg-neutral-50 px-3.5 py-2.5 font-sans type-aux text-text-soft"
+      >
+        Nenhum agente tem ferramenta de consulta a esta base ainda, e a busca vetorial real
+        (embeddings) fica para trabalho futuro — a entrada é gravada, mas sem efeito sobre a
+        resposta de nenhum agente.
+      </div>
+
       <SectionCard title="Nova entrada" headingLevel={3} bodyClassName="flex flex-col gap-2">
         <Input
           id="knowledge-title"
@@ -132,8 +150,8 @@ export function AdminAiKnowledgePage() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="type-card-title text-text">{entry.title}</div>
-                <Badge variant={entry.archivedAt ? "inactive" : "success"}>
-                  {entry.archivedAt ? "Arquivada" : "Ativa"}
+                <Badge variant={entry.archivedAt ? "inactive" : "warning"}>
+                  {entry.archivedAt ? "Arquivada" : "Pendente de indexação"}
                 </Badge>
               </div>
               <p className="font-sans type-aux text-text-soft">{entry.content}</p>

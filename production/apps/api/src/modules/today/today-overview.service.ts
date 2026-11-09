@@ -13,6 +13,7 @@ import { CalendarEventsService } from "../calendar-events/calendar-events.servic
 import { CommunicationsService } from "../communications/communications.service.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { MeetingsService } from "../meetings/meetings.service.js";
+import { opportunityOriginLabel } from "../opportunities/dto/opportunity-origins.js";
 import { OpportunityMessagingService } from "../opportunity-messaging/opportunity-messaging.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import { TodayBriefingService, type DailyBriefingDto } from "./today-briefing.service.js";
@@ -548,7 +549,9 @@ export class TodayOverviewService {
               "owner_user_id as ownerUserId",
               "updated_at as updatedAt",
             ])
-            .where("status", "=", "aberta");
+            .where("status", "=", "aberta")
+            // D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): excluída (lógica) some do painel de hoje.
+            .where("deleted_at", "is", null);
           if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
           return builder.limit(500).execute();
         }),
@@ -609,7 +612,8 @@ export class TodayOverviewService {
           let builder = trx
             .selectFrom("opportunities")
             .select((eb) => ["origin", eb.fn.countAll<string>().as("total")])
-            .where("status", "=", "aberta");
+            .where("status", "=", "aberta")
+            .where("deleted_at", "is", null);
           if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
           return builder.groupBy("origin").execute();
         }),
@@ -685,7 +689,10 @@ export class TodayOverviewService {
         ...metrics,
         originDistribution: originRows.map((row) => ({
           key: row.origin ?? "sem_origem",
-          label: row.origin ?? "Sem origem",
+          // CMCRM-014: `origin` é lista fechada desde a migration 0103 — rótulo pt-BR por
+          // slug, não mais o valor bruto da coluna (que era texto livre e podia duplicar o
+          // mesmo rótulo com grafia diferente, ex. "Indicacao"/"Indicação").
+          label: opportunityOriginLabel(row.origin) ?? "Sem origem",
           value: Number(row.total),
         })),
         monthTarget: orgTarget
@@ -864,6 +871,7 @@ export class TodayOverviewService {
           "updated_at as updatedAt",
         ])
         .where("owner_user_id", "in", memberIds)
+        .where("deleted_at", "is", null)
         .execute();
 
       const ranking = members

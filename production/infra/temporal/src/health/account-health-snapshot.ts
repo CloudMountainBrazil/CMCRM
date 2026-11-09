@@ -86,7 +86,7 @@ export async function captureAccountHealthSnapshots(
             (select count(*) from tasks t where t.company_id = c.id and t.status = 'aberta' and t.due_at < now()) as overdue_tasks,
             (select count(*) from meetings m where m.company_id = c.id and m.scheduled_at >= now() - interval '90 days') as meetings_90d
           from companies c
-          left join opportunities o on o.company_id = c.id
+          left join opportunities o on o.company_id = c.id and o.deleted_at is null
           group by c.id
           having
             count(o.id) filter (where o.status = 'aberta') > 0

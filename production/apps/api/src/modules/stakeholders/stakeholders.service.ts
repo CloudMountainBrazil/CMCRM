@@ -30,6 +30,13 @@ const STAKEHOLDER_COLUMNS = [
   "opportunity_stakeholders.updated_at as updatedAt",
 ] as const;
 
+/**
+ * CMCRM-046 (QA E2E 08/11/2026): mesmo subconjunto de `PERSON_DECISION_ROLES`
+ * (`people/dto/create-person.dto.ts`) que conta como "decisor" — econômico e técnico, não
+ * qualquer papel (comprador/usuário/influenciador/etc. não decidem a compra).
+ */
+const DECISION_MAKER_STAKEHOLDER_ROLES = ["decisor-economico", "decisor-tecnico"] as const;
+
 function selectStakeholders(trx: Transaction<Database>) {
   return trx
     .selectFrom("opportunity_stakeholders")
@@ -278,6 +285,32 @@ export class StakeholdersService {
       if (!existing) throw new NotFoundException("stakeholder não encontrado");
       await trx.deleteFrom("opportunity_stakeholders").where("id", "=", id).execute();
       return { removed: true };
+    });
+  }
+
+  /**
+   * CMCRM-046 (QA E2E 08/11/2026) — KPI "Cobertura de stakeholders" de Meu Dia lia só
+   * `PeopleService.listCompanyIdsWithDecisionMaker` (`people.decision_role`, por EMPRESA):
+   * confirmar um stakeholder decisor NESTA oportunidade (aba Stakeholders, que grava em
+   * `opportunity_stakeholders.role`/`.confirmed_by_user_id`) nunca tocava esse campo, então o
+   * KPI continuava "0 de N" com um decisor já confirmado na própria oportunidade. Toda linha
+   * de `opportunity_stakeholders` já é "confirmada" por definição (`confirm()` é a ÚNICA
+   * escrita da tabela — nenhum candidato de `company_people` entra aqui sem o clique real do
+   * vendedor) — `confirmed_by_user_id is not null` é defesa em profundidade, não o sinal
+   * principal.
+   */
+  async listOpportunityIdsWithConfirmedDecisionMaker(
+    tenantContext: TenantContext,
+  ): Promise<Set<string>> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const rows = await trx
+        .selectFrom("opportunity_stakeholders")
+        .select("opportunity_id as opportunityId")
+        .where("role", "in", DECISION_MAKER_STAKEHOLDER_ROLES)
+        .where("confirmed_by_user_id", "is not", null)
+        .distinct()
+        .execute();
+      return new Set(rows.map((row) => row.opportunityId));
     });
   }
 

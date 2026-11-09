@@ -1,4 +1,5 @@
 export { createDb, createPool } from "./db.js";
+export { whereOpportunityNotDeleted } from "./query-scopes.js";
 export { withTenant, withScheduler, withAuth } from "./tenant-context.js";
 export type { TenantContext } from "./tenant-context.js";
 export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog.js";
@@ -11,8 +12,9 @@ export {
   resolvePairKey,
   registrarVerificacao,
   lerEstadoDoPar,
+  avaliarEstadoDoPar,
 } from "./presales-pair.js";
-export type { PresalesPairState } from "./presales-pair.js";
+export type { PresalesPairState, AvaliacaoDoPar } from "./presales-pair.js";
 export type { RetentionDataType } from "./retention-catalog.js";
 export type {
   Database,

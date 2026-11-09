@@ -692,6 +692,8 @@ export interface OpportunitiesTable {
   search_vector: ColumnType<unknown, never, never>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+  /** Exclusão lógica (D-EXCLUIR-OPORTUNIDADE, migration 0105) — nulo é o estado normal; nunca DELETE físico. */
+  deleted_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
 /** Trilha real de movimentação de etapa (doc 10 §3, critério "tudo persistido") — base de dado para SLA/auditoria futura. */

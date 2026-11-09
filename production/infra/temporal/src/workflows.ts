@@ -19,6 +19,7 @@ const { runRetentionSweepActivity,
   captureAccountHealthActivity,
   sweepAnalysisSchedulesActivity,
   sweepDailyDigestActivity,
+  expireStuckAiRunsActivity,
 } = proxyActivities<typeof activities>({
   startToCloseTimeout: "30 minutes",
   retry: { initialInterval: "30 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
@@ -113,6 +114,16 @@ export async function accountHealthSnapshotWorkflow(
   input: activities.CaptureAccountHealthInput = {},
 ): Promise<activities.AccountHealthSnapshotResult> {
   return captureAccountHealthActivity(input);
+}
+
+/**
+ * CMCRM-008 (QA E2E 08/11/2026) — alvo do Schedule `cmcrm-ai-run-expiration`
+ * (`ensure-ai-run-expiration-schedule.ts`). A lógica mora inteira em
+ * `expireStuckAiRunsActivity` (activities.ts) — este workflow é só a fronteira que o Schedule
+ * precisa para disparar a varredura, mesmo molde de `pipelineHealthSnapshotWorkflow`.
+ */
+export async function expireStuckAiRunsWorkflow(): Promise<activities.ExpireStuckAiRunsResult> {
+  return expireStuckAiRunsActivity();
 }
 
 /**

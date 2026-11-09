@@ -34,6 +34,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { ApiError } from "../../api/client.js";
+import { getPipelineRisk } from "../../api/analytics.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
@@ -70,12 +71,18 @@ type OpportunityView = "kanban" | "tabela";
 /**
  * doc 19 Fase 6 (leva 1) — a faixa sai da lista **já carregada**, como em Pessoas (§5.0.7).
  *
- * `emRisco` reusa `opportunityRiskLevel`, exatamente a mesma regra que já pinta o Badge de
- * risco na tabela e no card do Kanban: a faixa não pode discordar da linha que ela resume
- * (mesma disciplina do "Atrasadas" de Tarefas, §5.0.7). `semProximaAcao` conta só entre as
+ * `emRisco` NÃO reusa mais `opportunityRiskLevel` local (achado CMCRM-013: essa heurística de
+ * dois sinais divergia da regra ponderada do servidor que Relatórios mostra, risco-assessment.ts
+ * — a mesma rotulagem "Em risco" chegava a números diferentes em cada tela). Agora recebe
+ * `emRiscoServidor`, contado por `assessOpportunityRisk` via `GET /analytics/pipeline-risk`
+ * (`risky.items.length`), a mesma chamada que alimenta o `StatTile` "Negócios em risco" de
+ * Relatórios — ambas as telas leem o mesmo número. `semProximaAcao` conta só entre as
  * ABERTAS — cobrar próxima ação de negócio ganho ou perdido não significa nada.
  */
-function resumirCarteiraDeNegocios(opportunities: OpportunityListItemDto[]) {
+function resumirCarteiraDeNegocios(
+  opportunities: OpportunityListItemDto[],
+  emRiscoServidor: number,
+) {
   const abertas = opportunities.filter((opportunity) => opportunity.stageType === "aberta");
   return {
     total: opportunities.length,
@@ -84,7 +91,7 @@ function resumirCarteiraDeNegocios(opportunities: OpportunityListItemDto[]) {
       (soma, opportunity) => soma + opportunityValueNumber(opportunity),
       0,
     ),
-    emRisco: abertas.filter((opportunity) => opportunityRiskLevel(opportunity) !== "none").length,
+    emRisco: emRiscoServidor,
     semProximaAcao: abertas.filter((opportunity) => !opportunity.nextAction?.trim()).length,
   };
 }
@@ -326,6 +333,23 @@ export function OpportunitiesPage() {
   const quickViewTriggerRef = useRef<HTMLElement | null>(null);
   const [pendingValidation, setPendingValidation] = useState<PendingValidation | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
+  /** CMCRM-013: mesma contagem que Relatórios mostra em "Negócios em risco" — ver comentário de `resumirCarteiraDeNegocios`. */
+  const [emRiscoServidor, setEmRiscoServidor] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPipelineRisk().then(
+      (data) => {
+        if (!cancelled) setEmRiscoServidor(data.items.length);
+      },
+      () => {
+        /* silencioso: faixa cai para 0 em vez de quebrar a tela por uma métrica secundária */
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     listPipelines().then(
@@ -575,7 +599,7 @@ export function OpportunitiesPage() {
 
   const rows: OpportunityRow[] = filteredOpportunities.map((opportunity) => ({ opportunity }));
 
-  const carteira = resumirCarteiraDeNegocios(opportunities);
+  const carteira = resumirCarteiraDeNegocios(opportunities, emRiscoServidor);
   const proporcaoDeAbertas = (parte: number) =>
     carteira.abertas === 0 ? 0 : parte / carteira.abertas;
 

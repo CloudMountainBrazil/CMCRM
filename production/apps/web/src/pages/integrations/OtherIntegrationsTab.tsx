@@ -84,6 +84,29 @@ export function OtherIntegrationsTab({ canConfigure, onConfigured }: OtherIntegr
   );
 }
 
+/**
+ * CMCRM-035 (QA F2, 08/11/2026): esta aba só mostrava o interruptor COMERCIAL (libera o menu
+ * de Propostas, decisão do Administrador da Organização) e a aba dedicada do PreSales só
+ * mostrava o par TÉCNICO (CMSaaS) — a mesma integração parecia "Integrada" numa tela e "Não
+ * configurada" na outra. Este selo mostra o MESMO par técnico que a aba dedicada usa
+ * (`avaliarEstadoDoPar()`, packages/db) — nunca uma segunda conta dele — lado a lado com o
+ * interruptor comercial, em vez de uma das duas telas ficar muda sobre ele.
+ */
+function TechnicalPairBadge({
+  technicalPair,
+}: {
+  technicalPair: IntegrationStatusDto["technicalPair"];
+}) {
+  if (!technicalPair) return null;
+  return (
+    <span title={technicalPair.integrated ? undefined : (technicalPair.motivo ?? undefined)}>
+      <Badge variant={technicalPair.integrated ? "success" : "warning"}>
+        Par técnico: {technicalPair.integrated ? "integrado" : "não integrado"}
+      </Badge>
+    </span>
+  );
+}
+
 function IntegrationCard({
   entry,
   canConfigure,
@@ -140,9 +163,12 @@ function IntegrationCard({
           <span className="type-card-title text-text">{entry.name}</span>
           <span className="font-sans type-aux text-text-soft">{entry.description}</span>
         </div>
-        <Badge variant={entry.configured ? "success" : "inactive"}>
-          {entry.configured ? "Configurada" : "Não configurada"}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={entry.configured ? "success" : "inactive"}>
+            {entry.configured ? "Configurada" : "Não configurada"}
+          </Badge>
+          <TechnicalPairBadge technicalPair={entry.technicalPair} />
+        </div>
       </div>
 
       {/*

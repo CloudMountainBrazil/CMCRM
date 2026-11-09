@@ -29,6 +29,7 @@ import {
   type DealType,
 } from "../../api/pipelines.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { useShellData } from "../../shell/useSession.js";
 
 /** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinela não vazia, convertida para `null` só na chamada (mesmo padrão de `AdminAuditTrailPage.tsx`/`AdminAiRunsPage.tsx`). */
 const NO_DEAL_TYPE = "sem-alvo";
@@ -55,6 +56,8 @@ const EMPTY_STAGE_DRAFT: StageDraft = {
   suggestedProbability: "",
 };
 
+const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
+
 /**
  * `/app/admin/pipelines` (Fase 22, doc 12 §3/§6) — CRUD real de pipeline/etapas, religando
  * `a tela navegável de validação do Gate E/src/pages/admin/AdminPipelinesPage.tsx` (wireframe do Gate D, Fase 11):
@@ -74,6 +77,12 @@ const EMPTY_STAGE_DRAFT: StageDraft = {
  * várias linhas de uma vez.
  */
 export function AdminPipelinesPage() {
+  // RESTO da U-CRMA-18 (QA F2, 08/11/2026): `POST /pipelines` já é só-`org_admin` no
+  // servidor (`OrgAdminGuard`) — até aqui o botão "+ Pipeline" ficava ativo para
+  // qualquer um que abrisse a tela, que só descobria a recusa depois de preencher o
+  // diálogo e enviar.
+  const { user } = useShellData();
+  const podeAdministrar = user?.role === "org_admin";
   const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -218,7 +227,8 @@ export function AdminPipelinesPage() {
       actions={
         <Button
           variant="primary"
-          disabled={busy}
+          disabled={busy || !podeAdministrar}
+          title={podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
           onClick={() => {
             setPipelineNameDraft("");
             setCreatingPipeline(true);

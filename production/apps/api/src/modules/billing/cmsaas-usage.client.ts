@@ -106,7 +106,10 @@ function mensagemDeFalha(status: number, corpo: unknown): string {
     return "O CMSaaS recusou a chave desta instalação (401). O consumo faturado não pode ser exibido até a chave ser corrigida.";
   }
   if (status === 403) {
-    return "O add-on de IA (ia_kb) não está habilitado para esta instalação no CMSaaS (403), então não há consumo faturado para mostrar.";
+    // U-INT-09-cmcrm (QA F2, 08/11/2026, INT-008/INT-017): não é mais "add-on ia_kb
+    // desabilitado" -- a IA gerenciada é BASE do produto (CMSaaS Fase 11) e o CMSaaS só recusa
+    // por instalação suspensa.
+    return "O CMSaaS recusou a consulta de consumo de IA desta instalação (403) — confira o status da instalação em Administração → Subscrição.";
   }
   return doServidor ?? `O CMSaaS respondeu HTTP ${status} ao consultar o consumo de IA.`;
 }

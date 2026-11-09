@@ -219,6 +219,7 @@ export class AccountFactsService {
           "history.lastChangedAt as lastStageChangeAt",
         ])
         .where("opportunities.company_id", "=", company.id)
+        .where("opportunities.deleted_at", "is", null)
         .execute(),
       trx
         .selectFrom("company_people")
@@ -409,6 +410,7 @@ export class AccountFactsService {
       ])
       .where("opportunities.company_id", "=", company.id)
       .where("opportunities.status", "=", "aberta")
+      .where("opportunities.deleted_at", "is", null)
       .execute();
 
     for (const opportunity of openOpportunities) {
@@ -517,6 +519,7 @@ export class AccountFactsService {
             "opportunity_stage_history.changed_at as at",
           ])
           .where("opportunities.company_id", "=", companyId)
+          .where("opportunities.deleted_at", "is", null)
           .where("opportunity_stage_history.changed_at", ">", since)
           .orderBy("opportunity_stage_history.changed_at", "desc")
           .limit(10)
@@ -525,6 +528,7 @@ export class AccountFactsService {
           .selectFrom("opportunities")
           .select(["id", "name", "status", "created_at as createdAt", "updated_at as updatedAt"])
           .where("company_id", "=", companyId)
+          .where("deleted_at", "is", null)
           .where((eb) => eb.or([eb("created_at", ">", since), eb("updated_at", ">", since)]))
           .orderBy("updated_at", "desc")
           .limit(10)
@@ -787,6 +791,7 @@ export class AccountFactsService {
         .selectFrom("opportunities")
         .select(["company_id as companyId", "status", "value"])
         .where("company_id", "in", peerIds)
+        .where("deleted_at", "is", null)
         .execute(),
       trx
         .selectFrom("company_people")
@@ -885,6 +890,7 @@ export class AccountFactsService {
           .selectFrom("opportunities")
           .select(sql<Date | null>`max(updated_at)`.as("v"))
           .whereRef("opportunities.company_id", "=", "companies.id")
+          .where("opportunities.deleted_at", "is", null)
           .as("opportunityAt"),
         eb
           .selectFrom("company_people")

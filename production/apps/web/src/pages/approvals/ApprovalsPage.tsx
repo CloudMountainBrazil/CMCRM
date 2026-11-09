@@ -28,6 +28,17 @@ const STATUS_BADGE: Record<ApprovalStatus, { label: string; variant: BadgeVarian
   parcial: { label: "Aprovada parcialmente", variant: "warning" },
 };
 
+/** CMCRM-052 — `update_lead_field` só grava `contact_name` na prática (`agent-runtime.ts`); os outros dois valores do enum de `PROPOSE_SUGGESTION_SCHEMA` ficam por honestidade com o schema. */
+const UPDATE_LEAD_FIELD_LABEL: Record<string, string> = {
+  contact_name: "o nome do contato",
+  phone: "o telefone",
+  title: "o cargo",
+};
+
+function fieldLabel(field: string | undefined): string {
+  return field ? (UPDATE_LEAD_FIELD_LABEL[field] ?? field) : "um campo";
+}
+
 /**
  * U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — "toda decisão exige justificativa": o servidor
  * recusa (400) sem ela, o botão só evita o round-trip inútil. Extraído do `.map` de
@@ -320,6 +331,36 @@ export function ApprovalsPage() {
                       </p>
                       <p className="mt-1 whitespace-pre-wrap font-sans type-aux text-text">
                         {item.payload.actionArgs.leadMessage}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {/* CMCRM-052 (QA F2, 08/11/2026) — `mark_opportunity_at_risk` (Inteligência de
+                      Oportunidade/Gestor Comercial) só mostrava o `label` truncado: o aprovador
+                      aprovava sem saber que motivo real vai para `opportunities.risks`. */}
+                  {item.payload?.actionType === "mark_opportunity_at_risk" &&
+                  item.payload.actionArgs?.reason ? (
+                    <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
+                      <p className="type-eyebrow text-text-muted">
+                        Ao aprovar: marca a oportunidade em risco com este motivo
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap font-sans type-aux text-text">
+                        {item.payload.actionArgs.reason}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {/* CMCRM-052 — `update_lead_field` (Qualidade do CRM): mesmo achado, campo e
+                      valor reais que vão sobrescrever o cadastro do lead ao Aprovar. */}
+                  {item.payload?.actionType === "update_lead_field" &&
+                  item.payload.actionArgs?.value ? (
+                    <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
+                      <p className="type-eyebrow text-text-muted">
+                        Ao aprovar: atualiza {fieldLabel(item.payload.actionArgs.field)} do lead
+                        para
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap font-sans type-aux text-text">
+                        {item.payload.actionArgs.value}
                       </p>
                     </div>
                   ) : null}

@@ -1,6 +1,6 @@
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { withTenant, type Database } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database } from "db";
 import { searchProductHelp } from "./product-help-articles.js";
 
 /**
@@ -157,7 +157,8 @@ export async function copilotListOpportunities(
         "opportunities.value",
         "opportunities.owner_user_id as ownerUserId",
         "opportunities.last_contact_at as lastContactAt",
-      ]);
+      ])
+      .$call(whereOpportunityNotDeleted);
 
     const scopeCondition = await resolveOpportunityScopeCondition(trx, viewer);
     if (scopeCondition) builder = builder.where(scopeCondition);
@@ -177,7 +178,8 @@ export async function copilotGetProposal(db: Kysely<Database>, orgId: string, ac
       .selectFrom("opportunities")
       .innerJoin("companies", "companies.id", "opportunities.company_id")
       .select(["opportunities.id as opportunityId", "companies.name as companyName"])
-      .where(sql<boolean>`f_unaccent(companies.name) ilike f_unaccent(${"%" + (args.companyName ?? "") + "%"})`);
+      .where(sql<boolean>`f_unaccent(companies.name) ilike f_unaccent(${"%" + (args.companyName ?? "") + "%"})`)
+      .$call(whereOpportunityNotDeleted);
 
     const scopeCondition = await resolveOpportunityScopeCondition(trx, viewer);
     if (scopeCondition) opportunityBuilder = opportunityBuilder.where(scopeCondition);

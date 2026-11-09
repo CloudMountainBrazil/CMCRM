@@ -1,7 +1,7 @@
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from "class-validator";
 
 const TARGET_TYPES = ["lead", "opportunity", "company"] as const;
-const MODES = ["real", "dry_run"] as const;
+const MODES = ["real", "dry_run", "teste_real"] as const;
 
 export class RunAgentDto {
   @IsIn(TARGET_TYPES)

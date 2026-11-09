@@ -20,6 +20,7 @@
     "ensure-retention-schedule": "tsx scripts/ensure-retention-schedule.ts",
     "ensure-health-snapshot-schedule": "tsx scripts/ensure-health-snapshot-schedule.ts",
     "trigger-health-snapshot-now": "tsx scripts/trigger-health-snapshot-now.ts",
+    "ensure-ai-run-expiration-schedule": "tsx scripts/ensure-ai-run-expiration-schedule.ts",
     "ensure-account-health-schedule": "tsx scripts/ensure-account-health-schedule.ts",
     "trigger-account-health-now": "tsx scripts/trigger-account-health-now.ts",
     "ensure-analysis-schedule-sweep": "tsx scripts/ensure-analysis-schedule-sweep.ts",

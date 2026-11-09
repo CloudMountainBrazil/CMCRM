@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { ProductsService } from "../products/products.service.js";
@@ -254,7 +254,8 @@ export class ProposalsService {
         .innerJoin("companies", "companies.id", "opportunities.company_id")
         .leftJoin("users as responsible", "responsible.id", "proposals.responsible_user_id")
         .leftJoin("users as creator", "creator.id", "proposals.created_by_user_id")
-        .select(GLOBAL_LIST_COLUMNS);
+        .select(GLOBAL_LIST_COLUMNS)
+        .$call(whereOpportunityNotDeleted);
 
       const scopeCondition = await this.resolveOpportunityScope(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);

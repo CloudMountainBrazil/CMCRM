@@ -4,6 +4,7 @@ import { promises as fs } from "node:fs";
 import { config } from "dotenv";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FileMigrationProvider, Migrator } from "kysely/migration";
+import { sql } from "kysely";
 import { createDb, createPool } from "../src/db.js";
 
 /**
@@ -53,7 +54,7 @@ async function tableExists(db: ReturnType<typeof createDb>, tableName: string): 
  * 91 antes desta integração) — drift pré-existente em `master`, não introduzido pelas 4 frentes
  * (C2/C4/C10/X2) desta obra. Corrigido para o valor real: 91 (master) + 0092 (C2) + 0093 (C4).
  */
-const TOTAL_DE_MIGRATIONS = 95;
+const TOTAL_DE_MIGRATIONS = 99;
 
 describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3, item 10)", () => {
   let ctx: ReturnType<typeof buildMigrator>;
@@ -119,4 +120,114 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
     expect(await tableExists(ctx.db, "organizations")).toBe(true);
     expect(await tableExists(ctx.db, "today_digest_preferences")).toBe(true);
   }, 120_000);
+
+  /**
+   * CMCRM-014 (QA E2E 08/11/2026) — D-LEGADO do dono: a migration 0103 tem que CONSOLIDAR
+   * variantes de grafia existentes (ex. "Indicação"/"INDICACAO " para o mesmo slug
+   * `indicacao`) e, só depois, FECHAR a coluna com um `CHECK`. Volta para antes da 0103 (onde
+   * `origin` ainda é texto livre), grava as variantes direto por SQL, aplica só a 0103 e prova
+   * a contagem por origem antes/depois — se a consolidação for revertida, a mesma origem some
+   * em 3 chaves em vez de 1.
+   */
+  it("migration 0103 consolida variantes de grafia de opportunities.origin num único slug e fecha a lista com CHECK", async () => {
+    await ctx.migrator.migrateTo("0095_platform_installation_status_license_verified_at");
+
+    const org = await ctx.db
+      .insertInto("organizations")
+      .values({ name: "Teste CMCRM-014", slug: `teste-cmcrm-014-${Date.now()}` })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+    const company = await ctx.db
+      .insertInto("companies")
+      .values({ organization_id: org.id, name: "Empresa teste CMCRM-014" })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+    const pipeline = await ctx.db
+      .insertInto("pipelines")
+      .values({ organization_id: org.id, name: "Pipeline teste", is_default: true })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+    const stage = await ctx.db
+      .insertInto("stages")
+      .values({
+        organization_id: org.id,
+        pipeline_id: pipeline.id,
+        key: "negociacao",
+        name: "Negociação",
+        stage_order: 1,
+        type: "aberta",
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    // Três grafias da MESMA origem + uma que não bate com nenhum slug conhecido (fallback) +
+    // "presales" (achado QA F2, 08/11/2026, U-INT-06-cmcrm/f2-cmcrm2-f): tem que passar
+    // incólume pela consolidação, não cair no fallback 'manual' por não constar do CASE.
+    for (const origin of [
+      "Indicação",
+      "indicacao",
+      "INDICACAO  ",
+      "Projeto TR Grupo X",
+      "presales",
+    ]) {
+      await ctx.db
+        .insertInto("opportunities")
+        .values({
+          organization_id: org.id,
+          name: `Oportunidade (${origin})`,
+          company_id: company.id,
+          pipeline_id: pipeline.id,
+          stage_id: stage.id,
+          value: "1000",
+          origin,
+        })
+        .execute();
+    }
+
+    const before = await sql<{ origin: string; total: string }>`
+      select origin, count(*) as total from opportunities
+      where organization_id = ${org.id} group by origin order by origin
+    `.execute(ctx.db);
+    expect(before.rows.map((r) => r.origin).sort()).toEqual([
+      "INDICACAO  ",
+      "Indicação",
+      "Projeto TR Grupo X",
+      "indicacao",
+      "presales",
+    ]);
+
+    const migrated = await ctx.migrator.migrateTo("0103_opportunity_origin_closed_list");
+    expect(migrated.error).toBeUndefined();
+    expect(migrated.results?.some((r) => r.status === "Error")).toBe(false);
+
+    const after = await sql<{ origin: string; total: string }>`
+      select origin, count(*) as total from opportunities
+      where organization_id = ${org.id} group by origin order by origin
+    `.execute(ctx.db);
+    // As 3 grafias de "indicação" consolidaram num único slug; a origem desconhecida cai no
+    // fallback 'manual' — nunca inventa uma categoria nova.
+    expect(after.rows).toEqual([
+      { origin: "indicacao", total: "3" },
+      { origin: "manual", total: "1" },
+      { origin: "presales", total: "1" },
+    ]);
+
+    await expect(
+      ctx.db
+        .insertInto("opportunities")
+        .values({
+          organization_id: org.id,
+          name: "Oportunidade origem inválida",
+          company_id: company.id,
+          pipeline_id: pipeline.id,
+          stage_id: stage.id,
+          value: "1000",
+          origin: "Indicação",
+        })
+        .execute(),
+    ).rejects.toThrow(/opportunities_origin_ck/);
+
+    await ctx.db.deleteFrom("organizations").where("id", "=", org.id).execute();
+    await ctx.migrator.migrateToLatest();
+  }, 60_000);
 });

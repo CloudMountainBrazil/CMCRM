@@ -1,6 +1,12 @@
 import { HttpException, HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import type { Kysely } from "kysely";
+import { resolveCmsaasApiKey, type Database } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { requireEnv } from "../../config/require-env.js";
 import { PlatformOperationsService } from "../platform-operations/platform-operations.service.js";
 import { BillingTemporalClientService } from "./billing-temporal-client.service.js";
+import { fetchCmsaasUsageSummary } from "./cmsaas-usage.client.js";
 import type { RunAiProxyTestDto } from "./dto/run-ai-proxy-test.dto.js";
 
 /**
@@ -22,7 +28,6 @@ export interface AiBillingCycleDto {
 }
 
 export interface AiGovernanceStatusDto {
-  ia_kb_enabled: boolean;
   plan_name: string | null;
   license_status: string | null;
   billing_cycle: AiBillingCycleDto | null;
@@ -69,16 +74,55 @@ export class BillingService {
     private readonly platformOperations: PlatformOperationsService,
     @Inject(BillingTemporalClientService)
     private readonly temporalClient: BillingTemporalClientService,
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
+  /**
+   * U-INT-09-cmcrm (QA F2, 08/11/2026, INT-008/INT-017): a IA gerenciada (e a KB global) é
+   * BASE do produto para toda instalação desde a Fase 11 do CMSaaS -- o heartbeat não lista
+   * mais `ia_kb` em `modules` (de propósito, nunca vai listar de novo) e o `/ai-proxy` do
+   * CMSaaS só recusa por instalação suspensa (`requireActiveInstallationForAi`), nunca por
+   * módulo ausente. Gatear esta tela pelo módulo era ler um sinal que o outro lado parou de
+   * mandar -- a IA continuava sendo roteada e faturada por trás do botão "desabilitado".
+   */
   async getAiGovernanceStatus(): Promise<AiGovernanceStatusDto> {
     const snapshot = await this.platformOperations.getIaKbBillingSnapshot();
+    const cicloDoHeartbeat = recortarCiclo(snapshot.ia_kb_billing);
     return {
-      ia_kb_enabled: snapshot.modules.includes("ia_kb"),
       plan_name: snapshot.plan_name,
       license_status: snapshot.license_status,
-      billing_cycle: recortarCiclo(snapshot.ia_kb_billing),
+      billing_cycle: (await this.buscarCicloVivo(cicloDoHeartbeat)) ?? cicloDoHeartbeat,
       last_heartbeat_at: snapshot.last_heartbeat_at,
+    };
+  }
+
+  /**
+   * CMCRM-055 (QA F2, 08/11/2026): esta tela ("Dados e branding" → Governança de IA) e a tela
+   * "Consumo de IA" (`AiUsageService.getUsage`) respondiam o MESMO ciclo com números
+   * diferentes — medido: 11 chamadas/US$ 0,279342 aqui contra 15/US$ 0,376301 lá, minutos
+   * depois das mesmas execuções. A causa não era cálculo errado, era frescor: esta tela lia
+   * só o snapshot do heartbeat (`platform_installation_status`, até ~1800s atrasado), e a
+   * outra já chamava o CMSaaS ao vivo. A partir daqui as duas leem o MESMO agregado vivo
+   * (`fetchCmsaasUsageSummary`); o heartbeat só cobre a lacuna quando o CMSaaS não responde ou
+   * a instalação não tem chave — a mesma prioridade "CMSaaS vivo manda, heartbeat é
+   * complemento" que `resolverCiclo` já aplica em `ai-usage.service.ts`. `billing_due_day` não
+   * existe no agregado ao vivo (só no heartbeat) e continua vindo de lá nos dois casos.
+   */
+  private async buscarCicloVivo(
+    cicloDoHeartbeat: AiBillingCycleDto | null,
+  ): Promise<AiBillingCycleDto | null> {
+    const baseUrl = requireEnv(this.config, "CMSAAS_BASE_URL");
+    const { apiKey } = await resolveCmsaasApiKey(this.db);
+    if (!apiKey) return null;
+    const resultado = await fetchCmsaasUsageSummary({ baseUrl, apiKey }, "user");
+    if (!resultado.ok) return null;
+    return {
+      cycle_start: resultado.summary.cycle_start,
+      next_due_date: resultado.summary.cycle_end,
+      billing_due_day: cicloDoHeartbeat?.billing_due_day ?? null,
+      cycle_call_count: resultado.summary.total_calls,
+      cycle_billed_cost_usd: resultado.summary.total_billed_cost_usd,
     };
   }
 

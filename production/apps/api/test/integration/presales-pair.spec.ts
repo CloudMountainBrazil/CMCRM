@@ -158,4 +158,29 @@ describe("a chave do par entregue pela licença (D39)", () => {
     const linhas = await db.selectFrom("platform_presales_pair").select(["id"]).execute();
     expect(linhas).toHaveLength(1);
   });
+
+  it("U-INT-17 (QA F2, INT-006): /presales/status expõe o HOST do endereço configurado, nunca a URL inteira", async () => {
+    const anterior = process.env.PRESALES_BASE_URL;
+    process.env.PRESALES_BASE_URL = "https://presales-dev-01.fake-tailnet.ts.net:8443/base/";
+    try {
+      const estado = await lerEstadoDoPar(db);
+      // Só o host (sem protocolo, porta ou caminho): é o que a tela usa para provar que o
+      // endereço configurado é o nome Tailscale, sem publicar a URL de implantação inteira.
+      expect(estado.baseUrlHost).toBe("presales-dev-01.fake-tailnet.ts.net:8443");
+    } finally {
+      if (anterior === undefined) delete process.env.PRESALES_BASE_URL;
+      else process.env.PRESALES_BASE_URL = anterior;
+    }
+  });
+
+  it("U-INT-17 (QA F2, INT-006): sem PRESALES_BASE_URL configurado, baseUrlHost é null", async () => {
+    const anterior = process.env.PRESALES_BASE_URL;
+    delete process.env.PRESALES_BASE_URL;
+    try {
+      const estado = await lerEstadoDoPar(db);
+      expect(estado.baseUrlHost).toBeNull();
+    } finally {
+      if (anterior !== undefined) process.env.PRESALES_BASE_URL = anterior;
+    }
+  });
 });

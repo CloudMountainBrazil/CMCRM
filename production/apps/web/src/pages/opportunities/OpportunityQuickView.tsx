@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import type { OpportunityListItemDto } from "../../api/opportunities.js";
+import { opportunityOriginLabel, type OpportunityListItemDto } from "../../api/opportunities.js";
 import { DEAL_TYPE_LABEL, type DealType } from "../../api/pipelines.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
@@ -106,7 +106,7 @@ export function OpportunityQuickView({
           />
           <QuickViewField label="Etapa" value={opportunity.stageName} />
           <QuickViewField label="Tipo" value={DEAL_TYPE_LABEL[opportunity.dealType as DealType]} />
-          <QuickViewField label="Origem" value={opportunity.origin ?? "—"} />
+          <QuickViewField label="Origem" value={opportunityOriginLabel(opportunity.origin)} />
         </QuickViewCard>
 
         <QuickViewCard title="Pessoas">

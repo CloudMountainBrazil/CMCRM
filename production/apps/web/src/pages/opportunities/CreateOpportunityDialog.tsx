@@ -6,7 +6,12 @@ import { z } from "zod";
 import { Dialog as RadixDialog } from "radix-ui";
 import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
-import { createOpportunity, type OpportunityDetailDto } from "../../api/opportunities.js";
+import {
+  createOpportunity,
+  OPPORTUNITY_ORIGIN_LABEL,
+  OPPORTUNITY_ORIGINS,
+  type OpportunityDetailDto,
+} from "../../api/opportunities.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import {
   DEAL_TYPE_LABEL,
@@ -246,12 +251,20 @@ export function CreateOpportunityDialog({
                 <label htmlFor="opportunity-origin" className="type-eyebrow text-text-soft">
                   Origem (opcional)
                 </label>
-                <input
+                {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre,
+                    e "Indicacao"/"Indicação" viravam duas chaves na pizza de origem. */}
+                <select
                   id="opportunity-origin"
-                  placeholder="Ex.: Indicação, WhatsApp…"
                   className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                   {...register("origin")}
-                />
+                >
+                  <option value="">Não informado</option>
+                  {OPPORTUNITY_ORIGINS.map((value) => (
+                    <option key={value} value={value}>
+                      {OPPORTUNITY_ORIGIN_LABEL[value]}
+                    </option>
+                  ))}
+                </select>
               </div>
               {error ? <InlineError message={error} /> : null}
               <button

@@ -1,9 +1,10 @@
 import { InlineError } from "../../shared/InlineError.js";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { convertLead, type ConvertLeadResult, type LeadDto } from "../../api/leads.js";
+import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CompanySearchField } from "../opportunities/CompanySearchField.js";
 
 export interface ConvertLeadDialogProps {
@@ -34,6 +35,14 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
     lead.contactName ? `Oportunidade — ${lead.contactName}` : "",
   );
   const [value, setValue] = useState("");
+  // CMCRM-039: pré-preenchido com o dono do lead — o default real (lead sem dono → quem
+  // converte) é aplicado no backend quando o campo fica vazio, não aqui.
+  const [ownerUserId, setOwnerUserId] = useState(lead.ownerUserId ?? "");
+  const [users, setUsers] = useState<UserDto[]>([]);
+
+  useEffect(() => {
+    void listUsers().then(setUsers);
+  }, []);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -43,6 +52,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
       setCompanyName(null);
       setOpportunityName(lead.contactName ? `Oportunidade — ${lead.contactName}` : "");
       setValue("");
+      setOwnerUserId(lead.ownerUserId ?? "");
     }
   }
 
@@ -63,6 +73,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
         companyId,
         opportunityName: opportunityName.trim(),
         value: parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
+        ownerUserId: ownerUserId || undefined,
       });
       onConverted(result);
       handleOpenChange(false);
@@ -146,6 +157,24 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                   onChange={(event) => setValue(event.target.value)}
                   className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
                 />
+              </div>
+              <div className="flex max-w-80 flex-col gap-1.5">
+                <label htmlFor="convert-lead-owner" className="type-eyebrow text-text-soft">
+                  Responsável
+                </label>
+                <select
+                  id="convert-lead-owner"
+                  value={ownerUserId}
+                  onChange={(event) => setOwnerUserId(event.target.value)}
+                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+                >
+                  <option value="">Quem converter</option>
+                  {users.map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.name}
+                    </option>
+                  ))}
+                </select>
               </div>
               {error ? <InlineError message={error} /> : null}
               <div className="flex justify-end gap-2">

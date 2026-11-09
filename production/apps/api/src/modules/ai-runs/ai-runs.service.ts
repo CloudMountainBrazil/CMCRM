@@ -6,7 +6,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 export interface CreateAiRunInput {
   agentKey: string;
   triggerType: string;
-  mode: "real" | "dry_run";
+  mode: "real" | "dry_run" | "teste_real";
   targetType?: string | null;
   targetId?: string | null;
   inputSnapshot?: unknown;

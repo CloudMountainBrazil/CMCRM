@@ -57,6 +57,7 @@ export interface PresalesStatusDto {
   verifyError: string | null;
   crossEnvironment: boolean;
   baseUrlConfigured: boolean;
+  baseUrlHost: string | null;
   integrado: boolean;
   motivo: string | null;
 }

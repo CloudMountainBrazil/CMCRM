@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { sql, type Kysely, type Transaction } from "kysely";
-import { withScheduler, withTenant, type Database } from "db";
+import { whereOpportunityNotDeleted, withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { PresalesInboundEmailService } from "./presales-inbound-email.service.js";
 import {
@@ -436,6 +436,7 @@ export class PresalesInboundService {
               "stages.stage_order as stageOrder",
             ])
             .where("opportunities.id", "=", demanda.opportunityId)
+            .$call(whereOpportunityNotDeleted)
             .executeTakeFirst();
           if (oportunidade) {
             const destino = await resolverEtapaPorChave(trx, oportunidade.pipelineId, etapaAlvo);
@@ -1701,6 +1702,7 @@ export class PresalesInboundService {
             ])
             .where("opportunities.company_id", "in", ids)
             .where("opportunities.status", "=", "aberta")
+            .$call(whereOpportunityNotDeleted)
             .orderBy("opportunities.created_at", "desc")
             .execute()
         : [];
@@ -2055,7 +2057,14 @@ export class PresalesInboundService {
             sequence,
             idempotency_key: chave,
             envelope: JSON.stringify(envelope),
-            sheet: JSON.stringify({}),
+            // U-INT-06-cmcrm (QA F2, 08/11/2026, INT-014): esta demanda nasce SEM ficha nenhuma
+            // preenchida (o projeto já existe do outro lado) -- ficha vazia fazia a aba PreSales
+            // da oportunidade mostrar "(sem título)" para TODA oportunidade criada por aqui,
+            // mesmo quando `pedido.name` tem conteúdo. Mesmo fallback já usado por
+            // `rascunharFicha` (`presales.service.ts`: `if (!sheet.title) sheet.title =
+            // oportunidade.name`) -- usa o nome da oportunidade como título até alguém editar a
+            // ficha de verdade.
+            sheet: JSON.stringify({ title: pedido.name }),
             objective: null,
             source: "presales",
             delivery_status: "espelho",

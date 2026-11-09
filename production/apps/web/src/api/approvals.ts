@@ -21,6 +21,12 @@ export interface AiSuggestionActionArgs {
   leadContactName?: string;
   leadChannelHandle?: string;
   leadMessage?: string;
+  /** CMCRM-052 (QA F2, 08/11/2026) — actionType 'mark_opportunity_at_risk' (Inteligência de Oportunidade/Gestor Comercial): motivo real do risco, grava em `opportunities.risks` ao Aprovar. */
+  reason?: string;
+  opportunityId?: string;
+  /** CMCRM-052 — actionType 'update_lead_field' (Qualidade do CRM): campo/valor reais a gravar no lead ao Aprovar. */
+  field?: string;
+  value?: string;
 }
 
 /**

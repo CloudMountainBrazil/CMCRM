@@ -120,6 +120,8 @@ export interface IntegrationStatusDto {
   unlocks?: "messages" | "proposals" | null;
   unavailableReason?: string | null;
   configuredAt: string | null;
+  /** CMCRM-035 (QA F2, 08/11/2026): o par TÉCNICO com o PreSales — null fora da entrada `presales`. */
+  technicalPair: { integrated: boolean; motivo: string | null; verifiedAt: string | null } | null;
 }
 
 export interface IntegrationCatalogDto {

@@ -42,8 +42,12 @@ import {
 import {
   getOpportunity,
   moveOpportunityStage,
+  opportunityOriginLabel,
+  OPPORTUNITY_ORIGIN_LABEL,
+  OPPORTUNITY_ORIGINS,
   type OpportunityListItemDto,
   rerouteOpportunity,
+  updateOpportunity,
 } from "../../api/opportunities.js";
 import {
   DEAL_TYPE_LABEL,
@@ -70,7 +74,6 @@ import {
   formatCloseDate,
   formatCurrencyBRL,
   isoToDateInputValue,
-  missingEntryRequirements,
   opportunityRiskLevel,
   opportunityValueNumber,
   outcomeBadge,
@@ -252,6 +255,16 @@ interface PendingAdvance {
   outcomeReason: string;
 }
 
+/** CMCRM-026: "Editar" não existia em lugar nenhum (nem no Kanban) — campos mínimos, sem
+ * `companyId`/`dealType`/`ownerUserId` (reclassificar tem seu próprio botão "Mover para…", e
+ * reatribuir dono tem a fila dedicada de oportunidades sem dono; editar aqui não deve pular
+ * nenhum dos dois fluxos). */
+interface EditOpportunityForm {
+  name: string;
+  value: string;
+  origin: string;
+}
+
 interface OpportunityCoreData {
   opportunity: OpportunityListItemDto;
   pipelines: PipelineDto[];
@@ -332,6 +345,25 @@ function findNextOpenStage(
   return openStagesOrdered[currentOpenIndex + 1];
 }
 
+/**
+ * Etapa de ganho/perda do MESMO pipeline da oportunidade — CMCRM-026: o detalhe só oferecia
+ * "Avançar" (que nunca sai de etapas `aberta`); ganhar/perder só existiam arrastando o cartão
+ * no Kanban. Mesmo filtro por `pipelineId` do `findNextOpenStage` (CMCRM-041), para não repetir
+ * o mesmo vazamento entre pipelines diferentes.
+ */
+function findOutcomeStage(
+  stages: PipelineStageDto[],
+  opportunity: OpportunityListItemDto,
+  type: "ganha" | "perdida",
+): PipelineStageDto | undefined {
+  return stages
+    .filter(
+      (stage) =>
+        stage.pipelineId === opportunity.pipelineId && stage.type === type && stage.isActive,
+    )
+    .sort((a, b) => a.order - b.order)[0];
+}
+
 async function loadAuditTrail(
   opportunityId: string,
   isCancelled: () => boolean,
@@ -363,7 +395,11 @@ function buildAdvancePayload(
     if (!pendingAdvance.nextAction.trim()) return null;
     payload.nextAction = pendingAdvance.nextAction.trim();
   }
-  if (stage.requiresExpectedCloseDate) {
+  // D-GANHO-PERDA (dono, 08/11/2026): ganho também exige data de fechamento, não só as
+  // etapas que o pipeline já marcava com `requiresExpectedCloseDate` — o backend
+  // (`moveStage`) recusa sem ela; aqui é o mesmo campo pedido ANTES do 400, não um
+  // segundo round-trip.
+  if (stage.requiresExpectedCloseDate || stage.type === "ganha") {
     const iso = dateInputValueToIso(pendingAdvance.expectedCloseDate);
     if (!iso) return null;
     payload.expectedCloseDate = iso;
@@ -406,13 +442,16 @@ function PendingAdvanceFields({
           />
         </label>
       ) : null}
-      {stage.requiresExpectedCloseDate ? (
+      {stage.requiresExpectedCloseDate || stage.type === "ganha" ? (
         <label className="flex flex-col gap-1.5 font-sans">
-          <span className="type-eyebrow text-text-soft">Previsão de fechamento</span>
+          <span className="type-eyebrow text-text-soft">
+            {stage.type === "ganha" ? "Data de fechamento" : "Previsão de fechamento"}
+          </span>
           <Input
             type="date"
             value={pendingAdvance.expectedCloseDate}
             onChange={(event) => onChangeCloseDate(event.target.value)}
+            error={stage.type === "ganha" && pendingAdvance.expectedCloseDate.trim().length === 0}
           />
         </label>
       ) : null}
@@ -454,8 +493,8 @@ function PendingAdvanceBlock({
       <div className="flex items-start gap-2.5 rounded-lg border border-warning bg-warning-bg px-3.5 py-2.5 font-sans type-aux text-warning">
         <span aria-hidden="true">⚠</span>
         <span>
-          Não foi possível avançar para {stage?.name} — faltam dados obrigatórios. Corrija abaixo
-          para continuar.
+          Confirmar mudança para {stage?.name}? Preencha os campos abaixo, se houver algum, e
+          confirme para continuar — isto muda a etapa da oportunidade.
         </span>
       </div>
       <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
@@ -471,9 +510,90 @@ function PendingAdvanceBlock({
             Cancelar
           </Button>
           <Button variant="primary" onClick={onSubmit}>
-            Salvar e avançar
+            Confirmar
           </Button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Bloco de edição (nome/valor/origem) — CMCRM-026: reusa `updateOpportunity` (`PATCH
+ * /opportunities/:id`), que já existia no cliente da API sem nenhuma tela que o chamasse.
+ * Mesmo estilo de bloco inline do `PendingAdvanceBlock`, não um diálogo modal — este arquivo
+ * ainda não usa `RadixDialog` em lugar nenhum fora das abas.
+ */
+function EditOpportunityBlock({
+  form,
+  submitting,
+  error,
+  onChangeName,
+  onChangeValue,
+  onChangeOrigin,
+  onCancel,
+  onSubmit,
+}: {
+  form: EditOpportunityForm;
+  submitting: boolean;
+  error: string | null;
+  onChangeName: (value: string) => void;
+  onChangeValue: (value: string) => void;
+  onChangeOrigin: (value: string) => void;
+  onCancel: () => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
+      <h4 className="type-card-title text-text">Editar oportunidade</h4>
+      <label className="flex flex-col gap-1.5 font-sans">
+        <span className="type-eyebrow text-text-soft">Nome</span>
+        <Input
+          value={form.name}
+          onChange={(event) => onChangeName(event.target.value)}
+          error={form.name.trim().length === 0}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 font-sans">
+        <span className="type-eyebrow text-text-soft">Valor</span>
+        <Input
+          inputMode="decimal"
+          placeholder="0,00"
+          value={form.value}
+          onChange={(event) => onChangeValue(event.target.value)}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 font-sans">
+        <span className="type-eyebrow text-text-soft">Origem</span>
+        {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre, e
+            "Indicacao"/"Indicação" viravam duas chaves na pizza de origem. */}
+        <select
+          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 type-aux text-text focus:border-accent"
+          value={form.origin}
+          onChange={(event) => onChangeOrigin(event.target.value)}
+        >
+          <option value="">Não informado</option>
+          {OPPORTUNITY_ORIGINS.map((value) => (
+            <option key={value} value={value}>
+              {OPPORTUNITY_ORIGIN_LABEL[value]}
+            </option>
+          ))}
+          {form.origin === "lead-convertido" ? (
+            <option value="lead-convertido">{OPPORTUNITY_ORIGIN_LABEL["lead-convertido"]}</option>
+          ) : null}
+          {form.origin === "presales" ? (
+            <option value="presales">{OPPORTUNITY_ORIGIN_LABEL["presales"]}</option>
+          ) : null}
+        </select>
+      </label>
+      {error ? <InlineError message={error} /> : null}
+      <div className="flex gap-2">
+        <Button variant="secondary" onClick={onCancel} disabled={submitting}>
+          Cancelar
+        </Button>
+        <Button variant="primary" onClick={onSubmit} disabled={submitting}>
+          {submitting ? "Salvando…" : "Salvar"}
+        </Button>
       </div>
     </div>
   );
@@ -486,20 +606,30 @@ function OpportunityHeader({
   isClosed,
   wrongPipeline,
   nextStage,
+  winStage,
+  loseStage,
   rerouting,
   rerouteError,
   onReroute,
   onAdvance,
+  onWin,
+  onLose,
+  onEdit,
 }: {
   opportunity: OpportunityListItemDto;
   closedBadge: ReturnType<typeof outcomeBadge>;
   isClosed: boolean;
   wrongPipeline: PipelineDto | undefined;
   nextStage: PipelineStageDto | undefined;
+  winStage: PipelineStageDto | undefined;
+  loseStage: PipelineStageDto | undefined;
   rerouting: boolean;
   rerouteError: string | null;
   onReroute: () => void;
   onAdvance: () => void;
+  onWin: () => void;
+  onLose: () => void;
+  onEdit: () => void;
 }) {
   const linhaDeContexto = [
     opportunity.stageName,
@@ -537,6 +667,25 @@ function OpportunityHeader({
           {!isClosed && wrongPipeline ? (
             <Button variant="secondary" onClick={onReroute} disabled={rerouting}>
               {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
+            </Button>
+          ) : null}
+          <Button variant="secondary" onClick={onEdit}>
+            Editar
+          </Button>
+          {/*
+            CMCRM-026: ganhar/perder só existiam arrastando o cartão no Kanban — o detalhe só
+            tinha "Avançar", que nunca sai de uma etapa `aberta`. Mesmos destinos (filtrados
+            pelo pipeline da própria oportunidade, `findOutcomeStage`), mesmo diálogo de
+            confirmação que "Avançar" já usa.
+          */}
+          {!isClosed && loseStage ? (
+            <Button variant="danger" onClick={onLose}>
+              Perder
+            </Button>
+          ) : null}
+          {!isClosed && winStage ? (
+            <Button variant="secondary" onClick={onWin}>
+              Ganhar
             </Button>
           ) : null}
           {!isClosed && nextStage ? (
@@ -592,7 +741,7 @@ function OverviewTab({
         <ListRow name="Etapa" meta={opportunity.stageName} />
         <ListRow name="Tipo de negócio" meta={DEAL_TYPE_LABEL[opportunity.dealType]} />
         <ListRow name="Valor" meta={formatCurrencyBRL(opportunityValueNumber(opportunity))} />
-        <ListRow name="Origem" meta={opportunity.origin ?? "—"} />
+        <ListRow name="Origem" meta={opportunityOriginLabel(opportunity.origin)} />
         {opportunity.presalesUserName ? (
           <ListRow name="Pré-vendas" meta={opportunity.presalesUserName} />
         ) : null}
@@ -925,6 +1074,9 @@ export function OpportunityDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [pendingAdvance, setPendingAdvance] = useState<PendingAdvance | null>(null);
   const [advanceError, setAdvanceError] = useState<string | null>(null);
+  const [editingOpportunity, setEditingOpportunity] = useState<EditOpportunityForm | null>(null);
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   // Fase 7 do doc 14 — nota de voz vira reunião real (`POST /opportunities/:id/voice-note`,
   // mesmo pipeline de scan/transcrição/briefing/agente Reuniões da gravação de reunião).
@@ -1099,6 +1251,8 @@ export function OpportunityDetailPage() {
   }
   const riskLevel = opportunityRiskLevel(opportunity);
   const nextStage = findNextOpenStage(stages, opportunity);
+  const winStage = findOutcomeStage(stages, opportunity, "ganha");
+  const loseStage = findOutcomeStage(stages, opportunity, "perdida");
 
   async function attemptAdvance(
     stageId: string,
@@ -1118,19 +1272,35 @@ export function OpportunityDetailPage() {
     }
   }
 
+  /**
+   * CMCRM-026: "Avançar" movia de etapa direto no primeiro clique, sem confirmar — agora toda
+   * mudança de etapa (avançar, ganhar, perder) passa por `pendingAdvance`/`PendingAdvanceBlock`,
+   * que já existia só para o caso de campo obrigatório faltando. Mesmo diálogo, agora aberto
+   * SEMPRE, não só quando falta algo.
+   */
+  function openPendingMove(targetStage: PipelineStageDto) {
+    if (!opportunity) return;
+    setPendingAdvance({
+      targetStageId: targetStage.id,
+      nextAction: opportunity.nextAction ?? "",
+      expectedCloseDate: isoToDateInputValue(opportunity.expectedCloseDate),
+      outcomeReason: "",
+    });
+  }
+
   function handleAdvance() {
-    if (!nextStage || !opportunity) return;
-    const missing = missingEntryRequirements(opportunity, nextStage);
-    if (missing.length > 0) {
-      setPendingAdvance({
-        targetStageId: nextStage.id,
-        nextAction: opportunity.nextAction ?? "",
-        expectedCloseDate: isoToDateInputValue(opportunity.expectedCloseDate),
-        outcomeReason: "",
-      });
-      return;
-    }
-    void attemptAdvance(nextStage.id, {});
+    if (!nextStage) return;
+    openPendingMove(nextStage);
+  }
+
+  function handleWin() {
+    if (!winStage) return;
+    openPendingMove(winStage);
+  }
+
+  function handleLose() {
+    if (!loseStage) return;
+    openPendingMove(loseStage);
   }
 
   async function submitAdvance() {
@@ -1143,6 +1313,39 @@ export function OpportunityDetailPage() {
     if (success) setPendingAdvance(null);
   }
 
+  function openEdit() {
+    if (!opportunity) return;
+    setEditError(null);
+    setEditingOpportunity({
+      name: opportunity.name,
+      value: opportunityValueNumber(opportunity) ? String(opportunityValueNumber(opportunity)) : "",
+      origin: opportunity.origin ?? "",
+    });
+  }
+
+  async function submitEdit() {
+    if (!editingOpportunity || !opportunity) return;
+    if (!editingOpportunity.name.trim()) return;
+    setEditSubmitting(true);
+    setEditError(null);
+    try {
+      const parsedValue = editingOpportunity.value.trim()
+        ? Number(editingOpportunity.value.replace(",", "."))
+        : undefined;
+      const updated = await updateOpportunity(opportunity.id, {
+        name: editingOpportunity.name.trim(),
+        origin: editingOpportunity.origin.trim() || undefined,
+        value: parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
+      });
+      setOpportunity(updated);
+      setEditingOpportunity(null);
+    } catch (err) {
+      setEditError(err instanceof ApiError ? err.message : "Não foi possível salvar a edição.");
+    } finally {
+      setEditSubmitting(false);
+    }
+  }
+
   return (
     <div className="flex w-full flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <OpportunityHeader
@@ -1151,15 +1354,35 @@ export function OpportunityDetailPage() {
         isClosed={isClosed}
         wrongPipeline={wrongPipeline}
         nextStage={nextStage}
+        winStage={winStage}
+        loseStage={loseStage}
         rerouting={rerouting}
         rerouteError={rerouteError}
         onReroute={handleReroute}
         onAdvance={handleAdvance}
+        onWin={handleWin}
+        onLose={handleLose}
+        onEdit={openEdit}
       />
 
       {advanceError ? <InlineError message={advanceError} variant="banner" /> : null}
 
       {closedBadge ? <ClosedBanner closedBadge={closedBadge} opportunity={opportunity} /> : null}
+
+      {editingOpportunity ? (
+        <EditOpportunityBlock
+          form={editingOpportunity}
+          submitting={editSubmitting}
+          error={editError}
+          onChangeName={(value) => setEditingOpportunity({ ...editingOpportunity, name: value })}
+          onChangeValue={(value) => setEditingOpportunity({ ...editingOpportunity, value })}
+          onChangeOrigin={(value) =>
+            setEditingOpportunity({ ...editingOpportunity, origin: value })
+          }
+          onCancel={() => setEditingOpportunity(null)}
+          onSubmit={() => void submitEdit()}
+        />
+      ) : null}
 
       {pendingAdvance ? (
         <PendingAdvanceBlock

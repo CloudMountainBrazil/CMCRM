@@ -63,6 +63,7 @@ const {
   getOpportunityMock,
   moveOpportunityStageMock,
   rerouteOpportunityMock,
+  updateOpportunityMock,
   listPipelinesMock,
   listMeetingsMock,
   listCommunicationsMock,
@@ -71,17 +72,23 @@ const {
   getOpportunityMock: vi.fn(),
   moveOpportunityStageMock: vi.fn(),
   rerouteOpportunityMock: vi.fn(),
+  updateOpportunityMock: vi.fn(),
   listPipelinesMock: vi.fn(),
   listMeetingsMock: vi.fn(),
   listCommunicationsMock: vi.fn(),
   listAuditLogMock: vi.fn(),
 }));
 
-vi.mock("../../api/opportunities.js", () => ({
-  getOpportunity: getOpportunityMock,
-  moveOpportunityStage: moveOpportunityStageMock,
-  rerouteOpportunity: rerouteOpportunityMock,
-}));
+vi.mock("../../api/opportunities.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/opportunities.js")>();
+  return {
+    ...actual,
+    getOpportunity: getOpportunityMock,
+    moveOpportunityStage: moveOpportunityStageMock,
+    rerouteOpportunity: rerouteOpportunityMock,
+    updateOpportunity: updateOpportunityMock,
+  };
+});
 
 vi.mock("../../api/pipelines.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/pipelines.js")>();
@@ -269,6 +276,7 @@ describe("OpportunityDetailPage", () => {
       .mockResolvedValue({ items: [buildAuditEntry()], page: 1, pageSize: 20, total: 1 });
     moveOpportunityStageMock.mockReset();
     rerouteOpportunityMock.mockReset();
+    updateOpportunityMock.mockReset();
   });
 
   it("carrega e mostra o cabeçalho com nome, empresa e resumo comercial", async () => {
@@ -333,7 +341,7 @@ describe("OpportunityDetailPage", () => {
     expect(screen.getByText("Enviar proposta")).toBeInTheDocument();
   });
 
-  it("avançar sem requisito pendente chama moveOpportunityStage direto, sem formulário", async () => {
+  it("avançar sempre pede confirmação antes de mover, mesmo sem requisito pendente (CMCRM-026)", async () => {
     const user = userEvent.setup();
     moveOpportunityStageMock.mockResolvedValue(
       buildOpportunity({ stageId: "stage-2", stageName: "Proposta" }),
@@ -345,10 +353,14 @@ describe("OpportunityDetailPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Avançar" }));
 
+    await waitFor(() => expect(screen.getByText(/Confirmar mudança para/)).toBeInTheDocument());
+    expect(moveOpportunityStageMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+
     await waitFor(() =>
       expect(moveOpportunityStageMock).toHaveBeenCalledWith("opp-1", { stageId: "stage-2" }),
     );
-    expect(screen.queryByText(/faltam dados obrigatórios/)).not.toBeInTheDocument();
   });
 
   it("segundo pipeline com etapas não interfere no Avançar do pipeline padrão (CMCRM-041)", async () => {
@@ -391,6 +403,8 @@ describe("OpportunityDetailPage", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Avançar" }));
+    await waitFor(() => expect(screen.getByText(/Confirmar mudança para/)).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
 
     await waitFor(() =>
       expect(moveOpportunityStageMock).toHaveBeenCalledWith("opp-1", { stageId: "stage-2" }),
@@ -418,11 +432,140 @@ describe("OpportunityDetailPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Avançar" }));
 
-    await waitFor(() => expect(screen.getByText(/faltam dados obrigatórios/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Confirmar mudança para/)).toBeInTheDocument());
     expect(moveOpportunityStageMock).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Salvar e avançar" }));
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
     expect(moveOpportunityStageMock).not.toHaveBeenCalled();
+  });
+
+  /** CMCRM-026: ganhar/perder só existiam arrastando o cartão no Kanban. */
+  function buildPipelineComGanhaEPerdida() {
+    return buildPipeline({
+      stages: [
+        buildStage({ id: "stage-1", key: "qualificacao", name: "Qualificação", order: 1 }),
+        buildStage({ id: "stage-ganha", key: "ganha", name: "Ganha", type: "ganha", order: 2 }),
+        buildStage({
+          id: "stage-perdida",
+          key: "perdida",
+          name: "Perdida",
+          type: "perdida",
+          order: 3,
+        }),
+      ],
+    });
+  }
+
+  it("Ganhar pede valor e data de fechamento antes de mover para a etapa ganha (CMCRM-026/027)", async () => {
+    const user = userEvent.setup();
+    getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity({ expectedCloseDate: null }));
+    listPipelinesMock.mockReset().mockResolvedValue([buildPipelineComGanhaEPerdida()]);
+    moveOpportunityStageMock.mockResolvedValue(
+      buildOpportunity({ stageId: "stage-ganha", stageName: "Ganha", status: "ganha" }),
+    );
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ganhar" })).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Ganhar" }));
+    await waitFor(() => expect(screen.getByText("Data de fechamento")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(moveOpportunityStageMock).not.toHaveBeenCalled();
+
+    const dateInput = screen.getByLabelText("Data de fechamento");
+    await user.type(dateInput, "2026-12-01");
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() =>
+      expect(moveOpportunityStageMock).toHaveBeenCalledWith("opp-1", {
+        stageId: "stage-ganha",
+        expectedCloseDate: "2026-12-01T00:00:00.000Z",
+      }),
+    );
+  });
+
+  it("Perder pede motivo antes de mover para a etapa perdida (CMCRM-026)", async () => {
+    const user = userEvent.setup();
+    listPipelinesMock.mockReset().mockResolvedValue([buildPipelineComGanhaEPerdida()]);
+    moveOpportunityStageMock.mockResolvedValue(
+      buildOpportunity({ stageId: "stage-perdida", stageName: "Perdida", status: "perdida" }),
+    );
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Perder" })).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Perder" }));
+    await waitFor(() => expect(screen.getByText("Motivo da perda")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(moveOpportunityStageMock).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText("Motivo da perda"), "Perdeu para concorrente");
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() =>
+      expect(moveOpportunityStageMock).toHaveBeenCalledWith("opp-1", {
+        stageId: "stage-perdida",
+        outcomeReason: "Perdeu para concorrente",
+      }),
+    );
+  });
+
+  it("segundo pipeline não oferece Ganhar/Perder da oportunidade de outro pipeline (CMCRM-026/041)", async () => {
+    listPipelinesMock.mockReset().mockResolvedValue([
+      buildPipeline({
+        stages: [buildStage({ id: "stage-1", key: "qualificacao", order: 1 })],
+      }),
+      buildPipeline({
+        id: "pipeline-2",
+        name: "Pipeline de renovação",
+        isDefault: false,
+        dealType: "renovacao",
+        stages: [
+          buildStage({
+            id: "stage-ganha-outro",
+            pipelineId: "pipeline-2",
+            key: "ganha",
+            type: "ganha",
+            order: 1,
+          }),
+        ],
+      }),
+    ]);
+    render(<OpportunityDetailPage />);
+    await waitFor(() =>
+      expect(screen.getByText("Expansão Empresa Azul · Empresa Azul")).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("button", { name: "Ganhar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Perder" })).not.toBeInTheDocument();
+  });
+
+  it("Editar salva nome/valor/origem via updateOpportunity, sem tocar dono nem pipeline (CMCRM-026)", async () => {
+    const user = userEvent.setup();
+    updateOpportunityMock.mockResolvedValue(
+      buildOpportunity({ name: "Expansão Empresa Azul (revisada)", value: "75000" }),
+    );
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Editar" }));
+    await waitFor(() => expect(screen.getByText("Editar oportunidade")).toBeInTheDocument());
+
+    const nameInput = screen.getByLabelText("Nome");
+    await user.clear(nameInput);
+    await user.type(nameInput, "Expansão Empresa Azul (revisada)");
+    const valueInput = screen.getByLabelText("Valor");
+    await user.clear(valueInput);
+    await user.type(valueInput, "75000");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    await waitFor(() =>
+      expect(updateOpportunityMock).toHaveBeenCalledWith("opp-1", {
+        name: "Expansão Empresa Azul (revisada)",
+        origin: "Indicação",
+        value: 75000,
+      }),
+    );
+    expect(screen.queryByText("Editar oportunidade")).not.toBeInTheDocument();
   });
 
   it("mover para outro pipeline chama rerouteOpportunity quando o tipo não bate", async () => {

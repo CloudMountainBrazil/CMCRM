@@ -1,5 +1,6 @@
 # 08 — Pendências
 
+
 ## TAREFA X1 (obra do roadmap, Fase 1, 28/10/2026) — limite do proxy de enriquecimento dimensionado sem tráfego real para medir
 
 Medido para dimensionar o limite de vazão do proxy de enriquecimento de EMPRESA que o CMSaaS

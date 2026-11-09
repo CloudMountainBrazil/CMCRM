@@ -1688,6 +1688,488 @@ da mesma linha é `false`, mesmo com `license_verified_at` preenchida de uma ver
 Reversibilidade da migration provada por `packages/db/test/migrations-roundtrip.spec.ts` (round-trip
 completo down-all+up, 95 migrations) e `apps/api/test/migrations/migrate-lifecycle.spec.ts`.
 
+## QA E2E das demos (08/11/2026) — U-CRMA-24 — D-GANHO-PERDA: regra real para marcar oportunidade como ganha/perdida (CMCRM-027)
+
+**Decisão do dono, 08/11/2026 (D-GANHO-PERDA):** GANHO exige valor > 0 e data de fechamento;
+PERDA exige motivo de uma LISTA FECHADA; o histórico já gravado fica INTOCADO — a regra vale
+só para a transição nova.
+
+Antes desta correção, `OpportunitiesService.moveStage` (`opportunities.service.ts`) só exigia
+`outcomeReason` não-vazio para mover para uma etapa tipo `perdida`, e nada para `ganha` — dava
+para ganhar direto de "Novo Lead" sem valor nem data, e perder com motivo de 1 caractere (`"*"`).
+
+Implementação: ao mover para etapa tipo `ganha`, o serviço agora recusa (400) se o valor
+persistido da oportunidade não for > 0, ou se não houver `expectedCloseDate` (da própria
+oportunidade ou enviado no mesmo request) — não existe uma coluna "closedAt" de usuário; o
+fechamento real é sempre inferido depois, pela primeira transição em
+`opportunity_stage_history` (`listClosed`, linhas ~183-234), então "data de fechamento" aqui é
+o único campo de data que o usuário de fato controla antes de fechar.
+
+Ao mover para etapa tipo `perdida`: se a organização já tiver ao menos um termo ATIVO em
+`taxonomy_terms` com `kind = 'loss_reason'` (mecanismo que já existia, nascido vazio de
+propósito — ver comentário de `organizations/taxonomy.seed.ts`), `outcomeReason` precisa bater
+(case-insensitive, aparado) com o `label` de um desses termos, e o erro 400 lista os aceitos.
+Enquanto a lista estiver vazia, continua texto livre, mas com no mínimo 3 caracteres — fecha a
+lacuna do motivo de 1 caractere sem inventar uma taxonomia que o dono não escolheu.
+
+Guardado o grão: `opportunities.outcome_reason` continua guardando o TEXTO (label), não o
+`slug` do termo — a única coluna que já existia para a linha, e todos os consumidores
+(`OpportunityCard`, `OpportunityDetailPage`, `analytics.service.ts` `lossReasons`) já leem/
+agrupam por esse texto direto; trocar para slug exigiria join extra em cada um deles para
+mostrar o rótulo de volta, sem necessidade real.
+
+"Histórico já gravado fica intocado": a validação está só em `moveStage` (a função que decide
+uma transição NOVA) — nenhuma leitura (`findById`, `listClosed`, relatórios) foi tocada, então
+uma oportunidade antiga ganha com valor 0 continua aparecendo exatamente como antes.
+
+Prova: `apps/api/test/integration/opportunity-stage-outcome-rules.spec.ts` — 8 casos (ganha sem
+valor recusa, ganha sem data recusa, ganha válida aceita; perdida com motivo de 1 caractere
+recusa quando não há lista, perdida com motivo livre aceita quando não há lista, perdida fora
+da lista recusa quando há lista cadastrada, perdida com motivo da lista aceita; e uma
+oportunidade "legada" marcada ganha com valor 0 direto no banco, sem passar por `moveStage`,
+continua legível por `findById`).
+
+## QA E2E das demos (08/11/2026) — U-CRMA-23 — Detalhe da oportunidade ganha Ganhar/Perder/Editar + confirmação no Avançar (CMCRM-026); Excluir fica como lacuna
+
+O achado (CMCRM-026) descrevia a tela de detalhe como só tendo "Avançar" (sem confirmar, e só
+entre etapas `aberta` — ganho/perda só existiam arrastando o cartão no Kanban), com a causa
+dependendo do CMCRM-041. O CMCRM-041 já estava corrigido pela F1 (`4a1efee`, `findNextOpenStage`
+filtrado por `pipelineId`) antes desta sessão começar — confirmado lendo o código, não suposto.
+
+Implementado em `OpportunityDetailPage.tsx`:
+- `findOutcomeStage(stages, opportunity, "ganha" | "perdida")` — mesmo filtro por `pipelineId`
+  do `findNextOpenStage`, para os botões novos "Ganhar"/"Perder".
+- "Avançar" deixou de mover direto no primeiro clique: toda mudança de etapa (avançar, ganhar,
+  perder) agora abre o MESMO diálogo de confirmação que antes só aparecia quando faltava campo
+  obrigatório (`pendingAdvance`/`PendingAdvanceBlock`) — mensagem genérica ("Confirmar mudança
+  para X?"), não mais "faltam dados obrigatórios" (que ficava errada quando não faltava nada).
+- "Ganhar" também pede a data de fechamento inline (D-GANHO-PERDA, mesma decisão da U-CRMA-24)
+  — o campo aparece no mesmo formulário mesmo quando a etapa não tem
+  `requiresExpectedCloseDate` marcado na configuração do pipeline, porque a exigência agora é
+  do backend (`moveStage`), não do pipeline. Não adicionei um campo de "valor" neste diálogo:
+  não havia um antes, e corrigir valor é papel do "Editar" novo, não de um formulário de
+  confirmação de etapa.
+- "Editar" (botão novo): chama `updateOpportunity` (`PATCH /opportunities/:id`), que já existia
+  no cliente da API (`apps/web/src/api/opportunities.ts`) sem NENHUMA tela que o chamasse —
+  confirmado por busca no repositório inteiro. Campos: nome, valor, origem. Deliberadamente SEM
+  `companyId`/`dealType` (reclassificar já tem o botão dedicado "Mover para…", que grava
+  histórico — editar não deve pular essa trilha) e SEM `ownerUserId` (reatribuir dono tem fluxo
+  próprio, a fila de oportunidades sem dono, com seu próprio controle de quem pode atribuir —
+  ver `opportunities.service.ts`, `perfilPodeAtribuir`; editar aqui não deveria bypassar esse
+  controle).
+
+**"Excluir" NÃO foi implementado — divergência da causa, devolvida em vez de improvisada
+(regra 2 do contrato f2-cmcrm2-a).** O achado pedia "reaproveitar os diálogos do Kanban" para
+Editar/Excluir, mas medido no código: o Kanban (`OpportunitiesPage.tsx`) não tem diálogo de
+Editar nem de Excluir — move oportunidade só por arrastar entre etapas. E não existe NENHUM
+endpoint de exclusão de oportunidade no backend (`@Delete` existe em 14+ outros módulos —
+teams, products, stakeholders, sales-targets etc. — mas nunca em `opportunities.controller.ts`).
+Dado que "oportunidade" é a entidade cujo histórico sustenta win rate, ciclo de vendas e motivo
+de perda agregado (`analytics.service.ts`) — os mesmos consumidores que a U-CRMA-24 já tratou
+com cuidado para não quebrar —, a ausência de exclusão não parece lacuna de implementação:
+parece a MESMA cautela deliberada que já protege `outcome_reason`/valor histórico noutros
+pontos do produto. Inventar agora um endpoint de exclusão (soft ou hard) seria fabricar decisão
+de negócio sem o dono (mesmo princípio já registrado para `loss_reason` nascer vazio, ver seed
+de taxonomias). Recomendação para o dono decidir, se quiser mesmo um "Excluir": soft-delete
+(coluna `deleted_at`, nunca `DELETE` físico), restrito a `org_admin`, bloqueado para
+oportunidade já `ganha`/`perdida` (quebraria os agregados de relatório), com confirmação
+explícita e linha de auditoria — e então um U-CRMA-23b trataria só essa parte.
+
+Prova: `apps/web/src/pages/opportunities/OpportunityDetailPage.test.tsx` — 18 testes (4 novos:
+Ganhar exige e aceita data de fechamento; Perder exige e aceita motivo; Ganhar/Perder não
+oferecem etapa de outro pipeline; Editar chama `updateOpportunity` com nome/valor/origem, sem
+tocar dono nem pipeline — mais 3 testes pré-existentes atualizados para a confirmação agora
+sempre exigida no Avançar, sem mudar a regra que eles já verificavam).
+
+## QA E2E das demos (08/11/2026) — U-CRMA-13 — "Em risco" passa a mostrar o mesmo número em Oportunidades e Relatórios (CMCRM-013)
+
+Achado: o KPI "Em risco" de `OpportunitiesPage.tsx` e o de Relatórios (`ReportsPage.tsx`,
+aba Pipeline em risco) citavam o mesmo rótulo com DUAS regras diferentes — Oportunidades
+recalculava no front com `opportunityRiskLevel` (`format.ts`, heurística local de
+risks/stageKey), Relatórios lê `GET /analytics/pipeline-risk`, que usa a avaliação ponderada
+do servidor (`assessOpportunityRisk`, `risk-assessment.ts`: fatores com peso, incluindo risco
+declarado, situação cadastral e silêncio). No ambiente de QA isso dava "Relatórios = 3,
+Oportunidades = 1 de 3".
+
+Decisão aplicada (escolha do agent-master pela recomendação do achado): ELEGER a regra do
+servidor como única fonte do KPI, sem renomear rótulo nem badge. `OpportunitiesPage.tsx` agora
+busca `getPipelineRisk()` (mesma chamada que Relatórios já fazia) e usa `items.length` para o
+"Em risco" da faixa "Carteira de negócios" (`emRiscoServidor`, passado a
+`resumirCarteiraDeNegocios`). Os badges por linha (Kanban/tabela/detalhe) CONTINUAM usando a
+heurística local de `format.ts` — não estavam no achado e mudar a régua de severidade de 3
+níveis para a de 4 níveis do servidor é decisão de UI maior, fora do escopo desta unidade.
+
+Prova: `apps/web/src/pages/opportunities/OpportunitiesPage.test.tsx` (teste novo) — 3
+oportunidades abertas, 2 delas `stageKey: "novo-lead"` (a heurística local do front conta só
+1 como risco); `getPipelineRisk` mockado devolvendo os 3 itens, como o servidor devolveria de
+verdade. A tela mostra "3 de 3 abertas", não "1 de 3" — confirmado que o teste falha
+(mostra "1 de 3 abertas") se o conserto for revertido.
+
+## QA E2E das demos (08/11/2026) — U-CRMA-14 — `opportunities.origin` vira lista fechada + migração consolida as grafias existentes (CMCRM-014)
+
+Achado: `opportunities.origin` sempre aceitou texto livre (`CreateOpportunityDto.origin` era
+`@IsString()` puro), enquanto `leads.origin` já era lista fechada em código (`LEAD_ORIGINS`)
+desde antes desta fase. Resultado: a mesma origem virava duas (ou mais) chaves num `GROUP BY
+origin` sempre que alguém digitava "Indicacao" numa oportunidade e "Indicação" noutra — a
+pizza de origem do Meu Dia e a distribuição por origem de Relatórios contavam a mesma origem
+como coisas diferentes.
+
+Decisão aplicada — **D-LEGADO (dono, 08/11/2026)**: "origem vira LISTA FECHADA na escrita +
+MIGRAÇÃO que consolida as variantes existentes."
+
+- **Lista fechada**: `OPPORTUNITY_ORIGINS` (novo arquivo
+  `apps/api/src/modules/opportunities/dto/opportunity-origins.ts`) = os 9 slugs de
+  `LEAD_ORIGINS` (`leads/dto/create-lead.dto.ts`) + `"lead-convertido"`. O 10º valor é
+  necessário porque `LeadsService.convert()` sempre grava `origin: "lead-convertido"` na
+  oportunidade nascida de um lead (decisão anterior a esta unidade, não revisitada aqui) — sem
+  ele na lista, a própria conversão de lead quebraria. `CreateOpportunityDto.origin` passa a
+  `@IsIn(OPPORTUNITY_ORIGINS)` (era `@IsString()`); `UpdateOpportunityDto` herda a mesma regra
+  via `PartialType`.
+- **Migração (0103)**: normaliza `opportunities.origin` existente por
+  `lower(trim(origin))` contra os slugs conhecidos e seus acentos mais comuns (ex.
+  "Indicação"/"indicação" → `indicacao`) e só então acrescenta o `CHECK`
+  `opportunities_origin_ck` (mesmo idioma de `opportunities_deal_type_ck`, migration 0052).
+  Uma origem que não bate com NENHUM slug conhecido cai em `'manual'` — no dev, uma única linha
+  (um título de projeto de fixture de E2E gravado por engano no campo errado, não uma variante
+  de grafia de origem real); nenhuma categoria nova foi inventada sem o dono.
+- **Normalização na agregação**: `today-overview.service.ts` (pizza do Meu Dia) e
+  `analytics.service.ts` (`distributionByOrigin`, Relatórios) passam a rotular pelo slug via
+  `opportunityOriginLabel()`, não mais pelo valor bruto da coluna — senão, após a migração, as
+  duas telas passariam a mostrar o SLUG ("indicacao") em vez do rótulo pt-BR ("Indicação"),
+  uma regressão de leitura que a origem livre não tinha.
+- **UI**: `CreateOpportunityDialog.tsx` e o formulário "Editar" de `OpportunityDetailPage.tsx`
+  trocam o `<input>` de texto livre por `<select>` com as 9 opções (sem `"lead-convertido"`,
+  que só o sistema grava); a ficha (`OpportunityDetailPage.tsx`) e o QuickView mostram o rótulo
+  via `opportunityOriginLabel()`, não mais o slug/valor bruto.
+- Fora de escopo (não tocado, não era o achado): os badges "Em risco" por linha e a régua de
+  severidade de `format.ts` (achado CMCRM-013/U-CRMA-13, unidade separada); a origem continua
+  OPCIONAL (não virou campo obrigatório).
+
+**EXPECTED_MIGRATIONS**/**TOTAL_DE_MIGRATIONS** (95→96) atualizados nos dois lugares que têm
+que subir juntos (`apps/api/test/migrations/migrate-lifecycle.spec.ts`,
+`packages/db/test/migrations-roundtrip.spec.ts` — lição já registrada da integração CMI1).
+
+Prova (migração — contagem por origem antes/depois no banco de teste):
+`packages/db/test/migrations-roundtrip.spec.ts`, teste novo. Volta para antes da 0103, grava
+direto por SQL 4 oportunidades com origin = "Indicação", "indicacao", "INDICACAO  " (3
+grafias da mesma origem) e "Projeto TR Grupo X" (desconhecida); ANTES da migração: 4 chaves
+distintas. Aplica só a 0103; DEPOIS: 2 chaves — `{ origin: "indicacao", total: "3" }` e
+`{ origin: "manual", total: "1" }`. Confirmado que o teste falha (a 0103 nem aplica — o
+`CHECK` rejeita a própria tabela: "check constraint... is violated by some row") se a parte de
+normalização da migration for removida. O mesmo teste prova o `CHECK` fechando a lista: um
+INSERT direto com `origin: "Indicação"` depois da 0103 é rejeitado
+(`opportunities_origin_ck`).
+
+Prova (validação da lista): `apps/api/test/unit/opportunity-origin.spec.ts`, teste novo — 15
+casos (`it.each`), os 9 slugs de `OPPORTUNITY_ORIGINS` + `"lead-convertido"` aceitos,
+"Indicação"/"INDICACAO"/"outro-qualquer"/"" rejeitados pelo `CreateOpportunityDto`, e origin
+omitido continua válido (campo opcional).
+
+**Ajuste (f2-cmcrm2-g, 09/11/2026)**: achado devolvido em f2-cmcrm2-f — a lista fechada não
+aceitava `"presales"`, que é o default que `criarOportunidade` (integração PreSales,
+`presales-inbound.service.ts`) grava quando o contrato não manda `origin` explícito (caso
+comum). Como a 0103 ainda não tinha sido aplicada em banco nenhum fora do teste efêmero desta
+fase, o conserto foi feito na PRÓPRIA 0103 (CASE de consolidação + `CHECK`), não numa migração
+nova, e em `OPPORTUNITY_ORIGINS`/`OPPORTUNITY_ORIGIN_LABEL` (`opportunity-origins.ts` e a cópia
+em `apps/web/src/api/opportunities.ts`), rótulo "PreSales". Mesmo tratamento de
+`"lead-convertido"`: fica de fora das opções escolhíveis no formulário (nunca é o usuário quem
+escolhe), mas aparece no rótulo e, condicionalmente, como opção extra no `<select>` da ficha
+quando a oportunidade já nasceu com essa origem (`OpportunityDetailPage.tsx`). Varredura das
+demais origens que o produto grava hoje (conversão de lead, importação, API pública, ações de
+IA) não achou nenhuma outra faltante — os únicos dois pontos que fazem `insertInto("opportunities")`
+no backend são `opportunities.service.ts` (DTO validado por `OPPORTUNITY_ORIGINS`) e
+`presales-inbound.service.ts` (porta de máquina, só este valor). Prova: nova `it` em
+`presales-inbound-create-opportunity.spec.ts` ("grava origin=presales quando o PreSales nao
+manda origin explicito") e novo caso `"presales"` em `migrations-roundtrip.spec.ts`.
+
+## QA E2E das demos (08/11/2026) — U-CRMA-08 — varredura fecha `ai_runs` presas em 'em_execucao' quando o worker do Temporal morre no meio (CMCRM-008)
+
+Achado: `ai_runs` nasce 'em_execucao' e só fecha quando o worker do Temporal conclui e escreve
+de volta. `finishAiRunOnWorkflowFailureActivity` (achado real de 13/10/2026) já fecha o caso
+comum — retry esgotado DENTRO do próprio workflow, que ainda está de pé para rodar o próprio
+`catch`. O que faltava: se o WORKER morre (container reciclado, OOM, incidente) ANTES de
+chegar lá, nada mais reconciliava a linha contra o status real do workflow — ela ficava
+'em_execucao' para sempre. Foi assim que 2 execuções reais de `inteligencia-conta` ficaram
+presas desde 24/09/2026 (ainda presas no QA de 08/11, já com o conserto de 13/10 em produção —
+prova de que aquele conserto não cobria este caso).
+
+Nota: já existia uma "janela de abandono" (`ABANDONED_JOB_WINDOW_MS`,
+`apps/api/src/modules/jobs/jobs.service.ts`, achado de 24/09/2026) — mas ela só REINTERPRETA a
+leitura em 2 lugares (`JobsService.listMyActiveAiJobs`, `AccountIntelligenceService.getPanel`),
+nunca escreve no banco. Os outros consumidores do achado (Auditoria de IA, Consumo de IA,
+expurgo, métricas) continuavam vendo a linha como presa para sempre, porque a coluna real
+nunca fechava.
+
+Conserto: `expireStuckAiRunsActivity` (nova, `infra/temporal/src/activities.ts`) — varredura
+que, para toda run 'em_execucao' mais velha que `AI_RUN_EXPIRATION_WINDOW_MS` (mesma janela de
+`ABANDONED_JOB_WINDOW_MS`, duplicada de propósito — `infra/temporal` não é dependência de
+workspace de `apps/api`), consulta o workflow real no Temporal (`ai-agent-run-<runId>`, mesmo
+`workflowId` determinístico de `AiAgentsTemporalClientService.startRun`):
+- `RUNNING` de verdade → NÃO fecha (não é lixo, é só um agente lento; decorrer do tempo não é,
+  por si só, motivo para fechar nada).
+- Qualquer outro status, ou workflow não encontrado → fecha como `'falha'` (mesmo vocabulário
+  de `finishAiRunOnWorkflowFailureActivity`, já reconhecido por `AdminAiRunsPage.tsx`/
+  Auditoria de IA), com o status real do Temporal no motivo. **Nunca `'concluido'`** —
+  decorrer do tempo não é evidência de sucesso.
+
+Infra nova (mesmo molde de `pipelineHealthSnapshotWorkflow`/`ensure-health-snapshot-schedule.ts`):
+`expireStuckAiRunsWorkflow` (workflows.ts) e `ensure-ai-run-expiration-schedule.ts` (Schedule
+`cmcrm-ai-run-expiration`, a cada 10min — mais frequente que a retenção porque uma run presa
+trava tela, não é um expurgo em dias). **O script NÃO foi executado** (criaria um Schedule
+real no Temporal do dev, fora do que este contrato autoriza nesta branch — registrar o
+Schedule de verdade é passo do adm-rede, à parte).
+
+Migração nova (0104, só o arquivo — Passo 0 do contrato): a varredura é cross-tenant por
+natureza (precisa achar runs presas em QUALQUER organização antes de decidir) — `ai_runs`
+nunca tinha policy de RLS para a conexão `app.is_scheduler` (`withScheduler()`), então o
+`SELECT` cross-tenant lia zero linhas sem ela. Revisão consciente do risco (CMCRM-P3-005,
+`with-scheduler-allowlist.spec.ts`, que já allowlista o ARQUIVO `activities.ts` — esta unidade
+documenta aqui o uso NOVO dentro dele, não coberto por nenhuma revisão anterior): a policy
+nova lê só `id`/`organization_id`, nunca `prompt`/`output`/`error_message`/`input_snapshot`; o
+fechamento real por linha continua dentro de `finishAiRun()` (`withTenant`, organização certa).
+
+Prova — sanidade dupla, as duas confirmadas nesta sessão (não só lidas no código): (1) com a
+policy da migration 0104 neutralizada (`using (false)`), as 3 provas abaixo que deveriam fechar
+ou pular uma run falham com "0 encontradas" — a varredura cross-tenant depende mesmo da policy
+nova. (2) `infra/temporal/test/expire-stuck-ai-runs.spec.ts`, 4 testes novos, contra o banco de
+teste real (`describeWorkflow` injetado, sem precisar de servidor Temporal):
+- run presa (31min) + Temporal `"COMPLETED"` → fecha `'falha'`, motivo cita "COMPLETED", nunca
+  `'concluido'`.
+- run presa + Temporal não encontra o workflow → fecha `'falha'`, motivo cita "não encontrado".
+- run presa + Temporal ainda `"RUNNING"` de verdade → continua `'em_execucao'`, não fecha.
+- run recente (1min, dentro da janela) → nunca consultada no Temporal, continua `'em_execucao'`.
+
+`EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (96→97) atualizados nos dois lugares que sobem
+juntos (lição já registrada da integração CMI1).
+
+## QA E2E das demos (08/11/2026) — U-CRMA-23 — D-EXCLUIR-OPORTUNIDADE: exclusão lógica de oportunidade (CMCRM-026)
+
+Decisão do dono (08/11/2026), em resposta à divergência devolvida na primeira passada desta
+unidade (pipeline/etapa só "Desativar", nunca excluir — ver U-CRMB-06 abaixo — levantou a
+pergunta simétrica para oportunidade): oportunidade PODE ser excluída, mas só de forma
+LÓGICA — nunca `DELETE` físico —, só pelo Administrador da Organização, e só enquanto
+`status = aberta` (ganha/perdida não se desfazem). A excluída some das telas e dos
+relatórios/agregados; a linha continua no banco.
+
+Conserto: migration 0105 (`opportunities.deleted_at`, nulo = estado normal, + índice parcial
+`opportunities_not_deleted_idx` para a leitura que filtra `deleted_at is null`).
+`OpportunitiesService.remove()` (novo) — `DELETE /opportunities/:id`, atrás de `OrgAdminGuard`
+(mesma guarda já usada por `PipelinesController`, Fase 22; `member` recebe 403 antes de chegar
+no handler). Recusa com 400 se `status !== aberta`. Auditoria não é campo novo: o `UPDATE`
+que grava `deleted_at` cai no trigger genérico `audit_opportunities` (migration 0013), que já
+grava `old`/`new` completo em `audit_log` para toda escrita na tabela — nada para escrever
+aqui além do próprio `UPDATE`.
+
+Leitores de `opportunities` conferidos (doc comment do próprio arquivo diz "nenhum outro
+módulo consulta esta tabela direto" — na prática vários bypassam o módulo; mapeados um a um):
+
+- **Já filtravam por composição** (consomem só `OpportunitiesService.list/listClosed/
+  listStageTransitions`, nunca a tabela direto): `AnalyticsService` (relatórios, KPI "Em
+  risco", win rate, ciclo de venda, gargalo por etapa) — nenhuma edição necessária aqui, a
+  exclusão já chega filtrada.
+- **Passaram a filtrar `deleted_at is null` nesta unidade** (bypass real do módulo dono,
+  consertado): `OpportunitiesService` (todo método de leitura: `list`, `listClosed` fica
+  intocado de propósito — ver nota abaixo —, `selectDetail`/`findById`/`assertEditableInTransaction`/
+  `update`/`reroute`/`moveStage`/`listStageTransitions`/`listUnassigned`/`assignUnassigned`/
+  `listSlaEvents`), `SearchService.searchOpportunities` (busca global), `TodayOverviewService`
+  (painel "Meu Dia": foco, distribuição por origem, ranking de equipe), `AccountFactsService`
+  (Empresa 360/inteligência: saúde da conta, timeline de atividade recente, benchmarking de
+  pares, "última atividade"), `PresalesService` (integração com o PreSales: valores sugeridos
+  do edital, confirmação de acesso ao stream, etapa corrente ao despachar, contexto carregado
+  para notificação/demanda — `carregarContexto` passou a 404 numa oportunidade excluída, mesmo
+  comportamento de "não encontrada" que já tinha para id inexistente).
+- **Não precisaram de edição** (não alcançáveis por uma oportunidade excluída, dado que só
+  `status = aberta` pode ser excluída): `listClosed()` (filtra `status in (ganha, perdida)` —
+  uma linha excluída nunca está aí), `opportunity-enrichment-suggestions.service.ts` (todo
+  chamador passa primeiro por `assertEditableInTransaction`, já filtrado, na mesma transação).
+- **Mapeados, NÃO editados nesta unidade** (escopo/tempo desta entrega; bypass do mesmo tipo,
+  registrar como achado de arquitetura para unidade futura, não lacuna de regra de negócio):
+  `ai-actions`/`ai-analysis`/`ai-autonomy`/`ai-action-execution` (Agentes de IA), `infra/
+  temporal/src/ai/agent-runtime.ts` e `copilot-scoped-tools.ts` (runtime dos agentes),
+  `infra/temporal/src/activities.ts` e `health/*-snapshot.ts` (SLA, snapshots de saúde),
+  `calendar-events`, `dedup`, `enrichment`, `integrations/readai`, `opportunity-messaging`,
+  `presales-inbound`, `proposals`, `value-trail`, `privacy/tenant-export`, `users-teams`. Uma
+  oportunidade excluída é sempre `status = aberta` — qualquer um destes que leia `where
+  status = aberta` sem checar `deleted_at` pode, hoje, voltar a contá-la num agregado de IA
+  ou KPI operacional fora dos quatro consumidores já corrigidos.
+
+Prova: `apps/api/test/integration/opportunity-logical-delete.spec.ts`, 3 testes novos, via
+Supertest contra a rota real (`JwtAuthGuard` sobrescrito, `OrgAdminGuard` roda de verdade):
+`member` → 403 (linha não toca `deleted_at`); `ganha` → 400, "ganha/perdida não se desfazem"
+(linha intocada); `aberta` → 204, some de `GET /opportunities` e de `GET /opportunities/:id`
+(404), e a linha continua no banco com `deleted_at` preenchido e `status` ainda `aberta`.
+
+`EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (97→98) atualizados nos dois lugares que sobem
+juntos.
+
+### Fechamento (QA F2, 08/11/2026): os 14 leitores "mapeados, não editados" acima passam a filtrar
+
+Fecha a lacuna deixada pela unidade acima — política de zero pendência, não pode ficar para
+depois. Em vez de remendo por arquivo, ponto CENTRAL novo:
+`whereOpportunityNotDeleted()` (`packages/db/src/query-scopes.ts`, exportado pelo pacote
+`db`), um `.where("opportunities.deleted_at", "is", null)` reutilizável via `.$call()`
+(idioma nativo do Kysely para compor condição em qualquer `SelectQueryBuilder`) — o mesmo
+pacote que `apps/api` e `infra/temporal` já importam para `createDb`/`withTenant`, então um
+helper só ali alcança os dois runtimes sem duplicar a condição.
+
+Aplicado nos 13 dos 14 leitores mapeados que de fato exibem/contam a oportunidade em tela,
+relatório ou ferramenta de IA: `ai-analysis` (cartões de variação mês a mês),
+`ai-autonomy/automatic-action.service.ts` (dono da oportunidade-alvo de uma ação automática),
+`calendar-events` (vínculo de evento à oportunidade), `enrichment` (sugestão de risco de CNPJ
+irregular), `integrations/readai` (match de reunião por empresa+oportunidade única),
+`opportunity-messaging` (as 2 queries de thread — já saíam filtradas por composição via
+`OpportunitiesService.list`, o `.$call` novo filtra na origem, não só no `.filter` em JS
+depois), `presales-inbound` (avanço de etapa via webhook; lista de oportunidades abertas da
+empresa candidata), `proposals` (lista GLOBAL de propostas — `listByOpportunity`/`findById`
+não precisaram, já validam via `OpportunitiesService.findById` antes), `value-trail`
+(resolução da oportunidade ao registrar mudança de valor — defesa em profundidade: o chamador
+real já garante não-excluída, mas o leitor não devia depender disso em silêncio),
+`infra/temporal/src/ai/agent-runtime.ts` (11 tools de leitura do agente de IA — `get_opportunity`,
+`list_my_opportunities`, `list_open_opportunities_summary`, `query_stage_bottlenecks`,
+`query_pipeline_forecast`, `query_pipeline_hygiene` [SQL puro, `and deleted_at is null`
+direto no texto — `.$call` não alcança `sql` puro], `list_company_proposals`,
+`query_top_accounts`, `list_company_opportunities`, `list_my_stalled_opportunities`,
+`list_my_pipeline_gaps`, `query_pipeline_snapshot`), `copilot-scoped-tools.ts` (as 2 tools do
+Copiloto — listar oportunidades, achar proposta por empresa), `activities.ts` (SLA sweep —
+`stalled`/`closingOverdue`, as 2 consultas que decidem alerta/reatribuição; e o vínculo
+documento→oportunidade do enrichment por IA; e o match automático de reunião do Read.ai por
+domínio+oportunidade única), `health/pipeline-health-snapshot.ts` (10 subconsultas SQL puro
+do snapshot de pipeline) e `health/account-health-snapshot.ts` (filtro movido para a condição
+do `left join`, não para o `where` — um `where o.deleted_at is null` solto dropparia a conta
+inteira da agregação quando a única oportunidade dela estivesse excluída; a condição no join
+preserva a conta com contagem zero, que é o comportamento certo de `left join`).
+
+**Exceções deliberadas, sem edição:**
+- `queryWinRateSeries` (`agent-runtime.ts`, SQL puro) — filtra `status in ('ganha', 'perdida')`;
+  uma oportunidade excluída só existe com `status = 'aberta'` (`OpportunitiesService.remove()`
+  recusa excluir ganha/perdida, e exclusão não muda `status`), então o filtro de status já a
+  exclui estruturalmente, sem precisar repetir `deleted_at`.
+- `privacy/tenant-export.ts` — dump genérico por tabela (`select *`), sem filtro nenhum por
+  desenho: é a exceção que o próprio `whereOpportunityNotDeleted()` documenta no comentário.
+  A excluída PRECISA sair no export LGPD (decisão do dono na unidade acima), e já sai —
+  `deleted_at` preenchido é a própria marca, sem precisar de coluna nova.
+- `dedup.service.ts` (`computeRefCounts`) — conta/amostra quantas linhas de `opportunities`
+  (entre ~12 tabelas genéricas) referenciam a empresa perdedora, para o preview de merge. A
+  fusão real (`UPDATE ... SET company_id = vencedora`) que roda depois é igualmente genérica
+  e NÃO filtra `deleted_at` — reatribuir FK é consistência referencial, não exibição, e
+  precisa acontecer para a excluída também (senão a FK ficaria apontando para uma empresa que
+  vai deixar de existir). Filtrar só o preview e não a fusão real criaria um número que mente
+  sobre o que vai acontecer. Mesmo raciocínio se aplicaria a um UPDATE genérico futuro na
+  mesma família.
+- `users-teams.service.ts` linhas 754-758 (`UPDATE opportunities SET owner_user_id = ...`,
+  dentro da reatribuição em massa ao desativar um usuário) — arquivo da trilha 1 (usuários),
+  fora desta trilha; não editado. Mesma família do achado do `dedup.service.ts` acima
+  (reatribuição de posse é consistência, não exibição): reportado para quem for tocar o
+  arquivo, não é uma lacuna de regra de negócio desta trilha.
+
+**Não precisavam de edição** (já filtram por composição, nunca leem `opportunities` direto):
+`ai-actions`, `ai-action-execution` — os dois só chamam `OpportunitiesService.findById`/
+`.update`/`.moveStage`, que já filtram desde a unidade original.
+
+Prova: `infra/temporal/test/sla-sweep-deleted-opportunity.spec.ts` (novo) — organização
+sintética com 2 oportunidades paradas há 10 dias (acima do limite de alerta padrão, 7 dias),
+uma excluída e uma viva; `runSlaSweep()` roda contra o Postgres de teste real; a excluída não
+gera `sla_events`, a viva gera `alerta_sla`. Verificado que o teste FALHA revertendo o
+`.$call(whereOpportunityNotDeleted)` da consulta `stalled` (a viva continua passando, só a
+excluída passa a reprovar) — não é teste que passaria de qualquer jeito. `tsc --noEmit` limpo
+em `infra-temporal` e `api` depois do build de `db`.
+
+## QA E2E das demos (08/11/2026) — U-CRMB-06 — pipeline e etapa ganham exclusão real; nome de etapa único por pipeline (CMCRM-042)
+
+Achado: `PipelinesController` só tinha `PATCH` (pipeline, `/default`, `stages/:id`, `stages/:id/
+order`, `stages/:id/active`) — nenhum `DELETE` real de pipeline nem de etapa (só "Desativar"
+etapa, que já existia e continua existindo, papel diferente: não apaga, só bloqueia entrada de
+oportunidade nova). E `uniqueStageKey()` sempre acha uma `key` livre anexando sufixo numérico
+quando a base colide — a `key` fica única, mas o NOME exibido no Kanban podia se repetir
+dentro do mesmo pipeline sem aviso nenhum.
+
+Conserto:
+- `DELETE /pipelines/:id` e `DELETE /pipelines/stages/:id` (`PipelinesService.removePipeline`/
+  `.removeStage`), atrás de `OrgAdminGuard` — mesma guarda de todo o resto do controller.
+  Guarda de "em uso": conta oportunidades por `pipeline_id`/`stage_id` **sem filtrar
+  `deleted_at`** — a FK (`opportunities.stage_id`/`pipeline_id` → `stages`/`pipelines.id`,
+  sem `onDelete`) não sabe de exclusão lógica (U-CRMA-23), e uma oportunidade já excluída
+  continua com a FK apontando para a etapa; contar só as não-excluídas deixaria passar um
+  `DELETE` que o Postgres recusaria do mesmo jeito com um 23503 cru. Em uso → `409` com a
+  contagem; sem uso → apaga de verdade (etapa: fecha o buraco em `stage_order`; pipeline:
+  apaga as próprias etapas primeiro, mesma transação).
+- Migration 0106: `stages_pipeline_name_uidx` (`unique (pipeline_id, lower(trim(name)))`),
+  com o mesmo passo de consolidação de duplicatas existentes da migration 0103 (mantém a mais
+  antiga, acrescenta " (2)", " (3)"... às mais novas, na ordem de criação, sem tocar em `key`/
+  `stage_order`). `assertStageNameFree()` (novo, mesmo padrão de `assertDealTypeFree()`) recusa
+  em português na criação e na renomeação — `ConflictException`, 409 — antes de a unicidade
+  real do índice precisar entrar em ação.
+
+Prova: `apps/api/test/integration/pipelines-delete-and-stage-name.spec.ts`, 6 testes novos,
+contra `PipelinesService` real (banco de teste): nome duplicado na criação (recusa pt-BR,
+inclusive variando espaço/maiúscula) e na renomeação; `DELETE` de etapa em uso → 409
+"1 oportunidade(s) estão nesta etapa"; `DELETE` de pipeline em uso → 409 "oportunidade(s) usam
+este pipeline"; `DELETE` de etapa sem uso exclui de verdade e fecha o buraco em `stage_order`
+(3 etapas, remove a do meio, as duas restantes ficam 1/2 sem gap); `DELETE` de pipeline sem
+uso apaga pipeline e etapa junto (pipeline 404 depois, etapa não existe mais na tabela).
+
+`EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (98→99) atualizados nos dois lugares que sobem
+juntos.
+
+## QA E2E das demos (08/11/2026) — U-CRMB-17 — oportunidade da conversão de lead nasce sem responsável (CMCRM-039)
+
+Achado: `LeadsService.convert()` já repassava `dto.ownerUserId` para
+`OpportunitiesService.create()` (linha certa desde sempre) — a causa real era o diálogo de
+conversão (`ConvertLeadDialog.tsx`) nunca ter tido o campo "Responsável", então
+`dto.ownerUserId` chegava `undefined` e a oportunidade nascia com `owner_user_id: null`.
+
+Conserto: `LeadsService.convert()` ganha um default — `dto.ownerUserId ?? lead.ownerUserId ??
+viewer.userId` (dono do LEAD se tiver; senão quem está convertendo; nunca fica sem dono por
+omissão de UI). `ConvertLeadDialog.tsx` ganha o campo "Responsável" (mesmo padrão de
+`<select>` populado por `listUsers()` já usado em `CreateOpportunityDialog.tsx`),
+pré-preenchido com o dono do lead (`lead.ownerUserId`), mas segue editável — quem converte pode
+atribuir a outra pessoa antes de confirmar.
+
+Consumidores conferidos (do próprio achado): Oportunidades por responsável (`list()`/Kanban
+já leem `owner_user_id`, sem mudança aqui — só passam a receber o valor preenchido),
+`PATCH /opportunities/sem-dono/:id/dono` (fila de sem-dono deixa de ganhar uma entrada nova
+por conversão, já que a oportunidade nasce com dono), KPIs de carteira em "Meu Dia" (lêem
+`owner_user_id` de `opportunities`, não de `leads` — nenhuma mudança de leitura necessária),
+Análise de IA (sinal "sem responsável" — passa a não disparar para oportunidade convertida).
+
+Prova: `apps/api/test/integration/lead-convert-owner-default.spec.ts`, 3 testes novos, contra
+`LeadsService.convert()` real (banco de teste): lead COM dono e DTO sem `ownerUserId` → a
+oportunidade herda o dono do lead; lead SEM dono e DTO sem `ownerUserId` → a oportunidade fica
+com quem converteu; `ownerUserId` explícito no DTO continua vencendo o default (regressão).
+
+## QA E2E das demos (08/11/2026) — U-CRMB-19 — cobertura de stakeholders ignorava decisor confirmado na própria oportunidade (CMCRM-046)
+
+Achado: duas modelagens de "decisor" nunca se falavam. O KPI "Cobertura de stakeholders" de
+Meu Dia (`TodayService.getMetrics()`) lia só `PeopleService.listCompanyIdsWithDecisionMaker`
+— empresas com pelo menos uma pessoa com `people.decision_role` preenchido, QUALQUER papel,
+não só decisor. Enquanto isso, a aba Stakeholders da Oportunidade 360 confirma papel/decisor
+POR OPORTUNIDADE em `opportunity_stakeholders.role`/`.confirmed_by_user_id`
+(`StakeholdersService`, migration 0079). Confirmar um decisor ali nunca tocava o campo que o
+KPI lê — resultado medido: "0 de 5" numa oportunidade aberta com decisor real confirmado.
+
+Conserto: `StakeholdersService.listOpportunityIdsWithConfirmedDecisionMaker()` (novo) — conta
+oportunidades com stakeholder confirmado de papel `decisor-economico`/`decisor-tecnico`
+(mesmo subconjunto de `PERSON_DECISION_ROLES`, não qualquer papel). `TodayService.getMetrics()`
+passa a tratar esse sinal como PRINCIPAL (por oportunidade); `decisionMakerCompanyIds`
+(`people.decision_role`, por empresa) continua de FALLBACK, para quem nunca abriu a aba
+Stakeholders mas já tinha um decisor cadastrado direto na empresa — `coveredCount` conta a
+oportunidade aberta se qualquer um dos dois sinais bater. `StakeholdersModule` entrou nos
+imports de `TodayModule` (sem ciclo: `Stakeholders`→`Opportunities`, nunca o inverso).
+
+Consumidores conferidos: Meu Dia (painel comercial) — é o próprio KPI corrigido; `GET /today`
+(mesmo método, `TodayController` só repassa); `today-overview-resilience.spec.ts` — roda sem
+regressão (o fallback de zeros da `TodayOverviewService` em falha de upstream não muda, não
+depende da fonte do dado); `TodayPage.test.tsx` — testa só a renderização a partir de um mock
+de resposta, não a apuração; sinais de IA sobre decisor ausente — nenhum lê
+`stakeholderCoverage` diretamente (grep conferido: nenhum módulo de `ai-*` referencia este
+campo), nenhuma mudança necessária ali.
+
+Prova: `apps/api/test/integration/today-stakeholder-coverage.spec.ts`, 3 testes novos, contra
+`TodayService.getMetrics()` real (`TodayModule` completo via Nest, banco de teste): decisor
+confirmado NA OPORTUNIDADE conta (1 de 2) mesmo numa empresa sem `people.decision_role`;
+fallback por empresa ainda conta (1 de 1) quando ninguém confirmou stakeholder na oportunidade;
+stakeholder confirmado com papel que NÃO é decisor (`comprador`) não conta (0 de 1) — prova que
+a nova contagem é por PAPEL decisor, não por "ter algum stakeholder confirmado".
 
 ## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-01 completada — `POST /users/:id/role`: caminho que faltava para promover/rebaixar Administrador da Organização (CMCRM-001, CMCRM-021)
 
@@ -2471,3 +2953,303 @@ src/pages/communications/communications-shared.test.tsx`: 5/5 (2 testes originai
 `npx tsc --noEmit` de `apps/web` limpo. `npx eslint` limpo (a primeira versão do regex de
 `url(...)` disparou `sonarjs/super-linear-regex`; reescrito sem backreference/classe de
 caracteres aninhada, mesmo resultado).
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — RESTO da U-CRMA-18 — gate de capacidade no botão "+ Pipeline" (sem achado numerado, achado original já fechado pela trilha 1)
+
+A trilha 1 (`qa-f2-cmcrm-t1`, commit `faad496`) já havia exposto `user.capabilities` na sessão
+e o helper `temCapacidade()`/`user.role === "org_admin"` em `useSession.ts`, aplicando o padrão
+em vários diálogos. `AdminPipelinesPage.tsx` ficou de fora daquela rodada: `POST /pipelines`
+já é só-`org_admin` no servidor (`OrgAdminGuard`, `pipelines.controller.ts`), mas o botão
+"+ Pipeline" ficava sempre ativo para qualquer um que abrisse a tela (a leitura, `GET
+/pipelines`, é só `JwtAuthGuard`) — quem não é Administrador da Organização só descobria a
+recusa depois de preencher o diálogo e enviar.
+
+Corrigido com o MESMO padrão já registrado em `AdminCommercialRulesPage.tsx` para rota também
+restrita por `OrgAdminGuard` (não por capacidade): `const podeAdministrar = user?.role ===
+"org_admin"`, botão com `disabled={busy || !podeAdministrar}` e `title` explicando o motivo
+quando desabilitado.
+
+Prova: trecho do diff (`git diff` do arquivo) mais `tsc --noEmit` limpo de `apps/web` — a
+tela não tem suíte de componente própria (mesmo padrão já registrado em unidades anteriores
+desta fase para páginas de admin sem teste de componente).
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-07 completada — Consumo de IA e Governança de IA deixam de divergir entre si e de si mesmos (CMCRM-036, CMCRM-055, CMCRM-057)
+
+Três achados do QA de ponta a ponta, mesma família: números de consumo de IA que não fecham
+entre telas ou entre abas da mesma tela — não por conta errada, por **chave de merge errada**
+em três lugares diferentes do mesmo pipeline de dados (`AiUsageService.getUsage`,
+`BillingService.getAiGovernanceStatus`).
+
+1. **CMCRM-036** (usuário em 2 linhas) — o CMSaaS identifica quem chamou pelo NOME
+   (`actorRef`, D12, 23/08/2026, `gateway.ts`: "o nome vai para `actor_ref`... até 23/08/2026
+   o CMSaaS recusava com 400 qualquer valor com espaço"), e o local identifica por id
+   (`ai_runs.created_by_user_id`). São strings diferentes para a MESMA pessoa; o merge por
+   igualdade crua de `key` (`chaveDoMapa`) nunca as juntava — a mesma pessoa abria uma linha
+   com o faturado (chave = nome) e outra com o local (chave = id), as duas com o MESMO rótulo
+   exibido (porque `resolverRotulos` já resolvia o id para o nome na hora de rotular), o que
+   parecia "usuário duplicado" na tela.
+
+   Corrigido em `ai-usage.service.ts`: `resolverIdsPorNome()` resolve o nome remoto de volta
+   para o id local quando bate com EXATAMENTE um usuário desta organização (nome ambíguo ou
+   sem usuário correspondente mantém a chave crua — nunca arrisca fundir a chamada de uma
+   pessoa na linha de outra); `normalizarLinhaRemota()` aplica essa troca antes da linha
+   entrar no acumulador.
+
+2. **CMCRM-057, metade 1** ("Por tarefa" lista agente, execução sempre vazia) — o `task_type`
+   que o CMSaaS recebe não é só tarefa de sistema: o roteamento de modelo por agente
+   (`callModel`, `agent-runtime.ts`) reusa o próprio `agentKey` como `task_type` (ex.
+   "copiloto"), sem o prefixo `sistema:` que as tarefas de sistema de verdade levam
+   (`sistema:transcricao-reuniao` etc.) — e sem esse prefixo, nunca existe execução LOCAL
+   correspondente (o local só grava `sistema:<tarefa>`), daí a linha de agente com execução
+   sempre vazia. `normalizarLinhaRemota()` descarta (retorna `null`) toda linha remota do
+   recorte "tarefa" sem o prefixo `sistema:` (é agente fazendo roteamento de modelo, não
+   tarefa) e retira o prefixo das que têm, para casar com a mesma convenção que `lerLocais()`
+   já aplicava do lado local.
+
+3. **CMCRM-057, metade 2** (cartão "execuções registradas" muda com a aba, 0 em "Por tarefa")
+   — os cartões do topo liam `totalLocalRuns` da MESMA consulta filtrada por dimensão
+   (`lerLocais()`), que no recorte "tarefa" já vem filtrada só para `sistema:*` — por isso o
+   cartão caía para 0 ao trocar de aba, com as mesmas execuções ainda lá, só fora do filtro
+   daquele recorte. `contarTotalLocal()` (nova) conta o total do ciclo INDEPENDENTE da aba —
+   os cartões do topo respondem "quanto esta instalação rodou no ciclo", não "quanto rodou
+   NESTE recorte".
+
+4. **CMCRM-055** (Governança de IA x Consumo de IA, mesmo ciclo, números diferentes minutos
+   depois das mesmas execuções) — não era cálculo errado, era frescor: "Consumo de IA"
+   (`AiUsageService.getUsage`) já chamava o CMSaaS AO VIVO; "Governança de IA" (Dados e
+   branding → `BillingService.getAiGovernanceStatus`) lia só o snapshot do heartbeat
+   (`platform_installation_status`, até ~1800s atrasado). `BillingService` ganhou
+   `buscarCicloVivo()`: tenta o MESMO agregado vivo (`fetchCmsaasUsageSummary`) que a outra
+   tela já usa, e só cai para o heartbeat quando o CMSaaS não responde ou não há chave
+   configurada — a mesma prioridade "CMSaaS vivo manda, heartbeat é complemento" que
+   `resolverCiclo()` já aplicava em `ai-usage.service.ts`. `billing_due_day` não existe no
+   agregado vivo e continua vindo do heartbeat nos dois casos.
+
+Prova: `apps/api/test/unit/ai-usage-normalizar-linha-remota.spec.ts` (novo, 6 testes) exercita
+as duas causas de `normalizarLinhaRemota()` isoladas (sem banco nem rede) — confirmado que
+falha nos 3 casos relevantes se a função for revertida para `return linha;`.
+`apps/api/test/integration/billing.spec.ts`: o teste de "consumo por tarefa" ganhou a
+asserção `totalLocalRuns === 2` (contra as 2 execuções do `beforeAll`, 1 de sistema + 1 de
+agente — antes da correção dava 1, só a de sistema); teste novo "governança de IA tenta o
+agregado vivo e degrada para o heartbeat sem erro" prova que `buscarCicloVivo()` não quebra a
+rota quando não há chave do CMSaaS (confirmado: 8/8 testes de integração verdes, incluindo os
+6 pré-existentes). `tsc --noEmit` de `apps/api` limpo.
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-25 completada — PreSales não aparece mais "Integrado" numa aba e "Não configurada" em outras (CMCRM-035)
+
+Achado do QA: a mesma integração PreSales parecia dizer coisas diferentes em telas diferentes.
+Investigando os TRÊS consumidores apontados no achado, a causa real não era "três fontes
+desencontradas de uma verdade só" — eram **duas verdades legítimas e deliberadamente
+independentes**, sem rótulo que avisasse qual é qual:
+
+1. **Par TÉCNICO** (`PresalesIntegrationTab.tsx` → `PresalesService.status()` → `lerEstadoDoPar`
+   + a conta "integrado"/`motivo`) — o que o CMSaaS declarou: há chave, endereço configurado,
+   fila habilitada do lado do PreSales. Ninguém liga isto na tela; é consequência do par.
+2. **Interruptor COMERCIAL** (`OtherIntegrationsTab.tsx` → `entry.configured`/`entry.enabled`,
+   e `AccountIntelligencePanel.tsx`/`buildWhitespace` → `integration_settings.enabled` direto)
+   — o Administrador da Organização liga manualmente para liberar o menu de Propostas
+   (`catalog.unlocked.proposals`). `integration-catalog.ts` já documentava isso como decisão
+   deliberada ("é gate comercial de interface, não fronteira de dado") — mudar para o par
+   técnico decidir o menu quebraria essa decisão. Confirmado: `AccountIntelligencePanel` e
+   `OtherIntegrationsTab` já liam a MESMA fonte (o interruptor) — eram consistentes ENTRE SI;
+   só o par técnico, numa aba separada, parecia contradizer os dois por nunca aparecer ali.
+
+Por isso a correção não unificou as duas verdades (seria piorar, misturando gate comercial com
+status técnico) — fez a mesma CONTA do par técnico ficar visível nos dois lugares que falam
+dele, para nunca mais divergir por reimplementação:
+
+- `avaliarEstadoDoPar()` (nova, `packages/db/src/presales-pair.ts`) — extraída de dentro de
+  `PresalesService.status()`, que passou a só chamá-la. ÚNICA conta de "integrado"/`motivo`.
+- `IntegrationCatalogService.getCatalog()` ganhou o campo `technicalPair` (null para toda
+  entrada que não seja `presales`), chamando a MESMA `lerEstadoDoPar()` + `avaliarEstadoDoPar()`
+  — nunca uma segunda leitura do par.
+- `OtherIntegrationsTab.tsx` mostra agora DOIS selos lado a lado na entrada PreSales: o
+  interruptor comercial (já existia) e "Par técnico: integrado/não integrado" (novo) — as duas
+  verdades, cada uma com o seu rótulo, na mesma tela que antes só mostrava uma.
+- `AccountIntelligencePanel.tsx` (whitespace) não mudou: já lia o interruptor comercial, o
+  conceito certo para decidir se o catálogo de produtos aparece (D37: catálogo é do CRM, não
+  sincronizado com o PreSales) — confirmado consumidor, sem causa para alterar.
+
+Prova: `apps/api/test/unit/presales-avaliar-estado-do-par.spec.ts` (novo, 7 testes) fixa o
+contrato da função isolada (todos os motivos, sem banco nem rede).
+`apps/api/test/integration/integration-catalog-technical-pair.spec.ts` (novo, 2 testes) — o
+CORPO de `GET /integrations/catalog`: a entrada `presales` carrega `technicalPair` (sem par
+declarado nesta org sintética: `integrated: false`, motivo honesto de ausência de chave),
+entradas que não são `presales` continuam com `technicalPair: null`; confirmado que falha
+(`technicalPair` fica `null` para `presales` também) se a atribuição for revertida.
+`apps/api/test/integration/presales-pair.spec.ts` (9 testes pré-existentes) continua verde —
+o refactor de `PresalesService.status()` não mudou o contrato. `tsc --noEmit` de `apps/api` e
+`apps/web` limpos.
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-15 PARCIAL — "Por que esta pontuação?" avisa que usa IA e para de insistir na mesma visita (CMCRM-037)
+
+Achado do QA: o botão "Por que esta pontuação?" (ficha do Lead) chama IA sem avisar e falha
+com 502 "nenhum modelo foi configurado". Confirmado o diagnóstico já mapeado: o 502 é falha
+FECHADA deliberada do gateway (`pair_unresolved`) porque a tarefa `sistema:explicacao-
+pontuacao-lead` ainda não tem par provider+model curado no CMSaaS — código do CMCRM correto,
+defeito de configuração + UX.
+
+**Abordagem pedida**: "expor disponibilidade da tarefa de IA ao front e desabilitar o botão
+com motivo". Ao implementar, apareceu uma colisão com uma decisão do dono JÁ CODIFICADA:
+`LeadsService.getScoreExplanation()` tem o comentário "Em falha, NENHUMA linha é gravada — o
+próximo clique tenta de novo, exatamente a disciplina 'não grava cache de erro' do desenho do
+dono" (K-E2, 19/10/2026). Saber de antemão, numa ABERTURA NOVA da ficha, se a tarefa está
+disponível exige alguma memória de falha anterior — e é exatamente isso que aquela decisão
+proíbe gravar para esta tarefa.
+
+**O que foi corrigido agora (não depende da decisão em conflito):**
+1. O botão passou a dizer que usa IA ("Por que esta pontuação? (usa IA)") e ganhou `title`
+   explicando o que acontece no clique — a metade "chama IA sem avisar" do achado.
+2. Depois de UMA tentativa falhar com 502 nesta mesma visita à ficha, o botão fica desabilitado
+   com o motivo real (`scoreExplanationError`) em vez de deixar a pessoa insistir no mesmo
+   clique que já disse por que não vai funcionar. Isto é estado de componente React, nunca
+   gravado no servidor — a próxima ABERTURA da ficha volta a tentar do zero, preservando ao pé
+   da letra a garantia que o dono pediu em K-E2.
+
+**O que ficou de fora, e por quê — devolvido com recomendação:** desabilitar o botão
+PROATIVAMENTE, ANTES do primeiro clique, numa visita nova à ficha (o resto do pedido da
+abordagem) exigiria o backend lembrar que a última tentativa falhou com `pair_unresolved` —
+ou seja, cachear o erro, o que a ordem do dono de 19/10/2026 proíbe explicitamente para esta
+tarefa. Não inventei uma excecão a essa regra por conta própria. Recomendação: se o dono quiser
+o aviso PROATIVO entre sessões, a forma que não contradiz K-E2 é um sinal SEPARADO do cache de
+explicação — por exemplo, uma marca "última tentativa: pair_unresolved, em <quando>" fora de
+`ai_runs` (não é a explicação, não é reaproveitada como cache dela), com um TTL curto para
+nunca travar o botão para sempre depois que a curadoria do CMSaaS resolver o par. Sem essa
+decisão explícita, a disciplina "não grava cache de erro" continua valendo por cima da
+abordagem.
+
+Prova: trecho do diff de `LeadDetailPage.tsx` (acima) e `tsc --noEmit` de `apps/web` limpo —
+a tela não tem suíte de componente própria (mesmo padrão já registrado nas unidades anteriores
+desta fase para páginas sem teste de componente).
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-11 completada — modo "teste real, sem efeito" e seletor de agente/alvo deixam de ser uma armadilha (CMCRM-051, CMCRM-058)
+
+Dois achados da mesma unidade, ambos em `/app/admin/ai/runs` (e no botão "Testar" de
+`AdminAiSkillsPage.tsx`, que leva até lá já com `agentKey` na URL).
+
+1. **CMCRM-051** — só existiam dois modos: `dry_run` (nunca chama o provedor — útil para
+   inspecionar tools/prompt, inútil para testar o JULGAMENTO do modelo) e `real` (chama de
+   verdade e, se o modelo propuser uma ação, enfileira uma aprovação pendente REAL — sem
+   intenção, o admin "testando" o agente criava trabalho de verdade para um humano decidir).
+   Não havia meio-termo. Terceiro modo, `teste_real` ("Teste real, sem efeito"): chama o
+   provedor de verdade (tokens/custo reais, mesmo caminho de `real`), mas o gate de
+   `runAiAgentActivity` (`infra/temporal/src/activities.ts`) que hoje só poupava `dry_run` de
+   criar aprovação/efeito passa a poupar os dois — `if (outcome.status === "concluido" ||
+   input.mode === "dry_run" || input.mode === "teste_real")`. O literal do modo foi somado (não
+   substituído) em todo o trajeto duplicado entre os dois processos deployáveis (`apps/api`:
+   `RunAgentDto`, `AiAgentsService.run()`, `AiAgentsTemporalClientService`,
+   `CreateAiRunInput`; `infra/temporal`: `RunAiAgentActivityInput`, `RunAiAgentInput`,
+   `ai-agent-trigger.ts`) — nenhum consumidor existente (copiloto, read.ai, inteligência de
+   conta) passa `teste_real`, todos continuam hardcoded em `"real"`.
+
+   O botão "Testar" (`AdminAiSkillsPage.tsx`) sempre chega em `/app/admin/ai/runs` com
+   `agentKey` na URL — a página passou a abrir em `teste_real` quando chega assim (e em
+   `dry_run` numa visita direta, sem esse parâmetro), em vez de abrir sempre em `dry_run` como
+   antes.
+
+   O campo de alvo (lead/oportunidade/empresa), que exigia o admin já ter o UUID de outro
+   lugar, virou busca por nome: `TargetSearchField` (novo, local a `AdminAiRunsPage.tsx`)
+   reaproveita a MESMA busca global do ⌘K (`GET /search`, `search.ts`), filtrada ao tipo de
+   alvo escolhido — mesmo padrão de `CompanySearchField.tsx` (`CreateOpportunityDialog`/
+   `ConvertLeadDialog`), não promovido a componente compartilhado pelo mesmo motivo que aquele
+   já não é (um único consumidor cada).
+
+2. **CMCRM-058** — o seletor de agente da tela era uma lista estática (`AGENT_OPTIONS`, 7
+   itens) paralela ao catálogo real do backend (9 agentes): tinha `atendimento-inicial-
+   whatsapp` (nunca existiu em `AGENT_CATALOG`) e faltavam `inteligência de Conta`, `Análise de
+   IA` e `Copiloto`. O mesmo descompasso estava no TIPO `AgentKey` de `apps/web/src/api/ai.ts`.
+   Corrigido chamando `listAgents()` (já usado por `AdminAiSkillsPage.tsx`/
+   `AdminAiAutonomyPage.tsx`, `GET /ai/agents`, o catálogo real) para montar as opções do
+   `Select`, e corrigindo a união `AgentKey` para os 9 chaves reais do catálogo.
+
+Prova (um teste de integração novo, contra o Postgres de teste real — `infra/temporal/test/
+ai-run-teste-real-mode.spec.ts`): `gestor-comercial` em modo `teste_real` propõe uma ação real
+(`propose_suggestion`/`mark_opportunity_at_risk`, via `fetch` stubado) e a execução fecha como
+`concluido`, com custo > 0 (prova de que o provedor foi chamado de verdade) e ZERO linhas em
+`approvals` para a organização — revertido o gate em `activities.ts` (voltando a checar só
+`dry_run`), o mesmo teste falha (`status` vira `'falha'`, não `'concluido'`), confirmando que o
+teste prende a regressão. `tsc --noEmit` limpo em `apps/api` e `infra/temporal`; `tsc -b` de
+`apps/web` sem erro novo (o único erro do pacote, em `OtherIntegrationsTab.tsx:104`, é
+preexistente — não tocado por esta unidade, devolvido como achado novo).
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-12 completada — agente "automatico_informativo" deixa de criar aprovação pendente, e a aprovação de IA passa a dizer o que acontece ao Aprovar (CMCRM-052)
+
+`baselineAutonomy: 'automatico_informativo'` (doc 01 §11.2, `agent-catalog.ts`) diz que o agente
+só informa — nunca propõe algo que peça decisão humana. Nada no runtime verificava isso:
+`runAiAgentActivity` (`infra/temporal/src/activities.ts`) só poupava `dry_run`/`teste_real` de
+criar aprovação real; qualquer execução com `outcome.status === 'proposto'` virava fila
+pendente, mesmo vinda de um agente informativo. Na prática só `gestor-comercial` pode cair
+nisto: é o único agente com este baseline E `canProposeAction: true` no catálogo runtime
+(`infra/temporal/src/ai/agent-catalog.ts`) — os outros quatro informativos
+(`assistente-comercial`, `inteligencia-conta`, `analise-ia`, `copiloto`) têm
+`canProposeAction: false`, nunca chegam a propor nada.
+
+Corrigido com um novo ramo em `runAiAgentActivity`, logo depois do bloco que já tratava
+`dry_run`/`teste_real`/`concluido`: quando `autonomyLevel === 'automatico_informativo'`, a
+execução fecha como `'concluido'` (nunca cria `approvals`/`approval_items`) e notifica os
+administradores da organização pelo MESMO canal que `'aprovacao_pendente'` já usa
+(`notifyOrgAdmins`, tabela `notifications`), com `kind: 'observacao_ia'` — o achado real da IA
+não se perde, só deixa de virar um item que pede decisão de alguém.
+
+A segunda metade do achado — "a aprovação da Inteligência de Oportunidade não diz o que será
+feito ao Aprovar" — é um gap diferente, na UI: `ApprovalsPage.tsx` já renderizava o conteúdo
+real da ação proposta para `create_task`/`draft_communication_reply`/`create_lead` (achados de
+revisões de segurança anteriores, Fases 10/13/14), mas nunca para `mark_opportunity_at_risk`
+(Inteligência de Oportunidade e o próprio Gestor Comercial, quando a autonomia for promovida
+para `pacote_aprovacao` por decisão do dono) nem para `update_lead_field` (Qualidade do CRM) —
+o aprovador via só o `label` truncado, sem saber que motivo vai para `opportunities.risks` ou
+que campo/valor vai sobrescrever o lead. Dois blocos novos, mesmo padrão dos já existentes;
+`AiSuggestionActionArgs` (`apps/web/src/api/approvals.ts`) ganhou os campos `reason`/
+`opportunityId`/`field`/`value` que faltavam no tipo.
+
+Prova (dois testes de integração novos, contra o Postgres de teste real, mesmo padrão de
+`ai-run-teste-real-mode.spec.ts` da U-CRMB-11):
+`infra/temporal/test/ai-run-automatico-informativo.spec.ts` — `gestor-comercial` em modo
+`real` propõe `mark_opportunity_at_risk` (via `fetch` stubado) e a execução fecha `concluido`,
+ZERO linhas em `approvals`, e UMA notificação `kind: 'observacao_ia'` para o admin da
+organização; revertido o gate (`if (autonomyLevel === 'automatico_informativo')` → `if
+(false)`), o mesmo teste falha (`status` vira `'falha'`), confirmando que o teste prende a
+regressão. `tsc --noEmit` limpo em `infra/temporal`; `eslint`+`tsc -b` de `apps/web` sem erro
+novo (mesmo erro preexistente de `OtherIntegrationsTab.tsx:104` já registrado na U-CRMB-11, não
+tocado por esta unidade).
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-08 completada — Base de conhecimento deixa de prometer grounding que não existe, e o botão de teste de IA governada explica o próprio motivo (CMCRM-053, CMCRM-056)
+
+Dois achados da mesma unidade — a promessa que a tela faz não bate com o que o produto prova
+hoje.
+
+1. **CMCRM-053** — `/app/admin/ai/knowledge` dizia na descrição "usada como grounding real
+   pelos agentes de IA" e marcava toda entrada ativa como "Ativa". Nenhuma das duas é
+   verdade: `ai-knowledge.service.ts` confirma no próprio comentário que a busca vetorial real
+   (embeddings, pgvector já disponível) "fica para trabalho futuro" — o `findRelevant()` que
+   existe é ILIKE textual simples —, e medido agora: `findRelevant()` não tem NENHUM chamador
+   em todo `apps/api/src` (grep limpo). Nenhum agente do catálogo (`agent-catalog.ts`, os dois
+   lados, `apps/api` e `infra/temporal`) lista uma tool de conhecimento. A entrada é gravada e
+   fica exatamente como digitada, sem efeito sobre nenhuma resposta de agente.
+
+   Corrigido só na tela (nenhuma capacidade nova foi criada, porque nenhuma é usada):
+   descrição honesta ("fica pronta para grounding; hoje nenhum agente consulta este
+   conteúdo"), um aviso visível (não um banner de erro — `InlineError` é vermelho/`role=alert`,
+   errado para um estado que não é falha) explicando as duas lacunas reais (sem busca vetorial
+   ainda; sem nenhum agente com a ferramenta), e citando que o grounding real, quando as duas
+   existirem, também vai depender do add-on `ia_kb` — que a tela agora lê de verdade
+   (`getAiGovernanceStatus()`, já usado em `AdminOrganizationPage.tsx`) em vez de supor. O
+   badge de cada entrada deixou de dizer "Ativa" (falso: nada a ativou) e passou a dizer
+   "Pendente de indexação" (`variant="warning"`).
+
+2. **CMCRM-056** — o botão "Testar chamada de IA governada" (achado pelo QA em
+   `AdminSystemHealthPage.tsx`/`AdminSubscriptionPage.tsx`, mas o controle real mora em
+   `AdminOrganizationPage.tsx` — "Dados e branding"/"Governança de IA (CMSaaS)", arquivo
+   divergente do trecho, causa confirmada igual) fica `disabled` sem `title` quando o add-on
+   `ia_kb` não está habilitado — o único jeito de saber o motivo era notar o badge "Add-on
+   ia_kb não habilitado" em outro canto da tela, sem ligação visual com o botão.
+
+   Corrigido com o mesmo padrão já usado nesta casa para controle desabilitado por motivo que
+   não é óbvio (`title` explicando) — e, como `title` só aparece ao passar o mouse, um texto
+   VISÍVEL junto ao controle, com um link real para "Administração → Subscrição" (reaproveita
+   `navigate`, já importado e já usado no mesmo componente para o mesmo destino).
+
+Prova: trecho do diff das duas telas (`AdminAiKnowledgePage.tsx`, `AdminOrganizationPage.tsx`)
+mais `eslint`+`tsc -b` de `apps/web` limpos (único erro do pacote, preexistente em
+`OtherIntegrationsTab.tsx:104`, já registrado nas unidades anteriores desta trilha, não tocado
+aqui) — mesmo padrão já aceito nesta fase para tela de administração sem suíte de componente
+própria (U-CRMB-07, U-CRMB-11, U-CRMB-15).
