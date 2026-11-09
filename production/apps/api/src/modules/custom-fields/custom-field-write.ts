@@ -69,6 +69,17 @@ export async function coerceCustomFieldValue(
 ): Promise<CustomFieldValueColumns | { error: string }> {
   switch (definition.field_type) {
     case "text":
+      // U-CRMB-22-RESSALVAS-GANCHOS item (3) (dono 09/11/2026): `String(rawValue)` sozinho
+      // NUNCA falha — um objeto/array (payload malformado, DTO só confere `@IsObject()` no
+      // RECORD externo, nunca em cada valor) virava `"[object Object]"`/`"1,2"` gravado como
+      // se fosse texto real. Todos os outros `field_type` já recusam objeto/array por
+      // construção (`Number`/`ISO_DATE_PATTERN`/enum/lookup de opção falham sozinhos); só
+      // texto aceitava QUALQUER coisa — este é o único `typeof` explícito do switch.
+      if (typeof rawValue === "object") {
+        return {
+          error: `valor de texto inválido para '${definition.key}': objeto/array não é aceito`,
+        };
+      }
       return { ...EMPTY_CUSTOM_FIELD_VALUE_COLUMNS, value_text: String(rawValue) };
     case "number": {
       const parsed = typeof rawValue === "number" ? rawValue : Number(String(rawValue).trim());

@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CustomFieldDefinitionsService } from "../../src/modules/custom-fields/custom-field-definitions.service.js";
 import { CustomFieldValuesService } from "../../src/modules/custom-fields/custom-field-values.service.js";
+import { resolveCustomFieldListFilterIds } from "../../src/modules/custom-fields/custom-field-filter.js";
 import { LeadsService } from "../../src/modules/leads/leads.service.js";
 import { OpportunitiesService } from "../../src/modules/opportunities/opportunities.service.js";
 import {
@@ -108,6 +109,62 @@ describe("custom-fields (U-CRMB-22 onda 1)", () => {
       companyA,
     );
     expect(current.find((v) => v.fieldDefinitionId === def.id)?.value).toBe(42);
+  });
+
+  /**
+   * U-CRMB-22-RESSALVAS-GANCHOS item (3) (dono 09/11/2026). Antes desta correção,
+   * `coerceCustomFieldValue` para `fieldType = "text"` só fazia `String(rawValue)` — um
+   * objeto/array (payload malformado; o DTO só confere `@IsObject()` no RECORD externo,
+   * nunca em cada valor) virava `"[object Object]"`/`"1,2"` gravado como se fosse texto
+   * real. Reverter o `typeof rawValue === "object"` em `custom-field-write.ts` faz este
+   * teste falhar (o valor abaixo apareceria como `"[object Object]"`, nunca rejeitado).
+   */
+  it("U-CRMB-22-RESSALVAS-GANCHOS (3): valor objeto/array em campo de texto é 400, nunca '[object Object]'", async () => {
+    const def = await definitions.create(tenantOf(orgA, userA), {
+      entityType: "company",
+      key: "observacao_texto",
+      label: "Observação (texto)",
+      fieldType: "text",
+    });
+
+    await expect(
+      values.setValue(tenantOf(orgA, userA), userA.email, "company", companyA, def.id, {
+        foo: "bar",
+      } as never),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    await expect(
+      values.setValue(tenantOf(orgA, userA), userA.email, "company", companyA, def.id, [
+        1, 2,
+      ] as never),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    const current = await values.listForEntity(
+      tenantOf(orgA, userA),
+      userA.email,
+      "company",
+      companyA,
+    );
+    expect(current.find((v) => v.fieldDefinitionId === def.id)?.value ?? null).not.toBe(
+      "[object Object]",
+    );
+  });
+
+  /**
+   * U-CRMB-22-RESSALVAS-GANCHOS item (2) (dono 09/11/2026). `customFieldId` chega de
+   * `?customFieldId=` por HTTP sem validação de formato — um valor que não é UUID batia
+   * direto em `.where("id", "=", customFieldId)`, o Postgres recusava o CAST
+   * (`invalid input syntax for type uuid`) e isso virava 500 (`AllExceptionsFilter`, erro
+   * de driver nunca é `HttpException`), não os 400 em pt-BR que o resto do módulo garante.
+   * Reverter a validação de formato em `resolveCustomFieldListFilterIds` faz este teste
+   * falhar (a chamada rejeitaria com um erro do driver, não `BadRequestException`).
+   */
+  it("U-CRMB-22-RESSALVAS-GANCHOS (2): customFieldId malformado no filtro de lista é 400, nunca 500", async () => {
+    await expect(
+      withTenant(getAppDb(), tenantOf(orgA, userA), (trx) =>
+        resolveCustomFieldListFilterIds(trx, orgA.id, "company", "não-é-um-uuid", "qualquer valor"),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it("campo obrigatório ausente é rejeitado com 400", async () => {

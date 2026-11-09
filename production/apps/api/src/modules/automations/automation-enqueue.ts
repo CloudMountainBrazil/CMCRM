@@ -4,10 +4,17 @@ import { evaluateAutomationCondition } from "./automation-condition.js";
 import type { AutomationEntityType, AutomationTriggerType } from "./automations.constants.js";
 
 /**
- * 'usuario' (default, omitido) — a mudança partiu de uma ação humana/HTTP normal. 'automacao'
- * — a mudança foi ESCRITA pela própria ação `preencher_campo` do motor (`infra/temporal/src/
- * automations/actions.ts`, `executePreencherCampo`). Ver bloqueio de laço em
- * `enqueueAutomationRuns` abaixo.
+ * 'usuario' (default, omitido) — a mudança partiu de uma ação humana/HTTP normal (os 4
+ * `update()`/`CustomFieldValuesService.setValue()`, onda 4, nunca passam `origin`: toda
+ * escrita por esses caminhos É humana/HTTP). 'automacao' — reservado para a mudança
+ * ESCRITA pela própria ação `preencher_campo` do motor (`infra/temporal/src/automations/
+ * actions.ts`, `executePreencherCampo`) — RESSALVA U-CRMB-22-RESSALVAS-GANCHOS (dono
+ * 09/11/2026): aquele executor roda num processo SEM acesso a este módulo (`infra/temporal`
+ * não depende de `apps/api`) e por isso nunca chama esta função — a conexão do bloqueio de
+ * laço abaixo é, para aquele caminho, a PRÓPRIA ausência da chamada (ver docstring de
+ * `executePreencherCampo`), não uma invocação com `origin: 'automacao'`. Este valor
+ * permanece pronto (e testado, ver `automations.spec.ts`) para o dia em que algum caminho
+ * DENTRO de `apps/api` precisar marcar uma escrita como originada de automação.
  */
 export type AutomationEnqueueOrigin = "usuario" | "automacao";
 

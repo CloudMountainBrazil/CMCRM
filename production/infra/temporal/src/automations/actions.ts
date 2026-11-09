@@ -139,6 +139,26 @@ export async function executeNotificar(
   return { notified: admins.map((admin) => admin.id) };
 }
 
+/**
+ * U-CRMB-22-RESSALVAS-GANCHOS item (1) (dono 09/11/2026, QA F3 sessão final) — conexão do
+ * bloqueio de laço preparado em `automation-enqueue.ts`
+ * (`enqueueAutomationRuns`/`origin = 'automacao'`, 88f83b54): esta função NUNCA chama
+ * `enqueueFieldChangeRuns`/`enqueueAutomationRuns` depois de escrever
+ * `custom_field_values` — e não PODE chamar (`infra/temporal` não depende de `apps/api`,
+ * ver `package.json`: só `db`/`ai-gateway`/`integrations-security`, nenhuma dependência de
+ * workspace para o Nest da API). É a alternativa explicitamente aceita pela revisão de
+ * segurança ("escrita feita pelo executor da automação não enfileira regra") em vez de um
+ * limite de profundidade: uma regra "campo X muda → preencher X" nunca reentra na avaliação
+ * de regras por este caminho, e uma cadeia A→B→A morre no primeiro salto porque o segundo
+ * salto (a escrita de B) também não enfileira nada. Prova:
+ * `infra/temporal/test/automation-sweep.spec.ts` ("bloqueio de laço…").
+ *
+ * `preencher_campo` só grava campo PERSONALIZADO (`fieldDefinitionId`) — não existe caminho
+ * de `action_type = 'preencher_campo'` escrevendo campo NATIVO via `update()` de entidade
+ * (`AutomationRulesService.validateActionPayload`, caso `'preencher_campo'`, só aceita
+ * `fieldDefinitionId`); a ressalva que pediu "inclusive quando grava campo nativo" cobria um
+ * caminho que não existe nesta v1, não um gancho que faltava ligar.
+ */
 export async function executePreencherCampo(
   trx: Transaction<Database>,
   organizationId: string,

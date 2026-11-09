@@ -423,3 +423,208 @@ describe("runAutomationSweep onda 3 — chamar_webhook/enviar_email (U-CRMB-22)"
     expect(updated.error).toMatch(/não permitido/i);
   });
 });
+
+/**
+ * U-CRMB-22-RESSALVAS-GANCHOS item (1) (dono 09/11/2026, QA F3 sessão final). Prova de
+ * ponta a ponta (sweep real, nunca `enqueueAutomationRuns` chamado direto como em
+ * `automations.spec.ts`, apps/api) de que `executePreencherCampo` NUNCA reentra na
+ * avaliação de regras — ver docstring da função (`actions.ts`): ela não chama
+ * `enqueueFieldChangeRuns`/`enqueueAutomationRuns`, então nenhuma regra `mudanca_campo`
+ * reage à sua própria escrita, nem a MESMA regra (laço direto) nem uma regra DIFERENTE
+ * (cadeia A→B→A). Reverter essa ausência — fazer `executePreencherCampo` chamar o
+ * `enqueue` sem o bloqueio de `origin: 'automacao'` — faria estes dois testes falharem
+ * (apareceria um segundo `automation_runs`).
+ */
+describe("executePreencherCampo: bloqueio de laço (U-CRMB-22-RESSALVAS-GANCHOS)", () => {
+  it("regra 'campo X muda → preencher X' não gera um segundo run (laço direto)", async () => {
+    const { orgId, companyId } = await seedOrgAndCompany("qaf3-ganchos-laco-direto");
+
+    const fieldX = await migratorDb
+      .insertInto("custom_field_definitions")
+      .values({
+        organization_id: orgId,
+        entity_type: "company",
+        key: "campo_x",
+        label: "Campo X (teste laço)",
+        field_type: "text",
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    const rule = await migratorDb
+      .insertInto("automation_rules")
+      .values({
+        organization_id: orgId,
+        name: "Campo X muda → preencher Campo X (teste laço)",
+        entity_type: "company",
+        trigger_type: "mudanca_campo",
+        trigger_field: `custom:${fieldX.id}`,
+        action_type: "preencher_campo",
+        action_payload: JSON.stringify({
+          fieldDefinitionId: fieldX.id,
+          valueText: "valor escrito pela automação",
+          valueNumber: null,
+          valueDate: null,
+          valueBoolean: null,
+          valueOptionId: null,
+        }),
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    // Simula o disparo externo real (ex. `CustomFieldValuesService.setValue`, origin
+    // 'usuario', fora do escopo deste teste de worker) que já enfileirou ESTE run.
+    const run = await migratorDb
+      .insertInto("automation_runs")
+      .values({
+        organization_id: orgId,
+        rule_id: rule.id,
+        entity_type: "company",
+        entity_id: companyId,
+        trigger_event: "company.field_changed:custom:" + fieldX.id,
+        idempotency_key: `${rule.id}:company:${companyId}:mudanca_campo:custom:${fieldX.id}:laco-direto-${randomUUID()}`,
+        status: "pendente",
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    await runAutomationSweep(db);
+
+    const updatedRun = await migratorDb
+      .selectFrom("automation_runs")
+      .select(["status"])
+      .where("id", "=", run.id)
+      .executeTakeFirstOrThrow();
+    expect(updatedRun.status).toBe("concluido");
+
+    const value = await migratorDb
+      .selectFrom("custom_field_values")
+      .select(["value_text"])
+      .where("field_definition_id", "=", fieldX.id)
+      .where("entity_id", "=", companyId)
+      .executeTakeFirstOrThrow();
+    expect(value.value_text).toBe("valor escrito pela automação");
+
+    const totalRunsForRule = await migratorDb
+      .selectFrom("automation_runs")
+      .select((eb) => eb.fn.countAll<string>().as("count"))
+      .where("rule_id", "=", rule.id)
+      .executeTakeFirstOrThrow();
+    expect(Number(totalRunsForRule.count)).toBe(1);
+
+    await migratorDb.deleteFrom("organizations").where("id", "=", orgId).execute();
+  });
+
+  it("regra A (X→Y) e regra B (Y→X) não geram run de B quando A executa (cadeia A→B→A)", async () => {
+    const { orgId, companyId } = await seedOrgAndCompany("qaf3-ganchos-laco-cadeia");
+
+    const fieldX = await migratorDb
+      .insertInto("custom_field_definitions")
+      .values({
+        organization_id: orgId,
+        entity_type: "company",
+        key: "campo_x_cadeia",
+        label: "Campo X cadeia (teste laço)",
+        field_type: "text",
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+    const fieldY = await migratorDb
+      .insertInto("custom_field_definitions")
+      .values({
+        organization_id: orgId,
+        entity_type: "company",
+        key: "campo_y_cadeia",
+        label: "Campo Y cadeia (teste laço)",
+        field_type: "text",
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    const ruleA = await migratorDb
+      .insertInto("automation_rules")
+      .values({
+        organization_id: orgId,
+        name: "Regra A: X muda → preencher Y (teste cadeia)",
+        entity_type: "company",
+        trigger_type: "mudanca_campo",
+        trigger_field: `custom:${fieldX.id}`,
+        action_type: "preencher_campo",
+        action_payload: JSON.stringify({
+          fieldDefinitionId: fieldY.id,
+          valueText: "escrito pela regra A",
+          valueNumber: null,
+          valueDate: null,
+          valueBoolean: null,
+          valueOptionId: null,
+        }),
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    const ruleB = await migratorDb
+      .insertInto("automation_rules")
+      .values({
+        organization_id: orgId,
+        name: "Regra B: Y muda → preencher X (teste cadeia)",
+        entity_type: "company",
+        trigger_type: "mudanca_campo",
+        trigger_field: `custom:${fieldY.id}`,
+        action_type: "preencher_campo",
+        action_payload: JSON.stringify({
+          fieldDefinitionId: fieldX.id,
+          valueText: "escrito pela regra B",
+          valueNumber: null,
+          valueDate: null,
+          valueBoolean: null,
+          valueOptionId: null,
+        }),
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    // Só a regra A tem um run pendente — simula "campo X mudou de verdade uma vez" (fora
+    // do escopo deste teste). Se a escrita de Y pela regra A reenfileirasse regras
+    // 'mudanca_campo', a regra B apareceria com um run — é exatamente o que este teste nega.
+    const runA = await migratorDb
+      .insertInto("automation_runs")
+      .values({
+        organization_id: orgId,
+        rule_id: ruleA.id,
+        entity_type: "company",
+        entity_id: companyId,
+        trigger_event: "company.field_changed:custom:" + fieldX.id,
+        idempotency_key: `${ruleA.id}:company:${companyId}:mudanca_campo:custom:${fieldX.id}:cadeia-${randomUUID()}`,
+        status: "pendente",
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+
+    await runAutomationSweep(db);
+
+    const updatedRunA = await migratorDb
+      .selectFrom("automation_runs")
+      .select(["status"])
+      .where("id", "=", runA.id)
+      .executeTakeFirstOrThrow();
+    expect(updatedRunA.status).toBe("concluido");
+
+    const valueY = await migratorDb
+      .selectFrom("custom_field_values")
+      .select(["value_text"])
+      .where("field_definition_id", "=", fieldY.id)
+      .where("entity_id", "=", companyId)
+      .executeTakeFirstOrThrow();
+    expect(valueY.value_text).toBe("escrito pela regra A");
+
+    const runsForRuleB = await migratorDb
+      .selectFrom("automation_runs")
+      .select((eb) => eb.fn.countAll<string>().as("count"))
+      .where("rule_id", "=", ruleB.id)
+      .executeTakeFirstOrThrow();
+    expect(Number(runsForRuleB.count)).toBe(0);
+
+    await migratorDb.deleteFrom("organizations").where("id", "=", orgId).execute();
+  });
+});
+

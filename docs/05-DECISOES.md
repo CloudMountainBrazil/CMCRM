@@ -3984,3 +3984,58 @@ UI local, ver `function Select` repetida em cada `*Page.tsx`).
 a oculta nunca aparece mesmo com valor gravado para a MESMA empresa; `entityIds` vazio
 devolve mapa vazio sem tocar o banco de valores. `tsc --noEmit` de `apps/api`/`apps/web`
 limpos (prova visual nas 4 telas é do agent-master).
+
+## QA E2E das demos (08/11/2026) — F3, sessão final — U-CRMB-22-RESSALVAS-GANCHOS: revisão de segurança sobre `469ba74d` (CMCRM-050)
+
+**(1) LAÇO.** A revisão não encontrou, no diff dos ganchos (`469ba74d`), nenhuma chamada
+passando `origin: 'automacao'` ao bloqueio preparado em `88f83b54`
+(`enqueueAutomationRuns`/`enqueueFieldChangeRuns`) — correto: não existe, porque não PODE
+existir. `executePreencherCampo` (`infra/temporal/src/automations/actions.ts`, único
+executor da ação `preencher_campo`) grava `custom_field_values` direto via Kysely, num
+processo SEM dependência de `apps/api` (`infra/temporal/package.json`: só `db`/`ai-gateway`/
+`integrations-security`) — ele NUNCA chama `enqueueFieldChangeRuns`/`enqueueAutomationRuns`,
+então nunca reentra na avaliação de regras. Essa AUSÊNCIA é, ela mesma, a alternativa que a
+própria revisão aceitou ("escrita feita pelo executor da automação não enfileira regra", em
+vez de um limite de profundidade): uma regra "campo X muda → preencher X" nunca gera um
+segundo run (o próprio salto que fecharia o laço não enfileira nada), e uma cadeia A→B→A
+morre no primeiro salto pelo mesmo motivo. Documentado explicitamente nos dois arquivos
+(`actions.ts`, docstring de `executePreencherCampo`; `automation-enqueue.ts`, docstring de
+`AutomationEnqueueOrigin`) para a ausência parar de ser implícita/acidental e passar a ser um
+contrato lido e testado. Medição extra: `preencher_campo` só grava campo PERSONALIZADO
+(`fieldDefinitionId`) — não existe, nesta v1, caminho de `action_type = 'preencher_campo'`
+escrevendo campo NATIVO via `update()` de entidade (`AutomationRulesService.
+validateActionPayload`, caso `'preencher_campo'`, só aceita `fieldDefinitionId`); a parte da
+ressalva que cobria esse caso cobria um caminho que não existe, não um gancho que faltava
+ligar.
+
+**(2) `customFieldId` malformado no filtro de lista.** `resolveCustomFieldListFilterIds`
+(`custom-field-filter.ts`) batia `customFieldId` direto em `.where("id", "=", ...)` sem
+validar o FORMATO antes — um valor que não é UUID fazia o Postgres recusar o CAST da coluna
+(erro de DRIVER, nunca `HttpException`), e `AllExceptionsFilter` despachava isso como 500
+("Erro interno do servidor"), não os 400 em pt-BR que o resto do módulo garante para id
+inválido. Corrigido com um `UUID_PATTERN.test()` explícito ANTES de qualquer consulta —
+único ponto de correção para os 4 `list()` que chamam esta função (companies/people/leads/
+opportunities), sem duplicar a checagem em cada controller.
+
+**(3) `customFields` no create: objeto/array em campo de texto.** `coerceCustomFieldValue`
+(`custom-field-write.ts`), caso `fieldType = "text"`, fazia só `String(rawValue)` — a ÚNICA
+ramificação do switch sem nenhuma validação de formato (número/data/booleano/opção já
+recusam objeto/array por construção, via `Number`/`ISO_DATE_PATTERN`/enum/lookup de opção).
+Um `customFields: { "<id>": { foo: "bar" } }` ou `{ "<id>": [1, 2] }` — o DTO de cada entidade
+só confere `@IsObject()` no RECORD externo, nunca em cada valor — gravava `"[object
+Object]"`/`"1,2"` como se fosse texto real digitado por alguém. Corrigido com
+`typeof rawValue === "object"` explícito no início do caso `"text"`, recusando com 400 antes
+de qualquer `String()`. Mesma função é compartilhada por `setValue` (edição) e
+`setManyCustomFieldsOnCreate` (as 4 entidades no create) — um ponto de correção, 5 chamadores
+protegidos.
+
+**Prova**: `apps/api/test/integration/custom-fields.spec.ts` (8/8, 2 novas) — valor
+objeto/array em campo de texto rejeitado com `BadRequestException`, nunca grava `"[object
+Object]"`; `customFieldId` não-UUID em `resolveCustomFieldListFilterIds` rejeitado com
+`BadRequestException`, nunca erro de driver.
+`infra/temporal/test/automation-sweep.spec.ts` (8/8, 2 novas) — sweep real (nunca
+`enqueueAutomationRuns` chamado direto): regra "campo X muda → preencher X" processa o run
+original e grava o valor, mas o total de runs da regra permanece 1 (nenhum segundo run);
+regra A (X→Y) com run pendente processa e grava Y, e a regra B (Y→X) nunca ganha run nenhum
+(cadeia não se propaga). `tsc --noEmit` de `apps/api`/`infra/temporal` limpos.
+
