@@ -976,3 +976,127 @@ escrita em `runCmsaasHeartbeat` + leitura em `montarLicencaAplicada`) na trilha 
 mandato de migration (`qa-f1-cmcrm-t1b` ou uma fase seguinte). Até lá, o lado CMSaaS pode
 inferir "aplicado recentemente" por `verified: true` + a presença do campo no heartbeat mais
 recente, sem precisar do instante exato.
+
+## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: COMPLETO (ondas 1-4, agregação de relatório e coluna/filtro na lista) — 09/11/2026 (qa-f3-cmcrm-t1a, onda 4, FECHO e QA F3 sessão final)
+
+Dono, 09/11/2026: o U-CRMB-22 inteiro é feito na F3, em 4 ondas (a 4ª depois do merge das 3
+trilhas, na branch `qa-f3-cmcrm-final`). Onda 1 — migrations 0110-0112,
+`CustomFieldDefinitionsService`/`CustomFieldValuesService`, import CSV de Empresas com
+`custom:<key>`, entrada em `tenant-export.ts`. Onda 2 — migrations 0113-0114,
+`AutomationRulesService`/`enqueueAutomationRuns`/avaliador de condição,
+`infra/temporal/src/automations/` (sweep + 3 ações internas), tipo/validador de
+`custom:<field_id>` em `report-metrics.ts`. Onda 3 — migration 0115 (abre o
+`action_type` para `enviar_email`/`chamar_webhook`), as 2 ações externas (host-guard, HMAC,
+teto por organização/minuto), `GET /automation-rules/:id/runs` (histórico), telas
+`AdminCustomFieldsPage`/`AdminAutomationsPage`. **Onda 4 (esta entrega, sessão final da F3)**
+— GANCHOS reais de `enqueueAutomationRuns`/`setManyCustomFieldsOnCreate` no `create()`/
+`update()`/`moveStage()` das 4 entidades (dentro da mesma transação da escrita), filtro de
+lista por campo personalizado parametrizado na API das 4 entidades
+(`?customFieldId=&customFieldValue=`), telas `CustomFieldsSection.tsx` (shared) nos 4
+`Create*Dialog.tsx` e nas 4 páginas de detalhe. Também nesta entrega:
+U-CRMB-22-VISIBILIDADE (achado de segurança da onda 1) — `CustomFieldValuesService` passou a
+reusar o recorte de visibilidade de `opportunity`/`lead`. Ver `05-DECISOES.md` para o que foi
+decidido e implementado em cada onda (entrada da onda 4 inclui a decisão de arquitetura sobre
+por que `setManyCustomFieldsOnCreate` é função solta, não método, para não fechar um ciclo de
+dependência entre `CustomFieldValuesService` e `OpportunitiesService`/`LeadsService`).
+
+**RESOLVIDA (U-CRMB-22-LISTA, QA F3 sessão final, dono 09/11/2026)**:
+- **Coluna/filtro de campo personalizado na TABELA de lista** (`CompaniesPage.tsx`/
+  `PeoplePage.tsx`/`LeadsPage.tsx`/`OpportunitiesPage.tsx`) — a proibição que bloqueou esta
+  mesma unidade no FECHO (`ff0b04ae`) era de uma onda anterior ("1b está nelas agora"); o
+  contrato desta sessão da QA F3 corrigiu o engano e tornou esta sessão a ÚNICA escritora de
+  `custom-fields/*`, `automations/*` e das 4 telas de lista. COLUNA: `loadCustomFieldListColumns`
+  (função pura, `custom-field-write.ts` — mesmo motivo de `setManyCustomFieldsOnCreate` não ser
+  método: `CustomFieldValuesService` já depende de `OpportunitiesService`/`LeadsService`, que
+  não podem injetar a classe de volta sem fechar um ciclo real) roda NA MESMA trx que o
+  `list()` de cada entidade já tem aberta — uma consulta de definições `show_in_list` + uma
+  consulta de valores para o LOTE inteiro de `entityIds` da página, nunca N por linha — e
+  embute o resultado em `row.customFields: Record<fieldDefinitionId, string>` (valor já
+  formatado em label, mesma regra de `loadActiveValueLabelsForEntities`, FECHO). FILTRO: o
+  `?customFieldId=&customFieldValue=` da onda 4 já existia pronto nos 4 `list()`; os 4 clients
+  (`api/companies.ts`/`people.ts`/`leads.ts`/`opportunities.ts`) e as 4 páginas só precisavam
+  de quem os chamasse. UI: uma coluna por definição `showInList` (`ColumnDef` dinâmico,
+  `header: definition.label`) e um seletor de definição + `CustomFieldFilterValueInput`
+  (`CustomFieldsSection.tsx`, novo — mesmo widget por `fieldType` do formulário/detalhe,
+  fronteira sempre `string`) quando a definição marca `showInFilter`. Prova: diff + `tsc`
+  limpo de `apps/api` e `apps/web` (prova visual é do agent-master).
+- **Depois do merge das 3 trilhas da F3** (decisão do agent-master, 09/11/2026, "um escritor
+  por arquivo") — RESOLVIDO na onda 4: os GANCHOS de disparo nas 4 entidades
+  (`companies/people/leads/opportunities.service.ts` chamando `enqueueAutomationRuns` em
+  registro criado/mudança de etapa/mudança de campo), o filtro de lista por campo
+  personalizado na API das 4 entidades, e as telas de formulário/detalhe de campo
+  personalizado nas 4 entidades — todos entregues e testados (ver `05-DECISOES.md`, entrada
+  da onda 4).
+- **Agregação da dimensão `custom:<field_id>` em relatório — RESOLVIDA no FECHO (09/11/2026,
+  sessão final da F3)**: `CreateReportDefinitionDto.dimension` passou a aceitar
+  `custom:<uuid>` (`IsReportDimension`); `ReportDefinitionsService.validate()`/`execute()`
+  roteiam a dimensão para `AnalyticsService.distributionByCustomField()` (nova, só para a
+  métrica `pipeline_value` — decisão de escopo, as demais métricas agregam por contagem/taxa
+  de fechamento, não por soma de valor aberto), que valida o id contra as definições ATIVAS
+  da organização da requisição via `CustomFieldValuesService.loadActiveValueLabelsForEntities`
+  (nova, nunca interpola o id em SQL, recusa 400 em vez de distribuição vazia quando o id é de
+  outra organização/entidade/está inativo). Prova: `test/integration/
+  report-custom-field-dimension.spec.ts`.
+- **Fora de qualquer onda desta unidade, decisão do dono registrada em `05-DECISOES.md`**:
+  campo personalizado visível para agente de IA (`account-facts.service.ts`,
+  `copilot-scoped-tools.ts`) — NÃO entra na v1; import CSV de Pessoas/Leads/Oportunidades
+  (hoje só Empresas tem import real) — só Empresas ganhou `custom:<key>`.
+- **U-CRMB-22-VISIBILIDADE, medição**: `company`/`person` não têm recorte de visibilidade por
+  dono/equipe nenhum hoje (`CompaniesService.findById`/`PeopleService.findById` não recebem
+  `viewerEmail`) — não é lacuna desta correção, é o estado real do produto; se o dono decidir
+  criar recorte para as duas, o valor de campo personalizado delas precisará da mesma correção
+  que esta unidade já aplicou a `opportunity`/`lead`.
+- **Migration não aplicada no Postgres de dev**: 0110-0116 existem só como arquivo nesta
+  branch (`qa-f3-cmcrm-t1a`) — 0116 (`defer_reason` em `automation_runs`, U-CRMB-22-RESSALVAS-
+  WEBHOOK) acrescentada depois das 0110-0115 originais desta sessão — testadas no Postgres de
+  teste isolado desta worktree — aplicar no dev real é passo do adm-rede, fora do mandato
+  desta unidade.
+
+## `EXPECTED_MIGRATIONS = 99` em `apps/api/test/migrations/migrate-lifecycle.spec.ts` — RESOLVIDO (09/11/2026, qa-f3-cmcrm-t1a)
+
+Achado na onda 1 (ver entrada anterior desta mesma seção, mantida acima por histórico), e
+decidido pelo agent-master: trocado por contagem DINÂMICA dos arquivos de
+`packages/db/migrations/`, mesma lógica de `tenant-export-completeness.spec.ts` (consulta o
+estado real em vez de uma segunda lista à mão) — agora as 3 sessões da F3 podem acrescentar
+migration sem quebrar este teste. Prova: `up()`/`down()` reais de 105 migrations (103 + as
+0113/0114 desta onda), 2/2 — ver `05-DECISOES.md`.
+
+A suspeita de causa comum com `organizations-bootstrap.spec.ts` ("no result") NÃO reproduziu:
+medido contra o master `7509ee1` limpo (arquivo isolado e junto com todo `test/integration/`),
+`organizations-bootstrap.spec.ts` passou 4/4 nos dois casos. Detalhe e hipótese revisada em
+`05-DECISOES.md` (entrada da onda 2) — fica para a F4 (que roda a suíte `apps/api` completa,
+coisa que esta unidade não podia fazer) confirmar se a contagem dinâmica também resolveu
+aquele sintoma por efeito colateral.
+
+`health-readiness.spec.ts` (200 esperado, 503 recebido) REPRODUZIU no master limpo e foi
+corrigido nesta unidade — era ambiente de teste (Temporal não escuta na porta default dentro
+do processo de teste), não banco. Ver `05-DECISOES.md`.
+recente, sem precisar do instante exato.
+
+## `CreateTaskDto.origin` aceitava `'sistema'` por HTTP — RESOLVIDO (U-NOVO-TASK-ORIGIN-SISTEMA, QA F3, 09/11/2026)
+
+Achado em `qa-f3-cmcrm-t1a` ao corrigir U-CRMB-22-RESSALVAS-MOTOR (c) (ver histórico acima,
+mantido por rastreabilidade): `'sistema'` (só `runSlaSweep`, `infra/temporal/src/
+activities.ts`, deveria gravar, mesmo raciocínio de `'automacao'`) continuava em
+`HTTP_TASK_ORIGINS` e era aceito pelo DTO — qualquer usuário autenticado podia criar uma
+tarefa com `origin: 'sistema'` por HTTP. Decidido pelo agent-master (09/11/2026, sessão
+final da F3): mesmo tratamento de `'automacao'`. Medido antes de corrigir: nenhuma tela nem
+cliente de API em `apps/web` envia `origin: "sistema"` por HTTP, então não havia consumidor
+legítimo a quebrar. `HTTP_TASK_ORIGINS` (`apps/api/src/modules/tasks/dto/create-task.dto.ts`)
+agora exclui `'automacao'` E `'sistema'`; `runSlaSweep` continua gravando `'sistema'` direto
+via Kysely (nunca pelo DTO). Prova: `apps/api/test/unit/tasks-origin.spec.ts`.
+
+## `coercePreencherCampoValue` (ação de automação) sem guard de objeto/array e sem tratar `null` em campo texto — ACHADO NOVO, PENDENTE (U-CRMB-22-RESSALVA-NULL, QA F3, 09/11/2026)
+
+Achado em `qa-f3-cmcrm-t1a` ao medir os chamadores de `coerceCustomFieldValue` para a ressalva
+do agent-master sobre `7f6106e6` (ver `07-PROVA.md`). `coercePreencherCampoValue`
+(`apps/api/src/modules/automations/automation-rules.service.ts:145-186`) é uma implementação
+PRÓPRIA e SEPARADA do mesmo switch de `coerceCustomFieldValue` (`custom-field-write.ts`),
+usada só na validação da REGRA de automação (`validatePreencherCampoPayload`, linha 310-330),
+nunca no executor (`executePreencherCampo` grava direto as colunas já coagidas). O caso
+`"text"` dela (linha 180) faz `String(rawValue)` sem o guard de objeto/array do item (3) de
+`U-CRMB-22-RESSALVAS-GANCHOS` — um `actionPayload.value` malformado grava `"[object Object]"`
+como texto real; e se alguém configurar a ação para LIMPAR o campo (`value: null`), grava a
+STRING `"null"`, não limpa nada (comportamento silenciosamente errado, não 400). Fora do
+escopo desta unidade (que é sobre `coerceCustomFieldValue`, não sobre esta implementação
+duplicada) — sem diff, decisão de correção e prioridade com o agent-master.

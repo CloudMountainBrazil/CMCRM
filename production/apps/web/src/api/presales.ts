@@ -29,6 +29,17 @@ export const ROTULO_DA_ORIENTACAO: Record<ModoDeOrientacao, string> = {
 export const IDIOMAS = ["Portuguese", "English", "Spanish"] as const;
 export type IdiomaDaFicha = (typeof IDIOMAS)[number];
 
+/**
+ * U-INT-14-cmcrm (QA F3, 09/11/2026, INT-013) — mesmo padrao de `ROTULO_DA_ORIENTACAO`: o
+ * VALOR que viaja para o PreSales continua em ingles (campo de `ProjectSheet`, contrato
+ * `16-contratos/presales-inbound.v1.yaml`), só o RÓTULO que a tela mostra muda.
+ */
+export const ROTULO_DO_IDIOMA: Record<IdiomaDaFicha, string> = {
+  Portuguese: "Português",
+  English: "Inglês",
+  Spanish: "Espanhol",
+};
+
 export interface ProjectSheetDto {
   title: string;
   vertical: string;

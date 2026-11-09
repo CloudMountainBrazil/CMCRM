@@ -40,6 +40,10 @@ export interface LeadDto {
   scoreSeverity: LeadScoreSeverity;
   createdAt: string;
   updatedAt: string;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivado some de listagens por padrão. */
+  archivedAt?: string | null;
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — valor (já formatado em label) por `fieldDefinitionId`, só dos campos `showInList`. */
+  customFields: Record<string, string>;
 }
 
 export interface CreateLeadPayload {
@@ -48,9 +52,15 @@ export interface CreateLeadPayload {
   channelHandle: string;
   message?: string;
   ownerUserId?: string;
+  /** U-CRMB-22 (CMCRM-050) — por `fieldDefinitionId`, validado/gravado ATOMICAMENTE no create. */
+  customFields?: Record<string, string | number | boolean | null>;
 }
 
-export type UpdateLeadPayload = Partial<CreateLeadPayload> & { status?: LeadStatus };
+export type UpdateLeadPayload = Partial<CreateLeadPayload> & {
+  status?: LeadStatus;
+  /** D-ARQUIVAR — `true` arquiva, `false` desarquiva (só org_admin); incondicional para lead. */
+  archived?: boolean;
+};
 
 export interface ConvertLeadPayload {
   companyId: string;
@@ -74,8 +84,18 @@ export type ConvertLeadResult = LeadDto;
  * lead e conversão manual; o fluxo de conversão a partir da fila de Comunicações
  * (`ConvertLeadDialog` do protótipo) é da Fase 5 (módulo `communications`), fora de escopo.
  */
-export function listLeads(): Promise<LeadDto[]> {
-  return apiGet("/leads");
+export function listLeads(
+  includeArchived?: boolean,
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — os dois sempre juntos, mesma regra do backend. */
+  customFieldId?: string,
+  customFieldValue?: string,
+): Promise<LeadDto[]> {
+  const params = new URLSearchParams();
+  if (includeArchived) params.set("includeArchived", "true");
+  if (customFieldId) params.set("customFieldId", customFieldId);
+  if (customFieldValue) params.set("customFieldValue", customFieldValue);
+  const search = params.toString();
+  return apiGet(`/leads${search ? "?" + search : ""}`);
 }
 
 export function getLead(id: string): Promise<LeadDto> {

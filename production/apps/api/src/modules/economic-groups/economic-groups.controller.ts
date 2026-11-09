@@ -41,8 +41,10 @@ export class EconomicGroupsController {
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
     @Query("q") q?: string,
+    /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde grupo arquivado. */
+    @Query("includeArchived") includeArchived?: string,
   ) {
-    return this.economicGroups.list(tenantContext, viewerEmail, q);
+    return this.economicGroups.list(tenantContext, viewerEmail, q, includeArchived === "true");
   }
 
   @Get(":id")
@@ -78,10 +80,11 @@ export class EconomicGroupsController {
   })
   update(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Body() dto: UpdateEconomicGroupDto,
   ) {
-    return this.economicGroups.update(tenantContext, id, dto);
+    return this.economicGroups.update(tenantContext, id, dto, viewerEmail);
   }
 
   /**

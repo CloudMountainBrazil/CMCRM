@@ -1,4 +1,10 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -21,6 +27,36 @@ import { decisionLevelRank } from "../enrichment/enrichment-fields.js";
 import type { CreatePersonDto } from "./dto/create-person.dto.js";
 import type { LinkCompanyDto } from "./dto/link-company.dto.js";
 import type { UpdatePersonDto } from "./dto/update-person.dto.js";
+import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
+import {
+  enqueueAutomationRuns,
+  enqueueFieldChangeRuns,
+} from "../automations/automation-enqueue.js";
+import {
+  buildAutomationSnapshot,
+  diffNativeFields,
+  isEntityArchivedForAutomation,
+} from "../automations/automation-snapshot.js";
+import {
+  loadCustomFieldListColumns,
+  setManyCustomFieldsOnCreate,
+} from "../custom-fields/custom-field-write.js";
+import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
+
+/**
+ * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
+ * `mudanca_campo` — chave igual ao nome da COLUNA, mesma convenção de
+ * `COMPANY_AUTOMATION_NATIVE_FIELDS` em `companies.service.ts`.
+ */
+const PERSON_AUTOMATION_NATIVE_FIELDS = [
+  "name",
+  "title",
+  "department",
+  "influence",
+  "decision_role",
+  "owner_user_id",
+  "status",
+] as const;
 
 /**
  * Fase 4 do doc 14 (escopos 5 e 6) — os campos que a API de enriquecimento **já devolvia** e a
@@ -90,6 +126,46 @@ export class PeopleService {
    * (`PersonListItemDto`) espera. Reusar esta seleção depois do insert/update evita a UI
    * quebrar silenciosamente.
    */
+  /** Lê só os campos nativos elegíveis a gancho de automação, com a chave igual ao nome da coluna. */
+  private async readAutomationNativeFields(
+    trx: Transaction<Database>,
+    id: string,
+  ): Promise<Record<string, unknown>> {
+    return trx
+      .selectFrom("people")
+      .select([...PERSON_AUTOMATION_NATIVE_FIELDS])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+  }
+
+  /**
+   * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Mesma disciplina de
+   * `CompaniesService.triggerFieldChangeAutomation`: checado DEPOIS da escrita, dentro da
+   * MESMA transação — "registro arquivado não dispara regra" (D-AUTOMACOES) cobre também o
+   * próprio `update()` que acabou de arquivar.
+   */
+  private async triggerFieldChangeAutomation(
+    trx: Transaction<Database>,
+    organizationId: string,
+    personId: string,
+    before: Record<string, unknown>,
+  ): Promise<void> {
+    if (await isEntityArchivedForAutomation(trx, "person", personId)) return;
+    const after = await this.readAutomationNativeFields(trx, personId);
+    const changed = diffNativeFields(before, after);
+    if (changed.length === 0) return;
+    const snapshot = await buildAutomationSnapshot(trx, "person", personId, after);
+    await enqueueFieldChangeRuns(
+      trx,
+      organizationId,
+      "person",
+      personId,
+      changed,
+      snapshot,
+      `${personId}:${new Date().toISOString()}`,
+    );
+  }
+
   private selectListRow(trx: Transaction<Database>, id: string) {
     return trx
       .selectFrom("people")
@@ -108,13 +184,36 @@ export class PeopleService {
         "people.last_interaction_at as lastInteractionAt",
         "people.status",
         "people.created_at as createdAt",
+        "people.archived_at as archivedAt",
         ...PERSON_ENRICHED_COLUMNS,
       ])
       .where("people.id", "=", id);
   }
 
-  async list(tenantContext: TenantContext, query?: string, companyId?: string) {
+  async list(
+    tenantContext: TenantContext,
+    query?: string,
+    companyId?: string,
+    /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde pessoa arquivada. */
+    includeArchived?: boolean,
+    /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
+    customFieldId?: string,
+    customFieldValue?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      let customFieldIds: string[] | null = null;
+      if (customFieldId) {
+        if (!customFieldValue) {
+          throw new BadRequestException("customFieldValue é obrigatório junto com customFieldId");
+        }
+        customFieldIds = await resolveCustomFieldListFilterIds(
+          trx,
+          tenantContext.organizationId,
+          "person",
+          customFieldId,
+          customFieldValue,
+        );
+      }
       let builder = trx
         .selectFrom("people")
         .leftJoin("users", "users.id", "people.owner_user_id")
@@ -132,6 +231,7 @@ export class PeopleService {
           "people.last_interaction_at as lastInteractionAt",
           "people.status",
           "people.created_at as createdAt",
+          "people.archived_at as archivedAt",
           ...PERSON_ENRICHED_COLUMNS,
           // doc 12 Fase 4: empresa vinculada não aparecia na lista (só no detalhe, via
           // `companyLinks`) — subquery escalar (não join) porque `company_people` é N:N e a
@@ -145,6 +245,7 @@ export class PeopleService {
             limit 1
           )`.as("companyName"),
         ])
+        .$if(!includeArchived, (qb) => qb.where("people.archived_at", "is", null))
         .$if(Boolean(companyId), (qb) =>
           qb.where((eb) =>
             eb.exists(
@@ -155,6 +256,11 @@ export class PeopleService {
                 .where("company_people.company_id", "=", companyId!),
             ),
           ),
+        )
+        .$if(customFieldIds !== null, (qb) =>
+          customFieldIds!.length > 0
+            ? qb.where("people.id", "in", customFieldIds!)
+            : qb.where(sql<boolean>`false`),
         );
 
       const trimmed = query?.trim();
@@ -172,7 +278,18 @@ export class PeopleService {
         builder = builder.orderBy("people.created_at", "desc");
       }
 
-      return builder.limit(500).execute();
+      const listRows = await builder.limit(500).execute();
+      // U-CRMB-22-LISTA (dono 09/11/2026) — coluna de campo personalizado (`show_in_list`),
+      // uma consulta em lote na MESMA trx para a página inteira (nunca N por linha).
+      const customFieldsByEntityId = await loadCustomFieldListColumns(
+        trx,
+        "person",
+        listRows.map((row) => row.id),
+      );
+      return listRows.map((row) => ({
+        ...row,
+        customFields: customFieldsByEntityId.get(row.id) ?? {},
+      }));
     });
   }
 
@@ -285,6 +402,7 @@ export class PeopleService {
           "people.status",
           "people.created_at as createdAt",
           "people.updated_at as updatedAt",
+          "people.archived_at as archivedAt",
           ...PERSON_ENRICHED_COLUMNS,
           ...PERSON_DETAIL_COLUMNS,
         ])
@@ -360,6 +478,7 @@ export class PeopleService {
   async create(tenantContext: TenantContext, dto: CreatePersonDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.assertPersonTaxonomies(trx, dto);
+      if (dto.companyId) await assertNotArchived(trx, "companies", dto.companyId, "a empresa");
       const inserted = await trx
         .insertInto("people")
         .values({
@@ -391,6 +510,25 @@ export class PeopleService {
           })
           .execute();
       }
+
+      await setManyCustomFieldsOnCreate(
+        trx,
+        tenantContext.organizationId,
+        "person",
+        inserted.id,
+        dto.customFields,
+      );
+
+      const nativeFields = await this.readAutomationNativeFields(trx, inserted.id);
+      const snapshot = await buildAutomationSnapshot(trx, "person", inserted.id, nativeFields);
+      await enqueueAutomationRuns(trx, tenantContext.organizationId, {
+        entityType: "person",
+        entityId: inserted.id,
+        triggerType: "registro_criado",
+        snapshot,
+        dedupeToken: inserted.id,
+        triggerEvent: "person.created",
+      });
 
       return this.selectListRow(trx, inserted.id).executeTakeFirstOrThrow();
     });
@@ -426,15 +564,60 @@ export class PeopleService {
     };
   }
 
-  async update(tenantContext: TenantContext, id: string, dto: UpdatePersonDto) {
+  async update(
+    tenantContext: TenantContext,
+    id: string,
+    dto: UpdatePersonDto,
+    viewerEmail?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx
+      /**
+       * U-CRMB-04-RESSALVA-UPDATE (QA F3, 09/11/2026): comentário corrigido — a versão
+       * anterior dizia que este `.forUpdate()` também fechava a corrida com
+       * `PeopleService.linkCompany()`, o que é falso: `linkCompany()` valida o arquivamento
+       * via `assertNotArchived()`, que faz um `SELECT` comum (sem `FOR UPDATE`), e um
+       * `SELECT` comum nunca espera o lock de outra transação — ele lê o último snapshot
+       * committed e segue. `.forUpdate()` só quando `dto.archived` está em jogo (mesma
+       * ressalva de `CompaniesService.update`, doc 10 §6 item 4): trava a linha da pessoa
+       * pelo resto desta transação, fechando a corrida apenas com quem também trava a
+       * mesma linha antes de escrever — hoje só `StakeholdersService.confirm()`. Com
+       * `linkCompany()` a corrida permanece aberta (vínculo novo pode ser criado entre o
+       * `SELECT` sem lock e o commit deste `update()` arquivando a pessoa); não é fechada
+       * por este lock. Edição comum (telefone, cargo, etc.) não paga esse lock.
+       */
+      let existingBuilder = trx
         .selectFrom("people")
-        .select(["id"])
-        .where("id", "=", id)
-        .executeTakeFirst();
+        .select(["id", "archived_at as archivedAt"])
+        .where("id", "=", id);
+      if (dto.archived !== undefined) existingBuilder = existingBuilder.forUpdate();
+      const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("pessoa não encontrada");
+      const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
       await this.assertPersonTaxonomies(trx, dto);
+
+      /**
+       * D-ARQUIVAR (decisão do dono, 09/11/2026) — mesma regra de `CompaniesService.update`:
+       * arquivar pessoa com oportunidade ABERTA onde ela é stakeholder é RECUSADO (409 com a
+       * lista); desarquivar é restrito ao Administrador da Organização.
+       */
+      if (dto.archived === true && !existing.archivedAt) {
+        const openOpportunities = await trx
+          .selectFrom("opportunity_stakeholders")
+          .innerJoin("opportunities", "opportunities.id", "opportunity_stakeholders.opportunity_id")
+          .select(["opportunities.id", "opportunities.name"])
+          .where("opportunity_stakeholders.person_id", "=", id)
+          .where("opportunities.status", "=", "aberta")
+          .where("opportunities.deleted_at", "is", null)
+          .execute();
+        if (openOpportunities.length > 0) {
+          throw new ConflictException({
+            message: "pessoa é stakeholder de oportunidade aberta — resolva antes de arquivar",
+            openOpportunities,
+          });
+        }
+      } else if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
 
       await trx
         .updateTable("people")
@@ -451,10 +634,20 @@ export class PeopleService {
             ? { last_interaction_at: dto.lastInteractionAt }
             : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
           ...this.enrichedColumnsFromDto(dto),
         })
         .where("id", "=", id)
         .execute();
+
+      await this.triggerFieldChangeAutomation(
+        trx,
+        tenantContext.organizationId,
+        id,
+        beforeNativeFields,
+      );
 
       return this.selectListRow(trx, id).executeTakeFirstOrThrow();
     });
@@ -949,6 +1142,12 @@ export class PeopleService {
     });
   }
 
+  /**
+   * D-ARQUIVAR (decisão do dono, 09/11/2026) — vínculo `company_people` novo é "referência
+   * nova a arquivado": recusado com 400 em pt-BR se a pessoa OU a empresa já estiverem
+   * arquivadas. Vínculo antigo que já existe não é reescrito por isso (mesma regra das
+   * outras referências novas — ver `permissions/archive.ts`).
+   */
   async linkCompany(tenantContext: TenantContext, personId: string, dto: LinkCompanyDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const person = await trx
@@ -963,6 +1162,8 @@ export class PeopleService {
         .where("id", "=", dto.companyId)
         .executeTakeFirst();
       if (!company) throw new NotFoundException("empresa não encontrada");
+      await assertNotArchived(trx, "people", personId, "a pessoa");
+      await assertNotArchived(trx, "companies", dto.companyId, "a empresa");
 
       await trx
         .insertInto("company_people")

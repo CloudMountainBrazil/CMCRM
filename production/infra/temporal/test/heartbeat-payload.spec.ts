@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { coletarLogsRecentes, MAX_LOGS_POR_HEARTBEAT, normalizarNivel } from "../src/platform/logs-collector.js";
 import { agregarPorPacote, interpretarSaidaDoAudit } from "../src/platform/vulnerability-scan.js";
-import { coletarSystemInfo } from "../src/platform/system-info.js";
+import { coletarSystemInfo, intervaloRealDoHeartbeatSegundos } from "../src/platform/system-info.js";
 
 /**
  * Fase 3 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md`, item 1.
@@ -293,6 +293,25 @@ describe("system_info", () => {
     const info = coletarSystemInfo();
     expect(info.total_memory_mb).toBeGreaterThan(0);
     expect(info.node_version).toBe(process.version);
+  });
+
+  // INT-018 (QA E2E 08/11/2026): o número anunciado precisa ser o do Schedule real
+  // (`CMSAAS_HEARTBEAT_INTERVAL_SECONDS`), nunca um literal escrito à mão — este caso prova que
+  // mudar a variável muda o que o heartbeat envia, no mesmo request.
+  it("heartbeat_interval_s acompanha CMSAAS_HEARTBEAT_INTERVAL_SECONDS, default 1800", () => {
+    const original = process.env.CMSAAS_HEARTBEAT_INTERVAL_SECONDS;
+    try {
+      delete process.env.CMSAAS_HEARTBEAT_INTERVAL_SECONDS;
+      expect(coletarSystemInfo().heartbeat_interval_s).toBe(1800);
+      expect(intervaloRealDoHeartbeatSegundos()).toBe(1800);
+
+      process.env.CMSAAS_HEARTBEAT_INTERVAL_SECONDS = "120";
+      expect(coletarSystemInfo().heartbeat_interval_s).toBe(120);
+      expect(intervaloRealDoHeartbeatSegundos()).toBe(120);
+    } finally {
+      if (original === undefined) delete process.env.CMSAAS_HEARTBEAT_INTERVAL_SECONDS;
+      else process.env.CMSAAS_HEARTBEAT_INTERVAL_SECONDS = original;
+    }
   });
 });
 

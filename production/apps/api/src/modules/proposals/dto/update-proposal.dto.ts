@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsIn, IsISO8601, IsOptional, IsString, IsUUID } from "class-validator";
+import { IsBoolean, IsIn, IsISO8601, IsOptional, IsString, IsUUID } from "class-validator";
 
 // 'enviada' deliberadamente fora deste enum desde a Fase 9 (doc 10 §3/§6): só
 // `ProposalsService.submitForSending` (via `POST /approvals/proposal-submissions`) pode
@@ -34,4 +34,13 @@ export class UpdateProposalDto {
   @IsOptional()
   @IsUUID()
   responsibleUserId?: string;
+
+  /**
+   * D-ARQUIVAR (decisão do dono, 09/11/2026) — `true` arquiva; `false` desarquiva (só
+   * org_admin, `ProposalsService.update`).
+   */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  archived?: boolean;
 }

@@ -18,6 +18,8 @@ export interface ActivityDto {
   createdByUserName: string | null;
   createdAt: string;
   updatedAt: string;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
+  archivedAt?: string | null;
 }
 
 export interface CreateActivityPayload {
@@ -30,17 +32,22 @@ export interface CreateActivityPayload {
   personId?: string;
 }
 
-export type UpdateActivityPayload = Partial<CreateActivityPayload>;
+export type UpdateActivityPayload = Partial<CreateActivityPayload> & {
+  /** D-ARQUIVAR — `true` arquiva, `false` desarquiva (só org_admin); incondicional para atividade. */
+  archived?: boolean;
+};
 
 export function listActivities(params?: {
   companyId?: string;
   opportunityId?: string;
   personId?: string;
+  includeArchived?: boolean;
 }): Promise<ActivityDto[]> {
   const query = new URLSearchParams();
   if (params?.companyId) query.set("companyId", params.companyId);
   if (params?.opportunityId) query.set("opportunityId", params.opportunityId);
   if (params?.personId) query.set("personId", params.personId);
+  if (params?.includeArchived) query.set("includeArchived", "true");
   const qs = query.toString();
   return apiGet(`/activities${qs ? "?" + qs : ""}`);
 }

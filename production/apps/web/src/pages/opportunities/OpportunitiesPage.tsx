@@ -29,6 +29,7 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
@@ -37,6 +38,10 @@ import { ApiError } from "../../api/client.js";
 import { getPipelineRisk } from "../../api/analytics.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import {
+  CustomFieldFilterValueInput,
+  useCustomFieldDefinitions,
+} from "../../shared/CustomFieldsSection.js";
 import {
   listOpportunities,
   moveOpportunityStage,
@@ -327,6 +332,10 @@ export function OpportunitiesPage() {
   const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(readQueryFromUrl);
   const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — coluna/filtro de lista por campo personalizado. */
+  const customFieldDefinitions = useCustomFieldDefinitions("opportunity");
+  const [customFieldFilterId, setCustomFieldFilterId] = useState("");
+  const [customFieldFilterValue, setCustomFieldFilterValue] = useState("");
   const [view, setView] = useState<OpportunityView>(readViewFromUrl);
   const [quickViewOpportunityId, setQuickViewOpportunityId] = useState<string | null>(null);
   /** Cartão do kanban ou linha da tabela que abriu o popup — o foco volta para cá ao fechar. */
@@ -379,7 +388,12 @@ export function OpportunitiesPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
     setLoading(true);
     const handle = setTimeout(() => {
-      listOpportunities(searchQuery).then(
+      listOpportunities(
+        searchQuery,
+        undefined,
+        customFieldFilterId || undefined,
+        customFieldFilterValue || undefined,
+      ).then(
         (data) => {
           if (cancelled) return;
           setOpportunities(data);
@@ -397,7 +411,7 @@ export function OpportunitiesPage() {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [searchQuery]);
+  }, [searchQuery, customFieldFilterId, customFieldFilterValue]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -438,10 +452,12 @@ export function OpportunitiesPage() {
     (opportunity) => ownerFilter === ALL_FILTER || opportunity.ownerUserId === ownerFilter,
   );
 
-  const filtersActive = ownerFilter !== ALL_FILTER;
+  const filtersActive = ownerFilter !== ALL_FILTER || customFieldFilterId !== "";
 
   function clearFilters() {
     setOwnerFilter(ALL_FILTER);
+    setCustomFieldFilterId("");
+    setCustomFieldFilterValue("");
   }
 
   function replaceOpportunity(updated: OpportunityListItemDto) {
@@ -509,6 +525,35 @@ export function OpportunitiesPage() {
   }
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+
+  /**
+   * CMCRM-028: sem isto, o dnd-kit anuncia em inglês com o UUID do item
+   * ("Picked up draggable item opp-id."). Troca pelo nome do negócio e da etapa.
+   */
+  const dragAnnouncements: Announcements = {
+    onDragStart({ active }) {
+      const opportunity = opportunities.find((candidate) => candidate.id === active.id);
+      return opportunity ? `Arrastando o negócio ${opportunity.name}.` : undefined;
+    },
+    onDragOver({ active, over }) {
+      const opportunity = opportunities.find((candidate) => candidate.id === active.id);
+      const stage = over ? stageById(String(over.id)) : null;
+      if (!opportunity || !stage) return undefined;
+      return `${opportunity.name} está sobre a etapa ${stage.name}.`;
+    },
+    onDragEnd({ active, over }) {
+      const opportunity = opportunities.find((candidate) => candidate.id === active.id);
+      if (!opportunity) return undefined;
+      const stage = over ? stageById(String(over.id)) : null;
+      return stage
+        ? `${opportunity.name} foi movido para a etapa ${stage.name}.`
+        : `${opportunity.name} foi solto fora de uma etapa válida.`;
+    },
+    onDragCancel({ active }) {
+      const opportunity = opportunities.find((candidate) => candidate.id === active.id);
+      return opportunity ? `Movimentação de ${opportunity.name} cancelada.` : undefined;
+    },
+  };
 
   async function submitValidation() {
     if (!pendingValidation) return;
@@ -602,6 +647,16 @@ export function OpportunitiesPage() {
   const carteira = resumirCarteiraDeNegocios(opportunities, emRiscoServidor);
   const proporcaoDeAbertas = (parte: number) =>
     carteira.abertas === 0 ? 0 : parte / carteira.abertas;
+
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — uma coluna por campo `showInList`, valor já formatado em label pelo backend (`loadCustomFieldListColumns`). */
+  const customFieldListColumns: ColumnDef<OpportunityRow>[] = (customFieldDefinitions ?? [])
+    .filter((definition) => definition.showInList)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((definition) => ({
+      id: `custom:${definition.id}`,
+      header: definition.label,
+      accessorFn: (row) => row.opportunity.customFields[definition.id] ?? "—",
+    }));
 
   const columns: ColumnDef<OpportunityRow>[] = [
     {
@@ -697,6 +752,7 @@ export function OpportunitiesPage() {
         );
       },
     },
+    ...customFieldListColumns,
   ];
 
   const targetStage = pendingValidation ? stageById(pendingValidation.targetStageId) : undefined;
@@ -901,6 +957,39 @@ export function OpportunitiesPage() {
                   </option>
                 ))}
               </select>
+              <select
+                aria-label="Filtrar por campo personalizado"
+                value={customFieldFilterId}
+                onChange={(event) => {
+                  setCustomFieldFilterId(event.target.value);
+                  setCustomFieldFilterValue("");
+                }}
+                className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+              >
+                <option value="">Campo personalizado: nenhum</option>
+                {(customFieldDefinitions ?? [])
+                  .filter((definition) => definition.showInFilter)
+                  .sort((a, b) => a.sortOrder - b.sortOrder)
+                  .map((definition) => (
+                    <option key={definition.id} value={definition.id}>
+                      {definition.label}
+                    </option>
+                  ))}
+              </select>
+              {customFieldFilterId
+                ? (() => {
+                    const definition = (customFieldDefinitions ?? []).find(
+                      (candidate) => candidate.id === customFieldFilterId,
+                    );
+                    return definition ? (
+                      <CustomFieldFilterValueInput
+                        definition={definition}
+                        value={customFieldFilterValue}
+                        onChange={setCustomFieldFilterValue}
+                      />
+                    ) : null;
+                  })()
+                : null}
               {filtersActive ? (
                 <button
                   type="button"
@@ -948,11 +1037,20 @@ export function OpportunitiesPage() {
               </div>
             </div>
           ) : view === "kanban" ? (
-            <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+            <DndContext
+              sensors={sensors}
+              onDragEnd={handleDragEnd}
+              accessibility={{ announcements: dragAnnouncements }}
+            >
               <div
-                className="grid gap-2 overflow-x-auto"
+                /* U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): com minmax(140px,1fr) o quadro já
+                 * excede a largura em telas estreitas e rola — mas a barra de rolagem some
+                 * (overlay do sistema) e quem testou a 390px leu "colunas cortadas" por não
+                 * ver como continuar. A barra abaixo fica sempre visível/explícita. */
+                className="grid gap-2 overflow-x-auto pb-1 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent"
                 style={{
                   gridTemplateColumns: `repeat(${kanbanColumns.length}, minmax(140px, 1fr))`,
+                  scrollbarWidth: "thin",
                 }}
               >
                 {kanbanColumns.map((column) => (

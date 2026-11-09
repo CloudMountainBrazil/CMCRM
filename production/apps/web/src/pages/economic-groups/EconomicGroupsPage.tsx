@@ -11,8 +11,19 @@ import {
 } from "@tanstack/react-table";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
-import { listEconomicGroups, type EconomicGroupListItemDto } from "../../api/economic-groups.js";
+import {
+  listEconomicGroups,
+  updateEconomicGroup,
+  type EconomicGroupListItemDto,
+} from "../../api/economic-groups.js";
 import { CreateEconomicGroupDialog } from "./CreateEconomicGroupDialog.js";
+import {
+  ArchiveConfirmDialog,
+  ArchiveFilterToggle,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
 import { formatCurrencyBRL, POTENTIAL_LABEL, POTENTIAL_VARIANT, type BadgeTone } from "./format.js";
 
 const badgeToneClasses: Record<BadgeTone, string> = {
@@ -57,6 +68,10 @@ export function EconomicGroupsPage() {
   const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [generation, setGeneration] = useState(0);
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivado, como o backend já faz. */
+  const [showArchived, setShowArchived] = useState(false);
+  const archiveAction = useArchiveAction(updateEconomicGroup);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — mesmo motivo
@@ -67,7 +82,7 @@ export function EconomicGroupsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
     setLoading(true);
     const handle = setTimeout(() => {
-      listEconomicGroups(searchQuery).then(
+      listEconomicGroups(searchQuery, showArchived).then(
         (data) => {
           if (cancelled) return;
           setGroups(data);
@@ -85,7 +100,7 @@ export function EconomicGroupsPage() {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [searchQuery, generation]);
+  }, [searchQuery, generation, showArchived]);
 
   function refetch() {
     setGeneration((g) => g + 1);
@@ -96,7 +111,12 @@ export function EconomicGroupsPage() {
       id: "grupo",
       header: "Grupo",
       accessorFn: (row) => row.name,
-      cell: ({ row }) => <span className="font-semibold text-text">{row.original.name}</span>,
+      cell: ({ row }) => (
+        <span className="flex items-center gap-2 font-semibold text-text">
+          {row.original.name}
+          <ArchivedBadge archivedAt={row.original.archivedAt} />
+        </span>
+      ),
     },
     { id: "setor", header: "Setor", accessorFn: (row) => row.sector || "—" },
     {
@@ -130,6 +150,43 @@ export function EconomicGroupsPage() {
       accessorFn: (row) => row.openPipelineValue,
       meta: { align: "right" },
       cell: ({ getValue }) => <span>{formatCurrencyBRL(getValue<number>())}</span>,
+    },
+    {
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */
+      id: "acaoArquivar",
+      header: "",
+      enableSorting: false,
+      accessorFn: (row) => (row.archivedAt ? "1" : "0"),
+      cell: ({ row }) => {
+        const group = row.original;
+        if (group.archivedAt) {
+          if (!isOrgAdmin) return <span className="text-text-muted">—</span>;
+          return (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                archiveAction.request(group.id, group.name, "unarchive");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+            >
+              Desarquivar
+            </button>
+          );
+        }
+        return (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              archiveAction.request(group.id, group.name, "archive");
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+          >
+            Arquivar
+          </button>
+        );
+      },
     },
   ];
 
@@ -166,6 +223,11 @@ export function EconomicGroupsPage() {
             className="h-[34px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
           />
         </div>
+        <ArchiveFilterToggle
+          checked={showArchived}
+          onChange={setShowArchived}
+          id="mostrar-arquivados-grupos"
+        />
       </div>
 
       {loading ? (
@@ -201,6 +263,14 @@ export function EconomicGroupsPage() {
           onRowClick={(row) => navigate({ to: `/app/groups/${row.id}` })}
         />
       )}
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm(() => refetch())}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/react";
 import { createRouter } from "@tanstack/react-router";
 import { RouteErrorFallback } from "./shell/RouteErrorFallback.js";
+import { RouteNotFound } from "./shell/RouteNotFound.js";
 import { RoutePendingFallback } from "./shell/RoutePendingFallback.js";
 import {
   adminAiActionsRoute,
@@ -13,7 +14,9 @@ import {
   adminAiSkillsRoute,
   adminAuditRoute,
   adminAuditTrailRoute,
+  adminAutomationsRoute,
   adminCommercialRulesRoute,
+  adminCustomFieldsRoute,
   adminIntegrationsRoute,
   adminOrganizationRoute,
   adminSubscriptionRoute,
@@ -82,6 +85,8 @@ const routeTree = rootRoute.addChildren([
     adminIntegrationsRoute,
     adminCommercialRulesRoute,
     adminPipelinesRoute,
+    adminCustomFieldsRoute,
+    adminAutomationsRoute,
     adminAiSkillsRoute,
     adminAiKnowledgeRoute,
     adminAiAutonomyRoute,
@@ -133,6 +138,7 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   defaultErrorComponent: RouteErrorFallback,
+  defaultNotFoundComponent: RouteNotFound,
   defaultOnCatch: (error) => {
     Sentry.captureException(error);
   },

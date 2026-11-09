@@ -14,6 +14,10 @@ import {
   type CompanyDetailDto,
 } from "../../api/companies.js";
 import { CnpjEnrichmentField } from "../../shared/CnpjEnrichmentField.js";
+import {
+  CustomFieldsCreateFields,
+  type CustomFieldScalarValue,
+} from "../../shared/CustomFieldsSection.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
 
 /*
@@ -362,6 +366,9 @@ export function CreateCompanyDialog({
   const [analysis, setAnalysis] = useState<CnpjAnalysisDto | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [criarGrupo, setCriarGrupo] = useState(true);
+  const [customFieldValues, setCustomFieldValues] = useState<
+    Record<string, CustomFieldScalarValue>
+  >({});
   const {
     register,
     handleSubmit,
@@ -393,6 +400,7 @@ export function CreateCompanyDialog({
       setAnalysis(null);
       setAnalysisError(null);
       setCriarGrupo(true);
+      setCustomFieldValues({});
     }
   }
 
@@ -418,6 +426,7 @@ export function CreateCompanyDialog({
         taxId: values.taxId || undefined,
         domain: values.domain || undefined,
         relationshipStatus: values.relationshipStatus || undefined,
+        customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
       };
 
       const holding = analysis?.verdict === "grupo-por-holding" ? analysis.holding : null;
@@ -543,6 +552,13 @@ export function CreateCompanyDialog({
             {...register("relationshipStatus")}
           />
         </Field>
+        <CustomFieldsCreateFields
+          entityType="company"
+          values={customFieldValues}
+          onChange={(definitionId, value) =>
+            setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
+          }
+        />
         {error ? <InlineError message={error} /> : null}
         <button
           type="submit"

@@ -12,7 +12,10 @@ import { AnalyticsService, type WinRateBucketDto } from "../analytics/analytics.
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import type { CreateReportDefinitionDto } from "./dto/create-report-definition.dto.js";
 import {
+  isCustomFieldReportDimension,
   METRIC_COMPAT,
+  parseCustomFieldReportDimensionId,
+  type CustomFieldReportDimension,
   type ReportChartType,
   type ReportDataDto,
   type ReportDimension,
@@ -39,7 +42,7 @@ const DETAIL_COLUMNS = [
 
 interface ExecuteParams {
   metric: ReportMetric;
-  dimension?: ReportDimension;
+  dimension?: ReportDimension | CustomFieldReportDimension;
   chartType: ReportChartType;
   periodStart?: string | null;
   periodEnd?: string | null;
@@ -64,10 +67,25 @@ export class ReportDefinitionsService {
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
   ) {}
 
+  /**
+   * U-CRMB-22 FECHO: dimensão `custom:<field_definition_id>` só é aceita por `pipeline_value`
+   * (decisão de escopo, ver docstring de `AnalyticsService.distributionByCustomField`) — a
+   * existência real do id (pertence a esta organização, é do `entityType` certo, está ativo)
+   * NÃO é checada aqui (este método não tem `trx`/tenant); fica para
+   * `AnalyticsService.distributionByCustomField` → `CustomFieldValuesService.
+   * loadActiveValueLabelsForEntities`, chamado em `execute()` — recusa com 400 lá, nunca
+   * silenciosamente aqui.
+   */
   private validate(params: ExecuteParams): void {
     const compat = METRIC_COMPAT[params.metric];
     const dimension = params.dimension ?? compat.defaultDimension;
-    if (!compat.dimensions.includes(dimension)) {
+    if (isCustomFieldReportDimension(dimension)) {
+      if (params.metric !== "pipeline_value") {
+        throw new BadRequestException(
+          `métrica '${params.metric}' não aceita dimensão de campo personalizado`,
+        );
+      }
+    } else if (!compat.dimensions.includes(dimension)) {
       throw new BadRequestException(
         `métrica '${params.metric}' não aceita a dimensão '${dimension}'`,
       );
@@ -213,6 +231,33 @@ export class ReportDefinitionsService {
     const dimension = params.dimension ?? METRIC_COMPAT[params.metric].defaultDimension;
 
     if (params.metric === "pipeline_value") {
+      // U-CRMB-22 FECHO: dimensão de campo personalizado — `validate()` já garantiu que só
+      // chega aqui para `pipeline_value`. Caminho PRÓPRIO (não entra no
+      // `distributionByDimension` nativo abaixo), via `AnalyticsService.
+      // distributionByCustomField` (recusa 400 se o id não for ATIVO/desta organização/deste
+      // entityType — ver lá).
+      if (isCustomFieldReportDimension(dimension)) {
+        const fieldDefinitionId = parseCustomFieldReportDimensionId(dimension)!;
+        const customDistribution = await this.analytics.distributionByCustomField(
+          tenantContext,
+          viewerEmail,
+          fieldDefinitionId,
+        );
+        const slices: ReportSlice[] = customDistribution.map((d) => ({
+          key: d.key,
+          label: d.label,
+          value: round1(d.value),
+        }));
+        return {
+          chartType: params.chartType,
+          slices,
+          table: {
+            columns: ["Dimensão", "Valor (R$)"],
+            rows: slices.map((s) => [s.label, s.value]),
+          },
+        };
+      }
+
       const overview = await this.analytics.pipelineOverview(tenantContext, viewerEmail);
       const distributionByDimension: Record<string, typeof overview.distributionByStage> = {
         estagio: overview.distributionByStage,

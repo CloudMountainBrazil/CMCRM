@@ -19,12 +19,40 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import type { ConvertLeadDto } from "./dto/convert-lead.dto.js";
 import type { CreateLeadDto } from "./dto/create-lead.dto.js";
 import type { UpdateLeadDto } from "./dto/update-lead.dto.js";
+import { assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import {
   computeLeadScore,
   type LeadScoreFactor,
   type LeadScoreInput,
   type LeadScoreSeverity,
 } from "./lead-score.js";
+import {
+  enqueueAutomationRuns,
+  enqueueFieldChangeRuns,
+} from "../automations/automation-enqueue.js";
+import {
+  buildAutomationSnapshot,
+  diffNativeFields,
+  isEntityArchivedForAutomation,
+} from "../automations/automation-snapshot.js";
+import {
+  loadCustomFieldListColumns,
+  setManyCustomFieldsOnCreate,
+} from "../custom-fields/custom-field-write.js";
+import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
+
+/**
+ * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
+ * `mudanca_campo` — chave igual ao nome da COLUNA, mesma convenção de
+ * `COMPANY_AUTOMATION_NATIVE_FIELDS` em `companies.service.ts`.
+ */
+const LEAD_AUTOMATION_NATIVE_FIELDS = [
+  "contact_name",
+  "origin",
+  "channel_handle",
+  "owner_user_id",
+  "status",
+] as const;
 
 interface ViewerScope {
   userId: string;
@@ -89,6 +117,7 @@ const DETAIL_COLUMNS = [
   "leads.ai_suggestion_pending as aiSuggestionPending",
   "leads.created_at as createdAt",
   "leads.updated_at as updatedAt",
+  "leads.archived_at as archivedAt",
 ] as const;
 
 /**
@@ -155,7 +184,15 @@ export class LeadsService {
     return { ...row, score, scoreSeverity: severity, scoreFactors: factors };
   }
 
-  async list(tenantContext: TenantContext, viewerEmail: string) {
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `includeArchived` default `false`. */
+  async list(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    includeArchived?: boolean,
+    /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
+    customFieldId?: string,
+    customFieldValue?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = trx
@@ -167,11 +204,76 @@ export class LeadsService {
           "leads.converted_company_id",
         )
         .select(DETAIL_COLUMNS);
+      if (!includeArchived) builder = builder.where("leads.archived_at", "is", null);
+      if (customFieldId) {
+        if (!customFieldValue) {
+          throw new BadRequestException("customFieldValue é obrigatório junto com customFieldId");
+        }
+        const ids = await resolveCustomFieldListFilterIds(
+          trx,
+          tenantContext.organizationId,
+          "lead",
+          customFieldId,
+          customFieldValue,
+        );
+        builder =
+          ids.length > 0
+            ? builder.where("leads.id", "in", ids)
+            : builder.where(sql<boolean>`false`);
+      }
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       const rows = await builder.orderBy("leads.created_at", "desc").limit(500).execute();
-      return rows.map((row) => this.withScore(row));
+      // U-CRMB-22-LISTA (dono 09/11/2026) — coluna de campo personalizado (`show_in_list`),
+      // uma consulta em lote na MESMA trx para a página inteira (nunca N por linha).
+      const customFieldsByEntityId = await loadCustomFieldListColumns(
+        trx,
+        "lead",
+        rows.map((row) => row.id),
+      );
+      return rows.map((row) => ({
+        ...this.withScore(row),
+        customFields: customFieldsByEntityId.get(row.id) ?? {},
+      }));
     });
+  }
+
+  /** Lê só os campos nativos elegíveis a gancho de automação, com a chave igual ao nome da coluna. */
+  private async readAutomationNativeFields(
+    trx: Transaction<Database>,
+    id: string,
+  ): Promise<Record<string, unknown>> {
+    return trx
+      .selectFrom("leads")
+      .select([...LEAD_AUTOMATION_NATIVE_FIELDS])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+  }
+
+  /**
+   * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Mesma disciplina de
+   * `CompaniesService.triggerFieldChangeAutomation`.
+   */
+  private async triggerFieldChangeAutomation(
+    trx: Transaction<Database>,
+    organizationId: string,
+    leadId: string,
+    before: Record<string, unknown>,
+  ): Promise<void> {
+    if (await isEntityArchivedForAutomation(trx, "lead", leadId)) return;
+    const after = await this.readAutomationNativeFields(trx, leadId);
+    const changed = diffNativeFields(before, after);
+    if (changed.length === 0) return;
+    const snapshot = await buildAutomationSnapshot(trx, "lead", leadId, after);
+    await enqueueFieldChangeRuns(
+      trx,
+      organizationId,
+      "lead",
+      leadId,
+      changed,
+      snapshot,
+      `${leadId}:${new Date().toISOString()}`,
+    );
   }
 
   private selectDetail(trx: Transaction<Database>, id: string) {
@@ -230,6 +332,26 @@ export class LeadsService {
         })
         .returning(["id"])
         .executeTakeFirstOrThrow();
+
+      await setManyCustomFieldsOnCreate(
+        trx,
+        tenantContext.organizationId,
+        "lead",
+        inserted.id,
+        dto.customFields,
+      );
+
+      const nativeFields = await this.readAutomationNativeFields(trx, inserted.id);
+      const snapshot = await buildAutomationSnapshot(trx, "lead", inserted.id, nativeFields);
+      await enqueueAutomationRuns(trx, tenantContext.organizationId, {
+        entityType: "lead",
+        entityId: inserted.id,
+        triggerType: "registro_criado",
+        snapshot,
+        dedupeToken: inserted.id,
+        triggerEvent: "lead.created",
+      });
+
       return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
     });
   }
@@ -243,12 +365,21 @@ export class LeadsService {
   async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateLeadDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let existingBuilder = trx.selectFrom("leads").select(["id"]).where("id", "=", id);
+      let existingBuilder = trx
+        .selectFrom("leads")
+        .select(["id", "archived_at as archivedAt"])
+        .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("lead não encontrado");
+      const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
       if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
+
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — desarquivar é restrito ao org_admin. */
+      if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
 
       await trx
         .updateTable("leads")
@@ -259,9 +390,19 @@ export class LeadsService {
           ...(dto.message !== undefined ? { message: dto.message } : {}),
           ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
         })
         .where("id", "=", id)
         .execute();
+
+      await this.triggerFieldChangeAutomation(
+        trx,
+        tenantContext.organizationId,
+        id,
+        beforeNativeFields,
+      );
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });

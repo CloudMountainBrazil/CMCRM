@@ -41,10 +41,21 @@ import { ImportCompaniesDialog } from "./ImportCompaniesDialog.js";
 import { formatEventDate } from "../../shared/datetime.js";
 import { useResumoDeFaixa } from "../../shared/useResumoDeFaixa.js";
 import {
+  CustomFieldFilterValueInput,
+  useCustomFieldDefinitions,
+} from "../../shared/CustomFieldsSection.js";
+import {
   formatCount,
   formatPercentFromPoints,
   formatPercentFromRatio,
 } from "../../shared/number.js";
+import {
+  ArchiveConfirmDialog,
+  ArchiveFilterToggle,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
 
 const ALL_FILTER = "todos";
 
@@ -811,6 +822,14 @@ export function CompaniesPage() {
    */
   const [enriquecendoId, setEnriquecendoId] = useState<string | null>(null);
   const [erroDeEnriquecimento, setErroDeEnriquecimento] = useState<string | null>(null);
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivada, como o backend já faz. */
+  const [showArchived, setShowArchived] = useState(false);
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — coluna/filtro de lista por campo personalizado. */
+  const customFieldDefinitions = useCustomFieldDefinitions("company");
+  const [customFieldFilterId, setCustomFieldFilterId] = useState("");
+  const [customFieldFilterValue, setCustomFieldFilterValue] = useState("");
+  const archiveAction = useArchiveAction(updateCompany);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
 
   useEffect(() => {
     listUsers()
@@ -839,6 +858,7 @@ export function CompaniesPage() {
         {
           irregular: registrationFilter === "irregular",
           enrichment: enrichmentFilter === ALL_FILTER ? undefined : enrichmentFilter,
+          includeArchived: showArchived,
           sowSemEstimativa: sowFilter === "sem_estimativa",
           sowMin: Number.isFinite(sowMin) ? sowMin : undefined,
           sowMax: Number.isFinite(sowMax) ? sowMax : undefined,
@@ -847,6 +867,8 @@ export function CompaniesPage() {
             purchasingPowerFilter === ALL_FILTER || purchasingPowerFilter === "sem_estimativa"
               ? undefined
               : (purchasingPowerFilter as PurchasingPowerLevel),
+          customFieldId: customFieldFilterId || undefined,
+          customFieldValue: customFieldFilterValue || undefined,
         },
         sortBy
           ? { sortBy: sortBy as "sow" | "poder_compra", sortDir: sortDir as "asc" | "desc" }
@@ -874,11 +896,14 @@ export function CompaniesPage() {
     generation,
     registrationFilter,
     enrichmentFilter,
+    showArchived,
     sowFilter,
     sowMinInput,
     sowMaxInput,
     purchasingPowerFilter,
     sortOption,
+    customFieldFilterId,
+    customFieldFilterValue,
   ]);
 
   function refetch() {
@@ -968,7 +993,8 @@ export function CompaniesPage() {
     enrichmentFilter !== ALL_FILTER ||
     sowFilter !== ALL_FILTER ||
     purchasingPowerFilter !== ALL_FILTER ||
-    sortOption !== ALL_FILTER;
+    sortOption !== ALL_FILTER ||
+    customFieldFilterId !== "";
 
   /**
    * `generation` também recarrega o resumo: criar, importar ou atribuir empresa muda os
@@ -1000,7 +1026,19 @@ export function CompaniesPage() {
     setSowMaxInput("");
     setPurchasingPowerFilter(ALL_FILTER);
     setSortOption(ALL_FILTER);
+    setCustomFieldFilterId("");
+    setCustomFieldFilterValue("");
   }
+
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — uma coluna por campo `showInList`, valor já formatado em label pelo backend (`loadCustomFieldListColumns`). */
+  const customFieldListColumns: ColumnDef<CompanyListItemDto>[] = (customFieldDefinitions ?? [])
+    .filter((definition) => definition.showInList)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((definition) => ({
+      id: `custom:${definition.id}`,
+      header: definition.label,
+      accessorFn: (row) => row.customFields[definition.id] ?? "—",
+    }));
 
   const columns: ColumnDef<CompanyListItemDto>[] = [
     {
@@ -1027,6 +1065,7 @@ export function CompaniesPage() {
           >
             {row.original.name}
           </button>
+          <ArchivedBadge archivedAt={row.original.archivedAt} />
         </span>
       ),
     },
@@ -1174,6 +1213,7 @@ export function CompaniesPage() {
         );
       },
     },
+    ...customFieldListColumns,
     {
       /**
        * F03 (doc 21) — o acionamento manual, na tela onde ele foi procurado.
@@ -1214,6 +1254,43 @@ export function CompaniesPage() {
             }}
           >
             {emCurso ? "Enriquecendo…" : "Enriquecer"}
+          </ActionButton>
+        );
+      },
+    },
+    {
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */
+      id: "acaoArquivar",
+      header: "Arquivamento",
+      enableSorting: false,
+      accessorFn: (row) => (row.archivedAt ? "1" : "0"),
+      cell: ({ row }) => {
+        const company = row.original;
+        if (company.archivedAt) {
+          if (!isOrgAdmin) return <span className="text-text-muted">—</span>;
+          return (
+            <ActionButton
+              variant="ghost"
+              className="px-2.5 py-1 type-button-sm"
+              onClick={(event) => {
+                event.stopPropagation();
+                archiveAction.request(company.id, company.name, "unarchive");
+              }}
+            >
+              Desarquivar
+            </ActionButton>
+          );
+        }
+        return (
+          <ActionButton
+            variant="ghost"
+            className="px-2.5 py-1 type-button-sm"
+            onClick={(event) => {
+              event.stopPropagation();
+              archiveAction.request(company.id, company.name, "archive");
+            }}
+          >
+            Arquivar
           </ActionButton>
         );
       },
@@ -1397,6 +1474,41 @@ export function CompaniesPage() {
           ]}
           className="w-56"
         />
+        <Select
+          aria-label="Filtrar por campo personalizado"
+          value={customFieldFilterId}
+          onValueChange={(value) => {
+            setCustomFieldFilterId(value);
+            setCustomFieldFilterValue("");
+          }}
+          options={[
+            { value: "", label: "Campo personalizado: nenhum" },
+            ...(customFieldDefinitions ?? [])
+              .filter((definition) => definition.showInFilter)
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .map((definition) => ({ value: definition.id, label: definition.label })),
+          ]}
+          className="w-52"
+        />
+        {customFieldFilterId
+          ? (() => {
+              const definition = (customFieldDefinitions ?? []).find(
+                (candidate) => candidate.id === customFieldFilterId,
+              );
+              return definition ? (
+                <CustomFieldFilterValueInput
+                  definition={definition}
+                  value={customFieldFilterValue}
+                  onChange={setCustomFieldFilterValue}
+                />
+              ) : null;
+            })()
+          : null}
+        <ArchiveFilterToggle
+          checked={showArchived}
+          onChange={setShowArchived}
+          id="mostrar-arquivados-empresas"
+        />
         {filtersActive ? (
           <ActionButton
             variant="secondary"
@@ -1480,6 +1592,14 @@ export function CompaniesPage() {
           onSelectionChange={setSelectedCompanies}
         />
       )}
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm(() => refetch())}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }

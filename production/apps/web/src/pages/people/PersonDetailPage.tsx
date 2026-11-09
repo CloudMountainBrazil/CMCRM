@@ -2,8 +2,15 @@ import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { ApiError } from "../../api/client.js";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { getPerson, type PersonDetailDto } from "../../api/people.js";
+import { getPerson, updatePerson, type PersonDetailDto } from "../../api/people.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import {
+  ArchiveConfirmDialog,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
+import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 
 /**
  * Detalhe real de pessoa (Fase 2, doc 10 §3, módulo `people`) — dado via `GET /people/:id`,
@@ -41,6 +48,9 @@ export function PersonDetailPage() {
   const loading = personQuery.loading;
   const person = personQuery.data;
   const notFound = !loading && person === null;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — selo + desarquivar na ficha aberta por link direto. */
+  const archiveAction = useArchiveAction(updatePerson);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
 
   if (loading) {
     return (
@@ -91,11 +101,25 @@ export function PersonDetailPage() {
 
   return (
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
-      <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
-        <h2 className="type-page-title text-text">{person.name}</h2>
-        <span className="font-sans type-aux text-text-soft">
-          {[person.title, person.department].filter(Boolean).join(" · ") || "—"}
-        </span>
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
+        <div className="flex flex-col gap-1">
+          <span className="flex items-center gap-2">
+            <h2 className="type-page-title text-text">{person.name}</h2>
+            <ArchivedBadge archivedAt={person.archivedAt} />
+          </span>
+          <span className="font-sans type-aux text-text-soft">
+            {[person.title, person.department].filter(Boolean).join(" · ") || "—"}
+          </span>
+        </div>
+        {person.archivedAt && isOrgAdmin ? (
+          <button
+            type="button"
+            onClick={() => archiveAction.request(person.id, person.name, "unarchive")}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
+          >
+            Desarquivar
+          </button>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -124,7 +148,19 @@ export function PersonDetailPage() {
             ))
           )}
         </div>
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
+          <h4 className="type-eyebrow text-text-muted">Campos personalizados</h4>
+          <CustomFieldsDetailSection entityType="person" entityId={person.id} />
+        </div>
       </div>
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm(() => personQuery.refetch())}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }

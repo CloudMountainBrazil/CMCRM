@@ -146,6 +146,7 @@ function buildOpportunity(overrides: Partial<OpportunityListItemDto> = {}): Oppo
     lastContactAt: "2026-08-14T12:00:00.000Z",
     createdAt: "2026-08-01T12:00:00.000Z",
     updatedAt: "2026-08-14T12:00:00.000Z",
+    customFields: {},
     ...overrides,
   };
 }
@@ -279,13 +280,19 @@ describe("OpportunityDetailPage", () => {
     updateOpportunityMock.mockReset();
   });
 
+  /*
+   * U-NOVO-TESTE-CABECALHO-OPORTUNIDADE (QA F3, 09/11): este teste ficou parado em
+   * 'R$ 50mil' (sem espaço). O commit ec876e57 (U-CRMB-03, QA F2, CMCRM-034) mudou
+   * formatCurrencyBRL de propósito para 'R$ 50 mil' (com espaço antes de 'mil') — a tela
+   * está certa, o teste é que não acompanhou a mudança.
+   */
   it("carrega e mostra o cabeçalho com nome, empresa e resumo comercial", async () => {
     render(<OpportunityDetailPage />);
 
     await waitFor(() =>
       expect(screen.getByText("Expansão Empresa Azul · Empresa Azul")).toBeInTheDocument(),
     );
-    expect(screen.getByText(/Qualificação · R\$ 50mil · Fechamento/)).toBeInTheDocument();
+    expect(screen.getByText(/Qualificação · R\$ 50 mil · Fechamento/)).toBeInTheDocument();
   });
 
   it("oportunidade não encontrada mostra estado vazio com botão de voltar", async () => {
@@ -645,6 +652,52 @@ describe("OpportunityDetailPage", () => {
 
     await waitFor(() => expect(screen.getByText("Histórico de alterações")).toBeInTheDocument());
     expect(screen.getByText("Ana Vendas")).toBeInTheDocument();
+  });
+
+  it("aba Histórico mostra 'Automático (sistema)' para ator nulo, sem afirmar integração PreSales (U-INT-14-cmcrm-ATOR, resto do INT-021)", async () => {
+    const user = userEvent.setup();
+    listAuditLogMock.mockReset().mockResolvedValue({
+      items: [buildAuditEntry({ actorUserId: null, actorUserName: null })],
+      page: 1,
+      pageSize: 20,
+      total: 1,
+    });
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+
+    await waitFor(() => expect(screen.getByText("Histórico de alterações")).toBeInTheDocument());
+    const ator = screen.getByText("Automático (sistema)");
+    expect(ator).toBeInTheDocument();
+    // A linha do histórico não pode afirmar "integração PreSales": actorUserId nulo também
+    // cobre qualquer outra escrita sem ator humano, não só a da integração.
+    expect(ator.closest("div")?.textContent).not.toContain("PreSales");
+  });
+
+  it("aba Histórico resolve stage_id para o nome real da etapa, nunca o UUID cru (U-INT-14-cmcrm, INT-021)", async () => {
+    const user = userEvent.setup();
+    listAuditLogMock.mockReset().mockResolvedValue({
+      items: [
+        buildAuditEntry({
+          actorUserId: null,
+          actorUserName: null,
+          changes: { old: { stage_id: "stage-1" }, new: { stage_id: "stage-2" } },
+        }),
+      ],
+      page: 1,
+      pageSize: 20,
+      total: 1,
+    });
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+
+    await waitFor(() => expect(screen.getByText("Histórico de alterações")).toBeInTheDocument());
+    const entrada = screen.getByText(/stage_id:/);
+    expect(entrada.textContent).toContain("Qualificação");
+    expect(entrada.textContent).toContain("Proposta");
+    expect(entrada.textContent).not.toContain("stage-1");
+    expect(entrada.textContent).not.toContain("stage-2");
   });
 
   it("aba Histórico restrita mostra estado de acesso negado quando 403", async () => {

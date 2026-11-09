@@ -237,6 +237,8 @@ export interface HeartbeatRequest {
     node_version?: string;
     app_version?: string;
     app_git_sha?: string;
+    /** INT-018 — intervalo real (segundos) do Schedule que dispara este heartbeat; o CMSaaS aceita 60..86400 e descarta fora da faixa. */
+    heartbeat_interval_s?: number;
   };
   /**
    * Fase 3 (ADR 0013 §2.1). O contrato do CMSaaS aceita estes três campos desde sempre

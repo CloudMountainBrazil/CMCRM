@@ -52,6 +52,10 @@ export interface PersonListItemDto {
   lastInteractionAt: string | null;
   status: string;
   createdAt: string;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
+  archivedAt?: string | null;
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — valor (já formatado em label) por `fieldDefinitionId`, só dos campos `showInList`. */
+  customFields: Record<string, string>;
 }
 
 export interface PersonCompanyLinkDto {
@@ -118,9 +122,14 @@ export interface CreatePersonPayload {
   assistantName?: string;
   assistantPhone?: string;
   assistantEmail?: string;
+  /** U-CRMB-22 (CMCRM-050) — por `fieldDefinitionId`, validado/gravado ATOMICAMENTE no create. */
+  customFields?: Record<string, string | number | boolean | null>;
 }
 
-export type UpdatePersonPayload = Partial<CreatePersonPayload>;
+export type UpdatePersonPayload = Partial<CreatePersonPayload> & {
+  /** D-ARQUIVAR — `true` arquiva (409 se houver oportunidade aberta); `false` desarquiva (só org_admin). */
+  archived?: boolean;
+};
 
 export interface LinkCompanyPayload {
   companyId: string;
@@ -130,10 +139,20 @@ export interface LinkCompanyPayload {
   linkType?: string;
 }
 
-export function listPeople(query?: string, companyId?: string): Promise<PersonListItemDto[]> {
+export function listPeople(
+  query?: string,
+  companyId?: string,
+  includeArchived?: boolean,
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — os dois sempre juntos, mesma regra do backend. */
+  customFieldId?: string,
+  customFieldValue?: string,
+): Promise<PersonListItemDto[]> {
   const params = new URLSearchParams();
   if (query?.trim()) params.set("q", query.trim());
   if (companyId) params.set("companyId", companyId);
+  if (includeArchived) params.set("includeArchived", "true");
+  if (customFieldId) params.set("customFieldId", customFieldId);
+  if (customFieldValue) params.set("customFieldValue", customFieldValue);
   const search = params.toString();
   return apiGet(`/people${search ? "?" + search : ""}`);
 }

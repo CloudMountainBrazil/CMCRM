@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
@@ -17,10 +17,19 @@ import { formatEventDateTimeLong } from "../../shared/datetime.js";
 import { formatCurrencyBRL } from "../../shared/currency.js";
 import {
   listAllProposals,
+  updateProposal,
   type ProposalGlobalListItemDto,
   type ProposalStatus,
 } from "../../api/proposals.js";
 import { proposalTotalValueNumber } from "./ProposalsPanel.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
+import {
+  ArchiveConfirmDialog,
+  ArchiveFilterToggle,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
 
 /** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import. */
 type BadgeTone = "success" | "warning" | "danger" | "inactive";
@@ -83,23 +92,21 @@ const STATUS_VARIANT: Record<ProposalStatus, BadgeTone> = {
  */
 export function ProposalsPage() {
   const navigate = useNavigate();
-  const [proposals, setProposals] = useState<ProposalGlobalListItemDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  /** Fase 8 do doc 19: uma leitura que falhou não pode virar lista vazia */
-  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
-
-  useEffect(() => {
-    listAllProposals().then(
-      (data) => {
-        setProposals(data);
-        setLoading(false);
-      },
-      (erro: unknown) => {
-        setErroDeCarregamento(mensagemDeCarregamento(erro, "as propostas"));
-        setLoading(false);
-      },
-    );
-  }, []);
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivada, como o backend já faz. */
+  const [showArchived, setShowArchived] = useState(false);
+  const archiveAction = useArchiveAction(updateProposal);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
+  /**
+   * `useAsyncData` (não `useEffect` com `setLoading(true)` síncrono) — mesmo motivo de
+   * `MeetingsPage.tsx`: refetch controlado por dependência (`showArchived`), sem o
+   * anti-padrão que `react-hooks/set-state-in-effect` proíbe.
+   */
+  const proposalsQuery = useAsyncData<ProposalGlobalListItemDto[]>(
+    () => listAllProposals(showArchived),
+    [showArchived],
+  );
+  const proposals = proposalsQuery.data ?? [];
+  const loading = proposalsQuery.loading;
 
   function openProposal(proposal: ProposalGlobalListItemDto) {
     void navigate({
@@ -115,7 +122,10 @@ export function ProposalsPage() {
       header: "Empresa",
       accessorFn: (proposal) => proposal.companyName,
       cell: ({ row }) => (
-        <span className="font-semibold text-text">{row.original.companyName}</span>
+        <span className="flex items-center gap-2 font-semibold text-text">
+          {row.original.companyName}
+          <ArchivedBadge archivedAt={row.original.archivedAt} />
+        </span>
       ),
     },
     {
@@ -181,6 +191,44 @@ export function ProposalsPage() {
         <span className="text-text-muted">{formatEventDateTimeLong(row.original.sentAt)}</span>
       ),
     },
+    {
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */
+      id: "acaoArquivar",
+      header: "",
+      enableSorting: false,
+      accessorFn: (proposal) => (proposal.archivedAt ? "1" : "0"),
+      cell: ({ row }) => {
+        const proposal = row.original;
+        const rotulo = `v${proposal.version} — ${proposal.companyName}`;
+        if (proposal.archivedAt) {
+          if (!isOrgAdmin) return <span className="text-text-muted">—</span>;
+          return (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                archiveAction.request(proposal.id, rotulo, "unarchive");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+            >
+              Desarquivar
+            </button>
+          );
+        }
+        return (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              archiveAction.request(proposal.id, rotulo, "archive");
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+          >
+            Arquivar
+          </button>
+        );
+      },
+    },
   ];
 
   const contagem = proposals.length;
@@ -192,6 +240,13 @@ export function ProposalsPage() {
 
   return (
     <div className="flex w-full flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
+      <div className="flex flex-wrap items-center gap-2">
+        <ArchiveFilterToggle
+          checked={showArchived}
+          onChange={setShowArchived}
+          id="mostrar-arquivados-propostas"
+        />
+      </div>
       {loading ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <div className="flex max-w-[420px] flex-col gap-2.5">
@@ -200,8 +255,11 @@ export function ProposalsPage() {
             <div className="skeleton-line" style={{ width: "50%" }} />
           </div>
         </div>
-      ) : erroDeCarregamento ? (
-        <InlineError message={erroDeCarregamento} variant="banner" />
+      ) : proposalsQuery.error ? (
+        <InlineError
+          message={mensagemDeCarregamento(proposalsQuery.error, "as propostas")}
+          variant="banner"
+        />
       ) : proposals.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
           <h4 className="type-card-title text-text">Nenhuma proposta registrada ainda</h4>
@@ -213,6 +271,14 @@ export function ProposalsPage() {
       ) : (
         <ProposalTable columns={columns} rows={proposals} onRowClick={openProposal} />
       )}
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm(() => proposalsQuery.refetch())}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }

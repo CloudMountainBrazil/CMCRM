@@ -55,7 +55,7 @@ export class AiAgentsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Catálogo real dos 8 agentes (7 da Release 1, doc 01 §10.2 + Inteligência de Conta, doc 12 Fase 16) + configuração por organização (doc 10 §3, '/app/admin/ai/autonomy'/'/app/admin/ai/skills')",
+      "Catálogo real dos agentes de IA do produto + configuração por organização (telas 'Autonomia'/'Agentes e skills')",
   })
   listAgents(@TenantCtx() tenantContext: TenantContext) {
     return this.aiAgents.listAgents(tenantContext);

@@ -19,6 +19,50 @@ export type ReportMetric = (typeof METRICS)[number];
 export const DIMENSIONS = ["estagio", "origem", "equipe", "vendedor", "geral", "mensal"] as const;
 export type ReportDimension = (typeof DIMENSIONS)[number];
 
+/**
+ * U-CRMB-22 onda 2 (CMCRM-050, D-CAMPOS-CRM, dono 09/11/2026). Dimensão de campo
+ * personalizado — `custom:<field_definition_id>`, mesma convenção de nome usada em
+ * `automation-condition.ts` (apps/api/src/modules/automations) para o campo nativo/
+ * personalizado de uma condição: os dois lugares do produto que precisam apontar "este campo
+ * personalizado" usam o mesmo formato de string.
+ *
+ * Onda 2: só o TIPO/VALIDADOR vivia aqui (`isValidCustomFieldDimensionId`, mantido —
+ * continua útil para quem já tem o conjunto de ids em mão e só precisa validar a FORMA).
+ * **U-CRMB-22 FECHO (QA F3 sessão final, 09/11/2026)**: a dimensão foi LIGADA ao caminho
+ * real — `CreateReportDefinitionDto` aceita `custom:<uuid>` (`IsReportDimension`),
+ * `ReportDefinitionsService.validate()`/`execute()` roteiam para
+ * `AnalyticsService.distributionByCustomField()`, que valida o id contra as definições
+ * ATIVAS da organização da requisição via `CustomFieldValuesService.
+ * loadActiveValueLabelsForEntities` (nunca interpola o id em SQL, recusa 400 em vez de
+ * devolver distribuição vazia). Escopo: só a métrica `pipeline_value` — ver docstring de
+ * `distributionByCustomField`.
+ */
+export const CUSTOM_FIELD_DIMENSION_PATTERN = /^custom:([0-9a-fA-F-]{36})$/;
+export type CustomFieldReportDimension = `custom:${string}`;
+
+export function isCustomFieldReportDimension(value: string): value is CustomFieldReportDimension {
+  return CUSTOM_FIELD_DIMENSION_PATTERN.test(value);
+}
+
+export function parseCustomFieldReportDimensionId(value: string): string | null {
+  const match = CUSTOM_FIELD_DIMENSION_PATTERN.exec(value);
+  return match ? match[1]! : null;
+}
+
+/**
+ * `organizationFieldIds` é o conjunto de `custom_field_definitions.id` REAIS da organização
+ * (e da `entityType` da métrica, quando aplicável) — nunca uma lista estática. `value` que não
+ * bate no padrão `custom:<uuid>` é tratado como dimensão nativa (`ReportDimension`), fora do
+ * escopo desta função.
+ */
+export function isValidCustomFieldDimensionId(
+  value: string,
+  organizationFieldIds: ReadonlySet<string>,
+): boolean {
+  const id = parseCustomFieldReportDimensionId(value);
+  return id !== null && organizationFieldIds.has(id);
+}
+
 export const CHART_TYPES = ["funil", "pizza", "barra", "linha", "tabela"] as const;
 export type ReportChartType = (typeof CHART_TYPES)[number];
 

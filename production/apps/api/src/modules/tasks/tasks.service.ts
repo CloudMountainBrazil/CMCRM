@@ -16,6 +16,7 @@ import { PeopleService } from "../people/people.service.js";
 import type { CreateTaskDto } from "./dto/create-task.dto.js";
 import type { UpdateTaskDto } from "./dto/update-task.dto.js";
 import type { BulkTaskActionDto } from "./dto/bulk-task-action.dto.js";
+import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 
 /**
  * Fase 7 do doc 14 — quando o chamador SABE que a criação está ligada a uma execução real de
@@ -77,6 +78,7 @@ const DETAIL_COLUMNS = [
   "tasks.completed_at as completedAt",
   "tasks.created_at as createdAt",
   "tasks.updated_at as updatedAt",
+  "tasks.archived_at as archivedAt",
 ] as const;
 
 const OPEN_STATUSES = ["aberta", "em-andamento", "aguardando"] as const;
@@ -118,20 +120,34 @@ export class TasksService {
   }
 
   /**
+   * U-CRMB-20 (QA F3, 09/11/2026, CMCRM-047): mesma classificação que decide a condição SQL
+   * abaixo, extraída para esta função PURA (sem acesso a `trx`) — único motivo de existir é
+   * `describeScope` precisar do mesmo veredito sem reimplementar os três `if`, o que faria o
+   * rótulo da UI e o filtro real divergirem com o tempo.
+   */
+  private classifyScopeKind(viewer: ViewerScope): "organizacao" | "equipe" | "carteira" {
+    if (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "visualizador"
+    ) {
+      return "organizacao";
+    }
+    if (viewer.profileSlug === "gestor-comercial") return "equipe";
+    if (viewer.profileSlug === "pre-vendas") return "carteira";
+    return "organizacao";
+  }
+
+  /**
    * Recorte análogo ao de `opportunities` (doc 01 §13.3/§13.5), aplicado por
    * `assignee_user_id` — o campo de tasks equivalente a `owner_user_id` em oportunidades.
    * `gestor-comercial`: tarefas cujo responsável pertence a uma equipe que gerencia.
    * `pre-vendas`: só as próprias (responsável OU quem criou).
    */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (
-      viewer.role === "org_admin" ||
-      viewer.profileSlug === "executivo-comercial" ||
-      viewer.profileSlug === "visualizador"
-    ) {
-      return null;
-    }
-    if (viewer.profileSlug === "gestor-comercial") {
+    const kind = this.classifyScopeKind(viewer);
+    if (kind === "organizacao") return null;
+    if (kind === "equipe") {
       const managedTeams = await trx
         .selectFrom("teams")
         .select("id")
@@ -141,10 +157,23 @@ export class TasksService {
       if (teamIds.length === 0) return sql<boolean>`false`;
       return sql<boolean>`tasks.assignee_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
     }
-    if (viewer.profileSlug === "pre-vendas") {
-      return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
-    }
-    return null;
+    return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
+  }
+
+  /**
+   * U-CRMB-20 (QA F3, 09/11/2026, CMCRM-047): o KPI "Tarefas" de `TasksPage.tsx` media o
+   * recorte real (perfil de acesso) mas o rótulo era fixo "na sua carteira" — verdade só para
+   * `pre-vendas`. Devolve QUAL recorte foi/seria aplicado, sem tocar na consulta de `list()` —
+   * a tela usa isto só para escolher o texto certo, nunca para filtrar nada aqui.
+   */
+  async describeScope(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<"organizacao" | "equipe" | "carteira"> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      return this.classifyScopeKind(viewer);
+    });
   }
 
   /**
@@ -178,13 +207,21 @@ export class TasksService {
   async list(
     tenantContext: TenantContext,
     viewerEmail: string,
-    filter: { companyId?: string; opportunityId?: string; personId?: string; status?: string },
+    filter: {
+      companyId?: string;
+      opportunityId?: string;
+      personId?: string;
+      status?: string;
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde tarefa arquivada. */
+      includeArchived?: boolean;
+    },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = this.selectDetail(trx);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
+      if (!filter.includeArchived) builder = builder.where("tasks.archived_at", "is", null);
       if (filter.companyId) builder = builder.where("tasks.company_id", "=", filter.companyId);
       if (filter.opportunityId)
         builder = builder.where("tasks.opportunity_id", "=", filter.opportunityId);
@@ -216,6 +253,9 @@ export class TasksService {
     } catch {
       throw new BadRequestException("empresa inválida");
     }
+    await withTenant(this.db, tenantContext, (trx) =>
+      assertNotArchived(trx, "companies", companyId, "a empresa"),
+    );
   }
 
   private async assertOpportunityRef(
@@ -236,6 +276,9 @@ export class TasksService {
     } catch {
       throw new BadRequestException("pessoa inválida");
     }
+    await withTenant(this.db, tenantContext, (trx) =>
+      assertNotArchived(trx, "people", personId, "a pessoa"),
+    );
   }
 
   private async assertAssigneeInOrg(trx: Transaction<Database>, userId: string) {
@@ -317,13 +360,21 @@ export class TasksService {
 
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let existingBuilder = trx.selectFrom("tasks").select(["id"]).where("id", "=", id);
+      let existingBuilder = trx
+        .selectFrom("tasks")
+        .select(["id", "archived_at as archivedAt"])
+        .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("tarefa não encontrada");
 
       if (dto.assigneeUserId) await this.assertAssigneeInOrg(trx, dto.assigneeUserId);
+
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — desarquivar é restrito ao org_admin. */
+      if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
 
       const completingNow = dto.status === "concluida";
       await trx
@@ -339,6 +390,9 @@ export class TasksService {
           ...(dto.opportunityId !== undefined ? { opportunity_id: dto.opportunityId } : {}),
           ...(dto.personId !== undefined ? { person_id: dto.personId } : {}),
           ...(dto.origin !== undefined ? { origin: dto.origin } : {}),
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
           ...(completingNow ? { completed_at: new Date().toISOString() } : {}),
         })
         .where("id", "=", id)
@@ -446,7 +500,9 @@ export class TasksService {
       const base = () =>
         this.selectDetail(trx)
           .where("tasks.assignee_user_id", "=", viewer.userId)
-          .where("tasks.status", "in", OPEN_STATUSES);
+          .where("tasks.status", "in", OPEN_STATUSES)
+          // D-ARQUIVAR (decisão do dono, 09/11/2026) — tarefa arquivada some de Meu Dia.
+          .where("tasks.archived_at", "is", null);
 
       const overdue = await base()
         .where("tasks.due_at", "is not", null)

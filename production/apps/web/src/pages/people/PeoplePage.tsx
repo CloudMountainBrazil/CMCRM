@@ -13,12 +13,24 @@ import { InlineError } from "../../shared/InlineError.js";
 import { useResumoDeFaixa } from "../../shared/useResumoDeFaixa.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
+  CustomFieldFilterValueInput,
+  useCustomFieldDefinitions,
+} from "../../shared/CustomFieldsSection.js";
+import {
   getPeopleSummary,
   listPeople,
+  updatePerson,
   type PeopleSummaryDto,
   type PersonListItemDto,
 } from "../../api/people.js";
 import { deltaDeCompletude, deltaDeContagem, serieOuNada } from "../../api/trends.js";
+import {
+  ArchiveConfirmDialog,
+  ArchiveFilterToggle,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
 import { formatLastInteraction } from "../companies/format.js";
 import { CreatePersonDialog } from "./CreatePersonDialog.js";
 import { decisionRoleLabel, influenceBadge, stanceBadge, type BadgeVariant } from "./format.js";
@@ -269,6 +281,14 @@ export function PeoplePage() {
   const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [generation, setGeneration] = useState(0);
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivada, como o backend já faz. */
+  const [showArchived, setShowArchived] = useState(false);
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — coluna/filtro de lista por campo personalizado. */
+  const customFieldDefinitions = useCustomFieldDefinitions("person");
+  const [customFieldFilterId, setCustomFieldFilterId] = useState("");
+  const [customFieldFilterValue, setCustomFieldFilterValue] = useState("");
+  const archiveAction = useArchiveAction(updatePerson);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — mesmo motivo
@@ -279,7 +299,13 @@ export function PeoplePage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
     setLoading(true);
     const handle = setTimeout(() => {
-      listPeople(searchQuery).then(
+      listPeople(
+        searchQuery,
+        undefined,
+        showArchived,
+        customFieldFilterId || undefined,
+        customFieldFilterValue || undefined,
+      ).then(
         (data) => {
           if (cancelled) return;
           setPeople(data);
@@ -297,7 +323,17 @@ export function PeoplePage() {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [searchQuery, generation]);
+  }, [searchQuery, generation, showArchived, customFieldFilterId, customFieldFilterValue]);
+
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — uma coluna por campo `showInList`, valor já formatado em label pelo backend (`loadCustomFieldListColumns`). */
+  const customFieldListColumns: ColumnDef<PersonListItemDto>[] = (customFieldDefinitions ?? [])
+    .filter((definition) => definition.showInList)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((definition) => ({
+      id: `custom:${definition.id}`,
+      header: definition.label,
+      accessorFn: (row) => row.customFields[definition.id] ?? "—",
+    }));
 
   const columns: ColumnDef<PersonListItemDto>[] = [
     {
@@ -305,16 +341,19 @@ export function PeoplePage() {
       header: "Nome",
       accessorFn: (row) => row.name,
       cell: ({ row }) => (
-        <button
-          type="button"
-          className="text-left font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          onClick={(event) => {
-            event.stopPropagation();
-            navigate({ to: `/app/people/${row.original.id}` });
-          }}
-        >
-          {row.original.name}
-        </button>
+        <span className="flex items-center gap-2">
+          <button
+            type="button"
+            className="text-left font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            onClick={(event) => {
+              event.stopPropagation();
+              navigate({ to: `/app/people/${row.original.id}` });
+            }}
+          >
+            {row.original.name}
+          </button>
+          <ArchivedBadge archivedAt={row.original.archivedAt} />
+        </span>
       ),
     },
     { id: "cargo", header: "Cargo", accessorFn: (row) => row.title ?? "—" },
@@ -368,6 +407,44 @@ export function PeoplePage() {
         </span>
       ),
     },
+    ...customFieldListColumns,
+    {
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */
+      id: "acaoArquivar",
+      header: "Arquivamento",
+      enableSorting: false,
+      accessorFn: (row) => (row.archivedAt ? "1" : "0"),
+      cell: ({ row }) => {
+        const person = row.original;
+        if (person.archivedAt) {
+          if (!isOrgAdmin) return <span className="text-text-muted">—</span>;
+          return (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                archiveAction.request(person.id, person.name, "unarchive");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+            >
+              Desarquivar
+            </button>
+          );
+        }
+        return (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              archiveAction.request(person.id, person.name, "archive");
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+          >
+            Arquivar
+          </button>
+        );
+      },
+    },
   ];
 
   /** Mesma ligação a `generation` de `CompaniesPage`: criar contato muda os contadores. */
@@ -396,6 +473,44 @@ export function PeoplePage() {
             className="h-[34px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
           />
         </div>
+        <select
+          aria-label="Filtrar por campo personalizado"
+          value={customFieldFilterId}
+          onChange={(event) => {
+            setCustomFieldFilterId(event.target.value);
+            setCustomFieldFilterValue("");
+          }}
+          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+        >
+          <option value="">Campo personalizado: nenhum</option>
+          {(customFieldDefinitions ?? [])
+            .filter((definition) => definition.showInFilter)
+            .sort((a, b) => a.sortOrder - b.sortOrder)
+            .map((definition) => (
+              <option key={definition.id} value={definition.id}>
+                {definition.label}
+              </option>
+            ))}
+        </select>
+        {customFieldFilterId
+          ? (() => {
+              const definition = (customFieldDefinitions ?? []).find(
+                (candidate) => candidate.id === customFieldFilterId,
+              );
+              return definition ? (
+                <CustomFieldFilterValueInput
+                  definition={definition}
+                  value={customFieldFilterValue}
+                  onChange={setCustomFieldFilterValue}
+                />
+              ) : null;
+            })()
+          : null}
+        <ArchiveFilterToggle
+          checked={showArchived}
+          onChange={setShowArchived}
+          id="mostrar-arquivados-pessoas"
+        />
       </div>
 
       {loading ? (
@@ -442,6 +557,14 @@ export function PeoplePage() {
           onRowClick={(row) => navigate({ to: `/app/people/${row.id}` })}
         />
       )}
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm(() => setGeneration((g) => g + 1))}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }

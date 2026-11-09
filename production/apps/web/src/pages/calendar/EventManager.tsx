@@ -18,7 +18,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import type { DragEndEvent } from "@dnd-kit/core";
+import type { Announcements, DragEndEvent } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { DropdownMenu } from "radix-ui";
 import { Button, Input, Label, Textarea, Select, Dialog, Badge } from "./ui.js";
@@ -439,6 +439,44 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
     [rescheduleEvent],
   );
 
+  /**
+   * CMCRM-028: sem isto, o dnd-kit anuncia em inglês com o UUID do item
+   * ("Picked up draggable item evt-id."). Troca pelo título do evento e o horário de destino.
+   */
+  const describeDropTarget = useCallback((overId: string): string | null => {
+    const [kind, iso, hourRaw] = overId.split("::");
+    if (!iso) return null;
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return null;
+    const dateLabel = date.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+    return kind === "slot" && hourRaw ? `o dia ${dateLabel} às ${hourRaw}h` : `o dia ${dateLabel}`;
+  }, []);
+
+  const dragAnnouncements: Announcements = {
+    onDragStart({ active }) {
+      const event = events.find((candidate) => candidate.id === active.id);
+      return event ? `Arrastando o evento ${event.title}.` : undefined;
+    },
+    onDragOver({ active, over }) {
+      const event = events.find((candidate) => candidate.id === active.id);
+      const target = over && typeof over.id === "string" ? describeDropTarget(over.id) : null;
+      if (!event || !target) return undefined;
+      return `${event.title} está sobre ${target}.`;
+    },
+    onDragEnd({ active, over }) {
+      const event = events.find((candidate) => candidate.id === active.id);
+      if (!event) return undefined;
+      const target = over && typeof over.id === "string" ? describeDropTarget(over.id) : null;
+      return target
+        ? `${event.title} foi movido para ${target}.`
+        : `${event.title} foi solto fora de um horário válido.`;
+    },
+    onDragCancel({ active }) {
+      const event = events.find((candidate) => candidate.id === active.id);
+      return event ? `Movimentação de ${event.title} cancelada.` : undefined;
+    },
+  };
+
   const navigateDate = useCallback(
     (direction: "prev" | "next") => {
       setCurrentDate((prev) => {
@@ -483,7 +521,11 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
     <div className={cx("flex min-h-0 flex-1 flex-col gap-3", className)}>
       <div className="flex flex-shrink-0 flex-col gap-3 xl:flex-row xl:items-center">
         <div className="flex flex-wrap items-center justify-between gap-2 xl:contents">
-          <div className="flex items-center gap-2 xl:order-1">
+          {/* U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): a 390px os 3 botões + o `heading`
+           * (ex.: "quarta-feira, 9 de novembro de 2026" na Visão Dia) não cabem numa linha —
+           * sem `min-w-0`/`flex-wrap` o `<h2>` empurrava a caixa para fora da viewport em vez
+           * de quebrar para a linha de baixo. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2 xl:order-1">
             <Button
               variant="secondary"
               onClick={() => navigateDate("prev")}
@@ -503,7 +545,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
             >
               <ChevronRightIcon />
             </Button>
-            <h2 className="type-card-title text-text">{heading}</h2>
+            <h2 className="min-w-0 type-card-title text-text">{heading}</h2>
           </div>
 
           <div className="flex items-center gap-2 xl:order-3">
@@ -673,7 +715,11 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
        * encaixa sem rolagem (Mês, por cálculo de quantos eventos cabem por célula).
        */}
       <div className="min-h-0 flex-1 overflow-hidden">
-        <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+        <DndContext
+          sensors={sensors}
+          onDragEnd={handleDragEnd}
+          accessibility={{ announcements: dragAnnouncements }}
+        >
           {view === "month" && (
             <MonthView
               currentDate={currentDate}

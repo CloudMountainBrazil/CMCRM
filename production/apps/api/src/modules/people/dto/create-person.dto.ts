@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsIn,
   IsISO8601,
+  IsObject,
   IsOptional,
   IsString,
   IsUrl,
@@ -198,6 +199,18 @@ export class CreatePersonDto {
   @IsOptional()
   @IsString()
   assistantEmail?: string;
+
+  /**
+   * U-CRMB-22 (CMCRM-050, D-CAMPOS-CRM, dono 09/11/2026). Valores de campo personalizado por
+   * `fieldDefinitionId` — validados/gravados dentro da MESMA transação de `create()`
+   * (`CustomFieldValuesService.setManyOnCreate`), nunca num segundo PUT depois: campo
+   * obrigatório ausente aqui é 400 atômico, não uma pessoa criada sem o campo que a
+   * organização marcou como obrigatório.
+   */
+  @ApiProperty({ required: false, type: Object, additionalProperties: true })
+  @IsOptional()
+  @IsObject()
+  customFields?: Record<string, string | number | boolean | null>;
 }
 
 /**

@@ -81,6 +81,11 @@ export class CompaniesController {
     @Query("purchasingPowerSemEstimativa") purchasingPowerSemEstimativa?: string,
     @Query("sortBy") sortBy?: string,
     @Query("sortDir") sortDir?: string,
+    /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde empresa arquivada. */
+    @Query("includeArchived") includeArchived?: string,
+    /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
+    @Query("customFieldId") customFieldId?: string,
+    @Query("customFieldValue") customFieldValue?: string,
   ) {
     const toInt = (value: string | undefined): number | undefined => {
       if (value === undefined || value.trim() === "") return undefined;
@@ -108,6 +113,9 @@ export class CompaniesController {
         purchasingPowerSemEstimativa: purchasingPowerSemEstimativa === "true",
         sortBy: sortBy?.trim() || undefined,
         sortDir: sortDir === "desc" ? "desc" : sortDir === "asc" ? "asc" : undefined,
+        includeArchived: includeArchived === "true",
+        customFieldId: customFieldId?.trim() || undefined,
+        customFieldValue: customFieldValue?.trim() || undefined,
       },
       viewerEmail,
     );

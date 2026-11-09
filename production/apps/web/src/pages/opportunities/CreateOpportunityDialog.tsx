@@ -20,6 +20,10 @@ import {
   type PipelineDto,
 } from "../../api/pipelines.js";
 import { CompanySearchField } from "./CompanySearchField.js";
+import {
+  CustomFieldsCreateFields,
+  type CustomFieldScalarValue,
+} from "../../shared/CustomFieldsSection.js";
 
 const createOpportunitySchema = z.object({
   name: z.string().min(1, "Informe o nome."),
@@ -63,6 +67,9 @@ export function CreateOpportunityDialog({
   const [companyName, setCompanyName] = useState<string | null>(null);
   const [users, setUsers] = useState<UserDto[]>([]);
   const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
+  const [customFieldValues, setCustomFieldValues] = useState<
+    Record<string, CustomFieldScalarValue>
+  >({});
 
   const {
     register,
@@ -103,6 +110,7 @@ export function CreateOpportunityDialog({
       setError(null);
       setCompanyId(null);
       setCompanyName(null);
+      setCustomFieldValues({});
     }
   }
 
@@ -122,6 +130,7 @@ export function CreateOpportunityDialog({
         ownerUserId: values.ownerUserId || undefined,
         origin: values.origin || undefined,
         value: parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
+        customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
       });
       onCreated(opportunity);
       handleOpenChange(false);
@@ -266,6 +275,13 @@ export function CreateOpportunityDialog({
                   ))}
                 </select>
               </div>
+              <CustomFieldsCreateFields
+                entityType="opportunity"
+                values={customFieldValues}
+                onChange={(definitionId, value) =>
+                  setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
+                }
+              />
               {error ? <InlineError message={error} /> : null}
               <button
                 type="submit"

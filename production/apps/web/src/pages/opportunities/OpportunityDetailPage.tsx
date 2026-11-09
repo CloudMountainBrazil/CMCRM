@@ -79,6 +79,7 @@ import {
   outcomeBadge,
 } from "./format.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
+import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 
 /** Variante do selo local — equivalente ao `BadgeVariant` do pacote compartilhado, sem importar de lá. */
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -746,6 +747,9 @@ function OverviewTab({
           <ListRow name="Pré-vendas" meta={opportunity.presalesUserName} />
         ) : null}
       </AccountCard>
+      <AccountCard title="Campos personalizados">
+        <CustomFieldsDetailSection entityType="opportunity" entityId={opportunity.id} />
+      </AccountCard>
       <AccountCard title={isClosed ? "Encerramento" : "Próxima ação"}>
         {isClosed ? (
           <ListRow name={opportunity.outcomeReason ?? "—"} />
@@ -933,13 +937,38 @@ function MeetingsTab({
   );
 }
 
+/**
+ * U-INT-14-cmcrm (QA F3, 09/11/2026, INT-021): o diff gravado por `audit_log_capture()`
+ * (trigger de banco, migration 0013) é genérico — guarda `stage_id` como o UUID cru, porque o
+ * trigger não sabe o que é um "nome de etapa". `summarizeChanges`/`formatFieldValue`
+ * (`AdminAuditTrailPage.tsx`, trilha de outra sessão desta fase) também não resolvem, de
+ * propósito: são genéricos para QUALQUER tabela/campo, não só `opportunities.stage_id`. Em vez
+ * de tornar o util genérico ciente de uma coluna específica, a troca do UUID pelo nome da etapa
+ * (já carregado nesta página via `GET /pipelines`) acontece aqui, só para esta aba — o mesmo
+ * dado que o Kanban já usa para rotular a etapa.
+ */
+function withResolvedStageNames(
+  changes: AuditLogEntryDto["changes"],
+  stageNameById: Map<string, string>,
+): AuditLogEntryDto["changes"] {
+  function resolve(row: Record<string, unknown> | null): Record<string, unknown> | null {
+    if (!row || !("stage_id" in row)) return row;
+    const stageId = row.stage_id;
+    if (typeof stageId !== "string") return row;
+    return { ...row, stage_id: stageNameById.get(stageId) ?? stageId };
+  }
+  return { old: resolve(changes.old), new: resolve(changes.new) };
+}
+
 /** Aba "Histórico" — extraída de `OpportunityDetailPage`. */
 function HistoryTab({
   auditForbidden,
   auditEntries,
+  stages,
 }: {
   auditForbidden: boolean;
   auditEntries: AuditLogEntryDto[];
+  stages: PipelineStageDto[];
 }) {
   if (auditForbidden) {
     return (
@@ -957,10 +986,13 @@ function HistoryTab({
       />
     );
   }
+  const stageNameById = new Map(stages.map((stage) => [stage.id, stage.name]));
   return (
     <AccountCard title="Histórico de alterações">
       {auditEntries.map((entry) => {
-        const { summary, title } = summarizeChanges(entry.changes);
+        const { summary, title } = summarizeChanges(
+          withResolvedStageNames(entry.changes, stageNameById),
+        );
         return (
           <div
             key={entry.id}
@@ -970,7 +1002,14 @@ function HistoryTab({
             <div className="flex items-center gap-2 font-sans type-aux text-text-muted">
               <span>{formatEventTimestamp(entry.createdAt)}</span>
               <span>·</span>
-              <span>{entry.actorUserName ?? "Sistema"}</span>
+              {/* U-INT-14-cmcrm-ATOR (QA F3, 09/11/2026, resto do INT-021 — decisão do
+               * agent-master): `actorUserId` nulo cobre qualquer escrita sem ator humano (a
+               * integração PreSales incluída, decisão D34, mas também qualquer outra —
+               * um agente de IA, por exemplo, se um dia mexer em `stage_id` direto). O dado
+               * não sustenta afirmar "integração PreSales" especificamente; "Automático
+               * (sistema)" descreve o que o audit_log de fato garante: ninguém decidiu isso
+               * manualmente. */}
+              <span>{entry.actorUserName ?? "Automático (sistema)"}</span>
               <span>·</span>
               <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
             </div>
@@ -1559,7 +1598,13 @@ export function OpportunityDetailPage() {
             value: "historico",
             label: "Histórico",
             icon: <History />,
-            content: <HistoryTab auditForbidden={auditForbidden} auditEntries={auditEntries} />,
+            content: (
+              <HistoryTab
+                auditForbidden={auditForbidden}
+                auditEntries={auditEntries}
+                stages={stages}
+              />
+            ),
           },
         ]}
       />

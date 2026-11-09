@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { CommunicationsModule } from "../communications/communications.module.js";
 import { CompaniesModule } from "../companies/companies.module.js";
+import { CustomFieldsModule } from "../custom-fields/custom-fields.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
 import { LeadsModule } from "../leads/leads.module.js";
 import { MeetingsModule } from "../meetings/meetings.module.js";
@@ -29,6 +30,7 @@ import { AnalyticsService } from "./analytics.service.js";
     MeetingsModule,
     CommunicationsModule,
     SalesTargetsModule,
+    CustomFieldsModule,
   ],
   controllers: [AnalyticsController],
   providers: [HealthSeriesService, AnalyticsService],

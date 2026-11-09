@@ -8,12 +8,12 @@ import { ApiError } from "../../api/client.js";
 import { createProduct } from "../../api/products.js";
 
 const createProductSchema = z.object({
-  code: z.string().min(1, "Informe o codigo."),
+  code: z.string().min(1, "Informe o código."),
   name: z.string().min(1, "Informe o nome."),
   description: z.string().optional(),
   category: z.string().optional(),
   unit: z.string().optional(),
-  referencePrice: z.string().min(1, "Informe o preco de referencia."),
+  referencePrice: z.string().min(1, "Informe o preço de referência."),
 });
 
 type CreateProductFormValues = z.infer<typeof createProductSchema>;
@@ -65,7 +65,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
     try {
       const referencePrice = Number(values.referencePrice.replace(",", "."));
       if (!Number.isFinite(referencePrice) || referencePrice < 0) {
-        setError("Preco de referencia invalido.");
+        setError("Preço de referência inválido.");
         setSubmitting(false);
         return;
       }
@@ -80,7 +80,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
       onCreated();
       handleOpenChange(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Nao foi possivel criar o produto.");
+      setError(err instanceof ApiError ? err.message : "Não foi possível criar o produto.");
     } finally {
       setSubmitting(false);
     }
@@ -97,13 +97,13 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
         </button>
       }
       title="Novo produto"
-      description="Cria um item real no catalogo do CMCRM."
+      description="Cria um item real no catálogo do CMCRM."
       open={open}
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
         <Field
-          label="Codigo"
+          label="Código"
           htmlFor="product-code"
           error={Boolean(errors.code)}
           help={errors.code?.message}
@@ -118,7 +118,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
         >
           <Input id="product-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
-        <Field label="Descricao (opcional)" htmlFor="product-description">
+        <Field label="Descrição (opcional)" htmlFor="product-description">
           <Input id="product-description" {...register("description")} />
         </Field>
         <Field label="Categoria (opcional)" htmlFor="product-category">
@@ -128,7 +128,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
           <Input id="product-unit" placeholder="unidade" {...register("unit")} />
         </Field>
         <Field
-          label="Preco de referencia"
+          label="Preço de referência"
           htmlFor="product-price"
           error={Boolean(errors.referencePrice)}
           help={errors.referencePrice?.message}

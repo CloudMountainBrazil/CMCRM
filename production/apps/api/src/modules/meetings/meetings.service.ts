@@ -14,7 +14,9 @@ import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { putObject, buildStorageKey } from "../documents/storage/filesystem-storage.js";
 import type { CreateMeetingDto } from "./dto/create-meeting.dto.js";
+import type { UpdateMeetingDto } from "./dto/update-meeting.dto.js";
 import { MeetingsTemporalClientService } from "./meetings-temporal-client.service.js";
+import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 
 interface ViewerScope {
   userId: string;
@@ -46,6 +48,7 @@ const DETAIL_COLUMNS = [
   "creator.name as createdByUserName",
   "meetings.created_at as createdAt",
   "meetings.updated_at as updatedAt",
+  "meetings.archived_at as archivedAt",
 ] as const;
 
 function getStorageRoot(): string {
@@ -131,13 +134,19 @@ export class MeetingsService {
   async list(
     tenantContext: TenantContext,
     viewerEmail: string,
-    filter: { companyId?: string; opportunityId?: string },
+    filter: {
+      companyId?: string;
+      opportunityId?: string;
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde reunião arquivada. */
+      includeArchived?: boolean;
+    },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = this.selectDetail(trx);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
+      if (!filter.includeArchived) builder = builder.where("meetings.archived_at", "is", null);
       if (filter.companyId) builder = builder.where("meetings.company_id", "=", filter.companyId);
       if (filter.opportunityId)
         builder = builder.where("meetings.opportunity_id", "=", filter.opportunityId);
@@ -155,9 +164,12 @@ export class MeetingsService {
   async listToday(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let builder = this.selectDetail(trx).where(
-        sql<boolean>`meetings.scheduled_at >= date_trunc('day', now()) and meetings.scheduled_at < date_trunc('day', now()) + interval '1 day'`,
-      );
+      let builder = this.selectDetail(trx)
+        .where(
+          sql<boolean>`meetings.scheduled_at >= date_trunc('day', now()) and meetings.scheduled_at < date_trunc('day', now()) + interval '1 day'`,
+        )
+        // D-ARQUIVAR (decisão do dono, 09/11/2026) — reunião arquivada some de Meu Dia.
+        .where("meetings.archived_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       return builder.orderBy("meetings.scheduled_at", "asc").execute();
@@ -234,6 +246,9 @@ export class MeetingsService {
     } catch {
       throw new BadRequestException("empresa inválida");
     }
+    await withTenant(this.db, tenantContext, (trx) =>
+      assertNotArchived(trx, "companies", companyId, "a empresa"),
+    );
   }
 
   private async assertOpportunityRef(
@@ -271,6 +286,48 @@ export class MeetingsService {
           created_by_user_id: viewer.userId,
         })
         .execute();
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * D-ARQUIVAR (decisão do dono, 09/11/2026) — `meetings` não tinha nenhum `PATCH` até aqui
+   * (só `POST`/`GET`); este método existe só para o campo `archived` (sem rota `DELETE`,
+   * mesmo padrão das outras 8 tabelas). `true` arquiva sem condição (reunião não tem a regra
+   * de 409 das 2 entidades com vínculo de oportunidade aberta — essa é só companies/people);
+   * `false` desarquiva, restrito ao Administrador da Organização.
+   */
+  async update(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: UpdateMeetingDto,
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existingBuilder = trx
+        .selectFrom("meetings")
+        .select(["id", "archived_at as archivedAt"])
+        .where("id", "=", id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
+      const existing = await existingBuilder.executeTakeFirst();
+      if (!existing) throw new NotFoundException("reunião não encontrada");
+
+      if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
+
+      await trx
+        .updateTable("meetings")
+        .set({
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
+        })
+        .where("id", "=", id)
+        .execute();
+
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });
   }

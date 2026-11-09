@@ -36,6 +36,7 @@ import {
 import { isIrregularRegistration } from "../enrichment/enrichment-fields.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
+import { CustomFieldValuesService } from "../custom-fields/custom-field-values.service.js";
 
 /**
  * Mora em `common/date-only.ts` desde o doc 21 Fase 2 — `HealthSeriesService` precisa dela e
@@ -173,6 +174,7 @@ export class AnalyticsService {
     @Inject(CommunicationsService) private readonly communications: CommunicationsService,
     @Inject(SalesTargetsService) private readonly salesTargets: SalesTargetsService,
     @Inject(HealthSeriesService) private readonly healthSeries: HealthSeriesService,
+    @Inject(CustomFieldValuesService) private readonly customFieldValues: CustomFieldValuesService,
   ) {}
 
   async pipelineOverview(tenantContext: TenantContext, viewerEmail: string) {
@@ -255,6 +257,46 @@ export class AnalyticsService {
       distributionBySeller,
       distributionByTeam,
     };
+  }
+
+  /**
+   * U-CRMB-22 FECHO (CMCRM-050, agregação de relatório por campo personalizado, dono
+   * 09/11/2026, QA F3 sessão final). Único ponto do produto que agrupa `openOpportunities` por
+   * `custom:<field_definition_id>` — reaproveita o MESMO `openOpportunities` que
+   * `pipelineOverview()` já calcula (via `OpportunitiesService.list()`, já escopado por
+   * `viewerEmail`) e o MESMO `groupOpenValueBy` das 4 distribuições nativas, nunca um SELECT
+   * novo direto em `opportunities`/`custom_field_values` aqui. A validação de que
+   * `fieldDefinitionId` pertence a esta organização, é do `entityType` 'opportunity' e está
+   * ATIVO (não soft-deleted) mora em `CustomFieldValuesService.loadActiveValueLabelsForEntities`
+   * — dona de `custom_field_values`/`custom_field_definitions`, nunca duplicada aqui; recusa
+   * (400) um id de outra organização, nunca devolve distribuição vazia (oráculo de
+   * existência cross-tenant, mesmo cuidado de `resolveCustomFieldListFilterIds`).
+   *
+   * Decisão de escopo (não lacuna): só `pipeline_value` — as outras métricas (`win_rate`,
+   * `sales_cycle_days` etc.) agregam por contagem/taxa de oportunidades FECHADAS, não por soma
+   * de valor aberto, e não têm o mesmo encaixe natural de "distribuição de valor por bucket"
+   * que as 4 dimensões nativas já usam. Ver `report-definitions.service.ts#validate`.
+   */
+  async distributionByCustomField(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    fieldDefinitionId: string,
+  ): Promise<DistributionSliceDto[]> {
+    const openOpportunities = (await this.opportunities.list(tenantContext, viewerEmail)).filter(
+      (o) => o.status === "aberta",
+    );
+    const labelByEntityId = await this.customFieldValues.loadActiveValueLabelsForEntities(
+      tenantContext,
+      "opportunity",
+      fieldDefinitionId,
+      openOpportunities.map((o) => o.id),
+    );
+    return groupOpenValueBy(
+      openOpportunities,
+      (o) => labelByEntityId.get(o.id) ?? null,
+      (o) => labelByEntityId.get(o.id)!,
+      "Sem valor",
+    );
   }
 
   /**

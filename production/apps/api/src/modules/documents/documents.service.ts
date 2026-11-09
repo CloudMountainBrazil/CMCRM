@@ -16,6 +16,8 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import { putObject, getSignedUrl, buildStorageKey } from "./storage/filesystem-storage.js";
 import { detectMimeType, SIGNATURE_MIME_TYPES } from "./storage/mime.js";
 import { DocumentsTemporalClientService } from "./documents-temporal-client.service.js";
+import type { UpdateDocumentDto } from "./dto/update-document.dto.js";
+import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 
 interface ViewerScope {
   userId: string;
@@ -46,6 +48,7 @@ const DETAIL_COLUMNS = [
   "uploader.name as uploadedByUserName",
   "documents.created_at as createdAt",
   "documents.updated_at as updatedAt",
+  "documents.archived_at as archivedAt",
 ] as const;
 
 function getStorageRoot(): string {
@@ -136,13 +139,19 @@ export class DocumentsService {
   async list(
     tenantContext: TenantContext,
     viewerEmail: string,
-    filter: { companyId?: string; opportunityId?: string },
+    filter: {
+      companyId?: string;
+      opportunityId?: string;
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde documento arquivado. */
+      includeArchived?: boolean;
+    },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = this.selectDetail(trx);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
+      if (!filter.includeArchived) builder = builder.where("documents.archived_at", "is", null);
       if (filter.companyId) builder = builder.where("documents.company_id", "=", filter.companyId);
       if (filter.opportunityId)
         builder = builder.where("documents.opportunity_id", "=", filter.opportunityId);
@@ -168,6 +177,50 @@ export class DocumentsService {
     } catch {
       throw new BadRequestException("empresa inválida");
     }
+    await withTenant(this.db, tenantContext, (trx) =>
+      assertNotArchived(trx, "companies", companyId, "a empresa"),
+    );
+  }
+
+  /**
+   * D-ARQUIVAR (decisão do dono, 09/11/2026) — `documents` não tinha nenhum `PATCH` até aqui
+   * (só `POST`/`GET`); este método existe só para o campo `archived` (sem rota `DELETE`,
+   * mesmo padrão das outras 8 tabelas). `true` arquiva sem condição; `false` desarquiva,
+   * restrito ao Administrador da Organização.
+   */
+  async update(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: UpdateDocumentDto,
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existingBuilder = trx
+        .selectFrom("documents")
+        .select(["id", "archived_at as archivedAt"])
+        .where("id", "=", id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
+      const existing = await existingBuilder.executeTakeFirst();
+      if (!existing) throw new NotFoundException("documento não encontrado");
+
+      if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
+
+      await trx
+        .updateTable("documents")
+        .set({
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
+        })
+        .where("id", "=", id)
+        .execute();
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
   }
 
   private async assertOpportunityRef(

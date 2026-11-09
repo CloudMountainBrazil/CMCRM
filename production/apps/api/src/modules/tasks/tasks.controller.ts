@@ -51,13 +51,29 @@ export class TasksController {
     @Query("opportunityId") opportunityId?: string,
     @Query("personId") personId?: string,
     @Query("status") status?: string,
+    /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde tarefa arquivada. */
+    @Query("includeArchived") includeArchived?: string,
   ) {
     return this.tasks.list(tenantContext, viewerEmail, {
       companyId,
       opportunityId,
       personId,
       status,
+      includeArchived: includeArchived === "true",
     });
+  }
+
+  /**
+   * U-CRMB-20 (QA F3, 09/11/2026, CMCRM-047) — recorte aplicado a `list()` (organização,
+   * equipe ou carteira pessoal), para o KPI da tela escolher o rótulo certo. Registrada ANTES
+   * de `:id` para não ser engolida pelo parâmetro de rota.
+   */
+  @Get("scope")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Recorte de visibilidade de tarefas aplicado ao usuário autenticado" })
+  async scope(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return { scope: await this.tasks.describeScope(tenantContext, viewerEmail) };
   }
 
   @Get(":id")

@@ -129,6 +129,8 @@ export class SearchService {
       .where(
         sql<boolean>`((companies.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(companies.name) % f_unaccent(${q})))`,
       )
+      // D-ARQUIVAR (decisão do dono, 09/11/2026): empresa arquivada some da busca global.
+      .where("companies.archived_at", "is", null)
       .orderBy(
         sql`ts_rank(companies.search_vector, websearch_to_tsquery('portuguese', ${q}))`,
         "desc",
@@ -166,6 +168,8 @@ export class SearchService {
       .where(
         sql<boolean>`((people.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(people.name) % f_unaccent(${q})))`,
       )
+      // D-ARQUIVAR (decisão do dono, 09/11/2026): pessoa arquivada some da busca global.
+      .where("people.archived_at", "is", null)
       .orderBy(sql`ts_rank(people.search_vector, websearch_to_tsquery('portuguese', ${q}))`, "desc")
       .limit(limit)
       .execute();
@@ -229,7 +233,9 @@ export class SearchService {
       .select(["id", "contact_name", "channel_handle", "origin", "status"])
       .where(
         sql<boolean>`((f_unaccent(coalesce(leads.contact_name, '')) % f_unaccent(${q})) or (f_unaccent(leads.channel_handle) % f_unaccent(${q})) or (f_unaccent(coalesce(leads.message, '')) % f_unaccent(${q})))`,
-      );
+      )
+      // D-ARQUIVAR (decisão do dono, 09/11/2026): lead arquivado some da busca global.
+      .where("leads.archived_at", "is", null);
 
     const scopeCondition = await this.resolveLeadScope(trx, viewer);
     if (scopeCondition) builder = builder.where(scopeCondition);

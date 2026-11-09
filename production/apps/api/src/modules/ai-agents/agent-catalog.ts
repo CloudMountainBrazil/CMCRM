@@ -1,7 +1,10 @@
 /**
- * Catálogo estático dos 7 agentes da Release 1 (doc 01 §10.2, Fase 10) + "Inteligência de
- * Conta" (8º agente, doc 12 §3 Fase 16, aditivo — não faz parte do doc 01 original) —
- * reaproveitado por
+ * Catálogo estático dos agentes de IA do produto: os 7 da Release 1 (doc 01 §10.2, Fase 10) +
+ * "Inteligência de Conta" (doc 12 §3 Fase 16) + "Copiloto" (doc 12 §3 Fase 20), estes dois
+ * aditivos — não fazem parte do doc 01 original. CMCRM-010: não escreva a contagem a mão em
+ * tela nenhuma, ela já ficou presa em "8" uma vez quando o Copiloto chegou como 9º — leia o
+ * tamanho deste array.
+ * Reaproveitado por
  * `AiAgentsService` (validação/merge com `ai_agent_settings`) e duplicado tal qual em
  * `infra/temporal/src/ai/agent-catalog.ts` (mesmo motivo de `token-crypto.ts`/
  * `watch-renewal-timing.ts`: 2 processos independentemente deployáveis, sem pacote de

@@ -41,6 +41,8 @@ export interface CompanyListItemDto {
   economicGroupId: string | null;
   economicGroupName: string | null;
   createdAt: string;
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — valor (já formatado em label) por `fieldDefinitionId`, só dos campos `showInList`. */
+  customFields: Record<string, string>;
   /**
    * Fase 4 do doc 14 (escopo 4) — campos de enriquecimento. **Este era o achado**: o backend já
    * devolvia `cnaeCode`, `registrationStatus`, `companySize`, `address` e `enrichedAt` em
@@ -78,6 +80,8 @@ export interface CompanyListItemDto {
   aiGeneratedAt: string | null;
   /** `null` quando a análise existe mas o viewer não tem `ai.governance` (mesma regra da aba Inteligência). */
   aiModel: string | null;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
+  archivedAt?: string | null;
 }
 
 export interface CompanyDetailDto extends Omit<CompanyListItemDto, "lastInteractionAt"> {
@@ -115,6 +119,11 @@ export interface CompanyListFilters {
   sowSemEstimativa?: boolean;
   purchasingPowerLevel?: "alto" | "medio" | "baixo";
   purchasingPowerSemEstimativa?: boolean;
+  /** D-ARQUIVAR — default (ausente/false) esconde empresa arquivada, como o backend já faz. */
+  includeArchived?: boolean;
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — os dois sempre juntos, mesma regra do backend. */
+  customFieldId?: string;
+  customFieldValue?: string;
 }
 
 /** Obra F2 C4 — ausente mantém a ordenação de hoje (busca por relevância ou mais recente primeiro). */
@@ -141,10 +150,14 @@ export interface CreateCompanyPayload {
   tags?: string[];
   economicGroupId?: string;
   isStrategic?: boolean;
+  /** U-CRMB-22 (CMCRM-050) — por `fieldDefinitionId`, validado/gravado ATOMICAMENTE no create. */
+  customFields?: Record<string, string | number | boolean | null>;
 }
 
 export type UpdateCompanyPayload = Partial<Omit<CreateCompanyPayload, "economicGroupId">> & {
   economicGroupId?: string | null;
+  /** D-ARQUIVAR — `true` arquiva (409 se houver oportunidade aberta); `false` desarquiva (só org_admin). */
+  archived?: boolean;
 };
 
 export interface ImportCompaniesResult {
@@ -179,6 +192,9 @@ export function listCompanies(
   if (filters?.headcountMin !== undefined) params.set("headcountMin", String(filters.headcountMin));
   if (filters?.headcountMax !== undefined) params.set("headcountMax", String(filters.headcountMax));
   if (filters?.enrichment) params.set("enrichment", filters.enrichment);
+  if (filters?.includeArchived) params.set("includeArchived", "true");
+  if (filters?.customFieldId) params.set("customFieldId", filters.customFieldId);
+  if (filters?.customFieldValue) params.set("customFieldValue", filters.customFieldValue);
   applyEstimateFilterParams(params, filters);
   if (sort) {
     params.set("sortBy", sort.sortBy);
