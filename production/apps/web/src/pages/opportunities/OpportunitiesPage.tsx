@@ -984,9 +984,14 @@ export function OpportunitiesPage() {
               accessibility={{ announcements: dragAnnouncements }}
             >
               <div
-                className="grid gap-2 overflow-x-auto"
+                /* U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): com minmax(140px,1fr) o quadro já
+                 * excede a largura em telas estreitas e rola — mas a barra de rolagem some
+                 * (overlay do sistema) e quem testou a 390px leu "colunas cortadas" por não
+                 * ver como continuar. A barra abaixo fica sempre visível/explícita. */
+                className="grid gap-2 overflow-x-auto pb-1 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent"
                 style={{
                   gridTemplateColumns: `repeat(${kanbanColumns.length}, minmax(140px, 1fr))`,
+                  scrollbarWidth: "thin",
                 }}
               >
                 {kanbanColumns.map((column) => (

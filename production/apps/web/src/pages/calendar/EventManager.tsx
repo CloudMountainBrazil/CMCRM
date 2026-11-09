@@ -521,7 +521,11 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
     <div className={cx("flex min-h-0 flex-1 flex-col gap-3", className)}>
       <div className="flex flex-shrink-0 flex-col gap-3 xl:flex-row xl:items-center">
         <div className="flex flex-wrap items-center justify-between gap-2 xl:contents">
-          <div className="flex items-center gap-2 xl:order-1">
+          {/* U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): a 390px os 3 botões + o `heading`
+           * (ex.: "quarta-feira, 9 de novembro de 2026" na Visão Dia) não cabem numa linha —
+           * sem `min-w-0`/`flex-wrap` o `<h2>` empurrava a caixa para fora da viewport em vez
+           * de quebrar para a linha de baixo. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2 xl:order-1">
             <Button
               variant="secondary"
               onClick={() => navigateDate("prev")}
@@ -541,7 +545,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
             >
               <ChevronRightIcon />
             </Button>
-            <h2 className="type-card-title text-text">{heading}</h2>
+            <h2 className="min-w-0 type-card-title text-text">{heading}</h2>
           </div>
 
           <div className="flex items-center gap-2 xl:order-3">
