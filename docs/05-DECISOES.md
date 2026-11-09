@@ -2263,3 +2263,46 @@ de editar um arquivo fora do mandato desta trilha: recomendação é a mesma tro
 — `buildLatestProposalSummary` passar a formatar `totalValue` com um formatador BRL real
 (equivalente de backend ao `formatCurrencyExactBRL` do frontend, inclusive o símbolo "R$" e
 separador de milhar) em vez do código ISO + `toFixed(2)` cru.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-26 completada (código/teste; envio real BLOQUEADO) — `POST /communications` abre thread nova de e-mail (CMCRM-030)
+
+Achado do QA de ponta a ponta: o botão "+ Novo e-mail" (cabeçalho da Caixa de entrada,
+`EmailQueueView.tsx`) ficava desabilitado com o próprio motivo escrito no tooltip —
+"endpoint de backend que ainda não existe (`POST /communications`)". Confirmado:
+`CommunicationsController` só tinha `PATCH :id`, `PATCH :id/claim` e `POST :id/messages`,
+todos exigindo uma comunicação JÁ existente.
+
+**Decisão do dono aplicável, D-EMAIL-TESTE-CMCRM (08/11/2026)**: o endereço autorizado para
+provar o envio real é `alvaro.sakae@gmail.com`, uma mensagem por teste, assunto começando com
+"QA CMCRM".
+
+Corrigido: `POST /communications` novo (`CreateCommunicationDto`:
+`to[]`/`cc[]`/`bcc[]`/`subject`/`body`/`bodyHtml`/`companyId`/`opportunityId`). Mesma regra de
+envio real do `POST /communications/:id/messages` já existente — resolve a conexão de e-mail
+PESSOAL de quem envia (`CustomEmailIntegrationService.resolveSendableConnection`, com fallback
+documentado para a compartilhada da organização), revalida o host por IP a cada chamada (defesa
+anti-DNS-rebinding), sanitiza o HTML de saída, e só persiste a comunicação + primeira mensagem
+DEPOIS do SMTP confirmar o envio (erro real, nunca sucesso fingido; nenhuma linha fantasma se o
+envio falhar). `companyId`/`opportunityId` passam pelo mesmo `assertCompanyRef`/
+`assertOpportunityRef` que `CommunicationsService.update` já usa.
+
+Prova (`test/integration/communications-create.spec.ts`, 3/3, Supertest com o
+`ValidationPipe` global ligado explicitamente — a mesma lição do achado novo da U-CRMB-14
+desta rodada, ver acima): recusa 400 sem conexão de e-mail configurada (nem pessoal nem
+compartilhada); recusa 400 com destinatário com formato inválido; recusa 400 sem
+`subject`/`body`/`to`. `tsc --noEmit` de `apps/api` limpo.
+
+**Envio REAL BLOQUEADO nesta rodada**: a base de dev (`cmcrm-dedicated-postgres`) tem
+**zero** linhas em `integration_custom_email_connections` — não existe NENHUMA conexão SMTP
+real configurada neste ambiente (nem pessoal, nem compartilhada da organização). Sem uma
+conexão real configurada, não há SMTP de verdade por onde provar o envio ponta a ponta — e
+este executor não tem, não deve criar nem deve pedir credencial de e-mail real por conta
+própria (conexão de e-mail pessoal é dado do próprio dono/usuário, configurado por ele em
+"Minha Conta", nunca por um agente). **Devolvido ao `agent-master`**: para fechar esta prova,
+o dono precisa configurar uma conexão de e-mail real (pessoal ou da organização) em algum
+usuário da base de dev — depois disso, `POST /communications` com `to: ["alvaro.sakae@gmail.com"]`
+e `subject: "QA CMCRM - U-CRMA-26"` fecha a prova, colando o `id` da mensagem devolvida
+(`info.messageId` do nodemailer).
+
+Diff completo desta unidade (SEGURANÇA — envio via SMTP a terceiro): `/tmp/f2-cmcrm1-e-U-CRMA-26.diff`.
