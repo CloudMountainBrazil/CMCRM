@@ -22,10 +22,23 @@ import { resolvePublicHost } from "integrations-security";
 // não é acesso a tabela de outro módulo (a regra absoluta doc 10 §2 item 3 é sobre SELECT em
 // tabela alheia, não sobre compartilhar uma função pura de ler/gravar bytes em disco).
 import { readStoredObject } from "../documents/storage/filesystem-storage.js";
+import { RateLimitBucketStore } from "../shared/rate-limit-bucket-store.js";
 import type { CreateCommunicationDto } from "./dto/create-communication.dto.js";
 import type { SendMessageDto } from "./dto/send-message.dto.js";
 import type { UpdateCommunicationDto } from "./dto/update-communication.dto.js";
 import { sanitizeOutboundEmailHtml } from "./outbound-email-sanitize.js";
+
+/**
+ * Ressalva S2 da revisão de segurança (F2, U-CRMA-26): `create` dispara envio SMTP real sem
+ * nenhum limite de taxa — mesmo motivo que já valeu para `CopilotRateLimitGuard` (Fase 20),
+ * aqui o produto final é e-mail de verdade para o destinatário, não só custo de IA. Mesmo motor
+ * (`RateLimitBucketStore`) e mesma janela fixa que os 3 guards já usam — nada de implementação
+ * nova. Dois recortes porque o abuso tem duas formas: UM usuário comprometido (por conta) e
+ * MUITOS usuários da mesma organização em conluio ou automação (por organização).
+ */
+const COMMUNICATIONS_SEND_WINDOW_MS = 60 * 60 * 1000;
+const COMMUNICATIONS_SEND_MAX_PER_USER = 30;
+const COMMUNICATIONS_SEND_MAX_PER_ORG = 200;
 
 function getStorageRoot(): string {
   const root = process.env.FILESYSTEM_STORAGE_ROOT;
@@ -91,6 +104,9 @@ export class CommunicationsService {
     @Inject(CustomEmailIntegrationService)
     private readonly customEmail: CustomEmailIntegrationService,
   ) {}
+
+  /** Namespace próprio (`communications:`) — baldes compartilhados por instância, mesmo cuidado documentado em `RateLimitBucketStore`. */
+  private readonly sendRateLimit = new RateLimitBucketStore();
 
   private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
     const user = await trx
@@ -707,6 +723,19 @@ export class CommunicationsService {
    * não saiu de verdade).
    */
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateCommunicationDto) {
+    this.sendRateLimit.consume(
+      `communications:user:${viewerEmail}`,
+      COMMUNICATIONS_SEND_WINDOW_MS,
+      COMMUNICATIONS_SEND_MAX_PER_USER,
+      "muitos e-mails enviados por este usuário em pouco tempo",
+    );
+    this.sendRateLimit.consume(
+      `communications:org:${tenantContext.organizationId}`,
+      COMMUNICATIONS_SEND_WINDOW_MS,
+      COMMUNICATIONS_SEND_MAX_PER_ORG,
+      "muitos e-mails enviados por esta organização em pouco tempo",
+    );
+
     if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
     if (dto.opportunityId)
       await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
