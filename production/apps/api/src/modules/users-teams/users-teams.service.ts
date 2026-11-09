@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 // doc 10 §6 item 1 (achado da Fase 0): @Inject() explícito em todo construtor Nest.
 import { randomInt } from "node:crypto";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
@@ -23,6 +23,7 @@ import type { CreateTeamDto } from "./dto/create-team.dto.js";
 import type { InviteUserDto } from "./dto/invite-user.dto.js";
 import type { UpdateMyProfileDto } from "./dto/update-my-profile.dto.js";
 import type { UpdateUserAssignmentDto } from "./dto/update-user-assignment.dto.js";
+import type { SetUserRoleDto } from "./dto/set-user-role.dto.js";
 
 /**
  * Dona de `users`/`teams` (doc 10 §2 item 3 — monólito modular, nenhum outro módulo
@@ -301,38 +302,53 @@ export class UsersTeamsService {
       await this.passwordPolicy.lerPolitica(tenantContext),
     );
 
-    const row = await withTenant(this.db, tenantContext, (trx) =>
-      trx
-        .insertInto("users")
-        .values({
-          organization_id: tenantContext.organizationId,
-          email: dto.email,
-          name: dto.name,
-          role: "member",
-          status: "convite-pendente",
-          team_id: dto.teamId ?? null,
-          permission_profile_id: profile.id,
-          // Fase 9 (D32): convidado nunca nasce e-mail mestre — só vira via setMasterEmail,
-          // e só depois de já ser org_admin.
-          is_master_email: false,
-        })
-        // CMCRM-002: era `.returningAll()` — a linha inteira de `users` (inclusive
-        // `password_hash`, `must_change_password`, `password_changed_at`) ia para o corpo
-        // da resposta HTTP. Só as colunas abaixo são necessárias: `id`/`organization_id`
-        // para o `definirSenha` logo adiante, e o resto para o retorno ao chamador.
-        .returning([
-          "id",
-          "organization_id",
-          "email",
-          "name",
-          "role",
-          "status",
-          "team_id",
-          "permission_profile_id",
-          "is_master_email",
-        ])
-        .executeTakeFirstOrThrow(),
-    );
+    // CMCRM-003: a checagem acima só cobre e-mail repetido em OUTRA organização —
+    // repetido na MESMA organização não tinha checagem nenhuma, então o INSERT estourava o
+    // unique index (`users_email_organization_id_key`-like) e o filtro global de exceções
+    // convertia em 500 genérico. Mesmo idioma de `setMasterEmail` (isUniqueViolation ->
+    // ConflictException em pt-BR), só que aqui o alvo é a mesma organização.
+    let row;
+    try {
+      row = await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .insertInto("users")
+          .values({
+            organization_id: tenantContext.organizationId,
+            email: dto.email,
+            name: dto.name,
+            role: "member",
+            status: "convite-pendente",
+            team_id: dto.teamId ?? null,
+            permission_profile_id: profile.id,
+            // Fase 9 (D32): convidado nunca nasce e-mail mestre — só vira via setMasterEmail,
+            // e só depois de já ser org_admin.
+            is_master_email: false,
+          })
+          // CMCRM-002: era `.returningAll()` — a linha inteira de `users` (inclusive
+          // `password_hash`, `must_change_password`, `password_changed_at`) ia para o corpo
+          // da resposta HTTP. Só as colunas abaixo são necessárias: `id`/`organization_id`
+          // para o `definirSenha` logo adiante, e o resto para o retorno ao chamador.
+          .returning([
+            "id",
+            "organization_id",
+            "email",
+            "name",
+            "role",
+            "status",
+            "team_id",
+            "permission_profile_id",
+            "is_master_email",
+          ])
+          .executeTakeFirstOrThrow(),
+      );
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(
+          "já existe um usuário com este e-mail nesta organização — convide com outro endereço ou reative o usuário existente",
+        );
+      }
+      throw error;
+    }
 
     /**
      * F4: a senha temporária passou a ser gravada AQUI, e não no realm. A geração não mudou uma
@@ -518,6 +534,51 @@ export class UsersTeamsService {
           .returning(["id", "team_id as teamId", "permission_profile_id as permissionProfileId"])
           .executeTakeFirstOrThrow()
       );
+    });
+  }
+
+  /**
+   * CMCRM-001: até aqui não existia NENHUM caminho — nem UI, nem endpoint — para promover
+   * alguém a `org_admin` ou rebaixar um `org_admin` existente. `inviteUser` grava sempre
+   * `role: "member"`, e `setMasterEmail` exige um alvo JÁ `org_admin` (não promove). Esta é
+   * a ação que faltava, restrita a `org_admin` como qualquer outra desta categoria.
+   *
+   * Rebaixar reusa `assertNotLastOrgAdmin` — a mesma regra de `deactivateUser`/`removeUser`:
+   * a organização nunca pode ficar sem nenhum `org_admin` ativo ou com convite pendente.
+   * Promover não tem restrição equivalente (não há "máximo de admins").
+   */
+  async setUserRole(tenantContext: TenantContext, userId: string, dto: SetUserRoleDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const target = await trx
+        .selectFrom("users")
+        .select(["id", "role", "status", "organization_id", "is_master_email"])
+        .where("id", "=", userId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!target) throw new NotFoundException("usuário não encontrado");
+      if (target.organization_id !== tenantContext.organizationId) {
+        throw new ForbiddenException("usuário não pertence a esta organização");
+      }
+      if (target.role === dto.role) {
+        return { id: target.id, role: target.role };
+      }
+      if (dto.role === "member") {
+        // O CHECK de users_master_email_per_org (migration 0064) exige is_master_email=false
+        // OU role='org_admin' — rebaixar o e-mail mestre sem desligar o flag estouraria essa
+        // constraint como 500 genérico em vez de uma recusa legível.
+        if (target.is_master_email) {
+          throw new BadRequestException(
+            "este usuário é o e-mail mestre da organização — defina outro mestre antes de rebaixá-lo",
+          );
+        }
+        await this.assertNotLastOrgAdmin(trx, target);
+      }
+      return trx
+        .updateTable("users")
+        .set({ role: dto.role })
+        .where("id", "=", userId)
+        .returning(["id", "role"])
+        .executeTakeFirstOrThrow();
     });
   }
 
@@ -835,10 +896,24 @@ export class UsersTeamsService {
    * Nem o último administrador ativo — a organização ficaria sem ninguém capaz de administrar,
    * e não há endpoint para promover alguém a `org_admin` (a recuperação seria manual no banco).
    *
-   * Roda DENTRO da transação que desliga o usuário, com `for update` nas linhas de admin
-   * (achado da revisão de segurança desta fase): a versão anterior checava numa transação
-   * separada, então duas desativações concorrentes viam, cada uma, a outra como remanescente
-   * e ambas passavam — deixando a organização sem administrador nenhum.
+   * Roda DENTRO da transação que desliga o usuário.
+   *
+   * Ressalva da revisão de segurança (QA F2, U-CRMA-01), em DUAS voltas:
+   * 1ª volta: a versão original dava `for update` só nas linhas "remanescentes"
+   * (`id != target.id`) — com dois admins A e B, a desativação de A trava a linha de B e a de
+   * B trava a linha de A: conjuntos DISJUNTOS, sem contenção nenhuma entre as duas transações.
+   * As duas liam a outra como remanescente e passavam juntas, zerando a organização.
+   * 2ª volta: travar o AGREGADO inteiro (`for update` em TODOS os `org_admin` da organização,
+   * sem excluir o alvo) parecia fechar a lacuna, mas reabriu outra: quem chama já trava a
+   * PRÓPRIA linha do alvo antes de entrar aqui (`setUserRole`/`loadTargetUser`) — a
+   * desativação de A já chega com A travada e tenta travar {A,B}; a de B já chega com B
+   * travada e tenta travar {A,B}. A trava A e quer B; B trava B e quer A — AB-BA, Postgres
+   * devolve `deadlock detected` em vez de recusar com a mensagem certa (medido rodando o
+   * teste de corrida abaixo).
+   * Conserto final: `pg_advisory_xact_lock` por `organization_id` — um recurso ÚNICO (não uma
+   * linha de tabela), pedido ANTES de contar. As duas transações só disputam ESSE lock; nenhuma
+   * delas precisa da linha que a outra já tem, então não há ciclo possível — a segunda
+   * simplesmente espera a primeira comitar e só então conta de novo, já com o estado real.
    */
   /**
    * Mesma regra, avaliada ANTES de derrubar as sessões: sem isto, uma tentativa inválida já
@@ -869,16 +944,23 @@ export class UsersTeamsService {
 
   private async assertNotLastOrgAdmin(
     trx: Transaction<Database>,
-    target: { id: string; role: string },
+    target: { id: string; role: string; organization_id: string },
   ): Promise<void> {
     if (target.role !== "org_admin") return;
+    // Advisory lock por organização ANTES de contar — ver o comentário do método acima para
+    // por que um recurso único substitui o `for update` (de uma linha ou de todas): nenhuma
+    // das duas transações concorrentes precisa de uma linha que a outra já tem, só deste
+    // mesmo lock, então elas serializam, nunca formam ciclo. Transaction-level (libera só no
+    // commit/rollback, sem lock de tabela/linha dedicado — mesmo padrão de
+    // `organizations.service.ts` no bootstrap, aqui com chave por `organization_id` em vez de
+    // uma constante fixa, porque o recurso disputado é por tenant, não global).
+    await sql`select pg_advisory_xact_lock(hashtext(${target.organization_id}))`.execute(trx);
     const remaining = await trx
       .selectFrom("users")
       .select("id")
       .where("role", "=", "org_admin")
       .where("status", "in", ["ativo", "convite-pendente"])
       .where("id", "!=", target.id)
-      .forUpdate()
       .executeTakeFirst();
     if (!remaining) {
       throw new BadRequestException(

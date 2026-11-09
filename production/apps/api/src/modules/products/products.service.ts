@@ -128,6 +128,31 @@ export class ProductsService {
   }
 
   /**
+   * U-CRMB-05 (QA F2, 08/11/2026, CMCRM-060) — "mesmo em uso por proposta" era exatamente o
+   * que faltava dizer ANTES do clique: `proposal_items.product_id` usa `on delete set null`
+   * (migration 0010), então remover não dá erro nem corrompe a proposta (cada item já tem
+   * sua própria cópia de `description`/`unit_price`) — mas o VÍNCULO com o produto desaparece
+   * em silêncio. `EditProductDialog.tsx` chama isto ao abrir a confirmação, para avisar
+   * quando a remoção vai desfazer esse vínculo em propostas que já existem.
+   */
+  async usage(tenantContext: TenantContext, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await trx
+        .selectFrom("products")
+        .select(["id"])
+        .where("id", "=", id)
+        .executeTakeFirst();
+      if (!existing) throw new NotFoundException("produto não encontrado");
+      const row = await trx
+        .selectFrom("proposal_items")
+        .select((eb) => eb.fn.count<string>("proposal_id").distinct().as("proposalCount"))
+        .where("product_id", "=", id)
+        .executeTakeFirstOrThrow();
+      return { proposalCount: Number(row.proposalCount) };
+    });
+  }
+
+  /**
    * `proposal_items.product_id` usa `on delete set null` (migration 0010) — apagar um
    * produto não corrompe propostas já criadas, cada item já guarda sua própria cópia de
    * `description`/`unit_price` no momento em que foi adicionado.

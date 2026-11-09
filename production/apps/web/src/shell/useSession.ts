@@ -16,6 +16,27 @@ export interface ShellUser {
   /** Fase 12 ampliada (11/08/2026): preenchido pelo próprio usuário em "Minha conta", usado na assinatura de e-mail padrão. */
   phone: string | null;
   jobTitle: string | null;
+  /**
+   * CMCRM-018 (QA F2, U-CRMA-18): capacidades REAIS do usuário logado, as mesmas que
+   * `capability.ts` confere no servidor — `org_admin` recebe o catálogo inteiro (papel
+   * estrutural), qualquer outro recebe as do próprio perfil (`[]` sem perfil atribuído). Usar
+   * `temCapacidade()` abaixo em vez de ler este array direto: ele já cobre o caso `org_admin`
+   * sem repetir a condição em cada tela.
+   */
+  capabilities: string[];
+}
+
+/**
+ * Único ponto de decisão "este usuário PODE fazer X" no front — espelha exatamente a regra de
+ * `hasCapability`/`assertCapability` no servidor (`org_admin` sempre passa, mesmo sem a chave
+ * na lista). Usar isto em vez de `user.capabilities.includes(...)` direto evita que uma tela
+ * nova esqueça o caso `org_admin` e o reative sem querer (achado da revisão de segurança:
+ * "esconder ação de quem PODE usar").
+ */
+export function temCapacidade(user: ShellUser | null, capability: string): boolean {
+  if (!user) return false;
+  if (user.role === "org_admin") return true;
+  return user.capabilities.includes(capability);
 }
 
 export interface ShellOrganization {
@@ -78,6 +99,7 @@ interface SessionResponse {
     status: string;
     phone: string | null;
     jobTitle: string | null;
+    capabilities: string[];
   } | null;
 }
 
@@ -150,6 +172,7 @@ export function useShellData(): ShellData {
                 role: session.user.role,
                 phone: session.user.phone,
                 jobTitle: session.user.jobTitle,
+                capabilities: session.user.capabilities,
               }
             : null,
           navCounts: {

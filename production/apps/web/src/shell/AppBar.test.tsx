@@ -53,6 +53,7 @@ function renderAppBar() {
           role: "org_admin",
           phone: null,
           jobTitle: null,
+          capabilities: [],
         }}
       />
     );

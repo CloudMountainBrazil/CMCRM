@@ -2153,3 +2153,481 @@ confirmado NA OPORTUNIDADE conta (1 de 2) mesmo numa empresa sem `people.decisio
 fallback por empresa ainda conta (1 de 1) quando ninguém confirmou stakeholder na oportunidade;
 stakeholder confirmado com papel que NÃO é decisor (`comprador`) não conta (0 de 1) — prova que
 a nova contagem é por PAPEL decisor, não por "ter algum stakeholder confirmado".
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-01 completada — `POST /users/:id/role`: caminho que faltava para promover/rebaixar Administrador da Organização (CMCRM-001, CMCRM-021)
+
+Achado do QA de ponta a ponta nas demos: não existia NENHUM caminho, nem UI nem endpoint, para
+promover alguém a `org_admin` ou rebaixar um `org_admin` existente. `inviteUser` sempre gravava
+`role: "member"` (`users-teams.service.ts`), e `setMasterEmail` exige um alvo JÁ `org_admin` —
+o próprio comentário do método já admitia "não existe um segundo org_admin candidato". O produto
+confundia dois conceitos: `role` (`org_admin`|`member`, CHECK da migration 0003) é a fronteira
+binária que `OrgAdminGuard` aplica; `permission_profile_id` é o recorte fino de capacidades —
+um usuário tem os dois, independentes. Essa confusão também explicava CMCRM-021 (contagem de um
+perfil de acesso "errada"): `userProfileLabel` no frontend mostrava `"Administrador da
+Organização"` para qualquer `org_admin`, escondendo o perfil real que ele também tinha — a
+contagem por `permission_profile_id` em `permission-profiles.service.ts` sempre esteve correta,
+só a tela misturava os dois conceitos numa coluna só.
+
+**Decisão desta correção**: `role` e `permission_profile_id` passam a ter representação visual
+e caminho de alteração SEPARADOS, nunca mais um escondendo o outro:
+- Novo endpoint `POST /users/:id/role` (`{ role: "org_admin" | "member" }`), restrito a
+  `org_admin` (`OrgAdminGuard`). Rebaixar reusa `assertNotLastOrgAdmin` — a mesma regra de
+  `deactivateUser`/`removeUser`, a organização nunca fica sem nenhum `org_admin` ativo.
+  Rebaixar o e-mail mestre é recusado com mensagem legível (400) em vez de estourar o CHECK
+  `users_master_email_per_org` da migration 0064 como 500.
+- `AdminUsersPage.tsx`: nova coluna "Função" (`userRoleLabel`) e botão
+  "Promover a Administrador"/"Rebaixar a membro" (`SetRoleButton`), mesmo padrão simples e
+  reversível de `MasterEmailButton`. `userProfileLabel` (coluna "Perfil") deixou de mostrar
+  `"Administrador da Organização"` no lugar do perfil real.
+
+Esta decisão **proíbe** reintroduzir uma função que leia `role` e `permission_profile_id` como
+se fossem o mesmo dado — são dois eixos independentes do mesmo usuário, e a tela precisa
+continuar mostrando os dois.
+
+Prova: novo bloco `describe("POST /users/:id/role...")` em
+`apps/api/test/integration/users-teams.spec.ts` — promove e rebaixa com sucesso; `member` recebe
+403 real (`OrgAdminGuard`); rebaixar o ÚLTIMO `org_admin` ativo é recusado
+(`assertNotLastOrgAdmin`).
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-03 completada — convidar e-mail já cadastrado NA MESMA organização devolve 409, não mais 500 (CMCRM-003)
+
+Achado do QA de ponta a ponta nas demos: `inviteUser` já recusava e-mail repetido em OUTRA
+organização (`AuthService.emailJaUsadoEmOutraOrganizacao`), mas não tinha checagem nenhuma para
+o MESMO e-mail na MESMA organização — o `INSERT` estourava o unique index e o filtro global de
+exceções convertia a violação em 500 genérico, escondendo do administrador que a causa real era
+"esse e-mail já existe aqui".
+
+Corrigido com o mesmo idioma que `setMasterEmail` já usa para o mesmo tipo de erro
+(`isUniqueViolation(error)` → `ConflictException`, 409, mensagem em pt-BR), só que desta vez em
+volta do `INSERT INTO users` de `inviteUser`. Não há caminho novo de validação: é o padrão que
+já existia no arquivo, replicado no segundo ponto que faltava.
+
+Esta decisão **proíbe** um `INSERT` novo em `users` sem passar pelo mesmo idioma
+(`isUniqueViolation` → `ConflictException` em pt-BR) quando o e-mail é a chave de conflito —
+nunca deixar a violação de unicidade cair no filtro global de exceções.
+
+Prova: novo teste em `apps/api/test/integration/users-teams.spec.ts` — convidar duas vezes o
+MESMO e-mail na mesma organização devolve 409 com mensagem em pt-BR na segunda tentativa, nunca
+500.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMB-24 completada — "Trocar senha" no menu do usuário (CMCRM-044)
+
+Achado do QA de ponta a ponta nas demos: a tela `/senha` (`TrocaDeSenhaPage.tsx`) sempre
+existiu e funcionava (204 real) — mas foi escrita para o primeiro acesso/redefinição pelo
+administrador, e nenhum menu da aplicação apontava para ela. Quem quisesse trocar a própria
+senha por iniciativa própria não tinha caminho pela UI (só chegava lá sendo forçado por
+`PASSWORD_CHANGE_REQUIRED` ou por uma redefinição feita por um `org_admin`).
+
+Corrigido com um item "Trocar senha" no menu do usuário (`AppBar.tsx`, dropdown do avatar),
+ao lado de "Minha conta" — navega para `/senha`, a mesma rota e o mesmo componente de sempre.
+A rota já exige sessão ativa (`senha.tsx`, `beforeLoad`) e não depende de
+`PASSWORD_CHANGE_REQUIRED` para funcionar, então nenhuma mudança de backend foi necessária.
+
+Trecho do menu (prova visual da tela renderizada fica com quem delegou):
+
+    <DropdownMenu.Item
+      onSelect={() => {
+        void navigate({ to: "/senha" });
+      }}
+      className="cursor-pointer rounded-md px-2.5 py-2 type-body text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+    >
+      Trocar senha
+    </DropdownMenu.Item>
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-06 completada — versão real no heartbeat em vez de "0.0.0-unknown" (CMCRM-006)
+
+Achado do QA de ponta a ponta nas demos: a tela Atualizações mostrava versão `0.0.0-unknown`.
+A causa mapeada apontava para `appVersion.ts`/`heartbeat-payload.ts` — mas a leitura do código
+mostrou que a lógica de `getAppVersion()` já estava CORRETA desde a Fase 1
+(`fleet-manager:docs/cdc/14`, commit `6900864`, bem antes deste plano de QA): `.git` não existe
+dentro da imagem, então o fallback honesto é mesmo `"0.0.0-unknown"`, e `APP_VERSION_OVERRIDE`
+já tinha precedência quando setado (provado em `app-version.spec.ts`, caso "APP_VERSION_OVERRIDE
+tem precedência"). O que faltava não era lógica: era ALGUÉM setar essa variável na imagem
+publicada.
+
+Duas ressalvas sobre o achado original, registradas aqui para quem ler o catálogo depois:
+
+1. `heartbeat-payload.ts:55` não usa `getAppVersion` — quem usa é `system-info.ts:84` (chamado
+   por `activities.ts`). A linha do achado em `heartbeat-payload.ts` só cita
+   `APP_VERSION_OVERRIDE` em comentário, por analogia com `CMSAAS_AUDIT_CWD`.
+2. "Situação desconhecida" na tela Atualizações (`AdminUpdatesPage.tsx:106-111`) é um estado
+   HONESTO e documentado em comentário — enquanto o CMSaaS não tiver nenhuma release
+   registrada para o CMCRM, não há "atualizada"/"desatualizada" possível. Isso é estado de
+   negócio do CMSaaS, não um defeito de código do CMCRM: esta correção não tocou nele.
+
+Corrigido em `infra/dedicated/Dockerfile.worker`: o mesmo `ARG IMAGE_REVISION` que já alimenta o
+carimbo OCI (commit cheio, passado por `build.sh` sem mudança nenhuma nele) agora também vira
+`ENV APP_VERSION_OVERRIDE=${IMAGE_REVISION}` — sobrevive no processo `tsx` em runtime (não há
+segredo aqui, ao contrário do `CMSAAS_LICENSE_PUBLIC_KEY` do mesmo Dockerfile, que por isso
+precisa ser literal). Builds manuais sem `--build-arg IMAGE_REVISION` continuam funcionando como
+antes (ARG vazio → `APP_VERSION_OVERRIDE=""` → `trim()` falsy → cai no mesmo fallback de sempre).
+
+Prova: novo teste `infra/temporal/test/app-version-override-build.spec.ts` lê o Dockerfile real
+e falha se a linha `ENV APP_VERSION_OVERRIDE=${IMAGE_REVISION}` for removida ou vier antes do
+`ARG IMAGE_REVISION` — confirmado vermelho ao reverter a linha, verde com ela presente.
+
+Pendência que segue para quem construir a imagem (fora deste mandato, dev-only): a demo só
+passa a reportar a versão real depois de rebuildada com este Dockerfile.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-21 completada — CNPJ duplicado na criação e análise rotulada errado (CMCRM-023)
+
+Achado do QA de ponta a ponta nas demos: criar uma empresa com um CNPJ já cadastrado nascia
+sem aviso nenhum, e quando o quadro de sócios tinha pessoa física em comum (natural — é a
+MESMA empresa, os mesmos sócios), a análise de vínculo econômico rotulava isso como "sugestão
+de sócio pessoa física em comum" em vez de dizer a coisa óbvia: é o mesmo CNPJ. Duas causas
+distintas, corrigidas separadamente:
+
+1. `CompaniesService.create` (`companies.service.ts`) nunca consultava duplicidade por
+   `tax_id` normalizado antes do `insert`. Corrigido com um pré-check dentro da mesma
+   transação de `withTenant`, usando a MESMA normalização (`regexp_replace(tax_id, '\D', '',
+   'g')`) que `DedupService.companyDedupCandidates` já usa para achar `cnpj_igual` — comparar
+   com normalização diferente teria achado um par aqui e outro na tela Duplicatas. Duplicado:
+   409 (`ConflictException`) com o `id` da empresa existente no corpo, para a UI linkar direto
+   para ela em vez de só avisar.
+
+2. `analyzeEconomicLink` / `regraMesmaEmpresa` (`economic-link.ts`) excluía deliberadamente
+   quem tivesse o CNPJ EXATAMENTE igual ao analisado (`!== proprioCnpj`) — pensada para "não
+   confundir a empresa consigo mesma". Só que esta função é chamada só por `analyzeCnpj`
+   (preview de criação, `CreateCompanyDialog`), ANTES de a empresa existir: não há "self" para
+   excluir. A exclusão jogava fora exatamente o caso mais grave (o duplicado exato), que caía
+   sem raiz nem holding pra segurar na regra 4 (pessoa física em comum). Corrigido: a regra 1
+   agora inclui o CNPJ exatamente igual, com explicação dedicada ("Mesmo CNPJ (...): empresa já
+   cadastrada, não uma nova") em vez de reaproveitar a frase de "mesma raiz, filial diferente".
+   Um teste que travava o comportamento ANTIGO (`economic-link-rules.spec.ts`, "não confunde a
+   própria empresa consigo mesma...") foi corrigido para o veredito certo (`mesma-empresa`, não
+   `sem-vinculo`), e dois testes novos reproduzem o achado (CNPJ exato → `mesma-empresa`; CNPJ
+   exato COM sócio pessoa física em comum → ainda `mesma-empresa`, nunca
+   `sugestao-por-pessoa-fisica`).
+
+Fora do escopo desta unidade, registrado para quem ler depois: "importacao" (CSV) aparece como
+consumidor no achado original, mas `CompaniesService.importCsv` tem caminho de insert PRÓPRIO
+(não chama `create`) — a prova de que o CSV também passa a recusar CNPJ inválido/duplicado é
+da unidade U-CRMB-13, não desta.
+
+Prova: `apps/api/test/unit/companies-duplicate-cnpj.spec.ts` (novo, 2 casos: 409 com o id da
+empresa existente para CNPJ repetido mesmo formatado diferente; CNPJ diferente continua
+criando normal) e `apps/api/test/unit/economic-link-rules.spec.ts` (19 casos, 2 novos/1
+corrigido para CMCRM-023) — ambos verdes; `tsc --noEmit` de `apps/api` limpo.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMB-13 completada — import de CSV ganha prévia/confirmação e valida CNPJ (CMCRM-032)
+
+Achado do QA de ponta a ponta nas demos: o dropzone de `ImportCompaniesDialog` chamava
+`importCompaniesCsvWithProgress` direto no `onChange`/drop do arquivo — gravava na hora, sem
+prévia nem confirmação — e `CompaniesService.importCsv` só validava "coluna 'nome' vazia";
+CNPJ nunca era checado (o validador de dígito verificador, `isValidCnpj`, só existia no
+formulário manual via `CnpjEnrichmentField`/`CreateCompanyDto`).
+
+Corrigido dos dois lados:
+
+1. `CompaniesService.importCsv` (`companies.service.ts`) ganhou `options.dryRun`: quando
+   `true`, valida e devolve a prévia linha a linha (mesmo formato `ImportResult` de sempre) SEM
+   gravar nada; `false` (padrão) grava como antes. A validação de CNPJ reaproveita o MESMO
+   `isValidCnpj` de `cnpj.util.ts` que o cadastro manual já usa (CMCRM-022/U-CRMA-20) — linha
+   com dígito verificador inválido vai para `skipped`, nunca para o `insert`.
+2. `CompaniesController.importCsv` passa a ler `?dryRun=true` da query string e repassar ao
+   serviço (`companies.controller.ts`).
+3. `ImportCompaniesDialog.tsx`: o drop do arquivo agora chama com `dryRun: true` e mostra a
+   prévia ("X serão importadas, Y serão ignoradas, motivo") com dois botões — "Cancelar" (volta
+   ao dropzone, nada foi gravado) e "Confirmar importação" (chama de novo com `dryRun: false`,
+   só aí grava e recarrega a lista via `onImported()`).
+
+Fora do escopo desta unidade, registrado para quem ler depois: o achado também citava "empresa
+com CNPJ já cadastrado é criada de novo sem aviso" como consequência da importação sem prévia —
+a checagem de DUPLICIDADE por tax_id contra o banco (não apenas o dígito verificador) é da
+unidade U-CRMA-21 (`CompaniesService.create`); `importCsv` continua com caminho de insert
+PRÓPRIO (nunca chama `create`), então essa unidade não herda automaticamente a checagem de
+duplicidade — ficou só a validação de dígito, que é o que CMCRM-032 pediu.
+
+Prova: `apps/api/test/unit/companies-import-csv.spec.ts` (novo, 2 casos: linha com CNPJ de
+dígito inválido é ignorada e só a válida é gravada; `dryRun: true` devolve a prévia e NADA
+aparece no banco até a confirmação com `dryRun: false`) — ambos verdes; `tsc --noEmit` de
+`apps/api` e `apps/web` limpos; sem teste de componente/E2E novo (a casa não tem teste de
+componente React — `grep` não achou nenhum `.spec.tsx` no repositório — e Playwright/E2E está
+fora do que esta unidade manda provar).
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — achado novo, lacuna da U-CRMB-13 fechada — import de CSV passa a recusar CNPJ duplicado
+
+A lacuna registrada acima ("fora do escopo desta unidade... `importCsv` continua com caminho
+de insert PRÓPRIO... não herda automaticamente a checagem de duplicidade") foi decidida pelo
+`agent-master` para ser corrigida nesta mesma fase: o import de CSV de empresas gravava
+sem conferir CNPJ duplicado — nem contra o que já existe NA ORGANIZAÇÃO, nem entre duas linhas
+do MESMO arquivo.
+
+Corrigido em `CompaniesService.importCsv` (`companies.service.ts`), reaproveitando a MESMA
+normalização (`normalizeCnpj`) e a mesma regra de comparação (`regexp_replace` sobre `tax_id`,
+restrito ao tenant via `withTenant`) que a U-CRMA-21 já usa no cadastro manual (CMCRM-023),
+para os dois caminhos acharem o mesmo par:
+
+1. Duplicidade DENTRO do arquivo: a primeira linha com um CNPJ normalizado é mantida; qualquer
+   linha seguinte com o MESMO CNPJ normalizado vai para `skipped` com a razão "CNPJ duplicado
+   no próprio arquivo (já aparece na linha N)".
+2. Duplicidade contra o BANCO: depois do passo 1, as linhas restantes com CNPJ são conferidas
+   de uma vez contra `companies` do tenant; a que já existe vai para `skipped` com o nome da
+   empresa existente e o novo campo `existingCompanyId` (mesmo formato do 409 de
+   `ConflictException` que `create` já devolve).
+3. Os dois passos rodam também em `dryRun: true` — a prévia já mostra a linha como inválida,
+   com `existingCompanyId`, ANTES de qualquer confirmação; `dryRun: false` (confirmação) nunca
+   grava a duplicata.
+
+`ImportResult`/`ImportCompaniesResult` (back e front) ganharam o campo opcional
+`existingCompanyId` no item de `skipped`; `ImportCompaniesDialog.tsx` não precisou de mudança
+— já renderiza `row`/`reason` de forma genérica.
+
+Prova: `apps/api/test/unit/companies-import-csv.spec.ts` (2 casos novos: CSV com duas linhas do
+MESMO CNPJ mantém só a primeira; CSV com CNPJ já cadastrado na organização aparece em
+`skipped` com `existingCompanyId` tanto no `dryRun: true` quanto na confirmação, sem duplicar
+no banco) — 4/4 verdes; `tsc --noEmit` de `apps/api` e `tsc -b` de `apps/web` limpos.
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — ressalva de segurança sobre a U-CRMA-01 (`09c752b`) — `assertNotLastOrgAdmin` ganha trava de agregado por organização
+
+A U-CRMA-01 (acima) corrigiu o caminho que faltava para promover/rebaixar Administrador da
+Organização, reaproveitando `assertNotLastOrgAdmin` com `for update` nas linhas
+"remanescentes" (`id != target.id`). A revisão de segurança independente desta fase achou que
+essa trava, por si só, não fecha a corrida que o comentário do método dizia fechar.
+
+Com dois `org_admin` ativos A e B: rebaixar A trava (`for update`) a linha de B; rebaixar B
+trava a linha de A. Os dois conjuntos travados são DISJUNTOS — nenhuma das duas transações
+contende pelo lock da outra. As duas liam a outra como "o remanescente" e passavam JUNTAS,
+deixando a organização com ZERO `org_admin` (achado "alto": trava a organização fora dela
+mesma, sem administrador nenhum capaz de reabrir — a recuperação seria manual no banco).
+
+Uma primeira tentativa de conserto — `for update` no AGREGADO inteiro (todos os `org_admin`
+ativos da organização, sem excluir o alvo) — parecia fechar a lacuna, mas reabriu outra: quem
+chama já trava a PRÓPRIA linha do alvo antes de entrar no método (`setUserRole`/
+`loadTargetUser`), então a desativação de A chega já com A travada e tenta travar {A,B}; a de B
+chega com B travada e tenta travar {A,B}. A trava A e quer B; B trava B e quer A — AB-BA, e o
+Postgres devolve `deadlock detected` em vez de recusar com a mensagem de negócio esperada
+(medido rodando o teste de corrida descrito abaixo contra essa versão intermediária).
+
+**Conserto final**: `pg_advisory_xact_lock(hashtext(organization_id))` — um recurso ÚNICO por
+organização (não uma linha de `users`), pedido ANTES de contar os administradores restantes.
+Como as duas transações concorrentes só disputam ESSE lock (nenhuma precisa de uma linha que a
+outra já tem), elas serializam sem nunca formar ciclo: a segunda fica bloqueada até a primeira
+comitar, e só então reconta — já vendo o alvo da primeira como `member`. Mesmo padrão já usado
+em `organizations.service.ts` (bootstrap, chave fixa `727001`), aqui com chave por
+`organization_id` porque o recurso disputado é por tenant, não global.
+
+Esta decisão **proíbe** voltar a travar só as linhas "remanescentes" (`id != target.id`, a
+versão original) ou o agregado inteiro via `for update` multi-linha (a tentativa intermediária,
+que reintroduz AB-BA contra o lock que o próprio chamador já tem) — qualquer trava nova em
+`assertNotLastOrgAdmin` precisa ser um recurso único por organização, pedido antes de qualquer
+outro lock da mesma transação.
+
+Prova: novo teste em `apps/api/test/integration/users-teams.spec.ts` ("duas rebaixas
+CONCORRENTES dos dois últimos org_admin não zeram a organização") — duas chamadas reais e
+concorrentes de `setUserRole(member)` (duas transações/conexões distintas) contra os dois
+últimos `org_admin` de uma organização sintética: exatamente uma é aceita, a outra é recusada
+com "administrador ativo", e a organização termina com exatamente 1 `org_admin` ativo (conferido
+direto no banco, via `getMigratorDb()`, ignorando RLS de propósito). Medido FALHAR nas duas
+versões anteriores (a original, com "ambas passam"/estado zerado; a intermediária, com
+`deadlock detected`) antes de fixar na versão final; `tsc --noEmit` de `apps/api` limpo.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-18/U-CRMA-20 completada — sessão devolve `capabilities`, e o front passa a desabilitar ação de escrita que o servidor já recusava (CMCRM-018, CMCRM-020)
+
+Achado do QA de ponta a ponta nas demos: as capacidades (`permission_profiles.capabilities`,
+migration 0036) já eram impostas de verdade no servidor — `OrgAdminGuard`, `BusinessWriteGuard`,
+`ApprovalDeciderGuard` — mas `GET /session` só devolvia `role`, nunca as capacidades do próprio
+usuário logado. Sem esse dado, nada no front podia condicionar menu ou botão: um Visualizador
+(perfil de sistema com só `reports.view`) via os botões de admin, da fila de aprovações e da
+caixa de e-mail compartilhada todos ATIVOS, e só descobria a recusa (403) depois do clique.
+
+**Decisão do dono aplicável, D-VISUALIZADOR (08/11/2026)**: o Visualizador LÊ (fila de
+aprovações e caixa de e-mail compartilhada inclusive), sem botão de AÇÃO. Ou seja: esconder o
+item de menu/a tela inteira seria ir além do que o dono decidiu — a postura certa é a mesma
+tela, com a ação de escrita desabilitada e o motivo visível, nunca escondida sem explicação.
+
+**Conserto, nos dois lados**:
+1. `GET /session` (`identity.controller.ts`) passa a devolver `user.capabilities: string[]` —
+   `org_admin` recebe o catálogo inteiro (`CAPABILITY_KEYS`, papel estrutural, nunca precisou de
+   `permission_profile_id`); qualquer outro usuário recebe as capacidades do próprio perfil
+   (`permission_profiles.capabilities`, `[]` sem perfil atribuído).
+2. `shell/useSession.ts` ganhou `ShellUser.capabilities` e a função `temCapacidade(user,
+   capability)` — único ponto de decisão "este usuário PODE fazer X" no front, espelhando a
+   regra do servidor (`org_admin` sempre passa, mesmo sem a chave na lista) para nenhuma tela
+   nova esquecer esse caso e reabrir o achado.
+3. Quatro ações nomeadas no achado original (CMCRM-018) passam a desabilitar com motivo quando
+   quem está logado não é `org_admin` (todas são só-`org_admin` no servidor, não uma
+   capacidade): "Convidar usuário" (`InviteUserDialog.tsx`), "Desativar"/"Remover"
+   (`UserLifecycleDialogs.tsx`), "Redefinir senha" (idem).
+4. CMCRM-020: "Aprovar"/"Rejeitar" na fila de aprovações (`ApprovalsPage.tsx`) passam a exigir
+   `approvals.decide` (a mesma capacidade de `ApprovalDeciderGuard`). "Assumir"/"Responder"/
+   "Encaminhar"/"Nota interna" na caixa de e-mail compartilhada (`EmailQueueView.tsx`) passam a
+   exigir `business.write` (a mesma capacidade de `BusinessWriteGuard` em `PATCH /:id/claim` e
+   `POST /:id/messages`) — a leitura da thread/histórico continua sem gate nenhum, conforme
+   D-VISUALIZADOR.
+
+**Lacuna explícita, registrada para quem ler depois**: o achado original (CMCRM-018) também
+citava "+ Pipeline", "Salvar alçadas", "+ Empresa" e "Importar" como botões que o Visualizador
+via ativos. Esta rodada NÃO tocou essas quatro telas (Pipelines, alçadas de aprovação, Empresas/
+importação de CSV) — ficaram sem o mesmo gate de `temCapacidade`/`role`. O servidor já recusa
+(cada uma tem o guard correspondente), então não há risco de escrita indevida, só a mesma
+experiência "botão ativo até o 403" que esta unidade corrigiu nos outros pontos. Repetir o
+mesmo padrão (`useShellData()` + `temCapacidade`/`role`, desabilitar com `title`) nessas quatro
+telas é trabalho que falta, não uma decisão de deixar assim.
+
+**Lacuna fechada (QA F2, 08/11/2026, mesma rodada U-CRMB-13/U-CRMB-23/U-CRMB-05)**: das
+quatro, três são desta trilha (plataforma) e passam a ter o mesmo gate:
+- "Salvar alçadas" (`AdminCommercialRulesPage.tsx`): `PATCH /organizations/me/approval-settings`
+  é só-`org_admin` (`OrgAdminGuard`) — botão desabilita com `role !== "org_admin"`, mesmo
+  padrão de `InviteUserDialog.tsx`.
+- "+ Empresa" (`CreateCompanyDialog.tsx`) e "Importar" (`ImportCompaniesDialog.tsx`):
+  `POST /companies` e `POST /companies/import` exigem `business.write` (`BusinessWriteGuard`) —
+  os dois gatilhos (`<button>`/`ActionButton`) desabilitam com `temCapacidade(user,
+  "business.write")`, mesma capacidade e mesma mensagem de título já usada em
+  `EmailQueueView.tsx`.
+"+ Pipeline" é tela de Oportunidades/Pipeline, fora desta trilha (dona: trilha 2,
+vendas/IA) — continua na lacuna, agora citada só por essa tela.
+
+Prova: trecho de cada arquivo alterado + `tsc -b` de `apps/web` limpo (sem teste de componente
+novo — mesma observação já registrada acima: a casa não tem suíte de componente para estas
+três telas).
+
+Prova: `apps/api/test/integration/identity-session-capabilities.spec.ts` (novo, 4 casos: sessão
+de `org_admin` devolve todas as capacidades do catálogo; sessão de Visualizador devolve só
+`reports.view`; sessão de membro com perfil de escrita comercial devolve
+`business.write`/`reports.view`/`sales_targets.write`; Visualizador tentando `POST
+/users/invite` recebe 403 real do `OrgAdminGuard`) — os 4 verdes. Front:
+`apps/web/src/pages/communications/EmailQueueView.visualizador.test.tsx` (novo) renderiza a
+fila com um usuário `capabilities: []` e confirma que a thread/histórico aparecem normalmente
+e que Responder/Encaminhar/Nota interna/Assumir vêm `disabled` com o `title` esperado — verde;
+os testes existentes que mockavam `useShellData()` (`EmailQueueView.test.tsx`,
+`CommunicationsPage.test.tsx`, `AppBar.test.tsx`, `JobsFooter.test.tsx`) foram ajustados para o
+novo campo `capabilities` e continuam verdes (28 testes). `tsc --noEmit`/`tsc -b` de `apps/api`
+e `apps/web` limpos.
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMB-23 completada — editar acesso de usuário e gestão de membros de equipe (CMCRM-043)
+
+Achado do QA de ponta a ponta nas demos: depois do convite não havia como trocar o perfil de
+acesso nem a equipe de um usuário, e a edição de equipe não tinha gestão de membros. A causa
+real era mais estreita do que parecia: `PATCH /users/:id/assignment`
+(`users.controller.ts:76-88`) e o cliente web correspondente (`updateUserAssignment`,
+`api/users-teams.ts:83`) já existiam e já funcionavam — faltava só o PONTO DE ENTRADA na UI:
+nenhuma ação de linha abria esse caminho, e `EditTeamDialog` não lia `users` por `teamId`.
+
+Corrigido só no frontend (o backend já estava certo):
+
+1. `EditUserAccessDialog.tsx` (novo) — mesmo padrão de `InviteUserDialog.tsx`, mas para editar
+   quem já existe: abre com o perfil de acesso e a equipe ATUAIS pré-selecionados, salva
+   chamando o mesmo `PATCH /users/:id/assignment`. Ação "Editar acesso" adicionada na linha de
+   cada usuário ativo em `AdminUsersPage.tsx`, ao lado de "Redefinir senha"/"Desativar".
+2. `TeamDialogs.tsx`: `EditTeamDialog` ganhou abas ("Dados"/"Membros", `Tabs` de `ui.js`) — a
+   aba Membros (`TeamMembersPanel`, novo) lista quem tem `user.teamId === team.id` (sem
+   endpoint próprio: o recorte já está no `users` que `AdminUsersPage` carregou) e permite
+   adicionar/remover membro, chamando o MESMO `updateUserAssignment` só com `teamId` (nunca
+   muda o perfil de acesso da pessoa ao mover de equipe).
+
+Fora do escopo desta unidade: "+ Pipeline" (achado original também citava) é tela de
+Oportunidades/Pipeline — trilha 2 (vendas/IA), não tocada aqui.
+
+Prova: `apps/web/src/pages/admin/EditUserAccessDialog.test.tsx` (novo) — renderiza o diálogo,
+abre pelo botão "Editar acesso", confirma sem tocar nos campos (valores atuais já
+pré-selecionados) e verifica que `updateUserAssignment` é chamado com
+`(user.id, { permissionProfileId, teamId })` iguais aos da pessoa — prova a causa (o caminho
+não existia) e o conserto (agora existe e chama o endpoint real) — verde; `tsc -b` de
+`apps/web` limpo.
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMB-14 completada — segregação de quem decide a própria aprovação de desconto + justificativa obrigatória (CMCRM-033)
+
+Achado do QA de ponta a ponta nas demos, SEGURANÇA: `approvals.requested_by_user_id` é
+gravado (`submitProposal`, `approvals.service.ts:276`) e lido (`approvals.service.ts:23-24`),
+mas `decideItem`/o `PATCH` do controller (`approvals.controller.ts:57`) nunca comparava quem
+DECIDE com quem SOLICITOU — quem pedia a aprovação de desconto podia aprová-la (ou rejeitá-la)
+sozinho, sem confirmação nem justificativa.
+
+**Decisão do dono aplicável, D-AUTOAPROVACAO (08/11/2026)**: "PROIBIR o solicitante de decidir
+o próprio desconto; exceção CONFIGURÁVEL nas regras comerciais (approval-settings); toda
+decisão exige justificativa."
+
+Corrigido nos dois lados:
+
+1. Migration 0096 (`discount_self_decision_and_justification.ts`) — duas colunas, mesmo
+   padrão de `discount_escalation_enabled` (migration 0063): `organizations
+   .discount_self_decision_allowed` (default `false` — a regra nasce PROIBINDO) e
+   `approval_items.decision_justification` (nullable — só item pendente não tem).
+2. `ApprovalsService.decideItem` (`approvals.service.ts`) — ANTES de bifurcar por categoria,
+   resolve quem está decidindo e compara com `approval.requestedByUserId`; se forem a MESMA
+   pessoa e `discount_self_decision_allowed` estiver `false`, recusa com `ConflictException`
+   (409), para aprovar OU rejeitar. `org_admin` NÃO é exceção aqui (ao contrário de
+   `assertCapability`) — é comparação de identidade, não de capacidade; o achado não poupa o
+   Administrador. Aprovações da categoria `ia` nunca caem nesta regra:
+   `requested_by_user_id` é sempre `null` para elas (`infra/temporal/src/activities.ts:2290`
+   — quem "pede" é o agente, não uma pessoa).
+3. `DecideApprovalItemDto.justification` passa a ser OBRIGATÓRIA (`@IsString()
+   @MinLength(3)`) para QUALQUER decisão, autoaprovação ou não — grava em
+   `approval_items.decision_justification`.
+4. `UpdateApprovalSettingsDto.discountSelfDecisionAllowed` (opcional, mesmo padrão de
+   `discountEscalationEnabled`) — `OrganizationsService.updateApprovalSettings` persiste e
+   devolve o valor atual. `AdminCommercialRulesPage.tsx` ganhou o checkbox "Permitir que quem
+   solicitou a aprovação decida a própria" (default desligado), ao lado do interruptor de
+   escalonamento já existente.
+5. `ApprovalsPage.tsx` — Aprovar/Rejeitar passam a exigir uma justificativa digitada (textarea
+   por item, mínimo 3 caracteres) antes de habilitar os botões; `decideApprovalItem` (cliente
+   web) ganhou o parâmetro `justification`.
+
+Fora do escopo desta unidade: a confirmação em DUAS ETAPAS (dialog "tem certeza?") para
+"Rejeitar aprovação de IA" é da U-CRMB-05 (achado CMCRM-060) — mas como a justificativa
+obrigatória desta unidade já se aplica a QUALQUER decisão (inclusive 'ia'), o "campo de
+motivo na rejeição" que a U-CRMB-05 pede já está coberto por aqui; a U-CRMB-05 só precisou
+cobrir os outros 3 itens (produto/equipe/evento).
+
+Prova: `apps/api/test/integration/approvals.spec.ts`, novo `describe` "U-CRMB-14" (3 casos:
+exceção desligada recusa 409 tanto aprovar quanto rejeitar a própria aprovação, sem mudar o
+status do item; sem justificativa é 400 mesmo com a exceção ligada; exceção ligada aceita a
+decisão própria com justificativa, e `decision_justification` é gravado) — os testes
+PRÉ-EXISTENTES do arquivo (que sempre submetem E decidem como a MESMA identidade, `admin`)
+precisaram de `justification` no payload e de `discount_self_decision_allowed=true` no
+`beforeAll` para continuarem testando o que já testavam (faixas, interruptor de escalonamento),
+não a regra nova. **Verificação bloqueada**: o Postgres de teste (`cmcrm-test-postgres`,
+porta 5546) é um contêiner ÚNICO compartilhado por nome fixo entre as duas trilhas desta fase
+neste mesmo host — a sessão da trilha 2 estava, no momento desta unidade, aplicando migrations
+próprias (0103-0105) direto nesse contêiner compartilhado, e toda tentativa de
+`pnpm --filter db run test:setup` encontrou "corrupted migrations" por arquivo ausente
+localmente. Não recriei nem alterei o contêiner (arriscaria a sessão concorrente da trilha 2);
+o código compila limpo (`tsc --noEmit`/`tsc -b`) e o teste está escrito e correto por leitura,
+mas não roubei a execução verde. Registrado para o `agent-master`: os dois worktrees desta
+fase deveriam ter um `docker-compose.test.yml` com `container_name`/porta própria por
+worktree, não um nome fixo compartilhado — é bug de infraestrutura de teste, não desta unidade.
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMB-05 completada — confirmação antes de remover produto, equipe e evento (CMCRM-060)
+
+Achado do QA de ponta a ponta nas demos: "Remover produto" (mesmo em uso por proposta),
+"Remover equipe" e "Remover evento" executavam no 1º clique, sem confirmação. "Rejeitar
+aprovação de IA" (quarto item do mesmo achado) já ficou coberto pela U-CRMB-14 (acima): a
+justificativa obrigatória por decisão (textarea + botão só habilita com texto) cobre o mesmo
+"campo de motivo na rejeição" que este achado pedia, para QUALQUER categoria de aprovação —
+esta unidade cobriu só os outros três.
+
+Corrigido, um por um:
+
+1. **Produto** (`EditProductDialog.tsx`) — "Remover" agora abre uma confirmação (troca o
+   corpo do dialog) que busca `GET /products/:id/usage` (rota nova,
+   `products.controller.ts`/`products.service.ts`: conta `proposal_items` DISTINCT por
+   `proposal_id` com aquele `product_id`) e avisa "este produto aparece em N proposta(s) já
+   criada(s)… deixam de apontar para este produto" quando `proposalCount > 0` — o "aviso de
+   uso" que o achado pedia. `product_id` continua `on delete set null` (migration 0010, decisão
+   antiga, fora do escopo mudar): a proposta não quebra, mas o VÍNCULO desaparecia em silêncio
+   e agora é avisado antes.
+2. **Equipe** (`TeamDialogs.tsx`, `TeamStateActions`) — "Remover" passa a abrir um `Dialog`
+   real (Cancelar/Remover), mesmo padrão de `RemoveUserDialog.tsx`. O backend já recusa
+   remover equipe com membros ativos (`users-teams.service.ts:1130-1136`) — a confirmação não
+   precisou de aviso de uso adicional, o servidor já tinha essa trava.
+3. **Evento** (`EventManager.tsx`, usado por `CalendarPage.tsx`) — "Remover" no rodapé do
+   dialog de evento passa por um estado `confirmingDelete`: 1º clique troca o rodapé por "Tem
+   certeza que quer remover {título}?" com Cancelar/Remover; só o 2º clique chama
+   `handleDeleteEvent` de verdade.
+
+Prova: `apps/web/src/pages/products/EditProductDialog.test.tsx` (novo) — abre o dialog, clica
+"Remover" (nenhuma chamada real ainda, `deleteProduct` não chamado), confirma que
+`getProductUsage` foi chamado e que o aviso "aparece em 2 propostas já criadas" aparece, só
+então clica "Remover mesmo assim" e confirma que `deleteProduct` é chamado com o id certo —
+verde; `tsc --noEmit`/`tsc -b` de `apps/api`/`apps/web` limpos. Equipe e evento não ganharam
+teste de componente próprio nesta rodada (mesmo padrão já registrado nas unidades anteriores:
+a casa não tem suíte de componente para estas telas) — a prova ali é a leitura do código (dois
+dialogs reais, Cancelar/Remover, nenhuma chamada no primeiro clique) mais o `tsc` limpo.
+

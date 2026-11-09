@@ -10,7 +10,7 @@ import {
 } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { X } from "lucide-react";
-import { useShellData } from "../../shell/useSession.js";
+import { temCapacidade, useShellData } from "../../shell/useSession.js";
 import { importCompaniesCsvWithProgress, type ImportCompaniesResult } from "../../api/companies.js";
 
 /*
@@ -437,24 +437,65 @@ export interface ImportCompaniesDialogProps {
  * (`@fastify/multipart`) contra `POST /companies/import`, que respeita um limite real de
  * linhas por arquivo (`CompaniesService.IMPORT_MAX_ROWS_PER_FILE`) — rejeita com erro real,
  * não com um toast de faz de conta, quando o arquivo excede o limite.
+ *
+ * U-CRMB-13 (QA F2, 08/11/2026, CMCRM-032): o drop do arquivo ANTES disparava o `POST` real —
+ * sem prévia, sem confirmação, e a única checagem de linha era "nome vazio" (CNPJ nunca era
+ * validado). Agora o drop chama `dryRun: true` (valida e devolve linha a linha, não grava
+ * nada) e só o botão "Confirmar importação" dispara o `POST` que grava de verdade.
  */
 export function ImportCompaniesDialog({ onImported }: ImportCompaniesDialogProps) {
   // Fase 3 (A6): limite real desta organização, não um número cravado no código.
-  const { organization } = useShellData();
+  const { organization, user } = useShellData();
   const uploadMaxBytes = organization?.uploadMaxBytes ?? 25 * 1024 * 1024;
+  // U-CRMA-18 resto (QA F2, 08/11/2026): `POST /companies/import` já exige `business.write`
+  // no servidor (`BusinessWriteGuard`) — até aqui o botão ficava ativo para quem não tem a
+  // capacidade, que só descobria a recusa depois de montar a prévia do arquivo.
+  const podeEscrever = temCapacidade(user, "business.write");
   const [open, setOpen] = useState(false);
-  const [result, setResult] = useState<ImportCompaniesResult | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<ImportCompaniesResult | null>(null);
+  const [confirmedResult, setConfirmedResult] = useState<ImportCompaniesResult | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
     if (!next) {
-      setResult(null);
+      setPendingFile(null);
+      setPreview(null);
+      setConfirmedResult(null);
+      setConfirming(false);
+      setConfirmError(null);
+    }
+  }
+
+  async function confirmarImportacao() {
+    if (!pendingFile) return;
+    setConfirming(true);
+    setConfirmError(null);
+    try {
+      const imported = await importCompaniesCsvWithProgress(pendingFile, () => {}, false);
+      setConfirmedResult(imported);
+      // Recarrega a lista de empresas da tela — sem isto o import acontece de verdade e a
+      // tabela continua mostrando o estado anterior.
+      onImported();
+    } catch (error) {
+      setConfirmError(error instanceof Error ? error.message : "falha ao confirmar o import");
+    } finally {
+      setConfirming(false);
     }
   }
 
   return (
     <Dialog
-      trigger={<ActionButton>Importar</ActionButton>}
+      trigger={
+        <ActionButton
+          disabled={!podeEscrever}
+          title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em dados comerciais"}
+        >
+          Importar
+        </ActionButton>
+      }
       title="Importar empresas"
       description="CSV com cabeçalho 'nome' (obrigatório) e, opcionalmente, 'segmento', 'cnpj', 'setor', 'dominio'."
       open={open}
@@ -465,31 +506,68 @@ export function ImportCompaniesDialog({ onImported }: ImportCompaniesDialogProps
           Fase 3 do doc 14 (escopo 6, D09): era um `<input type="file">` solto, sem progresso — e um
           CSV de milhares de linhas leva tempo suficiente para a ausência de barra parecer travamento.
         */}
-        <FileDropzone
-          data-testid="import-companies-dropzone"
-          accept={[".csv"]}
-          maxBytes={uploadMaxBytes}
-          maxFiles={1}
-          label="Arraste o CSV aqui ou clique para escolher"
-          upload={(file, onProgress) =>
-            importCompaniesCsvWithProgress(file, onProgress).then((imported) => {
-              setResult(imported);
-              // Recarrega a lista de empresas da tela — sem isto o import acontece de verdade e a
-              // tabela continua mostrando o estado anterior.
-              onImported();
-              return imported;
-            })
-          }
-        />
-        {result ? (
+        {!confirmedResult ? (
+          <FileDropzone
+            data-testid="import-companies-dropzone"
+            accept={[".csv"]}
+            maxBytes={uploadMaxBytes}
+            maxFiles={1}
+            disabled={preview !== null}
+            label="Arraste o CSV aqui ou clique para escolher"
+            upload={(file, onProgress) =>
+              importCompaniesCsvWithProgress(file, onProgress, true).then((previewResult) => {
+                setPendingFile(file);
+                setPreview(previewResult);
+                return previewResult;
+              })
+            }
+          />
+        ) : null}
+
+        {preview && !confirmedResult ? (
           <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3 py-2.5">
             <p className="font-sans type-aux text-text">
-              {result.imported} empresa(s) importada(s) de verdade.
+              Prévia: {preview.imported} empresa(s) serão importada(s). Nada foi gravado ainda.
             </p>
-            {result.skipped.length > 0 ? (
+            {preview.skipped.length > 0 ? (
               <p className="font-sans type-aux text-warning">
-                {result.skipped.length} linha(s) ignorada(s):{" "}
-                {result.skipped.map((s) => `linha ${s.row} (${s.reason})`).join("; ")}
+                {preview.skipped.length} linha(s) serão ignorada(s):{" "}
+                {preview.skipped.map((s) => `linha ${s.row} (${s.reason})`).join("; ")}
+              </p>
+            ) : null}
+            {confirmError ? <p className="font-sans type-aux text-danger">{confirmError}</p> : null}
+            <div className="flex gap-2">
+              <ActionButton
+                className="px-2.5 py-1 type-button-sm"
+                disabled={confirming}
+                onClick={() => {
+                  setPendingFile(null);
+                  setPreview(null);
+                  setConfirmError(null);
+                }}
+              >
+                Cancelar
+              </ActionButton>
+              <ActionButton
+                className="px-2.5 py-1 type-button-sm"
+                disabled={confirming}
+                onClick={() => void confirmarImportacao()}
+              >
+                {confirming ? "Confirmando…" : "Confirmar importação"}
+              </ActionButton>
+            </div>
+          </div>
+        ) : null}
+
+        {confirmedResult ? (
+          <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3 py-2.5">
+            <p className="font-sans type-aux text-text">
+              {confirmedResult.imported} empresa(s) importada(s) de verdade.
+            </p>
+            {confirmedResult.skipped.length > 0 ? (
+              <p className="font-sans type-aux text-warning">
+                {confirmedResult.skipped.length} linha(s) ignorada(s):{" "}
+                {confirmedResult.skipped.map((s) => `linha ${s.row} (${s.reason})`).join("; ")}
               </p>
             ) : null}
             <ActionButton

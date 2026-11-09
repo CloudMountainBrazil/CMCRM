@@ -22,7 +22,7 @@ import { createDb, createPool } from "../src/db.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../.env.test"), quiet: true });
 
-if (!process.env.MIGRATOR_DATABASE_URL?.includes(":5546/")) {
+if (!process.env.MIGRATOR_DATABASE_URL?.includes(`:${process.env.CMCRM_TEST_PG_PORT ?? "5546"}/`)) {
   throw new Error(
     "MIGRATOR_DATABASE_URL não aponta para o banco de TESTE (porta 5546) — abortando (mesma guarda dos specs de infra/temporal).",
   );

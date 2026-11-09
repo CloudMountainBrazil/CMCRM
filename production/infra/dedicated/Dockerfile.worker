@@ -16,6 +16,14 @@ LABEL org.opencontainers.image.revision=${IMAGE_REVISION} \
       org.opencontainers.image.source=${IMAGE_SOURCE} \
       org.opencontainers.image.created=${IMAGE_CREATED}
 
+# U-CRMA-06 (QA F2, 08/11/2026, CMCRM-006): o worker reporta a versao real ao CMSaaS via
+# APP_VERSION_OVERRIDE (ver appVersion.ts) em vez de cair no fallback honesto
+# "0.0.0-unknown" -- a imagem nao carrega .git. Mesma fonte do carimbo OCI acima
+# (IMAGE_REVISION, o commit cheio que build.sh ja passa); aqui nao ha segredo
+# nenhum, so um identificador, entao ENV (sobrevive no processo tsx em runtime)
+# basta -- ao contrario do CMSAAS_LICENSE_PUBLIC_KEY abaixo, que precisa ser literal.
+ENV APP_VERSION_OVERRIDE=${IMAGE_REVISION}
+
 # Prontidão comercial (19/09/2026), CORREÇÃO do que a entrega anterior deixou em runtime: a
 # chave pública Ed25519 do CMSaaS (`src/platform/cmsaas-client.ts`,
 # `CMSAAS_LICENSE_PUBLIC_KEY`) NÃO é mais lida de `ENV`/`process.env` — `ENV` de imagem é

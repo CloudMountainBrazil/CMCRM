@@ -22,6 +22,7 @@ const USUARIO_TESTE: ShellUser = {
   role: "org_admin",
   phone: null,
   jobTitle: null,
+  capabilities: [],
 };
 
 /**

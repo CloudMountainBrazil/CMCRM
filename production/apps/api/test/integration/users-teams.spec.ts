@@ -14,6 +14,7 @@ import {
   createSyntheticOrg,
   createSyntheticUser,
   deleteSyntheticOrg,
+  getMigratorDb,
   type SyntheticOrg,
   type SyntheticUser,
 } from "../helpers/test-db.js";
@@ -166,6 +167,28 @@ describe("users-teams: autorização e regras de negócio reais (Supertest)", ()
     expect(res.body.id).toBe(member.id);
   });
 
+  it("CMCRM-003: convidar e-mail JÁ CADASTRADO na mesma organização devolve 409 em pt-BR, nunca 500", async () => {
+    const emailRepetido = "ja-convidado@users-teams.test";
+    await request(adminApp.getHttpServer())
+      .post("/users/invite")
+      .send({
+        name: "Primeiro Convite",
+        email: emailRepetido,
+        permissionProfileSlug: "executivo-comercial",
+      })
+      .expect(201);
+
+    const res = await request(adminApp.getHttpServer())
+      .post("/users/invite")
+      .send({
+        name: "Segundo Convite, Mesmo E-mail",
+        email: emailRepetido,
+        permissionProfileSlug: "executivo-comercial",
+      })
+      .expect(409);
+    expect(res.body.message).toMatch(/já existe um usuário com este e-mail/i);
+  });
+
   it("member (não org_admin) recebe 403 real ao tentar convidar — OrgAdminGuard, nunca esconder botão", async () => {
     const res = await request(memberApp.getHttpServer())
       .post("/users/invite")
@@ -221,6 +244,143 @@ describe("users-teams: autorização e regras de negócio reais (Supertest)", ()
     } finally {
       await deleteSyntheticOrg(soloOrg.id);
     }
+  });
+
+  describe("POST /users/:id/role — CMCRM-001, caminho que faltava para promover/rebaixar", () => {
+    it("org_admin promove um member a org_admin, e o alvo passa a ter acesso de org_admin de verdade", async () => {
+      const alvo = await createSyntheticUser(org, "promovido@users-teams.test", "member");
+      const res = await request(adminApp.getHttpServer())
+        .post(`/users/${alvo.id}/role`)
+        .send({ role: "org_admin" })
+        .expect(201);
+      expect(res.body.role).toBe("org_admin");
+
+      // A promoção é real, não só um rótulo: o alvo agora passa o OrgAdminGuard de verdade.
+      const alvoApp = await bootAppAs(alvo, org);
+      try {
+        const listaAdmin = await request(alvoApp.getHttpServer())
+          .get("/users?includeInactive=true")
+          .expect(200);
+        expect(Array.isArray(listaAdmin.body)).toBe(true);
+      } finally {
+        await alvoApp.close();
+      }
+    });
+
+    it("org_admin rebaixa outro org_admin a member (organização com mais de um admin)", async () => {
+      const outroAdmin = await createSyntheticUser(
+        org,
+        "outro-admin@users-teams.test",
+        "org_admin",
+      );
+      const res = await request(adminApp.getHttpServer())
+        .post(`/users/${outroAdmin.id}/role`)
+        .send({ role: "member" })
+        .expect(201);
+      expect(res.body.role).toBe("member");
+    });
+
+    it("member (não org_admin) recebe 403 real ao tentar alterar role — OrgAdminGuard", async () => {
+      const alvo = await createSyntheticUser(org, "alvo-403@users-teams.test", "member");
+      const res = await request(memberApp.getHttpServer())
+        .post(`/users/${alvo.id}/role`)
+        .send({ role: "org_admin" })
+        .expect(403);
+      expect(res.body.message).toContain("Administrador");
+    });
+
+    it("recusa rebaixar o ÚLTIMO org_admin ativo da organização (assertNotLastOrgAdmin, mesma regra de desativação)", async () => {
+      const soloOrg = await createSyntheticOrg("fase02-users-teams-solo-admin-role");
+      const soloAdmin = await createSyntheticUser(
+        soloOrg,
+        "solo-admin-role@users-teams.test",
+        "org_admin",
+      );
+      try {
+        const moduleRef = await Test.createTestingModule({
+          imports: [ConfigModule.forRoot({ isGlobal: true }), DbModule, UsersTeamsModule],
+        }).compile();
+        const service = moduleRef.get(UsersTeamsService);
+        await expect(
+          service.setUserRole(
+            { organizationId: soloOrg.id, userId: "outro-ator", actorUserId: "outro-ator" },
+            soloAdmin.id,
+            { role: "member" },
+          ),
+        ).rejects.toThrow(/administrador ativo/i);
+      } finally {
+        await deleteSyntheticOrg(soloOrg.id);
+      }
+    });
+
+    it("duas rebaixas CONCORRENTES dos dois últimos org_admin não zeram a organização (ressalva de segurança, U-CRMA-01)", async () => {
+      // Organização com EXATAMENTE 2 org_admin ativos: dispara setUserRole(member) para os
+      // DOIS ao mesmo tempo (dois atores distintos, duas transações reais e concorrentes,
+      // cada uma na sua própria conexão do pool). Antes do conserto, `assertNotLastOrgAdmin`
+      // travava só a linha do OUTRO admin (`id != target.id`) — os dois conjuntos travados
+      // eram DISJUNTOS (A trava B, B trava A), então as duas liam a outra como remanescente e
+      // passavam juntas: a organização ficava com ZERO org_admin. Travando o AGREGADO (todos
+      // os org_admin ativos, sem excluir o alvo), os dois conjuntos se sobrepõem — a segunda
+      // transação bloqueia na mesma linha até a primeira comitar, e aí reavalia já sem o
+      // primeiro alvo como org_admin: deve recusar.
+      const raceOrg = await createSyntheticOrg("fase02-users-teams-race-ultimo-admin");
+      const adminA = await createSyntheticUser(
+        raceOrg,
+        "race-admin-a@users-teams.test",
+        "org_admin",
+      );
+      const adminB = await createSyntheticUser(
+        raceOrg,
+        "race-admin-b@users-teams.test",
+        "org_admin",
+      );
+      try {
+        const moduleRef = await Test.createTestingModule({
+          imports: [ConfigModule.forRoot({ isGlobal: true }), DbModule, UsersTeamsModule],
+        }).compile();
+        const service = moduleRef.get(UsersTeamsService);
+
+        const [resultA, resultB] = await Promise.allSettled([
+          service.setUserRole(
+            { organizationId: raceOrg.id, userId: "ator-a", actorUserId: "ator-a" },
+            adminA.id,
+            { role: "member" },
+          ),
+          service.setUserRole(
+            { organizationId: raceOrg.id, userId: "ator-b", actorUserId: "ator-b" },
+            adminB.id,
+            { role: "member" },
+          ),
+        ]);
+
+        const outcomes = [resultA, resultB];
+        const fulfilled = outcomes.filter((o) => o.status === "fulfilled");
+        const rejected = outcomes.filter((o) => o.status === "rejected");
+
+        // Exatamente uma das duas passa — a outra é recusada, nunca as duas juntas (que é o
+        // defeito) e nunca as duas recusadas (que travaria toda rebaixa legítima).
+        expect(fulfilled).toHaveLength(1);
+        expect(rejected).toHaveLength(1);
+        expect((rejected[0] as PromiseRejectedResult).reason.message).toMatch(
+          /administrador ativo/i,
+        );
+
+        // E o estado final prova o aggregate lock, não só a mensagem: a organização nunca
+        // ficou sem org_admin — sobrou exatamente 1. `getMigratorDb()` ignora RLS de propósito
+        // (mesmo padrão de approvals.spec.ts): a asserção é sobre o dado gravado, não sobre o
+        // caminho de leitura da aplicação, que já está coberto pelos testes de listagem acima.
+        const remainingAdmins = await getMigratorDb()
+          .selectFrom("users")
+          .select("id")
+          .where("organization_id", "=", raceOrg.id)
+          .where("role", "=", "org_admin")
+          .where("status", "in", ["ativo", "convite-pendente"])
+          .execute();
+        expect(remainingAdmins).toHaveLength(1);
+      } finally {
+        await deleteSyntheticOrg(raceOrg.id);
+      }
+    });
   });
 
   it("org_admin cria uma equipe real (POST /teams, caminho principal complementar)", async () => {

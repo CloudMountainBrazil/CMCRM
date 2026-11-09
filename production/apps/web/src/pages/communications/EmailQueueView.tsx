@@ -12,7 +12,7 @@ import {
   type SendMessagePayload,
 } from "../../api/communications.js";
 import { resolveEmailSignatureTemplate } from "../../shared/emailSignature.js";
-import { useShellData } from "../../shell/useSession.js";
+import { temCapacidade, useShellData } from "../../shell/useSession.js";
 import { useCommunicationsQueue } from "./useCommunicationsQueue.js";
 import {
   EmailBodyHtml,
@@ -471,6 +471,7 @@ function ReaderPane({
   onClaim,
   onVoltarParaLista,
   composerProps,
+  podeEscrever,
 }: {
   selected: CommunicationDto | null;
   messagesLoading: boolean;
@@ -485,6 +486,15 @@ function ReaderPane({
   onClaim: () => void;
   onVoltarParaLista: () => void;
   composerProps: Parameters<typeof ComposerPanel>[0];
+  /**
+   * CMCRM-020 (QA F2, U-CRMA-18/20): Assumir/Responder/Encaminhar/Nota interna chamam
+   * `PATCH /:id/claim` e `POST /:id/messages`, as duas rotas que `BusinessWriteGuard` já
+   * recusa sem `business.write` — até aqui os botões ficavam ativos para Visualizador, que só
+   * descobria a recusa depois do clique. D-VISUALIZADOR (dono, 08/11/2026): a caixa
+   * compartilhada continua de LEITURA para quem só lê (ver histórico da thread inteiro); só a
+   * ação de escrever desaparece/desabilita.
+   */
+  podeEscrever: boolean;
 }) {
   if (!selected) {
     return (
@@ -518,7 +528,13 @@ function ReaderPane({
         <div className="flex items-center gap-2">
           <Badge variant={STATUS_VARIANT[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
           {!selected.assigneeUserId ? (
-            <Button variant="secondary" className="px-2.5 py-1 type-button-sm" onClick={onClaim}>
+            <Button
+              variant="secondary"
+              className="px-2.5 py-1 type-button-sm"
+              disabled={!podeEscrever}
+              title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em comunicações"}
+              onClick={onClaim}
+            >
               Assumir
             </Button>
           ) : null}
@@ -546,17 +562,29 @@ function ReaderPane({
 
       {!composerOpen ? (
         <div className="flex flex-shrink-0 flex-wrap gap-2 border-t border-border p-3">
-          <Button variant="primary" onClick={() => onOpenComposer("reply")}>
+          <Button
+            variant="primary"
+            disabled={!podeEscrever}
+            title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em comunicações"}
+            onClick={() => onOpenComposer("reply")}
+          >
             Responder
           </Button>
           <Button
             variant="secondary"
+            disabled={!podeEscrever}
+            title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em comunicações"}
             onClick={() => onOpenComposer("forward")}
             data-testid="email-forward-button"
           >
             Encaminhar
           </Button>
-          <Button variant="secondary" onClick={() => onOpenComposer("note")}>
+          <Button
+            variant="secondary"
+            disabled={!podeEscrever}
+            title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em comunicações"}
+            onClick={() => onOpenComposer("note")}
+          >
             Nota interna
           </Button>
         </div>
@@ -921,6 +949,7 @@ export function EmailQueueView() {
           onOpenComposer: openComposer,
           onClaim: () => void handleClaim(),
           onVoltarParaLista: () => setLeitorNaFrente(false),
+          podeEscrever: temCapacidade(shellUser, "business.write"),
           composerProps: {
             composerMode,
             composerSeq,
