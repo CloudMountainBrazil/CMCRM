@@ -2021,3 +2021,29 @@ uso apaga pipeline e etapa junto (pipeline 404 depois, etapa não existe mais na
 
 `EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (98→99) atualizados nos dois lugares que sobem
 juntos.
+
+## QA E2E das demos (08/11/2026) — U-CRMB-17 — oportunidade da conversão de lead nasce sem responsável (CMCRM-039)
+
+Achado: `LeadsService.convert()` já repassava `dto.ownerUserId` para
+`OpportunitiesService.create()` (linha certa desde sempre) — a causa real era o diálogo de
+conversão (`ConvertLeadDialog.tsx`) nunca ter tido o campo "Responsável", então
+`dto.ownerUserId` chegava `undefined` e a oportunidade nascia com `owner_user_id: null`.
+
+Conserto: `LeadsService.convert()` ganha um default — `dto.ownerUserId ?? lead.ownerUserId ??
+viewer.userId` (dono do LEAD se tiver; senão quem está convertendo; nunca fica sem dono por
+omissão de UI). `ConvertLeadDialog.tsx` ganha o campo "Responsável" (mesmo padrão de
+`<select>` populado por `listUsers()` já usado em `CreateOpportunityDialog.tsx`),
+pré-preenchido com o dono do lead (`lead.ownerUserId`), mas segue editável — quem converte pode
+atribuir a outra pessoa antes de confirmar.
+
+Consumidores conferidos (do próprio achado): Oportunidades por responsável (`list()`/Kanban
+já leem `owner_user_id`, sem mudança aqui — só passam a receber o valor preenchido),
+`PATCH /opportunities/sem-dono/:id/dono` (fila de sem-dono deixa de ganhar uma entrada nova
+por conversão, já que a oportunidade nasce com dono), KPIs de carteira em "Meu Dia" (lêem
+`owner_user_id` de `opportunities`, não de `leads` — nenhuma mudança de leitura necessária),
+Análise de IA (sinal "sem responsável" — passa a não disparar para oportunidade convertida).
+
+Prova: `apps/api/test/integration/lead-convert-owner-default.spec.ts`, 3 testes novos, contra
+`LeadsService.convert()` real (banco de teste): lead COM dono e DTO sem `ownerUserId` → a
+oportunidade herda o dono do lead; lead SEM dono e DTO sem `ownerUserId` → a oportunidade fica
+com quem converteu; `ownerUserId` explícito no DTO continua vencendo o default (regressão).
