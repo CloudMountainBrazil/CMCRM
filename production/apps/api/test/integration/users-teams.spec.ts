@@ -12,6 +12,7 @@ import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth
 import {
   closeTestDbConnections,
   createSyntheticOrg,
+  createSyntheticTeam,
   createSyntheticUser,
   deleteSyntheticOrg,
   getMigratorDb,
@@ -165,6 +166,53 @@ describe("users-teams: autorização e regras de negócio reais (Supertest)", ()
     expect(res.body.must_change_password).toBeUndefined();
     expect(res.body.password_changed_at).toBeUndefined();
     expect(res.body.id).toBe(member.id);
+  });
+
+  it("U-CRMB-23 (S1): PATCH /users/:id/assignment recusa teamId/permissionProfileId de OUTRA organização \u2014 RLS (migrations 0003/0036, force row level security) j\u00e1 torna o id invis\u00edvel fora do tenant, 400 em pt-BR, nunca 200", async () => {
+    const otherOrg = await createSyntheticOrg("fase02-users-teams-cross-org");
+    try {
+      const otherMember = await createSyntheticUser(
+        otherOrg,
+        "outro-membro@users-teams.test",
+        "member",
+      );
+      const otherTeamId = await createSyntheticTeam(
+        otherOrg,
+        "Equipe de Outra Organiza\u00e7\u00e3o",
+      );
+      const otherProfileRow = await getMigratorDb()
+        .selectFrom("users")
+        .select("permission_profile_id")
+        .where("id", "=", otherMember.id)
+        .executeTakeFirstOrThrow();
+      const otherProfileId = otherProfileRow.permission_profile_id;
+      if (!otherProfileId) {
+        throw new Error("fixture: membro de outra organiza\u00e7\u00e3o sem perfil atribu\u00eddo");
+      }
+
+      const resTeam = await request(adminApp.getHttpServer())
+        .patch(`/users/${member.id}/assignment`)
+        .send({ teamId: otherTeamId })
+        .expect(400);
+      expect(resTeam.body.message).toMatch(/equipe inv\u00e1lida/i);
+
+      const resProfile = await request(adminApp.getHttpServer())
+        .patch(`/users/${member.id}/assignment`)
+        .send({ permissionProfileId: otherProfileId })
+        .expect(400);
+      expect(resProfile.body.message).toMatch(/perfil de acesso inv\u00e1lido/i);
+
+      // Confirma que nada vazou para o banco: member continua sem a equipe/perfil de outra org.
+      const after = await getMigratorDb()
+        .selectFrom("users")
+        .select(["team_id", "permission_profile_id"])
+        .where("id", "=", member.id)
+        .executeTakeFirstOrThrow();
+      expect(after.team_id).not.toBe(otherTeamId);
+      expect(after.permission_profile_id).not.toBe(otherProfileId);
+    } finally {
+      await deleteSyntheticOrg(otherOrg.id);
+    }
   });
 
   it("CMCRM-003: convidar e-mail JÁ CADASTRADO na mesma organização devolve 409 em pt-BR, nunca 500", async () => {
