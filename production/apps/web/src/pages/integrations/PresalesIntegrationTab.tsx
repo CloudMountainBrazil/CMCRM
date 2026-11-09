@@ -107,6 +107,12 @@ export function PresalesIntegrationTab() {
             <dd className="font-mono text-xs text-text">{status.presalesInstallationId ?? "—"}</dd>
           </div>
           <div>
+            <dt className="font-sans type-aux text-text-soft">Endereço do PreSales</dt>
+            <dd className="font-mono text-xs text-text">
+              {status.baseUrlHost ?? "não configurado"}
+            </dd>
+          </div>
+          <div>
             <dt className="font-sans type-aux text-text-soft">Última verificação</dt>
             <dd className="font-sans text-xs text-text">{formatDateTime(status.verifiedAt)}</dd>
           </div>

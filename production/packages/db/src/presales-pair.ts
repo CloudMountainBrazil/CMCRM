@@ -30,6 +30,19 @@ export function presalesBaseUrl(): string {
   return base;
 }
 
+/** So o host do endereco configurado (ex. "presales-dev-01" ou "nome.ts.net"), sem protocolo,
+ * porta ou caminho -- para a tela provar que o endereco e o nome Tailscale, sem expor a URL
+ * inteira (que poderia levar porta/credencial de implantacao). */
+export function presalesBaseUrlHost(): string | null {
+  const base = presalesBaseUrl();
+  if (!base) return null;
+  try {
+    return new URL(base).host;
+  } catch {
+    return null;
+  }
+}
+
 export interface PresalesPairState {
   /** Há chave guardada, e portanto o CMCRM tem como chamar o outro lado. */
   hasKey: boolean;
@@ -46,6 +59,9 @@ export interface PresalesPairState {
   /** D03: derivado dos DOIS ambientes atuais, nunca de uma lembrança do pareamento. */
   crossEnvironment: boolean;
   baseUrlConfigured: boolean;
+  /** So o host (nunca a URL inteira) -- para a tela provar qual endereco esta
+   * configurado sem expor a URL completa. */
+  baseUrlHost: string | null;
 }
 
 const iso = (v: Date | string | null | undefined): string | null =>
@@ -266,5 +282,6 @@ export async function lerEstadoDoPar(db: Kysely<Database>): Promise<PresalesPair
     // ignorá-lo.
     crossEnvironment: !!ambienteLocal && !!ambienteRemoto && ambienteLocal !== ambienteRemoto,
     baseUrlConfigured: presalesBaseUrl().length > 0,
+    baseUrlHost: presalesBaseUrlHost(),
   };
 }

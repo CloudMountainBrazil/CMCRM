@@ -2626,16 +2626,19 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   if (license) {
     try {
       parDoPresales = await aplicarChaveDaLicenca(db, license as { pair_key?: string; environment?: string });
-      // Chave nova (primeiro pareamento ou repareamento) verifica a porta na hora, em vez de
-      // esperar o próximo heartbeat: é a diferença entre o botão aparecer agora e aparecer em
-      // meia hora, para quem acabou de parear na tela do CMSaaS.
-      if (parDoPresales.estado === "recebida") await verificarParDoPresales(db);
     } catch (erro) {
       // Guardar a chave do par não pode derrubar o heartbeat: sem ele a instalação perde licença,
       // bloqueio e módulos — muito mais do que uma integração parada.
       logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "cdc16-f2: falha ao guardar a chave do par");
     }
   }
+
+  // U-INT-17 (QA F2, 08/11/2026, INT-006): reverifica o par a CADA heartbeat, nao so quando
+  // uma chave nova chega -- sem isso, o retrato (queue_enabled, verified_at) fica congelado
+  // desde o ultimo repareamento, mesmo com a licenca saudavel e o par ativo.
+  // verificarParDoPresales ja sai sem fazer nada quando nao ha chave guardada, e nunca lanca
+  // (try/catch interno).
+  await verificarParDoPresales(db);
 
   await upsertPlatformInstallationStatus(db, {
     installation_id: license?.installation_id,
