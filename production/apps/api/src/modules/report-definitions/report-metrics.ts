@@ -26,11 +26,16 @@ export type ReportDimension = (typeof DIMENSIONS)[number];
  * personalizado de uma condição: os dois lugares do produto que precisam apontar "este campo
  * personalizado" usam o mesmo formato de string.
  *
- * Só o TIPO/VALIDADOR vive aqui — esta onda é dona só de `report-metrics.ts`
- * (`AnalyticsService`/`report-definitions.service.ts`, quem de fato agrupa por dimensão, têm
- * outro dono e não são tocados por este contrato). `isValidCustomFieldDimensionId` NUNCA
- * confia no texto que o usuário digitou: quem chama precisa passar o conjunto real de
- * `field_definition_id` da organização (ex. de `custom_field_definitions`), lido na hora.
+ * Onda 2: só o TIPO/VALIDADOR vivia aqui (`isValidCustomFieldDimensionId`, mantido —
+ * continua útil para quem já tem o conjunto de ids em mão e só precisa validar a FORMA).
+ * **U-CRMB-22 FECHO (QA F3 sessão final, 09/11/2026)**: a dimensão foi LIGADA ao caminho
+ * real — `CreateReportDefinitionDto` aceita `custom:<uuid>` (`IsReportDimension`),
+ * `ReportDefinitionsService.validate()`/`execute()` roteiam para
+ * `AnalyticsService.distributionByCustomField()`, que valida o id contra as definições
+ * ATIVAS da organização da requisição via `CustomFieldValuesService.
+ * loadActiveValueLabelsForEntities` (nunca interpola o id em SQL, recusa 400 em vez de
+ * devolver distribuição vazia). Escopo: só a métrica `pipeline_value` — ver docstring de
+ * `distributionByCustomField`.
  */
 export const CUSTOM_FIELD_DIMENSION_PATTERN = /^custom:([0-9a-fA-F-]{36})$/;
 export type CustomFieldReportDimension = `custom:${string}`;

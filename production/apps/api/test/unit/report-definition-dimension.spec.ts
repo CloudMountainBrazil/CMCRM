@@ -6,16 +6,20 @@ import { CreateReportDefinitionDto } from "../../src/modules/report-definitions/
 /**
  * Ressalva da revisão de segurança sobre U-CRMB-22 onda 2 (U-CRMB-22-RESSALVAS-MOTOR, dono
  * 09/11/2026), item (b): a dimensão `custom:<field_definition_id>` (`report-metrics.ts`,
- * `isValidCustomFieldDimensionId`) nunca chegou a ser ligada ao caminho real de
- * `ReportDefinitionsService`/`AnalyticsService` — e `CreateReportDefinitionDto` é o ÚNICO DTO
- * do módulo (`create`/`preview`, não há endpoint de update), e não aceita o formato
- * `custom:<uuid>` (usa `@IsIn(DIMENSIONS)`, a lista FECHADA de dimensões nativas). Confirmado
- * aqui: o caminho continua FECHADO — nenhuma criação nem preview de relatório consegue
- * submeter `custom:<id>` (de qualquer organização, inclusive de outra) para o backend. Não há
- * o que "deixar fechado" além do que já está — nenhuma mudança de código necessária por este
- * item; este teste é a prova de que a lacuna da ressalva não existe no caminho real.
+ * `isValidCustomFieldDimensionId`) nunca tinha sido ligada ao caminho real de
+ * `ReportDefinitionsService`/`AnalyticsService`.
+ *
+ * **U-CRMB-22 FECHO (QA F3 sessão final, 09/11/2026)**: ligada. `CreateReportDefinitionDto`
+ * passou a aceitar o formato `custom:<uuid>` (`IsReportDimension`, substitui `@IsIn
+ * (DIMENSIONS)`) — este teste agora prova a FORMA aceita no DTO (string da lista nativa OU
+ * `custom:<uuid>`), não mais que o caminho está fechado. A existência real do id (pertence a
+ * esta organização, é do `entityType` certo, está ativo) é responsabilidade de
+ * `AnalyticsService.distributionByCustomField`/`CustomFieldValuesService.
+ * loadActiveValueLabelsForEntities`, provada em
+ * `test/integration/report-custom-field-dimension.spec.ts` (recusa 400 para id de outra
+ * organização) — este teste unitário não teria como provar aquilo (não tem banco).
  */
-describe("CreateReportDefinitionDto.dimension — dimensão custom:<id> nunca chega ao backend (U-CRMB-22-RESSALVAS-MOTOR)", () => {
+describe("CreateReportDefinitionDto.dimension — aceita nativa OU custom:<uuid> (U-CRMB-22 FECHO)", () => {
   it.each([
     ["estagio", true],
     ["origem", true],
@@ -23,8 +27,9 @@ describe("CreateReportDefinitionDto.dimension — dimensão custom:<id> nunca ch
     ["vendedor", true],
     ["geral", true],
     ["mensal", true],
-    ["custom:11111111-1111-1111-1111-111111111111", false],
-    ["custom:00000000-0000-0000-0000-000000000000", false],
+    ["custom:11111111-1111-1111-1111-111111111111", true],
+    ["custom:00000000-0000-0000-0000-000000000000", true],
+    ["custom:nao-e-um-uuid", false],
     ["outra-qualquer", false],
   ])("dimension=%j é aceito=%s", async (dimension, esperado) => {
     const dto = plainToInstance(CreateReportDefinitionDto, {

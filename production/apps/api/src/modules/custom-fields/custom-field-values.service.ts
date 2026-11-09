@@ -397,4 +397,89 @@ export class CustomFieldValuesService {
     }
     return { errors };
   }
+
+  /**
+   * U-CRMB-22 FECHO (CMCRM-050, agregação de relatório por campo personalizado, dono
+   * 09/11/2026, QA F3 sessão final). Chamado por `AnalyticsService.distributionByCustomField`
+   * — este é o ÚNICO lugar que valida `fieldDefinitionId` para a dimensão `custom:<id>` de
+   * relatório: pertence a ESTA organização (RLS de `withTenant`/`trx`), é do `entityType`
+   * pedido e está ATIVO (`deleted_at is null`), mesma checagem de `resolveCustomFieldListFilterIds`
+   * — recusa com `BadRequestException` (400) em vez de devolver mapa vazio quando o id não
+   * bate, para nunca parecer "nenhuma oportunidade tem valor" quando na verdade o id é
+   * inválido/de outra organização. `fieldDefinitionId` nunca é interpolado em SQL — só passa
+   * por `.where(coluna, "=", valor)` do Kysely (parametrizado), mesma disciplina do resto do
+   * módulo. `entityIds` já vem filtrado pelo escopo do viewer (quem chama já aplicou
+   * `list()`/`findById` do módulo dono da entidade) — aqui só busca e resolve o valor.
+   */
+  async loadActiveValueLabelsForEntities(
+    tenantContext: TenantContext,
+    entityTypeRaw: string,
+    fieldDefinitionId: string,
+    entityIds: string[],
+  ): Promise<Map<string, string>> {
+    const entityType = this.assertEntityType(entityTypeRaw);
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const definition = await trx
+        .selectFrom("custom_field_definitions")
+        .select(["id", "field_type"])
+        .where("id", "=", fieldDefinitionId)
+        .where("entity_type", "=", entityType)
+        .where("deleted_at", "is", null)
+        .executeTakeFirst();
+      if (!definition) {
+        throw new BadRequestException(
+          "campo personalizado inválido para esta organização/entidade",
+        );
+      }
+      // `entityIds` vazio é um caso real (organização sem oportunidade aberta nenhuma) — só
+      // depois de validar o campo, nunca antes (a validação não pode depender de haver
+      // registro para checar).
+      if (entityIds.length === 0) return new Map<string, string>();
+
+      const rows = await trx
+        .selectFrom("custom_field_values")
+        .select([
+          "entity_id",
+          "value_text",
+          "value_number",
+          "value_date",
+          "value_boolean",
+          "value_option_id",
+        ])
+        .where("field_definition_id", "=", fieldDefinitionId)
+        .where("entity_type", "=", entityType)
+        .where("entity_id", "in", entityIds)
+        .execute();
+
+      const optionIds = rows
+        .map((row) => row.value_option_id)
+        .filter((id): id is string => id !== null);
+      const optionLabelById = new Map<string, string>();
+      if (optionIds.length > 0) {
+        const options = await trx
+          .selectFrom("custom_field_options")
+          .select(["id", "label"])
+          .where("id", "in", optionIds)
+          .execute();
+        for (const option of options) optionLabelById.set(option.id, option.label);
+      }
+
+      const result = new Map<string, string>();
+      for (const row of rows) {
+        let label: string | null = null;
+        if (definition.field_type === "text") label = row.value_text;
+        else if (definition.field_type === "number")
+          label = row.value_number !== null ? String(Number(row.value_number)) : null;
+        else if (definition.field_type === "date")
+          label = row.value_date ? row.value_date.toISOString().slice(0, 10) : null;
+        else if (definition.field_type === "boolean")
+          label = row.value_boolean === null ? null : row.value_boolean ? "Sim" : "Não";
+        else if (definition.field_type === "select" && row.value_option_id)
+          label = optionLabelById.get(row.value_option_id) ?? null;
+        if (label !== null) result.set(row.entity_id, label);
+      }
+      return result;
+    });
+  }
 }

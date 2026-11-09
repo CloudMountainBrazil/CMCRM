@@ -1,6 +1,12 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { IsIn, IsISO8601, IsOptional, IsString, MaxLength } from "class-validator";
-import { CHART_TYPES, DIMENSIONS, METRICS } from "../report-metrics.js";
+import {
+  CHART_TYPES,
+  DIMENSIONS,
+  METRICS,
+  type CustomFieldReportDimension,
+} from "../report-metrics.js";
+import { IsReportDimension } from "./is-report-dimension.decorator.js";
 
 export class CreateReportDefinitionDto {
   @ApiProperty()
@@ -12,10 +18,16 @@ export class CreateReportDefinitionDto {
   @IsIn(METRICS)
   metric!: (typeof METRICS)[number];
 
+  /**
+   * U-CRMB-22 FECHO: aceita as dimensões nativas OU `custom:<field_definition_id>`
+   * (`IsReportDimension` — ver docstring lá para a divisão de responsabilidade entre forma e
+   * existência real). `enum: DIMENSIONS` no Swagger continua só documentando a lista nativa —
+   * o formato `custom:<uuid>` é dinâmico por organização, não cabe num enum fixo.
+   */
   @ApiProperty({ enum: DIMENSIONS, required: false })
   @IsOptional()
-  @IsIn(DIMENSIONS)
-  dimension?: (typeof DIMENSIONS)[number];
+  @IsReportDimension()
+  dimension?: (typeof DIMENSIONS)[number] | CustomFieldReportDimension;
 
   @ApiProperty({ enum: CHART_TYPES })
   @IsIn(CHART_TYPES)

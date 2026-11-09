@@ -977,7 +977,7 @@ mandato de migration (`qa-f1-cmcrm-t1b` ou uma fase seguinte). Até lá, o lado 
 inferir "aplicado recentemente" por `verified: true` + a presença do campo no heartbeat mais
 recente, sem precisar do instante exato.
 
-## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: ondas 1-4 prontas; faltam coluna/filtro na TABELA de lista e agregação de relatório — 09/11/2026 (qa-f3-cmcrm-t1a, onda 4 na sessão final)
+## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: ondas 1-4 + agregação de relatório prontas; falta só a coluna/filtro na TABELA de lista (BLOQUEADA, ver abaixo) — 09/11/2026 (qa-f3-cmcrm-t1a, onda 4 e FECHO na sessão final)
 
 Dono, 09/11/2026: o U-CRMB-22 inteiro é feito na F3, em 4 ondas (a 4ª depois do merge das 3
 trilhas, na branch `qa-f3-cmcrm-final`). Onda 1 — migrations 0110-0112,
@@ -1000,14 +1000,22 @@ decidido e implementado em cada onda (entrada da onda 4 inclui a decisão de arq
 por que `setManyCustomFieldsOnCreate` é função solta, não método, para não fechar um ciclo de
 dependência entre `CustomFieldValuesService` e `OpportunitiesService`/`LeadsService`).
 
-**Pendente, por decisão explícita de escopo (não lacuna encontrada à toa)**:
+**Pendente, BLOQUEADA por "um escritor por arquivo" (não é lacuna de decisão do dono)**:
 - **Coluna/filtro de campo personalizado na TABELA de lista** (`CompaniesPage.tsx`/
   `PeoplePage.tsx`/`LeadsPage.tsx`/`OpportunitiesPage.tsx`) — a onda 4 fechou o FILTRO NA API
   (parametrizado, testado, recusa definição de outra organização) e `show_in_list`/
   `show_in_filter` já existem na definição (onda 1, tela de admin já grava os dois flags);
   falta construir a UI de tabela que lê esses dois flags para desenhar a coluna dinâmica e o
   controle de filtro (seletor de definição + valor) — não é lacuna de dado nem de API, é UI
-  de lista ainda não escrita. Pendência nova desta onda, não das anteriores.
+  de lista ainda não escrita.
+  **Tentativa de fechar nesta sessão (FECHO, 09/11/2026)**: o próprio contrato que pede este
+  fechamento também proíbe esta sessão de editar "services/controllers/telas de companies,
+  people, leads, opportunities" ("um escritor por arquivo", 1b está nelas agora) — e as 4
+  telas de lista acima são exatamente essas telas. PAROU aqui (não editado): contradição
+  interna do contrato, não lacuna de regra de negócio. Recomendação: a sessão `qa-f3-cmcrm-t1b`
+  (já dentro dessas 4 telas) é quem deve acrescentar a coluna/filtro, reusando o filtro de API
+  já pronto e os flags `showInList`/`showInFilter` já expostos por
+  `CustomFieldDefinitionsService` — ou uma sessão seguinte, depois do merge das 3 trilhas.
 - **Depois do merge das 3 trilhas da F3** (decisão do agent-master, 09/11/2026, "um escritor
   por arquivo") — RESOLVIDO na onda 4: os GANCHOS de disparo nas 4 entidades
   (`companies/people/leads/opportunities.service.ts` chamando `enqueueAutomationRuns` em
@@ -1015,10 +1023,16 @@ dependência entre `CustomFieldValuesService` e `OpportunitiesService`/`LeadsSer
   personalizado na API das 4 entidades, e as telas de formulário/detalhe de campo
   personalizado nas 4 entidades — todos entregues e testados (ver `05-DECISOES.md`, entrada
   da onda 4).
-- **Agregação da dimensão `custom:<field_id>` em relatório** — `report-metrics.ts` ganhou só
-  o tipo/validador (`isValidCustomFieldDimensionId`); `AnalyticsService`/`report-definitions.
-  service.ts`, que de fato agrupam por dimensão, têm outro dono e não foram tocados por este
-  contrato (groundwork para a sessão que vier a ligar a agregação).
+- **Agregação da dimensão `custom:<field_id>` em relatório — RESOLVIDA no FECHO (09/11/2026,
+  sessão final da F3)**: `CreateReportDefinitionDto.dimension` passou a aceitar
+  `custom:<uuid>` (`IsReportDimension`); `ReportDefinitionsService.validate()`/`execute()`
+  roteiam a dimensão para `AnalyticsService.distributionByCustomField()` (nova, só para a
+  métrica `pipeline_value` — decisão de escopo, as demais métricas agregam por contagem/taxa
+  de fechamento, não por soma de valor aberto), que valida o id contra as definições ATIVAS
+  da organização da requisição via `CustomFieldValuesService.loadActiveValueLabelsForEntities`
+  (nova, nunca interpola o id em SQL, recusa 400 em vez de distribuição vazia quando o id é de
+  outra organização/entidade/está inativo). Prova: `test/integration/
+  report-custom-field-dimension.spec.ts`.
 - **Fora de qualquer onda desta unidade, decisão do dono registrada em `05-DECISOES.md`**:
   campo personalizado visível para agente de IA (`account-facts.service.ts`,
   `copilot-scoped-tools.ts`) — NÃO entra na v1; import CSV de Pessoas/Leads/Oportunidades

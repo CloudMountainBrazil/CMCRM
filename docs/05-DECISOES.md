@@ -3867,3 +3867,69 @@ testada aqui de propósito — é responsabilidade de `infra-temporal` (processo
 independentemente deployável, sem pacote de workspace compartilhado, mesmo raciocínio já
 documentado para `enviar_email`/`chamar_webhook` na onda 3), já testada isoladamente lá; "gera
 uma tarefa" nesta onda se prova pelo `automation_runs` pendente da regra certa.
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1a (sessão final) — U-CRMB-22 FECHO — Agregação de relatório por campo personalizado; coluna/filtro de lista BLOQUEADA (CMCRM-050)
+
+**Contexto**: o `agent-master` fechou o U-CRMB-22 nesta sessão pedindo as duas sobras
+registradas pela onda 4 (acima) em `08-PENDENCIAS.md`: (1) coluna/filtro de campo
+personalizado nas TABELAS de lista das 4 entidades; (2) agregação real da dimensão
+`custom:<field_id>` em relatório. Só (2) foi possível nesta sessão — (1) ficou PARADA, ver
+abaixo.
+
+**(1) Coluna/filtro na TABELA de lista — PAROU, não é lacuna de decisão do dono.** O próprio
+contrato que pede este fechamento também impõe "um escritor por arquivo" (decisão do
+agent-master, 09/11/2026) e PROÍBE esta sessão de editar "services/controllers/telas de
+companies, people, leads, opportunities" (`qa-f3-cmcrm-t1b` está dentro delas agora) — e as 4
+telas de lista (`CompaniesPage.tsx`/`PeoplePage.tsx`/`LeadsPage.tsx`/`OpportunitiesPage.tsx`)
+são exatamente essas telas. Contradição interna do contrato (pede editar o que o mesmo
+contrato proíbe editar), não uma regra de negócio em aberto — devolvida como está, sem
+tentar variação (ex. um componente solto em `shared/` sem ligar na tela, que ficaria morto).
+Nenhum arquivo das 4 telas foi tocado. Ver `08-PENDENCIAS.md` para a recomendação de
+encaminhamento.
+
+**(2) Agregação por `custom:<field_id>` em relatório — RESOLVIDA.** Dimensão ligada ao
+caminho real, escopada só à métrica `pipeline_value` (decisão de escopo: as demais métricas
+de `report-metrics.ts` agregam por contagem/taxa de fechamento, não por soma de valor aberto
+— não têm o mesmo encaixe de "distribuição de valor por bucket" que as 4 dimensões nativas já
+usam).
+
+- `CreateReportDefinitionDto.dimension` trocou `@IsIn(DIMENSIONS)` (lista fechada) por
+  `@IsReportDimension()` (novo decorator, `dto/is-report-dimension.decorator.ts`) — aceita a
+  lista nativa OU o formato `custom:<uuid>`. Só valida a FORMA (não tem `trx`/tenant); a
+  existência real é checagem de banco, feita depois.
+- `ReportDefinitionsService.validate()` recusa `custom:<id>` para qualquer métrica que não
+  seja `pipeline_value` (400 em pt-BR). `execute()` roteia `pipeline_value` + dimensão
+  `custom:<id>` para `AnalyticsService.distributionByCustomField()` (novo método), ANTES de
+  cair no `distributionByDimension` nativo — caminho totalmente separado, nunca mistura os
+  dois.
+- `AnalyticsService.distributionByCustomField()` reaproveita `OpportunitiesService.list()`
+  (já escopado por `viewerEmail`, mesmo padrão de `pipelineOverview()`) e o MESMO
+  `groupOpenValueBy` privado das 4 distribuições nativas — nenhuma duplicação de lógica de
+  agregação. Ganhou `CustomFieldValuesService` como nova dependência injetada (12ª,
+  acrescentada ao FINAL do construtor para não reordenar nenhuma injeção existente);
+  `AnalyticsModule` passou a importar `CustomFieldsModule` — sem ciclo (`CustomFieldsModule`
+  só importa `OpportunitiesModule`/`LeadsModule`/`IdentityModule`/`PermissionsModule`, nunca
+  `AnalyticsModule`/`CompaniesModule` de volta). Confirmado com o boot real do `AppModule`
+  completo (`security-headers.spec.ts`, 3/3) — o grafo de DI resolve.
+- `CustomFieldValuesService.loadActiveValueLabelsForEntities()` (novo) é o ÚNICO lugar que
+  valida `fieldDefinitionId` para esta dimensão: pertence a esta organização (RLS), é do
+  `entityType` 'opportunity' e está ATIVO (`deleted_at is null`) — recusa com
+  `BadRequestException` (400) em vez de devolver mapa vazio quando o id não bate, mesma
+  disciplina de `resolveCustomFieldListFilterIds` (onda 4). Achado corrigido ao escrever o
+  teste: a validação PRECISA rodar ANTES do `return` de atalho para `entityIds` vazio (uma
+  organização sem oportunidade aberta nenhuma) — a primeira versão devolvia mapa vazio sem
+  checar o campo quando não havia `entityIds`, abrindo a MESMA classe de furo que a ressalva
+  já tinha fechado em `resolveCustomFieldListFilterIds` (lista vazia em vez de 400 para id
+  inválido). `fieldDefinitionId` nunca é interpolado em SQL — só `.where(coluna, "=", valor)`
+  do Kysely (parametrizado).
+
+**Prova**: `apps/api/test/integration/report-custom-field-dimension.spec.ts` (novo, 2/2) —
+organização própria com 4 oportunidades abertas (`value` fixo "10000" cada, fixture padrão),
+3 com campo personalizado `select` gravado (2× "Enterprise", 1× "SMB") e 1 sem valor: a
+distribuição devolve `Enterprise: 20000`, `SMB: 10000`, `Sem valor: 10000` (bucket de
+fallback, nunca descartado em silêncio); `custom:<id>` de OUTRA organização é recusado com
+`BadRequestException`, inclusive quando a organização que pergunta não tem nenhuma
+oportunidade aberta (caso que expôs o achado acima). `apps/api/test/unit/
+report-definition-dimension.spec.ts` (10/10, premissa invertida da onda 2 — antes provava que
+`custom:<uuid>` NUNCA passava no DTO, agora prova que passa na FORMA, mas `custom:nao-e-um-
+uuid` continua recusado). `tsc --noEmit` de `apps/api` limpo.
