@@ -54,7 +54,7 @@ async function tableExists(db: ReturnType<typeof createDb>, tableName: string): 
  * 91 antes desta integração) — drift pré-existente em `master`, não introduzido pelas 4 frentes
  * (C2/C4/C10/X2) desta obra. Corrigido para o valor real: 91 (master) + 0092 (C2) + 0093 (C4).
  */
-const TOTAL_DE_MIGRATIONS = 98;
+const TOTAL_DE_MIGRATIONS = 99;
 
 describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3, item 10)", () => {
   let ctx: ReturnType<typeof buildMigrator>;

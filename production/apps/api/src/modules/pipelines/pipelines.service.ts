@@ -181,6 +181,7 @@ export class PipelinesService {
   async createStage(tenantContext: TenantContext, pipelineId: string, dto: CreateStageDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.requirePipeline(trx, pipelineId);
+      await this.assertStageNameFree(trx, pipelineId, dto.name, null);
       const siblings = await trx
         .selectFrom("stages")
         .select(["stage_order as order", "type"])
@@ -220,7 +221,10 @@ export class PipelinesService {
   /** Reordenar não passa por aqui — ver `reorderStage` (renumera `stage_order` de todo o pipeline, evita duplicidade/gap). */
   async updateStage(tenantContext: TenantContext, stageId: string, dto: UpdateStageDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      await this.requireStage(trx, stageId);
+      const stage = await this.requireStage(trx, stageId);
+      if (dto.name !== undefined) {
+        await this.assertStageNameFree(trx, stage.pipelineId, dto.name, stageId);
+      }
       const patch = {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.type !== undefined ? { type: dto.type, tone: stageTone(dto.type) } : {}),
@@ -293,6 +297,98 @@ export class PipelinesService {
         .where("id", "=", stageId)
         .returning(STAGE_COLUMNS)
         .executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * CMCRM-042 (QA E2E 08/11/2026): `key` (derivada do nome) sempre acha uma variante livre
+   * anexando sufixo numérico — sem esta checagem, o NOME exibido no Kanban podia se repetir
+   * dentro do mesmo pipeline mesmo com `key`s diferentes. Comparação por `lower(trim(...))`,
+   * mesmo critério da migration 0106 (unicidade real) — mensagem em português, não o 23505
+   * cru do Postgres.
+   */
+  private async assertStageNameFree(
+    trx: Transaction<Database>,
+    pipelineId: string,
+    name: string,
+    exceptStageId: string | null,
+  ): Promise<void> {
+    let query = trx
+      .selectFrom("stages")
+      .select(["id"])
+      .where("pipeline_id", "=", pipelineId)
+      .where(sql<boolean>`lower(trim(name)) = lower(trim(${name}))`);
+    if (exceptStageId) query = query.where("id", "<>", exceptStageId);
+    const taken = await query.executeTakeFirst();
+    if (taken) {
+      throw new ConflictException(`este pipeline já tem uma etapa chamada "${name.trim()}"`);
+    }
+  }
+
+  /**
+   * CMCRM-042: exclusão REAL (não "Desativar", que já existe em `setStageActive` e só bloqueia
+   * entrada de oportunidade NOVA). Guarda de "em uso" conta TODA oportunidade com
+   * `stage_id = stageId` — inclusive já excluída logicamente (D-EXCLUIR-OPORTUNIDADE,
+   * `deleted_at` preenchido): a FK de `opportunities.stage_id` para `stages.id` não sabe de
+   * exclusão lógica, e um `DELETE` aqui sem contar essas linhas levaria o Postgres a recusar
+   * com "update or delete... violates foreign key constraint" (23503) — um 500 sobre um erro
+   * que o próprio produto deveria ter visto e explicado antes.
+   */
+  async removeStage(tenantContext: TenantContext, stageId: string): Promise<void> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const stage = await trx
+        .selectFrom("stages")
+        .select(["id", "pipeline_id as pipelineId", "stage_order as order"])
+        .where("id", "=", stageId)
+        .executeTakeFirst();
+      if (!stage) throw new NotFoundException("etapa não encontrada");
+
+      const emUso = await trx
+        .selectFrom("opportunities")
+        .select((eb) => eb.fn.countAll<string>().as("total"))
+        .where("stage_id", "=", stageId)
+        .executeTakeFirstOrThrow();
+      const total = Number(emUso.total);
+      if (total > 0) {
+        throw new ConflictException(
+          `não é possível excluir — ${total} oportunidade(s) estão nesta etapa (desative em vez de excluir)`,
+        );
+      }
+
+      await trx.deleteFrom("stages").where("id", "=", stageId).execute();
+      // Fecha o buraco na sequência — mesma disciplina de `reorderStage` (nunca deixa gap).
+      await trx
+        .updateTable("stages")
+        .set({ stage_order: sql`stage_order - 1` })
+        .where("pipeline_id", "=", stage.pipelineId)
+        .where("stage_order", ">", stage.order)
+        .execute();
+    });
+  }
+
+  /**
+   * CMCRM-042: mesma exclusão real para pipeline. "Em uso" aqui é contado por
+   * `opportunities.pipeline_id` (sincronizado com `stage_id` por `moveStage`/`reroute` —
+   * mesmo achado MÉDIO documentado nesses dois métodos), cobre toda etapa do pipeline sem
+   * precisar de um JOIN. Zero oportunidades → apaga as etapas (nenhuma FK as protege, acabou
+   * de confirmar) e o pipeline, na mesma transação.
+   */
+  async removePipeline(tenantContext: TenantContext, pipelineId: string): Promise<void> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await this.requirePipeline(trx, pipelineId);
+      const emUso = await trx
+        .selectFrom("opportunities")
+        .select((eb) => eb.fn.countAll<string>().as("total"))
+        .where("pipeline_id", "=", pipelineId)
+        .executeTakeFirstOrThrow();
+      const total = Number(emUso.total);
+      if (total > 0) {
+        throw new ConflictException(
+          `não é possível excluir — ${total} oportunidade(s) usam este pipeline`,
+        );
+      }
+      await trx.deleteFrom("stages").where("pipeline_id", "=", pipelineId).execute();
+      await trx.deleteFrom("pipelines").where("id", "=", pipelineId).execute();
     });
   }
 

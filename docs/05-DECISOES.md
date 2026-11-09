@@ -1984,3 +1984,40 @@ Supertest contra a rota real (`JwtAuthGuard` sobrescrito, `OrgAdminGuard` roda d
 
 `EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (97→98) atualizados nos dois lugares que sobem
 juntos.
+
+## QA E2E das demos (08/11/2026) — U-CRMB-06 — pipeline e etapa ganham exclusão real; nome de etapa único por pipeline (CMCRM-042)
+
+Achado: `PipelinesController` só tinha `PATCH` (pipeline, `/default`, `stages/:id`, `stages/:id/
+order`, `stages/:id/active`) — nenhum `DELETE` real de pipeline nem de etapa (só "Desativar"
+etapa, que já existia e continua existindo, papel diferente: não apaga, só bloqueia entrada de
+oportunidade nova). E `uniqueStageKey()` sempre acha uma `key` livre anexando sufixo numérico
+quando a base colide — a `key` fica única, mas o NOME exibido no Kanban podia se repetir
+dentro do mesmo pipeline sem aviso nenhum.
+
+Conserto:
+- `DELETE /pipelines/:id` e `DELETE /pipelines/stages/:id` (`PipelinesService.removePipeline`/
+  `.removeStage`), atrás de `OrgAdminGuard` — mesma guarda de todo o resto do controller.
+  Guarda de "em uso": conta oportunidades por `pipeline_id`/`stage_id` **sem filtrar
+  `deleted_at`** — a FK (`opportunities.stage_id`/`pipeline_id` → `stages`/`pipelines.id`,
+  sem `onDelete`) não sabe de exclusão lógica (U-CRMA-23), e uma oportunidade já excluída
+  continua com a FK apontando para a etapa; contar só as não-excluídas deixaria passar um
+  `DELETE` que o Postgres recusaria do mesmo jeito com um 23503 cru. Em uso → `409` com a
+  contagem; sem uso → apaga de verdade (etapa: fecha o buraco em `stage_order`; pipeline:
+  apaga as próprias etapas primeiro, mesma transação).
+- Migration 0106: `stages_pipeline_name_uidx` (`unique (pipeline_id, lower(trim(name)))`),
+  com o mesmo passo de consolidação de duplicatas existentes da migration 0103 (mantém a mais
+  antiga, acrescenta " (2)", " (3)"... às mais novas, na ordem de criação, sem tocar em `key`/
+  `stage_order`). `assertStageNameFree()` (novo, mesmo padrão de `assertDealTypeFree()`) recusa
+  em português na criação e na renomeação — `ConflictException`, 409 — antes de a unicidade
+  real do índice precisar entrar em ação.
+
+Prova: `apps/api/test/integration/pipelines-delete-and-stage-name.spec.ts`, 6 testes novos,
+contra `PipelinesService` real (banco de teste): nome duplicado na criação (recusa pt-BR,
+inclusive variando espaço/maiúscula) e na renomeação; `DELETE` de etapa em uso → 409
+"1 oportunidade(s) estão nesta etapa"; `DELETE` de pipeline em uso → 409 "oportunidade(s) usam
+este pipeline"; `DELETE` de etapa sem uso exclui de verdade e fecha o buraco em `stage_order`
+(3 etapas, remove a do meio, as duas restantes ficam 1/2 sem gap); `DELETE` de pipeline sem
+uso apaga pipeline e etapa junto (pipeline 404 depois, etapa não existe mais na tabela).
+
+`EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (98→99) atualizados nos dois lugares que sobem
+juntos.
