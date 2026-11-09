@@ -2285,13 +2285,22 @@ const PROMPT_INJECTION_GUARDRAIL =
  * por trás do dado é jargão de desenvolvedor, não a resposta que o vendedor pediu. Não muda
  * o formato que `runAgentToolLoop`/o parser esperam (tool calls, `no_action`, terminais
  * estruturados) — só o texto livre dentro deles.
+ *
+ * U-CRMA-10-EVIDENCIA (QA F3, 09/11/2026): `evidence` (gravado em `ai_runs.evidence`, lido na
+ * tela de Auditoria de IA) é descrito nos esquemas de ferramenta em termos técnicos ("cite o
+ * campo e valor exatos vindos de uma ferramenta") e por isso o modelo tratava como anotação
+ * interna, fora da regra de "texto para o usuário final" — a frase abaixo nomeia o campo de
+ * propósito, sem tocar no `type: "string"`/`required` que o parser de cada terminal espera.
  */
-const USER_LANGUAGE_INSTRUCTION =
+export const USER_LANGUAGE_INSTRUCTION =
   "Todo texto livre que voce escrever para o usuario final (o campo summary ou qualquer outro texto de " +
   "resposta) e para quem usa o CRM no trabalho, nao para quem le codigo: descreva pessoa, empresa e fato " +
   "com palavras comuns, e nunca cite o nome de uma ferramenta, de uma coluna de banco ou de um campo " +
   "interno (ex. get_lead, contactName, daysSinceCreated) - traduza o dado para linguagem natural antes " +
-  "de escrever.\n\n";
+  "de escrever. Isto vale tambem para o campo evidence/justificativa que voce grava em todo terminal " +
+  "estruturado: mesmo descrito como \"de onde veio o dado\", e texto que o usuario final le na tela de " +
+  "Auditoria, entao sai em portugues do Brasil e em linguagem natural, nunca em ingles nem citando nome " +
+  "de ferramenta/campo interno.\n\n";
 
 /**
  * Loop real de tool-calling (ADR 0005 §3.4/§4 item 3) — limitado a `MAX_STEPS` chamadas reais

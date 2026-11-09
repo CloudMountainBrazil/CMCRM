@@ -566,4 +566,17 @@ Playwright/E2E (regra 3 do contrato: "não fazer teste de teste").
 
 `npx tsc --noEmit` limpo (EXIT:0) em `infra/temporal` e em `apps/api`.
 
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-CRMA-10-EVIDENCIA
+
+`cd production/infra/temporal && npx vitest run test/agent-runtime.spec.ts --reporter=verbose`:
+
+```
+✓ test/agent-runtime.spec.ts > USER_LANGUAGE_INSTRUCTION: evidence nomeado explicitamente (U-CRMA-10-EVIDENCIA) > instrui o campo evidence/justificativa a sair em portugues do Brasil 1ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+```
+
+`npx tsc --noEmit` limpo (EXIT:0) em `infra/temporal`.
+
 
