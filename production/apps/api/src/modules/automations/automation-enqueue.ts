@@ -3,6 +3,14 @@ import type { Database } from "db";
 import { evaluateAutomationCondition } from "./automation-condition.js";
 import type { AutomationEntityType, AutomationTriggerType } from "./automations.constants.js";
 
+/**
+ * 'usuario' (default, omitido) — a mudança partiu de uma ação humana/HTTP normal. 'automacao'
+ * — a mudança foi ESCRITA pela própria ação `preencher_campo` do motor (`infra/temporal/src/
+ * automations/actions.ts`, `executePreencherCampo`). Ver bloqueio de laço em
+ * `enqueueAutomationRuns` abaixo.
+ */
+export type AutomationEnqueueOrigin = "usuario" | "automacao";
+
 export interface AutomationEnqueueParams {
   entityType: AutomationEntityType;
   entityId: string;
@@ -19,6 +27,14 @@ export interface AutomationEnqueueParams {
   dedupeToken: string;
   /** Texto livre gravado em `trigger_event` para auditoria — não participa da idempotência. */
   triggerEvent: string;
+  /**
+   * Revisão de segurança sobre a onda 2 (U-CRMB-22-RESSALVAS-MOTOR, dono 09/11/2026): quem
+   * dispara este `enqueue` por causa de uma mudança de campo gravada pelo PRÓPRIO motor
+   * (`executePreencherCampo`) DEVE passar `"automacao"` aqui. Omitido/`"usuario"` é o
+   * default — nenhum gancho hoje (onda seguinte) passa `"automacao"` ainda, mas a função já
+   * nasce com o bloqueio pronto para quando passar.
+   */
+  origin?: AutomationEnqueueOrigin;
 }
 
 export interface AutomationEnqueueResult {
@@ -48,12 +64,24 @@ function buildIdempotencyKey(ruleId: string, params: AutomationEnqueueParams): s
  * Idempotência: `INSERT ... ON CONFLICT (idempotency_key) DO NOTHING` — chamar de novo com o
  * mesmo `dedupeToken` nunca cria um segundo `automation_runs`, mesmo que a condição ainda
  * seja verdadeira.
+ *
+ * Bloqueio de LAÇO (ressalva da revisão de segurança, U-CRMB-22-RESSALVAS-MOTOR, dono
+ * 09/11/2026, deixado pronto para quando o gancho real entrar na onda seguinte): uma regra
+ * "mudança de campo X → preencher campo X" dispararia, pelo próprio `executePreencherCampo`,
+ * uma NOVA mudança de campo X — que reentraria aqui e enfileiraria a MESMA regra outra vez,
+ * indefinidamente. `triggerType = 'mudanca_campo'` com `origin = 'automacao'` nunca avalia
+ * nem enfileira regra nenhuma: a cadeia automação → automação morre no primeiro salto, sem
+ * precisar de contador de profundidade.
  */
 export async function enqueueAutomationRuns(
   trx: Transaction<Database>,
   organizationId: string,
   params: AutomationEnqueueParams,
 ): Promise<AutomationEnqueueResult> {
+  if (params.triggerType === "mudanca_campo" && params.origin === "automacao") {
+    return { evaluated: 0, enqueued: 0 };
+  }
+
   let query = trx
     .selectFrom("automation_rules")
     .select(["id", "condition", "trigger_field"])

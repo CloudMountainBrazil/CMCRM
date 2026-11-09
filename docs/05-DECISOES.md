@@ -3537,3 +3537,46 @@ chamadas/minuto estourado → run `falhou` com erro contendo "limite", SEM chega
 (2 avisos `sonarjs/no-nested-conditional` tolerados, mesmo padrão já presente em
 `AdminLayout.tsx`). Migration 0115 aplicada e revertível no Postgres de TESTE desta worktree;
 NÃO aplicada no Postgres de dev (fora do mandato desta sessão).
+
+### U-CRMB-22-RESSALVAS-MOTOR (ressalvas da revisão de segurança sobre `96739238`, onda 2, dono 09/11/2026)
+
+Três ressalvas, nenhuma delas correção de defeito ativo em produção — a onda 2 ainda não tem
+gancho real nas 4 entidades (ver `08-PENDENCIAS.md`), então o risco era de o conserto FICAR
+para quando o gancho entrar, não um bug já explorável.
+
+**(a) Bloqueio de laço.** `enqueueAutomationRuns` (`automation-enqueue.ts`) ganhou o parâmetro
+`origin?: 'usuario' | 'automacao'` — quando `triggerType = 'mudanca_campo'` e
+`origin = 'automacao'`, a função devolve `{ evaluated: 0, enqueued: 0 }` sem nem consultar
+`automation_rules`. Decisão de desenho: bloqueio por ORIGEM do disparo (não contador de
+profundidade) — mais simples, determinístico, e mata a cadeia automação → automação no
+primeiro salto. Quando o gancho real entrar (onda seguinte), ele precisa passar
+`origin: 'automacao'` sempre que o disparo nascer de `executePreencherCampo`; nenhuma outra
+mudança é necessária nesta função. Prova: novo teste em `automations.spec.ts` ("bloqueio de
+laco") — regra `mudanca_campo`/`trigger_field: 'sector'`, 1º `enqueue` (origin omitido) cria
+1 run, 2º `enqueue` (mesmo campo, `origin: 'automacao'`, `dedupeToken` DIFERENTE do 1º para
+isolar o bloqueio da idempotência) mantém em 1 run.
+
+**(b) Dimensão `custom:<id>` em relatório.** Medido, não corrigido: `isValidCustomFieldDimensionId`
+(`report-metrics.ts`) nunca foi importado por `report-definitions.service.ts` nem por
+`CreateReportDefinitionDto` (único DTO do módulo — `create`/`preview`, sem endpoint de
+update). O `dimension` do DTO usa `@IsIn(DIMENSIONS)`, a lista fechada de dimensões nativas;
+qualquer `custom:<uuid>` (de qualquer organização) é rejeitado na borda HTTP antes de chegar
+ao serviço, então não há interpolação em SQL possível por este caminho hoje. Decisão: deixar
+o caminho FECHADO como está (segunda alternativa da ressalva) — ligar
+`isValidCustomFieldDimensionId` ao `AnalyticsService` é trabalho de agregação real (outro
+dono, fora deste contrato), não um conserto de segurança pontual. Prova:
+`report-definition-dimension.spec.ts` (novo) — `dimension: 'custom:<uuid>'` sempre reprovado
+pelo DTO, dimensões nativas aceitas.
+
+**(c) `TASK_ORIGINS` por HTTP.** `CreateTaskDto.origin` usava `@IsIn(TASK_ORIGINS)` — a lista
+INTEIRA, incluindo `'automacao'` (só `executeCriarTarefa`, `infra/temporal/src/automations/
+actions.ts`, deveria gravar) e `'sistema'` (só `runSlaSweep` deveria gravar). Qualquer usuário
+autenticado conseguia criar uma tarefa com `origin: 'automacao'` por HTTP e forjar a origem de
+auditoria. Corrigido: `HTTP_TASK_ORIGINS` (subconjunto de `TASK_ORIGINS` sem `'automacao'`) é
+o que o DTO usa agora; `TASK_ORIGINS` continua a lista completa para quem grava direto no
+banco. `'sistema'` continua aceito pelo DTO — mesmo buraco, mas NÃO estava no pedido desta
+ressalva; registrado como ACHADO NOVO em `08-PENDENCIAS.md`, não corrigido aqui. Prova:
+`tasks-origin.spec.ts` (novo) — `origin: 'automacao'` reprovado, `'manual'/'ia'/'reuniao'/
+'sistema'` aceitos, omitido continua opcional.
+
+Prova de typecheck: `tsc --noEmit` de `apps/api` limpo após as 3 correções.

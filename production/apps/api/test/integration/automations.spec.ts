@@ -131,6 +131,49 @@ describe("automations (U-CRMB-22 onda 2)", () => {
 
     expect(await countRunsForRule(rule.id)).toBe(1);
   });
+
+  it("bloqueio de laco: 'mudanca_campo' com origin 'automacao' nao avalia nem enfileira regra nenhuma (U-CRMB-22-RESSALVAS-MOTOR)", async () => {
+    const rule = await rules.create(tenantOf(orgA, userA), {
+      name: "Regra campo setor (teste laco)",
+      entityType: "company",
+      triggerType: "mudanca_campo",
+      triggerField: "sector",
+      actionType: "criar_tarefa",
+      actionPayload: { title: "Revisar mudanca de setor (teste laco)" },
+    });
+
+    // 1a chamada: mudanca de campo de origem normal (usuario) - enfileira normalmente.
+    await withTenant(getAppDb(), tenantOf(orgA, userA), (trx) =>
+      enqueueAutomationRuns(trx, orgA.id, {
+        entityType: "company",
+        entityId: companyA,
+        triggerType: "mudanca_campo",
+        triggerField: "sector",
+        snapshot: { sector: "industria" },
+        dedupeToken: "automations-spec-laco-usuario",
+        triggerEvent: "company.field_changed",
+      }),
+    );
+    expect(await countRunsForRule(rule.id)).toBe(1);
+
+    // 2a chamada: simula o MESMO disparo reentrando porque a acao 'preencher_campo' do motor
+    // reescreveu o campo 'sector' (regra "campo X -> preencher X") - dedupeToken DIFERENTE do
+    // anterior (para isolar o bloqueio de origem da idempotencia por idempotency_key), origin
+    // 'automacao'. Nao pode gerar um segundo run.
+    await withTenant(getAppDb(), tenantOf(orgA, userA), (trx) =>
+      enqueueAutomationRuns(trx, orgA.id, {
+        entityType: "company",
+        entityId: companyA,
+        triggerType: "mudanca_campo",
+        triggerField: "sector",
+        snapshot: { sector: "industria" },
+        dedupeToken: "automations-spec-laco-automacao",
+        origin: "automacao",
+        triggerEvent: "company.field_changed (preencher_campo do motor)",
+      }),
+    );
+    expect(await countRunsForRule(rule.id)).toBe(1);
+  });
 });
 
 /**

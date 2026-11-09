@@ -1042,3 +1042,11 @@ aquele sintoma por efeito colateral.
 corrigido nesta unidade — era ambiente de teste (Temporal não escuta na porta default dentro
 do processo de teste), não banco. Ver `05-DECISOES.md`.
 recente, sem precisar do instante exato.
+
+## ACHADO NOVO: `CreateTaskDto.origin` aceita `'sistema'` por HTTP (QA F3, qa-f3-cmcrm-t1a, 09/11/2026)
+
+Medido ao corrigir U-CRMB-22-RESSALVAS-MOTOR (c): `'sistema'` (só `runSlaSweep` deveria
+gravar, mesmo raciocínio de `'automacao'` corrigido nesta unidade) continua em
+`HTTP_TASK_ORIGINS` e é aceito pelo DTO — qualquer usuário autenticado pode criar uma tarefa
+com `origin: 'sistema'` por HTTP. Não corrigido aqui porque a ressalva recebida pedia só
+`'automacao'`. Fica para o dono decidir se `'sistema'` merece o mesmo tratamento.
