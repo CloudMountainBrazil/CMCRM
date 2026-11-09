@@ -3253,3 +3253,59 @@ mais `eslint`+`tsc -b` de `apps/web` limpos (único erro do pacote, preexistente
 `OtherIntegrationsTab.tsx:104`, já registrado nas unidades anteriores desta trilha, não tocado
 aqui) — mesmo padrão já aceito nesta fase para tela de administração sem suíte de componente
 própria (U-CRMB-07, U-CRMB-11, U-CRMB-15).
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1a — U-CRMB-22 onda 1 — Campo personalizado por entidade: fundação de dados (CMCRM-050)
+
+**D-CAMPOS-CRM, decisão do dono, 09/11/2026**: campo personalizado inclui importação CSV,
+exportação e coluna em relatório — não ficam fora da v1, ao contrário do que o desenho desta
+unidade (`/tmp/f3-cmcrm1a-a.txt`) havia recomendado deixar em aberto. Resolvido junto, pelo
+dono/agent-master: lista de opções é seleção ÚNICA; campo personalizado NÃO vai para os
+agentes de IA na v1; webhook de automação (onda 3) terá limite por organização. O
+U-CRMB-22 inteiro (CMCRM-050) é entregue em 3 ondas + telas — esta é a onda 1.
+
+Causa original (CMCRM-050): não existia modelo de campo personalizado nem motor de
+automação configurável pelo cliente — só alçada de desconto e autonomia de IA eram
+configuráveis em `AdminCommercialRulesPage.tsx`/`organizations.controller.ts`.
+
+Modelo de dados escolhido: EAV tipado (`custom_field_definitions`/`custom_field_options`/
+`custom_field_values`, migrations 0110-0112), não JSONB solto nem `ALTER TABLE` dinâmico —
+RLS por `organization_id` precisa ser testável com `current_org_id()` igual ao resto do
+produto (mesmo padrão de `0004_companies_people.ts:107-118`), e filtro/coluna de lista por
+campo pede tipagem. `key` é o identificador estável (import/API), nunca o `label`. Soft
+delete em definição e em opção — nunca `DELETE` físico — preserva o valor histórico já
+gravado em `custom_field_values` (mesmo racional de `0105_opportunity_logical_delete.ts`).
+Sem FK condicional de `entity_id` para `companies`/`people`/`leads`/`opportunities` (Postgres
+não modela FK por `entity_type`) — a checagem de organização E de existência do registro
+fica em `CustomFieldValuesService.assertEntityExists`, rodando DENTRO de `withTenant`/`trx`
+(a própria RLS já escopa o `SELECT` por tenant, sem precisar de checagem de app separada —
+diferente do caso de `companies.economic_group_id`, que bypassa RLS por ser checagem de FK
+do dono da tabela).
+
+Escopo desta onda (migrations 0110-0112, módulo `apps/api/src/modules/custom-fields/`):
+`CustomFieldDefinitionsService`/`CustomFieldValuesService` (CRUD de definição com
+`OrgAdminGuard`; valor por registro com `BusinessWriteGuard`, mesmo guard de escrita de
+empresa/pessoa/lead/oportunidade); validação por `field_type` (`text`/`number`/`date`/
+`boolean`/`select`), campo obrigatório, soft delete preservando valor; import CSV de
+Empresas (`CompaniesService.importCsv`) passa a aceitar coluna `custom:<key>` no cabeçalho —
+erro de tipo numa célula NUNCA descarta a empresa (vira `customFieldWarnings`, metadado
+opcional), diferente de CNPJ inválido/duplicado (chave de negócio, continua descartando a
+linha); `custom_field_definitions`/`custom_field_options`/`custom_field_values` entraram em
+`EXPORTED_TABLES` (`tenant-export.ts`) e em `TABLE_ORDER` (`import-tenant-export.ts`), na
+posição final, em sincronia.
+
+Ficou fora desta onda, por decisão explícita do agent-master (09/11/2026): filtro de lista
+por campo personalizado na API das 4 entidades — exigiria editar
+`companies/people/leads/opportunities.service.ts` (um escritor por arquivo nesta fase
+pertence a outra sessão/onda); campo personalizado como coluna/dimensão de relatório
+(`report-metrics.ts`); exposição para agente de IA; motor de automação (onda 2); telas
+(depois do merge desta onda). Ver `08-PENDENCIAS.md`.
+
+Prova: `apps/api/test/integration/custom-fields.spec.ts` (RLS cross-tenant em definição e
+valor, tipo errado rejeitado com 400, obrigatório ausente rejeitado com 400, soft delete de
+opção e de definição preservando valor histórico, import CSV gravando valor no mesmo `trx`
+do insert) — 6/6, contra Postgres de teste real (`cmcrm-test-postgres-t1a`, porta 5549, RLS
+forçada, role `cmcrm_app`, nunca `cmcrm_migrator`). `apps/api/test/integration/
+tenant-export-completeness.spec.ts` (guarda de sincronia `EXPORTED_TABLES`) — 3/3.
+`tsc --noEmit` de `packages/db` e de `apps/api` limpos. Migration aplicada e revertível no
+Postgres de teste desta worktree; NÃO aplicada no Postgres de dev (fora do mandato desta
+unidade).

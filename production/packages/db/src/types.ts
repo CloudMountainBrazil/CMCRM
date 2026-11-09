@@ -2509,6 +2509,62 @@ export interface OpportunityEnrichmentSuggestionsTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * U-CRMB-22 onda 1 (CMCRM-050, D-CAMPOS-CRM, dono 09/11/2026, migration 0110). `entity_type`:
+ * 'company' | 'person' | 'lead' | 'opportunity'. `field_type`: 'text' | 'number' | 'date' |
+ * 'boolean' | 'select'. `key` é o identificador estável (import CSV, futura API) — o `label`
+ * pode ser renomeado sem quebrar dado gravado. `deleted_at`: soft delete, preserva o valor
+ * histórico em `custom_field_values`.
+ */
+export interface CustomFieldDefinitionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  entity_type: string;
+  key: string;
+  label: string;
+  field_type: string;
+  required: ColumnType<boolean, boolean | undefined, boolean>;
+  show_in_form: ColumnType<boolean, boolean | undefined, boolean>;
+  show_in_detail: ColumnType<boolean, boolean | undefined, boolean>;
+  show_in_list: ColumnType<boolean, boolean | undefined, boolean>;
+  show_in_filter: ColumnType<boolean, boolean | undefined, boolean>;
+  sort_order: ColumnType<number, number | undefined, number>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+  deleted_at: ColumnType<Date | null, string | undefined | null, string | null>;
+}
+
+/** Migration 0111 — opção de um `CustomFieldDefinitionsTable` com `field_type = 'select'`. Referenciada por `id`, nunca por `label` (mesmo motivo de `opportunity-origins.ts`). */
+export interface CustomFieldOptionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  field_definition_id: string;
+  label: string;
+  sort_order: ColumnType<number, number | undefined, number>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  deleted_at: ColumnType<Date | null, string | undefined | null, string | null>;
+}
+
+/**
+ * Migration 0112 — valor de um campo personalizado para um registro real. Só uma das
+ * colunas `value_*` é não-nula por linha, conforme o `field_type` da definição —
+ * validado por `CustomFieldValuesService`, não por `CHECK` de banco.
+ */
+export interface CustomFieldValuesTable {
+  id: Generated<string>;
+  organization_id: string;
+  field_definition_id: string;
+  entity_type: string;
+  entity_id: string;
+  value_text: string | null;
+  value_number: ColumnNumeric | null;
+  value_date: ColumnType<Date | null, string | undefined | null, string | null>;
+  value_boolean: boolean | null;
+  value_option_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -2611,4 +2667,7 @@ export interface Database {
   opportunity_messages: OpportunityMessagesTable;
   opportunity_message_attachments: OpportunityMessageAttachmentsTable;
   opportunity_enrichment_suggestions: OpportunityEnrichmentSuggestionsTable;
+  custom_field_definitions: CustomFieldDefinitionsTable;
+  custom_field_options: CustomFieldOptionsTable;
+  custom_field_values: CustomFieldValuesTable;
 }

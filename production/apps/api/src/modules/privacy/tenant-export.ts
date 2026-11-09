@@ -322,6 +322,22 @@ export const EXPORTED_TABLES = [
    * importador recusar o arquivo como "corrompido em trânsito".
    */
   "opportunity_enrichment_suggestions",
+  /**
+   * U-CRMB-22 onda 1 (CMCRM-050, migrations 0110-0112) — campo personalizado configurado pelo
+   * cliente. Dado de NEGÓCIO real do tenant (a definição é a configuração que ele fez, o valor
+   * é o que ele preencheu em cada registro): um tenant restaurado sem elas perderia tanto a
+   * estrutura dos campos que criou quanto todo valor já preenchido, sem possibilidade de
+   * recalcular (não é derivado de nada). Por último, respeitando a ordem de criação; definições
+   * antes de opções (`custom_field_options.field_definition_id` referencia a definição) antes
+   * de valores (`custom_field_values` referencia as duas).
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "custom_field_definitions",
+  "custom_field_options",
+  "custom_field_values",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];

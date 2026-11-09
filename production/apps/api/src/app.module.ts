@@ -24,6 +24,7 @@ import { AuthModule } from "./modules/auth/auth.module.js";
 import { BillingModule } from "./modules/billing/billing.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
+import { CustomFieldsModule } from "./modules/custom-fields/custom-fields.module.js";
 import { CompanyProductsModule } from "./modules/company-products/company-products.module.js";
 import { CnpjEnrichmentModule } from "./modules/cnpj-enrichment/cnpj-enrichment.module.js";
 import { EnrichmentModule } from "./modules/enrichment/enrichment.module.js";
@@ -86,6 +87,7 @@ import { ReportProblemModule } from "./modules/report-problem/report-problem.mod
     PermissionsModule,
     UsersTeamsModule,
     OrganizationsModule,
+    CustomFieldsModule,
     CompaniesModule,
     CnpjEnrichmentModule,
     EnrichmentModule,

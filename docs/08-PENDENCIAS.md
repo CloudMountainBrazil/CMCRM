@@ -976,3 +976,53 @@ escrita em `runCmsaasHeartbeat` + leitura em `montarLicencaAplicada`) na trilha 
 mandato de migration (`qa-f1-cmcrm-t1b` ou uma fase seguinte). Até lá, o lado CMSaaS pode
 inferir "aplicado recentemente" por `verified: true` + a presença do campo no heartbeat mais
 recente, sem precisar do instante exato.
+
+## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: só a onda 1 (fundação de dados) está pronta — 09/11/2026 (qa-f3-cmcrm-t1a)
+
+Dono, 09/11/2026: o U-CRMB-22 inteiro é feito na F3, em 3 ondas + telas. Esta entrega é só a
+onda 1 — migrations 0110-0112, `CustomFieldDefinitionsService`/`CustomFieldValuesService`,
+import CSV de Empresas com `custom:<key>`, entrada em `tenant-export.ts`. Ver `05-DECISOES.md`
+para o que foi decidido e implementado.
+
+**Pendente, por decisão explícita de escopo (não lacuna encontrada à toa)**:
+- **Onda 2** — motor de automação (`automation_rules`/`automation_runs`, migrations
+  reservadas 0113-0114 ainda não criadas), disparo via Temporal, ações internas (criar
+  tarefa, notificar, preencher campo personalizado). Desenho completo em
+  `/tmp/f3-cmcrm1a-a.txt` item 3.
+- **Onda 2 também** (decisão do agent-master, 09/11/2026, por causa do "um escritor por
+  arquivo" desta fase): filtro de lista por campo personalizado na API de Empresas/Pessoas/
+  Leads/Oportunidades — exige editar `companies/people/leads/opportunities.service.ts`, fora
+  do escopo de arquivo desta sessão nesta onda.
+- **Onda 3** — ação de automação "enviar e-mail" e "chamar webhook" (com limite por
+  organização, decisão do dono 09/11/2026), painel admin de execução/erro de regra.
+- **Fora de qualquer onda desta unidade, decisão do dono registrada em `05-DECISOES.md`**:
+  campo personalizado como coluna/dimensão de relatório (`report-metrics.ts`, enum fechado
+  de métrica/dimensão); campo personalizado visível para agente de IA (`account-facts.
+  service.ts`, `copilot-scoped-tools.ts`) — NÃO entra na v1; import CSV de Pessoas/Leads/
+  Oportunidades (hoje só Empresas tem import real) — só Empresas ganhou `custom:<key>` nesta
+  onda.
+- **Telas** (`apps/web`) — formulário/detalhe/filtro de campo personalizado nas 4 entidades e
+  painel de administração de definição. Sequenciado DEPOIS do merge desta onda (mesmo arquivo
+  de tela, outra trilha/sessão) — ver `05-DECISOES.md`, item "(6) overlap com outras trilhas"
+  do desenho original.
+- **Migration não aplicada no Postgres de dev**: 0110-0112 existem só como arquivo nesta
+  branch (`qa-f3-cmcrm-t1a`), testadas no Postgres de teste isolado desta worktree — aplicar
+  no dev real é passo do adm-rede, fora do mandato desta unidade.
+
+## `EXPECTED_MIGRATIONS = 99` em `apps/api/test/migrations/migrate-lifecycle.spec.ts` está desatualizado — achado novo, não desta unidade — 09/11/2026 (qa-f3-cmcrm-t1a)
+
+Medido ao rodar (por engano, ver `05-DECISOES.md`/retorno desta unidade) a suíte completa de
+`apps/api`: `packages/db/migrations/*.ts` tem **103** arquivos no checkout desta worktree
+(incluindo as 3 desta unidade, 0110-0112), e a constante `EXPECTED_MIGRATIONS` do spec está
+cravada em **99** — já desatualizada mesmo SEM as 3 migrations desta unidade (100 ≠ 99): é
+drift pré-existente, de alguma migration adicionada em fase anterior sem atualizar esta
+constante, não uma regressão introduzida aqui. Mesma causa provavelmente explica
+`organizations-bootstrap.spec.ts` ("no result" ao buscar a organização recém-criada) e
+`test/migrations/migrate-lifecycle.spec.ts` ("loop de down() não convergiu") — não
+investigado a fundo (fora da unidade, regra "teste só o que corrigiu"). `health-readiness.
+spec.ts` (200 esperado, 503 recebido) parece depender de Temporal ativo no ambiente de teste,
+não de banco — também não investigado. Recomendação: abrir unidade própria para atualizar
+`EXPECTED_MIGRATIONS` (ou trocar por contagem dinâmica do diretório, mesma lógica que
+`tenant-export-completeness.spec.ts` já usa — consultar o estado real em vez de manter um
+número à mão) e para investigar as outras duas falhas.
+recente, sem precisar do instante exato.

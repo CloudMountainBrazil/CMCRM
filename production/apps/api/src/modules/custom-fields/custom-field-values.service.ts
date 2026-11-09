@@ -1,0 +1,383 @@
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import {
+  CUSTOM_FIELD_ENTITY_TABLE,
+  CUSTOM_FIELD_ENTITY_TYPES,
+  type CustomFieldEntityType,
+  type CustomFieldScalarValue,
+} from "./custom-fields.constants.js";
+
+export interface CustomFieldValueDto {
+  fieldDefinitionId: string;
+  key: string;
+  label: string;
+  fieldType: string;
+  value: CustomFieldScalarValue;
+  definitionDeleted: boolean;
+}
+
+interface DefinitionRow {
+  id: string;
+  key: string;
+  label: string;
+  field_type: string;
+  required: boolean;
+}
+
+type ValueColumns = {
+  value_text: string | null;
+  value_number: string | null;
+  value_date: string | null;
+  value_boolean: boolean | null;
+  value_option_id: string | null;
+};
+
+const EMPTY_VALUE_COLUMNS: ValueColumns = {
+  value_text: null,
+  value_number: null,
+  value_date: null,
+  value_boolean: null,
+  value_option_id: null,
+};
+
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * U-CRMB-22 onda 1. Dono de `custom_field_values` — nenhum outro módulo grava aqui direto,
+ * nem mesmo `CompaniesService` (o import CSV chama `setManyFromImport`, que roda DENTRO da
+ * MESMA transação do import, nunca abre a própria).
+ */
+@Injectable()
+export class CustomFieldValuesService {
+  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+
+  private assertEntityType(entityType: string): CustomFieldEntityType {
+    if (!CUSTOM_FIELD_ENTITY_TYPES.includes(entityType as CustomFieldEntityType)) {
+      throw new BadRequestException(`entityType inválido: ${entityType}`);
+    }
+    return entityType as CustomFieldEntityType;
+  }
+
+  /**
+   * SELECT roda como `cmcrm_app` dentro de `withTenant`/`trx` — RLS já escopa por
+   * `organization_id`, então "não encontrado" cobre tanto "não existe" quanto "é de outra
+   * organização" (sem oráculo de existência cross-tenant, mesmo cuidado de
+   * `CompaniesService.assertEconomicGroupInTenant`).
+   */
+  private async assertEntityExists(
+    trx: Transaction<Database>,
+    entityType: CustomFieldEntityType,
+    entityId: string,
+  ): Promise<void> {
+    const table = CUSTOM_FIELD_ENTITY_TABLE[entityType];
+    const row = await trx
+      .selectFrom(table)
+      .select(["id"])
+      .where("id", "=", entityId)
+      .executeTakeFirst();
+    if (!row) throw new NotFoundException(`${entityType} não encontrado`);
+  }
+
+  private async loadDefinitions(
+    trx: Transaction<Database>,
+    entityType: CustomFieldEntityType,
+  ): Promise<DefinitionRow[]> {
+    return trx
+      .selectFrom("custom_field_definitions")
+      .select(["id", "key", "label", "field_type", "required"])
+      .where("entity_type", "=", entityType)
+      .where("deleted_at", "is", null)
+      .execute();
+  }
+
+  /** Converte o valor cru (JSON ou célula de CSV) para a coluna certa, validando pelo `field_type`. */
+  private async coerceValue(
+    trx: Transaction<Database>,
+    organizationId: string,
+    definition: DefinitionRow,
+    rawValue: string | number | boolean,
+  ): Promise<ValueColumns | { error: string }> {
+    switch (definition.field_type) {
+      case "text":
+        return { ...EMPTY_VALUE_COLUMNS, value_text: String(rawValue) };
+      case "number": {
+        const parsed = typeof rawValue === "number" ? rawValue : Number(String(rawValue).trim());
+        if (!Number.isFinite(parsed)) return { error: `valor numérico inválido: ${rawValue}` };
+        return { ...EMPTY_VALUE_COLUMNS, value_number: String(parsed) };
+      }
+      case "date": {
+        const text = String(rawValue).trim();
+        if (!ISO_DATE_PATTERN.test(text) || Number.isNaN(Date.parse(text))) {
+          return { error: `data inválida (esperado YYYY-MM-DD): ${rawValue}` };
+        }
+        return { ...EMPTY_VALUE_COLUMNS, value_date: text };
+      }
+      case "boolean": {
+        if (typeof rawValue === "boolean")
+          return { ...EMPTY_VALUE_COLUMNS, value_boolean: rawValue };
+        const text = String(rawValue).trim().toLowerCase();
+        if (["true", "sim", "verdadeiro", "1"].includes(text)) {
+          return { ...EMPTY_VALUE_COLUMNS, value_boolean: true };
+        }
+        if (["false", "não", "nao", "falso", "0"].includes(text)) {
+          return { ...EMPTY_VALUE_COLUMNS, value_boolean: false };
+        }
+        return { error: `valor booleano inválido: ${rawValue}` };
+      }
+      case "select": {
+        const text = String(rawValue).trim();
+        const option = await trx
+          .selectFrom("custom_field_options")
+          .select(["id"])
+          .where("organization_id", "=", organizationId)
+          .where("field_definition_id", "=", definition.id)
+          .where("deleted_at", "is", null)
+          .where((eb) => eb(eb.fn("lower", ["label"]), "=", text.toLowerCase()))
+          .executeTakeFirst();
+        if (!option) return { error: `opção inválida para '${definition.key}': ${rawValue}` };
+        return { ...EMPTY_VALUE_COLUMNS, value_option_id: option.id };
+      }
+      default:
+        return { error: `fieldType desconhecido: ${definition.field_type}` };
+    }
+  }
+
+  private async upsertValue(
+    trx: Transaction<Database>,
+    organizationId: string,
+    entityType: CustomFieldEntityType,
+    entityId: string,
+    definitionId: string,
+    columns: ValueColumns,
+  ): Promise<void> {
+    await trx
+      .insertInto("custom_field_values")
+      .values({
+        organization_id: organizationId,
+        field_definition_id: definitionId,
+        entity_type: entityType,
+        entity_id: entityId,
+        ...columns,
+      })
+      .onConflict((oc) =>
+        oc.columns(["organization_id", "field_definition_id", "entity_id"]).doUpdateSet({
+          value_text: columns.value_text,
+          value_number: columns.value_number,
+          value_date: columns.value_date,
+          value_boolean: columns.value_boolean,
+          value_option_id: columns.value_option_id,
+          updated_at: new Date().toISOString(),
+        }),
+      )
+      .execute();
+  }
+
+  async listForEntity(
+    tenantContext: TenantContext,
+    entityTypeRaw: string,
+    entityId: string,
+  ): Promise<CustomFieldValueDto[]> {
+    const entityType = this.assertEntityType(entityTypeRaw);
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await this.assertEntityExists(trx, entityType, entityId);
+
+      const rows = await trx
+        .selectFrom("custom_field_definitions")
+        .leftJoin("custom_field_values", (join) =>
+          join
+            .onRef("custom_field_values.field_definition_id", "=", "custom_field_definitions.id")
+            .on("custom_field_values.entity_id", "=", entityId),
+        )
+        .select([
+          "custom_field_definitions.id as fieldDefinitionId",
+          "custom_field_definitions.key as key",
+          "custom_field_definitions.label as label",
+          "custom_field_definitions.field_type as fieldType",
+          "custom_field_definitions.deleted_at as definitionDeletedAt",
+          "custom_field_values.value_text as valueText",
+          "custom_field_values.value_number as valueNumber",
+          "custom_field_values.value_date as valueDate",
+          "custom_field_values.value_boolean as valueBoolean",
+          "custom_field_values.value_option_id as valueOptionId",
+        ])
+        .where("custom_field_definitions.entity_type", "=", entityType)
+        .execute();
+
+      const result: CustomFieldValueDto[] = [];
+      for (const row of rows) {
+        // Linha sem valor gravado E definição já soft-deleted: não há nada a mostrar nem
+        // histórico a preservar — omitida da resposta.
+        if (
+          row.definitionDeletedAt &&
+          row.valueText === null &&
+          row.valueNumber === null &&
+          row.valueDate === null &&
+          row.valueBoolean === null &&
+          row.valueOptionId === null
+        ) {
+          continue;
+        }
+        let value: CustomFieldScalarValue = null;
+        if (row.fieldType === "text") value = row.valueText;
+        else if (row.fieldType === "number")
+          value = row.valueNumber !== null ? Number(row.valueNumber) : null;
+        else if (row.fieldType === "date") {
+          // pg devolve `date` como `Date` (meia-noite UTC) — recorta só a data, sem hora,
+          // para o valor viajar como "YYYY-MM-DD" (mesmo formato que `setValue` aceita de volta).
+          value = row.valueDate ? row.valueDate.toISOString().slice(0, 10) : null;
+        } else if (row.fieldType === "boolean") value = row.valueBoolean;
+        else if (row.fieldType === "select" && row.valueOptionId) {
+          const option = await trx
+            .selectFrom("custom_field_options")
+            .select(["label"])
+            .where("id", "=", row.valueOptionId)
+            .executeTakeFirst();
+          value = option?.label ?? null;
+        }
+        result.push({
+          fieldDefinitionId: row.fieldDefinitionId,
+          key: row.key,
+          label: row.label,
+          fieldType: row.fieldType,
+          value,
+          definitionDeleted: row.definitionDeletedAt !== null,
+        });
+      }
+      return result;
+    });
+  }
+
+  async setValue(
+    tenantContext: TenantContext,
+    entityTypeRaw: string,
+    entityId: string,
+    fieldDefinitionId: string,
+    rawValue: CustomFieldScalarValue,
+  ): Promise<void> {
+    const entityType = this.assertEntityType(entityTypeRaw);
+    await withTenant(this.db, tenantContext, async (trx) => {
+      await this.assertEntityExists(trx, entityType, entityId);
+
+      const definition = await trx
+        .selectFrom("custom_field_definitions")
+        .select(["id", "key", "label", "field_type", "required"])
+        .where("id", "=", fieldDefinitionId)
+        .where("entity_type", "=", entityType)
+        .where("deleted_at", "is", null)
+        .executeTakeFirst();
+      if (!definition) throw new NotFoundException("campo personalizado não encontrado");
+
+      if (rawValue === null || rawValue === "") {
+        if (definition.required) {
+          throw new BadRequestException(`campo obrigatório: ${definition.label}`);
+        }
+        await trx
+          .deleteFrom("custom_field_values")
+          .where("field_definition_id", "=", fieldDefinitionId)
+          .where("entity_id", "=", entityId)
+          .execute();
+        return;
+      }
+
+      const coerced = await this.coerceValue(
+        trx,
+        tenantContext.organizationId,
+        definition,
+        rawValue,
+      );
+      if ("error" in coerced) throw new BadRequestException(coerced.error);
+
+      await this.upsertValue(
+        trx,
+        tenantContext.organizationId,
+        entityType,
+        entityId,
+        fieldDefinitionId,
+        coerced,
+      );
+    });
+  }
+
+  /**
+   * Núcleo compartilhado do caminho de import CSV: valida/coage cada coluna `custom:<key>`
+   * presente contra a definição ativa correspondente, sem gravar nada. Coluna sem definição
+   * ativa — ignorada, não é erro de linha (campo pode ter sido descontinuado ou nunca
+   * existiu; import não é o lugar de avisar isso). Valor vazio — ignorado (CSV em lote,
+   * célula vazia é "sem opinião", não "obrigatório ausente": essa checagem é do endpoint
+   * direto, `setValue`).
+   */
+  private async coerceMany(
+    trx: Transaction<Database>,
+    organizationId: string,
+    entityType: CustomFieldEntityType,
+    rawValuesByKey: Record<string, string>,
+  ): Promise<{
+    accepted: { definitionId: string; columns: ValueColumns }[];
+    errors: { key: string; reason: string }[];
+  }> {
+    const keys = Object.keys(rawValuesByKey).filter((key) => rawValuesByKey[key]?.trim());
+    if (keys.length === 0) return { accepted: [], errors: [] };
+
+    const definitions = await this.loadDefinitions(trx, entityType);
+    const byKey = new Map(definitions.map((definition) => [definition.key, definition]));
+    const accepted: { definitionId: string; columns: ValueColumns }[] = [];
+    const errors: { key: string; reason: string }[] = [];
+
+    for (const key of keys) {
+      const definition = byKey.get(key);
+      if (!definition) continue;
+      const coerced = await this.coerceValue(
+        trx,
+        organizationId,
+        definition,
+        rawValuesByKey[key]!.trim(),
+      );
+      if ("error" in coerced) {
+        errors.push({ key, reason: coerced.error });
+        continue;
+      }
+      accepted.push({ definitionId: definition.id, columns: coerced });
+    }
+    return { accepted, errors };
+  }
+
+  /**
+   * Só valida (dryRun do import CSV) — mesma regra de `setManyFromImport`, sem gravar nada.
+   */
+  async previewImportValues(
+    trx: Transaction<Database>,
+    organizationId: string,
+    entityType: CustomFieldEntityType,
+    rawValuesByKey: Record<string, string>,
+  ): Promise<{ errors: { key: string; reason: string }[] }> {
+    const { errors } = await this.coerceMany(trx, organizationId, entityType, rawValuesByKey);
+    return { errors };
+  }
+
+  /**
+   * Caminho do import CSV de Empresas (`CompaniesService.importCsv`, coluna `custom:<key>`)
+   * — roda DENTRO da transação que o import já abriu (`trx` recebido, nunca `withTenant`
+   * próprio), para a empresa e os valores de campo personalizado nascerem atômicos.
+   * Chamado DEPOIS do insert da empresa (precisa do id real).
+   */
+  async setManyFromImport(
+    trx: Transaction<Database>,
+    organizationId: string,
+    entityType: CustomFieldEntityType,
+    entityId: string,
+    rawValuesByKey: Record<string, string>,
+  ): Promise<{ errors: { key: string; reason: string }[] }> {
+    const { accepted, errors } = await this.coerceMany(
+      trx,
+      organizationId,
+      entityType,
+      rawValuesByKey,
+    );
+    for (const { definitionId, columns } of accepted) {
+      await this.upsertValue(trx, organizationId, entityType, entityId, definitionId, columns);
+    }
+    return { errors };
+  }
+}
