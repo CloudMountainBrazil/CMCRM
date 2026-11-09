@@ -447,3 +447,208 @@ parando o processo próprio (`nohup`) momentaneamente durante a captura; o compo
 escondidos) depende do agent-master autenticar com `tokenSemPermissao` via injeção de sessão —
 a prova de que o estado é CORRETO já está feita (API + teste de frontend), falta só o
 screenshot.
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-CRMB-04 — D-ARQUIVAR (CMCRM-059)
+
+Postgres de teste PRÓPRIO desta worktree, isolado das outras duas sessões concorrentes
+(`qa-f3-cmcrm-t1a`/`qa-f3-cmcrm-t2`): `CMCRM_TEST_PG_PROJECT=cmcrm-test-db-t1b`,
+`CMCRM_TEST_PG_CONTAINER_NAME=cmcrm-test-postgres-t1b`, `CMCRM_TEST_PG_PORT=5552` (portas
+5546/5547/5549/5550/5551 já em uso por outras sessões/trilhas no mesmo host). `pnpm run
+db:test:reset` aplicou as 0115/0116 do zero (0117 foi removida — ver `06-LICOES.md`, causa
+divergente do código real). `pnpm vitest run test/unit/archive-d-arquivar.spec.ts
+--reporter=verbose`, os 5 cenários do critério de aceite, um por `it`, todos reais contra o
+banco (nunca mock de query):
+
+```
+✓ test/unit/archive-d-arquivar.spec.ts > D-ARQUIVAR — U-CRMB-04 (CMCRM-059) > arquivar empresa: some da lista default e aparece com includeArchived 277ms
+✓ test/unit/archive-d-arquivar.spec.ts > D-ARQUIVAR — U-CRMB-04 (CMCRM-059) > arquivar empresa com oportunidade ABERTA é recusado — 409 com a lista de vínculos 73ms
+✓ test/unit/archive-d-arquivar.spec.ts > D-ARQUIVAR — U-CRMB-04 (CMCRM-059) > criar tarefa para pessoa arquivada — 400 em pt-BR 128ms
+✓ test/unit/archive-d-arquivar.spec.ts > D-ARQUIVAR — U-CRMB-04 (CMCRM-059) > desarquivar com usuário não org_admin — 403; org_admin consegue 133ms
+✓ test/unit/archive-d-arquivar.spec.ts > D-ARQUIVAR — U-CRMB-04 (CMCRM-059) > arquivar grava audit_log — inclusive economic_groups 97ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+```
+
+`pnpm --filter db run build` (EXIT:0), `pnpm --filter api run typecheck` → `tsc --noEmit`
+(EXIT:0, com o spec novo incluído), `pnpm --filter infra-temporal run typecheck` → `tsc
+--noEmit` (EXIT:0, cobre `agent-runtime.ts`/`copilot-scoped-tools.ts`). Container de teste
+derrubado ao final (`pnpm run db:test:down`) — dado era `tmpfs`, não sobrevive de propósito.
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-CRMB-04 — onda de TELA (CMCRM-059)
+
+`cd production/apps/web && npx tsc -b --force` (EXIT:0), limpo depois de cada um dos 7 lotes de
+edição (Companies, People, Leads, Tasks, Meetings, Economic Groups, Proposals, Documents+
+Activities, detalhes de empresa/pessoa/lead) — rodado incrementalmente, não só ao final:
+
+```
+$ npx tsc -b --force
+(saída vazia — EXIT 0)
+```
+
+Trecho do diff (`shared/ArchiveAction.tsx`, novo — o hook + os três componentes compartilhados
+pelas 9 telas):
+
+```tsx
+export function useArchiveAction<T>(
+  update: (id: string, payload: { archived: boolean }) => Promise<T>,
+) {
+  const [target, setTarget] = useState<ArchiveTarget | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<ArchiveConflictDto | null>(null);
+  ...
+  async function confirm(onDone: (result: T) => void) {
+    if (!target) return;
+    setPending(true);
+    try {
+      const result = await update(target.id, { archived: target.mode === "archive" });
+      onDone(result);
+      setTarget(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        const details = err.details as Partial<ArchiveConflictDto> | undefined;
+        setConflict({
+          message: details?.message ?? err.message,
+          openOpportunities: details?.openOpportunities ?? [],
+        });
+      } else {
+        setError(err instanceof ApiError ? err.message : "Não foi possível concluir a ação.");
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+  ...
+}
+```
+
+Trecho do diff (`pages/companies/CompaniesPage.tsx` — mesmo padrão nas outras 8 telas):
+
+```tsx
+{
+  id: "acaoArquivar",
+  header: "Arquivamento",
+  cell: ({ row }) => {
+    const company = row.original;
+    if (company.archivedAt) {
+      if (!isOrgAdmin) return <span className="text-text-muted">—</span>;
+      return (
+        <ActionButton onClick={(e) => { e.stopPropagation(); archiveAction.request(company.id, company.name, "unarchive"); }}>
+          Desarquivar
+        </ActionButton>
+      );
+    }
+    return (
+      <ActionButton onClick={(e) => { e.stopPropagation(); archiveAction.request(company.id, company.name, "archive"); }}>
+        Arquivar
+      </ActionButton>
+    );
+  },
+},
+```
+
+**Prova visual (captura de tela das 9 listas + 3 detalhes, estados Arquivar/Desarquivar/filtro/
+selo/409) é do agent-master**, conforme o critério de aceite desta unidade — esta sessão não usa
+Playwright/E2E (regra 3 do contrato: "não fazer teste de teste").
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-CRMB-04-RESSALVAS (revisão de segurança sobre 324b9377)
+
+Mesmo Postgres de teste isolado desta worktree (`CMCRM_TEST_PG_PROJECT=cmcrm-test-db-t1b`,
+porta `5548`). `pnpm --filter api exec vitest run test/unit/archive-d-arquivar-ressalvas.spec.ts
+--reporter=verbose`, os 5 itens da ressalva, um por `it` (exceto o item 2, que não precisou de
+código — ver abaixo):
+
+```
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > desarquivar proposta com usuário não org_admin é recusado — 403; org_admin consegue 808ms
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > criar oportunidade em empresa arquivada — 400 em pt-BR 97ms
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > converter lead para empresa arquivada — 400 em pt-BR 127ms
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > vincular pessoa a empresa arquivada (ou pessoa arquivada a empresa) — 400 em pt-BR 111ms
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > confirmar pessoa arquivada como stakeholder — 400 em pt-BR 106ms
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > arquivar empresa concorrente com criar oportunidade nunca deixa empresa arquivada com oportunidade aberta 70ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+```
+
+A corrida do item 4 foi repetida 5× (`vitest run -t "nunca deixa empresa arquivada"`, 5 execuções
+seguidas) para confirmar que o resultado não depende de sorte de agendamento — 5/5 verde, em
+todas exatamente uma das duas operações concorrentes venceu.
+
+Item 1 (proposals.service.ts): `LIST_COLUMNS` (usado por `selectListBuilder`/`findById`) já
+selecionava `proposals.archived_at as archivedAt` antes desta sessão — o `existing.archivedAt`
+do `update()` nunca veio `undefined`. Conferido também nas outras 8 tabelas (companies, people,
+leads, tasks, meetings, economic_groups, documents, activities): todas selecionam
+`archived_at as archivedAt` no `existing` antes da checagem de `assertOrgAdminForUnarchive` —
+nenhuma reescrita de `select`, só o teste de proposta acima prova o caminho real.
+
+Item 2 (`BusinessWriteGuard` nos 6 `PATCH :id`): já presente nos 6 controllers, sem mudança —
+
+```
+companies.controller.ts:153-154    @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+people.controller.ts:82-83         @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+economic-groups.controller.ts:75-76 @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+leads.controller.ts:65-66          @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+tasks.controller.ts:105-106        @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+activities.controller.ts:78-79     @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+```
+
+Item 3 (grep de `selectFrom` sobre as 9 tabelas em `agent-runtime.ts`/`copilot-scoped-tools.ts`):
+conferida cada ocorrência contra a implementação real — lista completa em `/tmp/f3-cmcrm1b-d.txt`
+(canal do contrato). Toda listagem já filtra `archived_at is null` (fixado em ondas anteriores
+desta mesma unidade — `executeReadToolListMyTasks`/`ListRecentLeads`/`ListOpportunityActivities`/
+`ListRecentMeetings`/`listAssignableUsers`/`executeReadToolCompanySubTool` em `agent-runtime.ts`;
+`copilotRecentProposals`/`copilotSellerPerformance`/`copilotListTasks`/`copilotListMeetings` em
+`copilot-scoped-tools.ts`); todo `selectFrom` sem filtro (`get_lead`/`get_opportunity`/
+`get_company`/`list_recent_communications`/resolução de `converted_company_id` a partir de
+`targetId`) é lookup intencional por id, nunca listagem. Nenhuma correção de código necessária
+neste item.
+
+Item 4 (corrida entre arquivar e criar oportunidade): `.forUpdate()` adicionado em
+`CompaniesService.update`/`PeopleService.update` (só quando `dto.archived !== undefined` —
+edição comum não paga o lock) e em `OpportunitiesService.assertCompanyInOrg`/
+`StakeholdersService.confirm` (sempre, por serem os pontos reais de referência nova). Os dois
+lados trancam a MESMA linha (empresa ou pessoa), o que serializa as duas transações — provado
+pelo teste de corrida acima, não só por leitura de código.
+
+Item 5 (400 pt-BR em referência nova a arquivado): os 4 pontos pedidos pela ressalva ganharam a
+checagem — `OpportunitiesService.assertCompanyInOrg` (cobre `create()`, `update()` com
+`companyId` novo, E `LeadsService.convert()`, que delega em `create()`), `PeopleService.
+linkCompany()` (empresa E pessoa) e `StakeholdersService.confirm()` (pessoa).
+
+`pnpm --filter api run typecheck` → `tsc --noEmit` (EXIT:0). Regressão dirigida (não a suíte
+inteira — regra 3 do contrato): `test/unit/archive-d-arquivar.spec.ts` (5), `test/unit/
+stakeholders.spec.ts` (8), `test/unit/opportunity-products.spec.ts` (6), `test/integration/
+today-stakeholder-coverage.spec.ts` (3) e `test/integration/lead-convert-owner-default.spec.ts`
+(3) — os 5 specs que já exercitavam os métodos compartilhados tocados nesta ressalva
+(`assertCompanyInOrg`, `CompaniesService.update`, `PeopleService.update`/`linkCompany`,
+`StakeholdersService.confirm`). 25 passaram, 0 falharam.
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-INT-10-cmcrm (INT-018)
+
+`cd production/infra/temporal && npx vitest run test/heartbeat-payload.spec.ts --reporter=verbose`
+(23 testes, todos passando — o caso novo é o 19º):
+
+```
+✓ test/heartbeat-payload.spec.ts > system_info > heartbeat_interval_s acompanha CMSAAS_HEARTBEAT_INTERVAL_SECONDS, default 1800 30ms
+
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+```
+
+`npx tsc --noEmit` limpo (EXIT:0) em `infra/temporal` e em `apps/api`.
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-CRMA-10-EVIDENCIA
+
+`cd production/infra/temporal && npx vitest run test/agent-runtime.spec.ts --reporter=verbose`:
+
+```
+✓ test/agent-runtime.spec.ts > USER_LANGUAGE_INSTRUCTION: evidence nomeado explicitamente (U-CRMA-10-EVIDENCIA) > instrui o campo evidence/justificativa a sair em portugues do Brasil 1ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+```
+
+`npx tsc --noEmit` limpo (EXIT:0) em `infra/temporal`.
+
+

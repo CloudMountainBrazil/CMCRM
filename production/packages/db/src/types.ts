@@ -435,6 +435,8 @@ export interface CompaniesTable {
   last_enrichment_run_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+  /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
+  archived_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
 /** Dono: módulo `economic-groups` (doc 12 Fase 1, migration 0016) — objeto de primeira classe do doc 01 §7.4. */
@@ -459,6 +461,8 @@ export interface EconomicGroupsTable {
   search_vector: ColumnType<unknown, never, never>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+  /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
+  archived_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
 /** Dono: módulo `economic-groups` — curadoria explícita de pessoas estratégicas por grupo (doc 01 §7.4). */
@@ -527,6 +531,8 @@ export interface PeopleTable {
   enrichment_observed_at: ColumnType<Date | null, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+  /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
+  archived_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
 /** Vínculo N:N Empresa↔Pessoa (`PersonCompanyLink` do protótipo) — dono: módulo `people`. */
@@ -728,6 +734,8 @@ export interface LeadsTable {
   anonymized_at: ColumnType<Date | null, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+  /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
+  archived_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
 /**
@@ -1001,6 +1009,8 @@ export interface ActivitiesTable {
   created_by_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+  /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
+  archived_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
 /**
@@ -1028,6 +1038,8 @@ export interface TasksTable {
   completed_at: ColumnType<Date, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+  /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
+  archived_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
 /**
@@ -1151,6 +1163,8 @@ export interface DocumentsTable {
   uploaded_by_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+  /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
+  archived_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
 /** Dono: módulo `documents`. Extração real (pdfjs-dist) + embeddings reais (OpenAI text-embedding-3-small, 1536 dims). */
@@ -1196,6 +1210,8 @@ export interface MeetingsTable {
   updated_at: ColumnType<Date, string | undefined, never>;
   /** Fase 7 do doc 14 (migration 0057) — 'reuniao' | 'nota_voz'. Ortogonal a `kind` (interna/externa). */
   record_kind: ColumnType<string, string | undefined, string>;
+  /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
+  archived_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
 /**
@@ -1385,6 +1401,8 @@ export interface ProposalsTable {
   sent_at: ColumnType<Date, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+  /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
+  archived_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
 /** Dono: módulo `proposals`. `product_id` usa `on delete set null` — cada item guarda sua própria cópia de `description`/`unit_price`. */

@@ -138,6 +138,14 @@ export function formatScoreInline(value: number | null | undefined, max = 100): 
   return `${score.value} ${score.scale}`;
 }
 
+/** Megabytes para gigabytes, uma casa decimal, separador pt-BR. `1289` MB -> `"1,3"`. */
+export function formatGb(megabytes: number): string {
+  return (megabytes / 1024).toLocaleString("pt-BR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+}
+
 /**
  * Tamanho de arquivo. Estava duplicado literalmente em `DocumentsPanel.tsx:35` e
  * `communications-shared.tsx:22` — mesmas três linhas, mesmos limiares.

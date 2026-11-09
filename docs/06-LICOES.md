@@ -510,6 +510,84 @@ Fonte: catalogação de 209 achados do QA ponta-a-ponta de 08/11/2026, causa map
 - **Severidade**: Alta. **Status**: corrigido nesta entrega, branch `qa-f1-cmcrm-t2`.
 - **Teste que hoje pega**: `apps/web/src/pages/tasks/format.test.ts`, 4 casos sobre `dateOnlyToIsoBusinessNoon` — falham 3/4 contra o padrão antigo (`new Date(value).toISOString()`), passam depois do conserto.
 
+## QA E2E das demos, Fase 3 (08/11/2026) — trilha plataforma (Admin, produtos, leads, rotas, arquivamento)
+
+Fonte: catalogação de 209 achados do QA ponta-a-ponta de 08/11/2026, causa mapeada no commit que roda na demo (`db9376f`); F1 e F2 já corrigiram 122 unidades, master do dev em `7509ee1` no início da F3.
+
+### Rota inexistente cai no "Not Found" padrão do TanStack Router, em inglês e fora do shell — CMCRM-012 (U-CRMA-12)
+
+- **O que quebrava**: `createRouter` (`production/apps/web/src/router.ts`) não declarava `defaultNotFoundComponent` — qualquer caminho não casado pela árvore de rotas (incluindo links antigos como `/app/profile`, `/app/settings`, `/app/notifications`) caía no fallback padrão do TanStack Router ("Not Found", em inglês, sem `AppShellLayout`/chrome, sem caminho de volta).
+- **Conserto**: `production/apps/web/src/shell/RouteNotFound.tsx` (novo) — componente em pt-BR usando `EmptyState`/`Button` já existentes (`shell/ui.tsx`), mesma convenção visual de `RouteErrorFallback`, com link "Voltar para o Meu Dia" (`/app/today`). Ligado em `router.ts` via `defaultNotFoundComponent: RouteNotFound`, ao lado de `defaultErrorComponent`/`defaultOnCatch` já existentes.
+- **Consumidores conferidos**: toda a navegação do app passa pelo mesmo `router` — nenhuma rota precisou mudar; o fallback só entra quando nenhuma rota casa.
+- **Severidade**: Baixa (UX de erro de navegação, não perda de dado). **Status**: corrigido na branch `qa-f3-cmcrm-t1b`.
+- **Teste que hoje pega**: `production/apps/web/src/shell/router.notFound.test.tsx` (2 casos, mesma topologia de `router.errorBoundary.test.tsx`) — rota não casada mostra "Página não encontrada" mantendo o chrome da rota raiz, nunca o texto "Not Found"; rota existente continua renderizando normalmente (controle negativo).
+
+### Valor em dólar com ponto decimal (inglês) em telas pt-BR; rótulos sem acento; enum de origem cru — CMCRM-011/CMCRM-025 (U-CRMA-10)
+
+- **O que quebrava (CMCRM-011)**: `pages/admin/AdminAuditPage.tsx` (Auditoria de IA, coluna de custo) formatava com `` US$ {run.costUsd ? Number(run.costUsd).toFixed(6) : "0"} `` — `toFixed` usa ponto decimal (`0.000123`), nunca a vírgula pt-BR, e `run.costUsd` falsy (incluindo `0`) caía no literal `"0"` sem o prefixo coerente. `pages/admin/AdminSystemHealthPage.tsx` (Saúde do Sistema, cartão de disco) tinha o mesmo defeito em `${(ultimo.disk_used_mb / 1024).toFixed(1)} GB`.
+- **Conserto (CMCRM-011)**: `AdminAuditPage.tsx` passa a usar `formatUsd` (já existente em `shared/currency.ts`, mesmo formatador usado pela Auditoria de IA de consumo); `AdminSystemHealthPage.tsx` usa `formatGb` (novo, `shared/number.ts`) — `toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })`, mesma convenção dos outros formatadores desse arquivo.
+- **Lacuna decisiva (CMCRM-011, segunda parte) — devolvida, não corrigida**: a causa mapeada também citava "traduzir a evidência de IA exibida" (campo `run.evidence` em `AdminAuditPage.tsx`). Conferido no código atual: `evidence` é texto livre gravado pelo próprio agente de IA em cada execução (`ai_runs.evidence`, `apps/api/.../ai-runs.service.ts`), não um enum nem um rótulo de UI — não há dicionário fechado para mapear, e aplicar tradução automática a conteúdo de negócio arbitrário arrisca alterar o que o agente realmente registrou. **Recomendação**: se o texto em inglês observado no QA vinha de dado de seed/demo, o conserto é no gerador de dados de demonstração (fora desta unidade, fora de `apps/web`), não na tela. Não implementado aqui — devolvido ao `agent-master` para decidir a fonte certa do ajuste.
+- **O que quebrava (CMCRM-025, produtos)**: `CreateProductDialog.tsx`/`EditProductDialog.tsx` tinham rótulo/erro sem acento (`"Codigo"`, `"Descricao (opcional)"`, `"Preco de referencia"`, `"Situacao"`, `"Informe o codigo."`, `"Preco de referencia invalido."`, `"Nao foi possivel criar/salvar/remover o produto."`, `"catalogo"`) — a lista de Produtos (`ProductsPage.tsx:92`) já usava "Preço de referência" acentuado, só os formulários de criar/editar não.
+- **Conserto (CMCRM-025, produtos)**: acentuação de todos os rótulos, placeholders e mensagens de erro visíveis ao usuário nos dois diálogos, alinhados ao texto já acentuado da lista.
+- **O que quebrava (CMCRM-025, leads)**: `LeadsPage.tsx` (coluna "Origem") e `LeadDetailPage.tsx` (linha de contato) exibiam `lead.origin` cru (`"formulario"`, `"importacao"` etc.) em vez do rótulo humano — o mapa já existia como `ORIGIN_OPTIONS`, local a `CreateLeadDialog.tsx`, nunca consultado pelas outras duas telas.
+- **Conserto (CMCRM-025, leads)**: `CreateLeadDialog.tsx` passa a exportar `LEAD_ORIGIN_LABEL: Record<LeadOrigin, string>` (fonte única; `ORIGIN_OPTIONS` do próprio arquivo passa a derivar dele via `Object.entries`); `LeadsPage.tsx`/`LeadDetailPage.tsx` importam e usam `LEAD_ORIGIN_LABEL[lead.origin] ?? lead.origin` (fallback defensivo para origem desconhecida). As três telas estão na mesma pasta `pages/leads/` — não é o caso de import cross-page já documentado em `pages/today/ui.tsx` (que duplica o mapa de propósito, por ser outra página).
+- **Consumidores conferidos**: `AdminAuditPage.tsx`/`AdminSystemHealthPage.tsx` não têm outro consumidor da string formatada (célula de tabela/legenda, local); `LEAD_ORIGIN_LABEL` e `ORIGIN_OPTIONS` não têm consumidor fora de `pages/leads/` (confirmado por busca de `LeadOrigin` no pacote web — os outros usos, em `pages/today/ui.tsx` e `pages/reports/ReportsPage.tsx`, usam o próprio tipo ou um mapa local já duplicado de propósito, não `ORIGIN_OPTIONS`).
+- **Severidade**: Baixa (UX/i18n, não perda de dado). **Status**: corrigido na branch `qa-f3-cmcrm-t1b`, exceto a lacuna da evidência de IA (devolvida).
+- **Prova**: diff dos arquivos tocados + `pnpm --filter web typecheck` limpo; teste existente `EditProductDialog.test.tsx` confirmado ainda verde após a acentuação dos rótulos que ele usa.
+
+### KPI "Tarefas" sempre dizia "na sua carteira", mesmo quando o recorte real era de equipe ou da organização — CMCRM-047 (U-CRMB-20)
+
+- **O que quebrava**: `TasksPage.tsx` media a faixa de KPI a partir da lista já carregada (`listTasks`/`GET /tasks`), cujo recorte vem do PERFIL de acesso do viewer (`TasksService.resolveScopeCondition`: `org_admin`/`executivo-comercial`/`visualizador` veem a organização inteira; `gestor-comercial` vê a equipe que gerencia; `pre-vendas` vê só as próprias) — mas a legenda do cartão "Total" era o literal fixo `"na sua carteira"`, verdade só para `pre-vendas`. Um Executivo via "2 na sua carteira" quando as 2 tarefas eram da organização inteira, não dele.
+- **Conserto**: sem mudar a consulta de `list()` — `TasksService` ganha `classifyScopeKind(viewer)` (função pura, extraída das MESMAS três condições que já decidiam o filtro SQL, para o rótulo nunca divergir do filtro real) e `describeScope(tenantContext, viewerEmail)`, exposto em `GET /tasks/scope` (novo, registrado ANTES de `GET /tasks/:id` para não ser engolido pelo parâmetro de rota). `TasksPage.tsx` busca esse recorte uma vez (`getTaskScope`, novo em `api/tasks.ts`) e troca a legenda fixa por `SCOPE_CAPTION[scope]` (`"da organização"`/`"da sua equipe"`/`"na sua carteira"`); falha na busca mantém o recorte mais restritivo (`"carteira"`) como default seguro.
+- **Consumidores conferidos**: `GET /tasks` (`list()`) não foi tocado — mesma query, mesma resposta, mesmos consumidores de sempre. `GET /tasks/me/day` (Meu Dia) usa `listMyDay`, recorte pessoal fixo e correto, não tocado — fora desta unidade. Nenhum outro consumidor de `TasksService` chama `classifyScopeKind`/`describeScope` (novos).
+- **Severidade**: Baixa (KPI informativo, não filtra nem bloqueia nada — mas confunde gestor/executivo sobre de quem é a carteira mostrada). **Status**: corrigido na branch `qa-f3-cmcrm-t1b`.
+- **Prova**: diff dos arquivos tocados (`tasks.service.ts`, `tasks.controller.ts`, `api/tasks.ts`, `TasksPage.tsx`) + `pnpm --filter api typecheck` e `pnpm --filter web typecheck` limpos. Nenhum teste prévio de `TasksPage`/módulo `tasks` existia para regredir.
+
+### Nenhum dos 9 cadastros raiz tinha arquivamento — `meetings`/`documents` nem tinham `PATCH` — CMCRM-059 (U-CRMB-04)
+
+- **O que quebrava**: nenhum dos 9 controllers de cadastro raiz (companies, people, leads,
+  tasks, meetings, economic-groups, documents, proposals, activities) tinha `@Delete(":id")`
+  para o registro raiz — só `economic-groups.controller.ts` tinha `@Delete`, mas em
+  sub-recursos de vínculo (`:id/companies/:companyId`, `:id/key-people/:personId`), não no
+  grupo em si. Medido no inventário de rotas (mapa funcional em `/tmp/f3-cmcrm1b-a.txt`): a
+  causa é a ausência da própria coluna de arquivamento, não da UI. Achado lateral na
+  implementação: `meetings` e `documents` não tinham NENHUM `@Patch` — só `@Post`/`@Get` —
+  então "arquivar" nessas duas exigiu criar a primeira rota de atualização que qualquer uma
+  das duas jamais teve.
+- **Conserto**: `archived_at timestamptz` nulo (nunca `DELETE` físico) nas 9 tabelas
+  (migration 0115); índice parcial nas 4 maiores — companies/people/leads/tasks (0116).
+  **Causa mapeada divergiu do código**: o mapa funcional desta sessão media `economic_groups`
+  como a única das 9 sem o trigger genérico de auditoria (fora de `GENERIC_AUDIT_TABLES`,
+  migration 0013) — na prática a migration 0016 (que cria a própria tabela, DEPOIS da 0013)
+  já grava `create trigger audit_economic_groups ... execute function audit_log_capture()`
+  (comentário original: "Reaproveita `audit_log_capture()` — nenhuma função nova criada"),
+  confirmado ao tentar aplicar a migration nova e receber "trigger already exists" no
+  Postgres de teste. Migration de trigger removida desta entrega — as 9 já tinham auditoria
+  automática. `includeArchived` (default `false`) em `list()`; `findById` nunca
+  filtra (mesmo padrão de `ai_knowledge_entries.archived_at`). Campo `archived?: boolean` no
+  DTO de atualização de cada um dos 9 (sem rota `DELETE` nova); `meetings`/`documents`
+  ganharam um `PATCH :id` novo e mínimo só para esse campo. Arquivar empresa/pessoa com
+  oportunidade ABERTA é recusado com 409 (lista de vínculos); desarquivar é restrito a
+  org_admin (`assertOrgAdminForUnarchive`, novo `apps/api/src/modules/permissions/archive.ts`,
+  reaproveitando a mesma checagem de `role` de `OrgAdminGuard`, mas como função pura — não há
+  `ExecutionContext` de guard dentro de um service). Criar registro novo apontando para
+  cadastro arquivado é 400 (`assertNotArchived`, mesmo arquivo).
+- **Consumidores conferidos**: `dedup.service.ts` (já incluía arquivado — query sem filtro
+  nenhum, confirmado, não alterada), `enrichment.service.ts` (sweep automático de
+  reenriquecimento passa a pular empresa arquivada), `search.service.ts`,
+  `account-facts.service.ts` (Conta 360 — 7 pontos de leitura ajustados), `today-overview`
+  (via `TasksService.listMyDay`/`MeetingsService.listToday`), `infra/temporal/src/ai/
+  agent-runtime.ts` e `copilot-scoped-tools.ts` (tools de leitura do agente/copiloto).
+- **Lacuna devolvida (regra de negócio sem decisão do dono até o mapa funcional, resolvida
+  depois no próprio contrato)**: oportunidade aberta de empresa arquivada, criação nova
+  apontando para arquivado, cascata — as três perguntas e a decisão do dono estão registradas
+  em `05-DECISOES.md`, seção D-ARQUIVAR.
+- **Severidade**: Alta (arquitetura — ausência de capacidade básica de arquivamento em 9
+  cadastros). **Status**: capacidade de API/banco corrigida na branch `qa-f3-cmcrm-t1b`; UI
+  ("Arquivar"/"Desarquivar", filtro "Mostrar arquivados") fica para a próxima onda, fora do
+  mandato desta sessão (só API e banco).
+- **Prova**: testes de integração contra o Postgres de teste desta worktree — ver
+  `07-PROVA.md`.
 ## Citação de documento interno ("doc 01 §10.2") e contagem escrita a mão ("8 agentes") em texto de tela — achado QA E2E 08/11/2026 (CMCRM-009/CMCRM-010, U-CRMA-09), corrigido 08/11/2026 (qa-f3-cmcrm-t2)
 
 - **O que quebrava**: `AdminAiSkillsPage.tsx` (descrição da tela "Agentes e skills") e o `summary` do Swagger de `GET /ai/agents` citavam documento interno de planejamento ("doc 01 §10.2", "doc 12 Fase 16") e escreviam a mão a contagem de agentes do catálogo ("Catálogo real dos 8 agentes"). A contagem ficou errada assim que o Copiloto chegou como 9º agente — ninguém atualizou os três textos que repetiam o número, porque nenhum deles lê `AGENT_CATALOG`/`agents.length` de verdade.
@@ -592,3 +670,35 @@ Fonte: catalogação de 209 achados do QA ponta-a-ponta de 08/11/2026, causa map
 - **Decisão**: tela correta, teste desatualizado em relação a uma mudança intencional já incorporada duas fases atrás. Teste corrigido (regex ganha o espaço), nunca apagado ou pulado — comentário no próprio teste cita `ec876e57`.
 - **Severidade**: Baixa (só a regex do teste). **Status**: corrigido nesta entrega, branch `qa-f3-cmcrm-t2`.
 - **Teste que hoje pega**: o próprio teste corrigido — falha de novo se alguém reverter `formatCurrencyBRL` para o formato sem espaço, ou se o cabeçalho deixar de mostrar etapa/valor/fechamento juntos. `pnpm vitest run src/pages/opportunities/OpportunityDetailPage.test.tsx`: 20/20 passam (o arquivo inteiro, sem nenhuma falha pré-existente restante).
+## Onda de TELA do arquivamento (D-ARQUIVAR) nos 9 cadastros raiz — achado QA E2E 08/11/2026 (CMCRM-059, U-CRMB-04), corrigido 09/11/2026 (qa-f3-cmcrm-t1b)
+
+- **O que quebrava**: a onda anterior desta mesma unidade (`324b9377`) entregou API + banco (`archived_at`, `includeArchived`, `PATCH {archived}` nos 9 controllers) — a UI continuava sem nenhum jeito de arquivar, desarquivar, filtrar ou ver o selo "Arquivado" nos 9 cadastros (companies, people, leads, tasks, meetings, economic-groups, proposals, documents, activities). Era a lacuna já registrada na onda anterior ("fica para a próxima onda").
+- **Conserto**: `shared/ArchiveAction.tsx` (novo) — `useArchiveAction` (estado do alvo/pendente/erro/conflito + `PATCH {archived}`), `ArchivedBadge`, `ArchiveFilterToggle` ("Mostrar arquivados") e `ArchiveConfirmDialog` (confirmação, com a lista de vínculos abertos quando o 409 vier). Extraído para `shared/` porque é COMPORTAMENTO duplicado nas 9 telas, não só casca visual (critério já usado por `DetailCard.tsx`). Aplicado nas 9 listas (ação Arquivar/Desarquivar por linha, filtro "Mostrar arquivados", selo) e nos detalhes de empresa/pessoa/lead (selo + Desarquivar, para a ficha aberta por link direto). `meetings`/`documents` ganharam `updateMeeting`/`updateDocument` novos no cliente — a API já tinha o `PATCH`, só o cliente não tinha a função.
+- **Achado durante o conserto**: `ApiError` (`api/client.ts`) só guardava `status`+`message` — o 409 de arquivar empresa/pessoa com oportunidade aberta devolve `openOpportunities` junto, e o cliente descartava o corpo inteiro no ponto de lançar o erro. Ganhou `details?: unknown` opcional (`request()` passa o `body` já parseado) — único jeito de a tela mostrar a lista de vínculos abertos que o critério de aceite pede; aditivo, nenhum outro chamador foi afetado (`archivedAt` nos 9 DTOs do cliente também ficou opcional pelo mesmo motivo de não quebrar fixture existente — `OpportunityDetailPage.test.tsx`/`OpportunityProductsPanel.test.tsx`, de outra sessão, construíam `MeetingDto`/`ProposalDetailDto` sem o campo).
+- **Decisão de escopo desta sessão**: Desarquivar e o toggle "Mostrar arquivados" ficam no nível de LISTA para as 9 entidades; a ficha aberta por link direto (empresa/pessoa/lead, as três que esta sessão possui) ganhou só selo + Desarquivar — Arquivar (ação inicial) fica na lista para evitar duplicar o fluxo de confirmação em dois lugares. As 6 entidades sem ficha própria nesta sessão (tasks/meetings/economic-groups/proposals/documents/activities) têm a ação só na lista/painel.
+- **Severidade**: Alta (unidade original, D-ARQUIVAR). **Status**: corrigido nesta entrega, branch `qa-f3-cmcrm-t1b`.
+- **Teste que hoje pega**: nenhuma suíte de componente cobria estas 12 telas antes desta unidade; prova é o trecho do diff + `tsc -b` limpo em `apps/web` (12 arquivos de tela + `shared/ArchiveAction.tsx` novo + `api/client.ts` + os 9 clientes `api/*.ts`). Prova visual (captura de tela) é do agent-master, conforme o critério de aceite desta unidade.
+
+## Resto do U-CRMA-09-RESTO (citação de documento interno em texto visível) nas telas de Plataforma — achado QA E2E 08/11/2026 (CMCRM-009), corrigido 09/11/2026 (qa-f3-cmcrm-t1b)
+
+- **O que quebrava**: mesmo padrão já corrigido em `AdminAiSkillsPage.tsx` (`75ffde76`) e em `AdminAiAutonomyPage.tsx`/`AdminAiKnowledgePage.tsx` (`32a7b1e4`, sessão `qa-f3-cmcrm-t2`) — a `description` (prop renderizada por `AdminLayout`) citava documento de planejamento interno: `AdminAuditPage.tsx` ("(doc 00 §5 regra 8)"), `AdminAuditTrailPage.tsx` ("(doc 10 §3 Fase 11)"), e `AdminPrivacyPage.tsx` tinha DUAS citações visíveis — a `description` da própria tela ("(doc 01 §8.7/§13.7)") e o `title` do `SectionCard` "Regras estruturais reais" ("(doc 01 §13.7)").
+- **Conserto**: as quatro citações saem do texto RENDERIZADO (`description`/`title`, nunca comentário `/** */`, que fica intacto — documentação de quem lê o código, não o achado). `InviteUserDialog.tsx` conferido e sem citação de documento em texto visível (só em comentário) — nada a corrigir ali.
+- **Enums rotulados**: conferido `ACTION_LABEL`/`ACTION_OPTIONS`/`ENTITY_TABLE_OPTIONS` (`AdminAuditTrailPage.tsx`) e `SCOPE_LABEL` (`AdminPrivacyPage.tsx`) — já todos em pt-BR antes desta entrega (mesmo achado de "nada a fazer ali" que `32a7b1e4` registrou para `AUTONOMY_OPTIONS`). `InviteUserDialog.tsx` usa `profile.name`/`team.name` reais do backend, não enum fixo.
+- **Severidade**: Baixa. **Status**: corrigido nesta entrega, branch `qa-f3-cmcrm-t1b`.
+- **Teste que hoje pega**: nenhum teste automatizado existente dependia do texto antigo (conferido antes do conserto); prova é o trecho do diff (4 citações removidas em 3 arquivos) + `tsc -b` limpo em `apps/web`.
+
+## Intervalo do heartbeat escrito à mão em dois lugares do próprio CMCRM — achado QA E2E 08/11/2026 (INT-018), corrigido 09/11/2026 (qa-f3-cmcrm-t1b)
+
+- **O que quebrava (lado CMCRM do achado)**: nem o corpo do heartbeat (`system-info.ts`) nem a tela Administração → Atualizações (`updates.service.ts`) liam o intervalo REAL do Schedule que de fato dispara o heartbeat (`ensure-heartbeat-schedule.ts`, `CMSAAS_HEARTBEAT_INTERVAL_SECONDS`, default 1800s). `system-info.ts` nem mandava o campo; `updates.service.ts` tinha `const INTERVALO_DO_HEARTBEAT_SEGUNDOS = 1800` cravado — se alguém mudasse a variável para rodar o e2e mais rápido, a tela continuaria anunciando 30 minutos.
+- **Conserto**: `intervaloRealDoHeartbeatSegundos()` (novo, `system-info.ts`) é a fonte única dentro de `infra/temporal` — `ensure-heartbeat-schedule.ts` passou a chamá-la em vez de ler a variável de ambiente duas vezes com o default duplicado; `coletarSystemInfo()` manda o resultado como `heartbeat_interval_s` (campo novo, `HeartbeatRequest.system_info` em `cmsaas-client.ts` também documentado — medido em `1cc32bc` do CMSaaS: aceita 60..86400, descarta fora da faixa, nunca rejeita o heartbeat inteiro por isso). `apps/api` é um PROCESSO separado (sem import TS entre os dois pacotes) — `UpdatesService.intervaloDoHeartbeatSegundos()` lê a MESMA variável via `ConfigService`, mesmo default, em vez do literal cravado.
+- **Não tocado (fora de mandato)**: `AdminUpdatesPage.tsx` já derivava o texto de `status.intervaloDoHeartbeatSegundos` dinamicamente desde a Fase 5 — o defeito era só a FONTE do número no backend, a tela já estava certa, só repetia o valor errado. CMSaaS (`InstallationShow.tsx`) e PreSales (`AdminConsole.tsx`), que também escrevem 20 minutos à mão, são outro produto, fora de mandato.
+- **Severidade**: Baixa. **Status**: corrigido nesta entrega (lado CMCRM), branch `qa-f3-cmcrm-t1b`.
+- **Teste que hoje pega**: `heartbeat-payload.spec.ts`, caso novo (heartbeat_interval_s acompanha CMSAAS_HEARTBEAT_INTERVAL_SECONDS, default 1800) — muda a env var e confere que `coletarSystemInfo().heartbeat_interval_s` e `intervaloRealDoHeartbeatSegundos()` acompanham, com restauração no `finally` (mesmo padrão de `app-version.spec.ts`) + `tsc --noEmit` limpos em `infra/temporal` e `apps/api`.
+
+## Campo evidence do agente de IA saía fora do idioma combinado para o resto do texto — achado QA F3 (U-CRMA-10, resto), corrigido 09/11/2026 (qa-f3-cmcrm-t1b)
+
+- **O que quebrava**: `USER_LANGUAGE_INSTRUCTION` (`agent-runtime.ts`, `f08418e4`) já instruía todo "texto livre... o campo summary ou qualquer outro texto de resposta" a sair em linguagem natural, sem jargão interno — mas o campo `evidence` (gravado em `ai_runs.evidence`, lido pela tela Administração → Auditoria de IA) é descrito nos cinco esquemas de ferramenta que o têm em termos técnicos ("cite o campo e valor exatos vindos de uma ferramenta", "de onde veio esta avaliação"), sem nenhuma palavra sobre idioma — o suficiente para o modelo tratar como anotação interna, fora da regra geral.
+- **Conserto**: `USER_LANGUAGE_INSTRUCTION` ganha uma frase nova nomeando `evidence`/justificativa explicitamente — mesmo texto, mesmo ponto de concatenação (`PROMPT_INJECTION_GUARDRAIL + USER_LANGUAGE_INSTRUCTION + definition.systemPrompt`, os dois pontos de montagem em `runAgentToolLoop`/`runAgentDryRun`). **Não tocado**: os cinco esquemas de ferramenta (`type: "string"`, `required`) que declaram `evidence` — a unidade pede só o texto da instrução, nunca o formato que o parser de cada terminal espera.
+- **Severidade**: Baixa. **Status**: corrigido nesta entrega, branch `qa-f3-cmcrm-t1b`.
+- **Teste que hoje pega**: `agent-runtime.spec.ts`, caso novo — importa `USER_LANGUAGE_INSTRUCTION` (exportada nesta unidade, antes só interna ao módulo) e confere que cita `evidence` e `portugues`, sem deixar de citar `summary`/`get_lead` (a regra original, para provar que é acréscimo, não substituição) + `tsc --noEmit` limpo em `infra/temporal`.
+

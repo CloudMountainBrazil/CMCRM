@@ -43,8 +43,10 @@ export class PeopleController {
     @TenantCtx() tenantContext: TenantContext,
     @Query("q") q?: string,
     @Query("companyId") companyId?: string,
+    /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde pessoa arquivada. */
+    @Query("includeArchived") includeArchived?: string,
   ) {
-    return this.people.list(tenantContext, q, companyId);
+    return this.people.list(tenantContext, q, companyId, includeArchived === "true");
   }
 
   @Get("summary")
@@ -83,10 +85,11 @@ export class PeopleController {
   @ApiOperation({ summary: "Edita pessoa real. Restrito a perfis com permissão de escrita." })
   update(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Body() dto: UpdatePersonDto,
   ) {
-    return this.people.update(tenantContext, id, dto);
+    return this.people.update(tenantContext, id, dto, viewerEmail);
   }
 
   /**

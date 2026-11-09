@@ -45,6 +45,13 @@ import {
   formatPercentFromPoints,
   formatPercentFromRatio,
 } from "../../shared/number.js";
+import {
+  ArchiveConfirmDialog,
+  ArchiveFilterToggle,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
 
 const ALL_FILTER = "todos";
 
@@ -811,6 +818,10 @@ export function CompaniesPage() {
    */
   const [enriquecendoId, setEnriquecendoId] = useState<string | null>(null);
   const [erroDeEnriquecimento, setErroDeEnriquecimento] = useState<string | null>(null);
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivada, como o backend já faz. */
+  const [showArchived, setShowArchived] = useState(false);
+  const archiveAction = useArchiveAction(updateCompany);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
 
   useEffect(() => {
     listUsers()
@@ -839,6 +850,7 @@ export function CompaniesPage() {
         {
           irregular: registrationFilter === "irregular",
           enrichment: enrichmentFilter === ALL_FILTER ? undefined : enrichmentFilter,
+          includeArchived: showArchived,
           sowSemEstimativa: sowFilter === "sem_estimativa",
           sowMin: Number.isFinite(sowMin) ? sowMin : undefined,
           sowMax: Number.isFinite(sowMax) ? sowMax : undefined,
@@ -874,6 +886,7 @@ export function CompaniesPage() {
     generation,
     registrationFilter,
     enrichmentFilter,
+    showArchived,
     sowFilter,
     sowMinInput,
     sowMaxInput,
@@ -1027,6 +1040,7 @@ export function CompaniesPage() {
           >
             {row.original.name}
           </button>
+          <ArchivedBadge archivedAt={row.original.archivedAt} />
         </span>
       ),
     },
@@ -1218,6 +1232,43 @@ export function CompaniesPage() {
         );
       },
     },
+    {
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */
+      id: "acaoArquivar",
+      header: "Arquivamento",
+      enableSorting: false,
+      accessorFn: (row) => (row.archivedAt ? "1" : "0"),
+      cell: ({ row }) => {
+        const company = row.original;
+        if (company.archivedAt) {
+          if (!isOrgAdmin) return <span className="text-text-muted">—</span>;
+          return (
+            <ActionButton
+              variant="ghost"
+              className="px-2.5 py-1 type-button-sm"
+              onClick={(event) => {
+                event.stopPropagation();
+                archiveAction.request(company.id, company.name, "unarchive");
+              }}
+            >
+              Desarquivar
+            </ActionButton>
+          );
+        }
+        return (
+          <ActionButton
+            variant="ghost"
+            className="px-2.5 py-1 type-button-sm"
+            onClick={(event) => {
+              event.stopPropagation();
+              archiveAction.request(company.id, company.name, "archive");
+            }}
+          >
+            Arquivar
+          </ActionButton>
+        );
+      },
+    },
   ];
 
   const contagem = companies.length;
@@ -1397,6 +1448,11 @@ export function CompaniesPage() {
           ]}
           className="w-56"
         />
+        <ArchiveFilterToggle
+          checked={showArchived}
+          onChange={setShowArchived}
+          id="mostrar-arquivados-empresas"
+        />
         {filtersActive ? (
           <ActionButton
             variant="secondary"
@@ -1480,6 +1536,14 @@ export function CompaniesPage() {
           onSelectionChange={setSelectedCompanies}
         />
       )}
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm(() => refetch())}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }

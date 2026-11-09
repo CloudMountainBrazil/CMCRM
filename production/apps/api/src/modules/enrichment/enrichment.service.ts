@@ -1207,16 +1207,22 @@ export class EnrichmentService {
       const { refreshDays } = await this.readQuota(trx, tenantContext.organizationId);
       if (refreshDays <= 0) return [];
       const cutoff = new Date(Date.now() - refreshDays * 24 * 60 * 60 * 1000).toISOString();
-      return trx
-        .selectFrom("companies")
-        .select(["id", "name"])
-        .where("tax_id", "is not", null)
-        .where((eb) =>
-          eb.or([eb("enriched_at", "is", null), eb("enriched_at", "<", cutoff as never)]),
-        )
-        .orderBy("enriched_at", "asc")
-        .limit(limit)
-        .execute();
+      return (
+        trx
+          .selectFrom("companies")
+          .select(["id", "name"])
+          .where("tax_id", "is not", null)
+          // D-ARQUIVAR (decisão do dono, 09/11/2026) — empresa arquivada não é reenriquecida
+          // automaticamente; gastar a cota paga numa empresa que saiu de circulação não tem
+          // valor para a organização.
+          .where("archived_at", "is", null)
+          .where((eb) =>
+            eb.or([eb("enriched_at", "is", null), eb("enriched_at", "<", cutoff as never)]),
+          )
+          .orderBy("enriched_at", "asc")
+          .limit(limit)
+          .execute()
+      );
     });
   }
 

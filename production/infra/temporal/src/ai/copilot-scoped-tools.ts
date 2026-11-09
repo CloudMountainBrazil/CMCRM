@@ -158,6 +158,8 @@ export async function copilotListOpportunities(
         "opportunities.owner_user_id as ownerUserId",
         "opportunities.last_contact_at as lastContactAt",
       ])
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca age sobre empresa arquivada sem pedido explícito.
+      .where("companies.archived_at", "is", null)
       .$call(whereOpportunityNotDeleted);
 
     const scopeCondition = await resolveOpportunityScopeCondition(trx, viewer);
@@ -179,6 +181,8 @@ export async function copilotGetProposal(db: Kysely<Database>, orgId: string, ac
       .innerJoin("companies", "companies.id", "opportunities.company_id")
       .select(["opportunities.id as opportunityId", "companies.name as companyName"])
       .where(sql<boolean>`f_unaccent(companies.name) ilike f_unaccent(${"%" + (args.companyName ?? "") + "%"})`)
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca age sobre empresa arquivada sem pedido explícito.
+      .where("companies.archived_at", "is", null)
       .$call(whereOpportunityNotDeleted);
 
     const scopeCondition = await resolveOpportunityScopeCondition(trx, viewer);
@@ -195,6 +199,8 @@ export async function copilotGetProposal(db: Kysely<Database>, orgId: string, ac
       .selectFrom("proposals")
       .select(["id", "opportunity_id as opportunityId", "version", "status", "currency", "total_value as totalValue", "valid_until as validUntil", "created_at as createdAt"])
       .where("opportunity_id", "in", opportunityIds)
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista proposta arquivada sem pedido explícito.
+      .where("archived_at", "is", null)
       .orderBy("created_at", "desc")
       .limit(5)
       .execute();
@@ -228,8 +234,9 @@ export async function copilotSellerPerformance(db: Kysely<Database>, orgId: stri
     const inScope = (userId: string | null) => userId !== null && (scopedUserIds === null || scopedUserIds.includes(userId));
 
     const [meetings, tasks, communications, users] = await Promise.all([
-      trx.selectFrom("meetings").select(["created_by_user_id as createdByUserId", "scheduled_at as scheduledAt"]).execute(),
-      trx.selectFrom("tasks").select(["assignee_user_id as assigneeUserId", "status", "completed_at as completedAt"]).execute(),
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — reunião/tarefa arquivada não conta no ranking de desempenho.
+      trx.selectFrom("meetings").select(["created_by_user_id as createdByUserId", "scheduled_at as scheduledAt"]).where("archived_at", "is", null).execute(),
+      trx.selectFrom("tasks").select(["assignee_user_id as assigneeUserId", "status", "completed_at as completedAt"]).where("archived_at", "is", null).execute(),
       trx.selectFrom("communications").select(["assignee_user_id as assigneeUserId", "created_at as createdAt"]).execute(),
       trx.selectFrom("users").select(["id", "name"]).execute(),
     ]);
@@ -269,7 +276,11 @@ export async function copilotSellerPerformance(db: Kysely<Database>, orgId: stri
 export async function copilotListTasks(db: Kysely<Database>, orgId: string, actorUserId: string, args: { status?: string }): Promise<unknown> {
   return withTenant(db, { organizationId: orgId }, async (trx) => {
     const viewer = await resolveCopilotViewer(trx, actorUserId);
-    let builder = trx.selectFrom("tasks").select(["id", "title", "priority", "due_at as dueAt", "status", "company_id as companyId", "opportunity_id as opportunityId"]);
+    let builder = trx
+      .selectFrom("tasks")
+      .select(["id", "title", "priority", "due_at as dueAt", "status", "company_id as companyId", "opportunity_id as opportunityId"])
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista tarefa arquivada sem pedido explícito.
+      .where("archived_at", "is", null);
     const scopeCondition = await resolveTaskScopeCondition(trx, viewer);
     if (scopeCondition) builder = builder.where(scopeCondition);
     if (args.status) builder = builder.where("status", "=", args.status);
@@ -282,7 +293,11 @@ export async function copilotListTasks(db: Kysely<Database>, orgId: string, acto
 export async function copilotListMeetings(db: Kysely<Database>, orgId: string, actorUserId: string, args: { status?: string }): Promise<unknown> {
   return withTenant(db, { organizationId: orgId }, async (trx) => {
     const viewer = await resolveCopilotViewer(trx, actorUserId);
-    let builder = trx.selectFrom("meetings").select(["id", "title", "status", "scheduled_at as scheduledAt", "opportunity_id as opportunityId"]);
+    let builder = trx
+      .selectFrom("meetings")
+      .select(["id", "title", "status", "scheduled_at as scheduledAt", "opportunity_id as opportunityId"])
+      // D-ARQUIVAR (decisão do dono, 09/11/2026) — agente de IA nunca lista reunião arquivada sem pedido explícito.
+      .where("archived_at", "is", null);
     const scopeCondition = await resolveMeetingScopeCondition(trx, viewer);
     if (scopeCondition) builder = builder.where(scopeCondition);
     if (args.status) builder = builder.where("status", "=", args.status);

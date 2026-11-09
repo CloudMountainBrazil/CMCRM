@@ -14,12 +14,27 @@ import { getAppVersion } from "./appVersion.js";
  * plataforma, núcleos, carga e memória.
  */
 
+/**
+ * INT-018 (QA E2E 08/11/2026): o heartbeat anunciava "a cada 30 minutos" escrito à mão em
+ * três lugares (CMCRM, CMSaaS, PreSales) — nenhum derivava do intervalo REAL do Schedule que
+ * de fato dispara o heartbeat. Fonte única com `ensure-heartbeat-schedule.ts` (mesma variável
+ * de ambiente, mesmo default 1800s/30min, ADR 0011 §6): se alguém mudar
+ * `CMSAAS_HEARTBEAT_INTERVAL_SECONDS` para rodar o e2e mais rápido, o número enviado no corpo
+ * do heartbeat muda junto, em vez de continuar anunciando um intervalo que não é mais real.
+ */
+export function intervaloRealDoHeartbeatSegundos(): number {
+  const configurado = Number(process.env.CMSAAS_HEARTBEAT_INTERVAL_SECONDS);
+  return Number.isFinite(configurado) && configurado > 0 ? configurado : 1800;
+}
+
 export interface SystemInfoCompleto {
   os_platform: string;
   cpu_cores: number;
   cpu_load_percent: number;
   total_memory_mb: number;
   memory_used_mb: number;
+  /** INT-018 — intervalo REAL do Schedule que dispara este heartbeat, nunca escrito à mão. */
+  heartbeat_interval_s: number;
   // F12 — opcionais, ao contrário dos de memória, porque a coleta pode não ter resposta: um
   // sistema de arquivos que recuse `statfs` devolve heartbeat sem estes dois campos, e o CMSaaS
   // grava a leitura assim mesmo, com nulo no disco. Um heartbeat que falhasse por causa do disco
@@ -89,6 +104,7 @@ export function coletarSystemInfo(): SystemInfoCompleto {
     cpu_load_percent: cpuLoadPercent,
     total_memory_mb: totalMemoryMb,
     memory_used_mb: memoryUsedMb,
+    heartbeat_interval_s: intervaloRealDoHeartbeatSegundos(),
     ...coletarDisco(),
     node_version: process.version,
     app_version: versao.version,

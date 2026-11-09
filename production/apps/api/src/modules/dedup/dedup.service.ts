@@ -175,6 +175,11 @@ export class DedupService {
   // Candidatos
   // =============================================================================================
 
+  /**
+   * D-ARQUIVAR (decisão do dono, 09/11/2026) — duplicidade INCLUI empresa arquivada de
+   * propósito (nunca filtra `archived_at`): o objetivo é não deixar recriar o que já foi
+   * arquivado, ao contrário de `list()`, que esconde.
+   */
   async companyDedupCandidates(tenantContext: TenantContext): Promise<DedupCandidateDto[]> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const pairs = await sql<{ aId: string; bId: string; reason: string; score: number | null }>`
@@ -223,6 +228,7 @@ export class DedupService {
     });
   }
 
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — mesma regra de `companyDedupCandidates`: INCLUI pessoa arquivada. */
   async personDedupCandidates(tenantContext: TenantContext): Promise<DedupCandidateDto[]> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const pairs = await sql<{ aId: string; bId: string; reason: string; score: number | null }>`

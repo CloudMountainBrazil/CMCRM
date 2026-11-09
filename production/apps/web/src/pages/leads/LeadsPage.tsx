@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Popover as RadixPopover } from "radix-ui";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
@@ -14,13 +14,22 @@ import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
   listLeads,
+  updateLead,
   type LeadDto,
   type LeadScoreSeverity,
   type LeadStatus,
 } from "../../api/leads.js";
 import { formatEventDateTime } from "../../shared/datetime.js";
 import { formatCount } from "../../shared/number.js";
-import { CreateLeadDialog } from "./CreateLeadDialog.js";
+import { CreateLeadDialog, LEAD_ORIGIN_LABEL } from "./CreateLeadDialog.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
+import {
+  ArchiveConfirmDialog,
+  ArchiveFilterToggle,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
 
 /** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import (Fase 3). */
 type BadgeTone = "success" | "warning" | "danger" | "inactive";
@@ -129,24 +138,27 @@ function ScoreInfoPopover({
  */
 export function LeadsPage() {
   const navigate = useNavigate();
-  const [leads, setLeads] = useState<LeadDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  /** Fase 8 do doc 19: uma leitura que falhou não pode virar lista vazia */
-  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivado, como o backend já faz. */
+  const [showArchived, setShowArchived] = useState(false);
+  const archiveAction = useArchiveAction(updateLead);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
 
-  useEffect(() => {
-    listLeads().then(
-      (data) => {
-        setLeads(data);
-        setLoading(false);
-      },
-      (erro: unknown) => {
-        setErroDeCarregamento(mensagemDeCarregamento(erro, "os leads"));
-        setLoading(false);
-      },
-    );
-  }, []);
+  /**
+   * `useAsyncData` (não `useEffect` com `setLoading(true)` síncrono) — mesmo motivo de
+   * `MeetingsPage.tsx`/`ProposalsPage.tsx`: refetch controlado por dependência
+   * (`showArchived`), sem o anti-padrão que `react-hooks/set-state-in-effect` proíbe.
+   * `leads` continua em `useState` própria (mesmo padrão de `LeadDetailPage.tsx`,
+   * `prevLeadsData`) porque `handleCreated` grava o resultado direto, sem esperar refetch.
+   */
+  const leadsQuery = useAsyncData<LeadDto[]>(() => listLeads(showArchived), [showArchived]);
+  const [leads, setLeads] = useState<LeadDto[]>([]);
+  const [prevLeadsData, setPrevLeadsData] = useState(leadsQuery.data);
+  if (leadsQuery.data !== prevLeadsData) {
+    setPrevLeadsData(leadsQuery.data);
+    setLeads(leadsQuery.data ?? []);
+  }
+  const loading = leadsQuery.loading;
 
   function handleCreated(lead: LeadDto) {
     setLeads((current) => [lead, ...current]);
@@ -191,10 +203,15 @@ export function LeadsPage() {
             {row.original.contactName ?? "Contato não identificado"}
           </button>
           <span className="type-aux text-text-muted">{row.original.channelHandle}</span>
+          <ArchivedBadge archivedAt={row.original.archivedAt} />
         </div>
       ),
     },
-    { id: "origem", header: "Origem", accessorFn: (lead) => lead.origin },
+    {
+      id: "origem",
+      header: "Origem",
+      accessorFn: (lead) => LEAD_ORIGIN_LABEL[lead.origin] ?? lead.origin,
+    },
     {
       id: "mensagem",
       header: "Mensagem",
@@ -265,6 +282,44 @@ export function LeadsPage() {
         <span className="text-text-muted">{formatEventDateTime(row.original.createdAt)}</span>
       ),
     },
+    {
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */
+      id: "acaoArquivar",
+      header: "Arquivamento",
+      enableSorting: false,
+      accessorFn: (lead) => (lead.archivedAt ? "1" : "0"),
+      cell: ({ row }) => {
+        const lead = row.original;
+        const rotulo = lead.contactName ?? lead.channelHandle;
+        if (lead.archivedAt) {
+          if (!isOrgAdmin) return <span className="text-text-muted">—</span>;
+          return (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                archiveAction.request(lead.id, rotulo, "unarchive");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+            >
+              Desarquivar
+            </button>
+          );
+        }
+        return (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              archiveAction.request(lead.id, rotulo, "archive");
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+          >
+            Arquivar
+          </button>
+        );
+      },
+    },
   ];
 
   const contagem = leads.length;
@@ -289,6 +344,11 @@ export function LeadsPage() {
             className="h-[34px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
           />
         </div>
+        <ArchiveFilterToggle
+          checked={showArchived}
+          onChange={setShowArchived}
+          id="mostrar-arquivados-leads"
+        />
       </div>
 
       {loading ? (
@@ -299,8 +359,11 @@ export function LeadsPage() {
             <div className="skeleton-line" style={{ width: "50%" }} />
           </div>
         </div>
-      ) : erroDeCarregamento ? (
-        <InlineError message={erroDeCarregamento} variant="banner" />
+      ) : leadsQuery.error ? (
+        <InlineError
+          message={mensagemDeCarregamento(leadsQuery.error, "os leads")}
+          variant="banner"
+        />
       ) : leads.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-6 py-8 text-center">
           <h4 className="text-xs font-semibold text-text">Nenhum lead cadastrado ainda</h4>
@@ -330,6 +393,14 @@ export function LeadsPage() {
       ) : (
         <LeadTable columns={columns} rows={filteredLeads} onRowClick={openLead} />
       )}
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm(() => leadsQuery.refetch())}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }

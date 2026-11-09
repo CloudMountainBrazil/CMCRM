@@ -1,4 +1,4 @@
-import { apiGet, ApiError } from "./client.js";
+import { apiGet, apiPatch, ApiError } from "./client.js";
 import { apiUploadWithProgress } from "./client.js";
 import { getActiveUser } from "../auth/sessao.js";
 import { API_BASE_URL } from "./base-url.js";
@@ -27,21 +27,30 @@ export interface DocumentDto {
   uploadedByUserName: string | null;
   createdAt: string;
   updatedAt: string;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivado some de listagens por padrão. */
+  archivedAt?: string | null;
 }
 
 export function listDocuments(filter: {
   companyId?: string;
   opportunityId?: string;
+  includeArchived?: boolean;
 }): Promise<DocumentDto[]> {
   const params = new URLSearchParams();
   if (filter.companyId) params.set("companyId", filter.companyId);
   if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
+  if (filter.includeArchived) params.set("includeArchived", "true");
   const query = params.toString();
   return apiGet(`/documents${query ? "?" + query : ""}`);
 }
 
 export function getDocument(id: string): Promise<DocumentDto> {
   return apiGet(`/documents/${id}`);
+}
+
+/** D-ARQUIVAR — único campo aceito é `archived` (`true` arquiva, `false` desarquiva, só org_admin). */
+export function updateDocument(id: string, payload: { archived: boolean }): Promise<DocumentDto> {
+  return apiPatch(`/documents/${id}`, payload);
 }
 
 /**

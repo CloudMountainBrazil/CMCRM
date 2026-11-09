@@ -174,6 +174,26 @@ export class StakeholdersService {
       opportunityId,
     );
     return withTenant(this.db, tenantContext, async (trx) => {
+      /**
+       * D-ARQUIVAR (decisão do dono, 09/11/2026) — confirmar stakeholder novo é "referência
+       * nova a arquivado": recusado com 400. O `.forUpdate()` trava a linha da pessoa pelo
+       * resto desta transação, fechando a corrida com `PeopleService.update()` arquivando a
+       * mesma pessoa ao mesmo tempo (ressalva de segurança item 4, equivalente de pessoa do
+       * lock de `CompaniesService.update`/`OpportunitiesService.assertCompanyInOrg`).
+       */
+      const person = await trx
+        .selectFrom("people")
+        .select(["id", "archived_at as archivedAt"])
+        .where("id", "=", dto.personId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!person) throw new BadRequestException("pessoa inválida");
+      if (person.archivedAt) {
+        throw new BadRequestException(
+          "pessoa está arquivada — não é possível confirmá-la como stakeholder de uma oportunidade",
+        );
+      }
+
       const link = await trx
         .selectFrom("company_people")
         .select(["person_id"])

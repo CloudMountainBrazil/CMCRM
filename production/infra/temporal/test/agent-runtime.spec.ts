@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "db";
 import type { Kysely } from "kysely";
 import type { GatewayOptions } from "ai-gateway";
-import { runAgentToolLoop } from "../src/ai/agent-runtime.js";
+import { runAgentToolLoop, USER_LANGUAGE_INSTRUCTION } from "../src/ai/agent-runtime.js";
 
 /**
  * CMCRM-P3-008 / AB-2 (Fase 4, modelo de ameacas — artifacts/security/fase-04/
@@ -187,5 +187,27 @@ describe("runAgentToolLoop: organizations.ai_model_overrides chega à chamada re
     const corpo = JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string);
     expect(corpo).not.toHaveProperty("provider");
     expect(corpo).not.toHaveProperty("model");
+  });
+});
+
+/**
+ * U-CRMA-10-EVIDENCIA (QA F3, 09/11/2026) — `evidence` (gravado em `ai_runs.evidence`, lido na
+ * tela de Auditoria de IA) tem descrição técnica nos esquemas de ferramenta ("cite o campo e
+ * valor exatos") e por isso saía do idioma combinado para o resto do texto livre. Prova direta
+ * do montador do prompt: a MESMA constante que `runAgentToolLoop`/`runAgentDryRun` prefixam a
+ * todo `systemPrompt` (`PROMPT_INJECTION_GUARDRAIL + USER_LANGUAGE_INSTRUCTION +
+ * definition.systemPrompt`, ver os dois pontos de montagem em `agent-runtime.ts`) nomeia o
+ * campo `evidence` explicitamente, sem alterar o formato que os terminais estruturados exigem
+ * (`type: "string"`, `required` inalterados nos esquemas de ferramenta — não tocados nesta
+ * unidade).
+ */
+describe("USER_LANGUAGE_INSTRUCTION: evidence nomeado explicitamente (U-CRMA-10-EVIDENCIA)", () => {
+  it("instrui o campo evidence/justificativa a sair em portugues do Brasil", () => {
+    expect(USER_LANGUAGE_INSTRUCTION).toContain("evidence");
+    expect(USER_LANGUAGE_INSTRUCTION.toLowerCase()).toMatch(/portugues/);
+    // A regra geral (summary/qualquer texto de resposta) continua intacta — esta unidade só
+    // ACRESCENTA a menção explícita a evidence, não substitui a frase original.
+    expect(USER_LANGUAGE_INSTRUCTION).toContain("summary");
+    expect(USER_LANGUAGE_INSTRUCTION).toContain("get_lead");
   });
 });

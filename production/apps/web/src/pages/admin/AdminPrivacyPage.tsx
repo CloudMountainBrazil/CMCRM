@@ -54,10 +54,10 @@ export function AdminPrivacyPage() {
       active="privacidade"
       title="Privacidade"
       publishTitle
-      description="O que os agentes de IA podem acessar, e a memória real que eles guardaram (doc 01 §8.7/§13.7)."
+      description="O que os agentes de IA podem acessar, e a memória real que eles guardaram."
     >
       <SectionCard
-        title="Regras estruturais reais (doc 01 §13.7)"
+        title="Regras estruturais reais"
         headingLevel={3}
         bodyClassName="flex flex-col gap-2"
       >

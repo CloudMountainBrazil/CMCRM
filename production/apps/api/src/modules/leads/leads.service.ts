@@ -19,6 +19,7 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import type { ConvertLeadDto } from "./dto/convert-lead.dto.js";
 import type { CreateLeadDto } from "./dto/create-lead.dto.js";
 import type { UpdateLeadDto } from "./dto/update-lead.dto.js";
+import { assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import {
   computeLeadScore,
   type LeadScoreFactor,
@@ -89,6 +90,7 @@ const DETAIL_COLUMNS = [
   "leads.ai_suggestion_pending as aiSuggestionPending",
   "leads.created_at as createdAt",
   "leads.updated_at as updatedAt",
+  "leads.archived_at as archivedAt",
 ] as const;
 
 /**
@@ -155,7 +157,8 @@ export class LeadsService {
     return { ...row, score, scoreSeverity: severity, scoreFactors: factors };
   }
 
-  async list(tenantContext: TenantContext, viewerEmail: string) {
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `includeArchived` default `false`. */
+  async list(tenantContext: TenantContext, viewerEmail: string, includeArchived?: boolean) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = trx
@@ -167,6 +170,7 @@ export class LeadsService {
           "leads.converted_company_id",
         )
         .select(DETAIL_COLUMNS);
+      if (!includeArchived) builder = builder.where("leads.archived_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       const rows = await builder.orderBy("leads.created_at", "desc").limit(500).execute();
@@ -243,12 +247,20 @@ export class LeadsService {
   async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateLeadDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let existingBuilder = trx.selectFrom("leads").select(["id"]).where("id", "=", id);
+      let existingBuilder = trx
+        .selectFrom("leads")
+        .select(["id", "archived_at as archivedAt"])
+        .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("lead não encontrado");
       if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
+
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — desarquivar é restrito ao org_admin. */
+      if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
 
       await trx
         .updateTable("leads")
@@ -259,6 +271,9 @@ export class LeadsService {
           ...(dto.message !== undefined ? { message: dto.message } : {}),
           ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
         })
         .where("id", "=", id)
         .execute();

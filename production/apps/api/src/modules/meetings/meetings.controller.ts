@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Inject, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
@@ -11,6 +22,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { CreateMeetingDto } from "./dto/create-meeting.dto.js";
+import { UpdateMeetingDto } from "./dto/update-meeting.dto.js";
 import { MeetingsService } from "./meetings.service.js";
 
 /** doc 10 §6 item 1: @Inject() explícito em todo construtor Nest. */
@@ -34,8 +46,14 @@ export class MeetingsController {
     @ViewerEmail() viewerEmail: string,
     @Query("companyId") companyId?: string,
     @Query("opportunityId") opportunityId?: string,
+    /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde reunião arquivada. */
+    @Query("includeArchived") includeArchived?: string,
   ) {
-    return this.meetings.list(tenantContext, viewerEmail, { companyId, opportunityId });
+    return this.meetings.list(tenantContext, viewerEmail, {
+      companyId,
+      opportunityId,
+      includeArchived: includeArchived === "true",
+    });
   }
 
   @Get("today")
@@ -88,6 +106,22 @@ export class MeetingsController {
     @Body() dto: CreateMeetingDto,
   ) {
     return this.meetings.create(tenantContext, viewerEmail, dto);
+  }
+
+  @Patch(":id")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Arquiva/desarquiva reunião real (D-ARQUIVAR) — desarquivar é restrito ao Administrador da Organização",
+  })
+  update(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Body() dto: UpdateMeetingDto,
+  ) {
+    return this.meetings.update(tenantContext, viewerEmail, id, dto);
   }
 
   /**

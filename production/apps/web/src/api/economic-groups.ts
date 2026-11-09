@@ -21,6 +21,8 @@ export interface EconomicGroupListItemDto {
   updatedAt: string;
   companyCount: number;
   openPipelineValue: number;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivado some de listagens por padrão. */
+  archivedAt?: string | null;
 }
 
 export interface EconomicGroupCompanyDto {
@@ -106,11 +108,20 @@ export interface CreateEconomicGroupPayload {
   lastReviewedAt?: string;
 }
 
-export type UpdateEconomicGroupPayload = Partial<CreateEconomicGroupPayload>;
+export type UpdateEconomicGroupPayload = Partial<CreateEconomicGroupPayload> & {
+  /** D-ARQUIVAR — `true` arquiva, `false` desarquiva (só org_admin); incondicional para grupo econômico. */
+  archived?: boolean;
+};
 
-export function listEconomicGroups(query?: string): Promise<EconomicGroupListItemDto[]> {
-  const search = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
-  return apiGet(`/economic-groups${search}`);
+export function listEconomicGroups(
+  query?: string,
+  includeArchived?: boolean,
+): Promise<EconomicGroupListItemDto[]> {
+  const params = new URLSearchParams();
+  if (query?.trim()) params.set("q", query.trim());
+  if (includeArchived) params.set("includeArchived", "true");
+  const search = params.toString();
+  return apiGet(`/economic-groups${search ? "?" + search : ""}`);
 }
 
 export function getEconomicGroup(id: string): Promise<EconomicGroupDetailDto> {

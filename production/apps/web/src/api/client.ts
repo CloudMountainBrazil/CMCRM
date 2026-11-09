@@ -54,10 +54,18 @@ function redirecionarSeForGateDeSessao(status: number, corpo: { code?: string })
 
 export class ApiError extends Error {
   readonly status: number;
+  /**
+   * D-ARQUIVAR (decisão do dono, 09/11/2026) — o 409 de arquivar empresa/pessoa com
+   * oportunidade aberta devolve `openOpportunities` junto da `message`; até aqui o cliente
+   * descartava o corpo inteiro e só guardava a frase. Opcional porque nenhum outro chamador
+   * precisa disto.
+   */
+  readonly details?: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, details?: unknown) {
     super(message);
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -109,7 +117,7 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
     const message = Array.isArray(body.message)
       ? body.message.join("; ")
       : (body.message ?? `${rest.method ?? "GET"} ${path} -> ${response.status}`);
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, body);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;

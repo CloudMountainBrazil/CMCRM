@@ -5,10 +5,17 @@ import { formatFileSize } from "../../shared/number.js";
 import { Badge, FileDropzone, type BadgeVariant } from "./ui.js";
 import {
   listDocuments,
+  updateDocument,
   uploadDocumentWithProgress,
   type DocumentDto,
   type DocumentStatus,
 } from "../../api/documents.js";
+import {
+  ArchiveConfirmDialog,
+  ArchiveFilterToggle,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
 
 const POLL_INTERVAL_MS = 15_000;
 
@@ -74,15 +81,19 @@ const DOCUMENT_EXTENSIONS = [
 
 export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps) {
   // Fase 3 (A6): o limite real desta organização, não um número cravado no código.
-  const { organization } = useShellData();
+  const { organization, user } = useShellData();
   const uploadMaxBytes = organization?.uploadMaxBytes ?? 25 * 1024 * 1024;
   const [documents, setDocuments] = useState<DocumentDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [generation, setGeneration] = useState(0);
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivado, como o backend já faz. */
+  const [showArchived, setShowArchived] = useState(false);
+  const archiveAction = useArchiveAction(updateDocument);
+  const isOrgAdmin = user?.role === "org_admin";
 
   useEffect(() => {
     let cancelled = false;
-    listDocuments({ companyId, opportunityId }).then((data) => {
+    listDocuments({ companyId, opportunityId, includeArchived: showArchived }).then((data) => {
       if (!cancelled) {
         setDocuments(data);
         setLoading(false);
@@ -91,7 +102,7 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
     return () => {
       cancelled = true;
     };
-  }, [companyId, opportunityId, generation]);
+  }, [companyId, opportunityId, generation, showArchived]);
 
   useEffect(() => {
     const hasPending = documents.some((d) => d.status === "enviado" || d.status === "processando");
@@ -120,6 +131,11 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
         }
         onQueueSettled={() => setGeneration((g) => g + 1)}
       />
+      <ArchiveFilterToggle
+        checked={showArchived}
+        onChange={setShowArchived}
+        id="mostrar-arquivados-documentos"
+      />
       {loading ? (
         <p className="font-sans type-aux text-text-muted">Carregando…</p>
       ) : documents.length === 0 ? (
@@ -142,12 +158,39 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
               className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-xs font-semibold text-text">
+                <span className="flex items-center gap-2 truncate text-xs font-semibold text-text">
                   {document.fileName}
+                  <ArchivedBadge archivedAt={document.archivedAt} />
                 </span>
-                <Badge variant={STATUS_VARIANT[document.status]}>
-                  {STATUS_LABEL[document.status]}
-                </Badge>
+                <span className="flex items-center gap-2">
+                  <Badge variant={STATUS_VARIANT[document.status]}>
+                    {STATUS_LABEL[document.status]}
+                  </Badge>
+                  {/* D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */}
+                  {document.archivedAt ? (
+                    isOrgAdmin ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          archiveAction.request(document.id, document.fileName, "unarchive")
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+                      >
+                        Desarquivar
+                      </button>
+                    ) : null
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        archiveAction.request(document.id, document.fileName, "archive")
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+                    >
+                      Arquivar
+                    </button>
+                  )}
+                </span>
               </div>
               <span className="font-sans type-aux text-text-muted">
                 {formatBytes(document.sizeBytes)}
@@ -170,6 +213,14 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
           ))}
         </div>
       )}
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm(() => setGeneration((g) => g + 1))}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }

@@ -3254,6 +3254,93 @@ mais `eslint`+`tsc -b` de `apps/web` limpos (único erro do pacote, preexistente
 aqui) — mesmo padrão já aceito nesta fase para tela de administração sem suíte de componente
 própria (U-CRMB-07, U-CRMB-11, U-CRMB-15).
 
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-CRMB-04 — D-ARQUIVAR: arquivamento lógico nos 9 cadastros raiz (CMCRM-059)
+
+**D-ARQUIVAR (decisão do dono, 09/11/2026).** Nenhum dos 9 controllers de cadastro raiz
+(companies, people, leads, tasks, meetings, economic-groups, documents, proposals,
+activities) tinha `@Delete(":id")` — causa real do CMCRM-059: a ausência é do backend (nunca
+existiu coluna de arquivamento), não da UI. A decisão do dono: arquivamento é sempre LÓGICO
+(`archived_at timestamptz`, nulo é o estado normal, nunca `DELETE` físico), quem pode EDITAR o
+cadastro pode arquivar (mesmo guard de escrita, `BusinessWriteGuard`), com confirmação e
+auditoria; arquivar empresa/pessoa com oportunidade ABERTA é RECUSADO (409 com a lista dos
+vínculos abertos — para as outras 7 entidades não há essa regra, arquivar é incondicional);
+arquivado some de listagens/relatórios/KPIs/agentes de IA mas continua no histórico, na
+auditoria e na exportação LGPD (`findById` nunca filtra arquivado, mesmo padrão já usado por
+`ai_knowledge_entries.archived_at`); DESARQUIVAR é restrito ao Administrador da Organização;
+NUNCA cascata entre as 9 tabelas. CRIAR um registro novo apontando para um cadastro já
+arquivado é recusado na validação (400 em pt-BR, `assertNotArchived`,
+`apps/api/src/modules/permissions/archive.ts`); um vínculo ANTIGO que já apontava para o
+registro não é reescrito.
+
+Implementação (onda 1, migrations 0115-0116 em `packages/db/migrations/`): `archived_at` nas
+9 tabelas (0115); índice parcial `WHERE archived_at IS NULL` nas 4 de maior volume —
+companies/people/leads/tasks (0116). **Divergência encontrada contra a causa mapeada**: o
+mapa funcional desta sessão (`/tmp/f3-cmcrm1b-a.txt`, item 3) tinha medido `economic_groups`
+como a única das 9 FORA de `GENERIC_AUDIT_TABLES` (migration 0013) e por isso sem auditoria —
+só que a migration 0016 (`economic-groups`, linhas 13-14 e 118), que roda DEPOIS da 0013, já
+cria `create trigger audit_economic_groups ... execute function audit_log_capture()` na
+própria criação da tabela (comentário original da 0016 já diz isso: "Reaproveita
+`audit_log_capture()` — nenhuma função nova criada"). A causa mapeada estava desatualizada —
+confirmado ao aplicar a migration nova (0117, removida desta entrega) contra o Postgres de
+teste: `trigger "audit_economic_groups" for relation "economic_groups" already exists`. Das
+9 tabelas, as 9 já tinham auditoria automática antes desta sessão — nenhuma migration de
+trigger foi necessária. Cada serviço dono ganhou
+`includeArchived` (default `false`) em `list()`/equivalente, e o campo `archived?: boolean` no
+DTO de atualização (sem rota `DELETE` nova) — `meetings`/`documents` não tinham NENHUM `PATCH`
+até aqui (só `POST`/`GET`); os dois ganharam um `PATCH :id` mínimo só para este campo.
+Consumidores ajustados: `dedup.service.ts` já incluía arquivado na checagem de duplicidade (a
+consulta nunca filtrava nada — confirmado, não alterado); `enrichment.service.ts` para de
+reenriquecer automaticamente empresa arquivada (`listCompaniesDueForRefresh`);
+`search.service.ts`, `account-facts.service.ts`, `today-overview.service.ts` (via
+`tasks.listMyDay`/`meetings.listToday`) e os dois arquivos de IA do Temporal
+(`agent-runtime.ts`, `copilot-scoped-tools.ts`) passam a excluir arquivado das leituras que
+alimentam busca global, Conta 360, Meu Dia e as tools do agente/copiloto.
+
+Lacuna registrada (não implementada nesta onda, fora do mandato desta sessão): a UI
+("Arquivar"/"Desarquivar" com confirmação, filtro "Mostrar arquivados") fica para a próxima
+onda — esta trilha é só API e banco. Lacuna técnica conhecida: quando um PATCH reenvia o MESMO
+valor de FK que uma empresa/grupo/pessoa já tinha antes (ex.: resubmissão de formulário sem
+mudar `economicGroupId`), e esse alvo foi arquivado nesse intervalo, `assertNotArchived`
+recusa com 400 mesmo sem o vínculo ser novo — a regra do dono fala de vínculo NOVO; o caso de
+reenvio do mesmo valor não foi diferenciado nesta onda.
+
+Prova: testes de integração contra o Postgres de teste desta worktree (ver `docs/07-PROVA.md`).
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-CRMB-04-RESSALVAS — ressalvas da revisão de segurança independente sobre 324b9377
+
+Cinco ressalvas da revisão de segurança independente sobre o commit `324b9377` (onda de API do
+D-ARQUIVAR acima), cada uma corrigida ou confirmada já correta:
+
+1. **`existing.archivedAt` do `update()` pode vir `undefined`?** Não — `LIST_COLUMNS` (usado por
+   `selectListBuilder`/`findById` de `ProposalsService`) já selecionava `proposals.archived_at as
+   archivedAt` antes desta sessão, e o mesmo vale nas outras 8 tabelas: todas selecionam
+   `archived_at as archivedAt` no `existing` do `update()` antes de `assertOrgAdminForUnarchive`.
+   Nenhuma mudança de `select`; só prova nova (ver `docs/07-PROVA.md`).
+2. **`BusinessWriteGuard` nos `PATCH :id` de companies/people/economic_groups/leads/tasks/
+   activities?** Sim, nos 6 controllers, sem mudança — arquivo:linha em `docs/07-PROVA.md`.
+3. **Listagem do agente/copiloto de IA sem filtro de arquivado?** Nenhuma encontrada — toda
+   listagem em `agent-runtime.ts`/`copilot-scoped-tools.ts` já filtra `archived_at is null`
+   (fixado em ondas anteriores desta unidade); todo `selectFrom` sem filtro é lookup intencional
+   por `targetId`/FK, nunca listagem.
+4. **Corrida entre arquivar empresa/pessoa e criar oportunidade/stakeholder concorrente.** Sem
+   trava, as duas transações liam "nenhum impedimento" uma da outra antes do commit (MVCC) e as
+   duas confirmavam — empresa arquivada com oportunidade aberta de novo. Conserto:
+   `CompaniesService.update`/`PeopleService.update` passam a travar a linha (`.forUpdate()`) só
+   quando `dto.archived !== undefined` (edição comum não paga o lock), e
+   `OpportunitiesService.assertCompanyInOrg`/`StakeholdersService.confirm` travam a MESMA linha
+   (empresa/pessoa) sempre, por serem os pontos reais de referência nova — as duas transações
+   passam a serializar em vez de correr em paralelo. Provado com teste de corrida real
+   (`Promise.allSettled`, 5 execuções seguidas, 5/5 verde), não só por leitura de código.
+5. **400 em pt-BR ao criar referência nova a arquivado.** Faltava em 4 pontos:
+   `OpportunitiesService.assertCompanyInOrg` (cobre `create()`, `update()` com `companyId` novo,
+   e `LeadsService.convert()`, que delega em `create()` — nenhuma lógica duplicada),
+   `PeopleService.linkCompany()` (recusa empresa OU pessoa arquivada) e
+   `StakeholdersService.confirm()` (recusa pessoa arquivada). Os 4 agora recusam com
+   `BadRequestException` em pt-BR, mesmo padrão de `assertNotArchived`
+   (`permissions/archive.ts`).
+
+Prova: `docs/07-PROVA.md`, testes de integração contra o Postgres de teste desta worktree.
+
 ## QA E2E das demos (08/11/2026) — F3, trilha 2 — U-CRMB-16 completada — renderizador markdown restrito para resposta de IA + instrução de linguagem de usuário no prompt (CMCRM-038)
 
 A resposta do modelo (briefing do Meu Dia, Análise de IA) chegava em markdown e saía como

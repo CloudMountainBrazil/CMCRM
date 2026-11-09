@@ -8,17 +8,27 @@ import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { createLead, type LeadDto, type LeadOrigin } from "../../api/leads.js";
 
-const ORIGIN_OPTIONS: { value: LeadOrigin; label: string }[] = [
-  { value: "whatsapp", label: "WhatsApp" },
-  { value: "formulario", label: "Formulário" },
-  { value: "email", label: "E-mail" },
-  { value: "evento", label: "Evento" },
-  { value: "indicacao", label: "Indicação" },
-  { value: "importacao", label: "Importação" },
-  { value: "api", label: "API" },
-  { value: "integracao", label: "Integração" },
-  { value: "manual", label: "Manual" },
-];
+/**
+ * CMCRM-025 (QA F3, 09/11/2026, U-CRMA-10): `LeadsPage.tsx`/`LeadDetailPage.tsx` exibiam o
+ * slug cru de `LeadOrigin` em vez destes rótulos — exportado para as duas telas
+ * reaproveitarem o MESMO mapa (mesma pasta `pages/leads/`, não é import cross-page como o
+ * caso documentado de `pages/today/ui.tsx`).
+ */
+export const LEAD_ORIGIN_LABEL: Record<LeadOrigin, string> = {
+  whatsapp: "WhatsApp",
+  formulario: "Formulário",
+  email: "E-mail",
+  evento: "Evento",
+  indicacao: "Indicação",
+  importacao: "Importação",
+  api: "API",
+  integracao: "Integração",
+  manual: "Manual",
+};
+
+const ORIGIN_OPTIONS: { value: LeadOrigin; label: string }[] = Object.entries(
+  LEAD_ORIGIN_LABEL,
+).map(([value, label]) => ({ value: value as LeadOrigin, label }));
 
 const createLeadSchema = z.object({
   contactName: z.string().optional(),

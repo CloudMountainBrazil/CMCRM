@@ -45,6 +45,8 @@ export interface ProposalListItemDto {
   itemCount: number;
   /** F4 do doc 16: 'crm' | 'presales'. Proposta do Pre-Sales não é editada nem reaprovada aqui (D24). */
   origin: "crm" | "presales";
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
+  archivedAt?: string | null;
 }
 
 /** F4 do doc 16 — de onde a proposta veio, quando veio do Pre-Sales. Null nas nascidas no CRM. */
@@ -101,6 +103,8 @@ export interface UpdateProposalPayload {
   conditions?: string;
   validUntil?: string;
   responsibleUserId?: string;
+  /** D-ARQUIVAR — `true` arquiva, `false` desarquiva (só org_admin); incondicional para proposta. */
+  archived?: boolean;
 }
 
 /**
@@ -123,8 +127,9 @@ export interface ProposalGlobalListItemDto extends ProposalListItemDto {
  * "Propostas" virou lista real em vez de "Not Found"), já recortada pelo escopo de perfil
  * do viewer no backend (ver `ProposalsService.listAll`).
  */
-export function listAllProposals(): Promise<ProposalGlobalListItemDto[]> {
-  return apiGet("/proposals");
+export function listAllProposals(includeArchived?: boolean): Promise<ProposalGlobalListItemDto[]> {
+  const search = includeArchived ? "?includeArchived=true" : "";
+  return apiGet(`/proposals${search}`);
 }
 
 export function getProposal(id: string): Promise<ProposalDetailDto> {

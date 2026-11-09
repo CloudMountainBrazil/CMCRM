@@ -14,6 +14,7 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import { PeopleService } from "../people/people.service.js";
 import type { CreateActivityDto } from "./dto/create-activity.dto.js";
 import type { UpdateActivityDto } from "./dto/update-activity.dto.js";
+import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
 
 interface ViewerScope {
   userId: string;
@@ -38,6 +39,7 @@ const DETAIL_COLUMNS = [
   "creator.name as createdByUserName",
   "activities.created_at as createdAt",
   "activities.updated_at as updatedAt",
+  "activities.archived_at as archivedAt",
 ] as const;
 
 /**
@@ -125,13 +127,20 @@ export class ActivitiesService {
   async list(
     tenantContext: TenantContext,
     viewerEmail: string,
-    filter: { companyId?: string; opportunityId?: string; personId?: string },
+    filter: {
+      companyId?: string;
+      opportunityId?: string;
+      personId?: string;
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde atividade arquivada. */
+      includeArchived?: boolean;
+    },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = this.selectDetail(trx);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
+      if (!filter.includeArchived) builder = builder.where("activities.archived_at", "is", null);
       if (filter.companyId) builder = builder.where("activities.company_id", "=", filter.companyId);
       if (filter.opportunityId)
         builder = builder.where("activities.opportunity_id", "=", filter.opportunityId);
@@ -165,6 +174,9 @@ export class ActivitiesService {
     } catch {
       throw new BadRequestException("empresa inválida");
     }
+    await withTenant(this.db, tenantContext, (trx) =>
+      assertNotArchived(trx, "companies", companyId, "a empresa"),
+    );
   }
 
   private async assertOpportunityRef(
@@ -185,6 +197,9 @@ export class ActivitiesService {
     } catch {
       throw new BadRequestException("pessoa inválida");
     }
+    await withTenant(this.db, tenantContext, (trx) =>
+      assertNotArchived(trx, "people", personId, "a pessoa"),
+    );
   }
 
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateActivityDto) {
@@ -231,11 +246,19 @@ export class ActivitiesService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       // Mesmo achado de segurança da Fase 3 (doc 10 §6 v1.5 item 8): todo método que busca
       // um registro por id precisa do filtro de escopo, não só os de leitura pública.
-      let existingBuilder = trx.selectFrom("activities").select(["id"]).where("id", "=", id);
+      let existingBuilder = trx
+        .selectFrom("activities")
+        .select(["id", "archived_at as archivedAt"])
+        .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("atividade não encontrada");
+
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — desarquivar é restrito ao org_admin. */
+      if (dto.archived === false && existing.archivedAt) {
+        await assertOrgAdminForUnarchive(trx, viewerEmail);
+      }
 
       await trx
         .updateTable("activities")
@@ -247,6 +270,9 @@ export class ActivitiesService {
           ...(dto.companyId !== undefined ? { company_id: dto.companyId } : {}),
           ...(dto.opportunityId !== undefined ? { opportunity_id: dto.opportunityId } : {}),
           ...(dto.personId !== undefined ? { person_id: dto.personId } : {}),
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
         })
         .where("id", "=", id)
         .execute();

@@ -20,13 +20,23 @@ import { ApiError } from "../../api/client.js";
 import {
   bulkUpdateTasks,
   completeTask,
+  getTaskScope,
   listTasks,
+  updateTask,
   type BulkTaskAction,
   type TaskDto,
   type TaskPriority,
+  type TaskScope,
 } from "../../api/tasks.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateTaskDialog } from "./CreateTaskDialog.js";
+import {
+  ArchiveConfirmDialog,
+  ArchiveFilterToggle,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
 import {
   formatDueAt,
   isTaskOverdue,
@@ -40,6 +50,17 @@ import {
 import { formatCount } from "../../shared/number.js";
 
 const ALL_FILTER = "todos";
+
+/**
+ * U-CRMB-20 (QA F3, 09/11/2026, CMCRM-047): mesmos 3 recortes que `TasksService.describeScope`
+ * devolve — o rótulo do KPI "Tarefas" dizia "na sua carteira" para todo mundo, inclusive
+ * quando o recorte real era de equipe ou da organização inteira.
+ */
+const SCOPE_CAPTION: Record<TaskScope, string> = {
+  organizacao: "da organização",
+  equipe: "da sua equipe",
+  carteira: "na sua carteira",
+};
 
 function taskCountLabel(count: number): string {
   return `${count} ${count === 1 ? "tarefa" : "tarefas"}`;
@@ -95,10 +116,15 @@ export function TasksPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkAssignee, setBulkAssignee] = useState("");
   const [bulkPriority, setBulkPriority] = useState("");
+  const [scope, setScope] = useState<TaskScope>("carteira");
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivada, como o backend já faz. */
+  const [showArchived, setShowArchived] = useState(false);
+  const archiveAction = useArchiveAction(updateTask);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
 
   useEffect(() => {
     let cancelled = false;
-    listTasks().then(
+    listTasks({ includeArchived: showArchived }).then(
       (data) => {
         if (cancelled) return;
         setTasks(data);
@@ -114,11 +140,19 @@ export function TasksPage() {
     return () => {
       cancelled = true;
     };
-  }, [generation]);
+  }, [generation, showArchived]);
 
   useEffect(() => {
     /* Falha aqui só esvazia o seletor de responsável; a lista de tarefas não depende dela. */
     listUsers().then(setUsers, () => setUsers([]));
+  }, []);
+
+  useEffect(() => {
+    /* Falha aqui só mantém o rótulo padrão "na sua carteira" (o mais restritivo); a lista de tarefas não depende disto. */
+    getTaskScope().then(
+      (result) => setScope(result.scope),
+      () => setScope("carteira"),
+    );
   }, []);
 
   /**
@@ -199,8 +233,11 @@ export function TasksPage() {
       header: "Tarefa",
       accessorFn: (row) => row.title,
       cell: ({ row }) => (
-        <div className="flex flex-col">
-          <span className="font-semibold text-text">{row.original.title}</span>
+        <div className="flex flex-col gap-0.5">
+          <span className="flex items-center gap-2 font-semibold text-text">
+            {row.original.title}
+            <ArchivedBadge archivedAt={row.original.archivedAt} />
+          </span>
           {row.original.description ? (
             <span className="type-aux text-text-muted">{row.original.description}</span>
           ) : null}
@@ -263,16 +300,42 @@ export function TasksPage() {
       id: "acoes",
       header: "",
       accessorFn: () => "",
-      cell: ({ row }) =>
-        row.original.status !== "concluida" && row.original.status !== "cancelada" ? (
-          <Button
-            variant="ghost"
-            className="px-2.5 py-1 type-button-sm"
-            onClick={() => handleComplete(row.original.id)}
-          >
-            Concluir
-          </Button>
-        ) : null,
+      cell: ({ row }) => {
+        const task = row.original;
+        return (
+          <div className="flex items-center gap-1.5">
+            {task.status !== "concluida" && task.status !== "cancelada" ? (
+              <Button
+                variant="ghost"
+                className="px-2.5 py-1 type-button-sm"
+                onClick={() => handleComplete(task.id)}
+              >
+                Concluir
+              </Button>
+            ) : null}
+            {/* D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */}
+            {task.archivedAt ? (
+              isOrgAdmin ? (
+                <Button
+                  variant="ghost"
+                  className="px-2.5 py-1 type-button-sm"
+                  onClick={() => archiveAction.request(task.id, task.title, "unarchive")}
+                >
+                  Desarquivar
+                </Button>
+              ) : null
+            ) : (
+              <Button
+                variant="ghost"
+                className="px-2.5 py-1 type-button-sm"
+                onClick={() => archiveAction.request(task.id, task.title, "archive")}
+              >
+                Arquivar
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -351,7 +414,11 @@ export function TasksPage() {
 
       {loading ? null : (
         <KpiRow columns={4}>
-          <KpiCard label="Total" value={formatCount(summary.total)} caption="na sua carteira" />
+          <KpiCard
+            label="Total"
+            value={formatCount(summary.total)}
+            caption={SCOPE_CAPTION[scope]}
+          />
           <KpiCard
             label="Em aberto"
             value={formatCount(summary.open)}
@@ -402,6 +469,11 @@ export function TasksPage() {
             ...Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label })),
           ]}
           className="w-44"
+        />
+        <ArchiveFilterToggle
+          checked={showArchived}
+          onChange={setShowArchived}
+          id="mostrar-arquivados-tarefas"
         />
         {filtersActive ? (
           <Button variant="secondary" className="px-2.5 py-1 type-button-sm" onClick={clearFilters}>
@@ -476,6 +548,14 @@ export function TasksPage() {
       ) : null}
 
       {tasksBody}
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm(() => refetch())}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }

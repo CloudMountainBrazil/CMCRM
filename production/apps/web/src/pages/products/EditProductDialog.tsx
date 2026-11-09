@@ -18,12 +18,12 @@ const STATUS_OPTIONS = [
 ];
 
 const editProductSchema = z.object({
-  code: z.string().min(1, "Informe o codigo."),
+  code: z.string().min(1, "Informe o código."),
   name: z.string().min(1, "Informe o nome."),
   description: z.string().optional(),
   category: z.string().optional(),
   unit: z.string().optional(),
-  referencePrice: z.string().min(1, "Informe o preco de referencia."),
+  referencePrice: z.string().min(1, "Informe o preço de referência."),
   status: z.string(),
 });
 
@@ -168,7 +168,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
     try {
       const referencePrice = Number(values.referencePrice.replace(",", "."));
       if (!Number.isFinite(referencePrice) || referencePrice < 0) {
-        setError("Preco de referencia invalido.");
+        setError("Preço de referência inválido.");
         setSubmitting(false);
         return;
       }
@@ -184,7 +184,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
       onSaved();
       handleOpenChange(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Nao foi possivel salvar o produto.");
+      setError(err instanceof ApiError ? err.message : "Não foi possível salvar o produto.");
     } finally {
       setSubmitting(false);
     }
@@ -198,7 +198,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
       onDeleted();
       handleOpenChange(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Nao foi possivel remover o produto.");
+      setError(err instanceof ApiError ? err.message : "Não foi possível remover o produto.");
     } finally {
       setDeleting(false);
     }
@@ -215,7 +215,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
         </button>
       }
       title={`Editar ${product.name}`}
-      description="Altera ou remove um item real do catalogo do CMCRM."
+      description="Altera ou remove um item real do catálogo do CMCRM."
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -232,7 +232,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
       ) : (
         <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
           <Field
-            label="Codigo"
+            label="Código"
             htmlFor={`product-${product.id}-code`}
             error={Boolean(errors.code)}
             help={errors.code?.message}
@@ -255,7 +255,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
               {...register("name")}
             />
           </Field>
-          <Field label="Descricao (opcional)" htmlFor={`product-${product.id}-description`}>
+          <Field label="Descrição (opcional)" htmlFor={`product-${product.id}-description`}>
             <Input id={`product-${product.id}-description`} {...register("description")} />
           </Field>
           <Field label="Categoria (opcional)" htmlFor={`product-${product.id}-category`}>
@@ -265,7 +265,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
             <Input id={`product-${product.id}-unit`} {...register("unit")} />
           </Field>
           <Field
-            label="Preco de referencia"
+            label="Preço de referência"
             htmlFor={`product-${product.id}-price`}
             error={Boolean(errors.referencePrice)}
             help={errors.referencePrice?.message}
@@ -277,7 +277,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
               {...register("referencePrice")}
             />
           </Field>
-          <Field label="Situacao" htmlFor={`product-${product.id}-status`}>
+          <Field label="Situação" htmlFor={`product-${product.id}-status`}>
             <Select
               id={`product-${product.id}-status`}
               value={watch("status")}
