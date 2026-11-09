@@ -2631,3 +2631,83 @@ teste de componente próprio nesta rodada (mesmo padrão já registrado nas unid
 a casa não tem suíte de componente para estas telas) — a prova ali é a leitura do código (dois
 dialogs reais, Cancelar/Remover, nenhuma chamada no primeiro clique) mais o `tsc` limpo.
 
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — RESTO da U-CRMA-18 — gate de capacidade no botão "+ Pipeline" (sem achado numerado, achado original já fechado pela trilha 1)
+
+A trilha 1 (`qa-f2-cmcrm-t1`, commit `faad496`) já havia exposto `user.capabilities` na sessão
+e o helper `temCapacidade()`/`user.role === "org_admin"` em `useSession.ts`, aplicando o padrão
+em vários diálogos. `AdminPipelinesPage.tsx` ficou de fora daquela rodada: `POST /pipelines`
+já é só-`org_admin` no servidor (`OrgAdminGuard`, `pipelines.controller.ts`), mas o botão
+"+ Pipeline" ficava sempre ativo para qualquer um que abrisse a tela (a leitura, `GET
+/pipelines`, é só `JwtAuthGuard`) — quem não é Administrador da Organização só descobria a
+recusa depois de preencher o diálogo e enviar.
+
+Corrigido com o MESMO padrão já registrado em `AdminCommercialRulesPage.tsx` para rota também
+restrita por `OrgAdminGuard` (não por capacidade): `const podeAdministrar = user?.role ===
+"org_admin"`, botão com `disabled={busy || !podeAdministrar}` e `title` explicando o motivo
+quando desabilitado.
+
+Prova: trecho do diff (`git diff` do arquivo) mais `tsc --noEmit` limpo de `apps/web` — a
+tela não tem suíte de componente própria (mesmo padrão já registrado em unidades anteriores
+desta fase para páginas de admin sem teste de componente).
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-07 completada — Consumo de IA e Governança de IA deixam de divergir entre si e de si mesmos (CMCRM-036, CMCRM-055, CMCRM-057)
+
+Três achados do QA de ponta a ponta, mesma família: números de consumo de IA que não fecham
+entre telas ou entre abas da mesma tela — não por conta errada, por **chave de merge errada**
+em três lugares diferentes do mesmo pipeline de dados (`AiUsageService.getUsage`,
+`BillingService.getAiGovernanceStatus`).
+
+1. **CMCRM-036** (usuário em 2 linhas) — o CMSaaS identifica quem chamou pelo NOME
+   (`actorRef`, D12, 23/08/2026, `gateway.ts`: "o nome vai para `actor_ref`... até 23/08/2026
+   o CMSaaS recusava com 400 qualquer valor com espaço"), e o local identifica por id
+   (`ai_runs.created_by_user_id`). São strings diferentes para a MESMA pessoa; o merge por
+   igualdade crua de `key` (`chaveDoMapa`) nunca as juntava — a mesma pessoa abria uma linha
+   com o faturado (chave = nome) e outra com o local (chave = id), as duas com o MESMO rótulo
+   exibido (porque `resolverRotulos` já resolvia o id para o nome na hora de rotular), o que
+   parecia "usuário duplicado" na tela.
+
+   Corrigido em `ai-usage.service.ts`: `resolverIdsPorNome()` resolve o nome remoto de volta
+   para o id local quando bate com EXATAMENTE um usuário desta organização (nome ambíguo ou
+   sem usuário correspondente mantém a chave crua — nunca arrisca fundir a chamada de uma
+   pessoa na linha de outra); `normalizarLinhaRemota()` aplica essa troca antes da linha
+   entrar no acumulador.
+
+2. **CMCRM-057, metade 1** ("Por tarefa" lista agente, execução sempre vazia) — o `task_type`
+   que o CMSaaS recebe não é só tarefa de sistema: o roteamento de modelo por agente
+   (`callModel`, `agent-runtime.ts`) reusa o próprio `agentKey` como `task_type` (ex.
+   "copiloto"), sem o prefixo `sistema:` que as tarefas de sistema de verdade levam
+   (`sistema:transcricao-reuniao` etc.) — e sem esse prefixo, nunca existe execução LOCAL
+   correspondente (o local só grava `sistema:<tarefa>`), daí a linha de agente com execução
+   sempre vazia. `normalizarLinhaRemota()` descarta (retorna `null`) toda linha remota do
+   recorte "tarefa" sem o prefixo `sistema:` (é agente fazendo roteamento de modelo, não
+   tarefa) e retira o prefixo das que têm, para casar com a mesma convenção que `lerLocais()`
+   já aplicava do lado local.
+
+3. **CMCRM-057, metade 2** (cartão "execuções registradas" muda com a aba, 0 em "Por tarefa")
+   — os cartões do topo liam `totalLocalRuns` da MESMA consulta filtrada por dimensão
+   (`lerLocais()`), que no recorte "tarefa" já vem filtrada só para `sistema:*` — por isso o
+   cartão caía para 0 ao trocar de aba, com as mesmas execuções ainda lá, só fora do filtro
+   daquele recorte. `contarTotalLocal()` (nova) conta o total do ciclo INDEPENDENTE da aba —
+   os cartões do topo respondem "quanto esta instalação rodou no ciclo", não "quanto rodou
+   NESTE recorte".
+
+4. **CMCRM-055** (Governança de IA x Consumo de IA, mesmo ciclo, números diferentes minutos
+   depois das mesmas execuções) — não era cálculo errado, era frescor: "Consumo de IA"
+   (`AiUsageService.getUsage`) já chamava o CMSaaS AO VIVO; "Governança de IA" (Dados e
+   branding → `BillingService.getAiGovernanceStatus`) lia só o snapshot do heartbeat
+   (`platform_installation_status`, até ~1800s atrasado). `BillingService` ganhou
+   `buscarCicloVivo()`: tenta o MESMO agregado vivo (`fetchCmsaasUsageSummary`) que a outra
+   tela já usa, e só cai para o heartbeat quando o CMSaaS não responde ou não há chave
+   configurada — a mesma prioridade "CMSaaS vivo manda, heartbeat é complemento" que
+   `resolverCiclo()` já aplicava em `ai-usage.service.ts`. `billing_due_day` não existe no
+   agregado vivo e continua vindo do heartbeat nos dois casos.
+
+Prova: `apps/api/test/unit/ai-usage-normalizar-linha-remota.spec.ts` (novo, 6 testes) exercita
+as duas causas de `normalizarLinhaRemota()` isoladas (sem banco nem rede) — confirmado que
+falha nos 3 casos relevantes se a função for revertida para `return linha;`.
+`apps/api/test/integration/billing.spec.ts`: o teste de "consumo por tarefa" ganhou a
+asserção `totalLocalRuns === 2` (contra as 2 execuções do `beforeAll`, 1 de sistema + 1 de
+agente — antes da correção dava 1, só a de sistema); teste novo "governança de IA tenta o
+agregado vivo e degrada para o heartbeat sem erro" prova que `buscarCicloVivo()` não quebra a
+rota quando não há chave do CMSaaS (confirmado: 8/8 testes de integração verdes, incluindo os
+6 pré-existentes). `tsc --noEmit` de `apps/api` limpo.
