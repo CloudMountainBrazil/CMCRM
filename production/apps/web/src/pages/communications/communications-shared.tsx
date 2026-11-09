@@ -77,6 +77,40 @@ export async function handleDownloadAttachment(
   }
 }
 
+const BLOCKED_REMOTE_IMAGE_SRC =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="90" viewBox="0 0 140 90">' +
+      '<rect width="140" height="90" fill="#e5e7eb"/>' +
+      '<text x="70" y="49" font-size="11" text-anchor="middle" fill="#6b7280" font-family="sans-serif">Imagem bloqueada</text>' +
+      "</svg>",
+  );
+
+/**
+ * CSP (`img-src \'self\' data:`, `vite.config.ts`) é intencional — nunca deixar o corpo de um
+ * e-mail pedir recurso a terceiro a partir do HTML renderizado. O HTML de origem, porém,
+ * chega com `<img>` remotas intactas (assinatura, rastreador de abertura etc.): o navegador
+ * tenta, a CSP bloqueia, e cada uma loga um erro de console (achado QA, CMCRM-015/U-CRMA-15).
+ * Troca o `src` por um placeholder local ANTES do navegador tentar qualquer coisa — nenhum
+ * pedido de rede chega a sair, a CSP não muda. `srcset` é removido de qualquer `<img>` (não
+ * só a remota): é o mesmo vetor de rede que `src`, e as imagens que ESTE componente resolve
+ * (`cid:` → blob local) nunca precisam dele.
+ */
+function blockRemoteEmailImages(html: string): { html: string; blocked: boolean } {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  let blocked = false;
+  for (const img of Array.from(doc.querySelectorAll("img"))) {
+    const src = img.getAttribute("src") ?? "";
+    if (/^(https?:)?\/\//i.test(src)) {
+      img.setAttribute("src", BLOCKED_REMOTE_IMAGE_SRC);
+      img.setAttribute("alt", "Imagem bloqueada por segurança");
+      blocked = true;
+    }
+    img.removeAttribute("srcset");
+  }
+  return { html: doc.body.innerHTML, blocked };
+}
+
 /**
  * Fase 12 (doc 12), achado real: imagens embutidas na assinatura (`<img src="cid:...">`)
  * apareciam quebradas — nenhum navegador resolve `cid:` sozinho. Troca `cid:<id>` pelo blob
@@ -93,6 +127,7 @@ export function EmailBodyHtml({
   attachments: CommunicationMessageAttachmentDto[];
 }) {
   const [resolvedHtml, setResolvedHtml] = useState<string | null>(null);
+  const [imagesBlocked, setImagesBlocked] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -114,7 +149,11 @@ export function EmailBodyHtml({
           // para ESSA imagem específica, nunca trava o resto da mensagem.
         }
       }
-      if (!cancelled) setResolvedHtml(sanitizeHtml(working));
+      if (!cancelled) {
+        const { html: safeHtml, blocked } = blockRemoteEmailImages(sanitizeHtml(working));
+        setResolvedHtml(safeHtml);
+        setImagesBlocked(blocked);
+      }
     }
 
     void resolve();
@@ -129,10 +168,17 @@ export function EmailBodyHtml({
     return <SkeletonStack widths={["70%", "50%"]} />;
   }
   return (
-    <div
-      className="email-html-body max-w-full overflow-x-auto break-words"
-      dangerouslySetInnerHTML={{ __html: resolvedHtml }}
-    />
+    <>
+      {imagesBlocked ? (
+        <p className="type-aux text-text-soft mb-1" data-testid="email-images-blocked-warning">
+          Imagens bloqueadas por segurança.
+        </p>
+      ) : null}
+      <div
+        className="email-html-body max-w-full overflow-x-auto break-words"
+        dangerouslySetInnerHTML={{ __html: resolvedHtml }}
+      />
+    </>
   );
 }
 
