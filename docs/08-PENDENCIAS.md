@@ -977,7 +977,7 @@ mandato de migration (`qa-f1-cmcrm-t1b` ou uma fase seguinte). Até lá, o lado 
 inferir "aplicado recentemente" por `verified: true` + a presença do campo no heartbeat mais
 recente, sem precisar do instante exato.
 
-## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: ondas 1-4 + agregação de relatório prontas; falta só a coluna/filtro na TABELA de lista (BLOQUEADA, ver abaixo) — 09/11/2026 (qa-f3-cmcrm-t1a, onda 4 e FECHO na sessão final)
+## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: COMPLETO (ondas 1-4, agregação de relatório e coluna/filtro na lista) — 09/11/2026 (qa-f3-cmcrm-t1a, onda 4, FECHO e QA F3 sessão final)
 
 Dono, 09/11/2026: o U-CRMB-22 inteiro é feito na F3, em 4 ondas (a 4ª depois do merge das 3
 trilhas, na branch `qa-f3-cmcrm-final`). Onda 1 — migrations 0110-0112,
@@ -1000,22 +1000,26 @@ decidido e implementado em cada onda (entrada da onda 4 inclui a decisão de arq
 por que `setManyCustomFieldsOnCreate` é função solta, não método, para não fechar um ciclo de
 dependência entre `CustomFieldValuesService` e `OpportunitiesService`/`LeadsService`).
 
-**Pendente, BLOQUEADA por "um escritor por arquivo" (não é lacuna de decisão do dono)**:
+**RESOLVIDA (U-CRMB-22-LISTA, QA F3 sessão final, dono 09/11/2026)**:
 - **Coluna/filtro de campo personalizado na TABELA de lista** (`CompaniesPage.tsx`/
-  `PeoplePage.tsx`/`LeadsPage.tsx`/`OpportunitiesPage.tsx`) — a onda 4 fechou o FILTRO NA API
-  (parametrizado, testado, recusa definição de outra organização) e `show_in_list`/
-  `show_in_filter` já existem na definição (onda 1, tela de admin já grava os dois flags);
-  falta construir a UI de tabela que lê esses dois flags para desenhar a coluna dinâmica e o
-  controle de filtro (seletor de definição + valor) — não é lacuna de dado nem de API, é UI
-  de lista ainda não escrita.
-  **Tentativa de fechar nesta sessão (FECHO, 09/11/2026)**: o próprio contrato que pede este
-  fechamento também proíbe esta sessão de editar "services/controllers/telas de companies,
-  people, leads, opportunities" ("um escritor por arquivo", 1b está nelas agora) — e as 4
-  telas de lista acima são exatamente essas telas. PAROU aqui (não editado): contradição
-  interna do contrato, não lacuna de regra de negócio. Recomendação: a sessão `qa-f3-cmcrm-t1b`
-  (já dentro dessas 4 telas) é quem deve acrescentar a coluna/filtro, reusando o filtro de API
-  já pronto e os flags `showInList`/`showInFilter` já expostos por
-  `CustomFieldDefinitionsService` — ou uma sessão seguinte, depois do merge das 3 trilhas.
+  `PeoplePage.tsx`/`LeadsPage.tsx`/`OpportunitiesPage.tsx`) — a proibição que bloqueou esta
+  mesma unidade no FECHO (`ff0b04ae`) era de uma onda anterior ("1b está nelas agora"); o
+  contrato desta sessão da QA F3 corrigiu o engano e tornou esta sessão a ÚNICA escritora de
+  `custom-fields/*`, `automations/*` e das 4 telas de lista. COLUNA: `loadCustomFieldListColumns`
+  (função pura, `custom-field-write.ts` — mesmo motivo de `setManyCustomFieldsOnCreate` não ser
+  método: `CustomFieldValuesService` já depende de `OpportunitiesService`/`LeadsService`, que
+  não podem injetar a classe de volta sem fechar um ciclo real) roda NA MESMA trx que o
+  `list()` de cada entidade já tem aberta — uma consulta de definições `show_in_list` + uma
+  consulta de valores para o LOTE inteiro de `entityIds` da página, nunca N por linha — e
+  embute o resultado em `row.customFields: Record<fieldDefinitionId, string>` (valor já
+  formatado em label, mesma regra de `loadActiveValueLabelsForEntities`, FECHO). FILTRO: o
+  `?customFieldId=&customFieldValue=` da onda 4 já existia pronto nos 4 `list()`; os 4 clients
+  (`api/companies.ts`/`people.ts`/`leads.ts`/`opportunities.ts`) e as 4 páginas só precisavam
+  de quem os chamasse. UI: uma coluna por definição `showInList` (`ColumnDef` dinâmico,
+  `header: definition.label`) e um seletor de definição + `CustomFieldFilterValueInput`
+  (`CustomFieldsSection.tsx`, novo — mesmo widget por `fieldType` do formulário/detalhe,
+  fronteira sempre `string`) quando a definição marca `showInFilter`. Prova: diff + `tsc`
+  limpo de `apps/api` e `apps/web` (prova visual é do agent-master).
 - **Depois do merge das 3 trilhas da F3** (decisão do agent-master, 09/11/2026, "um escritor
   por arquivo") — RESOLVIDO na onda 4: os GANCHOS de disparo nas 4 entidades
   (`companies/people/leads/opportunities.service.ts` chamando `enqueueAutomationRuns` em

@@ -39,6 +39,10 @@ import { getPipelineRisk } from "../../api/analytics.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
+  CustomFieldFilterValueInput,
+  useCustomFieldDefinitions,
+} from "../../shared/CustomFieldsSection.js";
+import {
   listOpportunities,
   moveOpportunityStage,
   type OpportunityListItemDto,
@@ -328,6 +332,10 @@ export function OpportunitiesPage() {
   const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(readQueryFromUrl);
   const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — coluna/filtro de lista por campo personalizado. */
+  const customFieldDefinitions = useCustomFieldDefinitions("opportunity");
+  const [customFieldFilterId, setCustomFieldFilterId] = useState("");
+  const [customFieldFilterValue, setCustomFieldFilterValue] = useState("");
   const [view, setView] = useState<OpportunityView>(readViewFromUrl);
   const [quickViewOpportunityId, setQuickViewOpportunityId] = useState<string | null>(null);
   /** Cartão do kanban ou linha da tabela que abriu o popup — o foco volta para cá ao fechar. */
@@ -380,7 +388,12 @@ export function OpportunitiesPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
     setLoading(true);
     const handle = setTimeout(() => {
-      listOpportunities(searchQuery).then(
+      listOpportunities(
+        searchQuery,
+        undefined,
+        customFieldFilterId || undefined,
+        customFieldFilterValue || undefined,
+      ).then(
         (data) => {
           if (cancelled) return;
           setOpportunities(data);
@@ -398,7 +411,7 @@ export function OpportunitiesPage() {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [searchQuery]);
+  }, [searchQuery, customFieldFilterId, customFieldFilterValue]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -439,10 +452,12 @@ export function OpportunitiesPage() {
     (opportunity) => ownerFilter === ALL_FILTER || opportunity.ownerUserId === ownerFilter,
   );
 
-  const filtersActive = ownerFilter !== ALL_FILTER;
+  const filtersActive = ownerFilter !== ALL_FILTER || customFieldFilterId !== "";
 
   function clearFilters() {
     setOwnerFilter(ALL_FILTER);
+    setCustomFieldFilterId("");
+    setCustomFieldFilterValue("");
   }
 
   function replaceOpportunity(updated: OpportunityListItemDto) {
@@ -633,6 +648,16 @@ export function OpportunitiesPage() {
   const proporcaoDeAbertas = (parte: number) =>
     carteira.abertas === 0 ? 0 : parte / carteira.abertas;
 
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — uma coluna por campo `showInList`, valor já formatado em label pelo backend (`loadCustomFieldListColumns`). */
+  const customFieldListColumns: ColumnDef<OpportunityRow>[] = (customFieldDefinitions ?? [])
+    .filter((definition) => definition.showInList)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((definition) => ({
+      id: `custom:${definition.id}`,
+      header: definition.label,
+      accessorFn: (row) => row.opportunity.customFields[definition.id] ?? "—",
+    }));
+
   const columns: ColumnDef<OpportunityRow>[] = [
     {
       id: "oportunidade",
@@ -727,6 +752,7 @@ export function OpportunitiesPage() {
         );
       },
     },
+    ...customFieldListColumns,
   ];
 
   const targetStage = pendingValidation ? stageById(pendingValidation.targetStageId) : undefined;
@@ -931,6 +957,39 @@ export function OpportunitiesPage() {
                   </option>
                 ))}
               </select>
+              <select
+                aria-label="Filtrar por campo personalizado"
+                value={customFieldFilterId}
+                onChange={(event) => {
+                  setCustomFieldFilterId(event.target.value);
+                  setCustomFieldFilterValue("");
+                }}
+                className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+              >
+                <option value="">Campo personalizado: nenhum</option>
+                {(customFieldDefinitions ?? [])
+                  .filter((definition) => definition.showInFilter)
+                  .sort((a, b) => a.sortOrder - b.sortOrder)
+                  .map((definition) => (
+                    <option key={definition.id} value={definition.id}>
+                      {definition.label}
+                    </option>
+                  ))}
+              </select>
+              {customFieldFilterId
+                ? (() => {
+                    const definition = (customFieldDefinitions ?? []).find(
+                      (candidate) => candidate.id === customFieldFilterId,
+                    );
+                    return definition ? (
+                      <CustomFieldFilterValueInput
+                        definition={definition}
+                        value={customFieldFilterValue}
+                        onChange={setCustomFieldFilterValue}
+                      />
+                    ) : null;
+                  })()
+                : null}
               {filtersActive ? (
                 <button
                   type="button"

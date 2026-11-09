@@ -24,6 +24,10 @@ import { formatCount } from "../../shared/number.js";
 import { CreateLeadDialog, LEAD_ORIGIN_LABEL } from "./CreateLeadDialog.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
+  CustomFieldFilterValueInput,
+  useCustomFieldDefinitions,
+} from "../../shared/CustomFieldsSection.js";
+import {
   ArchiveConfirmDialog,
   ArchiveFilterToggle,
   ArchivedBadge,
@@ -143,6 +147,10 @@ export function LeadsPage() {
   const [showArchived, setShowArchived] = useState(false);
   const archiveAction = useArchiveAction(updateLead);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — coluna/filtro de lista por campo personalizado. */
+  const customFieldDefinitions = useCustomFieldDefinitions("lead");
+  const [customFieldFilterId, setCustomFieldFilterId] = useState("");
+  const [customFieldFilterValue, setCustomFieldFilterValue] = useState("");
 
   /**
    * `useAsyncData` (não `useEffect` com `setLoading(true)` síncrono) — mesmo motivo de
@@ -151,7 +159,15 @@ export function LeadsPage() {
    * `leads` continua em `useState` própria (mesmo padrão de `LeadDetailPage.tsx`,
    * `prevLeadsData`) porque `handleCreated` grava o resultado direto, sem esperar refetch.
    */
-  const leadsQuery = useAsyncData<LeadDto[]>(() => listLeads(showArchived), [showArchived]);
+  const leadsQuery = useAsyncData<LeadDto[]>(
+    () =>
+      listLeads(
+        showArchived,
+        customFieldFilterId || undefined,
+        customFieldFilterValue || undefined,
+      ),
+    [showArchived, customFieldFilterId, customFieldFilterValue],
+  );
   const [leads, setLeads] = useState<LeadDto[]>([]);
   const [prevLeadsData, setPrevLeadsData] = useState(leadsQuery.data);
   if (leadsQuery.data !== prevLeadsData) {
@@ -184,6 +200,16 @@ export function LeadsPage() {
           (lead.message ?? "").toLowerCase().includes(query),
       )
     : leads;
+
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — uma coluna por campo `showInList`, valor já formatado em label pelo backend (`loadCustomFieldListColumns`). */
+  const customFieldListColumns: ColumnDef<LeadDto>[] = (customFieldDefinitions ?? [])
+    .filter((definition) => definition.showInList)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((definition) => ({
+      id: `custom:${definition.id}`,
+      header: definition.label,
+      accessorFn: (lead) => lead.customFields[definition.id] ?? "—",
+    }));
 
   const columns: ColumnDef<LeadDto>[] = [
     {
@@ -282,6 +308,7 @@ export function LeadsPage() {
         <span className="text-text-muted">{formatEventDateTime(row.original.createdAt)}</span>
       ),
     },
+    ...customFieldListColumns,
     {
       /** D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */
       id: "acaoArquivar",
@@ -344,6 +371,39 @@ export function LeadsPage() {
             className="h-[34px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-xs text-text focus:border-accent"
           />
         </div>
+        <select
+          aria-label="Filtrar por campo personalizado"
+          value={customFieldFilterId}
+          onChange={(event) => {
+            setCustomFieldFilterId(event.target.value);
+            setCustomFieldFilterValue("");
+          }}
+          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+        >
+          <option value="">Campo personalizado: nenhum</option>
+          {(customFieldDefinitions ?? [])
+            .filter((definition) => definition.showInFilter)
+            .sort((a, b) => a.sortOrder - b.sortOrder)
+            .map((definition) => (
+              <option key={definition.id} value={definition.id}>
+                {definition.label}
+              </option>
+            ))}
+        </select>
+        {customFieldFilterId
+          ? (() => {
+              const definition = (customFieldDefinitions ?? []).find(
+                (candidate) => candidate.id === customFieldFilterId,
+              );
+              return definition ? (
+                <CustomFieldFilterValueInput
+                  definition={definition}
+                  value={customFieldFilterValue}
+                  onChange={setCustomFieldFilterValue}
+                />
+              ) : null;
+            })()
+          : null}
         <ArchiveFilterToggle
           checked={showArchived}
           onChange={setShowArchived}

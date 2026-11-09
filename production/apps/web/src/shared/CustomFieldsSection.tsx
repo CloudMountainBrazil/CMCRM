@@ -82,7 +82,7 @@ function Checkbox({
 }
 
 /** Um input por `fieldType` — a MESMA regra de coerção do backend (`coerceCustomFieldValue`), aqui só a forma de captura. */
-function CustomFieldInput({
+export function CustomFieldInput({
   definition,
   value,
   onChange,
@@ -159,6 +159,41 @@ function CustomFieldInput({
         }}
       />
     </Field>
+  );
+}
+
+/**
+ * U-CRMB-22-LISTA (dono 09/11/2026, QA F3 sessão final) — valor do FILTRO de lista por campo
+ * personalizado. Reusa `CustomFieldInput` (mesmo widget por `fieldType` do formulário/
+ * detalhe) para a captura; a diferença é só a fronteira: aqui dentro e fora são sempre
+ * `string` (o que `?customFieldValue=` da querystring aceita e `coerceCustomFieldValue`
+ * decodifica no backend — MESMA função, mesma regra, texto cru), nunca o valor nativo
+ * tipado que o formulário de criar/editar usa. `required` é sempre forçado a `false`: um
+ * filtro de lista nunca é obrigatório, mesmo quando a definição do campo é.
+ */
+export function CustomFieldFilterValueInput({
+  definition,
+  value,
+  onChange,
+}: {
+  definition: CustomFieldDefinitionDto;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const scalarValue: CustomFieldScalarValue =
+    value === ""
+      ? null
+      : definition.fieldType === "number"
+        ? Number(value)
+        : definition.fieldType === "boolean"
+          ? value === "true"
+          : value;
+  return (
+    <CustomFieldInput
+      definition={{ ...definition, required: false }}
+      value={scalarValue}
+      onChange={(next) => onChange(next === null || next === undefined ? "" : String(next))}
+    />
   );
 }
 

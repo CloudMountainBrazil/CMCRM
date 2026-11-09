@@ -37,7 +37,10 @@ import {
   diffNativeFields,
   isEntityArchivedForAutomation,
 } from "../automations/automation-snapshot.js";
-import { setManyCustomFieldsOnCreate } from "../custom-fields/custom-field-write.js";
+import {
+  loadCustomFieldListColumns,
+  setManyCustomFieldsOnCreate,
+} from "../custom-fields/custom-field-write.js";
 import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
 
 /**
@@ -275,7 +278,18 @@ export class PeopleService {
         builder = builder.orderBy("people.created_at", "desc");
       }
 
-      return builder.limit(500).execute();
+      const listRows = await builder.limit(500).execute();
+      // U-CRMB-22-LISTA (dono 09/11/2026) — coluna de campo personalizado (`show_in_list`),
+      // uma consulta em lote na MESMA trx para a página inteira (nunca N por linha).
+      const customFieldsByEntityId = await loadCustomFieldListColumns(
+        trx,
+        "person",
+        listRows.map((row) => row.id),
+      );
+      return listRows.map((row) => ({
+        ...row,
+        customFields: customFieldsByEntityId.get(row.id) ?? {},
+      }));
     });
   }
 

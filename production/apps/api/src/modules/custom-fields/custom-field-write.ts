@@ -3,6 +3,16 @@ import type { Transaction } from "kysely";
 import type { Database } from "db";
 import type { CustomFieldEntityType, CustomFieldScalarValue } from "./custom-fields.constants.js";
 
+type CustomFieldRawValueRow = {
+  entity_id: string;
+  field_definition_id: string;
+  value_text: string | null;
+  value_number: string | number | null;
+  value_date: Date | null;
+  value_boolean: boolean | null;
+  value_option_id: string | null;
+};
+
 export interface CustomFieldDefinitionRow {
   id: string;
   key: string;
@@ -140,6 +150,94 @@ export async function upsertCustomFieldValueRow(
  * UM registro só, decidido por quem está na tela, "sem opinião" não é válido para campo
  * marcado obrigatório.
  */
+/**
+ * U-CRMB-22-LISTA (dono 09/11/2026, QA F3 sessão final). Coluna de campo personalizado na
+ * TABELA de lista das 4 entidades — `show_in_list` já existe desde a onda 1 (tela de admin já
+ * grava o flag), só faltava alguém ler. Função PURA (não método de `CustomFieldValuesService`)
+ * pelo MESMO motivo de `setManyCustomFieldsOnCreate` acima: `CustomFieldValuesService` já
+ * depende de `OpportunitiesService`/`LeadsService` (`assertVisibleToViewer`) — os dois NÃO
+ * podem injetar a classe de volta sem fechar um ciclo real. Roda NA TRX que o `list()` de
+ * cada entidade já tem aberta (nunca abre a própria), então é só MAIS DUAS consultas na mesma
+ * viagem ao banco: todas as definições `show_in_list` ativas da entidade, depois todos os
+ * valores para o LOTE inteiro de `entityIds` da página (até 500 linhas, doc 21 Fase 2) — nunca
+ * N consultas por linha. Formatação idêntica à de `CustomFieldValuesService.
+ * loadActiveValueLabelsForEntities` (number→String(Number), date→YYYY-MM-DD, boolean→Sim/Não,
+ * select→label da opção), para a coluna de lista e a dimensão de relatório nunca mostrarem o
+ * mesmo campo formatado de dois jeitos — duplicada aqui (não reaproveitada direto) porque
+ * aquele método varre UMA definição validada por id vinda de fora (API de relatório), este
+ * varre TODAS as definições `show_in_list` de uma vez, sem id de entrada para validar.
+ */
+export async function loadCustomFieldListColumns(
+  trx: Transaction<Database>,
+  entityType: CustomFieldEntityType,
+  entityIds: string[],
+): Promise<Map<string, Record<string, string>>> {
+  const valuesByEntityId = new Map<string, Record<string, string>>();
+  if (entityIds.length === 0) return valuesByEntityId;
+
+  const definitions = await trx
+    .selectFrom("custom_field_definitions")
+    .select(["id", "field_type"])
+    .where("entity_type", "=", entityType)
+    .where("show_in_list", "=", true)
+    .where("deleted_at", "is", null)
+    .execute();
+  if (definitions.length === 0) return valuesByEntityId;
+
+  const fieldTypeById = new Map(definitions.map((d) => [d.id, d.field_type]));
+  const rows: CustomFieldRawValueRow[] = await trx
+    .selectFrom("custom_field_values")
+    .select([
+      "entity_id",
+      "field_definition_id",
+      "value_text",
+      "value_number",
+      "value_date",
+      "value_boolean",
+      "value_option_id",
+    ])
+    .where("entity_type", "=", entityType)
+    .where(
+      "field_definition_id",
+      "in",
+      definitions.map((d) => d.id),
+    )
+    .where("entity_id", "in", entityIds)
+    .execute();
+
+  const optionIds = rows
+    .map((row) => row.value_option_id)
+    .filter((id): id is string => id !== null);
+  const optionLabelById = new Map<string, string>();
+  if (optionIds.length > 0) {
+    const options = await trx
+      .selectFrom("custom_field_options")
+      .select(["id", "label"])
+      .where("id", "in", optionIds)
+      .execute();
+    for (const option of options) optionLabelById.set(option.id, option.label);
+  }
+
+  for (const row of rows) {
+    const fieldType = fieldTypeById.get(row.field_definition_id);
+    let label: string | null = null;
+    if (fieldType === "text") label = row.value_text;
+    else if (fieldType === "number")
+      label = row.value_number !== null ? String(Number(row.value_number)) : null;
+    else if (fieldType === "date")
+      label = row.value_date ? row.value_date.toISOString().slice(0, 10) : null;
+    else if (fieldType === "boolean")
+      label = row.value_boolean === null ? null : row.value_boolean ? "Sim" : "Não";
+    else if (fieldType === "select" && row.value_option_id)
+      label = optionLabelById.get(row.value_option_id) ?? null;
+    if (label === null) continue;
+    const existing = valuesByEntityId.get(row.entity_id) ?? {};
+    existing[row.field_definition_id] = label;
+    valuesByEntityId.set(row.entity_id, existing);
+  }
+  return valuesByEntityId;
+}
+
 export async function setManyCustomFieldsOnCreate(
   trx: Transaction<Database>,
   organizationId: string,

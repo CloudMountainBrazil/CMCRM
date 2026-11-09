@@ -35,7 +35,10 @@ import {
   diffNativeFields,
   isEntityArchivedForAutomation,
 } from "../automations/automation-snapshot.js";
-import { setManyCustomFieldsOnCreate } from "../custom-fields/custom-field-write.js";
+import {
+  loadCustomFieldListColumns,
+  setManyCustomFieldsOnCreate,
+} from "../custom-fields/custom-field-write.js";
 import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
 
 /**
@@ -221,7 +224,17 @@ export class LeadsService {
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       const rows = await builder.orderBy("leads.created_at", "desc").limit(500).execute();
-      return rows.map((row) => this.withScore(row));
+      // U-CRMB-22-LISTA (dono 09/11/2026) — coluna de campo personalizado (`show_in_list`),
+      // uma consulta em lote na MESMA trx para a página inteira (nunca N por linha).
+      const customFieldsByEntityId = await loadCustomFieldListColumns(
+        trx,
+        "lead",
+        rows.map((row) => row.id),
+      );
+      return rows.map((row) => ({
+        ...this.withScore(row),
+        customFields: customFieldsByEntityId.get(row.id) ?? {},
+      }));
     });
   }
 

@@ -21,7 +21,10 @@ import {
 } from "../analytics/registry-summary.js";
 import { HealthSeriesService } from "../shared/health-series.service.js";
 import { CustomFieldValuesService } from "../custom-fields/custom-field-values.service.js";
-import { setManyCustomFieldsOnCreate } from "../custom-fields/custom-field-write.js";
+import {
+  loadCustomFieldListColumns,
+  setManyCustomFieldsOnCreate,
+} from "../custom-fields/custom-field-write.js";
 import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
 import { EnrichmentService } from "../enrichment/enrichment.service.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
@@ -388,7 +391,18 @@ export class CompaniesService {
         builder = builder.orderBy("companies.created_at", "desc");
       }
 
-      return builder.limit(500).execute();
+      const listRows = await builder.limit(500).execute();
+      // U-CRMB-22-LISTA (dono 09/11/2026) — coluna de campo personalizado (`show_in_list`),
+      // uma consulta em lote na MESMA trx para a página inteira (nunca N por linha).
+      const customFieldsByEntityId = await loadCustomFieldListColumns(
+        trx,
+        "company",
+        listRows.map((row) => row.id),
+      );
+      return listRows.map((row) => ({
+        ...row,
+        customFields: customFieldsByEntityId.get(row.id) ?? {},
+      }));
     });
 
     // Obra F2 C4 — mesmo critério de `AccountIntelligenceService.getPanel` (achado M3, Fase 6

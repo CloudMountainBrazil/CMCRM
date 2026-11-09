@@ -42,6 +42,8 @@ export interface LeadDto {
   updatedAt: string;
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivado some de listagens por padrão. */
   archivedAt?: string | null;
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — valor (já formatado em label) por `fieldDefinitionId`, só dos campos `showInList`. */
+  customFields: Record<string, string>;
 }
 
 export interface CreateLeadPayload {
@@ -82,9 +84,18 @@ export type ConvertLeadResult = LeadDto;
  * lead e conversão manual; o fluxo de conversão a partir da fila de Comunicações
  * (`ConvertLeadDialog` do protótipo) é da Fase 5 (módulo `communications`), fora de escopo.
  */
-export function listLeads(includeArchived?: boolean): Promise<LeadDto[]> {
-  const search = includeArchived ? "?includeArchived=true" : "";
-  return apiGet(`/leads${search}`);
+export function listLeads(
+  includeArchived?: boolean,
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — os dois sempre juntos, mesma regra do backend. */
+  customFieldId?: string,
+  customFieldValue?: string,
+): Promise<LeadDto[]> {
+  const params = new URLSearchParams();
+  if (includeArchived) params.set("includeArchived", "true");
+  if (customFieldId) params.set("customFieldId", customFieldId);
+  if (customFieldValue) params.set("customFieldValue", customFieldValue);
+  const search = params.toString();
+  return apiGet(`/leads${search ? "?" + search : ""}`);
 }
 
 export function getLead(id: string): Promise<LeadDto> {

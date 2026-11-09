@@ -3933,3 +3933,54 @@ oportunidade aberta (caso que expôs o achado acima). `apps/api/test/unit/
 report-definition-dimension.spec.ts` (10/10, premissa invertida da onda 2 — antes provava que
 `custom:<uuid>` NUNCA passava no DTO, agora prova que passa na FORMA, mas `custom:nao-e-um-
 uuid` continua recusado). `tsc --noEmit` de `apps/api` limpo.
+
+
+## QA E2E das demos (08/11/2026) — F3, sessão final — U-CRMB-22-LISTA: coluna/filtro de campo personalizado na TABELA de lista (CMCRM-050)
+
+**Contexto**: o FECHO (`ff0b04ae`) parou esta mesma unidade por engano — acreditava que
+`CompaniesPage.tsx`/`PeoplePage.tsx`/`LeadsPage.tsx`/`OpportunitiesPage.tsx` eram de outra
+sessão ("1b está nelas agora"). O agent-master corrigiu o mandato desta sessão: dona de
+`custom-fields/*`, `automations/*` e das 4 telas de LISTA — não havia contradição real, só
+uma proibição herdada por engano de uma onda anterior.
+
+**COLUNA.** `loadCustomFieldListColumns` (nova, função PURA em `custom-field-write.ts` — não
+método de `CustomFieldValuesService`, mesmo motivo de `setManyCustomFieldsOnCreate`: os 4
+`list()` já abrem a própria `trx`, e `LeadsService`/`OpportunitiesService` não podem injetar
+`CustomFieldValuesService` de volta sem fechar um ciclo real) roda NA MESMA `trx` que cada
+`list()` já tem aberta: uma consulta das definições `show_in_list` ATIVAS da entidade, uma
+consulta dos valores para TODO o lote de `entityIds` da página (até 500 linhas, doc 21 Fase
+2) — nunca N consultas por linha. Formatação idêntica a
+`CustomFieldValuesService.loadActiveValueLabelsForEntities` (FECHO): texto cru, número via
+`String(Number(...))`, data em `YYYY-MM-DD`, booleano em "Sim"/"Não", opção pelo `label` —
+duplicada (não reaproveitada direto) porque aquele método valida UM id vindo de fora (API de
+relatório), este varre TODAS as definições `show_in_list` de uma vez, sem id de entrada.
+Resultado embutido em cada item de `list()` como `customFields: Record<fieldDefinitionId,
+string>` — só os campos com valor gravado entram no record (ausência = "sem valor", nunca
+chave com `null`).
+
+**FILTRO.** O `?customFieldId=&customFieldValue=` da onda 4 (`resolveCustomFieldListFilterIds`)
+já existia pronto nos 4 `list()` — faltava só o cliente/tela chamarem. Os 4 clients
+(`api/companies.ts`/`people.ts`/`leads.ts`/`opportunities.ts`) ganharam os dois parâmetros
+(posicionais, mesma convenção dos demais filtros de cada um); as 4 páginas ganharam um
+seletor da definição (`showInFilter`) e, quando uma é escolhida, o widget de valor por tipo.
+
+**Widget de valor do filtro — `CustomFieldFilterValueInput` (novo, `CustomFieldsSection.tsx`,
+compartilhado)**: reusa `CustomFieldInput` (agora exportado — mesmo widget por `fieldType`
+que o formulário de criar/editar já usa), só muda a FRONTEIRA: aqui dentro e fora são sempre
+`string` (o que a querystring aceita e `coerceCustomFieldValue` decodifica no backend), nunca
+o valor nativo tipado que o formulário usa. `required` sempre forçado a `false` — filtro de
+lista nunca é obrigatório.
+
+**UI por página**: `CompaniesPage.tsx` já tinha um `Select` local (`radix-ui`) — reusado para
+o seletor de campo. `PeoplePage.tsx`/`LeadsPage.tsx`/`OpportunitiesPage.tsx` não tinham
+nenhum `Select` próprio (filtro mais simples até aqui) — ganharam um `<select>` nativo, mesma
+altura/estilo dos demais controles da própria tela, em vez de importar o wrapper Radix de
+`CompaniesPage.tsx` (duplicação deliberada entre páginas já é a convenção desta casa para
+UI local, ver `function Select` repetida em cada `*Page.tsx`).
+
+**Prova**: `apps/api/test/integration/custom-field-list-columns.spec.ts` (novo, 2/2) —
+3 empresas, 1 definição `showInList=true` (texto) + 1 `showInList=true` (booleano) + 1
+`showInList=false`; devolve valor só das duas marcadas, formatado por tipo, por `entityId`;
+a oculta nunca aparece mesmo com valor gravado para a MESMA empresa; `entityIds` vazio
+devolve mapa vazio sem tocar o banco de valores. `tsc --noEmit` de `apps/api`/`apps/web`
+limpos (prova visual nas 4 telas é do agent-master).

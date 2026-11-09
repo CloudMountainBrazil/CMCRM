@@ -80,6 +80,8 @@ export interface OpportunityListItemDto {
   lastContactAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — valor (já formatado em label) por `fieldDefinitionId`, só dos campos `showInList`. */
+  customFields: Record<string, string>;
 }
 
 export type OpportunityDetailDto = OpportunityListItemDto;
@@ -126,10 +128,15 @@ export interface MoveOpportunityStagePayload {
 export function listOpportunities(
   query?: string,
   companyId?: string,
+  /** U-CRMB-22-LISTA (dono 09/11/2026) — os dois sempre juntos, mesma regra do backend. */
+  customFieldId?: string,
+  customFieldValue?: string,
 ): Promise<OpportunityListItemDto[]> {
   const params = new URLSearchParams();
   if (query?.trim()) params.set("q", query.trim());
   if (companyId) params.set("companyId", companyId);
+  if (customFieldId) params.set("customFieldId", customFieldId);
+  if (customFieldValue) params.set("customFieldValue", customFieldValue);
   const search = params.toString();
   return apiGet(`/opportunities${search ? "?" + search : ""}`);
 }
