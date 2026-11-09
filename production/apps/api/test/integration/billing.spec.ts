@@ -205,6 +205,13 @@ describe("billing: card de custo de IA e guardas de dinheiro real (Supertest)", 
     expect(res.body.rows).toHaveLength(1);
     expect(res.body.rows[0].key).toBe("transcricao");
     expect(res.body.rows[0].localRuns).toBe(1);
+
+    // CMCRM-057 (QA F2, 08/11/2026): o cartao do topo ("execucoes registradas") e o TOTAL do
+    // ciclo, nao o total DESTE recorte -- antes ele lia a mesma soma filtrada de lerLocais(),
+    // que em "task" so conta sistema:*, e caia para 1 so por trocar de aba, com a execucao de
+    // agente (qualidade-crm) ainda la, so fora do filtro. As 2 execucoes do beforeAll continuam
+    // as 2, troque a aba que troque.
+    expect(res.body.totalLocalRuns).toBe(2);
   });
 
   it("groupBy fora da lista e recusado com 400 pelo proprio DTO, antes de virar chamada externa", async () => {
@@ -218,5 +225,23 @@ describe("billing: card de custo de IA e guardas de dinheiro real (Supertest)", 
       .get("/billing/ai-usage?groupBy=user")
       .expect(403);
     expect(res.body.message).toContain("governança de IA");
+  });
+
+  /**
+   * CMCRM-055 (QA F2, 08/11/2026): `GET /billing/ai-governance` passou a tentar o MESMO
+   * agregado vivo do CMSaaS que `AiUsageService.getUsage` ja usava (`buscarCicloVivo`,
+   * `billing.service.ts`), em vez de confiar so no snapshot do heartbeat. Sem chave do CMSaaS
+   * configurada (`semChaveDoCmsaas()` do beforeAll), o caminho vivo tem que degradar para o
+   * heartbeat SEM estourar 500 -- e para esta org sintetica, que nunca recebeu heartbeat
+   * nenhum, o heartbeat tambem nao tem ciclo: a prova de que a tentativa viva nao quebra a
+   * rota quando nao ha chave nem heartbeat.
+   */
+  it("governanca de IA tenta o agregado vivo e degrada para o heartbeat sem erro quando nao ha chave do CMSaaS", async () => {
+    const res = await request(governorApp.getHttpServer())
+      .get("/billing/ai-governance")
+      .expect(200);
+
+    expect(res.body.ia_kb_enabled).toBe(false);
+    expect(res.body.billing_cycle).toBeNull();
   });
 });

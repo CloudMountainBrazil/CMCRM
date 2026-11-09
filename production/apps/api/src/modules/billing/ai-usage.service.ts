@@ -227,10 +227,22 @@ export class AiUsageService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const janela = await resolverJanela(trx, tenantContext, ciclo);
       const locais = await this.lerLocais(trx, groupBy, janela);
+      const totalLocalRuns = await this.contarTotalLocal(trx, janela);
+
+      const linhasRemotasCruas: CmsaasUsageRow[] = remoto.ok ? remoto.summary.rows : [];
+      const idsPorNome =
+        groupBy === "user"
+          ? await this.resolverIdsPorNome(
+              trx,
+              linhasRemotasCruas.map((l) => l.key),
+            )
+          : new Map<string, string>();
+      const linhasRemotas = linhasRemotasCruas
+        .map((linha) => normalizarLinhaRemota(groupBy, linha, idsPorNome))
+        .filter((linha): linha is CmsaasUsageRow => linha !== null);
 
       const acumulados = new Map<string, Acumulado>();
 
-      const linhasRemotas: CmsaasUsageRow[] = remoto.ok ? remoto.summary.rows : [];
       for (const linha of linhasRemotas) {
         acumulados.set(chaveDoMapa(linha.key), {
           key: linha.key,
@@ -278,7 +290,6 @@ export class AiUsageService {
         }))
         .sort(ordenarPorRelevancia);
 
-      const totalLocalRuns = locais.reduce((soma, l) => soma + l.runs, 0);
       const faturadoAgora = remoto.ok ? Number(remoto.summary.total_billed_cost_usd ?? 0) : null;
       const anterior = remoto.ok ? (remoto.summary.previous_cycle ?? null) : null;
 
@@ -347,6 +358,60 @@ export class AiUsageService {
   }
 
   /**
+   * Total de execuções locais no ciclo, INDEPENDENTE do recorte da aba (CMCRM-057): antes os
+   * cartões do topo liam a soma de `lerLocais()`, que no recorte "tarefa" já vem filtrada só
+   * para `sistema:*` — por isso o cartão "execuções registradas" caía para 0 ao trocar de aba,
+   * quando as mesmas execuções continuavam lá, só fora do filtro daquele recorte. Os cartões
+   * do topo respondem "quanto esta instalação rodou no ciclo", não "quanto rodou NESTE
+   * recorte" — por isso contam à parte, sem filtro de dimensão nenhum.
+   */
+  private async contarTotalLocal(trx: Kysely<Database>, janela: Janela): Promise<number> {
+    const linha = await trx
+      .selectFrom("ai_runs")
+      .select(sql<number>`count(*)::int`.as("total"))
+      .where(sql<boolean>`started_at >= ${janela.inicio}::timestamptz`)
+      .where(sql<boolean>`started_at < ${janela.fim}::timestamptz`)
+      .executeTakeFirstOrThrow();
+    return linha.total;
+  }
+
+  /**
+   * CMCRM-036 (QA F2, 08/11/2026): no recorte de usuário o CMSaaS identifica quem chamou pelo
+   * NOME (`actorRef`, D12, 23/08/2026 — `gateway.ts`), e o local identifica por id
+   * (`created_by_user_id`). São strings diferentes para a MESMA pessoa; sem reconciliar, ela
+   * abre duas linhas com o mesmo rótulo (uma só com o faturado, outra só com o local) —
+   * medido: 10 chamadas faturadas x 6 execuções locais x 7 "acionamentos" na mesma pessoa.
+   * Resolve o nome que veio do CMSaaS de volta para o id local, SÓ quando bate com exatamente
+   * um usuário desta organização — nome ambíguo (duas pessoas, mesmo nome) ou sem usuário
+   * correspondente mantém a chave crua do CMSaaS (o mesmo fallback que a tela já tinha para
+   * chave desconhecida), em vez de arriscar fundir a chamada de uma pessoa na linha de outra.
+   */
+  private async resolverIdsPorNome(
+    trx: Kysely<Database>,
+    nomesRemotos: (string | null)[],
+  ): Promise<Map<string, string>> {
+    const nomes = [...new Set(nomesRemotos.filter((n): n is string => n !== null))];
+    if (nomes.length === 0) return new Map();
+
+    const users = await trx
+      .selectFrom("users")
+      .select(["id", "name"])
+      .where("name", "in", nomes)
+      .execute();
+    const idsPorNome = new Map<string, string[]>();
+    for (const user of users) {
+      idsPorNome.set(user.name, [...(idsPorNome.get(user.name) ?? []), String(user.id)]);
+    }
+
+    const resolvido = new Map<string, string>();
+    for (const [nome, ids] of idsPorNome) {
+      const [unico] = ids;
+      if (ids.length === 1 && unico !== undefined) resolvido.set(nome, unico);
+    }
+    return resolvido;
+  }
+
+  /**
    * Resolve o identificador OPACO de ator para o nome da pessoa desta organização. O CMSaaS
    * valida `actor_ref` como identificador opaco (`[A-Za-z0-9._:-]`) e nunca aceita e-mail nem
    * nome com espaço — então o que chega aqui é um id, não um rótulo, e quem sabe traduzi-lo é
@@ -390,6 +455,40 @@ const COLUNA_LOCAL: Record<
 /** Chave do acumulador. A linha sem atribuição tem um balde só dela, que nada mais alcança. */
 function chaveDoMapa(key: string | null): string {
   return key === null ? " sem-chave" : `k:${key}`;
+}
+
+/**
+ * Canonicaliza (ou descarta) uma linha remota ANTES de entrar no acumulador -- as duas causas
+ * de CMCRM-036/057 que o merge por igualdade crua de `key` nao resolvia:
+ *
+ * - `groupBy === "user"`: troca o NOME que o CMSaaS manda (`actorRef`) pelo id local
+ *   equivalente, quando `idsPorNome` resolveu um unico usuario para aquele nome -- sem isto a
+ *   mesma pessoa abre uma linha por ator remoto E outra por execucao local (CMCRM-036).
+ * - `groupBy === "task"`: o `task_type` que o CMSaaS recebe nao e so tarefa de sistema -- o
+ *   roteamento de modelo por agente (`callModel`, `agent-runtime.ts`) reusa o proprio
+ *   `agentKey` como `task_type`, sem o prefixo `sistema:` que as tarefas de sistema levam.
+ *   Linha sem o prefixo e agente fazendo roteamento de modelo, nao tarefa, e e descartada
+ *   deste recorte (`null`) -- era o que fazia "Por tarefa" listar agente com execucao local
+ *   sempre vazia (CMCRM-057). Linha COM o prefixo tem o prefixo retirado, para casar com a
+ *   mesma convencao que `lerLocais()` ja aplica no lado local.
+ *
+ * Exportada para o teste unitario poder exercitar as duas causas sem subir banco nem rede.
+ */
+export function normalizarLinhaRemota(
+  groupBy: AiUsageGroupBy,
+  linha: CmsaasUsageRow,
+  idsPorNome: Map<string, string>,
+): CmsaasUsageRow | null {
+  if (groupBy === "task") {
+    if (linha.key === null) return linha;
+    if (!linha.key.startsWith("sistema:")) return null;
+    return { ...linha, key: linha.key.slice("sistema:".length) };
+  }
+  if (groupBy === "user" && linha.key !== null) {
+    const id = idsPorNome.get(linha.key);
+    if (id) return { ...linha, key: id };
+  }
+  return linha;
 }
 
 interface Janela {
