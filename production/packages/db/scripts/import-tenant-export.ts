@@ -157,6 +157,11 @@ const TABLE_ORDER = [
   // final: a sugestão de enriquecimento de oportunidade por IA/BrasilAPI. Acrescentá-la só no
   // exportador faria o importador serializar em outra ordem e RECUSAR o arquivo por checksum.
   "opportunity_enrichment_suggestions",
+  // U-CRMB-22 onda 1 (migrations 0110-0112) — cópia deliberada de `tenant-export.ts`, mesma
+  // posição final e mesma ordem interna (definição → opção → valor).
+  "custom_field_definitions",
+  "custom_field_options",
+  "custom_field_values",
 ] as const;
 
 /**

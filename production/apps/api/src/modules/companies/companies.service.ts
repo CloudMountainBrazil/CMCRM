@@ -20,6 +20,7 @@ import {
   type CountTrendDto,
 } from "../analytics/registry-summary.js";
 import { HealthSeriesService } from "../shared/health-series.service.js";
+import { CustomFieldValuesService } from "../custom-fields/custom-field-values.service.js";
 import { EnrichmentService } from "../enrichment/enrichment.service.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
@@ -60,11 +61,19 @@ interface ImportRow {
   sector?: string;
   domain?: string;
   rowNumber: number;
+  /** U-CRMB-22 onda 1 — colunas `custom:<key>` do cabeçalho, célula a célula (vazia = ausente do Record). */
+  customValues: Record<string, string>;
 }
 
 export interface ImportResult {
   imported: number;
   skipped: { row: number; reason: string; existingCompanyId?: string }[];
+  /**
+   * U-CRMB-22 onda 1 — erro de TIPO numa coluna `custom:<key>` (ex.: texto numa coluna de
+   * campo 'number') nunca descarta a linha: é metadado opcional, diferente de CNPJ (chave de
+   * negócio). A empresa é importada igual; o valor daquele campo específico só não é gravado.
+   */
+  customFieldWarnings: { row: number; key: string; reason: string }[];
 }
 
 /**
@@ -123,6 +132,7 @@ export class CompaniesService {
     private readonly accountIntelligence: AccountIntelligenceService,
     @Inject(EnrichmentService) private readonly enrichment: EnrichmentService,
     @Inject(HealthSeriesService) private readonly healthSeries: HealthSeriesService,
+    @Inject(CustomFieldValuesService) private readonly customFieldValues: CustomFieldValuesService,
   ) {}
 
   /** "Melhor esforço" real (doc 12 §3 Fase 16) — uma falha aqui NUNCA impede a empresa de ser criada/editada, só fica registrada em log. */
@@ -877,6 +887,15 @@ export class CompaniesService {
     const taxIdIdx = header.indexOf("cnpj");
     const sectorIdx = header.indexOf("setor");
     const domainIdx = header.indexOf("dominio");
+    /**
+     * U-CRMB-22 onda 1 (D-CAMPOS-CRM, dono 09/11/2026) — colunas `custom:<key>` do
+     * cabeçalho aceitam o campo personalizado já configurado para 'company'. Sem relação
+     * com relatório/exportação (fora desta onda, decisão do dono) — só o import.
+     */
+    const customColumns = header
+      .map((column, index) => ({ column, index }))
+      .filter(({ column }) => column.startsWith("custom:"))
+      .map(({ column, index }) => ({ key: column.slice("custom:".length), index }));
 
     const dataLines = lines.slice(1);
     if (dataLines.length > IMPORT_MAX_ROWS_PER_FILE) {
@@ -904,6 +923,11 @@ export class CompaniesService {
         skipped.push({ row: index + 2, reason: `CNPJ inválido (dígito verificador): ${taxId}` });
         return;
       }
+      const customValues: Record<string, string> = {};
+      for (const { key, index: columnIndex } of customColumns) {
+        const raw = columns[columnIndex];
+        if (raw) customValues[key] = raw;
+      }
       rows.push({
         name,
         segment: segmentIdx >= 0 ? columns[segmentIdx] || undefined : undefined,
@@ -911,6 +935,7 @@ export class CompaniesService {
         sector: sectorIdx >= 0 ? columns[sectorIdx] || undefined : undefined,
         domain: domainIdx >= 0 ? columns[domainIdx] || undefined : undefined,
         rowNumber: index + 2,
+        customValues,
       });
     });
 
@@ -976,11 +1001,18 @@ export class CompaniesService {
     }
 
     if (finalRows.length === 0 || options.dryRun) {
-      return { imported: finalRows.length, skipped };
+      return { imported: finalRows.length, skipped, customFieldWarnings: [] };
     }
 
-    await withTenant(this.db, tenantContext, (trx) =>
-      trx
+    const customFieldWarnings: { row: number; key: string; reason: string }[] = [];
+    await withTenant(this.db, tenantContext, async (trx) => {
+      /**
+       * `.returning(["id"])` preserva a ordem de `finalRows.map(...)`: um único `INSERT ...
+       * VALUES` sem `ON CONFLICT` devolve as linhas na mesma ordem dos valores enviados
+       * (comportamento documentado do Postgres) — é por isso que dá para re-zipar com
+       * `finalRows[index]` abaixo sem reconsultar por CNPJ/nome.
+       */
+      const inserted = await trx
         .insertInto("companies")
         .values(
           finalRows.map((row) => ({
@@ -995,9 +1027,25 @@ export class CompaniesService {
             origin: "import-csv",
           })),
         )
-        .execute(),
-    );
+        .returning(["id"])
+        .execute();
 
-    return { imported: finalRows.length, skipped };
+      for (let index = 0; index < finalRows.length; index++) {
+        const row = finalRows[index]!;
+        if (Object.keys(row.customValues).length === 0) continue;
+        const { errors } = await this.customFieldValues.setManyFromImport(
+          trx,
+          tenantContext.organizationId,
+          "company",
+          inserted[index]!.id,
+          row.customValues,
+        );
+        for (const error of errors) {
+          customFieldWarnings.push({ row: row.rowNumber, key: error.key, reason: error.reason });
+        }
+      }
+    });
+
+    return { imported: finalRows.length, skipped, customFieldWarnings };
   }
 }

@@ -2527,6 +2527,113 @@ export interface OpportunityEnrichmentSuggestionsTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * U-CRMB-22 onda 1 (CMCRM-050, D-CAMPOS-CRM, dono 09/11/2026, migration 0110). `entity_type`:
+ * 'company' | 'person' | 'lead' | 'opportunity'. `field_type`: 'text' | 'number' | 'date' |
+ * 'boolean' | 'select'. `key` é o identificador estável (import CSV, futura API) — o `label`
+ * pode ser renomeado sem quebrar dado gravado. `deleted_at`: soft delete, preserva o valor
+ * histórico em `custom_field_values`.
+ */
+export interface CustomFieldDefinitionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  entity_type: string;
+  key: string;
+  label: string;
+  field_type: string;
+  required: ColumnType<boolean, boolean | undefined, boolean>;
+  show_in_form: ColumnType<boolean, boolean | undefined, boolean>;
+  show_in_detail: ColumnType<boolean, boolean | undefined, boolean>;
+  show_in_list: ColumnType<boolean, boolean | undefined, boolean>;
+  show_in_filter: ColumnType<boolean, boolean | undefined, boolean>;
+  sort_order: ColumnType<number, number | undefined, number>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+  deleted_at: ColumnType<Date | null, string | undefined | null, string | null>;
+}
+
+/** Migration 0111 — opção de um `CustomFieldDefinitionsTable` com `field_type = 'select'`. Referenciada por `id`, nunca por `label` (mesmo motivo de `opportunity-origins.ts`). */
+export interface CustomFieldOptionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  field_definition_id: string;
+  label: string;
+  sort_order: ColumnType<number, number | undefined, number>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  deleted_at: ColumnType<Date | null, string | undefined | null, string | null>;
+}
+
+/**
+ * Migration 0112 — valor de um campo personalizado para um registro real. Só uma das
+ * colunas `value_*` é não-nula por linha, conforme o `field_type` da definição —
+ * validado por `CustomFieldValuesService`, não por `CHECK` de banco.
+ */
+export interface CustomFieldValuesTable {
+  id: Generated<string>;
+  organization_id: string;
+  field_definition_id: string;
+  entity_type: string;
+  entity_id: string;
+  value_text: string | null;
+  value_number: ColumnNumeric | null;
+  value_date: ColumnType<Date | null, string | undefined | null, string | null>;
+  value_boolean: boolean | null;
+  value_option_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * U-CRMB-22 onda 2 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026, migration 0113). `entity_type`:
+ * 'company' | 'person' | 'lead' | 'opportunity'. `trigger_type`: 'registro_criado' |
+ * 'mudanca_etapa' (só `entity_type = 'opportunity'`) | 'mudanca_campo' (exige
+ * `trigger_field`). `action_type` hoje só cobre as 3 ações internas desta onda —
+ * 'criar_tarefa' | 'notificar' | 'preencher_campo'; `enviar_email`/`chamar_webhook` (onda 3)
+ * abrem o `check` numa migration futura. `condition`: árvore `all`/`any`/cláusula
+ * (`apps/api/.../automation-condition.ts`), `null` = sem condição.
+ */
+export interface AutomationRulesTable {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  entity_type: string;
+  trigger_type: string;
+  trigger_field: string | null;
+  condition: ColumnType<unknown, string | null | undefined, string | null>;
+  action_type: string;
+  action_payload: ColumnType<unknown, string | undefined, string>;
+  enabled: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+  deleted_at: ColumnType<Date | null, string | undefined | null, string | null>;
+}
+
+/**
+ * Migration 0114 — outbox de execução de uma `AutomationRulesTable`. `idempotency_key` é
+ * UNIQUE (pedido explícito do contrato) — `enqueueAutomationRuns` grava com
+ * `ON CONFLICT DO NOTHING`, nunca um segundo run para o mesmo disparo. `status`: 'pendente' |
+ * 'executando' | 'concluido' | 'falhou'; sem política de DELETE (auditoria). Migration 0116
+ * acrescenta `defer_reason` — motivo de um run `'pendente'` ADIADO (teto de execução por
+ * organização por minuto, `sweep.ts`), nunca confundido com `error` (falha real).
+ */
+export interface AutomationRunsTable {
+  id: Generated<string>;
+  organization_id: string;
+  rule_id: string;
+  entity_type: string;
+  entity_id: string;
+  trigger_event: string;
+  idempotency_key: string;
+  status: ColumnType<string, string | undefined, string>;
+  result: ColumnType<unknown, string | null | undefined, string | null>;
+  error: string | null;
+  attempts: ColumnType<number, number | undefined, number>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  started_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  finished_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  defer_reason: string | null;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -2629,4 +2736,9 @@ export interface Database {
   opportunity_messages: OpportunityMessagesTable;
   opportunity_message_attachments: OpportunityMessageAttachmentsTable;
   opportunity_enrichment_suggestions: OpportunityEnrichmentSuggestionsTable;
+  custom_field_definitions: CustomFieldDefinitionsTable;
+  custom_field_options: CustomFieldOptionsTable;
+  custom_field_values: CustomFieldValuesTable;
+  automation_rules: AutomationRulesTable;
+  automation_runs: AutomationRunsTable;
 }

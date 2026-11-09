@@ -3538,3 +3538,15 @@ export interface ExpurgarInput {
 export async function expurgarPresalesActivity(input: ExpurgarInput): Promise<ExpurgoResultado> {
   return expurgarNoPresales(getDb(), input);
 }
+
+// =============================================================================================
+// U-CRMB-22 onda 2 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026) — motor de automação. Mesma
+// fronteira fina de `atualizarDemandaPresalesActivity`/`verificarParDoPresalesActivity` acima:
+// a lógica real vive em `automations/sweep.ts`, esta activity só resolve `getDb()` e delega.
+// =============================================================================================
+import { runAutomationSweep, type AutomationSweepResult } from "./automations/sweep.js";
+export type { AutomationSweepResult };
+
+export async function runAutomationSweepActivity(): Promise<AutomationSweepResult> {
+  return runAutomationSweep(getDb());
+}

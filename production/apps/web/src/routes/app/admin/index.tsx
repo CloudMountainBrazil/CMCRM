@@ -37,6 +37,14 @@ const LazyAdminAuditTrailPage = lazyRouteComponent(
   () => import("../../../pages/admin/AdminAuditTrailPage.js"),
   "AdminAuditTrailPage",
 );
+const LazyAdminCustomFieldsPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminCustomFieldsPage.js"),
+  "AdminCustomFieldsPage",
+);
+const LazyAdminAutomationsPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminAutomationsPage.js"),
+  "AdminAutomationsPage",
+);
 const LazyAdminCommercialRulesPage = lazyRouteComponent(
   () => import("../../../pages/admin/AdminCommercialRulesPage.js"),
   "AdminCommercialRulesPage",
@@ -147,6 +155,18 @@ export const adminPipelinesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/pipelines",
   component: LazyAdminPipelinesPage,
+});
+
+export const adminCustomFieldsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/custom-fields",
+  component: LazyAdminCustomFieldsPage,
+});
+
+export const adminAutomationsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/automations",
+  component: LazyAdminAutomationsPage,
 });
 
 /** Fase 7 do doc 14 — fila de resolução manual das reuniões do Read.ai sem casamento automático. */

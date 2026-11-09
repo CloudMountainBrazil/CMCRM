@@ -15,6 +15,8 @@ export type AdminSection =
   | "readai-fila"
   | "comercial"
   | "pipelines"
+  | "campos-personalizados"
+  | "automacoes"
   | "ia-skills"
   | "ia-conhecimento"
   | "ia-autonomia"
@@ -73,6 +75,12 @@ const GRUPOS: AdminGroup[] = [
       { section: "comercial", tab: "Regras comerciais", path: "/app/admin/commercial-rules" },
       { section: "pipelines", tab: "Pipelines e etapas", path: "/app/admin/pipelines" },
       { section: "duplicatas", tab: "Duplicatas", path: "/app/admin/duplicates" },
+      {
+        section: "campos-personalizados",
+        tab: "Campos personalizados",
+        path: "/app/admin/custom-fields",
+      },
+      { section: "automacoes", tab: "Automações", path: "/app/admin/automations" },
     ],
   },
   {

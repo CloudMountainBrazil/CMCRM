@@ -976,3 +976,79 @@ escrita em `runCmsaasHeartbeat` + leitura em `montarLicencaAplicada`) na trilha 
 mandato de migration (`qa-f1-cmcrm-t1b` ou uma fase seguinte). Até lá, o lado CMSaaS pode
 inferir "aplicado recentemente" por `verified: true` + a presença do campo no heartbeat mais
 recente, sem precisar do instante exato.
+
+## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: ondas 1, 2 e 3 prontas; faltam os ganchos nas 4 entidades e telas de formulário/filtro — 09/11/2026 (qa-f3-cmcrm-t1a)
+
+Dono, 09/11/2026: o U-CRMB-22 inteiro é feito na F3, em 3 ondas + telas de admin + (depois do
+merge) os ganchos/formulário/filtro nas 4 entidades. Onda 1 — migrations 0110-0112,
+`CustomFieldDefinitionsService`/`CustomFieldValuesService`, import CSV de Empresas com
+`custom:<key>`, entrada em `tenant-export.ts`. Onda 2 — migrations 0113-0114,
+`AutomationRulesService`/`enqueueAutomationRuns`/avaliador de condição,
+`infra/temporal/src/automations/` (sweep + 3 ações internas), tipo/validador de
+`custom:<field_id>` em `report-metrics.ts`. Onda 3 (esta entrega) — migration 0115 (abre o
+`action_type` para `enviar_email`/`chamar_webhook`), as 2 ações externas (host-guard, HMAC,
+teto por organização/minuto), `GET /automation-rules/:id/runs` (histórico), telas
+`AdminCustomFieldsPage`/`AdminAutomationsPage`. Também nesta entrega:
+U-CRMB-22-VISIBILIDADE (achado de segurança da onda 1) — `CustomFieldValuesService` passou a
+reusar o recorte de visibilidade de `opportunity`/`lead`. Ver `05-DECISOES.md` para o que foi
+decidido e implementado em cada onda.
+
+**Pendente, por decisão explícita de escopo (não lacuna encontrada à toa)**:
+- **Depois do merge das 3 trilhas da F3** (decisão do agent-master, 09/11/2026, "um escritor
+  por arquivo"): os GANCHOS de disparo nas 4 entidades
+  (`companies/people/leads/opportunities.service.ts` chamando `enqueueAutomationRuns` em
+  registro criado/mudança de etapa/mudança de campo), o filtro de lista por campo
+  personalizado na API das 4 entidades, e as telas de formulário/detalhe/filtro de campo
+  personalizado nas 4 entidades — todos exigem editar os mesmos arquivos que `t1b`/`t2`
+  tocavam nesta mesma janela, fora do escopo de qualquer sessão desta fase.
+  `enqueueAutomationRuns` já existe e está testado isolado (`automations.spec.ts`), pronto
+  para os ganchos importarem tal como está; `AutomationRulesService`/`CustomFieldValuesService`
+  (API) e as telas de admin (cadastro de definição/regra) já estão prontas e não precisam de
+  nova migration para os ganchos chegarem.
+- **Agregação da dimensão `custom:<field_id>` em relatório** — `report-metrics.ts` ganhou só
+  o tipo/validador (`isValidCustomFieldDimensionId`); `AnalyticsService`/`report-definitions.
+  service.ts`, que de fato agrupam por dimensão, têm outro dono e não foram tocados por este
+  contrato (groundwork para a sessão que vier a ligar a agregação).
+- **Fora de qualquer onda desta unidade, decisão do dono registrada em `05-DECISOES.md`**:
+  campo personalizado visível para agente de IA (`account-facts.service.ts`,
+  `copilot-scoped-tools.ts`) — NÃO entra na v1; import CSV de Pessoas/Leads/Oportunidades
+  (hoje só Empresas tem import real) — só Empresas ganhou `custom:<key>`.
+- **U-CRMB-22-VISIBILIDADE, medição**: `company`/`person` não têm recorte de visibilidade por
+  dono/equipe nenhum hoje (`CompaniesService.findById`/`PeopleService.findById` não recebem
+  `viewerEmail`) — não é lacuna desta correção, é o estado real do produto; se o dono decidir
+  criar recorte para as duas, o valor de campo personalizado delas precisará da mesma correção
+  que esta unidade já aplicou a `opportunity`/`lead`.
+- **Migration não aplicada no Postgres de dev**: 0110-0116 existem só como arquivo nesta
+  branch (`qa-f3-cmcrm-t1a`) — 0116 (`defer_reason` em `automation_runs`, U-CRMB-22-RESSALVAS-
+  WEBHOOK) acrescentada depois das 0110-0115 originais desta sessão — testadas no Postgres de
+  teste isolado desta worktree — aplicar no dev real é passo do adm-rede, fora do mandato
+  desta unidade.
+
+## `EXPECTED_MIGRATIONS = 99` em `apps/api/test/migrations/migrate-lifecycle.spec.ts` — RESOLVIDO (09/11/2026, qa-f3-cmcrm-t1a)
+
+Achado na onda 1 (ver entrada anterior desta mesma seção, mantida acima por histórico), e
+decidido pelo agent-master: trocado por contagem DINÂMICA dos arquivos de
+`packages/db/migrations/`, mesma lógica de `tenant-export-completeness.spec.ts` (consulta o
+estado real em vez de uma segunda lista à mão) — agora as 3 sessões da F3 podem acrescentar
+migration sem quebrar este teste. Prova: `up()`/`down()` reais de 105 migrations (103 + as
+0113/0114 desta onda), 2/2 — ver `05-DECISOES.md`.
+
+A suspeita de causa comum com `organizations-bootstrap.spec.ts` ("no result") NÃO reproduziu:
+medido contra o master `7509ee1` limpo (arquivo isolado e junto com todo `test/integration/`),
+`organizations-bootstrap.spec.ts` passou 4/4 nos dois casos. Detalhe e hipótese revisada em
+`05-DECISOES.md` (entrada da onda 2) — fica para a F4 (que roda a suíte `apps/api` completa,
+coisa que esta unidade não podia fazer) confirmar se a contagem dinâmica também resolveu
+aquele sintoma por efeito colateral.
+
+`health-readiness.spec.ts` (200 esperado, 503 recebido) REPRODUZIU no master limpo e foi
+corrigido nesta unidade — era ambiente de teste (Temporal não escuta na porta default dentro
+do processo de teste), não banco. Ver `05-DECISOES.md`.
+recente, sem precisar do instante exato.
+
+## ACHADO NOVO: `CreateTaskDto.origin` aceita `'sistema'` por HTTP (QA F3, qa-f3-cmcrm-t1a, 09/11/2026)
+
+Medido ao corrigir U-CRMB-22-RESSALVAS-MOTOR (c): `'sistema'` (só `runSlaSweep` deveria
+gravar, mesmo raciocínio de `'automacao'` corrigido nesta unidade) continua em
+`HTTP_TASK_ORIGINS` e é aceito pelo DTO — qualquer usuário autenticado pode criar uma tarefa
+com `origin: 'sistema'` por HTTP. Não corrigido aqui porque a ressalva recebida pedia só
+`'automacao'`. Fica para o dono decidir se `'sistema'` merece o mesmo tratamento.

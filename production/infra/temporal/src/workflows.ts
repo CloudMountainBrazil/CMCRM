@@ -932,3 +932,19 @@ export async function presalesDemandReconcileWorkflow(input: {
 }): Promise<{ ok: boolean; status: number; remoteStatus: string | null }> {
   return reconciliarDemandaPresalesActivity(input);
 }
+
+// =============================================================================================
+// U-CRMB-22 onda 2 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026) — motor de automação. Mesmo
+// desenho de `slaSweepWorkflow`: alvo de um Temporal Schedule
+// (`ensure-automation-sweep-schedule.ts`), execução curta e completa a cada disparo, retry
+// via `proxyActivities` (sem try/catch manual aqui — falha de `runAutomationSweepActivity`
+// inteira, ex. Postgres fora do ar, o Temporal tenta de novo sozinho).
+// =============================================================================================
+const { runAutomationSweepActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "5 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
+export async function automationSweepWorkflow(): Promise<activities.AutomationSweepResult> {
+  return runAutomationSweepActivity();
+}
