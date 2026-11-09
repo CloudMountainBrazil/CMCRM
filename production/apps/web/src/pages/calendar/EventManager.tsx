@@ -18,7 +18,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import type { DragEndEvent } from "@dnd-kit/core";
+import type { Announcements, DragEndEvent } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { DropdownMenu } from "radix-ui";
 import { Button, Input, Label, Textarea, Select, Dialog, Badge } from "./ui.js";
@@ -439,6 +439,44 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
     [rescheduleEvent],
   );
 
+  /**
+   * CMCRM-028: sem isto, o dnd-kit anuncia em inglês com o UUID do item
+   * ("Picked up draggable item evt-id."). Troca pelo título do evento e o horário de destino.
+   */
+  const describeDropTarget = useCallback((overId: string): string | null => {
+    const [kind, iso, hourRaw] = overId.split("::");
+    if (!iso) return null;
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return null;
+    const dateLabel = date.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+    return kind === "slot" && hourRaw ? `o dia ${dateLabel} às ${hourRaw}h` : `o dia ${dateLabel}`;
+  }, []);
+
+  const dragAnnouncements: Announcements = {
+    onDragStart({ active }) {
+      const event = events.find((candidate) => candidate.id === active.id);
+      return event ? `Arrastando o evento ${event.title}.` : undefined;
+    },
+    onDragOver({ active, over }) {
+      const event = events.find((candidate) => candidate.id === active.id);
+      const target = over && typeof over.id === "string" ? describeDropTarget(over.id) : null;
+      if (!event || !target) return undefined;
+      return `${event.title} está sobre ${target}.`;
+    },
+    onDragEnd({ active, over }) {
+      const event = events.find((candidate) => candidate.id === active.id);
+      if (!event) return undefined;
+      const target = over && typeof over.id === "string" ? describeDropTarget(over.id) : null;
+      return target
+        ? `${event.title} foi movido para ${target}.`
+        : `${event.title} foi solto fora de um horário válido.`;
+    },
+    onDragCancel({ active }) {
+      const event = events.find((candidate) => candidate.id === active.id);
+      return event ? `Movimentação de ${event.title} cancelada.` : undefined;
+    },
+  };
+
   const navigateDate = useCallback(
     (direction: "prev" | "next") => {
       setCurrentDate((prev) => {
@@ -673,7 +711,11 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
        * encaixa sem rolagem (Mês, por cálculo de quantos eventos cabem por célula).
        */}
       <div className="min-h-0 flex-1 overflow-hidden">
-        <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+        <DndContext
+          sensors={sensors}
+          onDragEnd={handleDragEnd}
+          accessibility={{ announcements: dragAnnouncements }}
+        >
           {view === "month" && (
             <MonthView
               currentDate={currentDate}
