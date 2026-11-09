@@ -1018,9 +1018,11 @@ decidido e implementado em cada onda.
   `viewerEmail`) — não é lacuna desta correção, é o estado real do produto; se o dono decidir
   criar recorte para as duas, o valor de campo personalizado delas precisará da mesma correção
   que esta unidade já aplicou a `opportunity`/`lead`.
-- **Migration não aplicada no Postgres de dev**: 0110-0115 existem só como arquivo nesta
-  branch (`qa-f3-cmcrm-t1a`), testadas no Postgres de teste isolado desta worktree — aplicar
-  no dev real é passo do adm-rede, fora do mandato desta unidade.
+- **Migration não aplicada no Postgres de dev**: 0110-0116 existem só como arquivo nesta
+  branch (`qa-f3-cmcrm-t1a`) — 0116 (`defer_reason` em `automation_runs`, U-CRMB-22-RESSALVAS-
+  WEBHOOK) acrescentada depois das 0110-0115 originais desta sessão — testadas no Postgres de
+  teste isolado desta worktree — aplicar no dev real é passo do adm-rede, fora do mandato
+  desta unidade.
 
 ## `EXPECTED_MIGRATIONS = 99` em `apps/api/test/migrations/migrate-lifecycle.spec.ts` — RESOLVIDO (09/11/2026, qa-f3-cmcrm-t1a)
 

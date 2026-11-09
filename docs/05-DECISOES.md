@@ -3580,3 +3580,48 @@ ressalva; registrado como ACHADO NOVO em `08-PENDENCIAS.md`, não corrigido aqui
 'sistema'` aceitos, omitido continua opcional.
 
 Prova de typecheck: `tsc --noEmit` de `apps/api` limpo após as 3 correções.
+
+### U-CRMB-22-RESSALVAS-WEBHOOK (ressalvas da revisão de segurança sobre `be353a9f`, onda 3, dono 09/11/2026)
+
+Quatro ressalvas sobre o teto de execução das 2 ações EXTERNAS (`chamar_webhook`/
+`enviar_email`) e sobre o host-guard de SSRF já existente.
+
+**(a) Contagem por execução efetiva.** `countRecentWebhookRuns` (renomeada
+`countRecentExecutedActionRuns`, `sweep.ts`) contava por `ar.created_at` — o instante do
+ENFILEIRAMENTO, não de quando o run de fato tentou se comunicar com o destino. Uma condição
+que bate toda hora podia enfileirar 40 runs no mesmo segundo sem nenhum deles ter tentado a
+rede ainda, e o teto disparava sobre enfileiramento. Corrigido: conta por `ar.started_at`
+dentro da janela de 60s — `started_at` só é gravado quando o sweep de fato tira o run de
+'pendente' para processar, então é o proxy real de tráfego de saída.
+
+**(b) Adiado, não falho.** Antes, `chamar_webhook` acima do teto lançava DENTRO da trx do
+sweep e caía no mesmo `catch` de qualquer erro real — `status = 'falhou'`, `attempts + 1`,
+nunca mais reprocessado (sem retry automático de `'falhou'`). Corrigido: a checagem de teto
+agora roda ANTES de marcar `status = 'executando'`/gravar `started_at` — se estourado, o run
+PERMANECE `'pendente'` (nunca sai de lá), só ganha a nova coluna `defer_reason` (migration
+0116, arquivo novo, testada e revertível só no Postgres de TESTE desta worktree — NÃO
+aplicada no dev) com o motivo, e é reconsiderado automaticamente no PRÓXIMO ciclo do sweep
+(mesma consulta `where status = 'pendente'`). `AutomationSweepResult` ganhou o contador
+`deferred`, separado de `failed`.
+
+**(c) Mesmo teto para `enviar_email`.** O teto (renomeado `ACTION_RUNS_PER_ORG_PER_MINUTE`,
+mesmo valor 30) agora cobre `enviar_email` igual a `chamar_webhook` — contado SEPARADAMENTE
+por `action_type` (uma regra de e-mail mal configurada não rouba cota de uma regra de webhook
+da mesma organização). `automations.constants.ts` (apps/api, cópia de documentação não
+importada por código — `WEBHOOK_RUNS_PER_ORG_PER_MINUTE`) atualizada para o mesmo nome e
+raciocínio, por consistência.
+
+**(d) Casos IPv6/`0.0.0.0`/metadata do host-guard.** Medido, não corrigido — já estava
+correto: `host-guard.spec.ts` (`packages/integrations-security`) já tinha os 4 casos da
+ressalva (`::ffff:127.0.0.1`, `fd00::1` para `fc00::/7`, `fe80::1` para `fe80::/10`,
+`0.0.0.0`, `169.254.169.254`), todos rejeitando com `UnsafeHostError`. 17/17 testes passando,
+nenhum caso passou indevidamente — nenhum caso novo precisou ser acrescentado.
+
+Prova: `automation-sweep.spec.ts` (6/6, 2 reescritas) — teto de `chamar_webhook` estourado:
+run fica `'pendente'`, `started_at` nulo, `error` nulo, `defer_reason` com "limite",
+`result.failed === 0`; MESMO teste para `enviar_email` isoladamente (teto por `action_type`
+separado); os 2 testes de `enviar_email` já existentes (sem conexão / host interno) continuam
+`'falhou'` (erro real, não tráfego). `host-guard.spec.ts` (17/17, sem alteração). `tsc
+--noEmit` de `packages/db`, `infra/temporal` e `apps/api` limpos (precisou `pnpm run build`
+de `packages/db` para `infra/temporal`/`apps/api` verem a coluna nova via `dist/`, mesmo
+padrão de processo separado já documentado).

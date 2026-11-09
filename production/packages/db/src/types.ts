@@ -2594,7 +2594,9 @@ export interface AutomationRulesTable {
  * Migration 0114 — outbox de execução de uma `AutomationRulesTable`. `idempotency_key` é
  * UNIQUE (pedido explícito do contrato) — `enqueueAutomationRuns` grava com
  * `ON CONFLICT DO NOTHING`, nunca um segundo run para o mesmo disparo. `status`: 'pendente' |
- * 'executando' | 'concluido' | 'falhou'; sem política de DELETE (auditoria).
+ * 'executando' | 'concluido' | 'falhou'; sem política de DELETE (auditoria). Migration 0116
+ * acrescenta `defer_reason` — motivo de um run `'pendente'` ADIADO (teto de execução por
+ * organização por minuto, `sweep.ts`), nunca confundido com `error` (falha real).
  */
 export interface AutomationRunsTable {
   id: Generated<string>;
@@ -2611,6 +2613,7 @@ export interface AutomationRunsTable {
   created_at: ColumnType<Date, string | undefined, never>;
   started_at: ColumnType<Date | null, string | undefined | null, string | null>;
   finished_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  defer_reason: string | null;
 }
 
 export interface Database {

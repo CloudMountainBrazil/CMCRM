@@ -18,31 +18,50 @@ export interface AutomationSweepResult {
   processed: number;
   succeeded: number;
   failed: number;
+  /** Onda 3, ressalva da revisão de segurança (U-CRMB-22-RESSALVAS-WEBHOOK, dono 09/11/2026) — ver `RATE_LIMITED_ACTION_TYPES` abaixo. */
+  deferred: number;
 }
 
 /** Teto por organização por disparo do sweep — mesmo raciocínio de paginação de qualquer varredura periódica deste produto: nunca processar uma fila ilimitada numa única activity. */
 const BATCH_SIZE_PER_ORG = 50;
 
-/** Onda 3 (D-AUTOMACOES, dono 09/11/2026) — ver `automations.constants.ts`. */
-export const WEBHOOK_RUNS_PER_ORG_PER_MINUTE = 30;
-export const WEBHOOK_RATE_WINDOW_MS = 60_000;
+/**
+ * Onda 3 (D-AUTOMACOES, dono 09/11/2026) — ver `automations.constants.ts`. Ressalva da
+ * revisão de segurança (U-CRMB-22-RESSALVAS-WEBHOOK, dono 09/11/2026): o MESMO teto por
+ * organização por minuto vale para as 2 ações EXTERNAS (`chamar_webhook` E `enviar_email`),
+ * contado SEPARADAMENTE por `action_type` — uma regra de e-mail mal configurada não deve
+ * roubar cota de uma regra de webhook da mesma organização, e vice-versa.
+ */
+export const ACTION_RUNS_PER_ORG_PER_MINUTE = 30;
+export const ACTION_RATE_WINDOW_MS = 60_000;
+const RATE_LIMITED_ACTION_TYPES = new Set(["chamar_webhook", "enviar_email"]);
 
 /**
- * Onda 3 — teto de `chamar_webhook` por ORGANIZAÇÃO por minuto, contado contra o ledger real
- * (`automation_runs` join `automation_rules`), nunca em memória: o sweep pode correr em mais
- * de uma réplica do worker do Temporal, e um contador em memória por processo divide o teto
- * silenciosamente entre réplicas (mesma ressalva documentada em `RateLimitBucketStore`,
- * apps/api). `trx` já está `withTenant` desta organização — RLS sozinha restringe as duas
- * tabelas a ela, sem precisar repetir `organization_id` no `where`.
+ * Onda 3, ressalva (a) — conta por EXECUÇÃO EFETIVA (`started_at` dentro da janela), nunca
+ * por `created_at` do run: `created_at` é o instante do ENFILEIRAMENTO (pode ter 40 runs
+ * criados no mesmo segundo por uma condição que bate toda hora, sem nenhum deles ter
+ * realmente tentado se comunicar com o destino ainda) — contar por ele faria o teto disparar
+ * sobre enfileiramento, não sobre tráfego real de saída. `started_at` só é gravado quando o
+ * sweep de fato tira o run de 'pendente' para processar (ver `runAutomationSweep` abaixo),
+ * então é o proxy real de "quantas vezes este action_type efetivamente rodou nesta janela".
+ * Contra o ledger real (`automation_runs` join `automation_rules`), nunca em memória: o sweep
+ * pode correr em mais de uma réplica do worker do Temporal, e um contador em memória por
+ * processo divide o teto silenciosamente entre réplicas (mesma ressalva documentada em
+ * `RateLimitBucketStore`, apps/api). `trx` já está `withTenant` desta organização — RLS
+ * sozinha restringe as duas tabelas a ela, sem precisar repetir `organization_id` no `where`.
  */
-async function countRecentWebhookRuns(trx: Transaction<Database>): Promise<number> {
-  const windowStart = new Date(Date.now() - WEBHOOK_RATE_WINDOW_MS);
+async function countRecentExecutedActionRuns(
+  trx: Transaction<Database>,
+  actionType: string,
+): Promise<number> {
+  const windowStart = new Date(Date.now() - ACTION_RATE_WINDOW_MS);
   const row = await trx
     .selectFrom("automation_runs as ar")
     .innerJoin("automation_rules as rl", "rl.id", "ar.rule_id")
     .select((eb) => eb.fn.countAll<string>().as("count"))
-    .where("rl.action_type", "=", "chamar_webhook")
-    .where("ar.created_at", ">=", windowStart)
+    .where("rl.action_type", "=", actionType)
+    .where("ar.started_at", "is not", null)
+    .where("ar.started_at", ">=", windowStart)
     .executeTakeFirst();
   return row ? Number(row.count) : 0;
 }
@@ -65,13 +84,7 @@ async function dispatchAction(
       return executePreencherCampo(trx, organizationId, entityType, entityId, actionPayload as PreencherCampoPayload);
     case "enviar_email":
       return executeEnviarEmail(trx, actionPayload as EnviarEmailPayload);
-    case "chamar_webhook": {
-      const recent = await countRecentWebhookRuns(trx);
-      if (recent >= WEBHOOK_RUNS_PER_ORG_PER_MINUTE) {
-        throw new Error(
-          `limite de ${WEBHOOK_RUNS_PER_ORG_PER_MINUTE} chamadas de webhook por organização por minuto excedido`,
-        );
-      }
+    case "chamar_webhook":
       return executeChamarWebhook(
         organizationId,
         entityType,
@@ -79,7 +92,6 @@ async function dispatchAction(
         ruleId,
         actionPayload as ChamarWebhookPayload,
       );
-    }
     default:
       throw new Error(`action_type desconhecido ou ainda não implementado nesta onda: ${actionType}`);
   }
@@ -97,9 +109,15 @@ async function dispatchAction(
  * `dispatchAction` lançar, a trx inteira desfaz (ação nunca fica pela metade) e o `catch`
  * grava 'falhou' numa SEGUNDA transação — é essa atomicidade, não um guard extra, que garante
  * "criar tarefa cria UMA tarefa mesmo reexecutada" (a activity nunca reprocessa um run que já
- * não esteja 'pendente'). Onda 3: `chamar_webhook` que estoura o teto por organização lança
- * DENTRO da mesma trx, antes de qualquer chamada de rede — o run cai no mesmo caminho 'falhou'
- * com o motivo do teto, sem precisar de um terceiro status.
+ * não esteja 'pendente').
+ *
+ * Onda 3, ressalva (b) da revisão de segurança (U-CRMB-22-RESSALVAS-WEBHOOK, dono 09/11/2026):
+ * `chamar_webhook`/`enviar_email` que estouram o teto por organização por minuto NÃO viram
+ * 'falhou' — o run fica 'pendente' (nunca sai de lá: `started_at` não é gravado), só ganha
+ * `defer_reason` com o motivo, e é reconsiderado no PRÓXIMO ciclo do sweep (mesma consulta
+ * `where status = 'pendente'`). Antes desta correção, o run acima do teto era marcado
+ * 'falhou' igual a um erro real — "adiado por tráfego" e "quebrado" eram o mesmo status, e a
+ * notificação/ação nunca mais era tentada (sem retry automático de 'falhou').
  */
 export async function runAutomationSweep(db: Kysely<Database>): Promise<AutomationSweepResult> {
   const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select(["id"]).execute());
@@ -107,6 +125,7 @@ export async function runAutomationSweep(db: Kysely<Database>): Promise<Automati
   let processed = 0;
   let succeeded = 0;
   let failed = 0;
+  let deferred = 0;
 
   for (const org of organizations) {
     const pending = await withTenant(db, { organizationId: org.id }, (trx) =>
@@ -121,6 +140,7 @@ export async function runAutomationSweep(db: Kysely<Database>): Promise<Automati
 
     for (const { id: runId } of pending) {
       processed += 1;
+      let deferredThisRun = false;
       try {
         await withTenant(db, { organizationId: org.id }, async (trx) => {
           const locked = await trx
@@ -139,6 +159,21 @@ export async function runAutomationSweep(db: Kysely<Database>): Promise<Automati
             .executeTakeFirst();
           if (!rule || !rule.enabled || rule.deleted_at) {
             throw new Error("regra de automação desativada ou excluída desde o enfileiramento");
+          }
+
+          if (RATE_LIMITED_ACTION_TYPES.has(rule.action_type)) {
+            const recent = await countRecentExecutedActionRuns(trx, rule.action_type);
+            if (recent >= ACTION_RUNS_PER_ORG_PER_MINUTE) {
+              deferredThisRun = true;
+              await trx
+                .updateTable("automation_runs")
+                .set({
+                  defer_reason: `limite de ${ACTION_RUNS_PER_ORG_PER_MINUTE} execuções de '${rule.action_type}' por organização por minuto excedido — adiado para o próximo ciclo do sweep`,
+                })
+                .where("id", "=", runId)
+                .execute();
+              return;
+            }
           }
 
           await trx
@@ -167,7 +202,11 @@ export async function runAutomationSweep(db: Kysely<Database>): Promise<Automati
             .where("id", "=", runId)
             .execute();
         });
-        succeeded += 1;
+        if (deferredThisRun) {
+          deferred += 1;
+        } else {
+          succeeded += 1;
+        }
       } catch (err) {
         failed += 1;
         const message = err instanceof Error ? err.message : "falha desconhecida na execução da automação";
@@ -187,5 +226,5 @@ export async function runAutomationSweep(db: Kysely<Database>): Promise<Automati
     }
   }
 
-  return { organizationsScanned: organizations.length, processed, succeeded, failed };
+  return { organizationsScanned: organizations.length, processed, succeeded, failed, deferred };
 }

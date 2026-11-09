@@ -47,14 +47,18 @@ export const AUTOMATION_RUN_STATUSES = ["pendente", "executando", "concluido", "
 export type AutomationRunStatus = (typeof AUTOMATION_RUN_STATUSES)[number];
 
 /**
- * Onda 3 — teto de execuções de `chamar_webhook` por organização por minuto (decisão do
- * agent-master pela recomendação deste desenho, D-AUTOMACOES 09/11/2026): protege o destino de
- * terceiros contra uma regra mal configurada (ex. condição que casa toda hora) e dá um piso
- * de defesa contra abuso de egress — sem isto, uma automação de webhook apontando para um
- * endpoint lento/instável pode disparar centenas de chamadas por minuto sem nenhum freio. O
- * teto é por ORGANIZAÇÃO (soma de todas as regras `chamar_webhook` daquela organização), não
- * por regra — contado contra o ledger real de `automation_runs` (nunca em memória: o sweep do
- * Temporal pode rodar em mais de uma réplica, e em memória por processo divide o teto
- * silenciosamente, mesma ressalva já documentada em `RateLimitBucketStore`).
+ * Onda 3 — teto de execuções EFETIVAS por organização por minuto (decisão do agent-master
+ * pela recomendação deste desenho, D-AUTOMACOES 09/11/2026), ressalva da revisão de segurança
+ * (U-CRMB-22-RESSALVAS-WEBHOOK, dono 09/11/2026): o MESMO teto vale para as 2 ações EXTERNAS,
+ * `chamar_webhook` E `enviar_email`, contado SEPARADAMENTE por `action_type` — protege o
+ * destino de terceiros/o provedor de e-mail contra uma regra mal configurada (ex. condição
+ * que casa toda hora) e dá um piso de defesa contra abuso de egress. O teto é por
+ * ORGANIZAÇÃO (soma das regras daquele `action_type` naquela organização), não por regra —
+ * contado contra o ledger real de `automation_runs` por EXECUÇÃO EFETIVA (`started_at`,
+ * nunca `created_at` do enfileiramento), nunca em memória: o sweep do Temporal pode rodar em
+ * mais de uma réplica, e em memória por processo divide o teto silenciosamente, mesma
+ * ressalva já documentada em `RateLimitBucketStore`. Implementação real em
+ * `infra/temporal/src/automations/sweep.ts` (`ACTION_RUNS_PER_ORG_PER_MINUTE`, processo
+ * separado sem pacote de workspace compartilhado — este valor é só documentação espelhada).
  */
-export const WEBHOOK_RUNS_PER_ORG_PER_MINUTE = 30;
+export const ACTION_RUNS_PER_ORG_PER_MINUTE = 30;
