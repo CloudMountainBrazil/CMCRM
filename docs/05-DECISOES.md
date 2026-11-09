@@ -2047,3 +2047,37 @@ Prova: `apps/api/test/integration/lead-convert-owner-default.spec.ts`, 3 testes 
 `LeadsService.convert()` real (banco de teste): lead COM dono e DTO sem `ownerUserId` → a
 oportunidade herda o dono do lead; lead SEM dono e DTO sem `ownerUserId` → a oportunidade fica
 com quem converteu; `ownerUserId` explícito no DTO continua vencendo o default (regressão).
+
+## QA E2E das demos (08/11/2026) — U-CRMB-19 — cobertura de stakeholders ignorava decisor confirmado na própria oportunidade (CMCRM-046)
+
+Achado: duas modelagens de "decisor" nunca se falavam. O KPI "Cobertura de stakeholders" de
+Meu Dia (`TodayService.getMetrics()`) lia só `PeopleService.listCompanyIdsWithDecisionMaker`
+— empresas com pelo menos uma pessoa com `people.decision_role` preenchido, QUALQUER papel,
+não só decisor. Enquanto isso, a aba Stakeholders da Oportunidade 360 confirma papel/decisor
+POR OPORTUNIDADE em `opportunity_stakeholders.role`/`.confirmed_by_user_id`
+(`StakeholdersService`, migration 0079). Confirmar um decisor ali nunca tocava o campo que o
+KPI lê — resultado medido: "0 de 5" numa oportunidade aberta com decisor real confirmado.
+
+Conserto: `StakeholdersService.listOpportunityIdsWithConfirmedDecisionMaker()` (novo) — conta
+oportunidades com stakeholder confirmado de papel `decisor-economico`/`decisor-tecnico`
+(mesmo subconjunto de `PERSON_DECISION_ROLES`, não qualquer papel). `TodayService.getMetrics()`
+passa a tratar esse sinal como PRINCIPAL (por oportunidade); `decisionMakerCompanyIds`
+(`people.decision_role`, por empresa) continua de FALLBACK, para quem nunca abriu a aba
+Stakeholders mas já tinha um decisor cadastrado direto na empresa — `coveredCount` conta a
+oportunidade aberta se qualquer um dos dois sinais bater. `StakeholdersModule` entrou nos
+imports de `TodayModule` (sem ciclo: `Stakeholders`→`Opportunities`, nunca o inverso).
+
+Consumidores conferidos: Meu Dia (painel comercial) — é o próprio KPI corrigido; `GET /today`
+(mesmo método, `TodayController` só repassa); `today-overview-resilience.spec.ts` — roda sem
+regressão (o fallback de zeros da `TodayOverviewService` em falha de upstream não muda, não
+depende da fonte do dado); `TodayPage.test.tsx` — testa só a renderização a partir de um mock
+de resposta, não a apuração; sinais de IA sobre decisor ausente — nenhum lê
+`stakeholderCoverage` diretamente (grep conferido: nenhum módulo de `ai-*` referencia este
+campo), nenhuma mudança necessária ali.
+
+Prova: `apps/api/test/integration/today-stakeholder-coverage.spec.ts`, 3 testes novos, contra
+`TodayService.getMetrics()` real (`TodayModule` completo via Nest, banco de teste): decisor
+confirmado NA OPORTUNIDADE conta (1 de 2) mesmo numa empresa sem `people.decision_role`;
+fallback por empresa ainda conta (1 de 1) quando ninguém confirmou stakeholder na oportunidade;
+stakeholder confirmado com papel que NÃO é decisor (`comprador`) não conta (0 de 1) — prova que
+a nova contagem é por PAPEL decisor, não por "ter algum stakeholder confirmado".

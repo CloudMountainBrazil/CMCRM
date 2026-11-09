@@ -13,6 +13,7 @@ import { OpportunityMessagingModule } from "../opportunity-messaging/opportunity
 import { PeopleModule } from "../people/people.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
 import { PipelinesModule } from "../pipelines/pipelines.module.js";
+import { StakeholdersModule } from "../stakeholders/stakeholders.module.js";
 import { TasksModule } from "../tasks/tasks.module.js";
 import { UsersTeamsModule } from "../users-teams/users-teams.module.js";
 import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
@@ -42,6 +43,7 @@ import { TodayService } from "./today.service.js";
     PeopleModule,
     LeadsModule,
     PipelinesModule,
+    StakeholdersModule,
     TasksModule,
     MeetingsModule,
     CalendarEventsModule,
