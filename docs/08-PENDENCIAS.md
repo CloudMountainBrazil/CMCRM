@@ -1085,3 +1085,18 @@ cliente de API em `apps/web` envia `origin: "sistema"` por HTTP, então não hav
 legítimo a quebrar. `HTTP_TASK_ORIGINS` (`apps/api/src/modules/tasks/dto/create-task.dto.ts`)
 agora exclui `'automacao'` E `'sistema'`; `runSlaSweep` continua gravando `'sistema'` direto
 via Kysely (nunca pelo DTO). Prova: `apps/api/test/unit/tasks-origin.spec.ts`.
+
+## `coercePreencherCampoValue` (ação de automação) sem guard de objeto/array e sem tratar `null` em campo texto — ACHADO NOVO, PENDENTE (U-CRMB-22-RESSALVA-NULL, QA F3, 09/11/2026)
+
+Achado em `qa-f3-cmcrm-t1a` ao medir os chamadores de `coerceCustomFieldValue` para a ressalva
+do agent-master sobre `7f6106e6` (ver `07-PROVA.md`). `coercePreencherCampoValue`
+(`apps/api/src/modules/automations/automation-rules.service.ts:145-186`) é uma implementação
+PRÓPRIA e SEPARADA do mesmo switch de `coerceCustomFieldValue` (`custom-field-write.ts`),
+usada só na validação da REGRA de automação (`validatePreencherCampoPayload`, linha 310-330),
+nunca no executor (`executePreencherCampo` grava direto as colunas já coagidas). O caso
+`"text"` dela (linha 180) faz `String(rawValue)` sem o guard de objeto/array do item (3) de
+`U-CRMB-22-RESSALVAS-GANCHOS` — um `actionPayload.value` malformado grava `"[object Object]"`
+como texto real; e se alguém configurar a ação para LIMPAR o campo (`value: null`), grava a
+STRING `"null"`, não limpa nada (comportamento silenciosamente errado, não 400). Fora do
+escopo desta unidade (que é sobre `coerceCustomFieldValue`, não sobre esta implementação
+duplicada) — sem diff, decisão de correção e prioridade com o agent-master.

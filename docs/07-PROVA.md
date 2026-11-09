@@ -652,3 +652,46 @@ today-stakeholder-coverage.spec.ts` (3) e `test/integration/lead-convert-owner-d
 `npx tsc --noEmit` limpo (EXIT:0) em `infra/temporal`.
 
 
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1a — U-CRMB-22-RESSALVA-NULL
+
+Ressalva da revisão de segurança sobre `7f6106e6`: o guard `typeof rawValue === "object"` do
+item (3) acima, em `coerceCustomFieldValue` (`custom-field-write.ts:71-83`), também é
+verdadeiro para `null` (`typeof null === "object"` em JS) — se algum chamador passasse `null`
+para LIMPAR um campo de texto não obrigatório, isso viraria 400 (regressão).
+
+Medido um a um: `setValue` (`custom-field-values.service.ts:246-263`) intercepta
+`rawValue === null` ANTES de chamar `coerceValue` — apaga a linha e retorna, sem bater no
+guard. `setManyCustomFieldsOnCreate` (`custom-field-write.ts:271-276`) faz o mesmo. O import
+CSV (`coerceMany`, `custom-field-values.service.ts:105-138`, chamado por `setManyFromImport`/
+`previewImportValues`) só itera chaves com valor truthy após `trim()` — o tipo de entrada é
+`Record<string, string>` (célula de CSV), nunca `null`. O executor da automação
+(`executePreencherCampo`, `infra/temporal/src/automations/actions.ts:162-194`) nem chama
+`coerceCustomFieldValue` — grava direto as colunas já coagidas no payload salvo em
+`validatePreencherCampoPayload`/`coercePreencherCampoValue`
+(`automation-rules.service.ts:145-186`, `310-330`), implementação PRÓPRIA e separada.
+Confirmado também, nessas mesmas linhas (310-330): `validatePreencherCampoPayload` só lê
+`payload.fieldDefinitionId` e `payload.value` — nenhum campo nativo é aceito para
+`preencher_campo`.
+
+Conclusão: sem regressão em `coerceCustomFieldValue` — nenhum código mudou. Adicionado teste
+de trava em `custom-fields.spec.ts` confirmando o comportamento (limpar continua aceito):
+
+```
+✓ custom-fields (U-CRMB-22 onda 1) > U-CRMB-22-RESSALVA-NULL: limpar (null) campo de texto NÃO
+  obrigatório é aceito e o valor some 32ms
+✓ custom-fields (U-CRMB-22 onda 1) > campo obrigatório ausente é rejeitado com 400 23ms
+✓ custom-fields (U-CRMB-22 onda 1) > U-CRMB-22-RESSALVAS-GANCHOS (3): valor objeto/array em
+  campo de texto é 400, nunca '[object Object]' 21ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+```
+
+ACHADO NOVO (fora desta unidade, sem diff): `coercePreencherCampoValue`
+(`automation-rules.service.ts:145-186`) é uma implementação PRÓPRIA do mesmo switch de
+`coerceCustomFieldValue`, usada só na validação da REGRA de automação (não no executor). O
+caso `"text"` dela (linha 180) faz `String(rawValue)` sem o guard de objeto/array do item (3)
+— um payload malformado nessa tela grava `"[object Object]"` como texto real; e se `rawValue`
+for `null` (configurar uma ação para LIMPAR o campo), grava a STRING `"null"`, não limpa nada.
+Registrado em `08-PENDENCIAS.md`.
