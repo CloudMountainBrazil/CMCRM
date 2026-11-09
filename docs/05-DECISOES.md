@@ -1770,3 +1770,39 @@ Trecho do menu (prova visual da tela renderizada fica com quem delegou):
     >
       Trocar senha
     </DropdownMenu.Item>
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-06 completada — versão real no heartbeat em vez de "0.0.0-unknown" (CMCRM-006)
+
+Achado do QA de ponta a ponta nas demos: a tela Atualizações mostrava versão `0.0.0-unknown`.
+A causa mapeada apontava para `appVersion.ts`/`heartbeat-payload.ts` — mas a leitura do código
+mostrou que a lógica de `getAppVersion()` já estava CORRETA desde a Fase 1
+(`fleet-manager:docs/cdc/14`, commit `6900864`, bem antes deste plano de QA): `.git` não existe
+dentro da imagem, então o fallback honesto é mesmo `"0.0.0-unknown"`, e `APP_VERSION_OVERRIDE`
+já tinha precedência quando setado (provado em `app-version.spec.ts`, caso "APP_VERSION_OVERRIDE
+tem precedência"). O que faltava não era lógica: era ALGUÉM setar essa variável na imagem
+publicada.
+
+Duas ressalvas sobre o achado original, registradas aqui para quem ler o catálogo depois:
+
+1. `heartbeat-payload.ts:55` não usa `getAppVersion` — quem usa é `system-info.ts:84` (chamado
+   por `activities.ts`). A linha do achado em `heartbeat-payload.ts` só cita
+   `APP_VERSION_OVERRIDE` em comentário, por analogia com `CMSAAS_AUDIT_CWD`.
+2. "Situação desconhecida" na tela Atualizações (`AdminUpdatesPage.tsx:106-111`) é um estado
+   HONESTO e documentado em comentário — enquanto o CMSaaS não tiver nenhuma release
+   registrada para o CMCRM, não há "atualizada"/"desatualizada" possível. Isso é estado de
+   negócio do CMSaaS, não um defeito de código do CMCRM: esta correção não tocou nele.
+
+Corrigido em `infra/dedicated/Dockerfile.worker`: o mesmo `ARG IMAGE_REVISION` que já alimenta o
+carimbo OCI (commit cheio, passado por `build.sh` sem mudança nenhuma nele) agora também vira
+`ENV APP_VERSION_OVERRIDE=${IMAGE_REVISION}` — sobrevive no processo `tsx` em runtime (não há
+segredo aqui, ao contrário do `CMSAAS_LICENSE_PUBLIC_KEY` do mesmo Dockerfile, que por isso
+precisa ser literal). Builds manuais sem `--build-arg IMAGE_REVISION` continuam funcionando como
+antes (ARG vazio → `APP_VERSION_OVERRIDE=""` → `trim()` falsy → cai no mesmo fallback de sempre).
+
+Prova: novo teste `infra/temporal/test/app-version-override-build.spec.ts` lê o Dockerfile real
+e falha se a linha `ENV APP_VERSION_OVERRIDE=${IMAGE_REVISION}` for removida ou vier antes do
+`ARG IMAGE_REVISION` — confirmado vermelho ao reverter a linha, verde com ela presente.
+
+Pendência que segue para quem construir a imagem (fora deste mandato, dev-only): a demo só
+passa a reportar a versão real depois de rebuildada com este Dockerfile.
