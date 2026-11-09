@@ -1,7 +1,18 @@
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Badge, Button, EmptyState, Input, SectionCard, SkeletonStack, Textarea } from "./ui.js";
+import {
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  SectionCard,
+  SkeletonStack,
+  Tabs,
+  Textarea,
+} from "./ui.js";
 import {
   createKnowledgeEntry,
   listKnowledgeEntries,
@@ -11,6 +22,12 @@ import {
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+
+interface EditDraft {
+  title: string;
+  content: string;
+  source: string;
+}
 
 /**
  * `/app/admin/ai/knowledge` (Fase 10, doc 10 §3) — era `StubPage`. CRUD real da base de
@@ -25,6 +42,13 @@ import { useAsyncData } from "../../shared/useAsyncData.js";
  * 08/11/2026, INT-008/INT-017): a frase sobre o grounding real "também depender do add-on
  * ia_kb" saiu daqui — a IA gerenciada é BASE do produto (CMSaaS Fase 11), nunca um add-on que
  * possa estar desabilitado.
+ * U-CRMB-09 (QA F3, 09/11/2026, CMCRM-054/CMCRM-061): o formulário não avisava campo
+ * obrigatório ausente (clicar em "Adicionar entrada" vazio não fazia nada, sem mensagem) e a
+ * lista não tinha ação "Editar" apesar do `PATCH /:id` já aceitar título/conteúdo/fonte; e a
+ * entrada arquivada desaparecia sem jeito de voltar a vê-la, apesar do serviço já aceitar
+ * `includeArchived` e `PATCH { archived: false }` (reativar). As abas "Ativas"/"Arquivadas"
+ * usam a mesma rota com `includeArchived`, e "Editar"/"Reativar" só ligam UI a rota que já
+ * existia.
  * Restrito ao Administrador da Organização (mesmo padrão de `commercial-rules`) — doc 01 §8.7:
  * "conhecimento corporativo exige curadoria".
  */
@@ -33,6 +57,11 @@ export function AdminAiKnowledgePage() {
   const [content, setContent] = useState("");
   const [source, setSource] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<KnowledgeEntryDto | null>(null);
+  const [editDraft, setEditDraft] = useState<EditDraft>({ title: "", content: "", source: "" });
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
@@ -41,11 +70,11 @@ export function AdminAiKnowledgePage() {
    */
   const entriesQuery = useAsyncData<KnowledgeEntryDto[]>(async () => {
     try {
-      return await listKnowledgeEntries();
+      return await listKnowledgeEntries(showArchived);
     } catch (err) {
       throw new Error(mensagemDeCarregamento(err, "o conhecimento"), { cause: err });
     }
-  }, []);
+  }, [showArchived]);
   const entries = entriesQuery.data ?? [];
   const loading = entriesQuery.loading;
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +85,10 @@ export function AdminAiKnowledgePage() {
   }
 
   async function handleCreate() {
-    if (!title.trim() || !content.trim()) return;
+    if (!title.trim() || !content.trim()) {
+      setError("O título e o conteúdo são obrigatórios.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -78,6 +110,35 @@ export function AdminAiKnowledgePage() {
       entriesQuery.refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível atualizar a entrada.");
+    }
+  }
+
+  function openEdit(entry: KnowledgeEntryDto) {
+    setEditDraft({ title: entry.title, content: entry.content, source: entry.source ?? "" });
+    setEditError(null);
+    setEditingEntry(entry);
+  }
+
+  async function submitEdit() {
+    if (!editingEntry) return;
+    if (!editDraft.title.trim() || !editDraft.content.trim()) {
+      setEditError("O título e o conteúdo são obrigatórios.");
+      return;
+    }
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      await updateKnowledgeEntry(editingEntry.id, {
+        title: editDraft.title,
+        content: editDraft.content,
+        source: editDraft.source || undefined,
+      });
+      setEditingEntry(null);
+      entriesQuery.refetch();
+    } catch (err) {
+      setEditError(err instanceof ApiError ? err.message : "Não foi possível salvar a edição.");
+    } finally {
+      setEditSaving(false);
     }
   }
 
@@ -136,41 +197,132 @@ export function AdminAiKnowledgePage() {
         </Button>
       </SectionCard>
 
-      {entries.length === 0 && podeAfirmarVazio(error) ? (
-        <EmptyState
-          title="Nenhuma entrada de conhecimento ainda"
-          description="Adicione a primeira entrada acima."
-        />
-      ) : (
-        <div className="flex flex-col gap-2">
-          {entries.map((entry) => (
-            <div
-              key={entry.id}
-              className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-4 py-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="type-card-title text-text">{entry.title}</div>
-                <Badge variant={entry.archivedAt ? "inactive" : "warning"}>
-                  {entry.archivedAt ? "Arquivada" : "Pendente de indexação"}
-                </Badge>
-              </div>
-              <p className="font-sans type-aux text-text-soft">{entry.content}</p>
-              {entry.source ? (
-                <p className="type-aux text-text-muted">Fonte: {entry.source}</p>
-              ) : null}
-              <div>
-                <Button
-                  variant="secondary"
-                  className="px-2.5 py-1 type-button-sm"
-                  onClick={() => void handleArchiveToggle(entry)}
-                >
-                  {entry.archivedAt ? "Reativar" : "Arquivar"}
-                </Button>
-              </div>
-            </div>
-          ))}
+      <Tabs
+        ariaLabel="Filtro de entradas de conhecimento"
+        value={showArchived ? "arquivadas" : "ativas"}
+        onValueChange={(value) => setShowArchived(value === "arquivadas")}
+        items={[
+          {
+            value: "ativas",
+            label: "Ativas",
+            content:
+              entries.length === 0 && podeAfirmarVazio(error) ? (
+                <EmptyState
+                  title="Nenhuma entrada de conhecimento ainda"
+                  description="Adicione a primeira entrada acima."
+                />
+              ) : (
+                <KnowledgeEntryList
+                  entries={entries}
+                  onArchiveToggle={handleArchiveToggle}
+                  onEdit={openEdit}
+                />
+              ),
+          },
+          {
+            value: "arquivadas",
+            label: "Arquivadas",
+            content:
+              entries.filter((entry) => entry.archivedAt).length === 0 &&
+              podeAfirmarVazio(error) ? (
+                <EmptyState
+                  title="Nenhuma entrada arquivada"
+                  description="Entradas arquivadas aparecem aqui, com a opção de reativar."
+                />
+              ) : (
+                <KnowledgeEntryList
+                  entries={entries.filter((entry) => entry.archivedAt)}
+                  onArchiveToggle={handleArchiveToggle}
+                  onEdit={openEdit}
+                />
+              ),
+          },
+        ]}
+      />
+
+      <Dialog
+        open={editingEntry !== null}
+        onOpenChange={(open) => !open && setEditingEntry(null)}
+        title="Editar entrada"
+      >
+        <Field label="Título" htmlFor="knowledge-edit-title">
+          <Input
+            id="knowledge-edit-title"
+            value={editDraft.title}
+            onChange={(e) => setEditDraft((draft) => ({ ...draft, title: e.target.value }))}
+          />
+        </Field>
+        <Field label="Conteúdo" htmlFor="knowledge-edit-content">
+          <Textarea
+            id="knowledge-edit-content"
+            value={editDraft.content}
+            onChange={(e) => setEditDraft((draft) => ({ ...draft, content: e.target.value }))}
+            rows={3}
+          />
+        </Field>
+        <Field label="Fonte (opcional)" htmlFor="knowledge-edit-source">
+          <Input
+            id="knowledge-edit-source"
+            value={editDraft.source}
+            onChange={(e) => setEditDraft((draft) => ({ ...draft, source: e.target.value }))}
+          />
+        </Field>
+        {editError ? <InlineError message={editError} /> : null}
+        <div className="flex justify-end gap-2 pt-1">
+          <Button variant="secondary" onClick={() => setEditingEntry(null)}>
+            Cancelar
+          </Button>
+          <Button variant="primary" disabled={editSaving} onClick={() => void submitEdit()}>
+            {editSaving ? "Salvando…" : "Salvar"}
+          </Button>
         </div>
-      )}
+      </Dialog>
     </AdminLayout>
+  );
+}
+
+function KnowledgeEntryList({
+  entries,
+  onArchiveToggle,
+  onEdit,
+}: {
+  entries: KnowledgeEntryDto[];
+  onArchiveToggle: (entry: KnowledgeEntryDto) => void;
+  onEdit: (entry: KnowledgeEntryDto) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      {entries.map((entry) => (
+        <div
+          key={entry.id}
+          className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-4 py-3"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="type-card-title text-text">{entry.title}</div>
+            <Badge variant={entry.archivedAt ? "inactive" : "warning"}>
+              {entry.archivedAt ? "Arquivada" : "Pendente de indexação"}
+            </Badge>
+          </div>
+          <p className="font-sans type-aux text-text-soft">{entry.content}</p>
+          {entry.source ? <p className="type-aux text-text-muted">Fonte: {entry.source}</p> : null}
+          <div className="flex gap-1.5">
+            <Button
+              variant="secondary"
+              className="px-2.5 py-1 type-button-sm"
+              onClick={() => onEdit(entry)}
+            >
+              Editar
+            </Button>
+            <Button
+              variant="secondary"
+              className="px-2.5 py-1 type-button-sm"
+              onClick={() => onArchiveToggle(entry)}
+            >
+              {entry.archivedAt ? "Reativar" : "Arquivar"}
+            </Button>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
