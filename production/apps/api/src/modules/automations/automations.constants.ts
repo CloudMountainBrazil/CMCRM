@@ -16,11 +16,22 @@ export const AUTOMATION_TRIGGER_TYPES = [
 export type AutomationTriggerType = (typeof AUTOMATION_TRIGGER_TYPES)[number];
 
 /**
- * Ações desta onda (2 de 3) — `enviar_email`/`chamar_webhook` são a onda 3 (D-AUTOMACOES,
- * dono 09/11/2026: "NÃO os faça agora"). O `check` do banco (migration 0113) é hoje tão
- * fechado quanto esta lista; abrir os dois exige as duas coisas juntas, numa migration nova.
+ * Onda 3 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026) abriu o `check` fechado da migration 0113
+ * (ver migration 0115) com as 2 ações EXTERNAS: `enviar_email` (duplica deliberadamente o
+ * ramo de envio SMTP de `CommunicationsService.sendMessage` dentro do executor do Temporal,
+ * mesmo motivo/mesmo padrão já usado por `sendDigestEmail`/`digest-email.ts` — dois processos
+ * independentemente deployáveis, sem pacote de workspace compartilhado para lógica de
+ * negócio) e `chamar_webhook` (host-guard `resolvePublicHost`, conexão no IP resolvido,
+ * redirect nunca seguido, corpo assinado HMAC-SHA256 com segredo cifrado por
+ * `encryptSecret`/`decryptSecret`, ver `infra/temporal/src/automations/webhook-client.ts`).
  */
-export const AUTOMATION_ACTION_TYPES = ["criar_tarefa", "notificar", "preencher_campo"] as const;
+export const AUTOMATION_ACTION_TYPES = [
+  "criar_tarefa",
+  "notificar",
+  "preencher_campo",
+  "enviar_email",
+  "chamar_webhook",
+] as const;
 export type AutomationActionType = (typeof AUTOMATION_ACTION_TYPES)[number];
 
 /**
@@ -34,3 +45,16 @@ export function isStageTriggerAllowed(entityType: string): boolean {
 
 export const AUTOMATION_RUN_STATUSES = ["pendente", "executando", "concluido", "falhou"] as const;
 export type AutomationRunStatus = (typeof AUTOMATION_RUN_STATUSES)[number];
+
+/**
+ * Onda 3 — teto de execuções de `chamar_webhook` por organização por minuto (decisão do
+ * agent-master pela recomendação deste desenho, D-AUTOMACOES 09/11/2026): protege o destino de
+ * terceiros contra uma regra mal configurada (ex. condição que casa toda hora) e dá um piso
+ * de defesa contra abuso de egress — sem isto, uma automação de webhook apontando para um
+ * endpoint lento/instável pode disparar centenas de chamadas por minuto sem nenhum freio. O
+ * teto é por ORGANIZAÇÃO (soma de todas as regras `chamar_webhook` daquela organização), não
+ * por regra — contado contra o ledger real de `automation_runs` (nunca em memória: o sweep do
+ * Temporal pode rodar em mais de uma réplica, e em memória por processo divide o teto
+ * silenciosamente, mesma ressalva já documentada em `RateLimitBucketStore`).
+ */
+export const WEBHOOK_RUNS_PER_ORG_PER_MINUTE = 30;

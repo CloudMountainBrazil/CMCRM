@@ -1,6 +1,8 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
+import { isEmail } from "class-validator";
+import { encryptSecret } from "integrations-security";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
   AUTOMATION_ACTION_TYPES,
@@ -30,6 +32,20 @@ export interface AutomationRuleDto {
   enabled: boolean;
 }
 
+export interface AutomationRunDto {
+  id: string;
+  entityType: string;
+  entityId: string;
+  triggerEvent: string;
+  status: string;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  attempts: number;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -55,6 +71,18 @@ export class AutomationRulesService {
     action_payload: unknown;
     enabled: boolean;
   }): AutomationRuleDto {
+    const actionType = row.action_type as AutomationActionType;
+    let actionPayload = (row.action_payload as Record<string, unknown>) ?? {};
+    // D-AUTOMACOES (dono 09/11/2026): "a tela mostra 'definido'" — o segredo HMAC do webhook
+    // (cifrado ou não) NUNCA sai desta API, nem no GET de quem já é Administrador da própria
+    // organização. `secretConfigured` é tudo que o frontend recebe para decidir o rótulo.
+    if (actionType === "chamar_webhook") {
+      const { secretEncrypted: _secretEncrypted, ...rest } = actionPayload as {
+        secretEncrypted?: string;
+        [key: string]: unknown;
+      };
+      actionPayload = { ...rest, secretConfigured: Boolean(_secretEncrypted) };
+    }
     return {
       id: row.id,
       name: row.name,
@@ -62,8 +90,8 @@ export class AutomationRulesService {
       triggerType: row.trigger_type as AutomationTriggerType,
       triggerField: row.trigger_field,
       condition: (row.condition as AutomationCondition | null) ?? null,
-      actionType: row.action_type as AutomationActionType,
-      actionPayload: (row.action_payload as Record<string, unknown>) ?? {},
+      actionType,
+      actionPayload,
       enabled: row.enabled,
     };
   }
@@ -187,10 +215,165 @@ export class AutomationRulesService {
   }
 
   /**
+   * Onda 3 — `actionPayload.url` validado só na FORMA aqui (http/https bem formado): resolver
+   * o host agora e persistir o IP seria o MESMO erro que `resolvePublicHost` existe para
+   * evitar (DNS rebinding entre validar e conectar) — a resolução real acontece A CADA
+   * execução, dentro do executor do Temporal (`webhook-client.ts`), nunca aqui.
+   */
+  private validateWebhookUrl(rawUrl: unknown): string {
+    if (typeof rawUrl !== "string" || rawUrl.trim().length === 0) {
+      throw new BadRequestException("actionPayload.url é obrigatório para 'chamar_webhook'");
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      throw new BadRequestException("actionPayload.url inválida");
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new BadRequestException("actionPayload.url deve ser http ou https");
+    }
+    return rawUrl;
+  }
+
+  private async validateCriarTarefaPayload(
+    trx: Transaction<Database>,
+    payload: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const title = payload.title;
+    if (typeof title !== "string" || title.trim().length === 0) {
+      throw new BadRequestException("actionPayload.title é obrigatório para 'criar_tarefa'");
+    }
+    const priority = payload.priority;
+    if (priority !== undefined && !["alta", "media", "baixa"].includes(String(priority))) {
+      throw new BadRequestException("actionPayload.priority inválida");
+    }
+    const assigneeUserId = payload.assigneeUserId;
+    if (assigneeUserId !== undefined && assigneeUserId !== null) {
+      const user = await trx
+        .selectFrom("users")
+        .select(["id"])
+        .where("id", "=", String(assigneeUserId))
+        .executeTakeFirst();
+      if (!user)
+        throw new BadRequestException(
+          "actionPayload.assigneeUserId não pertence a esta organização",
+        );
+    }
+    return {
+      title,
+      description: typeof payload.description === "string" ? payload.description : null,
+      priority: priority ?? "media",
+      assigneeUserId: assigneeUserId ?? null,
+    };
+  }
+
+  private async validateNotificarPayload(
+    trx: Transaction<Database>,
+    payload: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const target = payload.target;
+    if (target !== "fixed" && target !== "org_admins") {
+      throw new BadRequestException("actionPayload.target deve ser 'fixed' ou 'org_admins'");
+    }
+    const title = payload.title;
+    const route = payload.route;
+    if (typeof title !== "string" || title.trim().length === 0) {
+      throw new BadRequestException("actionPayload.title é obrigatório para 'notificar'");
+    }
+    if (typeof route !== "string" || route.trim().length === 0) {
+      throw new BadRequestException("actionPayload.route é obrigatório para 'notificar'");
+    }
+    let userId: string | null = null;
+    if (target === "fixed") {
+      userId = payload.userId ? String(payload.userId) : null;
+      if (!userId)
+        throw new BadRequestException("actionPayload.userId é obrigatório quando target = 'fixed'");
+      const user = await trx
+        .selectFrom("users")
+        .select(["id"])
+        .where("id", "=", userId)
+        .executeTakeFirst();
+      if (!user)
+        throw new BadRequestException("actionPayload.userId não pertence a esta organização");
+    }
+    return {
+      target,
+      userId,
+      kind: typeof payload.kind === "string" ? payload.kind : "automacao",
+      title,
+      body: typeof payload.body === "string" ? payload.body : null,
+      route,
+    };
+  }
+
+  private async validatePreencherCampoPayload(
+    trx: Transaction<Database>,
+    organizationId: string,
+    entityType: AutomationEntityType,
+    payload: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const fieldDefinitionId = payload.fieldDefinitionId;
+    if (typeof fieldDefinitionId !== "string" || fieldDefinitionId.length === 0) {
+      throw new BadRequestException(
+        "actionPayload.fieldDefinitionId é obrigatório para 'preencher_campo'",
+      );
+    }
+    const coerced = await this.coercePreencherCampoValue(
+      trx,
+      organizationId,
+      fieldDefinitionId,
+      entityType,
+      payload.value,
+    );
+    return { fieldDefinitionId, ...coerced };
+  }
+
+  private validateEnviarEmailPayload(payload: Record<string, unknown>): Record<string, unknown> {
+    const to = payload.to;
+    if (typeof to !== "string" || !isEmail(to)) {
+      throw new BadRequestException(
+        "actionPayload.to deve ser um e-mail válido para 'enviar_email'",
+      );
+    }
+    const subject = payload.subject;
+    if (typeof subject !== "string" || subject.trim().length === 0) {
+      throw new BadRequestException("actionPayload.subject é obrigatório para 'enviar_email'");
+    }
+    const body = payload.body;
+    if (typeof body !== "string" || body.trim().length === 0) {
+      throw new BadRequestException("actionPayload.body é obrigatório para 'enviar_email'");
+    }
+    return { to, subject, body };
+  }
+
+  private validateChamarWebhookPayload(
+    payload: Record<string, unknown>,
+    existingActionPayload?: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const url = this.validateWebhookUrl(payload.url);
+    const rawSecret = payload.secret;
+    let secretEncrypted: string | undefined;
+    if (typeof rawSecret === "string" && rawSecret.length > 0) {
+      secretEncrypted = encryptSecret(rawSecret);
+    } else {
+      secretEncrypted = existingActionPayload?.secretEncrypted as string | undefined;
+    }
+    if (!secretEncrypted) {
+      throw new BadRequestException(
+        "actionPayload.secret é obrigatório para 'chamar_webhook' (assinatura HMAC do corpo)",
+      );
+    }
+    return { url, secretEncrypted };
+  }
+
+  /**
    * Devolve o `actionPayload` já pronto para o executor do Temporal gravar sem reabrir
-   * decisão nenhuma — e sem reler o payload cru do admin. `criar_tarefa`/`notificar` só
-   * conferem que `assigneeUserId`/`userId` fixo (quando houver) existe NESTA organização;
-   * `preencher_campo` coage o valor pelo `field_type` real.
+   * decisão nenhuma — e sem reler o payload cru do admin. Um `validate*Payload` por
+   * `actionType`, delegado daqui — mantém a complexidade cognitiva deste ponto de decisão
+   * dentro do limite do lint (`sonarjs/cognitive-complexity`), cada ramo audita só a própria
+   * ação. `existingActionPayload` é o payload JÁ GRAVADO (passado pelo `update()`) — sem ele,
+   * um PATCH de `chamar_webhook` que não toca em `secret` perderia a assinatura configurada.
    */
   private async validateAndNormalizeActionPayload(
     trx: Transaction<Database>,
@@ -198,89 +381,19 @@ export class AutomationRulesService {
     entityType: AutomationEntityType,
     actionType: AutomationActionType,
     payload: Record<string, unknown>,
+    existingActionPayload?: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     switch (actionType) {
-      case "criar_tarefa": {
-        const title = payload.title;
-        if (typeof title !== "string" || title.trim().length === 0) {
-          throw new BadRequestException("actionPayload.title é obrigatório para 'criar_tarefa'");
-        }
-        const priority = payload.priority;
-        if (priority !== undefined && !["alta", "media", "baixa"].includes(String(priority))) {
-          throw new BadRequestException("actionPayload.priority inválida");
-        }
-        const assigneeUserId = payload.assigneeUserId;
-        if (assigneeUserId !== undefined && assigneeUserId !== null) {
-          const user = await trx
-            .selectFrom("users")
-            .select(["id"])
-            .where("id", "=", String(assigneeUserId))
-            .executeTakeFirst();
-          if (!user)
-            throw new BadRequestException(
-              "actionPayload.assigneeUserId não pertence a esta organização",
-            );
-        }
-        return {
-          title,
-          description: typeof payload.description === "string" ? payload.description : null,
-          priority: priority ?? "media",
-          assigneeUserId: assigneeUserId ?? null,
-        };
-      }
-      case "notificar": {
-        const target = payload.target;
-        if (target !== "fixed" && target !== "org_admins") {
-          throw new BadRequestException("actionPayload.target deve ser 'fixed' ou 'org_admins'");
-        }
-        const title = payload.title;
-        const route = payload.route;
-        if (typeof title !== "string" || title.trim().length === 0) {
-          throw new BadRequestException("actionPayload.title é obrigatório para 'notificar'");
-        }
-        if (typeof route !== "string" || route.trim().length === 0) {
-          throw new BadRequestException("actionPayload.route é obrigatório para 'notificar'");
-        }
-        let userId: string | null = null;
-        if (target === "fixed") {
-          userId = payload.userId ? String(payload.userId) : null;
-          if (!userId)
-            throw new BadRequestException(
-              "actionPayload.userId é obrigatório quando target = 'fixed'",
-            );
-          const user = await trx
-            .selectFrom("users")
-            .select(["id"])
-            .where("id", "=", userId)
-            .executeTakeFirst();
-          if (!user)
-            throw new BadRequestException("actionPayload.userId não pertence a esta organização");
-        }
-        return {
-          target,
-          userId,
-          kind: typeof payload.kind === "string" ? payload.kind : "automacao",
-          title,
-          body: typeof payload.body === "string" ? payload.body : null,
-          route,
-        };
-      }
-      case "preencher_campo": {
-        const fieldDefinitionId = payload.fieldDefinitionId;
-        if (typeof fieldDefinitionId !== "string" || fieldDefinitionId.length === 0) {
-          throw new BadRequestException(
-            "actionPayload.fieldDefinitionId é obrigatório para 'preencher_campo'",
-          );
-        }
-        const coerced = await this.coercePreencherCampoValue(
-          trx,
-          organizationId,
-          fieldDefinitionId,
-          entityType,
-          payload.value,
-        );
-        return { fieldDefinitionId, ...coerced };
-      }
+      case "criar_tarefa":
+        return this.validateCriarTarefaPayload(trx, payload);
+      case "notificar":
+        return this.validateNotificarPayload(trx, payload);
+      case "preencher_campo":
+        return this.validatePreencherCampoPayload(trx, organizationId, entityType, payload);
+      case "enviar_email":
+        return this.validateEnviarEmailPayload(payload);
+      case "chamar_webhook":
+        return this.validateChamarWebhookPayload(payload, existingActionPayload);
     }
   }
 
@@ -390,7 +503,7 @@ export class AutomationRulesService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const current = await trx
         .selectFrom("automation_rules")
-        .select(["id", "entity_type", "trigger_type", "action_type"])
+        .select(["id", "entity_type", "trigger_type", "action_type", "action_payload"])
         .where("id", "=", id)
         .where("deleted_at", "is", null)
         .executeTakeFirst();
@@ -416,6 +529,7 @@ export class AutomationRulesService {
           current.entity_type as AutomationEntityType,
           current.action_type as AutomationActionType,
           dto.actionPayload,
+          (current.action_payload as Record<string, unknown>) ?? {},
         );
         patch.action_payload = JSON.stringify(actionPayload);
       }
@@ -474,6 +588,57 @@ export class AutomationRulesService {
       if (result.numUpdatedRows === BigInt(0)) {
         throw new NotFoundException("regra de automação não encontrada");
       }
+    });
+  }
+
+  /**
+   * Onda 3 — histórico de execução/erro por regra, para o painel admin (D-AUTOMACOES, dono
+   * 09/11/2026). Só lê `automation_runs` (RLS já escopa por organização) — confere primeiro
+   * que a regra é desta organização, para "não encontrado" cobrir tanto "não existe" quanto
+   * "é de outra organização", mesmo cuidado de todo `findById` deste produto.
+   */
+  async listRuns(tenantContext: TenantContext, ruleId: string): Promise<AutomationRunDto[]> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const rule = await trx
+        .selectFrom("automation_rules")
+        .select(["id"])
+        .where("id", "=", ruleId)
+        .executeTakeFirst();
+      if (!rule) throw new NotFoundException("regra de automação não encontrada");
+
+      const rows = await trx
+        .selectFrom("automation_runs")
+        .select([
+          "id",
+          "entity_type",
+          "entity_id",
+          "trigger_event",
+          "status",
+          "result",
+          "error",
+          "attempts",
+          "created_at",
+          "started_at",
+          "finished_at",
+        ])
+        .where("rule_id", "=", ruleId)
+        .orderBy("created_at", "desc")
+        .limit(100)
+        .execute();
+
+      return rows.map((row) => ({
+        id: row.id,
+        entityType: row.entity_type,
+        entityId: row.entity_id,
+        triggerEvent: row.trigger_event,
+        status: row.status,
+        result: (row.result as Record<string, unknown> | null) ?? null,
+        error: row.error,
+        attempts: row.attempts,
+        createdAt: row.created_at as unknown as string,
+        startedAt: row.started_at as unknown as string | null,
+        finishedAt: row.finished_at as unknown as string | null,
+      }));
     });
   }
 }

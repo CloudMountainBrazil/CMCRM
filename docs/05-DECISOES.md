@@ -3409,3 +3409,131 @@ outra) — 3/3. `apps/api/test/migrations/migrate-lifecycle.spec.ts` (`up()`/`do
 105 migrations, incluindo 0113/0114) — 2/2. `tsc --noEmit` de `packages/db`, `apps/api` e
 `infra/temporal` limpos. Migrations 0113/0114 aplicadas e revertíveis no Postgres de teste
 desta worktree; NÃO aplicadas no Postgres de dev (fora do mandato desta unidade).
+
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1a — U-CRMB-22 onda 3 — Ações externas (e-mail/webhook) e telas de admin (CMCRM-050)
+
+**D-AUTOMACOES, decisão do dono, 09/11/2026**: onda 3 de 3 do U-CRMB-22. (1) ação
+`enviar_email` — "reusando `CommunicationsService.sendMessage` (já respeita o host-guard da
+caixa configurada)"; (2) ação `chamar_webhook` — cliente novo, `resolvePublicHost` e conexão
+no IP resolvido, redirect manual, timeout/tentativas limitadas, corpo assinado HMAC-SHA256 com
+segredo cifrado (`encryptSecret`/`decryptSecret`, nunca devolvido pela API), limite de
+execuções por organização por minuto; (3) telas de admin de campo personalizado e de regra de
+automação, com histórico de execução/erro, mesmas guardas de `org_admin` da API.
+
+**"Reusando `CommunicationsService.sendMessage`" não significa chamar essa classe NestJS de
+dentro do Temporal** — o executor do Temporal (`infra/temporal`) é processo separado sem DI,
+mesma restrição arquitetural já fechada nas ondas 1/2 para `TasksService`/
+`NotificationsService`/`CustomFieldValuesService`. A leitura correta, confirmada pelo
+precedente já existente no próprio código (`infra/temporal/src/integrations/digest-email.ts`,
+`sendDigestEmail`, cuja docstring diz literalmente "Duplicado deliberadamente do ramo de envio
+SMTP de `communications.service.ts#sendMessage`... dois processos independentemente
+deployáveis, sem pacote de workspace compartilhado para lógica de negócio"): `executeEnviarEmail`
+(`infra/temporal/src/automations/actions.ts`) duplica O MESMO ramo de envio (resolve o host
+com `resolvePublicHost`, decifra a senha com `decryptSecret`, `nodemailer.createTransport`) —
+é "reuso do desenho que já respeita o host-guard", não reuso de código em processo. Usa a
+conexão SMTP COMPARTILHADA da organização (`integration_custom_email_connections`, `user_id is
+null`) — a automação não age em nome de um usuário específico, não existe "conexão pessoal"
+possível para ela. É notificação de sistema, não uma resposta dentro de uma thread de
+`communications` — nunca grava `communication_messages`, mesmo raciocínio do digest.
+
+`chamar_webhook` (`infra/temporal/src/automations/webhook-client.ts`, novo): `sendWebhook` é o
+único caminho exposto à produção — resolve o host (`resolvePublicHost`, bloqueia loopback/
+RFC1918/CGNAT/link-local, inclusive o endereço de metadata de nuvem 169.254.169.254) e só
+então conecta NO IP JÁ RESOLVIDO (nunca no hostname de novo — a mesma janela de DNS rebinding
+que o host-guard existe para evitar). Usa `http.request`/`https.request` direto (nunca
+`fetch`): por padrão eles NÃO seguem redirect, então um `3xx` vindo do destino é devolvido como
+resposta FINAL, nunca uma segunda requisição contra `Location` — é essa ausência de código de
+redirect, não um guard extra, que garante "redirect nunca seguido". Corpo assinado HMAC-SHA256
+(header `X-Cmcrm-Signature: sha256=<hex>`, convenção própria — sem especificação de terceiro a
+seguir, mesma nota já registrada para `verify-readai-signature.ts`). Timeout de 5s e até 3
+tentativas, mas SÓ em falha de rede/timeout — uma resposta HTTP (mesmo 4xx/5xx) nunca é
+retentada, é reportada como falha do destino. `sendToResolvedIp` (mecânica de conexão/
+assinatura, sem `resolvePublicHost`) é exportado separado de `sendWebhook` só para
+`webhook-client.spec.ts` poder provar "redirect nunca seguido"/"assinatura confere" contra um
+servidor de teste real em loopback, sem precisar reabrir o host-guard — produção nunca chama
+`sendToResolvedIp` sem passar primeiro por `sendWebhook`/`resolvePublicHost`.
+
+Segredo do webhook: `AutomationRulesService.validateAndNormalizeActionPayload` (apps/api, tem
+DI) cifra `actionPayload.secret` com `encryptSecret` ao criar/editar a regra — grava só
+`secretEncrypted`, nunca o texto claro. `toDto` (list/findById/update) SEMPRE remove
+`secretEncrypted` do retorno e substitui por `secretConfigured: boolean` — "a tela mostra
+'definido'" (D-AUTOMACOES). Update que não manda `secret` mantém o `secretEncrypted` já
+gravado (merge com o payload atual, passado como `existingActionPayload`) — sem isso, editar
+só a URL apagaria a assinatura configurada. Criar uma regra `chamar_webhook` sem secret nenhum
+(nem no payload, nem já gravado) é 400 — o segredo é OBRIGATÓRIO, a decisão do dono não previu
+webhook sem assinatura.
+
+Limite de `chamar_webhook` por organização por minuto (decisão do agent-master pela
+recomendação deste desenho): **30/minuto**, contado contra o ledger real
+(`automation_runs` join `automation_rules` por `action_type = 'chamar_webhook'`,
+`created_at` nos últimos 60s) dentro da MESMA trx tenant-scoped do sweep — nunca em memória
+(`RateLimitBucketStore`, usado em outros guards da API, é por processo; o sweep do Temporal
+pode rodar em mais de uma réplica, e um contador em memória dividiria o teto silenciosamente
+entre elas, mesma ressalva já documentada naquele arquivo). Estourar o teto lança DENTRO do
+`dispatchAction` do sweep, ANTES de qualquer chamada de rede — cai no mesmo caminho 'falhou'
+que qualquer outra falha de ação, sem precisar de um terceiro status novo.
+
+`action_type` no banco (migration 0113, onda 2) só aceitava os 3 valores internos — migration
+nova (0115) ALTERA o `check` para incluir `enviar_email`/`chamar_webhook`, exatamente como a
+migration 0113 já previa ("entram por outra migration que ALTERA este check").
+
+**Telas de admin** (`apps/web`): `AdminCustomFieldsPage` (`/app/admin/custom-fields`) —
+cadastro de campo personalizado (entidade, chave, tipo, obrigatório, opções para `select`,
+onde aparece: formulário/detalhe/lista/filtro); `AdminAutomationsPage`
+(`/app/admin/automations`) — cadastro de regra (entidade, gatilho, condição como JSON livre,
+ação com formulário próprio por `actionType`, inclusive segredo do webhook nunca pré-
+preenchido) e diálogo de histórico de execução/erro por regra
+(`GET /automation-rules/:id/runs`, endpoint novo desta onda). Ambas entram no grupo "Comercial
+e Cadastros" do menu lateral (`AdminLayout.tsx`, mais 2 `AdminSection`/`AdminGroupPage`), e 2
+rotas novas em `routes/app/admin/index.tsx`/`router.ts`. Guarda de UI é só cosmética
+(`disabled`/`title` quando `user.role !== "org_admin"`) — a guarda real é `OrgAdminGuard` no
+backend, que já existia. Lista/formulário usam `useAsyncData` (hook já existente da casa, doc
+18 §2 item 3) para o reset de `loading` ao trocar o filtro de entidade acontecer DURANTE o
+render, nunca síncrono dentro de um efeito (`react-hooks/set-state-in-effect`).
+
+### U-CRMB-22-VISIBILIDADE (achado da revisão de segurança sobre `ebb86fa1`, onda 1)
+
+Medição pedida: empresa/pessoa têm recorte de visibilidade por dono/equipe? **Não** —
+`CompaniesService.findById`/`PeopleService.findById` não recebem `viewerEmail`, RLS de tenant
+é o único filtro (`apps/api/src/modules/companies/companies.service.ts:481`,
+`apps/api/src/modules/people/people.service.ts:268`). Lead/oportunidade **têm** — perfil
+`gestor-comercial` só vê a equipe que gerencia (`teams.manager_user_id`), perfil `pre-vendas`
+só o que é seu (dono ou pré-vendas atribuído na oportunidade) —
+`OpportunitiesService.resolveScopeCondition`/`LeadsService.resolveScopeCondition`, mesmo
+padrão já medido para a busca global em `search-scope.spec.ts` (doc 14 Fase 7).
+
+`CustomFieldValuesService.listForEntity`/`setValue` (onda 1) só confirmavam "o registro existe
+NESTA organização" (`assertEntityExists`, RLS) — para `opportunity`/`lead`, isso deixava um
+`pre-vendas` ler/gravar o campo personalizado de um registro de OUTRO dono, mesmo a
+oportunidade/lead em si já sendo invisível (404 por escopo) em `GET /opportunities/:id`/
+`GET /leads/:id`. Corrigido por REUSO, não duplicação: `CustomFieldValuesService` passou a
+receber `OpportunitiesService`/`LeadsService` via DI (`custom-fields.module.ts` importa
+`OpportunitiesModule`/`LeadsModule` — sem ciclo: nenhum dos dois, nem via `PresalesModule`/
+`ValueTrailModule`, importa `CustomFieldsModule`/`CompaniesModule`/`AutomationsModule`, os 2
+únicos importadores hoje) e chama `findById` de cada um ANTES de ler/gravar o valor — o mesmo
+404 por escopo que `GET /opportunities/:id` já devolvia agora cobre também
+`GET /custom-field-values/opportunity/:id` e o `PUT` do valor. `company`/`person` continuam
+sem recorte (nada a reusar — não é lacuna desta correção, é o estado real medido). Controller
+ganhou `@ViewerEmail()` nos dois métodos para o serviço saber QUEM está perguntando.
+
+Prova: `custom-field-values-visibility.spec.ts` (novo) — `pre-vendas` recebe `NotFoundException`
+ao listar/gravar campo personalizado de oportunidade de OUTRO dono, lê/grava a PRÓPRIA sem
+problema, `org_admin` vê as duas. `custom-fields.spec.ts` (onda 1, ajustado para a nova
+assinatura com `viewerEmail`) continua 6/6 — a visibilidade não quebrou o caminho de `company`.
+
+Prova (onda 3): `automations.spec.ts` (9/9, inclui as 6 novas: segredo nunca em `create`/
+`findById`/`list`, secret ausente é 400, url sem http/https é 400, update sem `secret` mantém
+`secretConfigured`, criar sem secret nenhum é 400, `enviar_email` payload incompleto é 400).
+`webhook-client.spec.ts` (novo, 3/3): host interno/localhost/metadata recusado antes de
+qualquer conexão; redirect 3xx devolvido como resposta final, servidor de teste recebe
+EXATAMENTE 1 requisição; corpo chega assinado HMAC-SHA256 e o servidor confere (e a assinatura
+com segredo errado não bate). `automation-sweep.spec.ts` (5/5, 3 novas): teto de 30
+chamadas/minuto estourado → run `falhou` com erro contendo "limite", SEM chegar a chamar rede;
+`enviar_email` sem conexão configurada → `falhou` com motivo claro; `enviar_email` com
+`smtp_host` interno/loopback → `falhou` pelo host-guard. `migrate-lifecycle.spec.ts` (`up()`/
+`down()` reais das 106 migrations, incluindo 0115) — 2/2. `tsc --noEmit` de `packages/db`,
+`apps/api`, `infra/temporal` e `apps/web` limpos; `eslint` das telas/API client novas sem erro
+(2 avisos `sonarjs/no-nested-conditional` tolerados, mesmo padrão já presente em
+`AdminLayout.tsx`). Migration 0115 aplicada e revertível no Postgres de TESTE desta worktree;
+NÃO aplicada no Postgres de dev (fora do mandato desta sessão).

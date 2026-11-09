@@ -48,6 +48,15 @@ export class AutomationsController {
     return this.rules.findById(tenantContext, id);
   }
 
+  @Get(":id/runs")
+  @ApiOperation({
+    summary:
+      "Onda 3 — histórico de execução/erro da regra (até 100, mais recente primeiro). Só Administrador.",
+  })
+  listRuns(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
+    return this.rules.listRuns(tenantContext, id);
+  }
+
   @Post()
   @ApiOperation({ summary: "Cria regra de automação. Só Administrador." })
   create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreateAutomationRuleDto) {

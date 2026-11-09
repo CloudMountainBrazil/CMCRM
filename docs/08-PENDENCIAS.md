@@ -977,28 +977,34 @@ mandato de migration (`qa-f1-cmcrm-t1b` ou uma fase seguinte). Até lá, o lado 
 inferir "aplicado recentemente" por `verified: true` + a presença do campo no heartbeat mais
 recente, sem precisar do instante exato.
 
-## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: ondas 1 e 2 prontas, falta onda 3 — 09/11/2026 (qa-f3-cmcrm-t1a)
+## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: ondas 1, 2 e 3 prontas; faltam os ganchos nas 4 entidades e telas de formulário/filtro — 09/11/2026 (qa-f3-cmcrm-t1a)
 
-Dono, 09/11/2026: o U-CRMB-22 inteiro é feito na F3, em 3 ondas + telas. Onda 1 — migrations
-0110-0112, `CustomFieldDefinitionsService`/`CustomFieldValuesService`, import CSV de Empresas
-com `custom:<key>`, entrada em `tenant-export.ts`. Onda 2 (esta entrega) — migrations
-0113-0114, `AutomationRulesService`/`enqueueAutomationRuns`/avaliador de condição,
+Dono, 09/11/2026: o U-CRMB-22 inteiro é feito na F3, em 3 ondas + telas de admin + (depois do
+merge) os ganchos/formulário/filtro nas 4 entidades. Onda 1 — migrations 0110-0112,
+`CustomFieldDefinitionsService`/`CustomFieldValuesService`, import CSV de Empresas com
+`custom:<key>`, entrada em `tenant-export.ts`. Onda 2 — migrations 0113-0114,
+`AutomationRulesService`/`enqueueAutomationRuns`/avaliador de condição,
 `infra/temporal/src/automations/` (sweep + 3 ações internas), tipo/validador de
-`custom:<field_id>` em `report-metrics.ts`. Ver `05-DECISOES.md` para o que foi decidido e
-implementado em cada onda.
+`custom:<field_id>` em `report-metrics.ts`. Onda 3 (esta entrega) — migration 0115 (abre o
+`action_type` para `enviar_email`/`chamar_webhook`), as 2 ações externas (host-guard, HMAC,
+teto por organização/minuto), `GET /automation-rules/:id/runs` (histórico), telas
+`AdminCustomFieldsPage`/`AdminAutomationsPage`. Também nesta entrega:
+U-CRMB-22-VISIBILIDADE (achado de segurança da onda 1) — `CustomFieldValuesService` passou a
+reusar o recorte de visibilidade de `opportunity`/`lead`. Ver `05-DECISOES.md` para o que foi
+decidido e implementado em cada onda.
 
 **Pendente, por decisão explícita de escopo (não lacuna encontrada à toa)**:
-- **Onda 3** — ação de automação "enviar e-mail" e "chamar webhook" (com limite por
-  organização, decisão do dono 09/11/2026; abre o `CHECK` fechado de `action_type` da
-  migration 0113 numa migration nova), painel admin de execução/erro de regra.
-- **Onda 3 também** (decisão do agent-master, 09/11/2026, por causa do "um escritor por
-  arquivo" desta fase): os GANCHOS de disparo nas 4 entidades
+- **Depois do merge das 3 trilhas da F3** (decisão do agent-master, 09/11/2026, "um escritor
+  por arquivo"): os GANCHOS de disparo nas 4 entidades
   (`companies/people/leads/opportunities.service.ts` chamando `enqueueAutomationRuns` em
-  registro criado/mudança de etapa/mudança de campo) e o filtro de lista por campo
-  personalizado na API das 4 entidades — os dois exigem editar os mesmos arquivos, fora do
-  escopo desta sessão nesta onda (sessões `t1b`/`t2` estavam neles nesta mesma janela).
+  registro criado/mudança de etapa/mudança de campo), o filtro de lista por campo
+  personalizado na API das 4 entidades, e as telas de formulário/detalhe/filtro de campo
+  personalizado nas 4 entidades — todos exigem editar os mesmos arquivos que `t1b`/`t2`
+  tocavam nesta mesma janela, fora do escopo de qualquer sessão desta fase.
   `enqueueAutomationRuns` já existe e está testado isolado (`automations.spec.ts`), pronto
-  para os ganchos importarem tal como está.
+  para os ganchos importarem tal como está; `AutomationRulesService`/`CustomFieldValuesService`
+  (API) e as telas de admin (cadastro de definição/regra) já estão prontas e não precisam de
+  nova migration para os ganchos chegarem.
 - **Agregação da dimensão `custom:<field_id>` em relatório** — `report-metrics.ts` ganhou só
   o tipo/validador (`isValidCustomFieldDimensionId`); `AnalyticsService`/`report-definitions.
   service.ts`, que de fato agrupam por dimensão, têm outro dono e não foram tocados por este
@@ -1007,11 +1013,12 @@ implementado em cada onda.
   campo personalizado visível para agente de IA (`account-facts.service.ts`,
   `copilot-scoped-tools.ts`) — NÃO entra na v1; import CSV de Pessoas/Leads/Oportunidades
   (hoje só Empresas tem import real) — só Empresas ganhou `custom:<key>`.
-- **Telas** (`apps/web`) — formulário/detalhe/filtro de campo personalizado e painel de
-  administração de regra de automação nas 4 entidades. Sequenciado DEPOIS do merge das 3
-  trilhas da F3 (mesmo arquivo de tela, outra trilha/sessão) — ver `05-DECISOES.md`, item "(6)
-  overlap com outras trilhas" do desenho original.
-- **Migration não aplicada no Postgres de dev**: 0110-0114 existem só como arquivo nesta
+- **U-CRMB-22-VISIBILIDADE, medição**: `company`/`person` não têm recorte de visibilidade por
+  dono/equipe nenhum hoje (`CompaniesService.findById`/`PeopleService.findById` não recebem
+  `viewerEmail`) — não é lacuna desta correção, é o estado real do produto; se o dono decidir
+  criar recorte para as duas, o valor de campo personalizado delas precisará da mesma correção
+  que esta unidade já aplicou a `opportunity`/`lead`.
+- **Migration não aplicada no Postgres de dev**: 0110-0115 existem só como arquivo nesta
   branch (`qa-f3-cmcrm-t1a`), testadas no Postgres de teste isolado desta worktree — aplicar
   no dev real é passo do adm-rede, fora do mandato desta unidade.
 

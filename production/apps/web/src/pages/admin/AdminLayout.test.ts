@@ -4,6 +4,7 @@ import type { AdminSection } from "./AdminLayout.js";
 
 /**
  * Curadoria do menu lateral (12/10/2026): os 20 `section` que as páginas de Administração já
+ * (ampliado a 22 em 09/11/2026, U-CRMB-22 onda 3: campos personalizados e automações)
  * passavam ao layout (inalterados) agora caem em 9 GRUPOS; cada grupo com mais de uma página
  * ganha abas. Este teste cobre só a função pura — montar o layout inteiro exigiria mock de
  * `usePageChrome`/`useShellData`/roteador para nenhum ganho de cobertura real.
@@ -13,9 +14,11 @@ describe("findActiveLocation", () => {
     ["saude-do-sistema", "visao-geral", 2],
     ["organizacao", "visao-geral", 2],
     ["usuarios", "usuarios-acessos", 1],
-    ["comercial", "comercial-cadastros", 3],
-    ["pipelines", "comercial-cadastros", 3],
-    ["duplicatas", "comercial-cadastros", 3],
+    ["comercial", "comercial-cadastros", 5],
+    ["pipelines", "comercial-cadastros", 5],
+    ["duplicatas", "comercial-cadastros", 5],
+    ["campos-personalizados", "comercial-cadastros", 5],
+    ["automacoes", "comercial-cadastros", 5],
     ["ia-skills", "agentes-ia", 3],
     ["ia-conhecimento", "agentes-ia", 3],
     ["ia-autonomia", "agentes-ia", 3],
@@ -47,7 +50,7 @@ describe("findActiveLocation", () => {
     }
   });
 
-  it("todas as 20 páginas aparecem em algum grupo, sem repetição", () => {
+  it("todas as 22 páginas aparecem em algum grupo, sem repetição", () => {
     const sections: AdminSection[] = [
       "organizacao",
       "saude-do-sistema",
@@ -69,6 +72,8 @@ describe("findActiveLocation", () => {
       "auditoria",
       "auditoria-geral",
       "duplicatas",
+      "campos-personalizados",
+      "automacoes",
     ];
     const groupIds = sections.map((section) => findActiveLocation(section)?.group.id);
     expect(groupIds.every(Boolean)).toBe(true);

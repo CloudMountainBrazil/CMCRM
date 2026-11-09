@@ -4,9 +4,13 @@ import {
   executeCriarTarefa,
   executeNotificar,
   executePreencherCampo,
+  executeEnviarEmail,
+  executeChamarWebhook,
   type CriarTarefaPayload,
   type NotificarPayload,
   type PreencherCampoPayload,
+  type EnviarEmailPayload,
+  type ChamarWebhookPayload,
 } from "./actions.js";
 
 export interface AutomationSweepResult {
@@ -19,11 +23,36 @@ export interface AutomationSweepResult {
 /** Teto por organização por disparo do sweep — mesmo raciocínio de paginação de qualquer varredura periódica deste produto: nunca processar uma fila ilimitada numa única activity. */
 const BATCH_SIZE_PER_ORG = 50;
 
+/** Onda 3 (D-AUTOMACOES, dono 09/11/2026) — ver `automations.constants.ts`. */
+export const WEBHOOK_RUNS_PER_ORG_PER_MINUTE = 30;
+export const WEBHOOK_RATE_WINDOW_MS = 60_000;
+
+/**
+ * Onda 3 — teto de `chamar_webhook` por ORGANIZAÇÃO por minuto, contado contra o ledger real
+ * (`automation_runs` join `automation_rules`), nunca em memória: o sweep pode correr em mais
+ * de uma réplica do worker do Temporal, e um contador em memória por processo divide o teto
+ * silenciosamente entre réplicas (mesma ressalva documentada em `RateLimitBucketStore`,
+ * apps/api). `trx` já está `withTenant` desta organização — RLS sozinha restringe as duas
+ * tabelas a ela, sem precisar repetir `organization_id` no `where`.
+ */
+async function countRecentWebhookRuns(trx: Transaction<Database>): Promise<number> {
+  const windowStart = new Date(Date.now() - WEBHOOK_RATE_WINDOW_MS);
+  const row = await trx
+    .selectFrom("automation_runs as ar")
+    .innerJoin("automation_rules as rl", "rl.id", "ar.rule_id")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("rl.action_type", "=", "chamar_webhook")
+    .where("ar.created_at", ">=", windowStart)
+    .executeTakeFirst();
+  return row ? Number(row.count) : 0;
+}
+
 async function dispatchAction(
   trx: Transaction<Database>,
   organizationId: string,
   entityType: string,
   entityId: string,
+  ruleId: string,
   actionType: string,
   actionPayload: unknown,
 ): Promise<Record<string, unknown>> {
@@ -34,6 +63,23 @@ async function dispatchAction(
       return executeNotificar(trx, organizationId, actionPayload as NotificarPayload);
     case "preencher_campo":
       return executePreencherCampo(trx, organizationId, entityType, entityId, actionPayload as PreencherCampoPayload);
+    case "enviar_email":
+      return executeEnviarEmail(trx, actionPayload as EnviarEmailPayload);
+    case "chamar_webhook": {
+      const recent = await countRecentWebhookRuns(trx);
+      if (recent >= WEBHOOK_RUNS_PER_ORG_PER_MINUTE) {
+        throw new Error(
+          `limite de ${WEBHOOK_RUNS_PER_ORG_PER_MINUTE} chamadas de webhook por organização por minuto excedido`,
+        );
+      }
+      return executeChamarWebhook(
+        organizationId,
+        entityType,
+        entityId,
+        ruleId,
+        actionPayload as ChamarWebhookPayload,
+      );
+    }
     default:
       throw new Error(`action_type desconhecido ou ainda não implementado nesta onda: ${actionType}`);
   }
@@ -51,7 +97,9 @@ async function dispatchAction(
  * `dispatchAction` lançar, a trx inteira desfaz (ação nunca fica pela metade) e o `catch`
  * grava 'falhou' numa SEGUNDA transação — é essa atomicidade, não um guard extra, que garante
  * "criar tarefa cria UMA tarefa mesmo reexecutada" (a activity nunca reprocessa um run que já
- * não esteja 'pendente').
+ * não esteja 'pendente'). Onda 3: `chamar_webhook` que estoura o teto por organização lança
+ * DENTRO da mesma trx, antes de qualquer chamada de rede — o run cai no mesmo caminho 'falhou'
+ * com o motivo do teto, sem precisar de um terceiro status.
  */
 export async function runAutomationSweep(db: Kysely<Database>): Promise<AutomationSweepResult> {
   const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select(["id"]).execute());
@@ -104,6 +152,7 @@ export async function runAutomationSweep(db: Kysely<Database>): Promise<Automati
             org.id,
             locked.entity_type,
             locked.entity_id,
+            locked.rule_id,
             rule.action_type,
             rule.action_payload,
           );

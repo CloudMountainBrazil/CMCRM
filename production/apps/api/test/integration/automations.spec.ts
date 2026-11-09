@@ -1,4 +1,5 @@
-import { NotFoundException } from "@nestjs/common";
+import { randomBytes } from "node:crypto";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AutomationRulesService } from "../../src/modules/automations/automation-rules.service.js";
 import { enqueueAutomationRuns } from "../../src/modules/automations/automation-enqueue.js";
@@ -14,6 +15,10 @@ import {
   type SyntheticOrg,
   type SyntheticUser,
 } from "../helpers/test-db.js";
+
+// Onda 3 (D-AUTOMACOES, dono 09/11/2026): `chamar_webhook` cifra o segredo com `encryptSecret`
+// — mesma guarda de `readai-webhook.spec.ts` (gera uma chave de teste se o ambiente não tiver).
+process.env.INTEGRATIONS_TOKEN_ENCRYPTION_KEY ??= randomBytes(32).toString("base64");
 
 /**
  * U-CRMB-22 onda 2 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026). `AutomationRulesService`
@@ -125,5 +130,133 @@ describe("automations (U-CRMB-22 onda 2)", () => {
     );
 
     expect(await countRunsForRule(rule.id)).toBe(1);
+  });
+});
+
+/**
+ * U-CRMB-22 onda 3 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026) — ações externas
+ * `chamar_webhook`/`enviar_email`. Prova central desta onda ao nível de `AutomationRulesService`
+ * (a chamada de rede/SMTP real é provada em `infra/temporal/test/`): o segredo do webhook
+ * NUNCA sai da API, nem cifrado — "a tela mostra 'definido'" (D-AUTOMACOES) é
+ * `secretConfigured: true`, nunca `secretEncrypted`.
+ */
+describe("automations onda 3 — chamar_webhook/enviar_email (U-CRMB-22)", () => {
+  let org: SyntheticOrg;
+  let user: SyntheticUser;
+  let rules: AutomationRulesService;
+
+  beforeAll(async () => {
+    org = await createSyntheticOrg("qaf3-auto-onda3");
+    user = await createSyntheticUser(org, "admin@qaf3-auto-onda3.test", "org_admin");
+    rules = new AutomationRulesService(getAppDb());
+  });
+
+  afterAll(async () => {
+    await deleteSyntheticOrg(org.id);
+    await closeTestDbConnections();
+  });
+
+  it("chamar_webhook: cria com secret, GET nunca devolve o segredo (só secretConfigured)", async () => {
+    const created = await rules.create(tenantOf(org, user), {
+      name: "Avisa ERP por webhook",
+      entityType: "company",
+      triggerType: "registro_criado",
+      actionType: "chamar_webhook",
+      actionPayload: { url: "https://erp.exemplo.com/webhooks/cmcrm", secret: "segredo-hmac-123" },
+    });
+    expect(created.actionPayload.url).toBe("https://erp.exemplo.com/webhooks/cmcrm");
+    expect(created.actionPayload.secretConfigured).toBe(true);
+    expect(created.actionPayload).not.toHaveProperty("secret");
+    expect(created.actionPayload).not.toHaveProperty("secretEncrypted");
+    expect(JSON.stringify(created)).not.toContain("segredo-hmac-123");
+
+    const found = await rules.findById(tenantOf(org, user), created.id);
+    expect(found.actionPayload).not.toHaveProperty("secretEncrypted");
+    expect(found.actionPayload.secretConfigured).toBe(true);
+
+    const listed = await rules.list(tenantOf(org, user), "company");
+    const sameRule = listed.find((r) => r.id === created.id);
+    expect(sameRule?.actionPayload).not.toHaveProperty("secretEncrypted");
+  });
+
+  it("chamar_webhook: secret ausente na criação é rejeitado com 400", async () => {
+    await expect(
+      rules.create(tenantOf(org, user), {
+        name: "Webhook sem segredo",
+        entityType: "company",
+        triggerType: "registro_criado",
+        actionType: "chamar_webhook",
+        actionPayload: { url: "https://erp.exemplo.com/webhooks/sem-segredo" },
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("chamar_webhook: url sem protocolo http/https é rejeitada com 400 (nunca resolve o host aqui)", async () => {
+    await expect(
+      rules.create(tenantOf(org, user), {
+        name: "Webhook com url inválida",
+        entityType: "company",
+        triggerType: "registro_criado",
+        actionType: "chamar_webhook",
+        actionPayload: { url: "sftp://erp.exemplo.com/x", secret: "segredo" },
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("chamar_webhook: update sem `secret` mantém a assinatura configurada (não apaga o segredo gravado)", async () => {
+    const created = await rules.create(tenantOf(org, user), {
+      name: "Webhook a ser editado",
+      entityType: "company",
+      triggerType: "registro_criado",
+      actionType: "chamar_webhook",
+      actionPayload: { url: "https://erp.exemplo.com/webhooks/v1", secret: "segredo-original" },
+    });
+
+    const updated = await rules.update(tenantOf(org, user), created.id, {
+      actionPayload: { url: "https://erp.exemplo.com/webhooks/v2" },
+    });
+    expect(updated.actionPayload.url).toBe("https://erp.exemplo.com/webhooks/v2");
+    expect(updated.actionPayload.secretConfigured).toBe(true);
+  });
+
+  it("chamar_webhook: criar regra nova sem NENHUM segredo já gravado (nem no payload) é rejeitado com 400", async () => {
+    await expect(
+      rules.create(tenantOf(org, user), {
+        name: "Webhook sem segredo nenhum",
+        entityType: "company",
+        triggerType: "registro_criado",
+        actionType: "chamar_webhook",
+        actionPayload: { url: "https://erp.exemplo.com/webhooks/v4", secret: "" },
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("enviar_email: actionPayload incompleto é rejeitado com 400; completo é aceito", async () => {
+    await expect(
+      rules.create(tenantOf(org, user), {
+        name: "E-mail sem assunto",
+        entityType: "lead",
+        triggerType: "registro_criado",
+        actionType: "enviar_email",
+        actionPayload: { to: "equipe@exemplo.com", body: "novo lead chegou" },
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    const created = await rules.create(tenantOf(org, user), {
+      name: "Avisa equipe por e-mail",
+      entityType: "lead",
+      triggerType: "registro_criado",
+      actionType: "enviar_email",
+      actionPayload: {
+        to: "equipe@exemplo.com",
+        subject: "Novo lead",
+        body: "Um novo lead chegou.",
+      },
+    });
+    expect(created.actionPayload).toEqual({
+      to: "equipe@exemplo.com",
+      subject: "Novo lead",
+      body: "Um novo lead chegou.",
+    });
   });
 });
