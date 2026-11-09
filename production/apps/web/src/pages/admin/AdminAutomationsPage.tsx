@@ -616,6 +616,7 @@ function RuleFormDialog({
 
         <label className="flex items-start gap-2.5">
           <Checkbox
+            id="automation-rule-enabled"
             checked={form.enabled}
             onChange={(event) => setForm((f) => ({ ...f, enabled: event.target.checked }))}
           />

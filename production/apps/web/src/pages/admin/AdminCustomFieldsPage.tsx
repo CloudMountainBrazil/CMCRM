@@ -350,6 +350,7 @@ export function AdminCustomFieldsPage() {
 
           <label className="flex items-start gap-2.5">
             <Checkbox
+              id="cf-required"
               checked={form.required}
               onChange={(event) => setForm((f) => ({ ...f, required: event.target.checked }))}
             />
@@ -360,6 +361,7 @@ export function AdminCustomFieldsPage() {
             <span className="font-sans type-aux font-semibold text-text">Onde aparece</span>
             <label className="flex items-start gap-2.5">
               <Checkbox
+                id="cf-show-in-form"
                 checked={form.showInForm}
                 onChange={(event) => setForm((f) => ({ ...f, showInForm: event.target.checked }))}
               />
@@ -367,6 +369,7 @@ export function AdminCustomFieldsPage() {
             </label>
             <label className="flex items-start gap-2.5">
               <Checkbox
+                id="cf-show-in-detail"
                 checked={form.showInDetail}
                 onChange={(event) => setForm((f) => ({ ...f, showInDetail: event.target.checked }))}
               />
@@ -374,6 +377,7 @@ export function AdminCustomFieldsPage() {
             </label>
             <label className="flex items-start gap-2.5">
               <Checkbox
+                id="cf-show-in-list"
                 checked={form.showInList}
                 onChange={(event) => setForm((f) => ({ ...f, showInList: event.target.checked }))}
               />
@@ -381,6 +385,7 @@ export function AdminCustomFieldsPage() {
             </label>
             <label className="flex items-start gap-2.5">
               <Checkbox
+                id="cf-show-in-filter"
                 checked={form.showInFilter}
                 onChange={(event) => setForm((f) => ({ ...f, showInFilter: event.target.checked }))}
               />
