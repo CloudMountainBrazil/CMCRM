@@ -88,4 +88,64 @@ describe("CompaniesService.importCsv valida CNPJ e separa prévia de confirmaç�
       .execute();
     expect(depoisDeConfirmar).toHaveLength(1);
   });
+
+  /**
+   * U-CRMB-13 — achado novo (QA F2, 08/11/2026): nenhum ponto do import conferia CNPJ
+   * duplicado — nem entre duas linhas do MESMO arquivo, nem contra o que já existe NA
+   * ORGANIZAÇÃO. Mantém a primeira linha e ignora as demais com o MESMO CNPJ normalizado.
+   */
+  it("recusa CNPJ duplicado dentro do próprio arquivo, mantendo a primeira linha", async () => {
+    const csv =
+      "nome,cnpj\n" +
+      "Empresa Primeira,99.887.766/0002-88\n" +
+      "Empresa Repetida,99.887.766/0002-88\n";
+
+    const result = await service.importCsv(tenantOf(org), csv);
+
+    expect(result.imported).toBe(1);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.skipped[0]).toMatchObject({ row: 3 });
+    expect(result.skipped[0]!.reason).toContain("CNPJ duplicado no próprio arquivo");
+
+    const rows = await getMigratorDb()
+      .selectFrom("companies")
+      .select(["name"])
+      .where("organization_id", "=", org.id)
+      .where("tax_id", "=", "99.887.766/0002-88")
+      .execute();
+    expect(rows.map((r) => r.name)).toEqual(["Empresa Primeira"]);
+  });
+
+  it("recusa CNPJ já cadastrado na organização: dryRun devolve o id da empresa existente e confirmar não grava a duplicata", async () => {
+    const csvOriginal = "nome,cnpj\nEmpresa Ja Existente,99.887.766/0001-05\n";
+    const original = await service.importCsv(tenantOf(org), csvOriginal);
+    expect(original.imported).toBe(1);
+
+    const existente = await getMigratorDb()
+      .selectFrom("companies")
+      .select(["id"])
+      .where("organization_id", "=", org.id)
+      .where("tax_id", "=", "99.887.766/0001-05")
+      .executeTakeFirstOrThrow();
+
+    const csvDuplicado = "nome,cnpj\nEmpresa Com CNPJ Repetido,99.887.766/0001-05\n";
+
+    const preview = await service.importCsv(tenantOf(org), csvDuplicado, { dryRun: true });
+    expect(preview.imported).toBe(0);
+    expect(preview.skipped).toHaveLength(1);
+    expect(preview.skipped[0]).toMatchObject({ row: 2, existingCompanyId: existente.id });
+    expect(preview.skipped[0]!.reason).toContain("já existe uma empresa com este CNPJ");
+
+    const confirmado = await service.importCsv(tenantOf(org), csvDuplicado);
+    expect(confirmado.imported).toBe(0);
+    expect(confirmado.skipped[0]).toMatchObject({ existingCompanyId: existente.id });
+
+    const total = await getMigratorDb()
+      .selectFrom("companies")
+      .select(["id"])
+      .where("organization_id", "=", org.id)
+      .where("tax_id", "=", "99.887.766/0001-05")
+      .execute();
+    expect(total).toHaveLength(1);
+  });
 });

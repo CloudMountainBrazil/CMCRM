@@ -58,11 +58,12 @@ interface ImportRow {
   taxId?: string;
   sector?: string;
   domain?: string;
+  rowNumber: number;
 }
 
 export interface ImportResult {
   imported: number;
-  skipped: { row: number; reason: string }[];
+  skipped: { row: number; reason: string; existingCompanyId?: string }[];
 }
 
 /**
@@ -833,7 +834,7 @@ export class CompaniesService {
     }
 
     const rows: ImportRow[] = [];
-    const skipped: { row: number; reason: string }[] = [];
+    const skipped: { row: number; reason: string; existingCompanyId?: string }[] = [];
     dataLines.forEach((line, index) => {
       const columns = line.split(",").map((value) => value.trim());
       const name = columns[nameIdx];
@@ -857,16 +858,80 @@ export class CompaniesService {
         taxId,
         sector: sectorIdx >= 0 ? columns[sectorIdx] || undefined : undefined,
         domain: domainIdx >= 0 ? columns[domainIdx] || undefined : undefined,
+        rowNumber: index + 2,
       });
     });
 
-    if (rows.length === 0 || options.dryRun) return { imported: rows.length, skipped };
+    /**
+     * U-CRMB-13 — achado novo (QA F2, 08/11/2026): o import de CSV gravava sem conferir CNPJ
+     * duplicado — nem contra o que já existe NA ORGANIZAÇÃO, nem entre duas linhas do MESMO
+     * arquivo. A regra e a normalização (`normalizeCnpj`) são as MESMAS de U-CRMA-21
+     * (CMCRM-023, cadastro manual), para achar o mesmo par nos dois caminhos. Roda em dryRun
+     * também: a prévia precisa mostrar a linha como inválida, com o id da empresa existente,
+     * antes de qualquer confirmação.
+     */
+    const seenInFile = new Map<string, number>();
+    const afterFileDedup: ImportRow[] = [];
+    for (const row of rows) {
+      const normalized = row.taxId ? normalizeCnpj(row.taxId) : "";
+      if (normalized) {
+        const firstRowNumber = seenInFile.get(normalized);
+        if (firstRowNumber !== undefined) {
+          skipped.push({
+            row: row.rowNumber,
+            reason: `CNPJ duplicado no próprio arquivo (já aparece na linha ${firstRowNumber})`,
+          });
+          continue;
+        }
+        seenInFile.set(normalized, row.rowNumber);
+      }
+      afterFileDedup.push(row);
+    }
+
+    const normalizedTaxIds = [
+      ...new Set(
+        afterFileDedup.map((row) => (row.taxId ? normalizeCnpj(row.taxId) : "")).filter(Boolean),
+      ),
+    ];
+    const existingByTaxId = new Map<string, { id: string; name: string }>();
+    if (normalizedTaxIds.length > 0) {
+      const existing = await withTenant(this.db, tenantContext, (trx) =>
+        sql<{ id: string; name: string; normalized_tax_id: string }>`
+          select id, name, regexp_replace(tax_id, '\\D', '', 'g') as normalized_tax_id
+          from companies
+          where tax_id is not null
+            and regexp_replace(tax_id, '\\D', '', 'g') in (${sql.join(normalizedTaxIds)})
+        `.execute(trx),
+      );
+      for (const found of existing.rows) {
+        existingByTaxId.set(found.normalized_tax_id, { id: found.id, name: found.name });
+      }
+    }
+
+    const finalRows: ImportRow[] = [];
+    for (const row of afterFileDedup) {
+      const normalized = row.taxId ? normalizeCnpj(row.taxId) : "";
+      const existingCompany = normalized ? existingByTaxId.get(normalized) : undefined;
+      if (existingCompany) {
+        skipped.push({
+          row: row.rowNumber,
+          reason: `já existe uma empresa com este CNPJ cadastrada nesta organização: ${existingCompany.name}`,
+          existingCompanyId: existingCompany.id,
+        });
+        continue;
+      }
+      finalRows.push(row);
+    }
+
+    if (finalRows.length === 0 || options.dryRun) {
+      return { imported: finalRows.length, skipped };
+    }
 
     await withTenant(this.db, tenantContext, (trx) =>
       trx
         .insertInto("companies")
         .values(
-          rows.map((row) => ({
+          finalRows.map((row) => ({
             organization_id: tenantContext.organizationId,
             name: row.name,
             segment: row.segment ?? null,
@@ -881,6 +946,6 @@ export class CompaniesService {
         .execute(),
     );
 
-    return { imported: rows.length, skipped };
+    return { imported: finalRows.length, skipped };
   }
 }

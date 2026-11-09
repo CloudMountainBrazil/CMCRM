@@ -149,7 +149,7 @@ export type UpdateCompanyPayload = Partial<Omit<CreateCompanyPayload, "economicG
 
 export interface ImportCompaniesResult {
   imported: number;
-  skipped: { row: number; reason: string }[];
+  skipped: { row: number; reason: string; existingCompanyId?: string }[];
 }
 
 /** Obra F2 C4 — extraído de `listCompanies` só para não passar o limite de complexidade cognitiva do lint. */

@@ -1885,6 +1885,39 @@ aparece no banco até a confirmação com `dryRun: false`) — ambos verdes; `ts
 componente React — `grep` não achou nenhum `.spec.tsx` no repositório — e Playwright/E2E está
 fora do que esta unidade manda provar).
 
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — achado novo, lacuna da U-CRMB-13 fechada — import de CSV passa a recusar CNPJ duplicado
+
+A lacuna registrada acima ("fora do escopo desta unidade... `importCsv` continua com caminho
+de insert PRÓPRIO... não herda automaticamente a checagem de duplicidade") foi decidida pelo
+`agent-master` para ser corrigida nesta mesma fase: o import de CSV de empresas gravava
+sem conferir CNPJ duplicado — nem contra o que já existe NA ORGANIZAÇÃO, nem entre duas linhas
+do MESMO arquivo.
+
+Corrigido em `CompaniesService.importCsv` (`companies.service.ts`), reaproveitando a MESMA
+normalização (`normalizeCnpj`) e a mesma regra de comparação (`regexp_replace` sobre `tax_id`,
+restrito ao tenant via `withTenant`) que a U-CRMA-21 já usa no cadastro manual (CMCRM-023),
+para os dois caminhos acharem o mesmo par:
+
+1. Duplicidade DENTRO do arquivo: a primeira linha com um CNPJ normalizado é mantida; qualquer
+   linha seguinte com o MESMO CNPJ normalizado vai para `skipped` com a razão "CNPJ duplicado
+   no próprio arquivo (já aparece na linha N)".
+2. Duplicidade contra o BANCO: depois do passo 1, as linhas restantes com CNPJ são conferidas
+   de uma vez contra `companies` do tenant; a que já existe vai para `skipped` com o nome da
+   empresa existente e o novo campo `existingCompanyId` (mesmo formato do 409 de
+   `ConflictException` que `create` já devolve).
+3. Os dois passos rodam também em `dryRun: true` — a prévia já mostra a linha como inválida,
+   com `existingCompanyId`, ANTES de qualquer confirmação; `dryRun: false` (confirmação) nunca
+   grava a duplicata.
+
+`ImportResult`/`ImportCompaniesResult` (back e front) ganharam o campo opcional
+`existingCompanyId` no item de `skipped`; `ImportCompaniesDialog.tsx` não precisou de mudança
+— já renderiza `row`/`reason` de forma genérica.
+
+Prova: `apps/api/test/unit/companies-import-csv.spec.ts` (2 casos novos: CSV com duas linhas do
+MESMO CNPJ mantém só a primeira; CSV com CNPJ já cadastrado na organização aparece em
+`skipped` com `existingCompanyId` tanto no `dryRun: true` quanto na confirmação, sem duplicar
+no banco) — 4/4 verdes; `tsc --noEmit` de `apps/api` e `tsc -b` de `apps/web` limpos.
+
 ## QA E2E das demos (08/11/2026) — F2, trilha 1 — ressalva de segurança sobre a U-CRMA-01 (`09c752b`) — `assertNotLastOrgAdmin` ganha trava de agregado por organização
 
 A U-CRMA-01 (acima) corrigiu o caminho que faltava para promover/rebaixar Administrador da
