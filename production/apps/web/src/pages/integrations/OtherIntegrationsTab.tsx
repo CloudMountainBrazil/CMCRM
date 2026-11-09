@@ -99,12 +99,11 @@ function TechnicalPairBadge({
 }) {
   if (!technicalPair) return null;
   return (
-    <Badge
-      variant={technicalPair.integrated ? "success" : "warning"}
-      title={technicalPair.integrated ? undefined : (technicalPair.motivo ?? undefined)}
-    >
-      Par técnico: {technicalPair.integrated ? "integrado" : "não integrado"}
-    </Badge>
+    <span title={technicalPair.integrated ? undefined : (technicalPair.motivo ?? undefined)}>
+      <Badge variant={technicalPair.integrated ? "success" : "warning"}>
+        Par técnico: {technicalPair.integrated ? "integrado" : "não integrado"}
+      </Badge>
+    </span>
   );
 }
 
