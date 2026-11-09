@@ -26,6 +26,7 @@ Medido no código (`apps/api/src/modules/integrations/`, `production/infra/tempo
 - **Direção**: CMCRM chama (heartbeat periódico, intervalo `CMSAAS_HEARTBEAT_INTERVAL_SECONDS`, default 1800s) **e** CMSaaS chama CMCRM (webhook/porta de máquina em `external/presales/v1` — ver `03-FLUXOS.md` Fluxo 3, embora tecnicamente o chamador imediato seja o produto PreSales, autenticado via CMSaaS).
 - **Contrato**: `CMSAAS_BASE_URL` + `CMSAAS_INSTALLATION_API_KEY`; decisão de integração registrada em `docs/adr/0013-integracao-cmsaas.md`.
 - **O que quebra se cair**: sem heartbeat, a instalação para de reportar status à plataforma (`platform_installation_status`, `platform_update_state` — ver `02-DOMINIO.md`); governança de custo de IA (`billing`) depende do CMSaaS como camada centralizadora (`docs/adr/0011` §6, citado em `billing.controller.ts:14-18`).
+- **IA gerenciada é BASE do produto, não módulo (U-INT-09-cmcrm, QA F2, 08/11/2026, INT-008/INT-017)**: até esta correção, `BillingService.getAiGovernanceStatus` gateava a tela de governança de IA por `modules.includes("ia_kb")`. O CMSaaS (Fase 11) parou de listar `ia_kb` em `modules` para qualquer instalação — a IA gerenciada e a KB global passaram a ser base do produto, não add-on opcional — e o `/ai-proxy` do CMSaaS só recusa chamada por instalação SUSPENSA (`requireActiveInstallationForAi`), nunca por módulo ausente. `ia_kb_enabled` saiu do DTO; a tela (`AdminOrganizationPage`, `AdminAiKnowledgePage`) não mostra mais selo/aviso de add-on.
 
 ## Produto PreSales (via porta `external/presales/v1`)
 
