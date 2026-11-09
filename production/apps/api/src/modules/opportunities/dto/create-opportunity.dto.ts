@@ -1,6 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger";
 import type { DealType } from "db";
 import { DEAL_TYPES } from "../../pipelines/dto/deal-types.js";
+import { OPPORTUNITY_ORIGINS, type OpportunityOrigin } from "./opportunity-origins.js";
 import {
   IsArray,
   IsIn,
@@ -60,10 +61,11 @@ export class CreateOpportunityDto {
   @IsUUID()
   presalesUserId?: string;
 
-  @ApiProperty({ required: false })
+  /** CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — ver `opportunity-origins.ts`. */
+  @ApiProperty({ required: false, enum: OPPORTUNITY_ORIGINS })
   @IsOptional()
-  @IsString()
-  origin?: string;
+  @IsIn(OPPORTUNITY_ORIGINS)
+  origin?: OpportunityOrigin;
 
   @ApiProperty({ required: false })
   @IsOptional()

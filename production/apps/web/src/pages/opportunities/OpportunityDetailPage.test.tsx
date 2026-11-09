@@ -79,12 +79,16 @@ const {
   listAuditLogMock: vi.fn(),
 }));
 
-vi.mock("../../api/opportunities.js", () => ({
-  getOpportunity: getOpportunityMock,
-  moveOpportunityStage: moveOpportunityStageMock,
-  rerouteOpportunity: rerouteOpportunityMock,
-  updateOpportunity: updateOpportunityMock,
-}));
+vi.mock("../../api/opportunities.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/opportunities.js")>();
+  return {
+    ...actual,
+    getOpportunity: getOpportunityMock,
+    moveOpportunityStage: moveOpportunityStageMock,
+    rerouteOpportunity: rerouteOpportunityMock,
+    updateOpportunity: updateOpportunityMock,
+  };
+});
 
 vi.mock("../../api/pipelines.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/pipelines.js")>();

@@ -1804,3 +1804,63 @@ oportunidades abertas, 2 delas `stageKey: "novo-lead"` (a heurística local do f
 1 como risco); `getPipelineRisk` mockado devolvendo os 3 itens, como o servidor devolveria de
 verdade. A tela mostra "3 de 3 abertas", não "1 de 3" — confirmado que o teste falha
 (mostra "1 de 3 abertas") se o conserto for revertido.
+
+## QA E2E das demos (08/11/2026) — U-CRMA-14 — `opportunities.origin` vira lista fechada + migração consolida as grafias existentes (CMCRM-014)
+
+Achado: `opportunities.origin` sempre aceitou texto livre (`CreateOpportunityDto.origin` era
+`@IsString()` puro), enquanto `leads.origin` já era lista fechada em código (`LEAD_ORIGINS`)
+desde antes desta fase. Resultado: a mesma origem virava duas (ou mais) chaves num `GROUP BY
+origin` sempre que alguém digitava "Indicacao" numa oportunidade e "Indicação" noutra — a
+pizza de origem do Meu Dia e a distribuição por origem de Relatórios contavam a mesma origem
+como coisas diferentes.
+
+Decisão aplicada — **D-LEGADO (dono, 08/11/2026)**: "origem vira LISTA FECHADA na escrita +
+MIGRAÇÃO que consolida as variantes existentes."
+
+- **Lista fechada**: `OPPORTUNITY_ORIGINS` (novo arquivo
+  `apps/api/src/modules/opportunities/dto/opportunity-origins.ts`) = os 9 slugs de
+  `LEAD_ORIGINS` (`leads/dto/create-lead.dto.ts`) + `"lead-convertido"`. O 10º valor é
+  necessário porque `LeadsService.convert()` sempre grava `origin: "lead-convertido"` na
+  oportunidade nascida de um lead (decisão anterior a esta unidade, não revisitada aqui) — sem
+  ele na lista, a própria conversão de lead quebraria. `CreateOpportunityDto.origin` passa a
+  `@IsIn(OPPORTUNITY_ORIGINS)` (era `@IsString()`); `UpdateOpportunityDto` herda a mesma regra
+  via `PartialType`.
+- **Migração (0103)**: normaliza `opportunities.origin` existente por
+  `lower(trim(origin))` contra os slugs conhecidos e seus acentos mais comuns (ex.
+  "Indicação"/"indicação" → `indicacao`) e só então acrescenta o `CHECK`
+  `opportunities_origin_ck` (mesmo idioma de `opportunities_deal_type_ck`, migration 0052).
+  Uma origem que não bate com NENHUM slug conhecido cai em `'manual'` — no dev, uma única linha
+  (um título de projeto de fixture de E2E gravado por engano no campo errado, não uma variante
+  de grafia de origem real); nenhuma categoria nova foi inventada sem o dono.
+- **Normalização na agregação**: `today-overview.service.ts` (pizza do Meu Dia) e
+  `analytics.service.ts` (`distributionByOrigin`, Relatórios) passam a rotular pelo slug via
+  `opportunityOriginLabel()`, não mais pelo valor bruto da coluna — senão, após a migração, as
+  duas telas passariam a mostrar o SLUG ("indicacao") em vez do rótulo pt-BR ("Indicação"),
+  uma regressão de leitura que a origem livre não tinha.
+- **UI**: `CreateOpportunityDialog.tsx` e o formulário "Editar" de `OpportunityDetailPage.tsx`
+  trocam o `<input>` de texto livre por `<select>` com as 9 opções (sem `"lead-convertido"`,
+  que só o sistema grava); a ficha (`OpportunityDetailPage.tsx`) e o QuickView mostram o rótulo
+  via `opportunityOriginLabel()`, não mais o slug/valor bruto.
+- Fora de escopo (não tocado, não era o achado): os badges "Em risco" por linha e a régua de
+  severidade de `format.ts` (achado CMCRM-013/U-CRMA-13, unidade separada); a origem continua
+  OPCIONAL (não virou campo obrigatório).
+
+**EXPECTED_MIGRATIONS**/**TOTAL_DE_MIGRATIONS** (95→96) atualizados nos dois lugares que têm
+que subir juntos (`apps/api/test/migrations/migrate-lifecycle.spec.ts`,
+`packages/db/test/migrations-roundtrip.spec.ts` — lição já registrada da integração CMI1).
+
+Prova (migração — contagem por origem antes/depois no banco de teste):
+`packages/db/test/migrations-roundtrip.spec.ts`, teste novo. Volta para antes da 0103, grava
+direto por SQL 4 oportunidades com origin = "Indicação", "indicacao", "INDICACAO  " (3
+grafias da mesma origem) e "Projeto TR Grupo X" (desconhecida); ANTES da migração: 4 chaves
+distintas. Aplica só a 0103; DEPOIS: 2 chaves — `{ origin: "indicacao", total: "3" }` e
+`{ origin: "manual", total: "1" }`. Confirmado que o teste falha (a 0103 nem aplica — o
+`CHECK` rejeita a própria tabela: "check constraint... is violated by some row") se a parte de
+normalização da migration for removida. O mesmo teste prova o `CHECK` fechando a lista: um
+INSERT direto com `origin: "Indicação"` depois da 0103 é rejeitado
+(`opportunities_origin_ck`).
+
+Prova (validação da lista): `apps/api/test/unit/opportunity-origin.spec.ts`, teste novo — 15
+casos (`it.each`), os 9 slugs de `OPPORTUNITY_ORIGINS` + `"lead-convertido"` aceitos,
+"Indicação"/"INDICACAO"/"outro-qualquer"/"" rejeitados pelo `CreateOpportunityDto`, e origin
+omitido continua válido (campo opcional).

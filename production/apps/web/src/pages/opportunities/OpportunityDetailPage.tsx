@@ -42,6 +42,9 @@ import {
 import {
   getOpportunity,
   moveOpportunityStage,
+  opportunityOriginLabel,
+  OPPORTUNITY_ORIGIN_LABEL,
+  OPPORTUNITY_ORIGINS,
   type OpportunityListItemDto,
   rerouteOpportunity,
   updateOpportunity,
@@ -562,7 +565,23 @@ function EditOpportunityBlock({
       </label>
       <label className="flex flex-col gap-1.5 font-sans">
         <span className="type-eyebrow text-text-soft">Origem</span>
-        <Input value={form.origin} onChange={(event) => onChangeOrigin(event.target.value)} />
+        {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre, e
+            "Indicacao"/"Indicação" viravam duas chaves na pizza de origem. */}
+        <select
+          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 type-aux text-text focus:border-accent"
+          value={form.origin}
+          onChange={(event) => onChangeOrigin(event.target.value)}
+        >
+          <option value="">Não informado</option>
+          {OPPORTUNITY_ORIGINS.map((value) => (
+            <option key={value} value={value}>
+              {OPPORTUNITY_ORIGIN_LABEL[value]}
+            </option>
+          ))}
+          {form.origin === "lead-convertido" ? (
+            <option value="lead-convertido">{OPPORTUNITY_ORIGIN_LABEL["lead-convertido"]}</option>
+          ) : null}
+        </select>
       </label>
       {error ? <InlineError message={error} /> : null}
       <div className="flex gap-2">
@@ -719,7 +738,7 @@ function OverviewTab({
         <ListRow name="Etapa" meta={opportunity.stageName} />
         <ListRow name="Tipo de negócio" meta={DEAL_TYPE_LABEL[opportunity.dealType]} />
         <ListRow name="Valor" meta={formatCurrencyBRL(opportunityValueNumber(opportunity))} />
-        <ListRow name="Origem" meta={opportunity.origin ?? "—"} />
+        <ListRow name="Origem" meta={opportunityOriginLabel(opportunity.origin)} />
         {opportunity.presalesUserName ? (
           <ListRow name="Pré-vendas" meta={opportunity.presalesUserName} />
         ) : null}

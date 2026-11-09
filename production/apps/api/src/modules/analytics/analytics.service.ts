@@ -7,6 +7,7 @@ import { CompaniesService } from "../companies/companies.service.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { MeetingsService } from "../meetings/meetings.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { opportunityOriginLabel } from "../opportunities/dto/opportunity-origins.js";
 import { PeopleService } from "../people/people.service.js";
 import {
   buildPipelineFunnel,
@@ -223,7 +224,9 @@ export class AnalyticsService {
     const distributionByOrigin = groupOpenValueBy(
       openOpportunities,
       (o) => (o.origin && o.origin.trim().length > 0 ? o.origin.trim() : null),
-      (o) => o.origin!.trim(),
+      // CMCRM-014: rótulo pt-BR por slug (lista fechada desde a migration 0103), não mais o
+      // valor bruto — ver `opportunityOriginLabel`.
+      (o) => opportunityOriginLabel(o.origin) ?? o.origin!.trim(),
       "Não informado",
     );
     const distributionBySeller = groupOpenValueBy(
