@@ -585,6 +585,17 @@ export function AppBar({
                 >
                   Minha conta
                 </DropdownMenu.Item>
+                {/* CMCRM-044: a tela `/senha` (`TrocaDeSenhaPage`) sempre existiu e funcionava
+                 * (204) — foi escrita para primeiro acesso/redefinição, mas nenhum menu
+                 * apontava para ela, então não havia caminho pela UI para a troca VOLUNTÁRIA. */}
+                <DropdownMenu.Item
+                  onSelect={() => {
+                    void navigate({ to: "/senha" });
+                  }}
+                  className="cursor-pointer rounded-md px-2.5 py-2 type-body text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                >
+                  Trocar senha
+                </DropdownMenu.Item>
                 <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 type-body text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
                   Ajuda
                 </DropdownMenu.Item>

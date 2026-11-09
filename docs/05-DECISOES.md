@@ -1745,3 +1745,28 @@ nunca deixar a violação de unicidade cair no filtro global de exceções.
 Prova: novo teste em `apps/api/test/integration/users-teams.spec.ts` — convidar duas vezes o
 MESMO e-mail na mesma organização devolve 409 com mensagem em pt-BR na segunda tentativa, nunca
 500.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMB-24 completada — "Trocar senha" no menu do usuário (CMCRM-044)
+
+Achado do QA de ponta a ponta nas demos: a tela `/senha` (`TrocaDeSenhaPage.tsx`) sempre
+existiu e funcionava (204 real) — mas foi escrita para o primeiro acesso/redefinição pelo
+administrador, e nenhum menu da aplicação apontava para ela. Quem quisesse trocar a própria
+senha por iniciativa própria não tinha caminho pela UI (só chegava lá sendo forçado por
+`PASSWORD_CHANGE_REQUIRED` ou por uma redefinição feita por um `org_admin`).
+
+Corrigido com um item "Trocar senha" no menu do usuário (`AppBar.tsx`, dropdown do avatar),
+ao lado de "Minha conta" — navega para `/senha`, a mesma rota e o mesmo componente de sempre.
+A rota já exige sessão ativa (`senha.tsx`, `beforeLoad`) e não depende de
+`PASSWORD_CHANGE_REQUIRED` para funcionar, então nenhuma mudança de backend foi necessária.
+
+Trecho do menu (prova visual da tela renderizada fica com quem delegou):
+
+    <DropdownMenu.Item
+      onSelect={() => {
+        void navigate({ to: "/senha" });
+      }}
+      className="cursor-pointer rounded-md px-2.5 py-2 type-body text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+    >
+      Trocar senha
+    </DropdownMenu.Item>
