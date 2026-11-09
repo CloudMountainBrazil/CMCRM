@@ -1728,3 +1728,55 @@ recusa quando não há lista, perdida com motivo livre aceita quando não há li
 da lista recusa quando há lista cadastrada, perdida com motivo da lista aceita; e uma
 oportunidade "legada" marcada ganha com valor 0 direto no banco, sem passar por `moveStage`,
 continua legível por `findById`).
+
+## QA E2E das demos (08/11/2026) — U-CRMA-23 — Detalhe da oportunidade ganha Ganhar/Perder/Editar + confirmação no Avançar (CMCRM-026); Excluir fica como lacuna
+
+O achado (CMCRM-026) descrevia a tela de detalhe como só tendo "Avançar" (sem confirmar, e só
+entre etapas `aberta` — ganho/perda só existiam arrastando o cartão no Kanban), com a causa
+dependendo do CMCRM-041. O CMCRM-041 já estava corrigido pela F1 (`4a1efee`, `findNextOpenStage`
+filtrado por `pipelineId`) antes desta sessão começar — confirmado lendo o código, não suposto.
+
+Implementado em `OpportunityDetailPage.tsx`:
+- `findOutcomeStage(stages, opportunity, "ganha" | "perdida")` — mesmo filtro por `pipelineId`
+  do `findNextOpenStage`, para os botões novos "Ganhar"/"Perder".
+- "Avançar" deixou de mover direto no primeiro clique: toda mudança de etapa (avançar, ganhar,
+  perder) agora abre o MESMO diálogo de confirmação que antes só aparecia quando faltava campo
+  obrigatório (`pendingAdvance`/`PendingAdvanceBlock`) — mensagem genérica ("Confirmar mudança
+  para X?"), não mais "faltam dados obrigatórios" (que ficava errada quando não faltava nada).
+- "Ganhar" também pede a data de fechamento inline (D-GANHO-PERDA, mesma decisão da U-CRMA-24)
+  — o campo aparece no mesmo formulário mesmo quando a etapa não tem
+  `requiresExpectedCloseDate` marcado na configuração do pipeline, porque a exigência agora é
+  do backend (`moveStage`), não do pipeline. Não adicionei um campo de "valor" neste diálogo:
+  não havia um antes, e corrigir valor é papel do "Editar" novo, não de um formulário de
+  confirmação de etapa.
+- "Editar" (botão novo): chama `updateOpportunity` (`PATCH /opportunities/:id`), que já existia
+  no cliente da API (`apps/web/src/api/opportunities.ts`) sem NENHUMA tela que o chamasse —
+  confirmado por busca no repositório inteiro. Campos: nome, valor, origem. Deliberadamente SEM
+  `companyId`/`dealType` (reclassificar já tem o botão dedicado "Mover para…", que grava
+  histórico — editar não deve pular essa trilha) e SEM `ownerUserId` (reatribuir dono tem fluxo
+  próprio, a fila de oportunidades sem dono, com seu próprio controle de quem pode atribuir —
+  ver `opportunities.service.ts`, `perfilPodeAtribuir`; editar aqui não deveria bypassar esse
+  controle).
+
+**"Excluir" NÃO foi implementado — divergência da causa, devolvida em vez de improvisada
+(regra 2 do contrato f2-cmcrm2-a).** O achado pedia "reaproveitar os diálogos do Kanban" para
+Editar/Excluir, mas medido no código: o Kanban (`OpportunitiesPage.tsx`) não tem diálogo de
+Editar nem de Excluir — move oportunidade só por arrastar entre etapas. E não existe NENHUM
+endpoint de exclusão de oportunidade no backend (`@Delete` existe em 14+ outros módulos —
+teams, products, stakeholders, sales-targets etc. — mas nunca em `opportunities.controller.ts`).
+Dado que "oportunidade" é a entidade cujo histórico sustenta win rate, ciclo de vendas e motivo
+de perda agregado (`analytics.service.ts`) — os mesmos consumidores que a U-CRMA-24 já tratou
+com cuidado para não quebrar —, a ausência de exclusão não parece lacuna de implementação:
+parece a MESMA cautela deliberada que já protege `outcome_reason`/valor histórico noutros
+pontos do produto. Inventar agora um endpoint de exclusão (soft ou hard) seria fabricar decisão
+de negócio sem o dono (mesmo princípio já registrado para `loss_reason` nascer vazio, ver seed
+de taxonomias). Recomendação para o dono decidir, se quiser mesmo um "Excluir": soft-delete
+(coluna `deleted_at`, nunca `DELETE` físico), restrito a `org_admin`, bloqueado para
+oportunidade já `ganha`/`perdida` (quebraria os agregados de relatório), com confirmação
+explícita e linha de auditoria — e então um U-CRMA-23b trataria só essa parte.
+
+Prova: `apps/web/src/pages/opportunities/OpportunityDetailPage.test.tsx` — 18 testes (4 novos:
+Ganhar exige e aceita data de fechamento; Perder exige e aceita motivo; Ganhar/Perder não
+oferecem etapa de outro pipeline; Editar chama `updateOpportunity` com nome/valor/origem, sem
+tocar dono nem pipeline — mais 3 testes pré-existentes atualizados para a confirmação agora
+sempre exigida no Avançar, sem mudar a regra que eles já verificavam).
