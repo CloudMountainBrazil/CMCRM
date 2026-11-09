@@ -9,7 +9,13 @@ import {
 import { ConfigService } from "@nestjs/config";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { withTenant, resolveCmsaasApiKey, type Database, type TenantContext } from "db";
+import {
+  whereOpportunityNotDeleted,
+  withTenant,
+  resolveCmsaasApiKey,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { requireEnv } from "../../config/require-env.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
@@ -1137,6 +1143,7 @@ export class EnrichmentService {
       .select(["id"])
       .where("company_id", "=", companyId)
       .where("status", "=", "aberta")
+      .$call(whereOpportunityNotDeleted)
       .execute();
     if (openOpportunities.length === 0) return;
 

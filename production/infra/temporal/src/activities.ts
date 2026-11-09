@@ -15,7 +15,7 @@ import {
   montarPayloadDoHeartbeat,
   recuarCursorDeLogs,
 } from "./platform/heartbeat-payload.js";
-import { createDb, createPool, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
+import { createDb, createPool, whereOpportunityNotDeleted, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
 import { aplicarChaveDaLicenca } from "db";
 import {
   entregarDemanda,
@@ -622,6 +622,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
           .select(["id", "name", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"])
           .where("status", "=", "aberta")
           .where(sql<boolean>`last_contact_at < now() - (${alertThresholdDays} || ' days')::interval`)
+          .$call(whereOpportunityNotDeleted)
           .execute();
 
         for (const opportunity of stalled) {
@@ -733,6 +734,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
           .where("status", "=", "aberta")
           .where("expected_close_date", "is not", null)
           .where(sql<boolean>`expected_close_date < current_date`)
+          .$call(whereOpportunityNotDeleted)
           .execute();
 
         for (const opportunity of closingOverdue) {
@@ -1198,6 +1200,7 @@ export async function proposeOpportunityEnrichmentActivity(
       .innerJoin("opportunities", "opportunities.id", "documents.opportunity_id")
       .select(["documents.opportunity_id as opportunityId", "opportunities.name as opportunityName"])
       .where("documents.id", "=", input.documentId)
+      .$call(whereOpportunityNotDeleted)
       .executeTakeFirst(),
   );
   if (!documento?.opportunityId) return { proposed: false, fields: [] };
@@ -3341,6 +3344,7 @@ export async function processReadAiMeetingActivity(
           .select(["id"])
           .where("company_id", "=", matchedCompanyId)
           .where("status", "=", "aberta")
+          .$call(whereOpportunityNotDeleted)
           .execute();
         if (openOpportunities.length === 1) {
           matchedOpportunityId = openOpportunities[0]!.id;

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 
 export interface AnalysisSuggestion {
@@ -42,6 +42,7 @@ export class AnalysisSuggestionsService {
     const rows = await withTenant(this.db, tenantContext, async (trx) => {
       const opportunities = await trx
         .selectFrom("opportunities")
+        .$call(whereOpportunityNotDeleted)
         .select((eb) => [
           sql<number>`count(*) filter (where created_at >= ${currentStart.toISOString()})`.as(
             "createdCurrent",

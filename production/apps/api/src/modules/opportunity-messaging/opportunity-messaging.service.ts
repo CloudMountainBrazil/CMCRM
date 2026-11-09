@@ -11,7 +11,7 @@ import { EventEmitter2 } from "@nestjs/event-emitter";
 import type { Kysely, Transaction } from "kysely";
 import { Observable, fromEvent, merge, interval } from "rxjs";
 import { filter, map } from "rxjs/operators";
-import { withTenant, type Database, type TenantContext } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import {
@@ -606,6 +606,7 @@ export class OpportunityMessagingService {
             "opportunity_message_threads.last_message_at as lastMessageAt",
             "opportunity_message_threads.last_message_preview as lastMessagePreview",
           ])
+          .$call(whereOpportunityNotDeleted)
           .where("opportunity_message_threads.awaiting_comercial_response", "=", true)
           .orderBy("opportunity_message_threads.last_message_at", "desc")
           .execute(),
@@ -666,6 +667,7 @@ export class OpportunityMessagingService {
             "opportunity_message_threads.last_message_preview as lastMessagePreview",
             "opportunity_message_threads.awaiting_comercial_response as awaitingComercialResponse",
           ])
+          .$call(whereOpportunityNotDeleted)
           .orderBy("opportunity_message_threads.last_message_at", "desc")
           .execute(),
       ),

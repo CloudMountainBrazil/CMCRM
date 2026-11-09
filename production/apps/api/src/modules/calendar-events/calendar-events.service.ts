@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
   deleteCalendarEvent,
@@ -507,6 +507,7 @@ export class CalendarEventsService {
             .selectFrom("opportunities")
             .select(["id", "company_id as companyId"])
             .where("id", "=", dto.opportunityId)
+            .$call(whereOpportunityNotDeleted)
             .executeTakeFirst();
           if (!opportunity)
             throw new BadRequestException("oportunidade não encontrada nesta organização.");

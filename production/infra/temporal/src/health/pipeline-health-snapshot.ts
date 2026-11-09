@@ -86,14 +86,14 @@ export async function capturePipelineHealthSnapshots(
           weighted_forecast_value: string;
         }>`
           select
-            (select count(*) from opportunities where status = 'aberta') as opportunities_open,
-            (select coalesce(sum(value), 0) from opportunities where status = 'aberta') as opportunities_open_value,
-            (select count(*) from opportunities where status = 'aberta' and (next_action is null or next_action = '')) as opportunities_without_next_action,
-            (select coalesce(sum(value), 0) from opportunities where status = 'aberta' and (next_action is null or next_action = '')) as opportunities_without_next_action_value,
-            (select count(*) from opportunities where status = 'aberta' and coalesce(array_length(risks, 1), 0) = 1) as opportunities_with_risks_1,
-            (select count(*) from opportunities where status = 'aberta' and coalesce(array_length(risks, 1), 0) >= 2) as opportunities_with_risks_2plus,
-            (select count(*) from opportunities where status = 'aberta' and expected_close_date is null) as opportunities_without_close_date,
-            (select count(*) from opportunities where status = 'aberta' and last_contact_at < now() - interval '14 days') as opportunities_stale_14d,
+            (select count(*) from opportunities where status = 'aberta' and deleted_at is null) as opportunities_open,
+            (select coalesce(sum(value), 0) from opportunities where status = 'aberta' and deleted_at is null) as opportunities_open_value,
+            (select count(*) from opportunities where status = 'aberta' and deleted_at is null and (next_action is null or next_action = '')) as opportunities_without_next_action,
+            (select coalesce(sum(value), 0) from opportunities where status = 'aberta' and deleted_at is null and (next_action is null or next_action = '')) as opportunities_without_next_action_value,
+            (select count(*) from opportunities where status = 'aberta' and deleted_at is null and coalesce(array_length(risks, 1), 0) = 1) as opportunities_with_risks_1,
+            (select count(*) from opportunities where status = 'aberta' and deleted_at is null and coalesce(array_length(risks, 1), 0) >= 2) as opportunities_with_risks_2plus,
+            (select count(*) from opportunities where status = 'aberta' and deleted_at is null and expected_close_date is null) as opportunities_without_close_date,
+            (select count(*) from opportunities where status = 'aberta' and deleted_at is null and last_contact_at < now() - interval '14 days') as opportunities_stale_14d,
             (select count(*) from people) as people_total,
             (select count(*) from people where phones is null or cardinality(phones) = 0) as people_without_phone,
             (select count(*) from leads where ambiguous_matches is not null and jsonb_array_length(ambiguous_matches) > 0) as leads_ambiguous,
@@ -119,11 +119,11 @@ export async function capturePipelineHealthSnapshots(
             -- viewer. Sem ela não existe série de previsão nenhuma, que é pior.
             (select count(*) from opportunities o
                left join stages s on s.id = o.stage_id
-               where o.status = 'aberta' and o.probability is null and s.suggested_probability is null
+               where o.status = 'aberta' and o.deleted_at is null and o.probability is null and s.suggested_probability is null
             ) as opportunities_without_probability,
             (select coalesce(sum(o.value * coalesce(o.probability, s.suggested_probability, 0) / 100.0), 0) from opportunities o
                left join stages s on s.id = o.stage_id
-               where o.status = 'aberta'
+               where o.status = 'aberta' and o.deleted_at is null
             ) as weighted_forecast_value
         `.execute(trx);
 

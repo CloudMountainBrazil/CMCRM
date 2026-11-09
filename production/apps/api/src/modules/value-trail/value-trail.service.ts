@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 
 /**
@@ -216,6 +216,7 @@ export class ValueTrailService {
         "stages.name as stageName",
       ])
       .where("opportunities.id", "=", mudanca.opportunityId)
+      .$call(whereOpportunityNotDeleted)
       .executeTakeFirst();
     if (!oportunidade) return null;
 

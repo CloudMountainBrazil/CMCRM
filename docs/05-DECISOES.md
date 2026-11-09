@@ -1985,6 +1985,78 @@ Supertest contra a rota real (`JwtAuthGuard` sobrescrito, `OrgAdminGuard` roda d
 `EXPECTED_MIGRATIONS`/`TOTAL_DE_MIGRATIONS` (97→98) atualizados nos dois lugares que sobem
 juntos.
 
+### Fechamento (QA F2, 08/11/2026): os 14 leitores "mapeados, não editados" acima passam a filtrar
+
+Fecha a lacuna deixada pela unidade acima — política de zero pendência, não pode ficar para
+depois. Em vez de remendo por arquivo, ponto CENTRAL novo:
+`whereOpportunityNotDeleted()` (`packages/db/src/query-scopes.ts`, exportado pelo pacote
+`db`), um `.where("opportunities.deleted_at", "is", null)` reutilizável via `.$call()`
+(idioma nativo do Kysely para compor condição em qualquer `SelectQueryBuilder`) — o mesmo
+pacote que `apps/api` e `infra/temporal` já importam para `createDb`/`withTenant`, então um
+helper só ali alcança os dois runtimes sem duplicar a condição.
+
+Aplicado nos 13 dos 14 leitores mapeados que de fato exibem/contam a oportunidade em tela,
+relatório ou ferramenta de IA: `ai-analysis` (cartões de variação mês a mês),
+`ai-autonomy/automatic-action.service.ts` (dono da oportunidade-alvo de uma ação automática),
+`calendar-events` (vínculo de evento à oportunidade), `enrichment` (sugestão de risco de CNPJ
+irregular), `integrations/readai` (match de reunião por empresa+oportunidade única),
+`opportunity-messaging` (as 2 queries de thread — já saíam filtradas por composição via
+`OpportunitiesService.list`, o `.$call` novo filtra na origem, não só no `.filter` em JS
+depois), `presales-inbound` (avanço de etapa via webhook; lista de oportunidades abertas da
+empresa candidata), `proposals` (lista GLOBAL de propostas — `listByOpportunity`/`findById`
+não precisaram, já validam via `OpportunitiesService.findById` antes), `value-trail`
+(resolução da oportunidade ao registrar mudança de valor — defesa em profundidade: o chamador
+real já garante não-excluída, mas o leitor não devia depender disso em silêncio),
+`infra/temporal/src/ai/agent-runtime.ts` (11 tools de leitura do agente de IA — `get_opportunity`,
+`list_my_opportunities`, `list_open_opportunities_summary`, `query_stage_bottlenecks`,
+`query_pipeline_forecast`, `query_pipeline_hygiene` [SQL puro, `and deleted_at is null`
+direto no texto — `.$call` não alcança `sql` puro], `list_company_proposals`,
+`query_top_accounts`, `list_company_opportunities`, `list_my_stalled_opportunities`,
+`list_my_pipeline_gaps`, `query_pipeline_snapshot`), `copilot-scoped-tools.ts` (as 2 tools do
+Copiloto — listar oportunidades, achar proposta por empresa), `activities.ts` (SLA sweep —
+`stalled`/`closingOverdue`, as 2 consultas que decidem alerta/reatribuição; e o vínculo
+documento→oportunidade do enrichment por IA; e o match automático de reunião do Read.ai por
+domínio+oportunidade única), `health/pipeline-health-snapshot.ts` (10 subconsultas SQL puro
+do snapshot de pipeline) e `health/account-health-snapshot.ts` (filtro movido para a condição
+do `left join`, não para o `where` — um `where o.deleted_at is null` solto dropparia a conta
+inteira da agregação quando a única oportunidade dela estivesse excluída; a condição no join
+preserva a conta com contagem zero, que é o comportamento certo de `left join`).
+
+**Exceções deliberadas, sem edição:**
+- `queryWinRateSeries` (`agent-runtime.ts`, SQL puro) — filtra `status in ('ganha', 'perdida')`;
+  uma oportunidade excluída só existe com `status = 'aberta'` (`OpportunitiesService.remove()`
+  recusa excluir ganha/perdida, e exclusão não muda `status`), então o filtro de status já a
+  exclui estruturalmente, sem precisar repetir `deleted_at`.
+- `privacy/tenant-export.ts` — dump genérico por tabela (`select *`), sem filtro nenhum por
+  desenho: é a exceção que o próprio `whereOpportunityNotDeleted()` documenta no comentário.
+  A excluída PRECISA sair no export LGPD (decisão do dono na unidade acima), e já sai —
+  `deleted_at` preenchido é a própria marca, sem precisar de coluna nova.
+- `dedup.service.ts` (`computeRefCounts`) — conta/amostra quantas linhas de `opportunities`
+  (entre ~12 tabelas genéricas) referenciam a empresa perdedora, para o preview de merge. A
+  fusão real (`UPDATE ... SET company_id = vencedora`) que roda depois é igualmente genérica
+  e NÃO filtra `deleted_at` — reatribuir FK é consistência referencial, não exibição, e
+  precisa acontecer para a excluída também (senão a FK ficaria apontando para uma empresa que
+  vai deixar de existir). Filtrar só o preview e não a fusão real criaria um número que mente
+  sobre o que vai acontecer. Mesmo raciocínio se aplicaria a um UPDATE genérico futuro na
+  mesma família.
+- `users-teams.service.ts` linhas 754-758 (`UPDATE opportunities SET owner_user_id = ...`,
+  dentro da reatribuição em massa ao desativar um usuário) — arquivo da trilha 1 (usuários),
+  fora desta trilha; não editado. Mesma família do achado do `dedup.service.ts` acima
+  (reatribuição de posse é consistência, não exibição): reportado para quem for tocar o
+  arquivo, não é uma lacuna de regra de negócio desta trilha.
+
+**Não precisavam de edição** (já filtram por composição, nunca leem `opportunities` direto):
+`ai-actions`, `ai-action-execution` — os dois só chamam `OpportunitiesService.findById`/
+`.update`/`.moveStage`, que já filtram desde a unidade original.
+
+Prova: `infra/temporal/test/sla-sweep-deleted-opportunity.spec.ts` (novo) — organização
+sintética com 2 oportunidades paradas há 10 dias (acima do limite de alerta padrão, 7 dias),
+uma excluída e uma viva; `runSlaSweep()` roda contra o Postgres de teste real; a excluída não
+gera `sla_events`, a viva gera `alerta_sla`. Verificado que o teste FALHA revertendo o
+`.$call(whereOpportunityNotDeleted)` da consulta `stalled` (a viva continua passando, só a
+excluída passa a reprovar) — não é teste que passaria de qualquer jeito. `tsc --noEmit` limpo
+em `infra-temporal` e `api` depois do build de `db`.
+
 ## QA E2E das demos (08/11/2026) — U-CRMB-06 — pipeline e etapa ganham exclusão real; nome de etapa único por pipeline (CMCRM-042)
 
 Achado: `PipelinesController` só tinha `PATCH` (pipeline, `/default`, `stages/:id`, `stages/:id/

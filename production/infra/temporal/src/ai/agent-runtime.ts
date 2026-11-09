@@ -1,5 +1,5 @@
 import { sql, type Kysely } from "kysely";
-import { withTenant, type Database } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
 import {
   copilotGetProposal,
@@ -1238,6 +1238,7 @@ async function executeReadToolGetOpportunity(db: Kysely<Database>, input: RunAiA
       .leftJoin("stages", "stages.id", "opportunities.stage_id")
       .select(["opportunities.id", "opportunities.name", "opportunities.value", "opportunities.status", "opportunities.probability", "opportunities.next_action as nextAction", "opportunities.risks", "opportunities.last_contact_at as lastContactAt", "stages.name as stageName"])
       .where("opportunities.id", "=", input.targetId as string)
+      .$call(whereOpportunityNotDeleted)
       .executeTakeFirst();
     if (!opp) return { error: "oportunidade não encontrada" };
     const daysSinceLastContact = Math.floor((Date.now() - new Date(opp.lastContactAt).getTime()) / 86_400_000);
@@ -1299,7 +1300,7 @@ async function executeReadToolListMyOpportunities(db: Kysely<Database>, input: R
   const organizationId = input.organizationId;
   if (!actorId) return { error: "usuário não encontrado" };
   return withTenant(db, { organizationId }, (trx) =>
-    trx.selectFrom("opportunities").select(["id", "name", "value", "status", "last_contact_at as lastContactAt"]).where("owner_user_id", "=", actorId).where("status", "=", "aberta").orderBy("last_contact_at", "asc").limit(10).execute(),
+    trx.selectFrom("opportunities").select(["id", "name", "value", "status", "last_contact_at as lastContactAt"]).where("owner_user_id", "=", actorId).where("status", "=", "aberta").$call(whereOpportunityNotDeleted).orderBy("last_contact_at", "asc").limit(10).execute(),
   );
 }
 
@@ -1372,6 +1373,7 @@ async function executeReadToolListOpportunityStageOptions(db: Kysely<Database>, 
       .selectFrom("opportunities")
       .select(["pipeline_id as pipelineId"])
       .where("id", "=", input.targetId as string)
+      .$call(whereOpportunityNotDeleted)
       .executeTakeFirst();
     if (!opp) return { error: "oportunidade não encontrada" };
     const stages = await trx
@@ -1388,7 +1390,7 @@ async function executeReadToolListOpportunityStageOptions(db: Kysely<Database>, 
 async function executeReadToolListOpenOpportunitiesSummary(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   return withTenant(db, { organizationId }, async (trx) => {
-    const rows = await trx.selectFrom("opportunities").select(["id", "name", "value", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"]).where("status", "=", "aberta").execute();
+    const rows = await trx.selectFrom("opportunities").select(["id", "name", "value", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"]).where("status", "=", "aberta").$call(whereOpportunityNotDeleted).execute();
     const totalValue = rows.reduce((sum, row) => sum + Number(row.value), 0);
     const staleCount = rows.filter((row) => Date.now() - new Date(row.lastContactAt).getTime() > 7 * 86_400_000).length;
     // doc 12 §3 Fase 17 — a oportunidade real de maior valor e sua participação real sobre o
@@ -1419,6 +1421,7 @@ async function executeReadToolQueryStageBottlenecks(db: Kysely<Database>, input:
         "opportunities.status",
         "opportunities.value",
       ])
+      .$call(whereOpportunityNotDeleted)
       .orderBy("osh.changed_at", "asc")
       .execute();
     if (rows.length === 0) return { note: "ainda não há histórico de transição de etapa nesta organização" };
@@ -1479,6 +1482,7 @@ async function executeReadToolQueryPipelineForecast(db: Kysely<Database>, input:
         "stages.suggested_probability as stageProbability",
       ])
       .where("opportunities.status", "=", "aberta")
+      .$call(whereOpportunityNotDeleted)
       .execute();
     const byMonth = new Map<string, { month: string; value: number; weighted: number; count: number }>();
     let withoutProbability = 0;
@@ -1517,14 +1521,14 @@ async function executeReadToolQueryPipelineHygiene(db: Kysely<Database>, input: 
       abertas: string;
     }>`
       select
-        (select count(*) from opportunities where status = 'aberta' and (next_action is null or next_action = '')) as sem_proxima_acao,
-        (select count(*) from opportunities where status = 'aberta' and owner_user_id is null) as sem_responsavel,
-        (select count(*) from opportunities where status = 'aberta' and expected_close_date is null) as sem_data_fechamento,
-        (select count(*) from opportunities o where o.status = 'aberta' and (
+        (select count(*) from opportunities where status = 'aberta' and deleted_at is null and (next_action is null or next_action = '')) as sem_proxima_acao,
+        (select count(*) from opportunities where status = 'aberta' and deleted_at is null and owner_user_id is null) as sem_responsavel,
+        (select count(*) from opportunities where status = 'aberta' and deleted_at is null and expected_close_date is null) as sem_data_fechamento,
+        (select count(*) from opportunities o where o.status = 'aberta' and o.deleted_at is null and (
            select max(h.changed_at) from opportunity_stage_history h where h.opportunity_id = o.id
          ) < now() - interval '21 days') as paradas_21d,
         (select count(*) from companies where upper(f_unaccent(coalesce(registration_status, ''))) in ('BAIXADA', 'INAPTA', 'SUSPENSA', 'NULA')) as cnpj_irregular,
-        (select count(*) from opportunities where status = 'aberta') as abertas
+        (select count(*) from opportunities where status = 'aberta' and deleted_at is null) as abertas
     `.execute(trx);
     const r = row.rows[0];
     if (!r) return { note: "sem dado" };
@@ -1623,6 +1627,7 @@ async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiA
         .innerJoin("opportunities", "opportunities.id", "proposals.opportunity_id")
         .select(["proposals.id", "proposals.version", "proposals.status", "proposals.total_value as totalValue", "proposals.currency", "proposals.sent_at as sentAt", "opportunities.name as opportunityName", "opportunities.status as opportunityStatus"])
         .where("opportunities.company_id", "=", companyId)
+        .$call(whereOpportunityNotDeleted)
         .orderBy("proposals.created_at", "desc")
         .limit(10)
         .execute();
@@ -1675,6 +1680,7 @@ async function executeReadToolQueryTopAccounts(db: Kysely<Database>, input: RunA
         sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days'), 0)`.as("wonValue12m"),
         sql<number>`count(*) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days')`.as("wonCount12m"),
       ])
+      .$call(whereOpportunityNotDeleted)
       .groupBy(["companies.id", "companies.name"])
       .orderBy("openValue", "desc")
       .limit(15)
@@ -1699,6 +1705,7 @@ async function executeReadToolListCompanyOpportunities(db: Kysely<Database>, inp
       .leftJoin("stages", "stages.id", "opportunities.stage_id")
       .select(["opportunities.id", "opportunities.name", "opportunities.value", "opportunities.status", "stages.name as stageName", "opportunities.last_contact_at as lastContactAt"])
       .where("opportunities.company_id", "=", input.targetId as string)
+      .$call(whereOpportunityNotDeleted)
       .orderBy("opportunities.created_at", "desc")
       .limit(10)
       .execute(),
@@ -1800,6 +1807,7 @@ async function executeReadToolListMyStalledOpportunities(db: Kysely<Database>, i
       ])
       .where("opportunities.owner_user_id", "=", actorId)
       .where("opportunities.status", "=", "aberta")
+      .$call(whereOpportunityNotDeleted)
       .orderBy("opportunities.last_contact_at", "asc")
       .limit(15)
       .execute();
@@ -1831,6 +1839,7 @@ async function executeReadToolListMyPipelineGaps(db: Kysely<Database>, input: Ru
       .select(["id", "name", "next_action as nextAction", "expected_close_date as expectedCloseDate"])
       .where("owner_user_id", "=", actorId)
       .where("status", "=", "aberta")
+      .$call(whereOpportunityNotDeleted)
       .limit(50)
       .execute();
     const hoje = new Date();
@@ -1958,6 +1967,7 @@ async function executeReadToolQueryPipelineSnapshot(db: Kysely<Database>, input:
       .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
       .select(["opportunities.value", "opportunities.origin", "stages.name as stageName", "owner.name as ownerName"])
       .where("opportunities.status", "=", "aberta")
+      .$call(whereOpportunityNotDeleted)
       .execute();
 
     const openPipelineValue = openOpportunities.reduce((sum, o) => sum + Number(o.value), 0);

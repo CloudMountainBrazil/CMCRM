@@ -6,7 +6,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import {
@@ -459,6 +459,7 @@ export class AiAutomaticActionService {
         .selectFrom("opportunities")
         .select(["owner_user_id as ownerUserId"])
         .where("id", "=", request.targetId)
+        .$call(whereOpportunityNotDeleted)
         .executeTakeFirst();
       return opportunity?.ownerUserId ?? null;
     }

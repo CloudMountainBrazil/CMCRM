@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
 import { CompaniesService } from "../../companies/companies.service.js";
 import { OpportunitiesService } from "../../opportunities/opportunities.service.js";
@@ -84,6 +84,7 @@ export class ReadAiService {
       .select(["id"])
       .where("company_id", "=", companyId)
       .where("status", "=", "aberta")
+      .$call(whereOpportunityNotDeleted)
       .execute();
     if (rows.length === 0) {
       throw new BadRequestException(

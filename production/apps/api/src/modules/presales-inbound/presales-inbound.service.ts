@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { sql, type Kysely, type Transaction } from "kysely";
-import { withScheduler, withTenant, type Database } from "db";
+import { whereOpportunityNotDeleted, withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { PresalesInboundEmailService } from "./presales-inbound-email.service.js";
 import {
@@ -436,6 +436,7 @@ export class PresalesInboundService {
               "stages.stage_order as stageOrder",
             ])
             .where("opportunities.id", "=", demanda.opportunityId)
+            .$call(whereOpportunityNotDeleted)
             .executeTakeFirst();
           if (oportunidade) {
             const destino = await resolverEtapaPorChave(trx, oportunidade.pipelineId, etapaAlvo);
@@ -1701,6 +1702,7 @@ export class PresalesInboundService {
             ])
             .where("opportunities.company_id", "in", ids)
             .where("opportunities.status", "=", "aberta")
+            .$call(whereOpportunityNotDeleted)
             .orderBy("opportunities.created_at", "desc")
             .execute()
         : [];
