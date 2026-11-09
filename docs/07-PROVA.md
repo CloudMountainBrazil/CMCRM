@@ -552,6 +552,78 @@ Trecho do diff (`pages/companies/CompaniesPage.tsx` — mesmo padrão nas outras
 selo/409) é do agent-master**, conforme o critério de aceite desta unidade — esta sessão não usa
 Playwright/E2E (regra 3 do contrato: "não fazer teste de teste").
 
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-CRMB-04-RESSALVAS (revisão de segurança sobre 324b9377)
+
+Mesmo Postgres de teste isolado desta worktree (`CMCRM_TEST_PG_PROJECT=cmcrm-test-db-t1b`,
+porta `5548`). `pnpm --filter api exec vitest run test/unit/archive-d-arquivar-ressalvas.spec.ts
+--reporter=verbose`, os 5 itens da ressalva, um por `it` (exceto o item 2, que não precisou de
+código — ver abaixo):
+
+```
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > desarquivar proposta com usuário não org_admin é recusado — 403; org_admin consegue 808ms
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > criar oportunidade em empresa arquivada — 400 em pt-BR 97ms
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > converter lead para empresa arquivada — 400 em pt-BR 127ms
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > vincular pessoa a empresa arquivada (ou pessoa arquivada a empresa) — 400 em pt-BR 111ms
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > confirmar pessoa arquivada como stakeholder — 400 em pt-BR 106ms
+✓ test/unit/archive-d-arquivar-ressalvas.spec.ts > D-ARQUIVAR — U-CRMB-04-RESSALVAS > arquivar empresa concorrente com criar oportunidade nunca deixa empresa arquivada com oportunidade aberta 70ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+```
+
+A corrida do item 4 foi repetida 5× (`vitest run -t "nunca deixa empresa arquivada"`, 5 execuções
+seguidas) para confirmar que o resultado não depende de sorte de agendamento — 5/5 verde, em
+todas exatamente uma das duas operações concorrentes venceu.
+
+Item 1 (proposals.service.ts): `LIST_COLUMNS` (usado por `selectListBuilder`/`findById`) já
+selecionava `proposals.archived_at as archivedAt` antes desta sessão — o `existing.archivedAt`
+do `update()` nunca veio `undefined`. Conferido também nas outras 8 tabelas (companies, people,
+leads, tasks, meetings, economic_groups, documents, activities): todas selecionam
+`archived_at as archivedAt` no `existing` antes da checagem de `assertOrgAdminForUnarchive` —
+nenhuma reescrita de `select`, só o teste de proposta acima prova o caminho real.
+
+Item 2 (`BusinessWriteGuard` nos 6 `PATCH :id`): já presente nos 6 controllers, sem mudança —
+
+```
+companies.controller.ts:153-154    @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+people.controller.ts:82-83         @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+economic-groups.controller.ts:75-76 @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+leads.controller.ts:65-66          @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+tasks.controller.ts:105-106        @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+activities.controller.ts:78-79     @Patch(":id") / @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+```
+
+Item 3 (grep de `selectFrom` sobre as 9 tabelas em `agent-runtime.ts`/`copilot-scoped-tools.ts`):
+conferida cada ocorrência contra a implementação real — lista completa em `/tmp/f3-cmcrm1b-d.txt`
+(canal do contrato). Toda listagem já filtra `archived_at is null` (fixado em ondas anteriores
+desta mesma unidade — `executeReadToolListMyTasks`/`ListRecentLeads`/`ListOpportunityActivities`/
+`ListRecentMeetings`/`listAssignableUsers`/`executeReadToolCompanySubTool` em `agent-runtime.ts`;
+`copilotRecentProposals`/`copilotSellerPerformance`/`copilotListTasks`/`copilotListMeetings` em
+`copilot-scoped-tools.ts`); todo `selectFrom` sem filtro (`get_lead`/`get_opportunity`/
+`get_company`/`list_recent_communications`/resolução de `converted_company_id` a partir de
+`targetId`) é lookup intencional por id, nunca listagem. Nenhuma correção de código necessária
+neste item.
+
+Item 4 (corrida entre arquivar e criar oportunidade): `.forUpdate()` adicionado em
+`CompaniesService.update`/`PeopleService.update` (só quando `dto.archived !== undefined` —
+edição comum não paga o lock) e em `OpportunitiesService.assertCompanyInOrg`/
+`StakeholdersService.confirm` (sempre, por serem os pontos reais de referência nova). Os dois
+lados trancam a MESMA linha (empresa ou pessoa), o que serializa as duas transações — provado
+pelo teste de corrida acima, não só por leitura de código.
+
+Item 5 (400 pt-BR em referência nova a arquivado): os 4 pontos pedidos pela ressalva ganharam a
+checagem — `OpportunitiesService.assertCompanyInOrg` (cobre `create()`, `update()` com
+`companyId` novo, E `LeadsService.convert()`, que delega em `create()`), `PeopleService.
+linkCompany()` (empresa E pessoa) e `StakeholdersService.confirm()` (pessoa).
+
+`pnpm --filter api run typecheck` → `tsc --noEmit` (EXIT:0). Regressão dirigida (não a suíte
+inteira — regra 3 do contrato): `test/unit/archive-d-arquivar.spec.ts` (5), `test/unit/
+stakeholders.spec.ts` (8), `test/unit/opportunity-products.spec.ts` (6), `test/integration/
+today-stakeholder-coverage.spec.ts` (3) e `test/integration/lead-convert-owner-default.spec.ts`
+(3) — os 5 specs que já exercitavam os métodos compartilhados tocados nesta ressalva
+(`assertCompanyInOrg`, `CompaniesService.update`, `PeopleService.update`/`linkCompany`,
+`StakeholdersService.confirm`). 25 passaram, 0 falharam.
+
 ## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-INT-10-cmcrm (INT-018)
 
 `cd production/infra/temporal && npx vitest run test/heartbeat-payload.spec.ts --reporter=verbose`

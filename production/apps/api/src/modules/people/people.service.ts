@@ -451,11 +451,20 @@ export class PeopleService {
     viewerEmail?: string,
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx
+      /**
+       * `.forUpdate()` só quando `dto.archived` está em jogo (mesma ressalva de
+       * `CompaniesService.update`, doc 10 §6 item 4): trava a linha da pessoa pelo resto
+       * desta transação, fechando a corrida com `StakeholdersService.confirm()` — que
+       * também trava a mesma linha antes de confirmar um stakeholder novo — e com
+       * `PeopleService.linkCompany()`. Edição comum (telefone, cargo, etc.) não paga esse
+       * lock.
+       */
+      let existingBuilder = trx
         .selectFrom("people")
         .select(["id", "archived_at as archivedAt"])
-        .where("id", "=", id)
-        .executeTakeFirst();
+        .where("id", "=", id);
+      if (dto.archived !== undefined) existingBuilder = existingBuilder.forUpdate();
+      const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("pessoa não encontrada");
       await this.assertPersonTaxonomies(trx, dto);
 
@@ -999,6 +1008,12 @@ export class PeopleService {
     });
   }
 
+  /**
+   * D-ARQUIVAR (decisão do dono, 09/11/2026) — vínculo `company_people` novo é "referência
+   * nova a arquivado": recusado com 400 em pt-BR se a pessoa OU a empresa já estiverem
+   * arquivadas. Vínculo antigo que já existe não é reescrito por isso (mesma regra das
+   * outras referências novas — ver `permissions/archive.ts`).
+   */
   async linkCompany(tenantContext: TenantContext, personId: string, dto: LinkCompanyDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const person = await trx
@@ -1013,6 +1028,8 @@ export class PeopleService {
         .where("id", "=", dto.companyId)
         .executeTakeFirst();
       if (!company) throw new NotFoundException("empresa não encontrada");
+      await assertNotArchived(trx, "people", personId, "a pessoa");
+      await assertNotArchived(trx, "companies", dto.companyId, "a empresa");
 
       await trx
         .insertInto("company_people")

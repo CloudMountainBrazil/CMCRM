@@ -323,13 +323,28 @@ export class OpportunitiesService {
    * simplesmente não existe do ponto de vista desta query, "não encontrado" cobre os dois
    * casos (id inexistente OU de outro tenant) sem diferenciar — não vaza existência.
    */
+  /**
+   * D-ARQUIVAR (decisão do dono, 09/11/2026) — criar oportunidade nova (ou apontar uma
+   * existente para outra empresa) é "referência nova a arquivado": recusado com 400. O
+   * `.forUpdate()` trava a linha da empresa pelo resto desta transação, fechando a corrida
+   * com `CompaniesService.update()` arquivando a mesma empresa ao mesmo tempo — sem a
+   * trava, as duas transações leem "sem oportunidade aberta"/"empresa não arquivada" uma
+   * da outra em paralelo (MVCC) e as duas confirmam, deixando a empresa arquivada com uma
+   * oportunidade aberta de novo.
+   */
   private async assertCompanyInOrg(trx: Transaction<Database>, companyId: string) {
     const row = await trx
       .selectFrom("companies")
-      .select("id")
+      .select(["id", "archived_at as archivedAt"])
       .where("id", "=", companyId)
+      .forUpdate()
       .executeTakeFirst();
     if (!row) throw new BadRequestException("empresa inválida");
+    if (row.archivedAt) {
+      throw new BadRequestException(
+        "empresa está arquivada — não é possível vincular uma oportunidade nova a ela",
+      );
+    }
   }
 
   private async assertUserInOrg(trx: Transaction<Database>, userId: string) {

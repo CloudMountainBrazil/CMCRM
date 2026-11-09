@@ -617,11 +617,21 @@ export class CompaniesService {
     viewerEmail?: string,
   ) {
     const result = await withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx
+      /**
+       * `.forUpdate()` só quando `dto.archived` está em jogo (ressalva da revisão de
+       * segurança independente sobre a Fase 3, doc 10 §6 item 4): travar a linha da empresa
+       * fecha a corrida entre este arquivamento e `OpportunitiesService.assertCompanyInOrg`
+       * (que também trava a mesma linha antes de criar/realocar oportunidade) — sem a trava
+       * dos dois lados, cada transação lê o estado da outra antes do commit (MVCC) e as duas
+       * confirmam, deixando a empresa arquivada com oportunidade aberta de novo. Edição comum
+       * (nome, setor, etc.) não paga esse lock.
+       */
+      let existingBuilder = trx
         .selectFrom("companies")
         .select(["id", "is_strategic as isStrategic", "archived_at as archivedAt"])
-        .where("id", "=", id)
-        .executeTakeFirst();
+        .where("id", "=", id);
+      if (dto.archived !== undefined) existingBuilder = existingBuilder.forUpdate();
+      const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("empresa não encontrada");
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
 
