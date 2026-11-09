@@ -40,6 +40,8 @@ export interface LeadDto {
   scoreSeverity: LeadScoreSeverity;
   createdAt: string;
   updatedAt: string;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivado some de listagens por padrão. */
+  archivedAt?: string | null;
 }
 
 export interface CreateLeadPayload {
@@ -50,7 +52,11 @@ export interface CreateLeadPayload {
   ownerUserId?: string;
 }
 
-export type UpdateLeadPayload = Partial<CreateLeadPayload> & { status?: LeadStatus };
+export type UpdateLeadPayload = Partial<CreateLeadPayload> & {
+  status?: LeadStatus;
+  /** D-ARQUIVAR — `true` arquiva, `false` desarquiva (só org_admin); incondicional para lead. */
+  archived?: boolean;
+};
 
 export interface ConvertLeadPayload {
   companyId: string;
@@ -74,8 +80,9 @@ export type ConvertLeadResult = LeadDto;
  * lead e conversão manual; o fluxo de conversão a partir da fila de Comunicações
  * (`ConvertLeadDialog` do protótipo) é da Fase 5 (módulo `communications`), fora de escopo.
  */
-export function listLeads(): Promise<LeadDto[]> {
-  return apiGet("/leads");
+export function listLeads(includeArchived?: boolean): Promise<LeadDto[]> {
+  const search = includeArchived ? "?includeArchived=true" : "";
+  return apiGet(`/leads${search}`);
 }
 
 export function getLead(id: string): Promise<LeadDto> {

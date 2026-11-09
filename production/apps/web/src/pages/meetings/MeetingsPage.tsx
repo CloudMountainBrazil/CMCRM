@@ -2,13 +2,21 @@ import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
+import { useState } from "react";
 import { Badge, DataTable, EmptyState, PAGE_FRAME, SkeletonStack } from "./ui.js";
-import { listMeetings, type MeetingDto } from "../../api/meetings.js";
+import { listMeetings, updateMeeting, type MeetingDto } from "../../api/meetings.js";
 import { CreateMeetingDialog } from "./CreateMeetingDialog.js";
 import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { formatCount } from "../../shared/number.js";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
+import {
+  ArchiveConfirmDialog,
+  ArchiveFilterToggle,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
 
 /**
  * Reuniões (Fase 6, doc 10 §3) — evolução real de `MeetingsPage.tsx` do protótipo: mesma
@@ -34,9 +42,16 @@ export function MeetingsPage() {
    * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
    * `useAsyncData` — caso puro de "buscar ao montar".
    */
-  const meetingsQuery = useAsyncData<MeetingDto[]>(listMeetings, []);
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivada, como o backend já faz. */
+  const [showArchived, setShowArchived] = useState(false);
+  const meetingsQuery = useAsyncData<MeetingDto[]>(
+    () => listMeetings({ includeArchived: showArchived }),
+    [showArchived],
+  );
   const meetings = meetingsQuery.data ?? [];
   const loading = meetingsQuery.loading;
+  const archiveAction = useArchiveAction(updateMeeting);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
 
   function handleCreated(meeting: MeetingDto) {
     meetingsQuery.refetch();
@@ -55,7 +70,12 @@ export function MeetingsPage() {
     {
       accessorKey: "title",
       header: "Título",
-      cell: ({ row }) => <span className="font-medium text-text">{row.original.title}</span>,
+      cell: ({ row }) => (
+        <span className="flex items-center gap-2 font-medium text-text">
+          {row.original.title}
+          <ArchivedBadge archivedAt={row.original.archivedAt} />
+        </span>
+      ),
     },
     { id: "company", header: "Empresa", cell: ({ row }) => row.original.companyName ?? "Interna" },
     {
@@ -77,6 +97,41 @@ export function MeetingsPage() {
         </Badge>
       ),
     },
+    {
+      /** D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */
+      id: "acaoArquivar",
+      header: "",
+      cell: ({ row }) => {
+        const meeting = row.original;
+        if (meeting.archivedAt) {
+          if (!isOrgAdmin) return null;
+          return (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                archiveAction.request(meeting.id, meeting.title, "unarchive");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+            >
+              Desarquivar
+            </button>
+          );
+        }
+        return (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              archiveAction.request(meeting.id, meeting.title, "archive");
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+          >
+            Arquivar
+          </button>
+        );
+      },
+    },
   ];
 
   const contagem = meetings.length;
@@ -89,6 +144,13 @@ export function MeetingsPage() {
 
   return (
     <div className={PAGE_FRAME}>
+      <div className="flex flex-wrap items-center gap-2">
+        <ArchiveFilterToggle
+          checked={showArchived}
+          onChange={setShowArchived}
+          id="mostrar-arquivados-reunioes"
+        />
+      </div>
       {loading ? (
         <SkeletonStack />
       ) : meetingsQuery.error ? (
@@ -121,6 +183,14 @@ export function MeetingsPage() {
           caption="Lista de reuniões"
         />
       )}
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm(() => meetingsQuery.refetch())}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }

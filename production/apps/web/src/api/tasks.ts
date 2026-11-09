@@ -40,6 +40,8 @@ export interface TaskDto {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
+  archivedAt?: string | null;
 }
 
 export interface MyDayTasksDto {
@@ -60,19 +62,25 @@ export interface CreateTaskPayload {
   origin?: TaskOrigin;
 }
 
-export type UpdateTaskPayload = Partial<CreateTaskPayload> & { status?: TaskStatus };
+export type UpdateTaskPayload = Partial<CreateTaskPayload> & {
+  status?: TaskStatus;
+  /** D-ARQUIVAR — `true` arquiva, `false` desarquiva (só org_admin); incondicional para tarefa. */
+  archived?: boolean;
+};
 
 export function listTasks(params?: {
   companyId?: string;
   opportunityId?: string;
   personId?: string;
   status?: TaskStatus;
+  includeArchived?: boolean;
 }): Promise<TaskDto[]> {
   const query = new URLSearchParams();
   if (params?.companyId) query.set("companyId", params.companyId);
   if (params?.opportunityId) query.set("opportunityId", params.opportunityId);
   if (params?.personId) query.set("personId", params.personId);
   if (params?.status) query.set("status", params.status);
+  if (params?.includeArchived) query.set("includeArchived", "true");
   const qs = query.toString();
   return apiGet(`/tasks${qs ? "?" + qs : ""}`);
 }

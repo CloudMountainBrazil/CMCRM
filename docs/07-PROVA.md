@@ -474,3 +474,81 @@ banco (nunca mock de query):
 (EXIT:0, com o spec novo incluído), `pnpm --filter infra-temporal run typecheck` → `tsc
 --noEmit` (EXIT:0, cobre `agent-runtime.ts`/`copilot-scoped-tools.ts`). Container de teste
 derrubado ao final (`pnpm run db:test:down`) — dado era `tmpfs`, não sobrevive de propósito.
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-CRMB-04 — onda de TELA (CMCRM-059)
+
+`cd production/apps/web && npx tsc -b --force` (EXIT:0), limpo depois de cada um dos 7 lotes de
+edição (Companies, People, Leads, Tasks, Meetings, Economic Groups, Proposals, Documents+
+Activities, detalhes de empresa/pessoa/lead) — rodado incrementalmente, não só ao final:
+
+```
+$ npx tsc -b --force
+(saída vazia — EXIT 0)
+```
+
+Trecho do diff (`shared/ArchiveAction.tsx`, novo — o hook + os três componentes compartilhados
+pelas 9 telas):
+
+```tsx
+export function useArchiveAction<T>(
+  update: (id: string, payload: { archived: boolean }) => Promise<T>,
+) {
+  const [target, setTarget] = useState<ArchiveTarget | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<ArchiveConflictDto | null>(null);
+  ...
+  async function confirm(onDone: (result: T) => void) {
+    if (!target) return;
+    setPending(true);
+    try {
+      const result = await update(target.id, { archived: target.mode === "archive" });
+      onDone(result);
+      setTarget(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        const details = err.details as Partial<ArchiveConflictDto> | undefined;
+        setConflict({
+          message: details?.message ?? err.message,
+          openOpportunities: details?.openOpportunities ?? [],
+        });
+      } else {
+        setError(err instanceof ApiError ? err.message : "Não foi possível concluir a ação.");
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+  ...
+}
+```
+
+Trecho do diff (`pages/companies/CompaniesPage.tsx` — mesmo padrão nas outras 8 telas):
+
+```tsx
+{
+  id: "acaoArquivar",
+  header: "Arquivamento",
+  cell: ({ row }) => {
+    const company = row.original;
+    if (company.archivedAt) {
+      if (!isOrgAdmin) return <span className="text-text-muted">—</span>;
+      return (
+        <ActionButton onClick={(e) => { e.stopPropagation(); archiveAction.request(company.id, company.name, "unarchive"); }}>
+          Desarquivar
+        </ActionButton>
+      );
+    }
+    return (
+      <ActionButton onClick={(e) => { e.stopPropagation(); archiveAction.request(company.id, company.name, "archive"); }}>
+        Arquivar
+      </ActionButton>
+    );
+  },
+},
+```
+
+**Prova visual (captura de tela das 9 listas + 3 detalhes, estados Arquivar/Desarquivar/filtro/
+selo/409) é do agent-master**, conforme o critério de aceite desta unidade — esta sessão não usa
+Playwright/E2E (regra 3 do contrato: "não fazer teste de teste").
+

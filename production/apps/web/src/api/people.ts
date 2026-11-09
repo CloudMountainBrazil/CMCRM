@@ -52,6 +52,8 @@ export interface PersonListItemDto {
   lastInteractionAt: string | null;
   status: string;
   createdAt: string;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
+  archivedAt?: string | null;
 }
 
 export interface PersonCompanyLinkDto {
@@ -120,7 +122,10 @@ export interface CreatePersonPayload {
   assistantEmail?: string;
 }
 
-export type UpdatePersonPayload = Partial<CreatePersonPayload>;
+export type UpdatePersonPayload = Partial<CreatePersonPayload> & {
+  /** D-ARQUIVAR — `true` arquiva (409 se houver oportunidade aberta); `false` desarquiva (só org_admin). */
+  archived?: boolean;
+};
 
 export interface LinkCompanyPayload {
   companyId: string;
@@ -130,10 +135,15 @@ export interface LinkCompanyPayload {
   linkType?: string;
 }
 
-export function listPeople(query?: string, companyId?: string): Promise<PersonListItemDto[]> {
+export function listPeople(
+  query?: string,
+  companyId?: string,
+  includeArchived?: boolean,
+): Promise<PersonListItemDto[]> {
   const params = new URLSearchParams();
   if (query?.trim()) params.set("q", query.trim());
   if (companyId) params.set("companyId", companyId);
+  if (includeArchived) params.set("includeArchived", "true");
   const search = params.toString();
   return apiGet(`/people${search ? "?" + search : ""}`);
 }

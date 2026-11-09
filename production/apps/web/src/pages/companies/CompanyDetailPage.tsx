@@ -19,7 +19,13 @@ import {
 import { CardEditButton } from "./ui.js";
 import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
-import { getCompany, type CompanyDetailDto } from "../../api/companies.js";
+import { getCompany, updateCompany, type CompanyDetailDto } from "../../api/companies.js";
+import {
+  ArchiveConfirmDialog,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
 import { ApiError } from "../../api/client.js";
 import {
   type CommunicationDto,
@@ -308,6 +314,28 @@ const COMMUNICATION_STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = 
  * influência/SOW/poder de compra sintetizados por IA a partir de contato real (Econodata) +
  * histórico real do CRM.
  */
+/** Extraída da função do componente — mantém a complexidade cognitiva de `CompanyDetailPage` sob o limite do lint (doc 18 §2.5, mesmo critério já aplicado a outras extrações desta fase). */
+function DesarquivarCompanyButton({
+  company,
+  isOrgAdmin,
+  onRequest,
+}: {
+  company: CompanyDetailDto;
+  isOrgAdmin: boolean;
+  onRequest: () => void;
+}) {
+  if (!company.archivedAt || !isOrgAdmin) return null;
+  return (
+    <button
+      type="button"
+      onClick={onRequest}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
+    >
+      Desarquivar
+    </button>
+  );
+}
+
 export function CompanyDetailPage() {
   const params = useParams({ strict: false }) as { companyId?: string };
   const navigate = useNavigate();
@@ -339,6 +367,9 @@ export function CompanyDetailPage() {
    * análise ainda" da Visão geral conseguir levar quem está lendo até a aba Inteligência.
    */
   const [activeTab, setActiveTab] = useState("visao");
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — selo + desarquivar na ficha aberta por link direto. */
+  const archiveAction = useArchiveAction(updateCompany);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
 
   const companyId = params.companyId;
 
@@ -455,11 +486,17 @@ export function CompanyDetailPage() {
           <p className="mt-0.5 type-body text-text-soft">
             <span className="flex flex-wrap items-center gap-2">
               <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+              <ArchivedBadge archivedAt={company.archivedAt} />
               <span>{linhaDeContexto}</span>
             </span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <DesarquivarCompanyButton
+            company={company}
+            isOrgAdmin={isOrgAdmin}
+            onRequest={() => archiveAction.request(company.id, company.name, "unarchive")}
+          />
           <EditCompanyDialog
             company={company}
             onUpdated={setCompany}
@@ -783,6 +820,14 @@ export function CompanyDetailPage() {
             ),
           },
         ]}
+      />
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm((updated) => setCompany(updated))}
+        onClose={archiveAction.close}
       />
     </div>
   );

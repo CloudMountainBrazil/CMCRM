@@ -6,6 +6,7 @@ import { ApiError } from "../../api/client.js";
 import {
   getLead,
   getLeadScoreExplanation,
+  updateLead,
   type ConvertLeadResult,
   type LeadDto,
   type LeadScoreSeverity,
@@ -14,6 +15,12 @@ import {
 import { ConvertLeadDialog } from "./ConvertLeadDialog.js";
 import { LEAD_ORIGIN_LABEL } from "./CreateLeadDialog.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import {
+  ArchiveConfirmDialog,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
 
 /** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import (Fase 3). */
 type BadgeTone = "success" | "warning" | "danger" | "inactive";
@@ -142,6 +149,9 @@ export function LeadDetailPage() {
     setLead(leadQuery.data);
   }
   const notFound = !loading && lead === null;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — selo + desarquivar na ficha aberta por link direto. */
+  const archiveAction = useArchiveAction(updateLead);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
 
   function handleConverted(result: ConvertLeadResult) {
     setLead(result);
@@ -272,8 +282,9 @@ export function LeadDetailPage() {
             </button>{" "}
             / {lead.contactName ?? "Contato não identificado"}
           </p>
-          <h2 className="mt-1 type-page-title text-text">
+          <h2 className="mt-1 flex items-center gap-2 type-page-title text-text">
             {lead.contactName ?? "Contato não identificado"}
+            <ArchivedBadge archivedAt={lead.archivedAt} />
           </h2>
           <p className="mt-0.5 font-sans text-xs text-text-soft">
             {lead.channelHandle} · Origem: {LEAD_ORIGIN_LABEL[lead.origin] ?? lead.origin}
@@ -292,6 +303,17 @@ export function LeadDetailPage() {
             </button>
           ) : null}
           <Badge variant={STATUS_VARIANT[lead.status]}>{STATUS_LABEL[lead.status]}</Badge>
+          {lead.archivedAt && isOrgAdmin ? (
+            <button
+              type="button"
+              onClick={() =>
+                archiveAction.request(lead.id, lead.contactName ?? lead.channelHandle, "unarchive")
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
+            >
+              Desarquivar
+            </button>
+          ) : null}
           <button
             type="button"
             id="analyze-with-ai-button"
@@ -447,6 +469,14 @@ export function LeadDetailPage() {
           </p>
         </div>
       )}
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm((updated) => setLead(updated))}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }

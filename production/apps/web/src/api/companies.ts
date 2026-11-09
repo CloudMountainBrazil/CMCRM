@@ -78,6 +78,8 @@ export interface CompanyListItemDto {
   aiGeneratedAt: string | null;
   /** `null` quando a análise existe mas o viewer não tem `ai.governance` (mesma regra da aba Inteligência). */
   aiModel: string | null;
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
+  archivedAt?: string | null;
 }
 
 export interface CompanyDetailDto extends Omit<CompanyListItemDto, "lastInteractionAt"> {
@@ -115,6 +117,8 @@ export interface CompanyListFilters {
   sowSemEstimativa?: boolean;
   purchasingPowerLevel?: "alto" | "medio" | "baixo";
   purchasingPowerSemEstimativa?: boolean;
+  /** D-ARQUIVAR — default (ausente/false) esconde empresa arquivada, como o backend já faz. */
+  includeArchived?: boolean;
 }
 
 /** Obra F2 C4 — ausente mantém a ordenação de hoje (busca por relevância ou mais recente primeiro). */
@@ -145,6 +149,8 @@ export interface CreateCompanyPayload {
 
 export type UpdateCompanyPayload = Partial<Omit<CreateCompanyPayload, "economicGroupId">> & {
   economicGroupId?: string | null;
+  /** D-ARQUIVAR — `true` arquiva (409 se houver oportunidade aberta); `false` desarquiva (só org_admin). */
+  archived?: boolean;
 };
 
 export interface ImportCompaniesResult {
@@ -179,6 +185,7 @@ export function listCompanies(
   if (filters?.headcountMin !== undefined) params.set("headcountMin", String(filters.headcountMin));
   if (filters?.headcountMax !== undefined) params.set("headcountMax", String(filters.headcountMax));
   if (filters?.enrichment) params.set("enrichment", filters.enrichment);
+  if (filters?.includeArchived) params.set("includeArchived", "true");
   applyEstimateFilterParams(params, filters);
   if (sort) {
     params.set("sortBy", sort.sortBy);

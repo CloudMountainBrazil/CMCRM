@@ -4,10 +4,18 @@ import { ApiError } from "../../api/client.js";
 import {
   createActivity,
   listActivities,
+  updateActivity,
   type ActivityDto,
   type ActivityKind,
 } from "../../api/activities.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import {
+  ArchiveConfirmDialog,
+  ArchiveFilterToggle,
+  ArchivedBadge,
+  useArchiveAction,
+} from "../../shared/ArchiveAction.js";
+import { useShellData } from "../../shell/useSession.js";
 
 const KIND_LABEL: Record<ActivityKind, string> = {
   ligacao: "Ligação",
@@ -65,12 +73,16 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
    * `useAsyncData` — caso puro de "buscar ao montar/quando dependências mudam".
    * `activitiesQuery.refetch()` substitui `setGeneration((g) => g + 1)` em `handleAdd`.
    */
+  /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivada, como o backend já faz. */
+  const [showArchived, setShowArchived] = useState(false);
   const activitiesQuery = useAsyncData<ActivityDto[]>(
-    () => listActivities({ companyId, opportunityId, personId }),
-    [companyId, opportunityId, personId],
+    () => listActivities({ companyId, opportunityId, personId, includeArchived: showArchived }),
+    [companyId, opportunityId, personId, showArchived],
   );
   const activities = activitiesQuery.data ?? [];
   const loading = activitiesQuery.loading;
+  const archiveAction = useArchiveAction(updateActivity);
+  const isOrgAdmin = useShellData().user?.role === "org_admin";
 
   async function handleAdd() {
     if (!subject.trim()) return;
@@ -113,6 +125,11 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
           {submitting ? "Registrando…" : "Registrar"}
         </Button>
       </div>
+      <ArchiveFilterToggle
+        checked={showArchived}
+        onChange={setShowArchived}
+        id="mostrar-arquivados-atividades"
+      />
       {error ? <InlineError message={error} /> : null}
       {loading ? (
         <p className="font-sans type-aux text-text-muted">Carregando…</p>
@@ -125,9 +142,34 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
               key={activity.id}
               className="flex flex-col gap-0.5 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm"
             >
-              <div className="flex items-center gap-2">
-                <Badge>{KIND_LABEL[activity.kind]}</Badge>
-                <span className="text-xs font-semibold text-text">{activity.subject}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <Badge>{KIND_LABEL[activity.kind]}</Badge>
+                  <span className="text-xs font-semibold text-text">{activity.subject}</span>
+                  <ArchivedBadge archivedAt={activity.archivedAt} />
+                </span>
+                {/* D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */}
+                {activity.archivedAt ? (
+                  isOrgAdmin ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        archiveAction.request(activity.id, activity.subject, "unarchive")
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+                    >
+                      Desarquivar
+                    </button>
+                  ) : null
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => archiveAction.request(activity.id, activity.subject, "archive")}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+                  >
+                    Arquivar
+                  </button>
+                )}
               </div>
               <span className="font-sans type-aux text-text-muted">
                 <span className="font-mono">
@@ -147,6 +189,14 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
           ))}
         </div>
       )}
+      <ArchiveConfirmDialog
+        target={archiveAction.target}
+        pending={archiveAction.pending}
+        error={archiveAction.error}
+        conflict={archiveAction.conflict}
+        onConfirm={() => void archiveAction.confirm(() => activitiesQuery.refetch())}
+        onClose={archiveAction.close}
+      />
     </div>
   );
 }
