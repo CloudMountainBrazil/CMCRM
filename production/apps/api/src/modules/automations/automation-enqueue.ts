@@ -126,3 +126,33 @@ export async function enqueueAutomationRuns(
 
   return { evaluated: candidates.length, enqueued };
 }
+
+/**
+ * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Um `enqueueAutomationRuns` por campo
+ * NATIVO que de fato mudou (nunca por campo só reenviado com o mesmo valor) — cada gancho
+ * (companies/people/leads/opportunities `update()`) já fez o diff antes de chamar isto.
+ * `dedupeTokenBase` identifica O DISPARO (ex. `updated_at` novo da linha); o campo entra no
+ * próprio `idempotencyKey` (via `triggerField`), então um `dedupeTokenBase` repetido não
+ * mistura o enfileiramento de dois campos diferentes.
+ */
+export async function enqueueFieldChangeRuns(
+  trx: Transaction<Database>,
+  organizationId: string,
+  entityType: AutomationEntityType,
+  entityId: string,
+  changedFields: string[],
+  snapshot: Record<string, unknown>,
+  dedupeTokenBase: string,
+): Promise<void> {
+  for (const field of changedFields) {
+    await enqueueAutomationRuns(trx, organizationId, {
+      entityType,
+      entityId,
+      triggerType: "mudanca_campo",
+      triggerField: field,
+      snapshot,
+      dedupeToken: `${dedupeTokenBase}:${field}`,
+      triggerEvent: `${entityType}.field_changed:${field}`,
+    });
+  }
+}

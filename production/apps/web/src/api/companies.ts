@@ -145,6 +145,8 @@ export interface CreateCompanyPayload {
   tags?: string[];
   economicGroupId?: string;
   isStrategic?: boolean;
+  /** U-CRMB-22 (CMCRM-050) — por `fieldDefinitionId`, validado/gravado ATOMICAMENTE no create. */
+  customFields?: Record<string, string | number | boolean | null>;
 }
 
 export type UpdateCompanyPayload = Partial<Omit<CreateCompanyPayload, "economicGroupId">> & {

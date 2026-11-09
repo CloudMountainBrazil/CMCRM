@@ -42,8 +42,18 @@ export class OpportunitiesController {
     @ViewerEmail() viewerEmail: string,
     @Query("q") q?: string,
     @Query("companyId") companyId?: string,
+    /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
+    @Query("customFieldId") customFieldId?: string,
+    @Query("customFieldValue") customFieldValue?: string,
   ) {
-    return this.opportunities.list(tenantContext, viewerEmail, q, companyId);
+    return this.opportunities.list(
+      tenantContext,
+      viewerEmail,
+      q,
+      companyId,
+      customFieldId?.trim() || undefined,
+      customFieldValue?.trim() || undefined,
+    );
   }
 
   /**

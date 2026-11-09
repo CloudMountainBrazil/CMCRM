@@ -56,6 +56,7 @@ import { EditCompanyDialog } from "./EditCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
+import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 
 /*
  * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
@@ -551,6 +552,9 @@ export function CompanyDetailPage() {
                   ) : (
                     <ListRow name="Grupo econômico" meta="—" />
                   )}
+                </AccountCard>
+                <AccountCard title="Campos personalizados">
+                  <CustomFieldsDetailSection entityType="company" entityId={company.id} />
                 </AccountCard>
                 <AccountCard
                   title="Pessoas-chave"

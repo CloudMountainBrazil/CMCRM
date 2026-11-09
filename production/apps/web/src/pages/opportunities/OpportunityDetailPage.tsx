@@ -79,6 +79,7 @@ import {
   outcomeBadge,
 } from "./format.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
+import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 
 /** Variante do selo local — equivalente ao `BadgeVariant` do pacote compartilhado, sem importar de lá. */
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -745,6 +746,9 @@ function OverviewTab({
         {opportunity.presalesUserName ? (
           <ListRow name="Pré-vendas" meta={opportunity.presalesUserName} />
         ) : null}
+      </AccountCard>
+      <AccountCard title="Campos personalizados">
+        <CustomFieldsDetailSection entityType="opportunity" entityId={opportunity.id} />
       </AccountCard>
       <AccountCard title={isClosed ? "Encerramento" : "Próxima ação"}>
         {isClosed ? (

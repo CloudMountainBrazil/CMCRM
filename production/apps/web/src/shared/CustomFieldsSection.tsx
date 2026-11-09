@@ -1,0 +1,290 @@
+import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { ApiError } from "../api/client.js";
+import {
+  listCustomFieldDefinitions,
+  type CustomFieldDefinitionDto,
+  type CustomFieldEntityType,
+} from "../api/custom-fields.js";
+import { listCustomFieldValues, setCustomFieldValue } from "../api/custom-field-values.js";
+
+/*
+ * U-CRMB-22 onda 4 (CMCRM-050, D-CAMPOS-CRM, dono 09/11/2026). Widget cross-entidade (mesmo
+ * raciocínio de `shared/CnpjEnrichmentField.tsx`: lógica própria/não trivial — buscar
+ * definição, coagir por tipo, validar obrigatório — nasce aqui, não duplicada 4 vezes como os
+ * `Field`/`Input` puramente visuais de cada dialog). `Field`/`Input`/`Checkbox` ficam LOCAIS
+ * a este módulo, mesma anatomia dos componentes do pacote compartilhado, sem o import — igual
+ * convenção de `CnpjEnrichmentField.tsx`.
+ */
+
+export type CustomFieldScalarValue = string | number | boolean | null;
+
+function Field({
+  label,
+  htmlFor,
+  required,
+  error,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  required?: boolean;
+  error?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={htmlFor} className="type-eyebrow text-text-soft">
+        {label}
+        {required ? <span className="text-danger"> *</span> : null}
+      </label>
+      {children}
+      {error ? <span className="font-sans type-aux text-danger">{error}</span> : null}
+    </div>
+  );
+}
+
+function Input({
+  error,
+  className = "",
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { error?: boolean }) {
+  return (
+    <input
+      className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${
+        error ? "border-danger" : "border-border-strong"
+      } ${className}`}
+      {...props}
+    />
+  );
+}
+
+function Checkbox({
+  id,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <input
+      id={id}
+      type="checkbox"
+      checked={checked}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.checked)}
+      className="h-[18px] w-[18px] cursor-pointer disabled:cursor-not-allowed"
+    />
+  );
+}
+
+/** Um input por `fieldType` — a MESMA regra de coerção do backend (`coerceCustomFieldValue`), aqui só a forma de captura. */
+function CustomFieldInput({
+  definition,
+  value,
+  onChange,
+  disabled,
+  error,
+}: {
+  definition: CustomFieldDefinitionDto;
+  value: CustomFieldScalarValue;
+  onChange: (value: CustomFieldScalarValue) => void;
+  disabled?: boolean;
+  error?: string;
+}) {
+  const htmlId = `custom-field-${definition.id}`;
+  if (definition.fieldType === "boolean") {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={htmlId} className="flex items-center gap-2.5">
+          <Checkbox
+            id={htmlId}
+            checked={value === true}
+            disabled={disabled}
+            onChange={(checked) => onChange(checked)}
+          />
+          <span className="font-sans type-aux text-text">
+            {definition.label}
+            {definition.required ? <span className="text-danger"> *</span> : null}
+          </span>
+        </label>
+        {error ? <span className="font-sans type-aux text-danger">{error}</span> : null}
+      </div>
+    );
+  }
+  if (definition.fieldType === "select") {
+    return (
+      <Field label={definition.label} htmlFor={htmlId} required={definition.required} error={error}>
+        <select
+          id={htmlId}
+          disabled={disabled}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(event.target.value || null)}
+          className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${
+            error ? "border-danger" : "border-border-strong"
+          }`}
+        >
+          <option value="">—</option>
+          {definition.options.map((option) => (
+            <option key={option.id} value={option.label}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+    );
+  }
+  const inputTypeByFieldType: Record<string, string> = { number: "number", date: "date" };
+  const inputType = inputTypeByFieldType[definition.fieldType] ?? "text";
+  return (
+    <Field label={definition.label} htmlFor={htmlId} required={definition.required} error={error}>
+      <Input
+        id={htmlId}
+        type={inputType}
+        disabled={disabled}
+        error={Boolean(error)}
+        value={value === null || value === undefined ? "" : String(value)}
+        onChange={(event) => {
+          const raw = event.target.value;
+          if (raw === "") {
+            onChange(null);
+          } else if (definition.fieldType === "number") {
+            onChange(Number(raw));
+          } else {
+            onChange(raw);
+          }
+        }}
+      />
+    </Field>
+  );
+}
+
+/** Busca as definições ATIVAS de uma entidade — compartilhado entre criar/editar/detalhe/lista. */
+export function useCustomFieldDefinitions(
+  entityType: CustomFieldEntityType,
+): CustomFieldDefinitionDto[] | null {
+  const [definitions, setDefinitions] = useState<CustomFieldDefinitionDto[] | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    listCustomFieldDefinitions(entityType).then((defs) => {
+      if (mounted) setDefinitions(defs);
+    });
+    return () => {
+      mounted = false;
+    };
+    // `entityType` é sempre um literal fixo em cada chamador (os 4 dialogs/páginas nunca
+    // trocam de entidade no mesmo componente montado) — sem reset síncrono no efeito
+    // (`react-hooks/set-state-in-effect`), nunca precisou de um.
+  }, [entityType]);
+  return definitions;
+}
+
+/**
+ * Caminho de CRIAR — controlado pelo dialog: `values`/`onChange` são o mesmo objeto que
+ * entra como `dto.customFields` no POST (o backend valida obrigatório ATOMICAMENTE na
+ * mesma transação do insert, isto aqui é só a captura, nunca a fonte de verdade).
+ */
+export function CustomFieldsCreateFields({
+  entityType,
+  values,
+  onChange,
+}: {
+  entityType: CustomFieldEntityType;
+  values: Record<string, CustomFieldScalarValue>;
+  onChange: (definitionId: string, value: CustomFieldScalarValue) => void;
+}) {
+  const definitions = useCustomFieldDefinitions(entityType);
+  if (!definitions) return null;
+  const visible = definitions
+    .filter((definition) => definition.showInForm)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  if (visible.length === 0) return null;
+  return (
+    <>
+      {visible.map((definition) => (
+        <CustomFieldInput
+          key={definition.id}
+          definition={definition}
+          value={values[definition.id] ?? null}
+          onChange={(value) => onChange(definition.id, value)}
+        />
+      ))}
+    </>
+  );
+}
+
+/**
+ * Caminho de DETALHE/EDIÇÃO — auto-contido: busca os valores atuais, grava campo a campo
+ * via `PUT /custom-field-values/:entityType/:entityId/:fieldDefinitionId` ao mudar (mesmo
+ * endpoint que a tela de administração usa para outros fins), sem botão "Salvar" próprio —
+ * cada campo confirma por si, erro de um não trava os outros.
+ */
+export function CustomFieldsDetailSection({
+  entityType,
+  entityId,
+}: {
+  entityType: CustomFieldEntityType;
+  entityId: string;
+}) {
+  const definitions = useCustomFieldDefinitions(entityType);
+  const [valuesByDefinitionId, setValuesByDefinitionId] = useState<
+    Record<string, CustomFieldScalarValue>
+  >({});
+  const [loaded, setLoaded] = useState(false);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [errorByDefinitionId, setErrorByDefinitionId] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let mounted = true;
+    listCustomFieldValues(entityType, entityId).then((rows) => {
+      if (!mounted) return;
+      const next: Record<string, CustomFieldScalarValue> = {};
+      for (const row of rows) next[row.fieldDefinitionId] = row.value;
+      setValuesByDefinitionId(next);
+      setLoaded(true);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [entityType, entityId]);
+
+  async function handleChange(definitionId: string, value: CustomFieldScalarValue) {
+    setValuesByDefinitionId((prev) => ({ ...prev, [definitionId]: value }));
+    setSavingId(definitionId);
+    setErrorByDefinitionId((prev) => ({ ...prev, [definitionId]: "" }));
+    try {
+      await setCustomFieldValue(entityType, entityId, definitionId, value);
+    } catch (err) {
+      setErrorByDefinitionId((prev) => ({
+        ...prev,
+        [definitionId]: err instanceof ApiError ? err.message : "não foi possível salvar",
+      }));
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  if (!definitions || !loaded) return null;
+  const visible = definitions
+    .filter((definition) => definition.showInDetail)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  if (visible.length === 0) return null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {visible.map((definition) => (
+        <CustomFieldInput
+          key={definition.id}
+          definition={definition}
+          value={valuesByDefinitionId[definition.id] ?? null}
+          onChange={(value) => void handleChange(definition.id, value)}
+          disabled={savingId === definition.id}
+          error={errorByDefinitionId[definition.id] || undefined}
+        />
+      ))}
+    </div>
+  );
+}

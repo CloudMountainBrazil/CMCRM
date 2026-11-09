@@ -3341,6 +3341,28 @@ D-ARQUIVAR acima), cada uma corrigida ou confirmada já correta:
 
 Prova: `docs/07-PROVA.md`, testes de integração contra o Postgres de teste desta worktree.
 
+### U-CRMB-04-RESSALVA-UPDATE (ressalva MÉDIA da re-revisão de segurança sobre `0e4491dd`, F3 sessão final, dono 09/11/2026)
+
+Achado sobre o item 4 acima (corrida arquivar/criar-vincular): `OpportunitiesService.update()`
+chamava `assertCompanyInOrg` sempre que `dto.companyId !== undefined`, mesmo quando o valor
+era IGUAL ao `company_id` já gravado — editar QUALQUER campo (nome, próxima ação, valor) de
+uma oportunidade cuja empresa foi arquivada DEPOIS da oportunidade existir dava 400, contra a
+regra de D-ARQUIVAR ("registro antigo que já aponta não é reescrito/recusado por
+arquivamento posterior, só referência NOVA a arquivado é"). Corrigido: só valida quando
+`dto.companyId !== existing.companyId` (comparação contra o valor atual, lido junto com o
+`existing` que o filtro de escopo já buscava — sem query extra). Teste: editar o nome de uma
+oportunidade cuja empresa foi arquivada DEPOIS → 200; trocar para OUTRA empresa arquivada →
+400 (ambos em `archive-d-arquivar-ressalvas.spec.ts`, suíte estendida, 7/7).
+
+Corrigido também um comentário impreciso em `PeopleService.update()` que afirmava que o
+mesmo `.forUpdate()` fechava a corrida com `PeopleService.linkCompany()` — falso:
+`linkCompany()` valida via `assertNotArchived()`, um `SELECT` comum sem `FOR UPDATE`, e um
+`SELECT` comum nunca espera o lock de outra transação (lê o último snapshot committed e
+segue). O lock desta função só fecha a corrida com quem também trava a mesma linha antes de
+escrever — hoje só `StakeholdersService.confirm()`. Com `linkCompany()` a corrida permanece
+aberta; o comentário foi reescrito para descrever isso, não para fechar a corrida de verdade
+(fora do escopo desta ressalva, que pediu só o comentário certo).
+
 ## QA E2E das demos (08/11/2026) — F3, trilha 2 — U-CRMB-16 completada — renderizador markdown restrito para resposta de IA + instrução de linguagem de usuário no prompt (CMCRM-038)
 
 A resposta do modelo (briefing do Meu Dia, Análise de IA) chegava em markdown e saía como
@@ -3742,3 +3764,106 @@ separado); os 2 testes de `enviar_email` já existentes (sem conexão / host int
 --noEmit` de `packages/db`, `infra/temporal` e `apps/api` limpos (precisou `pnpm run build`
 de `packages/db` para `infra/temporal`/`apps/api` verem a coluna nova via `dist/`, mesmo
 padrão de processo separado já documentado).
+
+## QA E2E das demos (08/11/2026) — F3, trilha 1a (sessão final) — U-CRMB-22 onda 4 — Ganchos reais, filtro de lista e telas de criar/detalhe nas 4 entidades (CMCRM-050)
+
+**Contexto**: ondas 1-3 (acima) entregaram a fundação de dados, o motor de automação
+isolado e as telas de administração — faltava, por decisão explícita do agent-master
+(09/11/2026, "um escritor por arquivo", ver a pendência registrada em `08-PENDENCIAS.md`),
+religar isso nas 4 entidades (`companies`/`people`/`leads`/`opportunities`) depois do merge
+das 3 trilhas da F3 na branch de integração `qa-f3-cmcrm-final`. Esta é essa onda.
+
+**(1) GANCHOS reais.** `create()` das 4 entidades grava os valores de campo personalizado
+(`setManyCustomFieldsOnCreate`, novo) e dispara `registro_criado` — AMBOS dentro da MESMA
+transação do insert, nunca depois. `update()` das 4 entidades compara campos nativos antes/
+depois (`diffNativeFields`) e dispara `mudanca_campo` só para o que de fato mudou (nunca por
+campo só reenviado com o mesmo valor). `OpportunitiesService.moveStage()` dispara
+`mudanca_etapa` (único trigger exclusivo de `opportunity`, `isStageTriggerAllowed`).
+`CustomFieldValuesService.setValue()` (o único ponto de escrita de `custom_field_values` —
+disciplina já valia desde a onda 1) dispara `mudanca_campo` com `triggerField =
+'custom:<id>'`, tanto ao gravar quanto ao LIMPAR (`value: null`) um campo.
+
+**Decisão de arquitetura — por que `setManyCustomFieldsOnCreate` é FUNÇÃO solta, não método
+de `CustomFieldValuesService`**: `CustomFieldValuesService` já depende de
+`OpportunitiesService`/`LeadsService` desde a onda 1 (`assertVisibleToViewer`, reusa o
+`findById` escopado delas). Se o gancho de `OpportunitiesService.create()`/
+`LeadsService.create()` chamasse de volta `CustomFieldValuesService` (para validar campo
+obrigatório), seria dependência circular de verdade — não só de arquivo, de CLASSE (NestJS
+DI não resolve, e os testes que instanciam direto com `new` quebrariam de um jeito difícil de
+diagnosticar). A lógica de validar/coagir/gravar por `fieldDefinitionId` foi extraída para
+`apps/api/src/modules/custom-fields/custom-field-write.ts` — módulo SEM import de nenhuma das
+4 entidades, só de `custom-fields.constants.ts`. `CompaniesService`/`PeopleService` (sem o
+problema de ciclo) e `LeadsService`/`OpportunitiesService` (com o problema) importam a MESMA
+função direto, sem diferença de comportamento entre as 4. `CustomFieldValuesService.setValue`
+continua com as próprias `coerceValue`/`upsertValue`/`loadDefinitions` privadas (agora THIN
+WRAPPERS delegando para as mesmas funções de `custom-field-write.ts`, para não duplicar a
+lógica de coerção em dois lugares) — só `setManyOnCreate` (método que esta onda tinha
+começado a escrever na classe) foi removido de lá, por nascer redundante com a função solta.
+
+**"Registro arquivado não dispara regra" (D-AUTOMACOES)**: `isEntityArchivedForAutomation`
+(`automation-snapshot.ts`, novo) — `company`/`person`/`lead` têm `archived_at` (migration
+0115, onda 3); `opportunity` NÃO está em `ArchivableTable` (`permissions/archive.ts`) porque
+o lifecycle dela é outro (`status`/`deleted_at`, migration 0105) — "arquivada" para ela, no
+sentido que importa para automação (registro morto, não dispara mais nada), é `deleted_at IS
+NOT NULL`. Checado DEPOIS da escrita (dentro da mesma trx), nunca antes — o próprio `update()`
+pode ser quem arquiva na mesma chamada, e nesse caso os outros campos editados junto também
+não disparam.
+
+**Convenção de `snapshot`** (`buildAutomationSnapshot`, novo): campos nativos usam a chave
+IGUAL ao nome da coluna (`sector`, não `sector` camelCase diferente — convenção herdada dos
+testes isolados da onda 2, `automations.spec.ts`), campos personalizados ativos entram sob
+`custom:<field_definition_id>` (mesma convenção de `automation-condition.ts`/
+`report-metrics.ts`). Valor de `select` no snapshot é o ID da opção, nunca o label — a
+condição da regra guarda IDs validados contra a organização ao salvar
+(`collectCustomFieldConditionIds`), nunca compara contra texto livre.
+
+**`dedupeToken`**: para `registro_criado`, o próprio id da entidade (um `create()` só
+acontece uma vez por linha — suficiente). Para `mudanca_campo`/`mudanca_etapa`, `<id>:<campo>:
+<timestamp ISO>` — único por disparo, não pensado para sobreviver a RETRY da mesma chamada
+HTTP (fora do escopo testado desta onda, que cobre só o `registro_criado`, replicando a prova
+de idempotência já existente em `automations.spec.ts`).
+
+**(2) FILTRO DE LISTA por campo personalizado**, parametrizado, nas 4 entidades
+(`?customFieldId=&customFieldValue=`, os dois sempre juntos — um sem o outro é 400 em
+pt-BR). `resolveCustomFieldListFilterIds` (`custom-field-filter.ts`, novo) valida o
+`customFieldId` contra `custom_field_definitions` desta organização E desta `entityType`
+(RLS de `trx` já restringe por tenant; o filtro extra de `entityType` recusa um id válido na
+organização mas de OUTRA entidade) — 400, nunca lista vazia silenciosa, para um id de outra
+organização (RLS já impede o SELECT de achar a linha) ou de outra entidade. Devolve os
+`entity_id` que casam; o `list()` de cada entidade aplica `.where(coluna_id, "in", ids)` ou
+`.where(sql\`false\`)` quando a lista vem vazia — nunca `IN ()`, sintaxe inválida no Postgres.
+
+**(3) TELAS — criar/detalhe nas 4 entidades.** `CustomFieldsSection.tsx` (novo,
+`apps/web/src/shared/`) — mesmo raciocínio de `shared/CnpjEnrichmentField.tsx`: lógica própria
+não trivial (buscar definição, renderizar por `fieldType`, validar obrigatório) nasce
+COMPARTILHADA entre as 4 entidades, nunca duplicada 4 vezes como os `Field`/`Input`
+puramente visuais de cada dialog (esses continuam locais a cada arquivo, convenção já
+documentada no próprio código de `CreateCompanyDialog.tsx`). `CustomFieldsCreateFields`
+(controlado — o dialog é quem monta `dto.customFields`, o backend valida obrigatório
+ATOMICAMENTE na mesma transação do insert) entrou nos 4 `Create*Dialog.tsx`.
+`CustomFieldsDetailSection` (auto-contido — busca os valores, grava campo a campo via `PUT
+/custom-field-values/:entityType/:entityId/:fieldDefinitionId` ao mudar, sem botão "Salvar"
+próprio) entrou nas 4 páginas de detalhe. Cliente HTTP novo:
+`apps/web/src/api/custom-field-values.ts` (as duas rotas da onda 1 não tinham cliente ainda).
+
+**Pendente, explicitamente NÃO fechado nesta onda** (ver `08-PENDENCIAS.md`, entrada
+atualizada): coluna/filtro de campo personalizado nas TABELAS de lista (`show_in_list`/
+`show_in_filter` — hoje só controlam o que a tela de admin GRAVA na definição; a UI de lista
+em si, "coluna na tabela" + "controle de filtro visível", não foi construída; o FILTRO NA API
+que a sustentaria já existe e está testado) e a agregação real da dimensão `custom:<field_id>`
+em relatório (`AnalyticsService`/`report-definitions.service.ts`, outro dono, mesma pendência
+já registrada nas ondas anteriores).
+
+**Prova**: `apps/api/test/integration/custom-fields-automations-hooks.spec.ts` (novo, 5/5) —
+criar empresa com regra `registro_criado → criar_tarefa` enfileira exatamente 1
+`automation_runs` (reenfileirar o mesmo `dedupeToken` não duplica, `ON CONFLICT DO NOTHING`);
+mover etapa dispara `mudanca_etapa`; campo obrigatório ausente no create é 400 em pt-BR
+(caminho feliz testado também); filtro de lista devolve só o registro certo e recusa
+definição de outra organização; registro arquivado não dispara `mudanca_campo`. Regressão:
+196 testes pré-existentes de `companies`/`people`/`leads`/`opportunities`/`custom-fields`/
+`automations` (unit + integration) continuam verdes depois dos ganchos. `tsc --noEmit` de
+`apps/api` e `tsc -b` de `apps/web` limpos. Execução REAL da ação (linha em `tasks`) não é
+testada aqui de propósito — é responsabilidade de `infra-temporal` (processo
+independentemente deployável, sem pacote de workspace compartilhado, mesmo raciocínio já
+documentado para `enviar_email`/`chamar_webhook` na onda 3), já testada isoladamente lá; "gera
+uma tarefa" nesta onda se prova pelo `automation_runs` pendente da regra certa.

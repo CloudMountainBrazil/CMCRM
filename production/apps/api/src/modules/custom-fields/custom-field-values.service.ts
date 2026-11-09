@@ -4,12 +4,24 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { enqueueFieldChangeRuns } from "../automations/automation-enqueue.js";
+import {
+  buildAutomationSnapshot,
+  isEntityArchivedForAutomation,
+} from "../automations/automation-snapshot.js";
 import {
   CUSTOM_FIELD_ENTITY_TABLE,
   CUSTOM_FIELD_ENTITY_TYPES,
   type CustomFieldEntityType,
   type CustomFieldScalarValue,
 } from "./custom-fields.constants.js";
+import {
+  coerceCustomFieldValue,
+  loadActiveCustomFieldDefinitions,
+  upsertCustomFieldValueRow,
+  type CustomFieldDefinitionRow,
+  type CustomFieldValueColumns,
+} from "./custom-field-write.js";
 
 export interface CustomFieldValueDto {
   fieldDefinitionId: string;
@@ -20,31 +32,8 @@ export interface CustomFieldValueDto {
   definitionDeleted: boolean;
 }
 
-interface DefinitionRow {
-  id: string;
-  key: string;
-  label: string;
-  field_type: string;
-  required: boolean;
-}
-
-type ValueColumns = {
-  value_text: string | null;
-  value_number: string | null;
-  value_date: string | null;
-  value_boolean: boolean | null;
-  value_option_id: string | null;
-};
-
-const EMPTY_VALUE_COLUMNS: ValueColumns = {
-  value_text: null,
-  value_number: null,
-  value_date: null,
-  value_boolean: null,
-  value_option_id: null,
-};
-
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+type DefinitionRow = CustomFieldDefinitionRow;
+type ValueColumns = CustomFieldValueColumns;
 
 /**
  * U-CRMB-22 onda 1. Dono de `custom_field_values` — nenhum outro módulo grava aqui direto,
@@ -124,12 +113,7 @@ export class CustomFieldValuesService {
     trx: Transaction<Database>,
     entityType: CustomFieldEntityType,
   ): Promise<DefinitionRow[]> {
-    return trx
-      .selectFrom("custom_field_definitions")
-      .select(["id", "key", "label", "field_type", "required"])
-      .where("entity_type", "=", entityType)
-      .where("deleted_at", "is", null)
-      .execute();
+    return loadActiveCustomFieldDefinitions(trx, entityType);
   }
 
   /** Converte o valor cru (JSON ou célula de CSV) para a coluna certa, validando pelo `field_type`. */
@@ -139,49 +123,7 @@ export class CustomFieldValuesService {
     definition: DefinitionRow,
     rawValue: string | number | boolean,
   ): Promise<ValueColumns | { error: string }> {
-    switch (definition.field_type) {
-      case "text":
-        return { ...EMPTY_VALUE_COLUMNS, value_text: String(rawValue) };
-      case "number": {
-        const parsed = typeof rawValue === "number" ? rawValue : Number(String(rawValue).trim());
-        if (!Number.isFinite(parsed)) return { error: `valor numérico inválido: ${rawValue}` };
-        return { ...EMPTY_VALUE_COLUMNS, value_number: String(parsed) };
-      }
-      case "date": {
-        const text = String(rawValue).trim();
-        if (!ISO_DATE_PATTERN.test(text) || Number.isNaN(Date.parse(text))) {
-          return { error: `data inválida (esperado YYYY-MM-DD): ${rawValue}` };
-        }
-        return { ...EMPTY_VALUE_COLUMNS, value_date: text };
-      }
-      case "boolean": {
-        if (typeof rawValue === "boolean")
-          return { ...EMPTY_VALUE_COLUMNS, value_boolean: rawValue };
-        const text = String(rawValue).trim().toLowerCase();
-        if (["true", "sim", "verdadeiro", "1"].includes(text)) {
-          return { ...EMPTY_VALUE_COLUMNS, value_boolean: true };
-        }
-        if (["false", "não", "nao", "falso", "0"].includes(text)) {
-          return { ...EMPTY_VALUE_COLUMNS, value_boolean: false };
-        }
-        return { error: `valor booleano inválido: ${rawValue}` };
-      }
-      case "select": {
-        const text = String(rawValue).trim();
-        const option = await trx
-          .selectFrom("custom_field_options")
-          .select(["id"])
-          .where("organization_id", "=", organizationId)
-          .where("field_definition_id", "=", definition.id)
-          .where("deleted_at", "is", null)
-          .where((eb) => eb(eb.fn("lower", ["label"]), "=", text.toLowerCase()))
-          .executeTakeFirst();
-        if (!option) return { error: `opção inválida para '${definition.key}': ${rawValue}` };
-        return { ...EMPTY_VALUE_COLUMNS, value_option_id: option.id };
-      }
-      default:
-        return { error: `fieldType desconhecido: ${definition.field_type}` };
-    }
+    return coerceCustomFieldValue(trx, organizationId, definition, rawValue);
   }
 
   private async upsertValue(
@@ -192,26 +134,14 @@ export class CustomFieldValuesService {
     definitionId: string,
     columns: ValueColumns,
   ): Promise<void> {
-    await trx
-      .insertInto("custom_field_values")
-      .values({
-        organization_id: organizationId,
-        field_definition_id: definitionId,
-        entity_type: entityType,
-        entity_id: entityId,
-        ...columns,
-      })
-      .onConflict((oc) =>
-        oc.columns(["organization_id", "field_definition_id", "entity_id"]).doUpdateSet({
-          value_text: columns.value_text,
-          value_number: columns.value_number,
-          value_date: columns.value_date,
-          value_boolean: columns.value_boolean,
-          value_option_id: columns.value_option_id,
-          updated_at: new Date().toISOString(),
-        }),
-      )
-      .execute();
+    await upsertCustomFieldValueRow(
+      trx,
+      organizationId,
+      entityType,
+      entityId,
+      definitionId,
+      columns,
+    );
   }
 
   async listForEntity(
@@ -322,6 +252,13 @@ export class CustomFieldValuesService {
           .where("field_definition_id", "=", fieldDefinitionId)
           .where("entity_id", "=", entityId)
           .execute();
+        await this.enqueueFieldChangeAutomation(
+          trx,
+          tenantContext.organizationId,
+          entityType,
+          entityId,
+          definition.id,
+        );
         return;
       }
 
@@ -341,7 +278,43 @@ export class CustomFieldValuesService {
         fieldDefinitionId,
         coerced,
       );
+
+      await this.enqueueFieldChangeAutomation(
+        trx,
+        tenantContext.organizationId,
+        entityType,
+        entityId,
+        definition.id,
+      );
     });
+  }
+
+  /**
+   * U-CRMB-22 onda 4 (GANCHO real, dono 09/11/2026). Dispara `mudanca_campo` com
+   * `triggerField = 'custom:<id>'` — mesma convenção de `automation-condition.ts`. "Registro
+   * arquivado não dispara regra" (D-AUTOMACOES): checado AQUI, depois do `upsertValue`
+   * (dentro da mesma transação — nunca um estado separado), porque editar o VALOR de um
+   * campo não passa pelos `update()` das 4 entidades (que já têm o próprio guard de
+   * arquivamento) — este é o único ponto de entrada de escrita de `custom_field_values`.
+   */
+  private async enqueueFieldChangeAutomation(
+    trx: Transaction<Database>,
+    organizationId: string,
+    entityType: CustomFieldEntityType,
+    entityId: string,
+    fieldDefinitionId: string,
+  ): Promise<void> {
+    if (await isEntityArchivedForAutomation(trx, entityType, entityId)) return;
+    const snapshot = await buildAutomationSnapshot(trx, entityType, entityId, {});
+    await enqueueFieldChangeRuns(
+      trx,
+      organizationId,
+      entityType,
+      entityId,
+      [`custom:${fieldDefinitionId}`],
+      snapshot,
+      `${entityId}:custom:${fieldDefinitionId}:${new Date().toISOString()}`,
+    );
   }
 
   /**

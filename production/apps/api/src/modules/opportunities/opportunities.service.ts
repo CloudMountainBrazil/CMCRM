@@ -17,6 +17,34 @@ import { DEAL_TYPE_LABEL } from "../pipelines/dto/deal-types.js";
 import { PresalesService } from "../presales/presales.service.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
 import { resolverPipelineEEtapa } from "./pipeline-routing.js";
+import {
+  enqueueAutomationRuns,
+  enqueueFieldChangeRuns,
+} from "../automations/automation-enqueue.js";
+import {
+  buildAutomationSnapshot,
+  diffNativeFields,
+  isEntityArchivedForAutomation,
+} from "../automations/automation-snapshot.js";
+import { setManyCustomFieldsOnCreate } from "../custom-fields/custom-field-write.js";
+import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
+
+/**
+ * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
+ * `mudanca_campo` — chave igual ao nome da COLUNA, mesma convenção de
+ * `COMPANY_AUTOMATION_NATIVE_FIELDS` em `companies.service.ts`. `status`/`stage_id` ficam
+ * de fora de propósito: `update()` nunca os escreve (mover de etapa é só por `moveStage()`,
+ * que dispara `mudanca_etapa`, trigger PRÓPRIO — não `mudanca_campo`).
+ */
+const OPPORTUNITY_AUTOMATION_NATIVE_FIELDS = [
+  "name",
+  "owner_user_id",
+  "presales_user_id",
+  "origin",
+  "currency",
+  "probability",
+  "deal_type",
+] as const;
 
 interface ViewerScope {
   userId: string;
@@ -138,6 +166,9 @@ export class OpportunitiesService {
     viewerEmail: string,
     query?: string,
     companyId?: string,
+    /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
+    customFieldId?: string,
+    customFieldValue?: string,
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
@@ -160,6 +191,23 @@ export class OpportunitiesService {
       // doc 12 Fase 4: aba "Oportunidades" da Empresa 360 nunca foi religada — reusa este
       // mesmo `list()` filtrado, em vez de um endpoint novo.
       if (companyId) builder = builder.where("opportunities.company_id", "=", companyId);
+
+      if (customFieldId) {
+        if (!customFieldValue) {
+          throw new BadRequestException("customFieldValue é obrigatório junto com customFieldId");
+        }
+        const ids = await resolveCustomFieldListFilterIds(
+          trx,
+          tenantContext.organizationId,
+          "opportunity",
+          customFieldId,
+          customFieldValue,
+        );
+        builder =
+          ids.length > 0
+            ? builder.where("opportunities.id", "in", ids)
+            : builder.where(sql<boolean>`false`);
+      }
 
       const trimmed = query?.trim();
       if (trimmed) {
@@ -238,6 +286,47 @@ export class OpportunitiesService {
 
       return closed.map((o) => ({ ...o, closedAt: closedAtByOpportunity.get(o.id)! }));
     });
+  }
+
+  /** Lê só os campos nativos elegíveis a gancho de automação, com a chave igual ao nome da coluna. */
+  private async readAutomationNativeFields(
+    trx: Transaction<Database>,
+    id: string,
+  ): Promise<Record<string, unknown>> {
+    return trx
+      .selectFrom("opportunities")
+      .select([...OPPORTUNITY_AUTOMATION_NATIVE_FIELDS])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+  }
+
+  /**
+   * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Mesma disciplina de
+   * `CompaniesService.triggerFieldChangeAutomation` — "registro arquivado não dispara
+   * regra" aqui é redundante com o `deleted_at is null` que `update()` já aplica na busca
+   * de `existing` (oportunidade excluída nunca chega a este ponto, 404 antes), mantido por
+   * simetria com as outras 3 entidades.
+   */
+  private async triggerFieldChangeAutomation(
+    trx: Transaction<Database>,
+    organizationId: string,
+    opportunityId: string,
+    before: Record<string, unknown>,
+  ): Promise<void> {
+    if (await isEntityArchivedForAutomation(trx, "opportunity", opportunityId)) return;
+    const after = await this.readAutomationNativeFields(trx, opportunityId);
+    const changed = diffNativeFields(before, after);
+    if (changed.length === 0) return;
+    const snapshot = await buildAutomationSnapshot(trx, "opportunity", opportunityId, after);
+    await enqueueFieldChangeRuns(
+      trx,
+      organizationId,
+      "opportunity",
+      opportunityId,
+      changed,
+      snapshot,
+      `${opportunityId}:${new Date().toISOString()}`,
+    );
   }
 
   private selectDetail(trx: Transaction<Database>, id: string) {
@@ -513,6 +602,25 @@ export class OpportunitiesService {
         stageId,
       });
 
+      await setManyCustomFieldsOnCreate(
+        trx,
+        tenantContext.organizationId,
+        "opportunity",
+        inserted.id,
+        dto.customFields,
+      );
+
+      const nativeFields = await this.readAutomationNativeFields(trx, inserted.id);
+      const snapshot = await buildAutomationSnapshot(trx, "opportunity", inserted.id, nativeFields);
+      await enqueueAutomationRuns(trx, tenantContext.organizationId, {
+        entityType: "opportunity",
+        entityId: inserted.id,
+        triggerType: "registro_criado",
+        snapshot,
+        dedupeToken: inserted.id,
+        triggerEvent: "opportunity.created",
+      });
+
       return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
     });
   }
@@ -543,6 +651,7 @@ export class OpportunitiesService {
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("oportunidade não encontrada");
+      const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
 
       /*
        * U-CRMB-04-RESSALVA-UPDATE (QA F3, 09/11/2026): só valida a empresa quando o vínculo
@@ -614,6 +723,13 @@ export class OpportunitiesService {
       if (Object.keys(mudancas).length > 0) {
         await trx.updateTable("opportunities").set(mudancas).where("id", "=", id).execute();
       }
+
+      await this.triggerFieldChangeAutomation(
+        trx,
+        tenantContext.organizationId,
+        id,
+        beforeNativeFields,
+      );
 
       return {
         detalhe: await this.selectDetail(trx, id).executeTakeFirstOrThrow(),
@@ -871,6 +987,26 @@ export class OpportunitiesService {
           changed_by_user_id: actor.userId,
         })
         .execute();
+
+      /**
+       * U-CRMB-22 onda 4 (GANCHO real, D-AUTOMACOES, dono 09/11/2026). `mudanca_etapa` só
+       * existe para `opportunity` (`isStageTriggerAllowed`) — gancho único desta entidade,
+       * na MESMA transação que grava a movimentação.
+       */
+      const nativeFields = await this.readAutomationNativeFields(trx, id);
+      const snapshot = await buildAutomationSnapshot(trx, "opportunity", id, {
+        ...nativeFields,
+        stage_id: dto.stageId,
+        status,
+      });
+      await enqueueAutomationRuns(trx, tenantContext.organizationId, {
+        entityType: "opportunity",
+        entityId: id,
+        triggerType: "mudanca_etapa",
+        snapshot,
+        dedupeToken: `${id}:${dto.stageId}:${new Date().toISOString()}`,
+        triggerEvent: `opportunity.stage_changed:${existing.stageId}->${dto.stageId}`,
+      });
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     }).then(async (detalhe) => {

@@ -7,6 +7,10 @@ import { Dialog as RadixDialog } from "radix-ui";
 import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { createLead, type LeadDto, type LeadOrigin } from "../../api/leads.js";
+import {
+  CustomFieldsCreateFields,
+  type CustomFieldScalarValue,
+} from "../../shared/CustomFieldsSection.js";
 
 /**
  * CMCRM-025 (QA F3, 09/11/2026, U-CRMA-10): `LeadsPage.tsx`/`LeadDetailPage.tsx` exibiam o
@@ -60,6 +64,9 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customFieldValues, setCustomFieldValues] = useState<
+    Record<string, CustomFieldScalarValue>
+  >({});
   const {
     register,
     handleSubmit,
@@ -77,6 +84,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
     if (!next) {
       reset();
       setError(null);
+      setCustomFieldValues({});
     }
   }
 
@@ -89,6 +97,7 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
         origin: values.origin as LeadOrigin,
         channelHandle: values.channelHandle,
         message: values.message || undefined,
+        customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
       });
       onCreated(lead);
       handleOpenChange(false);
@@ -184,6 +193,13 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
                   {...register("message")}
                 />
               </div>
+              <CustomFieldsCreateFields
+                entityType="lead"
+                values={customFieldValues}
+                onChange={(definitionId, value) =>
+                  setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
+                }
+              />
               {error ? <InlineError message={error} /> : null}
               <button
                 type="submit"

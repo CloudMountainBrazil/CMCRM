@@ -50,6 +50,8 @@ export interface CreateLeadPayload {
   channelHandle: string;
   message?: string;
   ownerUserId?: string;
+  /** U-CRMB-22 (CMCRM-050) — por `fieldDefinitionId`, validado/gravado ATOMICAMENTE no create. */
+  customFields?: Record<string, string | number | boolean | null>;
 }
 
 export type UpdateLeadPayload = Partial<CreateLeadPayload> & {

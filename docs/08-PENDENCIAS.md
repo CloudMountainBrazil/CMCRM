@@ -977,34 +977,44 @@ mandato de migration (`qa-f1-cmcrm-t1b` ou uma fase seguinte). Até lá, o lado 
 inferir "aplicado recentemente" por `verified: true` + a presença do campo no heartbeat mais
 recente, sem precisar do instante exato.
 
-## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: ondas 1, 2 e 3 prontas; faltam os ganchos nas 4 entidades e telas de formulário/filtro — 09/11/2026 (qa-f3-cmcrm-t1a)
+## U-CRMB-22 (CMCRM-050) — Campo personalizado/automação: ondas 1-4 prontas; faltam coluna/filtro na TABELA de lista e agregação de relatório — 09/11/2026 (qa-f3-cmcrm-t1a, onda 4 na sessão final)
 
-Dono, 09/11/2026: o U-CRMB-22 inteiro é feito na F3, em 3 ondas + telas de admin + (depois do
-merge) os ganchos/formulário/filtro nas 4 entidades. Onda 1 — migrations 0110-0112,
+Dono, 09/11/2026: o U-CRMB-22 inteiro é feito na F3, em 4 ondas (a 4ª depois do merge das 3
+trilhas, na branch `qa-f3-cmcrm-final`). Onda 1 — migrations 0110-0112,
 `CustomFieldDefinitionsService`/`CustomFieldValuesService`, import CSV de Empresas com
 `custom:<key>`, entrada em `tenant-export.ts`. Onda 2 — migrations 0113-0114,
 `AutomationRulesService`/`enqueueAutomationRuns`/avaliador de condição,
 `infra/temporal/src/automations/` (sweep + 3 ações internas), tipo/validador de
-`custom:<field_id>` em `report-metrics.ts`. Onda 3 (esta entrega) — migration 0115 (abre o
+`custom:<field_id>` em `report-metrics.ts`. Onda 3 — migration 0115 (abre o
 `action_type` para `enviar_email`/`chamar_webhook`), as 2 ações externas (host-guard, HMAC,
 teto por organização/minuto), `GET /automation-rules/:id/runs` (histórico), telas
-`AdminCustomFieldsPage`/`AdminAutomationsPage`. Também nesta entrega:
+`AdminCustomFieldsPage`/`AdminAutomationsPage`. **Onda 4 (esta entrega, sessão final da F3)**
+— GANCHOS reais de `enqueueAutomationRuns`/`setManyCustomFieldsOnCreate` no `create()`/
+`update()`/`moveStage()` das 4 entidades (dentro da mesma transação da escrita), filtro de
+lista por campo personalizado parametrizado na API das 4 entidades
+(`?customFieldId=&customFieldValue=`), telas `CustomFieldsSection.tsx` (shared) nos 4
+`Create*Dialog.tsx` e nas 4 páginas de detalhe. Também nesta entrega:
 U-CRMB-22-VISIBILIDADE (achado de segurança da onda 1) — `CustomFieldValuesService` passou a
 reusar o recorte de visibilidade de `opportunity`/`lead`. Ver `05-DECISOES.md` para o que foi
-decidido e implementado em cada onda.
+decidido e implementado em cada onda (entrada da onda 4 inclui a decisão de arquitetura sobre
+por que `setManyCustomFieldsOnCreate` é função solta, não método, para não fechar um ciclo de
+dependência entre `CustomFieldValuesService` e `OpportunitiesService`/`LeadsService`).
 
 **Pendente, por decisão explícita de escopo (não lacuna encontrada à toa)**:
+- **Coluna/filtro de campo personalizado na TABELA de lista** (`CompaniesPage.tsx`/
+  `PeoplePage.tsx`/`LeadsPage.tsx`/`OpportunitiesPage.tsx`) — a onda 4 fechou o FILTRO NA API
+  (parametrizado, testado, recusa definição de outra organização) e `show_in_list`/
+  `show_in_filter` já existem na definição (onda 1, tela de admin já grava os dois flags);
+  falta construir a UI de tabela que lê esses dois flags para desenhar a coluna dinâmica e o
+  controle de filtro (seletor de definição + valor) — não é lacuna de dado nem de API, é UI
+  de lista ainda não escrita. Pendência nova desta onda, não das anteriores.
 - **Depois do merge das 3 trilhas da F3** (decisão do agent-master, 09/11/2026, "um escritor
-  por arquivo"): os GANCHOS de disparo nas 4 entidades
+  por arquivo") — RESOLVIDO na onda 4: os GANCHOS de disparo nas 4 entidades
   (`companies/people/leads/opportunities.service.ts` chamando `enqueueAutomationRuns` em
   registro criado/mudança de etapa/mudança de campo), o filtro de lista por campo
-  personalizado na API das 4 entidades, e as telas de formulário/detalhe/filtro de campo
-  personalizado nas 4 entidades — todos exigem editar os mesmos arquivos que `t1b`/`t2`
-  tocavam nesta mesma janela, fora do escopo de qualquer sessão desta fase.
-  `enqueueAutomationRuns` já existe e está testado isolado (`automations.spec.ts`), pronto
-  para os ganchos importarem tal como está; `AutomationRulesService`/`CustomFieldValuesService`
-  (API) e as telas de admin (cadastro de definição/regra) já estão prontas e não precisam de
-  nova migration para os ganchos chegarem.
+  personalizado na API das 4 entidades, e as telas de formulário/detalhe de campo
+  personalizado nas 4 entidades — todos entregues e testados (ver `05-DECISOES.md`, entrada
+  da onda 4).
 - **Agregação da dimensão `custom:<field_id>` em relatório** — `report-metrics.ts` ganhou só
   o tipo/validador (`isValidCustomFieldDimensionId`); `AnalyticsService`/`report-definitions.
   service.ts`, que de fato agrupam por dimensão, têm outro dono e não foram tocados por este

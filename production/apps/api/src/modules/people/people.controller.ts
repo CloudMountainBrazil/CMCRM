@@ -45,8 +45,18 @@ export class PeopleController {
     @Query("companyId") companyId?: string,
     /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde pessoa arquivada. */
     @Query("includeArchived") includeArchived?: string,
+    /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
+    @Query("customFieldId") customFieldId?: string,
+    @Query("customFieldValue") customFieldValue?: string,
   ) {
-    return this.people.list(tenantContext, q, companyId, includeArchived === "true");
+    return this.people.list(
+      tenantContext,
+      q,
+      companyId,
+      includeArchived === "true",
+      customFieldId?.trim() || undefined,
+      customFieldValue?.trim() || undefined,
+    );
   }
 
   @Get("summary")

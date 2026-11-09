@@ -5,6 +5,9 @@ import { CompaniesService } from "../../src/modules/companies/companies.service.
 import type { CreateCompanyDto } from "../../src/modules/companies/dto/create-company.dto.js";
 import type { CnpjEnrichmentService } from "../../src/modules/cnpj-enrichment/cnpj-enrichment.service.js";
 import type { EnrichmentService } from "../../src/modules/enrichment/enrichment.service.js";
+import { CustomFieldValuesService } from "../../src/modules/custom-fields/custom-field-values.service.js";
+import type { LeadsService } from "../../src/modules/leads/leads.service.js";
+import type { OpportunitiesService } from "../../src/modules/opportunities/opportunities.service.js";
 import type { HealthSeriesService } from "../../src/modules/shared/health-series.service.js";
 import {
   closeTestDbConnections,
@@ -38,6 +41,7 @@ describe("CompaniesService.create recusa CNPJ duplicado (U-CRMA-21/CMCRM-023)", 
       {} as AccountIntelligenceService,
       {} as EnrichmentService,
       {} as HealthSeriesService,
+      new CustomFieldValuesService(getAppDb(), {} as OpportunitiesService, {} as LeadsService),
     );
   });
 

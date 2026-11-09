@@ -21,6 +21,8 @@ import {
 } from "../analytics/registry-summary.js";
 import { HealthSeriesService } from "../shared/health-series.service.js";
 import { CustomFieldValuesService } from "../custom-fields/custom-field-values.service.js";
+import { setManyCustomFieldsOnCreate } from "../custom-fields/custom-field-write.js";
+import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
 import { EnrichmentService } from "../enrichment/enrichment.service.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
@@ -38,6 +40,15 @@ import type {
 import type { CreateCompanyDto } from "./dto/create-company.dto.js";
 import type { UpdateCompanyDto } from "./dto/update-company.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
+import {
+  enqueueAutomationRuns,
+  enqueueFieldChangeRuns,
+} from "../automations/automation-enqueue.js";
+import {
+  buildAutomationSnapshot,
+  diffNativeFields,
+  isEntityArchivedForAutomation,
+} from "../automations/automation-snapshot.js";
 
 /**
  * `IMPORT_MAX_ROWS_PER_FILE` (doc 10 §3, critério "import de lista respeitando o limite/
@@ -53,6 +64,25 @@ import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/ar
  * Fase 12 (registrado em doc 10 §6).
  */
 export const IMPORT_MAX_ROWS_PER_FILE = Number(process.env.COMPANIES_IMPORT_MAX_ROWS ?? 2000);
+
+/**
+ * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
+ * `mudanca_campo` — chave igual ao nome da COLUNA (convenção já usada pelos testes isolados
+ * do motor, `automations.spec.ts`), não ao alias camelCase do DTO/`selectDetail`.
+ */
+const COMPANY_AUTOMATION_NATIVE_FIELDS = [
+  "name",
+  "type",
+  "segment",
+  "sector",
+  "potential",
+  "origin",
+  "relationship_status",
+  "is_strategic",
+  "owner_user_id",
+  "domain",
+  "tax_id",
+] as const;
 
 interface ImportRow {
   name: string;
@@ -192,6 +222,13 @@ export class CompaniesService {
        * continua vendo só não-arquivadas, que é o comportamento correto para contagem/KPI.
        */
       includeArchived?: boolean;
+      /**
+       * U-CRMB-22 onda 4 (FILTRO DE LISTA por campo personalizado, dono 09/11/2026) — os
+       * dois sempre juntos (`customFieldValue` vazio sem `customFieldId` não filtra nada,
+       * `customFieldId` sem `customFieldValue` é 400: "customFieldValue é obrigatório").
+       */
+      customFieldId?: string;
+      customFieldValue?: string;
     },
     /**
      * Obra F2 C4 — opcional e no FIM da assinatura de propósito: `economic-groups.service.ts`
@@ -249,6 +286,22 @@ export class CompaniesService {
 
       if (!filters?.includeArchived) {
         builder = builder.where("companies.archived_at", "is", null);
+      }
+      if (filters?.customFieldId) {
+        if (!filters.customFieldValue) {
+          throw new BadRequestException("customFieldValue é obrigatório junto com customFieldId");
+        }
+        const ids = await resolveCustomFieldListFilterIds(
+          trx,
+          tenantContext.organizationId,
+          "company",
+          filters.customFieldId,
+          filters.customFieldValue,
+        );
+        builder =
+          ids.length > 0
+            ? builder.where("companies.id", "in", ids)
+            : builder.where(sql<boolean>`false`);
       }
       if (filters?.irregularOnly) {
         // Mesma lista de `isIrregularRegistration` (`enrichment-fields.ts`), aplicada no banco.
@@ -454,6 +507,46 @@ export class CompaniesService {
    * insert/update evita a UI quebrar silenciosamente (`company.nextAction`, etc. viravam
    * `undefined` depois de criar/editar, sem erro nenhum — só descoberto rodando o e2e real).
    */
+  /** Lê só os campos nativos elegíveis a gancho de automação, com a chave igual ao nome da coluna. */
+  private async readAutomationNativeFields(
+    trx: Transaction<Database>,
+    id: string,
+  ): Promise<Record<string, unknown>> {
+    return trx
+      .selectFrom("companies")
+      .select([...COMPANY_AUTOMATION_NATIVE_FIELDS])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+  }
+
+  /**
+   * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Chamado DEPOIS da escrita, dentro da
+   * MESMA transação. "Registro arquivado não dispara regra" (D-AUTOMACOES) é checado aqui —
+   * nunca antes da escrita, porque o PRÓPRIO `update()` pode ser o que arquiva a empresa
+   * nesta chamada (e aí não dispara nem para os outros campos editados junto).
+   */
+  private async triggerFieldChangeAutomation(
+    trx: Transaction<Database>,
+    organizationId: string,
+    companyId: string,
+    before: Record<string, unknown>,
+  ): Promise<void> {
+    if (await isEntityArchivedForAutomation(trx, "company", companyId)) return;
+    const after = await this.readAutomationNativeFields(trx, companyId);
+    const changed = diffNativeFields(before, after);
+    if (changed.length === 0) return;
+    const snapshot = await buildAutomationSnapshot(trx, "company", companyId, after);
+    await enqueueFieldChangeRuns(
+      trx,
+      organizationId,
+      "company",
+      companyId,
+      changed,
+      snapshot,
+      `${companyId}:${new Date().toISOString()}`,
+    );
+  }
+
   private selectDetail(trx: Transaction<Database>, id: string) {
     return trx
       .selectFrom("companies")
@@ -599,6 +692,26 @@ export class CompaniesService {
         })
         .returning(["id"])
         .executeTakeFirstOrThrow();
+
+      await setManyCustomFieldsOnCreate(
+        trx,
+        tenantContext.organizationId,
+        "company",
+        inserted.id,
+        dto.customFields,
+      );
+
+      const nativeFields = await this.readAutomationNativeFields(trx, inserted.id);
+      const snapshot = await buildAutomationSnapshot(trx, "company", inserted.id, nativeFields);
+      await enqueueAutomationRuns(trx, tenantContext.organizationId, {
+        entityType: "company",
+        entityId: inserted.id,
+        triggerType: "registro_criado",
+        snapshot,
+        dedupeToken: inserted.id,
+        triggerEvent: "company.created",
+      });
+
       return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
     });
 
@@ -643,6 +756,7 @@ export class CompaniesService {
       if (dto.archived !== undefined) existingBuilder = existingBuilder.forUpdate();
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("empresa não encontrada");
+      const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
 
       /**
@@ -712,6 +826,13 @@ export class CompaniesService {
         })
         .where("id", "=", id)
         .execute();
+
+      await this.triggerFieldChangeAutomation(
+        trx,
+        tenantContext.organizationId,
+        id,
+        beforeNativeFields,
+      );
 
       const updated = await this.selectDetail(trx, id).executeTakeFirstOrThrow();
       return { updated, becameStrategic: dto.isStrategic === true && !existing.isStrategic };

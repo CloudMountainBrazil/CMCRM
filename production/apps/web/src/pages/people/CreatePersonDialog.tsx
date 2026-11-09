@@ -7,6 +7,10 @@ import { Dialog as RadixDialog } from "radix-ui";
 import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { createPerson, type PersonListItemDto } from "../../api/people.js";
+import {
+  CustomFieldsCreateFields,
+  type CustomFieldScalarValue,
+} from "../../shared/CustomFieldsSection.js";
 
 const createPersonSchema = z.object({
   name: z.string().min(1, "Informe o nome."),
@@ -41,6 +45,9 @@ export function CreatePersonDialog({
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customFieldValues, setCustomFieldValues] = useState<
+    Record<string, CustomFieldScalarValue>
+  >({});
   const {
     register,
     handleSubmit,
@@ -56,6 +63,7 @@ export function CreatePersonDialog({
     if (!next) {
       reset();
       setError(null);
+      setCustomFieldValues({});
     }
   }
 
@@ -70,6 +78,7 @@ export function CreatePersonDialog({
         emails: values.email ? [values.email] : undefined,
         phones: values.phone ? [values.phone] : undefined,
         companyId,
+        customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
       });
       onCreated(person);
       handleOpenChange(false);
@@ -166,6 +175,13 @@ export function CreatePersonDialog({
                   {...register("phone")}
                 />
               </div>
+              <CustomFieldsCreateFields
+                entityType="person"
+                values={customFieldValues}
+                onChange={(definitionId, value) =>
+                  setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
+                }
+              />
               {error ? <InlineError message={error} /> : null}
               <button
                 type="submit"

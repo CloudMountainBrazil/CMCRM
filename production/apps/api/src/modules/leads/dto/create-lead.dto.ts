@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsIn, IsOptional, IsString, IsUUID, MinLength } from "class-validator";
+import { IsIn, IsObject, IsOptional, IsString, IsUUID, MinLength } from "class-validator";
 
 export const LEAD_ORIGINS = [
   "whatsapp",
@@ -44,4 +44,15 @@ export class CreateLeadDto {
   @IsOptional()
   @IsUUID()
   ownerUserId?: string;
+
+  /**
+   * U-CRMB-22 (CMCRM-050, D-CAMPOS-CRM, dono 09/11/2026). Valores de campo personalizado por
+   * `fieldDefinitionId` — validados/gravados na MESMA transação de `create()`
+   * (`CustomFieldValuesService.setManyOnCreate`): campo obrigatório ausente aqui é 400
+   * atômico, não um lead criado sem o campo que a organização marcou como obrigatório.
+   */
+  @ApiProperty({ required: false, type: Object, additionalProperties: true })
+  @IsOptional()
+  @IsObject()
+  customFields?: Record<string, string | number | boolean | null>;
 }

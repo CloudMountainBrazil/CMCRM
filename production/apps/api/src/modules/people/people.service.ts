@@ -28,6 +28,32 @@ import type { CreatePersonDto } from "./dto/create-person.dto.js";
 import type { LinkCompanyDto } from "./dto/link-company.dto.js";
 import type { UpdatePersonDto } from "./dto/update-person.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
+import {
+  enqueueAutomationRuns,
+  enqueueFieldChangeRuns,
+} from "../automations/automation-enqueue.js";
+import {
+  buildAutomationSnapshot,
+  diffNativeFields,
+  isEntityArchivedForAutomation,
+} from "../automations/automation-snapshot.js";
+import { setManyCustomFieldsOnCreate } from "../custom-fields/custom-field-write.js";
+import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
+
+/**
+ * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
+ * `mudanca_campo` — chave igual ao nome da COLUNA, mesma convenção de
+ * `COMPANY_AUTOMATION_NATIVE_FIELDS` em `companies.service.ts`.
+ */
+const PERSON_AUTOMATION_NATIVE_FIELDS = [
+  "name",
+  "title",
+  "department",
+  "influence",
+  "decision_role",
+  "owner_user_id",
+  "status",
+] as const;
 
 /**
  * Fase 4 do doc 14 (escopos 5 e 6) — os campos que a API de enriquecimento **já devolvia** e a
@@ -97,6 +123,46 @@ export class PeopleService {
    * (`PersonListItemDto`) espera. Reusar esta seleção depois do insert/update evita a UI
    * quebrar silenciosamente.
    */
+  /** Lê só os campos nativos elegíveis a gancho de automação, com a chave igual ao nome da coluna. */
+  private async readAutomationNativeFields(
+    trx: Transaction<Database>,
+    id: string,
+  ): Promise<Record<string, unknown>> {
+    return trx
+      .selectFrom("people")
+      .select([...PERSON_AUTOMATION_NATIVE_FIELDS])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+  }
+
+  /**
+   * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Mesma disciplina de
+   * `CompaniesService.triggerFieldChangeAutomation`: checado DEPOIS da escrita, dentro da
+   * MESMA transação — "registro arquivado não dispara regra" (D-AUTOMACOES) cobre também o
+   * próprio `update()` que acabou de arquivar.
+   */
+  private async triggerFieldChangeAutomation(
+    trx: Transaction<Database>,
+    organizationId: string,
+    personId: string,
+    before: Record<string, unknown>,
+  ): Promise<void> {
+    if (await isEntityArchivedForAutomation(trx, "person", personId)) return;
+    const after = await this.readAutomationNativeFields(trx, personId);
+    const changed = diffNativeFields(before, after);
+    if (changed.length === 0) return;
+    const snapshot = await buildAutomationSnapshot(trx, "person", personId, after);
+    await enqueueFieldChangeRuns(
+      trx,
+      organizationId,
+      "person",
+      personId,
+      changed,
+      snapshot,
+      `${personId}:${new Date().toISOString()}`,
+    );
+  }
+
   private selectListRow(trx: Transaction<Database>, id: string) {
     return trx
       .selectFrom("people")
@@ -127,8 +193,24 @@ export class PeopleService {
     companyId?: string,
     /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde pessoa arquivada. */
     includeArchived?: boolean,
+    /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
+    customFieldId?: string,
+    customFieldValue?: string,
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      let customFieldIds: string[] | null = null;
+      if (customFieldId) {
+        if (!customFieldValue) {
+          throw new BadRequestException("customFieldValue é obrigatório junto com customFieldId");
+        }
+        customFieldIds = await resolveCustomFieldListFilterIds(
+          trx,
+          tenantContext.organizationId,
+          "person",
+          customFieldId,
+          customFieldValue,
+        );
+      }
       let builder = trx
         .selectFrom("people")
         .leftJoin("users", "users.id", "people.owner_user_id")
@@ -171,6 +253,11 @@ export class PeopleService {
                 .where("company_people.company_id", "=", companyId!),
             ),
           ),
+        )
+        .$if(customFieldIds !== null, (qb) =>
+          customFieldIds!.length > 0
+            ? qb.where("people.id", "in", customFieldIds!)
+            : qb.where(sql<boolean>`false`),
         );
 
       const trimmed = query?.trim();
@@ -410,6 +497,25 @@ export class PeopleService {
           .execute();
       }
 
+      await setManyCustomFieldsOnCreate(
+        trx,
+        tenantContext.organizationId,
+        "person",
+        inserted.id,
+        dto.customFields,
+      );
+
+      const nativeFields = await this.readAutomationNativeFields(trx, inserted.id);
+      const snapshot = await buildAutomationSnapshot(trx, "person", inserted.id, nativeFields);
+      await enqueueAutomationRuns(trx, tenantContext.organizationId, {
+        entityType: "person",
+        entityId: inserted.id,
+        triggerType: "registro_criado",
+        snapshot,
+        dedupeToken: inserted.id,
+        triggerEvent: "person.created",
+      });
+
       return this.selectListRow(trx, inserted.id).executeTakeFirstOrThrow();
     });
   }
@@ -472,6 +578,7 @@ export class PeopleService {
       if (dto.archived !== undefined) existingBuilder = existingBuilder.forUpdate();
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("pessoa não encontrada");
+      const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
       await this.assertPersonTaxonomies(trx, dto);
 
       /**
@@ -520,6 +627,13 @@ export class PeopleService {
         })
         .where("id", "=", id)
         .execute();
+
+      await this.triggerFieldChangeAutomation(
+        trx,
+        tenantContext.organizationId,
+        id,
+        beforeNativeFields,
+      );
 
       return this.selectListRow(trx, id).executeTakeFirstOrThrow();
     });

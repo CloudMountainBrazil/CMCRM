@@ -21,6 +21,7 @@ import {
   useArchiveAction,
 } from "../../shared/ArchiveAction.js";
 import { useShellData } from "../../shell/useSession.js";
+import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 
 /** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import (Fase 3). */
 type BadgeTone = "success" | "warning" | "danger" | "inactive";
@@ -408,6 +409,11 @@ export function LeadDetailPage() {
             minute: "2-digit",
           })}
         </p>
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
+        <h4 className="type-eyebrow tracking-[0.05em] text-text-muted">Campos personalizados</h4>
+        <CustomFieldsDetailSection entityType="lead" entityId={lead.id} />
       </div>
 
       {isConverted ? (

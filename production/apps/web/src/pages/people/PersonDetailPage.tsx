@@ -10,6 +10,7 @@ import {
   useArchiveAction,
 } from "../../shared/ArchiveAction.js";
 import { useShellData } from "../../shell/useSession.js";
+import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 
 /**
  * Detalhe real de pessoa (Fase 2, doc 10 §3, módulo `people`) — dado via `GET /people/:id`,
@@ -146,6 +147,10 @@ export function PersonDetailPage() {
               </button>
             ))
           )}
+        </div>
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
+          <h4 className="type-eyebrow text-text-muted">Campos personalizados</h4>
+          <CustomFieldsDetailSection entityType="person" entityId={person.id} />
         </div>
       </div>
       <ArchiveConfirmDialog

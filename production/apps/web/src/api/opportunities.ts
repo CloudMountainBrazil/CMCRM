@@ -101,6 +101,8 @@ export interface CreateOpportunityPayload {
   nextAction?: string;
   nextActionDate?: string;
   risks?: string[];
+  /** U-CRMB-22 (CMCRM-050) — por `fieldDefinitionId`, validado/gravado ATOMICAMENTE no create. */
+  customFields?: Record<string, string | number | boolean | null>;
 }
 
 export type UpdateOpportunityPayload = Partial<CreateOpportunityPayload> & {

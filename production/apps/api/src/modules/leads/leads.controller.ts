@@ -35,8 +35,17 @@ export class LeadsController {
     @ViewerEmail() viewerEmail: string,
     /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde lead arquivado. */
     @Query("includeArchived") includeArchived?: string,
+    /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
+    @Query("customFieldId") customFieldId?: string,
+    @Query("customFieldValue") customFieldValue?: string,
   ) {
-    return this.leads.list(tenantContext, viewerEmail, includeArchived === "true");
+    return this.leads.list(
+      tenantContext,
+      viewerEmail,
+      includeArchived === "true",
+      customFieldId?.trim() || undefined,
+      customFieldValue?.trim() || undefined,
+    );
   }
 
   @Get(":id")
