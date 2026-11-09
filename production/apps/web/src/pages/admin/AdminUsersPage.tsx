@@ -16,7 +16,7 @@ import {
 } from "../../api/users-teams.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { CreateTeamDialog } from "./CreateTeamDialog.js";
-import { userProfileLabel, userStatusBadge, userTeamLabel } from "./format.js";
+import { userProfileLabel, userRoleLabel, userStatusBadge, userTeamLabel } from "./format.js";
 import { InviteUserDialog } from "./InviteUserDialog.js";
 import {
   CreateProfileDialog,
@@ -31,6 +31,7 @@ import {
   ReactivateUserButton,
   RemoveUserDialog,
   ResetPasswordButton,
+  SetRoleButton,
 } from "./UserLifecycleDialogs.js";
 
 /** Concordância de número — "1 usuários ativos" é o tipo de detalhe que denuncia tela gerada. */
@@ -156,6 +157,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                   <thead>
                     <tr className="border-b border-border text-left type-eyebrow text-text-muted">
                       <th className="px-3 py-2 type-th text-text-muted">Nome</th>
+                      <th className="px-3 py-2 type-th text-text-muted">Função</th>
                       <th className="px-3 py-2 type-th text-text-muted">Perfil</th>
                       <th className="px-3 py-2 type-th text-text-muted">Equipe</th>
                       <th className="px-3 py-2 type-th text-text-muted">Status</th>
@@ -178,6 +180,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                               <span className="font-normal text-text-muted">{user.email}</span>
                             </span>
                           </td>
+                          <td className="px-3 py-2 text-text-soft">{userRoleLabel(user)}</td>
                           <td className="px-3 py-2 text-text-soft">{userProfileLabel(user)}</td>
                           <td className="px-3 py-2 text-text-muted">{userTeamLabel(user)}</td>
                           <td className="px-3 py-2">
@@ -208,6 +211,9 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                                   {user.role === "org_admin" && !user.isMasterEmail ? (
                                     <MasterEmailButton user={user} onDone={data.refetch} />
                                   ) : null}
+                                  {user.isMasterEmail ? null : (
+                                    <SetRoleButton user={user} onDone={data.refetch} />
+                                  )}
                                   {/* F4 do doc 17: só para conta ativa ou com convite pendente —
                                       redefinir a senha de quem está desativado criaria uma
                                       credencial que não entra em lugar nenhum (o servidor recusa,

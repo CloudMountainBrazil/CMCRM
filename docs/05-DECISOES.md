@@ -1687,3 +1687,39 @@ Prova: `infra/temporal/test/heartbeat-applied-license.spec.ts` — `verified_at`
 da mesma linha é `false`, mesmo com `license_verified_at` preenchida de uma verificação anterior.
 Reversibilidade da migration provada por `packages/db/test/migrations-roundtrip.spec.ts` (round-trip
 completo down-all+up, 95 migrations) e `apps/api/test/migrations/migrate-lifecycle.spec.ts`.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-01 completada — `POST /users/:id/role`: caminho que faltava para promover/rebaixar Administrador da Organização (CMCRM-001, CMCRM-021)
+
+Achado do QA de ponta a ponta nas demos: não existia NENHUM caminho, nem UI nem endpoint, para
+promover alguém a `org_admin` ou rebaixar um `org_admin` existente. `inviteUser` sempre gravava
+`role: "member"` (`users-teams.service.ts`), e `setMasterEmail` exige um alvo JÁ `org_admin` —
+o próprio comentário do método já admitia "não existe um segundo org_admin candidato". O produto
+confundia dois conceitos: `role` (`org_admin`|`member`, CHECK da migration 0003) é a fronteira
+binária que `OrgAdminGuard` aplica; `permission_profile_id` é o recorte fino de capacidades —
+um usuário tem os dois, independentes. Essa confusão também explicava CMCRM-021 (contagem de um
+perfil de acesso "errada"): `userProfileLabel` no frontend mostrava `"Administrador da
+Organização"` para qualquer `org_admin`, escondendo o perfil real que ele também tinha — a
+contagem por `permission_profile_id` em `permission-profiles.service.ts` sempre esteve correta,
+só a tela misturava os dois conceitos numa coluna só.
+
+**Decisão desta correção**: `role` e `permission_profile_id` passam a ter representação visual
+e caminho de alteração SEPARADOS, nunca mais um escondendo o outro:
+- Novo endpoint `POST /users/:id/role` (`{ role: "org_admin" | "member" }`), restrito a
+  `org_admin` (`OrgAdminGuard`). Rebaixar reusa `assertNotLastOrgAdmin` — a mesma regra de
+  `deactivateUser`/`removeUser`, a organização nunca fica sem nenhum `org_admin` ativo.
+  Rebaixar o e-mail mestre é recusado com mensagem legível (400) em vez de estourar o CHECK
+  `users_master_email_per_org` da migration 0064 como 500.
+- `AdminUsersPage.tsx`: nova coluna "Função" (`userRoleLabel`) e botão
+  "Promover a Administrador"/"Rebaixar a membro" (`SetRoleButton`), mesmo padrão simples e
+  reversível de `MasterEmailButton`. `userProfileLabel` (coluna "Perfil") deixou de mostrar
+  `"Administrador da Organização"` no lugar do perfil real.
+
+Esta decisão **proíbe** reintroduzir uma função que leia `role` e `permission_profile_id` como
+se fossem o mesmo dado — são dois eixos independentes do mesmo usuário, e a tela precisa
+continuar mostrando os dois.
+
+Prova: novo bloco `describe("POST /users/:id/role...")` em
+`apps/api/test/integration/users-teams.spec.ts` — promove e rebaixa com sucesso; `member` recebe
+403 real (`OrgAdminGuard`); rebaixar o ÚLTIMO `org_admin` ativo é recusado
+(`assertNotLastOrgAdmin`).

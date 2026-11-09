@@ -223,6 +223,74 @@ describe("users-teams: autorização e regras de negócio reais (Supertest)", ()
     }
   });
 
+  describe("POST /users/:id/role — CMCRM-001, caminho que faltava para promover/rebaixar", () => {
+    it("org_admin promove um member a org_admin, e o alvo passa a ter acesso de org_admin de verdade", async () => {
+      const alvo = await createSyntheticUser(org, "promovido@users-teams.test", "member");
+      const res = await request(adminApp.getHttpServer())
+        .post(`/users/${alvo.id}/role`)
+        .send({ role: "org_admin" })
+        .expect(201);
+      expect(res.body.role).toBe("org_admin");
+
+      // A promoção é real, não só um rótulo: o alvo agora passa o OrgAdminGuard de verdade.
+      const alvoApp = await bootAppAs(alvo, org);
+      try {
+        const listaAdmin = await request(alvoApp.getHttpServer())
+          .get("/users?includeInactive=true")
+          .expect(200);
+        expect(Array.isArray(listaAdmin.body)).toBe(true);
+      } finally {
+        await alvoApp.close();
+      }
+    });
+
+    it("org_admin rebaixa outro org_admin a member (organização com mais de um admin)", async () => {
+      const outroAdmin = await createSyntheticUser(
+        org,
+        "outro-admin@users-teams.test",
+        "org_admin",
+      );
+      const res = await request(adminApp.getHttpServer())
+        .post(`/users/${outroAdmin.id}/role`)
+        .send({ role: "member" })
+        .expect(201);
+      expect(res.body.role).toBe("member");
+    });
+
+    it("member (não org_admin) recebe 403 real ao tentar alterar role — OrgAdminGuard", async () => {
+      const alvo = await createSyntheticUser(org, "alvo-403@users-teams.test", "member");
+      const res = await request(memberApp.getHttpServer())
+        .post(`/users/${alvo.id}/role`)
+        .send({ role: "org_admin" })
+        .expect(403);
+      expect(res.body.message).toContain("Administrador");
+    });
+
+    it("recusa rebaixar o ÚLTIMO org_admin ativo da organização (assertNotLastOrgAdmin, mesma regra de desativação)", async () => {
+      const soloOrg = await createSyntheticOrg("fase02-users-teams-solo-admin-role");
+      const soloAdmin = await createSyntheticUser(
+        soloOrg,
+        "solo-admin-role@users-teams.test",
+        "org_admin",
+      );
+      try {
+        const moduleRef = await Test.createTestingModule({
+          imports: [ConfigModule.forRoot({ isGlobal: true }), DbModule, UsersTeamsModule],
+        }).compile();
+        const service = moduleRef.get(UsersTeamsService);
+        await expect(
+          service.setUserRole(
+            { organizationId: soloOrg.id, userId: "outro-ator", actorUserId: "outro-ator" },
+            soloAdmin.id,
+            { role: "member" },
+          ),
+        ).rejects.toThrow(/administrador ativo/i);
+      } finally {
+        await deleteSyntheticOrg(soloOrg.id);
+      }
+    });
+  });
+
   it("org_admin cria uma equipe real (POST /teams, caminho principal complementar)", async () => {
     const res = await request(adminApp.getHttpServer())
       .post("/teams")

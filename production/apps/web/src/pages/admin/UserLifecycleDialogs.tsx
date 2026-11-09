@@ -8,6 +8,7 @@ import {
   redefinirSenha,
   removeUser,
   setMasterEmail,
+  setUserRole,
   type UserDto,
 } from "../../api/users-teams.js";
 
@@ -151,6 +152,44 @@ export function MasterEmailButton({ user, onDone }: { user: UserDto; onDone: () 
     <div className="flex flex-col items-end gap-1">
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
         {submitting ? "Definindo…" : "Definir como e-mail mestre"}
+      </Button>
+      {error ? <span className="type-aux text-danger">{error}</span> : null}
+    </div>
+  );
+}
+
+/**
+ * CMCRM-001: até aqui não existia caminho pela UI para promover alguém a Administrador da
+ * Organização ou rebaixar um existente. Mesmo padrão simples e reversível de `MasterEmailButton`
+ * (sem diálogo de confirmação) — o backend (`assertNotLastOrgAdmin`) recusa rebaixar o ÚLTIMO
+ * org_admin ativo, e a mensagem de erro real já explica o porquê.
+ */
+export function SetRoleButton({ user, onDone }: { user: UserDto; onDone: () => void }) {
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const targetRole = user.role === "org_admin" ? "member" : "org_admin";
+
+  async function handleClick() {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await setUserRole(user.id, targetRole);
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível alterar a role.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
+        {submitting
+          ? "Alterando…"
+          : targetRole === "org_admin"
+            ? "Promover a Administrador"
+            : "Rebaixar a membro"}
       </Button>
       {error ? <span className="type-aux text-danger">{error}</span> : null}
     </div>

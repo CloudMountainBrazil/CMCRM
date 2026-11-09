@@ -20,9 +20,19 @@ export function userStatusBadge(user: UserDto): BadgeInfo {
   }
 }
 
+// CMCRM-021: "Perfil" e "role" são dois conceitos distintos (role é org_admin|member, a
+// fronteira binária do OrgAdminGuard; perfil é o recorte fino de capacidades,
+// permission_profile_id). Esta função misturava os dois — um org_admin com perfil real
+// "Diretor Comercial" aparecia como "Administrador da Organização" na coluna Perfil, e a
+// contagem em Perfis de acesso (que soma por permission_profile_id) parecia "errada" por
+// contar só 1 enquanto a lista mostrava 3 "Administrador da Organização". Perfil mostra
+// sempre o perfil real; a role tem coluna própria (`userRoleLabel`).
 export function userProfileLabel(user: UserDto): string {
-  if (user.role === "org_admin") return "Administrador da Organização";
   return user.permissionProfileName ?? "—";
+}
+
+export function userRoleLabel(user: UserDto): string {
+  return user.role === "org_admin" ? "Administrador da Organização" : "Membro";
 }
 
 export function userTeamLabel(user: UserDto): string {

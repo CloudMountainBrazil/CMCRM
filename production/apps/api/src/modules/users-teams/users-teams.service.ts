@@ -23,6 +23,7 @@ import type { CreateTeamDto } from "./dto/create-team.dto.js";
 import type { InviteUserDto } from "./dto/invite-user.dto.js";
 import type { UpdateMyProfileDto } from "./dto/update-my-profile.dto.js";
 import type { UpdateUserAssignmentDto } from "./dto/update-user-assignment.dto.js";
+import type { SetUserRoleDto } from "./dto/set-user-role.dto.js";
 
 /**
  * Dona de `users`/`teams` (doc 10 §2 item 3 — monólito modular, nenhum outro módulo
@@ -518,6 +519,51 @@ export class UsersTeamsService {
           .returning(["id", "team_id as teamId", "permission_profile_id as permissionProfileId"])
           .executeTakeFirstOrThrow()
       );
+    });
+  }
+
+  /**
+   * CMCRM-001: até aqui não existia NENHUM caminho — nem UI, nem endpoint — para promover
+   * alguém a `org_admin` ou rebaixar um `org_admin` existente. `inviteUser` grava sempre
+   * `role: "member"`, e `setMasterEmail` exige um alvo JÁ `org_admin` (não promove). Esta é
+   * a ação que faltava, restrita a `org_admin` como qualquer outra desta categoria.
+   *
+   * Rebaixar reusa `assertNotLastOrgAdmin` — a mesma regra de `deactivateUser`/`removeUser`:
+   * a organização nunca pode ficar sem nenhum `org_admin` ativo ou com convite pendente.
+   * Promover não tem restrição equivalente (não há "máximo de admins").
+   */
+  async setUserRole(tenantContext: TenantContext, userId: string, dto: SetUserRoleDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const target = await trx
+        .selectFrom("users")
+        .select(["id", "role", "status", "organization_id", "is_master_email"])
+        .where("id", "=", userId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!target) throw new NotFoundException("usuário não encontrado");
+      if (target.organization_id !== tenantContext.organizationId) {
+        throw new ForbiddenException("usuário não pertence a esta organização");
+      }
+      if (target.role === dto.role) {
+        return { id: target.id, role: target.role };
+      }
+      if (dto.role === "member") {
+        // O CHECK de users_master_email_per_org (migration 0064) exige is_master_email=false
+        // OU role='org_admin' — rebaixar o e-mail mestre sem desligar o flag estouraria essa
+        // constraint como 500 genérico em vez de uma recusa legível.
+        if (target.is_master_email) {
+          throw new BadRequestException(
+            "este usuário é o e-mail mestre da organização — defina outro mestre antes de rebaixá-lo",
+          );
+        }
+        await this.assertNotLastOrgAdmin(trx, target);
+      }
+      return trx
+        .updateTable("users")
+        .set({ role: dto.role })
+        .where("id", "=", userId)
+        .returning(["id", "role"])
+        .executeTakeFirstOrThrow();
     });
   }
 
