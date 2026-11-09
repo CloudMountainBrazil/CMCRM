@@ -998,7 +998,14 @@ function HistoryTab({
             <div className="flex items-center gap-2 font-sans type-aux text-text-muted">
               <span>{formatEventTimestamp(entry.createdAt)}</span>
               <span>·</span>
-              <span>{entry.actorUserName ?? "Sistema"}</span>
+              {/* U-INT-14-cmcrm-ATOR (QA F3, 09/11/2026, resto do INT-021 — decisão do
+               * agent-master): `actorUserId` nulo cobre qualquer escrita sem ator humano (a
+               * integração PreSales incluída, decisão D34, mas também qualquer outra —
+               * um agente de IA, por exemplo, se um dia mexer em `stage_id` direto). O dado
+               * não sustenta afirmar "integração PreSales" especificamente; "Automático
+               * (sistema)" descreve o que o audit_log de fato garante: ninguém decidiu isso
+               * manualmente. */}
+              <span>{entry.actorUserName ?? "Automático (sistema)"}</span>
               <span>·</span>
               <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
             </div>

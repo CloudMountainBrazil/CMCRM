@@ -647,6 +647,26 @@ describe("OpportunityDetailPage", () => {
     expect(screen.getByText("Ana Vendas")).toBeInTheDocument();
   });
 
+  it("aba Histórico mostra 'Automático (sistema)' para ator nulo, sem afirmar integração PreSales (U-INT-14-cmcrm-ATOR, resto do INT-021)", async () => {
+    const user = userEvent.setup();
+    listAuditLogMock.mockReset().mockResolvedValue({
+      items: [buildAuditEntry({ actorUserId: null, actorUserName: null })],
+      page: 1,
+      pageSize: 20,
+      total: 1,
+    });
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+
+    await waitFor(() => expect(screen.getByText("Histórico de alterações")).toBeInTheDocument());
+    const ator = screen.getByText("Automático (sistema)");
+    expect(ator).toBeInTheDocument();
+    // A linha do histórico não pode afirmar "integração PreSales": actorUserId nulo também
+    // cobre qualquer outra escrita sem ator humano, não só a da integração.
+    expect(ator.closest("div")?.textContent).not.toContain("PreSales");
+  });
+
   it("aba Histórico resolve stage_id para o nome real da etapa, nunca o UUID cru (U-INT-14-cmcrm, INT-021)", async () => {
     const user = userEvent.setup();
     listAuditLogMock.mockReset().mockResolvedValue({
