@@ -29,6 +29,67 @@ const STATUS_BADGE: Record<ApprovalStatus, { label: string; variant: BadgeVarian
 };
 
 /**
+ * U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — "toda decisão exige justificativa": o servidor
+ * recusa (400) sem ela, o botão só evita o round-trip inútil. Extraído do `.map` de
+ * `ApprovalsPage` (componente de nível superior, não função aninhada) porque uma IIFE ali
+ * dentro passava de 4 níveis de função aninhada (`sonarjs/no-nested-functions`).
+ */
+function PendingItemDecisionActions({
+  justification,
+  onJustificationChange,
+  podeDecidir,
+  busy,
+  onDecide,
+}: {
+  justification: string;
+  onJustificationChange: (value: string) => void;
+  podeDecidir: boolean;
+  busy: boolean;
+  onDecide: (decision: ApprovalItemDecision) => void;
+}) {
+  const justificativaValida = justification.trim().length >= 3;
+  const podeConfirmar = podeDecidir && justificativaValida && !busy;
+  const motivoDesabilitado = podeDecidir
+    ? "Justificativa obrigatória (mín. 3 caracteres)"
+    : "Seu perfil de acesso não decide aprovações";
+
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <textarea
+        value={justification}
+        onChange={(event) => onJustificationChange(event.target.value)}
+        placeholder="Justificativa da decisão (obrigatória)"
+        rows={2}
+        className="w-full rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 font-sans text-xs text-text focus:border-accent"
+      />
+      <div className="flex gap-1.5">
+        <Button
+          variant="danger"
+          className="h-6 px-2 type-aux"
+          disabled={!podeConfirmar}
+          title={motivoDesabilitado}
+          onClick={() => onDecide("rejeitado")}
+        >
+          Rejeitar
+        </Button>
+        <Button
+          variant="primary"
+          className="h-6 px-2 type-aux"
+          disabled={!podeConfirmar}
+          title={motivoDesabilitado}
+          onClick={() => onDecide("aprovado")}
+        >
+          Aprovar
+        </Button>
+      </div>
+      {podeDecidir ? null : (
+        <span className="type-aux text-text-muted">Seu perfil de acesso não decide aprovações</span>
+      )}
+    </div>
+  );
+}
+
+/**
  * Fila real de aprovações (Fase 9, doc 10 §3) — evolução real de `ApprovalsPage.tsx` do
  * protótipo (Gate D): lá cobria 4 categorias com dado mockado. Fase 9 entregou dado real para
  * 'comerciais' (desconto de proposta acima do limite da organização). Fase 10 (doc 10 §3)
@@ -46,6 +107,12 @@ const STATUS_BADGE: Record<ApprovalStatus, { label: string; variant: BadgeVarian
 export function ApprovalsPage() {
   const [tab, setTab] = useState<ApprovalTab>("todas");
   const [decidingItemId, setDecidingItemId] = useState<string | null>(null);
+  /**
+   * U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — D-AUTOAPROVACAO (dono, 08/11/2026): "toda
+   * decisão exige justificativa". Por item (não um campo único da tela), porque a fila
+   * mostra vários itens pendentes ao mesmo tempo.
+   */
+  const [justifications, setJustifications] = useState<Record<string, string>>({});
   /**
    * CMCRM-020 (QA F2, U-CRMA-18/20) — o servidor já recusa (`ApprovalDeciderGuard`, exige
    * `approvals.decide`), mas até aqui Visualizador via os botões ativos e só descobria a
@@ -79,11 +146,16 @@ export function ApprovalsPage() {
     approvalsQuery.refetch();
   }
 
+  function handleJustificationChange(itemId: string, value: string) {
+    setJustifications((prev) => ({ ...prev, [itemId]: value }));
+  }
+
   async function decide(approval: ApprovalDto, itemId: string, decision: ApprovalItemDecision) {
+    const justification = (justifications[itemId] ?? "").trim();
     setDecidingItemId(itemId);
     setError(null);
     try {
-      await decideApprovalItem(approval.id, itemId, decision);
+      await decideApprovalItem(approval.id, itemId, decision, justification);
       refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível registrar a decisão.");
@@ -253,37 +325,13 @@ export function ApprovalsPage() {
                   ) : null}
 
                   {item.status === "pendente" ? (
-                    <div className="flex flex-col items-end gap-1">
-                      <div className="flex gap-1.5">
-                        <Button
-                          variant="danger"
-                          className="h-6 px-2 type-aux"
-                          disabled={!podeDecidir || decidingItemId === item.id}
-                          title={
-                            podeDecidir ? undefined : "Seu perfil de acesso não decide aprovações"
-                          }
-                          onClick={() => void decide(approval, item.id, "rejeitado")}
-                        >
-                          Rejeitar
-                        </Button>
-                        <Button
-                          variant="primary"
-                          className="h-6 px-2 type-aux"
-                          disabled={!podeDecidir || decidingItemId === item.id}
-                          title={
-                            podeDecidir ? undefined : "Seu perfil de acesso não decide aprovações"
-                          }
-                          onClick={() => void decide(approval, item.id, "aprovado")}
-                        >
-                          Aprovar
-                        </Button>
-                      </div>
-                      {podeDecidir ? null : (
-                        <span className="type-aux text-text-muted">
-                          Seu perfil de acesso não decide aprovações
-                        </span>
-                      )}
-                    </div>
+                    <PendingItemDecisionActions
+                      justification={justifications[item.id] ?? ""}
+                      onJustificationChange={(value) => handleJustificationChange(item.id, value)}
+                      podeDecidir={podeDecidir}
+                      busy={decidingItemId === item.id}
+                      onDecide={(decision) => void decide(approval, item.id, decision)}
+                    />
                   ) : null}
                 </div>
               ))}

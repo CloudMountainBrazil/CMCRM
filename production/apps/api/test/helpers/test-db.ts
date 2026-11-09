@@ -478,6 +478,18 @@ export async function setOrgDiscountEscalationEnabled(
     .execute();
 }
 
+/** U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — liga/desliga `organizations.discount_self_decision_allowed` (migration 0096) direto no banco, sem passar pelo endpoint. */
+export async function setOrgDiscountSelfDecisionAllowed(
+  org: SyntheticOrg,
+  allowed: boolean,
+): Promise<void> {
+  await getMigratorDb()
+    .updateTable("organizations")
+    .set({ discount_self_decision_allowed: allowed })
+    .where("id", "=", org.id)
+    .execute();
+}
+
 export interface SyntheticCalendarEventSpec {
   ownerUserId: string;
   title?: string;

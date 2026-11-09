@@ -25,6 +25,8 @@ export interface OrganizationDto {
   emailSignatureTemplate: string | null;
   /** Fase 8 (doc 14 §8.2, migration 0063) — se aprovação de desconto acima do teto é permitida nesta organização. Desligado, a fila só permite rejeitar, mesmo para o Administrador da Organização. */
   discountEscalationEnabled: boolean;
+  /** U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033, migration 0096) — exceção à segregação: se quem solicitou a aprovação de desconto pode decidi-la. Default `false` (proibido). */
+  discountSelfDecisionAllowed: boolean;
   created_at: string;
 }
 
@@ -60,10 +62,13 @@ export function updateApprovalSettings(payload: {
   discountApprovalThresholdPercent: number;
   /** Fase 8 (doc 14 §8.2) — omitido não muda o interruptor atual. */
   discountEscalationEnabled?: boolean;
+  /** U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — omitido não muda o interruptor atual. */
+  discountSelfDecisionAllowed?: boolean;
 }): Promise<{
   id: string;
   discountApprovalThresholdPercent: string;
   discountEscalationEnabled: boolean;
+  discountSelfDecisionAllowed: boolean;
 }> {
   return apiPatch("/organizations/me/approval-settings", payload);
 }

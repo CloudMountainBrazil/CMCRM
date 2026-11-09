@@ -43,6 +43,8 @@ export interface ApprovalItemDto {
   decidedByUserId: string | null;
   decidedAt: string | null;
   payload: ApprovalItemAiPayload | null;
+  /** U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — justificativa da decisão, null enquanto pendente. */
+  decisionJustification: string | null;
 }
 
 export interface ApprovalDto {
@@ -90,11 +92,18 @@ export function submitProposalForApproval(proposalId: string): Promise<SubmitPro
   return apiPost("/approvals/proposal-submissions", { proposalId });
 }
 
-/** Decisão real por item (aprovação parcial real) — restrita a Gestor Comercial/Administrador no backend. */
+/**
+ * Decisão real por item (aprovação parcial real) — restrita a Gestor Comercial/Administrador
+ * no backend. `justification` (U-CRMB-14, QA F2 08/11/2026, CMCRM-033) é obrigatória — "toda
+ * decisão exige justificativa" (D-AUTOAPROVACAO, dono, 08/11/2026). O servidor também recusa
+ * (409) quando quem decide é quem solicitou, a não ser que a organização ligue a exceção em
+ * `discountSelfDecisionAllowed`.
+ */
 export function decideApprovalItem(
   approvalId: string,
   itemId: string,
   decision: ApprovalItemDecision,
+  justification: string,
 ): Promise<ApprovalDto> {
-  return apiPatch(`/approvals/${approvalId}/items/${itemId}`, { decision });
+  return apiPatch(`/approvals/${approvalId}/items/${itemId}`, { decision, justification });
 }

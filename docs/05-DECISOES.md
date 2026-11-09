@@ -2067,3 +2067,65 @@ pré-selecionados) e verifica que `updateUserAssignment` é chamado com
 não existia) e o conserto (agora existe e chama o endpoint real) — verde; `tsc -b` de
 `apps/web` limpo.
 
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMB-14 completada — segregação de quem decide a própria aprovação de desconto + justificativa obrigatória (CMCRM-033)
+
+Achado do QA de ponta a ponta nas demos, SEGURANÇA: `approvals.requested_by_user_id` é
+gravado (`submitProposal`, `approvals.service.ts:276`) e lido (`approvals.service.ts:23-24`),
+mas `decideItem`/o `PATCH` do controller (`approvals.controller.ts:57`) nunca comparava quem
+DECIDE com quem SOLICITOU — quem pedia a aprovação de desconto podia aprová-la (ou rejeitá-la)
+sozinho, sem confirmação nem justificativa.
+
+**Decisão do dono aplicável, D-AUTOAPROVACAO (08/11/2026)**: "PROIBIR o solicitante de decidir
+o próprio desconto; exceção CONFIGURÁVEL nas regras comerciais (approval-settings); toda
+decisão exige justificativa."
+
+Corrigido nos dois lados:
+
+1. Migration 0096 (`discount_self_decision_and_justification.ts`) — duas colunas, mesmo
+   padrão de `discount_escalation_enabled` (migration 0063): `organizations
+   .discount_self_decision_allowed` (default `false` — a regra nasce PROIBINDO) e
+   `approval_items.decision_justification` (nullable — só item pendente não tem).
+2. `ApprovalsService.decideItem` (`approvals.service.ts`) — ANTES de bifurcar por categoria,
+   resolve quem está decidindo e compara com `approval.requestedByUserId`; se forem a MESMA
+   pessoa e `discount_self_decision_allowed` estiver `false`, recusa com `ConflictException`
+   (409), para aprovar OU rejeitar. `org_admin` NÃO é exceção aqui (ao contrário de
+   `assertCapability`) — é comparação de identidade, não de capacidade; o achado não poupa o
+   Administrador. Aprovações da categoria `ia` nunca caem nesta regra:
+   `requested_by_user_id` é sempre `null` para elas (`infra/temporal/src/activities.ts:2290`
+   — quem "pede" é o agente, não uma pessoa).
+3. `DecideApprovalItemDto.justification` passa a ser OBRIGATÓRIA (`@IsString()
+   @MinLength(3)`) para QUALQUER decisão, autoaprovação ou não — grava em
+   `approval_items.decision_justification`.
+4. `UpdateApprovalSettingsDto.discountSelfDecisionAllowed` (opcional, mesmo padrão de
+   `discountEscalationEnabled`) — `OrganizationsService.updateApprovalSettings` persiste e
+   devolve o valor atual. `AdminCommercialRulesPage.tsx` ganhou o checkbox "Permitir que quem
+   solicitou a aprovação decida a própria" (default desligado), ao lado do interruptor de
+   escalonamento já existente.
+5. `ApprovalsPage.tsx` — Aprovar/Rejeitar passam a exigir uma justificativa digitada (textarea
+   por item, mínimo 3 caracteres) antes de habilitar os botões; `decideApprovalItem` (cliente
+   web) ganhou o parâmetro `justification`.
+
+Fora do escopo desta unidade: a confirmação em DUAS ETAPAS (dialog "tem certeza?") para
+"Rejeitar aprovação de IA" é da U-CRMB-05 (achado CMCRM-060) — mas como a justificativa
+obrigatória desta unidade já se aplica a QUALQUER decisão (inclusive 'ia'), o "campo de
+motivo na rejeição" que a U-CRMB-05 pede já está coberto por aqui; a U-CRMB-05 só precisou
+cobrir os outros 3 itens (produto/equipe/evento).
+
+Prova: `apps/api/test/integration/approvals.spec.ts`, novo `describe` "U-CRMB-14" (3 casos:
+exceção desligada recusa 409 tanto aprovar quanto rejeitar a própria aprovação, sem mudar o
+status do item; sem justificativa é 400 mesmo com a exceção ligada; exceção ligada aceita a
+decisão própria com justificativa, e `decision_justification` é gravado) — os testes
+PRÉ-EXISTENTES do arquivo (que sempre submetem E decidem como a MESMA identidade, `admin`)
+precisaram de `justification` no payload e de `discount_self_decision_allowed=true` no
+`beforeAll` para continuarem testando o que já testavam (faixas, interruptor de escalonamento),
+não a regra nova. **Verificação bloqueada**: o Postgres de teste (`cmcrm-test-postgres`,
+porta 5546) é um contêiner ÚNICO compartilhado por nome fixo entre as duas trilhas desta fase
+neste mesmo host — a sessão da trilha 2 estava, no momento desta unidade, aplicando migrations
+próprias (0103-0105) direto nesse contêiner compartilhado, e toda tentativa de
+`pnpm --filter db run test:setup` encontrou "corrupted migrations" por arquivo ausente
+localmente. Não recriei nem alterei o contêiner (arriscaria a sessão concorrente da trilha 2);
+o código compila limpo (`tsc --noEmit`/`tsc -b`) e o teste está escrito e correto por leitura,
+mas não roubei a execução verde. Registrado para o `agent-master`: os dois worktrees desta
+fase deveriam ter um `docker-compose.test.yml` com `container_name`/porta própria por
+worktree, não um nome fixo compartilhado — é bug de infraestrutura de teste, não desta unidade.
+

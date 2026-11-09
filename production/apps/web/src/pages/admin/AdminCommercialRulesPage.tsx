@@ -37,6 +37,9 @@ export function AdminCommercialRulesPage() {
   const [thresholdInput, setThresholdInput] = useState("");
   const [tiers, setTiers] = useState<ApprovalTierDto[]>([]);
   const [escalationEnabled, setEscalationEnabled] = useState(true);
+  // U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — D-AUTOAPROVACAO (dono, 08/11/2026): exceção
+  // configurável, default `false` (a organização nasce proibindo autoaprovação).
+  const [selfDecisionAllowed, setSelfDecisionAllowed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +60,7 @@ export function AdminCommercialRulesPage() {
         const auto = loadedTiers.find((tier) => tier.autoApprove);
         setThresholdInput(auto ? String(auto.maxPercent) : "0");
         setEscalationEnabled(org.discountEscalationEnabled);
+        setSelfDecisionAllowed(org.discountSelfDecisionAllowed);
       })
       .catch((err) => {
         if (!cancelled) setError(mensagemDeCarregamento(err, "as regras comerciais"));
@@ -78,8 +82,10 @@ export function AdminCommercialRulesPage() {
       const updated = await updateApprovalSettings({
         discountApprovalThresholdPercent: parsed,
         discountEscalationEnabled: escalationEnabled,
+        discountSelfDecisionAllowed: selfDecisionAllowed,
       });
       setEscalationEnabled(updated.discountEscalationEnabled);
+      setSelfDecisionAllowed(updated.discountSelfDecisionAllowed);
       // Relê as faixas: mover o teto de auto-aprovação empurra o piso da faixa seguinte no
       // backend, então a escada exibida tem de refletir as duas mudanças, não só a digitada.
       const reloaded = await listApprovalTiers();
@@ -137,6 +143,28 @@ export function AdminCommercialRulesPage() {
             <span className="mt-0.5 block text-text-muted">
               Desligado, a fila de aprovação só permite rejeitar — nenhum desconto acima do limite
               pode ser aprovado, nem pelo Administrador da Organização.
+            </span>
+          </span>
+        </label>
+
+        {/*
+          U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — D-AUTOAPROVACAO (dono, 08/11/2026): o
+          solicitante de uma aprovação de desconto não decide a própria, a não ser que esta
+          exceção esteja ligada. Desligada (padrão), o servidor recusa com 409 sem olhar para
+          quem decide — ligar aqui não dispensa a justificativa obrigatória na decisão.
+        */}
+        <label className="flex items-start gap-2.5">
+          <Checkbox
+            id="discount-self-decision-allowed"
+            checked={selfDecisionAllowed}
+            onChange={(event) => setSelfDecisionAllowed(event.target.checked)}
+          />
+          <span className="font-sans type-aux text-text">
+            Permitir que quem solicitou a aprovação decida a própria
+            <span className="mt-0.5 block text-text-muted">
+              Desligado (padrão): quem pediu a aprovação de desconto nunca pode aprová-la ou
+              rejeitá-la — o servidor recusa com erro, mesmo para o Administrador da Organização.
+              Ligado, a decisão própria passa a ser aceita, mas continua exigindo justificativa.
             </span>
           </span>
         </label>

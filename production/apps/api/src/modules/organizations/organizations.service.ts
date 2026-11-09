@@ -101,6 +101,9 @@ export class OrganizationsService {
           // Fase 8 (doc 14 §8.2, migration 0063) — a tela de Regras comerciais lê isto para
           // mostrar o interruptor de "aprovação acima do teto é permitida".
           "discount_escalation_enabled as discountEscalationEnabled",
+          // U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033, migration 0096) — exceção de
+          // autoaprovação, mesmo padrão do interruptor acima.
+          "discount_self_decision_allowed as discountSelfDecisionAllowed",
         ])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow(),
@@ -230,7 +233,11 @@ export class OrganizationsService {
    */
   async updateApprovalSettings(
     tenantContext: TenantContext,
-    dto: { discountApprovalThresholdPercent: number; discountEscalationEnabled?: boolean },
+    dto: {
+      discountApprovalThresholdPercent: number;
+      discountEscalationEnabled?: boolean;
+      discountSelfDecisionAllowed?: boolean;
+    },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       // Fase 8 (doc 14 §8.2, D30, migration 0063) — interruptor separado das faixas em si:
@@ -240,6 +247,16 @@ export class OrganizationsService {
         await trx
           .updateTable("organizations")
           .set({ discount_escalation_enabled: dto.discountEscalationEnabled })
+          .where("id", "=", tenantContext.organizationId)
+          .execute();
+      }
+
+      // U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033, migration 0096) — mesmo padrão: interruptor
+      // separado, só muda quando explicitamente enviado.
+      if (dto.discountSelfDecisionAllowed !== undefined) {
+        await trx
+          .updateTable("organizations")
+          .set({ discount_self_decision_allowed: dto.discountSelfDecisionAllowed })
           .where("id", "=", tenantContext.organizationId)
           .execute();
       }
@@ -280,18 +297,22 @@ export class OrganizationsService {
           .execute();
       }
 
+      const current = await trx
+        .selectFrom("organizations")
+        .select([
+          "discount_escalation_enabled as discountEscalationEnabled",
+          "discount_self_decision_allowed as discountSelfDecisionAllowed",
+        ])
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+
       return {
         id: tenantContext.organizationId,
         discountApprovalThresholdPercent: String(dto.discountApprovalThresholdPercent),
         discountEscalationEnabled:
-          dto.discountEscalationEnabled ??
-          (
-            await trx
-              .selectFrom("organizations")
-              .select("discount_escalation_enabled as discountEscalationEnabled")
-              .where("id", "=", tenantContext.organizationId)
-              .executeTakeFirstOrThrow()
-          ).discountEscalationEnabled,
+          dto.discountEscalationEnabled ?? current.discountEscalationEnabled,
+        discountSelfDecisionAllowed:
+          dto.discountSelfDecisionAllowed ?? current.discountSelfDecisionAllowed,
       };
     });
   }
