@@ -1,4 +1,4 @@
-name: cmcrm-test-db
+name: ${CMCRM_TEST_PG_PROJECT:-cmcrm-test-db}
 
 # Banco de teste efêmero, ISOLADO do banco de desenvolvimento (cmcrm-prod-postgres,
 # docker-compose.yml, porta 5545). Nome/porta/volume distintos de propósito (Fase 2, doc
@@ -6,10 +6,19 @@ name: cmcrm-test-db
 # migration up/down não podem rodar contra dado de dev real. Suba com `pnpm run
 # db:test:up`, rode os testes, derrube com `pnpm run db:test:down` (o volume nomeado é
 # descartado junto — dado de teste nunca precisa sobreviver entre execuções).
+#
+# container_name, porta e o NOME DO PROJETO (`name:` acima) são parametrizáveis por
+# CMCRM_TEST_PG_CONTAINER_NAME, CMCRM_TEST_PG_PORT e CMCRM_TEST_PG_PROJECT (default:
+# cmcrm-test-postgres / 5546 / cmcrm-test-db, igual a sempre se nada for definido). As TRÊS
+# precisam mudar juntas por worktree: o Compose identifica "o container deste serviço" pelo
+# par (nome do projeto, nome do serviço), não só por container_name — só trocar
+# container_name/porta com o projeto igual faz o `up` de uma worktree RECRIAR (destruir) o
+# container da outra que estava rodando sob o mesmo nome de projeto (incidente real, F2
+# trilha 1, 08/11/2026). Ver README.md ("Banco de teste por worktree").
 services:
   postgres:
     image: pgvector/pgvector:pg18
-    container_name: cmcrm-test-postgres
+    container_name: ${CMCRM_TEST_PG_CONTAINER_NAME:-cmcrm-test-postgres}
     restart: unless-stopped
     security_opt:
       - apparmor=unconfined
@@ -18,7 +27,7 @@ services:
       POSTGRES_USER: cmcrm_migrator
       POSTGRES_PASSWORD: cmcrm_test_only_not_a_secret
     ports:
-      - "127.0.0.1:5546:5432"
+      - "127.0.0.1:${CMCRM_TEST_PG_PORT:-5546}:5432"
     tmpfs:
       - /var/lib/postgresql
     command:

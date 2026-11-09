@@ -40,7 +40,7 @@ import {
 const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../../packages/db/.env.test"), quiet: true });
 
-if (!process.env.APP_DATABASE_URL?.includes(":5546/")) {
+if (!process.env.APP_DATABASE_URL?.includes(`:${process.env.CMCRM_TEST_PG_PORT ?? "5546"}/`)) {
   throw new Error(
     "APP_DATABASE_URL não aponta para o banco de TESTE (porta 5546) — abortando. Rode " +
       "`pnpm --filter db run test:setup` / confirme docker-compose.test.yml de pé antes.",
