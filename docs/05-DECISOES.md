@@ -1806,3 +1806,44 @@ e falha se a linha `ENV APP_VERSION_OVERRIDE=${IMAGE_REVISION}` for removida ou 
 
 Pendência que segue para quem construir a imagem (fora deste mandato, dev-only): a demo só
 passa a reportar a versão real depois de rebuildada com este Dockerfile.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMA-21 completada — CNPJ duplicado na criação e análise rotulada errado (CMCRM-023)
+
+Achado do QA de ponta a ponta nas demos: criar uma empresa com um CNPJ já cadastrado nascia
+sem aviso nenhum, e quando o quadro de sócios tinha pessoa física em comum (natural — é a
+MESMA empresa, os mesmos sócios), a análise de vínculo econômico rotulava isso como "sugestão
+de sócio pessoa física em comum" em vez de dizer a coisa óbvia: é o mesmo CNPJ. Duas causas
+distintas, corrigidas separadamente:
+
+1. `CompaniesService.create` (`companies.service.ts`) nunca consultava duplicidade por
+   `tax_id` normalizado antes do `insert`. Corrigido com um pré-check dentro da mesma
+   transação de `withTenant`, usando a MESMA normalização (`regexp_replace(tax_id, '\D', '',
+   'g')`) que `DedupService.companyDedupCandidates` já usa para achar `cnpj_igual` — comparar
+   com normalização diferente teria achado um par aqui e outro na tela Duplicatas. Duplicado:
+   409 (`ConflictException`) com o `id` da empresa existente no corpo, para a UI linkar direto
+   para ela em vez de só avisar.
+
+2. `analyzeEconomicLink` / `regraMesmaEmpresa` (`economic-link.ts`) excluía deliberadamente
+   quem tivesse o CNPJ EXATAMENTE igual ao analisado (`!== proprioCnpj`) — pensada para "não
+   confundir a empresa consigo mesma". Só que esta função é chamada só por `analyzeCnpj`
+   (preview de criação, `CreateCompanyDialog`), ANTES de a empresa existir: não há "self" para
+   excluir. A exclusão jogava fora exatamente o caso mais grave (o duplicado exato), que caía
+   sem raiz nem holding pra segurar na regra 4 (pessoa física em comum). Corrigido: a regra 1
+   agora inclui o CNPJ exatamente igual, com explicação dedicada ("Mesmo CNPJ (...): empresa já
+   cadastrada, não uma nova") em vez de reaproveitar a frase de "mesma raiz, filial diferente".
+   Um teste que travava o comportamento ANTIGO (`economic-link-rules.spec.ts`, "não confunde a
+   própria empresa consigo mesma...") foi corrigido para o veredito certo (`mesma-empresa`, não
+   `sem-vinculo`), e dois testes novos reproduzem o achado (CNPJ exato → `mesma-empresa`; CNPJ
+   exato COM sócio pessoa física em comum → ainda `mesma-empresa`, nunca
+   `sugestao-por-pessoa-fisica`).
+
+Fora do escopo desta unidade, registrado para quem ler depois: "importacao" (CSV) aparece como
+consumidor no achado original, mas `CompaniesService.importCsv` tem caminho de insert PRÓPRIO
+(não chama `create`) — a prova de que o CSV também passa a recusar CNPJ inválido/duplicado é
+da unidade U-CRMB-13, não desta.
+
+Prova: `apps/api/test/unit/companies-duplicate-cnpj.spec.ts` (novo, 2 casos: 409 com o id da
+empresa existente para CNPJ repetido mesmo formatado diferente; CNPJ diferente continua
+criando normal) e `apps/api/test/unit/economic-link-rules.spec.ts` (19 casos, 2 novos/1
+corrigido para CMCRM-023) — ambos verdes; `tsc --noEmit` de `apps/api` limpo.

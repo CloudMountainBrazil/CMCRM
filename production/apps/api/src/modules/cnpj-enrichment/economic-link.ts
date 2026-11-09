@@ -1,4 +1,4 @@
-import { isValidCnpj, normalizeCnpj } from "./cnpj.util.js";
+import { formatCnpj, isValidCnpj, normalizeCnpj } from "./cnpj.util.js";
 import type { CnpjPartner } from "./cnpj-enrichment.types.js";
 
 /**
@@ -181,15 +181,27 @@ function regraMesmaEmpresa(
   const raiz = cnpjRoot(input.cnpj);
   if (!raiz) return null;
   const proprioCnpj = normalizeCnpj(input.cnpj);
-  const mesmaRaiz = input.existingCompanies.filter(
-    (company) => company.cnpjRoot === raiz && normalizeCnpj(company.taxId ?? "") !== proprioCnpj,
-  );
+  /**
+   * CMCRM-023 (QA F2, 08/11/2026): a versão anterior excluía daqui quem tivesse o CNPJ
+   * EXATAMENTE igual (`!== proprioCnpj`) — pensada para não "confundir a empresa consigo
+   * mesma", mas `analyzeEconomicLink` só é chamado por `analyzeCnpj` (`CompaniesService`),
+   * ANTES de a empresa existir (preview de criação, `CreateCompanyDialog`): não há "self"
+   * nenhum para excluir aqui. Excluir o próprio CNPJ excluía exatamente o caso mais grave — o
+   * duplicado exato — que caía, sem raiz nem holding pra segurar, na regra 4 (pessoa física em
+   * comum), rotulando "mesmo CNPJ" como "sugestão de sócio pessoa física em comum".
+   */
+  const mesmaRaiz = input.existingCompanies.filter((company) => company.cnpjRoot === raiz);
   if (mesmaRaiz.length === 0) return null;
+  const cnpjExatamenteIgual = mesmaRaiz.some(
+    (company) => normalizeCnpj(company.taxId ?? "") === proprioCnpj,
+  );
   const nomes = mesmaRaiz.map((company) => company.name).join(", ");
   return {
     ...base,
     verdict: "mesma-empresa",
-    explanation: `Mesma raiz de CNPJ (${raiz}) de ${nomes}: são estabelecimentos da mesma empresa, não um grupo econômico.`,
+    explanation: cnpjExatamenteIgual
+      ? `Mesmo CNPJ (${formatCnpj(proprioCnpj)}) de ${nomes}: empresa já cadastrada, não uma nova.`
+      : `Mesma raiz de CNPJ (${raiz}) de ${nomes}: são estabelecimentos da mesma empresa, não um grupo econômico.`,
     sameRootCompanies: mesmaRaiz,
   };
 }

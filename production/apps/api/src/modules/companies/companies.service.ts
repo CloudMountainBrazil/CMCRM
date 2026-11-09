@@ -1,4 +1,11 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -15,6 +22,7 @@ import {
 import { HealthSeriesService } from "../shared/health-series.service.js";
 import { EnrichmentService } from "../enrichment/enrichment.service.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
+import { normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
 import {
   analyzeEconomicLink,
   cnpjRoot,
@@ -501,6 +509,35 @@ export class CompaniesService {
     const doCartao = enrichment ? companyNameFrom(enrichment) : { name: null, tradeName: null };
     const created = await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
+
+      /**
+       * U-CRMA-21 (QA F2, 08/11/2026, CMCRM-023): tax_id normalizado contra o que já existe
+       * NESTE tenant (RLS de `withTenant` já restringe a query, mesma convenção de
+       * `companyDedupCandidates` abaixo) — sem isto, duas linhas com o MESMO CNPJ nasciam sem
+       * aviso nenhum, e só a tela Duplicatas (heurística separada) encontrava o par depois.
+       * `regexp_replace` é a MESMA normalização que `DedupService.companyDedupCandidates` usa
+       * para achar "cnpj_igual" — comparar com índice/normalização diferente teria achado um
+       * par aqui e outro par ali.
+       */
+      const taxIdNormalizado = dto.taxId ? normalizeCnpj(dto.taxId) : "";
+      if (taxIdNormalizado.length > 0) {
+        const duplicada = await sql<{ id: string; name: string }>`
+          select id, name
+          from companies
+          where tax_id is not null
+            and regexp_replace(tax_id, '\\D', '', 'g') <> ''
+            and regexp_replace(tax_id, '\\D', '', 'g') = ${taxIdNormalizado}
+          limit 1
+        `.execute(trx);
+        const existente = duplicada.rows[0];
+        if (existente) {
+          throw new ConflictException({
+            message: `já existe uma empresa com este CNPJ cadastrada nesta organização: ${existente.name}`,
+            existingCompanyId: existente.id,
+          });
+        }
+      }
+
       const inserted = await trx
         .insertInto("companies")
         .values({
