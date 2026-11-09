@@ -2057,7 +2057,14 @@ export class PresalesInboundService {
             sequence,
             idempotency_key: chave,
             envelope: JSON.stringify(envelope),
-            sheet: JSON.stringify({}),
+            // U-INT-06-cmcrm (QA F2, 08/11/2026, INT-014): esta demanda nasce SEM ficha nenhuma
+            // preenchida (o projeto já existe do outro lado) -- ficha vazia fazia a aba PreSales
+            // da oportunidade mostrar "(sem título)" para TODA oportunidade criada por aqui,
+            // mesmo quando `pedido.name` tem conteúdo. Mesmo fallback já usado por
+            // `rascunharFicha` (`presales.service.ts`: `if (!sheet.title) sheet.title =
+            // oportunidade.name`) -- usa o nome da oportunidade como título até alguém editar a
+            // ficha de verdade.
+            sheet: JSON.stringify({ title: pedido.name }),
             objective: null,
             source: "presales",
             delivery_status: "espelho",
