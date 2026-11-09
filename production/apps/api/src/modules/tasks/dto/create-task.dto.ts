@@ -20,9 +20,16 @@ export type TaskOrigin = (typeof TASK_ORIGINS)[number];
  * Sem este subconjunto, qualquer usuário autenticado podia se declarar "automação" por HTTP e
  * forjar a origem de auditoria de uma tarefa. `TASK_ORIGINS` continua a lista completa (usada
  * por quem grava direto no banco); só o DTO HTTP usa este subconjunto.
+ *
+ * U-NOVO-TASK-ORIGIN-SISTEMA (QA F3, decidido pelo agent-master, 09/11/2026): 'sistema' entra
+ * na mesma exclusão, mesmo raciocínio — só `runSlaSweep` (`infra/temporal/src/activities.ts`)
+ * grava `origin: 'sistema'`, direto via Kysely, nunca por este DTO. Medido antes do conserto:
+ * nenhuma tela nem cliente de API em `apps/web` envia `origin: "sistema"` por HTTP (não havia
+ * consumidor legítimo a quebrar).
  */
 export const HTTP_TASK_ORIGINS = TASK_ORIGINS.filter(
-  (origin): origin is Exclude<TaskOrigin, "automacao"> => origin !== "automacao",
+  (origin): origin is Exclude<TaskOrigin, "automacao" | "sistema"> =>
+    origin !== "automacao" && origin !== "sistema",
 );
 
 export class CreateTaskDto {
@@ -69,5 +76,5 @@ export class CreateTaskDto {
   @ApiProperty({ required: false, enum: HTTP_TASK_ORIGINS })
   @IsOptional()
   @IsIn(HTTP_TASK_ORIGINS)
-  origin?: Exclude<TaskOrigin, "automacao">;
+  origin?: Exclude<TaskOrigin, "automacao" | "sistema">;
 }

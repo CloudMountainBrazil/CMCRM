@@ -1069,10 +1069,15 @@ corrigido nesta unidade — era ambiente de teste (Temporal não escuta na porta
 do processo de teste), não banco. Ver `05-DECISOES.md`.
 recente, sem precisar do instante exato.
 
-## ACHADO NOVO: `CreateTaskDto.origin` aceita `'sistema'` por HTTP (QA F3, qa-f3-cmcrm-t1a, 09/11/2026)
+## `CreateTaskDto.origin` aceitava `'sistema'` por HTTP — RESOLVIDO (U-NOVO-TASK-ORIGIN-SISTEMA, QA F3, 09/11/2026)
 
-Medido ao corrigir U-CRMB-22-RESSALVAS-MOTOR (c): `'sistema'` (só `runSlaSweep` deveria
-gravar, mesmo raciocínio de `'automacao'` corrigido nesta unidade) continua em
-`HTTP_TASK_ORIGINS` e é aceito pelo DTO — qualquer usuário autenticado pode criar uma tarefa
-com `origin: 'sistema'` por HTTP. Não corrigido aqui porque a ressalva recebida pedia só
-`'automacao'`. Fica para o dono decidir se `'sistema'` merece o mesmo tratamento.
+Achado em `qa-f3-cmcrm-t1a` ao corrigir U-CRMB-22-RESSALVAS-MOTOR (c) (ver histórico acima,
+mantido por rastreabilidade): `'sistema'` (só `runSlaSweep`, `infra/temporal/src/
+activities.ts`, deveria gravar, mesmo raciocínio de `'automacao'`) continuava em
+`HTTP_TASK_ORIGINS` e era aceito pelo DTO — qualquer usuário autenticado podia criar uma
+tarefa com `origin: 'sistema'` por HTTP. Decidido pelo agent-master (09/11/2026, sessão
+final da F3): mesmo tratamento de `'automacao'`. Medido antes de corrigir: nenhuma tela nem
+cliente de API em `apps/web` envia `origin: "sistema"` por HTTP, então não havia consumidor
+legítimo a quebrar. `HTTP_TASK_ORIGINS` (`apps/api/src/modules/tasks/dto/create-task.dto.ts`)
+agora exclui `'automacao'` E `'sistema'`; `runSlaSweep` continua gravando `'sistema'` direto
+via Kysely (nunca pelo DTO). Prova: `apps/api/test/unit/tasks-origin.spec.ts`.
