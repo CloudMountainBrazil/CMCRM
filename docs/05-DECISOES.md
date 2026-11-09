@@ -1687,3 +1687,44 @@ Prova: `infra/temporal/test/heartbeat-applied-license.spec.ts` — `verified_at`
 da mesma linha é `false`, mesmo com `license_verified_at` preenchida de uma verificação anterior.
 Reversibilidade da migration provada por `packages/db/test/migrations-roundtrip.spec.ts` (round-trip
 completo down-all+up, 95 migrations) e `apps/api/test/migrations/migrate-lifecycle.spec.ts`.
+
+## QA E2E das demos (08/11/2026) — U-CRMA-24 — D-GANHO-PERDA: regra real para marcar oportunidade como ganha/perdida (CMCRM-027)
+
+**Decisão do dono, 08/11/2026 (D-GANHO-PERDA):** GANHO exige valor > 0 e data de fechamento;
+PERDA exige motivo de uma LISTA FECHADA; o histórico já gravado fica INTOCADO — a regra vale
+só para a transição nova.
+
+Antes desta correção, `OpportunitiesService.moveStage` (`opportunities.service.ts`) só exigia
+`outcomeReason` não-vazio para mover para uma etapa tipo `perdida`, e nada para `ganha` — dava
+para ganhar direto de "Novo Lead" sem valor nem data, e perder com motivo de 1 caractere (`"*"`).
+
+Implementação: ao mover para etapa tipo `ganha`, o serviço agora recusa (400) se o valor
+persistido da oportunidade não for > 0, ou se não houver `expectedCloseDate` (da própria
+oportunidade ou enviado no mesmo request) — não existe uma coluna "closedAt" de usuário; o
+fechamento real é sempre inferido depois, pela primeira transição em
+`opportunity_stage_history` (`listClosed`, linhas ~183-234), então "data de fechamento" aqui é
+o único campo de data que o usuário de fato controla antes de fechar.
+
+Ao mover para etapa tipo `perdida`: se a organização já tiver ao menos um termo ATIVO em
+`taxonomy_terms` com `kind = 'loss_reason'` (mecanismo que já existia, nascido vazio de
+propósito — ver comentário de `organizations/taxonomy.seed.ts`), `outcomeReason` precisa bater
+(case-insensitive, aparado) com o `label` de um desses termos, e o erro 400 lista os aceitos.
+Enquanto a lista estiver vazia, continua texto livre, mas com no mínimo 3 caracteres — fecha a
+lacuna do motivo de 1 caractere sem inventar uma taxonomia que o dono não escolheu.
+
+Guardado o grão: `opportunities.outcome_reason` continua guardando o TEXTO (label), não o
+`slug` do termo — a única coluna que já existia para a linha, e todos os consumidores
+(`OpportunityCard`, `OpportunityDetailPage`, `analytics.service.ts` `lossReasons`) já leem/
+agrupam por esse texto direto; trocar para slug exigiria join extra em cada um deles para
+mostrar o rótulo de volta, sem necessidade real.
+
+"Histórico já gravado fica intocado": a validação está só em `moveStage` (a função que decide
+uma transição NOVA) — nenhuma leitura (`findById`, `listClosed`, relatórios) foi tocada, então
+uma oportunidade antiga ganha com valor 0 continua aparecendo exatamente como antes.
+
+Prova: `apps/api/test/integration/opportunity-stage-outcome-rules.spec.ts` — 8 casos (ganha sem
+valor recusa, ganha sem data recusa, ganha válida aceita; perdida com motivo de 1 caractere
+recusa quando não há lista, perdida com motivo livre aceita quando não há lista, perdida fora
+da lista recusa quando há lista cadastrada, perdida com motivo da lista aceita; e uma
+oportunidade "legada" marcada ganha com valor 0 direto no banco, sem passar por `moveStage`,
+continua legível por `findById`).

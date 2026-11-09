@@ -707,6 +707,7 @@ export class OpportunitiesService {
           "stage_id as stageId",
           "next_action as nextAction",
           "expected_close_date as expectedCloseDate",
+          "value",
         ])
         .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, actor);
@@ -755,10 +756,52 @@ export class OpportunitiesService {
           `campos obrigatórios ausentes para mover para esta etapa: ${missing.join(", ")}`,
         );
       }
-      if (targetStage.type === "perdida" && !dto.outcomeReason) {
-        throw new BadRequestException(
-          "outcomeReason é obrigatório ao mover para uma etapa de perda",
-        );
+      /*
+       * D-GANHO-PERDA (decisão do dono, 08/11/2026): ganho exige valor > 0 e data de
+       * fechamento; perda exige motivo de uma lista fechada quando a organização já
+       * cadastrou algum motivo em `taxonomy_terms` (kind 'loss_reason') — enquanto a lista
+       * estiver vazia, o motivo segue texto livre (mesmo espírito documentado em
+       * `taxonomy.seed.ts`), mas com um mínimo de conteúdo real. Só vale para a TRANSIÇÃO
+       * NOVA: histórico já gravado (oportunidade ganha sem valor, p.ex.) não é tocado aqui.
+       */
+      if (targetStage.type === "ganha") {
+        const valorAtual = existing.value === null ? 0 : Number(existing.value);
+        if (valorAtual <= 0) {
+          throw new BadRequestException(
+            "o valor da oportunidade deve ser maior que zero para marcar como ganha",
+          );
+        }
+        if (!expectedCloseDate) {
+          throw new BadRequestException(
+            "a data de fechamento é obrigatória para marcar como ganha",
+          );
+        }
+      }
+      if (targetStage.type === "perdida") {
+        const motivoInformado = dto.outcomeReason?.trim();
+        if (!motivoInformado) {
+          throw new BadRequestException(
+            "outcomeReason é obrigatório ao mover para uma etapa de perda",
+          );
+        }
+        const motivosAtivos = await trx
+          .selectFrom("taxonomy_terms")
+          .select(["label"])
+          .where("kind", "=", "loss_reason")
+          .where("is_active", "=", true)
+          .execute();
+        if (motivosAtivos.length > 0) {
+          const motivoReconhecido = motivosAtivos.some(
+            (termo) => termo.label.trim().toLowerCase() === motivoInformado.toLowerCase(),
+          );
+          if (!motivoReconhecido) {
+            throw new BadRequestException(
+              `motivo da perda deve ser um dos cadastrados: ${motivosAtivos.map((termo) => termo.label).join(", ")}`,
+            );
+          }
+        } else if (motivoInformado.length < 3) {
+          throw new BadRequestException("motivo da perda deve ter ao menos 3 caracteres");
+        }
       }
 
       const status = targetStage.type === "aberta" ? "aberta" : targetStage.type;
