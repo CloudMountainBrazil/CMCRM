@@ -581,6 +581,9 @@ function EditOpportunityBlock({
           {form.origin === "lead-convertido" ? (
             <option value="lead-convertido">{OPPORTUNITY_ORIGIN_LABEL["lead-convertido"]}</option>
           ) : null}
+          {form.origin === "presales" ? (
+            <option value="presales">{OPPORTUNITY_ORIGIN_LABEL["presales"]}</option>
+          ) : null}
         </select>
       </label>
       {error ? <InlineError message={error} /> : null}

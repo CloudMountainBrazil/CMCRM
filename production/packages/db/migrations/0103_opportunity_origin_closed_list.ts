@@ -21,6 +21,15 @@ import { Kysely, sql } from "kysely";
  * (2) FECHA a lista com um `CHECK`, no mesmo idioma de `opportunities_deal_type_ck`
  * (migration 0052) — a diferença é que aqui `origin` continua podendo ser `NULL` (nunca foi
  * obrigatório, e esta unidade não decidiu torná-lo).
+ *
+ * ACHADO NOVO (QA F2, 08/11/2026, U-INT-06-cmcrm/f2-cmcrm2-f) corrigido NESTA versão da 0103,
+ * antes de ela ter sido aplicada em qualquer banco fora do teste efêmero da própria fase:
+ * `validarCriacaoDeOportunidade` (`presales-inbound/inbound-contract.ts`) grava
+ * `origin = "presales"` por padrão quando a integração do PreSales não manda o campo — o caso
+ * comum — e essa é a única origem que `criarOportunidade` escreve direto por Kysely, fora do
+ * `CreateOpportunityDto`. Sem `"presales"` na lista fechada, toda chamada real sem `origin`
+ * explícito quebraria o insert com violação deste `CHECK`. Acrescentado aqui, não numa migração
+ * nova, porque a lista ainda não tinha sido publicada em banco nenhum.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
@@ -42,6 +51,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       when 'manual' then 'manual'
       when 'lead-convertido' then 'lead-convertido'
       when 'lead convertido' then 'lead-convertido'
+      when 'presales' then 'presales'
       else 'manual'
     end
     where origin is not null
@@ -51,7 +61,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     alter table opportunities add constraint opportunities_origin_ck
     check (origin is null or origin in (
       'whatsapp', 'formulario', 'email', 'evento', 'indicacao', 'importacao', 'api',
-      'integracao', 'manual', 'lead-convertido'
+      'integracao', 'manual', 'lead-convertido', 'presales'
     ))
   `.execute(db);
 }

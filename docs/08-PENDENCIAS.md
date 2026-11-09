@@ -1,28 +1,5 @@
 # 08 — Pendências
 
-## ACHADO NOVO (QA F2, 08/11/2026) — `criarOportunidade` (porta do PreSales) quebra sem `origin` explícito, nunca corrigido
-
-Medido ao escrever a prova de U-INT-06-cmcrm (INT-014, `presales-inbound-create-opportunity.spec.ts`):
-`validarCriacaoDeOportunidade` (`inbound-contract.ts`) assume `origin = "presales"` por
-padrão quando o PreSales não manda o campo — e `criarOportunidade` (`presales-inbound.service.ts`)
-grava esse valor direto em `opportunities.origin`. A migration `0103_opportunity_origin_closed_list`
-(U-CRMA-14, CMCRM-014, mesma branch/trilha, onda anterior desta Fase 2) fechou essa coluna
-num `CHECK` (`opportunities_origin_ck`) que **nunca incluiu `"presales"`** entre os valores
-aceitos — a lista cobre as origens que a TELA usa (`OPPORTUNITY_ORIGINS`), não a porta de
-máquina, que escreve direto via Kysely, fora do DTO.
-
-**Efeito real**: toda chamada ao vivo de `POST /external/presales/v1/opportunities` que não
-declarar `origin` explicitamente (o caso comum — é o default do contrato) quebra com violação
-de `CHECK` no insert, 500 para o PreSales, nenhuma oportunidade criada. Não fica marcado no
-contrato como um erro de negócio (`422`/`409` do próprio handler) — é uma excecão de banco não
-tratada subindo pela transação.
-
-**Não corrigido aqui**: fora da unidade U-INT-06-cmcrm deste contrato (causa diferente — gap
-entre duas migrações/módulos da MESMA trilha, não o problema de título/valor/dono que a
-unidade cobria). Conserto provável: acrescentar `"presales"` à lista de `opportunities_origin_ck`
-(nova migration) e decidir se `OPPORTUNITY_ORIGINS` (app) também deve listá-lo ou se a porta de
-máquina continua sendo a única escritora desse valor.
-
 
 ## TAREFA X1 (obra do roadmap, Fase 1, 28/10/2026) — limite do proxy de enriquecimento dimensionado sem tráfego real para medir
 

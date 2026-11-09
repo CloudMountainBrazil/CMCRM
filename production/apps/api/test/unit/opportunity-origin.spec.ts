@@ -9,6 +9,11 @@ import { CreateOpportunityDto } from "../../src/modules/opportunities/dto/create
  * e na distribuição de Relatórios (mesmo `GROUP BY origin`, grafias diferentes). A escrita só
  * aceita os slugs de `OPPORTUNITY_ORIGINS` agora; a CONSOLIDAÇÃO dos dados já existentes é a
  * migration 0103 (prova em `packages/db/test/migrations-roundtrip.spec.ts`).
+ *
+ * `"presales"` entrou na lista junto (achado QA F2, 08/11/2026, U-INT-06-cmcrm/f2-cmcrm2-f):
+ * é o default que a integração do PreSales grava quando não manda `origin` explícito
+ * (`validarCriacaoDeOportunidade`); prova do caminho real em
+ * `apps/api/test/integration/presales-inbound-create-opportunity.spec.ts`.
  */
 describe("CreateOpportunityDto.origin — lista fechada (CMCRM-014/U-CRMA-14)", () => {
   it.each([
@@ -22,6 +27,7 @@ describe("CreateOpportunityDto.origin — lista fechada (CMCRM-014/U-CRMA-14)", 
     ["integracao", true],
     ["manual", true],
     ["lead-convertido", true],
+    ["presales", true],
     ["Indicação", false],
     ["INDICACAO", false],
     ["outro-qualquer", false],

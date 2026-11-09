@@ -1865,6 +1865,23 @@ casos (`it.each`), os 9 slugs de `OPPORTUNITY_ORIGINS` + `"lead-convertido"` ace
 "Indicação"/"INDICACAO"/"outro-qualquer"/"" rejeitados pelo `CreateOpportunityDto`, e origin
 omitido continua válido (campo opcional).
 
+**Ajuste (f2-cmcrm2-g, 09/11/2026)**: achado devolvido em f2-cmcrm2-f — a lista fechada não
+aceitava `"presales"`, que é o default que `criarOportunidade` (integração PreSales,
+`presales-inbound.service.ts`) grava quando o contrato não manda `origin` explícito (caso
+comum). Como a 0103 ainda não tinha sido aplicada em banco nenhum fora do teste efêmero desta
+fase, o conserto foi feito na PRÓPRIA 0103 (CASE de consolidação + `CHECK`), não numa migração
+nova, e em `OPPORTUNITY_ORIGINS`/`OPPORTUNITY_ORIGIN_LABEL` (`opportunity-origins.ts` e a cópia
+em `apps/web/src/api/opportunities.ts`), rótulo "PreSales". Mesmo tratamento de
+`"lead-convertido"`: fica de fora das opções escolhíveis no formulário (nunca é o usuário quem
+escolhe), mas aparece no rótulo e, condicionalmente, como opção extra no `<select>` da ficha
+quando a oportunidade já nasceu com essa origem (`OpportunityDetailPage.tsx`). Varredura das
+demais origens que o produto grava hoje (conversão de lead, importação, API pública, ações de
+IA) não achou nenhuma outra faltante — os únicos dois pontos que fazem `insertInto("opportunities")`
+no backend são `opportunities.service.ts` (DTO validado por `OPPORTUNITY_ORIGINS`) e
+`presales-inbound.service.ts` (porta de máquina, só este valor). Prova: nova `it` em
+`presales-inbound-create-opportunity.spec.ts` ("grava origin=presales quando o PreSales nao
+manda origin explicito") e novo caso `"presales"` em `migrations-roundtrip.spec.ts`.
+
 ## QA E2E das demos (08/11/2026) — U-CRMA-08 — varredura fecha `ai_runs` presas em 'em_execucao' quando o worker do Temporal morre no meio (CMCRM-008)
 
 Achado: `ai_runs` nasce 'em_execucao' e só fecha quando o worker do Temporal conclui e escreve

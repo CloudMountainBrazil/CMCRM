@@ -11,6 +11,12 @@ export type OpportunityStatus = "aberta" | "ganha" | "perdida";
  * das opções do formulário (é gravado automaticamente por `LeadsService.convert()`, nunca
  * escolhido à mão), mas entra no rótulo para a ficha de uma oportunidade já convertida mostrar
  * algo legível em vez do slug.
+ *
+ * `"presales"` (achado QA F2, 08/11/2026, U-INT-06-cmcrm/f2-cmcrm2-f) segue a mesma regra:
+ * gravado automaticamente pela integração do PreSales (`criarOportunidade`, porta de máquina),
+ * nunca escolhido à mão numa tela — por isso também fica fora da lista de opções do formulário,
+ * mas entra no rótulo ("PreSales") para a ficha de uma oportunidade nascida do PreSales mostrar
+ * algo legível.
  */
 export const OPPORTUNITY_ORIGINS = [
   "whatsapp",
@@ -35,6 +41,7 @@ export const OPPORTUNITY_ORIGIN_LABEL: Record<string, string> = {
   integracao: "Integração",
   manual: "Manual",
   "lead-convertido": "Convertido de lead",
+  presales: "PreSales",
 };
 
 export function opportunityOriginLabel(origin: string | null): string {

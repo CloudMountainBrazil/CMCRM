@@ -11,8 +11,16 @@ import { LEAD_ORIGINS } from "../../leads/dto/create-lead.dto.js";
  * `origin: "lead-convertido"` na oportunidade nascida de um lead (não copia a origem do lead —
  * decisão anterior a esta unidade, fora de escopo mudar aqui), então o valor tem que estar na
  * lista fechada ou a própria conversão de lead quebraria.
+ *
+ * `+ "presales"` (achado QA F2, 08/11/2026, U-INT-06-cmcrm/f2-cmcrm2-f, corrigido junto com a
+ * 0103): `validarCriacaoDeOportunidade` (`presales-inbound/inbound-contract.ts`) grava
+ * `origin: "presales"` por padrão quando a integração do PreSales não manda o campo. Esse
+ * caminho escreve direto por Kysely, fora deste DTO — mas `UpdateOpportunityDto` herda
+ * `@IsIn(OPPORTUNITY_ORIGINS)` via `PartialType`, então salvar qualquer outro campo de uma
+ * oportunidade já nascida com `origin: "presales"` sem tocar a origem também precisa que o
+ * valor esteja aqui, ou a validação rejeitaria o PATCH.
  */
-export const OPPORTUNITY_ORIGINS = [...LEAD_ORIGINS, "lead-convertido"] as const;
+export const OPPORTUNITY_ORIGINS = [...LEAD_ORIGINS, "lead-convertido", "presales"] as const;
 
 export type OpportunityOrigin = (typeof OPPORTUNITY_ORIGINS)[number];
 
@@ -33,6 +41,7 @@ export const OPPORTUNITY_ORIGIN_LABEL: Record<OpportunityOrigin, string> = {
   integracao: "Integração",
   manual: "Manual",
   "lead-convertido": "Convertido de lead",
+  presales: "PreSales",
 };
 
 export function opportunityOriginLabel(origin: string | null): string | null {

@@ -92,12 +92,8 @@ describe("U-INT-06-cmcrm: demanda espelho nasce com título (fallback no nome da
   });
 
   it("usa pedido.name como sheet.title quando o PreSales não manda ficha nenhuma", async () => {
-    // ACHADO NOVO (fora desta unidade, nao corrigido aqui): o default de origin deste
-    // contrato e "presales" (validarCriacaoDeOportunidade), mas a lista fechada da migration
-    // 0103 (U-CRMA-14, mesma trilha/branch, onda anterior) nunca incluiu "presales" --
-    // criarOportunidade SEM origin explicito quebra com opportunities_origin_ck no banco real
-    // tambem, nao so no teste. Contornado aqui com origin explicito para nao misturar as duas
-    // causas no mesmo teste.
+    // Origin explicito aqui so para nao misturar com o teste de default de origin abaixo --
+    // este teste prova o fallback de sheet.title, o outro prova origin=presales.
     const resposta = await service.criarOportunidade(
       novoParVazio(),
       org.id,
@@ -122,5 +118,40 @@ describe("U-INT-06-cmcrm: demanda espelho nasce com título (fallback no nome da
     const sheet = demanda.sheet as unknown as { title?: string };
 
     expect(sheet.title).toBe("PROJ-00123 Expansão CRM");
+  });
+
+  /**
+   * f2-cmcrm2-g (QA F2, 09/11/2026): ACHADO NOVO devolvido em f2-cmcrm2-f -- o default de
+   * `origin` deste contrato e "presales" (`validarCriacaoDeOportunidade`), mas a lista fechada
+   * da migration 0103 (U-CRMA-14) nunca incluiu esse valor, e `criarOportunidade` grava
+   * `pedido.origin` direto por Kysely, fora do `CreateOpportunityDto`. Uma chamada real sem
+   * `origin` explicito (o caso comum) quebrava o insert com violacao de `opportunities_origin_ck`.
+   * Corrigido na propria 0103 (ainda nao aplicada em banco nenhum fora deste teste) + em
+   * `OPPORTUNITY_ORIGINS` (app e web). Este teste prova o caminho real: SEM `origin` no corpo,
+   * a oportunidade nasce com `origin: "presales"`, sem violar o CHECK.
+   */
+  it("grava origin=presales quando o PreSales nao manda origin explicito", async () => {
+    const resposta = await service.criarOportunidade(
+      novoParVazio(),
+      org.id,
+      "idem-u-int-06-criar-0002",
+      {
+        crm_company_id: companyId,
+        name: "PROJ-00124 Origem default",
+        presales_project_id: "p-u-int-06-origin",
+      },
+    );
+
+    expect(resposta.status).toBe(201);
+    const corpo = resposta.corpo as { crm_opportunity_id: string };
+    expect(corpo.crm_opportunity_id).toBeTruthy();
+
+    const oportunidade = await getMigratorDb()
+      .selectFrom("opportunities")
+      .select(["origin"])
+      .where("id", "=", corpo.crm_opportunity_id)
+      .executeTakeFirstOrThrow();
+
+    expect(oportunidade.origin).toBe("presales");
   });
 });

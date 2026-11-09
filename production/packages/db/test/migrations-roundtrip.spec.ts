@@ -160,8 +160,16 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
       .returning(["id"])
       .executeTakeFirstOrThrow();
 
-    // Três grafias da MESMA origem + uma que não bate com nenhum slug conhecido (fallback).
-    for (const origin of ["Indicação", "indicacao", "INDICACAO  ", "Projeto TR Grupo X"]) {
+    // Três grafias da MESMA origem + uma que não bate com nenhum slug conhecido (fallback) +
+    // "presales" (achado QA F2, 08/11/2026, U-INT-06-cmcrm/f2-cmcrm2-f): tem que passar
+    // incólume pela consolidação, não cair no fallback 'manual' por não constar do CASE.
+    for (const origin of [
+      "Indicação",
+      "indicacao",
+      "INDICACAO  ",
+      "Projeto TR Grupo X",
+      "presales",
+    ]) {
       await ctx.db
         .insertInto("opportunities")
         .values({
@@ -185,6 +193,7 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
       "Indicação",
       "Projeto TR Grupo X",
       "indicacao",
+      "presales",
     ]);
 
     const migrated = await ctx.migrator.migrateTo("0103_opportunity_origin_closed_list");
@@ -200,6 +209,7 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
     expect(after.rows).toEqual([
       { origin: "indicacao", total: "3" },
       { origin: "manual", total: "1" },
+      { origin: "presales", total: "1" },
     ]);
 
     await expect(
