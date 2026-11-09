@@ -2,6 +2,8 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { LeadsService } from "../leads/leads.service.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import {
   CUSTOM_FIELD_ENTITY_TABLE,
   CUSTOM_FIELD_ENTITY_TYPES,
@@ -48,16 +50,54 @@ const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  * U-CRMB-22 onda 1. Dono de `custom_field_values` — nenhum outro módulo grava aqui direto,
  * nem mesmo `CompaniesService` (o import CSV chama `setManyFromImport`, que roda DENTRO da
  * MESMA transação do import, nunca abre a própria).
+ *
+ * U-CRMB-22-VISIBILIDADE (achado da revisão de segurança sobre ebb86fa1, 09/11/2026):
+ * `listForEntity`/`setValue` só confirmavam que o registro existe NESTA organização
+ * (`assertEntityExists`, RLS/tenant) — para `opportunity`/`lead`, que têm recorte de
+ * visibilidade por dono/equipe (`gestor-comercial` só vê a própria equipe,
+ * `pre-vendas` só o que é seu), isso deixava um `pre-vendas` ler/escrever o campo
+ * personalizado de uma oportunidade/lead de OUTRA carteira — a oportunidade em si já era
+ * invisível para ele em `GET /opportunities/:id` (404 por escopo, não por tenant), mas o
+ * valor do campo personalizado dela não aplicava o mesmo corte. `company`/`person` NÃO têm
+ * recorte de visibilidade nenhum hoje (`CompaniesService.findById`/`PeopleService.findById`
+ * não recebem `viewerEmail`, RLS de tenant é o único filtro) — para essas duas o
+ * comportamento continua o mesmo de antes, não há regra para reusar.
  */
 @Injectable()
 export class CustomFieldValuesService {
-  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(LeadsService) private readonly leads: LeadsService,
+  ) {}
 
   private assertEntityType(entityType: string): CustomFieldEntityType {
     if (!CUSTOM_FIELD_ENTITY_TYPES.includes(entityType as CustomFieldEntityType)) {
       throw new BadRequestException(`entityType inválido: ${entityType}`);
     }
     return entityType as CustomFieldEntityType;
+  }
+
+  /**
+   * REUSA o mesmo `findById` que `OpportunitiesController`/`LeadsController` já chamam para
+   * ler o registro — nunca duplica `resolveScopeCondition` aqui. `findById` lança
+   * `NotFoundException` tanto para "não existe" quanto para "existe, mas fora do escopo do
+   * viewer" (mesmo princípio de não vazar existência cross-escopo já documentado nos dois
+   * serviços) — o efeito colateral é exatamente o que esta checagem precisa: a chamada
+   * propaga o mesmo 404 sem este método precisar saber COMO o escopo é calculado.
+   * `company`/`person` não têm `findById` escopado (ver docstring da classe) — nada a reusar.
+   */
+  private async assertVisibleToViewer(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    entityType: CustomFieldEntityType,
+    entityId: string,
+  ): Promise<void> {
+    if (entityType === "opportunity") {
+      await this.opportunities.findById(tenantContext, viewerEmail, entityId);
+    } else if (entityType === "lead") {
+      await this.leads.findById(tenantContext, viewerEmail, entityId);
+    }
   }
 
   /**
@@ -176,10 +216,12 @@ export class CustomFieldValuesService {
 
   async listForEntity(
     tenantContext: TenantContext,
+    viewerEmail: string,
     entityTypeRaw: string,
     entityId: string,
   ): Promise<CustomFieldValueDto[]> {
     const entityType = this.assertEntityType(entityTypeRaw);
+    await this.assertVisibleToViewer(tenantContext, viewerEmail, entityType, entityId);
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.assertEntityExists(trx, entityType, entityId);
 
@@ -251,12 +293,14 @@ export class CustomFieldValuesService {
 
   async setValue(
     tenantContext: TenantContext,
+    viewerEmail: string,
     entityTypeRaw: string,
     entityId: string,
     fieldDefinitionId: string,
     rawValue: CustomFieldScalarValue,
   ): Promise<void> {
     const entityType = this.assertEntityType(entityTypeRaw);
+    await this.assertVisibleToViewer(tenantContext, viewerEmail, entityType, entityId);
     await withTenant(this.db, tenantContext, async (trx) => {
       await this.assertEntityExists(trx, entityType, entityId);
 

@@ -3,11 +3,19 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { CustomFieldValuesService } from "./custom-field-values.service.js";
 import { SetCustomFieldValueDto } from "./dto/set-custom-field-value.dto.js";
 
-/** Valor de campo personalizado POR REGISTRO — mesmo guard de escrita de empresa/pessoa/lead/oportunidade (`business.write`), nunca `OrgAdminGuard` (preencher campo não é administração). */
+/**
+ * Valor de campo personalizado POR REGISTRO — mesmo guard de escrita de empresa/pessoa/lead/
+ * oportunidade (`business.write`), nunca `OrgAdminGuard` (preencher campo não é
+ * administração). `@ViewerEmail()` (U-CRMB-22-VISIBILIDADE, 09/11/2026): o serviço precisa
+ * de quem está perguntando para reusar o recorte de visibilidade de `opportunity`/`lead`
+ * (`OpportunitiesService.findById`/`LeadsService.findById`) — sem isto, o serviço não tem
+ * como saber se o viewer deveria ver aquela oportunidade/lead específica.
+ */
 @ApiTags("custom-field-values")
 @Controller("custom-field-values/:entityType/:entityId")
 export class CustomFieldValuesController {
@@ -24,10 +32,11 @@ export class CustomFieldValuesController {
   })
   list(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("entityType") entityType: string,
     @Param("entityId") entityId: string,
   ) {
-    return this.values.listForEntity(tenantContext, entityType, entityId);
+    return this.values.listForEntity(tenantContext, viewerEmail, entityType, entityId);
   }
 
   @Put(":fieldDefinitionId")
@@ -38,12 +47,20 @@ export class CustomFieldValuesController {
   })
   async setValue(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("entityType") entityType: string,
     @Param("entityId") entityId: string,
     @Param("fieldDefinitionId") fieldDefinitionId: string,
     @Body() dto: SetCustomFieldValueDto,
   ) {
-    await this.values.setValue(tenantContext, entityType, entityId, fieldDefinitionId, dto.value);
+    await this.values.setValue(
+      tenantContext,
+      viewerEmail,
+      entityType,
+      entityId,
+      fieldDefinitionId,
+      dto.value,
+    );
     return { ok: true };
   }
 }

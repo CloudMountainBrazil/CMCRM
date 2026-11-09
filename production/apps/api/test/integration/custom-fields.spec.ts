@@ -2,6 +2,8 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CustomFieldDefinitionsService } from "../../src/modules/custom-fields/custom-field-definitions.service.js";
 import { CustomFieldValuesService } from "../../src/modules/custom-fields/custom-field-values.service.js";
+import { LeadsService } from "../../src/modules/leads/leads.service.js";
+import { OpportunitiesService } from "../../src/modules/opportunities/opportunities.service.js";
 import {
   closeTestDbConnections,
   createSyntheticCompany,
@@ -20,6 +22,13 @@ import {
  * com `getAppDb()` (role `cmcrm_app`, RLS forçado) — mesmo caminho de produção de
  * `tenant-isolation.spec.ts`: provar isolamento por um filtro de `WHERE` na aplicação não
  * provaria nada sobre a RLS real das migrations 0110-0112.
+ *
+ * U-CRMB-22-VISIBILIDADE (09/11/2026): `CustomFieldValuesService` passou a depender de
+ * `OpportunitiesService`/`LeadsService` para reusar o recorte de visibilidade deles — este
+ * arquivo só exercita `entityType: "company"` (sem recorte, ver `custom-fields.module.ts`),
+ * então as duas dependências entram como stub (`null as never`/`presalesMudo`), mesmo atalho
+ * já usado por `opportunity-products.spec.ts`/`ai-actions-undo.spec.ts`: nenhum destes testes
+ * toca `resolveScopeCondition`/`ValueTrailService`/`PresalesService`.
  */
 describe("custom-fields (U-CRMB-22 onda 1)", () => {
   let orgA: SyntheticOrg;
@@ -41,7 +50,10 @@ describe("custom-fields (U-CRMB-22 onda 1)", () => {
 
     const db = getAppDb();
     definitions = new CustomFieldDefinitionsService(db);
-    values = new CustomFieldValuesService(db);
+    const presalesMudo = { avisarMudancaDaOportunidade: async () => undefined } as never;
+    const opportunities = new OpportunitiesService(db, null as never, presalesMudo);
+    const leads = new LeadsService(db, opportunities, null as never);
+    values = new CustomFieldValuesService(db, opportunities, leads);
   });
 
   afterAll(async () => {
@@ -66,13 +78,13 @@ describe("custom-fields (U-CRMB-22 onda 1)", () => {
 
     // organização B não consegue gravar valor nem no PRÓPRIO registro (definição não é dela).
     await expect(
-      values.setValue(tenantOf(orgB, userB), "company", companyB, def.id, "x"),
+      values.setValue(tenantOf(orgB, userB), userB.email, "company", companyB, def.id, "x"),
     ).rejects.toBeInstanceOf(NotFoundException);
 
     // organização A não consegue gravar valor num registro que não é dela, mesmo com a
     // definição certa (RLS escopa a checagem de existência do registro-alvo).
     await expect(
-      values.setValue(tenantOf(orgA, userA), "company", companyB, def.id, "x"),
+      values.setValue(tenantOf(orgA, userA), userA.email, "company", companyB, def.id, "x"),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
@@ -85,11 +97,16 @@ describe("custom-fields (U-CRMB-22 onda 1)", () => {
     });
 
     await expect(
-      values.setValue(tenantOf(orgA, userA), "company", companyA, def.id, "quarenta"),
+      values.setValue(tenantOf(orgA, userA), userA.email, "company", companyA, def.id, "quarenta"),
     ).rejects.toBeInstanceOf(BadRequestException);
 
-    await values.setValue(tenantOf(orgA, userA), "company", companyA, def.id, "42");
-    const current = await values.listForEntity(tenantOf(orgA, userA), "company", companyA);
+    await values.setValue(tenantOf(orgA, userA), userA.email, "company", companyA, def.id, "42");
+    const current = await values.listForEntity(
+      tenantOf(orgA, userA),
+      userA.email,
+      "company",
+      companyA,
+    );
     expect(current.find((v) => v.fieldDefinitionId === def.id)?.value).toBe(42);
   });
 
@@ -103,13 +120,20 @@ describe("custom-fields (U-CRMB-22 onda 1)", () => {
     });
 
     await expect(
-      values.setValue(tenantOf(orgA, userA), "company", companyA, def.id, null),
+      values.setValue(tenantOf(orgA, userA), userA.email, "company", companyA, def.id, null),
     ).rejects.toBeInstanceOf(BadRequestException);
 
-    await values.setValue(tenantOf(orgA, userA), "company", companyA, def.id, "Dra. Souza");
+    await values.setValue(
+      tenantOf(orgA, userA),
+      userA.email,
+      "company",
+      companyA,
+      def.id,
+      "Dra. Souza",
+    );
     // obrigatório também bloqueia LIMPAR um valor já gravado.
     await expect(
-      values.setValue(tenantOf(orgA, userA), "company", companyA, def.id, null),
+      values.setValue(tenantOf(orgA, userA), userA.email, "company", companyA, def.id, null),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -123,10 +147,10 @@ describe("custom-fields (U-CRMB-22 onda 1)", () => {
     });
 
     await expect(
-      values.setValue(tenantOf(orgA, userA), "company", companyA, def.id, "Gigante"),
+      values.setValue(tenantOf(orgA, userA), userA.email, "company", companyA, def.id, "Gigante"),
     ).rejects.toBeInstanceOf(BadRequestException);
 
-    await values.setValue(tenantOf(orgA, userA), "company", companyA, def.id, "médio");
+    await values.setValue(tenantOf(orgA, userA), userA.email, "company", companyA, def.id, "médio");
     const beforeRemoveOptions = await definitions.findById(tenantOf(orgA, userA), def.id);
     expect(beforeRemoveOptions.options.map((o) => o.label)).toEqual(["Pequeno", "Médio", "Grande"]);
 
@@ -138,7 +162,12 @@ describe("custom-fields (U-CRMB-22 onda 1)", () => {
     // o valor já gravado (apontando para a opção soft-deleted) continua legível, com o
     // label ORIGINAL da opção (match na gravação foi case-insensitive, a leitura devolve
     // o label como cadastrado, não o que foi digitado).
-    const current = await values.listForEntity(tenantOf(orgA, userA), "company", companyA);
+    const current = await values.listForEntity(
+      tenantOf(orgA, userA),
+      userA.email,
+      "company",
+      companyA,
+    );
     expect(current.find((v) => v.fieldDefinitionId === def.id)?.value).toBe("Médio");
   });
 
@@ -149,14 +178,26 @@ describe("custom-fields (U-CRMB-22 onda 1)", () => {
       label: "Observação temporária",
       fieldType: "text",
     });
-    await values.setValue(tenantOf(orgA, userA), "company", companyA, def.id, "revisar em 2027");
+    await values.setValue(
+      tenantOf(orgA, userA),
+      userA.email,
+      "company",
+      companyA,
+      def.id,
+      "revisar em 2027",
+    );
 
     await definitions.remove(tenantOf(orgA, userA), def.id);
 
     const active = await definitions.list(tenantOf(orgA, userA), "company");
     expect(active.map((d) => d.id)).not.toContain(def.id);
 
-    const current = await values.listForEntity(tenantOf(orgA, userA), "company", companyA);
+    const current = await values.listForEntity(
+      tenantOf(orgA, userA),
+      userA.email,
+      "company",
+      companyA,
+    );
     const historical = current.find((v) => v.fieldDefinitionId === def.id);
     expect(historical?.value).toBe("revisar em 2027");
     expect(historical?.definitionDeleted).toBe(true);
@@ -191,7 +232,12 @@ describe("custom-fields (U-CRMB-22 onda 1)", () => {
       return inserted.id;
     });
 
-    const current = await values.listForEntity(tenantOf(orgA, userA), "company", importedCompanyId);
+    const current = await values.listForEntity(
+      tenantOf(orgA, userA),
+      userA.email,
+      "company",
+      importedCompanyId,
+    );
     expect(current.find((v) => v.fieldDefinitionId === def.id)?.value).toBe(7);
   });
 });
