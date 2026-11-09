@@ -95,7 +95,32 @@ const BLOCKED_REMOTE_IMAGE_SRC =
  * pedido de rede chega a sair, a CSP não muda. `srcset` é removido de qualquer `<img>` (não
  * só a remota): é o mesmo vetor de rede que `src`, e as imagens que ESTE componente resolve
  * (`cid:` → blob local) nunca precisam dele.
+ *
+ * Ressalva S3 da revisão de segurança (F2, U-CRMA-15): a troca acima só cobria `<img src>` e
+ * `<img srcset>` — o mesmo aviso ("imagem bloqueada por segurança") precisa aparecer também
+ * em `<picture><source srcset>` (mesmo mecanismo de escolha de candidato do navegador, mesmo
+ * pedido de rede antes de qualquer CSS/JS) e em `style="background-image:url(...)"` inline
+ * (a CSP `img-src 'self' data:` de `vite.config.ts` cobre os dois — o ponto aqui é nunca deixar
+ * o navegador TENTAR o pedido, não só confiar que a CSP vai bloquear em silêncio).
  */
+function sanitizeInlineBackgroundImage(style: string): { style: string; blocked: boolean } {
+  let blocked = false;
+  const safeStyle = style.replace(
+    /(background(?:-image)?\s*:\s*)([^;]+)/gi,
+    (_full, prefix: string, value: string) =>
+      prefix +
+      value.replace(/url\(([^)]*)\)/gi, (match, rawArg: string) => {
+        const trimmed = rawArg.trim();
+        const quote = trimmed[0] === "'" || trimmed[0] === '"' ? trimmed[0] : "";
+        const url = quote ? trimmed.slice(1, -1) : trimmed;
+        if (!/^(https?:)?\/\//i.test(url.trim())) return match;
+        blocked = true;
+        return `url(${quote}${BLOCKED_REMOTE_IMAGE_SRC}${quote})`;
+      }),
+  );
+  return { style: safeStyle, blocked };
+}
+
 function blockRemoteEmailImages(html: string): { html: string; blocked: boolean } {
   const doc = new DOMParser().parseFromString(html, "text/html");
   let blocked = false;
@@ -107,6 +132,23 @@ function blockRemoteEmailImages(html: string): { html: string; blocked: boolean 
       blocked = true;
     }
     img.removeAttribute("srcset");
+  }
+  // `<picture><source srcset>`: mesmo vetor de `<img srcset>` acima, mesmo tratamento (nunca
+  // só a remota — remove sempre, já que as imagens que este componente resolve nunca
+  // precisam de candidato por densidade/largura).
+  for (const source of Array.from(doc.querySelectorAll("source"))) {
+    source.removeAttribute("srcset");
+    source.removeAttribute("src");
+  }
+  // `style="background-image:url(...)"` inline, em QUALQUER elemento (não só `img`/`source`).
+  for (const el of Array.from(doc.querySelectorAll("[style]"))) {
+    const style = el.getAttribute("style");
+    if (!style) continue;
+    const { style: safeStyle, blocked: styleBlocked } = sanitizeInlineBackgroundImage(style);
+    if (styleBlocked) {
+      el.setAttribute("style", safeStyle);
+      blocked = true;
+    }
   }
   return { html: doc.body.innerHTML, blocked };
 }

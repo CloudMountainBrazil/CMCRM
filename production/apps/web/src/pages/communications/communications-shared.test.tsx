@@ -44,4 +44,67 @@ describe("EmailBodyHtml — U-CRMA-15 (CMCRM-015)", () => {
     });
     expect(screen.queryByTestId("email-images-blocked-warning")).toBeNull();
   });
+
+  /**
+   * Ressalva S3 da revisão de segurança (F2): o aviso acima só cobria `<img src>` remota.
+   * `blockRemoteEmailImages` ganhou as mesmas três formas que o navegador aceita como pedido de
+   * imagem — estes três testes provam cada uma.
+   */
+  it("U-CRMA-15 (S3): remove srcset de <picture><source> remoto e mostra o aviso", async () => {
+    render(
+      <EmailBodyHtml
+        messageId="msg-3"
+        html='<picture><source srcset="http://terceiro.example/img-2x.png 2x" /><img src="http://terceiro.example/img.png" alt="assinatura" /></picture>'
+        attachments={[]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("email-images-blocked-warning")).toHaveTextContent(
+        /imagens bloqueadas/i,
+      );
+    });
+
+    const source = document.querySelector(".email-html-body source");
+    expect(source).not.toBeNull();
+    expect(source?.getAttribute("srcset")).toBeNull();
+  });
+
+  it("U-CRMA-15 (S3): remove srcset remoto de <img srcset>, mesmo com src local/data:", async () => {
+    render(
+      <EmailBodyHtml
+        messageId="msg-4"
+        html='<img src="data:image/png;base64,AAAA" srcset="http://terceiro.example/img-2x.png 2x" alt="logo" />'
+        attachments={[]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(document.querySelector(".email-html-body img")).not.toBeNull();
+    });
+
+    const img = document.querySelector(".email-html-body img");
+    expect(img?.getAttribute("srcset")).toBeNull();
+  });
+
+  it("U-CRMA-15 (S3): troca background-image:url() remoto inline por placeholder e mostra o aviso", async () => {
+    render(
+      <EmailBodyHtml
+        messageId="msg-5"
+        html='<div style="background-image:url(http://terceiro.example/banner.png); padding: 8px;">Promo</div>'
+        attachments={[]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("email-images-blocked-warning")).toHaveTextContent(
+        /imagens bloqueadas/i,
+      );
+    });
+
+    const div = document.querySelector(".email-html-body div");
+    const style = div?.getAttribute("style") ?? "";
+    expect(style).not.toMatch(/http:\/\//);
+    expect(style).toMatch(/data:image\/svg/);
+  });
 });
