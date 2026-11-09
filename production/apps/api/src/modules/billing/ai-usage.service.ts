@@ -454,7 +454,7 @@ const COLUNA_LOCAL: Record<
 
 /** Chave do acumulador. A linha sem atribuição tem um balde só dela, que nada mais alcança. */
 function chaveDoMapa(key: string | null): string {
-  return key === null ? " sem-chave" : `k:${key}`;
+  return key === null ? "sem-chave" : `k:${key}`;
 }
 
 /**
