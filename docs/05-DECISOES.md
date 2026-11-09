@@ -2354,3 +2354,32 @@ suíte inteira de `approvals.spec.ts` roda verde (12/12), incluindo o caso antes
 justificativa: 400, mesmo quando a exceção de autoaprovação está ligada" → `expect(...).toBe
 (400)`). Não foi preciso tocar o DTO nem o serviço: a causa era só a ausência do pipe no teste,
 como já suspeitado — a validação de produção (`main.ts` real) sempre esteve correta.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — CMCRM-048 (resto da U-CRMB-03) — BRL real em `buildLatestProposalSummary`
+
+Devolvido em f2-cmcrm1-e por estar fora do módulo desta trilha (Propostas/Oportunidades é
+trilha 2); `agent-master` autorizou em f2-cmcrm1-f editar `proposals.service.ts` SÓ nesta
+formatação, sem tocar no resto do resumo.
+
+Consumidores de `latestProposalSummary` conferidos antes de mudar (grep completo, 11
+arquivos): `OpportunityDetailPage.tsx:586`, `OpportunityQuickView.tsx:170` e
+`ProposalsPanel.tsx` só renderizam a string direto (`<p>{opportunity.latestProposalSummary}</p>`),
+nenhum faz parsing; `opportunities.service.ts` só lê/grava a coluna
+`opportunities.latest_proposal_summary` como string opaca (`findById`, `update`);
+`update-opportunity.dto.ts` só declara o campo como `string` opcional; `opportunity-products.spec.ts`
+e `e2e/tests/products-and-proposals.spec.ts` dependem do efeito colateral (o campo É
+atualizado), não do formato exato. Nenhum consumidor quebra com a mudança de formatação.
+
+Trocado só `totalValue.toFixed(2)` por `totalValue.toLocaleString("pt-BR", { style: "currency",
+currency: "BRL" })` — o mesmo formatador que `formatCurrencyExactBRL` usa no front
+(`shared/currency.ts`). "Proposta v3 • Rascunho • BRL 2400.80" vira "Proposta v3 • Rascunho •
+BRL R$ 2.400,80" (o código ISO `currency` continua onde estava, por instrução explícita de não
+mudar o resto do resumo — ele não é lido por nenhum consumidor além de compor essa string).
+
+Prova: teste unitário novo e puro, sem banco (`buildLatestProposalSummary` é privado e não usa
+nenhuma das dependências do construtor, que entram como `null as never`) —
+`test/unit/proposal-summary-currency-format.spec.ts`, 3/3
+(`npx vitest run test/unit/proposal-summary-currency-format.spec.ts`), incluindo o caso real do
+achado (R$ 2.400,80) e separador de milhar (R$ 125.000,00). `npx tsc --noEmit` de `apps/api`
+limpo.
