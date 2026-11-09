@@ -1,6 +1,7 @@
 import { ConfigModule } from "@nestjs/config";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
+import { ValidationPipe } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { ExecutionContext } from "@nestjs/common";
 import type { TenantContext } from "db";
@@ -24,6 +25,7 @@ import {
   getMigratorDb,
   setOrgDiscountThreshold,
   setOrgDiscountEscalationEnabled,
+  setOrgDiscountSelfDecisionAllowed,
   setOrgTopTierCeiling,
   assignProfileBySlug,
   assignUserToTeam,
@@ -62,6 +64,15 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
     org = await createSyntheticOrg("fase02-approvals");
     admin = await createSyntheticUser(org, "admin@approvals.test", "org_admin");
     await setOrgDiscountThreshold(org, 10);
+    /**
+     * U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033): este `describe` autentica TODA requisição
+     * como `admin` — submete E decide com a mesma identidade. Sem ligar a exceção aqui, a
+     * segregação nova bloquearia (409) toda decisão da suíte ANTES de qualquer outra
+     * checagem (faixa, interruptor de escalonamento etc.), que é o que os testes abaixo
+     * (que não são sobre autoaprovação) continuam exercitando. A regra em si tem suíte
+     * própria (`U-CRMB-14` abaixo), que liga/desliga o interruptor explicitamente.
+     */
+    await setOrgDiscountSelfDecisionAllowed(org, true);
 
     const moduleRef = await Test.createTestingModule({
       imports: [
@@ -76,6 +87,12 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
       .compile();
 
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+    // U-CRMB-14 (QA F2, 08/11/2026): o MESMO pipe global de `main.ts` -- sem ele, class-validator
+    // nunca roda e o DTO que exige `justification` (ver decide-approval-item.dto.ts) nao e
+    // exercitado, igual ao padrao ja usado em billing.spec.ts.
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });
@@ -199,7 +216,7 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
     await request(app.getHttpServer())
       .patch(`/approvals/${approvalId}/items/${itemId}`)
       .set("Authorization", "Bearer fake-token")
-      .send({ decision: "aprovado" })
+      .send({ decision: "aprovado", justification: "motivo de teste" })
       .expect(200);
 
     const itemRow = await getMigratorDb()
@@ -350,7 +367,7 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
       await request(app.getHttpServer())
         .patch(`/approvals/${approvalId}/items/${itemId}`)
         .set("Authorization", "Bearer fake-token")
-        .send({ decision: "aprovado" })
+        .send({ decision: "aprovado", justification: "motivo de teste" })
         .expect(403);
 
       // Rejeitar continua funcionando exatamente como hoje — capa no teto de auto-aprovação
@@ -358,7 +375,7 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
       await request(app.getHttpServer())
         .patch(`/approvals/${approvalId}/items/${itemId}`)
         .set("Authorization", "Bearer fake-token")
-        .send({ decision: "rejeitado" })
+        .send({ decision: "rejeitado", justification: "motivo de teste" })
         .expect(200);
 
       const itemRow = await getMigratorDb()
@@ -464,7 +481,7 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
     await request(app.getHttpServer())
       .patch(`/approvals/${approvalId}/items/${itemId}`)
       .set("Authorization", "Bearer fake-token")
-      .send({ decision: "rejeitado" })
+      .send({ decision: "rejeitado", justification: "motivo de teste" })
       .expect(200);
 
     const itemRow = await getMigratorDb()
@@ -528,5 +545,143 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
     } finally {
       await deleteSyntheticOrg(otherOrg.id);
     }
+  });
+
+  /**
+   * U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — D-AUTOAPROVACAO (dono, 08/11/2026): "PROIBIR
+   * o solicitante de decidir o próprio desconto; exceção CONFIGURÁVEL nas regras comerciais
+   * (approval-settings); toda decisão exige justificativa". Neste `describe`, `admin` é
+   * sempre quem submete E quem decide (única identidade autenticada) — o cenário real de
+   * autoaprovação sem precisar de um segundo usuário.
+   */
+  describe("U-CRMB-14: segregação de quem decide a própria aprovação de desconto (CMCRM-033)", () => {
+    it("exceção desligada (default): quem solicitou não decide a própria — 409, nem aprovar nem rejeitar", async () => {
+      await setOrgDiscountSelfDecisionAllowed(org, false);
+      try {
+        const pipelineStage = await createSyntheticPipelineStage(org);
+        const companyId = await createSyntheticCompany(org, "Empresa autoaprovação bloqueada");
+        const opportunityId = await createSyntheticOpportunity(
+          org,
+          companyId,
+          pipelineStage,
+          "Opp autoaprovação bloqueada",
+        );
+        const proposal = await createSyntheticProposal(org, opportunityId, [
+          { description: "Licença", unitPrice: 4000, discountPercent: 25 },
+        ]);
+
+        const submit = await request(app.getHttpServer())
+          .post("/approvals/proposal-submissions")
+          .set("Authorization", "Bearer fake-token")
+          .send({ proposalId: proposal.id })
+          .expect(201);
+        const approvalId = submit.body.approval.id;
+        const itemId = submit.body.approval.items[0].id;
+        // `admin` é quem acabou de submeter (mesma identidade autenticada da suíte inteira).
+        expect(submit.body.approval.requestedByUserId).toBe(admin.id);
+
+        const res = await request(app.getHttpServer())
+          .patch(`/approvals/${approvalId}/items/${itemId}`)
+          .set("Authorization", "Bearer fake-token")
+          .send({ decision: "aprovado", justification: "motivo de teste" })
+          .expect(409);
+        expect(res.body.message).toMatch(/não pode decidir o próprio desconto/);
+
+        // Rejeitar a própria também é recusado — a regra é sobre QUEM decide, não sobre o
+        // sentido da decisão.
+        const resRejeitar = await request(app.getHttpServer())
+          .patch(`/approvals/${approvalId}/items/${itemId}`)
+          .set("Authorization", "Bearer fake-token")
+          .send({ decision: "rejeitado", justification: "motivo de teste" })
+          .expect(409);
+        expect(resRejeitar.body.message).toMatch(/não pode decidir o próprio desconto/);
+
+        const itemRow = await getMigratorDb()
+          .selectFrom("approval_items")
+          .select(["status"])
+          .where("id", "=", itemId)
+          .executeTakeFirstOrThrow();
+        expect(itemRow.status).toBe("pendente");
+      } finally {
+        await setOrgDiscountSelfDecisionAllowed(org, true);
+      }
+    });
+
+    it("sem justificativa: 400, mesmo quando a exceção de autoaprovação está ligada", async () => {
+      const pipelineStage = await createSyntheticPipelineStage(org);
+      const companyId = await createSyntheticCompany(org, "Empresa sem justificativa");
+      const opportunityId = await createSyntheticOpportunity(
+        org,
+        companyId,
+        pipelineStage,
+        "Opp sem justificativa",
+      );
+      const proposal = await createSyntheticProposal(org, opportunityId, [
+        { description: "Licença", unitPrice: 4000, discountPercent: 25 },
+      ]);
+
+      const submit = await request(app.getHttpServer())
+        .post("/approvals/proposal-submissions")
+        .set("Authorization", "Bearer fake-token")
+        .send({ proposalId: proposal.id })
+        .expect(201);
+      const approvalId = submit.body.approval.id;
+      const itemId = submit.body.approval.items[0].id;
+
+      // `setOrgDiscountSelfDecisionAllowed(org, true)` já está em vigor (herdado do
+      // `beforeAll`) — ainda assim, sem `justification`, a validação do DTO recusa (400)
+      // antes de a decisão ser considerada.
+      const res = await request(app.getHttpServer())
+        .patch(`/approvals/${approvalId}/items/${itemId}`)
+        .set("Authorization", "Bearer fake-token")
+        .send({ decision: "aprovado" })
+        .expect(400);
+      expect(res.body.message).toBeDefined();
+
+      const itemRow = await getMigratorDb()
+        .selectFrom("approval_items")
+        .select(["status"])
+        .where("id", "=", itemId)
+        .executeTakeFirstOrThrow();
+      expect(itemRow.status).toBe("pendente");
+    });
+
+    it("exceção ligada: quem solicitou decide a própria, com justificativa — efeito real", async () => {
+      const pipelineStage = await createSyntheticPipelineStage(org);
+      const companyId = await createSyntheticCompany(org, "Empresa autoaprovação permitida");
+      const opportunityId = await createSyntheticOpportunity(
+        org,
+        companyId,
+        pipelineStage,
+        "Opp autoaprovação permitida",
+      );
+      const proposal = await createSyntheticProposal(org, opportunityId, [
+        { description: "Licença", unitPrice: 4000, discountPercent: 25 },
+      ]);
+
+      const submit = await request(app.getHttpServer())
+        .post("/approvals/proposal-submissions")
+        .set("Authorization", "Bearer fake-token")
+        .send({ proposalId: proposal.id })
+        .expect(201);
+      const approvalId = submit.body.approval.id;
+      const itemId = submit.body.approval.items[0].id;
+
+      // `discount_self_decision_allowed` já está `true` (herdado do `beforeAll`) — a mesma
+      // identidade que submeteu agora decide, com justificativa.
+      await request(app.getHttpServer())
+        .patch(`/approvals/${approvalId}/items/${itemId}`)
+        .set("Authorization", "Bearer fake-token")
+        .send({ decision: "aprovado", justification: "desconto combinado com o cliente em call" })
+        .expect(200);
+
+      const itemRow = await getMigratorDb()
+        .selectFrom("approval_items")
+        .select(["status", "decision_justification"])
+        .where("id", "=", itemId)
+        .executeTakeFirstOrThrow();
+      expect(itemRow.status).toBe("aprovado");
+      expect(itemRow.decision_justification).toBe("desconto combinado com o cliente em call");
+    });
   });
 });

@@ -28,7 +28,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
 config({ path: path.resolve(here, "../.env"), quiet: true });
 
-if (!process.env.APP_DATABASE_URL?.includes(":5546/")) {
+if (!process.env.APP_DATABASE_URL?.includes(`:${process.env.CMCRM_TEST_PG_PORT ?? "5546"}/`)) {
   throw new Error(
     "APP_DATABASE_URL não aponta para o banco de TESTE (porta 5546) — abortando (mesma guarda dos demais specs de infra/temporal).",
   );
@@ -38,7 +38,7 @@ if (!process.env.APP_DATABASE_URL?.includes(":5546/")) {
 // desenvolvimento (5545). O `.env.test` é carregado primeiro e vence o `.env` do worker (dotenv
 // não sobrescreve o que já está definido — o mesmo achado de precedência registrado na Fase 1),
 // mas depender de ordem de carregamento para não destruir dado é depender de sorte.
-if (!process.env.MIGRATOR_DATABASE_URL?.includes(":5546/")) {
+if (!process.env.MIGRATOR_DATABASE_URL?.includes(`:${process.env.CMCRM_TEST_PG_PORT ?? "5546"}/`)) {
   throw new Error(
     "MIGRATOR_DATABASE_URL não aponta para o banco de TESTE (porta 5546) — abortando antes de qualquer DELETE.",
   );

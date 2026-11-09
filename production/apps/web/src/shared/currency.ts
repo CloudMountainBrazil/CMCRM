@@ -8,13 +8,19 @@
  * Dia) — adotada aqui como a única; Grupos Econômicos passa a usá-la também (mudança de
  * comportamento visível e deliberada: números grandes deixam de estourar o layout de
  * cartão/tabela ali, mesmo motivo que já valia nas outras telas).
+ *
+ * U-CRMB-03 (QA F2, 08/11/2026, CMCRM-034): o limiar de abreviação era 1.000 com 0 casa —
+ * R$ 2.400,80 (uma proposta real, não um "milhar redondo") virava "R$ 2mil", perdendo os
+ * R$ 400,80 de diferença. Limiar sobe para 10.000 (valor abaixo disso continua por extenso,
+ * com centavos) e a abreviação ganha 1 casa decimal + espaço antes de "mil", para quem
+ * cruzar o novo limiar não perder a mesma granularidade.
  */
 export function formatCurrencyBRL(value: number): string {
   if (value >= 1_000_000) {
     return `R$ ${(value / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}M`;
   }
-  if (value >= 1_000) {
-    return `R$ ${(value / 1_000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}mil`;
+  if (value >= 10_000) {
+    return `R$ ${(value / 1_000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
   }
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }

@@ -41,7 +41,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
 config({ path: path.resolve(here, "../.env"), quiet: true });
 
-if (!process.env.APP_DATABASE_URL?.includes(":5546/")) {
+if (!process.env.APP_DATABASE_URL?.includes(`:${process.env.CMCRM_TEST_PG_PORT ?? "5546"}/`)) {
   throw new Error(
     "APP_DATABASE_URL não aponta para o banco de TESTE (porta 5546) — abortando (mesma guarda dos demais specs de infra/temporal).",
   );

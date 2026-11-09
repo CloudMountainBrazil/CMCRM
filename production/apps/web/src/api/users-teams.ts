@@ -88,6 +88,14 @@ export function setMasterEmail(userId: string): Promise<{ id: string; isMasterEm
   return apiPost(`/users/${userId}/master`, {});
 }
 
+/** CMCRM-001: promove/rebaixa `role` (org_admin|member). Recusa rebaixar o ÚLTIMO org_admin ativo. */
+export function setUserRole(
+  userId: string,
+  role: "org_admin" | "member",
+): Promise<{ id: string; role: "org_admin" | "member" }> {
+  return apiPost(`/users/${userId}/role`, { role });
+}
+
 export interface DeactivateUserResult {
   id: string;
   status: string;

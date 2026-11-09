@@ -438,7 +438,16 @@ export class ProposalsService {
       aceita: "Aceita",
       recusada: "Recusada",
     };
-    return `Proposta v${version} • ${statusLabel[status] ?? status} • ${currency} ${totalValue.toFixed(2)}`;
+    // CMCRM-048 (QA F2, 08/11/2026): `totalValue.toFixed(2)` cru produzia "BRL 2400.80".
+    // Mesmo formatador do front (`formatCurrencyExactBRL`, shared/currency.ts): Intl pt-BR,
+    // simbolo e separador de milhar reais. So o numero muda; `currency` (ISO) continua
+    // exatamente onde estava — latestProposalSummary e string opaca para todo consumidor
+    // (3 telas do front so renderizam, nenhuma faz parsing).
+    const formattedTotal = totalValue.toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    });
+    return `Proposta v${version} • ${statusLabel[status] ?? status} • ${currency} ${formattedTotal}`;
   }
 
   /**

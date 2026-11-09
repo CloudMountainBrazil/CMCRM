@@ -1,4 +1,5 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { formatCurrencyBRL } from "../../shared/currency.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -125,12 +126,6 @@ function dueDateFromNow(days: number): string {
   return new Date(Date.now() + Math.max(1, days) * 86_400_000).toISOString();
 }
 
-const currency = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-  maximumFractionDigits: 0,
-});
-
 function formatDateTime(value: string | null): string {
   if (!value) return "—";
   return new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -210,7 +205,7 @@ export function ShareOfWalletCard({ sections }: { sections?: AccountGeneratedSec
           <div className="flex items-baseline justify-between gap-2">
             <span className="type-kpi text-text">{Math.round(sow.percent)}%</span>
             <span className="font-sans type-aux text-text-muted">
-              {currency.format(sow.currentAnnual)} de {currency.format(sow.potentialAnnual)}
+              {formatCurrencyBRL(sow.currentAnnual)} de {formatCurrencyBRL(sow.potentialAnnual)}
             </span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-mist">
@@ -220,7 +215,7 @@ export function ShareOfWalletCard({ sections }: { sections?: AccountGeneratedSec
             />
           </div>
           <p className="type-aux text-text-soft">
-            Gap estimado: <strong>{currency.format(sow.gap)}</strong>
+            Gap estimado: <strong>{formatCurrencyBRL(sow.gap)}</strong>
           </p>
           <p className="font-sans type-aux text-text-muted">{sow.rationale}</p>
         </div>

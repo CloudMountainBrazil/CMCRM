@@ -23,4 +23,19 @@ export class UpdateApprovalSettingsDto {
   @IsOptional()
   @IsBoolean()
   discountEscalationEnabled?: boolean;
+
+  /**
+   * U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033, migration 0096) — D-AUTOAPROVACAO (dono,
+   * 08/11/2026): o solicitante de uma aprovação de desconto NÃO decide a própria, a não ser
+   * que a organização ligue esta exceção explicitamente. Opcional pelo mesmo motivo de
+   * `discountEscalationEnabled`: quando omitido, o interruptor não muda.
+   */
+  @ApiProperty({
+    required: false,
+    description:
+      "Exceção à regra de segregação de aprovação de desconto: se `true`, quem solicitou a aprovação pode decidi-la (ainda exige justificativa). Default da organização é `false` (proibido).",
+  })
+  @IsOptional()
+  @IsBoolean()
+  discountSelfDecisionAllowed?: boolean;
 }

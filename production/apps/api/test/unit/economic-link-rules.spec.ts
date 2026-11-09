@@ -135,7 +135,11 @@ describe("regra 1 — raiz igual são filiais da MESMA empresa, nunca grupo", ()
     expect(analysis.explanation).toContain("mesma empresa");
   });
 
-  it("não confunde a própria empresa consigo mesma quando o CNPJ já está cadastrado", () => {
+  it("CMCRM-023 (QA F2, 08/11/2026): CNPJ exatamente igual a uma empresa já cadastrada é 'mesma-empresa', não 'sem-vinculo'", () => {
+    // Até a correção, o filtro excluía quem tivesse o CNPJ EXATAMENTE igual — pensado para não
+    // "confundir a empresa consigo mesma", mas esta função só roda em PREVIEW de criação
+    // (`analyzeCnpj`), antes de a empresa existir: não há "self" para excluir, e o duplicado
+    // exato (o caso mais grave) saía sem veredito nenhum.
     const analysis = analyzeEconomicLink({
       cnpj: "02914460000150",
       partners: [],
@@ -143,7 +147,30 @@ describe("regra 1 — raiz igual são filiais da MESMA empresa, nunca grupo", ()
         company({ name: "Seara Alimentos", taxId: "02.914.460/0001-50", cnpjRoot: "02914460" }),
       ],
     });
-    expect(analysis.verdict).toBe("sem-vinculo");
+    expect(analysis.verdict).toBe("mesma-empresa");
+    expect(analysis.explanation).toContain("Mesmo CNPJ");
+    expect(analysis.sameRootCompanies).toHaveLength(1);
+  });
+
+  it("CMCRM-023: CNPJ já cadastrado com sócio pessoa física em comum continua 'mesma-empresa', nunca 'sugestão de sócio em comum'", () => {
+    // Reproduz o achado real: a empresa duplicada tinha sócio pessoa física em comum (natural —
+    // é a MESMA empresa, os mesmos sócios), e sem a regra 1 segurando o caso primeiro, a decisão
+    // caía na regra 4 e rotulava "mesmo CNPJ" como se fosse apenas uma sugestão de vínculo.
+    const analysis = analyzeEconomicLink({
+      cnpj: "02914460000150",
+      partners: [partner(SOCIO_PESSOA_FISICA, "Sócio em Comum")],
+      existingCompanies: [
+        company({
+          name: "Seara Alimentos",
+          taxId: "02.914.460/0001-50",
+          cnpjRoot: "02914460",
+          partnerDocuments: [SOCIO_PESSOA_FISICA.document],
+        }),
+      ],
+    });
+    expect(analysis.verdict).toBe("mesma-empresa");
+    expect(analysis.verdict).not.toBe("sugestao-por-pessoa-fisica");
+    expect(analysis.explanation).toContain("Mesmo CNPJ");
   });
 });
 

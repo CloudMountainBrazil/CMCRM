@@ -5,7 +5,12 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
-import { deleteProduct, updateProduct, type ProductDto } from "../../api/products.js";
+import {
+  deleteProduct,
+  getProductUsage,
+  updateProduct,
+  type ProductDto,
+} from "../../api/products.js";
 
 const STATUS_OPTIONS = [
   { value: "ativo", label: "Ativo" },
@@ -31,10 +36,75 @@ export interface EditProductDialogProps {
 }
 
 /**
+ * U-CRMB-05 (QA F2, 08/11/2026, CMCRM-060) — extraído de `EditProductDialog` (componente de
+ * nível superior, não um ramo inline) para manter a complexidade cognitiva do dialog dentro
+ * do limite da casa. Mostra o "aviso de uso" (propostas que referenciam o produto) antes de
+ * confirmar a remoção.
+ */
+function DeleteProductConfirmation({
+  productName,
+  loadingUsage,
+  proposalCount,
+  deleting,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  productName: string;
+  loadingUsage: boolean;
+  proposalCount: number | null;
+  deleting: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="font-sans type-aux text-text-soft">
+        Tem certeza que quer remover <strong>{productName}</strong> do catálogo? Esta ação não tem
+        volta.
+      </p>
+      {loadingUsage ? (
+        <p className="font-sans type-aux text-text-muted">Conferindo uso em propostas…</p>
+      ) : null}
+      {!loadingUsage && proposalCount && proposalCount > 0 ? (
+        <p className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2 font-sans type-aux text-text">
+          Este produto aparece em {proposalCount} {proposalCount === 1 ? "proposta" : "propostas"}{" "}
+          já criada{proposalCount === 1 ? "" : "s"}. As propostas continuam intactas (cada item
+          guarda sua própria cópia de nome e preço), mas deixam de apontar para este produto do
+          catálogo.
+        </p>
+      ) : null}
+      {error ? <InlineError message={error} /> : null}
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          disabled={deleting}
+          onClick={onCancel}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          disabled={deleting}
+          onClick={onConfirm}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-danger bg-surface px-3 py-1.5 type-button text-danger hover:bg-danger-bg disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {deleting ? "Removendo…" : "Remover mesmo assim"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
  * "Editar"/"Remover" reais de um produto do catalogo (Fase 8, doc 10 S3, "CRUD" completo) —
  * `product_id` de itens de propostas ja criadas usa `on delete set null` (migration 0010),
  * entao remover aqui nunca corrompe uma proposta existente (cada item ja tem sua propria
- * copia de nome/preco).
+ * copia de nome/preco). U-CRMB-05 (QA F2, CMCRM-060): não corromper não é o mesmo que não
+ * avisar — o VÍNCULO com o produto desaparecia em silêncio; a confirmação agora mostra em
+ * quantas propostas o produto está referenciado ANTES de remover.
  *
  * Fase 3 do refactor de interface: `Dialog`/`Field`/`Input`/`Select` saem de `design-system`
  * e passam a ser os locais de `./ui.js`, classes Tailwind inline (doc VOCABULARIO-DE-CLASSES.md).
@@ -44,6 +114,14 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * U-CRMB-05 (QA F2, 08/11/2026, CMCRM-060): "Remover" executava no 1º clique, sem
+   * confirmação nem aviso de que o produto está em uso (ligado a propostas já criadas).
+   * `confirmingDelete` troca o corpo do dialog pela confirmação; `usage` chega ao abri-la.
+   */
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [proposalCount, setProposalCount] = useState<number | null>(null);
+  const [loadingUsage, setLoadingUsage] = useState(false);
   const {
     register,
     handleSubmit,
@@ -69,7 +147,19 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
     if (!next) {
       reset();
       setError(null);
+      setConfirmingDelete(false);
+      setProposalCount(null);
     }
+  }
+
+  function openDeleteConfirmation() {
+    setConfirmingDelete(true);
+    setError(null);
+    setLoadingUsage(true);
+    getProductUsage(product.id)
+      .then((usage) => setProposalCount(usage.proposalCount))
+      .catch(() => setProposalCount(null))
+      .finally(() => setLoadingUsage(false));
   }
 
   async function onSubmit(values: EditProductFormValues) {
@@ -129,80 +219,92 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
       open={open}
       onOpenChange={handleOpenChange}
     >
-      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field
-          label="Codigo"
-          htmlFor={`product-${product.id}-code`}
-          error={Boolean(errors.code)}
-          help={errors.code?.message}
-        >
-          <Input
-            id={`product-${product.id}-code`}
+      {confirmingDelete ? (
+        <DeleteProductConfirmation
+          productName={product.name}
+          loadingUsage={loadingUsage}
+          proposalCount={proposalCount}
+          deleting={deleting}
+          error={error}
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={() => void handleDelete()}
+        />
+      ) : (
+        <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
+          <Field
+            label="Codigo"
+            htmlFor={`product-${product.id}-code`}
             error={Boolean(errors.code)}
-            {...register("code")}
-          />
-        </Field>
-        <Field
-          label="Nome"
-          htmlFor={`product-${product.id}-name`}
-          error={Boolean(errors.name)}
-          help={errors.name?.message}
-        >
-          <Input
-            id={`product-${product.id}-name`}
+            help={errors.code?.message}
+          >
+            <Input
+              id={`product-${product.id}-code`}
+              error={Boolean(errors.code)}
+              {...register("code")}
+            />
+          </Field>
+          <Field
+            label="Nome"
+            htmlFor={`product-${product.id}-name`}
             error={Boolean(errors.name)}
-            {...register("name")}
-          />
-        </Field>
-        <Field label="Descricao (opcional)" htmlFor={`product-${product.id}-description`}>
-          <Input id={`product-${product.id}-description`} {...register("description")} />
-        </Field>
-        <Field label="Categoria (opcional)" htmlFor={`product-${product.id}-category`}>
-          <Input id={`product-${product.id}-category`} {...register("category")} />
-        </Field>
-        <Field label="Unidade" htmlFor={`product-${product.id}-unit`}>
-          <Input id={`product-${product.id}-unit`} {...register("unit")} />
-        </Field>
-        <Field
-          label="Preco de referencia"
-          htmlFor={`product-${product.id}-price`}
-          error={Boolean(errors.referencePrice)}
-          help={errors.referencePrice?.message}
-        >
-          <Input
-            id={`product-${product.id}-price`}
-            inputMode="decimal"
+            help={errors.name?.message}
+          >
+            <Input
+              id={`product-${product.id}-name`}
+              error={Boolean(errors.name)}
+              {...register("name")}
+            />
+          </Field>
+          <Field label="Descricao (opcional)" htmlFor={`product-${product.id}-description`}>
+            <Input id={`product-${product.id}-description`} {...register("description")} />
+          </Field>
+          <Field label="Categoria (opcional)" htmlFor={`product-${product.id}-category`}>
+            <Input id={`product-${product.id}-category`} {...register("category")} />
+          </Field>
+          <Field label="Unidade" htmlFor={`product-${product.id}-unit`}>
+            <Input id={`product-${product.id}-unit`} {...register("unit")} />
+          </Field>
+          <Field
+            label="Preco de referencia"
+            htmlFor={`product-${product.id}-price`}
             error={Boolean(errors.referencePrice)}
-            {...register("referencePrice")}
-          />
-        </Field>
-        <Field label="Situacao" htmlFor={`product-${product.id}-status`}>
-          <Select
-            id={`product-${product.id}-status`}
-            value={watch("status")}
-            onValueChange={(value) => setValue("status", value)}
-            options={STATUS_OPTIONS}
-          />
-        </Field>
-        {error ? <InlineError message={error} /> : null}
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            disabled={deleting || submitting}
-            onClick={() => void handleDelete()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            help={errors.referencePrice?.message}
           >
-            {deleting ? "Removendo…" : "Remover"}
-          </button>
-          <button
-            type="submit"
-            disabled={submitting || deleting}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {submitting ? "Salvando…" : "Salvar"}
-          </button>
-        </div>
-      </form>
+            <Input
+              id={`product-${product.id}-price`}
+              inputMode="decimal"
+              error={Boolean(errors.referencePrice)}
+              {...register("referencePrice")}
+            />
+          </Field>
+          <Field label="Situacao" htmlFor={`product-${product.id}-status`}>
+            <Select
+              id={`product-${product.id}-status`}
+              value={watch("status")}
+              onValueChange={(value) => setValue("status", value)}
+              options={STATUS_OPTIONS}
+            />
+          </Field>
+          {error ? <InlineError message={error} /> : null}
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={deleting || submitting}
+              onClick={openDeleteConfirmation}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Remover
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || deleting}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {submitting ? "Salvando…" : "Salvar"}
+            </button>
+          </div>
+        </form>
+      )}
     </Dialog>
   );
 }

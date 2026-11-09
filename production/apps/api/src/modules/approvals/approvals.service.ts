@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -45,6 +46,9 @@ const ITEM_COLUMNS = [
   "approval_items.decided_by_user_id as decidedByUserId",
   "approval_items.decided_at as decidedAt",
   "approval_items.payload",
+  // U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — "toda decisão exige justificativa": exposta
+  // para quem lê depois, não só para quem decidiu.
+  "approval_items.decision_justification as decisionJustification",
 ] as const;
 
 /**
@@ -390,6 +394,32 @@ export class ApprovalsService {
     if (!item) throw new NotFoundException("item de aprovação não encontrado");
     if (item.status !== "pendente") throw new BadRequestException("item já decidido");
 
+    /**
+     * U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — D-AUTOAPROVACAO (dono, 08/11/2026): quem
+     * SOLICITOU a aprovação (`approvals.requested_by_user_id`, gravado em `submitProposal`)
+     * não pode DECIDIR a própria, a não ser que a organização ligue
+     * `discount_self_decision_allowed` explicitamente (migration 0096). Checado ANTES de
+     * `ApprovalDeciderGuard` já ter deixado passar pela capacidade — a capacidade diz "pode
+     * decidir aprovações", não "pode decidir QUALQUER aprovação, inclusive a própria".
+     */
+    const deciderUserId = await withTenant(this.db, tenantContext, (trx) =>
+      this.resolveActor(trx, viewerEmail).then((actor) => actor.userId),
+    );
+    if (approval.requestedByUserId && approval.requestedByUserId === deciderUserId) {
+      const org = await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .selectFrom("organizations")
+          .select("discount_self_decision_allowed as discountSelfDecisionAllowed")
+          .where("id", "=", tenantContext.organizationId)
+          .executeTakeFirstOrThrow(),
+      );
+      if (!org.discountSelfDecisionAllowed) {
+        throw new ConflictException(
+          "quem solicitou esta aprovação não pode decidir o próprio desconto nesta organização",
+        );
+      }
+    }
+
     if (approval.category === "comerciais") {
       if (!approval.relatedProposalId || !item.proposalItemId)
         throw new BadRequestException("aprovação sem proposta associada");
@@ -433,6 +463,8 @@ export class ApprovalsService {
             status: dto.decision,
             decided_by_user_id: actor.userId,
             decided_at: new Date().toISOString(),
+            // U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033): "toda decisão exige justificativa".
+            decision_justification: dto.justification,
           })
           .where("id", "=", itemId)
           .execute();
@@ -474,6 +506,8 @@ export class ApprovalsService {
             status: dto.decision,
             decided_by_user_id: actor.userId,
             decided_at: new Date().toISOString(),
+            // U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033): "toda decisão exige justificativa".
+            decision_justification: dto.justification,
           })
           .where("id", "=", itemId)
           .execute();

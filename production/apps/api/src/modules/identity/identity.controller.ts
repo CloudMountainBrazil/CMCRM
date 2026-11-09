@@ -7,6 +7,7 @@ import { AuthClaims } from "./infrastructure/auth-claims.decorator.js";
 import type { CmcrmTokenClaims } from "../auth/token-claims.js";
 import { JwtAuthGuard } from "./infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "./infrastructure/tenant-context.decorator.js";
+import { CAPABILITY_KEYS } from "../permissions/capability.js";
 
 /**
  * `GET /session` — o `GET /me` deste produto. É a rota que o front chama ao carregar a página
@@ -52,10 +53,42 @@ export class IdentityController {
       const user = email
         ? await trx
             .selectFrom("users")
-            .select(["id", "email", "name", "role", "status", "phone", "job_title as jobTitle"])
-            .where("email", "=", email)
+            .leftJoin(
+              "permission_profiles",
+              "permission_profiles.id",
+              "users.permission_profile_id",
+            )
+            .select([
+              "users.id",
+              "users.email",
+              "users.name",
+              "users.role",
+              "users.status",
+              "users.phone",
+              "users.job_title as jobTitle",
+              "permission_profiles.capabilities as profileCapabilities",
+            ])
+            .where("users.email", "=", email)
             .executeTakeFirst()
         : undefined;
+
+      /**
+       * CMCRM-018 (QA F2, U-CRMA-18): até aqui a sessão devolvia só `role` — o catálogo de
+       * capacidades (`capability.ts`) existia e já era imposto de verdade pelos guards
+       * (`BusinessWriteGuard`, `OrgAdminGuard`, `approval-decider.guard.ts`...), mas nada no
+       * front sabia QUAIS capacidades o usuário logado tem, então nenhum menu/botão se
+       * condicionava — só o 403 do servidor, depois do clique. Mesma regra de
+       * `hasCapability`/`assertCapability`: `org_admin` tem TODAS (papel estrutural, nunca
+       * precisou de `permission_profile_id`); qualquer outro usa as capacidades do próprio
+       * perfil, ou nenhuma se não tiver perfil atribuído.
+       */
+      const capabilities: readonly string[] = user
+        ? user.role === "org_admin"
+          ? CAPABILITY_KEYS
+          : Array.isArray(user.profileCapabilities)
+            ? user.profileCapabilities
+            : []
+        : [];
 
       // Fase 1 (doc 10 §3): flip real de "convite-pendente" -> "ativo" no primeiro login
       // bem sucedido. F4: quem chega aqui com convite pendente já trocou a senha temporária
@@ -77,7 +110,18 @@ export class IdentityController {
         tokenClaims: { sub: claims.sub, org_id: claims.org_id, email, iss: claims.iss },
         tenantContext,
         organization: organization ?? null,
-        user: user ?? null,
+        user: user
+          ? {
+              id: user.id,
+              email: user.email,
+              name: user.name,
+              role: user.role,
+              status: user.status,
+              phone: user.phone,
+              jobTitle: user.jobTitle,
+              capabilities,
+            }
+          : null,
         rlsProbe: { selectOne: selectOne.rows[0]?.ok ?? null },
       };
     });

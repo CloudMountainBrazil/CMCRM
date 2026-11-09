@@ -18,6 +18,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { CommunicationsService } from "./communications.service.js";
+import { CreateCommunicationDto } from "./dto/create-communication.dto.js";
 import { SendMessageDto } from "./dto/send-message.dto.js";
 import { UpdateCommunicationDto } from "./dto/update-communication.dto.js";
 
@@ -50,6 +51,21 @@ export class CommunicationsController {
       opportunityId,
       search,
     });
+  }
+
+  @Post()
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Abre uma thread nova de e-mail e envia a primeira mensagem pela conexão pessoal de quem está enviando",
+  })
+  create(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateCommunicationDto,
+  ) {
+    return this.communications.create(tenantContext, viewerEmail, dto);
   }
 
   /**

@@ -7,11 +7,19 @@ describe("formatCurrencyBRL", () => {
     expect(formatCurrencyBRL(999)).toBe("R$ 999,00");
   });
 
-  it("abrevia valores na casa dos milhares com sufixo 'mil'", () => {
-    expect(formatCurrencyBRL(1_000)).toBe("R$ 1mil");
+  it("não abrevia entre 1 mil e 10 mil — valor por extenso, com centavos (CMCRM-034)", () => {
+    // Achado real: R$ 2.400,80 (proposta) virava "R$ 2mil" com o limiar antigo (1.000).
+    expect(formatCurrencyBRL(1_000)).toBe("R$ 1.000,00");
+    expect(formatCurrencyBRL(2_400.8)).toBe("R$ 2.400,80");
+    expect(formatCurrencyBRL(9_999)).toBe("R$ 9.999,00");
+  });
+
+  it("abrevia a partir de 10 mil, com 1 casa decimal e sufixo 'mil'", () => {
+    expect(formatCurrencyBRL(10_000)).toBe("R$ 10 mil");
     // Doc 18 §2 item 4: o mesmo valor (250 mil) precisa render igual em Meu Dia,
     // Oportunidades e Grupos Econômicos — as 3 telas agora importam esta única função.
-    expect(formatCurrencyBRL(250_000)).toBe("R$ 250mil");
+    expect(formatCurrencyBRL(250_000)).toBe("R$ 250 mil");
+    expect(formatCurrencyBRL(24_567)).toBe("R$ 24,6 mil");
   });
 
   it("abrevia valores na casa dos milhões com sufixo 'M'", () => {

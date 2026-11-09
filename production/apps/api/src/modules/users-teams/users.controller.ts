@@ -20,6 +20,7 @@ import { DeactivateUserDto } from "./dto/deactivate-user.dto.js";
 import { InviteUserDto } from "./dto/invite-user.dto.js";
 import { RedefinirSenhaDto } from "./dto/redefinir-senha.dto.js";
 import { RemoveUserDto } from "./dto/remove-user.dto.js";
+import { SetUserRoleDto } from "./dto/set-user-role.dto.js";
 import { UpdateMyProfileDto } from "./dto/update-my-profile.dto.js";
 import { UpdateUserAssignmentDto } from "./dto/update-user-assignment.dto.js";
 import { UsersTeamsService } from "./users-teams.service.js";
@@ -88,6 +89,24 @@ export class UsersController {
     @Body() dto: UpdateUserAssignmentDto,
   ) {
     return this.usersTeams.updateUserAssignment(tenantContext, id, dto);
+  }
+
+  // CMCRM-001: até aqui não existia caminho pela UI (nem endpoint) para promover alguém a
+  // Administrador da Organização ou rebaixar um existente. Restrito a org_admin; rebaixar o
+  // último org_admin ativo é recusado por `assertNotLastOrgAdmin` (mesma regra de desativação).
+  @Post(":id/role")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Promove um usuário a Administrador da Organização ou rebaixa um Administrador a membro. Recusa rebaixar o ÚLTIMO org_admin ativo. Restrito a org_admin.",
+  })
+  setRole(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Body() dto: SetUserRoleDto,
+  ) {
+    return this.usersTeams.setUserRole(tenantContext, id, dto);
   }
 
   // Fase 9 do doc 14 (D32): designa o e-mail mestre da organização — quem é responsável por

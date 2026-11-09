@@ -43,6 +43,17 @@ export class ProductsController {
     return this.products.findById(tenantContext, id);
   }
 
+  @Get(":id/usage")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "U-CRMB-05 (CMCRM-060): em quantas propostas este produto está referenciado — a tela de edição chama antes de confirmar a remoção, para avisar que o vínculo (não o item) desaparece.",
+  })
+  usage(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
+    return this.products.usage(tenantContext, id);
+  }
+
   @Post()
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()

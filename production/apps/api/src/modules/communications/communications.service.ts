@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import nodemailer from "nodemailer";
@@ -21,9 +22,23 @@ import { resolvePublicHost } from "integrations-security";
 // não é acesso a tabela de outro módulo (a regra absoluta doc 10 §2 item 3 é sobre SELECT em
 // tabela alheia, não sobre compartilhar uma função pura de ler/gravar bytes em disco).
 import { readStoredObject } from "../documents/storage/filesystem-storage.js";
+import { RateLimitBucketStore } from "../shared/rate-limit-bucket-store.js";
+import type { CreateCommunicationDto } from "./dto/create-communication.dto.js";
 import type { SendMessageDto } from "./dto/send-message.dto.js";
 import type { UpdateCommunicationDto } from "./dto/update-communication.dto.js";
 import { sanitizeOutboundEmailHtml } from "./outbound-email-sanitize.js";
+
+/**
+ * Ressalva S2 da revisão de segurança (F2, U-CRMA-26): `create` dispara envio SMTP real sem
+ * nenhum limite de taxa — mesmo motivo que já valeu para `CopilotRateLimitGuard` (Fase 20),
+ * aqui o produto final é e-mail de verdade para o destinatário, não só custo de IA. Mesmo motor
+ * (`RateLimitBucketStore`) e mesma janela fixa que os 3 guards já usam — nada de implementação
+ * nova. Dois recortes porque o abuso tem duas formas: UM usuário comprometido (por conta) e
+ * MUITOS usuários da mesma organização em conluio ou automação (por organização).
+ */
+const COMMUNICATIONS_SEND_WINDOW_MS = 60 * 60 * 1000;
+const COMMUNICATIONS_SEND_MAX_PER_USER = 30;
+const COMMUNICATIONS_SEND_MAX_PER_ORG = 200;
 
 function getStorageRoot(): string {
   const root = process.env.FILESYSTEM_STORAGE_ROOT;
@@ -89,6 +104,9 @@ export class CommunicationsService {
     @Inject(CustomEmailIntegrationService)
     private readonly customEmail: CustomEmailIntegrationService,
   ) {}
+
+  /** Namespace próprio (`communications:`) — baldes compartilhados por instância, mesmo cuidado documentado em `RateLimitBucketStore`. */
+  private readonly sendRateLimit = new RateLimitBucketStore();
 
   private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
     const user = await trx
@@ -689,6 +707,135 @@ export class CommunicationsService {
         .execute();
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * U-CRMA-26 (QA F2, 08/11/2026, CMCRM-030): `POST /communications` — o controller só tinha
+   * `PATCH :id`/`PATCH :id/claim`/`POST :id/messages`, todos exigindo uma thread JÁ existente;
+   * não havia como abrir conversa com um contato novo do zero (botão "+ Novo e-mail" ficava
+   * desabilitado no frontend por este motivo exato). Mesma regra de envio real do
+   * `sendMessage` abaixo (conexão PESSOAL via `resolveSendableConnection`, revalidação de host
+   * anti-DNS-rebinding, sanitização de HTML, erro real nunca sucesso fingido) — a diferença é
+   * que aqui não existe `communications` para ler: a linha nasce junto com a primeira
+   * mensagem, na mesma transação da persistência (o envio real via SMTP acontece ANTES,
+   * fora da transação, pelo mesmo motivo do `sendMessage`: nunca persistir uma mensagem que
+   * não saiu de verdade).
+   */
+  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateCommunicationDto) {
+    this.sendRateLimit.consume(
+      `communications:user:${viewerEmail}`,
+      COMMUNICATIONS_SEND_WINDOW_MS,
+      COMMUNICATIONS_SEND_MAX_PER_USER,
+      "muitos e-mails enviados por este usuário em pouco tempo",
+    );
+    this.sendRateLimit.consume(
+      `communications:org:${tenantContext.organizationId}`,
+      COMMUNICATIONS_SEND_WINDOW_MS,
+      COMMUNICATIONS_SEND_MAX_PER_ORG,
+      "muitos e-mails enviados por esta organização em pouco tempo",
+    );
+
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.opportunityId)
+      await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+
+    const connection = await this.customEmail.resolveSendableConnection(tenantContext, viewerEmail);
+    if (!connection) {
+      throw new BadRequestException(
+        "nenhuma conexão de e-mail configurada (pessoal, em Minha Conta, ou da organização, em Administração > Integrações).",
+      );
+    }
+
+    let resolvedIp: string;
+    try {
+      resolvedIp = await resolvePublicHost(connection.smtpHost);
+    } catch (err) {
+      throw new BadRequestException(
+        err instanceof Error ? err.message : "host de envio não permitido.",
+      );
+    }
+
+    const sanitizedBodyHtml = dto.bodyHtml ? sanitizeOutboundEmailHtml(dto.bodyHtml) : null;
+    let externalMessageId: string | null = null;
+    try {
+      const transport = nodemailer.createTransport({
+        host: resolvedIp,
+        port: connection.smtpPort,
+        secure: connection.smtpUseTls,
+        tls: connection.smtpUseTls ? { servername: connection.smtpHost } : undefined,
+        auth: { user: connection.username, pass: connection.password },
+      });
+      const info = await transport.sendMail({
+        from: connection.username,
+        to: dto.to,
+        cc: dto.cc && dto.cc.length > 0 ? dto.cc : undefined,
+        bcc: dto.bcc && dto.bcc.length > 0 ? dto.bcc : undefined,
+        subject: dto.subject,
+        text: dto.body,
+        html: sanitizedBodyHtml ?? undefined,
+      });
+      transport.close();
+      externalMessageId = info.messageId ?? null;
+    } catch (err) {
+      throw new BadRequestException(`Não foi possível enviar o e-mail: ${describeError(err)}`);
+    }
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      const nowIso = new Date().toISOString();
+      const preview = dto.body.length > 140 ? `${dto.body.slice(0, 140)}…` : dto.body;
+      const communicationId = randomUUID();
+
+      await trx
+        .insertInto("communications")
+        .values({
+          id: communicationId,
+          organization_id: tenantContext.organizationId,
+          channel: "email",
+          contact_email: dto.to[0],
+          contact_name: dto.contactName ?? null,
+          company_id: dto.companyId ?? null,
+          opportunity_id: dto.opportunityId ?? null,
+          assignee_user_id: viewer.userId,
+          created_by_user_id: viewer.userId,
+          status: "em_atendimento",
+          subject: dto.subject,
+          last_message_at: nowIso,
+          last_message_preview: preview,
+        })
+        .execute();
+
+      await trx
+        .insertInto("communication_messages")
+        .values({
+          organization_id: tenantContext.organizationId,
+          communication_id: communicationId,
+          direction: "outbound",
+          kind: "text",
+          body: dto.body,
+          body_html: sanitizedBodyHtml,
+          wa_message_id: null,
+          external_message_id: externalMessageId,
+          delivery_status: "sent",
+          author_user_id: viewer.userId,
+          from_address: connection.username,
+          from_name: null,
+          to_addresses: JSON.stringify(dto.to.map((address) => ({ address, name: null }))),
+          cc_addresses:
+            dto.cc && dto.cc.length > 0
+              ? JSON.stringify(dto.cc.map((address) => ({ address, name: null })))
+              : null,
+          bcc_addresses:
+            dto.bcc && dto.bcc.length > 0
+              ? JSON.stringify(dto.bcc.map((address) => ({ address, name: null })))
+              : null,
+          subject: dto.subject,
+          sent_at: nowIso,
+        })
+        .execute();
+
+      return this.selectDetail(trx, communicationId).executeTakeFirstOrThrow();
     });
   }
 

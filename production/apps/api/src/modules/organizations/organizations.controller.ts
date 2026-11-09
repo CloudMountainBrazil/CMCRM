@@ -66,7 +66,7 @@ export class OrganizationsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Fase 9 (doc 10 §3): limite real de desconto sem escalonamento — acima disto, envio de proposta exige aprovação real (módulo approvals). Só o Administrador da Organização edita.",
+      "Fase 9 (doc 10 §3): limite real de desconto sem escalonamento — acima disto, envio de proposta exige aprovação real (módulo approvals). Inclui `discountSelfDecisionAllowed` (U-CRMB-14, CMCRM-033): exceção à segregação de quem decide a própria aprovação de desconto. Só o Administrador da Organização edita.",
   })
   updateApprovalSettings(
     @TenantCtx() tenantContext: TenantContext,

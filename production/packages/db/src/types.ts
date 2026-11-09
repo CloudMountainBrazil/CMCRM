@@ -124,6 +124,14 @@ export interface OrganizationsTable {
    * organizações já seedadas pela migration 0042.
    */
   discount_escalation_enabled: ColumnType<boolean, boolean | undefined, boolean>;
+  /**
+   * U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033, migration 0096) — D-AUTOAPROVACAO (dono,
+   * 08/11/2026): o solicitante de uma aprovação de desconto não pode decidir a própria, A NÃO
+   * SER que a organização ligue esta exceção. Default `false`: a regra começa PROIBINDO —
+   * ligar é um ato explícito do Administrador da Organização, nunca o comportamento de
+   * fábrica de uma organização nova.
+   */
+  discount_self_decision_allowed: ColumnType<boolean, boolean | undefined, boolean>;
 }
 
 export interface UsersTable {
@@ -1445,6 +1453,8 @@ export interface ApprovalItemsTable {
   /** Fase 10 (doc 10 §3): ação real proposta pelo agente para a categoria 'ia' (ex. `{"actionType":"create_task",...}`) — null para itens de `'comerciais'`. */
   payload: ColumnType<unknown, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
+  /** U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033, migration 0096) — D-AUTOAPROVACAO (dono, 08/11/2026): "toda decisão exige justificativa". Null só para item ainda 'pendente'. */
+  decision_justification: string | null;
 }
 
 /** Dono: módulo `ai-agents` (doc 10 §3 Fase 10) — override real por organização do catálogo estático dos 7 agentes (doc 01 §10.2). Ausência de linha = baseline do doc 01 §11.2. */

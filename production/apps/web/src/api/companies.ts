@@ -149,7 +149,7 @@ export type UpdateCompanyPayload = Partial<Omit<CreateCompanyPayload, "economicG
 
 export interface ImportCompaniesResult {
   imported: number;
-  skipped: { row: number; reason: string }[];
+  skipped: { row: number; reason: string; existingCompanyId?: string }[];
 }
 
 /** Obra F2 C4 — extraído de `listCompanies` só para não passar o limite de complexidade cognitiva do lint. */
@@ -280,10 +280,16 @@ export function importCompaniesCsv(file: File): Promise<ImportCompaniesResult> {
  * Fase 3 (doc 14 §2, escopo 6) — import de CSV com progresso real, para o `FileDropzone`. O backend
  * passou a aplicar allowlist (só CSV) e o limite de upload da organização em vez dos 10MB cravados
  * em `main.ts`.
+ *
+ * `dryRun` (U-CRMB-13, QA F2 08/11/2026, CMCRM-032): quando `true`, o backend só valida e devolve
+ * a prévia (linha a linha, válida/inválida) — NADA é gravado. O `ImportCompaniesDialog` chama com
+ * `true` no drop do arquivo e só manda `false` (o padrão) depois que a pessoa confirma a prévia.
  */
 export function importCompaniesCsvWithProgress(
   file: File,
   onProgress: (percent: number) => void,
+  dryRun = false,
 ): Promise<ImportCompaniesResult> {
-  return apiUploadWithProgress<ImportCompaniesResult>("/companies/import", file, onProgress);
+  const path = dryRun ? "/companies/import?dryRun=true" : "/companies/import";
+  return apiUploadWithProgress<ImportCompaniesResult>(path, file, onProgress);
 }
