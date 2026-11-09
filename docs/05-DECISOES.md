@@ -2224,3 +2224,42 @@ forbidNonWhitelisted: true, transform: true }))` no `beforeAll` de `approvals.sp
 padrão de `billing.spec.ts`) e reexecutar a suíte. Não aplicado aqui por estar fora das unidades
 deste contrato (f2-cmcrm1-e: U-CRMB-03/U-CRMA-26/U-CRMA-15) — devolvido ao `agent-master` para
 decidir se entra como lacuna fechada da própria U-CRMB-14 ou unidade nova.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — U-CRMB-03 completada (parcial) — limiar de abreviação de moeda sobe para 10 mil (CMCRM-034)
+
+Achado do QA de ponta a ponta: `formatCurrencyBRL` (`shared/currency.ts`) abreviava a partir de
+R$ 1.000 com 0 casa decimal — uma proposta real de R$ 2.400,80 aparecia como "R$ 2mil",
+escondendo R$ 400,80 de diferença (um valor redondo e um valor com centavos relevantes ficavam
+visualmente idênticos).
+
+Corrigido: limiar sobe para R$ 10.000 (valor abaixo disso continua por extenso, com centavos);
+a abreviação "mil" ganha 1 casa decimal e espaço antes do sufixo ("R$ 24,6 mil", em vez de
+"R$ 2mil") — quem cruzar o novo limiar não perde granularidade. O limiar/formato de "M" (a
+partir de R$ 1.000.000) não mudou — fora do achado.
+
+`AccountIntelligencePanel.tsx` (card "Share of Wallet") tinha seu próprio
+`Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 })`
+local, truncando centavos e sem abreviar — trocado por `formatCurrencyBRL`, o mesmo formatador
+que as outras 9 telas de moeda já usam (mesma unificação da Fase 2 do doc 18).
+`pages/pipeline/ui.tsx:larguraDoEixoY` mede o rótulo dinamicamente
+(`formatValue(...).length`) a cada render — não precisou de ajuste.
+
+Prova: `shared/currency.test.ts`, 9/9 (`npx vitest run src/shared/currency.test.ts`),
+incluindo os 3 casos novos do limiar (R$ 1.000/R$ 2.400,80/R$ 9.999 por extenso; R$ 10.000/R$
+250.000/R$ 24.567 abreviados com 1 casa). `pnpm --filter web run typecheck` limpo.
+
+**Achado da mesma unidade NÃO corrigido aqui, divergência de causa (CMCRM-048,
+"Situação atual mostra 'BRL 2400.80'")**: a estimativa apontava 3 arquivos de frontend
+(`OpportunityDetailPage.tsx:581`, `OpportunityQuickView.tsx:168`, `ProposalsPanel.tsx:385-402`)
+como a causa. Lidos: os 3 hoje só exibem `opportunity.latestProposalSummary`, uma string JÁ
+PRONTA persistida pelo backend (`OpportunitiesService.update`, nunca escrita direta) — nenhum
+deles concatena moeda cru. A concatenação real
+(`` `...${currency} ${totalValue.toFixed(2)}` ``, produzindo "BRL 2400.80") está em
+`apps/api/src/modules/proposals/proposals.service.ts::buildLatestProposalSummary`, arquivo não
+listado na estimativa e fora do módulo desta trilha (Propostas/Oportunidades — este contrato
+cobre Admin/Usuários/Auth/Licença/Documentos/Comunicações). Devolvida ao `agent-master` em vez
+de editar um arquivo fora do mandato desta trilha: recomendação é a mesma troca já feita aqui
+— `buildLatestProposalSummary` passar a formatar `totalValue` com um formatador BRL real
+(equivalente de backend ao `formatCurrencyExactBRL` do frontend, inclusive o símbolo "R$" e
+separador de milhar) em vez do código ISO + `toFixed(2)` cru.
