@@ -1,6 +1,7 @@
 import { ConfigModule } from "@nestjs/config";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
+import { ValidationPipe } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { ExecutionContext } from "@nestjs/common";
 import type { TenantContext } from "db";
@@ -86,6 +87,12 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
       .compile();
 
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+    // U-CRMB-14 (QA F2, 08/11/2026): o MESMO pipe global de `main.ts` -- sem ele, class-validator
+    // nunca roda e o DTO que exige `justification` (ver decide-approval-item.dto.ts) nao e
+    // exercitado, igual ao padrao ja usado em billing.spec.ts.
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });

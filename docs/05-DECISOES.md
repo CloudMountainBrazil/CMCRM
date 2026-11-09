@@ -2339,3 +2339,18 @@ remota não mostra aviso nenhum. `pnpm --filter web run typecheck` limpo.
 
 Diff completo desta unidade (SEGURANÇA — toca a renderização do corpo de e-mail):
 `/tmp/f2-cmcrm1-e-U-CRMA-15.diff`.
+
+
+## QA E2E das demos (08/11/2026) — F2, trilha 1 — lacuna fechada — U-CRMB-14, pipe global ligado em `approvals.spec.ts`
+
+O achado novo registrado acima ("teste 'sem justificativa' falha de verdade") foi devolvido ao
+`agent-master` em f2-cmcrm1-e e voltou decidido em f2-cmcrm1-f: aplicar o mesmo
+`app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform:
+true }))` que `billing.spec.ts` já usa, no `beforeAll` de `approvals.spec.ts`.
+
+Aplicado exatamente isso (import de `ValidationPipe` de `@nestjs/common` + a chamada entre
+`createNestApplication` e `app.init()`, mesmo texto do pipe de `main.ts`). Com o pipe ligado, a
+suíte inteira de `approvals.spec.ts` roda verde (12/12), incluindo o caso antes falho ("sem
+justificativa: 400, mesmo quando a exceção de autoaprovação está ligada" → `expect(...).toBe
+(400)`). Não foi preciso tocar o DTO nem o serviço: a causa era só a ausência do pipe no teste,
+como já suspeitado — a validação de produção (`main.ts` real) sempre esteve correta.
