@@ -509,3 +509,15 @@ Fonte: catalogação de 209 achados do QA ponta-a-ponta de 08/11/2026, causa map
   - Campos que JÁ enviam a string de data crua, sem `new Date(...).toISOString()` (confirmado sem este bug): `PresalesPanel.tsx` (`deadline`, `proposal_validity_date`), `CreateProposalDialog.tsx` (`validUntil`).
 - **Severidade**: Alta. **Status**: corrigido nesta entrega, branch `qa-f1-cmcrm-t2`.
 - **Teste que hoje pega**: `apps/web/src/pages/tasks/format.test.ts`, 4 casos sobre `dateOnlyToIsoBusinessNoon` — falham 3/4 contra o padrão antigo (`new Date(value).toISOString()`), passam depois do conserto.
+
+## QA E2E das demos, Fase 3 (08/11/2026) — trilha plataforma (Admin, produtos, leads, rotas, arquivamento)
+
+Fonte: catalogação de 209 achados do QA ponta-a-ponta de 08/11/2026, causa mapeada no commit que roda na demo (`db9376f`); F1 e F2 já corrigiram 122 unidades, master do dev em `7509ee1` no início da F3.
+
+### Rota inexistente cai no "Not Found" padrão do TanStack Router, em inglês e fora do shell — CMCRM-012 (U-CRMA-12)
+
+- **O que quebrava**: `createRouter` (`production/apps/web/src/router.ts`) não declarava `defaultNotFoundComponent` — qualquer caminho não casado pela árvore de rotas (incluindo links antigos como `/app/profile`, `/app/settings`, `/app/notifications`) caía no fallback padrão do TanStack Router ("Not Found", em inglês, sem `AppShellLayout`/chrome, sem caminho de volta).
+- **Conserto**: `production/apps/web/src/shell/RouteNotFound.tsx` (novo) — componente em pt-BR usando `EmptyState`/`Button` já existentes (`shell/ui.tsx`), mesma convenção visual de `RouteErrorFallback`, com link "Voltar para o Meu Dia" (`/app/today`). Ligado em `router.ts` via `defaultNotFoundComponent: RouteNotFound`, ao lado de `defaultErrorComponent`/`defaultOnCatch` já existentes.
+- **Consumidores conferidos**: toda a navegação do app passa pelo mesmo `router` — nenhuma rota precisou mudar; o fallback só entra quando nenhuma rota casa.
+- **Severidade**: Baixa (UX de erro de navegação, não perda de dado). **Status**: corrigido na branch `qa-f3-cmcrm-t1b`.
+- **Teste que hoje pega**: `production/apps/web/src/shell/router.notFound.test.tsx` (2 casos, mesma topologia de `router.errorBoundary.test.tsx`) — rota não casada mostra "Página não encontrada" mantendo o chrome da rota raiz, nunca o texto "Not Found"; rota existente continua renderizando normalmente (controle negativo).
