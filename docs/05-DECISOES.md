@@ -1780,3 +1780,27 @@ Ganhar exige e aceita data de fechamento; Perder exige e aceita motivo; Ganhar/P
 oferecem etapa de outro pipeline; Editar chama `updateOpportunity` com nome/valor/origem, sem
 tocar dono nem pipeline — mais 3 testes pré-existentes atualizados para a confirmação agora
 sempre exigida no Avançar, sem mudar a regra que eles já verificavam).
+
+## QA E2E das demos (08/11/2026) — U-CRMA-13 — "Em risco" passa a mostrar o mesmo número em Oportunidades e Relatórios (CMCRM-013)
+
+Achado: o KPI "Em risco" de `OpportunitiesPage.tsx` e o de Relatórios (`ReportsPage.tsx`,
+aba Pipeline em risco) citavam o mesmo rótulo com DUAS regras diferentes — Oportunidades
+recalculava no front com `opportunityRiskLevel` (`format.ts`, heurística local de
+risks/stageKey), Relatórios lê `GET /analytics/pipeline-risk`, que usa a avaliação ponderada
+do servidor (`assessOpportunityRisk`, `risk-assessment.ts`: fatores com peso, incluindo risco
+declarado, situação cadastral e silêncio). No ambiente de QA isso dava "Relatórios = 3,
+Oportunidades = 1 de 3".
+
+Decisão aplicada (escolha do agent-master pela recomendação do achado): ELEGER a regra do
+servidor como única fonte do KPI, sem renomear rótulo nem badge. `OpportunitiesPage.tsx` agora
+busca `getPipelineRisk()` (mesma chamada que Relatórios já fazia) e usa `items.length` para o
+"Em risco" da faixa "Carteira de negócios" (`emRiscoServidor`, passado a
+`resumirCarteiraDeNegocios`). Os badges por linha (Kanban/tabela/detalhe) CONTINUAM usando a
+heurística local de `format.ts` — não estavam no achado e mudar a régua de severidade de 3
+níveis para a de 4 níveis do servidor é decisão de UI maior, fora do escopo desta unidade.
+
+Prova: `apps/web/src/pages/opportunities/OpportunitiesPage.test.tsx` (teste novo) — 3
+oportunidades abertas, 2 delas `stageKey: "novo-lead"` (a heurística local do front conta só
+1 como risco); `getPipelineRisk` mockado devolvendo os 3 itens, como o servidor devolveria de
+verdade. A tela mostra "3 de 3 abertas", não "1 de 3" — confirmado que o teste falha
+(mostra "1 de 3 abertas") se o conserto for revertido.
