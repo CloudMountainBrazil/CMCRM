@@ -2848,3 +2848,44 @@ ai-run-teste-real-mode.spec.ts`): `gestor-comercial` em modo `teste_real` propõ
 teste prende a regressão. `tsc --noEmit` limpo em `apps/api` e `infra/temporal`; `tsc -b` de
 `apps/web` sem erro novo (o único erro do pacote, em `OtherIntegrationsTab.tsx:104`, é
 preexistente — não tocado por esta unidade, devolvido como achado novo).
+
+## QA E2E das demos (08/11/2026) — F2, trilha 2 — U-CRMB-12 completada — agente "automatico_informativo" deixa de criar aprovação pendente, e a aprovação de IA passa a dizer o que acontece ao Aprovar (CMCRM-052)
+
+`baselineAutonomy: 'automatico_informativo'` (doc 01 §11.2, `agent-catalog.ts`) diz que o agente
+só informa — nunca propõe algo que peça decisão humana. Nada no runtime verificava isso:
+`runAiAgentActivity` (`infra/temporal/src/activities.ts`) só poupava `dry_run`/`teste_real` de
+criar aprovação real; qualquer execução com `outcome.status === 'proposto'` virava fila
+pendente, mesmo vinda de um agente informativo. Na prática só `gestor-comercial` pode cair
+nisto: é o único agente com este baseline E `canProposeAction: true` no catálogo runtime
+(`infra/temporal/src/ai/agent-catalog.ts`) — os outros quatro informativos
+(`assistente-comercial`, `inteligencia-conta`, `analise-ia`, `copiloto`) têm
+`canProposeAction: false`, nunca chegam a propor nada.
+
+Corrigido com um novo ramo em `runAiAgentActivity`, logo depois do bloco que já tratava
+`dry_run`/`teste_real`/`concluido`: quando `autonomyLevel === 'automatico_informativo'`, a
+execução fecha como `'concluido'` (nunca cria `approvals`/`approval_items`) e notifica os
+administradores da organização pelo MESMO canal que `'aprovacao_pendente'` já usa
+(`notifyOrgAdmins`, tabela `notifications`), com `kind: 'observacao_ia'` — o achado real da IA
+não se perde, só deixa de virar um item que pede decisão de alguém.
+
+A segunda metade do achado — "a aprovação da Inteligência de Oportunidade não diz o que será
+feito ao Aprovar" — é um gap diferente, na UI: `ApprovalsPage.tsx` já renderizava o conteúdo
+real da ação proposta para `create_task`/`draft_communication_reply`/`create_lead` (achados de
+revisões de segurança anteriores, Fases 10/13/14), mas nunca para `mark_opportunity_at_risk`
+(Inteligência de Oportunidade e o próprio Gestor Comercial, quando a autonomia for promovida
+para `pacote_aprovacao` por decisão do dono) nem para `update_lead_field` (Qualidade do CRM) —
+o aprovador via só o `label` truncado, sem saber que motivo vai para `opportunities.risks` ou
+que campo/valor vai sobrescrever o lead. Dois blocos novos, mesmo padrão dos já existentes;
+`AiSuggestionActionArgs` (`apps/web/src/api/approvals.ts`) ganhou os campos `reason`/
+`opportunityId`/`field`/`value` que faltavam no tipo.
+
+Prova (dois testes de integração novos, contra o Postgres de teste real, mesmo padrão de
+`ai-run-teste-real-mode.spec.ts` da U-CRMB-11):
+`infra/temporal/test/ai-run-automatico-informativo.spec.ts` — `gestor-comercial` em modo
+`real` propõe `mark_opportunity_at_risk` (via `fetch` stubado) e a execução fecha `concluido`,
+ZERO linhas em `approvals`, e UMA notificação `kind: 'observacao_ia'` para o admin da
+organização; revertido o gate (`if (autonomyLevel === 'automatico_informativo')` → `if
+(false)`), o mesmo teste falha (`status` vira `'falha'`), confirmando que o teste prende a
+regressão. `tsc --noEmit` limpo em `infra/temporal`; `eslint`+`tsc -b` de `apps/web` sem erro
+novo (mesmo erro preexistente de `OtherIntegrationsTab.tsx:104` já registrado na U-CRMB-11, não
+tocado por esta unidade).

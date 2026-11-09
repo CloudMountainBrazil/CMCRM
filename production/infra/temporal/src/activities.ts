@@ -2357,6 +2357,27 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // Fase 17, `approvals.service.ts`) e um `PATCH` de decisão devolvia 404 real.
   const relatedOpportunityId = input.targetType === "opportunity" ? input.targetId : typeof actionArgs?.opportunityId === "string" ? actionArgs.opportunityId : null;
 
+  // CMCRM-052 (QA E2E 08/11/2026): `baselineAutonomy: 'automatico_informativo'` (doc 01 §11.2)
+  // diz que o agente só informa, nunca propõe ação que peça decisão humana — mas nada aqui
+  // verificava isso: toda execução com `outcome.status === 'proposto'` virava aprovação
+  // pendente real, mesmo vinda de um agente classificado como informativo (ex. Gestor
+  // Comercial, único `canProposeAction: true` com este baseline, `agent-catalog.ts`). Entrega
+  // como informativo, igual a um `no_action`: fecha a execução, nunca enfileira aprovação —
+  // e, para o achado real não se perder, notifica pelo mesmo canal de 'aprovacao_pendente'.
+  if (autonomyLevel === "automatico_informativo") {
+    await finishAiRun(db, organizationId, input.runId, { status: "concluido", output: outputWithTrace, ...commonPatch });
+    await withTenant(db, { organizationId }, (trx) =>
+      notifyOrgAdmins(trx, organizationId, {
+        kind: "observacao_ia",
+        title: `Observação de IA (${input.agentKey}): ${summary.slice(0, 500)}`,
+        route: "/app/admin/ai/runs",
+        sourceTable: "ai_runs",
+        sourceId: input.runId,
+      }),
+    );
+    return { status: "concluido" };
+  }
+
   // ─────────────────────────────────────────────────────────────────────────────────────────
   // Fase 1 do doc 20, entregável 1 — O GATILHO.
   //
