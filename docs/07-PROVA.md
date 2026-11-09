@@ -552,3 +552,18 @@ Trecho do diff (`pages/companies/CompaniesPage.tsx` — mesmo padrão nas outras
 selo/409) é do agent-master**, conforme o critério de aceite desta unidade — esta sessão não usa
 Playwright/E2E (regra 3 do contrato: "não fazer teste de teste").
 
+## QA E2E das demos (08/11/2026) — F3, trilha 1b — U-INT-10-cmcrm (INT-018)
+
+`cd production/infra/temporal && npx vitest run test/heartbeat-payload.spec.ts --reporter=verbose`
+(23 testes, todos passando — o caso novo é o 19º):
+
+```
+✓ test/heartbeat-payload.spec.ts > system_info > heartbeat_interval_s acompanha CMSAAS_HEARTBEAT_INTERVAL_SECONDS, default 1800 30ms
+
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+```
+
+`npx tsc --noEmit` limpo (EXIT:0) em `infra/temporal` e em `apps/api`.
+
+

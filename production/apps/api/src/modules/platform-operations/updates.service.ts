@@ -102,8 +102,15 @@ export interface SolicitacaoAplicadaDto {
   heartbeatForcado: { ok: boolean; httpStatus: number };
 }
 
-/** O Schedule do Temporal roda o heartbeat a cada 1800s (ver `ensure-schedule`). */
-const INTERVALO_DO_HEARTBEAT_SEGUNDOS = 1800;
+/**
+ * INT-018 (QA E2E 08/11/2026): este número era escrito à mão aqui, divergente do que o
+ * Schedule do Temporal (`ensure-heartbeat-schedule.ts`, `CMSAAS_HEARTBEAT_INTERVAL_SECONDS`)
+ * de fato usa — se alguém mudasse o Schedule para o e2e e esquecesse este arquivo, a tela
+ * continuaria anunciando um intervalo que não é mais real. `apps/api` e `infra/temporal` são
+ * processos separados (não há import TS entre os dois pacotes), então a fonte única possível
+ * é a MESMA variável de ambiente, lida nos dois lados com o mesmo default (1800s/30min).
+ */
+const INTERVALO_DO_HEARTBEAT_SEGUNDOS_PADRAO = 1800;
 
 @Injectable()
 export class UpdatesService {
@@ -119,6 +126,14 @@ export class UpdatesService {
 
   private aplicacaoHabilitada(): boolean {
     return this.config.get<string>("CMCRM_UPDATE_APPLY_ENABLED") === "true";
+  }
+
+  /** INT-018 — mesma variável de ambiente que `ensure-heartbeat-schedule.ts` usa para criar o Schedule real. */
+  private intervaloDoHeartbeatSegundos(): number {
+    const configurado = Number(this.config.get<string>("CMSAAS_HEARTBEAT_INTERVAL_SECONDS"));
+    return Number.isFinite(configurado) && configurado > 0
+      ? configurado
+      : INTERVALO_DO_HEARTBEAT_SEGUNDOS_PADRAO;
   }
 
   async getStatus(claims: CmcrmTokenClaims): Promise<StatusDeAtualizacaoDto> {
@@ -173,7 +188,7 @@ export class UpdatesService {
       conferidoHaSegundos: conferidoEm
         ? Math.max(0, Math.round((Date.now() - conferidoEm.getTime()) / 1000))
         : null,
-      intervaloDoHeartbeatSegundos: INTERVALO_DO_HEARTBEAT_SEGUNDOS,
+      intervaloDoHeartbeatSegundos: this.intervaloDoHeartbeatSegundos(),
       ultimoHeartbeatOk: instalacao?.last_heartbeat_ok ?? null,
       ultimoHeartbeatErro: instalacao?.last_heartbeat_error ?? null,
       agendamento: agendamentoDe(estado),
