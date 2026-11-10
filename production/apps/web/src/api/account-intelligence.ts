@@ -74,8 +74,9 @@ export interface AccountBenchmark {
   metrics: Array<{
     key: string;
     label: string;
-    accountValue: number | null;
-    peerMedian: number | null;
+    /** CMCRM-034 resto: "pipeline_aberto" vem como string já formatada em pt-BR (ex. "R$ 20 mil"); as demais métricas continuam número. */
+    accountValue: number | string | null;
+    peerMedian: number | string | null;
     direction: "maior_melhor" | "menor_melhor";
   }>;
 }
