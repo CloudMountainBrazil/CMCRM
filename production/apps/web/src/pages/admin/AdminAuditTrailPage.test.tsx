@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import { collectRenderedText, findRawIdentifiers } from "../../shared/assertNoRawIdentifiers.js";
 
 const { listAuditLogMock } = vi.hoisted(() => ({
   listAuditLogMock: vi.fn(),
@@ -152,5 +153,182 @@ describe("Trilha de auditoria — nenhuma chave aparece crua (CMCRM-009, reteste
 
     await waitFor(() => expect(screen.getByText("Mensagem do assistente")).toBeInTheDocument());
     expect(screen.queryByText("copilot_messages")).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * CMCRM-009 (QA F4, reteste R4, quinta rodada) — a coluna "Tabela" já tinha guarda (describe
+ * acima); "O que mudou" não tinha nenhuma, e foi onde os quatro achados desta rodada
+ * apareceram: nome de coluna cru (`updated_at`, `archived_at`, `password_changed_at`,
+ * `stage_id`), papel cru (`org_admin`) e, dentro do diff de tabelas de IA, nome de ferramenta
+ * interna (`list_opportunity_activities`, `query_pipeline_snapshot`) e chave de gráfico
+ * (`topConcentration`). `findRawIdentifiers` (`shared/assertNoRawIdentifiers.ts`) é a MESMA
+ * guarda usada em `AutonomyMeasurement.test.tsx` — varre a FORMA do identificador técnico, não
+ * uma lista de nomes, porque é exatamente tratar "por amostra" que fez esta ser a quinta
+ * rodada do mesmo defeito.
+ */
+describe('Trilha de auditoria — coluna "O que mudou" sem identificador técnico cru (CMCRM-009, reteste R4)', () => {
+  let nextId = 0;
+
+  function diffEntry(
+    entityTable: string,
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+  ) {
+    nextId += 1;
+    return {
+      id: `3333333${nextId}-3333-3333-3333-333333333333`,
+      actorUserId: "44444444-4444-4444-4444-444444444444",
+      actorUserName: "Ana Souza",
+      action: "update",
+      entityTable,
+      entityId: "55555555-5555-5555-5555-555555555555",
+      changes: { old: before, new: after },
+      createdAt: "2026-11-10T10:00:00.000Z",
+    };
+  }
+
+  it("papel org_admin aparece traduzido, nunca cru (achado real users.role)", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [diffEntry("users", { role: "member" }, { role: "org_admin" })],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    });
+
+    render(<AdminAuditTrailPage />);
+
+    await waitFor(() =>
+      expect(screen.getByText(/Administrador da Organização/)).toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/org_admin/)).not.toBeInTheDocument();
+  });
+
+  it("nomes de coluna crus relatados nesta rodada saem traduzidos (updated_at/archived_at/password_changed_at/stage_id)", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [
+        diffEntry(
+          "users",
+          { archived_at: null, password_changed_at: "2026-01-01T00:00:00.000Z" },
+          {
+            archived_at: "2026-02-01T00:00:00.000Z",
+            password_changed_at: "2026-02-01T00:00:00.000Z",
+          },
+        ),
+        diffEntry("opportunities", { stage_id: "aaa" }, { stage_id: "bbb" }),
+      ],
+      page: 1,
+      pageSize: 50,
+      total: 2,
+    });
+
+    const { container } = render(<AdminAuditTrailPage />);
+
+    await waitFor(() => expect(screen.getAllByText(/campo\(s\) alterado/)).toHaveLength(2));
+    expect(screen.getByText(/Arquivado em/)).toBeInTheDocument();
+    expect(screen.getByText(/Etapa:/)).toBeInTheDocument();
+    expect(findRawIdentifiers(collectRenderedText(container))).toEqual([]);
+  });
+
+  it("conteúdo de IA (tool_trace/content de copilot_messages, blocks de ai_saved_analyses) nunca expõe nome de ferramenta ou chave de gráfico", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [
+        diffEntry(
+          "copilot_messages",
+          { content: "pergunta anterior", tool_trace: null },
+          {
+            content: "Rodei list_opportunity_activities e query_pipeline_snapshot para responder.",
+            tool_trace: {
+              calls: [{ name: "list_opportunity_activities" }, { name: "query_pipeline_snapshot" }],
+            },
+          },
+        ),
+        diffEntry(
+          "ai_saved_analyses",
+          { blocks: [] },
+          { blocks: [{ type: "pie", data: { topConcentration: 0.82 } }] },
+        ),
+      ],
+      page: 1,
+      pageSize: 50,
+      total: 2,
+    });
+
+    const { container } = render(<AdminAuditTrailPage />);
+
+    await waitFor(() => expect(screen.getAllByText(/campo\(s\) alterado/)).toHaveLength(2));
+    expect(screen.queryByText(/list_opportunity_activities/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/query_pipeline_snapshot/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/topConcentration/)).not.toBeInTheDocument();
+    expect(findRawIdentifiers(collectRenderedText(container))).toEqual([]);
+  });
+
+  it("campo sem entrada no mapa cai no rótulo genérico, nunca na chave crua (fallback estrutural)", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [
+        diffEntry(
+          "economic_groups",
+          { um_campo_novo_nunca_mapeado: "x" },
+          { um_campo_novo_nunca_mapeado: "y" },
+        ),
+      ],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    });
+
+    render(<AdminAuditTrailPage />);
+
+    await waitFor(() => expect(screen.getByText(/Outro campo/)).toBeInTheDocument());
+    expect(screen.queryByText(/um_campo_novo_nunca_mapeado/)).not.toBeInTheDocument();
+  });
+
+  it("GUARDA: nenhum identificador técnico (snake_case ou camelCase) sobra no texto renderizado de toda a Trilha", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [
+        diffEntry(
+          "users",
+          { role: "member", password_changed_at: null },
+          { role: "org_admin", password_changed_at: "2026-02-01T00:00:00.000Z" },
+        ),
+        diffEntry(
+          "opportunities",
+          { stage_id: "aaa", archived_at: null },
+          { stage_id: "bbb", archived_at: "2026-02-01T00:00:00.000Z" },
+        ),
+        diffEntry(
+          "copilot_messages",
+          { content: "x", tool_trace: null },
+          {
+            content: "chamei query_pipeline_snapshot",
+            tool_trace: { tool: "list_opportunity_activities" },
+          },
+        ),
+        diffEntry("ai_saved_analyses", { blocks: [] }, { blocks: [{ topConcentration: 1 }] }),
+      ],
+      page: 1,
+      pageSize: 50,
+      total: 4,
+    });
+
+    const { container } = render(<AdminAuditTrailPage />);
+
+    await waitFor(() => expect(screen.getAllByText(/campo\(s\) alterado/)).toHaveLength(4));
+    expect(findRawIdentifiers(collectRenderedText(container))).toEqual([]);
+  });
+
+  /**
+   * Prova que a guarda falha de verdade (ordem do contrato): a função abaixo é a mesma usada
+   * nos testes de render acima — prová-la isolada, com um identificador cru de propósito,
+   * mostra o teste FALHANDO antes de ser revertida (registrado no retorno desta tarefa, não
+   * mantido no código: deixar uma asserção que espera falha seria o próprio defeito).
+   */
+  it("a guarda realmente pega identificador técnico cru, nas duas formas", () => {
+    expect(findRawIdentifiers("Etapa: stage_id → def")).toEqual(["stage_id"]);
+    expect(findRawIdentifiers("chamei list_opportunity_activities")).toEqual([
+      "list_opportunity_activities",
+    ]);
+    expect(findRawIdentifiers("chave topConcentration no gráfico")).toEqual(["topConcentration"]);
+    expect(findRawIdentifiers("Etapa: Novo → Qualificado")).toEqual([]);
   });
 });

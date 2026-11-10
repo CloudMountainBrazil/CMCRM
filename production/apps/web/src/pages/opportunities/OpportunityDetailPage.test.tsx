@@ -693,9 +693,13 @@ describe("OpportunityDetailPage", () => {
     await user.click(screen.getByRole("tab", { name: "Histórico" }));
 
     await waitFor(() => expect(screen.getByText("Histórico de alterações")).toBeInTheDocument());
-    const entrada = screen.getByText(/stage_id:/);
+    // CMCRM-009 (QA F4, reteste R4): `summarizeChanges` passou a traduzir a CHAVE do diff
+    // (`stage_id` → "Etapa") — esta asserção usava a chave crua só para localizar a linha;
+    // agora localiza pelo rótulo pt-BR, e o UUID continua resolvido para o nome real da etapa.
+    const entrada = screen.getByText(/Etapa:/);
     expect(entrada.textContent).toContain("Qualificação");
     expect(entrada.textContent).toContain("Proposta");
+    expect(entrada.textContent).not.toContain("stage_id");
     expect(entrada.textContent).not.toContain("stage-1");
     expect(entrada.textContent).not.toContain("stage-2");
   });

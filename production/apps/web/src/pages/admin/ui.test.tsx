@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Dialog, Tabs } from "./ui.js";
+import { Dialog, RowActionsMenu, RowActionsMenuItem, Tabs } from "./ui.js";
 
 /**
  * jsdom não implementa `ResizeObserver` -- `Tabs` (sem `wrap`) usa esse hook pra saber se a
@@ -64,5 +64,39 @@ describe("Tabs (pages/admin/ui.tsx) — wrap (CMCRM-049)", () => {
     const list = screen.getByRole("tablist", { name: "Abas de teste" });
     expect(list.className).toContain("overflow-x-auto");
     expect(list.className).not.toContain("flex-wrap");
+  });
+});
+
+/**
+ * CMCRM-049 (QA F4, reteste R4, quarta rodada) — a rodada anterior já tinha trocado a pilha de
+ * botões por um gatilho único abaixo de `sm`, mas o gatilho em si era um `Button` com o texto
+ * "Ações", cortado em 390px (achado real: x=341–403, aparece "Aç"). O gatilho virou ícone
+ * ("⋯") com largura fixa — não depende de nenhum texto, então não tem como cortar — e
+ * `aria-label` carrega o que o rótulo visível carregava antes.
+ */
+describe("RowActionsMenu (pages/admin/ui.tsx, CMCRM-049 reteste R4)", () => {
+  it("o gatilho é só ícone, com aria-label, largura fixa pequena — não depende do rótulo de texto", () => {
+    render(
+      <RowActionsMenu ariaLabel="Ações do usuário Ana Souza">
+        <RowActionsMenuItem onSelect={() => {}}>Editar acesso</RowActionsMenuItem>
+      </RowActionsMenu>,
+    );
+
+    const trigger = screen.getByRole("button", { name: "Ações do usuário Ana Souza" });
+    // Nenhum texto visível de rótulo — só o ícone (decorativo, `aria-hidden`), então não há
+    // string nenhuma cujo recorte em 390px pudesse repetir o achado desta rodada.
+    expect(trigger).not.toHaveTextContent(/Ações do usuário/);
+    expect(trigger.className).toContain("w-8");
+    expect(trigger.className).toContain("h-8");
+  });
+
+  it("sem ariaLabel explícito, cai no genérico 'Ações' — nunca sem nome acessível", () => {
+    render(
+      <RowActionsMenu>
+        <RowActionsMenuItem onSelect={() => {}}>Editar acesso</RowActionsMenuItem>
+      </RowActionsMenu>,
+    );
+
+    expect(screen.getByRole("button", { name: "Ações" })).toBeInTheDocument();
   });
 });

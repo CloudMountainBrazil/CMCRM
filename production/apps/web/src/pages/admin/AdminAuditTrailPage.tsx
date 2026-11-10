@@ -95,6 +95,161 @@ const ACTION_OPTIONS = [
 ];
 
 /**
+ * CMCRM-009 (QA F4, reteste R4, quinta rodada) — a coluna "Tabela" já tinha fallback genérico
+ * (`GENERIC_ENTITY_TABLE_LABEL`) desde a rodada anterior; "O que mudou" não tinha nenhum, e
+ * continuou mostrando o NOME DA COLUNA cru (`updated_at`, `archived_at`,
+ * `password_changed_at`, `stage_id`) porque `summarizeChanges` usava `key` direto no preview.
+ * Mapa achatado (não por tabela): levantado contra as colunas reais das 45 tabelas de
+ * `ENTITY_TABLE_LABEL` (`packages/db/migrations`), priorizando as de maior frequência — a
+ * mesma coluna significa a mesma coisa em qualquer tabela deste schema (ex.: `created_at` é
+ * sempre "Criado em"). Campo sem entrada aqui cai em `GENERIC_FIELD_LABEL`, nunca na chave
+ * crua — é esse fallback, não a enumeração, que fecha o defeito de vez (diagnóstico do
+ * contrato: rodada anterior rotulava só o que o teste tinha visto).
+ */
+const FIELD_LABEL: Record<string, string> = {
+  id: "ID",
+  organization_id: "Organização",
+  created_at: "Criado em",
+  updated_at: "Atualizado em",
+  deleted_at: "Excluído em",
+  archived_at: "Arquivado em",
+  password_changed_at: "Senha alterada em",
+  started_at: "Iniciado em",
+  finished_at: "Concluído em",
+  completed_at: "Concluído em",
+  received_at: "Recebido em",
+  sent_at: "Enviado em",
+  occurred_at: "Ocorrido em",
+  expires_at: "Expira em",
+  due_at: "Vence em",
+  status: "Status",
+  name: "Nome",
+  title: "Título",
+  email: "E-mail",
+  phone: "Telefone",
+  description: "Descrição",
+  notes: "Notas",
+  note: "Nota",
+  label: "Rótulo",
+  kind: "Tipo",
+  type: "Tipo",
+  category: "Categoria",
+  source: "Origem",
+  origin: "Origem",
+  reason: "Motivo",
+  outcome: "Resultado",
+  error_message: "Mensagem de erro",
+  created_by_user_id: "Criado por",
+  updated_by_user_id: "Atualizado por",
+  requested_by_user_id: "Solicitado por",
+  reviewed_by_user_id: "Revisado por",
+  decided_by_user_id: "Decidido por",
+  approved_by_crm_user_id: "Aprovado por",
+  removed_by_user_id: "Removido por",
+  changed_by_user_id: "Alterado por",
+  executed_by_user_id: "Executado por",
+  performed_by_user_id: "Realizado por",
+  confirmed_by_user_id: "Confirmado por",
+  deactivated_by_user_id: "Desativado por",
+  sender_user_id: "Remetente",
+  sent_by_user_id: "Enviado por",
+  user_id: "Usuário",
+  company_id: "Empresa",
+  person_id: "Pessoa",
+  opportunity_id: "Oportunidade",
+  lead_id: "Lead",
+  proposal_id: "Proposta",
+  product_id: "Produto",
+  team_id: "Equipe",
+  meeting_id: "Reunião",
+  demand_id: "Demanda",
+  approval_id: "Aprovação",
+  document_id: "Documento",
+  conversation_id: "Conversa",
+  thread_id: "Conversa",
+  connection_id: "Conexão",
+  economic_group_id: "Grupo econômico",
+  permission_profile_id: "Perfil de permissão",
+  stage_id: "Etapa",
+  from_stage_id: "Etapa de origem",
+  to_stage_id: "Etapa de destino",
+  pipeline_id: "Funil",
+  owner_user_id: "Responsável",
+  assignee_user_id: "Responsável",
+  manager_user_id: "Gestor",
+  role: "Papel",
+  provider: "Provedor",
+  model: "Modelo",
+  agent_key: "Agente",
+  action: "Ação",
+  action_type: "Tipo de ação",
+  entity_type: "Tipo de entidade",
+  entity_id: "ID da entidade",
+  target_type: "Tipo de alvo",
+  target_id: "ID do alvo",
+  subject_type: "Tipo de assunto",
+  subject_id: "ID do assunto",
+  cadence: "Frequência",
+  currency: "Moeda",
+  confidence: "Confiança",
+  value: "Valor",
+  amount: "Valor",
+  quantity: "Quantidade",
+  subject: "Assunto",
+  enabled: "Habilitado",
+  is_active: "Ativo",
+  is_default: "Padrão",
+  content: "Conteúdo",
+  summary: "Resumo",
+  prompt: "Instrução",
+  blocks: "Conteúdo",
+  tool_trace: "Rastro de ferramentas",
+  tags: "Marcadores",
+  slug: "Identificador",
+};
+
+/** Fallback de campo do diff sem entrada em `FIELD_LABEL` — nunca a chave crua. */
+const GENERIC_FIELD_LABEL = "Outro campo";
+
+/**
+ * Colunas cujo VALOR nunca aparece no preview, mesmo com rótulo — conteúdo de IA ou segredo,
+ * não dado simples de negócio. `tool_trace`/`content` de `copilot_messages` guardam nome de
+ * ferramenta interna real (achado real desta rodada: `list_opportunity_activities`,
+ * `query_pipeline_snapshot`); `blocks` de `ai_saved_analyses` guarda chave de gráfico
+ * (achado real: `topConcentration`). Trocar o nome da ferramenta pelo rótulo dentro do texto
+ * livre que a IA escreve é frágil (regex dentro de prosa gerada por modelo quebra frase e
+ * nunca cobre toda ferramenta nova) — a escolha aqui é NÃO exibir o rastro técnico ao cliente,
+ * só que o campo mudou. `*_hash`/`*_ciphertext`/`*_encrypted` entram pelo mesmo motivo que já
+ * valia antes desta rodada: nunca são segredo em claro, mas por clareza nunca viram preview.
+ */
+const OPAQUE_VALUE_FIELDS = new Set([
+  "content",
+  "tool_trace",
+  "blocks",
+  "payload",
+  "input_snapshot",
+  "undo_payload",
+  "action_payload",
+  "password_hash",
+  "password_encrypted",
+  "api_key_ciphertext",
+  "api_key_encrypted",
+  "secret_ciphertext",
+  "refresh_token_encrypted",
+  "refresh_token_hash",
+  "access_token_encrypted",
+  "client_state_encrypted",
+  "pair_key_encrypted",
+]);
+
+/** `users.role` — mesmo vocabulário de `userRoleLabel` (`format.ts`), repetido aqui porque o
+ * diff genérico não tem acesso a um `UserDto` inteiro, só ao valor cru da coluna. */
+const ROLE_VALUE_LABEL: Record<string, string> = {
+  org_admin: "Administrador da Organização",
+  member: "Membro",
+};
+
+/**
  * Resumo legível de `{old, new}` sem despejar o JSON cru: lista os campos que mudaram entre
  * `old`/`new` (ou só as chaves presentes em criação/exclusão). Exportada (doc 12 Fase 4) para
  * reuso na aba "Histórico" da Empresa 360 — mesma formatação, sem duplicar a lógica.
@@ -113,7 +268,10 @@ export function summarizeChanges(changes: AuditLogEntryDto["changes"]): {
       return { summary: "Sem alteração de campo visível", title: JSON.stringify(changes) };
     const preview = keys
       .slice(0, 3)
-      .map((key) => `${key}: ${formatFieldValue(before[key])} → ${formatFieldValue(after[key])}`)
+      .map(
+        (key) =>
+          `${FIELD_LABEL[key] ?? GENERIC_FIELD_LABEL}: ${formatFieldValue(key, before[key])} → ${formatFieldValue(key, after[key])}`,
+      )
       .join("; ");
     return {
       summary: `${keys.length} campo(s) alterado(s) — ${preview}${keys.length > 3 ? "…" : ""}`,
@@ -133,8 +291,11 @@ export function summarizeChanges(changes: AuditLogEntryDto["changes"]): {
   return { summary: "—", title: "" };
 }
 
-export function formatFieldValue(value: unknown): string {
+export function formatFieldValue(key: string, value: unknown): string {
+  if (OPAQUE_VALUE_FIELDS.has(key)) return "(alterado)";
   if (value === null || value === undefined) return "—";
+  if (typeof value === "string" && value in ROLE_VALUE_LABEL)
+    return ROLE_VALUE_LABEL[value] ?? value;
   if (typeof value === "object") return JSON.stringify(value).slice(0, 40);
   return String(value).slice(0, 40);
 }

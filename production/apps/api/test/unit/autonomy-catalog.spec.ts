@@ -63,27 +63,32 @@ describe("catálogo de elegibilidade x código real", () => {
   });
 
   /**
-   * CMCRM-009 (QA F4, reteste R3, 10/11/2026) — quarta rodada do mesmo defeito: `label` e
-   * `undoReason` são o texto que `AutonomyMeasurement.tsx` mostra direto na tela de Autonomia
-   * (e que `AiAutonomyService` reaproveita nos `blockers` e no erro 403 de `decide()`) — um
-   * identificador técnico cru aí (`created_at`, `opportunities.risks`, `loser_snapshot`...)
-   * é o MESMO defeito da Trilha de auditoria, só que dentro de uma frase em vez de uma
-   * tabela. Consertar as três ocorrências encontradas não impede a quinta: este teste varre
-   * a FONTE (o texto declarado aqui) e não uma lista fixa, então uma entrada nova com
-   * identificador cru falha citando a frase, antes de chegar à tela.
+   * CMCRM-009 (QA F4, reteste R4, 10/11/2026) — quinta rodada do mesmo defeito, e a ÚNICA das
+   * cinco em que o teste já existia e mesmo assim deixou passar: a rodada 3 escreveu
+   * `IDENTIFIER_PATTERN` cobrindo só identificador com `_` ou `.` entre letras minúsculas
+   * (`loser_snapshot`, `opportunities.risks`) — nunca testou camelCase. `undoReason` de
+   * `sync_meeting_to_crm` dizia "é um actionType COMPOSTO"; `actionType` é exatamente a forma
+   * que o padrão antigo não reconhecia (letra minúscula seguida de maiúscula, sem `_`/`.`).
+   * Achado real desta rodada, não hipotético — é por isso que o padrão abaixo ganhou um
+   * segundo regime (`CAMEL_CASE_PATTERN`), e não só mais uma palavra na lista de proibidas.
    *
-   * Identificador cru = token com `_` ou `.` entre letras minúsculas (`loser_snapshot`,
-   * `opportunities.risks`). Fora de crase (`` `AiActionsService.undo` ``, em `undoBranch`,
-   * nunca em `undoReason`) não há como isso significar algo que não seja nome de
-   * coluna/tabela/campo — e exatamente por isso nunca deveria aparecer cru numa frase para o
-   * dono.
+   * `label`/`undoReason` são o texto que `AutonomyMeasurement.tsx` mostra direto na tela de
+   * Autonomia (e que `AiAutonomyService` reaproveita nos `blockers` e no erro 403 de
+   * `decide()`) — um identificador técnico cru aí é o MESMO defeito da Trilha de auditoria, só
+   * que dentro de uma frase em vez de uma tabela. Este teste varre a FONTE (o texto declarado
+   * aqui) e não uma lista fixa, então uma entrada nova com identificador cru falha citando a
+   * frase, antes de chegar à tela.
    */
-  it("label e undoReason não expõem identificador técnico cru (CMCRM-009, 4ª rodada)", () => {
-    const IDENTIFIER_PATTERN = /\b[a-z][a-z0-9]*(?:[._][a-z0-9]+)+\b/g;
+  it("label e undoReason não expõem identificador técnico cru, snake_case ou camelCase (CMCRM-009, 5ª rodada)", () => {
+    const SNAKE_OR_DOTTED_PATTERN = /\b[a-z][a-z0-9]*(?:[._][a-z0-9]+)+\b/g;
+    const CAMEL_CASE_PATTERN = /\b[a-z]+[A-Z][a-zA-Z0-9]*\b/g;
     for (const entry of ACTION_TYPE_AUDIT) {
       for (const field of ["label", "undoReason"] as const) {
         const text = entry[field];
-        const found = [...text.matchAll(IDENTIFIER_PATTERN)].map((match) => match[0]);
+        const found = [
+          ...[...text.matchAll(SNAKE_OR_DOTTED_PATTERN)].map((match) => match[0]),
+          ...[...text.matchAll(CAMEL_CASE_PATTERN)].map((match) => match[0]),
+        ];
         expect(found, `${entry.actionType}.${field}: ${JSON.stringify(found)}`).toEqual([]);
       }
     }

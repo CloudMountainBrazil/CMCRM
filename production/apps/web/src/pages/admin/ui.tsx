@@ -337,39 +337,45 @@ export function Button({
 }
 
 /**
- * CMCRM-049 (QA F4, reteste R3, 10/11/2026) — terceira rodada do mesmo defeito: a pilha
- * `flex-col` de botões de ação de linha (resolvida na rodada anterior) ainda cortava o texto
- * em 390px, porque a célula às vezes tem menos largura disponível que o botão mais largo da
- * pilha. Abaixo de `sm` a linha vira UM gatilho "Ações" com menu suspenso; a pilha de botões
- * continua igual a partir de `sm` — mesmo padrão de outras duas superfícies deste lote
- * (`AppBar.tsx`, `EventManager.tsx`) sobre o `DropdownMenu` direto do pacote `radix-ui`, sem
- * embrulho próprio de Administração até hoje.
+ * CMCRM-049 (QA F4, reteste R4, quarta rodada do mesmo defeito) — a rodada anterior trocou a
+ * pilha de botões por UM gatilho "Ações" abaixo de `sm`, mas o gatilho continuava sendo um
+ * `Button` com TEXTO: em 390px a célula de ações não tem largura pra "Ações" inteiro, e o
+ * achado desta rodada (x=341–403, aparece "Aç") é exatamente esse texto cortado — o menu em
+ * si sempre abriu certo, o defeito é só visual, no gatilho. Em vez de apostar que o texto vai
+ * caber em alguma largura de tela ainda menor no futuro, o gatilho abaixo de `sm` deixa de ter
+ * texto: ícone "⋯" (três pontos, universal para "mais ações"), largura FIXA pequena
+ * (`h-8 w-8`, não depende do texto de rótulo nenhum, então não tem como cortar) — e
+ * `aria-label` carrega o que o texto visível carregava, para leitor de tela (`ariaLabel`,
+ * exigido pelo chamador: no uso real de `AdminUsersPage.tsx` é "Ações do usuário <nome>", pra
+ * diferenciar as linhas quando há mais de um gatilho "⋯" na mesma tabela).
  *
  * `onCloseAutoFocus` com `preventDefault`: um item aqui tipicamente abre outro diálogo
  * (`Dialog`, controlado por fora, nunca aninhado dentro deste menu — ver `trigger` de
  * `UserLifecycleDialogs.tsx`/`EditUserAccessDialog.tsx`). Sem isso, o retorno de foco padrão
- * do Radix para o botão "Ações" disputa com o foco do diálogo recém-aberto no mesmo ciclo
- * (mesmo achado do radix-ui/primitives#1836).
+ * do Radix para o gatilho disputa com o foco do diálogo recém-aberto no mesmo ciclo (mesmo
+ * achado do radix-ui/primitives#1836).
  */
 export function RowActionsMenu({
-  label = "Ações",
+  ariaLabel = "Ações",
   className = "",
   children,
 }: {
-  label?: string;
+  ariaLabel?: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <Button
+        <button
           type="button"
-          variant="secondary"
-          className={`px-2.5 py-1 type-button-sm ${className}`}
+          aria-label={ariaLabel}
+          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-text-soft transition-colors hover:bg-mist disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
         >
-          {label}
-        </Button>
+          <span aria-hidden="true" className="text-base leading-none">
+            ⋯
+          </span>
+        </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
