@@ -1,5 +1,5 @@
 import { InlineError } from "../shared/InlineError.js";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Dialog as RadixDialog } from "radix-ui";
 import { Button, EmptyState, SkeletonStack, Textarea } from "./ui.js";
@@ -56,32 +56,129 @@ const MARKDOWN_LINK_PATTERN =
   /\[([^\]]+)\]\(\s*(?:https?:\/\/[^/\s)]+)?\s*(\/(?!\/)[^\s)]+?)\s*\)/g;
 /* eslint-enable sonarjs/super-linear-regex */
 
-function renderMessageContent(content: string): ReactNode[] {
+/**
+ * CMCRM-038 (QA F4, 10/11/2026): a resposta do modelo chega em markdown (negrito, lista), e
+ * só o link acima era reconhecido — `**texto**` e `- item` saíam literais. `RestrictedMarkdown`
+ * (`shared/RestrictedMarkdown.tsx`) já resolve isto para a Análise de IA, mas ele próprio
+ * NUNCA renderiza link (`RestrictedMarkdown.test.tsx`: "link em sintaxe markdown não vira
+ * <a>, fica como texto" — contrato dela, não bug) — reaproveitá-lo aqui apagaria o link
+ * interno que só o Copiloto tem e que já passou por revisão de segurança (Fase 20, acima).
+ * Por isso o negrito/itálico/lista entra LOCAL, nesta mesma função, numa única passada de
+ * regex com o link (ordem de grupo: 1/2 = link, 3 = negrito, 4/5 = itálico) — duas regex
+ * independentes rodando em sequência sobre o mesmo texto arriscaria uma consumir um trecho
+ * que a outra precisava (ex. link dentro de item de lista).
+ */
+const INLINE_PATTERN = new RegExp(
+  `${MARKDOWN_LINK_PATTERN.source}|\\*\\*([^*]+)\\*\\*|\\*([^*]+)\\*|_([^_]+)_`,
+  "g",
+);
+
+const LIST_ITEM_PATTERN = /^(?:[-*]|\d+\.) (.*)$/;
+
+function isListLine(line: string): boolean {
+  return LIST_ITEM_PATTERN.test(line.trim());
+}
+
+function renderInlineContent(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  // eslint-disable-next-line sonarjs/super-linear-regex -- mesmo padrão de MARKDOWN_LINK_PATTERN acima
-  const pattern = new RegExp(MARKDOWN_LINK_PATTERN);
+  const pattern = new RegExp(INLINE_PATTERN);
   let lastIndex = 0;
   let key = 0;
   let match: RegExpExecArray | null;
-  while ((match = pattern.exec(content)) !== null) {
+  while ((match = pattern.exec(text)) !== null) {
     if (match.index > lastIndex) {
-      nodes.push(<span key={key++}>{content.slice(lastIndex, match.index)}</span>);
+      nodes.push(text.slice(lastIndex, match.index));
     }
-    nodes.push(
-      <Link
-        key={key++}
-        to={match[2]}
-        className="font-semibold text-accent underline underline-offset-2 hover:text-accent-hover"
-      >
-        {match[1]}
-      </Link>,
-    );
+    const [, linkText, linkRoute, bold, italicStar, italicUnderscore] = match;
+    if (linkRoute !== undefined) {
+      nodes.push(
+        <Link
+          key={`${keyPrefix}-${key++}`}
+          to={linkRoute}
+          className="font-semibold text-accent underline underline-offset-2 hover:text-accent-hover"
+        >
+          {linkText}
+        </Link>,
+      );
+    } else if (bold !== undefined) {
+      nodes.push(<strong key={`${keyPrefix}-${key++}`}>{bold}</strong>);
+    } else {
+      nodes.push(<em key={`${keyPrefix}-${key++}`}>{italicStar ?? italicUnderscore}</em>);
+    }
     lastIndex = match.index + match[0].length;
   }
-  if (lastIndex < content.length) {
-    nodes.push(<span key={key}>{content.slice(lastIndex)}</span>);
-  }
+  if (lastIndex < text.length) nodes.push(text.slice(lastIndex));
   return nodes;
+}
+
+/** Quebra de linha simples dentro de um bloco vira `<br/>`, mesmo padrão de `RestrictedMarkdown`. */
+function renderLinesWithBreaks(text: string, keyPrefix: string): ReactNode {
+  const lines = text.split("\n");
+  return (
+    <>
+      {lines.map((line, index) => (
+        <Fragment key={`${keyPrefix}-line-${index}`}>
+          {index > 0 ? <br /> : null}
+          {renderInlineContent(line, `${keyPrefix}-${index}`)}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Agrupa um bloco em SEQUÊNCIAS de linha-lista e linha-parágrafo, em vez de exigir que o
+ * bloco inteiro seja lista — a resposta real do Copiloto traz um título em negrito seguido
+ * da lista na linha de baixo, sem linha em branco entre os dois ("**Empresa X:**\n- item"),
+ * e isso é UM bloco só para `split(/\n{2,}/)`. Exigir lista pura (como `RestrictedMarkdown`
+ * faz, onde a Análise de IA de fato separa título de lista por blocos) deixaria o "- "
+ * daquela primeira linha de item cru, igual ao achado original.
+ */
+function renderBlockRuns(block: string, blockIndex: number): ReactNode[] {
+  const lines = block.split("\n");
+  const runs: ReactNode[] = [];
+  let i = 0;
+  let runKey = 0;
+  while (i < lines.length) {
+    const key = `${blockIndex}-${runKey++}`;
+    if (isListLine(lines[i]!)) {
+      const itemLines: string[] = [];
+      while (i < lines.length && isListLine(lines[i]!)) {
+        itemLines.push(lines[i]!);
+        i++;
+      }
+      runs.push(
+        <ul key={key} className="list-disc pl-5">
+          {itemLines.map((line, lineIndex) => {
+            const trimmedLine = line.trim();
+            const itemContent = trimmedLine.match(LIST_ITEM_PATTERN)?.[1] ?? trimmedLine;
+            return (
+              <li key={lineIndex}>{renderLinesWithBreaks(itemContent, `${key}-${lineIndex}`)}</li>
+            );
+          })}
+        </ul>,
+      );
+    } else {
+      const paragraphLines: string[] = [];
+      while (i < lines.length && !isListLine(lines[i]!)) {
+        paragraphLines.push(lines[i]!);
+        i++;
+      }
+      runs.push(<p key={key}>{renderLinesWithBreaks(paragraphLines.join("\n"), key)}</p>);
+    }
+  }
+  return runs;
+}
+
+function renderMessageContent(content: string): ReactNode {
+  const blocks = content
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter((block) => block.length > 0);
+  if (blocks.length === 0) return null;
+  return blocks.map((block, blockIndex) => (
+    <Fragment key={blockIndex}>{renderBlockRuns(block, blockIndex)}</Fragment>
+  ));
 }
 
 const POLL_INTERVAL_MS = 1500;
@@ -306,7 +403,9 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
             : "max-w-[85%] self-start rounded-lg bg-mist px-3 py-2 type-body text-text"
         }
       >
-        <p className="whitespace-pre-wrap break-words">{renderMessageContent(message.content)}</p>
+        <div className="flex flex-col gap-1.5 break-words">
+          {renderMessageContent(message.content)}
+        </div>
       </div>
     ));
   }
