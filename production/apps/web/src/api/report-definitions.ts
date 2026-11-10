@@ -18,7 +18,22 @@ export const REPORT_DIMENSIONS = [
   "geral",
   "mensal",
 ] as const;
-export type ReportDimension = (typeof REPORT_DIMENSIONS)[number];
+export type NativeReportDimension = (typeof REPORT_DIMENSIONS)[number];
+/**
+ * CMCRM-F4-010 (achado da F4): o backend já aceita `custom:<uuid>` como dimensão de
+ * `pipeline_value` desde a F3 (`report-metrics.ts#CUSTOM_FIELD_DIMENSION_PATTERN`,
+ * `AnalyticsService.distributionByCustomField`) — só a tela de Relatório manual nunca
+ * ofereceu a opção. `ReportDimension` ganha a variante de template string para o tipo
+ * acompanhar o que a API já aceitava; `NativeReportDimension` (as 6 fixas) continua sendo o
+ * que `REPORT_METRIC_COMPAT`/`REPORT_DIMENSION_LABELS` indexam.
+ */
+export type ReportDimension = NativeReportDimension | `custom:${string}`;
+
+export function isCustomFieldDimension(
+  dimension: ReportDimension,
+): dimension is `custom:${string}` {
+  return dimension.startsWith("custom:");
+}
 
 export const REPORT_CHART_TYPES = ["funil", "pizza", "barra", "linha", "tabela"] as const;
 export type ReportChartType = (typeof REPORT_CHART_TYPES)[number];
@@ -79,7 +94,7 @@ export const REPORT_METRIC_LABELS: Record<ReportMetric, string> = {
   win_rate_trend: "Taxa de vitória ao longo do tempo",
 };
 
-export const REPORT_DIMENSION_LABELS: Record<ReportDimension, string> = {
+export const REPORT_DIMENSION_LABELS: Record<NativeReportDimension, string> = {
   estagio: "Por etapa",
   origem: "Por origem",
   equipe: "Por equipe",
@@ -87,6 +102,21 @@ export const REPORT_DIMENSION_LABELS: Record<ReportDimension, string> = {
   geral: "Geral",
   mensal: "Mensal",
 };
+
+/**
+ * `custom:<uuid>` não tem rótulo estático (depende da definição da organização) — quem chama
+ * passa o rótulo do campo (já carregado para montar o seletor) para o caso dinâmico; nos
+ * nativos cai direto em `REPORT_DIMENSION_LABELS`.
+ */
+export function reportDimensionLabel(
+  dimension: ReportDimension,
+  customFieldLabelById: Map<string, string>,
+): string {
+  if (isCustomFieldDimension(dimension)) {
+    return customFieldLabelById.get(dimension.slice("custom:".length)) ?? "Campo personalizado";
+  }
+  return REPORT_DIMENSION_LABELS[dimension];
+}
 
 export const REPORT_CHART_TYPE_LABELS: Record<ReportChartType, string> = {
   funil: "Funil",
