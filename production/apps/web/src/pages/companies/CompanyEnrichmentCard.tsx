@@ -378,9 +378,11 @@ function formatValue(fieldKey: string, value: unknown): string {
 function FieldRow({
   field,
   onEdit,
+  podeEscrever,
 }: {
   field: EnrichmentFieldDto;
   onEdit: (field: EnrichmentFieldDto) => void;
+  podeEscrever: boolean;
 }) {
   const label = ENRICHMENT_FIELD_LABELS[field.fieldKey] ?? field.fieldKey;
   const sourceLabel = field.source
@@ -417,10 +419,18 @@ function FieldRow({
         </span>
         <button
           type="button"
-          className="inline-flex h-6 w-6 shrink-0 items-center justify-center self-start rounded-md text-text-muted hover:bg-mist hover:text-accent"
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center self-start rounded-md text-text-muted hover:bg-mist hover:text-accent disabled:pointer-events-none disabled:opacity-40"
           onClick={() => onEdit(field)}
+          disabled={!podeEscrever}
           aria-label={`Corrigir ${label} à mão`}
-          title={`Corrigir ${label} à mão`}
+          title={
+            // CMCRM-F4 (QA F4, mesmo gate de business.write do "Enriquecer agora", a4877be1):
+            // o lápis de corrigir campo ficava ativo para o Visualizador, que só descobria a
+            // recusa no 403 do BusinessWriteGuard depois de salvar.
+            podeEscrever
+              ? `Corrigir ${label} à mão`
+              : "Seu perfil de acesso não escreve em dados comerciais"
+          }
         >
           <Pencil aria-hidden className="h-3 w-3" />
         </button>
@@ -691,6 +701,7 @@ export function CompanyEnrichmentCard({
             <FieldRow
               key={field.fieldKey}
               field={field}
+              podeEscrever={podeEscrever}
               onEdit={(target) => {
                 setEditing(target);
                 setEditValue(
