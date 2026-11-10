@@ -338,6 +338,34 @@ export const EXPORTED_TABLES = [
   "custom_field_definitions",
   "custom_field_options",
   "custom_field_values",
+  /**
+   * CMCRM-050, D-AUTOMACOES (dono 09/11/2026, migrations 0113/0114) — o motor de automações
+   * (gatilho + condição + ação, e o outbox que a executa).
+   *
+   * `automation_rules` é CONFIGURAÇÃO decidida por uma pessoa da organização, mesma classe de
+   * `ai_agent_settings`/`password_policies`/`ai_autonomy_promotions`, já nesta lista: um tenant
+   * restaurado sem ela perde toda regra de automação configurada, sem possibilidade de
+   * recriar.
+   *
+   * `automation_runs` NÃO é trilha puramente operacional como `ai_action_undo_log` (excluída
+   * abaixo): das 5 ações, só 3 (`criar_tarefa`/`notificar`/`preencher_campo`) deixam rastro em
+   * outra tabela já exportada (`tasks`/`notifications`/`custom_field_values`) — as 2 EXTERNAS
+   * da onda 3 (`enviar_email`/`chamar_webhook`) não gravam em NENHUMA tabela de negócio
+   * (`infra/temporal/src/automations/actions.ts`: comentário explícito de que não tocam
+   * `communication_messages`). `result` é a ÚNICA cópia de para qual endereço um e-mail foi
+   * enviado (`to`, dado pessoal de contato) e de se um webhook disparou — perder isso no
+   * restore apaga, sem possibilidade de recalcular, a prova de uma notificação externa já
+   * saída do sistema.
+   *
+   * Por último, respeitando a ordem de criação; `automation_runs` referencia `automation_rules`,
+   * que vem antes dela nesta lista.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela — tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "automation_rules",
+  "automation_runs",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
