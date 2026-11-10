@@ -105,7 +105,7 @@ export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialo
         </Button>
       }
       title="Convidar usuário"
-      description="Cria uma conta real no Keycloak com senha temporária (o convidado troca no primeiro login)."
+      description="Cria uma conta de acesso real, com senha temporária (o convidado troca no primeiro login)."
       open={open}
       onOpenChange={handleOpenChange}
     >

@@ -589,7 +589,7 @@ function montarNotas(
     );
   }
   notas.push(
-    "As execuções registradas cobrem o que a varredura de expurgo de `ai_runs` (retenção configurável) ainda não removeu.",
+    "As execuções registradas cobrem o período de retenção configurado da organização: execuções mais antigas já foram removidas.",
   );
   return notas;
 }

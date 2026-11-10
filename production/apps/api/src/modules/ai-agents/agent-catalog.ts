@@ -22,6 +22,11 @@
  * - 'catalog_only': registrado no runtime (roda se disparado), mas sem prova real de ponta a
  *   ponta nesta fase — mesma disciplina de "progresso parcial, registrado, não escondido" já
  *   usada nas Fases 5/6/7 para integrações sem credencial real.
+ *
+ * CMCRM-009 (achado reaberto da F4): `description`/`baselineActionLabel` são texto exibido ao
+ * cliente nas telas "Agentes e skills" e "Autonomia" (`AdminAiSkillsPage`/`AdminAiAutonomyPage`)
+ * — por isso NUNCA levam referência de doc/fase/decisão interna, ainda que o resto deste arquivo
+ * leve. Quem editar um agente aqui mantém essa regra, não só o texto atual.
  */
 export type AgentKey =
   | "assistente-comercial"
@@ -98,14 +103,14 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "list_my_pipeline_gaps",
     ],
     baselineAutonomy: "automatico_informativo",
-    baselineActionLabel: "Resumo e briefing — automático e informativo (doc 01 §11.2)",
+    baselineActionLabel: "Resumo e briefing — automático e informativo.",
     realExecutionSupport: "full",
   },
   {
     key: "comunicacao",
     name: "Comunicação",
     description:
-      "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio), extrai telefone/cargo da assinatura, decisor novo, compromisso e objeção reais (doc 12 §3 Fase 13, doc 14 Fase 7). Sem empresa conhecida (webmail público, domínio novo), continua lendo e propõe um lead real quando encontra sinal concreto de oportunidade (doc 14 Fase 7 Tema 3).",
+      "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio), extrai telefone/cargo da assinatura, decisor novo, compromisso e objeção reais. Sem empresa conhecida (webmail público, domínio novo), continua lendo e propõe um lead real quando encontra sinal concreto de oportunidade.",
     targetTypes: ["lead", "company"],
     skills: [
       "resumir-thread",
@@ -120,19 +125,19 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "list_recent_communications",
     ],
     baselineAutonomy: "aprovacao_antes_envio",
-    baselineActionLabel: "Rascunho de e-mail/WhatsApp — aprovação antes do envio (doc 01 §11.2)",
+    baselineActionLabel: "Rascunho de e-mail/WhatsApp — aprovação antes do envio.",
     realExecutionSupport: "full",
   },
   {
     key: "reunioes",
     name: "Reuniões",
     description:
-      "Reunião real vira CRM real: tarefas dos itens de ação, contato novo, objeção e sugestão de mudança de etapa — tudo em UM pacote de aprovação (doc 12 §3 Fase 17, doc 14 Fase 7).",
+      "Reunião real vira CRM real: tarefas dos itens de ação, contato novo, objeção e sugestão de mudança de etapa — tudo em UM pacote de aprovação.",
     targetTypes: ["opportunity"],
     skills: ["gerar-briefing-pre-reuniao", "extrair-decisoes-e-tarefas"],
     tools: ["list_recent_meetings", "list_opportunity_stage_options"],
     baselineAutonomy: "pacote_aprovacao",
-    baselineActionLabel: "Tarefas extraídas — pacote de aprovação (doc 01 §11.2)",
+    baselineActionLabel: "Tarefas extraídas — pacote de aprovação.",
     realExecutionSupport: "full",
   },
   {
@@ -144,7 +149,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     skills: ["avaliar-saude-da-oportunidade", "explicar-probabilidade"],
     tools: ["get_opportunity", "list_opportunity_activities"],
     baselineAutonomy: "pacote_aprovacao",
-    baselineActionLabel: "Alteração de estágio — pacote de aprovação (doc 01 §11.2)",
+    baselineActionLabel: "Alteração de estágio — pacote de aprovação.",
     realExecutionSupport: "full",
   },
   {
@@ -160,7 +165,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     tools: ["get_lead", "get_company", "get_account_contacts", "query_pipeline_hygiene"],
     baselineAutonomy: "pacote_aprovacao",
     baselineActionLabel:
-      "Tarefas extraídas (ou campo real resolvido sozinho) — pacote de aprovação (doc 01 §11.2, doc 12 §3 Fase 17)",
+      "Tarefas extraídas (ou campo real resolvido sozinho) — pacote de aprovação.",
     realExecutionSupport: "full",
   },
   {
@@ -180,14 +185,14 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "query_pipeline_hygiene",
     ],
     baselineAutonomy: "automatico_informativo",
-    baselineActionLabel: "Resumo e briefing — automático e informativo (doc 01 §11.2)",
+    baselineActionLabel: "Resumo e briefing — automático e informativo.",
     realExecutionSupport: "full",
   },
   {
     key: "inteligencia-conta",
     name: "Inteligência de Conta",
     description:
-      "Inteligência real da conta em uma chamada estruturada: sumário executivo, SOW estruturado, poder de compra justificado, mapa de influência, próximas melhores ações, briefing pré-reunião e temas/objeções/sentimento (doc 14 Fase 6). Os números (health score, riscos, whitespace, benchmark) são determinísticos e chegam prontos do banco.",
+      "Inteligência real da conta em uma chamada estruturada: sumário executivo, SOW estruturado, poder de compra justificado, mapa de influência, próximas melhores ações, briefing pré-reunião e temas/objeções/sentimento. Os números (health score, riscos, whitespace, benchmark) são determinísticos e chegam prontos do banco.",
     targetTypes: ["company"],
     skills: ["sintetizar-mapa-de-influencia", "estimar-sow-e-poder-de-compra"],
     // Fase 6 do doc 14 — pré-requisito do §2: sem estas 4, os grupos "ação e contexto" e
@@ -203,15 +208,14 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "search_company_documents",
     ],
     baselineAutonomy: "automatico_informativo",
-    baselineActionLabel:
-      "Análise de inteligência de conta — automática e informativa (doc 12 §3 Fase 16)",
+    baselineActionLabel: "Análise de inteligência de conta — automática e informativa.",
     realExecutionSupport: "full",
   },
   {
     key: "analise-ia",
     name: "Análise de IA",
     description:
-      'Análise real sob pedido em linguagem natural ("Inteligência - Análise de IA") — decide quantos gráficos/tabelas a resposta precisa a partir de ferramentas de consulta reais (período/trimestre/comparativo, doc 12 §3 Fase 19).',
+      'Análise real sob pedido em linguagem natural ("Inteligência - Análise de IA") — decide quantos gráficos/tabelas a resposta precisa a partir de ferramentas de consulta reais (período/trimestre/comparativo).',
     targetTypes: ["none"],
     skills: ["responder-pedido-analitico-livre", "compor-grafico-e-tabela-sob-demanda"],
     // Fase 6 do doc 14: 4 → 8. A galeria de análises prontas pergunta por gargalo, previsão,
@@ -227,14 +231,14 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "query_top_accounts",
     ],
     baselineAutonomy: "automatico_informativo",
-    baselineActionLabel: "Análise de IA — automática e informativa (doc 12 §3 Fase 19)",
+    baselineActionLabel: "Análise de IA — automática e informativa.",
     realExecutionSupport: "full",
   },
   {
     key: "copiloto",
     name: "Copiloto",
     description:
-      "Assistente conversacional flutuante, multi-turno, disponível em qualquer tela — responde dúvida de uso do produto e pergunta real sobre dado do CRM dentro do escopo de visibilidade do usuário (doc 12 §3 Fase 20).",
+      "Assistente conversacional flutuante, multi-turno, disponível em qualquer tela — responde dúvida de uso do produto e pergunta real sobre dado do CRM dentro do escopo de visibilidade do usuário.",
     targetTypes: ["none"],
     skills: ["responder-duvida-de-produto", "consultar-dado-real-do-crm-com-escopo"],
     tools: [
@@ -247,7 +251,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "copilot_search_help",
     ],
     baselineAutonomy: "automatico_informativo",
-    baselineActionLabel: "Resposta conversacional — automática e informativa (doc 12 §3 Fase 20)",
+    baselineActionLabel: "Resposta conversacional — automática e informativa.",
     realExecutionSupport: "full",
   },
 ];

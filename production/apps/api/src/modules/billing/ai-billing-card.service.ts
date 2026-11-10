@@ -282,11 +282,11 @@ export class AiBillingCardService {
       }
       if (breakdown.some((row) => row.provider === null)) {
         notes.push(
-          "Execuções anteriores à Fase 2 não registram provedor/modelo — aparecem como não registrado, nunca com um provedor presumido.",
+          "Execuções mais antigas não registram provedor/modelo — aparecem como não registrado, nunca com um provedor presumido.",
         );
       }
       notes.push(
-        "`ai_runs` tem retenção configurável (Fase 1): o somatório cobre o que a varredura de expurgo ainda não removeu, não o histórico completo.",
+        "O histórico tem retenção configurável: o somatório cobre o período ainda disponível, não necessariamente o histórico completo.",
       );
 
       return {
