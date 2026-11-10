@@ -4,6 +4,7 @@ import { Badge, Button, EmptyState, Input, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   claimCommunication,
+  createCommunication,
   listCommunicationMessages,
   sendCommunicationMessage,
   type CommunicationDto,
@@ -26,7 +27,7 @@ import { EmailMessageHeader } from "./EmailMessageHeader.js";
 import { splitQuotedHtml, splitQuotedText } from "./email-quote.js";
 
 type Folder = "inbox" | "sent" | "all";
-type ComposerMode = "reply" | "forward" | "note";
+type ComposerMode = "reply" | "forward" | "note" | "new";
 
 const FOLDER_LABEL: Record<Folder, string> = {
   inbox: "Caixa de entrada",
@@ -343,7 +344,9 @@ function ComposerPanel({
             ? "Nota interna"
             : composerMode === "forward"
               ? "Encaminhar"
-              : "Responder"}
+              : composerMode === "new"
+                ? "Novo e-mail"
+                : "Responder"}
         </h3>
         <button
           type="button"
@@ -456,6 +459,29 @@ function ComposerPanel({
   );
 }
 
+/**
+ * Sem thread selecionada — só o aviso, exceto CMCRM-030 (QA F4, 10/11/2026): "+ Novo
+ * e-mail" abre o compositor mesmo assim, único modo que não exige `selected`. Extraído de
+ * `ReaderPane` para não empurrar a complexidade cognitiva dela além do limite do lint.
+ */
+function EmptyReaderPane({
+  composerOpen,
+  composerProps,
+}: {
+  composerOpen: boolean;
+  composerProps: Parameters<typeof ComposerPanel>[0];
+}) {
+  const showNewEmailComposer = composerOpen && composerProps.composerMode === "new";
+  return (
+    <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
+      <div className="flex flex-1 items-center justify-center type-aux text-text-muted">
+        Selecione um e-mail.
+      </div>
+      {showNewEmailComposer ? <ComposerPanel {...composerProps} /> : null}
+    </div>
+  );
+}
+
 /** Coluna do leitor — cabeçalho da thread, histórico, ações rápidas e o composer sobreposto. */
 function ReaderPane({
   selected,
@@ -497,13 +523,7 @@ function ReaderPane({
   podeEscrever: boolean;
 }) {
   if (!selected) {
-    return (
-      <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
-        <div className="flex flex-1 items-center justify-center type-aux text-text-muted">
-          Selecione um e-mail.
-        </div>
-      </div>
-    );
+    return <EmptyReaderPane composerOpen={composerOpen} composerProps={composerProps} />;
   }
   return (
     <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
@@ -698,11 +718,12 @@ function EmailWorkspace(props: {
  * thread como remetente/destinatário, não um cabeçalho completo "Para: / Cc:" por mensagem
  * individual (dado que não existe ainda) — nunca fabricado.
  *
- * "Novo e-mail" (botão no cabeçalho, iniciar thread com um contato NOVO do zero) fica
- * desabilitado com tooltip explicando o motivo: não existe `POST /communications` — o
- * backend só sabe responder dentro de uma comunicação já existente
- * (`POST /communications/:id/messages`). Criar isso é trabalho de backend novo, fora desta
- * rodada — botão fingido/fake teria sido pior que não ter o botão.
+ * CMCRM-030 (QA F4, 10/11/2026): "Novo e-mail" (botão no cabeçalho, iniciar thread com um
+ * contato NOVO do zero) chama `POST /communications` (U-CRMA-26, real desde a F2) —
+ * reaproveita o mesmo `ComposerPanel` dos outros modos (`composerMode: "new"`), só sem
+ * `selected` (a `ReaderPane` abre o compositor mesmo sem thread escolhida nesse modo). O
+ * mesmo limite de envio (`RateLimitBucketStore`) e a mesma conexão pessoal de quem está
+ * enviando do `POST /:id/messages` já existente valem aqui, porque é o mesmo serviço.
  *
  * Fase 2 (doc 18 §2 item 2): componente decomposto (cc88 → orquestrador + 5 subcomponentes
  * acima: `FolderRail`, `ThreadList`, `MessageHistory`, `ComposerPanel`, mais os já
@@ -712,6 +733,7 @@ function EmailWorkspace(props: {
  */
 export function EmailQueueView() {
   const { user: shellUser, organization: shellOrganization } = useShellData();
+  const podeEscrever = temCapacidade(shellUser, "business.write");
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const queue = useCommunicationsQueue({ search: debouncedSearch });
@@ -726,6 +748,11 @@ export function EmailQueueView() {
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get("communicationId"),
   );
+  // CMCRM-030 (QA F4, 10/11/2026): a thread criada por "+ Novo e-mail" só existe no
+  // `queue.data` depois do `refetch()` resolver — selecionar `created.id` ANTES disso
+  // dispara a correção de seleção obsoleta (abaixo) de volta pro primeiro e-mail da lista,
+  // já que a thread nova ainda não está em `emails`. Guarda o id até ele aparecer de verdade.
+  const [pendingSelectId, setPendingSelectId] = useState<string | null>(null);
   const [folder, setFolder] = useState<Folder>("inbox");
   const [statusFilter, setStatusFilter] = useState<CommunicationStatus | null>(null);
   const [messages, setMessages] = useState<CommunicationMessageDto[]>([]);
@@ -760,6 +787,15 @@ export function EmailQueueView() {
   const byFolder = filterByFolder(allEmails, folder);
   const emails = statusFilter ? byFolder.filter((c) => c.status === statusFilter) : byFolder;
   const selected = allEmails.find((c) => c.id === selectedId) ?? null;
+
+  // CMCRM-030 (QA F4, 10/11/2026): só troca a seleção para a thread recém-criada quando ela
+  // de fato chega em `queue.data` — antes disso a seleção atual continua válida, então o
+  // bloco de "seleção obsoleta" abaixo não a substitui pela primeira da lista.
+  if (pendingSelectId && allEmails.some((email) => email.id === pendingSelectId)) {
+    setSelectedId(pendingSelectId);
+    setPendingSelectId(null);
+    setLeitorNaFrente(true);
+  }
 
   // Fase 2 (doc 18 §2 item 3): ajuste de estado DURANTE o render — mesma técnica do bloco
   // abaixo. Substitui o `useEffect` original que chamava `setSelectedId` sincronamente no
@@ -819,7 +855,9 @@ export function EmailQueueView() {
   }
 
   function openComposer(mode: ComposerMode) {
-    if (!selected) return;
+    // CMCRM-030 (QA F4, 10/11/2026): "new" é o único modo sem thread selecionada — os
+    // demais (responder/encaminhar/nota) continuam exigindo `selected`.
+    if (mode !== "new" && !selected) return;
     setComposerMode(mode);
     setComposerOpen(true);
     setComposerSeq((n) => n + 1);
@@ -830,13 +868,16 @@ export function EmailQueueView() {
     // assunto que não existe. Seis das doze threads de e-mail estão nessa situação, e
     // responder é justamente o momento em que alguém pode dar um assunto a elas — o serviço
     // grava o que for escrito aqui na thread que ainda não tem nenhum.
-    const assuntoDaThread = selected.subject?.trim() ?? "";
+    const assuntoDaThread = selected?.subject?.trim() ?? "";
     if (mode === "reply") {
-      setTo(selected.contactEmail ?? "");
+      setTo(selected?.contactEmail ?? "");
       setSubject(assuntoDaThread ? `Re: ${assuntoDaThread}` : "");
     } else if (mode === "forward") {
       setTo("");
       setSubject(assuntoDaThread ? `Fwd: ${assuntoDaThread}` : "");
+    } else if (mode === "new") {
+      setTo("");
+      setSubject("");
     }
     setInitialBodyHtml(mode === "note" ? "" : computeSignatureHtml());
     setBodyHtml(mode === "note" ? "" : computeSignatureHtml());
@@ -870,7 +911,56 @@ export function EmailQueueView() {
     };
   }
 
+  /**
+   * CMCRM-030 (QA F4, 10/11/2026): `POST /communications` (U-CRMA-26) exige `to`/`subject`/
+   * `body` não vazios — diferente de `SendMessagePayload`, onde tudo além do corpo é
+   * opcional (a thread já existe e já tem contato/assunto).
+   */
+  function buildCreatePayload(): {
+    to: string[];
+    cc?: string[];
+    bcc?: string[];
+    subject: string;
+    body: string;
+    bodyHtml: string;
+  } | null {
+    const toList = parseEmailList(to);
+    const plainTextFallback = htmlToPlainTextFallback(bodyHtml);
+    if (toList.length === 0 || !subject.trim() || !plainTextFallback) return null;
+    return {
+      to: toList,
+      cc: ccBccVisible && parseEmailList(cc).length > 0 ? parseEmailList(cc) : undefined,
+      bcc: ccBccVisible && parseEmailList(bcc).length > 0 ? parseEmailList(bcc) : undefined,
+      subject: subject.trim(),
+      body: plainTextFallback,
+      bodyHtml,
+    };
+  }
+
   async function handleSend() {
+    if (composerMode === "new") {
+      const createPayload = buildCreatePayload();
+      if (!createPayload) return;
+      setSending(true);
+      try {
+        const created = await createCommunication(createPayload);
+        setFeedback("E-mail enviado.");
+        setComposerOpen(false);
+        setBodyHtml("");
+        // A thread nova tem a primeira mensagem OUTBOUND — na pasta "Caixa de entrada"
+        // (filtro padrão) ela nunca aparece, e a seleção acabaria revertida para a 1ª
+        // thread visível (ver `pendingSelectId` acima). "Todos" sempre a inclui.
+        setFolder("all");
+        setStatusFilter(null);
+        setPendingSelectId(created.id);
+        queue.refetch();
+      } catch (err) {
+        setFeedback(err instanceof ApiError ? err.message : "Não foi possível enviar o e-mail.");
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
     if (!selected) return;
     const payload = buildSendPayload();
     if (!payload) return;
@@ -892,7 +982,11 @@ export function EmailQueueView() {
   }
 
   const composerHasContent =
-    composerMode === "note" ? Boolean(noteBody.trim()) : Boolean(htmlToPlainTextFallback(bodyHtml));
+    composerMode === "note"
+      ? Boolean(noteBody.trim())
+      : composerMode === "new"
+        ? Boolean(buildCreatePayload())
+        : Boolean(htmlToPlainTextFallback(bodyHtml));
   const sendDisabled = sending || !composerHasContent;
   const olderMessages = messages.slice(0, -1);
   const latestMessage = messages[messages.length - 1];
@@ -910,8 +1004,9 @@ export function EmailQueueView() {
         <span className="flex-1" />
         <Button
           variant="primary"
-          disabled
-          title="Criar e-mail para um novo contato requer um endpoint de backend que ainda não existe (POST /communications) — fora de escopo desta rodada. Responda uma thread já existente na lista."
+          disabled={!podeEscrever}
+          title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em comunicações"}
+          onClick={() => openComposer("new")}
           data-testid="email-new-button"
         >
           + Novo e-mail
@@ -949,7 +1044,7 @@ export function EmailQueueView() {
           onOpenComposer: openComposer,
           onClaim: () => void handleClaim(),
           onVoltarParaLista: () => setLeitorNaFrente(false),
-          podeEscrever: temCapacidade(shellUser, "business.write"),
+          podeEscrever,
           composerProps: {
             composerMode,
             composerSeq,
