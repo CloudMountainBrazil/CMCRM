@@ -102,8 +102,14 @@ export class ActivitiesService {
         .where("manager_user_id", "=", viewer.userId)
         .execute();
       const teamIds = managedTeams.map((t) => t.id);
-      if (teamIds.length === 0) return sql<boolean>`false`;
-      return sql<boolean>`activities.created_by_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+      // CMCRM-F4 (QA F4, mesmo padrao do F4-001 em tasks.service.ts/8721a2bf):
+      // manager_user_id nao implica team_id apontar de volta para a propria equipe
+      // gerenciada, entao uma atividade registrada DIRETAMENTE pelo gestor (nao por um
+      // subordinado) nunca batia no "in (select id from users where team_id in (...))"
+      // abaixo.
+      if (teamIds.length === 0)
+        return sql<boolean>`activities.created_by_user_id = ${viewer.userId}`;
+      return sql<boolean>`(activities.created_by_user_id = ${viewer.userId} or activities.created_by_user_id in (select id from users where team_id in (${sql.join(teamIds)})))`;
     }
     if (viewer.profileSlug === "pre-vendas") {
       return sql<boolean>`activities.created_by_user_id = ${viewer.userId}`;
