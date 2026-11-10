@@ -852,12 +852,23 @@ export function Tabs({
   ariaLabel,
   value,
   onValueChange,
+  wrap = false,
 }: {
   items: TabItem[];
   defaultValue?: string;
   ariaLabel: string;
   value?: string;
   onValueChange?: (value: string) => void;
+  /**
+   * CMCRM-049 (reteste R2 F4, 390px): o padrão desta função é rolagem horizontal com máscara de
+   * "há mais abas" (porta de `CompanyDetailPage.tsx`) — em `AdminUsersPage.tsx` isso deixava a
+   * última aba ("Política de senha") visível só pela metade do ícone, sem rótulo, na borda da
+   * viewport em 390px: a máscara avisa que há mais, mas não impede o corte NO MEIO de uma aba.
+   * `wrap` é o opt-in (default false, ninguém mais muda de comportamento) para o grupo de abas
+   * quebrar em mais de uma linha em vez de rolar — toda aba continua inteira (ícone + rótulo),
+   * exatamente a alternativa "rótulo visível" que o achado pede.
+   */
+  wrap?: boolean;
 }) {
   const [, setUncontrolledValue] = useState<string | undefined>(
     () => defaultValue ?? items[0]?.value,
@@ -870,11 +881,13 @@ export function Tabs({
   const [hasMoreTabs, setHasMoreTabs] = useState(false);
 
   /**
-   * CMCRM-049 (achado reaberto da F4, 390px): mesma mascara de "ha mais abas" portada de
-   * `CompanyDetailPage.tsx` — sem ela a faixa corta em telas estreitas sem indicio de que a
-   * ultima aba (ex. "Política de senha" em Usuarios) continua ali, so fora da vista.
+   * CMCRM-049 (achado reaberto da F4, 390px): mesma máscara de "há mais abas" portada de
+   * `CompanyDetailPage.tsx` — sem ela a faixa corta em telas estreitas sem indício de que a
+   * última aba (ex. "Política de senha" em Usuários) continua ali, só fora da vista. Não entra
+   * em jogo no modo `wrap`: nada rola, então não há "mais abas" escondidas para avisar.
    */
   useEffect(() => {
+    if (wrap) return;
     const el = listRef.current;
     if (!el) return;
     const updateMask = () => {
@@ -890,14 +903,18 @@ export function Tabs({
       el.removeEventListener("scroll", updateMask);
       observer.disconnect();
     };
-  }, [items]);
+  }, [items, wrap]);
 
   return (
     <RadixTabs.Root {...rootProps} className="min-w-0">
       <RadixTabs.List
         ref={listRef}
         aria-label={ariaLabel}
-        className={`flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1 ${hasMoreTabs ? "[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]" : ""}`}
+        className={
+          wrap
+            ? "flex flex-wrap gap-1 rounded-2xl bg-mist p-1"
+            : `flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1 ${hasMoreTabs ? "[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]" : ""}`
+        }
       >
         {items.map((item) => (
           <RadixTabs.Trigger

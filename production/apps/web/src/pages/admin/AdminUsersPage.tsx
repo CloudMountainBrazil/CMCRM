@@ -167,6 +167,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
       <Tabs
         ariaLabel="Abas de Usuários e equipes"
         defaultValue={initialTab}
+        wrap
         items={[
           {
             value: "lista",
@@ -229,14 +230,15 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                               ) : null}
                             </span>
                           </td>
-                          {/* CMCRM-049 (achado reaberto da F4, 390px): até 6 botões com rótulo
-                              em texto (ex. "Definir como e-mail mestre") não cabem numa linha
-                              só em telas estreitas — `flex-wrap` deixa o conjunto quebrar em
-                              mais de uma linha dentro da própria célula em vez de depender só
-                              do scroll horizontal da tabela, que cortava o último botão na
-                              captura estática. */}
+                          {/* CMCRM-049 (reteste R2 F4, 390px): `flex-wrap` não bastava -- numa
+                              tabela de layout automático a celula cresce para caber a linha de
+                              botoes inteira (largura max-content), e so o SCROLL HORIZONTAL DA
+                              TABELA sobrava para ver o resto, cortando o ultimo botao na borda
+                              da viewport. `flex-col` empilha um botao por linha: a celula passa
+                              a exigir so a largura do botao mais largo, bem menor que a soma de
+                              todos, e nada precisa de scroll para aparecer inteiro. */}
                           <td className="w-px px-3 py-2 align-top">
-                            <div className="flex flex-wrap justify-end gap-1.5">
+                            <div className="flex flex-col items-stretch gap-1.5">
                               {user.status === "removido" ? (
                                 <span className="type-aux text-text-muted">—</span>
                               ) : user.status === "inativo" ? (
