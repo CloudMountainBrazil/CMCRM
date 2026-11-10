@@ -9,6 +9,7 @@ import {
   EXCLUDED_TABLES_REASON,
   EXPORTED_TABLES,
   redactAuditLogRow,
+  redactAutomationRuleRow,
   TENANT_EXPORT_FORMAT,
   TENANT_EXPORT_VERSION,
   type TenantExportFile,
@@ -53,7 +54,14 @@ export class DataExportService {
               });
         // `audit_log` guarda o segredo DENTRO do jsonb `changes`, não numa coluna de topo —
         // `EXCLUDED_COLUMNS` não alcança isso. Defesa em profundidade da migration 0090.
-        collected[table] = table === "audit_log" ? rows.map(redactAuditLogRow) : rows;
+        // `automation_rules` tem o mesmo problema em `action_payload.secretEncrypted` (achado da
+        // continuação da Fase 4, 10/11/2026) — ver `redactAutomationRuleRow` em `tenant-export.ts`.
+        collected[table] =
+          table === "audit_log"
+            ? rows.map(redactAuditLogRow)
+            : table === "automation_rules"
+              ? rows.map(redactAutomationRuleRow)
+              : rows;
       }
 
       const organization = collected.organizations?.[0];

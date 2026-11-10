@@ -546,6 +546,46 @@ export function redactAuditLogRow(row: Record<string, unknown>): Record<string, 
   return { ...row, changes: { ...changes, old, new: next } };
 }
 
+/**
+ * Achado da continuação da Fase 4 (D-AUTOMACOES, 10/11/2026): com `automation_rules` EXPORTADA
+ * (ver o comentário dela em `EXPORTED_TABLES`), a exportação do tenant passou a levar
+ * `action_payload.secretEncrypted` — o segredo HMAC de `chamar_webhook`
+ * (`ChamarWebhookPayload.secretEncrypted`, `infra/temporal/src/automations/actions.ts`), cifrado
+ * com a chave GLOBAL da instalação (`INTEGRATIONS_TOKEN_ENCRYPTION_KEY`). Mesma classe já
+ * corrigida para `organizations.ai_byo_api_key_ciphertext` (removida na Fase 4 do doc 14) e para
+ * `audit_log.changes` acima: ciphertext fora do perímetro, com chave reutilizada por toda a
+ * instalação. `EXCLUDED_COLUMNS` não alcança — o segredo não é uma coluna de topo, está dentro
+ * do jsonb `action_payload`, igual ao caso de `audit_log`.
+ *
+ * As outras 4 ações (`criar_tarefa`/`notificar`/`preencher_campo`/`enviar_email`) não guardam
+ * segredo em `actionPayload` — confirmado em `infra/temporal/src/automations/actions.ts`: só
+ * `ChamarWebhookPayload` tem campo cifrado. `automation_runs.result` foi conferido pelo mesmo
+ * arquivo e não precisa do mesmo tratamento: nenhuma das 5 ações devolve segredo ou ciphertext
+ * no resultado (`executeChamarWebhook` devolve só `statusCode`/`durationMs`).
+ */
+export const AUTOMATION_RULE_PAYLOAD_SENSITIVE_KEYS = ["secretEncrypted"] as const;
+
+const AUTOMATION_RULE_EXPORT_REDACTED_MARKER = "[redigido na exportação]";
+
+/**
+ * Aplicada só a `table === "automation_rules"` em `DataExportService` — mesmo padrão de
+ * `redactAuditLogRow`: troca o VALOR do segredo, nunca remove a chave, para o arquivo exportado
+ * continuar documentando que a regra tem um webhook configurado.
+ */
+export function redactAutomationRuleRow(row: Record<string, unknown>): Record<string, unknown> {
+  const payload = row.action_payload as Record<string, unknown> | null | undefined;
+  if (!payload) return row;
+  let redacted: Record<string, unknown> | undefined;
+  for (const key of AUTOMATION_RULE_PAYLOAD_SENSITIVE_KEYS) {
+    if (payload[key] !== undefined && payload[key] !== null) {
+      redacted ??= { ...payload };
+      redacted[key] = AUTOMATION_RULE_EXPORT_REDACTED_MARKER;
+    }
+  }
+  if (!redacted) return row;
+  return { ...row, action_payload: redacted };
+}
+
 export const TENANT_EXPORT_FORMAT = "cmcrm-tenant-export";
 export const TENANT_EXPORT_VERSION = 1;
 
