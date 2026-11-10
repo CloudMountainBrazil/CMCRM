@@ -65,6 +65,15 @@ export function mensagemDeCarregamento(erro: unknown, objeto: string): string {
     if (erro.status === SEM_RESPOSTA_DO_SERVIDOR) {
       return `Não foi possível falar com o servidor para carregar ${objeto}. Verifique a conexão e tente de novo.`;
     }
+    /**
+     * CMCRM-F4-012 (QA F4, 10/11/2026): 429 caía no genérico "Não foi possível carregar..."
+     * — a mesma frase de uma falha qualquer, quando o backend já diz a causa real E o tempo
+     * exato de espera (`RateLimitBucketStore`: "limite de requisições atingido (600 a cada
+     * 60s) — tente novamente em Ns"). Diferente do resto desta função (mensagem do backend
+     * não sobrevive ao carregamento, ver cabeçalho do arquivo): aqui ela É a informação que
+     * decide o que fazer — esperar os N segundos —, não vocabulário interno a esconder.
+     */
+    if (erro.status === 429 && erro.message.trim().length > 0) return erro.message;
   }
   return `Não foi possível carregar ${objeto}.`;
 }
