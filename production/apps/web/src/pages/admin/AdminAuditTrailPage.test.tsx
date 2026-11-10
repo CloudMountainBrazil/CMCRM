@@ -1,5 +1,3 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 
@@ -20,11 +18,13 @@ vi.mock("./AdminLayout.js", () => ({
 const { ENTITY_TABLE_LABEL } = await import("./AdminAuditTrailPage.js");
 const { AdminAuditTrailPage } = await import("./AdminAuditTrailPage.js");
 
-/** `process.cwd()` do vitest é a raiz de `apps/web` (vitest.config.ts mora lá) — `import.meta.url`
- * não serve aqui porque o jsdom/vite reescreve o id do módulo sem o esquema `file://`. */
-function migrationsDir(): string {
-  return resolve(process.cwd(), "../../packages/db/migrations");
-}
+/** Lido em build-time pelo Vite (`?raw`), não em runtime do Node — por isso não precisa de
+ * `node:fs`/`node:path`/`process`, que o `tsconfig.app.json` do app (código de navegador) não tipa. */
+const migrationFiles = import.meta.glob<string>("../../../../../packages/db/migrations/*.ts", {
+  eager: true,
+  import: "default",
+  query: "?raw",
+});
 
 const AUDIT_FUNCTION = "audit_log_capture";
 const TRIGGER_MARKER = "create trigger";
@@ -71,9 +71,11 @@ function loopAuditTables(src: string): string[] {
     if (!body.includes(AUDIT_FUNCTION) || !body.includes("${sql.raw(table)}")) continue;
     const arrayName = src.slice(arrayNameStart, arrayNameEnd);
     const arrayDef = new RegExp(`const\\s+${arrayName}\\s*=\\s*\\[([^\\]]*)\\]`).exec(src);
-    if (!arrayDef) continue;
-    for (const item of arrayDef[1].matchAll(/"(\w+)"/g)) {
-      found.push(item[1]);
+    const arrayBody = arrayDef?.[1];
+    if (arrayBody === undefined) continue;
+    for (const item of arrayBody.matchAll(/"(\w+)"/g)) {
+      const table = item[1];
+      if (table) found.push(table);
     }
   }
   return found;
@@ -88,11 +90,8 @@ function loopAuditTables(src: string): string[] {
  * `audit_log.entity_table` — que a coluna "Registro"/"Tabela" da Trilha mostra.
  */
 function auditedTablesFromMigrations(): Set<string> {
-  const dir = migrationsDir();
-  const files = readdirSync(dir).filter((f) => f.endsWith(".ts"));
   const tables = new Set<string>();
-  for (const file of files) {
-    const src = readFileSync(`${dir}/${file}`, "utf8");
+  for (const src of Object.values(migrationFiles)) {
     for (const table of [...inlineAuditTables(src), ...loopAuditTables(src)]) {
       tables.add(table);
     }
