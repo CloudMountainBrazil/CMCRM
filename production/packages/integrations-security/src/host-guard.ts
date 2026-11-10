@@ -76,6 +76,22 @@ function isPrivateIp(ip: string): boolean {
 }
 
 /**
+ * CMCRM-F4-009 (achado da F4): recusa no CADASTRO da regra de automação, não só na execução
+ * — mas só quando `hostname` já É um literal de IP (`127.0.0.1`, `169.254.169.254`...), nunca
+ * quando é um nome de domínio. Resolver o nome agora e usar o resultado para decidir seria
+ * reabrir exatamente a janela de DNS rebinding que `resolvePublicHost` existe para evitar
+ * (comentário acima): o registro podia apontar para IP público no cadastro e para rede
+ * interna na execução. Sem resolução nenhuma, não há o que rebindar — e o cadastro cru com
+ * IP interno (o caso mais comum visto na revisão) já fica fora antes de a regra ser salva.
+ * A revalidação real continua inteira em `resolvePublicHost`, a cada execução.
+ */
+export function rejectLiteralUnsafeHost(hostname: string): void {
+  if (isIP(hostname) !== 0 && isPrivateIp(hostname)) {
+    throw new UnsafeHostError("host não permitido (endereço de rede interna ou reservado).");
+  }
+}
+
+/**
  * Resolve `hostname` e devolve o primeiro endereço PÚBLICO real, ou lança `UnsafeHostError`.
  * Se `hostname` já for um literal de IP, valida direto (sem consulta DNS).
  */

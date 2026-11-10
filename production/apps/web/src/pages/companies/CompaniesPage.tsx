@@ -871,7 +871,10 @@ export function CompaniesPage() {
             purchasingPowerFilter === ALL_FILTER || purchasingPowerFilter === "sem_estimativa"
               ? undefined
               : (purchasingPowerFilter as PurchasingPowerLevel),
-          customFieldId: customFieldFilterId || undefined,
+          // CMCRM-F4-002: o backend exige os dois juntos (`customFieldValue é obrigatório
+          // junto com customFieldId`) — só manda o par quando o valor já foi digitado,
+          // em vez de consultar (e falhar com 400) no instante em que o campo é escolhido.
+          customFieldId: customFieldFilterValue ? customFieldFilterId || undefined : undefined,
           customFieldValue: customFieldFilterValue || undefined,
         },
         sortBy

@@ -1037,6 +1037,24 @@ dependência entre `CustomFieldValuesService` e `OpportunitiesService`/`LeadsSer
   (nova, nunca interpola o id em SQL, recusa 400 em vez de distribuição vazia quando o id é de
   outra organização/entidade/está inativo). Prova: `test/integration/
   report-custom-field-dimension.spec.ts`.
+  **CMCRM-F4-010 (achado da F4, 10/11/2026, qa-f4-cmcrm-e2e-b): a API já aceitava desde a F3,
+  mas a tela "Relatório manual" nunca ofereceu a opção** — `ManualReportsPanel.tsx` listava só
+  as 4 dimensões nativas de `pipeline_value` (etapa/origem/equipe/vendedor). `ReportDimension`
+  (api/report-definitions.ts) ganhou a variante `custom:${string}` ao lado das nativas
+  (`NativeReportDimension`); o seletor de Dimensão passa a incluir uma opção por campo
+  personalizado ATIVO de Oportunidade (`useCustomFieldDefinitions("opportunity")`) quando a
+  métrica é `pipeline_value`, e `reportDimensionLabel()` resolve o rótulo tanto no seletor
+  quanto na lista de relatórios já salvos (um salvo pode ter `dimension: "custom:<id>"`).
+  Prova: `pnpm --filter web typecheck`/`eslint` limpos; sem teste unitário próprio desta tela
+  para estender, e o e2e (`report-definitions.spec.ts`) não assert a nenhum rótulo de
+  dimensão que esta mudança tocasse.
+- **CMCRM-F4-010, metade NÃO corrigida (achado da F4): exportação (CSV) por campo
+  personalizado**. O achado pedia "campo personalizado na EXPORTAÇÃO (CSV dos 4 cadastros)" —
+  mas a varredura desta sessão não achou NENHUM botão/endpoint de exportação para
+  Empresas/Pessoas/Leads/Oportunidades (só IMPORT existe, e só para Empresas, ver abaixo).
+  Adicionar uma coluna de campo personalizado a uma exportação que não existe é construir a
+  exportação inteira para as 4 entidades — funcionalidade nova, não ajuste de uma já
+  existente, fora do orçamento de risco desta entrega. Fica pendente, para contrato próprio.
 - **Fora de qualquer onda desta unidade, decisão do dono registrada em `05-DECISOES.md`**:
   campo personalizado visível para agente de IA (`account-facts.service.ts`,
   `copilot-scoped-tools.ts`) — NÃO entra na v1; import CSV de Pessoas/Leads/Oportunidades

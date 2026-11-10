@@ -4,6 +4,7 @@ import { InlineError } from "../../shared/InlineError.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { ApiError } from "../../api/client.js";
 import { CUSTOM_FIELD_ENTITY_TYPES, type CustomFieldEntityType } from "../../api/custom-fields.js";
+import { useCustomFieldDefinitions } from "../../shared/CustomFieldsSection.js";
 import {
   AUTOMATION_ACTION_TYPES,
   AUTOMATION_TRIGGER_TYPES,
@@ -264,7 +265,11 @@ function NotificarFields({ form, setForm }: { form: FormState; setForm: SetForm 
         />
       </Field>
       {form.notifyTarget === "fixed" ? (
-        <Field label="Id do usuário" htmlFor="auto-notify-user">
+        <Field
+          label="Id do usuário"
+          htmlFor="auto-notify-user"
+          help="O id interno do usuário (ver a lista em Usuários e equipes)."
+        >
           <Input
             id="auto-notify-user"
             value={form.notifyUserId}
@@ -287,8 +292,13 @@ function NotificarFields({ form, setForm }: { form: FormState; setForm: SetForm 
           onChange={(event) => setForm((f) => ({ ...f, notifyBody: event.target.value }))}
         />
       </Field>
-      <Field label="Rota ao clicar (ex. /app/opportunities)" htmlFor="auto-notify-route">
+      <Field
+        label="Rota ao clicar"
+        htmlFor="auto-notify-route"
+        help="Obrigatória — para onde a notificação leva, ex. /app/opportunities."
+      >
         <Input
+          placeholder="/app/opportunities"
           id="auto-notify-route"
           value={form.notifyRoute}
           onChange={(event) => setForm((f) => ({ ...f, notifyRoute: event.target.value }))}
@@ -298,20 +308,39 @@ function NotificarFields({ form, setForm }: { form: FormState; setForm: SetForm 
   );
 }
 
+/**
+ * CMCRM-F4-005 (achado da F4): era um campo de texto livre pedindo para colar o UUID do
+ * campo personalizado ("ver em Campos personalizados", outra tela) — agora é a mesma lista
+ * de campos (`useCustomFieldDefinitions`, já usada em Empresas/Pessoas/Leads/Oportunidades),
+ * escopada ao tipo de registro da regra (`form.entityType`).
+ */
 function PreencherCampoFields({ form, setForm }: { form: FormState; setForm: SetForm }) {
+  const definitions = useCustomFieldDefinitions(form.entityType);
   return (
     <>
       <Field
-        label="Id do campo personalizado (ver em Campos personalizados)"
+        label="Campo personalizado"
         htmlFor="auto-field-id"
+        help="O campo que a regra preenche."
       >
-        <Input
+        <Select
           id="auto-field-id"
           value={form.fieldDefinitionId}
-          onChange={(event) => setForm((f) => ({ ...f, fieldDefinitionId: event.target.value }))}
+          onValueChange={(value) => setForm((f) => ({ ...f, fieldDefinitionId: value }))}
+          options={[
+            { value: "", label: "Escolher campo…" },
+            ...(definitions ?? []).map((definition) => ({
+              value: definition.id,
+              label: definition.label,
+            })),
+          ]}
         />
       </Field>
-      <Field label="Valor a gravar" htmlFor="auto-field-value">
+      <Field
+        label="Valor a gravar"
+        htmlFor="auto-field-value"
+        help="Deixe em branco para limpar o campo quando a regra disparar."
+      >
         <Input
           id="auto-field-value"
           value={form.fieldValue}
@@ -325,7 +354,7 @@ function PreencherCampoFields({ form, setForm }: { form: FormState; setForm: Set
 function EnviarEmailFields({ form, setForm }: { form: FormState; setForm: SetForm }) {
   return (
     <>
-      <Field label="Para (e-mail)" htmlFor="auto-email-to">
+      <Field label="Para (e-mail)" htmlFor="auto-email-to" help="O endereço que recebe o e-mail.">
         <Input
           id="auto-email-to"
           value={form.emailTo}
@@ -369,14 +398,23 @@ function ChamarWebhookFields({
     : "Segredo HMAC (assina o corpo com HMAC-SHA256)";
   return (
     <>
-      <Field label="URL (http ou https)" htmlFor="auto-webhook-url">
+      <Field
+        label="URL (http ou https)"
+        htmlFor="auto-webhook-url"
+        help="O endereço que recebe a chamada quando a regra dispara."
+      >
         <Input
           id="auto-webhook-url"
+          placeholder="https://exemplo.com/webhook"
           value={form.webhookUrl}
           onChange={(event) => setForm((f) => ({ ...f, webhookUrl: event.target.value }))}
         />
       </Field>
-      <Field label={secretLabel} htmlFor="auto-webhook-secret">
+      <Field
+        label={secretLabel}
+        htmlFor="auto-webhook-secret"
+        help="Obrigatório — usado para o destino confirmar que a chamada veio desta organização."
+      >
         <Input
           id="auto-webhook-secret"
           type="password"
@@ -386,7 +424,8 @@ function ChamarWebhookFields({
       </Field>
       <p className="type-aux text-text-muted">
         A URL nunca é resolvida nem chamada fora da organização configurada — rede interna e
-        endereço de metadata de nuvem são recusados na execução. O segredo nunca é devolvido por
+        endereço de metadata de nuvem são recusados já ao salvar a regra (quando a URL já é um
+        endereço de rede, não um nome) e sempre de novo na execução. O segredo nunca é devolvido por
         esta tela depois de salvo.
       </p>
     </>
@@ -579,8 +618,11 @@ function RuleFormDialog({
         ) : null}
 
         <Field
-          label="Condição (JSON opcional — árvore all/any/cláusula; vazio = sempre dispara)"
+          label="Condição (avançado, opcional)"
           htmlFor="auto-condition"
+          help={
+            'Deixe em branco para disparar sempre. Formato JSON, ex.: {"field":"status","op":"eq","value":"ativo"} — combine várias com {"all":[...]} (todas) ou {"any":[...]} (qualquer uma).'
+          }
         >
           <Textarea
             id="auto-condition"

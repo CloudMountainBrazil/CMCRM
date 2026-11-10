@@ -148,6 +148,13 @@ export function CalendarPage() {
     };
   }, [reload]);
 
+  /**
+   * CMCRM-F4-004 (achado da F4): erro de validação (ex. fim antes do início) joga de volta
+   * para `EventManager`, que mantém o diálogo aberto com o rascunho intacto e mostra a
+   * mensagem ali — reload()/remount via `reloadKey` só fazem sentido quando a criação de
+   * fato aconteceu; nada mudou no backend numa falha, então remontar só jogaria fora o que
+   * a pessoa estava digitando sem ganhar nenhuma sincronização real em troca.
+   */
   async function handleCreate(event: Omit<CalendarEvent, "id">): Promise<void> {
     setError(null);
     try {
@@ -158,11 +165,10 @@ export function CalendarPage() {
         endsAt: event.endTime.toISOString(),
       });
     } catch (err) {
-      setError(errorMessage(err, "Não foi possível criar o evento."));
-    } finally {
-      await reload();
-      setReloadKey((key) => key + 1);
+      throw new Error(errorMessage(err, "Não foi possível criar o evento."), { cause: err });
     }
+    await reload();
+    setReloadKey((key) => key + 1);
   }
 
   async function handleUpdate(id: string, patch: Partial<CalendarEvent>): Promise<void> {

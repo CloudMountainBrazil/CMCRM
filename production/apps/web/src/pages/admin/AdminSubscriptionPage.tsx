@@ -509,7 +509,7 @@ function CartaoChave({
       <h4 className="type-card-title text-text">Chave da API do CMSaaS</h4>
       <p className="type-aux text-text-soft">
         Gravada cifrada no banco desta instalação e lida pelos dois processos que falam com o CMSaaS
-        — o worker do Temporal (heartbeat e IA governada) e a API (consumo de IA). O worker relê a
+        — o processo em segundo plano (heartbeat e IA governada) e a API (consumo de IA). Ele relê a
         cada execução: trocar aqui vale imediatamente, sem reiniciar nada.
       </p>
       <DataPanelGrid count={4}>
@@ -610,8 +610,8 @@ export function AdminSubscriptionPage() {
         </>
       ) : (
         <div className="rounded-lg border border-border bg-surface p-4 font-sans type-aux text-text-muted">
-          Nenhum heartbeat real chegou ainda do CMSaaS (o worker do Temporal ainda não rodou o
-          ciclo, ou a instalação não está registrada) — sem dado fabricado aqui. Use "Forçar
+          Nenhum heartbeat real chegou ainda do CMSaaS (o processo em segundo plano ainda não rodou
+          o ciclo, ou a instalação não está registrada) — sem dado fabricado aqui. Use "Forçar
           heartbeat agora", abaixo.
         </div>
       )}

@@ -170,9 +170,6 @@ export function AutonomyMeasurement() {
                   <tr key={item.actionType} className="border-b border-border/60 align-top">
                     <th scope="row" className="py-2 pr-3 text-left font-semibold text-text">
                       {item.label}
-                      <span className="block font-normal type-aux text-text-muted">
-                        {item.actionType}
-                      </span>
                     </th>
                     <td className="py-2 pr-3 text-text">
                       <span className="font-semibold">
@@ -202,7 +199,7 @@ export function AutonomyMeasurement() {
                         <Badge variant={VERDICT_VARIANT[item.undoVerdict]}>
                           {SHORT_VERDICT_LABEL[item.undoVerdict]}
                         </Badge>
-                        {item.blockedByD02 ? <Badge variant="danger">D02</Badge> : null}
+                        {item.blockedByD02 ? <Badge variant="danger">Sempre manual</Badge> : null}
                       </div>
                     </td>
                   </tr>
@@ -227,7 +224,6 @@ export function AutonomyMeasurement() {
                     {formatRate(item.acceptance.acceptanceRate)}
                   </span>
                 </div>
-                <p className="type-aux text-text-muted">{item.actionType}</p>
                 <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 type-aux text-text-muted">
                   <div className="flex gap-1">
                     <dt>Decisões:</dt>
@@ -250,7 +246,7 @@ export function AutonomyMeasurement() {
                     <Badge variant={VERDICT_VARIANT[item.undoVerdict]}>
                       {SHORT_VERDICT_LABEL[item.undoVerdict]}
                     </Badge>
-                    {item.blockedByD02 ? <Badge variant="danger">D02</Badge> : null}
+                    {item.blockedByD02 ? <Badge variant="danger">Sempre manual</Badge> : null}
                   </div>
                 </div>
               </li>
@@ -268,7 +264,7 @@ export function AutonomyMeasurement() {
         title="Propostas de promoção"
         description={
           threshold
-            ? `Um tipo de ação só é proposto quando passa dos ${Math.round(threshold.minAcceptanceRate * 100)}% de aceite sobre no mínimo ${threshold.minHumanDecisions} decisões humanas, de pelo menos ${threshold.minDistinctDeciders} pessoas distintas — e quando o desfazer o reverte de fato. Quem decide é você (D03); o sistema nunca promove sozinho.`
+            ? `Um tipo de ação só é proposto quando passa dos ${Math.round(threshold.minAcceptanceRate * 100)}% de aceite sobre no mínimo ${threshold.minHumanDecisions} decisões humanas, de pelo menos ${threshold.minDistinctDeciders} pessoas distintas — e quando o desfazer o reverte de fato. Quem decide é você; o sistema nunca promove sozinho.`
             : undefined
         }
         bodyClassName="flex flex-col gap-2"
@@ -363,7 +359,7 @@ export function AutonomyMeasurement() {
 
       <SectionCard
         title="O desfazer reverte de fato?"
-        description="Auditoria por tipo de ação, lida do código que executa o desfazer — não da existência de uma linha no log. Só o que reverte de fato é promovível (D05)."
+        description="Auditoria por tipo de ação, lida do código que executa o desfazer — não da existência de uma linha no log. Só o que reverte de fato é promovível."
         bodyClassName="flex flex-col gap-2"
       >
         {eligibility.map((item) => (
@@ -386,7 +382,9 @@ export function AutonomyMeasurement() {
               {item.entriesMissingPreviousValue > 0
                 ? ` · ${item.entriesMissingPreviousValue} sem valor anterior gravado (o desfazer recusaria)`
                 : ""}
-              {item.blockedByD02 ? " · fora da promoção pela D02" : ""}
+              {item.blockedByD02
+                ? " · nunca promovível: a IA sempre precisa de revisão humana antes de falar com o cliente"
+                : ""}
             </p>
           </div>
         ))}

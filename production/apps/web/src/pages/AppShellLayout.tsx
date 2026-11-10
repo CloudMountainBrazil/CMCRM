@@ -75,6 +75,12 @@ import { useShellData } from "../shell/useSession.js";
  * desenhar o próprio cartão de cabeçalho (cópia do PreSales, `AdminLayout.tsx`) — publicar
  * `hideHeader: true` apaga este `<h1>` do shell para não duplicar o título. Sem publicação, o
  * comportamento é idêntico ao de hoje para as demais rotas.
+ *
+ * CMCRM-049 (achado reaberto da F4, 390px): em `/app/opportunities` as ações (alternador
+ * Tabela/Kanban + "+ Oportunidade") sozinhas já disputam a maior parte de 390px — mesmo com
+ * `flex-1`/`truncate`, o `<h1>` "Oportunidades" sobrava sem espaço e virava "Oport…". `flex-col`
+ * abaixo de `sm` tira título e ações da mesma linha (cada um com a largura cheia do cabeçalho);
+ * de `sm` em diante volta ao layout de uma linha só, como antes.
  */
 export function PageHeader({ pageTitle }: { pageTitle: string }) {
   const { title, subtitle, actions, hideHeader } = usePageChromeValue();
@@ -83,9 +89,11 @@ export function PageHeader({ pageTitle }: { pageTitle: string }) {
     // flex-shrink-0: inerte fora de um ancestral flex-col (rota normal, hoje); em PageViewport
     // com fills=true o ancestral passa a ser flex-col e isto evita o cabecalho ser espremido.
     <div className="flex-shrink-0 px-4 pt-4 lg:px-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <h1 className="min-w-0 flex-1 truncate type-page-title text-text">{title ?? pageTitle}</h1>
-        {actions ? <div className="flex flex-shrink-0 items-center gap-2">{actions}</div> : null}
+        {actions ? (
+          <div className="flex flex-shrink-0 flex-wrap items-center gap-2">{actions}</div>
+        ) : null}
       </div>
       {subtitle ? <p className="truncate font-sans text-xs text-text-muted">{subtitle}</p> : null}
     </div>

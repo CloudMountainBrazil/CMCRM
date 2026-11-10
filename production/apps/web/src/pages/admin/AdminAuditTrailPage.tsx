@@ -133,7 +133,7 @@ export function AdminAuditTrailPage() {
       active="auditoria-geral"
       title="Trilha de auditoria"
       publishTitle
-      description="Ledger imutável de criação/edição/exclusão de dado real da organização — gravado por trigger de banco, nunca editável."
+      description="Registro imutável de criação/edição/exclusão de dado real da organização — gravado automaticamente pelo sistema, nunca editável."
       actions={
         <div className="flex gap-2">
           <Select

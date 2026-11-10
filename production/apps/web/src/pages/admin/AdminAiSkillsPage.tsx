@@ -14,6 +14,15 @@ const SUPPORT_BADGE: Record<
   catalog_only: { label: "Catalogado — sem prova real nesta fase", variant: "inactive" },
 };
 
+/** CMCRM-009: `autonomyLevel` é o enum interno (`automatico_informativo`...) — mesmos rótulos da tela Autonomia. */
+const AUTONOMY_LABEL: Record<AgentDto["autonomyLevel"], string> = {
+  automatico_informativo: "Automático (informativo)",
+  pacote_aprovacao: "Pacote de aprovação",
+  aprovacao_antes_envio: "Aprovação antes do envio",
+  sempre_humana: "Sempre humana",
+  n5_opcional: "N5 opcional",
+};
+
 /** CMCRM-010: nunca escreva a contagem a mão — ela conta `agents`, a resposta real da API. */
 function contagemDeAgentes(total: number): string {
   return total > 0 ? `dos ${total} agentes` : "dos agentes";
@@ -22,10 +31,11 @@ function contagemDeAgentes(total: number): string {
 /**
  * `/app/admin/ai/skills` (Fase 10, doc 10 §3) — era `StubPage` (doc 09 §2). Catálogo real dos
  * agentes de IA do produto (contagem vem de `AGENT_CATALOG`, nunca escrita a mão — achado
- * CMCRM-010: ficou presa em "8" quando o Copiloto chegou como 9º agente), skills/ferramentas
- * reais e o que cada um prova de ponta a ponta nesta fase (`realExecutionSupport`, honesto —
- * nem todos têm efeito real provado). "Testar" leva para `/app/admin/ai/runs` já filtrado pelo
- * agente (mesma tela dispara execução real).
+ * CMCRM-010: ficou presa em "8" quando o Copiloto chegou como 9º agente), skills reais e o que
+ * cada um prova de ponta a ponta nesta fase (`realExecutionSupport`, honesto — nem todos têm
+ * efeito real provado). "Testar" leva para `/app/admin/ai/runs` já filtrado pelo agente (mesma
+ * tela dispara execução real). CMCRM-009: `agent.tools` (nome de função interna, ex.
+ * `list_my_open_tasks`) não vira tela — é jargão que o cliente não precisa ver.
  */
 export function AdminAiSkillsPage() {
   const [agents, setAgents] = useState<AgentDto[]>([]);
@@ -86,8 +96,8 @@ export function AdminAiSkillsPage() {
               ))}
             </div>
             <p className="type-aux text-text-muted">
-              Ferramentas: {agent.tools.join(", ")} · Autonomia baseline: {agent.autonomyLevel} (
-              {agent.baselineActionLabel})
+              Autonomia baseline: {AUTONOMY_LABEL[agent.autonomyLevel]} —{" "}
+              {agent.baselineActionLabel}
             </p>
             <div>
               <a

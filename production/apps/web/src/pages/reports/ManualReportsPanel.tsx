@@ -20,8 +20,8 @@ import {
   getReportDefinitionData,
   listReportDefinitions,
   previewReportDefinition,
+  reportDimensionLabel,
   REPORT_CHART_TYPE_LABELS,
-  REPORT_DIMENSION_LABELS,
   REPORT_METRIC_COMPAT,
   REPORT_METRIC_LABELS,
   REPORT_METRICS,
@@ -32,6 +32,7 @@ import {
   type ReportMetric,
 } from "../../api/report-definitions.js";
 import { ApiError } from "../../api/client.js";
+import { useCustomFieldDefinitions } from "../../shared/CustomFieldsSection.js";
 
 /**
  * Fase 19 (docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md §3), Parte A — motor de
@@ -113,6 +114,28 @@ export function ManualReportsPanel() {
   const [openedLoading, setOpenedLoading] = useState(false);
 
   const compat = REPORT_METRIC_COMPAT[metric];
+  /**
+   * CMCRM-F4-010 (achado da F4): `distributionByCustomField` (backend, F3) só agrega
+   * `pipeline_value` por campo personalizado de Oportunidade — a tela nunca ofereceu essa
+   * dimensão. `customFieldLabelById` alimenta `reportDimensionLabel` tanto no seletor quanto
+   * na lista de relatórios já salvos (um relatório salvo pode ter `dimension: "custom:<id>"`).
+   */
+  const opportunityCustomFields = useCustomFieldDefinitions("opportunity");
+  const customFieldLabelById = new Map(
+    (opportunityCustomFields ?? []).map((definition) => [definition.id, definition.label]),
+  );
+  const dimensionOptions: { value: ReportDimension; label: string }[] = [
+    ...compat.dimensions.map((d) => ({
+      value: d as ReportDimension,
+      label: reportDimensionLabel(d, customFieldLabelById),
+    })),
+    ...(metric === "pipeline_value"
+      ? (opportunityCustomFields ?? []).map((definition) => ({
+          value: `custom:${definition.id}` as ReportDimension,
+          label: definition.label,
+        }))
+      : []),
+  ];
 
   useEffect(() => {
     listReportDefinitions()
@@ -245,8 +268,10 @@ export function ManualReportsPanel() {
                   <p className="font-sans text-xs font-medium text-text">{def.name}</p>
                   <p className="font-sans type-aux text-text-muted">
                     {REPORT_METRIC_LABELS[def.metric]}
-                    {def.dimension ? ` · ${REPORT_DIMENSION_LABELS[def.dimension]}` : ""} ·{" "}
-                    {REPORT_CHART_TYPE_LABELS[def.chartType]}
+                    {def.dimension
+                      ? ` · ${reportDimensionLabel(def.dimension, customFieldLabelById)}`
+                      : ""}{" "}
+                    · {REPORT_CHART_TYPE_LABELS[def.chartType]}
                     {def.createdByName ? ` · criado por ${def.createdByName}` : ""}
                   </p>
                 </div>
@@ -289,7 +314,7 @@ export function ManualReportsPanel() {
               options={REPORT_METRICS.map((m) => ({ value: m, label: REPORT_METRIC_LABELS[m] }))}
             />
           </Field>
-          {compat.dimensions.length > 1 ? (
+          {dimensionOptions.length > 1 ? (
             <Field label="Dimensão" htmlFor="report-dimension">
               <Select
                 id="report-dimension"
@@ -298,10 +323,7 @@ export function ManualReportsPanel() {
                   setDimension(value as ReportDimension);
                   setPreviewData(null);
                 }}
-                options={compat.dimensions.map((d) => ({
-                  value: d,
-                  label: REPORT_DIMENSION_LABELS[d],
-                }))}
+                options={dimensionOptions}
               />
             </Field>
           ) : null}

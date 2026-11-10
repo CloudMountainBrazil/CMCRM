@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   ButtonHTMLAttributes,
   ChangeEvent,
@@ -866,11 +866,38 @@ export function Tabs({
     value !== undefined && onValueChange !== undefined
       ? { value, onValueChange }
       : { defaultValue: defaultValue ?? items[0]?.value, onValueChange: setUncontrolledValue };
+  const listRef = useRef<HTMLDivElement>(null);
+  const [hasMoreTabs, setHasMoreTabs] = useState(false);
+
+  /**
+   * CMCRM-049 (achado reaberto da F4, 390px): mesma mascara de "ha mais abas" portada de
+   * `CompanyDetailPage.tsx` — sem ela a faixa corta em telas estreitas sem indicio de que a
+   * ultima aba (ex. "Política de senha" em Usuarios) continua ali, so fora da vista.
+   */
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const updateMask = () => {
+      const hasOverflow = el.scrollWidth > el.clientWidth;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+      setHasMoreTabs(hasOverflow && !atEnd);
+    };
+    updateMask();
+    el.addEventListener("scroll", updateMask);
+    const observer = new ResizeObserver(updateMask);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", updateMask);
+      observer.disconnect();
+    };
+  }, [items]);
+
   return (
     <RadixTabs.Root {...rootProps} className="min-w-0">
       <RadixTabs.List
+        ref={listRef}
         aria-label={ariaLabel}
-        className="flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1"
+        className={`flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1 ${hasMoreTabs ? "[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]" : ""}`}
       >
         {items.map((item) => (
           <RadixTabs.Trigger

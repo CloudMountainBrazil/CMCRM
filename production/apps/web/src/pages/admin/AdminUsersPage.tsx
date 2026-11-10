@@ -229,8 +229,14 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                               ) : null}
                             </span>
                           </td>
-                          <td className="w-px whitespace-nowrap px-3 py-2 align-top">
-                            <div className="flex justify-end gap-1.5">
+                          {/* CMCRM-049 (achado reaberto da F4, 390px): até 6 botões com rótulo
+                              em texto (ex. "Definir como e-mail mestre") não cabem numa linha
+                              só em telas estreitas — `flex-wrap` deixa o conjunto quebrar em
+                              mais de uma linha dentro da própria célula em vez de depender só
+                              do scroll horizontal da tabela, que cortava o último botão na
+                              captura estática. */}
+                          <td className="w-px px-3 py-2 align-top">
+                            <div className="flex flex-wrap justify-end gap-1.5">
                               {user.status === "removido" ? (
                                 <span className="type-aux text-text-muted">—</span>
                               ) : user.status === "inativo" ? (
