@@ -240,8 +240,12 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
    * (criada por `notifyOrgAdminsOfApproval` no submit) ficava com `read_at` nulo para sempre
    * depois do item ser decidido, porque nada no fluxo de decisao a resolvia -- so o clique no
    * sino (`PATCH /notifications/:id/read`) fazia isso, nunca a decisao em si.
+   *
+   * CMCRM-F4-007 (QA F4, 10/11/2026): marcar lida resolvia o sino, mas o TITULO continuava
+   * "Aprovacao pendente: ..." para sempre -- quem abria a notificacao depois de decidida lia
+   * uma frase que ja nao era verdade.
    */
-  it("decidir o unico item da aprovacao resolve (marca lida) a notificacao real ligada a ela", async () => {
+  it("decidir o unico item da aprovacao resolve (marca lida) e atualiza o titulo da notificacao real ligada a ela", async () => {
     const pipelineStage = await createSyntheticPipelineStage(org);
     const companyId = await createSyntheticCompany(org, "Empresa notificacao resolvida");
     const opportunityId = await createSyntheticOpportunity(
@@ -264,12 +268,13 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
 
     const antesDeDecidir = await getMigratorDb()
       .selectFrom("notifications")
-      .select(["id", "read_at"])
+      .select(["id", "read_at", "title"])
       .where("source_table", "=", "approvals")
       .where("source_id", "=", approvalId)
       .execute();
     expect(antesDeDecidir.length).toBeGreaterThan(0);
     expect(antesDeDecidir.every((n) => n.read_at === null)).toBe(true);
+    expect(antesDeDecidir.every((n) => n.title.startsWith("Aprovação pendente:"))).toBe(true);
 
     await request(app.getHttpServer())
       .patch(`/approvals/${approvalId}/items/${itemId}`)
@@ -279,12 +284,14 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
 
     const depoisDeDecidir = await getMigratorDb()
       .selectFrom("notifications")
-      .select(["id", "read_at"])
+      .select(["id", "read_at", "title"])
       .where("source_table", "=", "approvals")
       .where("source_id", "=", approvalId)
       .execute();
     expect(depoisDeDecidir).toHaveLength(antesDeDecidir.length);
     expect(depoisDeDecidir.every((n) => n.read_at !== null)).toBe(true);
+    expect(depoisDeDecidir.every((n) => n.title.startsWith("Aprovação aprovada:"))).toBe(true);
+    expect(depoisDeDecidir.every((n) => !n.title.includes("pendente"))).toBe(true);
   });
 
   /**

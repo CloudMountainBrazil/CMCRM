@@ -378,18 +378,36 @@ export class ApprovalsService {
    * usuario abrir o sino e clicar, nao a decisao em si. Resolve (marca lida) todas as
    * notificacoes desta aprovacao quando ela deixa de precisar de atencao (aprovada/rejeitada
    * por completo) -- 'parcial' ainda tem item pendente, continua precisando de atencao.
+   *
+   * CMCRM-F4-007 (QA F4, 10/11/2026): marcar lida resolvia o sino, mas o TEXTO continuava
+   * "Aprovação pendente: ..." para sempre — quem abria a notificação depois de decidida lia
+   * uma frase que já não era verdade. `outcome` é sempre "aprovada"/"rejeitada" aqui (quem
+   * chama só entra neste método nesses dois casos — "parcial" não chega a chamar).
    */
   private async resolveApprovalNotifications(
     trx: Transaction<Database>,
     approvalId: string,
+    outcome: "aprovada" | "rejeitada",
   ): Promise<void> {
-    await trx
-      .updateTable("notifications")
-      .set({ read_at: new Date().toISOString() })
+    const label = outcome === "aprovada" ? "Aprovação aprovada" : "Aprovação rejeitada";
+    const pendentes = await trx
+      .selectFrom("notifications")
+      .select(["id", "title"])
       .where("source_table", "=", "approvals")
       .where("source_id", "=", approvalId)
       .where("read_at", "is", null)
       .execute();
+    const now = new Date().toISOString();
+    for (const notification of pendentes) {
+      await trx
+        .updateTable("notifications")
+        .set({
+          read_at: now,
+          title: notification.title.replace(/^Aprovação pendente:/, `${label}:`),
+        })
+        .where("id", "=", notification.id)
+        .execute();
+    }
   }
 
   /**
@@ -502,7 +520,7 @@ export class ApprovalsService {
           .where("id", "=", approvalId)
           .execute();
         if (overallStatus === "aprovada" || overallStatus === "rejeitada") {
-          await this.resolveApprovalNotifications(trx, approvalId);
+          await this.resolveApprovalNotifications(trx, approvalId, overallStatus);
         }
         return rows.map((row) => row.status);
       });
@@ -548,7 +566,7 @@ export class ApprovalsService {
           .where("id", "=", approvalId)
           .execute();
         if (overallStatus === "aprovada" || overallStatus === "rejeitada") {
-          await this.resolveApprovalNotifications(trx, approvalId);
+          await this.resolveApprovalNotifications(trx, approvalId, overallStatus);
         }
       });
 
