@@ -346,11 +346,11 @@ export class AiAutonomyService {
       const blockers: string[] = [];
       if (entry.blockedByD02) {
         blockers.push(
-          "permanentemente fora da promoção pela D02 — a IA nunca fala com o cliente sem revisão humana, qualquer que seja a taxa de aceite",
+          "permanentemente fora da promoção — a IA nunca fala com o cliente sem revisão humana, qualquer que seja a taxa de aceite",
         );
       }
       if (!entry.eligible && !entry.blockedByD02) {
-        blockers.push(`desfazer não reverte de fato (D05): ${entry.undoReason}`);
+        blockers.push(`desfazer não reverte de fato: ${entry.undoReason}`);
       }
       if (row.humanDecisions < PROMOTION_THRESHOLD.minHumanDecisions) {
         blockers.push(
@@ -418,12 +418,12 @@ export class AiAutonomyService {
     if (dto.state === "aprovada") {
       if (entry.blockedByD02) {
         throw new ForbiddenException(
-          "este tipo de ação está permanentemente fora da promoção pela decisão D02 — a IA nunca fala com o cliente sem revisão humana",
+          "este tipo de ação está permanentemente fora da promoção — a IA nunca fala com o cliente sem revisão humana",
         );
       }
       if (!isEligibleForPromotion(entry)) {
         throw new ForbiddenException(
-          `o desfazer deste tipo de ação não reverte de fato (D05): ${entry.undoReason}`,
+          `o desfazer deste tipo de ação não reverte de fato: ${entry.undoReason}`,
         );
       }
       const { proposals } = await this.listProposals(tenantContext, viewerEmail);
