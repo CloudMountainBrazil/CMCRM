@@ -12,6 +12,23 @@ import { isIrregularRegistration } from "../enrichment/enrichment-fields.js";
 import { assessAccountHealth, type AccountHealthVerdict } from "./account-health.js";
 
 /**
+ * Mesmo algoritmo (limiares e abreviação) de `formatCurrencyBRL` em
+ * `apps/web/src/shared/currency.ts` — duplicado aqui porque API e web não compartilham pacote
+ * de formatação, e esta é a mesma função que 6 das 9 telas de moeda já usam (CMCRM-034). Só
+ * formata a métrica "pipeline_aberto" (moeda); "contatos"/"ganhas_12m"/"silencio" são
+ * contagem/dias, continuam número cru de propósito.
+ */
+function formatCurrencyBRLParaFatos(value: number): string {
+  if (value >= 1_000_000) {
+    return `R$ ${(value / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}M`;
+  }
+  if (value >= 10_000) {
+    return `R$ ${(value / 1_000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
+  }
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+/**
  * TODA a matéria-prima **determinística** da aba Inteligência (doc 14 §2 Fase 6, escopo 1).
  *
  * O §1 princípio 4 ("determinístico antes de LLM") e o prompt da fase são explícitos: health
@@ -91,8 +108,13 @@ export interface AccountBenchmark {
   metrics: Array<{
     key: string;
     label: string;
-    accountValue: number | null;
-    peerMedian: number | null;
+    /**
+     * CMCRM-034 resto (QA F4, 10/11/2026): a métrica "pipeline_aberto" sai já formatada em
+     * pt-BR ("R$ 20 mil") — mesmo valor que vai pro texto da IA (buildFactsPrompt) e pra tela
+     * Inteligência da conta, os dois só interpolam este campo sem reformatar.
+     */
+    accountValue: number | string | null;
+    peerMedian: number | string | null;
     direction: "maior_melhor" | "menor_melhor";
   }>;
 }
@@ -857,8 +879,11 @@ export class AccountFactsService {
         {
           key: "pipeline_aberto",
           label: "Pipeline aberto (R$)",
-          accountValue: metrics.openOpportunitiesValue,
-          peerMedian: median(peerIds.map((id) => openValueByCompany.get(id) ?? 0)),
+          accountValue: formatCurrencyBRLParaFatos(metrics.openOpportunitiesValue),
+          peerMedian: (() => {
+            const mediana = median(peerIds.map((id) => openValueByCompany.get(id) ?? 0));
+            return mediana === null ? null : formatCurrencyBRLParaFatos(mediana);
+          })(),
           direction: "maior_melhor",
         },
         {
