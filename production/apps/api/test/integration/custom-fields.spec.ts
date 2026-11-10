@@ -157,15 +157,15 @@ describe("custom-fields (U-CRMB-22 onda 1)", () => {
    * Medido: nenhum chamador de `coerceCustomFieldValue` passa `null` adiante — `setValue`
    * (`custom-field-values.service.ts:246-263`) intercepta `rawValue === null` ANTES de chamar
    * `coerceValue`, apaga a linha e retorna; `setManyCustomFieldsOnCreate`
-   * (`custom-field-write.ts:271-276`) intercepta `raw === null` do mesmo jeito; o import CSV
-   * (`coerceMany`, chamado por `setManyFromImport`/`previewImportValues`) só itera chaves com
-   * `rawValuesByKey[key]?.trim()` truthy, nunca `null` (tipo da coluna é `string`); o executor
-   * da automação (`executePreencherCampo`, `infra/temporal/src/automations/actions.ts:162-194`)
-   * nem chama `coerceCustomFieldValue` — grava direto as colunas já coagidas no payload salvo
-   * em `validatePreencherCampoPayload`/`coercePreencherCampoValue`
-   * (`automation-rules.service.ts:145-186`), que é uma implementação PRÓPRIA e separada, sem o
-   * guard de objeto. Logo: sem regressão para corrigir em `coerceCustomFieldValue` — este teste
-   * TRAVA o comportamento (limpar continua aceito), não reproduz um defeito.
+   * (`custom-field-write.ts:271-276`) intercepta `raw === null` do mesmo jeito.
+   *
+   * ATUALIZAÇÃO (QA F3 fix2, 09/11/2026): `validatePreencherCampoPayload`
+   * (`automation-rules.service.ts`) deixou de ter implementação própria —
+   * `coercePreencherCampoValue` foi eliminado por duplicar este switch sem o guard de
+   * objeto/array e sem tratar `null` (null virava a STRING "null" gravada). Agora chama a
+   * MESMA `coerceCustomFieldValue` daqui, com o `null` interceptado ANTES, no mesmo padrão
+   * de `setValue`/`setManyCustomFieldsOnCreate` acima. Prova dedicada em
+   * `automations.spec.ts` ("preencher_campo usa coerceCustomFieldValue compartilhada").
    */
   it("U-CRMB-22-RESSALVA-NULL: limpar (null) campo de texto NÃO obrigatório é aceito e o valor some", async () => {
     const def = await definitions.create(tenantOf(orgA, userA), {
