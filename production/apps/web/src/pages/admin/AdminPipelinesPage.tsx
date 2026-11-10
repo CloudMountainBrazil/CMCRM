@@ -29,7 +29,7 @@ import {
   type DealType,
 } from "../../api/pipelines.js";
 import { AdminLayout } from "./AdminLayout.js";
-import { useShellData } from "../../shell/useSession.js";
+import { temCapacidade, useShellData } from "../../shell/useSession.js";
 
 /** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinela não vazia, convertida para `null` só na chamada (mesmo padrão de `AdminAuditTrailPage.tsx`/`AdminAiRunsPage.tsx`). */
 const NO_DEAL_TYPE = "sem-alvo";
@@ -83,6 +83,11 @@ export function AdminPipelinesPage() {
   // diálogo e enviar.
   const { user } = useShellData();
   const podeAdministrar = user?.role === "org_admin";
+  // CMCRM-018 + F4-008 (QA F4, 10/11/2026): o Visualizador (único perfil de sistema sem
+  // `business.write`) lia esta tela de configuração inteira por URL, enquanto Usuários,
+  // Saúde e Agentes já negam — mesma fronteira usada em toda ação de escrita comercial,
+  // aplicada aqui à tela de configuração em si, não só aos botões dela.
+  const podeVer = temCapacidade(user, "business.write");
   const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -108,8 +113,11 @@ export function AdminPipelinesPage() {
   }
 
   useEffect(() => {
+    // `podeVer` já decide o retorno antecipado no render abaixo, antes de chequar `loading`
+    // — não precisa zerar o estado aqui (e fazê-lo causaria render em cascata).
+    if (!podeVer) return;
     void refresh();
-  }, []);
+  }, [podeVer]);
 
   async function runAction(action: () => Promise<unknown>): Promise<boolean> {
     setBusy(true);
@@ -208,6 +216,17 @@ export function AdminPipelinesPage() {
     const targetIndex = index + direction;
     if (targetIndex < 0 || targetIndex >= ordered.length) return;
     void runAction(() => reorderStage(stage.id, targetIndex + 1));
+  }
+
+  if (!podeVer) {
+    return (
+      <AdminLayout active="pipelines" title="Pipelines e etapas" publishTitle>
+        <InlineError
+          message="Esta área é restrita a quem tem permissão de escrita em dados comerciais."
+          variant="banner"
+        />
+      </AdminLayout>
+    );
   }
 
   if (loading) {

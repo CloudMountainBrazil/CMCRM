@@ -24,6 +24,7 @@ import {
   CustomFieldsCreateFields,
   type CustomFieldScalarValue,
 } from "../../shared/CustomFieldsSection.js";
+import { temCapacidade, useShellData } from "../../shell/useSession.js";
 
 const createOpportunitySchema = z.object({
   name: z.string().min(1, "Informe o nome."),
@@ -60,6 +61,12 @@ export function CreateOpportunityDialog({
   onCreated,
   triggerLabel = "+ Oportunidade",
 }: CreateOpportunityDialogProps) {
+  // CMCRM-018 (QA F4, 10/11/2026): `POST /opportunities` já é só-`business.write` no
+  // servidor (`BusinessWriteGuard`) — até aqui o botão ficava ativo para o Visualizador,
+  // que só descobria a recusa depois de preencher o formulário todo (mesmo padrão já
+  // corrigido em `CreateCompanyDialog`).
+  const { user } = useShellData();
+  const podeEscrever = temCapacidade(user, "business.write");
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -146,7 +153,9 @@ export function CreateOpportunityDialog({
       <RadixDialog.Trigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+          disabled={!podeEscrever}
+          title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em dados comerciais"}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-action"
         >
           {triggerLabel}
         </button>

@@ -55,7 +55,7 @@ import {
   ArchivedBadge,
   useArchiveAction,
 } from "../../shared/ArchiveAction.js";
-import { useShellData } from "../../shell/useSession.js";
+import { temCapacidade, useShellData } from "../../shell/useSession.js";
 
 const ALL_FILTER = "todos";
 
@@ -829,7 +829,11 @@ export function CompaniesPage() {
   const [customFieldFilterId, setCustomFieldFilterId] = useState("");
   const [customFieldFilterValue, setCustomFieldFilterValue] = useState("");
   const archiveAction = useArchiveAction(updateCompany);
-  const isOrgAdmin = useShellData().user?.role === "org_admin";
+  const shellUser = useShellData().user;
+  const isOrgAdmin = shellUser?.role === "org_admin";
+  // CMCRM-018 (QA F4, 10/11/2026): "Arquivar" e "Enriquecer" ficavam ativos para o
+  // Visualizador, que só descobria a recusa no 403 do `BusinessWriteGuard` depois de clicar.
+  const podeEscrever = temCapacidade(shellUser, "business.write");
 
   useEffect(() => {
     listUsers()
@@ -1247,7 +1251,10 @@ export function CompaniesPage() {
           <ActionButton
             variant="secondary"
             className="px-2.5 py-1 type-button-sm"
-            disabled={enriquecendoId !== null}
+            disabled={enriquecendoId !== null || !podeEscrever}
+            title={
+              podeEscrever ? undefined : "Seu perfil de acesso não escreve em dados comerciais"
+            }
             onClick={(event) => {
               event.stopPropagation();
               void enriquecerAgora(company);
@@ -1285,6 +1292,10 @@ export function CompaniesPage() {
           <ActionButton
             variant="ghost"
             className="px-2.5 py-1 type-button-sm"
+            disabled={!podeEscrever}
+            title={
+              podeEscrever ? undefined : "Seu perfil de acesso não escreve em dados comerciais"
+            }
             onClick={(event) => {
               event.stopPropagation();
               archiveAction.request(company.id, company.name, "archive");

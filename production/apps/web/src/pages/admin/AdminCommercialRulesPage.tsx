@@ -10,7 +10,7 @@ import {
   type ApprovalTierDto,
 } from "../../api/organizations.js";
 import { AdminLayout } from "./AdminLayout.js";
-import { useShellData } from "../../shell/useSession.js";
+import { temCapacidade, useShellData } from "../../shell/useSession.js";
 
 const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
 
@@ -34,6 +34,11 @@ export function AdminCommercialRulesPage() {
   // qualquer um que abrisse a tela, que só descobria a recusa depois de editar os campos.
   const { user } = useShellData();
   const podeAdministrar = user?.role === "org_admin";
+  // CMCRM-018 + F4-008 (QA F4, 10/11/2026): o Visualizador (único perfil de sistema sem
+  // `business.write`) lia esta tela de configuração inteira por URL, enquanto Usuários,
+  // Saúde e Agentes já negam — mesma fronteira usada em toda ação de escrita comercial,
+  // aplicada aqui à tela de configuração em si, não só aos botões dela.
+  const podeVer = temCapacidade(user, "business.write");
   const [thresholdInput, setThresholdInput] = useState("");
   const [tiers, setTiers] = useState<ApprovalTierDto[]>([]);
   const [escalationEnabled, setEscalationEnabled] = useState(true);
@@ -46,6 +51,9 @@ export function AdminCommercialRulesPage() {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
+    // `podeVer` já decide o retorno antecipado no render abaixo, antes de chequar `loading`
+    // — não precisa zerar o estado aqui (e fazê-lo causaria render em cascata).
+    if (!podeVer) return;
     let cancelled = false;
     /**
      * Fase 3 (doc 14 §2, escopo 5): o teto de auto-aprovação deixou de vir em
@@ -71,7 +79,7 @@ export function AdminCommercialRulesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [podeVer]);
 
   async function handleSave() {
     setSaving(true);
@@ -98,6 +106,17 @@ export function AdminCommercialRulesPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  if (!podeVer) {
+    return (
+      <AdminLayout active="comercial" title="Regras comerciais" publishTitle>
+        <InlineError
+          message="Esta área é restrita a quem tem permissão de escrita em dados comerciais."
+          variant="banner"
+        />
+      </AdminLayout>
+    );
   }
 
   if (loading) {
