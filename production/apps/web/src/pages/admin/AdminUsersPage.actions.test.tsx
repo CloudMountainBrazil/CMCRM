@@ -88,19 +88,23 @@ function setup() {
 }
 
 /**
- * CMCRM-049 (QA F4, reteste R3, 10/11/2026) — terceira rodada do mesmo defeito: a pilha
- * `flex-col` de botões (resolvida no reteste R2) ainda cortava o texto em 390px. A correção
- * desta rodada troca a pilha, abaixo de `sm`, por um único gatilho "Ações" com menu suspenso
- * (mesmas ações, mesmos componentes — só o elemento clicável muda, via `trigger`).
+ * CMCRM-049 (QA F4, reteste R4, 10/11/2026) — quarta rodada do mesmo defeito: a pilha
+ * `flex-col` de botões (resolvida no reteste R2) virou, abaixo de `sm`, um único gatilho com
+ * menu suspenso (reteste R3) — mas esse gatilho ainda era um `Button` com o TEXTO "Ações", que
+ * cortava em 390px (achado real: x=341–403, aparece "Aç"). Esta rodada troca o texto por ícone
+ * ("⋯", `RowActionsMenu` em `pages/admin/ui.tsx`) com `aria-label` próprio por linha
+ * ("Ações do usuário <nome>") — mesmas ações, mesmos componentes, só o rótulo visível que
+ * sai.
  *
  * jsdom não aplica `@media` (`vitest.config.ts` roda com `css: false`), então não dá para
  * provar visibilidade real em 390px aqui — mesma limitação já registrada em
  * `AppBar.test.tsx`. A prova possível, e a que importa para não regredir: (1) as duas
  * variantes têm o par de classes Tailwind certo, cada uma só LIGANDO o próprio `display`,
  * nunca desligando o que a outra ligou; (2) o menu realmente abre o MESMO diálogo que o botão
- * largo abriria, pelo mesmo componente, não uma cópia da lógica.
+ * largo abriria, pelo mesmo componente, não uma cópia da lógica; (3) o gatilho é alcançável
+ * pelo `aria-label`, não por texto visível (o ponto desta rodada).
  */
-describe("AdminUsersPage — menu de ações estreito x pilha de botões larga (CMCRM-049, reteste R3)", () => {
+describe("AdminUsersPage — menu de ações estreito x pilha de botões larga (CMCRM-049, reteste R4)", () => {
   it("a pilha larga só liga em sm, o menu estreito só liga abaixo de sm", async () => {
     setup();
     render(<AdminUsersPage />);
@@ -110,7 +114,7 @@ describe("AdminUsersPage — menu de ações estreito x pilha de botões larga (
     expect(wideWrapper?.className).toContain("hidden");
     expect(wideWrapper?.className).toContain("sm:flex");
 
-    const menuTrigger = screen.getByRole("button", { name: "Ações" });
+    const menuTrigger = screen.getByRole("button", { name: `Ações do usuário ${USER.name}` });
     const narrowWrapper = menuTrigger.closest("div");
     expect(narrowWrapper?.className).toContain("flex");
     expect(narrowWrapper?.className).toContain("sm:hidden");
@@ -126,7 +130,7 @@ describe("AdminUsersPage — menu de ações estreito x pilha de botões larga (
 
     await screen.findByRole("button", { name: "Desativar" });
 
-    await user.click(screen.getByRole("button", { name: "Ações" }));
+    await user.click(screen.getByRole("button", { name: `Ações do usuário ${USER.name}` }));
 
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: "Editar acesso" })).toBeInTheDocument();

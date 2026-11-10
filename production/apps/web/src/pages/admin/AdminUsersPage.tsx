@@ -146,7 +146,7 @@ function UserRowActionsMenu({
   if (user.status === "inativo") {
     return (
       <>
-        <RowActionsMenu>
+        <RowActionsMenu ariaLabel={`Ações do usuário ${user.name}`}>
           <ReactivateUserButton
             user={user}
             onDone={onDone}
@@ -178,7 +178,7 @@ function UserRowActionsMenu({
 
   return (
     <>
-      <RowActionsMenu>
+      <RowActionsMenu ariaLabel={`Ações do usuário ${user.name}`}>
         <RowActionsMenuItem
           onSelect={() => setActive("editar")}
           disabled={!podeAdministrar}

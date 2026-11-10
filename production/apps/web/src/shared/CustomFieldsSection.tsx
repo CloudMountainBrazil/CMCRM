@@ -204,9 +204,14 @@ export function useCustomFieldDefinitions(
   const [definitions, setDefinitions] = useState<CustomFieldDefinitionDto[] | null>(null);
   useEffect(() => {
     let mounted = true;
-    listCustomFieldDefinitions(entityType).then((defs) => {
-      if (mounted) setDefinitions(defs);
-    });
+    listCustomFieldDefinitions(entityType)
+      .then((defs) => {
+        if (mounted) setDefinitions(defs);
+      })
+      // Falha aqui já deixa "definitions" em null para sempre (mesmo efeito de nunca
+      // resolver) — nenhum chamador mostra erro para esta busca; só evita promessa sem
+      // handler.
+      .catch(() => undefined);
     return () => {
       mounted = false;
     };
@@ -274,13 +279,17 @@ export function CustomFieldsDetailSection({
 
   useEffect(() => {
     let mounted = true;
-    listCustomFieldValues(entityType, entityId).then((rows) => {
-      if (!mounted) return;
-      const next: Record<string, CustomFieldScalarValue> = {};
-      for (const row of rows) next[row.fieldDefinitionId] = row.value;
-      setValuesByDefinitionId(next);
-      setLoaded(true);
-    });
+    listCustomFieldValues(entityType, entityId)
+      .then((rows) => {
+        if (!mounted) return;
+        const next: Record<string, CustomFieldScalarValue> = {};
+        for (const row of rows) next[row.fieldDefinitionId] = row.value;
+        setValuesByDefinitionId(next);
+        setLoaded(true);
+      })
+      // Mesmo padrão do efeito acima: sem erro dedicado para esta leitura — só evita
+      // promessa sem handler quando a busca falha.
+      .catch(() => undefined);
     return () => {
       mounted = false;
     };

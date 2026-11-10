@@ -106,7 +106,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoBranch:
       "AiActionsService.undoTaskOrPersonDelete / undoObjectionDelete / undoStageChange (uma entrada por sub-ação)",
     undoReason:
-      "é um actionType COMPOSTO: cada sub-ação real (tarefa, contato novo, objeção, mudança de etapa) grava a própria entrada de desfazer e é revertida isoladamente — não existe um 'desfazer o pacote', e é assim que a falha parcial de uma sub-ação nunca derruba as demais",
+      "é um tipo de ação composto por sub-ações: cada sub-ação real (tarefa, contato novo, objeção, mudança de etapa) grava a própria entrada de desfazer e é revertida isoladamente — não existe um 'desfazer o pacote', e é assim que a falha parcial de uma sub-ação nunca derruba as demais",
     blockedByD02: false,
   },
   {
