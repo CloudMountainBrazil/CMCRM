@@ -17,7 +17,7 @@
  */
 export function formatCurrencyBRL(value: number): string {
   if (value >= 1_000_000) {
-    return `R$ ${(value / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}M`;
+    return `R$ ${(value / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mi`;
   }
   if (value >= 10_000) {
     return `R$ ${(value / 1_000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;

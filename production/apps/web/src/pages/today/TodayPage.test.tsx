@@ -248,7 +248,7 @@ describe("TodayPage", () => {
     expect(screen.getByRole("button", { name: /Recomendações de IA/ })).toHaveTextContent("1");
 
     expect(screen.getByText("Painel comercial")).toBeInTheDocument();
-    expect(screen.getByText("R$ 1,25M")).toBeInTheDocument();
+    expect(screen.getByText("R$ 1,25 mi")).toBeInTheDocument();
 
     expect(screen.getByText("Briefing do dia")).toBeInTheDocument();
     expect(
@@ -400,7 +400,7 @@ describe("TodayPage", () => {
 
     await waitFor(() => expect(saveMyDayPreferencesMock).toHaveBeenCalled());
     expect(saveMyDayPreferencesMock.mock.calls[0]![0]).toContain("painel_comercial");
-    await waitFor(() => expect(screen.queryByText("R$ 1,25M")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("R$ 1,25 mi")).not.toBeInTheDocument());
   });
 
   /**
@@ -425,7 +425,7 @@ describe("TodayPage", () => {
 
     // E todo o resto continua com dado real — inclusive os blocos que o 500 antigo apagava.
     expect(screen.getByText("5 itens esperam por você")).toBeInTheDocument();
-    expect(screen.getByText("R$ 1,25M")).toBeInTheDocument();
+    expect(screen.getByText("R$ 1,25 mi")).toBeInTheDocument();
     expect(screen.getByText("Agenda e tarefas")).toBeInTheDocument();
     expect(screen.getByText("Carla Vendas")).toBeInTheDocument();
   });

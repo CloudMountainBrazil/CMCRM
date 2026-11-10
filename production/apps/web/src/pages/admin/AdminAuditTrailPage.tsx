@@ -37,7 +37,16 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "approval_items", label: "Itens de aprovação" },
   { value: "teams", label: "Equipes" },
   { value: "users", label: "Usuários" },
+  { value: "ai_knowledge_entries", label: "Base de conhecimento" },
+  { value: "ai_action_undo_log", label: "Desfazer ação de IA" },
 ];
+
+const ENTITY_TABLE_LABEL: Record<string, string> = Object.fromEntries(
+  ENTITY_TABLE_OPTIONS.filter((opt) => opt.value !== ALL_TABLES).map((opt) => [
+    opt.value,
+    opt.label,
+  ]),
+);
 
 const ACTION_OPTIONS = [
   { value: ALL_ACTIONS, label: "Todas as ações" },
@@ -194,7 +203,9 @@ export function AdminAuditTrailPage() {
                       <td className="px-3 py-2 text-text-soft">
                         {ACTION_LABEL[entry.action] ?? entry.action}
                       </td>
-                      <td className="px-3 py-2 text-text-soft">{entry.entityTable}</td>
+                      <td className="px-3 py-2 text-text-soft">
+                        {ENTITY_TABLE_LABEL[entry.entityTable] ?? entry.entityTable}
+                      </td>
                       <td className="px-3 py-2 font-mono text-text-muted" title={entry.entityId}>
                         {entry.entityId.slice(0, 8)}…
                       </td>

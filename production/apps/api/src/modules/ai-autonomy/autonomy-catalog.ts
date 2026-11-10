@@ -72,7 +72,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoVerdict: "reverte",
     undoBranch: "AiActionsService.undoTaskOrPersonDelete('tasks')",
     undoReason:
-      "apaga a tarefa criada, depois de confirmar que ninguém a editou (created_at ≈ updated_at) e reaplicando o recorte de perfil de TasksService — recusar tarefa já tocada por humano é o comportamento correto, não falta de cobertura",
+      "apaga a tarefa criada, depois de confirmar que ninguém a editou (created_at ≈ updated_at) e reaplicando o mesmo recorte de perfil usado na criação — recusar tarefa já tocada por humano é o comportamento correto, não falta de cobertura",
     blockedByD02: false,
   },
   {
@@ -83,7 +83,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoVerdict: "reverte",
     undoBranch: "AiActionsService.undoTaskOrPersonDelete('tasks')",
     undoReason:
-      "cada item vira uma tarefa real com entrada própria de desfazer, gravada dentro de TasksService.create (origin 'reuniao') — reverte pelo mesmo caminho de create_task",
+      "cada item vira uma tarefa real com entrada própria de desfazer, gravada do mesmo jeito que uma tarefa criada diretamente — reverte pelo mesmo caminho de 'Tarefa criada'",
     blockedByD02: false,
   },
   {
@@ -117,7 +117,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoVerdict: "reverte",
     undoBranch: "AiActionsService.undoLeadFieldChange",
     undoReason:
-      'volta contact_name para o valor anterior, inclusive quando esse valor era vazio — o caso de uso real deste actionType é PREENCHER um contact_name em branco, e até a Fase 1 do doc 20 o desfazer recusava (409) as 39 de 39 entradas reais medidas em 21/08/2026, porque UpdateLeadDto não tinha semântica de limpar campo. Passou a ter (contactName aceita null como limpeza explícita), e o ramo usa: o actionType de maior taxa de aceite do inventário deixou de ser o que não se desfaz. Limitação que permanece, e é declarada: sem checagem de "ninguém mexeu depois", porque o undo_payload guarda o valor anterior e não o que a IA gravou',
+      'volta o nome do contato para o valor anterior, inclusive quando esse valor era vazio — o caso de uso real deste tipo de ação é PREENCHER um nome de contato em branco, e antes desta correção o desfazer recusava (409) as 39 de 39 entradas reais medidas em 21/08/2026, porque o sistema não tinha como limpar o campo explicitamente. Passou a ter essa capacidade, e o tipo de ação de maior taxa de aceite do inventário deixou de ser o que não se desfaz. Limitação que permanece, e é declarada: sem checagem de "ninguém mexeu depois", porque o registro de desfazer guarda o valor anterior e não o que a IA gravou',
     blockedByD02: false,
   },
   {
@@ -140,7 +140,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoBranch:
       "AiActionsService.undoContactFieldMerge / undoTaskOrPersonDelete / undoObjectionDelete (uma entrada por sub-ação)",
     undoReason:
-      "cada sub-ação reverte isoladamente: a nota interna do rascunho nunca sai para o cliente (kind 'note'), contato novo e objeção são apagados, tarefa idem, e o merge de campo de contato — que até a Fase 1 do doc 20 recusava por não guardar o valor anterior — passou a restaurar o estado real de antes (o array INTEIRO de telefones, porque merge não é substituição; ou o cargo anterior, que pode ser null). Continua permanentemente FORA da promoção pela D02: a IA nunca fala com o cliente sem revisão humana, qualquer que seja a taxa de aceite — reversível e promovível são eixos diferentes, e este é o caso que mostra por quê. Entradas gravadas antes daquela fase não têm o valor anterior e seguem recusando",
+      "cada sub-ação reverte isoladamente: a nota interna do rascunho nunca sai para o cliente, contato novo e objeção são apagados, tarefa idem, e o merge de campo de contato — que antes desta correção recusava por não guardar o valor anterior — passou a restaurar o estado real de antes (o array INTEIRO de telefones, porque merge não é substituição; ou o cargo anterior, que pode ser null). Continua permanentemente FORA da promoção: a IA nunca fala com o cliente sem revisão humana, qualquer que seja a taxa de aceite — reversível e promovível são eixos diferentes, e este é o caso que mostra por quê. Entradas gravadas antes daquela correção não têm o valor anterior e seguem recusando",
     blockedByD02: true,
   },
   {
@@ -151,7 +151,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoVerdict: "nao_reverte",
     undoBranch: "n/a — nenhuma entrada de ai_action_undo_log é gravada de propósito",
     undoReason:
-      "Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026): o executor não grava entrada de desfazer porque o ramo 'leads' de AiActionsService.undo só reverte update_lead_field (por campo), nunca uma criação — gravar aqui só produziria um botão 'desfazer' que a tela mostraria e que sempre recusaria (409). O lead pode ser excluído manualmente pela tela, como qualquer outro",
+      "Correção do descarte silencioso (23/09/2026): o sistema não grava entrada de desfazer porque este tipo de criação não tem como ser revertida automaticamente — gravar aqui só produziria um botão 'desfazer' que a tela mostraria e que sempre recusaria (409). O lead pode ser excluído manualmente pela tela, como qualquer outro",
     blockedByD02: false,
   },
 ];
