@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Cpu, HardDrive, MemoryStick, ServerCog } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { Badge, SkeletonStack } from "./ui.js";
+import { ApiError } from "../../api/client.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { formatGb } from "../../shared/number.js";
@@ -76,6 +77,46 @@ function rotuloDoEixoY(v: number): string {
   return `${v}%`;
 }
 
+/**
+ * CMCRM-F4-R2-002: fora do componente pra não somar à complexidade cognitiva dele (achado do
+ * lint, `sonarjs/cognitive-complexity`) -- só interpreta o que o catch do `useEffect` já tinha
+ * inline antes desta correção.
+ */
+function interpretarErroDeCarregamento(e: unknown): { mensagem: string; semAcesso: boolean } {
+  return {
+    mensagem: mensagemDeCarregamento(e, "a saúde do sistema"),
+    semAcesso: e instanceof ApiError && e.status === 403,
+  };
+}
+
+/**
+ * CMCRM-F4-R2-002: os dois estados que substituem a tela inteira (ainda carregando, ou sem
+ * acesso) saem do corpo do componente -- fora dele também não somam à complexidade cognitiva
+ * dele (achado do lint). `semAcesso` só fica `true` junto com `erro` preenchido (mesmo
+ * `catch`), por isso não precisa conferir os dois.
+ */
+function paginaDeCarregamentoOuAcesso(
+  pontos: PontoDeHardwareDto[] | null,
+  erro: string | null,
+  semAcesso: boolean,
+): ReactNode | null {
+  if (pontos === null && !erro) {
+    return (
+      <AdminLayout active="saude-do-sistema" title="Saúde do Sistema" publishTitle>
+        <SkeletonStack />
+      </AdminLayout>
+    );
+  }
+  if (semAcesso) {
+    return (
+      <AdminLayout active="saude-do-sistema" title="Saúde do Sistema" publishTitle>
+        <InlineError message={erro ?? ""} variant="banner" />
+      </AdminLayout>
+    );
+  }
+  return null;
+}
+
 function serieDeArea(
   pontos: PontoDeHardwareDto[],
   valor: (p: PontoDeHardwareDto) => number | null,
@@ -110,6 +151,15 @@ function corDosServicos(servicos: ServicoDeHardwareDto[]): FaixaDeUso {
 export function AdminSystemHealthPage() {
   const [pontos, setPontos] = useState<PontoDeHardwareDto[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  /**
+   * CMCRM-F4-R2-002 (QA F4, reteste R2): quem não tem a capability (403) via o aviso de
+   * acesso negado E os 4 cartões embaixo em "Sem leitura ainda" -- a tela tentou mostrar os
+   * dois, mas sem a leitura o cartão não diz nada além de confirmar que não carregou, o que
+   * já é dito pelo banner. Mesma disciplina de `AdminUsersPage.tsx`/`motivoDaIndisponibilidade`:
+   * acesso negado troca a tela inteira pelo aviso, não divide com um esqueleto de dado que
+   * nunca vai chegar.
+   */
+  const [semAcesso, setSemAcesso] = useState(false);
   const [metricaAberta, setMetricaAberta] = useState<MetricaDeHardware | null>(null);
 
   useEffect(() => {
@@ -121,7 +171,11 @@ export function AdminSystemHealthPage() {
           if (!cancelled) setPontos(r.pontos);
         })
         .catch((e: unknown) => {
-          if (!cancelled) setErro(mensagemDeCarregamento(e, "a saúde do sistema"));
+          if (!cancelled) {
+            const { mensagem, semAcesso: negado } = interpretarErroDeCarregamento(e);
+            setErro(mensagem);
+            setSemAcesso(negado);
+          }
         });
     };
 
@@ -133,13 +187,8 @@ export function AdminSystemHealthPage() {
     };
   }, []);
 
-  if (pontos === null && !erro) {
-    return (
-      <AdminLayout active="saude-do-sistema" title="Saúde do Sistema" publishTitle>
-        <SkeletonStack />
-      </AdminLayout>
-    );
-  }
+  const paginaInicial = paginaDeCarregamentoOuAcesso(pontos, erro, semAcesso);
+  if (paginaInicial) return paginaInicial;
 
   const ultimo = pontos && pontos.length > 0 ? (pontos[pontos.length - 1] ?? null) : null;
   const pctCpu = ultimo ? ultimo.cpu_load_percent : null;

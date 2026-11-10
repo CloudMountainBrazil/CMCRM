@@ -60,6 +60,15 @@ import { temCapacidade, useShellData } from "../../shell/useSession.js";
 const ALL_FILTER = "todos";
 
 /**
+ * CMCRM-F4-002 (QA F4, reteste R2): o Radix Select reserva `value=""` pra representar "nada
+ * selecionado" -- o gatilho fechado ignorava o `children` de `RadixSelect.Value` e caía no
+ * placeholder (em branco) em vez do rótulo do próprio item "Campo personalizado: nenhum", que
+ * só aparecia dentro do menu aberto. Mesma saída que `ALL_FILTER` já usa pros outros Select
+ * desta tela (nenhum deles passa "" como value).
+ */
+export const NENHUM_CAMPO_PERSONALIZADO = "nenhum";
+
+/**
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
  * sem o pacote `design-system` — mesma técnica já aplicada a `PeoplePage.tsx` (a outra metade
  * desta faixa de completude, ver comentário mais abaixo) e a `pages/pipeline/ui.tsx`.
@@ -126,7 +135,7 @@ export interface SelectOption {
 }
 
 /** Select — mesma anatomia do `Select` do pacote compartilhado, `radix-ui` direto. */
-function Select({
+export function Select({
   id,
   value,
   onValueChange,
@@ -826,7 +835,7 @@ export function CompaniesPage() {
   const [showArchived, setShowArchived] = useState(false);
   /** U-CRMB-22-LISTA (dono 09/11/2026) — coluna/filtro de lista por campo personalizado. */
   const customFieldDefinitions = useCustomFieldDefinitions("company");
-  const [customFieldFilterId, setCustomFieldFilterId] = useState("");
+  const [customFieldFilterId, setCustomFieldFilterId] = useState(NENHUM_CAMPO_PERSONALIZADO);
   const [customFieldFilterValue, setCustomFieldFilterValue] = useState("");
   const archiveAction = useArchiveAction(updateCompany);
   const shellUser = useShellData().user;
@@ -874,7 +883,7 @@ export function CompaniesPage() {
           // CMCRM-F4-002: o backend exige os dois juntos (`customFieldValue é obrigatório
           // junto com customFieldId`) — só manda o par quando o valor já foi digitado,
           // em vez de consultar (e falhar com 400) no instante em que o campo é escolhido.
-          customFieldId: customFieldFilterValue ? customFieldFilterId || undefined : undefined,
+          customFieldId: customFieldFilterValue ? customFieldFilterId : undefined,
           customFieldValue: customFieldFilterValue || undefined,
         },
         sortBy
@@ -1001,7 +1010,7 @@ export function CompaniesPage() {
     sowFilter !== ALL_FILTER ||
     purchasingPowerFilter !== ALL_FILTER ||
     sortOption !== ALL_FILTER ||
-    customFieldFilterId !== "";
+    customFieldFilterId !== NENHUM_CAMPO_PERSONALIZADO;
 
   /**
    * `generation` também recarrega o resumo: criar, importar ou atribuir empresa muda os
@@ -1496,7 +1505,7 @@ export function CompaniesPage() {
             setCustomFieldFilterValue("");
           }}
           options={[
-            { value: "", label: "Campo personalizado: nenhum" },
+            { value: NENHUM_CAMPO_PERSONALIZADO, label: "Campo personalizado: nenhum" },
             ...(customFieldDefinitions ?? [])
               .filter((definition) => definition.showInFilter)
               .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -1504,7 +1513,7 @@ export function CompaniesPage() {
           ]}
           className="w-52"
         />
-        {customFieldFilterId
+        {customFieldFilterId !== NENHUM_CAMPO_PERSONALIZADO
           ? (() => {
               const definition = (customFieldDefinitions ?? []).find(
                 (candidate) => candidate.id === customFieldFilterId,
