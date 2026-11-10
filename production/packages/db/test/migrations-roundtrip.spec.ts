@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { promises as fs } from "node:fs";
+import { promises as fs, readdirSync } from "node:fs";
 import { config } from "dotenv";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FileMigrationProvider, Migrator } from "kysely/migration";
@@ -48,13 +48,19 @@ async function tableExists(db: ReturnType<typeof createDb>, tableName: string): 
 }
 
 /**
- * Sobe a cada migration nova. Vive aqui e em `migrate-lifecycle.spec.ts` (apps/api) — os dois
- * precisam subir juntos. Achado na integração CMI1 (Fase 2): estava parado em 89 desde o
- * commit `a3ef36c`, 2 migrations atrás do `EXPECTED_MIGRATIONS` de `apps/api` (que já estava em
- * 91 antes desta integração) — drift pré-existente em `master`, não introduzido pelas 4 frentes
- * (C2/C4/C10/X2) desta obra. Corrigido para o valor real: 91 (master) + 0092 (C2) + 0093 (C4).
+ * ACHADO NOVO (QA F4, 10/11/2026): este número tinha voltado a ficar hardcoded (99), de novo
+ * defasado — o repositório já tem 109 migrations reais. `migrate-lifecycle.spec.ts` (apps/api)
+ * já resolveu o MESMO problema na F3 (commit `7fccae6e`): mesmo método usado aqui, contando o
+ * próprio diretório de migrations (`readdirSync`) em vez de uma segunda constante mantida à
+ * mão — o padrão que `tenant-export-completeness.spec.ts` já usa para a lista de tabelas
+ * exportadas, consultando o estado real em vez de duplicar.
+ *
+ * `readdirSync` (síncrono), mesmo motivo do `migrate-lifecycle.spec.ts`: o nome do `it` abaixo
+ * precisa do número já no momento em que o módulo carrega.
  */
-const TOTAL_DE_MIGRATIONS = 99;
+const TOTAL_DE_MIGRATIONS = readdirSync(path.join(here, "..", "migrations")).filter((name) =>
+  /^\d+_.*\.ts$/.test(name),
+).length;
 
 describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3, item 10)", () => {
   let ctx: ReturnType<typeof buildMigrator>;
