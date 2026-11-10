@@ -188,7 +188,7 @@ async function resolveOrCreateCompanyByDomain(
       domain,
       sector: "",
       type: "prospect",
-      relationship_status: "Rascunho — criada automaticamente a partir de e-mail inbound (doc 12 §3 Fase 13)",
+      relationship_status: "Rascunho — criada automaticamente a partir de um e-mail recebido",
       origin: "email-dominio-desconhecido",
       next_action: fromName ? `Confirmar cadastro real (1º contato: ${fromName} <${fromAddress}>)` : `Confirmar cadastro real (1º contato: ${fromAddress})`,
     })
