@@ -53,6 +53,13 @@ describe("loadCustomFieldListColumns (U-CRMB-22-LISTA)", () => {
       fieldType: "boolean",
       showInList: true,
     });
+    const shownDateField = await definitions.create(tenant, {
+      entityType: "company",
+      key: "data_renovacao",
+      label: "Data de renovação",
+      fieldType: "date",
+      showInList: true,
+    });
     const hiddenField = await definitions.create(tenant, {
       entityType: "company",
       key: "nota_interna",
@@ -82,6 +89,14 @@ describe("loadCustomFieldListColumns (U-CRMB-22-LISTA)", () => {
       admin.email,
       "company",
       company1,
+      shownDateField.id,
+      "2026-11-10",
+    );
+    await customFieldValues.setValue(
+      tenant,
+      admin.email,
+      "company",
+      company1,
       hiddenField.id,
       "só interno",
     );
@@ -101,6 +116,8 @@ describe("loadCustomFieldListColumns (U-CRMB-22-LISTA)", () => {
     expect(columns.get(company1)).toEqual({
       [shownField.id]: "Enterprise",
       [shownBooleanField.id]: "Sim",
+      // CMCRM-F4-003: dd/mm/aaaa, nunca o YYYY-MM-DD cru que o achado flagrou na coluna.
+      [shownDateField.id]: "10/11/2026",
     });
     expect(columns.get(company1)?.[hiddenField.id]).toBeUndefined();
     expect(columns.get(company2)).toEqual({ [shownField.id]: "SMB" });

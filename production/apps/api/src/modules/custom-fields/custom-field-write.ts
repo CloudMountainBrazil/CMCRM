@@ -171,13 +171,23 @@ export async function upsertCustomFieldValueRow(
  * cada entidade já tem aberta (nunca abre a própria), então é só MAIS DUAS consultas na mesma
  * viagem ao banco: todas as definições `show_in_list` ativas da entidade, depois todos os
  * valores para o LOTE inteiro de `entityIds` da página (até 500 linhas, doc 21 Fase 2) — nunca
- * N consultas por linha. Formatação idêntica à de `CustomFieldValuesService.
- * loadActiveValueLabelsForEntities` (number→String(Number), date→YYYY-MM-DD, boolean→Sim/Não,
- * select→label da opção), para a coluna de lista e a dimensão de relatório nunca mostrarem o
- * mesmo campo formatado de dois jeitos — duplicada aqui (não reaproveitada direto) porque
- * aquele método varre UMA definição validada por id vinda de fora (API de relatório), este
- * varre TODAS as definições `show_in_list` de uma vez, sem id de entrada para validar.
+ * N consultas por linha. Formatação igual à de `CustomFieldValuesService.
+ * loadActiveValueLabelsForEntities` (number→String(Number), boolean→Sim/Não, select→label da
+ * opção) — duplicada aqui (não reaproveitada direto) porque aquele método varre UMA definição
+ * validada por id vinda de fora (API de relatório), este varre TODAS as definições
+ * `show_in_list` de uma vez, sem id de entrada para validar.
+ *
+ * CMCRM-F4-003 (achado da F4): data é a ÚNICA exceção à paridade acima — aqui vira dd/mm/aaaa
+ * (`formatDateColumnBR`), como toda outra coluna de data da lista; `loadActiveValueLabelsForEntities`
+ * continua em YYYY-MM-DD porque alimenta a dimensão de relatório (`analytics.service.ts`), onde
+ * a chave de agrupamento ganha com ordenação lexicográfica = cronológica.
  */
+function formatDateColumnBR(value: Date): string {
+  // `toISOString` nunca passa pelo fuso do processo — o valor já é a data armazenada
+  // (`value_date` é `date`, sem hora), só reordenada para dd/mm/aaaa.
+  const [year, month, day] = value.toISOString().slice(0, 10).split("-");
+  return `${day}/${month}/${year}`;
+}
 export async function loadCustomFieldListColumns(
   trx: Transaction<Database>,
   entityType: CustomFieldEntityType,
@@ -236,7 +246,7 @@ export async function loadCustomFieldListColumns(
     else if (fieldType === "number")
       label = row.value_number !== null ? String(Number(row.value_number)) : null;
     else if (fieldType === "date")
-      label = row.value_date ? row.value_date.toISOString().slice(0, 10) : null;
+      label = row.value_date ? formatDateColumnBR(row.value_date) : null;
     else if (fieldType === "boolean")
       label = row.value_boolean === null ? null : row.value_boolean ? "Sim" : "Não";
     else if (fieldType === "select" && row.value_option_id)
