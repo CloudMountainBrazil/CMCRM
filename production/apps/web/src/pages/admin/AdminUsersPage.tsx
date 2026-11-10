@@ -26,6 +26,7 @@ import {
 import { EditTeamDialog, TeamStateActions } from "./TeamDialogs.js";
 import { EditUserAccessDialog } from "./EditUserAccessDialog.js";
 import { PasswordPolicyPanel } from "./PasswordPolicyPanel.js";
+import { useShellData } from "../../shell/useSession.js";
 import {
   DeactivateUserDialog,
   MasterEmailButton,
@@ -105,7 +106,26 @@ function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
  */
 export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
   const data = useAdminUsersData();
+  const { motivoDaIndisponibilidade } = useShellData();
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
+
+  /**
+   * CMCRM-F4-012 (QA F4, 10/11/2026): a lista de usuários (`useAdminUsersData`) é uma
+   * consulta própria desta tela, separada da sessão do shell (`useShellData`) — sob 429 num
+   * dos sete pedidos paralelos que a sessão faz ao montar (doc 10 §6), a lista aqui carrega
+   * normalmente, mas `useShellData().user` fica `null`, e "Promover"/"Editar acesso"/
+   * "Remover" (que leem `actor?.role === "org_admin"` para decidir se habilitam) mostravam a
+   * dica "Apenas o Administrador da Organização pode fazer isso" — errada: quem está vendo
+   * isso PODE ser org_admin, só não dá pra saber agora. Mesmo gate que `IntegrationGate.tsx`
+   * já usa para a mesma falha, aqui antes de qualquer botão decidir algo sobre `actor`.
+   */
+  if (motivoDaIndisponibilidade) {
+    return (
+      <AdminLayout active="usuarios" title="Usuários e equipes" publishTitle>
+        <InlineError message={motivoDaIndisponibilidade} variant="banner" />
+      </AdminLayout>
+    );
+  }
 
   if (data.erroDeCarregamento) {
     return (

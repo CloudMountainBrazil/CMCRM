@@ -25,6 +25,7 @@ import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
+import { formatUsd } from "../../shared/currency.js";
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   em_execucao: { label: "Em execução", variant: "warning" },
@@ -364,7 +365,7 @@ export function AdminAiRunsPage() {
           ) : null}
           <p className="type-aux text-text-muted">
             Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo
-            real: US$ {selected.costUsd ? Number(selected.costUsd).toFixed(6) : "0"} · Modo:{" "}
+            real: {formatUsd(selected.costUsd ? Number(selected.costUsd) : 0)} · Modo:{" "}
             {selected.mode}
           </p>
         </div>

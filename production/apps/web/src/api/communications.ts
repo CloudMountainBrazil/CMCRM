@@ -134,6 +134,29 @@ export function getContactMap(): Promise<ContactMapDto> {
   return apiGet("/communications/contact-map");
 }
 
+/**
+ * CMCRM-030 (QA F4, 10/11/2026): abre uma thread NOVA (contato que ainda não tem nenhuma
+ * conversa) e envia a primeira mensagem — `POST /communications` (U-CRMA-26), já real desde
+ * a F2, só sem tela nenhuma que o chamasse até aqui.
+ */
+export interface CreateCommunicationPayload {
+  to: string[];
+  cc?: string[];
+  bcc?: string[];
+  contactName?: string;
+  subject: string;
+  body: string;
+  bodyHtml?: string;
+  companyId?: string;
+  opportunityId?: string;
+}
+
+export function createCommunication(
+  payload: CreateCommunicationPayload,
+): Promise<CommunicationDto> {
+  return apiPost("/communications", payload);
+}
+
 export function getCommunication(id: string): Promise<CommunicationDto> {
   return apiGet(`/communications/${id}`);
 }

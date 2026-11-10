@@ -40,6 +40,7 @@ import {
   uploadOpportunityVoiceNote,
 } from "../../api/meetings.js";
 import {
+  deleteOpportunity,
   getOpportunity,
   moveOpportunityStage,
   opportunityOriginLabel,
@@ -80,6 +81,7 @@ import {
 } from "./format.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
+import { useShellData } from "../../shell/useSession.js";
 
 /** Variante do selo local — equivalente ao `BadgeVariant` do pacote compartilhado, sem importar de lá. */
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -600,6 +602,49 @@ function EditOpportunityBlock({
   );
 }
 
+/**
+ * CMCRM-026 (QA F4, 10/11/2026) — D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): confirmação +
+ * auditoria, mesmo estilo de bloco inline do `PendingAdvanceBlock`/`EditOpportunityBlock`
+ * (este arquivo não usa diálogo modal). A auditoria não é um passo extra desta tela — o
+ * `UPDATE` de `deleted_at` já cai no trigger genérico `audit_opportunities` no servidor.
+ */
+function DeleteOpportunityBlock({
+  opportunityName,
+  submitting,
+  error,
+  onCancel,
+  onSubmit,
+}: {
+  opportunityName: string;
+  submitting: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start gap-2.5 rounded-lg border border-danger bg-danger-bg px-3.5 py-2.5 font-sans type-aux text-danger">
+        <span aria-hidden="true">⚠</span>
+        <span>
+          Excluir "{opportunityName}"? A oportunidade some das telas e relatórios — ganha/perdida
+          não se desfazem, e esta ação não tem como ser desfeita depois de confirmada.
+        </span>
+      </div>
+      <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
+        {error ? <InlineError message={error} /> : null}
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={onCancel} disabled={submitting}>
+            Cancelar
+          </Button>
+          <Button variant="danger" onClick={onSubmit} disabled={submitting}>
+            {submitting ? "Excluindo…" : "Excluir"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Cabeçalho (nome/badge/ações/resumo) — extraído de `OpportunityDetailPage`. */
 function OpportunityHeader({
   opportunity,
@@ -616,6 +661,8 @@ function OpportunityHeader({
   onWin,
   onLose,
   onEdit,
+  podeExcluir,
+  onDelete,
 }: {
   opportunity: OpportunityListItemDto;
   closedBadge: ReturnType<typeof outcomeBadge>;
@@ -631,6 +678,9 @@ function OpportunityHeader({
   onWin: () => void;
   onLose: () => void;
   onEdit: () => void;
+  /** D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): só Administrador da Organização. */
+  podeExcluir: boolean;
+  onDelete: () => void;
 }) {
   const linhaDeContexto = [
     opportunity.stageName,
@@ -692,6 +742,11 @@ function OpportunityHeader({
           {!isClosed && nextStage ? (
             <Button variant="primary" onClick={onAdvance}>
               Avançar
+            </Button>
+          ) : null}
+          {!isClosed && podeExcluir ? (
+            <Button variant="danger" onClick={onDelete}>
+              Excluir
             </Button>
           ) : null}
         </div>
@@ -1070,6 +1125,9 @@ export function OpportunityDetailPage() {
   const params = useParams({ strict: false }) as { opportunityId?: string };
   const navigate = useNavigate();
   const opportunityId = params.opportunityId;
+  // CMCRM-026 (QA F4, 10/11/2026) — D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): só
+  // Administrador da Organização, igual ao `OrgAdminGuard` do servidor.
+  const podeExcluir = useShellData().user?.role === "org_admin";
   const searchTab = useSearch({
     from: "/app/opportunities/$opportunityId",
     select: (search) => search.tab,
@@ -1116,6 +1174,9 @@ export function OpportunityDetailPage() {
   const [editingOpportunity, setEditingOpportunity] = useState<EditOpportunityForm | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Fase 7 do doc 14 — nota de voz vira reunião real (`POST /opportunities/:id/voice-note`,
   // mesmo pipeline de scan/transcrição/briefing/agente Reuniões da gravação de reunião).
@@ -1385,6 +1446,20 @@ export function OpportunityDetailPage() {
     }
   }
 
+  async function submitDelete() {
+    if (!opportunity) return;
+    setDeleteSubmitting(true);
+    setDeleteError(null);
+    try {
+      await deleteOpportunity(opportunity.id);
+      // Some de toda leitura (D-EXCLUIR-OPORTUNIDADE) — não há mais ficha para mostrar.
+      void navigate({ to: "/app/opportunities" });
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : "Não foi possível excluir.");
+      setDeleteSubmitting(false);
+    }
+  }
+
   return (
     <div className="flex w-full flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <OpportunityHeader
@@ -1402,11 +1477,26 @@ export function OpportunityDetailPage() {
         onWin={handleWin}
         onLose={handleLose}
         onEdit={openEdit}
+        podeExcluir={podeExcluir}
+        onDelete={() => {
+          setDeleteError(null);
+          setConfirmingDelete(true);
+        }}
       />
 
       {advanceError ? <InlineError message={advanceError} variant="banner" /> : null}
 
       {closedBadge ? <ClosedBanner closedBadge={closedBadge} opportunity={opportunity} /> : null}
+
+      {confirmingDelete ? (
+        <DeleteOpportunityBlock
+          opportunityName={opportunity.name}
+          submitting={deleteSubmitting}
+          error={deleteError}
+          onCancel={() => setConfirmingDelete(false)}
+          onSubmit={() => void submitDelete()}
+        />
+      ) : null}
 
       {editingOpportunity ? (
         <EditOpportunityBlock

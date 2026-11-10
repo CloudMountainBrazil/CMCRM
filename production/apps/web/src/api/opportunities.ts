@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from "./client.js";
+import { apiDelete, apiGet, apiPatch, apiPost } from "./client.js";
 import type { DealType } from "./pipelines.js";
 
 export type OpportunityStageType = "aberta" | "ganha" | "perdida";
@@ -192,4 +192,14 @@ export function assignUnassignedOpportunity(
   ownerUserId: string,
 ): Promise<OpportunityDetailDto> {
   return apiPatch(`/opportunities/sem-dono/${id}/dono`, { ownerUserId });
+}
+
+/**
+ * CMCRM-026 (QA F4, 10/11/2026) — D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): exclusão
+ * LÓGICA, só Administrador da Organização (`OrgAdminGuard`), só enquanto `status === "aberta"`
+ * — o servidor recusa com 400 real para ganha/perdida, não só esconde o botão. `DELETE
+ * /opportunities/:id`, real desde a F2, sem nenhuma tela que o chamasse até aqui.
+ */
+export function deleteOpportunity(id: string): Promise<void> {
+  return apiDelete(`/opportunities/${id}`);
 }

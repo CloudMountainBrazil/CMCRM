@@ -11,6 +11,7 @@ import { Dialog as RadixDialog } from "radix-ui";
 import { AlertTriangle, Check, Pencil, RefreshCw, X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import type { CompanyDetailDto } from "../../api/companies.js";
+import { temCapacidade, useShellData } from "../../shell/useSession.js";
 import {
   ENRICHMENT_FIELD_LABELS,
   ENRICHMENT_SOURCE_LABELS,
@@ -529,6 +530,9 @@ export function CompanyEnrichmentCard({
    */
   onCadastrarCnpj?: () => void;
 }) {
+  // CMCRM-018 (QA F4, 10/11/2026): "Enriquecer agora" ficava ativo para o Visualizador, que
+  // só descobria a recusa no 403 do `BusinessWriteGuard` depois de clicar.
+  const podeEscrever = temCapacidade(useShellData().user, "business.write");
   const [data, setData] = useState<CompanyEnrichmentDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
@@ -611,7 +615,10 @@ export function CompanyEnrichmentCard({
             type="button"
             variant="secondary"
             onClick={() => void handleRun()}
-            disabled={running || !company.taxId}
+            disabled={running || !company.taxId || !podeEscrever}
+            title={
+              podeEscrever ? undefined : "Seu perfil de acesso não escreve em dados comerciais"
+            }
           >
             <RefreshCw aria-hidden className={`h-3.5 w-3.5 ${running ? "animate-spin" : ""}`} />
             {running ? "Enriquecendo…" : "Enriquecer agora"}

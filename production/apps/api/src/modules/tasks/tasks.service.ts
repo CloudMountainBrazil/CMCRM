@@ -141,8 +141,8 @@ export class TasksService {
   /**
    * Recorte análogo ao de `opportunities` (doc 01 §13.3/§13.5), aplicado por
    * `assignee_user_id` — o campo de tasks equivalente a `owner_user_id` em oportunidades.
-   * `gestor-comercial`: tarefas cujo responsável pertence a uma equipe que gerencia.
-   * `pre-vendas`: só as próprias (responsável OU quem criou).
+   * `gestor-comercial`: tarefas cujo responsável pertence a uma equipe que gerencia, OU
+   * atribuídas a ele mesmo. `pre-vendas`: só as próprias (responsável OU quem criou).
    */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
     const kind = this.classifyScopeKind(viewer);
@@ -154,8 +154,14 @@ export class TasksService {
         .where("manager_user_id", "=", viewer.userId)
         .execute();
       const teamIds = managedTeams.map((t) => t.id);
-      if (teamIds.length === 0) return sql<boolean>`false`;
-      return sql<boolean>`tasks.assignee_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+      // CMCRM-F4-001 (QA F4, 10/11/2026): `teams.manager_user_id` não implica
+      // `users.team_id` apontar de volta para a própria equipe gerenciada (não há esse
+      // vínculo automático em `UsersTeamsService`) — um gestor podia gerenciar uma equipe
+      // sem ser "membro" dela no schema, e uma tarefa atribuída DIRETAMENTE a ele (não a um
+      // subordinado) nunca batia no `in (select id from users where team_id in (...))`
+      // abaixo. Faltava sempre ver a própria tarefa, igual já valia para `pre-vendas`.
+      if (teamIds.length === 0) return sql<boolean>`tasks.assignee_user_id = ${viewer.userId}`;
+      return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.assignee_user_id in (select id from users where team_id in (${sql.join(teamIds)})))`;
     }
     return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
   }

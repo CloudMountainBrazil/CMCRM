@@ -453,14 +453,19 @@ export class ProposalsService {
     };
     // CMCRM-048 (QA F2, 08/11/2026): `totalValue.toFixed(2)` cru produzia "BRL 2400.80".
     // Mesmo formatador do front (`formatCurrencyExactBRL`, shared/currency.ts): Intl pt-BR,
-    // simbolo e separador de milhar reais. So o numero muda; `currency` (ISO) continua
-    // exatamente onde estava — latestProposalSummary e string opaca para todo consumidor
-    // (3 telas do front so renderizam, nenhuma faz parsing).
+    // símbolo e separador de milhar reais.
+    //
+    // CMCRM-F4-006 (QA F4, 10/11/2026): manter o código ISO como prefixo (`${currency}
+    // ${formattedTotal}`) duplicava a moeda — "BRL R$ 2.400,80" — porque o símbolo formatado
+    // já diz qual é. O Intl também estava travado em `currency: "BRL"` mesmo quando
+    // `currency` (parâmetro, vindo de `dto.currency`) fosse outra coisa, então uma proposta
+    // não-BRL mostraria o símbolo errado SOB o código certo; agora o Intl formata com a
+    // moeda real da proposta, e ela só aparece uma vez.
     const formattedTotal = totalValue.toLocaleString("pt-BR", {
       style: "currency",
-      currency: "BRL",
+      currency,
     });
-    return `Proposta v${version} • ${statusLabel[status] ?? status} • ${currency} ${formattedTotal}`;
+    return `Proposta v${version} • ${statusLabel[status] ?? status} • ${formattedTotal}`;
   }
 
   /**

@@ -46,8 +46,14 @@ const JANELAS = [
 
 function formatarDesvio(valor: number | null): string {
   if (valor === null) return "—";
+  // CMCRM-011 + 034 (QA F4, 10/11/2026): `toFixed` sempre usa ponto decimal (locale
+  // `en-US` embutido no método) — `toLocaleString("pt-BR", ...)` é o que o resto da casa já
+  // usa para número localizado (ver `formatPercentFromPoints` em `shared/number.ts`).
   const sinal = valor > 0 ? "+" : "";
-  return `${sinal}${valor.toFixed(1)}%`;
+  return `${sinal}${valor.toLocaleString("pt-BR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })}%`;
 }
 
 function colunas(cabecalho: string): ColumnDef<ValueTrailKpiRowDto>[] {

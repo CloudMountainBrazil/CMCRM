@@ -1,0 +1,105 @@
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
+import { CopilotWidget } from "./CopilotWidget.js";
+import type { ShellUser } from "./useSession.js";
+
+/**
+ * CMCRM-038 (QA F4, 10/11/2026): a resposta do Copiloto chegava em markdown (negrito, lista)
+ * e saía como texto puro — `**texto**`/`- item` visíveis, só o link interno (sintaxe própria,
+ * revisão de segurança da Fase 20) já renderizava como `<a>` de verdade. Mesmo harness de
+ * router mínimo de `AppBar.test.tsx` (uma rota-raiz que renderiza o componente sob teste),
+ * porque o Copiloto usa `Link` do TanStack Router para o link interno.
+ */
+/** jsdom não implementa `scrollIntoView` — o widget chama no fim da lista de mensagens. */
+Element.prototype.scrollIntoView = () => {};
+
+const { getCopilotConversationMock } = vi.hoisted(() => ({
+  getCopilotConversationMock: vi.fn(),
+}));
+
+vi.mock("../api/copilot.js", () => ({
+  listCopilotConversations: vi.fn().mockResolvedValue([]),
+  createCopilotConversation: vi.fn(),
+  getCopilotConversation: getCopilotConversationMock,
+  sendCopilotMessage: vi.fn(),
+  getCopilotRun: vi.fn(),
+}));
+
+vi.mock("./copilotStorage.js", () => ({
+  getStoredCopilotConversationId: vi.fn().mockReturnValue("conv-1"),
+  setStoredCopilotConversationId: vi.fn(),
+  clearStoredCopilotConversationId: vi.fn(),
+}));
+
+const USUARIO: ShellUser = {
+  id: "u1",
+  name: "Ana Vendas",
+  email: "ana@empresaazul.test",
+  role: "member",
+  phone: null,
+  jobTitle: "Executiva de contas",
+  capabilities: ["business.write"],
+};
+
+function renderCopilotWidget() {
+  function Chrome() {
+    return <CopilotWidget user={USUARIO} open onOpenChange={() => {}} />;
+  }
+  const rootRoute = createRootRoute({ component: Chrome });
+  const indexRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/",
+    component: () => null,
+  });
+  const opportunityRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/app/opportunities/$opportunityId",
+    component: () => null,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([indexRoute, opportunityRoute]),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  return render(<RouterProvider router={router} />);
+}
+
+describe("CopilotWidget — markdown na resposta (CMCRM-038)", () => {
+  it("negrito e lista viram <strong>/<ul><li>, e o link interno continua <a> de verdade", async () => {
+    getCopilotConversationMock.mockResolvedValue({
+      id: "conv-1",
+      title: "Resumo de contas",
+      messages: [
+        {
+          id: "m1",
+          role: "assistant",
+          content:
+            "**Empresa QA E2E F4 Alfa (4):**\n- Primeira oportunidade\n- [Ver oportunidade](/app/opportunities/opp-1)\n\n**Outras empresas (3):**\n- Beta\n- Gama",
+          createdAt: "2026-11-10T10:00:00.000Z",
+        },
+      ],
+    });
+
+    renderCopilotWidget();
+
+    await waitFor(() => expect(screen.getByTestId("copilot-message-bubble")).toBeInTheDocument());
+
+    const bubble = screen.getByTestId("copilot-message-bubble");
+    expect(bubble.textContent).not.toContain("**");
+    expect(bubble.querySelectorAll("strong")).toHaveLength(2);
+    expect(bubble.querySelector("strong")?.textContent).toBe("Empresa QA E2E F4 Alfa (4):");
+    expect(bubble.querySelectorAll("ul")).toHaveLength(2);
+    expect(bubble.querySelectorAll("li")).toHaveLength(4);
+
+    const link = bubble.querySelector("a");
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toBe("Ver oportunidade");
+    expect(link?.getAttribute("href")).toBe("/app/opportunities/opp-1");
+  });
+});
