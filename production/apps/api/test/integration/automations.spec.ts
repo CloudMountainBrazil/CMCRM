@@ -3,6 +3,7 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AutomationRulesService } from "../../src/modules/automations/automation-rules.service.js";
 import { enqueueAutomationRuns } from "../../src/modules/automations/automation-enqueue.js";
+import { CustomFieldDefinitionsService } from "../../src/modules/custom-fields/custom-field-definitions.service.js";
 import {
   closeTestDbConnections,
   createSyntheticCompany,
@@ -301,5 +302,116 @@ describe("automations onda 3 — chamar_webhook/enviar_email (U-CRMB-22)", () =>
       subject: "Novo lead",
       body: "Um novo lead chegou.",
     });
+  });
+});
+
+/**
+ * U-CRMB-22-RESSALVA-NULL (QA F3 fix2, dono agent-master, 09/11/2026). `preencher_campo`
+ * passou a reaproveitar a MESMA `coerceCustomFieldValue` do formulário
+ * (`custom-field-write.ts`) em vez da implementação própria que existia em
+ * `AutomationRulesService.coercePreencherCampoValue` — aquela duplicava o switch sem o
+ * guard de objeto/array e sem tratar `null`. Reverter a correção (voltar a
+ * `coercePreencherCampoValue` com `String(rawValue)` cru) faz os dois primeiros `it` abaixo
+ * falharem: objeto deixaria de ser 400, e `null` em campo obrigatório deixaria de ser 400
+ * (viraria `valueText: "null"` persistido). O terceiro `it` prova que `null` em campo NÃO
+ * obrigatório continua aceito como "limpar" — mesmo comportamento de antes, agora pela
+ * mesma função compartilhada.
+ */
+describe("automations — preencher_campo usa coerceCustomFieldValue compartilhada (QA F3 fix2)", () => {
+  let org: SyntheticOrg;
+  let user: SyntheticUser;
+  let rules: AutomationRulesService;
+  let definitions: CustomFieldDefinitionsService;
+
+  beforeAll(async () => {
+    org = await createSyntheticOrg("qaf3-auto-fix2");
+    user = await createSyntheticUser(org, "admin@qaf3-auto-fix2.test", "org_admin");
+    rules = new AutomationRulesService(getAppDb());
+    definitions = new CustomFieldDefinitionsService(getAppDb());
+  });
+
+  afterAll(async () => {
+    await deleteSyntheticOrg(org.id);
+    await closeTestDbConnections();
+  });
+
+  it("preencher_campo: valor objeto/array é 400, nunca '[object Object]' persistido", async () => {
+    const def = await definitions.create(tenantOf(org, user), {
+      entityType: "company",
+      key: "observacao_automacao",
+      label: "Observação (automação)",
+      fieldType: "text",
+    });
+
+    await expect(
+      rules.create(tenantOf(org, user), {
+        name: "Preenche observação com objeto malformado",
+        entityType: "company",
+        triggerType: "registro_criado",
+        actionType: "preencher_campo",
+        actionPayload: { fieldDefinitionId: def.id, value: { foo: "bar" } },
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    await expect(
+      rules.create(tenantOf(org, user), {
+        name: "Preenche observação com array malformado",
+        entityType: "company",
+        triggerType: "registro_criado",
+        actionType: "preencher_campo",
+        actionPayload: { fieldDefinitionId: def.id, value: [1, 2] },
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("preencher_campo: null em campo personalizado OBRIGATÓRIO é 400", async () => {
+    const def = await definitions.create(tenantOf(org, user), {
+      entityType: "company",
+      key: "campo_obrigatorio_automacao",
+      label: "Campo obrigatório (automação)",
+      fieldType: "text",
+      required: true,
+    });
+
+    await expect(
+      rules.create(tenantOf(org, user), {
+        name: "Limpa campo obrigatório",
+        entityType: "company",
+        triggerType: "registro_criado",
+        actionType: "preencher_campo",
+        actionPayload: { fieldDefinitionId: def.id, value: null },
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("preencher_campo: null em campo NÃO obrigatório é aceito — payload salvo já vem pronto para o executor limpar o valor", async () => {
+    const def = await definitions.create(tenantOf(org, user), {
+      entityType: "company",
+      key: "campo_opcional_automacao",
+      label: "Campo opcional (automação)",
+      fieldType: "text",
+    });
+
+    const created = await rules.create(tenantOf(org, user), {
+      name: "Limpa campo opcional",
+      entityType: "company",
+      triggerType: "registro_criado",
+      actionType: "preencher_campo",
+      actionPayload: { fieldDefinitionId: def.id, value: null },
+    });
+
+    // `executePreencherCampo` (infra/temporal/src/automations/actions.ts) faz upsert direto
+    // destas 5 colunas no payload salvo — todas null já é o "limpar", sem reabrir decisão.
+    expect(created.actionPayload).toEqual({
+      fieldDefinitionId: def.id,
+      valueText: null,
+      valueNumber: null,
+      valueDate: null,
+      valueBoolean: null,
+      valueOptionId: null,
+    });
+
+    const found = await rules.findById(tenantOf(org, user), created.id);
+    expect(found.actionPayload).toEqual(created.actionPayload);
   });
 });

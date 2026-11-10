@@ -19,6 +19,7 @@ import {
 } from "./automation-condition.js";
 import type { CreateAutomationRuleDto } from "./dto/create-automation-rule.dto.js";
 import type { UpdateAutomationRuleDto } from "./dto/update-automation-rule.dto.js";
+import { coerceCustomFieldValue } from "../custom-fields/custom-field-write.js";
 
 export interface AutomationRuleDto {
   id: string;
@@ -45,8 +46,6 @@ export interface AutomationRunDto {
   startedAt: string | null;
   finishedAt: string | null;
 }
-
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * U-CRMB-22 onda 2 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026). Dono de `automation_rules` —
@@ -133,84 +132,6 @@ export class AutomationRulesService {
     }
     if (triggerType === "mudanca_campo" && !triggerField) {
       throw new BadRequestException("triggerField é obrigatório para triggerType 'mudanca_campo'");
-    }
-  }
-
-  /**
-   * `value` chega cru (string/number/boolean do admin); devolve as colunas `value_*` já
-   * coagidas, mesma disciplina de `CustomFieldValuesService.coerceValue` (onda 1) —
-   * duplicado de propósito, não importado: o executor do Temporal (`infra/temporal`,
-   * processo sem NestJS DI) grava o resultado JÁ coagido, nunca reabre esta decisão.
-   */
-  private async coercePreencherCampoValue(
-    trx: Transaction<Database>,
-    organizationId: string,
-    fieldDefinitionId: string,
-    entityType: AutomationEntityType,
-    rawValue: unknown,
-  ): Promise<{
-    valueText: string | null;
-    valueNumber: string | null;
-    valueDate: string | null;
-    valueBoolean: boolean | null;
-    valueOptionId: string | null;
-  }> {
-    const definition = await trx
-      .selectFrom("custom_field_definitions")
-      .select(["id", "key", "field_type"])
-      .where("organization_id", "=", organizationId)
-      .where("entity_type", "=", entityType)
-      .where("id", "=", fieldDefinitionId)
-      .where("deleted_at", "is", null)
-      .executeTakeFirst();
-    if (!definition) {
-      throw new BadRequestException(
-        `campo personalizado inexistente para esta organização/entidade: ${fieldDefinitionId}`,
-      );
-    }
-    const empty = {
-      valueText: null,
-      valueNumber: null,
-      valueDate: null,
-      valueBoolean: null,
-      valueOptionId: null,
-    };
-    switch (definition.field_type) {
-      case "text":
-        return { ...empty, valueText: String(rawValue) };
-      case "number": {
-        const parsed = typeof rawValue === "number" ? rawValue : Number(String(rawValue).trim());
-        if (!Number.isFinite(parsed))
-          throw new BadRequestException(`valor numérico inválido: ${rawValue}`);
-        return { ...empty, valueNumber: String(parsed) };
-      }
-      case "date": {
-        const text = String(rawValue).trim();
-        if (!ISO_DATE_PATTERN.test(text) || Number.isNaN(Date.parse(text))) {
-          throw new BadRequestException(`data inválida (esperado YYYY-MM-DD): ${rawValue}`);
-        }
-        return { ...empty, valueDate: text };
-      }
-      case "boolean": {
-        if (typeof rawValue === "boolean") return { ...empty, valueBoolean: rawValue };
-        throw new BadRequestException(`valor booleano inválido: ${rawValue}`);
-      }
-      case "select": {
-        const text = String(rawValue).trim();
-        const option = await trx
-          .selectFrom("custom_field_options")
-          .select(["id"])
-          .where("organization_id", "=", organizationId)
-          .where("field_definition_id", "=", fieldDefinitionId)
-          .where("deleted_at", "is", null)
-          .where((eb) => eb(eb.fn("lower", ["label"]), "=", text.toLowerCase()))
-          .executeTakeFirst();
-        if (!option)
-          throw new BadRequestException(`opção inválida para '${definition.key}': ${rawValue}`);
-        return { ...empty, valueOptionId: option.id };
-      }
-      default:
-        throw new BadRequestException(`fieldType desconhecido: ${definition.field_type}`);
     }
   }
 
@@ -307,6 +228,20 @@ export class AutomationRulesService {
     };
   }
 
+  /**
+   * U-CRMB-22-RESSALVA-NULL (QA F3 fix2, dono agent-master, 09/11/2026). Reaproveita a MESMA
+   * `coerceCustomFieldValue` do formulário (`custom-field-write.ts`) — a implementação
+   * própria que existia aqui (`coercePreencherCampoValue`) duplicava o switch sem o guard de
+   * objeto/array e sem tratar `null`: objeto virava `"[object Object]"` e "limpar o campo"
+   * gravava a STRING `"null"`. `null`/`undefined` é interceptado AQUI, antes de chamar
+   * `coerceCustomFieldValue` — mesma disciplina de `setValue`/`setManyCustomFieldsOnCreate`
+   * (nenhum chamador passa `null` adiante para dentro do switch): obrigatório → 400, não
+   * obrigatório → payload "limpar" (todas as colunas `value*` null). O executor do Temporal
+   * (`executePreencherCampo`, `infra/temporal/src/automations/actions.ts`) sempre faz
+   * upsert das colunas do payload salvo — gravar todas como null já limpa o campo, sem
+   * mudar o formato que ele lê (`valueText`/`valueNumber`/`valueDate`/`valueBoolean`/
+   * `valueOptionId`, camelCase, mesmas chaves de antes).
+   */
   private async validatePreencherCampoPayload(
     trx: Transaction<Database>,
     organizationId: string,
@@ -319,14 +254,48 @@ export class AutomationRulesService {
         "actionPayload.fieldDefinitionId é obrigatório para 'preencher_campo'",
       );
     }
-    const coerced = await this.coercePreencherCampoValue(
+    const definition = await trx
+      .selectFrom("custom_field_definitions")
+      .select(["id", "key", "label", "field_type", "required"])
+      .where("organization_id", "=", organizationId)
+      .where("entity_type", "=", entityType)
+      .where("id", "=", fieldDefinitionId)
+      .where("deleted_at", "is", null)
+      .executeTakeFirst();
+    if (!definition) {
+      throw new BadRequestException(
+        `campo personalizado inexistente para esta organização/entidade: ${fieldDefinitionId}`,
+      );
+    }
+    const rawValue = payload.value;
+    if (rawValue === null || rawValue === undefined) {
+      if (definition.required) {
+        throw new BadRequestException(`campo obrigatório: ${definition.label}`);
+      }
+      return {
+        fieldDefinitionId,
+        valueText: null,
+        valueNumber: null,
+        valueDate: null,
+        valueBoolean: null,
+        valueOptionId: null,
+      };
+    }
+    const coerced = await coerceCustomFieldValue(
       trx,
       organizationId,
-      fieldDefinitionId,
-      entityType,
-      payload.value,
+      definition,
+      rawValue as string | number | boolean,
     );
-    return { fieldDefinitionId, ...coerced };
+    if ("error" in coerced) throw new BadRequestException(coerced.error);
+    return {
+      fieldDefinitionId,
+      valueText: coerced.value_text,
+      valueNumber: coerced.value_number,
+      valueDate: coerced.value_date,
+      valueBoolean: coerced.value_boolean,
+      valueOptionId: coerced.value_option_id,
+    };
   }
 
   private validateEnviarEmailPayload(payload: Record<string, unknown>): Record<string, unknown> {

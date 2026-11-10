@@ -695,3 +695,38 @@ caso `"text"` dela (linha 180) faz `String(rawValue)` sem o guard de objeto/arra
 — um payload malformado nessa tela grava `"[object Object]"` como texto real; e se `rawValue`
 for `null` (configurar uma ação para LIMPAR o campo), grava a STRING `"null"`, não limpa nada.
 Registrado em `08-PENDENCIAS.md`.
+
+
+## QA E2E das demos (08/11/2026) — F3 fix2 (fechamento de pendência), U-NOVO-COERCE-PREENCHER-CAMPO
+
+Resolve o ACHADO NOVO registrado acima (`U-CRMB-22-RESSALVA-NULL`, "fora desta unidade, sem
+diff"): `coercePreencherCampoValue` (`automation-rules.service.ts`) foi ELIMINADO.
+`validatePreencherCampoPayload` passa a chamar a MESMA `coerceCustomFieldValue`
+(`custom-field-write.ts`) do formulário — `null`/`undefined` é interceptado ANTES de chamar
+`coerceCustomFieldValue` (mesma disciplina de `setValue`/`setManyCustomFieldsOnCreate`):
+campo obrigatório ausente de valor → 400; campo NÃO obrigatório → payload de limpeza (as 5
+colunas `value*` null), que `executePreencherCampo` (`infra/temporal/src/automations/
+actions.ts`) grava tal como gravava antes — mesmo formato camelCase
+(`valueText`/`valueNumber`/`valueDate`/`valueBoolean`/`valueOptionId`), sem migration.
+
+`cd production && CMCRM_TEST_PG_PROJECT=cmcrm-test-db-fix2 CMCRM_TEST_PG_CONTAINER_NAME=cmcrm-test-postgres-fix2 CMCRM_TEST_PG_PORT=5548 MIGRATOR_DATABASE_URL=postgres://cmcrm_migrator:cmcrm_test_only_not_a_secret@127.0.0.1:5548/cmcrm_test APP_DATABASE_URL=postgres://cmcrm_app:cmcrm_test_app_not_a_secret@127.0.0.1:5548/cmcrm_test BOOTSTRAP_DATABASE_URL=postgres://cmcrm_bootstrap:cmcrm_test_bootstrap_not_a_secret@127.0.0.1:5548/cmcrm_test RETENTION_DATABASE_URL=postgres://cmcrm_retention:cmcrm_test_app_not_a_secret@127.0.0.1:5548/cmcrm_test pnpm --filter api exec vitest run test/integration/automations.spec.ts --reporter=verbose`:
+
+```
+✓ automations — preencher_campo usa coerceCustomFieldValue compartilhada (QA F3 fix2) >
+  preencher_campo: valor objeto/array é 400, nunca '[object Object]' persistido 67ms
+✓ automations — preencher_campo usa coerceCustomFieldValue compartilhada (QA F3 fix2) >
+  preencher_campo: null em campo personalizado OBRIGATÓRIO é 400 21ms
+✓ automations — preencher_campo usa coerceCustomFieldValue compartilhada (QA F3 fix2) >
+  preencher_campo: null em campo NÃO obrigatório é aceito — payload salvo já vem pronto para
+  o executor limpar o valor 36ms
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+```
+
+`custom-fields.spec.ts` (RESSALVA-NULL original) continua 9/9 — comentário daquele teste
+atualizado para não descrever mais `coercePreencherCampoValue` como implementação separada.
+`pnpm --filter api run typecheck` limpo (EXIT:0) após `pnpm --filter db/integrations-security/
+ai-gateway/update-plan build` (tipos de workspace, nenhum relacionado a esta unidade).
+
+Commit: `2ae91f8f`.

@@ -1046,11 +1046,11 @@ dependência entre `CustomFieldValuesService` e `OpportunitiesService`/`LeadsSer
   `viewerEmail`) — não é lacuna desta correção, é o estado real do produto; se o dono decidir
   criar recorte para as duas, o valor de campo personalizado delas precisará da mesma correção
   que esta unidade já aplicou a `opportunity`/`lead`.
-- **Migration não aplicada no Postgres de dev**: 0110-0116 existem só como arquivo nesta
-  branch (`qa-f3-cmcrm-t1a`) — 0116 (`defer_reason` em `automation_runs`, U-CRMB-22-RESSALVAS-
-  WEBHOOK) acrescentada depois das 0110-0115 originais desta sessão — testadas no Postgres de
-  teste isolado desta worktree — aplicar no dev real é passo do adm-rede, fora do mandato
-  desta unidade.
+- **Migrations aplicadas no Postgres de dev**: 0110-0118 estão aplicadas no Postgres real do
+  dev desde o fechamento da F2 (`23b6dc08`) — migrations renumeradas na integração. O texto
+  anterior desta entrada ("0110-0116 existem só como arquivo") descrevia o estado de uma
+  branch de trilha (`qa-f3-cmcrm-t1a`) antes da integração, já superado; corrigido na QA F3
+  fix2 (09/11/2026) para não ficar desatualizado.
 
 ## `EXPECTED_MIGRATIONS = 99` em `apps/api/test/migrations/migrate-lifecycle.spec.ts` — RESOLVIDO (09/11/2026, qa-f3-cmcrm-t1a)
 
@@ -1086,7 +1086,7 @@ legítimo a quebrar. `HTTP_TASK_ORIGINS` (`apps/api/src/modules/tasks/dto/create
 agora exclui `'automacao'` E `'sistema'`; `runSlaSweep` continua gravando `'sistema'` direto
 via Kysely (nunca pelo DTO). Prova: `apps/api/test/unit/tasks-origin.spec.ts`.
 
-## `coercePreencherCampoValue` (ação de automação) sem guard de objeto/array e sem tratar `null` em campo texto — ACHADO NOVO, PENDENTE (U-CRMB-22-RESSALVA-NULL, QA F3, 09/11/2026)
+## `coercePreencherCampoValue` (ação de automação) sem guard de objeto/array e sem tratar `null` em campo texto — RESOLVIDA (U-NOVO-COERCE-PREENCHER-CAMPO, QA F3 fix2, 09/11/2026, commit `2ae91f8f`)
 
 Achado em `qa-f3-cmcrm-t1a` ao medir os chamadores de `coerceCustomFieldValue` para a ressalva
 do agent-master sobre `7f6106e6` (ver `07-PROVA.md`). `coercePreencherCampoValue`
@@ -1097,6 +1097,9 @@ nunca no executor (`executePreencherCampo` grava direto as colunas já coagidas)
 `"text"` dela (linha 180) faz `String(rawValue)` sem o guard de objeto/array do item (3) de
 `U-CRMB-22-RESSALVAS-GANCHOS` — um `actionPayload.value` malformado grava `"[object Object]"`
 como texto real; e se alguém configurar a ação para LIMPAR o campo (`value: null`), grava a
-STRING `"null"`, não limpa nada (comportamento silenciosamente errado, não 400). Fora do
-escopo desta unidade (que é sobre `coerceCustomFieldValue`, não sobre esta implementação
-duplicada) — sem diff, decisão de correção e prioridade com o agent-master.
+STRING `"null"`, não limpa nada (comportamento silenciosamente errado, não 400). Resolvido eliminando `coercePreencherCampoValue`: `validatePreencherCampoPayload`
+passa a chamar a MESMA `coerceCustomFieldValue`, com `null`/`undefined` interceptado ANTES
+dela (mesma disciplina de `setValue`/`setManyCustomFieldsOnCreate`) — campo obrigatório sem
+valor → 400; campo não obrigatório → payload de limpeza (colunas `value*` todas null), que o
+executor (`executePreencherCampo`) grava tal como antes, sem mudar o formato que ele lê.
+Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
