@@ -162,6 +162,13 @@ const TABLE_ORDER = [
   "custom_field_definitions",
   "custom_field_options",
   "custom_field_values",
+  // D-AUTOMACOES (dono 09/11/2026, migrations 0113/0114) — cópia deliberada de
+  // `tenant-export.ts`, mesma posição final e mesma ordem interna: `automation_runs.rule_id`
+  // referencia `automation_rules`, que por isso entra primeiro. Faltavam as duas aqui
+  // (achado da continuação da Fase 4, 10/11/2026, contrato f4-cmcrm-fix3) — qualquer export
+  // com linha nelas era recusado na reimportação por "tabelas fora do contrato de exportação".
+  "automation_rules",
+  "automation_runs",
 ] as const;
 
 /**
@@ -198,6 +205,34 @@ const DEFERRED_COLUMNS: Record<string, readonly string[]> = {
   /** Meta desdobrada: `parent_target_id` aponta para outra linha da mesma tabela. */
   sales_targets: ["parent_target_id"],
 };
+
+/**
+ * Mesmo marcador e mesma chave de `redactAutomationRuleRow`/`AUTOMATION_RULE_PAYLOAD_SENSITIVE_KEYS`
+ * em `tenant-export.ts` — cópia deliberada, pelo mesmo motivo de `TABLE_ORDER` (este script não
+ * importa de `apps/api`). `DataExportService` já troca `action_payload.secretEncrypted` por este
+ * texto antes do arquivo saltar o perímetro; reimportar o texto como se fosse o ciphertext
+ * deixaria a regra "ativa" com um segredo que nunca vai decifrar — pior que sem segredo, porque
+ * não avisa ninguém. Não há precedente de coluna redigida sendo RELIGADA pelo importador (o único
+ * caso hoje, `users.password_hash`, é EXCLUÍDO na exportação, não redigido — a chave nem chega
+ * aqui): a decisão, na falta de precedente, é importar a regra sem o segredo e DESATIVADA
+ * (`enabled = false`), para o cliente reconfigurar o webhook.
+ */
+const AUTOMATION_RULE_EXPORT_REDACTED_MARKER = "[redigido na exportação]";
+const AUTOMATION_RULE_PAYLOAD_SECRET_KEY = "secretEncrypted";
+
+function sanitizeAutomationRulePayload(payload: Record<string, unknown>): void {
+  const actionPayload = payload.action_payload as Record<string, unknown> | null | undefined;
+  if (!actionPayload) return;
+  if (
+    actionPayload[AUTOMATION_RULE_PAYLOAD_SECRET_KEY] !== AUTOMATION_RULE_EXPORT_REDACTED_MARKER
+  ) {
+    return;
+  }
+  const sanitized = { ...actionPayload };
+  delete sanitized[AUTOMATION_RULE_PAYLOAD_SECRET_KEY];
+  payload.action_payload = sanitized;
+  payload.enabled = false;
+}
 
 function canonicalize(data: Record<string, Record<string, unknown>[]>): string {
   const ordered: Record<string, unknown[]> = {};
@@ -346,6 +381,7 @@ async function main() {
       for (const row of rows) {
         const payload = { ...row };
         for (const column of DEFERRED_COLUMNS[table] ?? []) delete payload[column];
+        if (table === "automation_rules") sanitizeAutomationRulePayload(payload);
         // Segundo vetor do mesmo achado: a barreira "organização ainda não existe" só olhava o
         // MANIFESTO. As linhas carregam o próprio `organization_id`, e um arquivo adulterado
         // podia enxertar, por exemplo, um `users` com `role='org_admin'` dentro de uma

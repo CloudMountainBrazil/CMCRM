@@ -79,6 +79,7 @@ const exportFilePath = path.join(tmpdir(), `cmcrm-export-roundtrip-${Date.now()}
 
 describe("exportação do tenant: íntegra e reimportável", () => {
   let organizationId: string;
+  let automationRuleId: string;
 
   beforeAll(async () => {
     await createFreshDatabase(sourceDbName);
@@ -130,6 +131,37 @@ describe("exportação do tenant: íntegra e reimportável", () => {
       await client.query(
         `insert into data_retention_policies (organization_id, data_type, retention_days, enabled) values ($1, 'audit_log', 365, true)`,
         [organizationId],
+      );
+
+      // D-AUTOMACOES (migrations 0113/0114/0117), achado da continuação da Fase 4
+      // (10/11/2026, contrato f4-cmcrm-fix3): `automation_rules`/`automation_runs` faltavam em
+      // `TABLE_ORDER` do importador, e uma regra de `chamar_webhook` carrega
+      // `action_payload.secretEncrypted`, que `DataExportService` troca pelo marcador de
+      // redação antes do arquivo sair (`redactAutomationRuleRow`). O ciphertext aqui é só um
+      // texto de teste — o round-trip não decifra nada, só prova que o importador nunca religa
+      // o marcador como se fosse o segredo.
+      automationRuleId = (
+        await client.query(
+          `insert into automation_rules
+             (organization_id, name, entity_type, trigger_type, action_type, action_payload, enabled)
+           values ($1, 'Avisa ERP por webhook', 'company', 'registro_criado', 'chamar_webhook',
+             $2::jsonb, true)
+           returning id`,
+          [
+            organizationId,
+            JSON.stringify({
+              url: "https://erp.exemplo.com/webhooks/cmcrm",
+              secretEncrypted: "ciphertext-de-teste-nao-decifravel",
+            }),
+          ],
+        )
+      ).rows[0].id as string;
+
+      await client.query(
+        `insert into automation_runs
+           (organization_id, rule_id, entity_type, entity_id, trigger_event, idempotency_key, status)
+         values ($1, $2, 'company', $3, 'registro_criado', 'export-roundtrip-run-1', 'concluido')`,
+        [organizationId, automationRuleId, organizationId],
       );
     } finally {
       await client.end();
@@ -199,7 +231,13 @@ describe("exportação do tenant: íntegra e reimportável", () => {
       // `teams.manager_user_id` aponta de volta para o usuário — o ciclo sobreviveu à ida e volta.
       expect(user.rows[0].manager_user_id).toBeTruthy();
 
-      for (const table of ["companies", "people", "data_retention_policies"]) {
+      for (const table of [
+        "companies",
+        "people",
+        "data_retention_policies",
+        "automation_rules",
+        "automation_runs",
+      ]) {
         // eslint-disable-next-line sonarjs/sql-queries
         const count = await target.query(
           `select count(*)::int as total from ${table} where organization_id = $1`,
@@ -207,6 +245,19 @@ describe("exportação do tenant: íntegra e reimportável", () => {
         );
         expect(count.rows[0].total).toBe(file.manifest.rowCounts[table]);
       }
+
+      // A prova central do achado novo (contrato f4-cmcrm-fix3): o importador não religa o
+      // marcador de redação como se fosse o ciphertext — a regra volta sem o segredo e
+      // DESATIVADA, nunca "ativa" com um valor que nunca vai decifrar.
+      const rule = await target.query(
+        "select action_payload, enabled from automation_rules where id = $1",
+        [automationRuleId],
+      );
+      expect(rule.rows).toHaveLength(1);
+      const importedPayload = rule.rows[0].action_payload as Record<string, unknown>;
+      expect(importedPayload).not.toHaveProperty("secretEncrypted");
+      expect(importedPayload.url).toBe("https://erp.exemplo.com/webhooks/cmcrm");
+      expect(rule.rows[0].enabled).toBe(false);
     } finally {
       await target.end();
     }
