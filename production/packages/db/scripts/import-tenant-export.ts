@@ -216,6 +216,16 @@ const DEFERRED_COLUMNS: Record<string, readonly string[]> = {
  * caso hoje, `users.password_hash`, é EXCLUÍDO na exportação, não redigido — a chave nem chega
  * aqui): a decisão, na falta de precedente, é importar a regra sem o segredo e DESATIVADA
  * (`enabled = false`), para o cliente reconfigurar o webhook.
+ *
+ * Ressalva da revisão de segurança (F4, achado da revisão, "APROVADO COM RESSALVAS"): o
+ * checksum verificado em `importarTenant` protege contra corrupção EM TRÂNSITO (arquivo
+ * truncado, bit invertido na cópia) — nunca contra adulteração de quem já tem a credencial
+ * de operador (`MIGRATOR_DATABASE_URL`), porque essa mesma pessoa consegue recalcular o
+ * SHA-256 depois de editar o arquivo. Esta função detecta SÓ o marcador exato
+ * (`AUTOMATION_RULE_EXPORT_REDACTED_MARKER`); se um operador adulterar o arquivo trocando o
+ * marcador por outra string antes de reimportar, nada aqui recusa — a regra entra como veio,
+ * com o valor de `secretEncrypted` que estiver no arquivo. O checksum nunca foi a defesa
+ * contra esse ator; é o perímetro de quem chega a ter `MIGRATOR_DATABASE_URL`.
  */
 const AUTOMATION_RULE_EXPORT_REDACTED_MARKER = "[redigido na exportação]";
 const AUTOMATION_RULE_PAYLOAD_SECRET_KEY = "secretEncrypted";
