@@ -180,16 +180,26 @@ export function MasterEmailButton({ user, onDone }: { user: UserDto; onDone: () 
  * (sem diálogo de confirmação) — o backend (`assertNotLastOrgAdmin`) recusa rebaixar o ÚLTIMO
  * org_admin ativo, e a mensagem de erro real já explica o porquê.
  */
+/**
+ * CMCRM-F4-011 (QA F4, 10/11/2026): agia no primeiro clique, sem confirmação — diferente de
+ * Desativar/Remover/Redefinir senha, que já pedem (mesmo padrão de `ResetPasswordButton`
+ * abaixo). Promover dá à conta acesso total à organização e rebaixar tira alçada de quem
+ * talvez dependa dela — confirmação simples (citando o nome), não "digite REMOVER": a ação é
+ * reversível (o botão troca de volta) e menos destrutiva que excluir a conta.
+ */
 export function SetRoleButton({ user, onDone }: { user: UserDto; onDone: () => void }) {
+  const [confirmando, setConfirmando] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const targetRole = user.role === "org_admin" ? "member" : "org_admin";
+  const acaoLabel = targetRole === "org_admin" ? "Promover a Administrador" : "Rebaixar a membro";
 
-  async function handleClick() {
+  async function handleConfirm() {
     setSubmitting(true);
     setError(null);
     try {
       await setUserRole(user.id, targetRole);
+      setConfirmando(false);
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível alterar a role.");
@@ -200,14 +210,28 @@ export function SetRoleButton({ user, onDone }: { user: UserDto; onDone: () => v
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
-        {submitting
-          ? "Alterando…"
-          : targetRole === "org_admin"
-            ? "Promover a Administrador"
-            : "Rebaixar a membro"}
+      <Button type="button" variant="secondary" onClick={() => setConfirmando(true)}>
+        {acaoLabel}
       </Button>
-      {error ? <span className="type-aux text-danger">{error}</span> : null}
+
+      <Dialog open={confirmando} onOpenChange={setConfirmando} title={`${acaoLabel} ${user.name}?`}>
+        <div className="flex flex-col gap-3">
+          <p className="font-sans type-aux text-text-soft">
+            {targetRole === "org_admin"
+              ? `${user.name} passa a ter acesso total à organização, sem restrição de perfil.`
+              : `${user.name} perde o acesso de Administrador da Organização e volta a valer o perfil de acesso dela.`}
+          </p>
+          {error ? <InlineError message={error} /> : null}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setConfirmando(false)}>
+              Cancelar
+            </Button>
+            <Button type="button" disabled={submitting} onClick={handleConfirm}>
+              {submitting ? "Alterando…" : acaoLabel}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }
