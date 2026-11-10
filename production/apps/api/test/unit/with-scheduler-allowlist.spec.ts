@@ -100,6 +100,18 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // porta RECUSA (409) em vez de escolher: escrever numa organização arbitrária porque a chave do
   // par é válida é exatamente o alcance que esta allowlist existe para impedir.
   "apps/api/src/modules/presales-inbound/presales-inbound.service.ts",
+  // CMCRM-050, D-AUTOMACOES (dono 09/11/2026, migrations 0113/0114): o sweep do motor de
+  // automações precisa saber QUAIS organizações existem antes de entrar em cada uma — mesma
+  // forma e mesma revisão dos sweeps de saúde de pipeline/conta e do digest diário acima.
+  // Revisado sob o critério do CMCRM-P3-005: o único `withScheduler()` deste arquivo lê
+  // **uma coluna** (`organizations.id`, policy `organizations_select_scheduler`, existente
+  // desde a migration 0005) — nenhuma policy cross-tenant nova (as migrations 0113/0114 só
+  // criam RLS padrão por `organization_id = current_org_id()`, sem variante
+  // `_select_scheduler`). Toda leitura de `automation_runs`/`automation_rules`/`tasks`/
+  // `notifications`/`custom_field_values`/`users`/`integration_custom_email_connections` e
+  // toda escrita acontecem dentro de `withTenant()`, um tenant por vez, com a RLS da própria
+  // organização ativa — nenhuma delas é lida ou escrita cross-tenant.
+  "infra/temporal/src/automations/sweep.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);
