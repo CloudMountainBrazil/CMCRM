@@ -62,6 +62,33 @@ describe("catálogo de elegibilidade x código real", () => {
     }
   });
 
+  /**
+   * CMCRM-009 (QA F4, reteste R3, 10/11/2026) — quarta rodada do mesmo defeito: `label` e
+   * `undoReason` são o texto que `AutonomyMeasurement.tsx` mostra direto na tela de Autonomia
+   * (e que `AiAutonomyService` reaproveita nos `blockers` e no erro 403 de `decide()`) — um
+   * identificador técnico cru aí (`created_at`, `opportunities.risks`, `loser_snapshot`...)
+   * é o MESMO defeito da Trilha de auditoria, só que dentro de uma frase em vez de uma
+   * tabela. Consertar as três ocorrências encontradas não impede a quinta: este teste varre
+   * a FONTE (o texto declarado aqui) e não uma lista fixa, então uma entrada nova com
+   * identificador cru falha citando a frase, antes de chegar à tela.
+   *
+   * Identificador cru = token com `_` ou `.` entre letras minúsculas (`loser_snapshot`,
+   * `opportunities.risks`). Fora de crase (`` `AiActionsService.undo` ``, em `undoBranch`,
+   * nunca em `undoReason`) não há como isso significar algo que não seja nome de
+   * coluna/tabela/campo — e exatamente por isso nunca deveria aparecer cru numa frase para o
+   * dono.
+   */
+  it("label e undoReason não expõem identificador técnico cru (CMCRM-009, 4ª rodada)", () => {
+    const IDENTIFIER_PATTERN = /\b[a-z][a-z0-9]*(?:[._][a-z0-9]+)+\b/g;
+    for (const entry of ACTION_TYPE_AUDIT) {
+      for (const field of ["label", "undoReason"] as const) {
+        const text = entry[field];
+        const found = [...text.matchAll(IDENTIFIER_PATTERN)].map((match) => match[0]);
+        expect(found, `${entry.actionType}.${field}: ${JSON.stringify(found)}`).toEqual([]);
+      }
+    }
+  });
+
   it("nenhum actionType bloqueado pela D02 aparece como elegível", () => {
     for (const entry of ACTION_TYPE_AUDIT) {
       if (entry.blockedByD02) expect(isEligibleForPromotion(entry)).toBe(false);

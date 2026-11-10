@@ -1,7 +1,14 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState } from "react";
-import { Badge, SectionCard, SkeletonStack, Tabs } from "./ui.js";
+import {
+  Badge,
+  RowActionsMenu,
+  RowActionsMenuItem,
+  SectionCard,
+  SkeletonStack,
+  Tabs,
+} from "./ui.js";
 import { KeyRound, ShieldCheck, Users, UsersRound } from "lucide-react";
 
 import {
@@ -30,6 +37,7 @@ import { useShellData } from "../../shell/useSession.js";
 import {
   DeactivateUserDialog,
   MasterEmailButton,
+  MOTIVO_SOMENTE_ORG_ADMIN,
   ReactivateUserButton,
   RemoveUserDialog,
   ResetPasswordButton,
@@ -93,6 +101,145 @@ function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
   }, [generation]);
 
   return { ...data, erroDeCarregamento, refetch: () => setGeneration((g) => g + 1) };
+}
+
+/**
+ * CMCRM-049 (QA F4, reteste R3, 10/11/2026) — terceira rodada do mesmo defeito: abaixo de
+ * `sm`, as ações da linha viram um único gatilho "Ações" com menu suspenso, em vez da pilha de
+ * botões (que continua, inalterada, a partir de `sm` — ver `AdminUsersPage`).
+ *
+ * Reativar/Remover/Editar acesso/Redefinir senha/Desativar entram no menu (os quatro últimos
+ * citados no achado original: "Ed", "Red", "Desa", "Rem" cortados em 390px). Definir e-mail
+ * mestre/Promover-Rebaixar — ações raras, de administrador para administrador, não citadas no
+ * achado — continuam só na pilha larga; aparecer apenas a partir de `sm` não é regressão, é o
+ * mesmo alcance de antes desta correção.
+ *
+ * `active` guarda qual diálogo está pedido; os diálogos (`DeactivateUserDialog` etc.) ficam
+ * FORA do `RowActionsMenu`, nunca dentro do `DropdownMenu.Content` dele — achado real desta
+ * depuração: o conteúdo do menu é desmontado quando ele fecha, e um diálogo aberto como filho
+ * dali desmontava ANTES de aparecer. Por isso os diálogos abaixo são controlados por fora
+ * (`open`/`onOpenChange` de `UserLifecycleDialogs.tsx`/`EditUserAccessDialog.tsx`), e o item de
+ * menu só troca este estado — nunca abre o diálogo diretamente.
+ */
+function UserRowActionsMenu({
+  user,
+  users,
+  teams,
+  accessProfiles,
+  onDone,
+}: {
+  user: UserDto;
+  users: UserDto[];
+  teams: TeamDto[];
+  accessProfiles: PermissionProfileDto[];
+  onDone: () => void;
+}) {
+  const { user: actor } = useShellData();
+  const podeAdministrar = actor?.role === "org_admin";
+  const title = podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN;
+  const [active, setActive] = useState<"editar" | "senha" | "desativar" | "remover" | null>(null);
+
+  if (user.status === "removido") {
+    return <span className="type-aux text-text-muted">—</span>;
+  }
+
+  if (user.status === "inativo") {
+    return (
+      <>
+        <RowActionsMenu>
+          <ReactivateUserButton
+            user={user}
+            onDone={onDone}
+            trigger={({ activate, label, disabled }) => (
+              <RowActionsMenuItem onSelect={activate} disabled={disabled}>
+                {label}
+              </RowActionsMenuItem>
+            )}
+          />
+          <RowActionsMenuItem
+            onSelect={() => setActive("remover")}
+            disabled={!podeAdministrar}
+            title={title}
+            variant="danger"
+          >
+            Remover
+          </RowActionsMenuItem>
+        </RowActionsMenu>
+        <RemoveUserDialog
+          user={user}
+          users={users}
+          onDone={onDone}
+          open={active === "remover"}
+          onOpenChange={(open) => setActive(open ? "remover" : null)}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <RowActionsMenu>
+        <RowActionsMenuItem
+          onSelect={() => setActive("editar")}
+          disabled={!podeAdministrar}
+          title={title}
+        >
+          Editar acesso
+        </RowActionsMenuItem>
+        <RowActionsMenuItem
+          onSelect={() => setActive("senha")}
+          disabled={!podeAdministrar}
+          title={title}
+        >
+          Redefinir senha
+        </RowActionsMenuItem>
+        <RowActionsMenuItem
+          onSelect={() => setActive("desativar")}
+          disabled={!podeAdministrar}
+          title={title}
+          variant="danger"
+        >
+          Desativar
+        </RowActionsMenuItem>
+        <RowActionsMenuItem
+          onSelect={() => setActive("remover")}
+          disabled={!podeAdministrar}
+          title={title}
+          variant="danger"
+        >
+          Remover
+        </RowActionsMenuItem>
+      </RowActionsMenu>
+      <EditUserAccessDialog
+        user={user}
+        teams={teams}
+        profiles={accessProfiles}
+        onDone={onDone}
+        open={active === "editar"}
+        onOpenChange={(open) => setActive(open ? "editar" : null)}
+      />
+      <ResetPasswordButton
+        user={user}
+        onDone={onDone}
+        open={active === "senha"}
+        onOpenChange={(open) => setActive(open ? "senha" : null)}
+      />
+      <DeactivateUserDialog
+        user={user}
+        users={users}
+        onDone={onDone}
+        open={active === "desativar"}
+        onOpenChange={(open) => setActive(open ? "desativar" : null)}
+      />
+      <RemoveUserDialog
+        user={user}
+        users={users}
+        onDone={onDone}
+        open={active === "remover"}
+        onOpenChange={(open) => setActive(open ? "remover" : null)}
+      />
+    </>
+  );
 }
 
 /**
@@ -238,7 +385,8 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                               a exigir so a largura do botao mais largo, bem menor que a soma de
                               todos, e nada precisa de scroll para aparecer inteiro. */}
                           <td className="w-px px-3 py-2 align-top">
-                            <div className="flex flex-col items-stretch gap-1.5">
+                            {/* >= sm: pilha de botões, inalterada desde o reteste R2. */}
+                            <div className="hidden flex-col items-stretch gap-1.5 sm:flex">
                               {user.status === "removido" ? (
                                 <span className="type-aux text-text-muted">—</span>
                               ) : user.status === "inativo" ? (
@@ -281,6 +429,20 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                                   />
                                 </>
                               )}
+                            </div>
+                            {/* < sm (CMCRM-049, reteste R3 F4, 390px): a pilha empilhada
+                                (`flex-col`, resolvida no reteste anterior) ainda cortava o
+                                texto do botão — a célula às vezes tem menos largura disponível
+                                que o botão mais largo da pilha. Um gatilho só ("Ações"), com as
+                                MESMAS ações num menu suspenso. */}
+                            <div className="flex justify-end sm:hidden">
+                              <UserRowActionsMenu
+                                user={user}
+                                users={users}
+                                teams={teams}
+                                accessProfiles={accessProfiles}
+                                onDone={data.refetch}
+                              />
                             </div>
                           </td>
                         </tr>

@@ -18,6 +18,16 @@ const PAGE_SIZE = 50;
 const ALL_TABLES = "todas-tabelas";
 const ALL_ACTIONS = "todas-acoes";
 
+/**
+ * CMCRM-009 (QA F4, reteste R3, 10/11/2026) — quarta rodada do mesmo defeito: a cada rodada
+ * rotulávamos só as tabelas que o teste tinha visto, e outras ficavam cruas (`copilot_messages`,
+ * `copilot_conversations`...). Esta lista agora cobre TODA tabela que algum trigger de
+ * auditoria (`audit_log_capture*`, `packages/db/migrations`) grava em `audit_log.entity_table`
+ * — levantada varrendo as migrations, não só o que apareceu numa tela até hoje. O teste
+ * `AdminAuditTrailPage.test.tsx` varre as mesmas migrations e falha citando a tabela se uma
+ * nova ficar sem entrada aqui. Chave sem rótulo nunca aparece crua: cai em
+ * `GENERIC_ENTITY_TABLE_LABEL` abaixo.
+ */
 const ENTITY_TABLE_OPTIONS = [
   { value: ALL_TABLES, label: "Todas as tabelas" },
   { value: "companies", label: "Empresas" },
@@ -39,14 +49,43 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "users", label: "Usuários" },
   { value: "ai_knowledge_entries", label: "Base de conhecimento" },
   { value: "ai_action_undo_log", label: "Desfazer ação de IA" },
+  { value: "account_objections", label: "Objeções da conta" },
+  { value: "ai_agent_settings", label: "Configuração de agente de IA" },
+  { value: "ai_autonomy_promotions", label: "Promoção de autonomia de IA" },
+  { value: "ai_credentials", label: "Credencial de IA" },
+  { value: "ai_memory_entries", label: "Memória do assistente de IA" },
+  { value: "ai_saved_analyses", label: "Análise salva" },
+  { value: "approval_tiers", label: "Nível de aprovação" },
+  { value: "company_enrichment_fields", label: "Enriquecimento de dados da empresa" },
+  { value: "copilot_conversations", label: "Conversa com o assistente" },
+  { value: "copilot_messages", label: "Mensagem do assistente" },
+  { value: "data_retention_policies", label: "Política de retenção de dados" },
+  { value: "data_subject_requests", label: "Solicitação do titular de dados" },
+  { value: "economic_group_key_people", label: "Pessoa-chave do grupo econômico" },
+  { value: "economic_groups", label: "Grupos econômicos" },
+  { value: "entity_merges", label: "Fusão de duplicata" },
+  { value: "integration_connections", label: "Conexão de integração" },
+  { value: "integration_settings", label: "Configuração de integração" },
+  { value: "integration_watches", label: "Monitoramento de integração" },
+  { value: "notification_templates", label: "Modelo de notificação" },
+  { value: "organization_holidays", label: "Feriado da organização" },
+  { value: "permission_profiles", label: "Perfil de permissão" },
+  { value: "readai_meetings", label: "Reunião do Read.ai" },
+  { value: "report_definitions", label: "Definição de relatório" },
+  { value: "sales_targets", label: "Meta de vendas" },
+  { value: "taxonomy_terms", label: "Termo de taxonomia" },
+  { value: "today_digest_preferences", label: "Preferência do resumo diário" },
 ];
 
-const ENTITY_TABLE_LABEL: Record<string, string> = Object.fromEntries(
+export const ENTITY_TABLE_LABEL: Record<string, string> = Object.fromEntries(
   ENTITY_TABLE_OPTIONS.filter((opt) => opt.value !== ALL_TABLES).map((opt) => [
     opt.value,
     opt.label,
   ]),
 );
+
+/** Fallback de `entry.entityTable` sem entrada em `ENTITY_TABLE_LABEL` — nunca a chave crua. */
+const GENERIC_ENTITY_TABLE_LABEL = "Registro do sistema";
 
 const ACTION_OPTIONS = [
   { value: ALL_ACTIONS, label: "Todas as ações" },
@@ -203,8 +242,8 @@ export function AdminAuditTrailPage() {
                       <td className="px-3 py-2 text-text-soft">
                         {ACTION_LABEL[entry.action] ?? entry.action}
                       </td>
-                      <td className="px-3 py-2 text-text-soft">
-                        {ENTITY_TABLE_LABEL[entry.entityTable] ?? entry.entityTable}
+                      <td className="px-3 py-2 text-text-soft" title={entry.entityTable}>
+                        {ENTITY_TABLE_LABEL[entry.entityTable] ?? GENERIC_ENTITY_TABLE_LABEL}
                       </td>
                       <td className="px-3 py-2 font-mono text-text-muted" title={entry.entityId}>
                         {entry.entityId.slice(0, 8)}…

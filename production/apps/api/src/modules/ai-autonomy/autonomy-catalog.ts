@@ -72,7 +72,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoVerdict: "reverte",
     undoBranch: "AiActionsService.undoTaskOrPersonDelete('tasks')",
     undoReason:
-      "apaga a tarefa criada, depois de confirmar que ninguém a editou (created_at ≈ updated_at) e reaplicando o mesmo recorte de perfil usado na criação — recusar tarefa já tocada por humano é o comportamento correto, não falta de cobertura",
+      "apaga a tarefa criada, depois de confirmar que ninguém a editou (data de criação e de atualização ainda praticamente iguais) e reaplicando o mesmo recorte de perfil usado na criação — recusar tarefa já tocada por humano é o comportamento correto, não falta de cobertura",
     blockedByD02: false,
   },
   {
@@ -94,7 +94,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoVerdict: "reverte",
     undoBranch: "AiActionsService.undoRiskMark",
     undoReason:
-      "remove do array opportunities.risks exatamente o risco que a IA acrescentou, e só se ele ainda estiver lá — nunca sobrescreve o array inteiro",
+      "remove da lista de riscos da oportunidade exatamente o risco que a IA acrescentou, e só se ele ainda estiver lá — nunca sobrescreve a lista inteira",
     blockedByD02: false,
   },
   {
@@ -128,7 +128,7 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoVerdict: "reverte",
     undoBranch: "AiActionsService.undo — ramo 'entity_merges' via DedupService.undo",
     undoReason:
-      "o merge guarda o snapshot completo do perdedor (loser_snapshot) e a lista exata de FKs reatribuídas (reassigned_refs), e o desfazer RECRIA o perdedor com o mesmo id e reverte só aquelas FKs — é um desfazer que reconstrói, não um que apaga. Só o critério OBJETIVO executa: os dois CNPJs normalizados precisam ser idênticos, conferido no banco pelo executor e não no que o modelo disse; semelhança de nome nunca resolve sozinha",
+      "o merge guarda a cópia completa do registro perdedor e a lista exata das referências reatribuídas, e o desfazer RECRIA o perdedor com o mesmo identificador e reverte só aquelas referências — é um desfazer que reconstrói, não um que apaga. Só o critério OBJETIVO executa: os dois CNPJs normalizados precisam ser idênticos, conferido no banco pelo executor e não no que o modelo disse; semelhança de nome nunca resolve sozinha",
     blockedByD02: false,
   },
   {

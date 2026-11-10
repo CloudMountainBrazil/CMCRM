@@ -1,5 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { Button, Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
@@ -21,7 +22,25 @@ const NO_REASSIGNMENT = "__manter__";
  * logado, inclusive Visualizador, que só descobria a recusa (403) depois do clique. Mesmo
  * `useShellData()` que `IntegrationGate.tsx` já usa para o mesmo tipo de decisão.
  */
-const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
+export const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
+
+/**
+ * CMCRM-049 (QA F4, reteste R3, 10/11/2026) — `trigger`, quando informado, substitui o botão
+ * padrão por outro elemento clicável que chama o MESMO `activate`. Só serve para ação SEM
+ * diálogo próprio (`ReactivateUserButton`): o item de menu que `AdminUsersPage.tsx` passa
+ * fica dentro do `DropdownMenu.Content` do menu "Ações" (abaixo de `sm`) e é desmontado junto
+ * quando o menu fecha — inofensivo aqui porque não há nada para sobreviver a esse fechamento,
+ * a chamada à API já disparou. Ação COM diálogo (Desativar/Remover/Redefinir senha/Editar
+ * acesso) usa `open`/`onOpenChange` em vez disto — ver o comentário de `ResetPasswordButton`
+ * para o motivo: o diálogo precisa sobreviver ao fechamento do menu, e isto não sobrevive.
+ */
+interface ActionTrigger {
+  activate: () => void;
+  label: string;
+  disabled?: boolean;
+  title?: string;
+}
+type ActionTriggerRenderer = (props: ActionTrigger) => ReactNode;
 
 /**
  * Fase 1 do doc 14 — ciclo de vida de usuário na interface. Desativar e remover são as duas
@@ -62,14 +81,23 @@ export function DeactivateUserDialog({
   user,
   users,
   onDone,
+  open: openProp,
+  onOpenChange: onOpenChangeProp,
 }: {
   user: UserDto;
   users: UserDto[];
   onDone: () => void;
+  /** CMCRM-049 (QA F4, reteste R3, 10/11/2026) — ver o comentário de `ResetPasswordButton`
+   * acima: mesmo motivo, mesmo contorno. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { user: actor } = useShellData();
   const podeAdministrar = actor?.role === "org_admin";
-  const [open, setOpen] = useState(false);
+  const isControlled = openProp !== undefined;
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = isControlled ? openProp : internalOpen;
+  const setOpen = isControlled ? (onOpenChangeProp ?? (() => {})) : setInternalOpen;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -92,52 +120,58 @@ export function DeactivateUserDialog({
     }
   }
 
+  const disabled = !podeAdministrar;
+  const title = podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN;
+
   return (
-    <Dialog
-      trigger={
+    <>
+      {isControlled ? null : (
         <Button
           type="button"
           variant="danger"
-          disabled={!podeAdministrar}
-          title={podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
+          disabled={disabled}
+          title={title}
+          onClick={() => setOpen(true)}
         >
           Desativar
         </Button>
-      }
-      title={`Desativar ${user.name}`}
-      description="A sessão é revogada no provedor de identidade, a conta é desabilitada e o acesso é bloqueado imediatamente — inclusive para um token já emitido. É reversível."
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setError(null);
-      }}
-    >
-      <div className="flex flex-col gap-3">
-        <Field label="Transferir a carteira para" htmlFor="deactivate-reassign">
-          <Select
-            id="deactivate-reassign"
-            value={reassignTo}
-            onValueChange={setReassignTo}
-            options={reassignmentOptions(users, user.id)}
-          />
-        </Field>
-        <Field
-          label="Motivo (opcional)"
-          htmlFor="deactivate-reason"
-          help="Fica registrado na trilha de auditoria."
-        >
-          <Input
-            id="deactivate-reason"
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </Field>
-        {error ? <InlineError message={error} /> : null}
-        <Button type="button" disabled={submitting} onClick={handleConfirm}>
-          {submitting ? "Desativando…" : "Desativar usuário"}
-        </Button>
-      </div>
-    </Dialog>
+      )}
+      <Dialog
+        title={`Desativar ${user.name}`}
+        description="A sessão é revogada no provedor de identidade, a conta é desabilitada e o acesso é bloqueado imediatamente — inclusive para um token já emitido. É reversível."
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setError(null);
+        }}
+      >
+        <div className="flex flex-col gap-3">
+          <Field label="Transferir a carteira para" htmlFor="deactivate-reassign">
+            <Select
+              id="deactivate-reassign"
+              value={reassignTo}
+              onValueChange={setReassignTo}
+              options={reassignmentOptions(users, user.id)}
+            />
+          </Field>
+          <Field
+            label="Motivo (opcional)"
+            htmlFor="deactivate-reason"
+            help="Fica registrado na trilha de auditoria."
+          >
+            <Input
+              id="deactivate-reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </Field>
+          {error ? <InlineError message={error} /> : null}
+          <Button type="button" disabled={submitting} onClick={handleConfirm}>
+            {submitting ? "Desativando…" : "Desativar usuário"}
+          </Button>
+        </div>
+      </Dialog>
+    </>
   );
 }
 
@@ -236,7 +270,15 @@ export function SetRoleButton({ user, onDone }: { user: UserDto; onDone: () => v
   );
 }
 
-export function ReactivateUserButton({ user, onDone }: { user: UserDto; onDone: () => void }) {
+export function ReactivateUserButton({
+  user,
+  onDone,
+  trigger,
+}: {
+  user: UserDto;
+  onDone: () => void;
+  trigger?: ActionTriggerRenderer;
+}) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -253,11 +295,17 @@ export function ReactivateUserButton({ user, onDone }: { user: UserDto; onDone: 
     }
   }
 
+  const label = "Reativar";
+
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
-        {submitting ? "Reativando…" : "Reativar"}
-      </Button>
+      {trigger ? (
+        trigger({ activate: handleClick, label, disabled: submitting })
+      ) : (
+        <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
+          {submitting ? "Reativando…" : label}
+        </Button>
+      )}
       {error ? <InlineError message={error} className="type-aux" /> : null}
     </div>
   );
@@ -281,10 +329,32 @@ export function ReactivateUserButton({ user, onDone }: { user: UserDto; onDone: 
  * pessoa e invalida a senha que ela talvez ainda tivesse. Um clique errado tira alguém do sistema
  * no meio do trabalho.
  */
-export function ResetPasswordButton({ user, onDone }: { user: UserDto; onDone: () => void }) {
+export function ResetPasswordButton({
+  user,
+  onDone,
+  open: openProp,
+  onOpenChange: onOpenChangeProp,
+}: {
+  user: UserDto;
+  onDone: () => void;
+  /**
+   * CMCRM-049 (QA F4, reteste R3, 10/11/2026): quando informados, substituem o estado interno
+   * — usado pelo menu "Ações" abaixo de 640px (`UserRowActionsMenu`, `AdminUsersPage.tsx`),
+   * cujo item de menu PRECISA estar dentro do `DropdownMenu.Content` (para aparecer no menu),
+   * enquanto o diálogo PRECISA sobreviver ao fechamento dele (`DropdownMenu.Content` desmonta
+   * os próprios filhos ao fechar — abrir o diálogo como filho dali o desmontava antes de
+   * aparecer, achado real desta rodada). Por isso o gatilho vira de fora: sem `open`/
+   * `onOpenChange`, nada muda (botão próprio, estado próprio, exatamente como antes).
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const { user: actor } = useShellData();
   const podeAdministrar = actor?.role === "org_admin";
-  const [confirmando, setConfirmando] = useState(false);
+  const isControlled = openProp !== undefined;
+  const [internalConfirmando, setInternalConfirmando] = useState(false);
+  const confirmando = isControlled ? openProp : internalConfirmando;
+  const setConfirmando = isControlled ? (onOpenChangeProp ?? (() => {})) : setInternalConfirmando;
   const [submitting, setSubmitting] = useState(false);
   const [senha, setSenha] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -304,17 +374,22 @@ export function ResetPasswordButton({ user, onDone }: { user: UserDto; onDone: (
     }
   }
 
+  const disabled = !podeAdministrar;
+  const title = podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN;
+
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button
-        type="button"
-        variant="secondary"
-        disabled={!podeAdministrar}
-        title={podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
-        onClick={() => setConfirmando(true)}
-      >
-        Redefinir senha
-      </Button>
+      {isControlled ? null : (
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={disabled}
+          title={title}
+          onClick={() => setConfirmando(true)}
+        >
+          Redefinir senha
+        </Button>
+      )}
 
       <Dialog
         open={confirmando}
@@ -380,14 +455,22 @@ export function RemoveUserDialog({
   user,
   users,
   onDone,
+  open: openProp,
+  onOpenChange: onOpenChangeProp,
 }: {
   user: UserDto;
   users: UserDto[];
   onDone: () => void;
+  /** CMCRM-049 (QA F4, reteste R3, 10/11/2026) — ver o comentário de `ResetPasswordButton`. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { user: actor } = useShellData();
   const podeAdministrar = actor?.role === "org_admin";
-  const [open, setOpen] = useState(false);
+  const isControlled = openProp !== undefined;
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = isControlled ? openProp : internalOpen;
+  const setOpen = isControlled ? (onOpenChangeProp ?? (() => {})) : setInternalOpen;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reassignTo, setReassignTo] = useState(NO_REASSIGNMENT);
@@ -412,64 +495,70 @@ export function RemoveUserDialog({
     }
   }
 
+  const disabled = !podeAdministrar;
+  const title = podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN;
+
   return (
-    <Dialog
-      trigger={
+    <>
+      {isControlled ? null : (
         <Button
           type="button"
           variant="danger"
-          disabled={!podeAdministrar}
-          title={podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
+          disabled={disabled}
+          title={title}
+          onClick={() => setOpen(true)}
         >
           Remover
         </Button>
-      }
-      title={`Remover ${user.name}`}
-      description="A conta é apagada do provedor de identidade e os dados pessoais deste usuário são substituídos por marcadores. O histórico de quem fez o quê é preservado. NÃO tem volta."
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) {
-          setError(null);
-          setResult(null);
-          setConfirmation("");
-        }
-      }}
-    >
-      {result ? (
-        <div className="flex flex-col gap-3">
-          <p className="type-body text-text">Usuário removido. {result}</p>
-          <Button type="button" onClick={() => setOpen(false)}>
-            Fechar
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <Field label="Transferir a carteira para" htmlFor="remove-reassign">
-            <Select
-              id="remove-reassign"
-              value={reassignTo}
-              onValueChange={setReassignTo}
-              options={reassignmentOptions(users, user.id)}
-            />
-          </Field>
-          <Field
-            label="Digite REMOVER para confirmar"
-            htmlFor="remove-confirmation"
-            help="Confirmação explícita porque a ação é irreversível."
-          >
-            <Input
-              id="remove-confirmation"
-              value={confirmation}
-              onChange={(event) => setConfirmation(event.target.value)}
-            />
-          </Field>
-          {error ? <InlineError message={error} /> : null}
-          <Button type="button" disabled={submitting || !canConfirm} onClick={handleConfirm}>
-            {submitting ? "Removendo…" : "Remover em definitivo"}
-          </Button>
-        </div>
       )}
-    </Dialog>
+      <Dialog
+        title={`Remover ${user.name}`}
+        description="A conta é apagada do provedor de identidade e os dados pessoais deste usuário são substituídos por marcadores. O histórico de quem fez o quê é preservado. NÃO tem volta."
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) {
+            setError(null);
+            setResult(null);
+            setConfirmation("");
+          }
+        }}
+      >
+        {result ? (
+          <div className="flex flex-col gap-3">
+            <p className="type-body text-text">Usuário removido. {result}</p>
+            <Button type="button" onClick={() => setOpen(false)}>
+              Fechar
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <Field label="Transferir a carteira para" htmlFor="remove-reassign">
+              <Select
+                id="remove-reassign"
+                value={reassignTo}
+                onValueChange={setReassignTo}
+                options={reassignmentOptions(users, user.id)}
+              />
+            </Field>
+            <Field
+              label="Digite REMOVER para confirmar"
+              htmlFor="remove-confirmation"
+              help="Confirmação explícita porque a ação é irreversível."
+            >
+              <Input
+                id="remove-confirmation"
+                value={confirmation}
+                onChange={(event) => setConfirmation(event.target.value)}
+              />
+            </Field>
+            {error ? <InlineError message={error} /> : null}
+            <Button type="button" disabled={submitting || !canConfirm} onClick={handleConfirm}>
+              {submitting ? "Removendo…" : "Remover em definitivo"}
+            </Button>
+          </div>
+        )}
+      </Dialog>
+    </>
   );
 }
