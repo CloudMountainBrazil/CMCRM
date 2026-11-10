@@ -22,6 +22,7 @@ import type { Announcements, DragEndEvent } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { DropdownMenu } from "radix-ui";
 import { Button, Input, Label, Textarea, Select, Dialog, Badge } from "./ui.js";
+import { InlineError } from "../../shared/InlineError.js";
 import {
   CalendarViewIcon,
   ChevronLeftIcon,
@@ -139,7 +140,7 @@ export type CalendarViewMode = "month" | "week" | "day" | "list";
 
 export interface EventManagerProps {
   events?: CalendarEvent[];
-  onEventCreate?: (event: Omit<CalendarEvent, "id">) => void;
+  onEventCreate?: (event: Omit<CalendarEvent, "id">) => Promise<void> | void;
   onEventUpdate?: (id: string, event: Partial<CalendarEvent>) => void;
   onEventDelete?: (id: string) => void;
   categories?: string[];
@@ -238,6 +239,29 @@ function proximoIdDeEvento(): string {
   return `evento-${sequenciaDeEventos}`;
 }
 
+/**
+ * CMCRM-F4-004: try/catch de `handleCreateEvent` extraído para fora do componente — só para
+ * não empurrar a complexidade cognitiva de `EventManager` (já no limite) além do permitido.
+ * Devolve a mensagem de erro (ou `null` em sucesso) em vez de lançar, porque quem chama já
+ * decide o que fazer com cada caso sem precisar de um try/catch próprio.
+ */
+async function tentarCriarEvento(
+  onEventCreate: EventManagerProps["onEventCreate"],
+  event: Omit<CalendarEvent, "id">,
+): Promise<string | null> {
+  try {
+    await onEventCreate?.(event);
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : "Não foi possível criar o evento.";
+  }
+}
+
+function saveButtonLabelFor(isCreating: boolean, creating: boolean): string {
+  if (!isCreating) return "Salvar";
+  return creating ? "Criando…" : "Criar";
+}
+
 export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(function EventManager(
   {
     events: initialEvents = [],
@@ -264,6 +288,14 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
    * `handleDeleteEvent` de verdade.
    */
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  /**
+   * CMCRM-F4-004 (achado da F4): erro de validação real (ex. fim antes do início) fica DENTRO
+   * do diálogo, sem fechar nem perder o que foi digitado — `createError` só existe enquanto o
+   * diálogo de criação segue aberto; `handleCreateEvent` agora espera `onEventCreate` antes de
+   * fechar o diálogo e limpar o rascunho.
+   */
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const [newEvent, setNewEvent] = useState<Partial<CalendarEvent>>({
     title: "",
     description: "",
@@ -340,6 +372,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
     setIsCreating(true);
     setIsDialogOpen(true);
     setConfirmingDelete(false);
+    setCreateError(null);
   }, []);
 
   useImperativeHandle(ref, () => ({ openCreateDialog }), [openCreateDialog]);
@@ -363,10 +396,13 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
    */
   const closeDialog = (open: boolean) => {
     setIsDialogOpen(open);
-    if (!open) setConfirmingDelete(false);
+    if (!open) {
+      setConfirmingDelete(false);
+      setCreateError(null);
+    }
   };
 
-  const handleCreateEvent = useCallback(() => {
+  const handleCreateEvent = useCallback(async () => {
     if (!newEvent.title || !newEvent.startTime || !newEvent.endTime) return;
     const event: CalendarEvent = {
       id: proximoIdDeEvento(),
@@ -379,8 +415,15 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
       attendees: newEvent.attendees,
       tags: newEvent.tags || [],
     };
+    setCreateError(null);
+    setCreating(true);
+    const erro = await tentarCriarEvento(onEventCreate, event);
+    setCreating(false);
+    if (erro) {
+      setCreateError(erro);
+      return;
+    }
     setEvents((prev) => [...prev, event]);
-    onEventCreate?.(event);
     closeDialog(false);
     setNewEvent({
       title: "",
@@ -498,6 +541,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
   };
 
   const draft = isCreating ? newEvent : selectedEvent;
+  const saveButtonLabel = saveButtonLabelFor(isCreating, creating);
   const setDraft = (patch: Partial<CalendarEvent>) => {
     if (isCreating) setNewEvent((prev) => ({ ...prev, ...patch }));
     else setSelectedEvent((prev) => (prev ? { ...prev, ...patch } : null));
@@ -872,22 +916,28 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
             </div>
           </div>
         ) : (
-          <div className="mt-5 flex justify-end gap-2">
-            {!isCreating && selectedEvent && (
-              <Button
-                variant="danger"
-                onClick={() => setConfirmingDelete(true)}
-                className="mr-auto"
-              >
-                Remover
+          <div className="mt-5 flex flex-col gap-2">
+            {createError ? <InlineError message={createError} className="break-words" /> : null}
+            <div className="flex justify-end gap-2">
+              {!isCreating && selectedEvent && (
+                <Button
+                  variant="danger"
+                  onClick={() => setConfirmingDelete(true)}
+                  className="mr-auto"
+                >
+                  Remover
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => closeDialog(false)}>
+                Cancelar
               </Button>
-            )}
-            <Button variant="secondary" onClick={() => closeDialog(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={isCreating ? handleCreateEvent : handleUpdateEvent}>
-              {isCreating ? "Criar" : "Salvar"}
-            </Button>
+              <Button
+                onClick={isCreating ? () => void handleCreateEvent() : handleUpdateEvent}
+                disabled={creating}
+              >
+                {saveButtonLabel}
+              </Button>
+            </div>
           </div>
         )}
       </Dialog>
