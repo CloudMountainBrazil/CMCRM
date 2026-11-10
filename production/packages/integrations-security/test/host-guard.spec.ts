@@ -2,7 +2,7 @@
 // hardcoded que deveria vir de config; mesma exceção documentada em host-guard.ts.
 /* eslint-disable sonarjs/no-hardcoded-ip */
 import { describe, expect, it } from "vitest";
-import { resolvePublicHost, UnsafeHostError } from "../src/host-guard.js";
+import { rejectLiteralUnsafeHost, resolvePublicHost, UnsafeHostError } from "../src/host-guard.js";
 
 /**
  * Achado HIGH da revisão de segurança independente da Fase 12 (doc 12): sem este guard, o
@@ -53,5 +53,26 @@ describe("resolvePublicHost — allowlist SSRF (doc 12, achado HIGH)", () => {
 
   it("hostname que não resolve: UnsafeHostError com mensagem real de host não encontrado", async () => {
     await expect(resolvePublicHost("nao-existe.invalid")).rejects.toThrow(/host não encontrado/);
+  });
+});
+
+/**
+ * CMCRM-F4-009 (achado da F4): `rejectLiteralUnsafeHost` é a parte SEM DNS deste guard —
+ * só decide quando o próprio texto já é um IP, nunca resolve nome de domínio (quem faz isso,
+ * a cada execução, continua `resolvePublicHost` acima). Prova exatamente o caso que a
+ * revisão mediu passando no cadastro de uma regra de automação (`http://127.0.0.1:9`) e só
+ * falhando na execução.
+ */
+describe("rejectLiteralUnsafeHost — mesma allowlist, sem DNS (CMCRM-F4-009)", () => {
+  it("IP privado/reservado literal: lança UnsafeHostError", () => {
+    expect(() => rejectLiteralUnsafeHost("127.0.0.1")).toThrow(UnsafeHostError);
+  });
+
+  it("IP público literal: não lança", () => {
+    expect(() => rejectLiteralUnsafeHost("8.8.8.8")).not.toThrow();
+  });
+
+  it("nome de domínio: não lança (nunca resolve, decide só na execução)", () => {
+    expect(() => rejectLiteralUnsafeHost("exemplo.com")).not.toThrow();
   });
 });

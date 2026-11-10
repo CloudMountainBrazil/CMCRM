@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { isEmail } from "class-validator";
-import { encryptSecret } from "integrations-security";
+import { encryptSecret, rejectLiteralUnsafeHost } from "integrations-security";
 import { KYSELY_DB } from "../../db/db.module.js";
 import {
   AUTOMATION_ACTION_TYPES,
@@ -126,12 +126,10 @@ export class AutomationRulesService {
     triggerField: string | undefined,
   ): Promise<void> {
     if (triggerType === "mudanca_etapa" && !isStageTriggerAllowed(entityType)) {
-      throw new BadRequestException(
-        `triggerType 'mudanca_etapa' só se aplica a entityType 'opportunity'`,
-      );
+      throw new BadRequestException("Mudança de etapa só se aplica a Oportunidade.");
     }
     if (triggerType === "mudanca_campo" && !triggerField) {
-      throw new BadRequestException("triggerField é obrigatório para triggerType 'mudanca_campo'");
+      throw new BadRequestException("Escolha o campo para o gatilho de Mudança de campo.");
     }
   }
 
@@ -140,19 +138,31 @@ export class AutomationRulesService {
    * o host agora e persistir o IP seria o MESMO erro que `resolvePublicHost` existe para
    * evitar (DNS rebinding entre validar e conectar) — a resolução real acontece A CADA
    * execução, dentro do executor do Temporal (`webhook-client.ts`), nunca aqui.
+   *
+   * CMCRM-F4-009 (achado da F4): a frase acima continua valendo PARA NOME DE DOMÍNIO — mas
+   * quando o próprio admin digita um literal de IP (`http://127.0.0.1:9`), não há DNS para
+   * rebindar: `rejectLiteralUnsafeHost` recusa aqui, no cadastro, exatamente o caso que a
+   * revisão mediu passando (201) para só falhar na execução.
    */
   private validateWebhookUrl(rawUrl: unknown): string {
     if (typeof rawUrl !== "string" || rawUrl.trim().length === 0) {
-      throw new BadRequestException("actionPayload.url é obrigatório para 'chamar_webhook'");
+      throw new BadRequestException("URL é obrigatória para chamar um webhook.");
     }
     let parsed: URL;
     try {
       parsed = new URL(rawUrl);
     } catch {
-      throw new BadRequestException("actionPayload.url inválida");
+      throw new BadRequestException("URL inválida.");
     }
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      throw new BadRequestException("actionPayload.url deve ser http ou https");
+      throw new BadRequestException("URL deve começar com http:// ou https://.");
+    }
+    try {
+      rejectLiteralUnsafeHost(parsed.hostname);
+    } catch (err) {
+      throw new BadRequestException(
+        err instanceof Error ? err.message : "A URL aponta para um host não permitido.",
+      );
     }
     return rawUrl;
   }
@@ -163,11 +173,11 @@ export class AutomationRulesService {
   ): Promise<Record<string, unknown>> {
     const title = payload.title;
     if (typeof title !== "string" || title.trim().length === 0) {
-      throw new BadRequestException("actionPayload.title é obrigatório para 'criar_tarefa'");
+      throw new BadRequestException("Título é obrigatório para criar uma tarefa.");
     }
     const priority = payload.priority;
     if (priority !== undefined && !["alta", "media", "baixa"].includes(String(priority))) {
-      throw new BadRequestException("actionPayload.priority inválida");
+      throw new BadRequestException("Prioridade inválida.");
     }
     const assigneeUserId = payload.assigneeUserId;
     if (assigneeUserId !== undefined && assigneeUserId !== null) {
@@ -177,9 +187,7 @@ export class AutomationRulesService {
         .where("id", "=", String(assigneeUserId))
         .executeTakeFirst();
       if (!user)
-        throw new BadRequestException(
-          "actionPayload.assigneeUserId não pertence a esta organização",
-        );
+        throw new BadRequestException("O responsável escolhido não pertence a esta organização.");
     }
     return {
       title,
@@ -195,28 +203,30 @@ export class AutomationRulesService {
   ): Promise<Record<string, unknown>> {
     const target = payload.target;
     if (target !== "fixed" && target !== "org_admins") {
-      throw new BadRequestException("actionPayload.target deve ser 'fixed' ou 'org_admins'");
+      throw new BadRequestException(
+        "Para quem precisa ser 'Usuário fixo' ou 'Administradores da organização'.",
+      );
     }
     const title = payload.title;
     const route = payload.route;
     if (typeof title !== "string" || title.trim().length === 0) {
-      throw new BadRequestException("actionPayload.title é obrigatório para 'notificar'");
+      throw new BadRequestException("Título é obrigatório para notificar.");
     }
     if (typeof route !== "string" || route.trim().length === 0) {
-      throw new BadRequestException("actionPayload.route é obrigatório para 'notificar'");
+      throw new BadRequestException("Rota ao clicar é obrigatória para notificar.");
     }
     let userId: string | null = null;
     if (target === "fixed") {
       userId = payload.userId ? String(payload.userId) : null;
       if (!userId)
-        throw new BadRequestException("actionPayload.userId é obrigatório quando target = 'fixed'");
+        throw new BadRequestException("Id do usuário é obrigatório para avisar um usuário fixo.");
       const user = await trx
         .selectFrom("users")
         .select(["id"])
         .where("id", "=", userId)
         .executeTakeFirst();
       if (!user)
-        throw new BadRequestException("actionPayload.userId não pertence a esta organização");
+        throw new BadRequestException("O usuário escolhido não pertence a esta organização.");
     }
     return {
       target,
@@ -250,9 +260,7 @@ export class AutomationRulesService {
   ): Promise<Record<string, unknown>> {
     const fieldDefinitionId = payload.fieldDefinitionId;
     if (typeof fieldDefinitionId !== "string" || fieldDefinitionId.length === 0) {
-      throw new BadRequestException(
-        "actionPayload.fieldDefinitionId é obrigatório para 'preencher_campo'",
-      );
+      throw new BadRequestException("Escolha um campo personalizado.");
     }
     const definition = await trx
       .selectFrom("custom_field_definitions")
@@ -263,14 +271,12 @@ export class AutomationRulesService {
       .where("deleted_at", "is", null)
       .executeTakeFirst();
     if (!definition) {
-      throw new BadRequestException(
-        `campo personalizado inexistente para esta organização/entidade: ${fieldDefinitionId}`,
-      );
+      throw new BadRequestException("Esse campo personalizado não existe mais — escolha outro.");
     }
     const rawValue = payload.value;
     if (rawValue === null || rawValue === undefined) {
       if (definition.required) {
-        throw new BadRequestException(`campo obrigatório: ${definition.label}`);
+        throw new BadRequestException(`"${definition.label}" é um campo obrigatório.`);
       }
       return {
         fieldDefinitionId,
@@ -301,17 +307,15 @@ export class AutomationRulesService {
   private validateEnviarEmailPayload(payload: Record<string, unknown>): Record<string, unknown> {
     const to = payload.to;
     if (typeof to !== "string" || !isEmail(to)) {
-      throw new BadRequestException(
-        "actionPayload.to deve ser um e-mail válido para 'enviar_email'",
-      );
+      throw new BadRequestException('"Para (e-mail)" precisa ser um e-mail válido.');
     }
     const subject = payload.subject;
     if (typeof subject !== "string" || subject.trim().length === 0) {
-      throw new BadRequestException("actionPayload.subject é obrigatório para 'enviar_email'");
+      throw new BadRequestException("Assunto é obrigatório para enviar um e-mail.");
     }
     const body = payload.body;
     if (typeof body !== "string" || body.trim().length === 0) {
-      throw new BadRequestException("actionPayload.body é obrigatório para 'enviar_email'");
+      throw new BadRequestException("Corpo é obrigatório para enviar um e-mail.");
     }
     return { to, subject, body };
   }
@@ -330,7 +334,7 @@ export class AutomationRulesService {
     }
     if (!secretEncrypted) {
       throw new BadRequestException(
-        "actionPayload.secret é obrigatório para 'chamar_webhook' (assinatura HMAC do corpo)",
+        "Segredo HMAC é obrigatório para chamar um webhook (confirma a origem da chamada).",
       );
     }
     return { url, secretEncrypted };
@@ -504,7 +508,7 @@ export class AutomationRulesService {
       }
       if (current.trigger_type === "mudanca_campo" && patch.trigger_field === null) {
         throw new BadRequestException(
-          "triggerField não pode ficar vazio para triggerType 'mudanca_campo'",
+          "O campo do gatilho de Mudança de campo não pode ficar vazio.",
         );
       }
 
