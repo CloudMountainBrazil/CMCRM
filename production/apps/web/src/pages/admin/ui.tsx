@@ -6,7 +6,12 @@ import type {
   ReactNode,
   TextareaHTMLAttributes,
 } from "react";
-import { Dialog as RadixDialog, Select as RadixSelect, Tabs as RadixTabs } from "radix-ui";
+import {
+  Dialog as RadixDialog,
+  DropdownMenu,
+  Select as RadixSelect,
+  Tabs as RadixTabs,
+} from "radix-ui";
 import { X } from "lucide-react";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
@@ -328,6 +333,87 @@ export function Button({
       className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${buttonVariantClasses[variant]} ${className ?? ""}`}
       {...props}
     />
+  );
+}
+
+/**
+ * CMCRM-049 (QA F4, reteste R3, 10/11/2026) — terceira rodada do mesmo defeito: a pilha
+ * `flex-col` de botões de ação de linha (resolvida na rodada anterior) ainda cortava o texto
+ * em 390px, porque a célula às vezes tem menos largura disponível que o botão mais largo da
+ * pilha. Abaixo de `sm` a linha vira UM gatilho "Ações" com menu suspenso; a pilha de botões
+ * continua igual a partir de `sm` — mesmo padrão de outras duas superfícies deste lote
+ * (`AppBar.tsx`, `EventManager.tsx`) sobre o `DropdownMenu` direto do pacote `radix-ui`, sem
+ * embrulho próprio de Administração até hoje.
+ *
+ * `onCloseAutoFocus` com `preventDefault`: um item aqui tipicamente abre outro diálogo
+ * (`Dialog`, controlado por fora, nunca aninhado dentro deste menu — ver `trigger` de
+ * `UserLifecycleDialogs.tsx`/`EditUserAccessDialog.tsx`). Sem isso, o retorno de foco padrão
+ * do Radix para o botão "Ações" disputa com o foco do diálogo recém-aberto no mesmo ciclo
+ * (mesmo achado do radix-ui/primitives#1836).
+ */
+export function RowActionsMenu({
+  label = "Ações",
+  className = "",
+  children,
+}: {
+  label?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button
+          type="button"
+          variant="secondary"
+          className={`px-2.5 py-1 type-button-sm ${className}`}
+        >
+          {label}
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          className="z-50 min-w-[170px] rounded-lg border border-border bg-surface p-1.5 shadow-sm"
+        >
+          {children}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/** Item do menu de `RowActionsMenu` — `onSelect` só dispara se o item não estiver desabilitado
+ * (Radix já bloqueia clique/teclado em `disabled`, isto cobre seleção programática). */
+export function RowActionsMenuItem({
+  onSelect,
+  disabled,
+  title,
+  variant = "default",
+  children,
+}: {
+  onSelect: () => void;
+  disabled?: boolean;
+  title?: string;
+  variant?: "default" | "danger";
+  children: ReactNode;
+}) {
+  return (
+    <DropdownMenu.Item
+      disabled={disabled}
+      title={title}
+      onSelect={() => {
+        if (!disabled) onSelect();
+      }}
+      className={`cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs outline-none data-[highlighted]:bg-mist data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 ${
+        variant === "danger"
+          ? "text-danger data-[highlighted]:text-danger"
+          : "text-text data-[highlighted]:text-accent"
+      }`}
+    >
+      {children}
+    </DropdownMenu.Item>
   );
 }
 

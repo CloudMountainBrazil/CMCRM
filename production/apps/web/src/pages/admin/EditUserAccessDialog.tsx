@@ -1,5 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -30,6 +30,17 @@ export interface EditUserAccessDialogProps {
   teams: TeamDto[];
   profiles: PermissionProfileDto[];
   onDone: () => void;
+  /**
+   * CMCRM-049 (QA F4, reteste R3, 10/11/2026): quando informados, substituem o botão e o
+   * estado internos — usado pelo menu "Ações" abaixo de 640px (`UserRowActionsMenu`,
+   * `AdminUsersPage.tsx`). O item de menu que abre isto precisa estar DENTRO do
+   * `DropdownMenu.Content` do menu (para aparecer nele); o diálogo precisa ficar FORA — Radix
+   * desmonta o conteúdo do menu ao fechar, e um diálogo aberto como filho dali desmontava
+   * antes de aparecer (achado real desta rodada). Por isso o controle vem de fora em vez de
+   * um `trigger` aninhado — sem estas duas props, nada muda (botão e estado próprios).
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -40,10 +51,20 @@ export interface EditUserAccessDialogProps {
  * padrão de dialog de `InviteUserDialog.tsx`, mas para editar quem já existe, com os valores
  * atuais pré-selecionados.
  */
-export function EditUserAccessDialog({ user, teams, profiles, onDone }: EditUserAccessDialogProps) {
+export function EditUserAccessDialog({
+  user,
+  teams,
+  profiles,
+  onDone,
+  open: openProp,
+  onOpenChange: onOpenChangeProp,
+}: EditUserAccessDialogProps) {
   const { user: actor } = useShellData();
   const podeAdministrar = actor?.role === "org_admin";
-  const [open, setOpen] = useState(false);
+  const isControlled = openProp !== undefined;
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = isControlled ? openProp : internalOpen;
+  const setOpen = isControlled ? (onOpenChangeProp ?? (() => {})) : setInternalOpen;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const {
@@ -60,16 +81,24 @@ export function EditUserAccessDialog({ user, teams, profiles, onDone }: EditUser
     },
   });
 
-  function handleOpenChange(next: boolean) {
-    setOpen(next);
-    if (next) {
+  /**
+   * O reset de valores PRECISA acontecer sempre que `open` fica `true`, não só quando ESTE
+   * componente decide abrir (`handleOpenChange(true)` abaixo): em modo controlado, quem abre
+   * é o estado externo (`UserRowActionsMenu`), e um `useEffect` em `open` é o único jeito de
+   * reagir à abertura seja ela qual for a origem.
+   */
+  useEffect(() => {
+    if (open) {
       reset({
         permissionProfileId: user.permissionProfileId ?? "",
         teamId: user.teamId ?? "",
       });
-    } else {
-      setError(null);
     }
+  }, [open, user.permissionProfileId, user.teamId, reset]);
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) setError(null);
   }
 
   async function onSubmit(values: EditAccessFormValues) {
@@ -89,55 +118,61 @@ export function EditUserAccessDialog({ user, teams, profiles, onDone }: EditUser
     }
   }
 
+  const disabled = !podeAdministrar;
+  const title = podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN;
+
   return (
-    <Dialog
-      trigger={
+    <>
+      {isControlled ? null : (
         <Button
           type="button"
           variant="secondary"
-          disabled={!podeAdministrar}
-          title={podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
+          disabled={disabled}
+          title={title}
+          onClick={() => handleOpenChange(true)}
         >
           Editar acesso
         </Button>
-      }
-      title={`Editar acesso de ${user.name}`}
-      description="Troca o perfil de acesso e/ou a equipe de um usuário já existente."
-      open={open}
-      onOpenChange={handleOpenChange}
-    >
-      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field
-          label="Perfil de acesso"
-          htmlFor="edit-access-perfil"
-          error={Boolean(errors.permissionProfileId)}
-          help={errors.permissionProfileId?.message}
-        >
-          <Select
-            id="edit-access-perfil"
-            value={watch("permissionProfileId")}
-            onValueChange={(value) =>
-              setValue("permissionProfileId", value, { shouldValidate: true })
-            }
-            options={profiles.map((profile) => ({ value: profile.id, label: profile.name }))}
-          />
-        </Field>
-        <Field label="Equipe" htmlFor="edit-access-team">
-          <Select
-            id="edit-access-team"
-            value={watch("teamId") || SEM_EQUIPE}
-            onValueChange={(value) => setValue("teamId", value === SEM_EQUIPE ? "" : value)}
-            options={[
-              { value: SEM_EQUIPE, label: "Sem equipe" },
-              ...teams.map((team) => ({ value: team.id, label: team.name })),
-            ]}
-          />
-        </Field>
-        {error ? <InlineError message={error} /> : null}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Salvando…" : "Salvar"}
-        </Button>
-      </form>
-    </Dialog>
+      )}
+      <Dialog
+        title={`Editar acesso de ${user.name}`}
+        description="Troca o perfil de acesso e/ou a equipe de um usuário já existente."
+        open={open}
+        onOpenChange={handleOpenChange}
+      >
+        <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
+          <Field
+            label="Perfil de acesso"
+            htmlFor="edit-access-perfil"
+            error={Boolean(errors.permissionProfileId)}
+            help={errors.permissionProfileId?.message}
+          >
+            <Select
+              id="edit-access-perfil"
+              value={watch("permissionProfileId")}
+              onValueChange={(value) =>
+                setValue("permissionProfileId", value, { shouldValidate: true })
+              }
+              options={profiles.map((profile) => ({ value: profile.id, label: profile.name }))}
+            />
+          </Field>
+          <Field label="Equipe" htmlFor="edit-access-team">
+            <Select
+              id="edit-access-team"
+              value={watch("teamId") || SEM_EQUIPE}
+              onValueChange={(value) => setValue("teamId", value === SEM_EQUIPE ? "" : value)}
+              options={[
+                { value: SEM_EQUIPE, label: "Sem equipe" },
+                ...teams.map((team) => ({ value: team.id, label: team.name })),
+              ]}
+            />
+          </Field>
+          {error ? <InlineError message={error} /> : null}
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Salvando…" : "Salvar"}
+          </Button>
+        </form>
+      </Dialog>
+    </>
   );
 }
