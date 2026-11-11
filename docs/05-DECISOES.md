@@ -4113,3 +4113,28 @@ Registros antigos: `apps/api/scripts/corrigir-origem-de-custo-de-ia-de-sistema.t
 verdade. Só `pricing_source` muda; `cost_usd` já era o faturado.
 
 **Prova**: `infra/temporal/test/system-ai-run-pricing-source.spec.ts` (6); `pnpm run typecheck` do monorepo limpo.
+
+## Heartbeat manda o intervalo também no topo; resumo de proposta antigo refeito por script (f4-cmcrm-r6e, 11/11/2026)
+
+**B-F4-004** — o CMSaaS lê `heartbeat_interval_s` no TOPO do corpo do heartbeat (inteiro em segundos,
+60–86400, opcional; fora da faixa é descartado sem erro), como o PreSales manda. O CMCRM mandava só
+`system_info.heartbeat_interval_s`. Agora `montarPayloadDoHeartbeat` manda os dois, com o mesmo valor, da
+mesma função (`intervaloRealDoHeartbeatSegundos()`, padrão 1800); o aninhado fica por compatibilidade.
+Nada mais do payload mudou. Teste: `infra/temporal/test/heartbeat-interval-topo.spec.ts`.
+
+**Resumo "BRL R$ 2.400,80"** — `opportunities.latest_proposal_summary` é texto GRAVADO por
+`ProposalsService` (criar, enviar, mudar status), não recalculado na leitura; o conserto da F4-006 só vale
+para a próxima escrita. A função virou `proposals/proposal-summary.ts` (o serviço delega a ela) e
+`apps/api/scripts/refazer-resumo-de-proposta.ts` refaz, pela MESMA função, só os registros que casam
+com `PADRAO_RESUMO_MOEDA_DUPLICADA`, relendo a proposta da versão citada no texto. Dry-run por padrão,
+`--apply` grava, idempotente (o texto novo não casa o padrão). Roda com `APP_DATABASE_URL` (role da
+aplicação, RLS por tenant; `withScheduler` só para listar `organizations.id`). Sem migration.
+Efeito colateral deliberado: o resumo refeito reflete a proposta HOJE (status e total atuais).
+
+**Resumo da proposta do Pre-Sales (F4-006b, 11/11/2026)** — a integração
+(`presales-inbound.service.ts`, as duas escritas de `latest_proposal_summary`) gravava o formato cru
+"Proposta v1 • Enviada • BRL 2400.80 • Pre-Sales". Agora usa `buildPresalesProposalSummary`
+(`proposals/proposal-summary.ts`), que chama o formatador do `ProposalsService` e acrescenta
+" • Pre-Sales" como origem. O mapa de rótulos duplicado (`ROTULO_DO_STATUS_NO_CRM`) saiu de
+`inbound-contract.ts`. O script de refazer resumo reconhece também o cru (`PADRAO_RESUMO_CRU_DO_PRESALES`)
+e regrava com a variante Pre-Sales.

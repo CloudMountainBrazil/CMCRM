@@ -8,7 +8,6 @@ import { PresalesInboundEmailService } from "./presales-inbound-email.service.js
 import {
   avaliarOrdem,
   MARCOS_FORTES,
-  ROTULO_DO_STATUS_NO_CRM,
   STATUS_NO_CRM,
   tituloDoMarco,
   TRANSICAO,
@@ -31,6 +30,7 @@ import {
   type StatusDeProposta,
 } from "./inbound-contract.js";
 import { buildStorageKey, putObject } from "../documents/storage/filesystem-storage.js";
+import { buildPresalesProposalSummary } from "../proposals/proposal-summary.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
 import {
   resolverEtapaPorChave,
@@ -908,7 +908,12 @@ export class PresalesInboundService {
             await trx
               .updateTable("opportunities")
               .set({
-                latest_proposal_summary: `Proposta v${jaExiste.crm_version} • ${ROTULO_DO_STATUS_NO_CRM[STATUS_NO_CRM[proposta.status]] ?? STATUS_NO_CRM[proposta.status]} • ${proposta.currency} ${proposta.total_value.toFixed(2)} • Pre-Sales`,
+                latest_proposal_summary: buildPresalesProposalSummary(
+                  jaExiste.crm_version,
+                  STATUS_NO_CRM[proposta.status],
+                  proposta.currency,
+                  proposta.total_value,
+                ),
               })
               .where("id", "=", demanda.opportunityId)
               .execute();
@@ -1024,12 +1029,17 @@ export class PresalesInboundService {
             })
           : null;
 
-        // O resumo que a oportunidade mostra sem abrir a aba. Mesmo formato que
-        // `ProposalsService` já usa, para as duas espécies de proposta lerem igual.
+        // O resumo que a oportunidade mostra sem abrir a aba. Mesmo formatador que
+        // `ProposalsService` usa, para as duas espécies de proposta lerem igual.
         await trx
           .updateTable("opportunities")
           .set({
-            latest_proposal_summary: `Proposta v${versaoNoCrm} • ${ROTULO_DO_STATUS_NO_CRM[STATUS_NO_CRM[proposta.status]] ?? STATUS_NO_CRM[proposta.status]} • ${proposta.currency} ${proposta.total_value.toFixed(2)} • Pre-Sales`,
+            latest_proposal_summary: buildPresalesProposalSummary(
+              versaoNoCrm,
+              STATUS_NO_CRM[proposta.status],
+              proposta.currency,
+              proposta.total_value,
+            ),
           })
           .where("id", "=", demanda.opportunityId)
           .execute();

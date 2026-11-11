@@ -2,6 +2,7 @@ import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { resumoDePropostaEsperado } from "./helpers/resumo-proposta.js";
 
 /**
  * Fase 8 (doc 10 §3), critério de validação central: "criar uma proposta real, anexá-la a
@@ -108,5 +109,5 @@ test("produto real no catálogo + proposta real anexada a uma oportunidade, com 
   await expect(page.getByText("Enviada")).toBeVisible();
 
   await page.getByRole("tab", { name: "Visão geral" }).click();
-  await expect(page.getByText(/Proposta v1 • Enviada • BRL 180\.00/)).toBeVisible();
+  await expect(page.getByText(resumoDePropostaEsperado(1, "Enviada", "BRL", 180))).toBeVisible();
 });

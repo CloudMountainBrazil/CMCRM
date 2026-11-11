@@ -6,7 +6,7 @@ import type { Database } from "db";
 import { logger } from "../observability/logger.js";
 import { coletarLogsRecentes, type LogParaHeartbeat } from "./logs-collector.js";
 import { rodarScanDeVulnerabilidade, type LaudoDeVulnerabilidade } from "./vulnerability-scan.js";
-import { coletarConfigSnapshot, coletarSystemInfo } from "./system-info.js";
+import { coletarConfigSnapshot, coletarSystemInfo, intervaloRealDoHeartbeatSegundos } from "./system-info.js";
 import type { HeartbeatRequest } from "./cmsaas-client.js";
 import { catalogoDeTarefasDeIa } from "./catalogo-de-tarefas.js";
 import { coletarStatusDosServicos } from "./services-check.js";
@@ -222,6 +222,11 @@ export async function montarPayloadDoHeartbeat(db: Kysely<Database>, opts: Opcoe
 
   const body: HeartbeatRequest = {
     system_info: coletarSystemInfo(),
+    // B-F4-004 (QA F4, 11/11/2026): o contrato do CMSaaS lê heartbeat_interval_s NO TOPO do corpo
+    // (heartbeat.ts:45 de lá: inteiro em segundos, 60–86400, fora disso é descartado sem erro) — é
+    // assim que o PreSales manda. O aninhado em system_info fica por compatibilidade; o valor é o
+    // mesmo, da mesma função.
+    heartbeat_interval_s: intervaloRealDoHeartbeatSegundos(),
     logs: coleta.logs as unknown as Record<string, unknown>[],
     // Fase 4, item 1 (ADR 0013 §2.6) — enviado em TODO heartbeat, não só no primeiro: é barato
     // (upsert de 14 linhas) e autocorretivo — se o catálogo do CMSaaS um dia divergir do real
