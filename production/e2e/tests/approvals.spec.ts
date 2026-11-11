@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
 import { obterAccessToken } from "./helpers/sessao.js";
+import { resumoDePropostaEsperado } from "./helpers/resumo-proposta.js";
 
 /**
  * Fase 9 (doc 10 §3), critério de validação central: "uma aprovação real muda o estado real
@@ -168,7 +169,7 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   await expect(page.getByText(/Proposta v2.*Enviada/)).toBeVisible();
 
   await page.getByRole("tab", { name: "Visão geral" }).click();
-  await expect(page.getByText(/Proposta v2 • Enviada • BRL 155\.00/)).toBeVisible();
+  await expect(page.getByText(resumoDePropostaEsperado(2, "Enviada", "BRL", 155))).toBeVisible();
 });
 
 /**
