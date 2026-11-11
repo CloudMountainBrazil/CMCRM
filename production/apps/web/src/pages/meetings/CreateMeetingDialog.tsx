@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -107,10 +108,17 @@ export function CreateMeetingDialog({
     }
   }
 
+  const escrita = useEscritaBloqueada();
+
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="primary">
+        <Button
+          type="button"
+          variant="primary"
+          disabled={escrita.desabilitado}
+          title={escrita.dica}
+        >
           {triggerLabel}
         </Button>
       }

@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -86,12 +87,16 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
     }
   }
 
+  const escrita = useEscritaBloqueada();
+
   return (
     <Dialog
       trigger={
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+          disabled={escrita.desabilitado}
+          title={escrita.dica}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           + Produto
         </button>

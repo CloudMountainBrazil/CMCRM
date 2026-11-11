@@ -4138,3 +4138,24 @@ Efeito colateral deliberado: o resumo refeito reflete a proposta HOJE (status e 
 " • Pre-Sales" como origem. O mapa de rótulos duplicado (`ROTULO_DO_STATUS_NO_CRM`) saiu de
 `inbound-contract.ts`. O script de refazer resumo reconhece também o cru (`PADRAO_RESUMO_CRU_DO_PRESALES`)
 e regrava com a variante Pre-Sales.
+
+## Suspensão de licença no front: estado central em `shared/licenca.ts` (f4-cmcrm-r6b, 11/11/2026)
+
+QA F4 B-F4-002/003/005. O front conhece o `block_mode` e o trata em UM lugar, não tela a tela:
+
+- `apps/web/src/shared/licenca.ts` guarda o modo (`read_only`/`full_lockout`/`null`). Duas fontes o
+  alimentam: `ShellNotices` (lê `GET /platform-operations/status` ao montar a casca) e
+  `api/client.ts` (todo 403 com `code` `LICENSE_READ_ONLY`/`LICENSE_FULL_LOCKOUT` do
+  `LicenseEnforcementGuard`).
+- **Somente Leitura**: `useEscritaBloqueada()` desabilita os gatilhos principais de criação
+  (+ Tarefa, Empresa, Pessoa, Lead, Oportunidade, Reunião, Proposta, Produto) com a dica
+  "Instalação em somente leitura". `mensagemDeAcao` troca "Você não tem permissão" por texto de
+  licença quando o 403 é de licença. Botões de editar/ações dentro de detalhes NÃO foram
+  cobertos nesta entrega: o 403 deles segue pela mensagem central.
+- **Bloqueio Total**: `AppShellLayout` troca o `<Outlet/>` por `AcessoSuspenso` ("Acesso suspenso
+  pelo administrador da plataforma" + o motivo da faixa), exceto na Subscrição. `mensagemDeCarregamento`
+  deixa de dizer "Você não tem acesso" nesse 403.
+- **Rótulo**: `suspended` → "Suspensa" em `AdminSubscriptionPage` (junto de Ativa/Vencida/Não verificada).
+
+**Prova**: vitest `shared/licenca.test.ts`, `shell/bloqueio-licenca.test.ts` + tarefas/empresas/
+oportunidades/mensagens/AppBar — 15 arquivos, 90 testes verdes; `pnpm run typecheck` limpo.

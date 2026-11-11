@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import {
   useEffect,
   useState,
@@ -328,10 +329,18 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
     }
   }
 
+  const escrita = useEscritaBloqueada();
+
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="primary" className="px-2.5 py-1 type-button-sm">
+        <Button
+          type="button"
+          variant="primary"
+          className="px-2.5 py-1 type-button-sm"
+          disabled={escrita.desabilitado}
+          title={escrita.dica}
+        >
           + Proposta
         </Button>
       }
