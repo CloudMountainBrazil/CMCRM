@@ -34,6 +34,20 @@ export function formatDateOnly(iso: string | null | undefined): string {
   });
 }
 
+/**
+ * Para coluna `date` (sem hora) exibindo só dia/mês — mesma âncora UTC de `formatDateOnly`.
+ * Ciclo de cobrança do CMSaaS (`cycleStart`/`cycleEnd`) chega como `2026-11-10`: passar por
+ * `formatEventDateShort` (São Paulo) mostrava 09/11 (QA F4 B-F4-001).
+ */
+export function formatDateOnlyShort(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
 /** Para `timestamptz` de evento, exibindo dia/mês/ano (sem hora). */
 export function formatEventDate(iso: string | null | undefined): string {
   if (!iso) return "—";

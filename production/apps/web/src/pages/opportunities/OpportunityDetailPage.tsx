@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { OpportunityMessagingPanel } from "./OpportunityMessagingPanel.js";
 import { PresalesPanel } from "./PresalesPanel.js";
 import { ValueTrailPanel } from "./ValueTrailPanel.js";
@@ -682,6 +683,7 @@ function OpportunityHeader({
   podeExcluir: boolean;
   onDelete: () => void;
 }) {
+  const escrita = useEscritaBloqueada();
   const linhaDeContexto = [
     opportunity.stageName,
     formatCurrencyBRL(opportunityValueNumber(opportunity)),
@@ -716,11 +718,21 @@ function OpportunityHeader({
             humana explícita que move, e só aparece quando há de fato outro destino.
           */}
           {!isClosed && wrongPipeline ? (
-            <Button variant="secondary" onClick={onReroute} disabled={rerouting}>
+            <Button
+              variant="secondary"
+              onClick={onReroute}
+              disabled={rerouting || escrita.desabilitado}
+              title={escrita.dica}
+            >
               {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
             </Button>
           ) : null}
-          <Button variant="secondary" onClick={onEdit}>
+          <Button
+            variant="secondary"
+            onClick={onEdit}
+            disabled={escrita.desabilitado}
+            title={escrita.dica}
+          >
             Editar
           </Button>
           {/*
@@ -730,22 +742,42 @@ function OpportunityHeader({
             confirmação que "Avançar" já usa.
           */}
           {!isClosed && loseStage ? (
-            <Button variant="danger" onClick={onLose}>
+            <Button
+              variant="danger"
+              onClick={onLose}
+              disabled={escrita.desabilitado}
+              title={escrita.dica}
+            >
               Perder
             </Button>
           ) : null}
           {!isClosed && winStage ? (
-            <Button variant="secondary" onClick={onWin}>
+            <Button
+              variant="secondary"
+              onClick={onWin}
+              disabled={escrita.desabilitado}
+              title={escrita.dica}
+            >
               Ganhar
             </Button>
           ) : null}
           {!isClosed && nextStage ? (
-            <Button variant="primary" onClick={onAdvance}>
+            <Button
+              variant="primary"
+              onClick={onAdvance}
+              disabled={escrita.desabilitado}
+              title={escrita.dica}
+            >
               Avançar
             </Button>
           ) : null}
           {!isClosed && podeExcluir ? (
-            <Button variant="danger" onClick={onDelete}>
+            <Button
+              variant="danger"
+              onClick={onDelete}
+              disabled={escrita.desabilitado}
+              title={escrita.dica}
+            >
               Excluir
             </Button>
           ) : null}

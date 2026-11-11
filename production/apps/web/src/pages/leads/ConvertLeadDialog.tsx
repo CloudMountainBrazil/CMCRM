@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useEffect, useState } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { X } from "lucide-react";
@@ -26,6 +27,7 @@ export interface ConvertLeadDialogProps {
  * nesta mesma pasta.
  */
 export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps) {
+  const escrita = useEscritaBloqueada();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +91,9 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
       <RadixDialog.Trigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
+          disabled={escrita.desabilitado}
+          title={escrita.dica}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           Converter em oportunidade
         </button>

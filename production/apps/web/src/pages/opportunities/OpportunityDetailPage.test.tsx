@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { DICA_SOMENTE_LEITURA, definirModoDeBloqueio } from "../../shared/licenca.js";
 import type { AuditLogEntryDto } from "../../api/audit.js";
 import type { CommunicationDto } from "../../api/communications.js";
 import type { MeetingDto } from "../../api/meetings.js";
@@ -267,6 +268,7 @@ function buildAuditEntry(overrides: Partial<AuditLogEntryDto> = {}): AuditLogEnt
 describe("OpportunityDetailPage", () => {
   beforeEach(() => {
     navigateMock.mockReset();
+    definirModoDeBloqueio(null);
     mockSearchTab = undefined;
     getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity());
     listPipelinesMock.mockReset().mockResolvedValue([buildPipeline()]);
@@ -462,6 +464,33 @@ describe("OpportunityDetailPage", () => {
       ],
     });
   }
+
+  it("em Somente Leitura, Avançar/Editar do detalhe ficam desabilitados com a dica (QA F4 r7)", async () => {
+    definirModoDeBloqueio("read_only");
+    render(<OpportunityDetailPage />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Avançar" })).toBeInTheDocument(),
+    );
+
+    for (const nome of ["Avançar", "Editar"]) {
+      const botao = screen.getByRole("button", { name: nome });
+      expect(botao).toBeDisabled();
+      expect(botao).toHaveAttribute("title", DICA_SOMENTE_LEITURA);
+    }
+  });
+
+  it("em Somente Leitura, Ganhar/Perder do detalhe ficam desabilitados com a dica (QA F4 r7)", async () => {
+    definirModoDeBloqueio("read_only");
+    listPipelinesMock.mockReset().mockResolvedValue([buildPipelineComGanhaEPerdida()]);
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ganhar" })).toBeInTheDocument());
+
+    for (const nome of ["Ganhar", "Perder"]) {
+      const botao = screen.getByRole("button", { name: nome });
+      expect(botao).toBeDisabled();
+      expect(botao).toHaveAttribute("title", DICA_SOMENTE_LEITURA);
+    }
+  });
 
   it("Ganhar pede valor e data de fechamento antes de mover para a etapa ganha (CMCRM-026/027)", async () => {
     const user = userEvent.setup();

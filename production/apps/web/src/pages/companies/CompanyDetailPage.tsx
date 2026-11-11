@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { CardEditButton } from "./ui.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { getCompany, updateCompany, type CompanyDetailDto } from "../../api/companies.js";
@@ -325,12 +326,15 @@ function DesarquivarCompanyButton({
   isOrgAdmin: boolean;
   onRequest: () => void;
 }) {
+  const escrita = useEscritaBloqueada();
   if (!company.archivedAt || !isOrgAdmin) return null;
   return (
     <button
       type="button"
       onClick={onRequest}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
+      disabled={escrita.desabilitado}
+      title={escrita.dica}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
     >
       Desarquivar
     </button>
