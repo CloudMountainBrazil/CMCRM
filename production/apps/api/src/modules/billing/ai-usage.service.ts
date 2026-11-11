@@ -225,7 +225,7 @@ export class AiUsageService {
     const ciclo = resolverCiclo(remoto.ok ? remoto.summary : null, snapshot.ia_kb_billing);
 
     return withTenant(this.db, tenantContext, async (trx) => {
-      const janela = await resolverJanela(trx, tenantContext, ciclo);
+      const janela = resolverJanela(ciclo);
       const locais = await this.lerLocais(trx, groupBy, janela);
       const totalLocalRuns = await this.contarTotalLocal(trx, janela);
 
@@ -529,22 +529,15 @@ function resolverCiclo(
   return { inicio: null, fim: null, origem: "mes-corrente" };
 }
 
-async function resolverJanela(
-  trx: Kysely<Database>,
-  tenantContext: TenantContext,
-  ciclo: CicloParcial,
-): Promise<Janela> {
+function resolverJanela(ciclo: CicloParcial): Janela {
   if (ciclo.inicio && ciclo.fim) {
     return { inicio: ciclo.inicio, fim: ciclo.fim, origem: ciclo.origem };
   }
-  const org = await trx
-    .selectFrom("organizations")
-    .select("ai_current_month_key as monthKey")
-    .where("id", "=", tenantContext.organizationId)
-    .executeTakeFirstOrThrow();
-  const inicio = new Date(`${org.monthKey}-01T00:00:00.000Z`);
-  const fim = new Date(inicio);
-  fim.setUTCMonth(fim.getUTCMonth() + 1);
+  // Sem ciclo recebido: mês civil UTC (a chave do acumulador pode ser de ciclo, `AAAA-MM-DD`, e
+  // não serve mais de base para `${chave}-01`).
+  const agora = new Date();
+  const inicio = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1));
+  const fim = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() + 1, 1));
   return { inicio: inicio.toISOString(), fim: fim.toISOString(), origem: "mes-corrente" };
 }
 
@@ -575,7 +568,7 @@ function montarNotas(
   }
   if (cmsaasOk && totalLocalRuns > 0) {
     notas.push(
-      "As duas colunas medem populações diferentes enquanto as execuções do CMCRM não são roteadas pelo CMSaaS: o valor faturado cobre só o que passou pela plataforma, e as execuções registradas cobrem o que rodou com credencial desta organização. Por isso elas não são somadas.",
+      "As execuções do CMCRM que usam o proxy passam pelo CMSaaS e aparecem nas duas colunas (faturado e registrado): são a mesma chamada, e por isso as colunas não são somadas. As que rodam com credencial própria da organização só aparecem nas execuções registradas.",
     );
   }
   if (groupBy === "task") {

@@ -12,7 +12,13 @@ import { ConfigService } from "@nestjs/config";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { gerarTextoViaGateway } from "ai-gateway";
-import { resolveCmsaasApiKey, withTenant, type Database, type TenantContext } from "db";
+import {
+  addBudgetUsage,
+  resolveCmsaasApiKey,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { requireEnv } from "../../config/require-env.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
@@ -571,8 +577,10 @@ export class LeadsService {
 
     const explanation = resultado.dados.text.trim();
     const generatedAt = new Date();
-    await withTenant(this.db, tenantContext, (trx) =>
-      trx
+    // r6f: grava o `billed_cost_usd` do proxy (antes nulo), marca `pricing_source = 'proxy'` (já
+    // está no faturado do CMSaaS) e soma ao acumulador de orçamento do ciclo.
+    await withTenant(this.db, tenantContext, async (trx) => {
+      await trx
         .insertInto("ai_runs")
         .values({
           id: randomUUID(),
@@ -584,10 +592,13 @@ export class LeadsService {
           target_id: id,
           status: "concluido",
           output: JSON.stringify({ explanation }),
+          cost_usd: String(resultado.custoCobradoUsd),
+          pricing_source: "proxy",
           finished_at: generatedAt.toISOString(),
         })
-        .execute(),
-    );
+        .execute();
+      await addBudgetUsage(trx, tenantContext.organizationId, resultado.custoCobradoUsd);
+    });
 
     return { explanation, cached: false, generatedAt: generatedAt.toISOString() };
   }

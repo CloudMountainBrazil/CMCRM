@@ -4050,3 +4050,66 @@ não é mockado e não arrasta o componente.
 
 **Prova**: vitest de `src/pages/admin`, `opportunities` e `proposals` — 16 arquivos, 108 testes verdes;
 `pnpm run typecheck` do monorepo limpo.
+
+
+## Card de consumo de IA: execução via proxy é custo faturado, não "chave própria" (f4-cmcrm-r6a, 11/11/2026)
+
+`ai_runs.pricing_source = proxy` é a execução que passou pelo `ai-proxy` do CMSaaS; o `cost_usd` dela
+é o `billed_cost_usd` que a plataforma bilhetou e a mesma chamada já está em `platformBilled`. O card
+(`ai-billing-card.service.ts`) somava as duas (INT-008/B-F4-001: US$ 0,5695 + 0,941141 = 1,5106).
+Agora `consolidarCustos` separa por origem: `ownKeyEstimated` só tem `catalog`/`fallback`/`null`;
+`viaPlatformProxy` (novo, só contagem) tem as de proxy; `totalCostUsd` = faturado + chave própria; o
+orçamento (`budget.currentMonthUsageUsd`/`usedPercent`) é medido sobre esse total. A variação contra o
+mês anterior continua sobre toda `ai_runs` (mesma base nos dois meses). Nota do consumo por recorte
+(`ai-usage.service.ts`) deixou de dizer que o CMCRM não roteia pelo CMSaaS.
+Fora do escopo: o acumulador `organizations.ai_current_month_usage_usd`, que o worker usa para BLOQUEAR
+execução, segue somando `ai_runs` (inclui proxy) e pode divergir do percentual mostrado.
+
+**Prova**: `apps/api/test/unit/ai-billing-card-consolidar.spec.ts` (3 testes, duas origens);
+`pnpm run typecheck` do monorepo limpo.
+
+
+## Orçamento de IA pelo CICLO de cobrança do CMSaaS (f4-cmcrm-r6f, 11/11/2026)
+
+Decisão do dono: custo de IA passa pelo CMSaaS, então o período do orçamento é o do CMSaaS (ciclo
+10→10), não o mês civil. A diferença 0,941 × 0,5695 do r6a2 era de JANELA: o acumulador que bloqueia
+(`organizations.ai_current_month_usage_usd`) somava o mês civil UTC; o cartão e o faturado, o ciclo.
+- **Período** (`packages/db/src/ai-budget.ts`, `resolveBudgetPeriod`): `cycle_start` do último heartbeat
+  (`platform_installation_status.ia_kb_billing`); passado o `next_due_date`, a virada é projetada mês a mês
+  sem esperar o heartbeat (~30 min). **Sem ciclo conhecido: mês civil UTC (fallback declarado**, nota no
+  cartão). Sem migration: `ai_current_month_key` passa a guardar a chave do período (`AAAA-MM-DD` do
+  início do ciclo, ou `AAAA-MM`).
+- **Virada**: chave do acumulador ≠ vigente → o acumulador é refeito do ledger (`ai_runs.cost_usd` com
+  `started_at >= início do período`): execuções do ciclo anterior não contam e a virada zera; na migração
+  mês civil→ciclo recupera o que o ciclo já gastou. A primeira chamada do período já está no ledger e não
+  é somada de novo.
+- **Incremento** continua em tempo real por `billed_cost_usd`. **Heartbeat** (`cycle_billed_cost_usd`)
+  corrige o acumulador: PARA CIMA sempre; PARA BAIXO só se nenhuma execução do período terminou depois do
+  instante em que o heartbeat foi ENVIADO nem está `em_execucao` (não perder chamada ainda não refletida).
+  Só aplica com exatamente uma organização (o faturado é da instalação) e só quando o `cycle_start` do
+  heartbeat é o do período vigente.
+- **`sistema:*` pelo proxy** (ficha do Presales, explicação de pontuação do lead) passam a gravar
+  `cost_usd` = `billed_cost_usd`, `pricing_source = 'proxy'` e somar no acumulador.
+- Consumidores: bloqueio (`runAiAgentActivity`, `assertAiAllowance`, varredura de agendamentos de análise),
+  tela de configuração de IA (`getOrgSettings`, leitura sem escrita), cartão (`ai-billing-card.service.ts`,
+  recorte e "período anterior" por ciclo) e janela do consumo sem ciclo (`ai-usage.service.ts`, mês civil).
+
+**Prova**: `packages/db/test/ai-budget-period.spec.ts` (9) e `apps/api/test/integration/ai-budget-cycle.spec.ts`
+(5: ciclo anterior não conta, virada zera, `sistema:*` soma, heartbeat para cima/baixo, fallback);
+`billing.spec.ts` e testes de runtime do temporal verdes; `pnpm run typecheck` do monorepo limpo.
+
+
+## Atividades de sistema do worker gravam `pricing_source=proxy` (f4-cmcrm-r6i, 11/11/2026)
+
+Embeddings, enriquecimento de edital, transcrição, briefing e OCR de CNPJ gravavam `ai_runs` com
+`pricing_source=catalog` embora o `cost_usd` fosse o `custoCobradoUsd` (= `billed_cost_usd` do proxy):
+o card somava a chamada em `ownKeyEstimated` E em `platformBilled` (a contagem dupla do INT-008).
+Todas saem por `opcoesDoGateway()`, que lança sem a chave da instalação — não há caminho com credencial
+própria do cliente, então não sobra caso `catalog`. `recordSystemAiRun` (linha montada em
+`infra/temporal/src/ai/system-ai-run.ts`) e `finishCnpjOcrRunActivity` passam a gravar `proxy`.
+Registros antigos: `apps/api/scripts/corrigir-origem-de-custo-de-ia-de-sistema.ts` (ensaio por padrão,
+`--apply`, idempotente) troca `catalog`→`proxy` em `agent_key like sistema:%` criadas desde 24/08/2026
+(cdc14-fase4, quando o proxy virou o único caminho); antes disso a chamada era direta e `catalog` é
+verdade. Só `pricing_source` muda; `cost_usd` já era o faturado.
+
+**Prova**: `infra/temporal/test/system-ai-run-pricing-source.spec.ts` (6); `pnpm run typecheck` do monorepo limpo.

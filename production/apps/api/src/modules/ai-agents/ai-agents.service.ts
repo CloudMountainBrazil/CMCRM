@@ -8,7 +8,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { Kysely } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { peekBudgetUsage, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { LeadsService } from "../leads/leads.service.js";
@@ -89,19 +89,21 @@ export class AiAgentsService {
         .select([
           "ai_enabled as aiEnabled",
           "ai_monthly_budget_usd as monthlyBudgetUsd",
-          "ai_current_month_usage_usd as currentMonthUsageUsd",
-          "ai_current_month_key as currentMonthKey",
           "ai_model_overrides as modelOverrides",
         ])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();
+      // Consumo do período vigente (ciclo de cobrança, ou mês civil sem heartbeat), sem gravar:
+      // se o período virou e ninguém executou IA ainda, o valor vem refeito do ledger.
+      const budget = await peekBudgetUsage(trx, tenantContext.organizationId);
 
       return {
         aiEnabled: org.aiEnabled,
         monthlyBudgetUsd: Number(org.monthlyBudgetUsd),
         // 6 casas desde a Fase 2 (migration 0039) — arredondar só na exibição.
-        currentMonthUsageUsd: Number(org.currentMonthUsageUsd),
-        currentMonthKey: org.currentMonthKey,
+        currentMonthUsageUsd: budget.usageUsd,
+        /** Chave do período: `AAAA-MM-DD` do início do ciclo de cobrança, ou `AAAA-MM` (fallback mês civil). */
+        currentMonthKey: budget.period.key,
         /** Fase 3: seleção de modelo por tipo de tarefa — coluna existia sem tela (§4.3 item 18). */
         modelOverrides: (org.modelOverrides ?? null) as Record<string, unknown> | null,
         // Fase 2 (doc 14 §2, "adapters não provados") — a tela precisa dizer quais provedores

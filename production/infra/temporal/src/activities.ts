@@ -15,7 +15,7 @@ import {
   montarPayloadDoHeartbeat,
   recuarCursorDeLogs,
 } from "./platform/heartbeat-payload.js";
-import { createDb, createPool, whereOpportunityNotDeleted, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
+import { addBudgetUsage, createDb, createPool, currentBudgetUsage, reconcileBudgetWithHeartbeat, whereOpportunityNotDeleted, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
 import { aplicarChaveDaLicenca } from "db";
 import {
   entregarDemanda,
@@ -101,6 +101,7 @@ import {
 import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyncSource, type CalendarSyncResult } from "./integrations/calendar-sync.js";
 import { ModelCallError, resolveActor, runAgentDryRun, runAgentToolLoop, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
+import { buildSystemAiRunRow, PRICING_SOURCE_PROXY } from "./ai/system-ai-run.js";
 import { type ModelOverrides } from "./ai/model-catalog.js";
 import { triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
 import { resolveAutomaticExecution } from "./ai/autonomy-api-client.js";
@@ -1098,7 +1099,8 @@ export async function finishCnpjOcrRunActivity(input: FinishCnpjOcrRunInput): Pr
           // (`ai-runs.service.ts`, `ai-billing-card.service.ts`) já tratam esse caso.
           provider: null,
           model: null,
-          pricingSource: "catalog",
+          // r6i: o OCR sai pelo proxy (`generate-json`); `costUsd` é o `custoCobradoUsd`.
+          pricingSource: PRICING_SOURCE_PROXY,
           costUsd,
         }
       : {}),
@@ -1756,20 +1758,35 @@ interface FinishRunPatch {
 }
 
 /**
- * Fase 2 — soma ao acumulado mensal real da organização. Extraído para função porque agora há
+ * Fase 2 — soma ao acumulado de orçamento da organização (período = CICLO de cobrança do CMSaaS,
+ * com o mês civil como fallback sem heartbeat — ver `packages/db/src/ai-budget.ts`). Extraído para função porque agora há
  * QUATRO caminhos que gastam dinheiro de IA e precisam somar do mesmo jeito: agente, briefing
  * de reunião, transcrição e OCR de CNPJ. Antes só o agente somava — os outros três descartavam
  * o `usage` e o painel de orçamento reportava menos do que a fatura (doc 14 §4.1 item 2).
  */
 async function addMonthlyUsage(db: Kysely<Database>, organizationId: string, costUsd: number): Promise<void> {
   if (!(costUsd > 0)) return;
-  await withTenant(db, { organizationId }, (trx) =>
-    trx
-      .updateTable("organizations")
-      .set({ ai_current_month_usage_usd: sql`ai_current_month_usage_usd + ${costUsd}` })
-      .where("id", "=", organizationId)
-      .execute(),
-  );
+  await withTenant(db, { organizationId }, (trx) => addBudgetUsage(trx, organizationId, costUsd));
+}
+
+/**
+ * Heartbeat → acumulador de orçamento (contrato f4-cmcrm-r6f). O `cycle_billed_cost_usd` do
+ * CMSaaS é a verdade do ciclo e CORRIGE o acumulador em tempo real: para CIMA sempre; para BAIXO
+ * só se nenhuma execução terminou/está em curso depois de `enviadoEm` (o instante ANTES do envio
+ * do heartbeat) — uma chamada ainda não refletida no faturado não pode ser apagada. O faturado é
+ * da INSTALAÇÃO; o acumulador é por organização, então só se aplica com exatamente uma
+ * organização (instalação dedicada) — com várias, não há como repartir e o acumulador segue só
+ * pelo incremento em tempo real. Nunca derruba o heartbeat.
+ */
+async function reconciliarOrcamentoComHeartbeat(db: Kysely<Database>, ciclo: unknown, enviadoEm: Date): Promise<void> {
+  try {
+    const organizacoes = await withScheduler(db, (trx) => trx.selectFrom("organizations").select(["id"]).execute());
+    if (organizacoes.length !== 1) return;
+    const organizationId = organizacoes[0]!.id;
+    await withTenant(db, { organizationId }, (trx) => reconcileBudgetWithHeartbeat(trx, organizationId, ciclo, enviadoEm));
+  } catch (erro) {
+    logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "r6f: falha ao conciliar o acumulador de orçamento com o heartbeat");
+  }
 }
 
 /** Autonomia baseline por agente (espelha `apps/api/src/modules/ai-agents/agent-catalog.ts`, doc 01 §11.2) — usada quando a organização nunca editou o nível. */
@@ -1825,13 +1842,13 @@ export class AiNotAllowedError extends Error {
 /**
  * Mesmo controle que `runAiAgentActivity` já aplicava antes de chamar o modelo (doc 06 §11.6,
  * ADR 0005 §3.7) — agora compartilhado com as tarefas de sistema, que não o tinham. Inclui o
- * reset real do acumulado quando vira o mês (`ai_current_month_key`).
+ * virada real do acumulado quando vira o ciclo de cobrança (`ai_current_month_key` guarda a chave do período).
  */
 async function assertAiAllowance(db: Kysely<Database>, organizationId: string, task: SystemAiTask): Promise<void> {
   const org = await withTenant(db, { organizationId }, (trx) =>
     trx
       .selectFrom("organizations")
-      .select(["ai_enabled as aiEnabled", "ai_monthly_budget_usd as monthlyBudgetUsd", "ai_current_month_usage_usd as currentMonthUsageUsd", "ai_current_month_key as currentMonthKey"])
+      .select(["ai_enabled as aiEnabled", "ai_monthly_budget_usd as monthlyBudgetUsd"])
       .where("id", "=", organizationId)
       .executeTakeFirstOrThrow(),
   );
@@ -1840,17 +1857,11 @@ async function assertAiAllowance(db: Kysely<Database>, organizationId: string, t
     throw new AiNotAllowedError("ia_desativada", `IA desativada pela organização (organizations.ai_enabled=false) — tarefa '${task}' não executada`);
   }
 
-  const currentMonthKey = new Date().toISOString().slice(0, 7);
-  let currentUsage = Number(org.currentMonthUsageUsd);
-  if (org.currentMonthKey !== currentMonthKey) {
-    currentUsage = 0;
-    await withTenant(db, { organizationId }, (trx) =>
-      trx.updateTable("organizations").set({ ai_current_month_usage_usd: "0", ai_current_month_key: currentMonthKey }).where("id", "=", organizationId).execute(),
-    );
-  }
+  // Período do orçamento = ciclo de cobrança do CMSaaS (fallback: mês civil); a virada refaz o acumulador.
+  const { usageUsd: currentUsage } = await withTenant(db, { organizationId }, (trx) => currentBudgetUsage(trx, organizationId));
   const budget = Number(org.monthlyBudgetUsd);
   if (currentUsage >= budget) {
-    throw new AiNotAllowedError("orcamento_excedido", `orçamento mensal de IA (US$ ${budget.toFixed(2)}) já atingido este mês — tarefa '${task}' não executada`);
+    throw new AiNotAllowedError("orcamento_excedido", `orçamento de IA do ciclo (US$ ${budget.toFixed(2)}) já atingido — tarefa '${task}' não executada`);
   }
 }
 
@@ -1878,25 +1889,7 @@ async function recordSystemAiRun(
   const aiRunId = await withTenant(db, { organizationId }, (trx) =>
     trx
       .insertInto("ai_runs")
-      .values({
-        organization_id: organizationId,
-        agent_key: `sistema:${params.task}`,
-        trigger_type: "sistema",
-        mode: "real",
-        target_type: params.targetType,
-        target_id: params.targetId,
-        status: "concluido",
-        input_snapshot: JSON.stringify({ task: params.task, targetType: params.targetType, targetId: params.targetId }),
-        output: JSON.stringify(params.summary),
-        tokens_input: params.tokensInput ?? 0,
-        tokens_output: params.tokensOutput ?? 0,
-        tokens_cached_input: params.tokensCachedInput ?? 0,
-        cost_usd: String(params.costUsd),
-        provider: params.provider,
-        model: params.model,
-        pricing_source: "catalog",
-        finished_at: new Date().toISOString(),
-      })
+      .values(buildSystemAiRunRow(organizationId, params, new Date().toISOString()))
       .returning(["id"])
       .executeTakeFirstOrThrow(),
   );
@@ -2102,8 +2095,6 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
       .select([
         "ai_enabled as aiEnabled",
         "ai_monthly_budget_usd as monthlyBudgetUsd",
-        "ai_current_month_usage_usd as currentMonthUsageUsd",
-        "ai_current_month_key as currentMonthKey",
         "ai_model_overrides as modelOverrides",
       ])
       .where("id", "=", organizationId)
@@ -2148,18 +2139,12 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     return { status: "sem_provedor" };
   }
 
-  const currentMonthKey = new Date().toISOString().slice(0, 7);
-  let currentUsage = Number(org.currentMonthUsageUsd);
-  if (org.currentMonthKey !== currentMonthKey) {
-    currentUsage = 0;
-    await withTenant(db, { organizationId }, (trx) =>
-      trx.updateTable("organizations").set({ ai_current_month_usage_usd: "0", ai_current_month_key: currentMonthKey }).where("id", "=", organizationId).execute(),
-    );
-  }
+  // Período do orçamento = ciclo de cobrança do CMSaaS (fallback: mês civil); a virada refaz o acumulador.
+  const { usageUsd: currentUsage } = await withTenant(db, { organizationId }, (trx) => currentBudgetUsage(trx, organizationId));
 
   const budget = Number(org.monthlyBudgetUsd);
   if (currentUsage >= budget) {
-    await finishAiRun(db, organizationId, input.runId, { status: "orcamento_excedido", output: { reason: `orçamento mensal de IA (US$ ${budget.toFixed(2)}) já atingido este mês` } });
+    await finishAiRun(db, organizationId, input.runId, { status: "orcamento_excedido", output: { reason: `orçamento de IA do ciclo (US$ ${budget.toFixed(2)}) já atingido` } });
     return { status: "orcamento_excedido" };
   }
 
@@ -2607,6 +2592,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // falha (ver o cabeçalho daquele arquivo).
   const payload = await montarPayloadDoHeartbeat(db);
 
+  const enviadoEm = new Date();
   const result = await submitHeartbeat({ baseUrl, apiKey }, payload.body);
 
 
@@ -2665,6 +2651,8 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     last_heartbeat_ok: httpOk,
     last_heartbeat_error: httpOk ? null : (result.data.message ?? `HTTP ${result.status}`),
   });
+
+  if (httpOk && result.data.ia_kb_billing) await reconciliarOrcamentoComHeartbeat(db, result.data.ia_kb_billing, enviadoEm);
 
   // Fase 2, itens 1-3: comandos e mensagens. Só quando a resposta é boa — uma resposta de erro não
   // carrega envelope assinado nenhum, e tentar processá-la só produziria ruído de "assinatura

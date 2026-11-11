@@ -14,6 +14,7 @@ import { Observable, fromEvent, merge, interval } from "rxjs";
 import { filter, map } from "rxjs/operators";
 import { gerarTextoViaGateway } from "ai-gateway";
 import {
+  addBudgetUsage,
   avaliarEstadoDoPar,
   lerEstadoDoPar,
   resolveCmsaasApiKey,
@@ -313,8 +314,12 @@ export class PresalesService {
     // Ledger local de custo/rastreabilidade (mesmo padrão de `LeadsService.getScoreExplanation`)
     // — só quando a IA é realmente chamada; o caminho de cache acima não grava nada, de propósito,
     // para a prova "ai_runs antes/depois" (delta 0 com sugestão, delta 1 sem) se sustentar.
-    await withTenant(this.db, tenantContext, (trx) =>
-      trx
+    //
+    // r6f: `cost_usd` é o `billed_cost_usd` que o proxy devolveu (antes ficava nulo e o gasto não
+    // entrava no acumulador de orçamento), `pricing_source = 'proxy'` marca que a MESMA chamada já
+    // está no faturado do CMSaaS (o card não a soma de novo) e o custo entra no acumulador.
+    await withTenant(this.db, tenantContext, async (trx) => {
+      await trx
         .insertInto("ai_runs")
         .values({
           id: randomUUID(),
@@ -326,10 +331,13 @@ export class PresalesService {
           target_id: opportunityId,
           status: "concluido",
           output: JSON.stringify({ caracteresLidos, custoUsd: resultado.custoCobradoUsd }),
+          cost_usd: String(resultado.custoCobradoUsd),
+          pricing_source: "proxy",
           finished_at: new Date().toISOString(),
         })
-        .execute(),
-    );
+        .execute();
+      await addBudgetUsage(trx, tenantContext.organizationId, resultado.custoCobradoUsd);
+    });
 
     return {
       sheet,
