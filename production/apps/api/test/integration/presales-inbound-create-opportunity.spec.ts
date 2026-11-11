@@ -4,6 +4,8 @@ import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { PresalesInboundModule } from "../../src/modules/presales-inbound/presales-inbound.module.js";
+import { PresalesModule } from "../../src/modules/presales/presales.module.js";
+import { PresalesService } from "../../src/modules/presales/presales.service.js";
 import { PresalesInboundService } from "../../src/modules/presales-inbound/presales-inbound.service.js";
 import type { VerifiedPair } from "../../src/modules/presales-inbound/pair-key-verifier.service.js";
 import {
@@ -43,6 +45,7 @@ describe("U-INT-06-cmcrm: demanda espelho nasce com título (fallback no nome da
   let stage: SyntheticPipelineStage;
   let companyId: string;
   let service: PresalesInboundService;
+  let presales: PresalesService;
 
   beforeAll(async () => {
     org = await createSyntheticOrg("u-int-06-titulo-demanda");
@@ -81,9 +84,11 @@ describe("U-INT-06-cmcrm: demanda espelho nasce com título (fallback no nome da
         EventEmitterModule.forRoot(),
         DbModule,
         PresalesInboundModule,
+        PresalesModule,
       ],
     }).compile();
     service = moduleRef.get(PresalesInboundService);
+    presales = moduleRef.get(PresalesService, { strict: false });
   });
 
   afterAll(async () => {
@@ -153,5 +158,34 @@ describe("U-INT-06-cmcrm: demanda espelho nasce com título (fallback no nome da
       .executeTakeFirstOrThrow();
 
     expect(oportunidade.origin).toBe("presales");
+  });
+
+  /**
+   * QA F4 (11/11/2026, INT-014): a aba PreSales mostrava "Por —" na demanda espelho. O PreSales
+   * manda `created_by: {name, presales_user_id}`; `criarOportunidade` o guarda no envelope, mas
+   * `sent_by_user_id` fica nulo (D34) e a tela lia só `users.name`. `listarDemandas` agora cai
+   * no nome do envelope.
+   */
+  it("mostra created_by.name como quem enviou na demanda espelho", async () => {
+    const resposta = await service.criarOportunidade(
+      novoParVazio(),
+      org.id,
+      "idem-u-int-06-criar-0003",
+      {
+        crm_company_id: companyId,
+        name: "PROJ-00125 Quem enviou",
+        presales_project_id: "p-u-int-06-por",
+        created_by: { name: "Maria Presales", presales_user_id: "ps-user-77" },
+      } as never,
+    );
+    expect(resposta.status).toBe(201);
+    const corpo = resposta.corpo as { crm_opportunity_id: string };
+
+    const demandas = await presales.listarDemandas(
+      { organizationId: org.id },
+      corpo.crm_opportunity_id,
+    );
+    expect(demandas).toHaveLength(1);
+    expect(demandas[0]?.sentByName).toBe("Maria Presales");
   });
 });

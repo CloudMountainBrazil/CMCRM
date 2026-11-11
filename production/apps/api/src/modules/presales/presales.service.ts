@@ -8,7 +8,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { Observable, fromEvent, merge, interval } from "rxjs";
 import { filter, map } from "rxjs/operators";
@@ -365,7 +365,14 @@ export class PresalesService {
           "presales_demands.sheet",
           "presales_demands.objective",
           "presales_demands.sent_at as sentAt",
-          "users.name as sentByName",
+          // Demanda enviada pelo CRM: nome do usuário. Demanda espelho (criada pelo PreSales,
+          // `sent_by_user_id` nulo -- D34): o nome do ator que o PreSales mandou em `created_by`,
+          // guardado no envelope. Sem isso a aba mostrava "Por —" (QA F4, INT-014).
+          sql<
+            string | null
+          >`coalesce(users.name, presales_demands.envelope->'created_by'->>'name')`.as(
+            "sentByName",
+          ),
         ])
         .where("presales_demands.opportunity_id", "=", opportunityId)
         .orderBy("presales_demands.sequence", "desc")
