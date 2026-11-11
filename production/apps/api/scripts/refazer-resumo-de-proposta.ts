@@ -2,6 +2,8 @@ import "dotenv/config";
 import { createDb, createPool, withScheduler, withTenant } from "db";
 import {
   buildLatestProposalSummary,
+  buildPresalesProposalSummary,
+  PADRAO_RESUMO_CRU_DO_PRESALES,
   PADRAO_RESUMO_MOEDA_DUPLICADA,
 } from "../src/modules/proposals/proposal-summary.js";
 
@@ -18,7 +20,9 @@ import {
  *
  * ## O que faz
  *
- * Só toca oportunidades cujo resumo casa com `PADRAO_RESUMO_MOEDA_DUPLICADA`. Para cada uma, lê
+ * Só toca oportunidades cujo resumo casa com `PADRAO_RESUMO_MOEDA_DUPLICADA` (proposta do CRM)
+ * ou com `PADRAO_RESUMO_CRU_DO_PRESALES` ("BRL 2400.80 • Pre-Sales", proposta do Pre-Sales, que
+ * regrava com `buildPresalesProposalSummary`, mantendo a origem). Para cada uma, lê
  * a proposta da versão citada no próprio texto (mesma oportunidade) e regrava o resumo com
  * `buildLatestProposalSummary` — a MESMA função do serviço. Sem proposta correspondente, não
  * toca e avisa. Não altera nenhuma outra coluna.
@@ -64,7 +68,8 @@ async function main(): Promise<void> {
 
         for (const linha of linhas) {
           const antigo = linha.latest_proposal_summary ?? "";
-          const casou = PADRAO_RESUMO_MOEDA_DUPLICADA.exec(antigo);
+          const crudoDoPresales = PADRAO_RESUMO_CRU_DO_PRESALES.exec(antigo);
+          const casou = crudoDoPresales ?? PADRAO_RESUMO_MOEDA_DUPLICADA.exec(antigo);
           if (!casou) continue;
           candidatos += 1;
 
@@ -80,7 +85,10 @@ async function main(): Promise<void> {
             continue;
           }
 
-          const novo = buildLatestProposalSummary(
+          const montar = crudoDoPresales
+            ? buildPresalesProposalSummary
+            : buildLatestProposalSummary;
+          const novo = montar(
             Number(casou[1]),
             proposta.status,
             proposta.currency,

@@ -4068,3 +4068,11 @@ com `PADRAO_RESUMO_MOEDA_DUPLICADA`, relendo a proposta da versão citada no tex
 `--apply` grava, idempotente (o texto novo não casa o padrão). Roda com `APP_DATABASE_URL` (role da
 aplicação, RLS por tenant; `withScheduler` só para listar `organizations.id`). Sem migration.
 Efeito colateral deliberado: o resumo refeito reflete a proposta HOJE (status e total atuais).
+
+**Resumo da proposta do Pre-Sales (F4-006b, 11/11/2026)** — a integração
+(`presales-inbound.service.ts`, as duas escritas de `latest_proposal_summary`) gravava o formato cru
+"Proposta v1 • Enviada • BRL 2400.80 • Pre-Sales". Agora usa `buildPresalesProposalSummary`
+(`proposals/proposal-summary.ts`), que chama o formatador do `ProposalsService` e acrescenta
+" • Pre-Sales" como origem. O mapa de rótulos duplicado (`ROTULO_DO_STATUS_NO_CRM`) saiu de
+`inbound-contract.ts`. O script de refazer resumo reconhece também o cru (`PADRAO_RESUMO_CRU_DO_PRESALES`)
+e regrava com a variante Pre-Sales.

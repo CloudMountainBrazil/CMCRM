@@ -570,19 +570,6 @@ export const STATUS_NO_CRM: Record<StatusDeProposta, string> = {
   expired: "enviada",
 };
 
-/**
- * O rótulo que o resumo da oportunidade mostra, igual ao que `ProposalsService` já usa para as
- * propostas nascidas no CRM. Duas propostas na mesma tela não podem escrever o mesmo estado de
- * dois jeitos ("Enviada" e "enviada") só porque vieram de lugares diferentes.
- */
-export const ROTULO_DO_STATUS_NO_CRM: Record<string, string> = {
-  rascunho: "Rascunho",
-  aguardando_aprovacao: "Aguardando aprovação",
-  enviada: "Enviada",
-  aceita: "Aceita",
-  recusada: "Recusada",
-};
-
 export interface ItemDeProposta {
   code?: string;
   description: string;

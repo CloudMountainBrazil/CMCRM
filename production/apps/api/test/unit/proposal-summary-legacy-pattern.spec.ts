@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildLatestProposalSummary,
+  buildPresalesProposalSummary,
+  PADRAO_RESUMO_CRU_DO_PRESALES,
   PADRAO_RESUMO_MOEDA_DUPLICADA,
 } from "../../src/modules/proposals/proposal-summary.js";
 
@@ -42,5 +44,27 @@ describe("PADRAO_RESUMO_MOEDA_DUPLICADA", () => {
     expect(novo).toBe(`Proposta v3 • Rascunho • R$${NBSP}2.400,80`);
     expect(PADRAO_RESUMO_MOEDA_DUPLICADA.test(antigo)).toBe(true);
     expect(PADRAO_RESUMO_MOEDA_DUPLICADA.test(novo)).toBe(false);
+  });
+});
+
+describe("resumo da proposta do Pre-Sales", () => {
+  const cru = "Proposta v1 • Enviada • BRL 2400.80 • Pre-Sales";
+
+  it("o formato cru é reconhecido, com a versão capturada", () => {
+    expect(PADRAO_RESUMO_CRU_DO_PRESALES.exec(cru)?.[1]).toBe("1");
+  });
+
+  it("a integração grava pelo formatador do CRM + origem, e isso não casa mais com o cru", () => {
+    const novo = buildPresalesProposalSummary(1, "enviada", "BRL", 2400.8);
+    expect(novo).toBe(`${buildLatestProposalSummary(1, "enviada", "BRL", 2400.8)} • Pre-Sales`);
+    expect(novo).toBe(`Proposta v1 • Enviada • R$${NBSP}2.400,80 • Pre-Sales`);
+    expect(PADRAO_RESUMO_CRU_DO_PRESALES.test(novo)).toBe(false);
+    expect(PADRAO_RESUMO_MOEDA_DUPLICADA.test(novo)).toBe(false);
+  });
+
+  it("o padrão cru não casa resumo de proposta do CRM", () => {
+    expect(PADRAO_RESUMO_CRU_DO_PRESALES.test(`Proposta v3 • Rascunho • R$${NBSP}2.400,80`)).toBe(
+      false,
+    );
   });
 });
