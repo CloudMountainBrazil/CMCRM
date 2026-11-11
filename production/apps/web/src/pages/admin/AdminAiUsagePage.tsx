@@ -200,7 +200,7 @@ function legendaDoOrcamento(card: AiBillingCardDto | null): string {
   // SEM markup, e por mês-calendário, não pelo ciclo de fatura (10 a 10). Chamar isso de
   // "consumido" ao lado dos indicadores de ciclo faturado convidaria a ler como proporção da
   // fatura, que é a leitura errada mais fácil de fazer nesta tela.
-  const base = `${formatPercentFromPoints(card.budget.usedPercent, 1)} do teto, por custo estimado do mês`;
+  const base = `${formatPercentFromPoints(card.budget.usedPercent, 1)} do teto, sobre o total (faturado + chave própria)`;
   /*
    * CMCRM-007: a seta de variação ("▼ 91%") deste cartão não dizia contra qual base foi
    * medida — e como ela compara o mês corrente com o ANTERIOR (não o ciclo faturado, que é

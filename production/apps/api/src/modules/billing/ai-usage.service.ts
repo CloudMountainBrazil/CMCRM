@@ -575,7 +575,7 @@ function montarNotas(
   }
   if (cmsaasOk && totalLocalRuns > 0) {
     notas.push(
-      "As duas colunas medem populações diferentes enquanto as execuções do CMCRM não são roteadas pelo CMSaaS: o valor faturado cobre só o que passou pela plataforma, e as execuções registradas cobrem o que rodou com credencial desta organização. Por isso elas não são somadas.",
+      "As execuções do CMCRM que usam o proxy passam pelo CMSaaS e aparecem nas duas colunas (faturado e registrado): são a mesma chamada, e por isso as colunas não são somadas. As que rodam com credencial própria da organização só aparecem nas execuções registradas.",
     );
   }
   if (groupBy === "task") {

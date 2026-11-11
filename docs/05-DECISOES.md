@@ -4050,3 +4050,20 @@ não é mockado e não arrasta o componente.
 
 **Prova**: vitest de `src/pages/admin`, `opportunities` e `proposals` — 16 arquivos, 108 testes verdes;
 `pnpm run typecheck` do monorepo limpo.
+
+
+## Card de consumo de IA: execução via proxy é custo faturado, não "chave própria" (f4-cmcrm-r6a, 11/11/2026)
+
+`ai_runs.pricing_source = proxy` é a execução que passou pelo `ai-proxy` do CMSaaS; o `cost_usd` dela
+é o `billed_cost_usd` que a plataforma bilhetou e a mesma chamada já está em `platformBilled`. O card
+(`ai-billing-card.service.ts`) somava as duas (INT-008/B-F4-001: US$ 0,5695 + 0,941141 = 1,5106).
+Agora `consolidarCustos` separa por origem: `ownKeyEstimated` só tem `catalog`/`fallback`/`null`;
+`viaPlatformProxy` (novo, só contagem) tem as de proxy; `totalCostUsd` = faturado + chave própria; o
+orçamento (`budget.currentMonthUsageUsd`/`usedPercent`) é medido sobre esse total. A variação contra o
+mês anterior continua sobre toda `ai_runs` (mesma base nos dois meses). Nota do consumo por recorte
+(`ai-usage.service.ts`) deixou de dizer que o CMCRM não roteia pelo CMSaaS.
+Fora do escopo: o acumulador `organizations.ai_current_month_usage_usd`, que o worker usa para BLOQUEAR
+execução, segue somando `ai_runs` (inclui proxy) e pode divergir do percentual mostrado.
+
+**Prova**: `apps/api/test/unit/ai-billing-card-consolidar.spec.ts` (3 testes, duas origens);
+`pnpm run typecheck` do monorepo limpo.

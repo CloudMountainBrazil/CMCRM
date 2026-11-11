@@ -10,6 +10,13 @@ import { PlatformOperationsService } from "../platform-operations/platform-opera
  * Fase 3 do plano de produção (doc 14 §2, escopo 1 / decisão D02) — **card de billing de IA**:
  * faturado-plataforma e estimado-chave-própria lado a lado, total e barra de orçamento.
  *
+ * **Origem da execução (INT-008/B-F4-001, 11/11/2026)**: `ai_runs.pricing_source = 'proxy'` é a
+ * execução que passou pelo `ai-proxy` do CMSaaS — o `cost_usd` dela é o `billed_cost_usd` que a
+ * plataforma bilhetou, e a MESMA chamada já está em `platformBilled`. Somá-la de novo como
+ * "estimado de chave própria" dobrava o custo (e inflava o orçamento). Por isso só as execuções
+ * com credencial da organização (`catalog`/`fallback`/`null`) formam `ownKeyEstimated`; as de
+ * proxy aparecem em `viaPlatformProxy`, só para contagem, e NÃO entram no total.
+ *
  * Os dois números medem coisas diferentes e é por isso que D02 pede os dois:
  * - **faturado-plataforma** (`ia_kb_billing.cycle_billed_cost_usd`, vindo do heartbeat do
  *   CMSaaS) é o que a plataforma **cobra** pelo ciclo, JÁ com markup — a fatura.
@@ -75,11 +82,22 @@ export interface AiBillingCardDto {
     /** Parte do total cujo preço é estimado (`pricing_source = 'fallback'`). */
     fallbackPricedCostUsd: number;
   };
-  /** Soma das duas fontes — o número que o dono do produto quer ver primeiro. */
+  /**
+   * Execuções que passaram pelo proxy do CMSaaS (`pricing_source = 'proxy'`). O custo delas JÁ
+   * está em `platformBilled` — este bloco existe para contar, não para somar.
+   */
+  viaPlatformProxy: {
+    runCount: number;
+    costUsd: number;
+  };
+  /**
+   * Faturado pela plataforma + estimado só das execuções com credencial própria — o número que
+   * o dono do produto quer ver primeiro. Nunca soma a mesma chamada duas vezes.
+   */
   totalCostUsd: number;
   budget: {
     monthlyBudgetUsd: number;
-    /** Acumulado real da organização, 6 casas (não arredondar aqui). */
+    /** Consumo contra o teto = `totalCostUsd` (faturado + chave própria), 6 casas (não arredondar aqui). */
     currentMonthUsageUsd: number;
     /** Percentual consumido do orçamento, ou null quando não há orçamento definido. */
     usedPercent: number | null;
@@ -168,6 +186,43 @@ function montarVariacaoDeConsumo(
   };
 }
 
+interface LinhaDeCusto {
+  pricingSource: string | null;
+  isSystem: boolean;
+  runCount: number;
+  costUsd: number;
+}
+
+/**
+ * Separa as execuções por origem e fecha o total sem contagem dupla: `proxy` = faturado pela
+ * plataforma (já em `platformBilledUsd`); o resto = credencial própria, estimado localmente.
+ * Exportada para o teste unitário exercitar as duas origens sem subir banco.
+ */
+export function consolidarCustos(linhas: LinhaDeCusto[], platformBilledUsd: number | null) {
+  const soma = (xs: LinhaDeCusto[]) => xs.reduce((acc, r) => acc + r.costUsd, 0);
+  const viaProxy = linhas.filter((r) => r.pricingSource === "proxy");
+  const proprias = linhas.filter((r) => r.pricingSource !== "proxy");
+  const agentCostUsd = soma(proprias.filter((r) => !r.isSystem));
+  const systemCostUsd = soma(proprias.filter((r) => r.isSystem));
+  const ownTotal = agentCostUsd + systemCostUsd;
+  return {
+    ownKeyEstimated: {
+      totalCostUsd: ownTotal,
+      agentCostUsd,
+      systemCostUsd,
+      runCount: proprias.reduce((acc, r) => acc + r.runCount, 0),
+      fallbackPricedCostUsd: soma(proprias.filter((r) => r.pricingSource === "fallback")),
+    },
+    viaPlatformProxy: {
+      runCount: viaProxy.reduce((acc, r) => acc + r.runCount, 0),
+      costUsd: soma(viaProxy),
+    },
+    totalCostUsd: ownTotal + (platformBilledUsd ?? 0),
+    /** Tudo o que `ai_runs` registrou no mês, das duas origens — base do delta contra o mês anterior. */
+    allRunsCostUsd: soma(linhas),
+  };
+}
+
 @Injectable()
 export class AiBillingCardService {
   constructor(
@@ -229,14 +284,6 @@ export class AiBillingCardService {
         .executeTakeFirst();
       const previousMonthUsageUsd = Number(anteriorRow?.costUsd ?? 0);
 
-      const agentCostUsd = rows.filter((r) => !r.isSystem).reduce((sum, r) => sum + r.costUsd, 0);
-      const systemCostUsd = rows.filter((r) => r.isSystem).reduce((sum, r) => sum + r.costUsd, 0);
-      const runCount = rows.reduce((sum, r) => sum + r.runCount, 0);
-      const fallbackPricedCostUsd = rows
-        .filter((r) => r.pricingSource === "fallback")
-        .reduce((sum, r) => sum + r.costUsd, 0);
-      const ownTotal = agentCostUsd + systemCostUsd;
-
       // Colapsa a dimensão agente/sistema — o breakdown é por procedência de custo, não por
       // origem da execução (que já aparece nas duas linhas de `ownKeyEstimated`).
       const breakdownMap = new Map<string, AiBillingBreakdownRow>();
@@ -266,8 +313,14 @@ export class AiBillingCardService {
 
       const platformBilledUsd =
         cycle?.cycle_billed_cost_usd != null ? Number(cycle.cycle_billed_cost_usd) : null;
+      const { ownKeyEstimated, viaPlatformProxy, totalCostUsd, allRunsCostUsd } = consolidarCustos(
+        rows,
+        platformBilledUsd,
+      );
       const monthlyBudgetUsd = Number(org.monthlyBudgetUsd);
-      const currentMonthUsageUsd = Number(org.currentMonthUsageUsd);
+      // O consumo contra o teto é o total sem contagem dupla — não o acumulador do worker, que
+      // soma `ai_runs` (inclusive as de proxy) e por isso diverge do faturado.
+      const currentMonthUsageUsd = totalCostUsd;
 
       const notes: string[] = [];
       if (platformBilledUsd === null) {
@@ -275,7 +328,12 @@ export class AiBillingCardService {
           "Sem ciclo de faturamento recebido do CMSaaS (heartbeat ausente ou instalação sem resposta) — o faturado-plataforma não é exibido em vez de ser estimado.",
         );
       }
-      if (fallbackPricedCostUsd > 0) {
+      if (viaPlatformProxy.runCount > 0) {
+        notes.push(
+          `${viaPlatformProxy.runCount} execução(ões) passaram pelo CMSaaS e já estão no valor faturado — não são somadas de novo como chave própria.`,
+        );
+      }
+      if (ownKeyEstimated.fallbackPricedCostUsd > 0) {
         notes.push(
           "Parte do custo usa preço estimado (modelo fora do catálogo conferido) e está marcada como estimativa.",
         );
@@ -298,20 +356,19 @@ export class AiBillingCardService {
           nextDueDate: cycle?.next_due_date ?? null,
           billingDueDay: cycle?.billing_due_day ?? null,
         },
-        ownKeyEstimated: {
-          totalCostUsd: ownTotal,
-          agentCostUsd,
-          systemCostUsd,
-          runCount,
-          fallbackPricedCostUsd,
-        },
-        totalCostUsd: ownTotal + (platformBilledUsd ?? 0),
+        ownKeyEstimated,
+        viaPlatformProxy,
+        totalCostUsd,
         budget: {
           monthlyBudgetUsd,
           currentMonthUsageUsd,
           usedPercent:
             monthlyBudgetUsd > 0 ? (currentMonthUsageUsd / monthlyBudgetUsd) * 100 : null,
-          usageTrend: montarVariacaoDeConsumo(ownTotal, previousMonthUsageUsd, previousMonthKey),
+          usageTrend: montarVariacaoDeConsumo(
+            allRunsCostUsd,
+            previousMonthUsageUsd,
+            previousMonthKey,
+          ),
         },
         breakdown,
         notes,

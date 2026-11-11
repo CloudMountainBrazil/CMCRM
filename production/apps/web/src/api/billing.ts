@@ -72,6 +72,11 @@ export interface AiBillingCardDto {
     runCount: number;
     fallbackPricedCostUsd: number;
   };
+  /** Execuções que passaram pelo CMSaaS: já estão em `platformBilled`, não entram no total. */
+  viaPlatformProxy: {
+    runCount: number;
+    costUsd: number;
+  };
   totalCostUsd: number;
   budget: {
     monthlyBudgetUsd: number;
