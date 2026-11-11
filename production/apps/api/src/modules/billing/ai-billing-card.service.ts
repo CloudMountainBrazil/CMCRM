@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { resolveBudgetPeriod, withTenant, type Database, type TenantContext } from "db";
 import { relativeDeltaPct, trendOf, type TrendDirection } from "../../common/trend-window.js";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { PlatformOperationsService } from "../platform-operations/platform-operations.service.js";
@@ -53,8 +53,16 @@ export interface AiBillingBreakdownRow {
 }
 
 export interface AiBillingCardDto {
-  /** Mês de referência (`YYYY-MM`) do acumulado da organização. */
+  /**
+   * Chave do período do orçamento (contrato f4-cmcrm-r6f): `AAAA-MM-DD` do início do CICLO de
+   * cobrança do CMSaaS (ex.: `2026-10-10`) ou, sem heartbeat/ciclo conhecido, `AAAA-MM` do mês
+   * civil UTC. O nome `monthKey` ficou por compatibilidade com a tela.
+   */
   monthKey: string;
+  /** `ciclo` = recorte pelo ciclo de cobrança; `mes-civil` = fallback declarado (sem ciclo recebido). */
+  periodSource: "ciclo" | "mes-civil";
+  /** Início (ISO) do período em que `ownKeyEstimated`/`breakdown` foram somados. */
+  periodStart: string;
   /**
    * O que a plataforma cobra no ciclo (CMSaaS, JÁ com markup) — null quando não há heartbeat.
    *
@@ -114,9 +122,11 @@ export interface AiBillingCardDto {
      * `ai_runs` do mês — a mesma fórmula usada para `previousMonthUsageUsd`. Comparar o
      * acumulador de hoje com uma soma de ontem misturaria as duas.
      *
-     * E é por isso também que a base NÃO é o ciclo faturado do CMSaaS, por mais próximo que
-     * pareça: aquele é ciclo 10 a 10 e já com markup, este é mês-calendário e sem markup — a
-     * leitura equivocada contra a qual `legendaDoOrcamento` já avisa na tela.
+     * **Período (r6f)**: o recorte agora é o CICLO de cobrança (10 a 10) — o mesmo do faturado
+     * do CMSaaS e do acumulador que bloqueia a execução —, e o "anterior" é o ciclo anterior.
+     * Sem ciclo recebido, o recorte cai para o mês civil UTC (`periodSource = "mes-civil"`).
+     * Os campos `previousMonthKey`/`previousMonthUsageUsd` guardam o nome antigo, mas dizem
+     * "período anterior".
      *
      * `null` quando não há mês anterior com execução registrada: sem base, sem variação.
      */
@@ -238,24 +248,21 @@ export class AiBillingCardService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const org = await trx
         .selectFrom("organizations")
-        .select([
-          "ai_monthly_budget_usd as monthlyBudgetUsd",
-          "ai_current_month_usage_usd as currentMonthUsageUsd",
-          "ai_current_month_key as currentMonthKey",
-        ])
+        .select(["ai_monthly_budget_usd as monthlyBudgetUsd"])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();
 
       /**
-       * Recorte temporal: o mês do acumulado da organização (`ai_current_month_key`), para o
-       * card bater com a barra de orçamento. Comparar com um recorte diferente do acumulado
-       * seria mostrar dois números que nunca fecham.
+       * Recorte temporal: o MESMO período do acumulador que bloqueia a execução
+       * (`resolveBudgetPeriod`, packages/db/src/ai-budget.ts) — ciclo de cobrança do CMSaaS, ou
+       * mês civil UTC sem heartbeat. Comparar com um recorte diferente do acumulador seria
+       * mostrar dois números que nunca fecham (foi o 0,941 × 0,5695 do r6a2).
        */
-      const monthKey = org.currentMonthKey;
-      // "2026-08" -> "2026-07". `Date.UTC` com mês 0-based resolve a virada de ano sozinho.
-      const [ano, mes] = monthKey.split("-").map(Number);
-      const anteriorDate = new Date(Date.UTC(ano!, (mes ?? 1) - 2, 1));
-      const previousMonthKey = `${anteriorDate.getUTCFullYear()}-${String(anteriorDate.getUTCMonth() + 1).padStart(2, "0")}`;
+      const period = resolveBudgetPeriod(cycle, new Date());
+      const monthKey = period.key;
+      const previousMonthKey = period.previousStart
+        .toISOString()
+        .slice(0, period.source === "ciclo" ? 10 : 7);
 
       const rows = await trx
         .selectFrom("ai_runs")
@@ -271,16 +278,17 @@ export class AiBillingCardService {
           sql<number>`coalesce(sum(tokens_output), 0)::int`.as("tokensOutput"),
           sql<number>`coalesce(sum(tokens_cached_input), 0)::int`.as("tokensCachedInput"),
         ])
-        .where(sql<boolean>`to_char(started_at, 'YYYY-MM') = ${monthKey}`)
+        .where("started_at", ">=", period.start)
         .groupBy(["provider", "model", "pricing_source", sql`agent_key like 'sistema:%'`])
         .execute();
 
-      // Mês anterior, MESMA fórmula (soma de `ai_runs.cost_usd` no recorte do mês) — é o que
-      // torna o delta uma comparação entre dois meses e não entre duas maneiras de contar.
+      // Período anterior, MESMA fórmula (soma de `ai_runs.cost_usd` no recorte) — é o que torna
+      // o delta uma comparação entre dois períodos e não entre duas maneiras de contar.
       const anteriorRow = await trx
         .selectFrom("ai_runs")
         .select(sql<number>`coalesce(sum(cost_usd), 0)::float8`.as("costUsd"))
-        .where(sql<boolean>`to_char(started_at, 'YYYY-MM') = ${previousMonthKey}`)
+        .where("started_at", ">=", period.previousStart)
+        .where("started_at", "<", period.start)
         .executeTakeFirst();
       const previousMonthUsageUsd = Number(anteriorRow?.costUsd ?? 0);
 
@@ -323,6 +331,11 @@ export class AiBillingCardService {
       const currentMonthUsageUsd = totalCostUsd;
 
       const notes: string[] = [];
+      if (period.source === "mes-civil") {
+        notes.push(
+          "Nenhum ciclo de faturamento foi recebido do CMSaaS ainda: o orçamento e este cartão usam o mês civil (UTC) como período, não o ciclo de fatura — passam ao ciclo no primeiro heartbeat.",
+        );
+      }
       if (platformBilledUsd === null) {
         notes.push(
           "Sem ciclo de faturamento recebido do CMSaaS (heartbeat ausente ou instalação sem resposta) — o faturado-plataforma não é exibido em vez de ser estimado.",
@@ -349,6 +362,8 @@ export class AiBillingCardService {
 
       return {
         monthKey,
+        periodSource: period.source,
+        periodStart: period.start.toISOString(),
         platformBilled: {
           billedCostUsd: platformBilledUsd,
           callCount: cycle?.cycle_call_count ?? null,

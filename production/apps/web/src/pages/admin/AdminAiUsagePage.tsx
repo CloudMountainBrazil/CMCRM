@@ -187,25 +187,28 @@ function TabelaDeConsumo({
   );
 }
 
-/** "MM/AAAA" a partir de uma chave "AAAA-MM" — mesmo formato usado em PipelinePage.tsx. */
+/**
+ * "MM/AAAA" a partir de uma chave "AAAA-MM" (mês civil, fallback) — mesmo formato usado em
+ * PipelinePage.tsx — ou "ciclo de DD/MM" a partir de "AAAA-MM-DD" (início do ciclo de cobrança).
+ */
 function formatMonthKey(monthKey: string): string {
-  const [year, month] = monthKey.split("-");
+  const [year, month, day] = monthKey.split("-");
   if (!year || !month) return monthKey;
+  if (day) return `ciclo de ${day}/${month}`;
   return `${month}/${year}`;
 }
 
 function legendaDoOrcamento(card: AiBillingCardDto | null): string {
   if (!card || card.budget.usedPercent === null) return "sem orçamento definido";
   // O acumulado do orçamento é `ai_runs.cost_usd` — custo estimado pelo catálogo do worker,
-  // SEM markup, e por mês-calendário, não pelo ciclo de fatura (10 a 10). Chamar isso de
-  // "consumido" ao lado dos indicadores de ciclo faturado convidaria a ler como proporção da
-  // fatura, que é a leitura errada mais fácil de fazer nesta tela.
+  // SEM markup, e (r6f) pelo MESMO ciclo de cobrança (10 a 10) do faturado — ou pelo mês civil
+  // quando nenhum ciclo foi recebido ainda (`card.periodSource`, avisado em `notes`).
   const base = `${formatPercentFromPoints(card.budget.usedPercent, 1)} do teto, sobre o total (faturado + chave própria)`;
   /*
    * CMCRM-007: a seta de variação ("▼ 91%") deste cartão não dizia contra qual base foi
-   * medida — e como ela compara o mês corrente com o ANTERIOR (não o ciclo faturado, que é
-   * outro universo — ver `montarVariacaoDeConsumo` em ai-billing-card.service.ts), sem isso
-   * parecia estar relacionada ao "0 chamadas / 0 execuções" do ciclo ao lado.
+   * medida — e como ela compara o período corrente com o ANTERIOR (ciclo contra ciclo após r6f;
+   * ver `montarVariacaoDeConsumo` em ai-billing-card.service.ts), sem isso parecia estar
+   * relacionada ao "0 chamadas / 0 execuções" do ciclo ao lado.
    */
   const trend = card.budget.usageTrend;
   if (!trend) return base;
@@ -290,8 +293,8 @@ function IndicadoresDoCiclo({
 
         Os outros três cartões ficam sem `scale` DE PROPÓSITO. "Valor faturado no ciclo" tem um
         denominador tentador — o orçamento — e ele seria errado: o acumulado do orçamento é
-        custo estimado por mês-calendário e sem markup, enquanto o faturado é o ciclo 10 a 10 já
-        com markup. É a mesma leitura equivocada contra a qual `legendaDoOrcamento` já avisa, e
+        custo estimado sem markup (r6f: no mesmo ciclo 10 a 10 do faturado, que vem já
+        com markup). É a mesma leitura equivocada contra a qual `legendaDoOrcamento` já avisa, e
         pô-la na escala, colada ao número, a tornaria mais fácil ainda de fazer. "Chamadas
         faturadas" tampouco: execuções locais são o que ESTA instalação registrou, não o
         universo de onde saíram as chamadas que a plataforma faturou — as duas contagens podem

@@ -1,5 +1,5 @@
 import type { Kysely } from "kysely";
-import { withScheduler, withTenant, type Database } from "db";
+import { currentBudgetUsage, withScheduler, withTenant, type Database } from "db";
 
 /**
  * Varredura dos agendamentos de Análise de IA (doc 14 §2 Fase 6, escopo 3 — "agendar, com
@@ -74,12 +74,12 @@ export async function runAnalysisScheduleSweep(
           .select([
             "ai_enabled as aiEnabled",
             "ai_monthly_budget_usd as budget",
-            "ai_current_month_usage_usd as usage",
           ])
           .executeTakeFirst();
 
         const budget = Number(settings?.budget ?? 0);
-        const usage = Number(settings?.usage ?? 0);
+        // Consumo do CICLO de cobrança (fallback: mês civil); a virada de período refaz o acumulador.
+        const { usageUsd: usage } = await currentBudgetUsage(trx, organization.id, now);
         const blocked = !settings?.aiEnabled || (budget > 0 && usage >= budget);
 
         for (const schedule of due) {

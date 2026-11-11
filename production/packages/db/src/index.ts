@@ -4,6 +4,22 @@ export { withTenant, withScheduler, withAuth } from "./tenant-context.js";
 export type { TenantContext } from "./tenant-context.js";
 export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog.js";
 export { resolveCmsaasApiKey, maskedHintOf } from "./cmsaas-credential.js";
+export {
+  resolveBudgetPeriod,
+  reconcileWithBilled,
+  readBudgetPeriod,
+  peekBudgetUsage,
+  currentBudgetUsage,
+  addBudgetUsage,
+  reconcileBudgetWithHeartbeat,
+} from "./ai-budget.js";
+export type {
+  BudgetPeriod,
+  BudgetPeriodSource,
+  BudgetUsage,
+  BillingCycleInput,
+  HeartbeatReconcileResult,
+} from "./ai-budget.js";
 export type { CmsaasApiKeyResolution, CmsaasApiKeySource } from "./cmsaas-credential.js";
 export {
   presalesBaseUrl,

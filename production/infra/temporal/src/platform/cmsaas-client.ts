@@ -34,6 +34,15 @@ export interface IaKbBillingCycle {
   billed_cost_usd: string;
   call_count: number;
   status: string;
+  /**
+   * Forma REAL gravada pelo CMSaaS em `ia_kb_billing` (a mesma que o card de billing lê): o que
+   * o heartbeat de fato traz é o ciclo corrente, com estes campos. Opcionais porque as duas
+   * formas convivem neste tipo desde a Fase 12.
+   */
+  next_due_date?: string;
+  billing_due_day?: number;
+  cycle_call_count?: number;
+  cycle_billed_cost_usd?: number | string;
 }
 
 export interface HeartbeatCommand {

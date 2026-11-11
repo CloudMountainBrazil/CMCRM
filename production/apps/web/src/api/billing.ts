@@ -57,7 +57,12 @@ export interface AiUsageDto {
 
 /** Card de billing de IA. Nao ha custo bruto nem margem aqui: eles ficam no CMSaaS. */
 export interface AiBillingCardDto {
+  /** Chave do período do orçamento: `AAAA-MM-DD` do início do ciclo de cobrança, ou `AAAA-MM` (mês civil, fallback sem ciclo). */
   monthKey: string;
+  /** `ciclo` = recorte pelo ciclo de cobrança do CMSaaS; `mes-civil` = fallback declarado (sem ciclo recebido). */
+  periodSource: "ciclo" | "mes-civil";
+  /** Início (ISO) do período somado. */
+  periodStart: string;
   platformBilled: {
     billedCostUsd: number | null;
     callCount: number | null;
