@@ -1,5 +1,6 @@
 import { getActiveUser, esquecerSessao } from "../auth/sessao.js";
 import { generateRequestId, generateTraceparent } from "../observability/trace-propagation.js";
+import { sinalizarBloqueioDeLicenca } from "../shared/licenca.js";
 import { API_BASE_URL } from "./base-url.js";
 
 /**
@@ -114,6 +115,7 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
       code?: string;
     };
     redirecionarSeForGateDeSessao(response.status, body);
+    sinalizarBloqueioDeLicenca(response.status, body);
     const message = Array.isArray(body.message)
       ? body.message.join("; ")
       : (body.message ?? `${rest.method ?? "GET"} ${path} -> ${response.status}`);
@@ -173,11 +175,15 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
   form.set("file", file);
   const response = await buscar(`${API_BASE_URL}${path}`, { method: "POST", headers, body: form });
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
+    const body = (await response.json().catch(() => ({}))) as {
+      message?: string | string[];
+      code?: string;
+    };
+    sinalizarBloqueioDeLicenca(response.status, body);
     const message = Array.isArray(body.message)
       ? body.message.join("; ")
       : (body.message ?? `POST ${path} -> ${response.status}`);
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, body);
   }
   return response.json() as Promise<T>;
 }

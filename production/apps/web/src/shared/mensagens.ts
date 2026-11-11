@@ -1,4 +1,5 @@
 import { ApiError, SEM_RESPOSTA_DO_SERVIDOR } from "../api/client.js";
+import { bloqueioDeLicencaDoErro, TITULO_ACESSO_SUSPENSO } from "./licenca.js";
 
 /**
  * **A voz do produto, em código** (Fase 8 do doc 19).
@@ -61,6 +62,9 @@ function comPreposicaoA(objeto: string): string {
 
 export function mensagemDeCarregamento(erro: unknown, objeto: string): string {
   if (erro instanceof ApiError) {
+    // QA F4 B-F4-005: o 403 do Bloqueio Total NÃO é falta de permissão — é a instalação
+    // suspensa pelo CMSaaS. Dizer "você não tem acesso" faz a pessoa pedir perfil ao admin.
+    if (bloqueioDeLicencaDoErro(erro) === "full_lockout") return `${TITULO_ACESSO_SUSPENSO}.`;
     if (erro.status === 403) return `Você não tem acesso ${comPreposicaoA(objeto)}.`;
     if (erro.status === SEM_RESPOSTA_DO_SERVIDOR) {
       return `Não foi possível falar com o servidor para carregar ${objeto}. Verifique a conexão e tente de novo.`;
@@ -85,6 +89,11 @@ export function mensagemDeCarregamento(erro: unknown, objeto: string): string {
  */
 export function mensagemDeAcao(erro: unknown, acao: string): string {
   if (erro instanceof ApiError) {
+    // QA F4 B-F4-003: 403 de licença não é perfil de acesso; diz o que de fato aconteceu.
+    const bloqueio = bloqueioDeLicencaDoErro(erro);
+    if (bloqueio === "read_only")
+      return `Instalação em somente leitura pelo CMSaaS — não é possível ${acao}.`;
+    if (bloqueio === "full_lockout") return `${TITULO_ACESSO_SUSPENSO}.`;
     if (erro.status === 403) return `Você não tem permissão para ${acao}.`;
     if (erro.status === SEM_RESPOSTA_DO_SERVIDOR) {
       return `Não foi possível falar com o servidor. Verifique a conexão e tente de novo.`;

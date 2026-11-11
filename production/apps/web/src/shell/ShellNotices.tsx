@@ -5,23 +5,9 @@ import {
   getShellNotices,
   type PlatformMessageDto,
 } from "../api/platform-operations.js";
+import { definirModoDeBloqueio, TEXTO_DO_BLOQUEIO, useModoDeBloqueio } from "../shared/licenca.js";
 
 const CHAVE_DISPENSADAS = "cmcrm.avisos-cmsaas.dispensados";
-
-/**
- * QA E2E 08/11/2026 (INT-022/INT-023) — a suspensão "Somente Leitura"/"Bloqueio Total" do
- * CMSaaS (`block_mode`) passou a ser aplicada no backend (`LicenseEnforcementGuard`), mas até
- * então era invisível na tela: quem recebia o 403 de uma escrita negada não tinha como saber
- * se era um bug ou a instalação suspensa. Esta faixa é PERMANENTE (sem botão de dispensar, de
- * propósito — diferente dos avisos abaixo): enquanto o bloqueio durar, ela não pode desaparecer
- * atrás de um clique.
- */
-const TEXTO_DO_BLOQUEIO: Record<"read_only" | "full_lockout", string> = {
-  read_only:
-    "Assinatura em Somente Leitura — o CMSaaS suspendeu a escrita desta instalação. Consulte a Subscrição para regularizar.",
-  full_lockout:
-    "Assinatura em Bloqueio Total — o CMSaaS suspendeu o acesso desta instalação. Consulte a Subscrição para regularizar.",
-};
 
 /**
  * Fase 2 de `fleet-manager:docs/cdc/14`, item 4 (ADR 0013 §2.2) — o aviso do CMSaaS no shell.
@@ -49,7 +35,9 @@ const TEXTO_DO_BLOQUEIO: Record<"read_only" | "full_lockout", string> = {
 export function ShellNotices() {
   const navigate = useNavigate();
   const [avisos, setAvisos] = useState<PlatformMessageDto[]>([]);
-  const [blockMode, setBlockMode] = useState<"read_only" | "full_lockout" | null>(null);
+  // Estado compartilhado (`shared/licenca.ts`): a faixa, os botões de escrita e a tela de
+  // Bloqueio Total leem o MESMO modo, e um 403 de licença também o atualiza.
+  const blockMode = useModoDeBloqueio();
   const [dispensados, setDispensados] = useState<string[]>(() => {
     try {
       const bruto = window.localStorage.getItem(CHAVE_DISPENSADAS);
@@ -72,7 +60,8 @@ export function ShellNotices() {
     getPlatformOperationsStatus()
       .then((status) => {
         const modo = status?.block_mode;
-        if (!cancelado) setBlockMode(modo === "read_only" || modo === "full_lockout" ? modo : null);
+        if (!cancelado)
+          definirModoDeBloqueio(modo === "read_only" || modo === "full_lockout" ? modo : null);
       })
       .catch(() => undefined);
     return () => {

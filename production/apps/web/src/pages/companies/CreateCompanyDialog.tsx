@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -360,6 +361,7 @@ export function CreateCompanyDialog({
   // capacidade, que só descobria a recusa depois de preencher o formulário todo.
   const { user } = useShellData();
   const podeEscrever = temCapacidade(user, "business.write");
+  const escrita = useEscritaBloqueada();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -456,8 +458,10 @@ export function CreateCompanyDialog({
       trigger={
         <button
           type="button"
-          disabled={!podeEscrever}
-          title={podeEscrever ? undefined : "Seu perfil de acesso não escreve em dados comerciais"}
+          disabled={!podeEscrever || escrita.desabilitado}
+          title={
+            podeEscrever ? escrita.dica : "Seu perfil de acesso não escreve em dados comerciais"
+          }
           className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {triggerLabel}

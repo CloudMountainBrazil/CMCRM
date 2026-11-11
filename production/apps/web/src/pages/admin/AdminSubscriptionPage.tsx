@@ -134,6 +134,7 @@ const ROTULO_ORIGEM_CHAVE: Record<string, string> = {
 
 function rotuloDeStatusDaLicenca(status: string | null): string {
   if (status === "active") return "Ativa";
+  if (status === "suspended") return "Suspensa";
   if (status === "vencida") return "Vencida";
   if (status === "nao_verificada") return "Não verificada";
   return status ?? "—";

@@ -16,6 +16,8 @@ import {
   type Theme,
 } from "../shell/theme.js";
 import { useShellData } from "../shell/useSession.js";
+import { EmptyState } from "../shell/ui.js";
+import { TEXTO_DO_BLOQUEIO, TITULO_ACESSO_SUSPENSO, useModoDeBloqueio } from "../shared/licenca.js";
 
 /**
  * Chrome persistente do App Shell — Fase 0 do plano de fidelidade de interface
@@ -167,8 +169,24 @@ export function PageViewport({ pageTitle, children }: { pageTitle: string; child
   );
 }
 
+/**
+ * QA F4 B-F4-005 — Bloqueio Total: o servidor devolve 403 "acesso suspenso" em toda rota, e cada
+ * tela o lia como "sem permissão" ou, pior, como lista vazia ("Empresas 0 registros"). Em vez de
+ * ensinar 40 telas, a casca troca o `<Outlet/>` por UM estado, com o motivo da faixa. A
+ * Subscrição fica de fora: é para onde a faixa manda regularizar.
+ */
+export function AcessoSuspenso() {
+  return (
+    <div className="p-6" data-testid="acesso-suspenso">
+      <EmptyState title={TITULO_ACESSO_SUSPENSO} description={TEXTO_DO_BLOQUEIO.full_lockout} />
+    </div>
+  );
+}
+
 export function AppShellLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const bloqueioTotal =
+    useModoDeBloqueio() === "full_lockout" && !pathname.startsWith("/app/admin/subscription");
   const { user, navCounts, presalesConfigured } = useShellData();
 
   const [searchOpen, setSearchOpen] = useState(false);
@@ -232,7 +250,7 @@ export function AppShellLayout() {
         <ShellNotices />
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <PageViewport pageTitle={pageTitle}>
-            <Outlet />
+            {bloqueioTotal ? <AcessoSuspenso /> : <Outlet />}
           </PageViewport>
         </main>
         {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}

@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -59,6 +60,7 @@ export function CreateTaskDialog({
   initialCompanyId,
   initialOpportunityId,
 }: CreateTaskDialogProps) {
+  const escrita = useEscritaBloqueada();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,7 +132,12 @@ export function CreateTaskDialog({
     <Dialog
       trigger={
         trigger ?? (
-          <Button type="button" variant="primary">
+          <Button
+            type="button"
+            variant="primary"
+            disabled={escrita.desabilitado}
+            title={escrita.dica}
+          >
             + Tarefa
           </Button>
         )
