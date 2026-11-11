@@ -26,7 +26,7 @@ import { getOrgAiSettings, updateOrgAiSettings } from "../../api/ai.js";
 import { deltaDeContagem, serieOuNada } from "../../api/trends.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { formatUsd } from "../../shared/currency.js";
-import { formatEventDate, formatEventDateShort } from "../../shared/datetime.js";
+import { formatDateOnly, formatDateOnlyShort } from "../../shared/datetime.js";
 import { mensagemDeAcao, mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { formatCount, formatPercentFromPoints } from "../../shared/number.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
@@ -230,19 +230,19 @@ function legendaDoFaturado(dados: AiUsageDto | null): string {
   const base = "o que a plataforma cobra no ciclo";
   const anterior = dados?.billedTrend;
   if (!anterior?.previousCycleEnd || anterior.deltaPct === undefined) return base;
-  return `${base} · ante ${formatEventDateShort(anterior.previousCycleStart ?? "")} → ${formatEventDateShort(anterior.previousCycleEnd)}`;
+  return `${base} · ante ${formatDateOnlyShort(anterior.previousCycleStart)} → ${formatDateOnlyShort(anterior.previousCycleEnd)}`;
 }
 
 function periodoDoCiclo(dados: AiUsageDto | null): string {
   if (!dados?.cycleStart || !dados.cycleEnd) return AUSENTE;
-  return `${formatEventDateShort(dados.cycleStart)} → ${formatEventDateShort(dados.cycleEnd)}`;
+  return `${formatDateOnlyShort(dados.cycleStart)} → ${formatDateOnlyShort(dados.cycleEnd)}`;
 }
 
 function legendaDoCiclo(dados: AiUsageDto | null): string {
   if (!dados) return "sem ciclo conhecido";
   const origem = LEGENDA_DO_CICLO[dados.cycleSource];
   if (!dados.cycleEnd) return origem;
-  return `até ${formatEventDate(dados.cycleEnd)} · ${origem}`;
+  return `até ${formatDateOnly(dados.cycleEnd)} · ${origem}`;
 }
 
 function IndicadoresDoCiclo({

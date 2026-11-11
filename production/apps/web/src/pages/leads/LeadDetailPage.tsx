@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { getAiRun, runAgent, type AiRunDto } from "../../api/ai.js";
@@ -153,6 +154,7 @@ export function LeadDetailPage() {
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — selo + desarquivar na ficha aberta por link direto. */
   const archiveAction = useArchiveAction(updateLead);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
+  const escrita = useEscritaBloqueada();
 
   function handleConverted(result: ConvertLeadResult) {
     setLead(result);
@@ -310,7 +312,9 @@ export function LeadDetailPage() {
               onClick={() =>
                 archiveAction.request(lead.id, lead.contactName ?? lead.channelHandle, "unarchive")
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
+              disabled={escrita.desabilitado}
+              title={escrita.dica}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Desarquivar
             </button>
@@ -318,7 +322,8 @@ export function LeadDetailPage() {
           <button
             type="button"
             id="analyze-with-ai-button"
-            disabled={aiRunning}
+            disabled={aiRunning || escrita.desabilitado}
+            title={escrita.dica}
             onClick={() => void handleAnalyzeWithAi()}
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
           >

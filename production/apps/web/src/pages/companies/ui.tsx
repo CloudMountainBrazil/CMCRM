@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import { Pencil } from "lucide-react";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 
 /*
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
@@ -136,13 +137,15 @@ export function SectionCard({
  * e `aria-label`/`title` explicitos para quem navega por teclado ou leitor de tela.
  */
 export function CardEditButton({ label, onClick }: { label: string; onClick: () => void }) {
+  const escrita = useEscritaBloqueada();
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={escrita.desabilitado}
       aria-label={label}
-      title={label}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+      title={escrita.dica ?? label}
+      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-muted outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
     >
       <Pencil aria-hidden className="h-3.5 w-3.5" />
     </button>

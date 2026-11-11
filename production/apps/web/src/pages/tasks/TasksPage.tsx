@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -121,6 +122,7 @@ export function TasksPage() {
   const [showArchived, setShowArchived] = useState(false);
   const archiveAction = useArchiveAction(updateTask);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
+  const escrita = useEscritaBloqueada();
 
   useEffect(() => {
     let cancelled = false;
@@ -308,6 +310,8 @@ export function TasksPage() {
               <Button
                 variant="ghost"
                 className="px-2.5 py-1 type-button-sm"
+                disabled={escrita.desabilitado}
+                title={escrita.dica}
                 onClick={() => handleComplete(task.id)}
               >
                 Concluir
@@ -319,6 +323,8 @@ export function TasksPage() {
                 <Button
                   variant="ghost"
                   className="px-2.5 py-1 type-button-sm"
+                  disabled={escrita.desabilitado}
+                  title={escrita.dica}
                   onClick={() => archiveAction.request(task.id, task.title, "unarchive")}
                 >
                   Desarquivar
@@ -328,6 +334,8 @@ export function TasksPage() {
               <Button
                 variant="ghost"
                 className="px-2.5 py-1 type-button-sm"
+                disabled={escrita.desabilitado}
+                title={escrita.dica}
                 onClick={() => archiveAction.request(task.id, task.title, "archive")}
               >
                 Arquivar

@@ -352,15 +352,20 @@ describe('Trilha de auditoria — coluna "O que mudou" sem identificador técnic
           { latest_proposal_summary: "Proposta v2 • Enviada • R$ 2.400,80" },
         ),
         diffEntry("users", { status: "convite-pendente" }, { status: "ativo" }),
+        diffEntry(
+          "opportunities",
+          { stage_id: "9f1c2b7e-3a4d-4e5f-8a6b-0c1d2e3f4a5b" },
+          { stage_id: "A0B1C2D3-E4F5-4a6b-9c7d-8e9f0a1b2c3d" },
+        ),
       ],
       page: 1,
       pageSize: 50,
-      total: 8,
+      total: 9,
     });
 
     const { container } = render(<AdminAuditTrailPage />);
 
-    await waitFor(() => expect(screen.getAllByText(/campo\(s\) alterado/)).toHaveLength(8));
+    await waitFor(() => expect(screen.getAllByText(/campo\(s\) alterado/)).toHaveLength(9));
     const text = collectRenderedText(container);
     expect(text).toContain("Rascunho → Aguardando aprovação");
     expect(text).toContain("Aguardando aprovação → Enviada");
@@ -373,6 +378,8 @@ describe('Trilha de auditoria — coluna "O que mudou" sem identificador técnic
     expect(text).toContain("Status: Convite pendente → Ativo");
     expect(text).not.toMatch(/\b(true|false)\b/);
     expect(text).not.toContain("Outro campo");
+    expect(text).toContain("registro vinculado → registro vinculado");
+    expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
     expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
     expect(findRawIdentifiers(text)).toEqual([]);
   });

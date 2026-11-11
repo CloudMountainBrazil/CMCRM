@@ -354,6 +354,10 @@ const STATUS_VALUE_LABEL: Record<string, string> = {
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const ISO_DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const SNAKE_CASE_VALUE = /^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)+$/;
+const UUID_VALUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** UUID cru é identificador técnico (CMCRM-F4-R6-001): o diff não traz o nome do registro. */
+const REGISTRO_VINCULADO = "registro vinculado";
 
 /** Valor desconhecido em snake_case → texto humanizado ("em_analise" → "Em analise"), nunca cru. */
 function humanizeEnumValue(value: string): string {
@@ -379,6 +383,7 @@ function formatDateValue(value: string): string | null {
 function formatStringValue(key: string, value: string): string {
   const known = formatLabelledValue(key, value) ?? formatDateValue(value);
   if (known !== null) return known;
+  if (UUID_VALUE.test(value)) return REGISTRO_VINCULADO;
   if (SNAKE_CASE_VALUE.test(value)) return humanizeEnumValue(value).slice(0, 40);
   return value.slice(0, 40);
 }

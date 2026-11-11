@@ -1,4 +1,5 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import {
@@ -396,6 +397,7 @@ export interface ProposalsPanelProps {
  * geral" (card "Situação atual").
  */
 export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPanelProps) {
+  const escrita = useEscritaBloqueada();
   const [info, setInfo] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -621,7 +623,8 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                     <Button
                       variant="secondary"
                       className="px-2.5 py-1 type-button-sm"
-                      disabled={busyId === proposal.id}
+                      disabled={busyId === proposal.id || escrita.desabilitado}
+                      title={escrita.dica}
                       onClick={() => void submitForSending(proposal)}
                     >
                       {busyId === proposal.id ? "Enviando…" : "Marcar como enviada"}
@@ -631,7 +634,8 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                       <Button
                         variant="secondary"
                         className="px-2.5 py-1 type-button-sm"
-                        disabled={busyId === proposal.id}
+                        disabled={busyId === proposal.id || escrita.desabilitado}
+                        title={escrita.dica}
                         onClick={() => void advanceStatus(proposal, "recusada")}
                       >
                         Marcar como recusada
@@ -639,7 +643,8 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                       <Button
                         variant="primary"
                         className="px-2.5 py-1 type-button-sm"
-                        disabled={busyId === proposal.id}
+                        disabled={busyId === proposal.id || escrita.desabilitado}
+                        title={escrita.dica}
                         onClick={() => void advanceStatus(proposal, "aceita")}
                       >
                         Marcar como aceita

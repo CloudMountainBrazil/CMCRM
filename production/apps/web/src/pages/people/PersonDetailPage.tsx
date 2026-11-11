@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client.js";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { getPerson, updatePerson, type PersonDetailDto } from "../../api/people.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import { useEscritaBloqueada } from "../../shared/licenca.js";
 import {
   ArchiveConfirmDialog,
   ArchivedBadge,
@@ -51,6 +52,7 @@ export function PersonDetailPage() {
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — selo + desarquivar na ficha aberta por link direto. */
   const archiveAction = useArchiveAction(updatePerson);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
+  const escrita = useEscritaBloqueada();
 
   if (loading) {
     return (
@@ -115,7 +117,9 @@ export function PersonDetailPage() {
           <button
             type="button"
             onClick={() => archiveAction.request(person.id, person.name, "unarchive")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
+            disabled={escrita.desabilitado}
+            title={escrita.dica}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
           >
             Desarquivar
           </button>

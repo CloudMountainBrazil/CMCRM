@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDateOnly,
+  formatDateOnlyShort,
   formatEventDate,
   formatEventDateShort,
   formatEventDateTime,
@@ -65,5 +66,17 @@ describe("formatRelativeDays", () => {
   it("retorna 'N dias atrás' para datas mais antigas", () => {
     const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString();
     expect(formatRelativeDays(fiveDaysAgo)).toBe("5 dias atrás");
+  });
+});
+
+describe("formatDateOnlyShort — data-calendário do CMSaaS (QA F4 B-F4-001)", () => {
+  it("2026-11-10 e 2026-12-10 continuam 10/11 e 10/12, sem recuar um dia no fuso local", () => {
+    expect(formatDateOnlyShort("2026-11-10")).toBe("10/11");
+    expect(formatDateOnlyShort("2026-12-10")).toBe("10/12");
+    expect(formatDateOnlyShort("2026-11-10T00:00:00.000Z")).toBe("10/11");
+  });
+
+  it("travessão para ausente", () => {
+    expect(formatDateOnlyShort(null)).toBe("—");
   });
 });
