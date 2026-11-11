@@ -4097,3 +4097,19 @@ Decisão do dono: custo de IA passa pelo CMSaaS, então o período do orçamento
 **Prova**: `packages/db/test/ai-budget-period.spec.ts` (9) e `apps/api/test/integration/ai-budget-cycle.spec.ts`
 (5: ciclo anterior não conta, virada zera, `sistema:*` soma, heartbeat para cima/baixo, fallback);
 `billing.spec.ts` e testes de runtime do temporal verdes; `pnpm run typecheck` do monorepo limpo.
+
+
+## Atividades de sistema do worker gravam `pricing_source=proxy` (f4-cmcrm-r6i, 11/11/2026)
+
+Embeddings, enriquecimento de edital, transcrição, briefing e OCR de CNPJ gravavam `ai_runs` com
+`pricing_source=catalog` embora o `cost_usd` fosse o `custoCobradoUsd` (= `billed_cost_usd` do proxy):
+o card somava a chamada em `ownKeyEstimated` E em `platformBilled` (a contagem dupla do INT-008).
+Todas saem por `opcoesDoGateway()`, que lança sem a chave da instalação — não há caminho com credencial
+própria do cliente, então não sobra caso `catalog`. `recordSystemAiRun` (linha montada em
+`infra/temporal/src/ai/system-ai-run.ts`) e `finishCnpjOcrRunActivity` passam a gravar `proxy`.
+Registros antigos: `apps/api/scripts/corrigir-origem-de-custo-de-ia-de-sistema.ts` (ensaio por padrão,
+`--apply`, idempotente) troca `catalog`→`proxy` em `agent_key like sistema:%` criadas desde 24/08/2026
+(cdc14-fase4, quando o proxy virou o único caminho); antes disso a chamada era direta e `catalog` é
+verdade. Só `pricing_source` muda; `cost_usd` já era o faturado.
+
+**Prova**: `infra/temporal/test/system-ai-run-pricing-source.spec.ts` (6); `pnpm run typecheck` do monorepo limpo.

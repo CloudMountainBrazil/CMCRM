@@ -101,6 +101,7 @@ import {
 import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyncSource, type CalendarSyncResult } from "./integrations/calendar-sync.js";
 import { ModelCallError, resolveActor, runAgentDryRun, runAgentToolLoop, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
+import { buildSystemAiRunRow, PRICING_SOURCE_PROXY } from "./ai/system-ai-run.js";
 import { type ModelOverrides } from "./ai/model-catalog.js";
 import { triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
 import { resolveAutomaticExecution } from "./ai/autonomy-api-client.js";
@@ -1098,7 +1099,8 @@ export async function finishCnpjOcrRunActivity(input: FinishCnpjOcrRunInput): Pr
           // (`ai-runs.service.ts`, `ai-billing-card.service.ts`) já tratam esse caso.
           provider: null,
           model: null,
-          pricingSource: "catalog",
+          // r6i: o OCR sai pelo proxy (`generate-json`); `costUsd` é o `custoCobradoUsd`.
+          pricingSource: PRICING_SOURCE_PROXY,
           costUsd,
         }
       : {}),
@@ -1887,25 +1889,7 @@ async function recordSystemAiRun(
   const aiRunId = await withTenant(db, { organizationId }, (trx) =>
     trx
       .insertInto("ai_runs")
-      .values({
-        organization_id: organizationId,
-        agent_key: `sistema:${params.task}`,
-        trigger_type: "sistema",
-        mode: "real",
-        target_type: params.targetType,
-        target_id: params.targetId,
-        status: "concluido",
-        input_snapshot: JSON.stringify({ task: params.task, targetType: params.targetType, targetId: params.targetId }),
-        output: JSON.stringify(params.summary),
-        tokens_input: params.tokensInput ?? 0,
-        tokens_output: params.tokensOutput ?? 0,
-        tokens_cached_input: params.tokensCachedInput ?? 0,
-        cost_usd: String(params.costUsd),
-        provider: params.provider,
-        model: params.model,
-        pricing_source: "catalog",
-        finished_at: new Date().toISOString(),
-      })
+      .values(buildSystemAiRunRow(organizationId, params, new Date().toISOString()))
       .returning(["id"])
       .executeTakeFirstOrThrow(),
   );
