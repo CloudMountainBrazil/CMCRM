@@ -226,6 +226,8 @@ export function signHeartbeatBody(apiKey: string, rawBody: string): string {
 }
 
 export interface HeartbeatRequest {
+  /** B-F4-004 — intervalo do Schedule, em segundos, no TOPO do corpo (onde o CMSaaS lê). Mesmo valor de system_info.heartbeat_interval_s. */
+  heartbeat_interval_s?: number;
   system_info?: {
     os_platform?: string;
     cpu_cores?: number;

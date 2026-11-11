@@ -4050,3 +4050,21 @@ não é mockado e não arrasta o componente.
 
 **Prova**: vitest de `src/pages/admin`, `opportunities` e `proposals` — 16 arquivos, 108 testes verdes;
 `pnpm run typecheck` do monorepo limpo.
+
+
+## Heartbeat manda o intervalo também no topo; resumo de proposta antigo refeito por script (f4-cmcrm-r6e, 11/11/2026)
+
+**B-F4-004** — o CMSaaS lê `heartbeat_interval_s` no TOPO do corpo do heartbeat (inteiro em segundos,
+60–86400, opcional; fora da faixa é descartado sem erro), como o PreSales manda. O CMCRM mandava só
+`system_info.heartbeat_interval_s`. Agora `montarPayloadDoHeartbeat` manda os dois, com o mesmo valor, da
+mesma função (`intervaloRealDoHeartbeatSegundos()`, padrão 1800); o aninhado fica por compatibilidade.
+Nada mais do payload mudou. Teste: `infra/temporal/test/heartbeat-interval-topo.spec.ts`.
+
+**Resumo "BRL R$ 2.400,80"** — `opportunities.latest_proposal_summary` é texto GRAVADO por
+`ProposalsService` (criar, enviar, mudar status), não recalculado na leitura; o conserto da F4-006 só vale
+para a próxima escrita. A função virou `proposals/proposal-summary.ts` (o serviço delega a ela) e
+`apps/api/scripts/refazer-resumo-de-proposta.ts` refaz, pela MESMA função, só os registros que casam
+com `PADRAO_RESUMO_MOEDA_DUPLICADA`, relendo a proposta da versão citada no texto. Dry-run por padrão,
+`--apply` grava, idempotente (o texto novo não casa o padrão). Roda com `APP_DATABASE_URL` (role da
+aplicação, RLS por tenant; `withScheduler` só para listar `organizations.id`). Sem migration.
+Efeito colateral deliberado: o resumo refeito reflete a proposta HOJE (status e total atuais).

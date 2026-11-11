@@ -19,6 +19,7 @@ import { readStoredObject } from "../documents/storage/filesystem-storage.js";
 import type { CreateProposalDto } from "./dto/create-proposal.dto.js";
 import type { UpdateProposalDto } from "./dto/update-proposal.dto.js";
 import { assertOrgAdminForUnarchive } from "../permissions/archive.js";
+import { buildLatestProposalSummary } from "./proposal-summary.js";
 
 function getStorageRoot(): string {
   const root = process.env.FILESYSTEM_STORAGE_ROOT;
@@ -443,29 +444,7 @@ export class ProposalsService {
     currency: string,
     totalValue: number,
   ): string {
-    // 'aguardando_aprovacao' (Fase 9, doc 10 §3): status interno, nunca client-settable via UpdateProposalDto — só ProposalsService.submitForSending grava.
-    const statusLabel: Record<string, string> = {
-      rascunho: "Rascunho",
-      aguardando_aprovacao: "Aguardando aprovação",
-      enviada: "Enviada",
-      aceita: "Aceita",
-      recusada: "Recusada",
-    };
-    // CMCRM-048 (QA F2, 08/11/2026): `totalValue.toFixed(2)` cru produzia "BRL 2400.80".
-    // Mesmo formatador do front (`formatCurrencyExactBRL`, shared/currency.ts): Intl pt-BR,
-    // símbolo e separador de milhar reais.
-    //
-    // CMCRM-F4-006 (QA F4, 10/11/2026): manter o código ISO como prefixo (`${currency}
-    // ${formattedTotal}`) duplicava a moeda — "BRL R$ 2.400,80" — porque o símbolo formatado
-    // já diz qual é. O Intl também estava travado em `currency: "BRL"` mesmo quando
-    // `currency` (parâmetro, vindo de `dto.currency`) fosse outra coisa, então uma proposta
-    // não-BRL mostraria o símbolo errado SOB o código certo; agora o Intl formata com a
-    // moeda real da proposta, e ela só aparece uma vez.
-    const formattedTotal = totalValue.toLocaleString("pt-BR", {
-      style: "currency",
-      currency,
-    });
-    return `Proposta v${version} • ${statusLabel[status] ?? status} • ${formattedTotal}`;
+    return buildLatestProposalSummary(version, status, currency, totalValue);
   }
 
   /**
