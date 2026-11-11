@@ -2559,6 +2559,7 @@ export interface CmsaasHeartbeatResult {
     logsEnviados: number;
     logsGraves: number;
     logsErro?: string;
+    logsAviso?: string;
     findingsEnviados: number;
     scanErro?: string;
     scanDoCache: boolean;
@@ -2789,6 +2790,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
       logsEnviados: payload.logsEnviados,
       logsGraves: payload.logsGraves,
       logsErro: payload.logsErro,
+      logsAviso: payload.logsAviso,
       findingsEnviados: payload.findingsEnviados,
       scanErro: payload.scanErro,
       scanDoCache: payload.scanDoCache,

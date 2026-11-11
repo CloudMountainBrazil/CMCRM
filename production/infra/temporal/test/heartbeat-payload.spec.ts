@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { coletarLogsRecentes, MAX_LOGS_POR_HEARTBEAT, normalizarNivel } from "../src/platform/logs-collector.js";
 import { agregarPorPacote, interpretarSaidaDoAudit } from "../src/platform/vulnerability-scan.js";
 import { coletarSystemInfo, intervaloRealDoHeartbeatSegundos } from "../src/platform/system-info.js";
@@ -230,6 +230,43 @@ describe("coleta de logs a partir do Loki", () => {
     const r = await coletarLogsRecentes({ lokiUrl: "http://loki.invalido", fetchImpl });
     expect(r.logs).toEqual([]);
     expect(r.erro).toContain("ECONNREFUSED");
+  });
+
+  it("sem CMCRM_LOKI_URL a coleta é PULADA: estado claro, nenhum fetch, nenhum erro", async () => {
+    const fetchImpl = vi.fn();
+    for (const lokiUrl of [undefined, "", "   "]) {
+      const r = await coletarLogsRecentes({ lokiUrl, fetchImpl: fetchImpl as unknown as typeof fetch });
+      expect(r.logs).toEqual([]);
+      expect(r.erro).toBeUndefined();
+      expect(r.aviso).toContain("não configurada");
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("falha com Loki configurado diz o host e a causa (ENOTFOUND), sem usuário, senha nem caminho", async () => {
+    const fetchImpl = (async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("getaddrinfo ENOTFOUND loki.interno"), { code: "ENOTFOUND" }) });
+    }) as unknown as typeof fetch;
+
+    const r = await coletarLogsRecentes({ lokiUrl: "http://usuario:segredo@loki.interno:3100/base?token=abc", fetchImpl });
+    expect(r.aviso).toBeUndefined();
+    expect(r.erro).toContain("loki.interno:3100");
+    expect(r.erro).toContain("ENOTFOUND");
+    expect(r.erro).not.toContain("segredo");
+    expect(r.erro).not.toContain("usuario");
+    expect(r.erro).not.toContain("token");
+  });
+
+  it("estouro de tempo vira 'timeout' e ECONNREFUSED vem da causa", async () => {
+    const aborto = (async () => {
+      throw Object.assign(new Error("This operation was aborted"), { name: "AbortError" });
+    }) as unknown as typeof fetch;
+    expect((await coletarLogsRecentes({ lokiUrl: "http://loki.lan:3100", fetchImpl: aborto })).erro).toContain("timeout");
+
+    const recusado = (async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+    }) as unknown as typeof fetch;
+    expect((await coletarLogsRecentes({ lokiUrl: "http://loki.lan:3100", fetchImpl: recusado })).erro).toContain("ECONNREFUSED");
   });
 
   it("uma linha que não é JSON continua sendo um log, em vez de sumir", async () => {

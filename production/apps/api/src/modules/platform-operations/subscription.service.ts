@@ -95,6 +95,7 @@ export interface ForcedHeartbeatDto {
     logsEnviados: number;
     logsGraves: number;
     logsErro?: string;
+    logsAviso?: string;
     findingsEnviados: number;
     scanErro?: string;
     scanDoCache: boolean;

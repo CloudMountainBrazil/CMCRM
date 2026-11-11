@@ -56,14 +56,22 @@ export interface ColetaDeLogs {
   ate: Date;
   /** Preenchido quando a coleta não pôde acontecer. O heartbeat segue mesmo assim. */
   erro?: string;
+  /**
+   * Estado, não falha: o Loki não está configurado e a coleta foi pulada. A stack dedicada não
+   * traz Loki (`docker-compose.install.yml`), então este é o estado ESPERADO dessa instalação.
+   */
+  aviso?: string;
   /** Diagnóstico para a tela e para o registro de execução. */
   graves: number;
   rotina: number;
 }
 
 export interface OpcoesDeColeta {
-  /** Base do Loki. `http://127.0.0.1:3101` no `cmcrm-dev-01` (o 3100 interno do container). */
-  lokiUrl: string;
+  /**
+   * Base do Loki (`CMCRM_LOKI_URL`; `http://127.0.0.1:3101` no `cmcrm-dev-01`). Ausente ou em
+   * branco = Loki não configurado: a coleta é pulada, sem tentar nenhum endereço padrão.
+   */
+  lokiUrl?: string;
   /** Início da janela. Ausente = 24h atrás, a mesma janela de partida do PreSales. */
   desde?: Date | null;
   agora?: Date;
@@ -83,6 +91,8 @@ const MAX_CHARS_MENSAGEM = 2000;
 const JANELA_INICIAL_MS = 24 * 60 * 60 * 1000;
 /** O Loki não pode segurar o heartbeat: ele é observabilidade, não pré-requisito. */
 const TIMEOUT_PADRAO_MS = 10_000;
+
+export const AVISO_LOKI_NAO_CONFIGURADO = "coleta de logs não configurada (CMCRM_LOKI_URL ausente; Loki é opcional)";
 
 /**
  * O que entra na consulta que NÃO pode ser truncada. Os números estão aqui pelo mesmo motivo que a
@@ -232,8 +242,32 @@ function mapearLinha(ns: string, bruta: string, stream: Record<string, string>):
   return log;
 }
 
+/**
+ * Host e causa, sem segredo. O `fetch` do Node falha com `TypeError: fetch failed` e põe o motivo
+ * real (`ENOTFOUND`, `ECONNREFUSED`) em `cause` — sem descer até lá o operador lê "fetch failed" e
+ * não sabe nem para onde o worker tentou ir. Só `host` (nunca usuário, senha, caminho ou query da
+ * URL) entra na mensagem.
+ */
+function descreverFalha(erro: unknown, lokiUrl: string): string {
+  let host = "host inválido";
+  try {
+    host = new URL(lokiUrl).host;
+  } catch {
+    // URL malformada: a causa abaixo já diz o que aconteceu; o conteúdo dela pode ter segredo.
+  }
+  const e = erro as { name?: string; message?: string; cause?: { code?: unknown; message?: unknown } };
+  const codigo = typeof e?.cause?.code === "string" ? e.cause.code : undefined;
+  let causa: string;
+  if (e?.name === "AbortError" || e?.name === "TimeoutError") causa = "timeout";
+  else if (codigo) causa = codigo;
+  else causa = erro instanceof Error ? erro.message : String(erro);
+  // Defesa: credencial embutida em URL que apareça numa mensagem (`//usuario:senha@`).
+  causa = causa.replace(/\/\/[^/\s@]*@/g, "//");
+  return `coleta de logs falhou: Loki em ${host} — ${causa}`;
+}
+
 async function consultarLoki(
-  opts: Required<Pick<OpcoesDeColeta, "lokiUrl">> & { fetchImpl: typeof fetch; timeoutMs: number },
+  opts: { lokiUrl: string; fetchImpl: typeof fetch; timeoutMs: number },
   query: string,
   inicio: Date,
   fim: Date,
@@ -275,8 +309,12 @@ async function consultarLoki(
 export async function coletarLogsRecentes(opts: OpcoesDeColeta): Promise<ColetaDeLogs> {
   const agora = opts.agora ?? new Date();
   const desde = opts.desde ?? new Date(agora.getTime() - JANELA_INICIAL_MS);
+  const lokiUrl = opts.lokiUrl?.trim();
+  if (!lokiUrl) {
+    return { logs: [], ate: agora, graves: 0, rotina: 0, aviso: AVISO_LOKI_NAO_CONFIGURADO };
+  }
   const base = {
-    lokiUrl: opts.lokiUrl,
+    lokiUrl,
     fetchImpl: opts.fetchImpl ?? fetch,
     timeoutMs: opts.timeoutMs ?? TIMEOUT_PADRAO_MS,
   };
@@ -300,7 +338,7 @@ export async function coletarLogsRecentes(opts: OpcoesDeColeta): Promise<ColetaD
       ate: agora,
       graves: 0,
       rotina: 0,
-      erro: `coleta de logs falhou: ${erro instanceof Error ? erro.message : String(erro)}`,
+      erro: descreverFalha(erro, lokiUrl),
     };
   }
 }
