@@ -14,6 +14,7 @@ import { PROPOSAL_STATUS_LABEL } from "../proposals/format.js";
 import { OPPORTUNITY_STATUS_LABEL } from "../opportunities/format.js";
 import { STATUS_LABEL as TASK_STATUS_LABEL } from "../tasks/format.js";
 import { MEETING_STATUS_LABEL } from "../meetings/format.js";
+import { USER_STATUS_LABEL } from "./format.js";
 
 export const ACTION_LABEL: Record<string, string> = {
   insert: "Criação",
@@ -214,6 +215,43 @@ const FIELD_LABEL: Record<string, string> = {
   tool_trace: "Rastro de ferramentas",
   tags: "Marcadores",
   slug: "Identificador",
+  expected_close_date: "Previsão de fechamento",
+  latest_proposal_summary: "Última proposta",
+  last_interaction_summary: "Última interação",
+  ai_suggestion_pending: "Sugestão de IA pendente",
+  awaiting_comercial_response: "Aguardando resposta do comercial",
+  ai_enabled: "IA habilitada",
+  is_strategic: "Conta estratégica",
+  is_system: "Do sistema",
+  is_current: "Vínculo atual",
+  is_manual: "Preenchido manualmente",
+  is_milestone: "Marco",
+  is_master_email: "E-mail principal",
+  must_change_password: "Trocar senha no próximo acesso",
+  has_dual_analysis: "Análise dupla",
+  all_day: "Dia inteiro",
+  required: "Obrigatório",
+  show_in_form: "Exibir no formulário",
+  show_in_detail: "Exibir no detalhe",
+  show_in_list: "Exibir na lista",
+  show_in_filter: "Exibir no filtro",
+  auto_approve: "Aprovação automática",
+  discount_approved: "Desconto aprovado",
+  discount_self_decision_allowed: "Decisão própria de desconto permitida",
+  discount_escalation_enabled: "Escalonamento de desconto habilitado",
+  business_days_only: "Somente dias úteis",
+  recurring_yearly: "Repete todo ano",
+  digest_enabled: "Resumo diário habilitado",
+  queue_enabled: "Fila habilitada",
+  rate_limit_enabled: "Limite de requisições habilitado",
+  exigir_maiuscula: "Exigir letra maiúscula",
+  exigir_minuscula: "Exigir letra minúscula",
+  exigir_numero: "Exigir número",
+  exigir_especial: "Exigir caractere especial",
+  imap_use_tls: "IMAP com TLS",
+  smtp_use_tls: "SMTP com TLS",
+  last_test_ok: "Último teste bem-sucedido",
+  value_boolean: "Valor (Sim/Não)",
 };
 
 /** Fallback de campo do diff sem entrada em `FIELD_LABEL` — nunca a chave crua. */
@@ -306,6 +344,7 @@ export function summarizeChanges(changes: AuditLogEntryDto["changes"]): {
  * `processando`, `falha`) têm o mesmo rótulo nelas, então a ordem do spread não muda o texto.
  */
 const STATUS_VALUE_LABEL: Record<string, string> = {
+  ...USER_STATUS_LABEL,
   ...MEETING_STATUS_LABEL,
   ...TASK_STATUS_LABEL,
   ...OPPORTUNITY_STATUS_LABEL,
@@ -347,6 +386,7 @@ function formatStringValue(key: string, value: string): string {
 export function formatFieldValue(key: string, value: unknown): string {
   if (OPAQUE_VALUE_FIELDS.has(key)) return "(alterado)";
   if (value === null || value === undefined) return "—";
+  if (typeof value === "boolean") return value ? "Sim" : "Não";
   if (typeof value === "string") return formatStringValue(key, value);
   if (typeof value === "object") return JSON.stringify(value).slice(0, 40);
   return String(value).slice(0, 40);

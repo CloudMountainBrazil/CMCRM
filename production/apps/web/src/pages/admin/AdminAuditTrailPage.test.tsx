@@ -341,15 +341,26 @@ describe('Trilha de auditoria — coluna "O que mudou" sem identificador técnic
           { expected_close_date: "2026-12-15" },
         ),
         diffEntry("economic_groups", { status: "em_analise_nova" }, { status: "revisao_pendente" }),
+        diffEntry(
+          "opportunities",
+          { awaiting_comercial_response: true },
+          { awaiting_comercial_response: false },
+        ),
+        diffEntry(
+          "opportunities",
+          { latest_proposal_summary: "Proposta v1 • Rascunho • R$ 2.400,80" },
+          { latest_proposal_summary: "Proposta v2 • Enviada • R$ 2.400,80" },
+        ),
+        diffEntry("users", { status: "convite-pendente" }, { status: "ativo" }),
       ],
       page: 1,
       pageSize: 50,
-      total: 5,
+      total: 8,
     });
 
     const { container } = render(<AdminAuditTrailPage />);
 
-    await waitFor(() => expect(screen.getAllByText(/campo\(s\) alterado/)).toHaveLength(5));
+    await waitFor(() => expect(screen.getAllByText(/campo\(s\) alterado/)).toHaveLength(8));
     const text = collectRenderedText(container);
     expect(text).toContain("Rascunho → Aguardando aprovação");
     expect(text).toContain("Aguardando aprovação → Enviada");
@@ -357,6 +368,11 @@ describe('Trilha de auditoria — coluna "O que mudou" sem identificador técnic
     expect(text).toContain("10/11/2026, 10:18");
     expect(text).toContain("30/11/2026 → 15/12/2026");
     expect(text).toContain("Em analise nova → Revisao pendente");
+    expect(text).toContain("Aguardando resposta do comercial: Sim → Não");
+    expect(text).toContain("Última proposta: Proposta v1 • Rascunho");
+    expect(text).toContain("Status: Convite pendente → Ativo");
+    expect(text).not.toMatch(/\b(true|false)\b/);
+    expect(text).not.toContain("Outro campo");
     expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
     expect(findRawIdentifiers(text)).toEqual([]);
   });

@@ -6,17 +6,28 @@ export interface BadgeInfo {
   variant: BadgeVariant;
 }
 
+/** Rótulo de `users.status` — fonte única do selo da lista e da Trilha de auditoria. */
+export const USER_STATUS_LABEL: Record<string, string> = {
+  ativo: "Ativo",
+  "convite-pendente": "Convite pendente",
+  inativo: "Desativado",
+  removido: "Removido",
+};
+
 /** Fase 1 do doc 14: `users.status` passou a ter 4 estados (migration 0037). */
 export function userStatusBadge(user: UserDto): BadgeInfo {
   switch (user.status) {
     case "convite-pendente":
-      return { label: "Convite pendente", variant: "warning" };
+      return {
+        label: USER_STATUS_LABEL["convite-pendente"] ?? "Convite pendente",
+        variant: "warning",
+      };
     case "inativo":
-      return { label: "Desativado", variant: "inactive" };
+      return { label: USER_STATUS_LABEL.inativo ?? "Desativado", variant: "inactive" };
     case "removido":
-      return { label: "Removido", variant: "danger" };
+      return { label: USER_STATUS_LABEL.removido ?? "Removido", variant: "danger" };
     default:
-      return { label: "Ativo", variant: "success" };
+      return { label: USER_STATUS_LABEL.ativo ?? "Ativo", variant: "success" };
   }
 }
 

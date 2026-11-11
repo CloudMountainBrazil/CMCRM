@@ -1287,7 +1287,7 @@ function FormularioDeEnvio({
               <Field
                 label="Margem (%)"
                 htmlFor="ficha-margem"
-                help="Opcional. Viaja no envelope para quem assumir a demanda (D33) e não é gravada na oportunidade."
+                help="Opcional. Viaja no envelope para quem assumir a demanda e não é gravada na oportunidade."
                 className="max-w-[220px]"
               >
                 <Input
