@@ -24,6 +24,7 @@ import {
 } from "../../api/proposals.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { CreateProposalDialog } from "./CreateProposalDialog.js";
+import { PROPOSAL_STATUS_LABEL } from "./format.js";
 
 /*
  * Fase do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): `Badge`/`Button`/
@@ -216,13 +217,6 @@ function DistributionPieChart({
   );
 }
 
-const STATUS_LABEL: Record<ProposalStatus, string> = {
-  rascunho: "Rascunho",
-  aguardando_aprovacao: "Aguardando aprovação",
-  enviada: "Enviada",
-  aceita: "Aceita",
-  recusada: "Recusada",
-};
 const STATUS_VARIANT: Record<ProposalStatus, BadgeVariant> = {
   rascunho: "inactive",
   aguardando_aprovacao: "warning",
@@ -546,7 +540,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                     <Badge variant="inactive">Pre-Sales</Badge>
                   ) : null}
                   <Badge variant={STATUS_VARIANT[proposal.status]}>
-                    {STATUS_LABEL[proposal.status]}
+                    {PROPOSAL_STATUS_LABEL[proposal.status]}
                   </Badge>
                 </span>
               </div>

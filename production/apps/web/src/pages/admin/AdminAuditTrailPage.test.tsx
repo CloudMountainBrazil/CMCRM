@@ -318,6 +318,50 @@ describe('Trilha de auditoria — coluna "O que mudou" sem identificador técnic
   });
 
   /**
+   * CMCRM-009 (6ª volta) / CMCRM-F4-R5-001 — o R4 rotulou as CHAVES do diff, mas os VALORES
+   * seguiam crus: status de proposta ("rascunho → aguardando_aprovacao") e data ISO
+   * ("2026-11-10T13:18:41…+00:00" em "Atualizado em"). A fixture não tinha esses diffs, então a
+   * guarda não pegou. Aqui entram status de proposta, de oportunidade, datas ISO (com hora e só
+   * data) e um enum desconhecido em snake_case; além de `findRawIdentifiers`, afirma-se que
+   * nenhuma data ISO sobra no texto renderizado.
+   */
+  it("GUARDA (valores): status, datas ISO e enum desconhecido saem formatados, nunca crus", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [
+        diffEntry(
+          "proposals",
+          { status: "rascunho", updated_at: "2026-11-09T09:00:00.000Z" },
+          { status: "aguardando_aprovacao", updated_at: "2026-11-10T13:18:41.123456+00:00" },
+        ),
+        diffEntry("proposals", { status: "aguardando_aprovacao" }, { status: "enviada" }),
+        diffEntry("opportunities", { status: "aberta" }, { status: "ganha" }),
+        diffEntry(
+          "opportunities",
+          { expected_close_date: "2026-11-30" },
+          { expected_close_date: "2026-12-15" },
+        ),
+        diffEntry("economic_groups", { status: "em_analise_nova" }, { status: "revisao_pendente" }),
+      ],
+      page: 1,
+      pageSize: 50,
+      total: 5,
+    });
+
+    const { container } = render(<AdminAuditTrailPage />);
+
+    await waitFor(() => expect(screen.getAllByText(/campo\(s\) alterado/)).toHaveLength(5));
+    const text = collectRenderedText(container);
+    expect(text).toContain("Rascunho → Aguardando aprovação");
+    expect(text).toContain("Aguardando aprovação → Enviada");
+    expect(text).toContain("Aberta → Ganha");
+    expect(text).toContain("10/11/2026, 10:18");
+    expect(text).toContain("30/11/2026 → 15/12/2026");
+    expect(text).toContain("Em analise nova → Revisao pendente");
+    expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+    expect(findRawIdentifiers(text)).toEqual([]);
+  });
+
+  /**
    * Prova que a guarda falha de verdade (ordem do contrato): a função abaixo é a mesma usada
    * nos testes de render acima — prová-la isolada, com um identificador cru de propósito,
    * mostra o teste FALHANDO antes de ser revertida (registrado no retorno desta tarefa, não

@@ -5,7 +5,15 @@ import { Button, EmptyState, Select, SkeletonStack } from "./ui.js";
 import { listAuditLog, type AuditLogEntryDto } from "../../api/audit.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
-import { formatEventTimestamp } from "../../shared/datetime.js";
+import {
+  formatDateOnly,
+  formatEventDateTimeLong,
+  formatEventTimestamp,
+} from "../../shared/datetime.js";
+import { PROPOSAL_STATUS_LABEL } from "../proposals/format.js";
+import { OPPORTUNITY_STATUS_LABEL } from "../opportunities/format.js";
+import { STATUS_LABEL as TASK_STATUS_LABEL } from "../tasks/format.js";
+import { MEETING_STATUS_LABEL } from "../meetings/format.js";
 
 export const ACTION_LABEL: Record<string, string> = {
   insert: "Criação",
@@ -291,11 +299,55 @@ export function summarizeChanges(changes: AuditLogEntryDto["changes"]): {
   return { summary: "—", title: "" };
 }
 
+/**
+ * `status` de qualquer tabela do diff, com o MESMO rótulo que a tela da entidade usa
+ * (propostas, oportunidades, tarefas, reuniões — mapas reaproveitados, não texto novo). O diff
+ * genérico não sabe a tabela de origem; os valores que se repetem entre telas (`aberta`,
+ * `processando`, `falha`) têm o mesmo rótulo nelas, então a ordem do spread não muda o texto.
+ */
+const STATUS_VALUE_LABEL: Record<string, string> = {
+  ...MEETING_STATUS_LABEL,
+  ...TASK_STATUS_LABEL,
+  ...OPPORTUNITY_STATUS_LABEL,
+  ...PROPOSAL_STATUS_LABEL,
+};
+
+const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const ISO_DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const SNAKE_CASE_VALUE = /^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)+$/;
+
+/** Valor desconhecido em snake_case → texto humanizado ("em_analise" → "Em analise"), nunca cru. */
+function humanizeEnumValue(value: string): string {
+  const spaced = value.replace(/[_-]+/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/** Rótulo de perfil (qualquer chave) ou de `status` (só na chave `status`); `null` se não houver. */
+function formatLabelledValue(key: string, value: string): string | null {
+  if (value in ROLE_VALUE_LABEL) return ROLE_VALUE_LABEL[value] ?? value;
+  if (key === "status" && value in STATUS_VALUE_LABEL) return STATUS_VALUE_LABEL[value] ?? value;
+  return null;
+}
+
+/** ISO com hora ou só data → formato da tela; `null` se não for data válida. */
+function formatDateValue(value: string): string | null {
+  if (ISO_DATETIME.test(value) && !Number.isNaN(Date.parse(value)))
+    return formatEventDateTimeLong(value);
+  if (ISO_DATE_ONLY.test(value) && !Number.isNaN(Date.parse(value))) return formatDateOnly(value);
+  return null;
+}
+
+function formatStringValue(key: string, value: string): string {
+  const known = formatLabelledValue(key, value) ?? formatDateValue(value);
+  if (known !== null) return known;
+  if (SNAKE_CASE_VALUE.test(value)) return humanizeEnumValue(value).slice(0, 40);
+  return value.slice(0, 40);
+}
+
 export function formatFieldValue(key: string, value: unknown): string {
   if (OPAQUE_VALUE_FIELDS.has(key)) return "(alterado)";
   if (value === null || value === undefined) return "—";
-  if (typeof value === "string" && value in ROLE_VALUE_LABEL)
-    return ROLE_VALUE_LABEL[value] ?? value;
+  if (typeof value === "string") return formatStringValue(key, value);
   if (typeof value === "object") return JSON.stringify(value).slice(0, 40);
   return String(value).slice(0, 40);
 }
