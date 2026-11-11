@@ -22,6 +22,7 @@ import {
   type ProposalStatus,
 } from "../../api/proposals.js";
 import { proposalTotalValueNumber } from "./ProposalsPanel.js";
+import { PROPOSAL_STATUS_LABEL } from "./format.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
   ArchiveConfirmDialog,
@@ -61,13 +62,6 @@ function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode 
 }
 
 /** Mesmos rótulos e tons de `ProposalsPanel.tsx` (aba Propostas de uma oportunidade) — a lista global não inventa vocabulário novo. */
-const STATUS_LABEL: Record<ProposalStatus, string> = {
-  rascunho: "Rascunho",
-  aguardando_aprovacao: "Aguardando aprovação",
-  enviada: "Enviada",
-  aceita: "Aceita",
-  recusada: "Recusada",
-};
 const STATUS_VARIANT: Record<ProposalStatus, BadgeTone> = {
   rascunho: "inactive",
   aguardando_aprovacao: "warning",
@@ -148,7 +142,7 @@ export function ProposalsPage() {
       accessorFn: (proposal) => proposal.status,
       cell: ({ row }) => (
         <Badge variant={STATUS_VARIANT[row.original.status]}>
-          {STATUS_LABEL[row.original.status]}
+          {PROPOSAL_STATUS_LABEL[row.original.status]}
         </Badge>
       ),
     },

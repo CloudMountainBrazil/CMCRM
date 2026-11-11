@@ -4039,3 +4039,14 @@ original e grava o valor, mas o total de runs da regra permanece 1 (nenhum segun
 regra A (X→Y) com run pendente processa e grava Y, e a regra B (Y→X) nunca ganha run nenhum
 (cadeia não se propaga). `tsc --noEmit` de `apps/api`/`infra/temporal` limpos.
 
+
+## Rótulo de status de proposta mora em `proposals/format.ts` (f4-cmcrm-r5d, 11/11/2026)
+
+O mapa `PROPOSAL_STATUS_LABEL` fica em `apps/web/src/pages/proposals/format.ts`, não no componente
+`ProposalsPanel.tsx` (mesmo padrão de `tasks/format.ts` e `meetings/format.ts`). `ProposalsPanel.tsx` e
+`AdminAuditTrailPage.tsx` importam de lá. Motivo: importar um export do componente na trilha de
+auditoria quebrou `OpportunityDetailPage.test.tsx`, que mocka `ProposalsPanel.js`; o módulo de formatação
+não é mockado e não arrasta o componente.
+
+**Prova**: vitest de `src/pages/admin`, `opportunities` e `proposals` — 16 arquivos, 108 testes verdes;
+`pnpm run typecheck` do monorepo limpo.

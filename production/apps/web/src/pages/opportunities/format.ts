@@ -1,5 +1,5 @@
 import type { PipelineStageDto } from "../../api/pipelines.js";
-import type { OpportunityListItemDto } from "../../api/opportunities.js";
+import type { OpportunityListItemDto, OpportunityStatus } from "../../api/opportunities.js";
 import { formatDateOnly, formatRelativeDays } from "../../shared/datetime.js";
 
 export { formatCurrencyBRL } from "../../shared/currency.js";
@@ -66,11 +66,20 @@ export const OPPORTUNITY_RISK_BADGE_VARIANT: Record<OpportunityRiskLevel, BadgeV
   none: "inactive",
 };
 
+/** Rótulo de `opportunities.status` — também usado pelo diff da Trilha de auditoria. */
+export const OPPORTUNITY_STATUS_LABEL: Record<OpportunityStatus, string> = {
+  aberta: "Aberta",
+  ganha: "Ganha",
+  perdida: "Perdida",
+};
+
 export function outcomeBadge(
   opportunity: OpportunityListItemDto,
 ): { variant: BadgeVariant; label: string } | undefined {
-  if (opportunity.status === "ganha") return { variant: "success", label: "Ganha" };
-  if (opportunity.status === "perdida") return { variant: "danger", label: "Perdida" };
+  if (opportunity.status === "ganha")
+    return { variant: "success", label: OPPORTUNITY_STATUS_LABEL.ganha };
+  if (opportunity.status === "perdida")
+    return { variant: "danger", label: OPPORTUNITY_STATUS_LABEL.perdida };
   return undefined;
 }
 
