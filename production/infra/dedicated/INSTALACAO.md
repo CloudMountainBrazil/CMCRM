@@ -162,6 +162,11 @@ Mesmo tratamento: copie os NOMES de chave do `worker.env` de desenvolvimento
 `FILESYSTEM_STORAGE_ROOT`, mais as integrações que o contrato ativa), com `APP_DATABASE_URL`
 usando a MESMA senha nova de `cmcrm_app` preenchida em `api.env`.
 
+> **Loki é opcional.** Esta stack não traz Loki. Sem `CMCRM_LOKI_URL` no `worker.env`, o heartbeat
+> pula a coleta de logs e registra "coleta de logs não configurada" (estado, não erro). Se o
+> cliente tiver um Loki próprio, defina `CMCRM_LOKI_URL=http://<host>:3100`; se ele falhar, o erro
+> diz host e causa (`ENOTFOUND`, `ECONNREFUSED`, `timeout`).
+
 **Achado desta instalação: inclua também `AUTH_JWT_SECRET`, com o MESMO valor gerado em
 `api.env` (mesmo mecanismo de assinatura dos dois lados).** Sem ela `services-check.ts`
 (agendador `ensure-heartbeat-schedule`, passo 7) não consegue medir autenticação e reporta

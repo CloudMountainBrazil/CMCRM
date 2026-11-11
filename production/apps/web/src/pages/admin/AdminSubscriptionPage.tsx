@@ -434,6 +434,11 @@ function CartaoConexao({
   );
 }
 
+/** Estado esperado (Loki não configurado), não falha: sem o "ATENÇÃO". */
+function notaDeLogs(aviso?: string): string[] {
+  return aviso ? [`Nota: ${aviso}.`] : [];
+}
+
 /** Frase única sobre o heartbeat que acabou de rodar — incluindo de onde o WORKER leu a chave. */
 function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>): string {
   const inbox = resultado.inbox;
@@ -465,6 +470,7 @@ function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>
       `Levou ${coleta.logsEnviados} log(s) — ${coleta.logsGraves} de nível grave — e ${coleta.findingsEnviados} achado(s) de vulnerabilidade${coleta.scanDoCache ? " (laudo do cache de 24h)" : " (laudo recém-produzido)"}.`,
     );
     if (coleta.logsErro) partes.push(`ATENÇÃO: ${coleta.logsErro}`);
+    partes.push(...notaDeLogs(coleta.logsAviso));
     if (coleta.scanErro) partes.push(`ATENÇÃO: ${coleta.scanErro}`);
     if (coleta.reenviadoPorComando) {
       partes.push(

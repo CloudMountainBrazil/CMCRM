@@ -35,6 +35,8 @@ export interface PayloadDoHeartbeat {
   logsEnviados: number;
   logsGraves: number;
   logsErro?: string;
+  /** Loki não configurado (estado esperado da stack dedicada): não é erro. */
+  logsAviso?: string;
   scanErro?: string;
   scanDoCache: boolean;
   findingsEnviados: number;
@@ -67,8 +69,6 @@ export function raizDoWorkspace(): string {
   }
   return process.cwd();
 }
-
-export const LOKI_PADRAO = "http://127.0.0.1:3101";
 
 interface LinhaDeEstado {
   last_log_sync_at: Date | null;
@@ -184,12 +184,13 @@ export async function montarPayloadDoHeartbeat(db: Kysely<Database>, opts: Opcoe
   const estado = await lerEstado(db);
 
   const coleta = await coletarLogsRecentes({
-    lokiUrl: opts.lokiUrl ?? process.env.CMCRM_LOKI_URL ?? LOKI_PADRAO,
+    lokiUrl: opts.lokiUrl ?? process.env.CMCRM_LOKI_URL,
     desde: estado?.last_log_sync_at ? new Date(estado.last_log_sync_at) : null,
     agora,
     fetchImpl: opts.fetchImpl,
   });
   if (coleta.erro) logger.warn({ erro: coleta.erro }, "heartbeat: coleta de logs falhou; o heartbeat segue sem logs");
+  if (coleta.aviso) logger.debug({ aviso: coleta.aviso }, "heartbeat: logs não coletados");
 
   const scan = await laudoComCache(db, estado, agora);
   if (scan.erro) logger.warn({ erro: scan.erro }, "heartbeat: scan de vulnerabilidade falhou; o heartbeat segue sem laudo");
@@ -249,6 +250,7 @@ export async function montarPayloadDoHeartbeat(db: Kysely<Database>, opts: Opcoe
     logsEnviados: coleta.logs.length,
     logsGraves: coleta.graves,
     logsErro: coleta.erro,
+    logsAviso: coleta.aviso,
     scanErro: scan.erro,
     scanDoCache: scan.doCache,
     findingsEnviados: scan.laudo?.findings.length ?? 0,
