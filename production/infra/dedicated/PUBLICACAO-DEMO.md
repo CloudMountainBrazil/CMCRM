@@ -60,6 +60,28 @@ para quem publicar depois.
 
 ### 2.1 Build (em `cmcrm-dev-01`)
 
+**PASSO OBRIGATÓRIO — chave de licença do CMSaaS de DESTINO (lição de 12/11/2026).** A chave
+pública que verifica a licença é embutida na imagem do **worker** por build-arg
+(`CMSAAS_LICENSE_PUBLIC_KEY`, `Dockerfile.worker`). Sem a variável, `build.sh` usa a chave
+padrão (`CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT`), que **não é a da demo**. Publicada a demo
+assim, a licença deixa de verificar **em silêncio** (`license_verified=f`; o "Licensed to"
+perde a logo) e todos os containers continuam `healthy`. Para a demo, exporte a chave do
+CMSaaS da demo (`cmsaas-demo-01`) **antes** do build:
+
+```bash
+export CMSAAS_LICENSE_PUBLIC_KEY='<chave pública Ed25519 base64 do CMSaaS de destino>'
+```
+
+Onde obter o valor (nunca cole a chave neste documento nem em log de sessão):
+
+- a chave pública que o próprio CMSaaS de destino publica (peça a quem opera o `cmsaas-demo-01`); ou
+- extraída do worker que já roda certo na demo (imagem anterior): leia o literal de
+  `CMSAAS_LICENSE_PUBLIC_KEY` no arquivo fonte da imagem (o `Dockerfile.worker` indica o
+  caminho, variável `ARQUIVO_CHAVE`) e atribua direto à variável, sem imprimir.
+
+Confira que o worker construído tem a chave de destino (e não a padrão) antes de empacotar.
+Prova final no §2.9, item 7.
+
 ```bash
 cd /home/sakae/projects/cmcrm/production/infra/dedicated
 ./build.sh <commit-a-publicar>          # HEAD por padrão; passe o commit exato para rastreio
@@ -239,6 +261,11 @@ Reusa INSTALACAO.md §8/§9 sem modificação — é o mesmo produto, agora em i
    (INSTALACAO.md §9).
 6. `docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' cmcrm-api:<tag>`
    bate com o commit publicado.
+7. **Licença verificada — só `healthy` não prova.** Depois do **heartbeat seguinte** do worker ao
+   CMSaaS, confirme `license_verified=t` (tela de assinatura do admin, ou a linha da plataforma
+   no banco: `SELECT license_verified, license_valid_until` da tabela lida por
+   `license-block-mode.ts`) e o "Licensed to" com a logo. `license_verified=f` com tudo
+   `healthy` = worker construído com a chave errada (§2.1): refaça o worker com a chave de destino.
 
 Se qualquer item falhar: **não apague** `docker-compose.install.yml.pre-publicacao.bak` nem o
 volume `cmcrm_dedicated_data` recém-migrado — rollback é restaurar o `.bak`, religar ao bind
