@@ -5,6 +5,8 @@ export {
   transcreverViaGateway,
   gerarEmbeddingsViaGateway,
   GatewayIndisponivelError,
+  GatewayConflitoDeIdempotenciaError,
+  chaveDoPasso,
 } from "./gateway.js";
 export type {
   NaturezaDaChamada,

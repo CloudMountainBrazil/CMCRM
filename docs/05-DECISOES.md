@@ -4159,3 +4159,6 @@ QA F4 B-F4-002/003/005. O front conhece o `block_mode` e o trata em UM lugar, n�
 
 **Prova**: vitest `shared/licenca.test.ts`, `shell/bloqueio-licenca.test.ts` + tarefas/empresas/
 oportunidades/mensagens/AppBar — 15 arquivos, 90 testes verdes; `pnpm run typecheck` limpo.
+
+## 12/11/2026 — Idempotency-Key em toda chamada de IA (fase 1 da obra "Cobrança de IA à prova de reenvio")
+Decisão do dono (roadmap CMSaaS road_76f15c6d3b34be55): o CMCRM manda `Idempotency-Key` ao proxy de IA, uma chave por chamada lógica, a mesma em todo retry, e trata 409 como definitivo. Chave gerada no workflow (`uuid4`) e levada no input da Activity — não derivada de `activityId` — para ser visível e testável; passos múltiplos derivam por `chaveDoPasso`. Ver `04-INTEGRACOES.md` (CMSaaS).

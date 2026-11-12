@@ -29,7 +29,7 @@ import {
  */
 
 export type { AiProvider } from "./model-catalog.js";
-import { chatComFerramentasViaGateway, GatewayIndisponivelError, type GatewayOptions, type Atribuicao, type ChatMensagem, type ChatFerramenta } from "ai-gateway";
+import { chatComFerramentasViaGateway, chaveDoPasso, GatewayConflitoDeIdempotenciaError, GatewayIndisponivelError, type GatewayOptions, type Atribuicao, type ChatMensagem, type ChatFerramenta } from "ai-gateway";
 import {
   resolveModelSpec,
   taskTypeForAgent,
@@ -1134,6 +1134,10 @@ async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messag
       costUsd: resultado.custoCobradoUsd,
     };
   } catch (err) {
+    // 409 = chave já vista (em andamento ou concluída): definitivo, NUNCA retentável — repetir
+    // poderia cobrar duas vezes. Tem de vir antes do ramo abaixo, que trataria o status ausente
+    // do provedor como transitório.
+    if (err instanceof GatewayConflitoDeIdempotenciaError) throw new ModelCallError(`${rotulo}: ${err.message} (HTTP 409)`, 409, false, null);
     if (err instanceof GatewayIndisponivelError) {
       // Reclassifica como `ModelCallError`, com a MESMA distinção definitivo/transitório que
       // `readError` construía antes da Fase 4 do doc 14 a partir do status cru do `fetch` direto
@@ -2418,7 +2422,7 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
       // anteriores continua em `usageTotal` — um 429 transitório não descarta mais tokens pagos.
       result = await callWithRetry(
         `${input.agentKey} passo ${step + 1}`,
-        () => callModel(gateway, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", modelPin, stepTimeoutFor(input.agentKey)),
+        () => callModel({ ...gateway, idempotencyKey: chaveDoPasso(gateway.idempotencyKey, step) }, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", modelPin, stepTimeoutFor(input.agentKey)),
         (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactSecrets(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {

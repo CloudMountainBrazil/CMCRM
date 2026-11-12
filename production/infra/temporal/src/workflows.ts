@@ -1,4 +1,4 @@
-import { proxyActivities, sleep, continueAsNew, startChild, executeChild, ParentClosePolicy, log } from "@temporalio/workflow";
+import { proxyActivities, sleep, continueAsNew, startChild, executeChild, ParentClosePolicy, log, uuid4 } from "@temporalio/workflow";
 import type * as activities from "./activities.js";
 import { DEFAULT_RENEWAL_BUFFER_MS, msUntilNextRenewal } from "./integrations/watch-renewal-timing.js";
 
@@ -319,6 +319,7 @@ export async function documentProcessingWorkflow(input: DocumentProcessingWorkfl
       // de IA, não só na coluna do próprio documento.
       organizationId: input.organizationId,
       documentId: input.documentId,
+      idempotencyKey: uuid4(),
     });
 
     await persistDocumentResultActivity({
@@ -342,6 +343,7 @@ export async function documentProcessingWorkflow(input: DocumentProcessingWorkfl
       await proposeOpportunityEnrichmentActivity({
         organizationId: input.organizationId,
         documentId: input.documentId,
+        idempotencyKey: uuid4(),
       });
     } catch (err) {
       log.warn("enriquecimento de oportunidade por edital falhou (documento já processado normalmente)", {
@@ -462,6 +464,7 @@ export async function meetingProcessingWorkflow(input: MeetingProcessingWorkflow
       declaredMimeType: input.declaredMimeType,
       // Fase 2 (doc 14 §2 item 4) — alvo real do custo de transcrição em `ai_runs`.
       meetingId: input.meetingId,
+      idempotencyKey: uuid4(),
     });
     const briefing = await generateMeetingBriefingActivity({
       title: input.title,
@@ -470,6 +473,7 @@ export async function meetingProcessingWorkflow(input: MeetingProcessingWorkflow
       // Fase 2 — sem estes dois o briefing não tinha como checar orçamento nem registrar custo.
       organizationId: input.organizationId,
       meetingId: input.meetingId,
+      idempotencyKey: uuid4(),
     });
     await persistMeetingResultActivity({
       organizationId: input.organizationId,
@@ -644,7 +648,7 @@ function realActivityErrorMessage(err: unknown): string {
 
 export async function aiAgentRunWorkflow(input: activities.RunAiAgentActivityInput): Promise<activities.RunAiAgentActivityResult> {
   try {
-    return await runAiAgentActivity(input);
+    return await runAiAgentActivity({ ...input, idempotencyKey: input.idempotencyKey ?? uuid4() });
   } catch (err) {
     return await finishAiRunOnWorkflowFailureActivity({
       organizationId: input.organizationId,
@@ -676,7 +680,7 @@ export interface CnpjOcrWorkflowInput {
 
 export async function cnpjOcrWorkflow(input: CnpjOcrWorkflowInput): Promise<{ status: string }> {
   try {
-    const { cnpj, ...extraction } = await extractCnpjFromImageActivity(input);
+    const { cnpj, ...extraction } = await extractCnpjFromImageActivity({ ...input, idempotencyKey: uuid4() });
     return await finishCnpjOcrRunActivity({ organizationId: input.organizationId, runId: input.runId, storageKey: input.storageKey, cnpj, extraction });
   } catch (err) {
     return await finishCnpjOcrRunActivity({

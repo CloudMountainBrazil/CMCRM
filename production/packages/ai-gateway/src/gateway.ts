@@ -40,6 +40,8 @@
 // exatamente no momento em que ninguém está observando, e faria a tela de consumo do CMSaaS
 // mentir por omissão — que é o estado do qual esta fase está saindo.
 
+import { createHash, randomUUID } from "node:crypto";
+
 /** Onde a chamada nasce, e portanto o que fazer quando ela falha. Ver D16 acima. */
 export type NaturezaDaChamada = "sincrono" | "assincrono";
 
@@ -47,6 +49,28 @@ export interface GatewayOptions {
   baseUrl: string;
   apiKey: string;
   natureza: NaturezaDaChamada;
+  /**
+   * Cabeçalho `Idempotency-Key` desta chamada LÓGICA — o mesmo valor em toda repetição dela
+   * (retry do Temporal, `callWithRetry`). Quem retenta gera a chave UMA vez, antes da primeira
+   * tentativa, e a leva no input da Activity. Ausente, o gateway sorteia uma por chamada: vale
+   * para quem não retenta (chamada síncrona), mas não protege um retry. É só um identificador —
+   * nunca derive dele nem guarde junto dele o conteúdo da pergunta ou da resposta (LGPD).
+   */
+  idempotencyKey?: string;
+}
+
+/**
+ * Chave de um passo dentro de uma chamada lógica maior (lote N de embeddings, passo N do laço
+ * do agente): estável para o mesmo (base, passo), distinta entre passos. Sem base, devolve
+ * `undefined` e o gateway sorteia uma — o retry deixa de ser coberto, mas nada quebra.
+ */
+export function chaveDoPasso(base: string | undefined, passo: string | number): string | undefined {
+  if (!base) return undefined;
+  const h = createHash("sha256").update(`${base}:${passo}`).digest();
+  h[6] = (h[6]! & 0x0f) | 0x50;
+  h[8] = (h[8]! & 0x3f) | 0x80;
+  const x = h.subarray(0, 16).toString("hex");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
 }
 
 /**
@@ -95,6 +119,24 @@ export class GatewayIndisponivelError extends Error {
   }
 }
 
+/**
+ * HTTP 409 do proxy: a chave já foi vista (chamada em andamento ou concluída). Repetir não
+ * resolve e pode cobrar de novo — é erro DEFINITIVO. `nonRetryable` segue o padrão de
+ * `AiNotAllowedError` (activities.ts); quem está dentro de uma Activity converte em
+ * `ApplicationFailure` não-retentável.
+ */
+export class GatewayConflitoDeIdempotenciaError extends GatewayIndisponivelError {
+  readonly nonRetryable = true;
+  constructor(
+    message: string,
+    providerHttpStatus: number | null = null,
+    providerRetryAfter: string | null = null,
+  ) {
+    super(message, 409, "idempotency_conflict", providerHttpStatus, providerRetryAfter);
+    this.name = "GatewayConflitoDeIdempotenciaError";
+  }
+}
+
 export type ResultadoDoGateway<T> =
   | { ok: true; dados: T; custoCobradoUsd: number }
   | {
@@ -122,6 +164,8 @@ function motivoLegivel(httpStatus: number, codigo: string, mensagemCrua: string)
   }
   if (httpStatus === 402 || codigo === "quota_exceeded")
     return "A cota de IA desta instalação foi atingida. Fale com o administrador.";
+  if (httpStatus === 409)
+    return "Esta chamada de IA já foi registrada e não será repetida, para não cobrar duas vezes.";
   if (httpStatus === 504 || codigo === "timeout")
     return "A IA demorou mais do que o limite para responder. Tente novamente.";
   if (codigo === "rate_limited")
@@ -165,7 +209,11 @@ async function postar(
 ): Promise<RespostaBruta> {
   const resposta = await fetch(`${opts.baseUrl}/api/ai-proxy/${caminho}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${opts.apiKey}` },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${opts.apiKey}`,
+      "Idempotency-Key": opts.idempotencyKey ?? randomUUID(),
+    },
     body: JSON.stringify(corpo),
   });
   const texto = await resposta.text();
@@ -239,6 +287,8 @@ async function chamar<T>(
     typeof resposta.corpo?.provider_retry_after === "string"
       ? resposta.corpo.provider_retry_after
       : null;
+  if (opts.natureza === "assincrono" && resposta.status === 409)
+    throw new GatewayConflitoDeIdempotenciaError(motivo, providerHttpStatus, providerRetryAfter);
   if (opts.natureza === "assincrono")
     throw new GatewayIndisponivelError(
       motivo,

@@ -37,7 +37,7 @@ import { notificarApiDeAnexoEscaneado } from "./opportunity-messaging/notify-api
 export type { EntregaResultado, UploadResultado };
 // F7 do doc 16 — os workflows do ciclo de vida declaram estes três como retorno.
 export type { AtualizacaoResultado, CancelamentoResultado, ExpurgoResultado };
-import { transcreverViaGateway, gerarEmbeddingsViaGateway, type GatewayOptions, type NaturezaDaChamada, type Atribuicao } from "ai-gateway";
+import { transcreverViaGateway, gerarEmbeddingsViaGateway, chaveDoPasso, GatewayConflitoDeIdempotenciaError, type GatewayOptions, type NaturezaDaChamada, type Atribuicao } from "ai-gateway";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
 import { capturePipelineHealthSnapshots } from "./health/pipeline-health-snapshot.js";
@@ -865,7 +865,13 @@ const EMBEDDING_MODEL = "text-embedding-3-small";
 const TRANSCRICAO_PROVIDER = "openai";
 const TRANSCRICAO_MODEL = "whisper-1";
 
-async function opcoesDoGateway(natureza: NaturezaDaChamada): Promise<GatewayOptions> {
+/**
+ * Obra "Cobrança de IA à prova de reenvio", fase 1: `idempotencyKey` é gerada pelo WORKFLOW,
+ * uma vez por chamada lógica, e chega no input da Activity — por isso é a mesma em todo retry
+ * do Temporal. Ausente (workflow em voo de antes desta versão), o gateway sorteia uma por
+ * chamada e o retry não fica coberto, mas nada quebra.
+ */
+async function opcoesDoGateway(natureza: NaturezaDaChamada, idempotencyKey?: string): Promise<GatewayOptions> {
   const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
   const { apiKey } = await resolveCmsaasApiKey(getDb());
   if (!apiKey) {
@@ -874,7 +880,18 @@ async function opcoesDoGateway(natureza: NaturezaDaChamada): Promise<GatewayOpti
         "Um administrador precisa cadastrá-la em Administração → Subscrição."
     );
   }
-  return { baseUrl, apiKey, natureza };
+  return { baseUrl, apiKey, natureza, ...(idempotencyKey ? { idempotencyKey } : {}) };
+}
+
+/** 409 do proxy (chave já vista) é definitivo: vira falha NÃO retentável em vez de gastar as tentativas do Temporal. */
+async function comConflitoDefinitivo<T>(chamada: () => Promise<T>): Promise<T> {
+  try {
+    return await chamada();
+  } catch (err) {
+    if (err instanceof GatewayConflitoDeIdempotenciaError)
+      throw ApplicationFailure.create({ message: err.message, type: "IdempotencyConflict", nonRetryable: true });
+    throw err;
+  }
 }
 
 // --- documents ---------------------------------------------------------------------------
@@ -932,7 +949,7 @@ export interface EmbedDocumentChunksResult {
  * activity agora GRAVA os vetores em `document_chunks` ela mesma (mesmo destino que
  * `persistDocumentResultActivity` já usava) e devolve só contagem/custo.
  */
-export async function embedDocumentChunksActivity(input: { chunks: ReturnType<typeof chunkDocument>; organizationId: string; documentId: string }): Promise<EmbedDocumentChunksResult> {
+export async function embedDocumentChunksActivity(input: { chunks: ReturnType<typeof chunkDocument>; organizationId: string; documentId: string; idempotencyKey?: string }): Promise<EmbedDocumentChunksResult> {
   if (input.chunks.length === 0) return { embeddedChunks: 0, totalCostUsd: 0 };
 
   // Fase 2 (doc 14 §2 item 4): o custo de embeddings já era calculado e persistido na PRÓPRIA
@@ -958,11 +975,11 @@ export async function embedDocumentChunksActivity(input: { chunks: ReturnType<ty
   let custoCobradoUsdTotal = 0;
   for (let inicio = 0; inicio < input.chunks.length; inicio += TAMANHO_LOTE_EMBEDDINGS) {
     const lote = input.chunks.slice(inicio, inicio + TAMANHO_LOTE_EMBEDDINGS).map((c) => c.text);
-    const resultado = await gerarEmbeddingsViaGateway(
-      await opcoesDoGateway("assincrono"),
+    const resultado = await comConflitoDefinitivo(async () => gerarEmbeddingsViaGateway(
+      await opcoesDoGateway("assincrono", chaveDoPasso(input.idempotencyKey, `lote-${inicio}`)),
       { taskType: "sistema:embeddings-documento", texts: lote },
       { agentKey: "sistema:embeddings-documento", triggerType: "automation" }
-    );
+    ));
     // `assincrono` nunca devolve `ok: false` — ele lança. Este ramo existe para o dia em que alguém
     // mudar a natureza da chamada e não perceber que o retorno passou a poder ser falha.
     if (!resultado.ok) throw new Error(resultado.motivo);
@@ -1033,6 +1050,7 @@ export interface ExtractCnpjFromImageInput {
   runId: string;
   storageKey: string;
   mimeType: string;
+  idempotencyKey?: string;
 }
 
 export interface ExtractCnpjFromImageResult {
@@ -1052,7 +1070,7 @@ export async function extractCnpjFromImageActivity(input: ExtractCnpjFromImageIn
   // (`finishCnpjOcrRunActivity`), que roda uma única vez, com sucesso ou com falha definitiva.
   await assertAiAllowance(db, input.organizationId, "ocr-cnpj");
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
-  const { cnpj, usage } = await extractCnpjFromImage(await opcoesDoGateway("assincrono"), data, input.mimeType);
+  const { cnpj, usage } = await comConflitoDefinitivo(async () => extractCnpjFromImage(await opcoesDoGateway("assincrono", input.idempotencyKey), data, input.mimeType));
   return {
     cnpj,
     tokensInput: usage.inputTokens,
@@ -1172,6 +1190,7 @@ export async function persistDocumentResultActivity(input: PersistDocumentResult
 export interface ProposeOpportunityEnrichmentInput {
   organizationId: string;
   documentId: string;
+  idempotencyKey?: string;
 }
 
 export interface ProposeOpportunityEnrichmentResult {
@@ -1227,10 +1246,10 @@ export async function proposeOpportunityEnrichmentActivity(
 
   await assertAiAllowance(db, input.organizationId, "enriquecimento-edital");
 
-  const { campos, usage } = await extractOpportunityEnrichment(await opcoesDoGateway("assincrono"), {
+  const { campos, usage } = await comConflitoDefinitivo(async () => extractOpportunityEnrichment(await opcoesDoGateway("assincrono", input.idempotencyKey), {
     opportunityName: documento.opportunityName,
     text: texto,
-  });
+  }));
 
   const linhas = Object.entries(campos).filter(
     (par): par is [string, string] => typeof par[1] === "string" && par[1].length > 0,
@@ -1335,6 +1354,7 @@ export interface TranscribeMeetingRecordingInput {
   declaredMimeType: string;
   /** Fase 2 — alvo real do custo registrado em `ai_runs` (doc 14 §2 item 4). */
   meetingId?: string | null;
+  idempotencyKey?: string;
 }
 
 export interface TranscribeMeetingRecordingResult {
@@ -1362,15 +1382,15 @@ export async function transcribeMeetingRecordingActivity(input: TranscribeMeetin
   // Fase 4 do doc 14 (D18): a outra das duas que não tinham caminho pelo proxy. O endpoint é
   // `/v1/audio/transcriptions`, e a cobrança é POR MINUTO de áudio — a rota nova do CMSaaS
   // aprendeu essa forma de precificar junto com a rota em si.
-  const resultado = await transcreverViaGateway(
-    await opcoesDoGateway("assincrono"),
+  const resultado = await comConflitoDefinitivo(async () => transcreverViaGateway(
+    await opcoesDoGateway("assincrono", input.idempotencyKey),
     {
       taskType: "sistema:transcricao-reuniao",
       mimeType: input.declaredMimeType,
       base64Data: data.toString("base64"),
     },
     { agentKey: "sistema:transcricao-reuniao", triggerType: "automation" }
-  );
+  ));
   if (!resultado.ok) throw new Error(resultado.motivo);
   const { text, audioSeconds: durationSeconds } = resultado.dados;
 
@@ -1397,6 +1417,7 @@ export interface GenerateBriefingInput {
   /** Fase 2 (doc 14 §2 item 4) — sem a organização não havia como checar orçamento nem registrar o custo; era exatamente por isso que o briefing saía de graça no painel e caro na fatura. */
   organizationId: string;
   meetingId?: string | null;
+  idempotencyKey?: string;
 }
 
 /** Briefing real via chamada direta à OpenAI Chat Completions (ADR 0010, doc 10 §3 Fase 6). */
@@ -1407,7 +1428,7 @@ export async function generateMeetingBriefingActivity(input: GenerateBriefingInp
   // Fase 4 do doc 14 (D11): o briefing SEMPRE coube nas rotas antigas do proxy — é um
   // chat/completions com `response_format: json_object`, que é exatamente `generate-json`. O que
   // faltava não era caminho, era a decisão de usá-lo.
-  const { briefing, usage } = await generateMeetingBriefing(await opcoesDoGateway("assincrono"), input);
+  const { briefing, usage } = await comConflitoDefinitivo(async () => generateMeetingBriefing(await opcoesDoGateway("assincrono", input.idempotencyKey), input));
 
   // Fase 2: o `usage` real (tokens de entrada/saída + custo) era simplesmente descartado aqui.
   await recordSystemAiRun(db, input.organizationId, {
@@ -1708,6 +1729,8 @@ export async function ingestMicrosoftNotificationActivity(input: IngestMicrosoft
 // =============================================================================================
 
 export interface RunAiAgentActivityInput {
+  /** Chave da chamada lógica de IA (obra "Cobrança de IA à prova de reenvio"): gerada pelo workflow, igual em todo retry; cada passo do laço deriva a sua dela. */
+  idempotencyKey?: string;
   runId: string;
   organizationId: string;
   agentKey: string;
@@ -2165,7 +2188,7 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // "próxima tentativa", faturando de novo o que a primeira já tinha pago).
   const modelOverrides = parseModelOverrides(org.modelOverrides);
 
-  const gateway = await opcoesDoGateway("assincrono");
+  const gateway = await opcoesDoGateway("assincrono", input.idempotencyKey);
   const actor = await resolveActor(db, organizationId, input.requestedByUserEmail);
   const actorId = actor.id;
   // D12 (23/08/2026) — atribuição com nome legível, enviada ao CMSaaS em toda chamada. Antes
