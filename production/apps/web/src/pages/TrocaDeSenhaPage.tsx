@@ -1,12 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { senhaCumprePolitica, type PoliticaDeSenha } from "password-policy";
-import { InlineError } from "../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../shared/mensagens.js";
 import { getPoliticaParaSenha, trocarSenha } from "../api/auth.js";
 import { marcarSenhaTrocada, usuarioDaSessao } from "../auth/sessao.js";
 import { RequisitosDeSenha } from "./RequisitosDeSenha.js";
-import { TelaDeEntrada } from "./TelaDeEntrada";
+import {
+  AuxiliarDeEntrada,
+  AvisoDeErroDeEntrada,
+  BotaoDeEntrada,
+  CampoDeEntrada,
+  RotuloDeEntrada,
+  TelaDeEntrada,
+} from "./TelaDeEntrada";
 
 /**
  * `/senha` — F4 do doc 17: a tela de senha nova. UMA tela para os três motivos.
@@ -64,16 +70,15 @@ export function TrocaDeSenhaPage() {
   if (falhaAoCarregar) {
     return (
       <TelaDeEntrada>
-        <InlineError message={falhaAoCarregar} variant="banner" />
-        <button
+        <AvisoDeErroDeEntrada message={falhaAoCarregar} />
+        <BotaoDeEntrada
           type="button"
           onClick={() => {
             void navigate({ to: "/login" });
           }}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           Voltar para a entrada
-        </button>
+        </BotaoDeEntrada>
       </TelaDeEntrada>
     );
   }
@@ -114,20 +119,23 @@ export function TrocaDeSenhaPage() {
 
   return (
     <TelaDeEntrada>
-      <form onSubmit={enviar} className="flex w-full flex-col gap-3.5">
+      <form onSubmit={enviar} className="w-full space-y-4">
+        {erro ? <AvisoDeErroDeEntrada message={erro} /> : null}
+
         <div className="text-center">
-          <p className="font-sans text-xs font-semibold text-text">Defina uma senha nova</p>
-          <p className="mt-1 font-sans text-xs text-text-soft">
+          <p className="font-sans text-xs font-semibold text-slate-900 dark:text-slate-100">
+            Defina uma senha nova
+          </p>
+          <p className="mt-1 font-sans text-xs text-slate-500 dark:text-slate-400">
             {nome ? `${nome}, para` : "Para"} continuar, escolha uma senha que cumpra a política
             desta organização.
           </p>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="senha-atual" className="type-eyebrow text-text-soft">
-            Senha atual
-          </label>
-          <input
+        <div>
+          <RotuloDeEntrada htmlFor="senha-atual">Senha atual</RotuloDeEntrada>
+          <CampoDeEntrada
+            icone="lock"
             id="senha-atual"
             type="password"
             name="current-password"
@@ -136,15 +144,13 @@ export function TrocaDeSenhaPage() {
             required
             value={senhaAtual}
             onChange={(e) => setSenhaAtual(e.target.value)}
-            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="senha-nova" className="type-eyebrow text-text-soft">
-            Senha nova
-          </label>
-          <input
+        <div>
+          <RotuloDeEntrada htmlFor="senha-nova">Senha nova</RotuloDeEntrada>
+          <CampoDeEntrada
+            icone="lock"
             id="senha-nova"
             type="password"
             name="new-password"
@@ -154,17 +160,15 @@ export function TrocaDeSenhaPage() {
             required
             value={senhaNova}
             onChange={(e) => setSenhaNova(e.target.value)}
-            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
 
         <RequisitosDeSenha senha={senhaNova} politica={politica} />
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="senha-confirmacao" className="type-eyebrow text-text-soft">
-            Repita a senha nova
-          </label>
-          <input
+        <div>
+          <RotuloDeEntrada htmlFor="senha-confirmacao">Repita a senha nova</RotuloDeEntrada>
+          <CampoDeEntrada
+            icone="lock"
             id="senha-confirmacao"
             type="password"
             name="confirm-password"
@@ -172,30 +176,23 @@ export function TrocaDeSenhaPage() {
             required
             value={confirmacao}
             onChange={(e) => setConfirmacao(e.target.value)}
-            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
           {confirmacao.length > 0 && !confere ? (
             // `error` nunca foi passado ao `Field` aqui — o texto sempre saiu como
             // `text-text-muted`, nunca `text-danger`. Mantido como estava.
-            <span className="font-sans type-aux text-text-muted">
+            <span className="mt-1.5 block font-sans text-xs text-slate-500 dark:text-slate-400">
               As duas senhas não são iguais.
             </span>
           ) : null}
         </div>
 
-        {erro ? <InlineError message={erro} /> : null}
+        <BotaoDeEntrada disabled={!podeEnviar} carregando={salvando} textoCarregando="Salvando...">
+          Salvar senha
+        </BotaoDeEntrada>
 
-        <button
-          type="submit"
-          disabled={!podeEnviar}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          {salvando ? "Salvando…" : "Salvar senha"}
-        </button>
-
-        <p className="text-center font-sans type-aux text-text-muted">
+        <AuxiliarDeEntrada>
           Ao salvar, as outras sessões abertas nesta conta são encerradas.
-        </p>
+        </AuxiliarDeEntrada>
       </form>
     </TelaDeEntrada>
   );

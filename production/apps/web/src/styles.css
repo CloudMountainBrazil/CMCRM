@@ -2,6 +2,15 @@
 @import "./tokens.css";
 
 /*
+ * Variante `dark:` para a tela de ENTRADA (padrão de login da casa, 12/11/2026). Segue o
+ * mecanismo de tema do próprio CMCRM — o atributo `data-theme="dark"` no <html> (shell/theme.ts)
+ * — e NÃO a estratégia por media query do Tailwind. As telas de entrada aplicam o tema ao montar
+ * (`TelaDeEntrada`), então o atributo está sempre presente nelas. O resto do app continua usando
+ * tokens semânticos; esta variante existe porque a spec do login fixa cores literais (slate/red).
+ */
+@custom-variant dark (&:where(:root[data-theme="dark"], :root[data-theme="dark"] *));
+
+/*
  * doc 19 Fase 0 — a raiz de scan do Tailwind v4 foi declarada dentro do pacote design system
  * (packages/design-system/src/styles.css), em vez de no CSS de entrada de cada app que o consome.
  *

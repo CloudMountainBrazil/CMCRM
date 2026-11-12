@@ -1,7 +1,16 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
+import { ArrowRight, CircleAlert, Lock, Mail } from "lucide-react";
 import logoLockup from "../assets/logo-lockup.png";
 import logoLockupDark from "../assets/logo-lockup-dark.png";
 import { getMarcaPublica, type MarcaPublicaDto } from "../api/platform-operations.js";
+import { initTheme } from "../shell/theme.js";
 
 /**
  * A moldura das telas de ENTRADA deste app — `/login` e `/callback`.
@@ -52,8 +61,94 @@ function useMarcaDaInstalacao(): MarcaPublicaDto | null {
   return marca;
 }
 
+/*
+ * Padrão de login da casa (spec de 12/11/2026, base PreSales): o cartão SEGUE O TEMA do usuário,
+ * pelo mecanismo do próprio CMCRM — `data-theme` no <html> (`shell/theme.ts`), com
+ * `prefers-color-scheme` quando não há preferência salva. Estas telas ficam fora da casca
+ * (`AppShellLayout` é quem aplica o tema), então aplicamos aqui, antes da pintura, para que
+ * quem escolheu o escuro não veja o claro piscar. As cores do padrão são as da spec (slate/red
+ * do Tailwind), escritas com a variante `dark:` — declarada em `styles.css` como
+ * `:root[data-theme="dark"]`, ou seja, o mesmo atributo, não a estratégia por media query.
+ */
+const CAMPO =
+  "w-full rounded-lg border border-slate-200 bg-white py-2 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-brand-500";
+const ICONE =
+  "pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500";
+
+/** Rótulo no padrão: 11px, mono, maiúsculas (pelo CSS), tracking-wider, mb 6px. */
+export function RotuloDeEntrada({ htmlFor, children }: { htmlFor: string; children: ReactNode }) {
+  return (
+    <label
+      htmlFor={htmlFor}
+      className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400"
+    >
+      {children}
+    </label>
+  );
+}
+
+/** Campo no padrão: ícone lucide 16px à esquerda (`mail` ou `lock`), pl-10 pr-4 py-2, text-sm. */
+export function CampoDeEntrada({
+  icone,
+  className,
+  ...props
+}: { icone: "mail" | "lock" } & InputHTMLAttributes<HTMLInputElement>) {
+  const Icone = icone === "mail" ? Mail : Lock;
+  return (
+    <div className="relative">
+      <Icone aria-hidden="true" className={ICONE} />
+      <input {...props} className={[CAMPO, className].filter(Boolean).join(" ")} />
+    </div>
+  );
+}
+
+/** Botão no padrão: sans 14px semibold, py-2.5, cor da marca nos 2 temas, ArrowRight à direita. */
+export function BotaoDeEntrada({
+  carregando,
+  textoCarregando = "Autenticando...",
+  children,
+  ...props
+}: {
+  carregando?: boolean;
+  textoCarregando?: string;
+} & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="submit"
+      {...props}
+      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-600 py-2.5 font-sans text-sm font-semibold text-white transition-colors hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      {carregando ? textoCarregando : children}
+      {carregando ? null : <ArrowRight aria-hidden="true" className="h-4 w-4" />}
+    </button>
+  );
+}
+
+/** Aviso de erro no padrão: p-3, rounded-lg, 12px, CircleAlert 16px à esquerda. */
+export function AvisoDeErroDeEntrada({ message }: { message: string }) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger-bg p-3 text-xs text-danger dark:border-red-800 dark:bg-red-950/60 dark:text-red-300"
+    >
+      <CircleAlert aria-hidden="true" className="mt-px h-4 w-4 shrink-0" />
+      <span>{message}</span>
+    </div>
+  );
+}
+
+/** Texto auxiliar da entrada: 12px, centralizado, slate-500 / slate-400. */
+export function AuxiliarDeEntrada({ children }: { children: ReactNode }) {
+  return (
+    <p className="text-center font-sans text-xs text-slate-500 dark:text-slate-400">{children}</p>
+  );
+}
+
 export function TelaDeEntrada({ children }: { children: ReactNode }) {
   const marca = useMarcaDaInstalacao();
+  useLayoutEffect(() => {
+    initTheme();
+  }, []);
 
   return (
     <div
@@ -101,11 +196,13 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
 
       {/* O véu entra entre o vídeo e o cartão: sem ele o texto perde contraste conforme o quadro
           muda, e o cartão flutua sobre imagem em movimento. */}
-      <div aria-hidden="true" className="absolute inset-0 bg-page-bg/45" />
+      <div aria-hidden="true" className="absolute inset-0 bg-white/45 dark:bg-slate-950/55" />
 
-      <div className="relative z-10 flex w-full max-w-[380px] flex-col items-center gap-5 rounded-lg border border-border bg-surface p-8 shadow-sm">
-        <img src={logoLockup} alt="CMCRM" className="brand-lockup-light h-auto w-40" />
-        <img src={logoLockupDark} alt="CMCRM" className="brand-lockup-dark h-auto w-40" />
+      <div className="relative z-10 flex w-full max-w-[380px] flex-col items-center gap-5 rounded-lg border border-slate-200 bg-white/95 p-8 shadow-lg dark:border-slate-700 dark:bg-slate-900/95">
+        {/* Sem título e sem subtítulo (decisão do dono, 12/11/2026): só a logo, h-12. A variante
+            escura tem o "CM" claro — antes ele era cinza-azulado e sumia sobre o slate-900. */}
+        <img src={logoLockup} alt="CMCRM" className="brand-lockup-light h-12 w-auto" />
+        <img src={logoLockupDark} alt="CMCRM" className="brand-lockup-dark h-12 w-auto" />
         {children}
       </div>
 
@@ -127,21 +224,25 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
       <div className="pointer-events-none absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[14px] border border-white/10 bg-[rgba(10,18,32,0.42)] px-[1.15rem] py-[0.6rem] backdrop-blur-[10px]">
         {marca ? (
           <>
-            <span className="type-badge leading-none text-white/80">Licensed to</span>
+            <span className="font-mono text-[9px] uppercase leading-none tracking-[0.12em] text-white/60">
+              Licensed to
+            </span>
             <div className="flex items-center gap-2">
               {marca.logoBase64 ? (
                 /* `alt` vazio de propósito: o nome do cliente está escrito ao lado, e um leitor
                    de tela anunciando os dois leria a mesma informação duas vezes. */
                 <img src={marca.logoBase64} alt="" className="block h-6 w-auto" />
               ) : null}
-              <span className="font-sans text-xs font-semibold leading-tight text-white">
+              <span className="font-sans text-[11px] font-semibold leading-tight text-white/90">
                 {marca.nome}
               </span>
             </div>
-            <div aria-hidden="true" className="my-1 h-px w-full bg-white/15" />
+            <div aria-hidden="true" className="my-1 h-px w-full bg-white/10" />
           </>
         ) : null}
-        <span className="type-badge leading-none text-white/80">Powered by</span>
+        <span className="font-mono text-[9px] uppercase leading-none tracking-[0.12em] text-white/80">
+          Powered by
+        </span>
         <img
           src="/logo-cloudmountain.png"
           alt="CloudMountain"

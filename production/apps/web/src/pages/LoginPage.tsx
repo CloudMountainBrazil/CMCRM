@@ -1,8 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { InlineError } from "../shared/InlineError.js";
 import { entrar } from "../auth/sessao.js";
-import { TelaDeEntrada } from "./TelaDeEntrada";
+import {
+  AuxiliarDeEntrada,
+  AvisoDeErroDeEntrada,
+  BotaoDeEntrada,
+  CampoDeEntrada,
+  RotuloDeEntrada,
+  TelaDeEntrada,
+} from "./TelaDeEntrada";
 
 /**
  * `/login` — F4 do doc 17: deixou de ser passagem e virou A TELA.
@@ -59,14 +65,13 @@ export function LoginPage() {
 
   return (
     <TelaDeEntrada>
-      <form onSubmit={enviar} className="flex w-full flex-col gap-3.5">
-        {/* Sem `max-w-80`: o cartão de entrada tem 380px e os campos ocupam a largura inteira
-            dele — aqui não existe o default do componente para sobrescrever. */}
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="login-email" className="type-eyebrow text-text-soft">
-            E-mail
-          </label>
-          <input
+      <form onSubmit={enviar} className="w-full space-y-4">
+        {erro ? <AvisoDeErroDeEntrada message={erro} /> : null}
+
+        <div>
+          <RotuloDeEntrada htmlFor="login-email">E-mail Corporativo</RotuloDeEntrada>
+          <CampoDeEntrada
+            icone="mail"
             id="login-email"
             type="email"
             name="email"
@@ -76,42 +81,35 @@ export function LoginPage() {
             autoComplete="username"
             autoFocus
             required
+            placeholder="voce@empresa.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="login-senha" className="type-eyebrow text-text-soft">
-            Senha
-          </label>
-          <input
+        <div>
+          <RotuloDeEntrada htmlFor="login-senha">Senha</RotuloDeEntrada>
+          <CampoDeEntrada
+            icone="lock"
             id="login-senha"
             type="password"
             name="password"
             autoComplete="current-password"
             required
+            placeholder="••••••••"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
-            className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
           />
         </div>
 
-        {erro ? <InlineError message={erro} /> : null}
+        <BotaoDeEntrada disabled={entrando} carregando={entrando}>
+          Entrar
+        </BotaoDeEntrada>
 
-        <button
-          type="submit"
-          disabled={entrando}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm transition-colors hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          {entrando ? "Entrando…" : "Entrar"}
-        </button>
-
-        <p className="text-center font-sans type-aux text-text-muted">
+        <AuxiliarDeEntrada>
           Esqueceu a senha? Peça a quem administra o CMCRM na sua organização — ele gera uma senha
           temporária para você.
-        </p>
+        </AuxiliarDeEntrada>
       </form>
     </TelaDeEntrada>
   );
