@@ -2,7 +2,7 @@ import { ConfigModule } from "@nestjs/config";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { EnrichmentModule } from "../../src/modules/enrichment/enrichment.module.js";
 import { EnrichmentService } from "../../src/modules/enrichment/enrichment.service.js";
@@ -33,12 +33,16 @@ import {
  *
  * TAREFA X2 (Fase 2, 29/10/2026): a consulta deixou de ir direto a `brasilapi.com.br` e passou
  * a ir pelo data-proxy do CMSaaS (ordem do dono, 23/09/2026: "o produto instalado nunca fala
- * com fornecedor externo") — exige rede real até o CMSaaS dev (Tailscale) para rodar, mesma
- * exigência de "sem mock da fonte externa" de antes, só que a fonte agora é interna à casa.
- * Medido ao vivo contra o proxy (`/tmp/obra-f2/X2-campos.md`): para este CNPJ o provider real
- * respondendo hoje é `opencnpj`, que não devolve `legalNatureCode`/`companySizeCode`/
- * `municipalityIbgeCode`/`taxRegime` — por isso a lista `otherKeys` abaixo só cobra os campos
- * que o proxy efetivamente entrega hoje; cobrar um campo ausente seria o teste inventar dado.
+ * com fornecedor externo"). Era rede real ate o CMSaaS dev (Tailscale) com a chave de instalacao
+ * do `.env` do host; por isso a suite so passava na maquina que tinha as duas coisas.
+ *
+ * 12/11/2026 (pendencia zero da suite): a fronteira de rede passou a ser stub de `fetch` SO para
+ * a URL do data-proxy, com o corpo no formato que o proxy entrega (mesmo contrato exercitado em
+ * `data-proxy-client.spec.ts`; campos medidos ao vivo em `/tmp/obra-f2/X2-campos.md`: provider
+ * `opencnpj`, sem `legalNatureCode`/`companySizeCode`/`municipalityIbgeCode`/`taxRegime`, por
+ * isso `otherKeys` so cobra o que o proxy efetivamente entrega). Banco, servico, gravacao dos
+ * campos, socios e sugestao de risco continuam reais. O que sai do teste e a dependencia de
+ * rede, de chave e de `CMSAAS_BASE_URL` do host.
  */
 describe("enriquecimento de CNPJ real — mapeamento integral + oportunidade (23/09/2026)", () => {
   let org: SyntheticOrg;
@@ -47,8 +51,58 @@ describe("enriquecimento de CNPJ real — mapeamento integral + oportunidade (23
   let app: NestFastifyApplication;
 
   const REAL_CNPJ = "47960950000121";
+  const CHAVE_ORIGINAL = process.env.CMSAAS_INSTALLATION_API_KEY;
+
+  const stampa = { provider: "opencnpj", fetched_at: "2026-10-28T15:23:55.432Z" };
+  const corpoDoProxy = {
+    success: true,
+    status: "found",
+    cnpj: REAL_CNPJ,
+    dataset: "cadastro",
+    fields: {
+      razao_social: { value: "Magazine Luiza S/A", ...stampa },
+      situacao_cadastral: { value: "Ativa", ...stampa },
+      capital_social: { value: "1.000.000,00", ...stampa },
+      data_inicio_atividade: { value: "1957-11-16", ...stampa },
+      matriz_filial: { value: "Matriz", ...stampa },
+      qsa: {
+        value: [
+          {
+            name: "Socio Pessoa Fisica Teste",
+            document: "***123456**",
+            qualification: "Diretor",
+            country: null,
+            kind: "Pessoa Física",
+            joinedOn: "2020-01-01",
+            ageRange: "31 a 40 anos",
+            legalRepresentativeName: null,
+            legalRepresentativeQualification: null,
+          },
+        ],
+        ...stampa,
+      },
+    },
+    served_from_cache: true,
+    stale: false,
+  };
 
   beforeAll(async () => {
+    // Sem linha em `platform_cmsaas_credential` (banco de teste) a chave cai para o env; o valor
+    // e so um placeholder, o `fetch` abaixo nunca sai da maquina.
+    process.env.CMSAAS_INSTALLATION_API_KEY = "chave-de-teste";
+    const fetchReal = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+        if (String(input).endsWith("/api/data-proxy/cnpj")) {
+          return new Response(JSON.stringify(corpoDoProxy), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        return fetchReal(input, init);
+      }),
+    );
     org = await createSyntheticOrg("cnpj-full-mapping");
     stage = await createSyntheticPipelineStage(org);
 
@@ -66,12 +120,15 @@ describe("enriquecimento de CNPJ real — mapeamento integral + oportunidade (23
   }, 30000);
 
   afterAll(async () => {
+    vi.unstubAllGlobals();
+    if (CHAVE_ORIGINAL === undefined) delete process.env.CMSAAS_INSTALLATION_API_KEY;
+    else process.env.CMSAAS_INSTALLATION_API_KEY = CHAVE_ORIGINAL;
     await app?.close();
     await deleteSyntheticOrg(org.id);
     await closeTestDbConnections();
   });
 
-  it("consulta real (data-proxy do CMSaaS) grava 'partners' em company_enrichment_fields — o caso que falhava", async () => {
+  it("consulta ao data-proxy do CMSaaS (stub de rede) grava 'partners' em company_enrichment_fields — o caso que falhava", async () => {
     const companyId = await createSyntheticCompany(org, "Magazine Luiza (teste real)", {
       taxId: REAL_CNPJ,
     });

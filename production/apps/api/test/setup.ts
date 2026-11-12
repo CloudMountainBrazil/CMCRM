@@ -35,3 +35,11 @@ if (!process.env.APP_DATABASE_URL?.includes(`:${process.env.CMCRM_TEST_PG_PORT ?
 process.env.AUTH_JWT_SECRET ??= "segredo-de-teste-que-nao-vale-em-lugar-nenhum-0123456789";
 process.env.AUTH_TOKEN_ISSUER ??= "cmcrm";
 process.env.AUTH_TOKEN_AUDIENCE ??= "cmcrm-web";
+
+/**
+ * Integracoes com o CMSaaS leem `CMSAAS_BASE_URL` via `requireEnv` (fail-fast: 500 se ausente).
+ * Esse valor vinha do `.env` do host e a suite quebrava em qualquer checkout sem ele (worktree,
+ * CI). Atribuicao INCONDICIONAL e a URL e `.invalid` (RFC 6761, nunca resolve): teste nenhum
+ * pode chegar ao CMSaaS real, nem por engano de ambiente; quem precisa de resposta stuba `fetch`.
+ */
+process.env.CMSAAS_BASE_URL = "https://cmsaas.teste.invalid";
