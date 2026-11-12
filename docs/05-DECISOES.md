@@ -4162,3 +4162,5 @@ oportunidades/mensagens/AppBar — 15 arquivos, 90 testes verdes; `pnpm run type
 
 ## 12/11/2026 — Idempotency-Key em toda chamada de IA (fase 1 da obra "Cobrança de IA à prova de reenvio")
 Decisão do dono (roadmap CMSaaS road_76f15c6d3b34be55): o CMCRM manda `Idempotency-Key` ao proxy de IA, uma chave por chamada lógica, a mesma em todo retry, e trata 409 como definitivo. Chave gerada no workflow (`uuid4`) e levada no input da Activity — não derivada de `activityId` — para ser visível e testável; passos múltiplos derivam por `chaveDoPasso`. Ver `04-INTEGRACOES.md` (CMSaaS).
+
+**Ajuste, mesmo dia — "chave nova por tentativa"**: a chave efetiva dentro da Activity é `<chave do input>:<Context.info.attempt>` (`production/infra/temporal/src/ai/chave-da-tentativa.ts`). Igual no retry interno (`callWithRetry`), nova quando o Temporal refaz a Activity: na fase 2 o proxy responde 409 a chave concluída e não guarda a resposta, então chave fixa entre tentativas faria uma etapa que perdeu a resposta falhar para sempre. 409 segue definitivo dentro da tentativa. Prova: `test/chave-por-tentativa.spec.ts`.

@@ -37,6 +37,7 @@ import { notificarApiDeAnexoEscaneado } from "./opportunity-messaging/notify-api
 export type { EntregaResultado, UploadResultado };
 // F7 do doc 16 — os workflows do ciclo de vida declaram estes três como retorno.
 export type { AtualizacaoResultado, CancelamentoResultado, ExpurgoResultado };
+import { chaveDaTentativa } from "./ai/chave-da-tentativa.js";
 import { transcreverViaGateway, gerarEmbeddingsViaGateway, chaveDoPasso, GatewayConflitoDeIdempotenciaError, type GatewayOptions, type NaturezaDaChamada, type Atribuicao } from "ai-gateway";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
@@ -973,10 +974,11 @@ export async function embedDocumentChunksActivity(input: { chunks: ReturnType<ty
   const vectors: number[][] = [];
   let inputTokensTotal = 0;
   let custoCobradoUsdTotal = 0;
+  const chaveEfetiva = chaveDaTentativa(input.idempotencyKey);
   for (let inicio = 0; inicio < input.chunks.length; inicio += TAMANHO_LOTE_EMBEDDINGS) {
     const lote = input.chunks.slice(inicio, inicio + TAMANHO_LOTE_EMBEDDINGS).map((c) => c.text);
     const resultado = await comConflitoDefinitivo(async () => gerarEmbeddingsViaGateway(
-      await opcoesDoGateway("assincrono", chaveDoPasso(input.idempotencyKey, `lote-${inicio}`)),
+      await opcoesDoGateway("assincrono", chaveDoPasso(chaveEfetiva, `lote-${inicio}`)),
       { taskType: "sistema:embeddings-documento", texts: lote },
       { agentKey: "sistema:embeddings-documento", triggerType: "automation" }
     ));
@@ -1070,7 +1072,7 @@ export async function extractCnpjFromImageActivity(input: ExtractCnpjFromImageIn
   // (`finishCnpjOcrRunActivity`), que roda uma única vez, com sucesso ou com falha definitiva.
   await assertAiAllowance(db, input.organizationId, "ocr-cnpj");
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
-  const { cnpj, usage } = await comConflitoDefinitivo(async () => extractCnpjFromImage(await opcoesDoGateway("assincrono", input.idempotencyKey), data, input.mimeType));
+  const { cnpj, usage } = await comConflitoDefinitivo(async () => extractCnpjFromImage(await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)), data, input.mimeType));
   return {
     cnpj,
     tokensInput: usage.inputTokens,
@@ -1246,7 +1248,7 @@ export async function proposeOpportunityEnrichmentActivity(
 
   await assertAiAllowance(db, input.organizationId, "enriquecimento-edital");
 
-  const { campos, usage } = await comConflitoDefinitivo(async () => extractOpportunityEnrichment(await opcoesDoGateway("assincrono", input.idempotencyKey), {
+  const { campos, usage } = await comConflitoDefinitivo(async () => extractOpportunityEnrichment(await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)), {
     opportunityName: documento.opportunityName,
     text: texto,
   }));
@@ -1383,7 +1385,7 @@ export async function transcribeMeetingRecordingActivity(input: TranscribeMeetin
   // `/v1/audio/transcriptions`, e a cobrança é POR MINUTO de áudio — a rota nova do CMSaaS
   // aprendeu essa forma de precificar junto com a rota em si.
   const resultado = await comConflitoDefinitivo(async () => transcreverViaGateway(
-    await opcoesDoGateway("assincrono", input.idempotencyKey),
+    await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)),
     {
       taskType: "sistema:transcricao-reuniao",
       mimeType: input.declaredMimeType,
@@ -1428,7 +1430,7 @@ export async function generateMeetingBriefingActivity(input: GenerateBriefingInp
   // Fase 4 do doc 14 (D11): o briefing SEMPRE coube nas rotas antigas do proxy — é um
   // chat/completions com `response_format: json_object`, que é exatamente `generate-json`. O que
   // faltava não era caminho, era a decisão de usá-lo.
-  const { briefing, usage } = await comConflitoDefinitivo(async () => generateMeetingBriefing(await opcoesDoGateway("assincrono", input.idempotencyKey), input));
+  const { briefing, usage } = await comConflitoDefinitivo(async () => generateMeetingBriefing(await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)), input));
 
   // Fase 2: o `usage` real (tokens de entrada/saída + custo) era simplesmente descartado aqui.
   await recordSystemAiRun(db, input.organizationId, {
@@ -2188,7 +2190,7 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // "próxima tentativa", faturando de novo o que a primeira já tinha pago).
   const modelOverrides = parseModelOverrides(org.modelOverrides);
 
-  const gateway = await opcoesDoGateway("assincrono", input.idempotencyKey);
+  const gateway = await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey));
   const actor = await resolveActor(db, organizationId, input.requestedByUserEmail);
   const actorId = actor.id;
   // D12 (23/08/2026) — atribuição com nome legível, enviada ao CMSaaS em toda chamada. Antes
