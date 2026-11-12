@@ -153,7 +153,7 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
   return (
     <div
       className="relative flex min-h-screen items-center justify-center overflow-hidden bg-cover bg-center px-4"
-      style={{ backgroundImage: "url(/hero-poster.webp)" }}
+      style={{ backgroundImage: "url(/login-bg-poster.webp)" }}
     >
       {/*
         `aria-hidden` porque é decoração: um leitor de tela anunciando "vídeo" antes da mensagem
@@ -177,7 +177,7 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
         muted
         loop
         playsInline
-        poster="/hero-poster.webp"
+        poster="/login-bg-poster.webp"
         /*
          * `src` DIRETO no <video>, e nao um <source> filho.
          *
@@ -190,7 +190,7 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
          * O tema do Keycloak nao tem esse problema porque monta o <video> por JS, com
          * appendChild — o filho ja esta la quando o elemento entra no documento.
          */
-        src="/hero-loop.mp4"
+        src="/login-bg.mp4"
         className="absolute inset-0 h-full w-full object-cover"
       />
 

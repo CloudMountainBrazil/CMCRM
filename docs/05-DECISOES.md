@@ -4172,3 +4172,8 @@ Decisão do dono (21/09/2026: "tela de login e sistema de login deve ser padrão
 - **Logo**: `assets/logo-lockup-dark.png` refeito — o "CM" era cinza-azulado e sumia sobre o slate-900; agora é `#f1f5f9`, com o ícone e o "CRM" intactos.
 - **Rodapé**: rótulos 9px mono `tracking-[0.12em]` (white/60 e white/80 conforme a spec), nome 11px white/90, divisória white/10 — ajustes finos; o resto já estava no padrão.
 - **Prova**: `LoginPage.test.tsx` (rótulos/placeholders sem título, "Autenticando...", aviso de erro); a prova visual nos 2 temas é do agent-master.
+
+## 12/11/2026 — Vídeo de fundo do login trocado (fase "login padronizado")
+Decisão do dono (12/11/2026: "o video de background do CMCRM deve ser alterado"). O fundo passa a ser o `login-Video.mp4` (reunião e assinatura de contrato), preparado pelo agent-master.
+- **Arquivos**: `apps/web/public/login-bg.mp4` (H.264 1920x1080, 11,3 s, sem trilha de áudio, faststart, 2,4 MB) e `login-bg-poster.webp` (primeiro quadro). `TelaDeEntrada.tsx` aponta para eles no `src`, no `poster` e no `backgroundImage` do contentor; `muted`/`playsInline`/`loop`, o `src` direto e o `prefers-reduced-motion` global ficam como estavam.
+- **Quem usava os antigos**: só `TelaDeEntrada` (usada por `LoginPage` e `TrocaDeSenhaPage`, as duas telas de entrada). Nenhuma outra tela, nenhum teste, nenhum documento — `hero-loop.mp4` e `hero-poster.webp` foram removidos. O tema do Keycloak tem o próprio fundo (`cloudmountain-fundo.js`) e não foi tocado.
