@@ -6,10 +6,10 @@ import {
   Logger,
   ForbiddenException,
   NotFoundException,
-  UnprocessableEntityException,
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
+import { assertOwnerAssignable } from "./owner-assignable.js";
 import { withTenant, type Database, type TenantContext } from "db";
 import { TREND_WINDOW_DAYS } from "../../common/trend-window.js";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -639,27 +639,6 @@ export class CompaniesService {
   }
 
   /**
-   * Validação ÚNICA do responsável de uma conta (decisão do dono, achado do AN1): o usuário
-   * tem de existir NESTA organização e estar `ativo`. A FK `companies.owner_user_id → users`
-   * é checada pelo Postgres IGNORANDO RLS, então um UUID de outro tenant entrava calado — esta
-   * leitura roda na sessão com RLS, onde usuário de outro tenant simplesmente não aparece.
-   * `convite-pendente` fica de fora de propósito: `listUsers()` só devolve ativos, e a tela e a
-   * API precisam concordar. Chamada em `create`, `update` e na atribuição do card.
-   */
-  private async assertOwnerAssignable(trx: Transaction<Database>, ownerUserId: string) {
-    const owner = await trx
-      .selectFrom("users")
-      .select(["id", "status"])
-      .where("id", "=", ownerUserId)
-      .executeTakeFirst();
-    if (!owner || owner.status !== "ativo") {
-      throw new UnprocessableEntityException(
-        "o responsável precisa ser um usuário ativo desta organização",
-      );
-    }
-  }
-
-  /**
    * Fase 15 (doc 12 §3): enriquecimento real por CNPJ ANTES do insert (não numa segunda
    * escrita) — mesma disciplina "melhor esforço" do bootstrap de organização (`tryEnrich`
    * nunca lança, uma falha na fonte externa nunca bloqueia a criação da empresa).
@@ -675,7 +654,7 @@ export class CompaniesService {
     const doCartao = enrichment ? companyNameFrom(enrichment) : { name: null, tradeName: null };
     const created = await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
-      if (dto.ownerUserId) await this.assertOwnerAssignable(trx, dto.ownerUserId);
+      if (dto.ownerUserId) await assertOwnerAssignable(trx, dto.ownerUserId);
 
       /**
        * U-CRMA-21 (QA F2, 08/11/2026, CMCRM-023): tax_id normalizado contra o que já existe
@@ -845,7 +824,7 @@ export class CompaniesService {
             "sem permissão para trocar o responsável de uma conta que já tem responsável",
           );
         }
-        if (dto.ownerUserId) await this.assertOwnerAssignable(trx, dto.ownerUserId);
+        if (dto.ownerUserId) await assertOwnerAssignable(trx, dto.ownerUserId);
       }
       const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);

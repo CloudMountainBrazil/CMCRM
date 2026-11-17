@@ -73,6 +73,9 @@ export const EVENTOS = [
   "poc_lost",
   "requirements_reviewed",
   "project_canceled",
+  // Adendo A6 (17/11/2026, decisão D8 do dono): edição de requisitos já revisados volta o status a
+  // "pendente" no PreSales e o avisa aqui. 29º nome do catálogo.
+  "requirements_review_reopened",
 ] as const;
 export type NomeDeEvento = (typeof EVENTOS)[number];
 
@@ -118,6 +121,7 @@ export const MARCO_POR_PADRAO: Record<NomeDeEvento, boolean> = {
   poc_lost: false,
   requirements_reviewed: false,
   project_canceled: false,
+  requirements_review_reopened: false,
 };
 
 export type AvisoDoEvento = "sempre" | "se_marco" | "nunca";
@@ -126,8 +130,8 @@ export type AvisoDoEvento = "sempre" | "se_marco" | "nunca";
  * Quando o evento acende o sino do vendedor (catálogo, coluna "Sino").
  *
  * `is_milestone` passa a significar só "selo de marco na timeline e gatilho do sino quando o
- * evento é `se_marco`". Os oito que já avisavam continuam `se_marco` — o comportamento deles não
- * muda. `sempre` é o resultado do CLIENTE ou da POC, que o vendedor precisa saber mesmo que o
+ * evento é `se_marco`". Os dez que já avisavam (os oito do A1 mais `proposal_sent` e
+ * `proposal_rejected`, A8) continuam `se_marco` — o comportamento deles não muda. `sempre` é o resultado do CLIENTE ou da POC, que o vendedor precisa saber mesmo que o
  * PreSales não marque como marco; `nunca` é atividade que só povoa a timeline.
  */
 export const AVISO_DO_EVENTO: Record<NomeDeEvento, AvisoDoEvento> = {
@@ -139,8 +143,10 @@ export const AVISO_DO_EVENTO: Record<NomeDeEvento, AvisoDoEvento> = {
   completed: "se_marco",
   sla_breached: "se_marco",
   proposal_ready: "se_marco",
-  proposal_rejected: "nunca",
-  proposal_sent: "nunca",
+  // A8 (17/11/2026): estes dois já avisavam quando chegavam com `is_milestone: true`; o dono quer o
+  // sino "com os eventos de hoje", então continuam `se_marco`. `nunca` absoluto é só de nome novo.
+  proposal_rejected: "se_marco",
+  proposal_sent: "se_marco",
   proposal_accepted: "sempre",
   proposal_declined: "sempre",
   poc_started: "nunca",
@@ -161,6 +167,7 @@ export const AVISO_DO_EVENTO: Record<NomeDeEvento, AvisoDoEvento> = {
   poc_lost: "sempre",
   requirements_reviewed: "nunca",
   project_canceled: "nunca",
+  requirements_review_reopened: "nunca",
 };
 
 /** avisa = sempre || (se_marco && is_milestone). */
@@ -231,6 +238,7 @@ export const TRANSICAO: Record<NomeDeEvento, EstadoRemoto | null> = {
   poc_lost: null,
   requirements_reviewed: null,
   project_canceled: null,
+  requirements_review_reopened: null,
 };
 
 /** De onde cada transição pode partir. `null` do estado atual conta como `queued`. */
@@ -454,6 +462,11 @@ export const DETALHES_DO_EVENTO: Record<NomeDeEvento, Readonly<Record<string, Re
     review_points: inteiro(0, 5000),
   },
   project_canceled: { previous_status: slug(true) },
+  requirements_review_reopened: {
+    origin: enumerado(["edit", "section_reanalysis", "analysis"], true),
+    conformity_pct: pct,
+    review_points: inteiro(0, 5000),
+  },
 };
 
 /** `details_keys` do `GET /event-catalog`: as chaves aceitas por evento, derivadas da tabela acima. */

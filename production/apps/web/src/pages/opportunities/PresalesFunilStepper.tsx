@@ -17,12 +17,12 @@ import { chipsDoEvento, chipsDoPasso, passosDoFunil, type Passo } from "./presal
  * e2e do manual (`cdc16-f14-manual`) procura a aba PreSales por ele.
  */
 
-type StatusDoPasso = "complete" | "current" | "upcoming" | "error" | "cancelled";
+type StatusDoPasso = "complete" | "pending" | "current" | "upcoming" | "error" | "cancelled";
 
 function statusDe(passo: Passo): StatusDoPasso {
   switch (passo.estado) {
     case "aceso":
-      return "complete";
+      return passo.tom === "ambar" ? "pending" : "complete";
     case "atual":
       return "current";
     case "terminal":
@@ -43,6 +43,7 @@ const ROTULO_DO_STATUS_FALADO: Record<Passo["estado"], string> = {
 
 const CLASSE_DO_MARCADOR: Record<StatusDoPasso, string> = {
   complete: "border-success bg-success-bg text-success",
+  pending: "border-warning bg-warning-bg text-warning",
   current: "border-accent bg-surface text-accent ring-2 ring-accent/30",
   upcoming: "border-border bg-surface text-text-soft",
   error: "border-danger bg-danger-bg text-danger",
@@ -66,7 +67,7 @@ function Marcador({
       ) : (
         <Check className="h-3.5 w-3.5" strokeWidth={3} />
       );
-  } else if (status === "error") {
+  } else if (status === "error" || status === "pending") {
     conteudo = <CircleAlert className="h-3.5 w-3.5" />;
   } else if (status === "cancelled") {
     conteudo = <Ban className="h-3.5 w-3.5" />;
@@ -127,6 +128,7 @@ function Ocorrencias({ passo, id }: { passo: Passo; id: string }) {
 function corDoTitulo(passo: Passo, status: StatusDoPasso): string {
   if (status === "error" || (status === "complete" && passo.tom === "vermelho"))
     return "text-danger";
+  if (status === "pending") return "text-warning";
   return passo.estado === "apagado" || passo.estado === "sem_registro"
     ? "text-text-soft"
     : "text-text";
@@ -203,7 +205,9 @@ function LinhaDoPasso({
               onAlternar={() => setAberto((v) => !v)}
             />
           ) : null}
-          <span className="sr-only">{ROTULO_DO_STATUS_FALADO[passo.estado]}</span>
+          <span className="sr-only">
+            {status === "pending" ? "Revisão pendente" : ROTULO_DO_STATUS_FALADO[passo.estado]}
+          </span>
         </div>
         {registro ? (
           <p className="font-sans type-aux text-text-soft">

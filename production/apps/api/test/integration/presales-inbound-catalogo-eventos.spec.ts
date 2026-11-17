@@ -25,7 +25,7 @@ import {
 import { detailsMinimo } from "../helpers/presales-catalogo.js";
 
 /**
- * Obra 2 / 1A — o caminho com banco do catálogo de 28 eventos: `PresalesInboundService.registrarEvento`
+ * Obra 2 / 1A + I2C — o caminho com banco do catálogo de 29 eventos: `PresalesInboundService.registrarEvento`
  * real, gravando em `presales_demand_events` (coluna `details`, migration 0121), com a reserva de
  * idempotência, o sino (`notifications`) e a leitura que o front faz (`PresalesService.listarDemandas`).
  *
@@ -53,7 +53,7 @@ const ev = (event: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-describe("obra 2 / 1A — registrarEvento com o catálogo de 28 eventos", () => {
+describe("obra 2 / 1A — registrarEvento com o catálogo de 29 eventos", () => {
   let org: SyntheticOrg;
   let user: SyntheticUser;
   let opportunityId: string;
@@ -161,7 +161,7 @@ describe("obra 2 / 1A — registrarEvento com o catálogo de 28 eventos", () => 
     expect(gravados.every((g) => g.details === null)).toBe(true);
   });
 
-  it("cada um dos 28 aceita details válido (202) e o grava em presales_demand_events.details", async () => {
+  it("cada um dos 29 aceita details válido (202) e o grava em presales_demand_events.details", async () => {
     const ref = await novaDemanda();
     for (const e of EVENTOS) {
       if (["returned", "completed", "cancellation_ack"].includes(e)) continue; // terminais: provados acima
@@ -289,11 +289,19 @@ describe("obra 2 / 1A — registrarEvento com o catálogo de 28 eventos", () => 
     expect(gravados.map((g) => g.is_milestone)).toEqual([true, false]);
   });
 
-  it("sino: `sempre` avisa sem is_milestone; `nunca` não avisa nem com is_milestone true; os oito seguem is_milestone", async () => {
+  it("sino: `sempre` avisa sem is_milestone; `nunca` não avisa nem com is_milestone true; os dez seguem is_milestone", async () => {
     const ref = await novaDemanda();
     const antes = (await notificacoes(ref)).length;
     expect(antes).toBe(0);
-    await service.registrarEvento(par, ref, chave(), ev("proposal_sent", { is_milestone: true }));
+    await service.registrarEvento(
+      par,
+      ref,
+      chave(),
+      ev("requirements_review_reopened", {
+        is_milestone: true,
+        details: { origin: "edit" },
+      }),
+    );
     await service.registrarEvento(
       par,
       ref,
@@ -316,6 +324,49 @@ describe("obra 2 / 1A — registrarEvento com o catálogo de 28 eventos", () => 
     expect(await notificacoes(ref)).toHaveLength(2);
     await service.registrarEvento(par, ref, chave(), ev("in_analysis"));
     expect(await notificacoes(ref)).toHaveLength(3);
+  });
+
+  it("A8: proposal_sent e proposal_rejected avisam com is_milestone=true e NÃO avisam sem ele", async () => {
+    const ref = await novaDemanda();
+    await service.registrarEvento(par, ref, chave(), ev("proposal_sent"));
+    await service.registrarEvento(par, ref, chave(), ev("proposal_rejected"));
+    expect(await notificacoes(ref)).toHaveLength(0);
+    await service.registrarEvento(par, ref, chave(), ev("proposal_sent", { is_milestone: true }));
+    await service.registrarEvento(
+      par,
+      ref,
+      chave(),
+      ev("proposal_rejected", { is_milestone: true }),
+    );
+    expect(await notificacoes(ref)).toEqual([
+      "A proposta de Oportunidade 1A foi enviada ao cliente",
+      "A proposta de Oportunidade 1A foi recusada",
+    ]);
+  });
+
+  it("A6: requirements_review_reopened é atividade — 202 depois de demanda encerrada, sem aviso", async () => {
+    const ref = await novaDemanda();
+    for (const e of ["assigned", "completed"]) {
+      expect((await service.registrarEvento(par, ref, chave(), ev(e))).status).toBe(202);
+    }
+    const r = await service.registrarEvento(
+      par,
+      ref,
+      chave(),
+      ev("requirements_review_reopened", {
+        details: { origin: "section_reanalysis", conformity_pct: 87.5, review_points: 12 },
+      }),
+    );
+    expect(r.status).toBe(202);
+    expect(await notificacoes(ref)).toHaveLength(0);
+    const sem = await service.registrarEvento(
+      par,
+      ref,
+      chave(),
+      ev("requirements_review_reopened", { details: { review_points: 1 } }),
+    );
+    expect(sem.status).toBe(422);
+    expect(sem.corpo).toMatchObject({ field: "details.origin", reason: "required" });
   });
 
   it("a timeline que o front lê (listarDemandas) devolve details nos eventos que têm e omite nos que não têm", async () => {

@@ -28,6 +28,7 @@ import type { CreatePersonDto } from "./dto/create-person.dto.js";
 import type { LinkCompanyDto } from "./dto/link-company.dto.js";
 import type { UpdatePersonDto } from "./dto/update-person.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
+import { assertOwnerAssignable } from "../companies/owner-assignable.js";
 import {
   enqueueAutomationRuns,
   enqueueFieldChangeRuns,
@@ -479,6 +480,8 @@ export class PeopleService {
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.assertPersonTaxonomies(trx, dto);
       if (dto.companyId) await assertNotArchived(trx, "companies", dto.companyId, "a empresa");
+      // D7 (17/11/2026): o responsável da pessoa segue a regra das contas — usuário ativo do tenant.
+      if (dto.ownerUserId) await assertOwnerAssignable(trx, dto.ownerUserId);
       const inserted = await trx
         .insertInto("people")
         .values({
@@ -587,11 +590,16 @@ export class PeopleService {
        */
       let existingBuilder = trx
         .selectFrom("people")
-        .select(["id", "archived_at as archivedAt"])
+        .select(["id", "archived_at as archivedAt", "owner_user_id as ownerUserId"])
         .where("id", "=", id);
       if (dto.archived !== undefined) existingBuilder = existingBuilder.forUpdate();
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("pessoa não encontrada");
+      // D7: só valida quando o responsável MUDA — reenviar o mesmo (talvez já inativo) não bloqueia
+      // uma edição de outro campo, igual a `CompaniesService.update`.
+      if (dto.ownerUserId && dto.ownerUserId !== existing.ownerUserId) {
+        await assertOwnerAssignable(trx, dto.ownerUserId);
+      }
       const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
       await this.assertPersonTaxonomies(trx, dto);
 

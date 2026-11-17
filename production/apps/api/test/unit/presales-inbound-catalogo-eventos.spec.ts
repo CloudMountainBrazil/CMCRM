@@ -18,7 +18,7 @@ import { PresalesInboundController } from "../../src/modules/presales-inbound/pr
 import { detailsMinimo } from "../helpers/presales-catalogo.js";
 
 /**
- * Obra 2 / 1A — o catálogo de 28 eventos de `cmcrm-inbound.v1` (fonte:
+ * Obra 2 / 1A + I2C — o catálogo de 29 eventos de `cmcrm-inbound.v1` (fonte:
  * `CATALOGO-EVENTOS.md`, ajustes A1-A5 do master). O que só a unidade prova: as tabelas
  * exaustivas, a validação de `details` e o corpo do `event-catalog`. O caminho com banco
  * (202, idempotência, sino) está em `test/integration/presales-inbound-catalogo-eventos.spec.ts`.
@@ -56,6 +56,7 @@ const NOVOS: readonly NomeDeEvento[] = [
   "poc_lost",
   "requirements_reviewed",
   "project_canceled",
+  "requirements_review_reopened",
 ];
 
 const agora = new Date().toISOString();
@@ -66,10 +67,10 @@ const corpoDe = (evento: NomeDeEvento, extra: Record<string, unknown> = {}) => (
   ...extra,
 });
 
-describe("obra 2 — o catálogo tem 28 nomes e todas as tabelas são exaustivas", () => {
-  it("EVENTOS = 15 antigos + 13 novos, sem repetição", () => {
-    expect(EVENTOS).toHaveLength(28);
-    expect(new Set(EVENTOS).size).toBe(28);
+describe("obra 2 — o catálogo tem 29 nomes e todas as tabelas são exaustivas", () => {
+  it("EVENTOS = 15 antigos + 14 novos, sem repetição", () => {
+    expect(EVENTOS).toHaveLength(29);
+    expect(new Set(EVENTOS).size).toBe(29);
     expect([...EVENTOS].sort()).toEqual([...ANTIGOS, ...NOVOS].sort());
   });
 
@@ -162,7 +163,7 @@ describe("obra 2 — o catálogo tem 28 nomes e todas as tabelas são exaustivas
 });
 
 describe("obra 2 — o sino: avisa = sempre || (se_marco && is_milestone)", () => {
-  it("os oito que já avisavam continuam se_marco; o resto segue a coluna Sino", () => {
+  it("os dez que já avisavam continuam se_marco (A8); o resto segue a coluna Sino", () => {
     const seMarco = [
       "assigned",
       "reassigned",
@@ -172,6 +173,8 @@ describe("obra 2 — o sino: avisa = sempre || (se_marco && is_milestone)", () =
       "completed",
       "proposal_ready",
       "sla_breached",
+      "proposal_sent",
+      "proposal_rejected",
     ];
     const sempre = ["proposal_accepted", "proposal_declined", "poc_accepted", "poc_lost"];
     for (const e of EVENTOS) {
@@ -185,8 +188,15 @@ describe("obra 2 — o sino: avisa = sempre || (se_marco && is_milestone)", () =
     }
   });
 
-  it("avisa nos oito quando é marco, e não avisa quando não é", () => {
-    for (const e of ["assigned", "completed", "proposal_ready", "sla_breached"] as const) {
+  it("avisa nos dez quando é marco, e não avisa quando não é (A8: proposal_sent e proposal_rejected voltam a se_marco)", () => {
+    for (const e of [
+      "assigned",
+      "completed",
+      "proposal_ready",
+      "sla_breached",
+      "proposal_sent",
+      "proposal_rejected",
+    ] as const) {
       expect(deveAvisarNoSino(e, true)).toBe(true);
       expect(deveAvisarNoSino(e, false)).toBe(false);
     }
@@ -446,11 +456,18 @@ describe("obra 2 — unknown_event (A3)", () => {
 });
 
 describe("obra 2 — GET /event-catalog (A2)", () => {
-  it("o corpo traz os 28 nomes e details_keys derivado da MESMA tabela da validação", () => {
+  it("o corpo traz os 29 nomes e details_keys derivado da MESMA tabela da validação", () => {
     const c = catalogoDeEventos();
     expect(c.contract).toBe("cmcrm-inbound.v1");
     expect(c.details).toBe(true);
     expect(c.events).toEqual([...EVENTOS]);
+    expect(c.events).toHaveLength(29);
+    expect(c.events).toContain("requirements_review_reopened");
+    expect(c.details_keys.requirements_review_reopened).toEqual([
+      "origin",
+      "conformity_pct",
+      "review_points",
+    ]);
     expect(Object.keys(c.details_keys).sort()).toEqual([...EVENTOS].sort());
     for (const e of EVENTOS) {
       expect(c.details_keys[e]).toEqual(Object.keys(DETALHES_DO_EVENTO[e]));

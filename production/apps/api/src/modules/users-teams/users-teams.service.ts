@@ -819,7 +819,7 @@ export class UsersTeamsService {
       .where("id", "=", toUserId)
       .executeTakeFirst();
     if (!destination) throw new BadRequestException("usuário de destino não encontrado");
-    // Mesma regra de `CompaniesService.assertOwnerAssignable`: dono é usuário ATIVO desta
+    // Mesma regra de `assertOwnerAssignable` (companies/owner-assignable.ts): dono é usuário ATIVO desta
     // organização (a leitura roda com RLS, então usuário de outro tenant nem aparece).
     // `convite-pendente` deixou de valer como destino — nunca entrou no login.
     if (destination.status !== "ativo") {

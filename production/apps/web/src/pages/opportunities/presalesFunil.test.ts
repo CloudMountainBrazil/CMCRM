@@ -314,12 +314,85 @@ describe("passosDoFunil", () => {
         ev("proposal_step_approved", dia(3)),
         ev("proposal_rejected", dia(3)),
         ev("sla_breached", dia(3)),
-        ev("requirements_reviewed", dia(3)),
+        ev("requirements_review_reopened", dia(3)), // sem revisão antes: só timeline
         ev("project_canceled", dia(3)),
       ],
       "assigned",
     );
     expect(estados(comRuido)).toEqual(estados(base));
+  });
+
+  describe("requisitos revisados e editados depois (A7, decisão D8)", () => {
+    const REVISTO = "Requisitos revisados";
+    const EXTRA = "Editados após revisão: revisão pendente";
+
+    it("só revisado: o passo opcional acende (×N com N≥2) e NÃO há passo extra", () => {
+      const um = passosDoFunil(
+        [
+          ev("analysis_completed", dia(3)),
+          ev("requirements_reviewed", dia(4), { actorName: "Ana" }),
+        ],
+        "in_analysis",
+      );
+      expect(um.map((p) => p.chave)).not.toContain("editados_apos_revisao");
+      const revisto = por(um, "requisitos_revisados");
+      expect(revisto).toMatchObject({ estado: "aceso", rotulo: REVISTO, vezes: 1, opcional: true });
+      expect(revisto.ultimo?.actor_name).toBe("Ana");
+      // vem logo depois da Análise por IA
+      const chaves = um.map((p) => p.chave);
+      expect(chaves.indexOf("requisitos_revisados")).toBe(chaves.indexOf("analise_ia") + 1);
+
+      const dois = passosDoFunil(
+        [ev("requirements_reviewed", dia(4)), ev("requirements_reviewed", dia(6))],
+        "in_analysis",
+      );
+      expect(por(dois, "requisitos_revisados").vezes).toBe(2);
+    });
+
+    it("sem nenhum requirements_reviewed o passo opcional não aparece", () => {
+      const passos = passosDoFunil([ev("analysis_completed", dia(3))], "in_analysis");
+      expect(passos.map((p) => p.chave)).not.toContain("requisitos_revisados");
+    });
+
+    it("revisado e depois reopened: Requisitos revisados segue aceso e entra o passo âmbar logo depois", () => {
+      const passos = passosDoFunil(
+        [
+          ev("analysis_completed", dia(3)),
+          ev("requirements_reviewed", dia(4)),
+          ev("requirements_review_reopened", dia(5), { actorName: "Bia" }, { origin: "edit" }),
+        ],
+        "in_analysis",
+      );
+      const chaves = passos.map((p) => p.chave);
+      expect(chaves.indexOf("editados_apos_revisao")).toBe(
+        chaves.indexOf("requisitos_revisados") + 1,
+      );
+      expect(por(passos, "requisitos_revisados").estado).toBe("aceso");
+      const extra = por(passos, "editados_apos_revisao");
+      expect(extra).toMatchObject({ rotulo: EXTRA, estado: "aceso", tom: "ambar", opcional: true });
+      expect(extra.ultimo).toMatchObject({ occurred_at: dia(5), actor_name: "Bia" });
+      expect(chipsDoPasso(extra)).toContain("Edição manual");
+    });
+
+    it("reopened e depois revisado de novo: o passo âmbar some e o ×N soma", () => {
+      const passos = passosDoFunil(
+        [
+          ev("requirements_reviewed", dia(4)),
+          ev("requirements_review_reopened", dia(5), {}, { origin: "analysis" }),
+          ev("requirements_reviewed", dia(6)),
+        ],
+        "in_analysis",
+      );
+      expect(passos.map((p) => p.chave)).not.toContain("editados_apos_revisao");
+      expect(por(passos, "requisitos_revisados").vezes).toBe(2);
+    });
+
+    it("reopened sem nenhum revisado antes: nada no funil", () => {
+      const passos = passosDoFunil([ev("requirements_review_reopened", dia(5))], "in_analysis");
+      const chaves = passos.map((p) => p.chave);
+      expect(chaves).not.toContain("requisitos_revisados");
+      expect(chaves).not.toContain("editados_apos_revisao");
+    });
   });
 
   it("is_milestone não alimenta o funil", () => {
@@ -353,9 +426,10 @@ describe("chipsDoEvento", () => {
 });
 
 describe("rótulos e nomes do contrato", () => {
-  it("são 28 nomes, todos com rótulo", () => {
-    expect(EVENTOS_DO_CONTRATO).toHaveLength(28);
-    expect(new Set(EVENTOS_DO_CONTRATO).size).toBe(28);
+  it("são 29 nomes, todos com rótulo", () => {
+    expect(EVENTOS_DO_CONTRATO).toHaveLength(29);
+    expect(new Set(EVENTOS_DO_CONTRATO).size).toBe(29);
+    expect(rotuloDoEvento("requirements_review_reopened")).toBe("Requisitos editados após revisão");
     for (const nome of EVENTOS_DO_CONTRATO) expect(ROTULO_DO_EVENTO[nome]).toBeTruthy();
   });
 

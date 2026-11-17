@@ -8,8 +8,13 @@ import type { DemandaEventoDto, DetalhesDoEvento } from "../../api/presales.js";
  * marco decide só o selo na timeline e o sino; o funil lê o NOME do evento (decisão do dono,
  * 16/11/2026). Nome desconhecido, e os eventos de atividade (`analysis_failed`,
  * `section_reanalyzed`, `conformity_updated`, `documents_added`, `proposal_submitted`,
- * `proposal_step_approved`, `proposal_rejected`, `sla_breached`, `requirements_reviewed`,
- * `project_canceled`), não acendem passo nenhum — vivem só na timeline.
+ * `proposal_step_approved`, `proposal_rejected`, `sla_breached`, `project_canceled`), não acendem
+ * passo nenhum — vivem só na timeline.
+ *
+ * Requisitos (decisão do dono D8, adendo A7 de 17/11/2026): `requirements_reviewed` acende o passo
+ * opcional "Requisitos revisados". Se o evento MAIS RECENTE entre ele e `requirements_review_reopened`
+ * for o segundo, entra logo depois um passo âmbar "Editados após revisão: revisão pendente"; uma
+ * nova revisão o faz sumir. Um `reopened` sem nenhum `reviewed` antes não aparece no funil.
  */
 
 export type ChaveDoPasso =
@@ -17,6 +22,8 @@ export type ChaveDoPasso =
   | "assumida"
   | "em_analise"
   | "analise_ia"
+  | "requisitos_revisados"
+  | "editados_apos_revisao"
   | "poc"
   | "precificacao"
   | "proposta_gerada"
@@ -41,8 +48,11 @@ export interface Passo {
   chave: ChaveDoPasso;
   rotulo: string;
   estado: EstadoDoPasso;
-  /** Só no terminal (vermelho = devolvida, cinza = cancelada) e na decisão recusada (vermelho). */
-  tom?: "vermelho" | "cinza";
+  /**
+   * Só no terminal (vermelho = devolvida, cinza = cancelada), na decisão recusada (vermelho) e no
+   * passo "Editados após revisão" (âmbar).
+   */
+  tom?: "vermelho" | "cinza" | "ambar";
   /** 0 = nunca aceso; "×N" só aparece na tela com N ≥ 2. */
   vezes: number;
   /** A ocorrência mais recente — data, ator e `details` que o passo mostra. */
@@ -93,6 +103,13 @@ const DEFINICOES: readonly DefinicaoDoPasso[] = [
     rotulo: "Análise por IA",
     acendem: ["analysis_completed"],
     opcional: false,
+    contagem: "eventos",
+  },
+  {
+    chave: "requisitos_revisados",
+    rotulo: "Requisitos revisados",
+    acendem: ["requirements_reviewed"],
+    opcional: true,
     contagem: "eventos",
   },
   {
@@ -194,6 +211,20 @@ function contar(def: DefinicaoDoPasso, acesos: DemandaEventoDto[]): number {
   return aberturas > 0 ? aberturas : acesos.length;
 }
 
+/**
+ * O `requirements_review_reopened` que deixou a revisão pendente: só existe quando o evento mais
+ * recente entre os dois de requisitos é o reopened E já houve ao menos uma revisão (o passo
+ * "Requisitos revisados" está aceso). `ordenados` já vem do mais antigo para o mais novo.
+ */
+function reaberturaPendente(ordenados: DemandaEventoDto[]): DemandaEventoDto | null {
+  const doTema = ordenados.filter(
+    (e) => e.event === "requirements_reviewed" || e.event === "requirements_review_reopened",
+  );
+  const ultimo = doTema[doTema.length - 1];
+  const houveRevisao = doTema.some((e) => e.event === "requirements_reviewed");
+  return ultimo?.event === "requirements_review_reopened" && houveRevisao ? ultimo : null;
+}
+
 function terminalDe(
   ordenados: DemandaEventoDto[],
   remoteStatus: string | null,
@@ -279,6 +310,21 @@ export function passosDoFunil(
     };
   });
 
+  const reaberto = reaberturaPendente(ordenados);
+  if (reaberto) {
+    const i = passos.findIndex((p) => p.chave === "requisitos_revisados");
+    passos.splice(i + 1, 0, {
+      chave: "editados_apos_revisao",
+      rotulo: "Editados após revisão: revisão pendente",
+      estado: "aceso",
+      tom: "ambar",
+      vezes: 1,
+      ultimo: ultimoDe(reaberto),
+      opcional: true,
+      ocorrencias: [reaberto],
+    });
+  }
+
   if (terminal) {
     const devolvida = terminal.chave === "devolvida";
     passos.push({
@@ -322,6 +368,12 @@ function dataCurta(iso: string | null): string | null {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : null;
 }
 
+const ORIGEM_DA_EDICAO: Record<string, string> = {
+  edit: "Edição manual",
+  section_reanalysis: "Reanálise de seção",
+  analysis: "Nova análise completa",
+};
+
 const MODO_DE_ATRIBUICAO: Record<string, string> = {
   manual: "Atribuição manual",
   auto: "Atribuição automática",
@@ -342,6 +394,10 @@ const FORMATADORES: readonly FormatadorDeChip[] = [
     return n === 0
       ? "Nenhum ponto a confirmar"
       : plural(n, "ponto a confirmar", "pontos a confirmar");
+  },
+  (d) => {
+    const origem = texto(d, "origin");
+    return origem ? (ORIGEM_DA_EDICAO[origem] ?? null) : null;
   },
   (d) => {
     const n = num(d, "analysis_version");
