@@ -17,7 +17,30 @@ import {
  * (`GET /permission-profiles/capabilities`), nunca de uma cópia no front — se um dia uma
  * capacidade for adicionada ou removida no backend, esta tela acompanha sozinha.
  */
-function CapabilityMatrix({
+/**
+ * Agrupa o catálogo por categoria, na ordem em que cada categoria aparece primeiro. O catálogo
+ * vem da API numa ordem que nem sempre mantém a categoria contígua (a Obra 1 acrescentou duas
+ * capacidades de "Empresas, pessoas e oportunidades" ao fim), e a lista plana com 8 linhas
+ * passou a misturar assuntos.
+ */
+export function groupByCategory(capabilities: CapabilityDto[]): [string, CapabilityDto[]][] {
+  const groups = new Map<string, CapabilityDto[]>();
+  for (const capability of capabilities) {
+    const group = groups.get(capability.category);
+    if (group) group.push(capability);
+    else groups.set(capability.category, [capability]);
+  }
+  return [...groups.entries()];
+}
+
+/**
+ * Aviso fixo junto da matriz: o preenchimento automático das duas permissões de contas sem
+ * responsável (migration 0120) vale só para os perfis que já existiam em 16/11/2026.
+ */
+export const NEW_PROFILE_NOTICE =
+  "Perfil criado depois de 16/11/2026 não ganha estas permissões sozinho: marque-as aqui.";
+
+export function CapabilityMatrix({
   capabilities,
   selected,
   onToggle,
@@ -29,27 +52,37 @@ function CapabilityMatrix({
   idPrefix: string;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      {capabilities.map((capability) => (
-        // O `Checkbox` do design system já renderiza o próprio `<label htmlFor>` (a área
-        // clicável do controle), então a descrição fica num `<div>` — envolver tudo num
-        // segundo `<label>` produziria label aninhado, que é HTML inválido e deixa o alvo de
-        // clique ambíguo (achado real: quebrou o e2e desta fase antes de ser corrigido).
-        <div
-          key={capability.key}
-          className="flex items-start gap-2.5 rounded-lg border border-border p-2.5"
-        >
-          <Checkbox
-            id={`${idPrefix}-${capability.key}`}
-            checked={selected.includes(capability.key)}
-            onChange={(event) => onToggle(capability.key, event.target.checked)}
-          />
-          <span className="flex flex-col gap-0.5">
-            <span className="type-body text-text">{capability.label}</span>
-            <span className="type-eyebrow text-text-muted">{capability.category}</span>
-            <span className="font-sans type-aux text-text-soft">{capability.description}</span>
-          </span>
-        </div>
+    <div className="flex flex-col gap-3">
+      <p className="font-sans type-aux text-text-soft">{NEW_PROFILE_NOTICE}</p>
+      {groupByCategory(capabilities).map(([category, items]) => (
+        <section key={category} aria-label={category} className="flex flex-col gap-2">
+          <h5 className="type-eyebrow text-text-muted">{category}</h5>
+          {items.map((capability) => (
+            // O `Checkbox` do design system NÃO traz label (só o `<input>`), então o `<label htmlFor>`
+            // envolve apenas o nome da capacidade — nunca o controle nem a descrição, o que
+            // produziria label aninhado, que é HTML inválido e deixa o alvo de
+            // clique ambíguo (achado real: quebrou o e2e desta fase antes de ser corrigido).
+            <div
+              key={capability.key}
+              className="flex items-start gap-2.5 rounded-lg border border-border p-2.5"
+            >
+              <Checkbox
+                id={`${idPrefix}-${capability.key}`}
+                checked={selected.includes(capability.key)}
+                onChange={(event) => onToggle(capability.key, event.target.checked)}
+              />
+              <span className="flex flex-col gap-0.5">
+                <label
+                  htmlFor={`${idPrefix}-${capability.key}`}
+                  className="type-body cursor-pointer text-text"
+                >
+                  {capability.label}
+                </label>
+                <span className="font-sans type-aux text-text-soft">{capability.description}</span>
+              </span>
+            </div>
+          ))}
+        </section>
       ))}
     </div>
   );
