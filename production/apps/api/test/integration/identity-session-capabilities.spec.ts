@@ -119,14 +119,20 @@ describe("GET /session devolve capabilities do usuário logado (CMCRM-018)", () 
     expect(res.body.user.capabilities).toEqual(["reports.view"]);
   });
 
-  it("member com perfil de escrita comercial recebe business.write/reports.view/sales_targets.write", async () => {
+  it("member com perfil de escrita comercial recebe business.write/reports.view/sales_targets.write e as duas capacidades de dono da conta (Obra 1)", async () => {
     const { accessToken } = await login(app, executivo.email, senhaExecutivo);
     const res = await request(app.getHttpServer())
       .get("/session")
       .set("Authorization", `Bearer ${accessToken}`)
       .expect(200);
     expect(res.body.user.capabilities.sort()).toEqual(
-      ["business.write", "reports.view", "sales_targets.write"].sort(),
+      [
+        "business.write",
+        "companies.owner.queue",
+        "companies.owner.reassign",
+        "reports.view",
+        "sales_targets.write",
+      ].sort(),
     );
   });
 

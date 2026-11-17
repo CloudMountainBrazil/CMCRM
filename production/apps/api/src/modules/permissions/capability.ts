@@ -66,6 +66,26 @@ export const CAPABILITY_CATALOG = [
     description:
       "Configurar agentes, autonomia e memória da IA, e ver o trace de execução e o custo das execuções.",
   },
+  {
+    /**
+     * Obra 1 (dono da conta, decisão do dono de 16/11/2026, caminho (a)): entra no catálogo junto
+     * com o enforcement que a regra deste arquivo exige — `CompaniesService` (atribuição pelo card
+     * de contas sem dono) e o contador "Contas sem dono" do Meu Dia a consultam por
+     * `hasCapability`. "Sem dono" é `companies.owner_user_id IS NULL` (D3).
+     */
+    key: "companies.owner.queue",
+    label: "Atender a fila de contas sem responsável",
+    category: "Empresas, pessoas e oportunidades",
+    description:
+      "Ver e atender a fila de contas sem responsável: o contador no Meu Dia, o painel e o botão Atribuir no card. Sem esta permissão a fila não aparece para a pessoa.",
+  },
+  {
+    key: "companies.owner.reassign",
+    label: "Trocar o responsável de uma conta",
+    category: "Empresas, pessoas e oportunidades",
+    description:
+      "Trocar ou limpar o responsável de uma conta que já tem responsável. Sem esta permissão, quem já tem responsável não pode ser trocado; atribuir uma conta sem responsável continua valendo para quem edita dados comerciais.",
+  },
 ] as const;
 
 export type CapabilityKey = (typeof CAPABILITY_CATALOG)[number]["key"];
