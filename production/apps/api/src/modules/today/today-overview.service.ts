@@ -53,6 +53,7 @@ const DAY_MS = 86_400_000;
 export type TodayBlockKey =
   | "preferencias"
   | "pendencias"
+  | "contas_sem_dono"
   | "painel_comercial"
   | "briefing"
   | "foco"
@@ -143,6 +144,19 @@ export interface TodayOverviewDto {
       lastMessagePreview: string | null;
     }>;
     ambiguousLeads: Array<{ id: string; contactName: string | null; matches: number }>;
+    /**
+     * Obra 1 (dono da conta, 16/11/2026): 8º contador da Central de pendências. **Ausente** =
+     * quem lê não tem `companies.owner.queue`: a tela mostra 7 contadores. Ocultar o bloco é
+     * preferência de layout e NÃO tira a chave (a tela esconde o contador por `hiddenBlocks`).
+     * `total` conta TODAS as contas sem dono (`owner_user_id is null and archived_at is null`);
+     * `itens` são as 5 mais recentes. `podeAtribuir` = `business.write` (a rota de atribuição o
+     * exige): `false` = modo leitura (vê a fila, não age).
+     */
+    contasSemDono?: {
+      total: number;
+      itens: Array<{ id: string; name: string; createdAt: string; origin: string | null }>;
+      podeAtribuir: boolean;
+    };
   };
   commercial: TodayMetricsDto & {
     originDistribution: Array<{ key: string; label: string; value: number }>;
@@ -634,6 +648,22 @@ export class TodayOverviewService {
       status: target.status,
     }));
 
+    // ── Contas sem dono (Obra 1): só para quem atende a fila ────────────────────────────────
+    // `org_admin` passa sempre (papel estrutural, sem perfil) — mesma regra de `hasCapability`.
+    // Não olha `preferences.hiddenBlocks`: ocultar é escolha de LAYOUT, da tela. A presença da
+    // chave diz "este usuário atende a fila" (é o que mostra a caixa em "Personalizar blocos"
+    // mesmo com o bloco oculto); sem ela a tela mostra 7 contadores.
+    const canQueueOwnerless =
+      viewer.role === "org_admin" || viewer.capabilities.includes("companies.owner.queue");
+    const contasSemDono = canQueueOwnerless
+      ? await guard(
+          ["contas_sem_dono"],
+          "as contas sem dono",
+          () => this.readOwnerlessCompanies(tenantContext),
+          null as Awaited<ReturnType<TodayOverviewService["readOwnerlessCompanies"]>> | null,
+        )
+      : null;
+
     // Meta de organização VIGENTE, não a primeira do array — ver `today-overview-targets.ts`
     // (achado medido: mês/trimestre/ano/trimestres passados convivem no mesmo forecast).
     const orgTarget = pickCurrentOrgTarget(forecast, now);
@@ -684,6 +714,15 @@ export class TodayOverviewService {
             contactName: lead.contactName ?? null,
             matches: ambiguousCount(lead),
           })),
+        ...(contasSemDono
+          ? {
+              contasSemDono: {
+                ...contasSemDono,
+                podeAtribuir:
+                  viewer.role === "org_admin" || viewer.capabilities.includes("business.write"),
+              },
+            }
+          : {}),
       },
       commercial: {
         ...metrics,
@@ -753,6 +792,45 @@ export class TodayOverviewService {
       ) as Partial<Record<TodayBlockKey, string>>,
       generatedAt: now.toISOString(),
     };
+  }
+
+  /**
+   * Contas sem dono, para o 8º contador da Central de pendências (Obra 1, 16/11/2026): o total e
+   * as 5 mais recentes. A consulta é a que o índice parcial `companies_sem_dono_idx`
+   * (migration 0120) foi desenhado para servir — `owner_user_id is null and archived_at is null`,
+   * `order by created_at desc limit 5` —, por isso o filtro de organização é explícito (a RLS
+   * sozinha já isola, mas o predicado explícito é o que casa com a primeira coluna do índice).
+   */
+  private async readOwnerlessCompanies(tenantContext: TenantContext): Promise<{
+    total: number;
+    itens: Array<{ id: string; name: string; createdAt: string; origin: string | null }>;
+  }> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const base = () =>
+        trx
+          .selectFrom("companies")
+          .where("organization_id", "=", tenantContext.organizationId)
+          .where("owner_user_id", "is", null)
+          .where("archived_at", "is", null);
+      // Em sequência: as duas consultas dividem a mesma transação (uma conexão só).
+      const rows = await base()
+        .select(["id", "name", "created_at", "origin"])
+        .orderBy("created_at", "desc")
+        .limit(5)
+        .execute();
+      const count = await base()
+        .select((eb) => eb.fn.countAll<string>().as("total"))
+        .executeTakeFirst();
+      return {
+        total: Number(count?.total ?? 0),
+        itens: rows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          createdAt: new Date(row.created_at).toISOString(),
+          origin: row.origin ?? null,
+        })),
+      };
+    });
   }
 
   /**

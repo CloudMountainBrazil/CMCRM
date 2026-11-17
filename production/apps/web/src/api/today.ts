@@ -56,7 +56,14 @@ export function getTodayRecommendations(): Promise<TodayRecommendationDto[]> {
 // ═══════════════════════════════════════════════════════════════════════════════════════════
 
 export type MyDayBlock =
-  "pendencias" | "painel_comercial" | "briefing" | "foco" | "metas_pessoais" | "agenda" | "equipe";
+  | "pendencias"
+  | "contas_sem_dono"
+  | "painel_comercial"
+  | "briefing"
+  | "foco"
+  | "metas_pessoais"
+  | "agenda"
+  | "equipe";
 
 /**
  * Chave de bloco para efeito de RESILIÊNCIA (Fase 1 do doc 19, entregável 5): os mesmos
@@ -119,6 +126,16 @@ export interface TodayOverviewDto {
       lastMessagePreview: string | null;
     }>;
     ambiguousLeads: Array<{ id: string; contactName: string | null; matches: number }>;
+    /**
+     * 8º contador da Central de pendências (Obra 1, 16/11/2026). **Ausente** = a pessoa não tem
+     * `companies.owner.queue`: a tela mostra 7 contadores. `total` conta todas as contas sem
+     * dono; `itens` são as 5 mais recentes; `podeAtribuir` falso = modo leitura (vê, não age).
+     */
+    contasSemDono?: {
+      total: number;
+      itens: Array<{ id: string; name: string; createdAt: string; origin: string | null }>;
+      podeAtribuir: boolean;
+    };
   };
   commercial: TodayMetricsDto & {
     originDistribution: Array<{ key: string; label: string; value: number }>;
