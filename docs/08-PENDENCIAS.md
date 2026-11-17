@@ -1124,3 +1124,17 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 
 ## Dono de PESSOA não é validado (achado da I1, 17/11/2026)
 `PeopleService.create` (`owner_user_id: dto.ownerUserId`) e `update` gravam o responsável da pessoa sem `assertOwnerAssignable` e sem capacidade de trocar. A FK ignora RLS: um UUID de outro tenant, ou de usuário inativo, entra. A regra do dono ("dono = usuário ativo do mesmo tenant") foi aplicada a contas na obra 1; pessoas ficaram de fora porque a obra tratava `companies`. Decisão do dono: estender a regra a `people` (e a oportunidade/lead, que têm validação própria a conferir) ou declarar de fora.
+
+## Obra 2 / 1B (16/11/2026) — sobras da lista de etapas
+
+- `apps/web/src/pages/opportunities/TimelineRail.tsx` ficou SEM consumidor (a `FaseBar` era o único);
+  apagar com o aval do dono, junto de `docs/reference/21stdev-sources/timeline-rail.md` se não
+  houver outro uso previsto.
+- Integração real com a frente 1A: confirmar no PreSales que `details` e os 13 nomes novos chegam
+  e que as chaves batem com `details_keys` do `event-catalog` (`chipsDoEvento` ignora chave
+  desconhecida em silêncio).
+- Rodar o e2e `cdc16-*` num ambiente com Playwright: `cdc16-f3-painel` e `cdc16-f5-prazo` usam
+  `getByText(..)` e podem colidir com os rótulos novos do stepper (os de `.first()` aguentam).
+- "Enviada" acende sempre (catálogo), mesmo com a entrega `pendente`/`falhou`; o badge de entrega
+  do cabeçalho do cartão é quem diz que a entrega não aconteceu.
+

@@ -758,3 +758,14 @@ eslint apps/api apps/web packages: 0 erros, 261 avisos
 O 1 teste ignorado da API já estava ignorado antes da obra. O aviso `Cannot update a component (CompaniesPage) while rendering CompanyTable` em `CompaniesPage.owner.test.tsx` vem da F1 e não falha nada; segue como dívida de `CompanyTable`.
 
 A prova de que os contêineres do dev rodam este commit (start time e label de revisão) e o `pending.contasSemDono.total` vivo ficam no relatório da obra, `/tmp/cmcrm-obra/ret/I1.md`, porque só existem depois do commit de docs.
+
+## Obra 2 / 1B (16/11/2026) — lista de etapas da aba PreSales
+
+Branch `obra2-1b`. `apps/web`: suíte inteira 53 arquivos / 339 testes verdes (35 novos:
+`presalesFunil.test.ts`, 27, cobre ×N, sem registro, atual, terminal vermelho e cinza, POC won e
+lost, opcional ausente, evento sem `details`, nome desconhecido, `is_milestone` fora do funil e os
+28 rótulos; `PresalesFunilStepper.test.tsx`, 8, cobre `aria-current`, rótulo `sr-only`, expandir
+×N, terminais e o testid do e2e); `tsc -b` 0 erros; `eslint .` 0 erros (194 warnings já existentes,
+nenhum nos arquivos da frente). NÃO provado aqui: o roteiro e2e (Playwright) e a integração com o
+backend 1A (`details` e os 13 nomes novos ainda não chegam do PreSales).
+

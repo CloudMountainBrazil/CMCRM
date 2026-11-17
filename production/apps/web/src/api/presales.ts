@@ -126,7 +126,16 @@ export interface DemandaEventoDto {
   reason: string | null;
   elapsedSinceSentSeconds: number | null;
   elapsedSinceAssignedSeconds: number | null;
+  /**
+   * Obra 2 (`cmcrm-inbound.v1`, catálogo de eventos): os números do fato — conformidade, pontos a
+   * confirmar, versão. Chaves e tipos por evento são fixos no contrato; o valor é sempre plano
+   * (texto, número ou booleano). Ausente enquanto o PreSales antigo não manda `details`.
+   */
+  details?: DetalhesDoEvento;
 }
+
+/** `details` de um evento: objeto plano, sem aninhamento e sem `null` (contrato, ajuste A5). */
+export type DetalhesDoEvento = Record<string, string | number | boolean>;
 
 export interface RiscoTecnicoDto {
   description: string;
@@ -152,24 +161,85 @@ export interface DemandaProjetoDto {
   appliedAt: string;
 }
 
-export const ROTULO_DO_EVENTO: Record<string, string> = {
+/**
+ * Os 28 nomes de evento do contrato `cmcrm-inbound.v1` (catálogo da obra 2, 16/11/2026): os 15 que
+ * já existiam mais os 13 novos. A lista é fechada de propósito — `Record<NomeDeEvento, …>` abaixo
+ * obriga todo mapa a cobrir o nome novo, e é por isso que o compilador, não a revisão, acusa o
+ * esquecimento.
+ */
+export const EVENTOS_DO_CONTRATO = [
+  "assigned",
+  "reassigned",
+  "in_analysis",
+  "returned",
+  "cancellation_ack",
+  "completed",
+  "sla_breached",
+  "proposal_ready",
+  "proposal_rejected",
+  "proposal_sent",
+  "proposal_accepted",
+  "proposal_declined",
+  "poc_started",
+  "poc_accepted",
+  "pricing_ready",
+  "analysis_completed",
+  "analysis_failed",
+  "section_reanalyzed",
+  "conformity_updated",
+  "documents_added",
+  "proposal_generated",
+  "proposal_submitted",
+  "proposal_step_approved",
+  "poc_created",
+  "poc_pending_approval",
+  "poc_lost",
+  "requirements_reviewed",
+  "project_canceled",
+] as const;
+export type NomeDeEvento = (typeof EVENTOS_DO_CONTRATO)[number];
+
+export const ROTULO_DO_EVENTO: Record<NomeDeEvento, string> = {
   assigned: "Assumida",
   reassigned: "Passada para outra pessoa",
   in_analysis: "Análise técnica iniciada",
   returned: "Devolvida",
   cancellation_ack: "Cancelamento confirmado",
   completed: "Concluída",
-  poc_started: "POC iniciada",
-  poc_accepted: "POC aceita",
-  pricing_ready: "Precificação pronta",
-  proposal_ready: "Proposta pronta",
-  proposal_sent: "Proposta enviada ao cliente",
-  proposal_accepted: "Proposta aceita",
-  proposal_rejected: "Proposta recusada",
-  // O rotulo diz QUEM recusou, porque e a unica coisa que separa este evento do de cima.
-  proposal_declined: "Recusada pelo cliente",
   sla_breached: "Prazo vencido",
+  proposal_ready: "Proposta aprovada internamente",
+  proposal_rejected: "Rejeitada na aprovação interna",
+  proposal_sent: "Enviada ao cliente",
+  proposal_accepted: "Aceita pelo cliente",
+  proposal_declined: "Recusada pelo cliente",
+  poc_started: "POC iniciada",
+  poc_accepted: "POC aprovada: ganha",
+  pricing_ready: "Precificação pronta",
+  analysis_completed: "Análise por IA concluída",
+  analysis_failed: "Análise por IA falhou",
+  section_reanalyzed: "Seção reanalisada",
+  conformity_updated: "Conformidade atualizada",
+  documents_added: "Documentos anexados",
+  proposal_generated: "Proposta gerada",
+  proposal_submitted: "Enviada para aprovação interna",
+  proposal_step_approved: "Etapa de aprovação concluída",
+  poc_created: "POC criada",
+  poc_pending_approval: "POC aguardando aprovação",
+  poc_lost: "POC aprovada: perdida",
+  requirements_reviewed: "Requisitos revisados",
+  project_canceled: "Projeto cancelado no PreSales",
 };
+
+/** O que a tela escreve para um nome que o contrato não conhece — nunca a chave crua. */
+export const ROTULO_DO_EVENTO_DESCONHECIDO = "Evento do pré-vendas";
+
+export function eventoConhecido(evento: string): evento is NomeDeEvento {
+  return Object.hasOwn(ROTULO_DO_EVENTO, evento);
+}
+
+export function rotuloDoEvento(evento: string): string {
+  return eventoConhecido(evento) ? ROTULO_DO_EVENTO[evento] : ROTULO_DO_EVENTO_DESCONHECIDO;
+}
 
 /**
  * Rótulos da POC do outro lado.
