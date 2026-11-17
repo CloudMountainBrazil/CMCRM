@@ -28,6 +28,8 @@ import { InviteUserDialog } from "./InviteUserDialog.js";
 import {
   CreateProfileDialog,
   DeleteProfileButton,
+  groupByCategory,
+  NEW_PROFILE_NOTICE,
   EditProfileDialog,
 } from "./PermissionProfileDialogs.js";
 import { EditTeamDialog, TeamStateActions } from "./TeamDialogs.js";
@@ -499,28 +501,33 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                           )}
                         </div>
                       </div>
-                      <div className="flex flex-col">
-                        {capabilities.map((capability) => {
-                          const granted = activeProfile.capabilities.includes(capability.key);
-                          return (
-                            <div
-                              key={capability.key}
-                              className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans type-aux last:border-b-0"
-                            >
-                              <span className="flex flex-col">
-                                <span className="text-text">{capabilityLabel(capability.key)}</span>
-                                <span className="type-aux text-text-muted">
-                                  {capability.category}
-                                </span>
-                              </span>
-                              <span
-                                className={granted ? "text-text-muted" : "font-medium text-danger"}
-                              >
-                                {granted ? "Permitido" : "Sem acesso"}
-                              </span>
-                            </div>
-                          );
-                        })}
+                      <p className="font-sans type-aux text-text-soft">{NEW_PROFILE_NOTICE}</p>
+                      <div className="flex flex-col gap-3">
+                        {groupByCategory(capabilities).map(([category, items]) => (
+                          <section key={category} aria-label={category} className="flex flex-col">
+                            <h5 className="type-eyebrow text-text-muted">{category}</h5>
+                            {items.map((capability) => {
+                              const granted = activeProfile.capabilities.includes(capability.key);
+                              return (
+                                <div
+                                  key={capability.key}
+                                  className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans type-aux last:border-b-0"
+                                >
+                                  <span className="text-text">
+                                    {capabilityLabel(capability.key)}
+                                  </span>
+                                  <span
+                                    className={
+                                      granted ? "text-text-muted" : "font-medium text-danger"
+                                    }
+                                  >
+                                    {granted ? "Permitido" : "Sem acesso"}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </section>
+                        ))}
                       </div>
                     </SectionCard>
                   ) : null}
