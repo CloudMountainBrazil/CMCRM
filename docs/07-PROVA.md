@@ -769,3 +769,28 @@ lost, opcional ausente, evento sem `details`, nome desconhecido, `is_milestone` 
 nenhum nos arquivos da frente). NÃO provado aqui: o roteiro e2e (Playwright) e a integração com o
 backend 1A (`details` e os 13 nomes novos ainda não chegam do PreSales).
 
+## Obra 2 — Pipeline PreSales→CMCRM (16–17/11/2026): provas de 1A, 1B e da integração I2C
+
+Medido no `master` integrado (1A `3be5868b` + 1B `98176634` sobre `d95bb9e6`, mais os commits da I2C), host `cmcrm-dev-01`, `/home/sakae/projects/cmcrm/production`. Cada suíte rodou UMA vez no estado final do código, a da API sob `flock /tmp/cmcrm-api-suite.lock`, com o host saturado (load ~40 em 8 núcleos). A migration `0121` foi aplicada no banco de teste compartilhado e no banco dev.
+
+| frente | prova | números |
+|---|---|---|
+| 1A — catálogo, `details`, `event-catalog` | `test/unit/presales-inbound-catalogo-eventos.spec.ts` + `test/integration/presales-inbound-catalogo-eventos.spec.ts` + `test/migrations/presales-demand-events-details-0121.spec.ts` | 117 testes de unidade + integração com banco (202/422, idempotência, sino, timeline) |
+| 1B — funil | `presalesFunil.test.ts` + `PresalesFunilStepper.test.tsx` | ×N, sem registro, terminal vermelho e cinza, POC perdida |
+| I2C — A6 (29º evento) | os dois specs do catálogo, agora com 29 nomes; `details_keys.requirements_review_reopened`; `origin` obrigatória; 202 depois de demanda encerrada, sem aviso | |
+| I2C — A7 (funil) | `presalesFunil.test.ts`, bloco "requisitos revisados e editados depois" | 5 testes: só revisado (e ×2), sem nenhum revisado, revisado e depois reopened (passo âmbar logo depois), reopened e depois revisado de novo (passo some, ×N soma), reopened sem revisado antes |
+| I2C — A8 (sino) | unidade: `se_marco` nos dez; integração: `proposal_sent`/`proposal_rejected` avisam com `is_milestone=true` e não avisam sem | 2 testes novos |
+| I2C — D7 (dono de pessoa) | `test/integration/people-owner-d7.spec.ts`, banco real, 2 organizações | 17 testes: `create` e `update` (ativo, inativo, convite pendente, outro tenant, UUID inexistente, mesmo dono já inativo, limpar), `reassignPortfolio` para pessoas (3), contato aprovado sem dono, fusão mantém o dono do vencedor |
+
+**Suíte inteira, uma vez cada, no `master` integrado**
+
+```
+API  (flock /tmp/cmcrm-api-suite.lock; npx vitest run)  Test Files 140 passed (140) | Tests 1112 passed, 1 skipped (1113) | 354 s
+Web  (npx vitest run)                                    Test Files  60 passed (60)  | Tests  384 passed (384)          |  48 s
+tsc --noEmit  apps/api: exit 0   apps/web: exit 0
+eslint apps/api apps/web packages: 0 erros, 265 avisos
+```
+
+Uma primeira rodada da API, antes de ajustar duas contagens do catálogo (22→23 atividades; o teste do A6 contava marcos de `assigned`/`completed` como aviso do reopened), teve 2 falhas, ambas de teste e não de código; a rodada acima é a final. O 1 teste ignorado já estava ignorado antes da obra. NÃO provado aqui: o roteiro e2e (Playwright) e a emissão real do PreSales (frente 1C/2x).
+
+A prova de que os contêineres do dev rodam este commit (start time, label de revisão) e o corpo real de `GET /external/presales/v1/event-catalog` com 29 nomes ficam no relatório da obra, `/tmp/cmcrm-obra/ret/I2C.md`, porque só existem depois do commit de docs.
