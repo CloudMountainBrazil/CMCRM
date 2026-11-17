@@ -62,6 +62,18 @@ const ALL_FILTER = "todos";
 export const SEM_RESPONSAVEL_FILTER = "sem-responsavel";
 
 /**
+ * I1 (17/11/2026) — o botão "Ver todas" do card "Contas sem dono" do Meu Dia navega para
+ * `/app/companies?semDono=true`. O filtro "Sem responsável" lê e escreve esse parâmetro (mesmo
+ * idioma de `?q=`/`?view=` em `OpportunitiesPage`): abrir o link já chega filtrado, e o filtro
+ * escolhido na tela fica copiável na barra de endereço.
+ */
+function readOwnerFilterFromUrl(): string {
+  return new URLSearchParams(window.location.search).get("semDono") === "true"
+    ? SEM_RESPONSAVEL_FILTER
+    : ALL_FILTER;
+}
+
+/**
  * CMCRM-F4-002 (QA F4, reteste R2): o Radix Select reserva `value=""` pra representar "nada
  * selecionado" -- o gatilho fechado ignorava o `children` de `RadixSelect.Value` e caía no
  * placeholder (em branco) em vez do rótulo do próprio item "Campo personalizado: nenhum", que
@@ -795,9 +807,15 @@ export function CompaniesPage() {
   const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [segmentFilter, setSegmentFilter] = useState(ALL_FILTER);
-  const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
+  const [ownerFilter, setOwnerFilter] = useState(readOwnerFilterFromUrl);
   const [generation, setGeneration] = useState(0);
   const semDono = ownerFilter === SEM_RESPONSAVEL_FILTER;
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (semDono) url.searchParams.set("semDono", "true");
+    else url.searchParams.delete("semDono");
+    window.history.replaceState(window.history.state, "", url);
+  }, [semDono]);
   /**
    * Fase 4 do doc 14 (escopo 4) — filtros de enriquecimento. Diferente de Segmento/Responsável
    * (que filtram em memória a página já carregada), estes vão para o BACKEND: "empresas com

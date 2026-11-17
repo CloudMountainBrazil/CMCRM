@@ -12,6 +12,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
+import { hasCapability } from "../permissions/capability.js";
 import { PermissionProfilesService } from "../permissions/permission-profiles.service.js";
 import { PasswordPolicyService } from "../password-policy/password-policy.service.js";
 import {
@@ -606,6 +607,7 @@ export class UsersTeamsService {
     tenantContext: TenantContext,
     userId: string,
     dto: { reassignToUserId?: string; reason?: string },
+    viewerEmail?: string,
   ) {
     const target = await this.loadTargetUser(tenantContext, userId);
     if (target.status === "removido") {
@@ -616,6 +618,10 @@ export class UsersTeamsService {
     }
     await this.assertNotSelf(tenantContext, target, "desativar");
     await this.precheckNotLastOrgAdmin(tenantContext, target);
+    // ANTES de revogar sessão: uma recusa de permissão não pode ter cortado o acesso de ninguém.
+    if (dto.reassignToUserId) {
+      await this.assertCanReassignPortfolio(tenantContext, viewerEmail);
+    }
 
     await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
 
@@ -702,11 +708,15 @@ export class UsersTeamsService {
     tenantContext: TenantContext,
     userId: string,
     dto: { reassignToUserId?: string },
+    viewerEmail?: string,
   ) {
     const target = await this.loadTargetUser(tenantContext, userId);
     if (target.status === "removido") throw new BadRequestException("usuário já foi removido");
     await this.assertNotSelf(tenantContext, target, "remover");
     await this.precheckNotLastOrgAdmin(tenantContext, target);
+    if (dto.reassignToUserId) {
+      await this.assertCanReassignPortfolio(tenantContext, viewerEmail);
+    }
 
     await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
 
@@ -774,6 +784,25 @@ export class UsersTeamsService {
   }
 
   /**
+   * Reatribuir a carteira move `companies.owner_user_id` em massa — é trocar o responsável de
+   * contas que já têm responsável, então exige a MESMA `companies.owner.reassign` que
+   * `CompaniesService.update` (obra 1, regra do dono 16/11/2026). `hasCapability` abre o próprio
+   * `withTenant`: por isso roda ANTES da transação de quem chama. Sem `viewerEmail` a resposta é
+   * "não pode" (fail-closed). Hoje só o `OrgAdminGuard` chega aqui e `org_admin` passa sempre;
+   * a checagem existe para a regra não depender de qual guard está na frente do método.
+   */
+  private async assertCanReassignPortfolio(tenantContext: TenantContext, viewerEmail?: string) {
+    const allowed = viewerEmail
+      ? await hasCapability(this.db, tenantContext, viewerEmail, "companies.owner.reassign")
+      : false;
+    if (!allowed) {
+      throw new ForbiddenException(
+        "reatribuir a carteira exige a permissão de trocar o responsável das contas",
+      );
+    }
+  }
+
+  /**
    * Move a carteira de um usuário para outro. São as 7 colunas de responsabilidade real do
    * schema — as demais FKs para `users` são histórico (`created_by_user_id`, autor de
    * mensagem, ator de auditoria) e **não** devem migrar: reescrevê-las falsificaria o
@@ -790,7 +819,10 @@ export class UsersTeamsService {
       .where("id", "=", toUserId)
       .executeTakeFirst();
     if (!destination) throw new BadRequestException("usuário de destino não encontrado");
-    if (destination.status !== "ativo" && destination.status !== "convite-pendente") {
+    // Mesma regra de `CompaniesService.assertOwnerAssignable`: dono é usuário ATIVO desta
+    // organização (a leitura roda com RLS, então usuário de outro tenant nem aparece).
+    // `convite-pendente` deixou de valer como destino — nunca entrou no login.
+    if (destination.status !== "ativo") {
       throw new BadRequestException("usuário de destino precisa estar ativo");
     }
     if (fromUserId === toUserId) {

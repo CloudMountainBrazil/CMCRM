@@ -135,8 +135,9 @@ export class UsersController {
     @TenantCtx() tenantContext: TenantContext,
     @Param("id") id: string,
     @Body() dto: DeactivateUserDto,
+    @ViewerEmail() viewerEmail: string,
   ) {
-    return this.usersTeams.deactivateUser(tenantContext, id, dto);
+    return this.usersTeams.deactivateUser(tenantContext, id, dto, viewerEmail);
   }
 
   @Post(":id/reactivate")
@@ -162,8 +163,9 @@ export class UsersController {
     @TenantCtx() tenantContext: TenantContext,
     @Param("id") id: string,
     @Body() dto: RemoveUserDto,
+    @ViewerEmail() viewerEmail: string,
   ) {
-    return this.usersTeams.removeUser(tenantContext, id, dto);
+    return this.usersTeams.removeUser(tenantContext, id, dto, viewerEmail);
   }
 
   /**

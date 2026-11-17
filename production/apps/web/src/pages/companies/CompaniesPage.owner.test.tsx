@@ -119,6 +119,33 @@ describe("CompaniesPage — dono da conta (ES1)", () => {
     expect(SEM_RESPONSAVEL_FILTER).not.toBe("");
   });
 
+  it("?semDono=true na URL abre a lista já filtrada, e o filtro escolhido na tela escreve/limpa o parâmetro", async () => {
+    window.history.replaceState(null, "", "/app/companies?semDono=true");
+    try {
+      render(<CompaniesPage />);
+      await waitFor(() => expect(listCompaniesMock).toHaveBeenCalled());
+      // a PRIMEIRA leitura já sai com o filtro — não há uma leitura sem filtro antes
+      expect(listCompaniesMock.mock.calls[0]![1]).toMatchObject({ semDono: true });
+      expect(
+        await screen.findByRole("combobox", { name: "Filtrar por responsável" }),
+      ).toHaveTextContent("Sem responsável");
+      expect(window.location.search).toBe("?semDono=true");
+
+      await escolher(
+        screen.getByRole("combobox", { name: "Filtrar por responsável" }),
+        "Responsável: todos",
+      );
+      await waitFor(() => expect(window.location.search).toBe(""));
+      await escolher(
+        screen.getByRole("combobox", { name: "Filtrar por responsável" }),
+        "Sem responsável",
+      );
+      await waitFor(() => expect(window.location.search).toBe("?semDono=true"));
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("atribuição em massa com 403 parcial mostra “N atribuídas, M recusadas” e mantém a seleção", async () => {
     const { ApiError } = await import("../../api/client.js");
     updateCompanyMock.mockImplementation((id: string) =>
