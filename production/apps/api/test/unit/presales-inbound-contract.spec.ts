@@ -41,6 +41,13 @@ describe("cdc16 F3 — a ordem dos eventos", () => {
     expect(avaliarOrdem("assigned", "reassigned")).toBe("aplicar");
   });
 
+  it("`reassigned` também vale durante a análise e é recusado em estado terminal", () => {
+    expect(avaliarOrdem("in_analysis", "reassigned")).toBe("aplicar");
+    for (const terminal of ["returned", "cancelled", "completed"] as const) {
+      expect(avaliarOrdem(terminal, "reassigned")).toBe("fora_de_ordem");
+    }
+  });
+
   it("estado terminal não volta atrás, por nenhum caminho", () => {
     for (const terminal of ["returned", "cancelled", "completed"] as const) {
       for (const evento of EVENTOS) {

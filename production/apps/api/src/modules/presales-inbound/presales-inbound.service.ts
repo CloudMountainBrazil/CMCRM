@@ -380,7 +380,11 @@ export class PresalesInboundService {
           .executeTakeFirstOrThrow();
 
         const mudanca: Record<string, unknown> = {};
-        if (aplicaTransicao && alvo) {
+        if (aplicaTransicao && evento.event === "reassigned") {
+          // Repasse não muda o ciclo (o PreSales nem toca `assignedAt`): só o responsável.
+          // Gravar status/estado_at/assigned_at regrediria `in_analysis` e deformaria o tempo até assumir.
+          mudanca.remote_assigned_to = evento.actor?.name ?? null;
+        } else if (aplicaTransicao && alvo) {
           mudanca.remote_status = alvo;
           mudanca.remote_state_at = evento.occurred_at;
           if (alvo === "assigned") {
@@ -496,7 +500,8 @@ export class PresalesInboundService {
           event_id: inserido.id,
           demand_ref: demanda.demandRef,
           applied: aplicaTransicao,
-          remote_status: aplicaTransicao && alvo ? alvo : demanda.remoteStatus,
+          remote_status:
+            aplicaTransicao && alvo && evento.event !== "reassigned" ? alvo : demanda.remoteStatus,
         };
         await concluirIdempotencia(
           trx,

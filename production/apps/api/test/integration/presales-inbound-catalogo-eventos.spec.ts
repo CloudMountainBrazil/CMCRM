@@ -387,4 +387,48 @@ describe("obra 2 / 1A — registrarEvento com o catálogo de 29 eventos", () => 
     });
     expect("details" in porNome.assigned).toBe(false);
   });
+
+  it("R1C: `reassigned` em análise → 202, o status segue in_analysis e só o responsável muda; em estado terminal → 409", async () => {
+    const lerDemanda = (ref: string) =>
+      getMigratorDb()
+        .selectFrom("presales_demands")
+        .select(["remote_status", "remote_state_at", "remote_assigned_to", "remote_assigned_at"])
+        .where("demand_ref", "=", ref)
+        .executeTakeFirstOrThrow();
+    const ref = await novaDemanda();
+    const t0 = new Date(Date.now() - 60_000).toISOString();
+    const t1 = new Date(Date.now() - 30_000).toISOString();
+    const ator = (name: string) => ({ actor: { name } });
+    const a = await service.registrarEvento(
+      par,
+      ref,
+      chave(),
+      ev("assigned", { occurred_at: t0, ...ator("Ana") }),
+    );
+    expect(a.status).toBe(202);
+    const b = await service.registrarEvento(
+      par,
+      ref,
+      chave(),
+      ev("in_analysis", { occurred_at: t1 }),
+    );
+    expect(b.status).toBe(202);
+    const antes = await lerDemanda(ref);
+    expect(antes.remote_status).toBe("in_analysis");
+
+    const r = await service.registrarEvento(par, ref, chave(), ev("reassigned", ator("Beto")));
+    expect(r.status, JSON.stringify(r.corpo)).toBe(202);
+    expect((r.corpo as { remote_status: string }).remote_status).toBe("in_analysis");
+    const depois = await lerDemanda(ref);
+    expect(depois.remote_status).toBe("in_analysis");
+    expect(depois.remote_assigned_to).toBe("Beto");
+    expect(depois.remote_state_at).toEqual(antes.remote_state_at);
+    expect(depois.remote_assigned_at).toEqual(antes.remote_assigned_at);
+    expect((await eventosGravados(ref)).map((g) => g.event)).toContain("reassigned");
+
+    await service.registrarEvento(par, ref, chave(), ev("completed"));
+    const tarde = await service.registrarEvento(par, ref, chave(), ev("reassigned", ator("Caio")));
+    expect(tarde.status).toBe(409);
+    expect((await lerDemanda(ref)).remote_assigned_to).toBe("Beto");
+  });
 });

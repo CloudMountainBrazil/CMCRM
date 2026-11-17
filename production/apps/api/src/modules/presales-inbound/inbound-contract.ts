@@ -263,12 +263,15 @@ export type VereditoDeOrdem = "aplicar" | "repetido" | "fora_de_ordem";
  *
  * `reassigned` é o único caso em que a transição pode partir do estado que ela mesma produz — uma
  * demanda `assigned` sendo passada para outra pessoa continua `assigned`, e isso é um fato novo,
- * não uma repetição.
+ * não uma repetição. O PreSales também aceita o repasse em `in_analysis` (não muda o status, só o
+ * responsável); em estado terminal ele recusa, e o 409 daqui acompanha. O serviço NÃO aplica
+ * `TRANSICAO.reassigned` ao estado: só troca o responsável (ver `registrarEvento`).
  */
 export function avaliarOrdem(atual: EstadoRemoto | null, evento: NomeDeEvento): VereditoDeOrdem {
   const alvo = TRANSICAO[evento];
   if (!alvo) return "aplicar";
   const de: EstadoRemoto = atual ?? "queued";
+  if (evento === "reassigned" && de === "in_analysis") return "aplicar";
   if (de === alvo) return evento === "reassigned" ? "aplicar" : "repetido";
   if (ESTADOS_TERMINAIS.has(de)) return "fora_de_ordem";
   return ORIGENS[alvo].has(de) ? "aplicar" : "fora_de_ordem";
