@@ -539,6 +539,13 @@ export function CompanyDetailPage() {
                   <ListRow name="Domínio" meta={company.domain ?? "—"} />
                   <ListRow name="Origem" meta={company.origin ?? "—"} />
                   <ListRow
+                    name="Responsável"
+                    meta={
+                      company.ownerName ??
+                      (company.ownerUserId ? "Responsável não identificado" : "Sem responsável")
+                    }
+                  />
+                  <ListRow
                     name="Última interação"
                     meta={formatLastInteraction(company.lastInteractionAt)}
                   />

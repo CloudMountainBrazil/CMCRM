@@ -19,6 +19,8 @@ import {
   CustomFieldsCreateFields,
   type CustomFieldScalarValue,
 } from "../../shared/CustomFieldsSection.js";
+import { OwnerSelect } from "../../shared/OwnerSelect.js";
+import { useOwnerUsers } from "../../shared/useOwnerUsers.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
 
 /*
@@ -243,6 +245,8 @@ const createCompanySchema = z.object({
   taxId: z.string().optional(),
   domain: z.string().optional(),
   relationshipStatus: z.string().optional(),
+  /** ES1 — `null` = sem responsável (não envia `ownerUserId`; o backend grava nulo). */
+  ownerUserId: z.string().nullable().optional(),
 });
 
 type CreateCompanyFormValues = z.infer<typeof createCompanySchema>;
@@ -391,8 +395,10 @@ export function CreateCompanyDialog({
       taxId: "",
       domain: "",
       relationshipStatus: "",
+      ownerUserId: null,
     },
   });
+  const { users: ownerUsers, loading: ownersLoading, erro: ownersError } = useOwnerUsers(open);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -428,6 +434,7 @@ export function CreateCompanyDialog({
         taxId: values.taxId || undefined,
         domain: values.domain || undefined,
         relationshipStatus: values.relationshipStatus || undefined,
+        ownerUserId: values.ownerUserId || undefined,
         customFields: Object.keys(customFieldValues).length > 0 ? customFieldValues : undefined,
       };
 
@@ -554,6 +561,21 @@ export function CreateCompanyDialog({
             id="company-status"
             placeholder="Ex.: Em prospecção"
             {...register("relationshipStatus")}
+          />
+        </Field>
+        <Field
+          label="Dono (opcional)"
+          htmlFor="company-owner"
+          help={ownersError ?? (ownersLoading ? "Carregando usuários…" : undefined)}
+          error={Boolean(ownersError)}
+        >
+          <OwnerSelect
+            id="company-owner"
+            value={watch("ownerUserId") ?? null}
+            onChange={(next) => setValue("ownerUserId", next)}
+            users={ownerUsers}
+            allowUnassigned
+            className="w-full"
           />
         </Field>
         <CustomFieldsCreateFields

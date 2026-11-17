@@ -58,6 +58,8 @@ import {
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
 
 const ALL_FILTER = "todos";
+/** ES1 — opção "Sem responsável" do filtro de dono; vai ao backend como `semDono=true`. */
+export const SEM_RESPONSAVEL_FILTER = "sem-responsavel";
 
 /**
  * CMCRM-F4-002 (QA F4, reteste R2): o Radix Select reserva `value=""` pra representar "nada
@@ -795,6 +797,7 @@ export function CompaniesPage() {
   const [segmentFilter, setSegmentFilter] = useState(ALL_FILTER);
   const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
   const [generation, setGeneration] = useState(0);
+  const semDono = ownerFilter === SEM_RESPONSAVEL_FILTER;
   /**
    * Fase 4 do doc 14 (escopo 4) — filtros de enriquecimento. Diferente de Segmento/Responsável
    * (que filtram em memória a página já carregada), estes vão para o BACKEND: "empresas com
@@ -885,6 +888,7 @@ export function CompaniesPage() {
           // em vez de consultar (e falhar com 400) no instante em que o campo é escolhido.
           customFieldId: customFieldFilterValue ? customFieldFilterId : undefined,
           customFieldValue: customFieldFilterValue || undefined,
+          semDono,
         },
         sortBy
           ? { sortBy: sortBy as "sow" | "poder_compra", sortDir: sortDir as "asc" | "desc" }
@@ -920,6 +924,7 @@ export function CompaniesPage() {
     sortOption,
     customFieldFilterId,
     customFieldFilterValue,
+    semDono,
   ]);
 
   function refetch() {
@@ -955,22 +960,25 @@ export function CompaniesPage() {
     if (!bulkOwnerId) return;
     setAssigning(true);
     setBulkError(null);
-    try {
-      await Promise.all(
-        selectedCompanies.map((company) => updateCompany(company.id, { ownerUserId: bulkOwnerId })),
-      );
+    // ES1: `allSettled`, não `Promise.all` — uma conta recusada (403: já tem dono e o perfil não
+    // tem `companies.owner.reassign`; 422: dono inativo) não pode esconder as que foram gravadas.
+    const results = await Promise.allSettled(
+      selectedCompanies.map((company) => updateCompany(company.id, { ownerUserId: bulkOwnerId })),
+    );
+    const recusadas = results.filter(
+      (result): result is PromiseRejectedResult => result.status === "rejected",
+    );
+    const atribuidas = results.length - recusadas.length;
+    if (recusadas.length === 0) {
       setSelectedCompanies([]);
       setBulkOwnerId("");
-      refetch();
-    } catch (err) {
-      setBulkError(
-        err instanceof ApiError
-          ? err.message
-          : "Não foi possível atribuir o responsável às empresas selecionadas.",
-      );
-    } finally {
-      setAssigning(false);
+    } else {
+      const motivo = recusadas[0]?.reason;
+      const detalhe = motivo instanceof ApiError ? ` Motivo: ${motivo.message}` : "";
+      setBulkError(`${atribuidas} atribuídas, ${recusadas.length} recusadas.${detalhe}`);
     }
+    if (atribuidas > 0) refetch();
+    setAssigning(false);
   }
 
   function handleCreated(company: CompanyDetailDto) {
@@ -999,7 +1007,9 @@ export function CompaniesPage() {
   }, [companies]);
   const filteredCompanies = companies.filter((company) => {
     const matchesSegment = segmentFilter === ALL_FILTER || segmentLabel(company) === segmentFilter;
-    const matchesOwner = ownerFilter === ALL_FILTER || company.ownerUserId === ownerFilter;
+    const matchesOwner =
+      ownerFilter === ALL_FILTER ||
+      (semDono ? company.ownerUserId === null : company.ownerUserId === ownerFilter);
     return matchesSegment && matchesOwner;
   });
   const filtersActive =
@@ -1411,6 +1421,7 @@ export function CompaniesPage() {
           onValueChange={setOwnerFilter}
           options={[
             { value: ALL_FILTER, label: "Responsável: todos" },
+            { value: SEM_RESPONSAVEL_FILTER, label: "Sem responsável" },
             ...ownerOptions.map((owner) => ({ value: owner.id, label: owner.name })),
           ]}
           className="w-44"

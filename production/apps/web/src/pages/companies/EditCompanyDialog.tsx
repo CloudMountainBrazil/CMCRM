@@ -15,6 +15,9 @@ import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { updateCompany, type CompanyDetailDto } from "../../api/companies.js";
 import { listEconomicGroups, type EconomicGroupListItemDto } from "../../api/economic-groups.js";
+import { OwnerSelect } from "../../shared/OwnerSelect.js";
+import { useOwnerUsers } from "../../shared/useOwnerUsers.js";
+import { temCapacidade, useShellData } from "../../shell/useSession.js";
 
 /*
  * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
@@ -302,6 +305,9 @@ const TYPE_OPTIONS = [
 /** Radix Select não aceita item com `value=""` — sentinela para "sem grupo" (Feedback 12/10). */
 const NO_ECONOMIC_GROUP_VALUE = "__sem-grupo__";
 
+const MOTIVO_SEM_REASSIGN =
+  "Esta conta já tem responsável e seu perfil de acesso não pode trocá-lo (permissão: trocar o responsável de uma conta que já tem responsável).";
+
 const editCompanySchema = z.object({
   name: z.string().min(1, "Informe o nome."),
   sector: z.string().optional(),
@@ -313,6 +319,8 @@ const editCompanySchema = z.object({
   relationshipStatus: z.string().optional(),
   nextAction: z.string().optional(),
   economicGroupId: z.string().optional(),
+  /** ES1 — `null` = sem responsável. Só vai ao backend se diferir do dono que a conta tem. */
+  ownerUserId: z.string().nullable().optional(),
   isStrategic: z.boolean().optional(),
 });
 
@@ -349,6 +357,16 @@ export function EditCompanyDialog({
   const [groups, setGroups] = useState<EconomicGroupListItemDto[]>([]);
   const [groupsLoading, setGroupsLoading] = useState(false);
   const [groupsError, setGroupsError] = useState<string | null>(null);
+  const { user } = useShellData();
+  const { users: ownerUsers, loading: ownersLoading, erro: ownersError } = useOwnerUsers(open);
+  // ES1: sem `companies.owner.reassign`, quem já tem responsável não pode ser trocado nem limpo
+  // (o backend responde 403); atribuir a conta SEM dono continua livre para quem escreve.
+  const donoTravado =
+    company.ownerUserId !== null && !temCapacidade(user, "companies.owner.reassign");
+  let donoHelp: string | undefined;
+  if (donoTravado) donoHelp = MOTIVO_SEM_REASSIGN;
+  else if (ownersError) donoHelp = ownersError;
+  else if (ownersLoading) donoHelp = "Carregando usuários…";
   const groupOptions: SelectOption[] = [
     { value: NO_ECONOMIC_GROUP_VALUE, label: "Sem grupo" },
     ...groups.map((group) => ({ value: group.id, label: group.name })),
@@ -373,6 +391,7 @@ export function EditCompanyDialog({
       relationshipStatus: company.relationshipStatus,
       nextAction: company.nextAction ?? "",
       economicGroupId: company.economicGroupId ?? NO_ECONOMIC_GROUP_VALUE,
+      ownerUserId: company.ownerUserId,
       isStrategic: company.isStrategic,
     },
   });
@@ -380,12 +399,15 @@ export function EditCompanyDialog({
   /** Lista só busca com o diálogo aberto — mesmo gatilho de `CreateOpportunityDialog`. */
   useEffect(() => {
     if (!open) return;
+    // O `defaultValues` do formulário é de quando ele montou; depois de salvar, a conta mudou.
+    setValue("ownerUserId", company.ownerUserId);
     setGroupsLoading(true);
     setGroupsError(null);
     listEconomicGroups()
       .then(setGroups)
       .catch(() => setGroupsError("Não foi possível carregar os grupos econômicos."))
       .finally(() => setGroupsLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recarrega ao ABRIR; `company`/`setValue` não devem refazer a busca.
   }, [open]);
 
   function handleOpenChange(next: boolean) {
@@ -412,6 +434,11 @@ export function EditCompanyDialog({
         nextAction: values.nextAction,
         economicGroupId:
           values.economicGroupId === NO_ECONOMIC_GROUP_VALUE ? null : values.economicGroupId,
+        // ES1: só envia o dono quando mudou — editar outro campo de conta cujo dono ficou
+        // inativo não pode revalidá-lo nem exigir `reassign`.
+        ...((values.ownerUserId ?? null) === company.ownerUserId
+          ? {}
+          : { ownerUserId: values.ownerUserId ?? null }),
         isStrategic: values.isStrategic,
       });
       onUpdated(updated);
@@ -496,6 +523,28 @@ export function EditCompanyDialog({
             value={watch("economicGroupId")}
             onValueChange={(value) => setValue("economicGroupId", value)}
             options={groupOptions}
+          />
+        </Field>
+        <Field
+          label="Dono (responsável)"
+          htmlFor="edit-company-owner"
+          help={donoHelp}
+          error={Boolean(ownersError)}
+        >
+          <OwnerSelect
+            id="edit-company-owner"
+            value={watch("ownerUserId") ?? null}
+            onChange={(next) => setValue("ownerUserId", next)}
+            users={ownerUsers}
+            currentOwner={
+              company.ownerUserId && company.ownerName
+                ? { id: company.ownerUserId, name: company.ownerName }
+                : null
+            }
+            allowUnassigned
+            disabled={donoTravado}
+            disabledReason={donoTravado ? MOTIVO_SEM_REASSIGN : undefined}
+            className="w-full"
           />
         </Field>
         <label
