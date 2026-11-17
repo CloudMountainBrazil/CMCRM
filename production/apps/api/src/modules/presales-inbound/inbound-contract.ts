@@ -16,6 +16,11 @@ export interface ErroDoContrato {
   error: string;
   message: string;
   details?: string[];
+  /** `unknown_event`: o nome recebido, truncado e reduzido a `[A-Za-z0-9_.-]` (A3). */
+  event?: string;
+  /** `invalid_payload` por `details` (A4): `details.<chave>`, ou `details` quando é o objeto todo. */
+  field?: string;
+  reason?: MotivoDeDetails;
 }
 
 export type Validacao<T> = { ok: true; valor: T } | { ok: false; erro: ErroDoContrato };
@@ -52,6 +57,22 @@ export const EVENTOS = [
   "proposal_declined",
   "completed",
   "sla_breached",
+  // Obra 2 (16/11/2026) — catálogo novo do PreSales (`/tmp/cmcrm-obra/CATALOGO-EVENTOS.md`): 13
+  // nomes que enriquecem a timeline. Nenhum move o ciclo da demanda (`TRANSICAO` null) e nenhum
+  // mexe na etapa da oportunidade (fora de `ETAPA_DO_EVENTO`).
+  "analysis_completed",
+  "analysis_failed",
+  "section_reanalyzed",
+  "conformity_updated",
+  "documents_added",
+  "proposal_generated",
+  "proposal_submitted",
+  "proposal_step_approved",
+  "poc_created",
+  "poc_pending_approval",
+  "poc_lost",
+  "requirements_reviewed",
+  "project_canceled",
 ] as const;
 export type NomeDeEvento = (typeof EVENTOS)[number];
 
@@ -82,7 +103,71 @@ export const MARCO_POR_PADRAO: Record<NomeDeEvento, boolean> = {
   proposal_declined: false,
   completed: true,
   sla_breached: true,
+  // Os 13 novos: marco só quando o PreSales declara. `analysis_completed` e `proposal_generated`
+  // trazem `true` explícito na 1ª ocorrência do projeto — o padrão não adivinha qual é a 1ª.
+  analysis_completed: false,
+  analysis_failed: false,
+  section_reanalyzed: false,
+  conformity_updated: false,
+  documents_added: false,
+  proposal_generated: false,
+  proposal_submitted: false,
+  proposal_step_approved: false,
+  poc_created: false,
+  poc_pending_approval: false,
+  poc_lost: false,
+  requirements_reviewed: false,
+  project_canceled: false,
 };
+
+export type AvisoDoEvento = "sempre" | "se_marco" | "nunca";
+
+/**
+ * Quando o evento acende o sino do vendedor (catálogo, coluna "Sino").
+ *
+ * `is_milestone` passa a significar só "selo de marco na timeline e gatilho do sino quando o
+ * evento é `se_marco`". Os oito que já avisavam continuam `se_marco` — o comportamento deles não
+ * muda. `sempre` é o resultado do CLIENTE ou da POC, que o vendedor precisa saber mesmo que o
+ * PreSales não marque como marco; `nunca` é atividade que só povoa a timeline.
+ */
+export const AVISO_DO_EVENTO: Record<NomeDeEvento, AvisoDoEvento> = {
+  assigned: "se_marco",
+  reassigned: "se_marco",
+  in_analysis: "se_marco",
+  returned: "se_marco",
+  cancellation_ack: "se_marco",
+  completed: "se_marco",
+  sla_breached: "se_marco",
+  proposal_ready: "se_marco",
+  proposal_rejected: "nunca",
+  proposal_sent: "nunca",
+  proposal_accepted: "sempre",
+  proposal_declined: "sempre",
+  poc_started: "nunca",
+  poc_accepted: "sempre",
+  pricing_ready: "nunca",
+  // Só a 1ª análise do projeto avisa: o PreSales manda `is_milestone: true` nela e `false` (ou
+  // nada) nas seguintes, e é isso que faz a 2ª não criar notificação.
+  analysis_completed: "se_marco",
+  analysis_failed: "nunca",
+  section_reanalyzed: "nunca",
+  conformity_updated: "nunca",
+  documents_added: "nunca",
+  proposal_generated: "nunca",
+  proposal_submitted: "nunca",
+  proposal_step_approved: "nunca",
+  poc_created: "nunca",
+  poc_pending_approval: "nunca",
+  poc_lost: "sempre",
+  requirements_reviewed: "nunca",
+  project_canceled: "nunca",
+};
+
+/** avisa = sempre || (se_marco && is_milestone). */
+export function deveAvisarNoSino(evento: NomeDeEvento, isMilestone: boolean): boolean {
+  const regra = AVISO_DO_EVENTO[evento];
+  return regra === "sempre" || (regra === "se_marco" && isMilestone);
+}
 
 /**
  * Os três marcos fortes de D30, os únicos que geram e-mail. A lista é DAQUI, e não do corpo da
@@ -133,6 +218,19 @@ export const TRANSICAO: Record<NomeDeEvento, EstadoRemoto | null> = {
   // na timeline de quem acompanha.
   proposal_declined: null,
   sla_breached: null,
+  analysis_completed: null,
+  analysis_failed: null,
+  section_reanalyzed: null,
+  conformity_updated: null,
+  documents_added: null,
+  proposal_generated: null,
+  proposal_submitted: null,
+  proposal_step_approved: null,
+  poc_created: null,
+  poc_pending_approval: null,
+  poc_lost: null,
+  requirements_reviewed: null,
+  project_canceled: null,
 };
 
 /** De onde cada transição pode partir. `null` do estado atual conta como `queued`. */
@@ -228,6 +326,280 @@ function ator(v: unknown, campo: string, erros: string[]): AtorRef | undefined {
   };
 }
 
+// ─── details: o que cada evento pode carregar (obra 2, A4/A5) ──────────────────────────────────
+
+export type MotivoDeDetails =
+  "unknown_key" | "type" | "range" | "required" | "too_large" | "not_flat";
+
+export type ValorDeDetail = string | number | boolean;
+export type DetailsDoEvento = Record<string, ValorDeDetail>;
+
+/**
+ * Como uma chave de `details` é lida. `pct` é número de 0 a 100 com no máximo uma casa; `date` é
+ * `YYYY-MM-DD`; `ref` é id opaco `^[A-Za-z0-9_-]{1,64}$`; `slug` é `^[a-z_]{1,40}$`.
+ */
+export type RegraDeChave =
+  | { tipo: "int"; min: number; max: number; obrigatoria?: boolean }
+  | { tipo: "pct"; obrigatoria?: boolean }
+  | { tipo: "bool"; obrigatoria?: boolean }
+  | { tipo: "date"; obrigatoria?: boolean }
+  | { tipo: "ref"; obrigatoria?: boolean }
+  | { tipo: "slug"; obrigatoria?: boolean }
+  | { tipo: "enum"; valores: readonly string[]; obrigatoria?: boolean };
+
+/** Tamanho máximo de `details` serializado, em bytes (A5). */
+export const DETAILS_MAX_BYTES = 2048;
+
+const inteiro = (min: number, max: number, obrigatoria = false): RegraDeChave => ({
+  tipo: "int",
+  min,
+  max,
+  obrigatoria,
+});
+const pct: RegraDeChave = { tipo: "pct" };
+const pctObrigatorio: RegraDeChave = { tipo: "pct", obrigatoria: true };
+const booleano = (obrigatoria = false): RegraDeChave => ({ tipo: "bool", obrigatoria });
+const data: RegraDeChave = { tipo: "date" };
+const ref = (obrigatoria = false): RegraDeChave => ({ tipo: "ref", obrigatoria });
+const slug = (obrigatoria = false): RegraDeChave => ({ tipo: "slug", obrigatoria });
+const enumerado = (valores: readonly string[], obrigatoria = false): RegraDeChave => ({
+  tipo: "enum",
+  valores,
+  obrigatoria,
+});
+
+const VERSAO = inteiro(1, 999);
+const VERSAO_OBRIGATORIA = inteiro(1, 999, true);
+const ETAPAS = inteiro(1, 20);
+
+/**
+ * FONTE ÚNICA das chaves de `details`: a validação do POST e o `details_keys` do `event-catalog`
+ * leem esta tabela — nenhum dos dois tem lista própria.
+ *
+ * Nos 15 eventos que já existiam, TODA chave é opcional: um PreSales antigo, que não manda
+ * `details`, continua recebendo 202. A obrigatoriedade (`obrigatoria`) só existe nos 13 novos.
+ */
+export const DETALHES_DO_EVENTO: Record<NomeDeEvento, Readonly<Record<string, RegraDeChave>>> = {
+  assigned: {
+    documents_count: inteiro(0, 500),
+    assignment_mode: enumerado(["manual", "auto", "directed"]),
+  },
+  reassigned: { assignment_mode: enumerado(["manual", "directed"]) },
+  in_analysis: { documents_count: inteiro(0, 500) },
+  returned: {},
+  cancellation_ack: {},
+  completed: {},
+  sla_breached: { sla_stage: slug(), overdue_minutes: inteiro(0, 525600) },
+  proposal_ready: { proposal_version: VERSAO, approval_stages: ETAPAS },
+  proposal_rejected: { proposal_version: VERSAO, findings_count: inteiro(0, 200) },
+  proposal_sent: { proposal_version: VERSAO, validity_days: inteiro(0, 365) },
+  proposal_accepted: { proposal_version: VERSAO, days_since_sent: inteiro(0, 3650) },
+  proposal_declined: { proposal_version: VERSAO, days_since_sent: inteiro(0, 3650) },
+  poc_started: {
+    poc_id: ref(),
+    criteria_count: inteiro(0, 500),
+    equipment_count: inteiro(0, 500),
+    planned_end: data,
+  },
+  poc_accepted: {
+    poc_id: ref(),
+    test_cases_approved: inteiro(0, 1000),
+    test_cases_total: inteiro(0, 1000),
+    duration_days: inteiro(0, 3650),
+  },
+  pricing_ready: { sheet_id: ref(), lines_count: inteiro(0, 5000), lines_priced_pct: pct },
+  analysis_completed: {
+    first: booleano(true),
+    analysis_version: inteiro(1, 9999, true),
+    review_points: inteiro(0, 5000, true),
+    conformity_pct: pct,
+    requirements_count: inteiro(0, 5000),
+    customer_confirmation_count: inteiro(0, 5000),
+    bom_items_count: inteiro(0, 5000),
+    risks_count: inteiro(0, 1000),
+    documents_read: inteiro(0, 500),
+    duration_seconds: inteiro(0, 86400),
+  },
+  analysis_failed: { attempts: inteiro(1, 20), duration_seconds: inteiro(0, 86400) },
+  section_reanalyzed: { section: slug(true), review_points: inteiro(0, 5000) },
+  conformity_updated: {
+    conformity_pct: pctObrigatorio,
+    conformity_pct_before: pct,
+    review_points: inteiro(0, 5000),
+  },
+  documents_added: { documents_count: inteiro(1, 500, true), total_documents: inteiro(0, 1000) },
+  proposal_generated: {
+    proposal_version: VERSAO_OBRIGATORIA,
+    first: booleano(true),
+    origin: enumerado(["generated", "reopened"], true),
+    items_count: inteiro(0, 5000),
+  },
+  proposal_submitted: { proposal_version: VERSAO_OBRIGATORIA, approval_stages: ETAPAS },
+  proposal_step_approved: {
+    proposal_version: VERSAO_OBRIGATORIA,
+    step: inteiro(1, 20, true),
+    steps_total: inteiro(1, 20, true),
+  },
+  poc_created: { poc_id: ref(true), planned_start: data, planned_end: data },
+  poc_pending_approval: { poc_id: ref(true), decision: enumerado(["won", "lost"], true) },
+  poc_lost: {
+    poc_id: ref(true),
+    test_cases_approved: inteiro(0, 1000),
+    test_cases_total: inteiro(0, 1000),
+    duration_days: inteiro(0, 3650),
+  },
+  requirements_reviewed: {
+    review_status: enumerado(["reviewed", "approved"], true),
+    conformity_pct: pct,
+    review_points: inteiro(0, 5000),
+  },
+  project_canceled: { previous_status: slug(true) },
+};
+
+/** `details_keys` do `GET /event-catalog`: as chaves aceitas por evento, derivadas da tabela acima. */
+export function chavesDeDetailsPorEvento(): Record<NomeDeEvento, string[]> {
+  return Object.fromEntries(EVENTOS.map((e) => [e, Object.keys(DETALHES_DO_EVENTO[e])])) as Record<
+    NomeDeEvento,
+    string[]
+  >;
+}
+
+/** O corpo do `GET /event-catalog` (A2). `events` continua lista de textos. */
+export function catalogoDeEventos() {
+  return {
+    contract: "cmcrm-inbound.v1",
+    events: [...EVENTOS],
+    details: true,
+    details_keys: chavesDeDetailsPorEvento(),
+  };
+}
+
+const REF = /^[A-Za-z0-9_-]{1,64}$/;
+const SLUG = /^[a-z_]{1,40}$/;
+const DATA = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+type ProblemaDeDetail = { motivo: MotivoDeDetails; mensagem: string };
+
+/** `null` = o valor está conforme a regra. */
+function problemaDoValor(valor: unknown, regra: RegraDeChave): ProblemaDeDetail | null {
+  if (valor !== null && typeof valor === "object") {
+    return {
+      motivo: "not_flat",
+      mensagem: "details só aceita valores simples (sem objeto nem lista).",
+    };
+  }
+  switch (regra.tipo) {
+    case "int":
+      if (typeof valor !== "number" || !Number.isInteger(valor)) {
+        return { motivo: "type", mensagem: "deve ser um número inteiro." };
+      }
+      return valor < regra.min || valor > regra.max
+        ? { motivo: "range", mensagem: `deve estar entre ${regra.min} e ${regra.max}.` }
+        : null;
+    case "pct": {
+      if (typeof valor !== "number" || !Number.isFinite(valor)) {
+        return { motivo: "type", mensagem: "deve ser um número." };
+      }
+      const umaCasa = Math.abs(valor * 10 - Math.round(valor * 10)) < 1e-9;
+      return valor < 0 || valor > 100 || !umaCasa
+        ? { motivo: "range", mensagem: "deve estar entre 0 e 100, com no máximo 1 casa decimal." }
+        : null;
+    }
+    case "bool":
+      return typeof valor === "boolean" ? null : { motivo: "type", mensagem: "deve ser booleano." };
+    case "date": {
+      const m = typeof valor === "string" ? DATA.exec(valor) : null;
+      if (!m) return { motivo: "type", mensagem: "deve ser uma data YYYY-MM-DD." };
+      const d = new Date(`${valor as string}T00:00:00Z`);
+      const real =
+        !Number.isNaN(d.getTime()) &&
+        d.getUTCFullYear() === Number(m[1]) &&
+        d.getUTCMonth() + 1 === Number(m[2]) &&
+        d.getUTCDate() === Number(m[3]);
+      return real ? null : { motivo: "range", mensagem: "não é uma data do calendário." };
+    }
+    case "ref":
+      return typeof valor === "string" && REF.test(valor)
+        ? null
+        : { motivo: "type", mensagem: "deve ser um id de até 64 caracteres [A-Za-z0-9_-]." };
+    case "slug":
+      return typeof valor === "string" && SLUG.test(valor)
+        ? null
+        : { motivo: "type", mensagem: "deve ser um slug de até 40 caracteres [a-z_]." };
+    case "enum":
+      if (typeof valor !== "string") return { motivo: "type", mensagem: "deve ser um texto." };
+      return regra.valores.includes(valor)
+        ? null
+        : { motivo: "range", mensagem: `deve ser um de: ${regra.valores.join(", ")}.` };
+  }
+}
+
+/**
+ * Valida `details` contra a tabela do evento. Roda ANTES da reserva de idempotência (como o resto
+ * da validação): um corpo que nunca vai ser aceito não pode consumir a chave.
+ *
+ * Devolve só o primeiro problema — `field` aponta uma chave, e quem corrige uma de cada vez não
+ * precisa de uma lista que o contrato não declara.
+ */
+export function validarDetails(
+  evento: NomeDeEvento,
+  bruto: unknown,
+): Validacao<DetailsDoEvento | undefined> {
+  const recusa = (field: string, motivo: MotivoDeDetails, mensagem: string): Validacao<never> => ({
+    ok: false,
+    erro: { error: "invalid_payload", field, reason: motivo, message: mensagem },
+  });
+
+  if (bruto === undefined || bruto === null) {
+    const faltando = Object.entries(DETALHES_DO_EVENTO[evento]).find(([, r]) => r.obrigatoria);
+    return faltando
+      ? recusa(
+          `details.${faltando[0]}`,
+          "required",
+          `details.${faltando[0]} é obrigatório em ${evento}.`,
+        )
+      : { ok: true, valor: undefined };
+  }
+  if (!ehObjeto(bruto)) {
+    return recusa("details", "not_flat", "details deve ser um objeto simples.");
+  }
+  if (Buffer.byteLength(JSON.stringify(bruto), "utf8") > DETAILS_MAX_BYTES) {
+    return recusa("details", "too_large", `details excede ${DETAILS_MAX_BYTES} bytes.`);
+  }
+
+  const regras = DETALHES_DO_EVENTO[evento];
+  const saida: DetailsDoEvento = {};
+  for (const [chave, valor] of Object.entries(bruto)) {
+    const regra = Object.hasOwn(regras, chave) ? regras[chave] : undefined;
+    if (!regra) {
+      return recusa(`details.${chave}`, "unknown_key", `details.${chave} não existe em ${evento}.`);
+    }
+    if (valor === null || valor === undefined) {
+      return recusa(
+        `details.${chave}`,
+        "type",
+        `details.${chave} não aceita null; omita a chave quando não há valor.`,
+      );
+    }
+    const problema = problemaDoValor(valor, regra);
+    if (problema) {
+      return recusa(`details.${chave}`, problema.motivo, `details.${chave} ${problema.mensagem}`);
+    }
+    saida[chave] = valor as ValorDeDetail;
+  }
+  for (const [chave, regra] of Object.entries(regras)) {
+    if (regra.obrigatoria && !Object.hasOwn(saida, chave)) {
+      return recusa(`details.${chave}`, "required", `details.${chave} é obrigatório em ${evento}.`);
+    }
+  }
+  return { ok: true, valor: Object.keys(saida).length > 0 ? saida : undefined };
+}
+
+/** O nome do evento que a recusa devolve: truncado em 64 e reduzido a `[A-Za-z0-9_.-]` (A3). */
+export function nomeSeguroDeEvento(bruto: unknown): string {
+  return typeof bruto === "string" ? bruto.slice(0, 64).replace(/[^A-Za-z0-9_.-]/g, "") : "";
+}
+
 export interface EventoValidado {
   event: NomeDeEvento;
   occurred_at: string;
@@ -248,6 +620,8 @@ export interface EventoValidado {
    * tela do vendedor um número que deixou de valer.
    */
   due_at?: string;
+  /** Obra 2: dados do fato, já conferidos contra `DETALHES_DO_EVENTO`. Ausente = nada a gravar. */
+  details?: DetailsDoEvento;
 }
 
 export function validarEvento(corpo: unknown): Validacao<EventoValidado> {
@@ -260,8 +634,19 @@ export function validarEvento(corpo: unknown): Validacao<EventoValidado> {
   }
 
   const nome = typeof corpo.event === "string" ? corpo.event.trim() : "";
-  if (!EVENTOS.includes(nome as NomeDeEvento)) {
-    erros.push(`event deve ser um de: ${EVENTOS.join(", ")}`);
+  if (nome === "") {
+    erros.push("event é obrigatório");
+  } else if (!EVENTOS.includes(nome as NomeDeEvento)) {
+    // A3: nome desconhecido tem erro PRÓPRIO — o PreSales distingue "o CMCRM ainda não conhece
+    // este evento" (versão antiga, não adianta reenviar) de um corpo malformado.
+    return {
+      ok: false,
+      erro: {
+        error: "unknown_event",
+        event: nomeSeguroDeEvento(nome),
+        message: "Este evento não faz parte do catálogo do contrato. Consulte GET /event-catalog.",
+      },
+    };
   }
   const occurredAt = instanteObrigatorio(corpo.occurred_at, "occurred_at", erros);
   const quem = ator(corpo.actor, "actor", erros);
@@ -322,10 +707,14 @@ export function validarEvento(corpo: unknown): Validacao<EventoValidado> {
     };
   }
 
+  const detalhes = validarDetails(nome as NomeDeEvento, corpo.details);
+  if (!detalhes.ok) return detalhes;
+
   return {
     ok: true,
     valor: {
       event: nome as NomeDeEvento,
+      details: detalhes.valor,
       occurred_at: occurredAt,
       actor: quem,
       note,
@@ -516,13 +905,17 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
     case "poc_started":
       return `A POC de ${oportunidade} começou`;
     case "poc_accepted":
-      return `A POC de ${oportunidade} foi aceita`;
+      return `A POC de ${oportunidade} terminou com resultado ganho`;
+    case "poc_lost":
+      return `A POC de ${oportunidade} terminou com resultado perdido`;
+    case "analysis_completed":
+      return `A análise por IA de ${oportunidade} foi concluída`;
     case "pricing_ready":
       return `A precificação de ${oportunidade} ficou pronta`;
     case "proposal_sent":
       return `A proposta de ${oportunidade} foi enviada ao cliente`;
     case "proposal_accepted":
-      return `A proposta de ${oportunidade} foi aceita`;
+      return `O cliente aceitou a proposta de ${oportunidade}`;
     case "proposal_rejected":
       return `A proposta de ${oportunidade} foi recusada`;
     case "proposal_declined":

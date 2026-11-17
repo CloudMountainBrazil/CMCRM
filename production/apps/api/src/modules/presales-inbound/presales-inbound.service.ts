@@ -7,6 +7,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { PresalesInboundEmailService } from "./presales-inbound-email.service.js";
 import {
   avaliarOrdem,
+  deveAvisarNoSino,
   MARCOS_FORTES,
   STATUS_NO_CRM,
   tituloDoMarco,
@@ -373,6 +374,7 @@ export class PresalesInboundService {
             elapsed_since_sent_seconds: evento.elapsed_since_sent_seconds ?? null,
             elapsed_since_assigned_seconds: evento.elapsed_since_assigned_seconds ?? null,
             idempotency_key: chave,
+            details: evento.details ? JSON.stringify(evento.details) : null,
           })
           .returning("id")
           .executeTakeFirstOrThrow();
@@ -484,7 +486,9 @@ export class PresalesInboundService {
             .execute();
         }
 
-        if (evento.is_milestone) {
+        // `AVISO_DO_EVENTO` decide, e `is_milestone` só conta nos `se_marco`: a 2ª
+        // `analysis_completed` chega com `is_milestone` false e por isso não cria notificação.
+        if (deveAvisarNoSino(evento.event, evento.is_milestone)) {
           await this.avisarNoCrm(trx, demanda, evento.event, evento.reason ?? evento.note ?? null);
         }
 
