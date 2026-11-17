@@ -17,6 +17,7 @@ import {
   Sparkles,
   Tag,
   Target,
+  UserX,
   type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -61,6 +62,7 @@ import {
   formatScoreInline,
 } from "../../shared/number.js";
 import { formatCurrencyBRL, formatDeltaPct, formatDeltaPts } from "./format.js";
+import { PendingOwnerList } from "./PendingOwnerList.js";
 
 /**
  * **Meu Dia — o centro de operação** (doc 14 §2 Fase 6, escopo 2; D17), reconstruído sobre a
@@ -108,6 +110,7 @@ import { formatCurrencyBRL, formatDeltaPct, formatDeltaPts } from "./format.js";
 
 const BLOCK_LABELS: Record<MyDayBlock, string> = {
   pendencias: "Central de pendências",
+  contas_sem_dono: "Contas sem dono",
   painel_comercial: "Painel comercial",
   briefing: "Briefing do dia",
   foco: "Foco e contas em risco",
@@ -117,6 +120,7 @@ const BLOCK_LABELS: Record<MyDayBlock, string> = {
 };
 
 const OPTIONAL_BLOCKS: MyDayBlock[] = [
+  "contas_sem_dono",
   "painel_comercial",
   "briefing",
   "foco",
@@ -266,8 +270,9 @@ function BlockError({
 
 /** BLOCO 1 — central de pendências. Sempre visível (não é desligável). */
 
-/** As 5 chaves de `pending` por trás dos contadores com painel — tudo que não navega direto. */
+/** As 6 chaves de `pending` por trás dos contadores com painel — tudo que não navega direto. */
 type PendingPanelKey =
+  | "contasSemDono"
   | "overdueTasks"
   | "overdueClosings"
   | "waitingCommunications"
@@ -289,10 +294,13 @@ function PendingCounter({
   controls,
   onClick,
   className,
+  unavailable = false,
 }: {
   icon: LucideIcon;
   label: string;
   count: number;
+  /** A leitura do bloco falhou: o número não é conhecido, e "0" afirmaria ausência. */
+  unavailable?: boolean;
   expanded?: boolean;
   controls?: string;
   onClick: () => void;
@@ -302,25 +310,27 @@ function PendingCounter({
     <button
       type="button"
       onClick={onClick}
-      disabled={count === 0}
+      disabled={unavailable || count === 0}
       aria-expanded={controls ? expanded : undefined}
       aria-controls={controls}
       // Padding vertical menor (feedback F1, 2a rodada): ~56px por contador contra ~76px
-      // antes, pros 7 contadores caberem no orcamento de 128px da Central de pendencias.
+      // antes, pros 7 contadores caberem no orcamento de 128px da Central de pendencias. Com o
+      // 8º contador (so para quem atende a fila de contas sem dono) a grade vira 2 linhas no
+      // tablet (`md:grid-cols-4`): 2 x 56px = 112px, ainda dentro do mesmo orcamento.
       className={`flex flex-col items-start gap-0.5 px-3.5 py-2 text-left disabled:cursor-default disabled:opacity-50 ${className ?? ""}`}
     >
       {/* U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): abaixo de `md` a grade tem só 2 colunas
        * (mais larga por célula) — rótulos como "Recomendações de IA"/"Fechamentos atrasados"
        * quebram em 2 linhas em vez do `truncate` de uma linha só. De `md` para cima são 7
-       * colunas (célula estreita, orçamento de altura de 56px do comentário acima) — ali o
-       * truncamento com `title` continua. */}
+       * colunas (4 no tablet, 8 em `xl`, quando há o 8º contador) — célula estreita, orçamento
+       * de altura de 56px do comentário acima: ali o truncamento com `title` continua. */}
       <span className="flex min-w-0 items-start gap-1.5 type-aux text-text-muted">
         <Icon aria-hidden className="h-4 w-4 shrink-0" />
         <span className="line-clamp-2 md:truncate" title={label}>
           {label}
         </span>
       </span>
-      <span className="type-kpi text-text tabular-nums">{count}</span>
+      <span className="type-kpi text-text tabular-nums">{unavailable ? "—" : count}</span>
     </button>
   );
 }
@@ -339,17 +349,37 @@ function PendingHeaderLink({ label, onClick }: { label: string; onClick: () => v
   );
 }
 
+/**
+ * Grade dos contadores. **Literais completos, escolhidos por condição** — o Tailwind só enxerga
+ * classe escrita por inteiro no código-fonte; `md:grid-cols-${n}` não geraria nada.
+ * 7 contadores: a grade de sempre. 8 (quem atende a fila de contas sem dono): duas linhas de 4
+ * no tablet — 8 colunas a 768px dariam ~90px úteis por célula e "Recomendações de IA" sumiria —
+ * e uma linha de 8 em `xl`.
+ */
+const PENDING_GRID_7 =
+  "grid grid-cols-2 divide-x divide-y divide-border rounded-lg border border-border md:grid-cols-7 md:divide-y-0";
+const PENDING_GRID_8 =
+  "grid grid-cols-2 divide-x divide-y divide-border rounded-lg border border-border md:grid-cols-4 xl:grid-cols-8 xl:divide-y-0";
+
 function PendingSection({
   pending,
   pendingCount,
   blockErrors,
   navigate,
+  showOwnerless,
+  onOwnerAssigned,
+  onReload,
 }: {
   pending: TodayOverviewDto["pending"];
   pendingCount: number;
   blockErrors: TodayOverviewDto["blockErrors"];
   navigate: NavigateFn;
+  /** O 8º contador aparece: a pessoa atende a fila (ou a leitura falhou) e não ocultou o bloco. */
+  showOwnerless: boolean;
+  onOwnerAssigned: (companyId: string) => void;
+  onReload: () => void;
 }) {
+  const ownerless = pending.contasSemDono;
   const [openPanel, setOpenPanel] = useState<PendingPanelKey | null>(null);
   const togglePanel = (panel: PendingPanelKey) =>
     setOpenPanel((current) => (current === panel ? null : panel));
@@ -381,13 +411,14 @@ function PendingSection({
       bodyClassName="flex flex-col gap-3.5"
     >
       <BlockError blockErrors={blockErrors} block="pendencias" />
+      {showOwnerless ? <BlockError blockErrors={blockErrors} block="contas_sem_dono" /> : null}
 
       {/*
-        7 contadores de mesma largura (feedback F1 do dono). Aprovações e Recomendações de IA
+        7 contadores de mesma largura (8 para quem atende a fila de contas sem dono) (feedback F1 do dono). Aprovações e Recomendações de IA
         navegam para a fila própria — aprovar/rejeitar saiu do Meu Dia. Os outros 5 abrem, aqui
         embaixo, a mesma lista de sempre.
       */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-border rounded-lg border border-border md:grid-cols-7 md:divide-y-0">
+      <div className={showOwnerless ? PENDING_GRID_8 : PENDING_GRID_7}>
         <PendingCounter
           icon={FileCheck}
           label="Aprovações"
@@ -439,9 +470,33 @@ function PendingSection({
           expanded={openPanel === "pendingOpportunityMessages"}
           controls="pendencias-painel-mensagens"
           onClick={() => togglePanel("pendingOpportunityMessages")}
-          className="col-span-2 md:col-span-1"
+          // Com 7 contadores o último fica sozinho na linha do celular e ocupa as 2 colunas; com
+          // 8 a conta fecha em pares e ele não ocupa mais.
+          className={showOwnerless ? undefined : "col-span-2 md:col-span-1"}
         />
+        {showOwnerless ? (
+          <PendingCounter
+            icon={UserX}
+            label="Contas sem dono"
+            count={ownerless?.total ?? 0}
+            unavailable={!ownerless}
+            expanded={openPanel === "contasSemDono"}
+            controls="pendencias-painel-contas-sem-dono"
+            onClick={() => togglePanel("contasSemDono")}
+          />
+        ) : null}
       </div>
+
+      {showOwnerless && ownerless && openPanel === "contasSemDono" ? (
+        <div id="pendencias-painel-contas-sem-dono">
+          <PendingOwnerList
+            block={ownerless}
+            onAssigned={onOwnerAssigned}
+            onReload={onReload}
+            onSeeAll={() => navigate({ to: "/app/companies", search: { semDono: true } })}
+          />
+        </div>
+      ) : null}
 
       {openPanel === "overdueTasks" ? (
         <div id="pendencias-painel-tarefas">
@@ -1283,6 +1338,7 @@ function TeamSection({
 /** Painel de personalização — escolha de blocos opcionais + digest proativo (Fase 7, doc 14). */
 function PersonalizationPanel({
   isManager,
+  hasOwnerQueue,
   isVisible,
   onToggleBlock,
   digestPrefs,
@@ -1292,6 +1348,8 @@ function PersonalizationPanel({
   onDigestChannelChange,
 }: {
   isManager: boolean;
+  /** Atende a fila de contas sem dono: só quem atende vê a caixa do bloco. */
+  hasOwnerQueue: boolean;
   isVisible: (block: MyDayBlock) => boolean;
   onToggleBlock: (block: MyDayBlock, visible: boolean) => void;
   digestPrefs: DigestPreferencesDto | null;
@@ -1308,7 +1366,10 @@ function PersonalizationPanel({
       bodyClassName="flex flex-col gap-2"
     >
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {OPTIONAL_BLOCKS.filter((block) => block !== "equipe" || isManager).map((block) => (
+        {OPTIONAL_BLOCKS.filter(
+          (block) =>
+            (block !== "equipe" || isManager) && (block !== "contas_sem_dono" || hasOwnerQueue),
+        ).map((block) => (
           <label
             key={block}
             htmlFor={`block-${block}`}
@@ -1503,6 +1564,28 @@ export function TodayPage() {
     }
   }
 
+  /**
+   * A conta saiu da fila de contas sem dono: tira a linha e diminui o total NA HORA, sem a tela
+   * de carregamento. Quem chama relê o bloco em segundo plano para repor a 5ª linha.
+   */
+  function handleOwnerAssigned(companyId: string) {
+    setData((current) => {
+      const block = current?.pending.contasSemDono;
+      if (!current || !block) return current;
+      return {
+        ...current,
+        pending: {
+          ...current.pending,
+          contasSemDono: {
+            ...block,
+            total: Math.max(0, block.total - 1),
+            itens: block.itens.filter((item) => item.id !== companyId),
+          },
+        },
+      };
+    });
+  }
+
   async function toggleBlock(block: MyDayBlock, visible: boolean) {
     const next = new Set(hidden);
     if (visible) next.delete(block);
@@ -1561,7 +1644,12 @@ export function TodayPage() {
   const hasRealOrigins = commercial.originDistribution.some(
     (slice) => slice.key !== "sem_origem" && slice.value > 0,
   );
+  // A chave existe só para quem atende a fila (`companies.owner.queue`). Se a leitura do bloco
+  // falhou ela some, mas o erro fica em `blockErrors` — e só falha para quem atende a fila.
+  const hasOwnerQueue = Boolean(pending.contasSemDono) || Boolean(blockErrors.contas_sem_dono);
+  const showOwnerless = hasOwnerQueue && isVisible("contas_sem_dono");
   const pendingCount =
+    (showOwnerless ? (pending.contasSemDono?.total ?? 0) : 0) +
     pending.approvals.length +
     pending.overdueTasks.length +
     pending.overdueClosings.length +
@@ -1598,6 +1686,7 @@ export function TodayPage() {
       {customizing ? (
         <PersonalizationPanel
           isManager={role.isManager}
+          hasOwnerQueue={hasOwnerQueue}
           isVisible={isVisible}
           onToggleBlock={(block, visible) => void toggleBlock(block, visible)}
           digestPrefs={digestPrefs}
@@ -1613,6 +1702,9 @@ export function TodayPage() {
         pendingCount={pendingCount}
         blockErrors={blockErrors}
         navigate={navigate}
+        showOwnerless={showOwnerless}
+        onOwnerAssigned={handleOwnerAssigned}
+        onReload={reload}
       />
 
       {/*

@@ -15,9 +15,15 @@ import type { DigestChannel } from "./dto/save-digest-preferences.dto.js";
  * ⚠ `pendencias` não é desligável: é a razão de a tela existir (aprovação vencendo, tarefa
  * atrasada, SLA estourado). Um usuário que a desligasse deixaria de ver o que só aparece ali —
  * e descobriria o problema pelo cliente.
+ *
+ * `contas_sem_dono` (Obra 1, 16/11/2026) é o 8º contador da Central de pendências e, ao contrário
+ * dela, **é** desligável: só existe para quem tem `companies.owner.queue`, e quem a tem pode
+ * preferir não ver o contador. Como a preferência guarda só os ocultos, ninguém precisa
+ * migrar: todo usuário continua vendo por padrão.
  */
 export const MY_DAY_BLOCKS = [
   "pendencias",
+  "contas_sem_dono",
   "painel_comercial",
   "briefing",
   "foco",
@@ -32,6 +38,7 @@ const ALWAYS_ON: MyDayBlock[] = ["pendencias"];
 
 export const MY_DAY_BLOCK_LABELS: Record<MyDayBlock, string> = {
   pendencias: "Central de pendências",
+  contas_sem_dono: "Contas sem dono",
   painel_comercial: "Painel comercial",
   briefing: "Briefing do dia",
   foco: "Foco e contas em risco",
