@@ -349,6 +349,7 @@ describe("obra 2 / 1A — registrarEvento com o catálogo de 29 eventos", () => 
     for (const e of ["assigned", "completed"]) {
       expect((await service.registrarEvento(par, ref, chave(), ev(e))).status).toBe(202);
     }
+    const avisosAntes = (await notificacoes(ref)).length; // assigned e completed são marcos
     const r = await service.registrarEvento(
       par,
       ref,
@@ -358,7 +359,7 @@ describe("obra 2 / 1A — registrarEvento com o catálogo de 29 eventos", () => 
       }),
     );
     expect(r.status).toBe(202);
-    expect(await notificacoes(ref)).toHaveLength(0);
+    expect(await notificacoes(ref)).toHaveLength(avisosAntes);
     const sem = await service.registrarEvento(
       par,
       ref,

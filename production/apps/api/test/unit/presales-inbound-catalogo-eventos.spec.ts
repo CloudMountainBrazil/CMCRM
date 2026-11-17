@@ -248,7 +248,7 @@ describe("obra 2 — atividade depois de demanda encerrada nunca é 409", () => 
       "completed",
     ] as const;
     const atividades = EVENTOS.filter((e) => TRANSICAO[e] === null);
-    expect(atividades).toHaveLength(22); // 9 antigos + 13 novos
+    expect(atividades).toHaveLength(23); // 9 antigos + 14 novos
     for (const estado of estados) {
       for (const e of atividades) expect(avaliarOrdem(estado, e)).toBe("aplicar");
     }
