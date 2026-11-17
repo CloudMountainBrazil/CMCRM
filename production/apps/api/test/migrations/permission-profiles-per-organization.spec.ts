@@ -146,8 +146,12 @@ describe("migration 0036: perfis de permissão por organização", () => {
         const bySlug = Object.fromEntries(
           caps.rows.map((r) => [r.slug as string, (r.capabilities as string[]).slice().sort()]),
         );
+        // Obra 1 (migration 0120): `reassign` acompanha `business.write`; `queue` só nos perfis
+        // de sistema executivo e gestor (o spec 0120-companies-owner-capabilities cobre o resto).
         expect(bySlug["executivo-comercial"]).toEqual([
           "business.write",
+          "companies.owner.queue",
+          "companies.owner.reassign",
           "reports.view",
           "sales_targets.write",
         ]);
@@ -155,9 +159,15 @@ describe("migration 0036: perfis de permissão por organização", () => {
           "ai.governance",
           "approvals.decide",
           "business.write",
+          "companies.owner.queue",
+          "companies.owner.reassign",
           "reports.view",
         ]);
-        expect(bySlug["pre-vendas"]).toEqual(["business.write", "reports.view"]);
+        expect(bySlug["pre-vendas"]).toEqual([
+          "business.write",
+          "companies.owner.reassign",
+          "reports.view",
+        ]);
         expect(bySlug["visualizador"]).toEqual(["reports.view"]);
 
         // 4. o catálogo global antigo não sobrou

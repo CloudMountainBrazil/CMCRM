@@ -27,13 +27,26 @@ export const SYSTEM_PROFILE_SEEDS = [
     slug: "executivo-comercial",
     name: "Executivo Comercial",
     job_role: "Executivo",
-    capabilities: ["business.write", "reports.view", "sales_targets.write"],
+    capabilities: [
+      "business.write",
+      "reports.view",
+      "sales_targets.write",
+      "companies.owner.queue",
+      "companies.owner.reassign",
+    ],
   },
   {
     slug: "gestor-comercial",
     name: "Gestor Comercial",
     job_role: "Gestora",
-    capabilities: ["business.write", "reports.view", "ai.governance", "approvals.decide"],
+    capabilities: [
+      "business.write",
+      "reports.view",
+      "ai.governance",
+      "approvals.decide",
+      "companies.owner.queue",
+      "companies.owner.reassign",
+    ],
   },
   {
     /**
@@ -52,13 +65,15 @@ export const SYSTEM_PROFILE_SEEDS = [
       "sales_targets.write",
       "approvals.decide",
       "approvals.decide.exception",
+      "companies.owner.queue",
+      "companies.owner.reassign",
     ],
   },
   {
     slug: "pre-vendas",
     name: "Pré-vendas",
     job_role: "Pré-vendas",
-    capabilities: ["business.write", "reports.view"],
+    capabilities: ["business.write", "reports.view", "companies.owner.reassign"],
   },
   {
     slug: "visualizador",
