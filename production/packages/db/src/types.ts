@@ -1854,6 +1854,12 @@ export interface PresalesDemandEventsTable {
   elapsed_since_sent_seconds: number | null;
   elapsed_since_assigned_seconds: number | null;
   idempotency_key: string;
+  /** Migration 0121 (obra 2): dados do fato, planos (`string | number | boolean`); nulo nos eventos sem details. */
+  details: ColumnType<
+    Record<string, string | number | boolean> | null,
+    string | null | undefined,
+    string | null
+  >;
   created_at: ColumnType<Date, string | undefined, string>;
 }
 

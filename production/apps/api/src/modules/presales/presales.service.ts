@@ -425,6 +425,7 @@ export class PresalesService {
           "reason",
           "elapsed_since_sent_seconds as elapsedSinceSentSeconds",
           "elapsed_since_assigned_seconds as elapsedSinceAssignedSeconds",
+          "details",
         ])
         .where(
           "demand_id",
@@ -494,7 +495,11 @@ export class PresalesService {
       return demandas.map((d) => ({
         ...d,
         documentos: docs.filter((doc) => doc.demandId === d.id),
-        eventos: eventos.filter((e) => e.demandId === d.id),
+        // `details` (migration 0121) só vai quando existe: o tipo do front é `details?:`, e um
+        // `null` em cima dele quebraria `Object.entries(evento.details)` em quem o lê sem guarda.
+        eventos: eventos
+          .filter((e) => e.demandId === d.id)
+          .map(({ details, ...resto }) => (details ? { ...resto, details } : resto)),
         projeto: retratos.find((r) => r.demandId === d.id) ?? null,
         cancelamentos: cancelamentos.filter((c) => c.demandId === d.id),
       }));

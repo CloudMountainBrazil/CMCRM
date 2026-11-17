@@ -18,6 +18,7 @@ import type { Kysely } from "kysely";
 import type { Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { PairKeyVerifierService, type VerifiedPair } from "./pair-key-verifier.service.js";
+import { catalogoDeEventos } from "./inbound-contract.js";
 import { PresalesInboundService } from "./presales-inbound.service.js";
 
 /**
@@ -114,6 +115,19 @@ export class PresalesInboundController {
         // quem não a ligou não aparece aqui e não é alcançável por aqueles caminhos.
         organizations: await this.inbound.organizacoesElegiveis(),
       });
+  }
+
+  /**
+   * Obra 2 (A2): o catálogo de eventos que ESTE CMCRM aceita, com as chaves de `details` por
+   * evento. É lido pelo PreSales para só mandar o que o CMCRM entende; um CMCRM antigo responde
+   * 404 aqui (cai no `@All("*")`) e o outro lado usa a lista legada. Corpo gerado de
+   * `inbound-contract.ts` — a mesma tabela que o POST de eventos valida.
+   */
+  @Get("event-catalog")
+  async catalogoDeEventos(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
+    const par = await this.autenticar(request, reply);
+    if (!par) return;
+    reply.status(200).type("application/json").send(catalogoDeEventos());
   }
 
   @Get("companies/search")

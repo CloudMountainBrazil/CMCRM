@@ -16,7 +16,7 @@ import { hashDoCorpo } from "../../src/modules/presales-inbound/inbound-idempote
  *
  * A prova por execução real (`infra/temporal/scripts/cdc16-f3-prova.ts`) exercita o caminho
  * inteiro contra o PreSales vivo, e é ela que responde por "isto funciona". O que ela NÃO faz é
- * varrer a máquina de estados par a par: são 14 eventos por 6 estados, e provar isso por HTTP
+ * varrer a máquina de estados par a par: são 28 eventos por 6 estados, e provar isso por HTTP
  * seria 84 requisições para conferir uma tabela de decisão. Aqui é barato, e é o lugar certo.
  */
 
@@ -101,10 +101,10 @@ describe("cdc16 F3 — a validação do evento", () => {
     expect(r.ok && r.valor.is_milestone).toBe(false);
   });
 
-  it("recusa evento fora do enum, nomeando os valores aceitos", () => {
+  it("recusa evento fora do catálogo com erro próprio (unknown_event, obra 2 A3)", () => {
     const r = validarEvento({ event: "assumida", occurred_at: agora });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.erro.details?.join(" ")).toContain("assigned");
+    if (!r.ok) expect(r.erro).toMatchObject({ error: "unknown_event", event: "assumida" });
   });
 
   it("recusa data que `new Date` aceitaria calada", () => {
