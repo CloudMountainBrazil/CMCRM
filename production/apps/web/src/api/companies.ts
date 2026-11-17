@@ -124,6 +124,8 @@ export interface CompanyListFilters {
   /** U-CRMB-22-LISTA (dono 09/11/2026) — os dois sempre juntos, mesma regra do backend. */
   customFieldId?: string;
   customFieldValue?: string;
+  /** Dono da conta (ES1): `true` devolve só contas sem responsável (e não arquivadas). */
+  semDono?: boolean;
 }
 
 /** Obra F2 C4 — ausente mantém a ordenação de hoje (busca por relevância ou mais recente primeiro). */
@@ -154,8 +156,16 @@ export interface CreateCompanyPayload {
   customFields?: Record<string, string | number | boolean | null>;
 }
 
-export type UpdateCompanyPayload = Partial<Omit<CreateCompanyPayload, "economicGroupId">> & {
+export type UpdateCompanyPayload = Partial<
+  Omit<CreateCompanyPayload, "economicGroupId" | "ownerUserId">
+> & {
   economicGroupId?: string | null;
+  /**
+   * ES1 — `null` limpa o dono ("Sem responsável"). **Só enviar quando mudou**: o backend
+   * recusa (403) trocar o dono de conta que já tem dono sem `companies.owner.reassign`, e não
+   * revalida o dono quando o campo não vem (conta cujo dono ficou inativo continua editável).
+   */
+  ownerUserId?: string | null;
   /** D-ARQUIVAR — `true` arquiva (409 se houver oportunidade aberta); `false` desarquiva (só org_admin). */
   archived?: boolean;
 };
@@ -195,6 +205,7 @@ export function listCompanies(
   if (filters?.includeArchived) params.set("includeArchived", "true");
   if (filters?.customFieldId) params.set("customFieldId", filters.customFieldId);
   if (filters?.customFieldValue) params.set("customFieldValue", filters.customFieldValue);
+  if (filters?.semDono) params.set("semDono", "true");
   applyEstimateFilterParams(params, filters);
   if (sort) {
     params.set("sortBy", sort.sortBy);
@@ -308,4 +319,16 @@ export function importCompaniesCsvWithProgress(
 ): Promise<ImportCompaniesResult> {
   const path = dryRun ? "/companies/import?dryRun=true" : "/companies/import";
   return apiUploadWithProgress<ImportCompaniesResult>(path, file, onProgress);
+}
+
+/**
+ * ES1 (fila de contas sem dono) — `PATCH /companies/sem-dono/:id/dono`. 200 atribuiu; 403 sem
+ * `companies.owner.queue`/escrita; 409 a conta já tem responsável (alguém chegou antes); 422 o
+ * dono escolhido não é usuário ativo desta organização. Quem chama distingue por `ApiError.status`.
+ */
+export function assignUnownedCompany(
+  id: string,
+  payload: { ownerUserId: string },
+): Promise<CompanyDetailDto> {
+  return apiPatch(`/companies/sem-dono/${id}/dono`, payload);
 }
