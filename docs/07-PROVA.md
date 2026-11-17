@@ -730,3 +730,31 @@ atualizado para não descrever mais `coercePreencherCampoValue` como implementa�
 ai-gateway/update-plan build` (tipos de workspace, nenhum relacionado a esta unidade).
 
 Commit: `2ae91f8f`.
+
+## Obra 1 — Dono da conta (16–17/11/2026): provas de B1, B2, F1, F3, F4 e da integração I1
+
+Medido no `master` integrado (merge B2 → F1 → F4 → F3 sobre B1 `18599dee`, mais o commit I1 `5ff6bd51`), host `cmcrm-dev-01`, `/home/sakae/projects/cmcrm/production`. Cada suíte rodou UMA vez, sob `flock /tmp/cmcrm-api-suite.lock`, com o host saturado (load ~21 em 8 núcleos).
+
+| frente | prova | números |
+|---|---|---|
+| B1 — capacidades + migration `0120` | `test/migrations/companies-owner-capabilities-0120.spec.ts` (novo) + ajustes em `identity-session-capabilities.spec.ts` e `permission-profiles-per-organization.spec.ts` | 3 testes novos; os dois ajustados passam |
+| B2 — backend do dono | `test/integration/companies-owner-b2.spec.ts`, HTTP real, guards reais, 2 organizações | 22 testes |
+| F1 — formulário, detalhe, lista | `CompaniesPage.owner` (3 + 1 da I1), `CompanyDetailPage.owner` (2), `CreateCompanyDialog.owner` (2), `EditCompanyDialog.owner` (8), `OwnerSelect` (8) | 23 testes da F1 (+1 da I1) |
+| F3 — Meu Dia | `test/unit/today-overview-contas-sem-dono.spec.ts` + `TodayPage.contas-sem-dono.test.tsx` | 7 no back + 13 no front = 20 |
+| F4 — matriz de perfis | `PermissionProfileDialogs.test.tsx` | 3 testes (8 capacidades, 3 em Empresas, criação/edição gravam `queue`/`reassign`) |
+| I1 — pendências da B2 | `test/integration/companies-owner-i1.spec.ts` (9) + `CompaniesPage.owner.test.tsx` (1: `?semDono=true`) | 10 testes novos |
+
+Os 9 da I1 na API: `reassignPortfolio` com destino ativo (carteira muda, usuário vira inativo), destino `convite-pendente` (400, nada muda, usuário continua ativo), destino de outro tenant (nada muda), sem `companies.owner.reassign` (403), sem `viewerEmail` (fail-closed), desativar sem reatribuir (não exige a capacidade); `importCsv` (2 contas nascem sem dono; coluna `dono` ignorada); criação com enriquecimento respondendo (sem dono).
+
+**Suíte inteira, uma vez cada, no `master` integrado**
+
+```
+API  (flock /tmp/cmcrm-api-suite.lock; npx vitest run)  Test Files 136 passed (136) | Tests 967 passed, 1 skipped (968) | 391 s
+Web  (npx vitest run)                                    Test Files  58 passed (58)  | Tests 344 passed (344)        |  41 s
+tsc --noEmit  apps/api: exit 0   apps/web: exit 0
+eslint apps/api apps/web packages: 0 erros, 261 avisos
+```
+
+O 1 teste ignorado da API já estava ignorado antes da obra. O aviso `Cannot update a component (CompaniesPage) while rendering CompanyTable` em `CompaniesPage.owner.test.tsx` vem da F1 e não falha nada; segue como dívida de `CompanyTable`.
+
+A prova de que os contêineres do dev rodam este commit (start time e label de revisão) e o `pending.contasSemDono.total` vivo ficam no relatório da obra, `/tmp/cmcrm-obra/ret/I1.md`, porque só existem depois do commit de docs.

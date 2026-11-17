@@ -1121,3 +1121,6 @@ dela (mesma disciplina de `setValue`/`setManyCustomFieldsOnCreate`) — campo ob
 valor → 400; campo não obrigatório → payload de limpeza (colunas `value*` todas null), que o
 executor (`executePreencherCampo`) grava tal como antes, sem mudar o formato que ele lê.
 Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
+
+## Dono de PESSOA não é validado (achado da I1, 17/11/2026)
+`PeopleService.create` (`owner_user_id: dto.ownerUserId`) e `update` gravam o responsável da pessoa sem `assertOwnerAssignable` e sem capacidade de trocar. A FK ignora RLS: um UUID de outro tenant, ou de usuário inativo, entra. A regra do dono ("dono = usuário ativo do mesmo tenant") foi aplicada a contas na obra 1; pessoas ficaram de fora porque a obra tratava `companies`. Decisão do dono: estender a regra a `people` (e a oportunidade/lead, que têm validação própria a conferir) ou declarar de fora.

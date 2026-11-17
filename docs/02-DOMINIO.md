@@ -58,6 +58,22 @@ Framework: Kysely Migrator. Tabela de controle: `kysely_migration` (colunas `nam
 
 Contexto: o branch (não mesclado) `eng/fase-04-drift-migrations-0064-0065` no histórico do repositório indica que já houve um drift conhecido nas migrações 0064-0065. O estado medido agora (09/09/2026, commit `4f9d2c8`) não mostra esse drift — as duas migrações estão em disco e aplicadas. Não foi possível confirmar, sem ler o conteúdo do branch, se ele já foi mesclado a este resultado ou se o drift nunca chegou a se manifestar neste ambiente — `[não verificado]` além da contagem 85/85 atual.
 
+## 5-A. Conta, dono e as duas capacidades (obra 1, 16–17/11/2026; D-DONO-CONTA)
+
+Adendo datado: as seções 1–6 são a medição de 09/09/2026. Esta seção descreve o modelo do dono da conta como ele está no `master` integrado da obra 1.
+
+- **Dono da conta** = `companies.owner_user_id` (FK para `users`, anulável). **"Sem dono"** (D3) é `owner_user_id IS NULL`; conta arquivada não entra na fila. Um dono que depois ficou `inativo` NÃO conta como "sem dono": a conta continua com responsável até alguém trocá-lo.
+- **Quem pode ser dono**: usuário **ativo do MESMO tenant**. A FK é checada pelo Postgres ignorando RLS (um UUID de outro tenant entrava calado), por isso a regra mora no serviço: `CompaniesService.assertOwnerAssignable` lê `users` dentro da sessão com RLS. `convite-pendente` não é dono válido (a tela e a API concordam: `listUsers()` só devolve ativos).
+- **Duas capacidades**, na matriz que já existe (`permission_profiles.capabilities`, migration `0036`), sem tabela nova — migration `0120` + `CAPABILITY_CATALOG` + `SYSTEM_PROFILE_SEEDS`:
+
+| capacidade | o que libera | quem tem por padrão |
+|---|---|---|
+| `companies.owner.reassign` | trocar ou limpar o responsável de uma conta que JÁ tem responsável | executivo, gestor, diretor, pré-vendas (backfill por capacidade: quem tinha `business.write` ganhou) |
+| `companies.owner.queue` | ver e atender a fila "Contas sem dono" (contador e painel do Meu Dia, botão Atribuir) | executivo, gestor, diretor; pré-vendas, visualizador e perfis personalizados ficam sem |
+
+  `org_admin` passa sempre nas duas. Atribuir conta SEM responsável exige só `business.write`. A `0120` é idempotente (`where not capabilities ? 'chave'`) e cria o índice parcial `companies_sem_dono_idx (organization_id, created_at desc) where owner_user_id is null and archived_at is null`.
+- **Quem grava `companies.owner_user_id`** (inventário fechado na I1): `CompaniesService.create`/`update` (com `assertOwnerAssignable`; `update` ainda exige `reassign` para trocar dono existente) e `UsersTeamsService.reassignPortfolio` (desativar/remover usuário com reatribuição: destino ATIVO e `reassign`). **Não gravam**: `importCsv` (o CSV não tem coluna de dono; a conta nasce sem dono), o enriquecimento por CNPJ, e o espelho do PreSales (`presales-inbound` insere com dono nulo DE PROPÓSITO, a conta entra na fila).
+
 ## 6. Comandos de prova (reprodutíveis)
 
 ```bash
