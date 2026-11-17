@@ -1121,3 +1121,17 @@ dela (mesma disciplina de `setValue`/`setManyCustomFieldsOnCreate`) — campo ob
 valor → 400; campo não obrigatório → payload de limpeza (colunas `value*` todas null), que o
 executor (`executePreencherCampo`) grava tal como antes, sem mudar o formato que ele lê.
 Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
+
+## Obra 2 / 1B (16/11/2026) — sobras da lista de etapas
+
+- `apps/web/src/pages/opportunities/TimelineRail.tsx` ficou SEM consumidor (a `FaseBar` era o único);
+  apagar com o aval do dono, junto de `docs/reference/21stdev-sources/timeline-rail.md` se não
+  houver outro uso previsto.
+- Integração real com a frente 1A: confirmar no PreSales que `details` e os 13 nomes novos chegam
+  e que as chaves batem com `details_keys` do `event-catalog` (`chipsDoEvento` ignora chave
+  desconhecida em silêncio).
+- Rodar o e2e `cdc16-*` num ambiente com Playwright: `cdc16-f3-painel` e `cdc16-f5-prazo` usam
+  `getByText(..)` e podem colidir com os rótulos novos do stepper (os de `.first()` aguentam).
+- "Enviada" acende sempre (catálogo), mesmo com a entrega `pendente`/`falhou`; o badge de entrega
+  do cabeçalho do cartão é quem diz que a entrega não aconteceu.
+

@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ROTULO_DO_EVENTO, type DemandaDto, type DemandaEventoDto } from "../../api/presales.js";
+import {
+  eventoConhecido,
+  rotuloDoEvento,
+  type DemandaDto,
+  type DemandaEventoDto,
+  type NomeDeEvento,
+} from "../../api/presales.js";
 import { duracao, estadoDoPrazo, formatarData } from "./presalesFormatters.js";
 
 /**
@@ -66,17 +72,22 @@ function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode 
 type CorEvento = "verde" | "azul" | "amarelo" | "vermelho" | "cinza";
 
 /** As 5 cores da timeline — mapeamento pedido: concluído/execução/aguardando você/atrasada/lateral. */
-const COR_DO_EVENTO: Record<string, CorEvento> = {
+const COR_DO_EVENTO: Record<NomeDeEvento, CorEvento> = {
   completed: "verde",
   proposal_accepted: "verde",
+  poc_accepted: "verde",
   assigned: "azul",
   in_analysis: "azul",
   poc_started: "azul",
-  poc_accepted: "azul",
   pricing_ready: "azul",
   proposal_ready: "azul",
   proposal_sent: "azul",
+  analysis_completed: "azul",
+  proposal_generated: "azul",
+  proposal_submitted: "azul",
+  proposal_step_approved: "azul",
   returned: "amarelo",
+  poc_pending_approval: "amarelo",
   sla_breached: "vermelho",
   // Vermelho, e nao cinza como o `proposal_rejected` logo abaixo: perder o negocio e o unico
   // desfecho NEGATIVO e FINAL desta trilha, e precisa ser tao visivel quanto o verde do
@@ -84,15 +95,26 @@ const COR_DO_EVENTO: Record<string, CorEvento> = {
   // e um passo lateral interno — a proposta volta para correcao, o negocio segue vivo.
   //
   // Isso amplia a leitura do vermelho de "atrasada" para "atrasada ou perdida". A alternativa
-  // seria uma sexta cor, que quebraria as 5 pedidas no desenho da F4.
+  // seria uma sexta cor, que quebraria as 5 pedidas no desenho da F4. Pelo mesmo motivo a POC
+  // perdida (`poc_lost`) e a analise que falhou (`analysis_failed`) sao vermelhas, e a POC
+  // ganha (`poc_accepted`) verde — que antes era azul, quando "aceita" ainda nao dizia o
+  // resultado.
   proposal_declined: "vermelho",
+  poc_lost: "vermelho",
+  analysis_failed: "vermelho",
   reassigned: "cinza",
   cancellation_ack: "cinza",
   proposal_rejected: "cinza",
+  section_reanalyzed: "cinza",
+  conformity_updated: "cinza",
+  documents_added: "cinza",
+  poc_created: "cinza",
+  requirements_reviewed: "cinza",
+  project_canceled: "cinza",
 };
 
 function corDoEvento(event: string): CorEvento {
-  return COR_DO_EVENTO[event] ?? "cinza";
+  return eventoConhecido(event) ? COR_DO_EVENTO[event] : "cinza";
 }
 
 /** `svg` é o valor pronto para `fill`/`stroke` (SVG não entende classe Tailwind). */
@@ -266,7 +288,7 @@ export function PresalesTimelineAnimada({ demanda }: { demanda: DemandaDto }) {
                     <span
                       className={`line-clamp-2 font-sans type-aux leading-tight ${estilo.texto}`}
                     >
-                      {ROTULO_DO_EVENTO[evento.event] ?? evento.event}
+                      {rotuloDoEvento(evento.event)}
                     </span>
                     <span className=" type-meta text-text-soft">
                       {horaCurta(evento.occurredAt)}
@@ -280,7 +302,7 @@ export function PresalesTimelineAnimada({ demanda }: { demanda: DemandaDto }) {
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className={`font-sans text-xs font-medium ${estilo.texto}`}>
-                          {ROTULO_DO_EVENTO[evento.event] ?? evento.event}
+                          {rotuloDoEvento(evento.event)}
                         </span>
                         {evento.isMilestone ? <Badge variant="inactive">marco</Badge> : null}
                       </div>

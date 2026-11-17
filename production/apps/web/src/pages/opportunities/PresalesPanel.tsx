@@ -11,12 +11,12 @@ import {
   SkeletonStack,
   Textarea,
 } from "./ui.js";
-import { TimelineRail, type TimelineItem } from "./TimelineRail.js";
 import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/proposals.js";
 import { AccountCard } from "../../shared/DetailCard.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePresalesLiveUpdates } from "./usePresalesLiveUpdates.js";
 import { PresalesTimelineAnimada } from "./PresalesTimelineAnimada.js";
+import { PresalesFunilStepper } from "./PresalesFunilStepper.js";
 import {
   duracao,
   estadoDoPrazo,
@@ -39,7 +39,6 @@ import {
   retryPresalesDemand,
   ROTULO_DA_ORIENTACAO,
   ROTULO_DO_ESTADO_REMOTO,
-  ROTULO_DO_EVENTO,
   ROTULO_DA_DECISAO_DA_POC,
   ROTULO_DO_STATUS_DA_POC,
   ROTULO_DO_STATUS_DO_PROJETO,
@@ -365,54 +364,10 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
 }
 
 /**
- * F12 do doc 16 (D30): a barra de fase — os marcos desta demanda, de relance, antes da timeline
- * detalhada logo abaixo. A `Timeline` já cobre o "detalhada" da decisão; esta cobre o "de
- * relance", que é o que o item 09 do catálogo do dono (F8) pediu: ver o estado de uma vez, sem
- * ler a lista inteira.
- *
- * F14 (feedback do dono sobre a F13, `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md`):
- * a versão da F12 era só uma fileira de `Badge` em `flex-wrap` — sem trilho visual, sem posição
- * relativa entre etapas, e ignorava a orientação de usar o catálogo `~/projects/ui/components`
- * (que já tem um componente de timeline). Trocado pelo `TimelineRail`, portado para o
- * `design-system` nesta mesma fase (`packages/design-system/src/components/TimelineRail`).
- * Fase 3 do refactor de interface (10/10/2026): devolvido para dentro desta pasta
- * (`./TimelineRail.tsx`) — único consumidor, mesmo motivo de `./ui.tsx` ao lado.
- *
- * Todo `marco` já aconteceu — por definição, é um evento marcado como marco no passado da
- * demanda — então todos os itens entram com `active: true`: o trilho inteiro acende até o mais
- * recente, sem precisar decidir "até onde" caso a caso. O estado REMOTO atual
- * (`demanda.remoteStatus`) continua como um `Badge` à parte, como já era: ele nem sempre
- * corresponde a um marco (ex.: "returned" não tem marco próprio), então embuti-lo como item do
- * trilho inventaria um marco que não existe.
+ * Obra 2 (frente 1B): a antiga `FaseBar` — fileira de marcos sobre o `TimelineRail` — saiu daqui.
+ * Quem mostra a fase da demanda agora é a lista de etapas (`PresalesFunilStepper.tsx`), que lê o
+ * NOME do evento (e não `is_milestone`) e mostra também o que ainda não aconteceu.
  */
-/**
- * F14: o estado remoto atual (`demanda.remoteStatus`) NÃO entra aqui como badge — o cabeçalho do
- * `AccountCard` (em `CartaoDaDemanda`, logo abaixo) já mostra o mesmo dado. Repeti-lo aqui era a
- * duplicação que o dono apontou ("assumida, assumida??"): o mesmo estado, escrito duas vezes, em
- * dois lugares da mesma tela. A barra de fase mostra só marcos que já aconteceram.
- */
-function FaseBar({ demanda }: { demanda: DemandaDto }) {
-  const marcos = demanda.eventos
-    .filter((e) => e.isMilestone)
-    .slice()
-    .sort((a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime());
-  if (marcos.length === 0) return null;
-
-  const itens: TimelineItem[] = marcos.map((e) => ({
-    caption: ROTULO_DO_EVENTO[e.event] ?? e.event,
-    active: true,
-  }));
-
-  return (
-    // Legenda tem largura fixa (`w-24` no `TimelineRail`, ver a nota lá) e pode quebrar em 2
-    // linhas ("Análise técnica iniciada") — o `pb`/`min-w` aqui reservam espaço real (o
-    // trilho é `position: absolute`, não conta pro fluxo sozinho) e o `overflow-x-auto`
-    // evita que uma demanda com muitos marcos estoure a largura do cartão.
-    <div className="overflow-x-auto px-12 pb-14" data-testid="presales-barra-de-fase">
-      <TimelineRail items={itens} size="sm" gapClassName="gap-16" className="min-w-max" />
-    </div>
-  );
-}
 
 function CartaoDaDemanda({
   demanda,
@@ -490,7 +445,7 @@ function CartaoDaDemanda({
         </div>
       }
     >
-      <FaseBar demanda={demanda} />
+      <PresalesFunilStepper demanda={demanda} />
 
       {erro ? <InlineError message={erro} variant="text" /> : null}
       {demanda.deliveryError ? (

@@ -730,3 +730,14 @@ atualizado para não descrever mais `coercePreencherCampoValue` como implementa�
 ai-gateway/update-plan build` (tipos de workspace, nenhum relacionado a esta unidade).
 
 Commit: `2ae91f8f`.
+
+## Obra 2 / 1B (16/11/2026) — lista de etapas da aba PreSales
+
+Branch `obra2-1b`. `apps/web`: suíte inteira 53 arquivos / 339 testes verdes (35 novos:
+`presalesFunil.test.ts`, 27, cobre ×N, sem registro, atual, terminal vermelho e cinza, POC won e
+lost, opcional ausente, evento sem `details`, nome desconhecido, `is_milestone` fora do funil e os
+28 rótulos; `PresalesFunilStepper.test.tsx`, 8, cobre `aria-current`, rótulo `sr-only`, expandir
+×N, terminais e o testid do e2e); `tsc -b` 0 erros; `eslint .` 0 erros (194 warnings já existentes,
+nenhum nos arquivos da frente). NÃO provado aqui: o roteiro e2e (Playwright) e a integração com o
+backend 1A (`details` e os 13 nomes novos ainda não chegam do PreSales).
+
