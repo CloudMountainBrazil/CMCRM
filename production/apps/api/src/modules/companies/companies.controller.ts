@@ -28,6 +28,7 @@ import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
 import { CompaniesService } from "./companies.service.js";
 import { AnalyzeCnpjDto } from "./dto/analyze-cnpj.dto.js";
+import { AssignCompanyOwnerDto } from "./dto/assign-company-owner.dto.js";
 import { CreateCompanyDto } from "./dto/create-company.dto.js";
 import { UpdateCompanyDto } from "./dto/update-company.dto.js";
 import { AskAccountQuestionDto } from "./dto/ask-account-question.dto.js";
@@ -86,6 +87,8 @@ export class CompaniesController {
     /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
     @Query("customFieldId") customFieldId?: string,
     @Query("customFieldValue") customFieldValue?: string,
+    /** Obra "Dono e pipeline" — `semDono=true`: só contas sem responsável e não arquivadas. */
+    @Query("semDono") semDono?: string,
   ) {
     const toInt = (value: string | undefined): number | undefined => {
       if (value === undefined || value.trim() === "") return undefined;
@@ -114,6 +117,7 @@ export class CompaniesController {
         sortBy: sortBy?.trim() || undefined,
         sortDir: sortDir === "desc" ? "desc" : sortDir === "asc" ? "asc" : undefined,
         includeArchived: includeArchived === "true",
+        semDono: semDono === "true",
         customFieldId: customFieldId?.trim() || undefined,
         customFieldValue: customFieldValue?.trim() || undefined,
       },
@@ -153,6 +157,27 @@ export class CompaniesController {
     @Body() dto: CreateCompanyDto,
   ) {
     return this.companies.create(tenantContext, viewerEmail, dto);
+  }
+
+  /**
+   * Atribuição pelo card "Contas sem responsável". Declarada ANTES de `:id`: com a ordem
+   * invertida o Fastify trataria `sem-dono` como o id de `PATCH :id/...`. Segue o padrão de
+   * `PATCH /opportunities/unassigned/:id/owner`.
+   */
+  @Patch("sem-dono/:id/dono")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Atribui responsável a uma conta que ainda não tem (fila de contas sem responsável). Exige companies.owner.queue; 409 se a conta já tem responsável; 422 se o usuário não é ativo desta organização.",
+  })
+  assignUnowned(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: AssignCompanyOwnerDto,
+  ) {
+    return this.companies.assignUnowned(tenantContext, viewerEmail, id, dto.ownerUserId);
   }
 
   @Patch(":id")
