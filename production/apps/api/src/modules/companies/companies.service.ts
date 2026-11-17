@@ -4,7 +4,9 @@ import {
   Inject,
   Injectable,
   Logger,
+  ForbiddenException,
   NotFoundException,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
@@ -43,6 +45,7 @@ import type {
 import type { CreateCompanyDto } from "./dto/create-company.dto.js";
 import type { UpdateCompanyDto } from "./dto/update-company.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
+import { hasCapability } from "../permissions/capability.js";
 import {
   enqueueAutomationRuns,
   enqueueFieldChangeRuns,
@@ -226,6 +229,13 @@ export class CompaniesService {
        */
       includeArchived?: boolean;
       /**
+       * Obra "Dono e pipeline" (16/11/2026) — só contas SEM responsável (`owner_user_id is null`)
+       * e nunca arquivadas: é a fila que o card do Meu Dia e o filtro "Sem responsável" abrem.
+       * Casa com o índice parcial `companies_sem_dono_idx` (migration 0120). Um dono inativo
+       * NÃO é "sem dono" (D3 do plano): a definição é a coluna nula.
+       */
+      semDono?: boolean;
+      /**
        * U-CRMB-22 onda 4 (FILTRO DE LISTA por campo personalizado, dono 09/11/2026) — os
        * dois sempre juntos (`customFieldValue` vazio sem `customFieldId` não filtra nada,
        * `customFieldId` sem `customFieldValue` é 400: "customFieldValue é obrigatório").
@@ -287,8 +297,11 @@ export class CompaniesService {
           "account_intelligence_snapshots.model as aiModel",
         ]);
 
-      if (!filters?.includeArchived) {
+      if (!filters?.includeArchived || filters?.semDono) {
         builder = builder.where("companies.archived_at", "is", null);
+      }
+      if (filters?.semDono) {
+        builder = builder.where("companies.owner_user_id", "is", null);
       }
       if (filters?.customFieldId) {
         if (!filters.customFieldValue) {
@@ -626,6 +639,27 @@ export class CompaniesService {
   }
 
   /**
+   * Validação ÚNICA do responsável de uma conta (decisão do dono, achado do AN1): o usuário
+   * tem de existir NESTA organização e estar `ativo`. A FK `companies.owner_user_id → users`
+   * é checada pelo Postgres IGNORANDO RLS, então um UUID de outro tenant entrava calado — esta
+   * leitura roda na sessão com RLS, onde usuário de outro tenant simplesmente não aparece.
+   * `convite-pendente` fica de fora de propósito: `listUsers()` só devolve ativos, e a tela e a
+   * API precisam concordar. Chamada em `create`, `update` e na atribuição do card.
+   */
+  private async assertOwnerAssignable(trx: Transaction<Database>, ownerUserId: string) {
+    const owner = await trx
+      .selectFrom("users")
+      .select(["id", "status"])
+      .where("id", "=", ownerUserId)
+      .executeTakeFirst();
+    if (!owner || owner.status !== "ativo") {
+      throw new UnprocessableEntityException(
+        "o responsável precisa ser um usuário ativo desta organização",
+      );
+    }
+  }
+
+  /**
    * Fase 15 (doc 12 §3): enriquecimento real por CNPJ ANTES do insert (não numa segunda
    * escrita) — mesma disciplina "melhor esforço" do bootstrap de organização (`tryEnrich`
    * nunca lança, uma falha na fonte externa nunca bloqueia a criação da empresa).
@@ -641,6 +675,7 @@ export class CompaniesService {
     const doCartao = enrichment ? companyNameFrom(enrichment) : { name: null, tradeName: null };
     const created = await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
+      if (dto.ownerUserId) await this.assertOwnerAssignable(trx, dto.ownerUserId);
 
       /**
        * U-CRMA-21 (QA F2, 08/11/2026, CMCRM-023): tax_id normalizado contra o que já existe
@@ -752,7 +787,20 @@ export class CompaniesService {
     id: string,
     dto: UpdateCompanyDto,
     viewerEmail?: string,
+    options?: { onlyIfUnowned?: boolean },
   ) {
+    /**
+     * Trocar ou limpar o responsável de uma conta que JÁ tem responsável exige
+     * `companies.owner.reassign`. `hasCapability` abre o próprio `withTenant`, então a consulta
+     * vem ANTES da transação abaixo (aninhar tomaria uma segunda conexão do pool dentro de
+     * uma transação aberta). O resultado só é usado se, DENTRO da transação, o dono atual
+     * (lido com trava) existir e o pedido de fato mudá-lo. Sem `viewerEmail` (chamador interno)
+     * a resposta é "não pode": fail-closed, igual ao resto de `capability.ts`.
+     */
+    const canReassign =
+      dto.ownerUserId !== undefined && viewerEmail
+        ? await hasCapability(this.db, tenantContext, viewerEmail, "companies.owner.reassign")
+        : false;
     const result = await withTenant(this.db, tenantContext, async (trx) => {
       /**
        * `.forUpdate()` só quando `dto.archived` está em jogo (ressalva da revisão de
@@ -765,11 +813,40 @@ export class CompaniesService {
        */
       let existingBuilder = trx
         .selectFrom("companies")
-        .select(["id", "is_strategic as isStrategic", "archived_at as archivedAt"])
+        .select([
+          "id",
+          "is_strategic as isStrategic",
+          "archived_at as archivedAt",
+          "owner_user_id as ownerUserId",
+        ])
         .where("id", "=", id);
-      if (dto.archived !== undefined) existingBuilder = existingBuilder.forUpdate();
+      /**
+       * Trocar o dono também trava a linha: a decisão "tem dono / não tem" e a escrita precisam
+       * enxergar o MESMO dono — sem o `FOR UPDATE`, dois pedidos simultâneos leriam "sem dono"
+       * e o segundo sobrescreveria o primeiro sem a checagem de `reassign`.
+       */
+      if (dto.archived !== undefined || dto.ownerUserId !== undefined) {
+        existingBuilder = existingBuilder.forUpdate();
+      }
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("empresa não encontrada");
+      if (options?.onlyIfUnowned && (existing.ownerUserId !== null || existing.archivedAt)) {
+        throw new ConflictException(
+          existing.archivedAt
+            ? "empresa arquivada não está na fila de contas sem responsável"
+            : "esta empresa já tem responsável",
+        );
+      }
+      const ownerChanges =
+        dto.ownerUserId !== undefined && dto.ownerUserId !== existing.ownerUserId;
+      if (ownerChanges) {
+        if (existing.ownerUserId !== null && !canReassign) {
+          throw new ForbiddenException(
+            "sem permissão para trocar o responsável de uma conta que já tem responsável",
+          );
+        }
+        if (dto.ownerUserId) await this.assertOwnerAssignable(trx, dto.ownerUserId);
+      }
       const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
 
@@ -798,7 +875,7 @@ export class CompaniesService {
         await assertOrgAdminForUnarchive(trx, viewerEmail);
       }
 
-      await trx
+      const updatedRows = await trx
         .updateTable("companies")
         .set({
           ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -839,7 +916,11 @@ export class CompaniesService {
           ...(dto.isStrategic !== undefined ? { is_strategic: dto.isStrategic } : {}),
         })
         .where("id", "=", id)
-        .execute();
+        .$if(Boolean(options?.onlyIfUnowned), (qb) => qb.where("owner_user_id", "is", null))
+        .executeTakeFirst();
+      if (options?.onlyIfUnowned && Number(updatedRows?.numUpdatedRows ?? 0) === 0) {
+        throw new ConflictException("esta empresa já tem responsável");
+      }
 
       await this.triggerFieldChangeAutomation(
         trx,
@@ -899,6 +980,33 @@ export class CompaniesService {
     }
 
     return result.updated;
+  }
+
+  /**
+   * Atribuição pelo card "Contas sem responsável" do Meu Dia (`PATCH /companies/sem-dono/:id/dono`).
+   *
+   * Não é um UPDATE solto: passa por `update()` — o MESMO caminho da edição da conta — para que a
+   * automação "campo alterado" e a auditoria (`audit_companies`) disparem exatamente igual.
+   * Quem pode: `companies.owner.queue` (a fila) além do `business.write` do guard da rota. A
+   * corrida entre duas pessoas atribuindo é resolvida pelo `WHERE owner_user_id IS NULL` do
+   * UPDATE: quem chega depois altera zero linhas e recebe 409.
+   */
+  async assignUnowned(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    ownerUserId: string,
+  ) {
+    const canQueue = await hasCapability(
+      this.db,
+      tenantContext,
+      viewerEmail,
+      "companies.owner.queue",
+    );
+    if (!canQueue) {
+      throw new ForbiddenException("sem permissão para atender a fila de contas sem responsável");
+    }
+    return this.update(tenantContext, id, { ownerUserId }, viewerEmail, { onlyIfUnowned: true });
   }
 
   /**

@@ -73,10 +73,15 @@ export class CreateCompanyDto {
   @IsIn(COMPANY_TYPES)
   type?: (typeof COMPANY_TYPES)[number];
 
-  @ApiProperty({ required: false })
+  /**
+   * `null` = "Sem responsável" (limpa o dono no PATCH; na criação equivale a omitir). Validado
+   * no serviço (`assertOwnerAssignable`: ativo e do mesmo tenant); trocar/limpar quem já tem
+   * responsável exige `companies.owner.reassign` (`CompaniesService.update`).
+   */
+  @ApiProperty({ required: false, nullable: true, type: String })
   @IsOptional()
   @IsUUID()
-  ownerUserId?: string;
+  ownerUserId?: string | null;
 
   @ApiProperty({ required: false })
   @IsOptional()
