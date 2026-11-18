@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
+import { isUUID } from "class-validator";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { whereOpportunityNotDeleted, withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -1982,6 +1983,29 @@ export class PresalesInboundService {
 
         const rota = await resolverPipelineEEtapa(trx, "nova_venda");
 
+        // `created_by.crm_user_id` é texto livre no contrato. Mesma regra da tela
+        // (`assertUserInOrg`): UUID de usuário existente NESTA organização (o SELECT roda sob
+        // RLS; a FK sozinha ignora tenant), sem exigir status ativo. Qualquer outro valor vira
+        // nulo, sem derrubar a criação, e o warn não leva o valor.
+        const candidatoCrmUserId = pedido.created_by?.crm_user_id;
+        let presalesUserId: string | null = null;
+        if (candidatoCrmUserId) {
+          if (isUUID(candidatoCrmUserId)) {
+            const usuario = await trx
+              .selectFrom("users")
+              .select("id")
+              .where("id", "=", candidatoCrmUserId)
+              .executeTakeFirst();
+            presalesUserId = usuario?.id ?? null;
+          }
+          if (!presalesUserId) {
+            this.logger.warn(
+              { motivo: "crm_user_id_sem_conta_local" },
+              "created_by.crm_user_id ignorado: sem usuário correspondente nesta organização",
+            );
+          }
+        }
+
         const oportunidade = await trx
           .insertInto("opportunities")
           .values({
@@ -1994,7 +2018,7 @@ export class PresalesInboundService {
             owner_user_id: empresa.ownerUserId,
             // `presales_user_id` só quando a pessoa por acaso TAMBÉM é usuária do CRM (D34/ADR
             // 0014 §2.8). Nome sem conta local não vira usuário aqui.
-            presales_user_id: pedido.created_by?.crm_user_id ?? null,
+            presales_user_id: presalesUserId,
             origin: pedido.origin,
             value: pedido.value ?? 0,
             currency: pedido.currency,

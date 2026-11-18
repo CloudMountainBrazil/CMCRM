@@ -123,6 +123,8 @@ O CRM guarda **nome e referência externa** de quem assumiu a demanda do outro l
 `presales_user_id` continua servindo, e só é preenchido quando a pessoa por acaso também é usuária
 do CRM. Exigir conta espelhada custaria licença por pessoa para resolver um problema de exibição.
 
+*Validação (F1-CRM-B, 18/11/2026):* na criação de oportunidade, `created_by.crm_user_id` só é gravado se for UUID de usuário existente na mesma organização (qualquer status). Caso contrário a coluna fica nula, a oportunidade nasce, a resposta é 201 e há um `warn` sem o valor.
+
 ### 2.9 — Cancelar exige o líder direto
 
 O vendedor pode cancelar uma demanda enviada, sempre com justificativa e aprovação do **líder
