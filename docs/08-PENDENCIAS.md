@@ -1135,3 +1135,9 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - "Enviada" acende sempre (catálogo), mesmo com a entrega `pendente`/`falhou`; o badge de entrega
   do cabeçalho do cartão é quem diz que a entrega não aconteceu.
 
+
+## `data_scope` sem como mudar depois — CMIaM F1 (18/11/2026)
+
+- `CreatePermissionProfileDto` e o `update` de perfil não têm `data_scope` (decisão do dono: sem campo novo em API ou tela). Todo perfil criado depois da `0122` fica `own` até alguém mudar por SQL; o CMIaM é quem passará a decidir isso.
+- Perfil `own` perde o que o `pre-vendas` tem (equipe e `presales_user_id`) e vira "restrito": série de saúde e agente de números consolidados ficam indisponíveis para ele.
+- Deploy: aplicar a `0122` ANTES da imagem. Não aplicada no dev nem em outro ambiente nesta entrega.

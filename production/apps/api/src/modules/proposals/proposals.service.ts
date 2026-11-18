@@ -32,6 +32,8 @@ interface ViewerScope {
   userId: string;
   role: string;
   profileSlug: string | null;
+  /** Migration 0122: `legacy` vê a organização; `own` (e sem perfil) só o próprio. */
+  dataScope: "legacy" | "own";
   teamId: string | null;
 }
 
@@ -197,6 +199,7 @@ export class ProposalsService {
         "users.role",
         "users.team_id as teamId",
         "permission_profiles.slug as profileSlug",
+        "permission_profiles.data_scope as dataScope",
       ])
       .where("users.email", "=", email)
       .executeTakeFirst();
@@ -205,6 +208,7 @@ export class ProposalsService {
       userId: user.id,
       role: user.role,
       profileSlug: user.profileSlug ?? null,
+      dataScope: user.dataScope ?? "own",
       teamId: user.teamId,
     };
   }
@@ -239,7 +243,10 @@ export class ProposalsService {
     if (viewer.profileSlug === "pre-vendas") {
       return sql<boolean>`(opportunities.owner_user_id = ${viewer.userId} or opportunities.presales_user_id = ${viewer.userId})`;
     }
-    return null;
+    // `data_scope` legacy (perfil de antes da migration 0122) mantém a visão da organização;
+    // `own`, e usuário sem perfil, só enxergam o que é seu (decisão do dono, 18/11/2026).
+    if (viewer.dataScope === "legacy") return null;
+    return sql<boolean>`opportunities.owner_user_id = ${viewer.userId}`;
   }
 
   /**

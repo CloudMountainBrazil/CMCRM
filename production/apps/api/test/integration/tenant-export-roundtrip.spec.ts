@@ -8,7 +8,9 @@ import { Client } from "pg";
 import { createDb, createPool } from "db";
 import { FileMigrationProvider, Migrator } from "kysely/migration";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { DataExportService } from "../../src/modules/privacy/data-export.service.js";
+import { canonicalizeExportData } from "../../src/modules/privacy/tenant-export.js";
 
 /**
  * Fase 1 do doc 14, critério de aceite "Export gera arquivo íntegro E REIMPORTÁVEL". Um dump
@@ -27,6 +29,7 @@ const migrationFolder = path.resolve(here, "../../../../packages/db/migrations")
 const dbPackageDir = path.resolve(here, "../../../../packages/db");
 const sourceDbName = "cmcrm_test_export_origem";
 const targetDbName = "cmcrm_test_export_destino";
+const legacyTargetDbName = "cmcrm_test_export_destino_antigo";
 
 function adminUrl(): string {
   const base = process.env.MIGRATOR_DATABASE_URL;
@@ -108,6 +111,16 @@ describe("exportação do tenant: íntegra e reimportável", () => {
           [organizationId],
         )
       ).rows[0].id as string;
+      // CMIaM F1 (migration 0122): sem `data_scope` o default do banco é `own`. O de sistema
+      // grava `legacy` explícito; o personalizado sem a coluna nasce `own`.
+      await client.query("update permission_profiles set data_scope = 'legacy' where id = $1", [
+        profileId,
+      ]);
+      await client.query(
+        `insert into permission_profiles (organization_id, slug, name, capabilities, is_system)
+         values ($1, 'perfil-novo', 'Perfil Novo', '["business.write"]'::jsonb, false)`,
+        [organizationId],
+      );
 
       // Usuário com os DOIS vínculos que criam a circularidade de FK no import.
       const userId = (
@@ -172,6 +185,7 @@ describe("exportação do tenant: íntegra e reimportável", () => {
     rmSync(exportFilePath, { force: true });
     await dropDatabase(sourceDbName);
     await dropDatabase(targetDbName);
+    await dropDatabase(legacyTargetDbName);
   });
 
   it("exporta com checksum verificável e reimporta em um banco vazio preservando todos os vínculos", async () => {
@@ -228,6 +242,15 @@ describe("exportação do tenant: íntegra e reimportável", () => {
       expect(user.rows[0].email).toBe("export@roundtrip.test");
       expect(user.rows[0].team_name).toBe("Equipe Export");
       expect(user.rows[0].profile_slug).toBe("executivo-comercial");
+      // O `data_scope` de cada perfil sobrevive à ida e volta (o personalizado continua `own`).
+      const scopes = await target.query(
+        "select slug, data_scope from permission_profiles where organization_id = $1 order by slug",
+        [organizationId],
+      );
+      expect(scopes.rows).toEqual([
+        { slug: "executivo-comercial", data_scope: "legacy" },
+        { slug: "perfil-novo", data_scope: "own" },
+      ]);
       // `teams.manager_user_id` aponta de volta para o usuário — o ciclo sobreviveu à ida e volta.
       expect(user.rows[0].manager_user_id).toBeTruthy();
 
@@ -260,6 +283,48 @@ describe("exportação do tenant: íntegra e reimportável", () => {
       expect(rule.rows[0].enabled).toBe(false);
     } finally {
       await target.end();
+    }
+  }, 180_000);
+
+  it("export anterior à 0122 (sem data_scope) volta legacy: nenhum perfil vira own por omissão", async () => {
+    const antigo = JSON.parse(await fs.readFile(exportFilePath, "utf-8"));
+    for (const row of antigo.data.permission_profiles) delete row.data_scope;
+    antigo.manifest.checksumSha256 = createHash("sha256")
+      .update(canonicalizeExportData(antigo.data))
+      .digest("hex");
+    const antigoPath = `${exportFilePath}.antigo.json`;
+    writeFileSync(antigoPath, JSON.stringify(antigo), "utf-8");
+    await createFreshDatabase(legacyTargetDbName);
+
+    try {
+      execFileSync(
+        // eslint-disable-next-line sonarjs/no-os-command-from-path
+        "pnpm",
+        [
+          "exec",
+          "tsx",
+          "scripts/import-tenant-export.ts",
+          antigoPath,
+          `--database-url=${urlFor(legacyTargetDbName)}`,
+        ],
+        { cwd: dbPackageDir, encoding: "utf-8", env: { ...process.env } },
+      );
+      const target = new Client({ connectionString: urlFor(legacyTargetDbName) });
+      await target.connect();
+      try {
+        const scopes = await target.query(
+          "select slug, data_scope from permission_profiles where organization_id = $1 order by slug",
+          [organizationId],
+        );
+        expect(scopes.rows).toEqual([
+          { slug: "executivo-comercial", data_scope: "legacy" },
+          { slug: "perfil-novo", data_scope: "legacy" },
+        ]);
+      } finally {
+        await target.end();
+      }
+    } finally {
+      rmSync(antigoPath, { force: true });
     }
   }, 180_000);
 

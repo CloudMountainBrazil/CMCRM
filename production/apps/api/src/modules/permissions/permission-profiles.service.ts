@@ -120,6 +120,8 @@ export class PermissionProfilesService {
           job_role: seed.job_role,
           capabilities: JSON.stringify(seed.capabilities),
           is_system: true,
+          // Perfil de sistema nunca restringe: o default do banco (`own`) vale só para o criado depois.
+          data_scope: "legacy" as const,
         })),
       )
       .execute();

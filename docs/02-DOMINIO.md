@@ -74,6 +74,21 @@ Adendo datado: as seções 1–6 são a medição de 09/09/2026. Esta seção de
   `org_admin` passa sempre nas duas. Atribuir conta SEM responsável exige só `business.write`. A `0120` é idempotente (`where not capabilities ? 'chave'`) e cria o índice parcial `companies_sem_dono_idx (organization_id, created_at desc) where owner_user_id is null and archived_at is null`.
 - **Quem grava `companies.owner_user_id`** (inventário fechado na I1): `CompaniesService.create`/`update` (com `assertOwnerAssignable`; `update` ainda exige `reassign` para trocar dono existente) e `UsersTeamsService.reassignPortfolio` (desativar/remover usuário com reatribuição: destino ATIVO e `reassign`). **Não gravam**: `importCsv` (o CSV não tem coluna de dono; a conta nasce sem dono), o enriquecimento por CNPJ, e o espelho do PreSales (`presales-inbound` insere com dono nulo DE PROPÓSITO, a conta entra na fila).
 
+## 5-B. Escopo de dados do perfil — `permission_profiles.data_scope` (CMIaM F1, 18/11/2026)
+
+Eixo independente das capacidades: as capacidades governam a AÇÃO; `data_scope` governa QUAIS LINHAS o perfil enxerga. Migration `0122`: `data_scope text not null` com `check (data_scope in ('legacy','own'))`.
+
+| valor | quem tem | o que vê (no ramo final do recorte) |
+|---|---|---|
+| `legacy` | tudo o que existia antes da `0122` (inclusive personalizados e `diretor-comercial`) e os 5 perfis de sistema, sempre, também em organização nova | a organização inteira, como antes |
+| `own` | perfil criado depois da `0122`, por qualquer caminho (default do banco), e usuário SEM perfil | só os próprios registros: sem equipe e sem `presales_user_id` |
+
+`org_admin` continua vendo tudo; os ramos de `executivo-comercial`, `visualizador`, `gestor-comercial` e `pre-vendas` não mudaram. Predicado "próprio" por serviço: oportunidades/propostas/busca `opportunities.owner_user_id`; leads/busca `leads.owner_user_id`; tarefas e comunicações responsável OU criador; atividades e reuniões `created_by_user_id`; documentos `uploaded_by_user_id`. Em tarefas, `describeScope` devolve `carteira` para `own`. A cópia do copiloto (`infra/temporal/src/ai/copilot-scoped-tools.ts`, 4 ramos) segue a mesma regra e tem de ficar em sincronia.
+
+Seeds e inserts de perfil de sistema (`insertSystemProfiles`, `seed-dev-tenant.ts`, fixtures de teste) gravam `legacy` explícito. `import-tenant-export.ts` grava `legacy` quando o export antigo não traz a chave. Não há campo de API nem de tela para mudar o escopo: perfil novo fica `own` até alguém mudar por SQL (ver `08-PENDENCIAS.md`).
+
+**Ordem de deploy: a migration `0122` precede o código.** Código que lê `data_scope` sem a coluna derruba as consultas dos 14 pontos de recorte. `down()` remove a coluna e o código anterior volta a ver tudo no ramo final.
+
 ## 6. Comandos de prova (reprodutíveis)
 
 ```bash

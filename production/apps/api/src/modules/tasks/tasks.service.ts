@@ -55,6 +55,8 @@ interface ViewerScope {
   userId: string;
   role: string;
   profileSlug: string | null;
+  /** Migration 0122: `legacy` vê a organização; `own` (e sem perfil) só o próprio. */
+  dataScope: "legacy" | "own";
   teamId: string | null;
 }
 
@@ -107,6 +109,7 @@ export class TasksService {
         "users.role",
         "users.team_id as teamId",
         "permission_profiles.slug as profileSlug",
+        "permission_profiles.data_scope as dataScope",
       ])
       .where("users.email", "=", email)
       .executeTakeFirst();
@@ -115,6 +118,7 @@ export class TasksService {
       userId: user.id,
       role: user.role,
       profileSlug: user.profileSlug ?? null,
+      dataScope: user.dataScope ?? "own",
       teamId: user.teamId,
     };
   }
@@ -135,7 +139,9 @@ export class TasksService {
     }
     if (viewer.profileSlug === "gestor-comercial") return "equipe";
     if (viewer.profileSlug === "pre-vendas") return "carteira";
-    return "organizacao";
+    // `data_scope` legacy mantém a organização; `own` e usuário sem perfil: só a carteira
+    // (responsável OU criador), o predicado final de `resolveScopeCondition`.
+    return viewer.dataScope === "legacy" ? "organizacao" : "carteira";
   }
 
   /**
