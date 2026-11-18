@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ConfigModule } from "@nestjs/config";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { Test } from "@nestjs/testing";
@@ -78,6 +79,29 @@ describe("Dono da conta — caminhos fora de assertOwnerAssignable (I1)", () => 
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
     return row.status;
+  }
+
+  /** Sessão aberta (sem `revoked_at`) do usuário, direto no banco. */
+  async function criarSessao(userId: string): Promise<string> {
+    const row = await getMigratorDb()
+      .insertInto("user_sessions")
+      .values({
+        organization_id: orgA.id,
+        user_id: userId,
+        refresh_token_hash: randomUUID(),
+        expires_at: new Date(Date.now() + 864e5).toISOString(),
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    return row.id;
+  }
+
+  async function sessaoDe(id: string) {
+    return getMigratorDb()
+      .selectFrom("user_sessions")
+      .select(["revoked_at as revokedAt", "revoked_reason as revokedReason"])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
   }
 
   beforeAll(async () => {
@@ -210,6 +234,73 @@ describe("Dono da conta — caminhos fora de assertOwnerAssignable (I1)", () => 
       await users.deactivateUser(tenantOf(orgA, admin), origem.id, {}, semReassign.email);
       expect(await donoDe(contaId)).toBe(origem.id);
       expect(await statusDe(origem.id)).toBe("inativo");
+    });
+
+    it("destino pendente recusado em deactivateUser NÃO revoga a sessão da origem", async () => {
+      const { origem } = await origemComConta("o7@i1.cmcrm");
+      const sessaoId = await criarSessao(origem.id);
+      await expect(
+        users.deactivateUser(
+          tenantOf(orgA, admin),
+          origem.id,
+          { reassignToUserId: destinoPendente.id },
+          admin.email,
+        ),
+      ).rejects.toThrow(/precisa estar ativo/);
+      expect((await sessaoDe(sessaoId)).revokedAt).toBeNull();
+      expect(await statusDe(origem.id)).toBe("ativo");
+    });
+
+    it("destino de outra organização recusado em removeUser NÃO revoga a sessão da origem", async () => {
+      const { origem } = await origemComConta("o8@i1.cmcrm");
+      const sessaoId = await criarSessao(origem.id);
+      await expect(
+        users.removeUser(
+          tenantOf(orgA, admin),
+          origem.id,
+          { reassignToUserId: destinoOutroTenant.id },
+          admin.email,
+        ),
+      ).rejects.toThrow(/destino não encontrado/);
+      expect((await sessaoDe(sessaoId)).revokedAt).toBeNull();
+      expect(await statusDe(origem.id)).toBe("ativo");
+    });
+
+    it("destino igual à origem recusado em deactivateUser NÃO revoga a sessão da origem", async () => {
+      const { origem } = await origemComConta("o9@i1.cmcrm");
+      const sessaoId = await criarSessao(origem.id);
+      await expect(
+        users.deactivateUser(
+          tenantOf(orgA, admin),
+          origem.id,
+          { reassignToUserId: origem.id },
+          admin.email,
+        ),
+      ).rejects.toThrow(/mesmo usuário/);
+      expect((await sessaoDe(sessaoId)).revokedAt).toBeNull();
+      expect(await statusDe(origem.id)).toBe("ativo");
+    });
+
+    it("controle: destino ativo em deactivateUser revoga a sessão ('desativacao') e move a conta", async () => {
+      const { origem, contaId } = await origemComConta("o10@i1.cmcrm");
+      const sessaoId = await criarSessao(origem.id);
+      await users.deactivateUser(
+        tenantOf(orgA, admin),
+        origem.id,
+        { reassignToUserId: destinoAtivo.id },
+        admin.email,
+      );
+      const sessao = await sessaoDe(sessaoId);
+      expect(sessao.revokedAt).not.toBeNull();
+      expect(sessao.revokedReason).toBe("desativacao");
+      expect(await donoDe(contaId)).toBe(destinoAtivo.id);
+    });
+
+    it("controle: removeUser sem reassignToUserId revoga a sessão", async () => {
+      const { origem } = await origemComConta("o11@i1.cmcrm");
+      const sessaoId = await criarSessao(origem.id);
+      await users.removeUser(tenantOf(orgA, admin), origem.id, {}, admin.email);
+      expect((await sessaoDe(sessaoId)).revokedAt).not.toBeNull();
     });
   });
 

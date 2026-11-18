@@ -794,3 +794,6 @@ eslint apps/api apps/web packages: 0 erros, 265 avisos
 Uma primeira rodada da API, antes de ajustar duas contagens do catálogo (22→23 atividades; o teste do A6 contava marcos de `assigned`/`completed` como aviso do reopened), teve 2 falhas, ambas de teste e não de código; a rodada acima é a final. O 1 teste ignorado já estava ignorado antes da obra. NÃO provado aqui: o roteiro e2e (Playwright) e a emissão real do PreSales (frente 1C/2x).
 
 A prova de que os contêineres do dev rodam este commit (start time, label de revisão) e o corpo real de `GET /external/presales/v1/event-catalog` com 29 nomes ficam no relatório da obra, `/tmp/cmcrm-obra/ret/I2C.md`, porque só existem depois do commit de docs.
+
+## 18/11/2026 — Destino validado antes de revogar sessão (F1-CRM-C)
+Três specs (`companies-owner-i1`, `people-owner-d7`, `users-teams`), sob `flock /tmp/cmcrm-api-suite.lock`, base `3c8330f6`. Antes do diff: 3 vermelhos novos (destino pendente, outro tenant, igual à origem; `revoked_at` preenchido), 2 controles verdes, 49 verdes no total. Depois: 52 de 52. `tsc --noEmit` do api: exit 0. Não rodada a suíte inteira.

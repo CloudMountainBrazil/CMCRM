@@ -595,6 +595,10 @@ export class UsersTeamsService {
    * F4: as sessões são revogadas ANTES do banco, pela mesma razão que o Keycloak vinha antes —
    * se o UPDATE falhar depois, o acesso já foi cortado e o administrador só repete a operação;
    * a ordem inversa deixaria uma janela em que a linha diz "inativo" e a sessão continua viva.
+   * Por isso o destino da carteira é validado ANTES de revogar (`assertReassignDestination`):
+   * recusa previsível de destino não pode deixar a pessoa ativa e deslogada. A regra roda de
+   * novo dentro da transação (`reassignPortfolio`), que é quem decide; falha de banco ou de
+   * último admin depois da revogação continua possível e segue a regra acima.
    *
    * O cuidado de escopo que existia aqui deixou de ser necessário, e vale dizer por quê: a conta
    * do Keycloak era GLOBAL do realm, então desabilitá-la a partir de um tenant tirava o acesso
@@ -621,6 +625,7 @@ export class UsersTeamsService {
     // ANTES de revogar sessão: uma recusa de permissão não pode ter cortado o acesso de ninguém.
     if (dto.reassignToUserId) {
       await this.assertCanReassignPortfolio(tenantContext, viewerEmail);
+      await this.precheckReassignDestination(tenantContext, userId, dto.reassignToUserId);
     }
 
     await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
@@ -716,6 +721,7 @@ export class UsersTeamsService {
     await this.precheckNotLastOrgAdmin(tenantContext, target);
     if (dto.reassignToUserId) {
       await this.assertCanReassignPortfolio(tenantContext, viewerEmail);
+      await this.precheckReassignDestination(tenantContext, userId, dto.reassignToUserId);
     }
 
     await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
@@ -803,6 +809,47 @@ export class UsersTeamsService {
   }
 
   /**
+   * Regra única do destino da reatribuição, usada na pré-validação (antes de revogar sessão) e
+   * dentro da transação de `reassignPortfolio`. Mesma regra de `assertOwnerAssignable`
+   * (companies/owner-assignable.ts): dono é usuário ATIVO desta organização (a leitura roda com
+   * RLS, então usuário de outro tenant nem aparece). `convite-pendente` deixou de valer como
+   * destino — nunca entrou no login.
+   */
+  private async assertReassignDestination(
+    trx: Transaction<Database>,
+    fromUserId: string,
+    toUserId: string,
+  ) {
+    const destination = await trx
+      .selectFrom("users")
+      .select(["id", "status"])
+      .where("id", "=", toUserId)
+      .executeTakeFirst();
+    if (!destination) throw new BadRequestException("usuário de destino não encontrado");
+    if (destination.status !== "ativo") {
+      throw new BadRequestException("usuário de destino precisa estar ativo");
+    }
+    if (fromUserId === toUserId) {
+      throw new BadRequestException("origem e destino da reatribuição são o mesmo usuário");
+    }
+  }
+
+  /**
+   * Leitura prévia do destino, em `withTenant` próprio, ANTES de `revogarSessoesDoUsuario`: uma
+   * recusa de destino não pode ter cortado o acesso de quem continua ativo. Heurística, sem
+   * lock: quem decide é `reassignPortfolio`, dentro da transação.
+   */
+  private async precheckReassignDestination(
+    tenantContext: TenantContext,
+    fromUserId: string,
+    toUserId: string,
+  ) {
+    await withTenant(this.db, tenantContext, (trx) =>
+      this.assertReassignDestination(trx, fromUserId, toUserId),
+    );
+  }
+
+  /**
    * Move a carteira de um usuário para outro. São as 7 colunas de responsabilidade real do
    * schema — as demais FKs para `users` são histórico (`created_by_user_id`, autor de
    * mensagem, ator de auditoria) e **não** devem migrar: reescrevê-las falsificaria o
@@ -813,21 +860,7 @@ export class UsersTeamsService {
     fromUserId: string,
     toUserId: string,
   ): Promise<Record<string, number>> {
-    const destination = await trx
-      .selectFrom("users")
-      .select(["id", "status"])
-      .where("id", "=", toUserId)
-      .executeTakeFirst();
-    if (!destination) throw new BadRequestException("usuário de destino não encontrado");
-    // Mesma regra de `assertOwnerAssignable` (companies/owner-assignable.ts): dono é usuário ATIVO desta
-    // organização (a leitura roda com RLS, então usuário de outro tenant nem aparece).
-    // `convite-pendente` deixou de valer como destino — nunca entrou no login.
-    if (destination.status !== "ativo") {
-      throw new BadRequestException("usuário de destino precisa estar ativo");
-    }
-    if (fromUserId === toUserId) {
-      throw new BadRequestException("origem e destino da reatribuição são o mesmo usuário");
-    }
+    await this.assertReassignDestination(trx, fromUserId, toUserId);
 
     // `updated_at` dessas tabelas é escrito por trigger de banco (tipo `never` no update do
     // Kysely) — reatribuir dono NÃO reescreve a data de atualização à mão.
