@@ -404,7 +404,9 @@ describe("Idempotency-Key — uma chave por chamada lógica, 409 definitivo", ()
   });
 
   it("sem chave informada, cada chamada manda uma chave própria (cabeçalho é sempre enviado)", async () => {
-    const fetchMock = vi.fn(async () => respostaErro(500, { code: "x" }));
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      respostaErro(500, { code: "x" }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     await gerarTextoViaGateway(baseSincrono, { taskType: "t", prompt: "a" });
     await gerarTextoViaGateway(baseSincrono, { taskType: "t", prompt: "b" });
@@ -416,7 +418,9 @@ describe("Idempotency-Key — uma chave por chamada lógica, 409 definitivo", ()
   });
 
   it("a chave nunca leva o conteúdo: não aparece no corpo nem deriva dele", async () => {
-    const fetchMock = vi.fn(async () => respostaErro(500, { code: "x" }));
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      respostaErro(500, { code: "x" }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     await gerarTextoViaGateway(
       { ...baseSincrono, idempotencyKey: "k-1" },
