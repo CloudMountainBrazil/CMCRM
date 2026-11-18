@@ -229,9 +229,16 @@ export interface PermissionProfilesTable {
   capabilities: ColumnType<string[], string, string>;
   /** Os 4 perfis criados junto com a organização: editáveis, nunca excluíveis. */
   is_system: ColumnType<boolean, boolean | undefined, boolean>;
+  /**
+   * Migration 0122 — quais linhas o perfil enxerga: `legacy` (organização inteira, como antes) ou
+   * `own` (só os próprios). Default do banco: `own`; os perfis de sistema gravam `legacy`.
+   */
+  data_scope: ColumnType<ProfileDataScope, ProfileDataScope | undefined, ProfileDataScope>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, string>;
 }
+
+export type ProfileDataScope = "legacy" | "own";
 
 /** Migration 0038 — política de retenção por tipo de dado e por organização (LGPD). */
 export interface DataRetentionPoliciesTable {

@@ -64,6 +64,8 @@ interface ViewerScope {
   userId: string;
   role: string;
   profileSlug: string | null;
+  /** Migration 0122: `legacy` vê a organização; `own` (e sem perfil) só o próprio. */
+  dataScope: "legacy" | "own";
 }
 
 /** `ai_runs.agent_key` desta tarefa (Fase 4, K-E2) — mesma chave declarada no catálogo do heartbeat (`infra/temporal/src/platform/catalogo-de-tarefas.ts`). */
@@ -145,11 +147,21 @@ export class LeadsService {
     const user = await trx
       .selectFrom("users")
       .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-      .select(["users.id", "users.role", "permission_profiles.slug as profileSlug"])
+      .select([
+        "users.id",
+        "users.role",
+        "permission_profiles.slug as profileSlug",
+        "permission_profiles.data_scope as dataScope",
+      ])
       .where("users.email", "=", email)
       .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
-    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null };
+    return {
+      userId: user.id,
+      role: user.role,
+      profileSlug: user.profileSlug ?? null,
+      dataScope: user.dataScope ?? "own",
+    };
   }
 
   /** Mesmo recorte de `OpportunitiesService`: Gestor (equipe)/Pré-vendas (vinculados) — ver doc 01 §13.3/§13.5. */
@@ -174,7 +186,10 @@ export class LeadsService {
     if (viewer.profileSlug === "pre-vendas") {
       return sql<boolean>`leads.owner_user_id = ${viewer.userId}`;
     }
-    return null;
+    // `data_scope` legacy (perfil de antes da migration 0122) mantém a visão da organização;
+    // `own`, e usuário sem perfil, só enxergam o que é seu (decisão do dono, 18/11/2026).
+    if (viewer.dataScope === "legacy") return null;
+    return sql<boolean>`leads.owner_user_id = ${viewer.userId}`;
   }
 
   /**

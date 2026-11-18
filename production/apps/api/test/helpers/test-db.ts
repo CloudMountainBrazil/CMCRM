@@ -160,6 +160,7 @@ async function ensureBusinessWriteProfile(org: SyntheticOrg): Promise<string> {
       job_role: seed.job_role,
       capabilities: JSON.stringify(seed.capabilities),
       is_system: true,
+      data_scope: "legacy",
     })
     .returning("id")
     .executeTakeFirstOrThrow();
@@ -427,6 +428,7 @@ export async function assignProfileBySlug(
         job_role: seed.job_role,
         capabilities: JSON.stringify(seed.capabilities),
         is_system: true,
+        data_scope: "legacy",
       })
       .returning("id")
       .executeTakeFirstOrThrow();

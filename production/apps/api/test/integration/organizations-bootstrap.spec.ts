@@ -220,11 +220,13 @@ describe("organizations: bootstrap do primeiro cliente, contra banco virgem (Sup
       // insertSystemProfiles: os 5 perfis de sistema (SYSTEM_PROFILE_SEEDS), nenhum excluível.
       const profiles = await migratorDb
         .selectFrom("permission_profiles")
-        .select(["slug", "is_system"])
+        .select(["slug", "is_system", "data_scope"])
         .where("organization_id", "=", org.id)
         .execute();
       expect(profiles).toHaveLength(5);
       expect(profiles.every((p) => p.is_system)).toBe(true);
+      // CMIaM F1 (migration 0122): perfil de sistema é sempre `legacy`, também em organização nova.
+      expect(profiles.every((p) => p.data_scope === "legacy")).toBe(true);
       expect(new Set(profiles.map((p) => p.slug))).toEqual(
         new Set([
           "executivo-comercial",

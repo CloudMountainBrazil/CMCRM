@@ -392,6 +392,11 @@ async function main() {
         const payload = { ...row };
         for (const column of DEFERRED_COLUMNS[table] ?? []) delete payload[column];
         if (table === "automation_rules") sanitizeAutomationRulePayload(payload);
+        // Export anterior à migration 0122 não tem `data_scope`: sem a chave o default do banco
+        // (`own`) restringiria todos os perfis, inclusive os 5 de sistema. Perfil antigo é legacy.
+        if (table === "permission_profiles" && payload.data_scope === undefined) {
+          payload.data_scope = "legacy";
+        }
         // Segundo vetor do mesmo achado: a barreira "organização ainda não existe" só olhava o
         // MANIFESTO. As linhas carregam o próprio `organization_id`, e um arquivo adulterado
         // podia enxertar, por exemplo, um `users` com `role='org_admin'` dentro de uma

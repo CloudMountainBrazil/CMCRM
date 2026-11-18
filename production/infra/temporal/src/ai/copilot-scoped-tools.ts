@@ -18,15 +18,17 @@ import { searchProductHelp } from "./product-help-articles.js";
  * opportunities.service.ts` — mesmo motivo de duplicação já documentado no topo de
  * `agent-catalog.ts` (2 processos independentemente deployáveis, `apps/api`/`infra/temporal`,
  * sem pacote de workspace compartilhado). MANTENHA EM SINCRONIA se a lógica de escopo de
- * `opportunities` mudar — inclusive o fallback final (`return null`, visão org-wide) para
- * qualquer perfil que não seja `gestor-comercial`/`pre-vendas` nem esteja na lista de perfis
- * org-wide explícitos (ex. um `member` sem `permission_profile_id`) — comportamento já real
- * em produção via `opportunities.service.ts`, só replicado aqui, não inventado.
+ * `opportunities` mudar — inclusive o fallback final: `data_scope` `legacy` vê a organização
+ * (`return null`); `own` e usuário sem `permission_profile_id` só veem o próprio (migration 0122,
+ * CMIaM F1) —
+ * comportamento já real via `opportunities.service.ts`, só replicado aqui, não inventado.
  */
 interface CopilotViewerScope {
   userId: string;
   role: string;
   profileSlug: string | null;
+  /** Migration 0122: `legacy` vê a organização; `own` (e sem perfil) só o próprio. */
+  dataScope: "legacy" | "own";
   teamId: string | null;
 }
 
@@ -34,11 +36,11 @@ async function resolveCopilotViewer(trx: Transaction<Database>, actorUserId: str
   const user = await trx
     .selectFrom("users")
     .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-    .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+    .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug", "permission_profiles.data_scope as dataScope"])
     .where("users.id", "=", actorUserId)
     .executeTakeFirst();
-  if (!user) return { userId: actorUserId, role: "member", profileSlug: null, teamId: null };
-  return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+  if (!user) return { userId: actorUserId, role: "member", profileSlug: null, dataScope: "own", teamId: null };
+  return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, dataScope: user.dataScope ?? "own", teamId: user.teamId };
 }
 
 /** Retorna a condição SQL de escopo a aplicar num `.where()` contra `opportunities`, ou `null` se o perfil vê tudo — mesma semântica de `OpportunitiesService.resolveScopeCondition`. */
@@ -55,7 +57,9 @@ async function resolveOpportunityScopeCondition(trx: Transaction<Database>, view
   if (viewer.profileSlug === "pre-vendas") {
     return sql<boolean>`(opportunities.owner_user_id = ${viewer.userId} or opportunities.presales_user_id = ${viewer.userId})`;
   }
-  return null;
+  // `data_scope` legacy mantém a organização; `own` e usuário sem perfil só enxergam o que é seu (CMIaM F1).
+  if (viewer.dataScope === "legacy") return null;
+  return sql<boolean>`opportunities.owner_user_id = ${viewer.userId}`;
 }
 
 /**
@@ -105,7 +109,9 @@ async function resolveTaskScopeCondition(trx: Transaction<Database>, viewer: Cop
   if (viewer.profileSlug === "pre-vendas") {
     return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
   }
-  return null;
+  // `data_scope` legacy mantém a organização; `own` e usuário sem perfil só enxergam o que é seu (CMIaM F1).
+  if (viewer.dataScope === "legacy") return null;
+  return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
 }
 
 /** Mesmo princípio de `resolveTaskScopeCondition`, réplica exata de `MeetingsService.resolveScopeCondition` (posse direta via `created_by_user_id`, sem `assignee` em `meetings`). */
@@ -120,7 +126,9 @@ async function resolveMeetingScopeCondition(trx: Transaction<Database>, viewer: 
   if (viewer.profileSlug === "pre-vendas") {
     return sql<boolean>`meetings.created_by_user_id = ${viewer.userId}`;
   }
-  return null;
+  // `data_scope` legacy mantém a organização; `own` e usuário sem perfil só enxergam o que é seu (CMIaM F1).
+  if (viewer.dataScope === "legacy") return null;
+  return sql<boolean>`meetings.created_by_user_id = ${viewer.userId}`;
 }
 
 /** Mesmo princípio, réplica exata de `CommunicationsService.resolveScopeCondition`. */
@@ -135,7 +143,9 @@ async function resolveCommunicationScopeCondition(trx: Transaction<Database>, vi
   if (viewer.profileSlug === "pre-vendas") {
     return sql<boolean>`(communications.assignee_user_id = ${viewer.userId} or communications.created_by_user_id = ${viewer.userId})`;
   }
-  return null;
+  // `data_scope` legacy mantém a organização; `own` e usuário sem perfil só enxergam o que é seu (CMIaM F1).
+  if (viewer.dataScope === "legacy") return null;
+  return sql<boolean>`(communications.assignee_user_id = ${viewer.userId} or communications.created_by_user_id = ${viewer.userId})`;
 }
 
 export async function copilotListOpportunities(

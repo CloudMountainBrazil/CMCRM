@@ -38,6 +38,7 @@ export type {
   UsersTable,
   TeamsTable,
   PermissionProfilesTable,
+  ProfileDataScope,
   PermissionProfileRow,
   CompaniesTable,
   PeopleTable,

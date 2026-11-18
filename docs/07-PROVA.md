@@ -797,3 +797,11 @@ A prova de que os contêineres do dev rodam este commit (start time, label de re
 
 ## 18/11/2026 — Destino validado antes de revogar sessão (F1-CRM-C)
 Três specs (`companies-owner-i1`, `people-owner-d7`, `users-teams`), sob `flock /tmp/cmcrm-api-suite.lock`, base `3c8330f6`. Antes do diff: 3 vermelhos novos (destino pendente, outro tenant, igual à origem; `revoked_at` preenchido), 2 controles verdes, 49 verdes no total. Depois: 52 de 52. `tsc --noEmit` do api: exit 0. Não rodada a suíte inteira.
+
+## CMIaM F1 — `data_scope` (F1-CRM-A, 18/11/2026), base `3c8330f6`, branch `f1-crm-data-scope`
+
+Banco de teste (porta 5546) apenas; a migration `0122` não foi aplicada no banco de dev nem em outro ambiente. Sob `flock /tmp/cmcrm-api-suite.lock`, só os specs abaixo (nunca a suíte inteira).
+
+- **Vermelho antes do diff dos serviços** (migration, tipo e helpers já aplicados): `new-profile-scope.spec.ts` — `own` e usuário sem perfil enxergam 3 linhas em vez de 1 em oportunidade, lead, tarefa, atividade, reunião, comunicação, documento, proposta e na busca (oportunidade e lead); `describeScope` devolve `organizacao` em vez de `carteira`. `infra/temporal/test/copilot-scoped-scope.spec.ts` — 3 em vez de 1 nos 4 ramos. Os controles (`legacy`, `diretor-comercial`, `org_admin`) já passavam.
+- **Verde depois:** `new-profile-scope`, `permission-profiles-data-scope-0122`, `migrate-lifecycle`, `organizations-bootstrap`, `tenant-export-roundtrip` (inclui export sem a chave voltando `legacy`), os 5 specs de controle (`companies-owner-b2`, `companies-owner-i1`, `opportunity-stage-outcome-rules`, `capability-enforcement`, `today-overview-contas-sem-dono`) sem ajuste de fixture, mais `opportunities-scope`, `tasks-scope`, `activities-scope`, `search-scope`, `proposals-global-list` e `copilot-scoped-scope`.
+- `tsc --noEmit` em `apps/api`, `infra/temporal` e `packages/db`: exit 0. A saída com o SHA testado está no relatório da entrega.

@@ -52,6 +52,7 @@ async function main() {
           job_role: "Executivo",
           capabilities: JSON.stringify(["business.write", "reports.view", "sales_targets.write"]),
           is_system: true,
+          data_scope: "legacy",
         },
         {
           organization_id: orgId,
@@ -65,6 +66,7 @@ async function main() {
             "approvals.decide",
           ]),
           is_system: true,
+          data_scope: "legacy",
         },
         {
           organization_id: orgId,
@@ -73,6 +75,7 @@ async function main() {
           job_role: "Pré-vendas",
           capabilities: JSON.stringify(["business.write", "reports.view"]),
           is_system: true,
+          data_scope: "legacy",
         },
         {
           organization_id: orgId,
@@ -81,6 +84,7 @@ async function main() {
           job_role: null,
           capabilities: JSON.stringify(["reports.view"]),
           is_system: true,
+          data_scope: "legacy",
         },
       ])
       .onConflict((oc) => oc.columns(["organization_id", "slug"]).doNothing())
