@@ -4273,3 +4273,15 @@ Decisões do dono de 17/11/2026, aplicadas na integração da obra 2:
 - **Limites (doc 03 §3).** `CmiamMachineLimits` liga `limitByIp` (passo 1), `limitByKid` (passo 9) e `maxBodyBytes` (passo 1) do SDK. IP: `CMIAM_MACHINE_RATE_LIMIT_PER_MINUTE` (300); `kid`: `CMIAM_MACHINE_KID_RATE_LIMIT_PER_MINUTE` (300, balde por `kid` e rota, então cada rota tem teto próprio); corpo: `CMIAM_MACHINE_MAX_BODY_BYTES` (1 MiB). Janela fixa de 60 s, em memória, por processo. O `GlobalRateLimitGuard` segue limitando o IP da rota com o mesmo teto (não foi tocado); o 429 dele já sai no envelope do contrato.
 - **Alerta de R15 e R16.** O CMCRM já tem o sino (`notifications`, `NotificationsService.createForOrgAdmins`). R15 que vincula conta ADMINISTRADORA (doc 03 §6: só admin) e todo R16 inserem uma `notifications` (`kind = cmiam_acesso_administrativo`, `route = /admin/users`, `source_table = iam_account_link`, `source_id` = vínculo) para cada `org_admin` ativo, DENTRO da transação do negócio, sem nome nem e-mail. Replay idempotente não repete. Não há coluna de severidade em `notifications`; a trilha com ator continua em `audit_log`.
 - **R18 sem `idempotency_key`** está certo (doc 03 linha 266 isenta R14 e R18). **Trava do último administrador** (vínculo ativo ou senha local) fica como estava.
+
+## 19/11/2026 — Saída global do login único (CMIaM F3, M3-2)
+
+**Decisão (master, 19/11/2026; contrato M3-2).** Migration `0126` (`iam_ended_sid`, `iam_logout_outbox`) e as rotas `logout` e `backchannel-logout`, sem verificador próprio: `BackchannelLogoutHandler`, `validateLogoutToken`, `OidcClient.endSession` e `pinnedFetch` do `@cmiam/product-sdk`.
+
+- **Sessão local primeiro, rede depois.** A fila é gravada DEPOIS da revogação local; a resposta não espera o CMIaM. Provado com o CMIaM parado (204 imediato, reenvio quando volta) e com o CMIaM de teste conferindo, ao receber, que a sessão já estava revogada.
+- **Uma linha por `sid` central** (`unique (organization_id, cmiam_sid)`), não por sessão local: duas abas do mesmo login não mandam dois avisos. O `logout` também derruba as outras sessões locais do mesmo `sid` (D-3).
+- **Drenador no próprio processo, não no Temporal**: `setInterval` de 30 s com reserva por `for update skip locked`; funciona com mais de uma réplica. Custo: uma policy `select` de scheduler e uma entrada na allowlist do `withScheduler` (só `organization_id`).
+- **JSON no `backchannel-logout` é 415**, não os 400 do SDK/OIDC BCL §2.8 (contrato do master); o SDK devolve `unsupported_media_type` com 400 e o produto o mapeia. Recusa na borda (hook `onRequest`), antes de qualquer parse.
+- **Repetição do mesmo token** é recusada como `invalid_logout_token` (a regra do `jti` do SDK, em memória do processo), não `logout_replayed`; como `onLogout` é idempotente, um token NOVO para o mesmo `sid` devolve 200 sem duplicar.
+- **Organização do `iam_ended_sid`** = `CMIAM_BOUND_ORG`: o token de saída não traz organização.
+- **Fora:** `iam_jwks_cache` e o `callback` (M3-1), a conferência de `iam_ended_sid` no `callback`, a retenção do `jti` em banco.

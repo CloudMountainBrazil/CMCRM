@@ -1188,3 +1188,11 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - **`kind = cmiam_acesso_administrativo` não está na união `NotificationKind` do `web`** (`apps/web/src/api/notifications.ts`, fora do escopo desta tarefa). Em execução o sino só navega pela `route` e funciona; falta o tipo e, se se quiser, ícone próprio.
 - **Alerta só de R15 de conta administradora e de R16** (decisão do master). Recusas de proteção (`LAST_ADMIN_PROTECTED`, `ACTOR_NOT_PRODUCT_ADMIN`) seguem só em `audit_log`, como no M2-2.
 - **`kid` repetido entre organizações** (a PK de `iam_machine_key` permite) dá `TOKEN_INVALID` quando a organização afirmada não o tem; o comando `cmiam-integration` não impede o cadastro repetido. O CMIaM deve emitir `kid` único por instalação.
+
+## CMIaM F3, M3-2 (19/11/2026) — o que ficou aberto
+
+- **`CmiamOidcRuntime` (`cmiam-oidc-runtime.ts`) monta o `OidcClient` só do ambiente e sem `jwksStore`**: o M3-1 (`iam_jwks_cache`, `callback`) deve trocar o provider `CMIAM_OIDC_RUNTIME` pelo seu (mesma interface) ou reaproveitar este; `CMIAM_CLIENT_KEY_ID` é nome novo no `.env.example`. Sem `jwksStore`, o JWKS do back-channel vem da rede após reinício.
+- **`callback` não confere `iam_ended_sid` ainda** (M3-1): a lista existe e é gravada, mas a corrida do doc 01 §8, passo 7 só fecha quando o `callback` a consultar.
+- **`jti` do token de saída só em memória do processo**: com mais de uma réplica, uma repetição pode cair noutra; o efeito é nenhum (revogação e `iam_ended_sid` idempotentes).
+- **Alerta de aviso expirado é só log** (`auth.cmiam.logout_pending`): sem canal de alerta (decisão de produto, igual ao M2-2).
+- **Limpeza de `iam_logout_outbox`**: linhas `done`/`expired` ficam; sem varredura nesta entrega (a de `iam_ended_sid` é oportunista, no próprio back-channel).

@@ -382,6 +382,29 @@ export interface IamMachineJtiTable {
   expires_at: ColumnType<Date, string, string>;
 }
 
+/** Migration 0126 — `sid` centrais já encerrados (saída global). Lida pelo `callback` (corrida, V15). */
+export interface IamEndedSidTable {
+  organization_id: string;
+  sid: string;
+  ended_at: ColumnType<Date, string | undefined, never>;
+  retain_until: ColumnType<Date, string | undefined, string>;
+}
+
+/** Migration 0126 — aviso pendente ao `end-session` do CMIaM, repetido por até 24 h. */
+export interface IamLogoutOutboxTable {
+  id: Generated<string>;
+  organization_id: string;
+  cmiam_sid: string;
+  /** 'pending' | 'done' | 'expired'. */
+  status: ColumnType<string, string | undefined, string>;
+  attempts: ColumnType<number, number | undefined, number>;
+  next_attempt_at: ColumnType<Date, string | undefined, string>;
+  expires_at: ColumnType<Date, string | undefined, never>;
+  last_error: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  completed_at: ColumnType<Date | null, string | null | undefined, string | null>;
+}
+
 /** Migration 0123 — idempotência da API de máquina (lease e fencing). Sem nome nem e-mail. */
 export interface IamAppliedOperationTable {
   organization_id: string;
@@ -2737,6 +2760,8 @@ export interface Database {
   iam_machine_key: IamMachineKeyTable;
   iam_machine_jti: IamMachineJtiTable;
   iam_applied_operation: IamAppliedOperationTable;
+  iam_ended_sid: IamEndedSidTable;
+  iam_logout_outbox: IamLogoutOutboxTable;
   platform_operators: PlatformOperatorsTable;
   companies: CompaniesTable;
   people: PeopleTable;

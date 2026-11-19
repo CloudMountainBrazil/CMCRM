@@ -111,6 +111,13 @@ Todas por `organization_id`, RLS habilitada e forçada, no molde da `0084` (`pas
 
 Coluna `text` nula em `user_sessions`, mais índice parcial `user_sessions_cmiam_sid_idx (cmiam_sid) where cmiam_sid is not null`. Nula em toda sessão aberta pelo login local (todas as existentes). Só `AuthService.abrirSessaoCmiam` a preenche; `refresh()` a copia para a linha nova; `revogarPorCmiamSid` a usa para achar as sessões que o `backchannel-logout` do CMIaM manda encerrar. Guarda o `sid` CENTRAL, que nunca entra no JWT local (o `sid` do JWT é o `id` da linha). Sem RLS (como o resto de `user_sessions`, `0084`) e sem grant novo. `down` remove índice e coluna.
 
+## 5-E. Saída global — migration `0126` (F3, M3-2, 19/11/2026)
+
+Duas tabelas por organização, com a RLS do padrão (`current_org_id()`, forçada), sem grant a `cmcrm_iam_admin`:
+
+- **`iam_ended_sid`** `(organization_id, sid)` PK, `ended_at`, `retain_until` (+30 dias): os `sid` centrais já encerrados. O `backchannel-logout` grava ANTES de revogar; o `callback` (M3-1) a consulta ao terminar de criar a sessão (V15 e a corrida do doc 01 §8, passo 7). `cmcrm_app`: select, insert, delete.
+- **`iam_logout_outbox`** `(id uuid, organization_id, cmiam_sid)` com `unique (organization_id, cmiam_sid)`, `status` (`pending`|`done`|`expired`), `attempts`, `next_attempt_at`, `expires_at` (+24 h), `last_error` (código curto: `http_503`, `transport`, `tls`, `not_configured`; nunca corpo), `completed_at`. Além das quatro policies de tenant tem `iam_logout_outbox_select_scheduler` (SELECT, `app.is_scheduler`): é como o drenador descobre QUAIS organizações têm aviso devido; o único `withScheduler()` (em `cmiam-logout-outbox.service.ts`, na allowlist de `with-scheduler-allowlist.spec.ts`) lê só `organization_id`.
+
 ## 6. Comandos de prova (reprodutíveis)
 
 ```bash

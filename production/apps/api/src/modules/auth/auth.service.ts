@@ -453,6 +453,26 @@ export class AuthService {
     return revogadas.length;
   }
 
+  /**
+   * Saída global (M3-2): encerra A sessão local identificada pelo `sid` do JWT, no ato — `revoked_at`
+   * e o cache de revogação do guard —, e devolve o `cmiam_sid` dela para quem vai avisar o CMIaM.
+   * `null` quando a linha não existe ou já estava revogada (o guard já teria recusado).
+   */
+  async encerrarSessaoLocal(
+    sessionId: string,
+  ): Promise<{ organizationId: string; cmiamSid: string | null } | null> {
+    const linha = await this.db
+      .updateTable("user_sessions")
+      .set({ revoked_at: new Date().toISOString(), revoked_reason: MOTIVOS_DE_REVOGACAO.logout })
+      .where("id", "=", sessionId)
+      .where("revoked_at", "is", null)
+      .returning(["organization_id", "cmiam_sid"])
+      .executeTakeFirst();
+    if (!linha) return null;
+    this.revocationCache.marcarRevogado(sessionId);
+    return { organizationId: linha.organization_id, cmiamSid: linha.cmiam_sid };
+  }
+
   // ---------------------------------------------------------------------------------------
   // O GATE ÚNICO
   // ---------------------------------------------------------------------------------------

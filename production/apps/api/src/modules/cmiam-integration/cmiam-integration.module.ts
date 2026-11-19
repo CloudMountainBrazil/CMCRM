@@ -1,10 +1,14 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
+import { CmiamBackchannelService } from "./cmiam-backchannel.service.js";
 import { CmiamExternalController } from "./cmiam-external.controller.js";
 import { CMIAM_JWKS_INVALIDATION, NoopCmiamJwksInvalidation } from "./cmiam-jwks-invalidation.js";
 import { CmiamMachineLimits } from "./cmiam-machine-limits.js";
 import { CmiamMachineAuthService } from "./cmiam-machine-auth.service.js";
+import { CmiamLogoutOutboxService } from "./cmiam-logout-outbox.service.js";
 import { CmiamMachineRoutesService } from "./cmiam-machine-routes.service.js";
+import { CMIAM_OIDC_RUNTIME, EnvCmiamOidcRuntime } from "./cmiam-oidc-runtime.js";
+import { CmiamSessionExitController } from "./cmiam-session-exit.controller.js";
 
 /**
  * F3 do CMIaM — base de integração do CMCRM com o CMIaM.
@@ -15,17 +19,23 @@ import { CmiamMachineRoutesService } from "./cmiam-machine-routes.service.js";
  * cita em `@UseGuards`. `/api/auth/cmiam/*` (login único) é da frente B seguinte.
  *
  * `AuthModule` entra só para R16 chamar `revogarSessoesDoUsuario` (mesmo singleton do cache de
- * revogação que o `JwtAuthGuard` consulta). `CMIAM_JWKS_INVALIDATION` é o gancho de R18
+ * revogação que o `JwtAuthGuard` consulta). Saída global (M3-2): `CmiamSessionExitController`
+ * (`/auth/cmiam/logout` e `/auth/cmiam/backchannel-logout`), a fila `CmiamLogoutOutboxService` e o
+ * cliente OIDC do SDK (`CMIAM_OIDC_RUNTIME`, montado do ambiente). `CMIAM_JWKS_INVALIDATION` é o gancho de R18
  * `jwks_changed`: no-op registrado até o M3-1 trocar o provider.
  */
 @Module({
   imports: [AuthModule],
-  controllers: [CmiamExternalController],
+  controllers: [CmiamExternalController, CmiamSessionExitController],
   providers: [
     { provide: CmiamMachineLimits, useFactory: () => new CmiamMachineLimits() },
     CmiamMachineAuthService,
     CmiamMachineRoutesService,
+    CmiamLogoutOutboxService,
+    CmiamBackchannelService,
+    { provide: CMIAM_OIDC_RUNTIME, useClass: EnvCmiamOidcRuntime },
     { provide: CMIAM_JWKS_INVALIDATION, useClass: NoopCmiamJwksInvalidation },
   ],
+  exports: [CMIAM_OIDC_RUNTIME],
 })
 export class CmiamIntegrationModule {}

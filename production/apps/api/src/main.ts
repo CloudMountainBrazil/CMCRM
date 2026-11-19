@@ -20,6 +20,7 @@ import { initSentry } from "./observability/sentry.js";
 import { SECURITY_HEADERS_OPTIONS } from "./security-headers.config.js";
 import { exceptionFactoryEmPortugues } from "./common/validation-exception-factory.js";
 import { parseTrustedProxies } from "./common/trusted-proxies.js";
+import { registerCmiamBackchannelMediaType } from "./modules/cmiam-integration/cmiam-form-body.js";
 
 // Fase 6, item 5 (doc 10 §3): mesma razão do tracing acima -- inicializar o quanto antes
 // para capturar o máximo de contexto; diferente do tracing, não precisa ser
@@ -129,6 +130,9 @@ async function bootstrap() {
       { parseAs: "buffer", bodyLimit: 25 * 1024 * 1024 },
       (_request, body, done) => done(null, body),
     );
+
+  // F3 do CMIaM, M3-2: o backchannel-logout só aceita formulário; JSON é 415 antes do parse.
+  registerCmiamBackchannelMediaType(app.getHttpAdapter().getInstance());
 
   // Fase 6, item 5: hook de erro do Fastify que repassa toda exceção não capturada ao
   // GlitchTip (SDK compatível com Sentry) -- no-op seguro se `GLITCHTIP_DSN` não estiver

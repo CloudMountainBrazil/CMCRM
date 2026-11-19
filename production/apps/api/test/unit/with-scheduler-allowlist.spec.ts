@@ -37,6 +37,13 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // `withTenant()` por organização. A policy cross-tenant nova (`data_retention_policies_
   // select_scheduler`, migration 0038) é de SELECT apenas.
   "infra/temporal/src/privacy/retention-sweep.ts",
+  // F3 do CMIaM, M3-2: o drenador da fila de saída (`iam_logout_outbox`) precisa saber QUAIS
+  // organizações têm aviso devido antes de entrar em cada uma. Revisado sob o critério do
+  // CMCRM-P3-005: o único `withScheduler()` deste arquivo lê **uma coluna** (`organization_id`) de
+  // linhas `pending`, pela policy `iam_logout_outbox_select_scheduler` (migration 0126, SELECT
+  // apenas, só `sid` opaco e contadores na tabela — nenhuma credencial nem dado pessoal). Toda
+  // leitura de linha e todo update acontecem depois, dentro de `withTenant()` por organização.
+  "apps/api/src/modules/cmiam-integration/cmiam-logout-outbox.service.ts",
   // Fase 5 do doc 14 (escopo 5): o snapshot diário de saúde do pipeline precisa saber QUAIS
   // organizações existem antes de entrar em cada uma. Revisado sob o critério do CMCRM-P3-005:
   // o único `withScheduler()` deste arquivo lê **uma coluna** (`organizations.id`) pela policy
