@@ -111,6 +111,7 @@ lote no fim. IDs sequenciais e nunca reutilizados: `CMCRM-P<fase>-<seq3>`.
 | CMCRM-P3-034 | 3 | 2026-08-11 | teste/processo | Nenhum teste automatizado pega `@Inject()` faltando em construtor Nest — Vitest+SWC emite `decoratorMetadata`, o runtime real (`tsx`/esbuild) não; achado real da revisão adversarial (ver CMCRM-P3-002) | Média | apps/api (todo o workspace) | Aberto (recomendação para Fase 4/5: regra de lint dedicada ou smoke test de boot real do `main.ts` no CI) | — |
 | CMCRM-P4-001 | 4 | 2026-08-11 | ameaça/segurança | AB-1 — motor de aprovações sem alçada em camadas: `markItemDiscountApproved()` aprova desconto de qualquer magnitude (até 100%) sem checar `discount_approval_threshold_percent`; só o caminho de REJEIÇÃO capa ao limite da organização | Alta | apps/api/src/modules/proposals/proposals.service.ts:436-454, approvals/approvals.service.ts:378-384 | **Corrigido 12/08** — decisão do usuário: bloquear aprovação de 1 nível acima do teto da organização (sem segunda alçada real ainda) | ver seção detalhada |
 | CMCRM-P4-002 | 4 | 2026-08-11 | ameaça/segurança | AB-3 — reconfirmação do CMCRM-P3-021 com cadeia de exploração completa (token OIDC do Google Pub/Sub verificado sem checar `email`/`email_verified`) via modelagem de ameaças; ver árvore/STRIDE em `modelo-de-ameacas.md` | Média | apps/api/src/modules/integrations/google/verify-push-token.ts | Aberto (mesmo achado do CMCRM-P3-021 — sem ID novo de correção, referência cruzada) | — |
+| CMCRM-P7-005 | 7 | 2026-11-18 | segurança | Frente de segredos: 4 achados `generic-api-key`/`jwt` do gitleaks em fixtures de teste (run 44402376850), 0 segredos reais | Baixa | `.gitleaksignore`; `packages/ai-gateway/test`, `apps/api/test/unit` | Corrigido (fingerprints em `.gitleaksignore`) | f6d3fa51 |
 
 ---
 
@@ -1453,3 +1454,28 @@ arquivos** de `apps/web`.
   9/14, antes 10/15; lista explícita sem a chave removida)
 - **Resultado do reteste:** Passou (`pnpm --filter api test` 459/459,
   `pnpm --filter infra-temporal test` 103/103, `tsc --noEmit` limpo nos dois pacotes)
+
+### CMCRM-P7-005 — Frente de segredos: 4 achados do gitleaks em fixtures de teste, 0 segredos reais
+
+- **Fase:** F7 (frente de segredos, 18/11/2026) · **Categoria:** segurança
+- **Severidade:** Baixa (higiene de ferramenta, não exposição real) · **Probabilidade:** — · **Impacto:** —
+- **Componente:** `.gitleaksignore` (raiz do repo)
+- **Descrição:** O run 44402376850 (commit d65f2c80) reportou 4 achados, todos em arquivos de
+  TESTE, confirmados falso positivo por leitura do contexto. Fingerprints registrados em
+  `.gitleaksignore` (exatos, sem allowlist por caminho/regra — um segredo novo nesses arquivos
+  continua sendo pego):
+  1. `c1f3f2a4cce93ca0aa27502fd712cb08d5f19ee2:production/packages/ai-gateway/test/gateway.spec.ts:generic-api-key:363`
+     — `idempotencyKey` de teste (formato UUID) do caso de retry do Temporal; só o fetch
+     mockado (`vi.stubGlobal`) o consome. O gatilho foi o nome do campo.
+  2. `39ad28ae94de826115b00aa8debc9cb462309d46:production/apps/api/test/unit/report-problem-redact-secrets.spec.ts:generic-api-key:63`
+     — fixture de ENTRADA do redator de relatório de problema (o teste prova que o valor é
+     mascarado; o cabeçalho do arquivo declara chave FICTÍCIA). Consumidor: só o vitest.
+  3. `f80a186fdf222dd983787348d8ddc97da3b130c0:production/apps/api/test/unit/report-problem-redact-secrets.spec.ts:generic-api-key:54`
+     — idem item 2, outra fixture do mesmo arquivo (versão anterior do arquivo).
+  4. `f80a186fdf222dd983787348d8ddc97da3b130c0:production/apps/api/test/unit/report-problem-redact-secrets.spec.ts:jwt:30`
+     — JWT sintético (payload só com `sub`/`org`) para o caso "JWT" do redator.
+- **Recomendação:** nenhuma ação futura além de manter a nota no `.gitleaksignore`.
+- **Responsável:** agent-cmcrm · **Prazo:** — · **Status:** Corrigido (branch
+  `gitleaks-fp-fixtures-20261118`, sem push até decisão)
+- **Commit:** f6d3fa51 (fingerprints) + commit de registro desta entrada · **Teste de regressão:**
+  job `scan` (gitleaks) no CI
