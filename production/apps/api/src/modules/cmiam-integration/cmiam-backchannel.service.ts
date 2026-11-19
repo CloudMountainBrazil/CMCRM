@@ -4,6 +4,7 @@ import { withTenant, type Database } from "db";
 import type { Kysely } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
+import { CmiamAuditoria } from "../cmiam-login/cmiam-auditoria.js";
 import {
   CMIAM_OIDC_RUNTIME,
   type CmiamOidcRuntime,
@@ -49,14 +50,16 @@ export class CmiamBackchannelService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(CMIAM_OIDC_RUNTIME) private readonly runtime: CmiamOidcRuntimeProvider,
+    @Inject(CmiamAuditoria) private readonly auditoria: CmiamAuditoria,
   ) {}
 
   async handle(request: {
     contentType: string | undefined;
     body: string | Uint8Array;
   }): Promise<BackchannelHttpResult> {
-    const handler = this.handlerFor(this.runtime.get());
-    if (!handler) return { status: 503, body: { error: "dependency_unavailable" } };
+    const runtime = this.runtime.get();
+    const handler = this.handlerFor(runtime);
+    if (!runtime || !handler) return { status: 503, body: { error: "dependency_unavailable" } };
 
     const res = await handler.handle(request);
     if (res.accepted) return { status: 200, body: {} };
@@ -64,6 +67,15 @@ export class CmiamBackchannelService {
     if (res.reason === "invalid_logout_token" || res.reason === "logout_replayed") {
       const rule = res.rule ? ` (${res.rule})` : "";
       this.logger.warn(`auth.cmiam.logout_rejected: ${res.reason}${rule}`);
+      // Endpoint sem autenticação: quem manda lixo não pode inundar a trilha (30 linhas por minuto).
+      await this.auditoria.registrar(runtime.boundOrganizationId, "auth.cmiam.logout_rejected", {
+        detalhes: {
+          result: "refused",
+          reason: res.reason,
+          ...(res.rule ? { rule: res.rule } : {}),
+        },
+        limitar: true,
+      });
     }
     const status = res.reason === "unsupported_media_type" ? 415 : res.status;
     return { status, body: { error: res.reason } };

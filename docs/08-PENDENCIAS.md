@@ -1174,7 +1174,7 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - **Resolvidos no M2-4** (seção abaixo): `TENANT_MISMATCH` (migration `0127`), limites por IP, `kid` e tamanho, alerta de R15/R16.
 - **`parked_item_count` de R08 é sempre 0** até existir o repasse de R06 (F4).
 - **"Consegue entrar" na trava do último administrador** = vínculo ativo ou senha local presente; se o modo `managed` passar a bloquear o login local, a conta com senha deixa de contar e a regra muda. Confirmar com o `agent-cmiam`.
-- **R18 `security_events_available` só é registrado em log** (consulta de P05 é da F4) e `jwks_changed` chama um gancho no-op (`CMIAM_JWKS_INVALIDATION`) até o M3-1 ligá-lo.
+- **R18 `security_events_available`** passou a disparar a consulta de P05 no C-1 (antes só log) e `jwks_changed` chama um gancho no-op (`CMIAM_JWKS_INVALIDATION`) até o M3-1 ligá-lo.
 - **A janela de 10 s de R18 é em memória do processo**: com mais de uma réplica da API cada uma atende o seu aviso. O aviso não carrega dado, então o efeito é uma busca de JWKS a mais.
 - **Chave de release é a DEV.** `release-dev.pub` vale até a F9 decidir a de produção; trocá-la exige novo `.sig`, nova impressão em `ci.yml` e novo tarball.
 - **Migrations:** a `0124` é do M2-1; a do `TENANT_MISMATCH` saiu como `0127` (M2-4), porque a `0125` e a `0126` são de outras sessões em paralelo.
@@ -1201,16 +1201,27 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 ## CMIaM F3, M3-1 (19/11/2026) — o que ficou aberto
 
 - **Sem e2e contra o CMIaM real.** Só o canal fixado foi provado (TLS + pino na borda de dev). Quando o app do CMIaM estiver no ar atrás da borda: parear (`cmiam-admin client register`), `mode preparing` → `managed`, e rodar o fluxo no navegador em `https://cmcrm.dev.cloudmountain.lan:9445`.
-- **Auditoria `auth.cmiam.*` só em log estruturado** (sem tabela): `audit_log` é por entidade. Se o dono quiser trilha consultável, é item à parte.
-- **Contingência (bloco C)**: `iam_link_state`, sondador e declaração manual não existem; o `start` usa um provider "sempre disponível". Quando a máquina de estados entrar, troca-se o provider de `CMIAM_LINK_STATE`.
+- ~~Auditoria `auth.cmiam.*` só em log estruturado~~ — resolvido no C-1: entra em `audit_log` (com limite por janela nos eventos sem autenticação).
+- ~~Contingência (bloco C): `iam_link_state` e sondador não existem~~ — resolvido no C-1 (provider real de `CMIAM_LINK_STATE`; ver a seção do C-1 abaixo).
 - **Primeira cópia do JWKS**: o pareamento ainda não grava `iam_jwks_cache`; a primeira cópia vem do primeiro `kid` desconhecido (ou de R18). Sem o CMIaM no ar nesse instante, o primeiro login falha com `invalid_proof`.
 - **Mestre pela janela**: o access token já emitido vive até vencer (5–60 min) depois do fim da janela; a sessão (refresh) é que acaba.
 
 ## CMIaM F3, C-2a (19/11/2026) — o que ficou aberto
 
-- **O estado real é da C-1.** `CMIAM_CONTINGENCY_GATE` está no provider padrão (fechado). Até a C-1 trocar o provider por um que leia `iam_link_state` e `iam_refusal_ledger`, o verificador nunca abre em produção; `registerLogin` do padrão só gera um uuid (a evidência e o `iam_contingency_event` são da C-1/F4).
+- ~~O estado real é da C-1~~ — resolvido no C-1: o provider de `CMIAM_CONTINGENCY_GATE` é `ContingenciaPelaLigacao` (lê `iam_link_state` e `iam_refusal_ledger`); `registerLogin` grava a evidência, e o `iam_contingency_event` segue sendo da F4.
 - **Códigos de contingência e liberação temporária (F4).** R17 valida e ignora `contingency_codes`; conta com `mfa_required` é recusada no login. Sem `grant_code`, `iam_contingency_code` nem `iam_temporary_access`.
 - **Reconciliação P06 e `code_id`/`identity_epoch` por item** não fazem parte desta entrega; `iam_account_link.last_known_epoch` é lido (`identity_epoch >= last_known_epoch`) mas quem o grava é o feed P05.
 - **Frase da recusa** é a do login local (decisão em 05-DECISOES); o documento 02 §4 pede outra.
 - **Medição pendente do scrypt real em carga**: o atraso do caminho negativo (300 ms) é um padrão, não uma calibração medida neste hardware.
 - **`UV_THREADPOOL_SIZE >= 8` agora derruba o boot** se faltar: quem sobe a API fora do compose, do `pnpm dev` e do `pnpm start` precisa exportar a variável.
+
+## CMIaM F3, C-1 — contingência, parte 1 (19/11/2026) — o que ficou aberto
+
+- **O login por verificador abre de verdade a partir do C-1**, nos três estados do doc 02 §3.3, pelo gate `ContingenciaPelaLigacao`. Recusa durável vigente = linha do livro sem `cleared_at` e com época não superada por `last_known_epoch`; nada além do feed e do `refusal_cleared` a remove.
+- **`material_revoked` só é auditado.** A remoção do verificador (`iam_contingency_credential`) é de quem criar a tabela (C-2a); o evento já chega, grava `contingency.material_revoked` e, com `revoke_sessions`, derruba as sessões.
+- **Reconciliação sem itens.** `CMIAM_RECONCILIATION_SOURCE` é vazio: `RECOVERING` sai com `reconcile([])`. Itens P06 (`code_id`, `identity_epoch`, `contingency_event_id`) dependem de `iam_contingency_event` (F4/C-2).
+- **`kid` e `nonce_hash` de `iam_availability_evidence` ficam nulos**: `probeAvailability` do SDK 0.1.0 não os devolve.
+- **Sem alerta de webhook** (`CMIAM_ALERT_WEBHOOK_URL`) nem faixa de interface: só sino e log. A declaração informa a idade do último feed no alerta, não de forma contínua.
+- **Alerta de declaração e de volta a `NORMAL` usa o mesmo `kind`** (`cmiam_acesso_administrativo`) e a rota `/admin/users`; a tela do sino não os distingue pelo ícone.
+- **Sondador desligado sem `CMIAM_PROBE_BASE_URL`** (o log avisa uma vez): sem ele a contingência nunca abre sozinha, só por declaração a partir de `ANOMALY`, que também depende dele para fazer a sonda.
+- **Sem prova contra o CMIaM real**: a sonda foi provada contra um servidor TLS de teste que fala o contrato do doc 02 §3.1 (assinatura Ed25519, nonce, `X-Cmiam-Listener`). O listener real da sonda do CMIaM é da F2.

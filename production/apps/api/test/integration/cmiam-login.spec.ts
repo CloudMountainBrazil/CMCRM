@@ -20,6 +20,7 @@ import { AuthService } from "../../src/modules/auth/auth.service.js";
 import { hashPassword } from "../../src/modules/auth/password-hash.js";
 import { CmiamIntegrationModule } from "../../src/modules/cmiam-integration/cmiam-integration.module.js";
 import { CMIAM_JWKS_INVALIDATION } from "../../src/modules/cmiam-integration/cmiam-jwks-invalidation.js";
+import { CmiamAuditoria } from "../../src/modules/cmiam-login/cmiam-auditoria.js";
 import { CMIAM_LINK_STATE } from "../../src/modules/cmiam-login/cmiam-link-state.js";
 import {
   CMIAM_LOGIN_CONFIG,
@@ -445,9 +446,13 @@ describe("M3-1: login único (start + callback)", () => {
     it("managed sem configuração do login: unavailable (e erro no log), nunca 500 nem redirect", async () => {
       await preparar();
       const db = app.get(KYSELY_DB);
-      const semConfig = new CmiamLoginService(db, new CmiamOidcService(db, () => null), auth, {
-        ler: async () => "available" as const,
-      });
+      const semConfig = new CmiamLoginService(
+        db,
+        new CmiamOidcService(db, () => null),
+        auth,
+        { ler: async () => "available" as const },
+        new CmiamAuditoria(db),
+      );
       // `organizacao()` cai no ambiente quando não há configuração.
       process.env.CMIAM_BOUND_ORG = ZERO_ORG;
       try {
@@ -522,6 +527,26 @@ describe("M3-1: login único (start + callback)", () => {
         .where("local_user_id", "=", LOCAL_USER)
         .executeTakeFirstOrThrow();
       expect(Number(vinculo.last_known_epoch)).toBe(9);
+
+      // C-1: o login entra em audit_log (doc 01 §10), com a pessoa e sem nada da prova.
+      const auditado = await migrator
+        .selectFrom("audit_log")
+        .select(["actor_user_id", "entity_id", "changes", "actor_service"])
+        .where("organization_id", "=", ZERO_ORG)
+        .where("action", "=", "auth.cmiam.login")
+        .orderBy("created_at")
+        .execute();
+      expect(auditado.length).toBeGreaterThanOrEqual(1);
+      const ultimo = auditado[auditado.length - 1]!;
+      expect(ultimo).toMatchObject({
+        actor_user_id: LOCAL_USER,
+        entity_id: LOCAL_USER,
+        actor_service: "cmiam",
+      });
+      const texto = JSON.stringify(ultimo.changes);
+      for (const segredo of [sidCentral, q.get("state")!, q.get("nonce")!, cmiam.idToken]) {
+        expect(texto).not.toContain(segredo);
+      }
 
       // E o corpo tem o formato do login local de uma conta que NÃO é gerida.
       const local = await migrator
@@ -670,6 +695,15 @@ describe("M3-1: login único (start + callback)", () => {
         expect(r.body, String(state)).toEqual({ error: "invalid_state" });
       }
       expect(cmiam.tokenCalls).toBe(0);
+      // C-1: a recusa também entra em audit_log (uma linha por tentativa, sem o `state` recebido).
+      const recusas = await migrator
+        .selectFrom("audit_log")
+        .select("changes")
+        .where("organization_id", "=", ZERO_ORG)
+        .where("action", "=", "auth.cmiam.state_rejected")
+        .execute();
+      expect(recusas.length).toBeGreaterThanOrEqual(4);
+      expect(JSON.stringify(recusas)).toContain("invalid_state");
     });
 
     it("iss ausente ou divergente: issuer_mismatch, sem consumir a transação nem chamar o CMIaM", async () => {

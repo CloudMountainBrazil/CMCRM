@@ -25,6 +25,12 @@ export interface CmiamLoginConfig {
   clientKey: SigningKey;
   /** `CMIAM_BOUND_ORG`: a organização ligada à integração (V14). */
   boundOrg: string;
+  /**
+   * `CMIAM_PROBE_BASE_URL`, sem barra final: o listener PRÓPRIO da sonda do CMIaM (doc 02 §3.1),
+   * em geral outra porta que `baseUrl`. Opcional: sem ela o sondador não roda e a contingência
+   * nunca abre sozinha (o log avisa uma vez).
+   */
+  probeBaseUrl?: string;
   fetchImpl?: typeof fetch;
   /** Relógio em ms. */
   now?: () => number;
@@ -108,6 +114,7 @@ export function lerConfigDoAmbiente(env: NodeJS.ProcessEnv = process.env): Cmiam
     throw new Error("CMIAM_TLS_CA_FILE ilegível");
   }
   const authorizationEndpoint = env.CMIAM_AUTHORIZATION_ENDPOINT?.trim();
+  const probeBaseUrl = env.CMIAM_PROBE_BASE_URL?.trim();
   return {
     issuer: semBarraFinal(v("CMIAM_ISSUER")),
     authorizationEndpoint: authorizationEndpoint ? authorizationEndpoint : undefined,
@@ -118,5 +125,6 @@ export function lerConfigDoAmbiente(env: NodeJS.ProcessEnv = process.env): Cmiam
     redirectUri: v("CMIAM_REDIRECT_URI"),
     clientKey,
     boundOrg: v("CMIAM_BOUND_ORG"),
+    ...(probeBaseUrl ? { probeBaseUrl: semBarraFinal(probeBaseUrl) } : {}),
   };
 }

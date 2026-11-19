@@ -437,6 +437,62 @@ export interface IamLogoutOutboxTable {
   completed_at: ColumnType<Date | null, string | null | undefined, string | null>;
 }
 
+/** Migration 0128 (CMIaM F3, C-1) — estado da ligação com o CMIaM (doc 02 §3.3): o `LinkSnapshot` do SDK em colunas. */
+export interface IamLinkStateTable {
+  organization_id: string;
+  /** NORMAL | DEGRADING | CONTINGENCY | RECOVERING | ANOMALY | DECLARED | SERVICE_REFUSED. */
+  state: ColumnType<string, string | undefined, string>;
+  since: ColumnType<Date, string | undefined, string>;
+  consecutive_failures: ColumnType<number, number | undefined, number>;
+  first_failure_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  available_streak: ColumnType<number, number | undefined, number>;
+  refused_streak: ColumnType<number, number | undefined, number>;
+  ever_available: ColumnType<boolean, boolean | undefined, boolean>;
+  pending_items: ColumnType<number, number | undefined, number>;
+  reconciliation_confirmed: ColumnType<boolean, boolean | undefined, boolean>;
+  declared_since: ColumnType<Date | null, string | null | undefined, string | null>;
+  declared_until: ColumnType<Date | null, string | null | undefined, string | null>;
+  declared_used_ms: ColumnType<string, Int8Input | undefined, Int8Input>;
+  last_available_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  last_probe_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  last_probe_class: ColumnType<string | null, string | null | undefined, string | null>;
+  last_probe_reason: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Maior `seq` de P05 já aplicado, em texto decimal. */
+  security_cursor: ColumnType<string, string | undefined, string>;
+  last_feed_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** Migration 0128 — uma linha por mudança de estado da ligação (doc 02 §3.5). Sem corpo de resposta. */
+export interface IamAvailabilityEvidenceTable {
+  evidence_id: Generated<string>;
+  organization_id: string;
+  observed_at: ColumnType<Date, string | undefined, never>;
+  /** available | unavailable | anomaly | service_refused; nula em declaração e reconciliação. */
+  class: string | null;
+  reason: string;
+  duration_ms: number | null;
+  kid: string | null;
+  nonce_hash: string | null;
+  state_from: string;
+  state_to: string;
+  failure_count: ColumnType<number, number | undefined, number>;
+}
+
+/** Migration 0128 — recusas duráveis de pessoa vindas do feed P05 (doc 02 §5). Só código e ids. */
+export interface IamRefusalLedgerTable {
+  id: Generated<string>;
+  organization_id: string;
+  local_user_id: string;
+  external_id: string;
+  /** person_suspended | person_disabled | product_access_revoked | link_revoked | credential_compromised. */
+  refusal_code: string;
+  identity_epoch: Int8Input;
+  event_id: string;
+  set_at: ColumnType<Date, string | undefined, never>;
+  cleared_at: ColumnType<Date | null, string | null | undefined, string | null>;
+}
+
 /** Migration 0123 — idempotência da API de máquina (lease e fencing). Sem nome nem e-mail. */
 export interface IamAppliedOperationTable {
   organization_id: string;
@@ -2817,6 +2873,9 @@ export interface Database {
   iam_applied_operation: IamAppliedOperationTable;
   iam_ended_sid: IamEndedSidTable;
   iam_logout_outbox: IamLogoutOutboxTable;
+  iam_link_state: IamLinkStateTable;
+  iam_availability_evidence: IamAvailabilityEvidenceTable;
+  iam_refusal_ledger: IamRefusalLedgerTable;
 
   iam_login_tx: IamLoginTxTable;
   iam_jwks_cache: IamJwksCacheTable;

@@ -11,7 +11,10 @@ export type NotificationKind =
   | "fechamento_atrasado"
   | "observacao_ia"
   | "digest_canal_indisponivel"
-  | "presales_demand";
+  | "presales_demand"
+  // CMIaM (F3): alertas aos administradores — acesso administrativo por máquina (R15/R16), saída global
+  // não confirmada e mudanças de estado da contingência. A interface só navega pela `route`.
+  | "cmiam_acesso_administrativo";
 
 export interface NotificationDto {
   id: string;

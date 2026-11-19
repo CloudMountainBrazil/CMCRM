@@ -39,10 +39,11 @@ const ALLOWLISTED_CALL_SITES = new Set([
   "infra/temporal/src/privacy/retention-sweep.ts",
   // F3 do CMIaM, M3-2: o drenador da fila de saída (`iam_logout_outbox`) precisa saber QUAIS
   // organizações têm aviso devido antes de entrar em cada uma. Revisado sob o critério do
-  // CMCRM-P3-005: o único `withScheduler()` deste arquivo lê **uma coluna** (`organization_id`) de
-  // linhas `pending`, pela policy `iam_logout_outbox_select_scheduler` (migration 0126, SELECT
-  // apenas, só `sid` opaco e contadores na tabela — nenhuma credencial nem dado pessoal). Toda
-  // leitura de linha e todo update acontecem depois, dentro de `withTenant()` por organização.
+  // CMCRM-P3-005: os dois `withScheduler()` deste arquivo (o drenador e a varredura de linhas
+  // `done`/`expired`, C-1) leem **uma coluna** (`organization_id`) de linhas da fila, pela policy
+  // `iam_logout_outbox_select_scheduler` (migration 0126, SELECT apenas, só `sid` opaco e contadores
+  // na tabela — nenhuma credencial nem dado pessoal). Toda leitura de linha, todo update e todo
+  // delete acontecem depois, dentro de `withTenant()` por organização.
   "apps/api/src/modules/cmiam-integration/cmiam-logout-outbox.service.ts",
   // Fase 5 do doc 14 (escopo 5): o snapshot diário de saúde do pipeline precisa saber QUAIS
   // organizações existem antes de entrar em cada uma. Revisado sob o critério do CMCRM-P3-005:

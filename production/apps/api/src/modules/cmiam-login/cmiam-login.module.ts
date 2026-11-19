@@ -1,7 +1,8 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
 import { CMIAM_JWKS_INVALIDATION } from "../cmiam-integration/cmiam-jwks-invalidation.js";
-import { CMIAM_LINK_STATE, LigacaoSempreDisponivel } from "./cmiam-link-state.js";
+import { CmiamAuditoria } from "./cmiam-auditoria.js";
+import { CMIAM_LINK_STATE, CmiamLinkStateService } from "./cmiam-link-state.js";
 import { CMIAM_LOGIN_CONFIG, lerConfigDoAmbiente } from "./cmiam-login.config.js";
 import { CmiamLoginController } from "./cmiam-login.controller.js";
 import { CmiamLoginService } from "./cmiam-login.service.js";
@@ -15,6 +16,9 @@ import { CmiamOidcService } from "./cmiam-oidc.service.js";
  * R18 passa a atualizar `iam_jwks_cache` de verdade. O serviço é exportado para a M3-2 (logout e
  * back-channel) reaproveitar o MESMO cliente, o MESMO cache e o MESMO canal fixado.
  *
+ * C-1: `CmiamLinkStateService` é o provider de `CMIAM_LINK_STATE` (lê `iam_link_state`; antes, um
+ * leitor que respondia sempre "disponível") e `CmiamAuditoria` grava `auth.cmiam.*` em `audit_log`.
+ *
  * `AuthModule` entra por `AuthService.abrirSessaoCmiam` e `revogarPorCmiamSid` (núcleo da M2-1).
  */
 @Module({
@@ -25,9 +29,19 @@ import { CmiamOidcService } from "./cmiam-oidc.service.js";
     CmiamLoginService,
     // Configuração lida do ambiente a cada primeira montagem; o teste a troca por uma própria.
     { provide: CMIAM_LOGIN_CONFIG, useValue: () => lerConfigDoAmbiente() },
-    { provide: CMIAM_LINK_STATE, useClass: LigacaoSempreDisponivel },
+    CmiamAuditoria,
+    CmiamLinkStateService,
+    // O `start` lê o estado REAL da ligação (`iam_link_state`, mantido pelo sondador do C-1).
+    { provide: CMIAM_LINK_STATE, useExisting: CmiamLinkStateService },
     { provide: CMIAM_JWKS_INVALIDATION, useExisting: CmiamOidcService },
   ],
-  exports: [CmiamOidcService, CmiamLoginService, CMIAM_JWKS_INVALIDATION, CMIAM_LINK_STATE],
+  exports: [
+    CmiamOidcService,
+    CmiamLoginService,
+    CmiamAuditoria,
+    CmiamLinkStateService,
+    CMIAM_JWKS_INVALIDATION,
+    CMIAM_LINK_STATE,
+  ],
 })
 export class CmiamLoginModule {}

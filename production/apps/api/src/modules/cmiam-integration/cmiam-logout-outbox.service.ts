@@ -9,6 +9,7 @@ import { isTlsRejection } from "@cmiam/product-sdk";
 import { withScheduler, withTenant, type Database } from "db";
 import type { Kysely } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { CmiamAuditoria } from "../cmiam-login/cmiam-auditoria.js";
 import { CMIAM_OIDC_RUNTIME, type CmiamOidcRuntimeProvider } from "./cmiam-oidc-runtime.js";
 
 /**
@@ -17,7 +18,10 @@ import { CMIAM_OIDC_RUNTIME, type CmiamOidcRuntimeProvider } from "./cmiam-oidc-
  * O logout local JÁ apagou a sessão quando chega aqui. A fila existe para o CMIaM saber, mesmo que
  * esteja fora do ar agora: cada `sid` central vira uma linha em `iam_logout_outbox` e o drenador
  * repete com espera crescente (30 s, 1 min, 2 min... teto de 1 h) até `expires_at` (24 h). Passado
- * o prazo a linha vira `expired` e o log alerta (`auth.cmiam.logout_pending` no doc 01 §13).
+ * o prazo a linha vira `expired`, o evento `auth.cmiam.logout_pending` entra em `audit_log` (doc 01
+ * §10) e os administradores recebem um alerta no sino (um por volta e organização, com a contagem).
+ * As linhas `done` e `expired` são varridas depois de 7 e 30 dias (`varrer`), no máximo uma vez por
+ * hora por processo: a fila não cresce sem teto.
  *
  * `204` é a única confirmação (doc 01 §3.1); qualquer outra resposta, falha de rede ou de TLS
  * (pino) deixa o item na fila. Nada da resposta é guardado: só um código curto em `last_error`.
@@ -31,6 +35,14 @@ const MAX_DELAY_MS = 60 * 60_000;
 const LEASE_MS = 2 * 60_000;
 const BATCH = 20;
 const DEFAULT_INTERVAL_MS = 30_000;
+/** Retenção das linhas encerradas: o `done` só serve de prova curta; o `expired`, de rastro para o alerta. */
+const RETENCAO_DONE_MS = 7 * 24 * 60 * 60_000;
+const RETENCAO_EXPIRED_MS = 30 * 24 * 60 * 60_000;
+const INTERVALO_DA_VARREDURA_MS = 60 * 60_000;
+
+export interface VarreduraResult {
+  removidas: number;
+}
 
 export interface DrainResult {
   sent: number;
@@ -47,10 +59,12 @@ export function logoutBackoffMs(failedAttempts: number): number {
 export class CmiamLogoutOutboxService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger("CmiamLogoutOutbox");
   private timer: NodeJS.Timeout | undefined;
+  private ultimaVarredura = 0;
 
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(CMIAM_OIDC_RUNTIME) private readonly runtime: CmiamOidcRuntimeProvider,
+    @Inject(CmiamAuditoria) private readonly auditoria: CmiamAuditoria,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -113,7 +127,51 @@ export class CmiamLogoutOutboxService implements OnApplicationBootstrap, OnModul
       total.retried += r.retried;
       total.expired += r.expired;
     }
+    if (now.getTime() - this.ultimaVarredura >= INTERVALO_DA_VARREDURA_MS) {
+      this.ultimaVarredura = now.getTime();
+      await this.varrer(now);
+    }
     return total;
+  }
+
+  /**
+   * Apaga as linhas encerradas há tempo bastante: `done` depois de 7 dias, `expired` depois de 30.
+   * O único trecho cross-tenant lê SÓ `organization_id` (policy `iam_logout_outbox_select_scheduler`);
+   * a exclusão acontece dentro de `withTenant()` de cada organização.
+   */
+  async varrer(now: Date = new Date()): Promise<VarreduraResult> {
+    const corteDone = new Date(now.getTime() - RETENCAO_DONE_MS);
+    const corteExpired = new Date(now.getTime() - RETENCAO_EXPIRED_MS);
+    const orgs = await withScheduler(this.db, (trx) =>
+      trx
+        .selectFrom("iam_logout_outbox")
+        .select("organization_id")
+        .distinct()
+        .where((eb) =>
+          eb.or([
+            eb.and([eb("status", "=", "done"), eb("completed_at", "<", corteDone)]),
+            eb.and([eb("status", "=", "expired"), eb("completed_at", "<", corteExpired)]),
+          ]),
+        )
+        .execute(),
+    );
+    let removidas = 0;
+    for (const { organization_id } of orgs) {
+      const apagadas = await withTenant(this.db, { organizationId: organization_id }, (trx) =>
+        trx
+          .deleteFrom("iam_logout_outbox")
+          .where((eb) =>
+            eb.or([
+              eb.and([eb("status", "=", "done"), eb("completed_at", "<", corteDone)]),
+              eb.and([eb("status", "=", "expired"), eb("completed_at", "<", corteExpired)]),
+            ]),
+          )
+          .returning("id")
+          .execute(),
+      );
+      removidas += apagadas.length;
+    }
+    return { removidas };
   }
 
   async drainOrganization(organizationId: string, now: Date = new Date()): Promise<DrainResult> {
@@ -145,12 +203,19 @@ export class CmiamLogoutOutboxService implements OnApplicationBootstrap, OnModul
       return rows;
     });
 
+    const expiradas: string[] = [];
     for (const row of due) {
       if (row.expires_at.getTime() <= now.getTime()) {
         await this.finish(organizationId, row.id, "expired", now, "expired");
         this.logger.warn(
           `auth.cmiam.logout_pending: aviso de saída expirou sem confirmação (organização ${organizationId}, tentativas ${row.attempts})`,
         );
+        await this.auditoria.registrar(organizationId, "auth.cmiam.logout_pending", {
+          entityTable: "iam_logout_outbox",
+          entityId: row.id,
+          detalhes: { result: "expired", attempts: row.attempts },
+        });
+        expiradas.push(row.id);
         result.expired++;
         continue;
       }
@@ -174,7 +239,21 @@ export class CmiamLogoutOutboxService implements OnApplicationBootstrap, OnModul
         result.retried++;
       }
     }
+    if (expiradas.length > 0) await this.alertarExpiradas(organizationId, expiradas);
     return result;
+  }
+
+  /** Um alerta no sino por volta e organização, com a contagem; sem `sid`, que é identificador de sessão. */
+  private async alertarExpiradas(organizationId: string, ids: string[]): Promise<void> {
+    await this.auditoria.alertar(organizationId, {
+      title: "Saída do login único não confirmada",
+      body:
+        ids.length === 1
+          ? "Um aviso de saída ao CMIaM não foi confirmado em 24 h. A sessão local já foi encerrada, mas a sessão central pode continuar aberta."
+          : `${ids.length} avisos de saída ao CMIaM não foram confirmados em 24 h. As sessões locais já foram encerradas, mas as sessões centrais podem continuar abertas.`,
+      sourceTable: "iam_logout_outbox",
+      sourceId: ids[0]!,
+    });
   }
 
   /** `ok` só para 204; senão um código curto (`not_configured`, `http_503`, `transport`, `tls`). */

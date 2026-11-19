@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   ERROR_CATALOG,
@@ -26,10 +26,15 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
 import {
+  CMIAM_SECURITY_EVENTS_NOTICE,
+  type SecurityEventsNotice,
+} from "../cmiam-contingency/cmiam-security-feed.service.js";
+import {
   CMIAM_CONTINGENCY_OPTIONS,
   type ContingencyOptions,
 } from "../cmiam-contingency/contingency-options.js";
 import { ContingencyPeppers } from "../cmiam-contingency/contingency-peppers.js";
+import { alertarAdministradores } from "../cmiam-login/cmiam-auditoria.js";
 import { getEffectiveBlockMode } from "../platform-operations/license-block-mode.js";
 import { CMIAM_JWKS_INVALIDATION, type CmiamJwksInvalidation } from "./cmiam-jwks-invalidation.js";
 import { PgIdempotencyStore } from "./cmiam-machine-store.js";
@@ -54,8 +59,6 @@ export const IMPLEMENTED_ROUTES: readonly MachineRouteId[] = [
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** `notifications.kind` dos alertas de R15/R16 (texto livre na coluna; a interface só navega pela `route`). */
-const CMIAM_ALERT_KIND = "cmiam_acesso_administrativo";
 
 /** Motivo gravado em `user_sessions.revoked_reason` quando R16 derruba as sessões da conta. */
 const MOTIVO_VINCULO_REVOGADO = "vinculo-revogado";
@@ -201,6 +204,10 @@ export class CmiamMachineRoutesService {
     @Inject(CMIAM_JWKS_INVALIDATION) private readonly jwks: CmiamJwksInvalidation,
     @Inject(ContingencyPeppers) private readonly peppers: ContingencyPeppers,
     @Inject(CMIAM_CONTINGENCY_OPTIONS) private readonly contingencyOptions: ContingencyOptions,
+    /** C-1: o aviso R18 `security_events_available` antecipa a consulta de P05. Ausente em teste que não a quer. */
+    @Optional()
+    @Inject(CMIAM_SECURITY_EVENTS_NOTICE)
+    private readonly feed?: SecurityEventsNotice,
   ) {}
 
   async dispatch(req: AuthenticatedMachineRequest, body: Uint8Array): Promise<MachineResponse> {
@@ -634,28 +641,12 @@ export class CmiamMachineRoutesService {
     organizationId: string,
     alert: { title: string; body: string; accountLinkId: string },
   ): Promise<void> {
-    const admins = await trx
-      .selectFrom("users")
-      .select("id")
-      .where("role", "=", "org_admin")
-      .where("status", "=", "ativo")
-      .execute();
-    if (admins.length === 0) return;
-    await trx
-      .insertInto("notifications")
-      .values(
-        admins.map((admin) => ({
-          organization_id: organizationId,
-          user_id: admin.id,
-          kind: CMIAM_ALERT_KIND,
-          title: alert.title,
-          body: alert.body,
-          route: "/admin/users",
-          source_table: "iam_account_link",
-          source_id: alert.accountLinkId,
-        })),
-      )
-      .execute();
+    await alertarAdministradores(trx, organizationId, {
+      title: alert.title,
+      body: alert.body,
+      sourceTable: "iam_account_link",
+      sourceId: alert.accountLinkId,
+    });
   }
 
   /** `actor_human` precisa ser, hoje, um administrador ativo do produto com vínculo ativo (doc 03 §6). */
@@ -1205,9 +1196,9 @@ export class CmiamMachineRoutesService {
         {
           onJwksChanged: () => this.jwks.invalidate(organizationId),
           onSecurityEventsAvailable: () => {
-            this.logger.log(
-              `security_events_available aceito (org ${organizationId}); consulta de P05 é da F4`,
-            );
+            this.logger.log(`security_events_available aceito (org ${organizationId})`);
+            // O aviso não carrega dado: só antecipa a consulta de P05, que roda em segundo plano.
+            this.feed?.disparar(organizationId);
           },
         },
         () => Date.now(),

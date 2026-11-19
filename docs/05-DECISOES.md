@@ -4311,3 +4311,16 @@ Decisões do dono de 17/11/2026, aplicadas na integração da obra 2:
 - **`mfa_required` recusa** enquanto os códigos de contingência (F4) não existirem: abrir sem o segundo fator seria pior que recusar.
 - **Limites no Postgres, em tabela sem RLS** (`iam_contingency_limit`): o identificador é resolvido antes da organização; a chave é HMAC do e-mail (nunca o e-mail). O e-mail inexistente só é contado quando `CMIAM_BOUND_ORG` liga a instalação a uma organização com o verificador aberto.
 - **`refresh()`**: sessão de contingência não alonga e só renova com o verificador aberto (`RECOVERING` em diante exige login normal, doc 02 §11).
+
+## 19/11/2026 — Contingência, parte 1: sonda, estado e feed dentro da API (CMIaM F3, C-1)
+
+**Decisão (master, 19/11/2026; contrato C-1).** O CMCRM mantém o estado da ligação com o CMIaM (`iam_link_state`, `iam_availability_evidence`, `iam_refusal_ledger`, migration `0128`), o `start` passa a ler o estado real e o gate do verificador da C-2a (`CMIAM_CONTINGENCY_GATE`) passa a ser o `ContingenciaPelaLigacao`, que lê `iam_link_state` e `iam_refusal_ledger`. O formulário local continua sendo o único formulário.
+
+- **Dentro da API, com trava de sessão no Postgres.** O doc 02 §3.3 manda o laço no processo da API (o CMCRM não tem agendador na API e a contingência não pode depender do Temporal). `pg_try_advisory_lock` numa conexão dedicada garante um único executor entre réplicas; quem perde a trava pula a volta. `sondar()` e `drenar()` são públicos e recebem o relógio, para o teste dirigir "12 falhas e 120 s" sem esperar.
+- **A máquina de estados é a do SDK.** `reduce`/`applyLinkEvent`/`runReconciliation` do `@cmiam/product-sdk`; o produto só grava (`PgLinkStateStore`) e executa os efeitos. `reconcile([])` é obrigatório do produto: o sondador sempre roda `runReconciliation` em `RECOVERING`, e a fonte de itens é um provider (`CMIAM_RECONCILIATION_SOURCE`, vazio até C-2/F4).
+- **Evidência só na mudança de estado.** A sonda a cada 10 s que não muda o estado atualiza `last_probe_*` e nada mais; senão seriam 8.640 linhas por dia.
+- **Falha fechada no feed.** Página que não aplica não avança o cursor; evento de revogação nunca é pulado. Evento de outro produto, de conta sem vínculo ou de tipo desconhecido é ignorado e o cursor anda.
+- **`cmcrm_iam_admin` ganha `insert` em `notifications`** (e só isso fora das três tabelas novas) para o alerta crítico da declaração manual; o comando não lê nem apaga o livro de recusas além de `select`.
+- **Auditoria `auth.cmiam.*` em `audit_log`** com limite de 30 linhas por minuto nos eventos que um desconhecido provoca; auditar nunca muda o desfecho (falha vai ao log com o nome do erro).
+- **O gate real mora no módulo da C-2a e o sondador num módulo à parte (`CmiamLinkModule`).** O `AuthModule` importa o `CmiamContingencyModule`; o sondador precisa do `AuthModule`; juntar os dois seria um ciclo. A recusa durável vigente é a linha do livro sem `cleared_at` cuja `identity_epoch` ainda não foi superada por `last_known_epoch` (prova válida posterior, doc 02 §5). `registerLogin` grava a evidência (`iam_availability_evidence`, `reason='contingency_login'`); o `iam_contingency_event` é da F4.
+- **Fora:** códigos `CRM-`, liberação temporária, sessão limitada, itens de reconciliação (F4), webhook `CMIAM_ALERT_WEBHOOK_URL`.

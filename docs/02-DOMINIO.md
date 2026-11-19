@@ -126,6 +126,16 @@ Duas tabelas por organização, com a RLS do padrão (`current_org_id()`, força
 - RLS forçada, policies por `current_org_id()` (molde da `0123`); `cmcrm_app` lê e escreve nas duas (`iam_login_tx`: select/insert/delete; `iam_jwks_cache`: select/insert/update). Nenhuma das duas viaja no export do tenant (`EXCLUDED_TABLES_REASON`).
 - `iam_ended_sid` NÃO é desta migration: é da `0126` (M3-2). O `callback` a consulta de forma tolerante (`undefined_table` = nenhum sid encerrado).
 
+## 5-F. Contingência, parte 1 — migration `0128` (CMIaM F3, C-1, 19/11/2026)
+
+Três tabelas por organização, RLS FORÇADA com a política `organization_id = current_org_id()` (padrão da `0123`/`0126`):
+
+- **`iam_link_state`** (PK `organization_id`): o `LinkSnapshot` do SDK em colunas (`state` com CHECK nos sete estados do doc 02 §3.3, `since`, `consecutive_failures`, `first_failure_at`, `available_streak`, `refused_streak`, `ever_available`, `pending_items`, `reconciliation_confirmed`, `declared_since`, `declared_until`, `declared_used_ms`), mais `last_available_at`, `last_probe_at/class/reason` (só códigos curtos), `security_cursor` (texto decimal; CHECK `^(0|[1-9][0-9]{0,18})$`) e `last_feed_at`. Linha ausente vale `NORMAL`. `cmcrm_app` e `cmcrm_iam_admin` leem, inserem e atualizam; ninguém apaga.
+- **`iam_availability_evidence`** (`evidence_id`, `observed_at`, `class` nula em declaração/reconciliação, `reason`, `duration_ms`, `kid`, `nonce_hash`, `state_from`, `state_to`, `failure_count`): UMA linha por MUDANÇA de estado (a sonda que não muda nada não grava). `kid` e `nonce_hash` ficam nulos: a `probeAvailability` do SDK não os devolve.
+- **`iam_refusal_ledger`** (`id`, `local_user_id` FK `users` cascade, `external_id`, `refusal_code` CHECK nos cinco códigos do doc 02 §5, `identity_epoch`, `event_id`, `set_at`, `cleared_at`; único `(organization_id, event_id)`): recusas duráveis de pessoa vindas do feed P05. `cmcrm_app` lê, insere e atualiza (`cleared_at`); `cmcrm_iam_admin` só lê; ninguém apaga.
+- **`cmcrm_iam_admin` ganha `insert` em `notifications`**, para o comando `cmiam-contingency declare` gravar o alerta crítico no sino sem passar pela API.
+- Exportação de tenant: as três entram em `EXCLUDED_TABLES_REASON` (estado desta instalação com este CMIaM).
+
 ## 6. Comandos de prova (reprodutíveis)
 
 ```bash

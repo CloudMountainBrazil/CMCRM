@@ -18,6 +18,7 @@ import {
   type SessaoEmitida,
 } from "../auth/auth.service.js";
 import { readIntegrationMode } from "../cmiam-integration/integration-mode.js";
+import { CmiamAuditoria } from "./cmiam-auditoria.js";
 import { CMIAM_LINK_STATE, type CmiamLinkStateReader } from "./cmiam-link-state.js";
 import { CmiamOidcService } from "./cmiam-oidc.service.js";
 
@@ -112,8 +113,10 @@ interface CorpoDoCallback {
  *
  * ## Auditoria
  *
- * Os eventos `auth.cmiam.*` saem no log estruturado, com o código da regra e os ids; nunca com
- * `code`, `state`, `nonce`, verificador PKCE ou a prova.
+ * Os eventos `auth.cmiam.*` saem no log estruturado E em `audit_log` (C-1, doc 01 §10: "gravados
+ * pelo produto na auditoria dele"), com o código da regra e os ids; nunca com `code`, `state`,
+ * `nonce`, verificador PKCE ou a prova. Os que um desconhecido provoca sem autenticar são limitados
+ * a 30 linhas por minuto (`CmiamAuditoria`). Auditar nunca muda o desfecho: falha ao gravar vai ao log.
  */
 @Injectable()
 export class CmiamLoginService {
@@ -124,6 +127,7 @@ export class CmiamLoginService {
     @Inject(CmiamOidcService) private readonly oidc: CmiamOidcService,
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(CMIAM_LINK_STATE) private readonly ligacao: CmiamLinkStateReader,
+    @Inject(CmiamAuditoria) private readonly auditoria: CmiamAuditoria,
   ) {}
 
   // -------------------------------------------------------------------------------------------
@@ -142,7 +146,7 @@ export class CmiamLoginService {
     if (estado === "contingency") return { corpo: { mode: "contingency" } };
     if (estado === "anomaly") return { corpo: { mode: "unavailable" } };
 
-    const configurado = this.configuradoOuNull();
+    const configurado = await this.configuradoOuNull(org);
     if (!configurado) return { corpo: { mode: "unavailable" } };
     const { client } = configurado;
 
@@ -174,17 +178,39 @@ export class CmiamLoginService {
     };
   }
 
-  private configuradoOuNull() {
+  private async configuradoOuNull(org: string) {
     try {
       const cfg = this.oidc.config();
       const client = this.oidc.client();
       return cfg && client ? { cfg, client } : null;
     } catch (erro) {
+      // A mensagem traz só NOMES de variáveis; a auditoria leva só o código.
       this.logger.error(
         `auth.cmiam.config_invalida: ${erro instanceof Error ? erro.message : "erro"}`,
       );
+      await this.auditar(org, "config_invalida");
       return null;
     }
+  }
+
+  /**
+   * Grava `auth.cmiam.<evento>` em `audit_log`. `detalhes` só leva códigos curtos (regra, motivo):
+   * nada que venha do corpo do callback ou da prova. `unauth`: evento que um desconhecido
+   * provoca sem autenticar, limitado por janela.
+   */
+  private auditar(
+    org: string,
+    evento: string,
+    detalhes: Record<string, string | number | boolean | null> = {},
+    opcoes: { userId?: string; unauth?: boolean } = {},
+  ): Promise<void> {
+    return this.auditoria.registrar(org, `auth.cmiam.${evento}`, {
+      ...(opcoes.userId
+        ? { userId: opcoes.userId, entityTable: "users", entityId: opcoes.userId }
+        : {}),
+      detalhes: { result: evento === "login" ? "ok" : "refused", ...detalhes },
+      limitar: opcoes.unauth ?? false,
+    });
   }
 
   // -------------------------------------------------------------------------------------------
@@ -198,9 +224,10 @@ export class CmiamLoginService {
   ): Promise<SessaoEmitida> {
     const org = this.oidc.organizacao();
     if (!org) throw new CmiamLoginError(404, "not_found");
-    const configurado = this.configuradoOuNull();
+    const configurado = await this.configuradoOuNull(org);
     if (!configurado) {
       this.logger.error("auth.cmiam.config_ausente: callback sem configuração do login único");
+      await this.auditar(org, "config_ausente", {}, { unauth: true });
       throw new CmiamLoginError(503, "login_unavailable");
     }
     const { cfg, client } = configurado;
@@ -212,14 +239,14 @@ export class CmiamLoginService {
     try {
       idToken = (await client.exchange(transacao, { code })).id_token;
     } catch (erro) {
-      throw this.erroDoCanal(erro);
+      throw await this.erroDoCanal(org, erro);
     }
 
     let claims: Record<string, unknown>;
     try {
       claims = await client.validateIdToken(idToken, transacao, this.fatosLocais(org));
     } catch (erro) {
-      if (erro instanceof ProofError) throw this.erroDaProva(erro);
+      if (erro instanceof ProofError) throw await this.erroDaProva(org, erro);
       throw erro;
     }
     return this.abrirSessaoDaProva(org, claims, meta);
@@ -241,20 +268,21 @@ export class CmiamLoginService {
     const iss = texto(corpo?.iss, 2048);
     const code = texto(corpo?.code, 2048);
     const erroDoCmiam = texto(corpo?.error, 64);
-    if (!state || !BASE64URL_43.test(state)) this.recusar(400, "invalid_state", "state_rejected");
+    if (!state || !BASE64URL_43.test(state))
+      await this.recusar(org, 400, "invalid_state", "state_rejected");
     // Passo 12: `iss` ausente ou divergente. Comparação exata com o emissor configurado.
-    if (iss !== emissor) this.recusar(400, "issuer_mismatch", "issuer_mismatch");
+    if (iss !== emissor) await this.recusar(org, 400, "issuer_mismatch", "issuer_mismatch");
 
     const tx = await this.consumirTransacao(org, state!, lerCookieDaTransacao(cabecalhoCookie));
 
     // O CMIaM recusou o acesso (`access_denied`) ou outro erro de autorização: nada a trocar.
-    if (erroDoCmiam === "access_denied") this.recusar(403, "access_denied", "refused");
-    if (erroDoCmiam) this.recusar(400, "login_rejected", "authorize_error");
-    if (!code) this.recusar(400, "login_rejected", "code_missing");
+    if (erroDoCmiam === "access_denied") await this.recusar(org, 403, "access_denied", "refused");
+    if (erroDoCmiam) await this.recusar(org, 400, "login_rejected", "authorize_error");
+    if (!code) await this.recusar(org, 400, "login_rejected", "code_missing");
 
     // V19 também confere, mas aqui poupa a chamada ao CMIaM quando a integração já saiu de `managed`.
     if ((await readIntegrationMode(this.db, org)) !== "managed") {
-      this.recusar(403, "integration_not_managed", "integration_not_managed");
+      await this.recusar(org, 403, "integration_not_managed", "integration_not_managed");
     }
     return {
       code: code!,
@@ -283,14 +311,14 @@ export class CmiamLoginService {
       !UUID.test(localUserId) ||
       !Number.isSafeInteger(epoch)
     ) {
-      this.recusar(401, "invalid_proof", "proof_rejected", "FORMAT");
+      await this.recusar(org, 401, "invalid_proof", "proof_rejected", "FORMAT");
     }
 
     // V14 já provou `organization_id === boundOrg`; a conta é buscada nessa organização e por `id`.
     const usuario = await withTenant(this.db, { organizationId: org }, (trx) =>
       trx.selectFrom("users").select("id").where("id", "=", localUserId).executeTakeFirst(),
     );
-    if (!usuario) this.recusar(403, "local_account_missing", "local_account_missing");
+    if (!usuario) await this.recusar(org, 403, "local_account_missing", "local_account_missing");
 
     // V16: `last_known_epoch` sobe ao aceitar uma prova válida.
     await withTenant(this.db, { organizationId: org }, (trx) =>
@@ -310,16 +338,24 @@ export class CmiamLoginService {
     } catch (erro) {
       // Conta inativa ou removida: a mesma recusa do login local, com `metodo: cmiam` no log.
       if (erro instanceof UnauthorizedException)
-        this.recusar(401, "account_inactive", "account_inactive");
+        await this.recusar(
+          org,
+          401,
+          "account_inactive",
+          "account_inactive",
+          undefined,
+          localUserId,
+        );
       throw erro;
     }
 
     // Corrida (doc 01 §8 passo 7): o `backchannel-logout` pode ter chegado entre a prova e a sessão.
     if (await this.sidEncerrado(org, sid)) {
       await this.auth.revogarPorCmiamSid(sid);
-      this.recusar(401, "session_revoked", "session_revoked", "RACE");
+      await this.recusar(org, 401, "session_revoked", "session_revoked", "RACE", localUserId);
     }
     this.logger.log(`auth.cmiam.login org=${org} local_user_id=${localUserId}`);
+    await this.auditar(org, "login", { method: "cmiam" }, { userId: localUserId });
     return sessao;
   }
 
@@ -360,8 +396,8 @@ export class CmiamLoginService {
         .where(sql<boolean>`expires_at > now()`)
         .executeTakeFirst(),
     );
-    if (existe) this.recusar(400, "browser_mismatch", "browser_mismatch");
-    return this.recusar(400, "invalid_state", "state_rejected");
+    if (existe) await this.recusar(org, 400, "browser_mismatch", "browser_mismatch");
+    return this.recusar(org, 400, "invalid_state", "state_rejected");
   }
 
   /** Os fatos locais de V15, V16, V18, V19 e do vínculo. Sem MFA no CMCRM, V18 não se aplica. */
@@ -416,64 +452,87 @@ export class CmiamLoginService {
   }
 
   /** Falha do canal privado (doc 01 §10): TLS/pino, prazo, recusa do CMIaM. */
-  private erroDoCanal(erro: unknown): CmiamLoginError {
+  private async erroDoCanal(org: string, erro: unknown): Promise<CmiamLoginError> {
     if (erro instanceof TokenError) {
       if (erro.error === "invalid_client") {
         this.logger.error("auth.cmiam.client_auth_failed: o CMIaM recusou a asserção do cliente");
+        await this.auditar(org, "client_auth_failed", {}, { unauth: true });
         return new CmiamLoginError(502, "client_auth_failed");
       }
-      if (erro.status >= 500) return new CmiamLoginError(502, "cmiam_unavailable");
+      if (erro.status >= 500) {
+        await this.auditar(org, "cmiam_unavailable", { status: erro.status }, { unauth: true });
+        return new CmiamLoginError(502, "cmiam_unavailable");
+      }
       this.logger.warn(`auth.cmiam.grant_rejected: ${erro.error}`);
+      await this.auditar(org, "grant_rejected", { code: erro.error }, { unauth: true });
       return new CmiamLoginError(400, "login_rejected");
     }
     if (isTlsRejection(erro)) {
       this.logger.error("auth.cmiam.tls_rejected: TLS ou pino SPKI recusado no canal privado");
+      await this.auditar(org, "tls_rejected", {}, { unauth: true });
       return new CmiamLoginError(502, "cmiam_integrity");
     }
     const nome = erro instanceof Error ? erro.name : "";
     if (nome === "TimeoutError" || nome === "AbortError") {
       this.logger.warn("auth.cmiam.token_timeout");
+      await this.auditar(org, "token_timeout", {}, { unauth: true });
       return new CmiamLoginError(503, "cmiam_timeout");
     }
     this.logger.warn(`auth.cmiam.cmiam_unreachable: ${nome || "erro"}`);
+    await this.auditar(org, "cmiam_unreachable", { error: nome || "erro" }, { unauth: true });
     return new CmiamLoginError(503, "cmiam_unreachable");
   }
 
   /** Mapa do doc 01 §10 para o `ProofError` do SDK. O texto da recusa nunca repete a prova. */
-  private erroDaProva(erro: ProofError): CmiamLoginError {
-    const registrar = (evento: string) =>
+  private async erroDaProva(org: string, erro: ProofError): Promise<CmiamLoginError> {
+    const registrar = async (evento: string) => {
       this.logger.warn(`auth.cmiam.${evento} rule=${erro.rule} code=${erro.code}`);
+      await this.auditar(org, evento, { rule: erro.rule, code: erro.code }, { unauth: true });
+    };
     switch (erro.code) {
       case "clock_skew":
-        registrar("clock_skew");
+        await registrar("clock_skew");
         return new CmiamLoginError(401, "clock_skew");
       case "session_revoked":
-        registrar("session_revoked");
+        await registrar("session_revoked");
         return new CmiamLoginError(401, "session_revoked");
       case "stale_identity":
-        registrar("stale_identity");
+        await registrar("stale_identity");
         return new CmiamLoginError(409, "stale_identity");
       case "mfa_required":
-        registrar("mfa_required");
+        await registrar("mfa_required");
         return new CmiamLoginError(403, "mfa_required");
       case "integration_not_managed":
-        registrar("integration_not_managed");
+        await registrar("integration_not_managed");
         return new CmiamLoginError(403, "integration_not_managed");
       case "link_unprovisioned":
-        registrar("link_unprovisioned");
+        await registrar("link_unprovisioned");
         return new CmiamLoginError(403, "link_unprovisioned");
       case "link_conflict":
-        registrar("link_conflict");
+        await registrar("link_conflict");
         return new CmiamLoginError(403, "link_conflict");
       default:
-        registrar("proof_rejected");
+        await registrar("proof_rejected");
         return new CmiamLoginError(401, "invalid_proof");
     }
   }
 
-  private recusar(status: number, codigo: string, evento: string, detalhe?: string): never {
+  private async recusar(
+    org: string,
+    status: number,
+    codigo: string,
+    evento: string,
+    detalhe?: string,
+    userId?: string,
+  ): Promise<never> {
     const regra = detalhe ? ` rule=${detalhe}` : "";
     this.logger.warn(`auth.cmiam.${evento}${regra}`);
+    await this.auditar(
+      org,
+      evento,
+      { code: codigo, ...(detalhe ? { rule: detalhe } : {}) },
+      { unauth: true, ...(userId ? { userId } : {}) },
+    );
     throw new CmiamLoginError(status, codigo);
   }
 }

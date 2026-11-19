@@ -476,6 +476,13 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
     "verificador de senha (HMAC com o pepper deste servidor, arquivo fora do banco); restaurado noutro servidor não confere com nada, e restaurado neste ressuscitaria uma senha que o CMIaM já pode ter trocado",
   iam_contingency_limit:
     "contadores de tentativa do login de contingência (hash do identificador, IP e contagem, janela de 15 min); estado efêmero, sem sentido fora do instante em que foi gravado",
+  /** Migration 0128 (C-1): a contingência. Estado desta instalação com este CMIaM, nunca dado do tenant. */
+  iam_link_state:
+    "estado da ligação (sonda, declaração, cursor do feed) com este CMIaM; restaurado, reabriria ou fecharia a contingência com base em observações de outro servidor",
+  iam_availability_evidence:
+    "evidência de disponibilidade deste CMIaM neste servidor; não descreve nada do tenant restaurado",
+  iam_refusal_ledger:
+    "recusas duráveis de pessoa deste CMIaM, presas a um cursor e a uma época de identidade; restauradas, bloqueariam ou liberariam contas com base em época que o novo servidor não conhece",
 };
 
 /**

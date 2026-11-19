@@ -937,3 +937,31 @@ Banco de teste próprio (porta 5563, apagado no fim), `UV_THREADPOOL_SIZE=8`, um
 
 NÃO provado: contra o CMIaM real; com a C-1 (o estado é o provider padrão, fechado, trocado por um de teste); carga real de scrypt (o atraso do caminho negativo é padrão, não medido); CI do GitHub.
 
+## 19/11/2026 — CMIaM F3, C-1: contingência, parte 1 (rebaseada sobre `8ff5f6ed` (C-2a), branch `f3-c1-contingencia-1`)
+
+```
+Banco de teste próprio (porta 5561, descartado no fim); UV_THREADPOOL_SIZE=8 e NODE_EXTRA_CA_CERTS como no `pnpm test`.
+vitest (área, depois do rebase sobre a C-2a): 25 arquivos | 335 testes passaram, 1 pulado (`iam_ended_sid ausente`, já existente)
+  novos: cmiam-contingency 66 | cmiam-contingency-ponta-a-ponta 12 | iam-link-state-0128 5
+  alterado: cmiam-login 49 (1 pulado; +audit_log) | da C-2a: cmiam-contingency-verifier 16 | cmiam-machine-routes 95
+  cmiam-session-exit 20 | cmiam-session-core 5 | cmiam-integration-base 10 | cmiam-audit-actor-service 5
+  cmiam-managed-mode-routes 6 | cmiam-external-skeleton 4 | cmiam-license-and-rate-limit 5 | cmiam-login-helpers 9
+  LOCAL INALTERADO: login-tres-casos 6 | auth-session-revocation 3 | identity-session-capabilities 4
+  with-scheduler-allowlist 2 | tenant-export-completeness 3 + roundtrip 3 | migrate-lifecycle (up/down de TODAS as migrations) + 0120..0122
+tsc --noEmit (api e web): exit 0. eslint nos arquivos tocados: 0 erros, 1 aviso (complexidade do servidor de mentira do spec).
+Ressalva: com o host a load average ~30 (outras sessões), o teste "limites no Postgres" do verificador da C-2a (scrypt real) estourou os 30 s padrão
+na rodada conjunta e na isolada; com --testTimeout=180000 passou (26 s). Não toca o código da C-1.
+```
+
+O que cada grupo de testes novos prova:
+
+- **Classificação (doc 02 §3.2)**: 21 observações do servidor TLS de teste viram a classe certa (`ok`/`license_suspended`/`degraded`/reset de conexão/503 com e sem `X-Cmiam-Listener: probe`/302/401/404/500/JWS lixo/assinatura de outra chave/`kid` fora do JWKS/`nonce`/`aud`/`iss`/relógio/contrato/`typ`/`service_state`/timeout de 2 s); pino SPKI divergente é `anomaly` e leva a `ANOMALY`; conexão recusada é `unavailable` (`ECONNREFUSED`).
+- **Estados (doc 02 §3.3), estado a estado**: os sete estados do SDK, com o `start` e o verificador de cada um (só `CONTINGENCY`, `DECLARED` e `SERVICE_REFUSED` abrem; `ANOMALY` nunca); 12 falhas em 110 s seguem em `DEGRADING` e a 13ª, aos 120 s, abre `CONTINGENCY`; sem `available` desde o pareamento não abre; queda depois de `ANOMALY` não abre; 3 `service_refused` reabrem `SERVICE_REFUSED` a partir de `ANOMALY`; `RECOVERING` com 5 sondas `available` e sem reconciliação continua `RECOVERING`, e `reconcile([])` leva a `NORMAL`; o sondador sozinho faz `reconcile([])`; item pendente com `retry` mantém `RECOVERING`.
+- **Trava**: duas voltas simultâneas, um executor (`trava_ocupada`).
+- **Feed P05**: `refusal_set` com `revoke_sessions=true` derruba a sessão E o refresh (401), grava o livro, a época e o cursor; cursor vai em `after`; mesma página reaplicada não duplica; evento obsoleto não derruba; `refusal_cleared`, `epoch_advanced`; outro produto/conta sem vínculo/tipo desconhecido ignorados com o cursor andando; falha ao aplicar não avança o cursor; CMIaM fora não carimba `last_feed_at`; R18 antecipa a consulta.
+- **Ponta a ponta (gate real da C-1 + verificador da C-2a)**: `POST /auth/login` de conta gerida com a senha certa entra só em `CONTINGENCY`, `DECLARED` e `SERVICE_REFUSED` e fica 401 nos outros quatro estados (`ANOMALY` incluído); a sessão nasce `cmiam_contingency` com `contingency_event_id` e deixa evidência `contingency_login`; recusa durável vigente fecha mesmo com o estado aberto, `refusal_cleared` e prova posterior (`last_known_epoch` maior) reabrem o livro; a recusa de uma conta não fecha a de outra.
+- **Comando**: recusa fora de `ANOMALY` e com sonda `available`/`service_refused`; motivo e prazo; declaração com auditoria do operador e alerta com a idade do feed; renovação e teto de 240 min; `end`; `status`; `cmcrm_iam_admin` sem `delete`.
+- **Acabamentos**: `auth.cmiam.login` e `auth.cmiam.state_rejected` em `audit_log` sem `state`/`nonce`/`sid`/`id_token`; limite de 30 linhas por minuto com a contagem do excedente; aviso de saída expirado vira `audit_log` e UM alerta no sino com a contagem; varredura apaga `done` > 7 dias e `expired` > 30 dias e preserva o resto.
+
+NÃO provado: contra o CMIaM real (o listener da sonda e o feed reais são da F2; o servidor de teste fala o contrato do doc 02); `apps/web` só teve `tsc` (a mudança é um literal de união); suíte inteira (é do fecho da fase); CI do GitHub.
+
