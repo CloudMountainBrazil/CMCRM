@@ -1,5 +1,5 @@
 import { withTenant, type Database } from "db";
-import type { Kysely } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { isIntegrationMode } from "./integration-mode.js";
 
 /**
@@ -85,4 +85,50 @@ export async function lerEstadoDeContaGerida(
       mestre,
     };
   });
+}
+
+/** `user_sessions.revoked_reason` das sessões locais que a conta tinha ANTES de virar gerida. */
+export const MOTIVO_SESSAO_ANTERIOR_AO_MODO_GERIDO = "anterior-ao-modo-gerido";
+
+/**
+ * Revoga as sessões LOCAIS (sem `cmiam_sid`, fora do login de contingência) das contas geridas da
+ * organização: ao ligar `managed` e ao ativar um vínculo, a sessão que a pessoa abriu com a senha
+ * local antes disso não pode sobreviver (refresh de 30 dias). Só vale com `integration_mode =
+ * managed` — em qualquer outro modo a conta ainda é local e a sessão é legítima. A conta MESTRE
+ * segue a regra da janela de emergência: com a janela aberta a sessão local dela é a exceção
+ * prevista e fica. Roda na transação de quem chama (lê o modo e a janela como estão NELA).
+ * Devolve os ids revogados, para quem tem o cache do guard marcar depois do commit.
+ */
+export async function revogarSessoesLocaisDeContasGeridas(
+  trx: Transaction<Database>,
+  organizationId: string,
+  userId?: string,
+  agora: Date = new Date(),
+): Promise<string[]> {
+  const integracao = await trx
+    .selectFrom("iam_integration")
+    .select(["integration_mode", "emergency_window_until"])
+    .where("organization_id", "=", organizationId)
+    .executeTakeFirst();
+  if (integracao?.integration_mode !== "managed") return [];
+  const janelaAberta =
+    !!integracao.emergency_window_until &&
+    new Date(integracao.emergency_window_until).getTime() > agora.getTime();
+  const { rows } = await sql<{ id: string }>`
+    update user_sessions s
+       set revoked_at = ${agora.toISOString()}, revoked_reason = ${MOTIVO_SESSAO_ANTERIOR_AO_MODO_GERIDO}
+     where s.organization_id = ${organizationId}
+       and s.revoked_at is null
+       and s.cmiam_sid is null
+       and s.auth_method is null
+       and (${userId ?? null}::uuid is null or s.user_id = ${userId ?? null}::uuid)
+       and exists (
+         select 1 from iam_account_link l
+          where l.organization_id = s.organization_id
+            and l.local_user_id = s.user_id
+            and l.status = 'active')
+       and not (${janelaAberta} and exists (
+         select 1 from users u where u.id = s.user_id and u.is_master_email))
+    returning s.id`.execute(trx);
+  return rows.map((r) => r.id);
 }

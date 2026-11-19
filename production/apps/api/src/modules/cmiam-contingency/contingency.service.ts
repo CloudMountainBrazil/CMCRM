@@ -1,11 +1,11 @@
-import { createHmac } from "node:crypto";
 import { HttpException, HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
 import { checkVerifier, VerifierError } from "@cmiam/product-sdk";
 import { withTenant, type Database } from "db";
 import type { Kysely } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { organizacaoLigada } from "../cmiam-login/cmiam-login.config.js";
+import { comparePasswords } from "../auth/password-hash.js";
 import { CMIAM_CONTINGENCY_GATE, type CmiamContingencyGate } from "./contingency-gate.js";
+import { ContingencyLimitKey } from "./contingency-limit-key.js";
 import { ContingencyLimits } from "./contingency-limits.js";
 import { CMIAM_CONTINGENCY_OPTIONS, type ContingencyOptions } from "./contingency-options.js";
 import { ContingencyPeppers } from "./contingency-peppers.js";
@@ -26,6 +26,12 @@ export type ResultadoDaContingencia =
   | { aberta: true; ok: false }
   | { aberta: true; ok: true; eventId: string; sessaoAte: Date };
 
+/** A tentativa de UMA requisição de login: o par (identificador, IP) e as organizações com o verificador aberto. */
+export interface TentativaDeContingencia {
+  chave: string;
+  abertas: ReadonlySet<string>;
+}
+
 const STATUS_QUE_ENTRAM = new Set(["ativo", "convite-pendente"]);
 
 /**
@@ -36,11 +42,13 @@ const STATUS_QUE_ENTRAM = new Set(["ativo", "convite-pendente"]);
  *
  *   3. estado: `verifierOpen` (CONTINGENCY, DECLARED, SERVICE_REFUSED ou licença suspensa; nunca
  *      após recusa da pessoa, nunca em ANOMALY/NORMAL/DEGRADING/RECOVERING);
- *   4. limites por IP, identificador e global (Postgres);
+ *   4. limites por IP, por par (identificador, IP) e global (Postgres): `abrir`, UMA vez por requisição de
+ *      login, igual para conta inexistente, local e gerida (mesmo contador de IP, mesma espera);
  *   6. recusa durável vigente → nega;
  *   7. conta ativa → senão nega;
  *   8. verificador presente, não vencido, `identity_epoch >= last_known_epoch`, pepper conhecido →
- *      senão CAMINHO NEGATIVO: atraso calibrado, SEM scrypt, nega;
+ *      senão CAMINHO NEGATIVO: o scrypt FALSO do login local (`comparePasswords(senha, null)`, o mesmo
+ *      custo da conta inexistente e da local, sem os 128 MiB do verificador), nega;
  *   9. `checkVerifier` do SDK (scrypt, tempo constante), com concorrência 2, fila 10 e 429 próprios;
  *  10. MFA: sem os códigos de contingência (F4) a conta com `mfa_required` é NEGADA, nunca aberta
  *      sem o segundo fator;
@@ -61,75 +69,78 @@ export class CmiamContingencyService {
     @Inject(ContingencyLimits) private readonly limits: ContingencyLimits,
     @Inject(VerifierConcurrency) private readonly concurrency: VerifierConcurrency,
     @Inject(CMIAM_CONTINGENCY_OPTIONS) private readonly options: ContingencyOptions,
+    @Inject(ContingencyLimitKey) private readonly chaves: ContingencyLimitKey,
   ) {}
 
-  /** HMAC do e-mail normalizado: o contador nunca guarda o e-mail. */
-  private chaveDoIdentificador(identificador: string): string {
-    const segredo = process.env.AUTH_JWT_SECRET ?? "";
-    return createHmac("sha256", segredo)
-      .update(`cmiam-contingency-id-v1|${identificador}`)
-      .digest("hex");
-  }
-
-  /** Caminho negativo: atraso calibrado, SEM scrypt de 128 MiB (não gasta a capacidade dos logins reais). */
-  private async negativo(): Promise<null> {
-    await this.options.sleep(this.options.negativeDelayMs);
+  /** Caminho negativo: o scrypt falso do login local — mesmo custo do e-mail inexistente e da conta local. */
+  private async negativo(senha: string): Promise<null> {
+    await comparePasswords(senha, null);
     return null;
   }
 
   /**
-   * Conta gerida tentando entrar com senha. Devolve `aberta: false` sem tocar em contador nem
-   * credencial quando o verificador está fechado.
+   * Abre a tentativa de login de UMA requisição (passo 4): só existe quando o verificador de ao menos
+   * uma das organizações dadas está aberto; senão devolve `null` e nada é contado. Conta UMA tentativa
+   * do IP (429 acima do teto) e recusa NA HORA, com 429 + `retryAfterSeconds`, o par (identificador,
+   * IP) que ainda está na espera progressiva — sem segurar a requisição e sem gastar scrypt. Serve
+   * ao e-mail inexistente, à conta local e à gerida do MESMO jeito: nada aqui depende de a conta existir.
    */
-  async conferir(
-    candidato: CandidatoDeContingencia,
+  async abrir(
+    organizationIds: readonly string[],
     identificador: string,
-    senha: string,
     ip: string | null | undefined,
-  ): Promise<ResultadoDaContingencia> {
-    const organizationId = candidato.organization_id;
-    if (!(await this.gate.verifierOpen(organizationId))) return { aberta: false };
-
-    await this.limits.registrarTentativaDoIp(ip ?? "desconhecido");
-    const chave = this.chaveDoIdentificador(identificador);
-    await this.atrasarSeNecessario(chave, organizationId);
-
-    const resultado = await this.verificar(candidato, senha);
-    if (!resultado) {
-      await this.registrarFalha(chave, organizationId);
-      return { aberta: true, ok: false };
+  ): Promise<TentativaDeContingencia | null> {
+    const abertas = new Set<string>();
+    for (const organizationId of new Set(organizationIds)) {
+      if (await this.gate.verifierOpen(organizationId)) abertas.add(organizationId);
     }
-    await this.limits.zerarIdentificador(chave);
-    return { aberta: true, ok: true, ...resultado };
+    if (abertas.size === 0) return null;
+
+    const ipDaTentativa = ip ?? "desconhecido";
+    await this.limits.registrarTentativaDoIp(ipDaTentativa);
+    const chave = this.chaves.hmac("par", identificador, ipDaTentativa);
+    const espera = await this.limits.esperaDoPar(chave);
+    if (espera !== null) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          message: `muitas tentativas de entrada — tente novamente em ${espera}s`,
+          retryAfterSeconds: espera,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    return { chave, abertas };
+  }
+
+  /** Falha de entrada na requisição: conta no par e no global de cada organização aberta; alerta se cruzou. */
+  async registrarFalha(tentativa: TentativaDeContingencia): Promise<void> {
+    const { globaisQueCruzaram } = await this.limits.registrarFalha(tentativa.chave, [
+      ...tentativa.abertas,
+    ]);
+    for (const organizationId of globaisQueCruzaram)
+      await this.alertarFalhasGlobais(organizationId);
+  }
+
+  /** Acerto: o par zera (o global e o IP seguem a janela). */
+  async registrarAcerto(tentativa: TentativaDeContingencia): Promise<void> {
+    await this.limits.zerarPar(tentativa.chave);
   }
 
   /**
-   * E-mail que não resolve nenhuma conta, com a instalação ligada a uma organização cujo verificador
-   * está aberto: o identificador inexistente leva o MESMO atraso e o MESMO contador (doc 02 §6,
-   * "exista ou não"). Com o verificador fechado (o tempo todo, fora de uma queda), não faz nada.
+   * Conta gerida tentando entrar com senha (passos 6 a 11). `aberta: false` = o verificador desta
+   * organização está fechado (ou a requisição não abriu tentativa): quem chama segue o caminho normal.
+   * Não conta nada: contagem de falha e acerto é da requisição (`registrarFalha`/`registrarAcerto`).
    */
-  async recusarSemConta(identificador: string, ip: string | null | undefined): Promise<void> {
-    const organizationId = organizacaoLigada();
-    if (!organizationId || !(await this.gate.verifierOpen(organizationId))) return;
-    await this.limits.registrarTentativaDoIp(ip ?? "desconhecido");
-    const chave = this.chaveDoIdentificador(identificador);
-    await this.atrasarSeNecessario(chave, organizationId);
-    await this.negativo();
-    await this.registrarFalha(chave, organizationId);
-  }
-
-  private async atrasarSeNecessario(chave: string, organizationId: string): Promise<void> {
-    const falhas = await this.limits.falhas(chave, organizationId);
-    const atraso = this.limits.atrasoMs(
-      falhas.identifier,
-      this.limits.limiarDoIdentificador(falhas.global),
-    );
-    if (atraso > 0) await this.options.sleep(atraso);
-  }
-
-  private async registrarFalha(chave: string, organizationId: string): Promise<void> {
-    const { globalCruzou } = await this.limits.registrarFalha(chave, organizationId);
-    if (globalCruzou) await this.alertarFalhasGlobais(organizationId);
+  async conferir(
+    candidato: CandidatoDeContingencia,
+    tentativa: TentativaDeContingencia | null,
+    senha: string,
+  ): Promise<ResultadoDaContingencia> {
+    if (!tentativa?.abertas.has(candidato.organization_id)) return { aberta: false };
+    const resultado = await this.verificar(candidato, senha);
+    if (!resultado) return { aberta: true, ok: false };
+    return { aberta: true, ok: true, ...resultado };
   }
 
   /** Alerta crítico (doc 02 §6): o sino de cada administrador ativo, uma vez por janela. */
@@ -210,19 +221,19 @@ export class CmiamContingencyService {
     }
   }
 
-  /** Passos 6 a 11. `null` = recusa genérica (já pagou o atraso do caminho negativo, ou o scrypt real). */
+  /** Passos 6 a 11. `null` = recusa genérica (já pagou o scrypt falso do caminho negativo, ou o real). */
   private async verificar(
     candidato: CandidatoDeContingencia,
     senha: string,
   ): Promise<{ eventId: string; sessaoAte: Date } | null> {
     const organizationId = candidato.organization_id;
-    if (!STATUS_QUE_ENTRAM.has(candidato.status)) return this.negativo();
-    if (await this.gate.refusalActive(organizationId, candidato.id)) return this.negativo();
+    if (!STATUS_QUE_ENTRAM.has(candidato.status)) return this.negativo(senha);
+    if (await this.gate.refusalActive(organizationId, candidato.id)) return this.negativo(senha);
 
     const material = await this.lerMaterial(candidato);
-    if (!material) return this.negativo();
+    if (!material) return this.negativo(senha);
     const pepper = this.pepperDe(material.pepper_id);
-    if (!pepper) return this.negativo();
+    if (!pepper) return this.negativo(senha);
 
     let confere: boolean;
     try {
@@ -251,7 +262,7 @@ export class CmiamContingencyService {
         );
       }
       // Senha vazia, grande demais ou com surrogate isolado: é só uma senha errada.
-      if (err instanceof VerifierError) return this.negativo();
+      if (err instanceof VerifierError) return this.negativo(senha);
       throw err;
     }
     if (!confere) return null;

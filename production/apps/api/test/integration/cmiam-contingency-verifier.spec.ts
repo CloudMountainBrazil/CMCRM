@@ -18,6 +18,7 @@ import { DbModule } from "../../src/db/db.module.js";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter.js";
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { hashPassword } from "../../src/modules/auth/password-hash.js";
+import { ContingencyLimits } from "../../src/modules/cmiam-contingency/contingency-limits.js";
 import { CmiamContingencyModule } from "../../src/modules/cmiam-contingency/cmiam-contingency.module.js";
 import {
   CMIAM_CONTINGENCY_GATE,
@@ -87,16 +88,32 @@ class GateDeTeste implements CmiamContingencyGate {
 }
 
 const gate = new GateDeTeste();
-const sleeps: number[] = [];
 const opcoes: ContingencyOptions = {
   ...lerOpcoesDoAmbiente({}),
   ipMax: 6,
   globalFailures: 8,
-  negativeDelayMs: 7,
-  sleep: async (ms) => {
-    sleeps.push(ms);
-  },
 };
+
+/** Quantas tentativas o contador de IP do Postgres já tem para este IP (0 = nunca contou). */
+async function tentativasDoIp(ip: string): Promise<number> {
+  const linha = await migrator
+    .selectFrom("iam_contingency_limit")
+    .select("count")
+    .where("scope", "=", "ip")
+    .where("key", "=", ip)
+    .executeTakeFirst();
+  return linha ? Number(linha.count) : 0;
+}
+
+/** Linhas de falha do PAR (identificador, IP) — o HMAC não se reconstrói no teste, só se conta. */
+async function paresComFalha(): Promise<number> {
+  const linhas = await migrator
+    .selectFrom("iam_contingency_limit")
+    .select("key")
+    .where("scope", "=", "identifier_ip")
+    .execute();
+  return linhas.length;
+}
 
 let app: NestFastifyApplication;
 let pepperDir: string;
@@ -331,7 +348,6 @@ describe("C-2a: R17 e o login de contingência", () => {
     gate.open = false;
     gate.refused.clear();
     gate.logins.length = 0;
-    sleeps.length = 0;
     concurrencySpy.mockClear();
     await migrator.deleteFrom("iam_contingency_limit").execute();
   });
@@ -722,11 +738,11 @@ describe("C-2a: R17 e o login de contingência", () => {
       semMaterial,
       pepperOutro.user,
     ]) {
-      sleeps.length = 0;
-      const r = await login(u.email, SENHA);
+      const ip = novoIp();
+      const r = await login(u.email, SENHA, ip);
       expect(r.statusCode, u.email).toBe(401);
       expect(r.json()).toMatchObject(FRASE);
-      expect(sleeps, u.email).toContain(opcoes.negativeDelayMs); // atraso calibrado, não scrypt
+      expect(await tentativasDoIp(ip), u.email).toBe(1); // contou o IP, como as outras saídas
     }
     expect(concurrencySpy).not.toHaveBeenCalled();
     expect(gate.logins).toHaveLength(0);
@@ -751,24 +767,99 @@ describe("C-2a: R17 e o login de contingência", () => {
     expect(sessoes).toHaveLength(0);
   });
 
-  it("e-mail inexistente com o verificador aberto leva o mesmo atraso; fechado, nada muda", async () => {
+  it("e-mail inexistente com o verificador aberto conta o IP e a falha como as outras saídas; fechado, nada muda", async () => {
     const prev = process.env.CMIAM_BOUND_ORG;
     process.env.CMIAM_BOUND_ORG = org.id;
     try {
       gate.open = true;
-      const r = await login(`ninguem-${randomUUID().slice(0, 6)}@c2a.test`, SENHA);
+      const ip = novoIp();
+      const r = await login(`ninguem-${randomUUID().slice(0, 6)}@c2a.test`, SENHA, ip);
       expect(r.statusCode).toBe(401);
       expect(r.json()).toMatchObject(FRASE);
-      expect(sleeps).toContain(opcoes.negativeDelayMs);
+      expect(await tentativasDoIp(ip)).toBe(1); // o mesmo contador de IP da conta local e da gerida
+      expect(await paresComFalha()).toBeGreaterThan(0);
       expect(concurrencySpy).not.toHaveBeenCalled();
-      sleeps.length = 0;
       gate.open = false;
-      await login(`ninguem-${randomUUID().slice(0, 6)}@c2a.test`, SENHA);
-      expect(sleeps).toHaveLength(0);
+      const ipFechado = novoIp();
+      await login(`ninguem-${randomUUID().slice(0, 6)}@c2a.test`, SENHA, ipFechado);
+      expect(await tentativasDoIp(ipFechado)).toBe(0); // fechado, nada é contado
     } finally {
       if (prev === undefined) delete process.env.CMIAM_BOUND_ORG;
       else process.env.CMIAM_BOUND_ORG = prev;
     }
+  });
+
+  it("equaliza os três caminhos de recusa com o verificador aberto: e-mail inexistente, conta local e gerida sem material", async () => {
+    const prev = process.env.CMIAM_BOUND_ORG;
+    process.env.CMIAM_BOUND_ORG = org.id;
+    try {
+      gate.open = true;
+      await migrator.deleteFrom("iam_contingency_limit").execute();
+      const local = await createSyntheticUser(org, `local-${randomUUID().slice(0, 6)}@c2a.test`);
+      await migrator
+        .updateTable("users")
+        .set({ password_hash: await hashPassword(SENHA) })
+        .where("id", "=", local.id)
+        .execute();
+      const semMaterial = await createSyntheticUser(
+        org,
+        `sm3-${randomUUID().slice(0, 6)}@c2a.test`,
+      );
+      await link(semMaterial.id, randomUUID());
+      const alvos = [
+        `ninguem-${randomUUID().slice(0, 6)}@c2a.test`,
+        local.email,
+        semMaterial.email,
+      ];
+
+      // Mesma resposta, mesmo contador de IP, mesma falha de par e do global — nas três.
+      for (const email of alvos) {
+        const ip = novoIp();
+        const r = await login(email, "senha-errada-qualquer", ip);
+        expect(r.statusCode, email).toBe(401);
+        expect(r.json(), email).toMatchObject(FRASE);
+        expect(await tentativasDoIp(ip), email).toBe(1);
+      }
+      expect(await paresComFalha()).toBe(3);
+      const global = await migrator
+        .selectFrom("iam_contingency_limit")
+        .select("count")
+        .where("scope", "=", "global")
+        .where("key", "=", org.id)
+        .executeTakeFirstOrThrow();
+      expect(Number(global.count)).toBe(3);
+
+      // A mesma espera: na 6ª tentativa do mesmo par, as três respondem 429 rápido.
+      for (const email of alvos) {
+        const ip = novoIp();
+        // O global de 8 falhas rebaixaria o limiar para 3: zera, para medir o limiar normal (5).
+        await migrator.deleteFrom("iam_contingency_limit").where("scope", "=", "global").execute();
+        for (let i = 0; i < 5; i++) expect((await login(email, "errada", ip)).statusCode).toBe(401);
+        const r = await login(email, "errada", ip);
+        expect(r.statusCode, email).toBe(429);
+        expect(Number(r.headers["retry-after"]), email).toBeGreaterThanOrEqual(1);
+      }
+      // A conta local certa continua entrando (e zera o par dela).
+      expect((await login(local.email, SENHA)).statusCode).toBe(200);
+    } finally {
+      if (prev === undefined) delete process.env.CMIAM_BOUND_ORG;
+      else process.env.CMIAM_BOUND_ORG = prev;
+    }
+  });
+
+  it("a espera do par escala 1 s, 2 s, 4 s... com teto de 30 s", async () => {
+    const limits = app.get(ContingencyLimits);
+    await migrator.deleteFrom("iam_contingency_limit").execute();
+    const chave = `par-de-teste-${randomUUID()}`;
+    const esperas: number[] = [];
+    for (let i = 1; i <= 7; i++) {
+      await limits.registrarFalha(chave, [org.id]);
+      esperas.push((await limits.esperaDoPar(chave)) ?? 0);
+    }
+    expect(esperas).toEqual([0, 0, 0, 0, 1, 2, 4]); // limiar 5: abaixo, nada
+    expect(limits.esperaMs(15, 5)).toBe(30_000); // teto do doc 02 §6
+    await limits.zerarPar(chave);
+    expect(await limits.esperaDoPar(chave)).toBeNull();
   });
 
   it("fila cheia: 429 (a classe VerifierConcurrency e o login)", async () => {
@@ -798,7 +889,7 @@ describe("C-2a: R17 e o login de contingência", () => {
     const falhas = await migrator
       .selectFrom("iam_contingency_limit")
       .select("scope")
-      .where("scope", "=", "identifier")
+      .where("scope", "in", ["identifier", "identifier_ip"])
       .execute();
     expect(falhas).toHaveLength(0);
   });
@@ -807,38 +898,35 @@ describe("C-2a: R17 e o login de contingência", () => {
     const { user } = await contaGerida("limites");
     gate.open = true;
 
-    // Identificador: 5 falhas liberam o atraso 1 s, 2 s, 4 s... e a senha certa AINDA entra (sem bloqueio).
-    for (let i = 0; i < 5; i++) await login(user.email, "errada", novoIp());
-    expect(sleeps.some((ms) => ms >= 1000)).toBe(false); // abaixo do limiar: sem atraso
-    sleeps.length = 0;
-    await login(user.email, "errada", novoIp()); // 6ª: 5 falhas já contadas -> 1 s
-    expect(sleeps).toContain(1000);
-    sleeps.length = 0;
-    await login(user.email, "errada", novoIp()); // 7ª: 6 falhas -> 2 s
-    expect(sleeps).toContain(2000);
-    sleeps.length = 0;
+    // Par (identificador, IP): 5 falhas do MESMO IP armam a espera; a 6ª tentativa é recusada NA HORA
+    // (429 + Retry-After), sem dormir e sem scrypt — e a conta continua entrando por outro IP.
+    const atacante = novoIp();
+    for (let i = 0; i < 5; i++) {
+      expect((await login(user.email, "errada", atacante)).statusCode).toBe(401);
+    }
+    const t0 = Date.now();
+    const recusada = await login(user.email, SENHA, atacante);
+    expect(Date.now() - t0).toBeLessThan(1000); // recusa rápida: não prendeu a requisição
+    expect(recusada.statusCode).toBe(429);
+    expect(Number(recusada.headers["retry-after"])).toBeGreaterThanOrEqual(1);
+    expect(recusada.json().message).toMatch(/tente novamente em \d+s/);
     const certa = await login(user.email, SENHA, novoIp());
-    expect(certa.statusCode).toBe(200); // sem bloqueio
-    expect(sleeps.some((ms) => ms >= 4000)).toBe(true);
-    // Acertou: o contador do identificador zera.
-    const id = await migrator
-      .selectFrom("iam_contingency_limit")
-      .select("count")
-      .where("scope", "=", "identifier")
-      .execute();
-    expect(id).toHaveLength(0);
+    expect(certa.statusCode).toBe(200); // a vítima, de outro IP, não ficou travada
+    // Acertou: o contador do PAR dela zera (o do atacante segue).
+    expect(await paresComFalha()).toBe(1);
 
     // IP: 6 tentativas passam, a 7ª é 429 com Retry-After no corpo.
     const ip = novoIp();
     await migrator.deleteFrom("iam_contingency_limit").execute();
-    const outro = await contaGerida("limites-ip");
+    const contasDoIp = [await contaGerida("limites-ip-a"), await contaGerida("limites-ip-b")];
     for (let i = 0; i < 6; i++) {
-      const r = await login(outro.user.email, "errada", ip);
+      const r = await login(contasDoIp[i % 2]!.user.email, "errada", ip);
       expect(r.statusCode).toBe(401);
     }
-    const bloqueada = await login(outro.user.email, SENHA, ip);
+    const bloqueada = await login(contasDoIp[0]!.user.email, SENHA, ip);
     expect(bloqueada.statusCode).toBe(429);
     expect(bloqueada.json().message).toMatch(/tente novamente em \d+s/);
+    expect(Number(bloqueada.headers["retry-after"])).toBeGreaterThanOrEqual(1);
 
     // Global: acima de 8 falhas na organização, alerta crítico (uma vez) e o limiar por conta cai para 3.
     await migrator.deleteFrom("iam_contingency_limit").execute();
@@ -870,14 +958,14 @@ describe("C-2a: R17 e o login de contingência", () => {
     );
     expect(depois - antes).toBe(1);
     const alvo = await contaGerida("global-limiar");
-    for (let i = 0; i < 2; i++) await login(alvo.user.email, "errada", novoIp());
-    sleeps.length = 0;
-    await login(alvo.user.email, "errada", novoIp());
-    expect(sleeps.some((ms) => ms >= 1000)).toBe(false);
-    sleeps.length = 0;
-    await login(alvo.user.email, "errada", novoIp()); // 3 falhas já bastam sob alerta (o padrão é 5) -> atraso
-    expect(sleeps).toContain(1000);
-  });
+    const ipAlvo = novoIp();
+    for (let i = 0; i < 3; i++) {
+      // 3 falhas já bastam sob alerta (o padrão é 5): a 3ª arma a espera do par...
+      expect((await login(alvo.user.email, "errada", ipAlvo)).statusCode).toBe(401);
+    }
+    // ...e a 4ª tentativa é recusada na hora.
+    expect((await login(alvo.user.email, "errada", ipAlvo)).statusCode).toBe(429);
+  }, 120_000);
 
   // ---------------------------------------------------------------------------------------
   // 3. Sessão limitada e refresh()
@@ -938,7 +1026,7 @@ describe("C-2a: R17 e o login de contingência", () => {
       .execute();
     const s = (await login(local.email, SENHA)).json();
     expect((await renovar(s.refreshToken)).statusCode).toBe(200);
-  });
+  }, 120_000);
 
   // ---------------------------------------------------------------------------------------
   // 4. Pepper em arquivo, threadpool

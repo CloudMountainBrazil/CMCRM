@@ -1152,6 +1152,7 @@ describe("C-1: contingência, parte 1 (sonda, estado e feed)", () => {
         .select(["changes", "actor_service"])
         .where("organization_id", "=", org.id)
         .where("action", "=", "contingency.declared")
+        .orderBy("created_at", "desc")
         .executeTakeFirstOrThrow();
       expect(declarada.actor_service).toBe("cmiam-cli");
       expect(declarada.changes).toMatchObject({
@@ -1164,6 +1165,7 @@ describe("C-1: contingência, parte 1 (sonda, estado e feed)", () => {
         .select("changes")
         .where("organization_id", "=", org.id)
         .where("action", "=", "contingency.state_changed")
+        .orderBy("created_at", "desc")
         .executeTakeFirstOrThrow();
       expect(mudanca.changes).toMatchObject({
         from: "ANOMALY",

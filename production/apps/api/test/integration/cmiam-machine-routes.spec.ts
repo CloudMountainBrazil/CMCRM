@@ -1582,6 +1582,42 @@ describe("/api/external/cmiam: alerta aos administradores em R15 e R16", () => {
     expect(await alerts()).toHaveLength(2);
   });
 
+  it("R15 revoga a sessão LOCAL que a conta já tinha (anterior ao vínculo); outras contas e sessões do CMIaM ficam", async () => {
+    const tag = randomUUID().slice(0, 6);
+    const alvo = await createSyntheticUser(ctx.org, `r15s-${tag}@teste.invalid`);
+    const outro = await createSyntheticUser(ctx.org, `r15o-${tag}@teste.invalid`);
+    const sessao = (userId: string, cmiamSid: string | null) =>
+      migrator
+        .insertInto("user_sessions")
+        .values({
+          organization_id: ctx.org.id,
+          user_id: userId,
+          refresh_token_hash: randomUUID(),
+          expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+          cmiam_sid: cmiamSid,
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+    const estado = async (id: string) =>
+      await migrator
+        .selectFrom("user_sessions")
+        .select(["revoked_at", "revoked_reason"])
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow();
+    const local = await sessao(alvo.id, null);
+    const doCmiam = await sessao(alvo.id, `sid-${tag}`);
+    const deOutro = await sessao(outro.id, null);
+
+    expect(
+      (await create(`chave-r15s-${tag}-0001`, randomUUID(), randomUUID(), alvo.id)).res.statusCode,
+    ).toBe(200);
+
+    expect(await estado(local.id)).toMatchObject({ revoked_reason: "anterior-ao-modo-gerido" });
+    expect((await estado(local.id)).revoked_at).not.toBeNull();
+    expect((await estado(doCmiam.id)).revoked_at).toBeNull(); // sessão do login central: intocada
+    expect((await estado(deOutro.id)).revoked_at).toBeNull(); // conta ainda não gerida: intocada
+  });
+
   it("R15 de conta comum não alerta; recusa também não", async () => {
     const before = (await alerts()).length;
     expect(

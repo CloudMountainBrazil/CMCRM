@@ -16,7 +16,9 @@ import {
   AUTH_METHOD_CONTINGENCY,
   CmiamContingencyService,
   type ResultadoDaContingencia,
+  type TentativaDeContingencia,
 } from "../cmiam-contingency/contingency.service.js";
+import { organizacaoLigada } from "../cmiam-login/cmiam-login.config.js";
 import { PasswordPolicyService } from "../password-policy/password-policy.service.js";
 import {
   mensagemDeViolacao,
@@ -183,15 +185,41 @@ export class AuthService {
     origem: { identificador: string; ip: string | null },
     porContingencia: Map<string, SessaoDeContingencia>,
   ): Promise<UsuarioAutenticavel[]> {
+    // CMIaM (C-2a): com o verificador de contingência aberto, as TRÊS saídas de uma senha que não
+    // entra — e-mail inexistente, conta local, conta gerida — passam pela MESMA tentativa: uma
+    // contagem do IP, a mesma espera por (identificador, IP) e o mesmo custo (um scrypt). A
+    // organização ligada entra sempre, exista ou não candidato nela, para o IP contar igual nas três.
+    const ligada = organizacaoLigada();
+    const organizacoes = candidatos.map((c) => c.organization_id);
+    if (ligada) organizacoes.push(ligada);
+    const tentativa = origem.identificador
+      ? await this.contingencia.abrir(organizacoes, origem.identificador, origem.ip)
+      : null;
+
+    const conferidos = await this.conferirCandidatos(
+      candidatos,
+      senhaInformada,
+      tentativa,
+      porContingencia,
+    );
+    if (tentativa) {
+      if (conferidos.length > 0) await this.contingencia.registrarAcerto(tentativa);
+      else await this.contingencia.registrarFalha(tentativa);
+    }
+    return conferidos;
+  }
+
+  private async conferirCandidatos(
+    candidatos: UsuarioAutenticavel[],
+    senhaInformada: string,
+    tentativa: TentativaDeContingencia | null,
+    porContingencia: Map<string, SessaoDeContingencia>,
+  ): Promise<UsuarioAutenticavel[]> {
     if (candidatos.length === 0) {
       // Sem candidato não há o que comparar, mas o scrypt é pago do mesmo jeito (alvo falso dentro
       // de `comparePasswords`): o relógio não pode responder o que a mensagem se recusa a
       // responder.
       await comparePasswords(senhaInformada, null);
-      // CMIaM (C-2a): com o verificador aberto, o e-mail inexistente leva o mesmo atraso e o mesmo contador.
-      if (origem.identificador) {
-        await this.contingencia.recusarSemConta(origem.identificador, origem.ip);
-      }
       return [];
     }
     const conferidos: UsuarioAutenticavel[] = [];
@@ -204,12 +232,7 @@ export class AuthService {
         // CMIaM (C-2a): com o verificador de contingência ABERTO (decidido pelo estado da ligação),
         // o servidor confere o verificador R17 da conta gerida em vez de recusar. Fechado, é o
         // "compara contra null" de sempre: mesmo scrypt, mesma recusa de uma senha errada.
-        const c = await this.contingencia.conferir(
-          candidato,
-          origem.identificador,
-          senhaInformada,
-          origem.ip,
-        );
+        const c = await this.contingencia.conferir(candidato, tentativa, senhaInformada);
         if (c.aberta && c.ok) {
           porContingencia.set(candidato.id, c);
           conferidos.push(candidato);
@@ -437,9 +460,44 @@ export class AuthService {
     }
 
     const novoRefresh = randomBytes(32).toString("base64url");
+    const nova = await this.rotacionarSessao(linha, novoRefresh, expiraAte, meta);
+    if (nova === "corrida" || nova === "encerrada") {
+      this.revocationCache.marcarRevogado(linha.id);
+      if (nova === "encerrada" && linha.cmiam_sid !== null) {
+        await this.revogarPorCmiamSid(linha.organization_id, linha.cmiam_sid);
+      }
+      throw new UnauthorizedException("sessão encerrada");
+    }
+    // CMCRM-040: a sessão antiga já está revogada no banco acima — sem isto, o access token que
+    // ela emitiu continuaria "válido" no cache do guard por até `TTL_VALIDO_MS`.
+    this.revocationCache.marcarRevogado(linha.id);
+
+    return this.emitirResposta(usuario, nova.id, novoRefresh);
+  }
+
+  /**
+   * A rotação do refresh, inteira numa transação com o tenant (`iam_ended_sid` tem RLS): só vale se
+   * ESTA chamada revogou a linha antiga e o `sid` central dela não foi encerrado. Sem isso, um
+   * `backchannel-logout` que chega durante o refresh deixava a sessão nova viva por 30 dias.
+   * `"corrida"`: zero linhas revogadas (logout, back-channel ou outro refresh levou a linha antes).
+   * `"encerrada"`: o `cmiam_sid` está em `iam_ended_sid`; nada é gravado (o `update` volta com a transação).
+   */
+  private rotacionarSessao(
+    linha: {
+      id: string;
+      organization_id: string;
+      user_id: string;
+      cmiam_sid: string | null;
+      auth_method: string | null;
+      contingency_event_id: string | null;
+    },
+    novoRefresh: string,
+    expiraAte: Date | null,
+    meta: MetadadosDaRequisicao,
+  ): Promise<{ id: string } | "corrida" | "encerrada"> {
     const agora = new Date().toISOString();
-    const nova = await this.db.transaction().execute(async (trx) => {
-      await trx
+    return withTenant(this.db, { organizationId: linha.organization_id }, async (trx) => {
+      const rotacionada = await trx
         .updateTable("user_sessions")
         .set({
           revoked_at: agora,
@@ -448,7 +506,18 @@ export class AuthService {
         })
         .where("id", "=", linha.id)
         .where("revoked_at", "is", null)
-        .execute();
+        .returning("id")
+        .executeTakeFirst();
+      if (!rotacionada) return "corrida" as const;
+      if (linha.cmiam_sid !== null) {
+        const encerrado = await trx
+          .selectFrom("iam_ended_sid")
+          .select("sid")
+          .where("organization_id", "=", linha.organization_id)
+          .where("sid", "=", linha.cmiam_sid)
+          .executeTakeFirst();
+        if (encerrado) return "encerrada" as const;
+      }
       return trx
         .insertInto("user_sessions")
         .values({
@@ -466,11 +535,6 @@ export class AuthService {
         .returning("id")
         .executeTakeFirstOrThrow();
     });
-    // CMCRM-040: a sessão antiga já está revogada no banco acima — sem isto, o access token que
-    // ela emitiu continuaria "válido" no cache do guard por até `TTL_VALIDO_MS`.
-    this.revocationCache.marcarRevogado(linha.id);
-
-    return this.emitirResposta(usuario, nova.id, novoRefresh);
   }
 
   /**
@@ -543,24 +607,41 @@ export class AuthService {
   }
 
   /**
-   * `backchannel-logout` do CMIaM: revoga TODAS as sessões locais ligadas a esse `sid` central, pelo
-   * mesmo caminho de `revogarSessoesDoUsuario` — `update` com `returning` e invalidação de cada `id`
-   * no cache de revogação do guard, no instante da revogação. Idempotente; devolve quantas caíram.
+   * `backchannel-logout` do CMIaM: revoga TODAS as sessões locais da organização ligadas a esse
+   * `sid` central, pelo mesmo caminho de `revogarSessoesDoUsuario` — `update` com `returning` e
+   * invalidação de cada `id` no cache de revogação do guard, no instante da revogação. Idempotente;
+   * devolve quantas caíram.
+   *
+   * A organização entra no filtro: o `sid` é opaco e vem de fora, e a lista `iam_ended_sid` já é por
+   * organização. Roda até uma passada vazia (no máximo 3): um `refresh` em curso trava a linha
+   * antiga e insere a nova depois do snapshot desta consulta; a passada seguinte já a enxerga.
    */
-  async revogarPorCmiamSid(cmiamSid: string): Promise<number> {
+  async revogarPorCmiamSid(organizationId: string, cmiamSid: string): Promise<number> {
     if (typeof cmiamSid !== "string" || cmiamSid.length === 0) return 0;
-    const revogadas = await this.db
-      .updateTable("user_sessions")
-      .set({
-        revoked_at: new Date().toISOString(),
-        revoked_reason: MOTIVOS_DE_REVOGACAO.logoutCentral,
-      })
-      .where("cmiam_sid", "=", cmiamSid)
-      .where("revoked_at", "is", null)
-      .returning("id")
-      .execute();
-    for (const sessao of revogadas) this.revocationCache.marcarRevogado(sessao.id);
-    return revogadas.length;
+    if (typeof organizationId !== "string" || organizationId.length === 0) return 0;
+    let total = 0;
+    for (let passada = 0; passada < 3; passada++) {
+      const revogadas = await this.db
+        .updateTable("user_sessions")
+        .set({
+          revoked_at: new Date().toISOString(),
+          revoked_reason: MOTIVOS_DE_REVOGACAO.logoutCentral,
+        })
+        .where("organization_id", "=", organizationId)
+        .where("cmiam_sid", "=", cmiamSid)
+        .where("revoked_at", "is", null)
+        .returning("id")
+        .execute();
+      this.marcarRevogadas(revogadas.map((s) => s.id));
+      total += revogadas.length;
+      if (revogadas.length === 0) break;
+    }
+    return total;
+  }
+
+  /** Tira do cache do guard sessões já revogadas no banco por quem não é o `AuthService` (R15). */
+  marcarRevogadas(ids: readonly string[]): void {
+    for (const id of ids) this.revocationCache.marcarRevogado(id);
   }
 
   /**

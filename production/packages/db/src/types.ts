@@ -409,11 +409,13 @@ export interface IamContingencyEventTable {
 
 /** Migration 0129 — contadores do login de contingência no Postgres (janela fixa). Sem RLS: só hash, IP e contagem. */
 export interface IamContingencyLimitTable {
-  /** ip | identifier | global. */
+  /** ip | identifier (legado) | identifier_ip | global | start_ip. */
   scope: string;
   key: string;
   window_start: ColumnType<Date, string | undefined, string>;
   count: number;
+  /** Espera do par (identificador, IP) até este instante (migration 0131). */
+  blocked_until: ColumnType<Date | null, string | null | undefined, string | null>;
 }
 
 /** Migration 0123 — chave pública de máquina do CMIaM, por classe. Escrita só fora de banda. */

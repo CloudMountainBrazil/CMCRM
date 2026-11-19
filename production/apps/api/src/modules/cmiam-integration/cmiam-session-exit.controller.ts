@@ -51,7 +51,7 @@ export class CmiamSessionExitController {
     if (!sid) return;
     const encerrada = await this.auth.encerrarSessaoLocal(sid);
     if (!encerrada?.cmiamSid) return; // sessão do login local: nada a avisar ao CMIaM
-    await this.auth.revogarPorCmiamSid(encerrada.cmiamSid);
+    await this.auth.revogarPorCmiamSid(tenantContext.organizationId, encerrada.cmiamSid);
     await this.outbox.enqueue(tenantContext.organizationId, encerrada.cmiamSid);
     this.outbox.kick(tenantContext.organizationId);
   }

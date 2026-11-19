@@ -228,11 +228,12 @@ install -d -o 1000 -g 1000 -m 700 cmiam        # ou CMCRM_CMIAM_DIR=<outro camin
 install -o 1000 -g 1000 -m 644 <CA da instalação>   cmiam/cmiam-ca.pem
 install -o 1000 -g 1000 -m 600 <chave Ed25519 do cliente> cmiam/cmiam-client.key
 install -o 1000 -g 1000 -m 600 <pepper de 32 bytes>        cmiam/contingency-pepper
+install -o 1000 -g 1000 -m 600 <outros 32 bytes, DIFERENTES> cmiam/contingency-limit-key
 ```
 
 O dono é o uid 1000 porque a imagem roda como `USER node`; com outro dono e modo 600 a API não lê.
 As variáveis `CMIAM_*` (caminhos acima, URLs do CMIaM, pinos SPKI) estão comentadas em
-`apps/api/.env.example`. O `api` sobe com `UV_THREADPOOL_SIZE=8` (verificador scrypt de 128 MiB) e recusa subir com menos de 8. O pepper (`contingency-pepper`) tem 32 bytes crus (ou o texto hex/base64 deles) e modo 600; o `api` recusa arquivo legível por grupo ou outros.
+`apps/api/.env.example`. O `api` sobe com `UV_THREADPOOL_SIZE=8` (verificador scrypt de 128 MiB) e recusa subir com menos de 8. O pepper (`contingency-pepper`) tem 32 bytes crus (ou o texto hex/base64 deles) e modo 600; o `api` recusa arquivo legível por grupo ou outros. A `contingency-limit-key` (`CMIAM_CONTINGENCY_LIMIT_KEY_FILE`, mesmas regras de arquivo) é a chave do HMAC dos contadores de limite do login: com `CMIAM_BOUND_ORG` definido, sem ela a `api` não sobe (falha fechada; não há fallback para o segredo do JWT).
 **HTTPS é pré-condição do modo `managed`** (seção 10): o cookie `__Host-cmiam_tx` e o pino SPKI
 exigem TLS. O modo só muda pelo comando local `cmiam-integration` (veja `docs/04-INTEGRACOES.md`).
 

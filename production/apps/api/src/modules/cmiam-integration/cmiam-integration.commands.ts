@@ -8,6 +8,7 @@ import {
   type IntegrationMode,
   type KeyClass,
 } from "./integration-mode.js";
+import { revogarSessoesLocaisDeContasGeridas } from "./managed-account.js";
 
 /**
  * F3 do CMIaM — a lógica do comando local `cmiam-integration` (`scripts/cmiam-integration.ts` é só
@@ -261,10 +262,17 @@ export async function setMode(
       )
       .execute();
 
+    // Ligar `managed`: a sessão local que a conta gerida já tinha não sobrevive ao modo.
+    const revokedSessions =
+      target === "managed"
+        ? (await revogarSessoesLocaisDeContasGeridas(trx, organizationId)).length
+        : 0;
+
     await audit(trx, organizationId, operator, "iam.mode_changed", {
       from,
       to: target,
       revoked_keys: revokedKeys,
+      ...(target === "managed" ? { revoked_local_sessions: revokedSessions } : {}),
     });
     return { from, to: target, revokedKeys };
   });

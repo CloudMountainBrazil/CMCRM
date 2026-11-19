@@ -27,15 +27,16 @@ export interface Pepper {
   bytes: Uint8Array;
 }
 
-function lerArquivo(caminho: string): Uint8Array {
+/** Lê um segredo de 32 bytes em arquivo modo 600 (usado também pela chave do HMAC dos limites). */
+export function lerArquivoDeSegredo(caminho: string, rotulo = "pepper"): Uint8Array {
   let modo: number;
   try {
     modo = statSync(caminho).mode;
   } catch {
-    throw new ContingencyPepperError("arquivo do pepper ausente ou ilegível");
+    throw new ContingencyPepperError(`arquivo do ${rotulo} ausente ou ilegível`);
   }
   if ((modo & 0o077) !== 0)
-    throw new ContingencyPepperError("arquivo do pepper com modo aberto demais (exige 600)");
+    throw new ContingencyPepperError(`arquivo do ${rotulo} com modo aberto demais (exige 600)`);
   const cru = readFileSync(caminho);
   if (cru.byteLength === 32) return new Uint8Array(cru);
   const texto = cru.toString("utf8").trim();
@@ -45,7 +46,7 @@ function lerArquivo(caminho: string): Uint8Array {
     candidato = Buffer.from(texto.replaceAll("-", "+").replaceAll("_", "/"), "base64");
   }
   if (!candidato || candidato.byteLength !== 32) {
-    throw new ContingencyPepperError("o pepper precisa ter exatamente 32 bytes");
+    throw new ContingencyPepperError(`o ${rotulo} precisa ter exatamente 32 bytes`);
   }
   return new Uint8Array(candidato);
 }
@@ -61,13 +62,13 @@ export class ContingencyPeppers {
     if (!arquivo) throw new ContingencyPepperError("CMIAM_CONTINGENCY_PEPPER_FILE não definido");
     const current: Pepper = {
       id: this.env.CMIAM_CONTINGENCY_PEPPER_ID?.trim() || "p1",
-      bytes: lerArquivo(arquivo),
+      bytes: lerArquivoDeSegredo(arquivo),
     };
     const anterior = this.env.CMIAM_CONTINGENCY_PEPPER_FILE_PREVIOUS?.trim();
     const previous: Pepper | null = anterior
       ? {
           id: this.env.CMIAM_CONTINGENCY_PEPPER_ID_PREVIOUS?.trim() || "p0",
-          bytes: lerArquivo(anterior),
+          bytes: lerArquivoDeSegredo(anterior),
         }
       : null;
     if (previous && previous.id === current.id) {

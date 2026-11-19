@@ -91,6 +91,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
 
+    // 429 que sabe quando liberar (limite de contingência, cota pesada) diz isso no cabeçalho também.
+    const espera = (exceptionResponse as { retryAfterSeconds?: unknown } | undefined)
+      ?.retryAfterSeconds;
+    if (status === HttpStatus.TOO_MANY_REQUESTS && typeof espera === "number" && espera > 0) {
+      void response.header("Retry-After", String(Math.ceil(espera)));
+    }
+
     void response.status(status).send({
       statusCode: status,
       message,

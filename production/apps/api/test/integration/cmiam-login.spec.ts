@@ -18,6 +18,11 @@ import { DbModule, KYSELY_DB } from "../../src/db/db.module.js";
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { AuthService } from "../../src/modules/auth/auth.service.js";
 import { hashPassword } from "../../src/modules/auth/password-hash.js";
+import { ContingencyLimits } from "../../src/modules/cmiam-contingency/contingency-limits.js";
+import {
+  CMIAM_CONTINGENCY_OPTIONS,
+  type ContingencyOptions,
+} from "../../src/modules/cmiam-contingency/contingency-options.js";
 import { CmiamIntegrationModule } from "../../src/modules/cmiam-integration/cmiam-integration.module.js";
 import { CMIAM_JWKS_INVALIDATION } from "../../src/modules/cmiam-integration/cmiam-jwks-invalidation.js";
 import { CmiamAuditoria } from "../../src/modules/cmiam-login/cmiam-auditoria.js";
@@ -443,6 +448,65 @@ describe("M3-1: login único (start + callback)", () => {
       estadoDaLigacao = "available";
     });
 
+    it("limite do start por IP no Postgres: acima do teto, 429 com Retry-After; recusas auditadas por amostragem com a contagem", async () => {
+      await preparar();
+      const opcoes = app.get(CMIAM_CONTINGENCY_OPTIONS) as ContingencyOptions;
+      const teto = opcoes.startIpMax;
+      opcoes.startIpMax = 3;
+      await migrator.deleteFrom("iam_contingency_limit").where("scope", "=", "start_ip").execute();
+      const acao = "auth.cmiam.start_rate_limited";
+      const antes = await migrator
+        .selectFrom("audit_log")
+        .select("id")
+        .where("organization_id", "=", ZERO_ORG)
+        .where("action", "=", acao)
+        .execute();
+      try {
+        for (let i = 0; i < 3; i++) await request(server()).get("/auth/cmiam/start").expect(200);
+        for (let i = 4; i <= 6; i++) {
+          const r = await request(server()).get("/auth/cmiam/start").expect(429);
+          expect(r.body).toEqual({ error: "rate_limited" });
+          expect(Number(r.headers["retry-after"])).toBeGreaterThanOrEqual(1);
+          expect(r.headers["set-cookie"]).toBeUndefined();
+        }
+        // Só a 1ª recusa do IP na janela (4) e cada múltiplo do teto (6) viram linha, com a contagem.
+        const novas = (
+          await migrator
+            .selectFrom("audit_log")
+            .select(["id", "changes"])
+            .where("organization_id", "=", ZERO_ORG)
+            .where("action", "=", acao)
+            .orderBy("created_at", "asc")
+            .execute()
+        ).filter((l) => !antes.some((a) => a.id === l.id));
+        expect(
+          novas.map((l) => (l.changes as { requests_in_window: number }).requests_in_window),
+        ).toEqual([4, 6]);
+        expect(JSON.stringify(novas)).not.toMatch(/127\.0\.0\.1/); // o IP não vai para a trilha
+      } finally {
+        opcoes.startIpMax = teto;
+        await migrator
+          .deleteFrom("iam_contingency_limit")
+          .where("scope", "=", "start_ip")
+          .execute();
+      }
+    });
+
+    it("sidEncerrado falha FECHADO: sem a tabela iam_ended_sid o erro sobe (nunca vira 'não encerrado')", async () => {
+      const servico = app.get(CmiamLoginService) as unknown as {
+        sidEncerrado(org: string, sid: string): Promise<boolean>;
+      };
+      expect(await servico.sidEncerrado(ZERO_ORG, `sid-${randomUUID()}`)).toBe(false);
+      await sql`alter table iam_ended_sid rename to iam_ended_sid_fora`.execute(migrator);
+      try {
+        await expect(servico.sidEncerrado(ZERO_ORG, `sid-${randomUUID()}`)).rejects.toMatchObject({
+          code: "42P01",
+        });
+      } finally {
+        await sql`alter table iam_ended_sid_fora rename to iam_ended_sid`.execute(migrator);
+      }
+    });
+
     it("managed sem configuração do login: unavailable (e erro no log), nunca 500 nem redirect", async () => {
       await preparar();
       const db = app.get(KYSELY_DB);
@@ -452,6 +516,7 @@ describe("M3-1: login único (start + callback)", () => {
         auth,
         { ler: async () => "available" as const },
         new CmiamAuditoria(db),
+        app.get(ContingencyLimits),
       );
       // `organizacao()` cai no ambiente quando não há configuração.
       process.env.CMIAM_BOUND_ORG = ZERO_ORG;

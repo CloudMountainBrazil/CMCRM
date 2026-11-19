@@ -969,3 +969,13 @@ NÃO provado: contra o CMIaM real (o listener da sonda e o feed reais são da F2
 ## 19/11/2026 — CMIaM F3, C-3: reconciliação P06 (base `401e7ce8`, branch `cmiam-f3-c3`)
 
 Banco de teste próprio (porta 5561, apagado no fim). vitest (área): `cmiam-contingency-reconcile.spec.ts` 10 testes (evento por login; P06 em `RECOVERING`; `RECOVERING` só sai com reconcile; `identity_epoch` menor → `revoke_session` derruba a sessão e a renovada; reenvio do mesmo lote não duplica; `retry`; `rejected`; 201 eventos = 200 + 1; `SERVICE_REFUSED`; alerta de 24 h), `iam-contingency-event-0130.spec.ts` 3 testes (RLS, grants, checks). Regressão da área: `cmiam-contingency`, `-ponta-a-ponta`, `-verifier`, `iam-link-state-0128`, `migrate-lifecycle`, `tenant-export-completeness`, `migrations-roundtrip` (up e down da 0130): verdes. NÃO provado: contra o CMIaM real (o servidor de teste fala o contrato do doc 02 §12 e do doc 03 P06; a resposta real é da F2). Observação: `cmiam-contingency.spec.ts` > "declara a partir de ANOMALY" lê `audit_log` sem `ORDER BY` e falhou uma vez em corrida com o host sob carga (load 31); passou em isolamento e na repetição, já passava antes desta entrega.
+
+## 19/11/2026 — CMIaM F3, correções da revisão de segurança do login e da contingência (base `8a188fa3`, branch `cmiam-f3-fix-login`, migration 0131)
+
+Banco de teste próprio (porta 5560, apagado no fim). Cada achado tem teste que FALHA no código anterior (16 testes novos ou alterados falharam com o `src` original) e passa depois:
+- refresh x back-channel: `cmiam-session-core.spec.ts` (sid já encerrado recusa a renovação; refresh que perde a corrida por linha travada = 401 sem sessão nova; `revogarPorCmiamSid` filtra por organização);
+- sessões anteriores ao modo gerido: `cmiam-sessoes-modo-gerido.spec.ts` (set-mode managed pelo papel `cmcrm_iam_admin`, regra do mestre e da janela) e `cmiam-machine-routes.spec.ts` (R15);
+- oráculo e espera por par: `cmiam-contingency-verifier.spec.ts` (três caminhos com o mesmo contador de IP e a mesma falha; 429 + `Retry-After` na hora; a vítima de outro IP entra; escalada 1, 2, 4 s com teto de 30 s);
+- `start`: `cmiam-login.spec.ts` (429 + `Retry-After`, auditoria amostrada com `requests_in_window`, `sidEncerrado` falha fechado sem a tabela);
+- chave do HMAC: `test/unit/cmiam-contingency-limit-key.spec.ts`.
+Regressão da área (`test/integration/cmiam-*`, `auth-session-revocation`, `identity-session-capabilities`, `test/unit`): 94 arquivos, 1098 testes, 1 skip. A rodada completa, com o host de dev a carga 45, teve 2 estouros de 30 s (`limites no Postgres` e `refresh()` do verificador); com timeout de 120 s nesses dois, o arquivo passa 18/18.

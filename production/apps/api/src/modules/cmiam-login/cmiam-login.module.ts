@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
+import { CmiamContingencyModule } from "../cmiam-contingency/cmiam-contingency.module.js";
 import { CMIAM_JWKS_INVALIDATION } from "../cmiam-integration/cmiam-jwks-invalidation.js";
 import { CmiamAuditoria } from "./cmiam-auditoria.js";
 import { CMIAM_LINK_STATE, CmiamLinkStateService } from "./cmiam-link-state.js";
@@ -22,7 +23,7 @@ import { CmiamOidcService } from "./cmiam-oidc.service.js";
  * `AuthModule` entra por `AuthService.abrirSessaoCmiam` e `revogarPorCmiamSid` (núcleo da M2-1).
  */
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, CmiamContingencyModule],
   controllers: [CmiamLoginController],
   providers: [
     CmiamOidcService,

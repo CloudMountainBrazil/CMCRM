@@ -1,7 +1,8 @@
-import { Module } from "@nestjs/common";
+import { Inject, Module, type OnModuleInit } from "@nestjs/common";
 import { CmiamContingencyService } from "./contingency.service.js";
 import { CMIAM_CONTINGENCY_GATE } from "./contingency-gate.js";
 import { ContingenciaPelaLigacao } from "./contingency-gate-ligacao.js";
+import { ContingencyLimitKey } from "./contingency-limit-key.js";
 import { ContingencyLimits } from "./contingency-limits.js";
 import { CMIAM_CONTINGENCY_OPTIONS, lerOpcoesDoAmbiente } from "./contingency-options.js";
 import { ContingencyPeppers } from "./contingency-peppers.js";
@@ -27,6 +28,7 @@ import { VerifierConcurrency } from "./verifier-concurrency.js";
     { provide: CMIAM_CONTINGENCY_GATE, useClass: ContingenciaPelaLigacao },
     { provide: CMIAM_CONTINGENCY_OPTIONS, useFactory: () => lerOpcoesDoAmbiente() },
     { provide: ContingencyPeppers, useFactory: () => new ContingencyPeppers() },
+    { provide: ContingencyLimitKey, useFactory: () => new ContingencyLimitKey() },
     { provide: VerifierConcurrency, useFactory: () => new VerifierConcurrency(2, 10) },
     ContingencyLimits,
     CmiamContingencyService,
@@ -35,7 +37,16 @@ import { VerifierConcurrency } from "./verifier-concurrency.js";
     CMIAM_CONTINGENCY_GATE,
     CMIAM_CONTINGENCY_OPTIONS,
     ContingencyPeppers,
+    ContingencyLimitKey,
+    ContingencyLimits,
     CmiamContingencyService,
   ],
 })
-export class CmiamContingencyModule {}
+export class CmiamContingencyModule implements OnModuleInit {
+  constructor(@Inject(ContingencyLimitKey) private readonly chaveDoLimite: ContingencyLimitKey) {}
+
+  /** Falha fechada no boot: instalação ligada ao CMIaM sem a chave do limite não sobe. */
+  onModuleInit(): void {
+    this.chaveDoLimite.validarNoBoot();
+  }
+}

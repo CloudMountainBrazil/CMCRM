@@ -1,6 +1,9 @@
 import { config } from "dotenv";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 /**
  * Carrega SEMPRE `.env.test` (packages/db/.env.test, credenciais de teste efêmeras, porta
@@ -43,3 +46,14 @@ process.env.AUTH_TOKEN_AUDIENCE ??= "cmcrm-web";
  * pode chegar ao CMSaaS real, nem por engano de ambiente; quem precisa de resposta stuba `fetch`.
  */
 process.env.CMSAAS_BASE_URL = "https://cmsaas.teste.invalid";
+
+/**
+ * Chave do HMAC dos limites de contingência (`CMIAM_CONTINGENCY_LIMIT_KEY_FILE`): obrigatória, em
+ * arquivo 600, sem fallback para o segredo do JWT. Teste não tem arquivo de instalação: grava um de 32
+ * bytes aleatórios num diretório temporário por processo.
+ */
+if (!process.env.CMIAM_CONTINGENCY_LIMIT_KEY_FILE) {
+  const arquivo = path.join(mkdtempSync(path.join(tmpdir(), "cmcrm-limit-key-")), "limit-key");
+  writeFileSync(arquivo, randomBytes(32), { mode: 0o600 });
+  process.env.CMIAM_CONTINGENCY_LIMIT_KEY_FILE = arquivo;
+}

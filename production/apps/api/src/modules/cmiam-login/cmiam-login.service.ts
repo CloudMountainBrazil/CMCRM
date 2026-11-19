@@ -17,6 +17,7 @@ import {
   type MetadadosDaRequisicao,
   type SessaoEmitida,
 } from "../auth/auth.service.js";
+import { ContingencyLimits } from "../cmiam-contingency/contingency-limits.js";
 import { readIntegrationMode } from "../cmiam-integration/integration-mode.js";
 import { CmiamAuditoria } from "./cmiam-auditoria.js";
 import { CMIAM_LINK_STATE, type CmiamLinkStateReader } from "./cmiam-link-state.js";
@@ -35,6 +36,8 @@ export class CmiamLoginError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    /** Segundos até poder tentar de novo (vira `Retry-After` no 429). */
+    readonly retryAfterSeconds?: number,
   ) {
     super(code);
     this.name = "CmiamLoginError";
@@ -128,6 +131,7 @@ export class CmiamLoginService {
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(CMIAM_LINK_STATE) private readonly ligacao: CmiamLinkStateReader,
     @Inject(CmiamAuditoria) private readonly auditoria: CmiamAuditoria,
+    @Inject(ContingencyLimits) private readonly limites: ContingencyLimits,
   ) {}
 
   // -------------------------------------------------------------------------------------------
@@ -135,12 +139,13 @@ export class CmiamLoginService {
   // -------------------------------------------------------------------------------------------
 
   /** 404 fora de `managed`; senão `redirect` (com a transação gravada), `contingency` ou `unavailable`. */
-  async iniciar(returnTo?: unknown): Promise<ResultadoDoStart> {
+  async iniciar(returnTo?: unknown, ip?: string | null): Promise<ResultadoDoStart> {
     const org = this.oidc.organizacao();
     if (!org) throw new CmiamLoginError(404, "not_found");
     if ((await readIntegrationMode(this.db, org)) !== "managed") {
       throw new CmiamLoginError(404, "not_found");
     }
+    await this.limitarInicioPorIp(org, ip);
 
     const estado = await this.ligacao.ler(org);
     if (estado === "contingency") return { corpo: { mode: "contingency" } };
@@ -176,6 +181,29 @@ export class CmiamLoginService {
       corpo: { mode: "redirect", url: client.authorizeUrl(tx) },
       cookie: cookieDaTransacao(binding),
     };
+  }
+
+  /**
+   * Limite do `start` por IP no POSTGRES (vale com várias réplicas; o `GlobalRateLimitGuard` é por
+   * processo): cada `start` válido grava uma transação em `iam_login_tx`, então um laço dele enche a
+   * tabela. Acima do teto, 429 com `Retry-After`. A recusa é AUDITADA por amostragem: uma linha na
+   * primeira recusa do IP na janela e outra a cada múltiplo do teto, sempre com a contagem acumulada
+   * (`requests_in_window`) — um laço de milhares de pedidos vira poucas linhas, em ação PRÓPRIA, fora do
+   * teto de 30 por minuto que os outros eventos sem autenticação dividem.
+   */
+  private async limitarInicioPorIp(org: string, ip: string | null | undefined): Promise<void> {
+    const { excedido, contagem, retryAfterSeconds } = await this.limites.contarInicioDoIp(
+      ip ?? "desconhecido",
+    );
+    if (!excedido) return;
+    const teto = this.limites.tetoDeInicioPorIp;
+    if (contagem === teto + 1 || contagem % teto === 0) {
+      this.logger.warn(`auth.cmiam.start_rate_limited requests_in_window=${contagem}`);
+      await this.auditoria.registrar(org, "auth.cmiam.start_rate_limited", {
+        detalhes: { result: "refused", code: "rate_limited", requests_in_window: contagem },
+      });
+    }
+    throw new CmiamLoginError(429, "rate_limited", retryAfterSeconds);
   }
 
   private async configuradoOuNull(org: string) {
@@ -351,7 +379,7 @@ export class CmiamLoginService {
 
     // Corrida (doc 01 §8 passo 7): o `backchannel-logout` pode ter chegado entre a prova e a sessão.
     if (await this.sidEncerrado(org, sid)) {
-      await this.auth.revogarPorCmiamSid(sid);
+      await this.auth.revogarPorCmiamSid(org, sid);
       await this.recusar(org, 401, "session_revoked", "session_revoked", "RACE", localUserId);
     }
     this.logger.log(`auth.cmiam.login org=${org} local_user_id=${localUserId}`);
@@ -434,21 +462,17 @@ export class CmiamLoginService {
   }
 
   /**
-   * `iam_ended_sid` é da M3-2 (logout/back-channel). Enquanto a tabela não existir neste banco a
-   * consulta é TOLERANTE (`undefined_table` = nenhum `sid` encerrado); qualquer outro erro sobe.
+   * `iam_ended_sid` (M3-2, migration 0126) — a lista dos `sid` centrais já encerrados. Falha FECHADA:
+   * qualquer erro de leitura sobe (500) e a sessão recém-criada não é entregue; tolerar tabela
+   * ausente tratava "não sei" como "não encerrado".
    */
   private async sidEncerrado(org: string, sid: string): Promise<boolean> {
-    try {
-      const resultado = await withTenant(this.db, { organizationId: org }, (trx) =>
-        sql<{ um: number }>`
-          select 1 as um from iam_ended_sid where organization_id = ${org} and sid = ${sid} limit 1
-        `.execute(trx),
-      );
-      return resultado.rows.length > 0;
-    } catch (erro) {
-      if (codigoPg(erro) === "42P01") return false;
-      throw erro;
-    }
+    const resultado = await withTenant(this.db, { organizationId: org }, (trx) =>
+      sql<{ um: number }>`
+        select 1 as um from iam_ended_sid where organization_id = ${org} and sid = ${sid} limit 1
+      `.execute(trx),
+    );
+    return resultado.rows.length > 0;
   }
 
   /** Falha do canal privado (doc 01 §10): TLS/pino, prazo, recusa do CMIaM. */
@@ -539,10 +563,4 @@ export class CmiamLoginService {
 
 function texto(valor: unknown, max: number): string | null {
   return typeof valor === "string" && valor.length > 0 && valor.length <= max ? valor : null;
-}
-
-function codigoPg(erro: unknown): string | undefined {
-  return typeof erro === "object" && erro !== null && "code" in erro
-    ? String((erro as { code: unknown }).code)
-    : undefined;
 }

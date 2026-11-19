@@ -39,6 +39,7 @@ import { getEffectiveBlockMode } from "../platform-operations/license-block-mode
 import { CMIAM_JWKS_INVALIDATION, type CmiamJwksInvalidation } from "./cmiam-jwks-invalidation.js";
 import { PgIdempotencyStore } from "./cmiam-machine-store.js";
 import { readIntegrationMode } from "./integration-mode.js";
+import { revogarSessoesLocaisDeContasGeridas } from "./managed-account.js";
 
 /** Resposta pronta para o transporte: status, corpo (envelope do contrato) e `Retry-After`. */
 export interface MachineResponse {
@@ -200,7 +201,8 @@ export class CmiamMachineRoutesService {
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(ConfigService) private readonly config: ConfigService,
-    @Inject(AuthService) private readonly auth: Pick<AuthService, "revogarSessoesDoUsuario">,
+    @Inject(AuthService)
+    private readonly auth: Pick<AuthService, "revogarSessoesDoUsuario" | "marcarRevogadas">,
     @Inject(CMIAM_JWKS_INVALIDATION) private readonly jwks: CmiamJwksInvalidation,
     @Inject(ContingencyPeppers) private readonly peppers: ContingencyPeppers,
     @Inject(CMIAM_CONTINGENCY_OPTIONS) private readonly contingencyOptions: ContingencyOptions,
@@ -689,6 +691,8 @@ export class CmiamMachineRoutesService {
     if (!isUuid(accountLinkId) || !isUuid(externalId))
       throw new MachineRequestError("VALIDATION_FAILED");
 
+    // Sessões locais revogadas na transação: o cache do guard só é marcado DEPOIS do commit.
+    const revogadas: string[] = [];
     return this.idempotent(req, body, ({ organizationId, key, fencingToken }) =>
       withTenant(
         this.db,
@@ -792,6 +796,10 @@ export class CmiamMachineRoutesService {
               local_user_id: user.id,
             },
           );
+          // A conta passa a ser gerida: a sessão local que ela já tinha (refresh de 30 dias) cai.
+          revogadas.push(
+            ...(await revogarSessoesLocaisDeContasGeridas(trx, organizationId, user.id)),
+          );
           if (user.role === "org_admin") {
             await this.alertOrgAdmins(trx, organizationId, {
               title: "Conta administradora vinculada ao login único",
@@ -808,7 +816,10 @@ export class CmiamMachineRoutesService {
             linked_at: linkedAt.toISOString(),
           };
         },
-      ),
+      ).then((resultado) => {
+        this.auth.marcarRevogadas(revogadas);
+        return resultado;
+      }),
     );
   }
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ConfigModule } from "@nestjs/config";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
+import { sql } from "kysely";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
@@ -231,7 +232,7 @@ describe("M2-1: núcleo de sessão do login central", () => {
     // Uma sessão de OUTRO sid central não é tocada.
     const outra = await auth.abrirSessaoCmiam(alvo.id, org.id, `sid-outro-${randomUUID()}`);
 
-    expect(await auth.revogarPorCmiamSid(sidCentral)).toBe(1); // só a renovada: a antiga já rotacionou.
+    expect(await auth.revogarPorCmiamSid(org.id, sidCentral)).toBe(1); // só a renovada: a antiga já rotacionou.
     await request(app.getHttpServer())
       .get("/session")
       .set("authorization", `Bearer ${renovada.accessToken}`)
@@ -247,7 +248,82 @@ describe("M2-1: núcleo de sessão do login central", () => {
       .executeTakeFirstOrThrow();
     expect(revogada.revoked_at).not.toBeNull();
     expect(revogada.revoked_reason).toBe("logout-central");
-    expect(await auth.revogarPorCmiamSid(sidCentral)).toBe(0); // idempotente.
+    expect(await auth.revogarPorCmiamSid(org.id, sidCentral)).toBe(0); // idempotente.
+  });
+
+  it("refresh x back-channel: o sid já encerrado recusa a renovação e nenhuma sessão nova sobrevive", async () => {
+    const alvo = await usuarioComSenha(org, "corrida-sid@m21.test");
+    const sid = `sid-encerrado-${randomUUID()}`;
+    const aberta = await auth.abrirSessaoCmiam(alvo.id, org.id, sid);
+    // O back-channel grava o sid ANTES de revogar: este é o instante entre os dois passos.
+    await getMigratorDb()
+      .insertInto("iam_ended_sid")
+      .values({ organization_id: org.id, sid })
+      .execute();
+
+    await request(app.getHttpServer())
+      .post("/auth/refresh")
+      .send({ refreshToken: aberta.refreshToken })
+      .expect(401);
+
+    const vivas = await getMigratorDb()
+      .selectFrom("user_sessions")
+      .select("id")
+      .where("cmiam_sid", "=", sid)
+      .where("revoked_at", "is", null)
+      .execute();
+    expect(vivas).toHaveLength(0); // a nova não nasceu e a antiga não ficou "rotacionada" à toa
+  });
+
+  it("refresh que perde a corrida (zero linhas revogadas) é recusado e não cria sessão", async () => {
+    const alvo = await usuarioComSenha(org, "corrida-linhas@m21.test");
+    const sid = `sid-corrida-${randomUUID()}`;
+    const aberta = await auth.abrirSessaoCmiam(alvo.id, org.id, sid);
+    const idLocal = sidDoToken(aberta.accessToken);
+    const db = getMigratorDb();
+
+    // Uma transação alheia (o logout central) trava a linha; o refresh lê, tenta revogar e espera.
+    let pendente: Promise<request.Response> | undefined;
+    await db.transaction().execute(async (trx) => {
+      await sql`select 1 from user_sessions where id = ${idLocal} for update`.execute(trx);
+      pendente = request(app.getHttpServer())
+        .post("/auth/refresh")
+        .send({ refreshToken: aberta.refreshToken })
+        .then((r) => r);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await trx
+        .updateTable("user_sessions")
+        .set({ revoked_at: new Date().toISOString(), revoked_reason: "logout-central" })
+        .where("id", "=", idLocal)
+        .execute();
+    });
+    expect((await pendente!).status).toBe(401);
+
+    const vivas = await db
+      .selectFrom("user_sessions")
+      .select("id")
+      .where("cmiam_sid", "=", sid)
+      .where("revoked_at", "is", null)
+      .execute();
+    expect(vivas).toHaveLength(0); // antes da correção o refresh criava a sessão nova mesmo assim
+  });
+
+  it("revogarPorCmiamSid filtra pela organização: o mesmo sid em outra organização não cai", async () => {
+    const daOrg = await usuarioComSenha(org, "sid-igual-a@m21.test");
+    const daOutra = await usuarioComSenha(outraOrg, "sid-igual-b@m21.test");
+    const sid = `sid-compartilhado-${randomUUID()}`;
+    const a = await auth.abrirSessaoCmiam(daOrg.id, org.id, sid);
+    const b = await auth.abrirSessaoCmiam(daOutra.id, outraOrg.id, sid);
+
+    expect(await auth.revogarPorCmiamSid(org.id, sid)).toBe(1);
+    await request(app.getHttpServer())
+      .get("/session")
+      .set("authorization", `Bearer ${a.accessToken}`)
+      .expect(401);
+    await request(app.getHttpServer())
+      .get("/session")
+      .set("authorization", `Bearer ${b.accessToken}`)
+      .expect(200);
   });
 
   it("abrirSessaoCmiam recusa usuário inexistente, de outra organização ou desativado", async () => {

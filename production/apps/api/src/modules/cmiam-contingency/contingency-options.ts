@@ -7,7 +7,7 @@
  *   CMIAM_CONTINGENCY_IP_MAX                 tentativas por IP em 15 min, padrão 20
  *   CMIAM_CONTINGENCY_ID_THRESHOLD           falhas por identificador em 15 min antes do atraso, padrão 5
  *   CMIAM_CONTINGENCY_GLOBAL_FAILURES        falhas por organização em 15 min para o alerta crítico, padrão 100
- *   CMIAM_CONTINGENCY_NEGATIVE_DELAY_MS      atraso do caminho negativo (imita o scrypt sem gastar memória), padrão 300
+ *   CMIAM_START_IP_MAX                       pedidos de `GET /auth/cmiam/start` por IP em 1 min, padrão 60
  */
 export const CMIAM_CONTINGENCY_OPTIONS = Symbol("CMIAM_CONTINGENCY_OPTIONS");
 
@@ -20,11 +20,12 @@ export interface ContingencyOptions {
   idThresholdUnderAlert: number;
   globalFailures: number;
   windowMs: number;
-  negativeDelayMs: number;
-  /** Teto do atraso progressivo, em segundos (doc 02 §6: de 1 s a 30 s). */
+  /** `start` por IP (Postgres): máximo na janela de `startWindowMs`. */
+  startIpMax: number;
+  startWindowMs: number;
+  /** Teto da espera progressiva do par (identificador, IP), em segundos (doc 02 §6: de 1 s a 30 s). */
   maxDelaySeconds: number;
-  /** Só o teste troca estes dois. */
-  sleep: (ms: number) => Promise<void>;
+  /** Só o teste troca este. */
   now: () => number;
 }
 
@@ -48,9 +49,9 @@ export function lerOpcoesDoAmbiente(env: NodeJS.ProcessEnv = process.env): Conti
     idThresholdUnderAlert: 3,
     globalFailures: inteiro("CMIAM_CONTINGENCY_GLOBAL_FAILURES", 100, 1, 1_000_000, env),
     windowMs: 15 * 60 * 1000,
-    negativeDelayMs: inteiro("CMIAM_CONTINGENCY_NEGATIVE_DELAY_MS", 300, 0, 5_000, env),
+    startIpMax: inteiro("CMIAM_START_IP_MAX", 60, 1, 100_000, env),
+    startWindowMs: 60 * 1000,
     maxDelaySeconds: 30,
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),
   };
 }

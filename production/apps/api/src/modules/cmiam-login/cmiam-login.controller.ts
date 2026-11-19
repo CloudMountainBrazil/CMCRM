@@ -11,8 +11,9 @@ import {
  * F3 do CMIaM, M3-1 — `GET /auth/cmiam/start` e `POST /auth/cmiam/callback` (doc 01 §3.2).
  *
  * Públicas: não há sessão para exigir antes de criá-la. O limite por IP é o `GlobalRateLimitGuard`
- * (prefixo `/api/auth/cmiam`, `CMIAM_AUTH_RATE_LIMIT_PER_MINUTE`) e a isenção de licença já está em
- * `ALWAYS_ALLOWED`. `logout` e `backchannel-logout` são de outro controller (M3-2).
+ * (prefixo `/api/auth/cmiam`, `CMIAM_AUTH_RATE_LIMIT_PER_MINUTE`, por processo) MAIS, no `start`, o
+ * limite no Postgres (`CMIAM_START_IP_MAX` por minuto, com auditoria amostrada das recusas); a
+ * isenção de licença já está em `ALWAYS_ALLOWED`. `logout` e `backchannel-logout` são de outro controller (M3-2).
  *
  * As respostas de erro seguem o contrato do front, `{ error: "<código>" }`, sem passar pelo
  * `AllExceptionsFilter`; `Cache-Control: no-store` em todas (a de `start` leva Set-Cookie, a de
@@ -30,11 +31,12 @@ export class CmiamLoginController {
   })
   async start(
     @Query("return_to") returnTo: unknown,
+    @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     reply.header("Cache-Control", "no-store");
     try {
-      const { corpo, cookie } = await this.login.iniciar(returnTo);
+      const { corpo, cookie } = await this.login.iniciar(returnTo, request.ip);
       if (cookie) reply.header("Set-Cookie", cookie);
       return corpo;
     } catch (erro) {
@@ -76,6 +78,8 @@ export class CmiamLoginController {
 function responderErro(reply: FastifyReply, erro: unknown, apagarCookie = false) {
   if (!(erro instanceof CmiamLoginError)) throw erro;
   if (apagarCookie) reply.header("Set-Cookie", cookieDaTransacaoApagado());
+  if (erro.retryAfterSeconds !== undefined)
+    reply.header("Retry-After", String(erro.retryAfterSeconds));
   reply.status(erro.status);
   return { error: erro.code };
 }

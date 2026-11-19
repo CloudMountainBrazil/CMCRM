@@ -110,6 +110,6 @@ export class CmiamBackchannelService {
       // Varredura oportunista: a lista só precisa cobrir a janela da corrida.
       await trx.deleteFrom("iam_ended_sid").where("retain_until", "<", new Date()).execute();
     });
-    await this.auth.revogarPorCmiamSid(sid);
+    await this.auth.revogarPorCmiamSid(organizationId, sid);
   }
 }
