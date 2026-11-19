@@ -236,6 +236,14 @@ As variáveis `CMIAM_*` (caminhos acima, URLs do CMIaM, pinos SPKI) estão comen
 **HTTPS é pré-condição do modo `managed`** (seção 10): o cookie `__Host-cmiam_tx` e o pino SPKI
 exigem TLS. O modo só muda pelo comando local `cmiam-integration` (veja `docs/04-INTEGRACOES.md`).
 
+**Login único (M3-1).** Com `integration_mode='managed'`, `GET /api/auth/cmiam/start` abre a transação
+(`iam_login_tx`, 10 min) e `POST /api/auth/cmiam/callback` troca o `code` UMA vez em `/oidc/token`
+pelo canal fixado (CA + pino SPKI). O JWKS do CMIaM fica em `iam_jwks_cache` e se atualiza pelo aviso
+R18 ou a cada ~10 min. Exigem `CMIAM_CLIENT_KEY_ID` além das variáveis do `.env.example`. A página
+`/auth/cmiam/retorno` sai com `Referrer-Policy: no-referrer` por cabeçalho (plugin em
+`apps/web/vite.config.ts`, vale para `vite` e `vite preview`). Em dev, `docker-compose.cmiam-dev.yml`
+resolve os nomes da borda no `api` (`CMIAM_DEV_BORDA_IP` no `.env`).
+
 O log de acesso do `proxy` NÃO grava a query do retorno do login único
 (`/auth/cmiam/retorno?code=...&state=...`): essa rota usa um formato de log sem `$args`.
 

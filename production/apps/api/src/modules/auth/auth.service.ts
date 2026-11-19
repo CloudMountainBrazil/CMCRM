@@ -61,6 +61,8 @@ const MOTIVOS_DE_REVOGACAO = {
   reusoDetectado: "reuso-detectado",
   /** `backchannel-logout` do CMIaM: a sessão central acabou (M2-1). */
   logoutCentral: "logout-central",
+  /** Sessão do mestre aberta pela janela de emergência, renovada depois de ela fechar (M3-1). */
+  janelaEncerrada: "janela-de-emergencia-encerrada",
 } as const;
 
 /** Estados terminais/suspensos — os mesmos que `JwtAuthGuard` já barrava (migration 0037). */
@@ -141,7 +143,10 @@ export class AuthService {
       throw new UnauthorizedException("acesso desativado — procure o administrador da organização");
     }
 
-    return this.abrirSessao(usuario, meta);
+    // CMIaM (M3-1): o mestre que entra pela janela de emergência vale só até o fim dela.
+    const estado = await lerEstadoDeContaGerida(this.db, usuario.organization_id, usuario.id);
+    const fimDaJanela = estado.gerida && estado.janelaDeEmergenciaAberta ? estado.janelaAte : null;
+    return this.abrirSessao(usuario, meta, null, fimDaJanela);
   }
 
   /** Candidatos cuja senha local confere. Sem candidato, paga o scrypt do mesmo jeito. */
@@ -228,6 +233,7 @@ export class AuthService {
     usuario: UsuarioAutenticavel,
     meta: MetadadosDaRequisicao,
     cmiamSid: string | null = null,
+    expiraAte: Date | null = null,
   ): Promise<SessaoEmitida> {
     const refreshToken = randomBytes(32).toString("base64url");
     const sessao = await this.db
@@ -236,7 +242,7 @@ export class AuthService {
         organization_id: usuario.organization_id,
         user_id: usuario.id,
         refresh_token_hash: hashDoRefresh(refreshToken),
-        expires_at: this.vencimentoDoRefresh(),
+        expires_at: this.vencimentoDoRefresh(expiraAte),
         user_agent: meta.userAgent ?? null,
         ip: meta.ip ?? null,
         cmiam_sid: cmiamSid,
@@ -356,6 +362,21 @@ export class AuthService {
       throw new UnauthorizedException("acesso desativado — procure o administrador da organização");
     }
 
+    // CMIaM (M3-1): sessão LOCAL (sem `cmiam_sid`) de conta mestre gerida só existe por causa da
+    // janela de emergência. Renovar é possível enquanto ela estiver aberta, e a nova linha não passa
+    // do fim dela; com a janela fechada a sessão acaba aqui.
+    let expiraAte: Date | null = null;
+    if (linha.cmiam_sid === null) {
+      const estado = await lerEstadoDeContaGerida(this.db, linha.organization_id, linha.user_id);
+      if (estado.gerida && estado.mestre) {
+        if (!estado.janelaDeEmergenciaAberta) {
+          await this.revogarSessoesDoUsuario(usuario.id, MOTIVOS_DE_REVOGACAO.janelaEncerrada);
+          throw new UnauthorizedException("sessão expirada");
+        }
+        expiraAte = estado.janelaAte;
+      }
+    }
+
     const novoRefresh = randomBytes(32).toString("base64url");
     const agora = new Date().toISOString();
     const nova = await this.db.transaction().execute(async (trx) => {
@@ -375,7 +396,7 @@ export class AuthService {
           organization_id: linha.organization_id,
           user_id: linha.user_id,
           refresh_token_hash: hashDoRefresh(novoRefresh),
-          expires_at: this.vencimentoDoRefresh(),
+          expires_at: this.vencimentoDoRefresh(expiraAte),
           user_agent: meta.userAgent ?? null,
           ip: meta.ip ?? null,
           // A sessão renovada continua sendo a mesma sessão central (M2-1).
@@ -805,10 +826,12 @@ export class AuthService {
     return linha ? ["cmcrm-platform-operator"] : [];
   }
 
-  private vencimentoDoRefresh(): string {
+  /** `limite` (opcional) corta o prazo: a sessão do mestre pela janela de emergência acaba com ela. */
+  private vencimentoDoRefresh(limite: Date | null = null): string {
     const bruto = Number.parseInt(process.env.AUTH_REFRESH_TOKEN_TTL_DAYS ?? "", 10);
     const dias = Math.min(90, Math.max(1, Number.isFinite(bruto) ? bruto : 30));
-    return new Date(Date.now() + dias * 24 * 60 * 60 * 1000).toISOString();
+    const normal = Date.now() + dias * 24 * 60 * 60 * 1000;
+    return new Date(limite ? Math.min(normal, limite.getTime()) : normal).toISOString();
   }
 }
 

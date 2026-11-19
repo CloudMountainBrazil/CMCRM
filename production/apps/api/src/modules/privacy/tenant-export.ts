@@ -461,6 +461,16 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
     "memória de replay de token de máquina (até exp + 90 s); estado efêmero, sem sentido fora do processo em que foi gravado",
   iam_applied_operation:
     "memória de idempotência da API de máquina (lease e fencing, 90 dias); restaurada, faria o produto recusar como repetido um pedido que o CMIaM ainda não mandou",
+  /** Migration 0125 (M3-1): o login único. Estado efêmero e cópia de chave pública de um CMIaM específico. */
+  iam_login_tx:
+    "transação de login em voo (state, nonce e verificador PKCE, 10 min); efêmera e só vale no servidor e no navegador que a abriram",
+  iam_jwks_cache:
+    "cópia do JWKS de um CMIaM específico; restaurada num servidor com outro CMIaM, faria o produto confiar em chave que o pareamento não cadastrou",
+  /** Migration 0126 (M3-2): a saída global. Estado desta instalação com este CMIaM, nunca dado do tenant. */
+  iam_ended_sid:
+    "lista de sid centrais encerrados (retenção curta) deste CMIaM; restaurada, derrubaria ou deixaria passar sessões de outro login central",
+  iam_logout_outbox:
+    "fila de aviso de saída ao end-session deste CMIaM (24 h); restaurada, reenviaria avisos antigos a um CMIaM possivelmente diferente",
 };
 
 /**

@@ -118,6 +118,14 @@ Duas tabelas por organização, com a RLS do padrão (`current_org_id()`, força
 - **`iam_ended_sid`** `(organization_id, sid)` PK, `ended_at`, `retain_until` (+30 dias): os `sid` centrais já encerrados. O `backchannel-logout` grava ANTES de revogar; o `callback` (M3-1) a consulta ao terminar de criar a sessão (V15 e a corrida do doc 01 §8, passo 7). `cmcrm_app`: select, insert, delete.
 - **`iam_logout_outbox`** `(id uuid, organization_id, cmiam_sid)` com `unique (organization_id, cmiam_sid)`, `status` (`pending`|`done`|`expired`), `attempts`, `next_attempt_at`, `expires_at` (+24 h), `last_error` (código curto: `http_503`, `transport`, `tls`, `not_configured`; nunca corpo), `completed_at`. Além das quatro policies de tenant tem `iam_logout_outbox_select_scheduler` (SELECT, `app.is_scheduler`): é como o drenador descobre QUAIS organizações têm aviso devido; o único `withScheduler()` (em `cmiam-logout-outbox.service.ts`, na allowlist de `with-scheduler-allowlist.spec.ts`) lê só `organization_id`.
 
+
+## 5-E. Login único: `iam_login_tx` e `iam_jwks_cache` — migration `0125` (F3, M3-1, 19/11/2026)
+
+- **`iam_login_tx`** (PK `organization_id + state_sha256`): a transação do `start` ao `callback`. Guarda só `SHA-256(state)` e `SHA-256(browser_binding)` (o valor do cookie `__Host-cmiam_tx`); `nonce` e `code_verifier` ficam em claro porque voltam ao CMIaM (PKCE) e à conferência da prova. `prompt` é `login` ou nulo; `return_to` já saneado; `expires_at` = criação + 10 min. A linha SAI no consumo (`delete ... returning`, só com o cookie certo) e o `start` apaga as vencidas na mesma ida.
+- **`iam_jwks_cache`** (PK `organization_id`): `jwks` jsonb (`{"keys":[...]}`, uma ou duas chaves públicas) e `fetched_at`. Quem grava é o `JwksStore` do `CmiamOidcService`; o SDK só troca o cache por resposta do canal fixado e válida.
+- RLS forçada, policies por `current_org_id()` (molde da `0123`); `cmcrm_app` lê e escreve nas duas (`iam_login_tx`: select/insert/delete; `iam_jwks_cache`: select/insert/update). Nenhuma das duas viaja no export do tenant (`EXCLUDED_TABLES_REASON`).
+- `iam_ended_sid` NÃO é desta migration: é da `0126` (M3-2). O `callback` a consulta de forma tolerante (`undefined_table` = nenhum sid encerrado).
+
 ## 6. Comandos de prova (reprodutíveis)
 
 ```bash

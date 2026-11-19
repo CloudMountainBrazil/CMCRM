@@ -125,3 +125,10 @@ Fonte do contrato: CMIaM `docs/01-protocolo-oidc.md`, `02-contingencia.md`, `03-
 ## Keycloak — integração removida
 
 Não é mais uma integração ativa. Estava documentada como identidade multi-tenant (`docs/adr/0004`), foi substituída por autenticação própria em 01/09/2026. Nenhuma variável `KEYCLOAK_*` nos `.env.example` atuais; nenhum `import` ativo de cliente Keycloak encontrado (`grep -r 'import.*Keycloak' apps/api/src` sem resultado). Ver `03-FLUXOS.md` Fluxo 1 e `05-DECISOES.md`.
+
+### Login único (M3-1, 19/11/2026): configuração e canal
+
+- **Variáveis** (todas juntas, `apps/api/.env.example`): `CMIAM_ISSUER`, `CMIAM_BACKCHANNEL_BASE_URL`, `CMIAM_TLS_CA_FILE`, `CMIAM_TLS_SPKI_PINS` (um ou dois; aceita base64 padrão com `=` ou base64url), `CMIAM_CLIENT_ID`, `CMIAM_CLIENT_KEY_ID`, `CMIAM_REDIRECT_URI`, `CMIAM_CLIENT_KEY_FILE` (Ed25519 PEM), `CMIAM_BOUND_ORG`; opcional `CMIAM_AUTHORIZATION_ENDPOINT`. Nenhuma definida = não configurado; definir só algumas = erro de configuração (o log nomeia as que faltam, nunca os valores).
+- **Canal CMCRM→CMIaM**: `pinnedFetch` do SDK (CA da instalação E pino SPKI, TLS ≥ 1.2, sem redirect), prazo total de 5 s. `/oidc/token` UMA vez por `code`; `/oidc/jwks.json` por `kid` desconhecido (no máximo 1 por 60 s), por R18 e a cada ~10 min.
+- **R18 `jwks_changed`** → `CmiamOidcService.invalidate`: busca o JWKS pelo canal e troca `iam_jwks_cache` SE a resposta for válida; resposta vazia, com mais de duas chaves, `kid` repetido ou fora de OKP/Ed25519 é descartada e o cache fica como estava. Organização que não é a ligada é ignorada.
+- **Borda de dev** (agent-infraops): `cmiam.dev.cloudmountain.lan:9442` (pino `VIG3C7ADbFyP9jVbFJjNcBRNlgx5iHqjicIEiMzKnlg`), `cmcrm.dev.cloudmountain.lan:9445`. Verificado de cmcrm-dev-01: com o pino certo o TLS fecha (a borda respondeu 502 porque o app do CMIaM não estava no ar); com pino errado o SDK recusa (`isTlsRejection`). `infra/dedicated/docker-compose.cmiam-dev.yml` resolve os nomes no `api` (`CMIAM_DEV_BORDA_IP`).

@@ -1,0 +1,489 @@
+import { Inject, Injectable, Logger, UnauthorizedException } from "@nestjs/common";
+import { createHash, randomBytes } from "node:crypto";
+import { sql, type Kysely } from "kysely";
+import {
+  challengeOf,
+  isTlsRejection,
+  ProofError,
+  TokenError,
+  type LinkRow,
+  type LocalFacts,
+  type Transaction,
+} from "@cmiam/product-sdk";
+import { withTenant, type Database } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import {
+  AuthService,
+  type MetadadosDaRequisicao,
+  type SessaoEmitida,
+} from "../auth/auth.service.js";
+import { readIntegrationMode } from "../cmiam-integration/integration-mode.js";
+import { CMIAM_LINK_STATE, type CmiamLinkStateReader } from "./cmiam-link-state.js";
+import { CmiamOidcService } from "./cmiam-oidc.service.js";
+
+/** Nome do cookie da transação: `__Host-` exige Secure, Path=/ e nenhum Domain (doc 01 §4 passo 5). */
+export const COOKIE_DA_TRANSACAO = "__Host-cmiam_tx";
+/** Vida da transação de login e do cookie (doc 01 §6: 10 min). */
+const VIDA_DA_TRANSACAO_S = 600;
+const BASE64URL_43 = /^[A-Za-z0-9_-]{43}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TAMANHO_MAXIMO_SID = 256;
+
+/** Erro de contrato: `status` HTTP e o código `{error}` que o front recebe. Nunca carrega dado da prova. */
+export class CmiamLoginError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+    this.name = "CmiamLoginError";
+  }
+}
+
+export type RespostaDoStart =
+  { mode: "redirect"; url: string } | { mode: "contingency" } | { mode: "unavailable" };
+
+export interface ResultadoDoStart {
+  corpo: RespostaDoStart;
+  /** `Set-Cookie` da transação, só quando o modo é `redirect`. */
+  cookie?: string;
+}
+
+const sha256 = (valor: string) => createHash("sha256").update(valor).digest("hex");
+
+/** Aceita só caminho relativo; qualquer outra coisa vira `/` (doc 01 §3.2). */
+export function returnToSeguro(valor: unknown): string {
+  if (typeof valor !== "string" || valor.length === 0 || valor.length > 512) return "/";
+  if (!valor.startsWith("/") || valor.startsWith("//")) return "/";
+  // eslint-disable-next-line no-control-regex
+  if (valor.includes("\\") || /[\u0000-\u001f\u007f]/.test(valor)) return "/";
+  return valor;
+}
+
+/** Lê UM cookie do cabeçalho `Cookie`. Valor fora do formato do `browser_binding` é "ausente". */
+/** O que o Fastify entrega em `request.headers.cookie`. */
+export type CabecalhoCookie = string | string[] | undefined;
+
+export function lerCookieDaTransacao(cabecalho: CabecalhoCookie): string | null {
+  const bruto = Array.isArray(cabecalho) ? cabecalho.join("; ") : cabecalho;
+  if (!bruto) return null;
+  let achado: string | null = null;
+  for (const parte of bruto.split(";")) {
+    const i = parte.indexOf("=");
+    if (i < 0) continue;
+    if (parte.slice(0, i).trim() !== COOKIE_DA_TRANSACAO) continue;
+    // Dois cookies com o mesmo nome: ambíguo, trata como ausente.
+    if (achado !== null) return null;
+    achado = parte.slice(i + 1).trim();
+  }
+  return achado !== null && BASE64URL_43.test(achado) ? achado : null;
+}
+
+export function cookieDaTransacao(bindingEmClaro: string): string {
+  return `${COOKIE_DA_TRANSACAO}=${bindingEmClaro}; Max-Age=${VIDA_DA_TRANSACAO_S}; Path=/; Secure; HttpOnly; SameSite=Strict`;
+}
+
+export function cookieDaTransacaoApagado(): string {
+  return `${COOKIE_DA_TRANSACAO}=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict`;
+}
+
+interface CorpoDoCallback {
+  code?: string;
+  state?: string;
+  iss?: string;
+  error?: string;
+}
+
+/**
+ * F3 do CMIaM, M3-1 — `start` e `callback` do login único (doc 01 §4 e §5; análise B itens 2, 3 e 8).
+ *
+ * ## O que este serviço decide e o que NÃO decide
+ *
+ * A prova (V1 a V19) é do SDK: `OidcClient.validateIdToken` → `validateProof`. Aqui só se montam os
+ * fatos locais que ela pede (`LocalFacts`), mapeia-se o `ProofError` para o status do doc 01 §10 e
+ * se abre a sessão pelo núcleo da M2-1 (`AuthService.abrirSessaoCmiam`), cujo JWT leva o `sid` da
+ * linha local, NUNCA o central.
+ *
+ * ## Falha fechada
+ *
+ * Qualquer exceção que não seja uma recusa conhecida sobe como 500: nunca vira sessão. A transação
+ * é consumida (apagada) antes de qualquer chamada ao CMIaM, então um `state` só serve uma vez, e o
+ * `code` só é trocado UMA vez (sem repetição depois de timeout, doc 01 §4 passo 13).
+ *
+ * ## Auditoria
+ *
+ * Os eventos `auth.cmiam.*` saem no log estruturado, com o código da regra e os ids; nunca com
+ * `code`, `state`, `nonce`, verificador PKCE ou a prova.
+ */
+@Injectable()
+export class CmiamLoginService {
+  private readonly logger = new Logger("CmiamLogin");
+
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(CmiamOidcService) private readonly oidc: CmiamOidcService,
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(CMIAM_LINK_STATE) private readonly ligacao: CmiamLinkStateReader,
+  ) {}
+
+  // -------------------------------------------------------------------------------------------
+  // start
+  // -------------------------------------------------------------------------------------------
+
+  /** 404 fora de `managed`; senão `redirect` (com a transação gravada), `contingency` ou `unavailable`. */
+  async iniciar(returnTo?: unknown): Promise<ResultadoDoStart> {
+    const org = this.oidc.organizacao();
+    if (!org) throw new CmiamLoginError(404, "not_found");
+    if ((await readIntegrationMode(this.db, org)) !== "managed") {
+      throw new CmiamLoginError(404, "not_found");
+    }
+
+    const estado = await this.ligacao.ler(org);
+    if (estado === "contingency") return { corpo: { mode: "contingency" } };
+    if (estado === "anomaly") return { corpo: { mode: "unavailable" } };
+
+    const configurado = this.configuradoOuNull();
+    if (!configurado) return { corpo: { mode: "unavailable" } };
+    const { client } = configurado;
+
+    const tx = client.newTransaction();
+    const binding = randomBytes(32).toString("base64url");
+    await withTenant(this.db, { organizationId: org }, async (trx) => {
+      // Faxina das transações vencidas na mesma ida: a tabela nunca cresce sem teto.
+      await trx
+        .deleteFrom("iam_login_tx")
+        .where(sql<boolean>`expires_at < now()`)
+        .execute();
+      await trx
+        .insertInto("iam_login_tx")
+        .values({
+          organization_id: org,
+          state_sha256: sha256(tx.state),
+          nonce: tx.nonce,
+          code_verifier: tx.verifier,
+          browser_binding_sha256: sha256(binding),
+          return_to: returnToSeguro(returnTo),
+          prompt: tx.promptLogin ? "login" : null,
+          expires_at: sql<string>`now() + make_interval(secs => ${VIDA_DA_TRANSACAO_S})`,
+        })
+        .execute();
+    });
+    return {
+      corpo: { mode: "redirect", url: client.authorizeUrl(tx) },
+      cookie: cookieDaTransacao(binding),
+    };
+  }
+
+  private configuradoOuNull() {
+    try {
+      const cfg = this.oidc.config();
+      const client = this.oidc.client();
+      return cfg && client ? { cfg, client } : null;
+    } catch (erro) {
+      this.logger.error(
+        `auth.cmiam.config_invalida: ${erro instanceof Error ? erro.message : "erro"}`,
+      );
+      return null;
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // callback
+  // -------------------------------------------------------------------------------------------
+
+  async concluir(
+    corpo: CorpoDoCallback,
+    cabecalhoCookie: CabecalhoCookie,
+    meta: MetadadosDaRequisicao,
+  ): Promise<SessaoEmitida> {
+    const org = this.oidc.organizacao();
+    if (!org) throw new CmiamLoginError(404, "not_found");
+    const configurado = this.configuradoOuNull();
+    if (!configurado) {
+      this.logger.error("auth.cmiam.config_ausente: callback sem configuração do login único");
+      throw new CmiamLoginError(503, "login_unavailable");
+    }
+    const { cfg, client } = configurado;
+
+    const { transacao, code } = await this.receberRetorno(org, cfg.issuer, corpo, cabecalhoCookie);
+
+    // Passo 13: UMA chamada, sem repetir o `code` depois de falha.
+    let idToken: string;
+    try {
+      idToken = (await client.exchange(transacao, { code })).id_token;
+    } catch (erro) {
+      throw this.erroDoCanal(erro);
+    }
+
+    let claims: Record<string, unknown>;
+    try {
+      claims = await client.validateIdToken(idToken, transacao, this.fatosLocais(org));
+    } catch (erro) {
+      if (erro instanceof ProofError) throw this.erroDaProva(erro);
+      throw erro;
+    }
+    return this.abrirSessaoDaProva(org, claims, meta);
+  }
+
+  /**
+   * Passos 12 e anteriores à troca: formato do corpo, `iss`, consumo atômico da transação com o
+   * cookie, erro de autorização do CMIaM e integração ainda em `managed`. Devolve a transação
+   * (já consumida) e o `code` a trocar.
+   */
+  private async receberRetorno(
+    org: string,
+    emissor: string,
+    corpo: CorpoDoCallback,
+    cabecalhoCookie: CabecalhoCookie,
+  ): Promise<{ transacao: Transaction; code: string }> {
+    // Formato antes de tudo: o corpo chega cru (o ValidationPipe não valida em dev, ver `login`).
+    const state = texto(corpo?.state, 43);
+    const iss = texto(corpo?.iss, 2048);
+    const code = texto(corpo?.code, 2048);
+    const erroDoCmiam = texto(corpo?.error, 64);
+    if (!state || !BASE64URL_43.test(state)) this.recusar(400, "invalid_state", "state_rejected");
+    // Passo 12: `iss` ausente ou divergente. Comparação exata com o emissor configurado.
+    if (iss !== emissor) this.recusar(400, "issuer_mismatch", "issuer_mismatch");
+
+    const tx = await this.consumirTransacao(org, state!, lerCookieDaTransacao(cabecalhoCookie));
+
+    // O CMIaM recusou o acesso (`access_denied`) ou outro erro de autorização: nada a trocar.
+    if (erroDoCmiam === "access_denied") this.recusar(403, "access_denied", "refused");
+    if (erroDoCmiam) this.recusar(400, "login_rejected", "authorize_error");
+    if (!code) this.recusar(400, "login_rejected", "code_missing");
+
+    // V19 também confere, mas aqui poupa a chamada ao CMIaM quando a integração já saiu de `managed`.
+    if ((await readIntegrationMode(this.db, org)) !== "managed") {
+      this.recusar(403, "integration_not_managed", "integration_not_managed");
+    }
+    return {
+      code: code!,
+      transacao: {
+        state: state!,
+        nonce: tx.nonce,
+        verifier: tx.code_verifier,
+        challenge: challengeOf(tx.code_verifier),
+        createdAt: Math.floor(new Date(tx.created_at).getTime() / 1000),
+        promptLogin: tx.prompt === "login",
+      },
+    };
+  }
+
+  /** Prova válida: confere a conta local, sobe a época, abre a sessão e fecha a corrida do back-channel. */
+  private async abrirSessaoDaProva(
+    org: string,
+    claims: Record<string, unknown>,
+    meta: MetadadosDaRequisicao,
+  ): Promise<SessaoEmitida> {
+    const sid = String(claims["sid"]);
+    const localUserId = String(claims["local_user_id"]);
+    const epoch = Number(claims["identity_epoch"]);
+    if (
+      sid.length > TAMANHO_MAXIMO_SID ||
+      !UUID.test(localUserId) ||
+      !Number.isSafeInteger(epoch)
+    ) {
+      this.recusar(401, "invalid_proof", "proof_rejected", "FORMAT");
+    }
+
+    // V14 já provou `organization_id === boundOrg`; a conta é buscada nessa organização e por `id`.
+    const usuario = await withTenant(this.db, { organizationId: org }, (trx) =>
+      trx.selectFrom("users").select("id").where("id", "=", localUserId).executeTakeFirst(),
+    );
+    if (!usuario) this.recusar(403, "local_account_missing", "local_account_missing");
+
+    // V16: `last_known_epoch` sobe ao aceitar uma prova válida.
+    await withTenant(this.db, { organizationId: org }, (trx) =>
+      trx
+        .updateTable("iam_account_link")
+        .set({
+          last_known_epoch: sql<string>`greatest(coalesce(last_known_epoch, 0), ${epoch})`,
+        })
+        .where("organization_id", "=", org)
+        .where("local_user_id", "=", localUserId)
+        .execute(),
+    );
+
+    let sessao: SessaoEmitida;
+    try {
+      sessao = await this.auth.abrirSessaoCmiam(localUserId, org, sid, meta);
+    } catch (erro) {
+      // Conta inativa ou removida: a mesma recusa do login local, com `metodo: cmiam` no log.
+      if (erro instanceof UnauthorizedException)
+        this.recusar(401, "account_inactive", "account_inactive");
+      throw erro;
+    }
+
+    // Corrida (doc 01 §8 passo 7): o `backchannel-logout` pode ter chegado entre a prova e a sessão.
+    if (await this.sidEncerrado(org, sid)) {
+      await this.auth.revogarPorCmiamSid(sid);
+      this.recusar(401, "session_revoked", "session_revoked", "RACE");
+    }
+    this.logger.log(`auth.cmiam.login org=${org} local_user_id=${localUserId}`);
+    return sessao;
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Peças
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * Consome a transação de forma ATÔMICA, só se o cookie confere (`delete ... returning`): uma
+   * segunda tentativa, ou uma sem o cookie certo, não acha linha. Quando não acha, uma leitura
+   * separada só decide QUAL erro dar (`browser_mismatch` se o `state` existe, `invalid_state` se
+   * não): a linha de quem não tem o cookie NÃO é gasta, então um terceiro que viu o `state` não
+   * derruba o login do dono.
+   */
+  private async consumirTransacao(org: string, state: string, binding: string | null) {
+    const hashDoState = sha256(state);
+    const consumida =
+      binding === null
+        ? undefined
+        : await withTenant(this.db, { organizationId: org }, (trx) =>
+            trx
+              .deleteFrom("iam_login_tx")
+              .where("organization_id", "=", org)
+              .where("state_sha256", "=", hashDoState)
+              .where("browser_binding_sha256", "=", sha256(binding))
+              .where(sql<boolean>`expires_at > now()`)
+              .returning(["nonce", "code_verifier", "prompt", "created_at"])
+              .executeTakeFirst(),
+          );
+    if (consumida) return consumida;
+
+    const existe = await withTenant(this.db, { organizationId: org }, (trx) =>
+      trx
+        .selectFrom("iam_login_tx")
+        .select("state_sha256")
+        .where("organization_id", "=", org)
+        .where("state_sha256", "=", hashDoState)
+        .where(sql<boolean>`expires_at > now()`)
+        .executeTakeFirst(),
+    );
+    if (existe) this.recusar(400, "browser_mismatch", "browser_mismatch");
+    return this.recusar(400, "invalid_state", "state_rejected");
+  }
+
+  /** Os fatos locais de V15, V16, V18, V19 e do vínculo. Sem MFA no CMCRM, V18 não se aplica. */
+  private fatosLocais(org: string): LocalFacts {
+    return {
+      isEndedSid: (sid) => this.sidEncerrado(org, sid),
+      lastKnownEpoch: async (localUserId) => {
+        if (!UUID.test(localUserId)) return 0;
+        const linha = await withTenant(this.db, { organizationId: org }, (trx) =>
+          trx
+            .selectFrom("iam_account_link")
+            .select("last_known_epoch")
+            .where("organization_id", "=", org)
+            .where("local_user_id", "=", localUserId)
+            .executeTakeFirst(),
+        );
+        return linha?.last_known_epoch ? Number(linha.last_known_epoch) : 0;
+      },
+      integrationMode: () => readIntegrationMode(this.db, org),
+      link: async (localUserId): Promise<LinkRow | null> => {
+        // `local_user_id` da prova ainda não foi conferido: fora do formato de UUID não há vínculo.
+        if (!UUID.test(localUserId)) return null;
+        const linha = await withTenant(this.db, { organizationId: org }, (trx) =>
+          trx
+            .selectFrom("iam_account_link")
+            .select(["status", "external_id", "local_user_id"])
+            .where("organization_id", "=", org)
+            .where("local_user_id", "=", localUserId)
+            .executeTakeFirst(),
+        );
+        return linha ?? null;
+      },
+    };
+  }
+
+  /**
+   * `iam_ended_sid` é da M3-2 (logout/back-channel). Enquanto a tabela não existir neste banco a
+   * consulta é TOLERANTE (`undefined_table` = nenhum `sid` encerrado); qualquer outro erro sobe.
+   */
+  private async sidEncerrado(org: string, sid: string): Promise<boolean> {
+    try {
+      const resultado = await withTenant(this.db, { organizationId: org }, (trx) =>
+        sql<{ um: number }>`
+          select 1 as um from iam_ended_sid where organization_id = ${org} and sid = ${sid} limit 1
+        `.execute(trx),
+      );
+      return resultado.rows.length > 0;
+    } catch (erro) {
+      if (codigoPg(erro) === "42P01") return false;
+      throw erro;
+    }
+  }
+
+  /** Falha do canal privado (doc 01 §10): TLS/pino, prazo, recusa do CMIaM. */
+  private erroDoCanal(erro: unknown): CmiamLoginError {
+    if (erro instanceof TokenError) {
+      if (erro.error === "invalid_client") {
+        this.logger.error("auth.cmiam.client_auth_failed: o CMIaM recusou a asserção do cliente");
+        return new CmiamLoginError(502, "client_auth_failed");
+      }
+      if (erro.status >= 500) return new CmiamLoginError(502, "cmiam_unavailable");
+      this.logger.warn(`auth.cmiam.grant_rejected: ${erro.error}`);
+      return new CmiamLoginError(400, "login_rejected");
+    }
+    if (isTlsRejection(erro)) {
+      this.logger.error("auth.cmiam.tls_rejected: TLS ou pino SPKI recusado no canal privado");
+      return new CmiamLoginError(502, "cmiam_integrity");
+    }
+    const nome = erro instanceof Error ? erro.name : "";
+    if (nome === "TimeoutError" || nome === "AbortError") {
+      this.logger.warn("auth.cmiam.token_timeout");
+      return new CmiamLoginError(503, "cmiam_timeout");
+    }
+    this.logger.warn(`auth.cmiam.cmiam_unreachable: ${nome || "erro"}`);
+    return new CmiamLoginError(503, "cmiam_unreachable");
+  }
+
+  /** Mapa do doc 01 §10 para o `ProofError` do SDK. O texto da recusa nunca repete a prova. */
+  private erroDaProva(erro: ProofError): CmiamLoginError {
+    const registrar = (evento: string) =>
+      this.logger.warn(`auth.cmiam.${evento} rule=${erro.rule} code=${erro.code}`);
+    switch (erro.code) {
+      case "clock_skew":
+        registrar("clock_skew");
+        return new CmiamLoginError(401, "clock_skew");
+      case "session_revoked":
+        registrar("session_revoked");
+        return new CmiamLoginError(401, "session_revoked");
+      case "stale_identity":
+        registrar("stale_identity");
+        return new CmiamLoginError(409, "stale_identity");
+      case "mfa_required":
+        registrar("mfa_required");
+        return new CmiamLoginError(403, "mfa_required");
+      case "integration_not_managed":
+        registrar("integration_not_managed");
+        return new CmiamLoginError(403, "integration_not_managed");
+      case "link_unprovisioned":
+        registrar("link_unprovisioned");
+        return new CmiamLoginError(403, "link_unprovisioned");
+      case "link_conflict":
+        registrar("link_conflict");
+        return new CmiamLoginError(403, "link_conflict");
+      default:
+        registrar("proof_rejected");
+        return new CmiamLoginError(401, "invalid_proof");
+    }
+  }
+
+  private recusar(status: number, codigo: string, evento: string, detalhe?: string): never {
+    const regra = detalhe ? ` rule=${detalhe}` : "";
+    this.logger.warn(`auth.cmiam.${evento}${regra}`);
+    throw new CmiamLoginError(status, codigo);
+  }
+}
+
+function texto(valor: unknown, max: number): string | null {
+  return typeof valor === "string" && valor.length > 0 && valor.length <= max ? valor : null;
+}
+
+function codigoPg(erro: unknown): string | undefined {
+  return typeof erro === "object" && erro !== null && "code" in erro
+    ? String((erro as { code: unknown }).code)
+    : undefined;
+}

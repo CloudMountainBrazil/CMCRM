@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { defineConfig, loadEnv } from "vite";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
@@ -99,6 +100,46 @@ function buildSecurityHeaders(mode: string): Record<string, string> {
   };
 }
 
+/**
+ * F3 do CMIaM, M3-1 — `Referrer-Policy: no-referrer` por CABEÇALHO em `/auth/cmiam/retorno`.
+ *
+ * Essa página recebe `code` e `state` na query (doc 01 §3.2). O `<meta name="referrer">` que
+ * `RetornoCmiamPage` acrescenta só vale DEPOIS de o React montar; o cabeçalho vale desde a primeira
+ * resposta e cobre a janela em que o navegador ainda carrega o bundle. O resto do site continua com
+ * `strict-origin-when-cross-origin` (`buildSecurityHeaders`).
+ *
+ * Um plugin, e não `preview.headers`, porque o cabeçalho é por CAMINHO. Troca o valor na hora do
+ * `writeHead`, depois de qualquer `setHeader` do preview ou do dev server, para ser sempre o último.
+ * Vale para `vite` e `vite preview` (o `infra/dedicated` roda este último).
+ */
+const CAMINHO_DO_RETORNO_CMIAM = "/auth/cmiam/retorno";
+
+function referrerPolicyDoRetornoCmiam(): Plugin {
+  type Servidor = {
+    middlewares: {
+      use: (fn: (req: IncomingMessage, res: ServerResponse, next: () => void) => void) => void;
+    };
+  };
+  const instalar = (servidor: Servidor) => {
+    servidor.middlewares.use((req, res, next) => {
+      const caminho = String(req.url ?? "").split("?")[0];
+      if (caminho === CAMINHO_DO_RETORNO_CMIAM) {
+        const escreverCabecalho = res.writeHead.bind(res);
+        res.writeHead = ((...args: Parameters<typeof res.writeHead>) => {
+          res.setHeader("Referrer-Policy", "no-referrer");
+          return escreverCabecalho(...args);
+        }) as typeof res.writeHead;
+      }
+      next();
+    });
+  };
+  return {
+    name: "cmcrm-cmiam-retorno-referrer-policy",
+    configureServer: (servidor) => instalar(servidor),
+    configurePreviewServer: (servidor) => instalar(servidor),
+  };
+}
+
 // HTTPS local opcional (VITE_DEV_HTTPS=true), NUNCA o padrão: a suíte e2e usa
 // baseURL http://localhost:5173 fixo (playwright.config.ts) e não deve quebrar por causa
 // disto. Só ativado manualmente quando é preciso testar via IP da rede local (não
@@ -115,7 +156,7 @@ const devHttps =
     : undefined;
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), referrerPolicyDoRetornoCmiam()],
   server: {
     port: 5173,
     ...(devHttps ? { https: devHttps, host: true } : {}),

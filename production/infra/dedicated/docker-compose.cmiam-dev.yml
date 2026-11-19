@@ -1,0 +1,26 @@
+# Override opcional do AMBIENTE DE DEV com o CMIaM (F3, M3-1, 19/11/2026): só o `api` precisa
+# resolver os nomes da borda HTTPS de dev. Os contêineres têm rede isolada e não herdam o
+# /etc/hosts do host, então `cmiam.dev.cloudmountain.lan` e `cmcrm.dev.cloudmountain.lan` (a borda
+# do agent-infraops, `/etc/cmiam-borda/`, escuta em 192.168.3.110) não resolvem sem ajuda.
+#
+# O IP não fica neste arquivo (canônico e comum a todas as instalações): cada ambiente declara em
+# `.env` ao lado, CMIAM_DEV_BORDA_IP. CMIAM_BACKCHANNEL_BASE_URL aponta para o nome, com a porta
+# da borda (9442, público); o CMCRM valida CA + pino SPKI, nunca o IP.
+#
+# Nada de CA aqui: o `api` lê a CA do CMIaM em CMIAM_TLS_CA_FILE (montagem de CMCRM_CMIAM_DIR, já
+# existente) e a entrega ao `pinnedFetch` do SDK. NODE_EXTRA_CA_CERTS só serve a ferramentas que
+# falem com a borda por `fetch` comum (por exemplo um teste manual de dentro do contêiner).
+#
+# Não confundir com o resto da prova de dev: `TRUSTED_PROXIES` (IP da borda como o `api` o vê,
+# gateway da rede `cmcrm_dedicated`) vai em `api.env`; `VITE_HOSTS_ALTERNATIVOS=cmcrm.dev.cloudmountain.lan`
+# no `.env` do `web` libera o Host no `vite preview` (allowedHosts). Ver INSTALACAO.md §3.5.
+#
+# Uso: docker compose -f docker-compose.install.yml -f docker-compose.cmiam-dev.yml <comando>
+
+services:
+  api:
+    extra_hosts:
+      - cmiam.dev.cloudmountain.lan:${CMIAM_DEV_BORDA_IP:?defina CMIAM_DEV_BORDA_IP no .env deste ambiente}
+      - cmcrm.dev.cloudmountain.lan:${CMIAM_DEV_BORDA_IP:?defina CMIAM_DEV_BORDA_IP no .env deste ambiente}
+    environment:
+      NODE_EXTRA_CA_CERTS: /etc/cmcrm/cmiam/cmiam-ca.pem

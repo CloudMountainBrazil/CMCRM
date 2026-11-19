@@ -26,7 +26,18 @@ export interface EstadoDeContaGerida {
   gerida: boolean;
   /** Mestre com a janela de emergência aberta: o login local passa, o resto da regra não muda. */
   janelaDeEmergenciaAberta: boolean;
+  /** Fim da janela de emergência, quando ela está aberta; senão `null`. */
+  janelaAte: Date | null;
+  /** A conta é a do e-mail mestre (`users.is_master_email`). Só é lido em conta gerida. */
+  mestre: boolean;
 }
+
+const NAO_GERIDA: EstadoDeContaGerida = {
+  gerida: false,
+  janelaDeEmergenciaAberta: false,
+  janelaAte: null,
+  mestre: false,
+};
 
 export async function lerEstadoDeContaGerida(
   db: Kysely<Database>,
@@ -40,14 +51,14 @@ export async function lerEstadoDeContaGerida(
       .select(["integration_mode", "emergency_window_until"])
       .where("organization_id", "=", organizationId)
       .executeTakeFirst();
-    if (!integracao) return { gerida: false, janelaDeEmergenciaAberta: false };
+    if (!integracao) return NAO_GERIDA;
     if (!isIntegrationMode(integracao.integration_mode)) {
       throw new Error(
         `iam_integration.integration_mode inválido: ${String(integracao.integration_mode)}`,
       );
     }
     if (integracao.integration_mode !== "managed") {
-      return { gerida: false, janelaDeEmergenciaAberta: false };
+      return NAO_GERIDA;
     }
 
     const vinculo = await trx
@@ -57,7 +68,7 @@ export async function lerEstadoDeContaGerida(
       .where("local_user_id", "=", userId)
       .where("status", "=", "active")
       .executeTakeFirst();
-    if (!vinculo) return { gerida: false, janelaDeEmergenciaAberta: false };
+    if (!vinculo) return NAO_GERIDA;
 
     const usuario = await trx
       .selectFrom("users")
@@ -65,7 +76,13 @@ export async function lerEstadoDeContaGerida(
       .where("id", "=", userId)
       .executeTakeFirst();
     const ate = integracao.emergency_window_until;
-    const janela = !!usuario?.is_master_email && !!ate && new Date(ate).getTime() > agora.getTime();
-    return { gerida: true, janelaDeEmergenciaAberta: janela };
+    const mestre = !!usuario?.is_master_email;
+    const janela = mestre && !!ate && new Date(ate).getTime() > agora.getTime();
+    return {
+      gerida: true,
+      janelaDeEmergenciaAberta: janela,
+      janelaAte: janela ? new Date(ate!) : null,
+      mestre,
+    };
   });
 }

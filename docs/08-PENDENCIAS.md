@@ -1191,8 +1191,17 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 
 ## CMIaM F3, M3-2 (19/11/2026) — o que ficou aberto
 
-- **`CmiamOidcRuntime` (`cmiam-oidc-runtime.ts`) monta o `OidcClient` só do ambiente e sem `jwksStore`**: o M3-1 (`iam_jwks_cache`, `callback`) deve trocar o provider `CMIAM_OIDC_RUNTIME` pelo seu (mesma interface) ou reaproveitar este; `CMIAM_CLIENT_KEY_ID` é nome novo no `.env.example`. Sem `jwksStore`, o JWKS do back-channel vem da rede após reinício.
-- **`callback` não confere `iam_ended_sid` ainda** (M3-1): a lista existe e é gravada, mas a corrida do doc 01 §8, passo 7 só fecha quando o `callback` a consultar.
+- ~~`CmiamOidcRuntime` monta o `OidcClient` sem `jwksStore`~~ **Resolvido no M3-1**: `EnvCmiamOidcRuntime` agora delega ao `CmiamOidcService` (módulo `cmiam-login`): UM `OidcClient` por processo, com o JWKS em `iam_jwks_cache`, atualizado por R18; login, logout e back-channel o compartilham. A variável do `kid` é `CMIAM_CLIENT_KEY_ID`.
+- ~~`callback` não confere `iam_ended_sid`~~ **Resolvido no M3-1**: V15 (lista consultada antes da prova) e a corrida do doc 01 §8, passo 7 (reconferência ao fim do `callback`, revoga por `cmiam_sid` e responde `session_revoked`).
 - **`jti` do token de saída só em memória do processo**: com mais de uma réplica, uma repetição pode cair noutra; o efeito é nenhum (revogação e `iam_ended_sid` idempotentes).
 - **Alerta de aviso expirado é só log** (`auth.cmiam.logout_pending`): sem canal de alerta (decisão de produto, igual ao M2-2).
 - **Limpeza de `iam_logout_outbox`**: linhas `done`/`expired` ficam; sem varredura nesta entrega (a de `iam_ended_sid` é oportunista, no próprio back-channel).
+
+
+## CMIaM F3, M3-1 (19/11/2026) — o que ficou aberto
+
+- **Sem e2e contra o CMIaM real.** Só o canal fixado foi provado (TLS + pino na borda de dev). Quando o app do CMIaM estiver no ar atrás da borda: parear (`cmiam-admin client register`), `mode preparing` → `managed`, e rodar o fluxo no navegador em `https://cmcrm.dev.cloudmountain.lan:9445`.
+- **Auditoria `auth.cmiam.*` só em log estruturado** (sem tabela): `audit_log` é por entidade. Se o dono quiser trilha consultável, é item à parte.
+- **Contingência (bloco C)**: `iam_link_state`, sondador e declaração manual não existem; o `start` usa um provider "sempre disponível". Quando a máquina de estados entrar, troca-se o provider de `CMIAM_LINK_STATE`.
+- **Primeira cópia do JWKS**: o pareamento ainda não grava `iam_jwks_cache`; a primeira cópia vem do primeiro `kid` desconhecido (ou de R18). Sem o CMIaM no ar nesse instante, o primeiro login falha com `invalid_proof`.
+- **Mestre pela janela**: o access token já emitido vive até vencer (5–60 min) depois do fim da janela; a sessão (refresh) é que acaba.

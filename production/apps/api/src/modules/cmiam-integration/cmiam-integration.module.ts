@@ -1,8 +1,8 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
+import { CmiamLoginModule } from "../cmiam-login/cmiam-login.module.js";
 import { CmiamBackchannelService } from "./cmiam-backchannel.service.js";
 import { CmiamExternalController } from "./cmiam-external.controller.js";
-import { CMIAM_JWKS_INVALIDATION, NoopCmiamJwksInvalidation } from "./cmiam-jwks-invalidation.js";
 import { CmiamMachineLimits } from "./cmiam-machine-limits.js";
 import { CmiamMachineAuthService } from "./cmiam-machine-auth.service.js";
 import { CmiamLogoutOutboxService } from "./cmiam-logout-outbox.service.js";
@@ -16,16 +16,17 @@ import { CmiamSessionExitController } from "./cmiam-session-exit.controller.js";
  * Hoje: a porta de máquina `/api/external/cmiam` com o verificador do SDK e as rotas R01, R08,
  * R14, R15, R16 e R18. O guard de bloqueio em `managed` (`ManagedModeBlockGuard`) NÃO é provider
  * daqui: ele só depende do `KYSELY_DB` global e é instanciado pelo módulo de cada controller que o
- * cita em `@UseGuards`. `/api/auth/cmiam/*` (login único) é da frente B seguinte.
+ * cita em `@UseGuards`. `start` e `callback` do login único são do `CmiamLoginModule` (M3-1).
  *
  * `AuthModule` entra só para R16 chamar `revogarSessoesDoUsuario` (mesmo singleton do cache de
  * revogação que o `JwtAuthGuard` consulta). Saída global (M3-2): `CmiamSessionExitController`
  * (`/auth/cmiam/logout` e `/auth/cmiam/backchannel-logout`), a fila `CmiamLogoutOutboxService` e o
- * cliente OIDC do SDK (`CMIAM_OIDC_RUNTIME`, montado do ambiente). `CMIAM_JWKS_INVALIDATION` é o gancho de R18
- * `jwks_changed`: no-op registrado até o M3-1 trocar o provider.
+ * cliente OIDC do SDK (`CMIAM_OIDC_RUNTIME`). Esse cliente é o MESMO do login único: o
+ * `CmiamLoginModule` (M3-1) o monta (um só `OidcClient`, um só `JwksCache`, o `iam_jwks_cache`) e
+ * também fornece `CMIAM_JWKS_INVALIDATION`, o gancho de R18 `jwks_changed`.
  */
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, CmiamLoginModule],
   controllers: [CmiamExternalController, CmiamSessionExitController],
   providers: [
     { provide: CmiamMachineLimits, useFactory: () => new CmiamMachineLimits() },
@@ -34,7 +35,6 @@ import { CmiamSessionExitController } from "./cmiam-session-exit.controller.js";
     CmiamLogoutOutboxService,
     CmiamBackchannelService,
     { provide: CMIAM_OIDC_RUNTIME, useClass: EnvCmiamOidcRuntime },
-    { provide: CMIAM_JWKS_INVALIDATION, useClass: NoopCmiamJwksInvalidation },
   ],
   exports: [CMIAM_OIDC_RUNTIME],
 })

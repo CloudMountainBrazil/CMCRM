@@ -1,28 +1,21 @@
-import { readFileSync } from "node:fs";
-import { Injectable, Logger } from "@nestjs/common";
-import { OidcClient, normalizePin, pinnedFetch, privateKeyFromPem } from "@cmiam/product-sdk";
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import type { OidcClient } from "@cmiam/product-sdk";
+import { CmiamOidcService } from "../cmiam-login/cmiam-oidc.service.js";
 
 /**
- * F3 do CMIaM, M3-2 — o cliente OIDC do CMCRM como o SDK o exige, montado a partir da configuração
- * do processo. É a PORTA por onde a saída global (aviso ao `end-session` e `backchannel-logout`)
- * chega ao CMIaM: tudo o que a verificação e o transporte precisam vem do `@cmiam/product-sdk`
- * (`OidcClient`, `JwksCache`, `pinnedFetch`); nada é reimplementado aqui.
+ * F3 do CMIaM, M3-2 — o cliente OIDC do CMCRM como o SDK o exige. É a PORTA por onde a saída global
+ * (aviso ao `end-session` e `backchannel-logout`) chega ao CMIaM: tudo o que a verificação e o
+ * transporte precisam vem do `@cmiam/product-sdk` (`OidcClient`, `JwksCache`, `pinnedFetch`).
  *
- * Variáveis (todas obrigatórias para ligar; faltando QUALQUER uma o resultado é `null`, o que
- * significa "integração não configurada neste processo" — o logout local segue funcionando e o
- * aviso fica na fila; o `backchannel-logout` responde 503):
- *   CMIAM_ISSUER               `iss` esperado, sem barra final
- *   CMIAM_BACKCHANNEL_BASE_URL canal privado (`/oidc/token`, `/oidc/jwks.json`, `/oidc/end-session`)
- *   CMIAM_CLIENT_ID            padrão `cmcrm`
- *   CMIAM_REDIRECT_URI         `redirect_uri` registrado do cliente
- *   CMIAM_BOUND_ORG            `organization_id` ligado ao cliente (a organização da instalação)
- *   CMIAM_TLS_CA_FILE          CA da instalação (PEM), caminho de arquivo
- *   CMIAM_TLS_SPKI_PINS        um ou dois pinos SPKI (`sha256/...`), separados por vírgula
- *   CMIAM_CLIENT_KEY_FILE      chave privada Ed25519 do cliente (PEM), caminho de arquivo; NUNCA
- *                           o conteúdo em variável, para não aparecer em `env`/`ps`
- *   CMIAM_CLIENT_KEY_ID        `kid` da chave acima
+ * M3-1: a montagem saiu daqui. O `CmiamOidcService` (módulo `cmiam-login`) lê a configuração do
+ * ambiente (`CMIAM_*`, ver `cmiam-login.config.ts`) e monta UM `OidcClient` por processo, com o
+ * `JwksCache` persistido em `iam_jwks_cache` e atualizado por R18. Login, logout e back-channel
+ * compartilham esse cliente: o aviso `jwks_changed` renova o JWKS de TODOS de uma vez, em vez de
+ * cada serviço ter o seu cache em memória.
  *
- * Nada daqui vai para log: só o NOME da variável que falta.
+ * Sem configuração (ou com ela incompleta/ilegível) o resultado é `null`: "integração não
+ * configurada neste processo" — o logout local segue funcionando e o aviso fica na fila; o
+ * `backchannel-logout` responde 503. Nada daqui vai para log além do NOME da variável que falta.
  */
 export const CMIAM_OIDC_RUNTIME = Symbol("CMIAM_OIDC_RUNTIME");
 
@@ -41,71 +34,27 @@ export interface CmiamOidcRuntimeProvider {
   get(): CmiamOidcRuntime | null;
 }
 
-const REQUIRED = [
-  "CMIAM_ISSUER",
-  "CMIAM_BACKCHANNEL_BASE_URL",
-  "CMIAM_REDIRECT_URI",
-  "CMIAM_BOUND_ORG",
-  "CMIAM_TLS_CA_FILE",
-  "CMIAM_TLS_SPKI_PINS",
-  "CMIAM_CLIENT_KEY_FILE",
-  "CMIAM_CLIENT_KEY_ID",
-] as const;
-
-/** Tira as barras do fim sem regex (a de `+$` é super-linear em entrada longa). */
-function semBarraFinal(url: string): string {
-  let fim = url.length;
-  while (fim > 0 && url[fim - 1] === "/") fim--;
-  return url.slice(0, fim);
-}
-
 @Injectable()
 export class EnvCmiamOidcRuntime implements CmiamOidcRuntimeProvider {
   private readonly logger = new Logger("CmiamOidcRuntime");
-  private built: CmiamOidcRuntime | null | undefined;
+
+  constructor(@Inject(CmiamOidcService) private readonly oidc: CmiamOidcService) {}
 
   get(): CmiamOidcRuntime | null {
-    if (this.built !== undefined) return this.built;
-    this.built = this.build(process.env);
-    return this.built;
-  }
-
-  private build(env: NodeJS.ProcessEnv): CmiamOidcRuntime | null {
-    const missing = REQUIRED.filter((name) => !env[name]);
-    if (missing.length > 0) {
-      // Só o nome das variáveis. Ausência total é o estado normal de uma instalação `local`.
-      if (missing.length < REQUIRED.length) {
-        this.logger.warn(`integração CMIaM incompleta, faltam: ${missing.join(", ")}`);
-      }
-      return null;
-    }
     try {
-      const clientId = env.CMIAM_CLIENT_ID || "cmcrm";
-      const issuer = semBarraFinal(env.CMIAM_ISSUER!);
-      const oidc = new OidcClient({
-        issuer,
-        baseUrl: semBarraFinal(env.CMIAM_BACKCHANNEL_BASE_URL!),
-        clientId,
-        redirectUri: env.CMIAM_REDIRECT_URI!,
-        boundOrg: env.CMIAM_BOUND_ORG!,
-        keys: [
-          {
-            kid: env.CMIAM_CLIENT_KEY_ID!,
-            privateKey: privateKeyFromPem(readFileSync(env.CMIAM_CLIENT_KEY_FILE!)),
-          },
-        ],
-        includeKid: true,
-        contractVersions: ["1"],
-        fetchImpl: pinnedFetch({
-          caPem: readFileSync(env.CMIAM_TLS_CA_FILE!, "utf8"),
-          pins: env.CMIAM_TLS_SPKI_PINS!.split(",").map((pin) => normalizePin(pin.trim())),
-        }),
-      });
-      return { oidc, issuer, product: clientId, boundOrganizationId: env.CMIAM_BOUND_ORG! };
+      const cfg = this.oidc.config();
+      const client = this.oidc.client();
+      if (!cfg || !client) return null;
+      return {
+        oidc: client,
+        issuer: cfg.issuer,
+        product: cfg.clientId,
+        boundOrganizationId: cfg.boundOrg,
+      };
     } catch (err) {
-      // Nunca a mensagem: pode citar caminho de chave.
+      // Só a mensagem de configuração (nomes de variáveis), nunca valores nem caminhos de chave.
       this.logger.error(
-        `integração CMIaM não montada: ${err instanceof Error ? err.name : "erro"} (confira os arquivos de CA e chave)`,
+        `integração CMIaM não montada: ${err instanceof Error ? err.message : "erro"}`,
       );
       return null;
     }

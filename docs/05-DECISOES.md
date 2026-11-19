@@ -4285,3 +4285,18 @@ Decisões do dono de 17/11/2026, aplicadas na integração da obra 2:
 - **Repetição do mesmo token** é recusada como `invalid_logout_token` (a regra do `jti` do SDK, em memória do processo), não `logout_replayed`; como `onLogout` é idempotente, um token NOVO para o mesmo `sid` devolve 200 sem duplicar.
 - **Organização do `iam_ended_sid`** = `CMIAM_BOUND_ORG`: o token de saída não traz organização.
 - **Fora:** `iam_jwks_cache` e o `callback` (M3-1), a conferência de `iam_ended_sid` no `callback`, a retenção do `jti` em banco.
+
+
+## 19/11/2026 — Login único: `start` e `callback` (CMIaM F3, M3-1)
+
+**Decisão (master, contrato M3-1).** O CMCRM passa a aceitar a prova de identidade do CMIaM em `GET /auth/cmiam/start` e `POST /auth/cmiam/callback`, sem verificador próprio: tudo que é V1–V19, JWKS, asserção `private_key_jwt` e canal fixado vem do `@cmiam/product-sdk`.
+
+- **`start` é GET** (o contrato do front, M2-3, e não o POST do doc 01 §3.2) e responde `{mode, url}`. Sem `return_to` do front; se vier, só como caminho relativo.
+- **Cookie `__Host-cmiam_tx` à mão**, sem dependência nova (análise B item 8). Strict, porque a ida e a volta do callback são do mesmo site.
+- **Consumo da transação sem queimar a do dono.** `delete ... returning` só com o cookie certo; quando não acha, uma leitura separada escolhe `browser_mismatch` ou `invalid_state`. Quem viu o `state` sem ter o cookie não derruba o login de outra pessoa.
+- **Pino SPKI em base64 padrão é convertido.** A borda de dev e o `openssl` imprimem com `=`; o SDK só aceita base64url sem preenchimento. A conversão mora na leitura da configuração, para o operador copiar o valor como está.
+- **Estado da ligação por provider.** `iam_link_state` e a máquina de estados são da contingência (bloco C, fora do corte). O `start` já devolve `contingency` e `unavailable` quando o provider disser; o padrão é "sempre disponível".
+- **V18 neutra.** Sem MFA local, o SDK não recebe `localMfaActive`. Se o CMCRM ganhar MFA, basta passar o gancho.
+- **`iam_ended_sid` tolerante.** A tabela é da M3-2 (`0126`); a consulta do callback trata `undefined_table` como "nenhum sid encerrado" e qualquer outro erro sobe (falha fechada).
+- **Mestre pela janela de emergência.** A sessão local aberta com a senha dentro da janela expira no fim dela; a renovação de sessão local de mestre gerido só vale com a janela aberta e nunca passa do fim dela. Efeito colateral aceito: sessão local ANTIGA de mestre que depois vira gerido cai na próxima renovação. O access token (5–60 min, padrão 15) emitido antes do fim da janela ainda vale até vencer.
+- **`lerEstadoDeContaGerida`** ganhou `janelaAte` e `mestre` (só campos novos; os dois chamadores antigos não mudam).

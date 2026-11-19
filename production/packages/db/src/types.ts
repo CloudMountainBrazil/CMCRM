@@ -2747,6 +2747,27 @@ export interface AutomationRunsTable {
   defer_reason: string | null;
 }
 
+/** Migration 0125 (M3-1) — a transação de login do `start` ao `callback`. Chaveada por SHA-256(state). */
+export interface IamLoginTxTable {
+  organization_id: string;
+  state_sha256: string;
+  nonce: string;
+  code_verifier: string;
+  browser_binding_sha256: string;
+  return_to: ColumnType<string, string | undefined, string>;
+  /** 'login' ou nulo. */
+  prompt: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  expires_at: ColumnType<Date, string, string>;
+}
+
+/** Migration 0125 (M3-1) — o JWKS do CMIaM, uma linha por organização. Só chaves públicas. */
+export interface IamJwksCacheTable {
+  organization_id: string;
+  jwks: ColumnType<unknown, string, string>;
+  fetched_at: ColumnType<Date, string | undefined, string>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -2762,6 +2783,9 @@ export interface Database {
   iam_applied_operation: IamAppliedOperationTable;
   iam_ended_sid: IamEndedSidTable;
   iam_logout_outbox: IamLogoutOutboxTable;
+
+  iam_login_tx: IamLoginTxTable;
+  iam_jwks_cache: IamJwksCacheTable;
   platform_operators: PlatformOperatorsTable;
   companies: CompaniesTable;
   people: PeopleTable;
