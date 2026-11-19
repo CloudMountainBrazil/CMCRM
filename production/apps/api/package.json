@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@azure/msal-node": "7.1.0",
+    "@cmiam/product-sdk": "file:../../vendor/cmiam/cmiam-product-sdk-0.1.0.tgz",
     "@fastify/cors": "^11.3.0",
     "@fastify/helmet": "^13.1.0",
     "@fastify/multipart": "^10.1.0",

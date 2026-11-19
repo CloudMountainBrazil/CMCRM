@@ -77,6 +77,15 @@ permissions:
   contents: read
   security-events: write
 
+# M2-2 (CMIaM F3, 19/11/2026): o `@cmiam/product-sdk` entra em `production/vendor/cmiam/` como tarball
+# ASSINADO (Ed25519, chave de release DEV), e este é o contrato do que o repositório aceita dele.
+# `verify-release.mjs` roda ANTES de todo `pnpm install` (e antes do build das imagens): só `node:*`, sem
+# token e sem rede ao Forgejo. Trocar o SDK = trocar tarball, .sig, versão no passo, e estes dois valores
+# (o integrity é o mesmo que o `pnpm-lock.yaml` guarda; a impressão é a da chave pública `release-dev.pub`).
+env:
+  CMIAM_SDK_FINGERPRINT: sha256:dec9a5fbfecd8c229ad4c20546f682a26d758877f6f9351dce36e3f9952bade2
+  CMIAM_SDK_INTEGRITY: sha512-Vpmb+/p2goRQFt+UG4jmD/b/Xe9wq4vq6eTm3mlgiBedOjD87JlptDq6N8W9wPkvBsGoP9Z3Ibiwp7miL1191w==
+
 defaults:
   run:
     working-directory: production
@@ -105,6 +114,15 @@ jobs:
           node-version: "24"
           cache: "pnpm"
           cache-dependency-path: production/pnpm-lock.yaml
+      - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
+        run: >-
+          node vendor/cmiam/verify-release.mjs
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz.sig
+          vendor/cmiam/release-dev.pub
+          --fingerprint "$CMIAM_SDK_FINGERPRINT"
+          --integrity "$CMIAM_SDK_INTEGRITY"
+          --name @cmiam/product-sdk --version 0.1.0
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: ESLint (apps/api, apps/web, packages)
@@ -131,6 +149,15 @@ jobs:
           node-version: "24"
           cache: "pnpm"
           cache-dependency-path: production/pnpm-lock.yaml
+      - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
+        run: >-
+          node vendor/cmiam/verify-release.mjs
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz.sig
+          vendor/cmiam/release-dev.pub
+          --fingerprint "$CMIAM_SDK_FINGERPRINT"
+          --integrity "$CMIAM_SDK_INTEGRITY"
+          --name @cmiam/product-sdk --version 0.1.0
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Build de packages/db, integrations-security, ai-gateway e update-plan (expõem tipos via dist/)
@@ -188,6 +215,15 @@ jobs:
           node-version: "24"
           cache: "pnpm"
           cache-dependency-path: production/pnpm-lock.yaml
+      - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
+        run: >-
+          node vendor/cmiam/verify-release.mjs
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz.sig
+          vendor/cmiam/release-dev.pub
+          --fingerprint "$CMIAM_SDK_FINGERPRINT"
+          --integrity "$CMIAM_SDK_INTEGRITY"
+          --name @cmiam/product-sdk --version 0.1.0
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       # apps/api importa via dist/ de packages/db, integrations-security E ai-gateway
@@ -257,6 +293,15 @@ jobs:
           node-version: "24"
           cache: "pnpm"
           cache-dependency-path: production/pnpm-lock.yaml
+      - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
+        run: >-
+          node vendor/cmiam/verify-release.mjs
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz.sig
+          vendor/cmiam/release-dev.pub
+          --fingerprint "$CMIAM_SDK_FINGERPRINT"
+          --integrity "$CMIAM_SDK_INTEGRITY"
+          --name @cmiam/product-sdk --version 0.1.0
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Vitest (apps/web) com coverage
@@ -315,6 +360,15 @@ jobs:
           node-version: "24"
           cache: "pnpm"
           cache-dependency-path: production/pnpm-lock.yaml
+      - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
+        run: >-
+          node vendor/cmiam/verify-release.mjs
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz.sig
+          vendor/cmiam/release-dev.pub
+          --fingerprint "$CMIAM_SDK_FINGERPRINT"
+          --integrity "$CMIAM_SDK_INTEGRITY"
+          --name @cmiam/product-sdk --version 0.1.0
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       # infra/temporal importa via dist/ de packages/db, integrations-security E ai-gateway
@@ -372,6 +426,15 @@ jobs:
           node-version: "24"
           cache: "pnpm"
           cache-dependency-path: production/pnpm-lock.yaml
+      - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
+        run: >-
+          node vendor/cmiam/verify-release.mjs
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz.sig
+          vendor/cmiam/release-dev.pub
+          --fingerprint "$CMIAM_SDK_FINGERPRINT"
+          --integrity "$CMIAM_SDK_INTEGRITY"
+          --name @cmiam/product-sdk --version 0.1.0
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Roles + schema no Postgres de teste (baseline antes do teste rodar down-all/up)
@@ -402,6 +465,15 @@ jobs:
           node-version: "24"
           cache: "pnpm"
           cache-dependency-path: production/pnpm-lock.yaml
+      - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
+        run: >-
+          node vendor/cmiam/verify-release.mjs
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz.sig
+          vendor/cmiam/release-dev.pub
+          --fingerprint "$CMIAM_SDK_FINGERPRINT"
+          --integrity "$CMIAM_SDK_INTEGRITY"
+          --name @cmiam/product-sdk --version 0.1.0
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Build de todos os pacotes
@@ -474,6 +546,15 @@ jobs:
           node-version: "24"
           cache: "pnpm"
           cache-dependency-path: production/pnpm-lock.yaml
+      - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
+        run: >-
+          node vendor/cmiam/verify-release.mjs
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz.sig
+          vendor/cmiam/release-dev.pub
+          --fingerprint "$CMIAM_SDK_FINGERPRINT"
+          --integrity "$CMIAM_SDK_INTEGRITY"
+          --name @cmiam/product-sdk --version 0.1.0
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: pnpm audit (relatório completo, não bloqueia)
@@ -570,6 +651,15 @@ jobs:
         image: [api, web, worker]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
+        run: >-
+          node vendor/cmiam/verify-release.mjs
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz
+          vendor/cmiam/cmiam-product-sdk-0.1.0.tgz.sig
+          vendor/cmiam/release-dev.pub
+          --fingerprint "$CMIAM_SDK_FINGERPRINT"
+          --integrity "$CMIAM_SDK_INTEGRITY"
+          --name @cmiam/product-sdk --version 0.1.0
       - name: Build imagem ${{ matrix.image }}
         # working-directory: . (raiz do repo) — Dockerfiles fazem COPY do repo inteiro (R8:
         # dependência real em o design system, antes da promoção), contexto de build tem que

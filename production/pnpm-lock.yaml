@@ -81,6 +81,9 @@ importers:
       '@azure/msal-node':
         specifier: 7.1.0
         version: 7.1.0
+      '@cmiam/product-sdk':
+        specifier: file:../../vendor/cmiam/cmiam-product-sdk-0.1.0.tgz
+        version: file:vendor/cmiam/cmiam-product-sdk-0.1.0.tgz
       '@fastify/cors':
         specifier: ^11.3.0
         version: 11.3.0
@@ -695,6 +698,11 @@ packages:
   '@bramus/specificity@2.4.2':
     resolution: {integrity: sha512-ctxtJ/eA+t+6q2++vj5j7FYX3nRu311q1wfYH3xjlLOsczhlhxAg2FWNUXhpGvAw3BWo1xBcvOV6/YLc2r5FJw==}
     hasBin: true
+
+  '@cmiam/product-sdk@file:vendor/cmiam/cmiam-product-sdk-0.1.0.tgz':
+    resolution: {integrity: sha512-Vpmb+/p2goRQFt+UG4jmD/b/Xe9wq4vq6eTm3mlgiBedOjD87JlptDq6N8W9wPkvBsGoP9Z3Ibiwp7miL1191w==, tarball: file:vendor/cmiam/cmiam-product-sdk-0.1.0.tgz}
+    version: 0.1.0
+    engines: {node: '>=24'}
 
   '@csstools/color-helpers@6.1.0':
     resolution: {integrity: sha512-064IFJdjTfUqnjpCVpMOdbr8FLQBhinbZj6yRv2An2E41O/pLEXqfFRWqGq/SxlE5PEUYTlvWsG2r8MswAVvkg==}
@@ -7026,6 +7034,8 @@ snapshots:
   '@bramus/specificity@2.4.2':
     dependencies:
       css-tree: 3.2.1
+
+  '@cmiam/product-sdk@file:vendor/cmiam/cmiam-product-sdk-0.1.0.tgz': {}
 
   '@csstools/color-helpers@6.1.0': {}
 

@@ -882,3 +882,22 @@ Os três specs do aceite (local inalterado): `login-tres-casos` 6, `auth-session
 
 NÃO provado aqui: rotas `/auth/cmiam/*` (M3-1), latência do login com a consulta a mais, e a suíte inteira (é do fecho da fase). A CI do GitHub está vermelha por falhas antigas e não prova nada.
 
+## 19/11/2026 — CMIaM F3, M2-2: SDK vendorizado e rotas de máquina (sobre `80bedff9`, branch `f3-m2-2-sdk-rotas-maquina`)
+
+Banco de teste PRÓPRIO desta tarefa (`cmcrm-test-postgres-m22`, porta `5558`, criado do zero e migrado até a `0124` do M2-1). Só a área da tarefa, uma vez.
+
+```
+verify-release.mjs (como o ci.yml o chama, a partir de production/):
+  OK assinatura valida: @cmiam/product-sdk@0.1.0 (25 arquivos) | chave sha256:dec9a5fb…bade2 | sha256 87dcf828…ec6e67 | integrity sha512-Vpmb+/p2…1191w==   exit 0
+  tarball com 1 byte a mais: RECUSADO: assinatura INVALIDA …   exit 1
+pnpm install --frozen-lockfile (integrity do lockfile = o do tarball)   exit 0
+vitest run test/integration/cmiam- test/integration/trusted-proxies   7 arquivos  114 testes passaram
+  cmiam-machine-routes 79 (novo) | cmiam-integration-base 10 | cmiam-managed-mode-routes 6 | cmiam-audit-actor-service 5
+  cmiam-external-skeleton 4 (ajustado: sem token agora é 401, não 404) | cmiam-license-and-rate-limit 5 | cmiam-session-core 5 (M2-1)
+tsc --noEmit apps/api exit 0 | eslint nos arquivos tocados 0 erros
+```
+
+O que o `cmiam-machine-routes` prova: 59 dos 62 vetores de `machine-request-vectors.json` rodam pelo HTTP real contra `iam_machine_key`/`iam_machine_jti`/`iam_integration` (assinatura inválida, `alg none/HS256`, `typ` errado, `jti` repetido, classe de chave errada, gatilho fora da matriz, janela da chave, relógio ±30 s, `htm/htp/body_sha256`, caminho não canônico, versão de contrato, licença, modo `local/preparing/frozen`); fora ficam os três de limite (IP, `kid`, tamanho: ver `08-PENDENCIAS.md`), e os dois de `TENANT_MISMATCH` rodam esperando `TOKEN_INVALID` (decisão registrada). R01 no corpo esperado (com e sem bloqueio de licença); R08 paginado com cursor assinado, vínculo, `last_session_at` = máximo de `user_sessions.created_at`, conta removida sem dado pessoal; R14 por item sem gravar nada; R15 cria o vínculo e audita com ator de máquina e humano, repetição com os mesmos bytes e novo `jti` é replay sem efeito, chave reutilizada é 409 auditado, conflitos e estados, `ACTOR_NOT_PRODUCT_ADMIN` auditado; lease e `fencing_token` (retomada com token 2, o 1 não grava); `IDEMPOTENCY_IN_PROGRESS` com `Retry-After`; R16 apaga o vínculo, revoga as sessões da conta e só dela, replay sem segundo efeito, `LAST_ADMIN_PROTECTED` auditado e liberado com um segundo administrador; R18 `{outcome:"accepted"}`, gancho de JWKS uma vez na janela de 10 s e nenhuma linha em `iam_applied_operation`.
+
+NÃO provado aqui: contra o CMIaM real (só o contrato e os vetores do SDK); CI do GitHub (o diff toca `.github/workflows/ci.yml`, mas o filtro de caminhos e o runner não foram exercitados: o passo foi rodado à mão); build das imagens (o `Dockerfile` faz `COPY . .` e `pnpm install --frozen-lockfile`, o tarball está dentro do contexto).
+

@@ -1,25 +1,31 @@
-import { All, Controller, UseFilters, Res } from "@nestjs/common";
+import { All, Controller, Inject, Logger, Req, Res, UseFilters } from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
-import type { FastifyReply } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { CmiamEnvelopeExceptionFilter, cmiamErrorEnvelope } from "./cmiam-error-envelope.js";
+import { CmiamMachineAuthService } from "./cmiam-machine-auth.service.js";
+import { CmiamMachineRoutesService, type MachineResponse } from "./cmiam-machine-routes.service.js";
 
 /**
- * F3 do CMIaM — esqueleto da porta de máquina `/api/external/cmiam` (CMIaM
- * `docs/03-api-de-maquina.md` §1.3 e §3). Molde: `PresalesInboundController` — sem `JwtAuthGuard`
- * (quem chama é uma máquina) e sem o `AllExceptionsFilter` global (o corpo de erro é o do
- * CONTRATO), por isso cada resposta sai por `@Res()` e o filtro do controller reescreve as
- * exceções que chegam de guard e de parser.
+ * F3 do CMIaM — a porta de máquina `/api/external/cmiam` (CMIaM `docs/03-api-de-maquina.md` §1.3
+ * e §3). Molde: `PresalesInboundController` — sem `JwtAuthGuard` (quem chama é uma máquina) e sem
+ * o `AllExceptionsFilter` global (o corpo de erro é o do CONTRATO), por isso cada resposta sai por
+ * `@Res()` e o filtro do controller reescreve as exceções que chegam de guard e de parser.
  *
- * ## Enquanto não há verificador, a porta não existe
+ * ## Quem faz o quê
  *
- * O verificador do JWS de máquina (16 passos, `iam_machine_key`, `iam_machine_jti`, `iam_applied_operation`)
- * vem do `@cmiam/product-sdk` na onda seguinte e NÃO é escrito aqui. Até lá TODO caminho, método e
- * corpo responde **404 `NOT_FOUND`** no envelope do contrato — igual para quem tem e para quem não tem
- * chave, e igual em `local`: ninguém mapeia a superfície por tentativa e erro. `Authorization`,
- * corpo e query nunca são lidos nem registrados aqui.
+ * Uma única entrada para qualquer método e caminho, porque a rota é resolvida pelo SDK depois de
+ * autenticar (doc 03 §3: "rota inexistente responde 401 sem token válido e 404 com token válido"):
  *
- * `rawBody` já está ligado no app (`main.ts`): o `body_sha256` do token cobre os bytes crus.
- * Não há compressão na API nem no nginx do compose, então nada altera o corpo antes dele.
+ * 1. `CmiamMachineAuthService`: passos 1–13 (`authenticateMachineRequest` do `@cmiam/product-sdk`),
+ *    com `iam_machine_key`, `iam_machine_jti`, `iam_integration` e a licença como ganchos;
+ * 2. `CmiamMachineRoutesService`: passos 14–16 (esquema, idempotência por `iam_applied_operation`,
+ *    negócio) de R01, R08, R14, R15, R16 e R18. As demais rotas respondem `ROUTE_NOT_AVAILABLE`.
+ *
+ * Não existe verificador de JWS escrito aqui: tudo o que é criptografia e V1–V19 é do SDK.
+ *
+ * `rawBody` está ligado no app (`main.ts`): o `body_sha256` do token cobre os bytes crus. Não há
+ * compressão na API nem no nginx do compose, então nada altera o corpo antes dele. `Authorization`,
+ * corpo e query nunca são registrados nem devolvidos.
  *
  * Fora de `ALWAYS_ALLOWED` da licença esta rota seria barrada com o 403 do guard de licença, no
  * formato errado: por isso `/api/external/cmiam` está isenta lá e o contrato aplica a própria lista
@@ -29,20 +35,56 @@ import { CmiamEnvelopeExceptionFilter, cmiamErrorEnvelope } from "./cmiam-error-
 @UseFilters(CmiamEnvelopeExceptionFilter)
 @Controller("external/cmiam")
 export class CmiamExternalController {
+  private readonly logger = new Logger("CmiamExternal");
+
+  constructor(
+    @Inject(CmiamMachineAuthService) private readonly auth: CmiamMachineAuthService,
+    @Inject(CmiamMachineRoutesService) private readonly routes: CmiamMachineRoutesService,
+  ) {}
+
   @All()
-  raiz(@Res() reply: FastifyReply): void {
-    this.naoExiste(reply);
+  raiz(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return this.tratar(request, reply);
   }
 
   @All("*")
-  qualquer(@Res() reply: FastifyReply): void {
-    this.naoExiste(reply);
+  qualquer(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    return this.tratar(request, reply);
   }
 
-  private naoExiste(reply: FastifyReply): void {
-    reply
-      .status(404)
-      .type("application/json")
-      .send(cmiamErrorEnvelope("NOT_FOUND", "Rota inexistente."));
+  private async tratar(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    let response: MachineResponse;
+    try {
+      const body = (request as FastifyRequest & { rawBody?: Buffer | string }).rawBody;
+      const bytes =
+        typeof body === "string" ? Buffer.from(body, "utf8") : (body ?? Buffer.alloc(0));
+      const header = request.headers.authorization;
+      const auth = await this.auth.authenticate({
+        method: request.method,
+        // O request-target CRU (caminho e query como na linha de requisição): é o `htp` do token.
+        target: request.raw.url ?? request.url,
+        authorization: Array.isArray(header) ? header[0] : header,
+        body: bytes,
+      });
+      response = auth.ok
+        ? await this.routes.dispatch(auth.request, bytes)
+        : {
+            status: auth.failure.status,
+            body: auth.failure.envelope,
+            ...(auth.failure.retryAfterSec === undefined
+              ? {}
+              : { retryAfterSec: auth.failure.retryAfterSec }),
+          };
+    } catch (err) {
+      // Nunca a mensagem: erro de banco pode citar valores.
+      this.logger.error(`falha na porta de máquina: ${err instanceof Error ? err.name : "erro"}`);
+      response = {
+        status: 500,
+        body: cmiamErrorEnvelope("INTERNAL_ERROR", "Falha inesperada.", { retryable: true }),
+      };
+    }
+    if (response.retryAfterSec !== undefined)
+      void reply.header("Retry-After", String(response.retryAfterSec));
+    void reply.status(response.status).type("application/json").send(response.body);
   }
 }

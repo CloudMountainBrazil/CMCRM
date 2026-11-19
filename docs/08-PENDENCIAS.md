@@ -1156,7 +1156,7 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - **13 rotas citadas, 12 listadas.** O contrato diz "13 rotas"; as nomeadas no doc 03 §4 são 12 (ver `05-DECISOES.md`). Confirmar com o `agent-cmiam` se há uma 13ª.
 - **`TRUSTED_PROXIES` não vem preenchido por padrão** nem no compose de instalação (a sub-rede é dinâmica): até o operador configurar, o limite por IP continua compartilhado atrás do nginx. Fixar a sub-rede do compose ou resolver o proxy por nome é decisão de instalação.
 - **O limite por IP é em memória, por processo** (os baldes `cmiam-machine` e `cmiam-auth`); o doc 02 pede limites no Postgres para o verificador de contingência (onda seguinte).
-- **Retenção de `iam_machine_jti` (`exp + 90 s`) e de `iam_applied_operation` (90 dias) ainda sem rotina de limpeza**: vem com o verificador.
+- **Retenção de `iam_machine_jti` e de `iam_applied_operation`**: resolvida no M2-2 por varredura oportunista dentro do processo da API (no máximo a cada 10 min por organização); não há job dedicado.
 - **Log do nginx em erro** (`error_log`) ainda pode citar a query do retorno do login único se o upstream falhar; só o log de ACESSO foi tratado.
 - **`Referrer-Policy: no-referrer` em `/auth/cmiam/retorno`** é do `web` (frente B seguinte); o nginx não define cabeçalhos.
 - **Botões do front das rotas bloqueadas** continuam ativos em `managed` e mostram o 409 da API (tela é F5).
@@ -1168,3 +1168,16 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - **Janela de emergência e sessão.** Quando a janela fecha, a sessão local que o mestre abriu dentro dela continua válida até expirar ou ser revogada. A regra do contrato é só sobre ENTRAR; revogar na saída da janela seria decisão nova.
 - **Conta gerida sem hash em `managed`** que ainda não tem vínculo ativo segue local (por desenho). Se o CMIaM quiser fechar também "gerida sem vínculo", é regra nova.
 - **Uma consulta a mais por login** (`iam_integration`, uma linha por candidato). Medida só em teste; sem número de latência.
+
+## CMIaM F3, M2-2 (19/11/2026) — o que ficou aberto
+
+- **`TENANT_MISMATCH` vira `TOKEN_INVALID`** para chave de outro tenant e para token que afirma outro tenant (ver `05-DECISOES.md`). Para devolver o 403 do contrato falta uma busca de `kid` entre organizações: função `SECURITY DEFINER` (migration `0125`, não criada) ou outro desenho. Decisão do `agent-master`/`agent-cmiam`; só muda o código do erro, não o que é recusado.
+- **Limite por `kid` (passo 9) não existe**: R06/R07 têm limite próprio na F4; o gancho `limitByKid` do SDK não está ligado. O limite por IP continua sendo o `GlobalRateLimitGuard` em memória.
+- **Alertas locais aos administradores não existem** (R15 de conta administradora, R16, recusas de proteção): hoje só há a linha em `audit_log`. O canal de alerta é decisão de produto (doc 03 §6).
+- **`parked_item_count` de R08 é sempre 0** até existir o repasse de R06 (F4).
+- **"Consegue entrar" na trava do último administrador** = vínculo ativo ou senha local presente; se o modo `managed` passar a bloquear o login local, a conta com senha deixa de contar e a regra muda. Confirmar com o `agent-cmiam`.
+- **R18 `security_events_available` só é registrado em log** (consulta de P05 é da F4) e `jwks_changed` chama um gancho no-op (`CMIAM_JWKS_INVALIDATION`) até o M3-1 ligá-lo.
+- **A janela de 10 s de R18 é em memória do processo**: com mais de uma réplica da API cada uma atende o seu aviso. O aviso não carrega dado, então o efeito é uma busca de JWKS a mais.
+- **Chave de release é a DEV.** `release-dev.pub` vale até a F9 decidir a de produção; trocá-la exige novo `.sig`, nova impressão em `ci.yml` e novo tarball.
+- **Nenhuma migration nova** (a `0124` é do M2-1; a `0125` só entraria para o item do `TENANT_MISMATCH`).
+
