@@ -1479,3 +1479,24 @@ arquivos** de `apps/web`.
   `gitleaks-fp-fixtures-20261118`, sem push até decisão)
 - **Commit:** f6d3fa51 (fingerprints) + commit de registro desta entrada · **Teste de regressão:**
   job `scan` (gitleaks) no CI
+
+### CMCRM-P7-005 — Stash do checkout de dev guardava 3 credenciais em uso, em claro (cópia removida)
+
+- **Fase:** frente de segredos (18/11/2026) · **Categoria:** segurança
+- **Severidade:** Média · **Probabilidade:** — · **Impacto:** —
+- **Componente:** checkout `~/projects/cmcrm` em cmcrm-dev-01 (`refs/stash`, entrada "On qa-f4-cmcrm-e2e-a")
+- **Descrição:** uma entrada de stash, criada em 08/11/2026, continha como arquivos não
+  rastreados duas cópias de backup dos `.env` do deploy dedicado
+  (`production/infra/dedicated/api.env.bak-*` e `shared.env.bak-*`), com 3 credenciais em uso
+  em claro no banco de objetos do git. A cópia ficava fora do alcance de `.gitignore` e do
+  gitleaks do job, por viver só em `refs/stash` local. Nenhum valor é registrado aqui.
+- **Ação:** com autorização do dono (18/11/2026), a entrada foi removida com `git stash drop`
+  (identificada pelo SHA, não pela posição); os 15 objetos exclusivos dela (3 commits, 10
+  árvores, 2 blobs) foram apagados um a um de `.git/objects` após provar que nada alcançável
+  (refs, reflogs, outras entradas de stash, HEADs das worktrees) os usava. Sem `reflog expire`,
+  sem `gc --prune`, sem `stash clear`. As outras 2 entradas de stash e os dois `.env` vivos
+  ficaram intactos; `git fsck --connectivity-only` limpo. As alterações rastreadas da entrada
+  (2 arquivos de calendário) já existem em branches, então nenhum patch foi salvo.
+- **Recomendação:** as credenciais NÃO foram rotacionadas, por decisão do dono. Não guardar
+  backup de `.env` dentro do checkout; usar `git stash -u` com cuidado em árvore com `.env*`.
+- **Responsável:** agent-cmcrm · **Prazo:** — · **Status:** Corrigido (cópia removida; rotação não feita por decisão do dono)
