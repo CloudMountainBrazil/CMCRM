@@ -805,3 +805,8 @@ Banco de teste (porta 5546) apenas; a migration `0122` não foi aplicada no banc
 - **Vermelho antes do diff dos serviços** (migration, tipo e helpers já aplicados): `new-profile-scope.spec.ts` — `own` e usuário sem perfil enxergam 3 linhas em vez de 1 em oportunidade, lead, tarefa, atividade, reunião, comunicação, documento, proposta e na busca (oportunidade e lead); `describeScope` devolve `organizacao` em vez de `carteira`. `infra/temporal/test/copilot-scoped-scope.spec.ts` — 3 em vez de 1 nos 4 ramos. Os controles (`legacy`, `diretor-comercial`, `org_admin`) já passavam.
 - **Verde depois:** `new-profile-scope`, `permission-profiles-data-scope-0122`, `migrate-lifecycle`, `organizations-bootstrap`, `tenant-export-roundtrip` (inclui export sem a chave voltando `legacy`), os 5 specs de controle (`companies-owner-b2`, `companies-owner-i1`, `opportunity-stage-outcome-rules`, `capability-enforcement`, `today-overview-contas-sem-dono`) sem ajuste de fixture, mais `opportunities-scope`, `tasks-scope`, `activities-scope`, `search-scope`, `proposals-global-list` e `copilot-scoped-scope`.
 - `tsc --noEmit` em `apps/api`, `infra/temporal` e `packages/db`: exit 0. A saída com o SHA testado está no relatório da entrega.
+
+## Login único, front (CMIaM F3 M2-3, 19/11/2026)
+
+- `apps/web`: `vitest run` 62 arquivos / 395 testes verdes (novos: `LoginPage.test.tsx` +4, `RetornoCmiamPage.test.tsx` 4, `auth/sessao.test.ts` 3); `tsc --noEmit` exit 0.
+- `e2e/tests/login.spec.ts` NÃO rodou: o web do dev (`https://192.168.3.197:5173`) não está no ar e subir a pilha exigiria processo em segundo plano.

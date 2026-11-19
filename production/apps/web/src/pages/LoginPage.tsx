@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { entrar } from "../auth/sessao.js";
+import { consultarEntradaUnica, entrar, type EntradaUnica } from "../auth/sessao.js";
 import {
   AuxiliarDeEntrada,
   AvisoDeErroDeEntrada,
@@ -46,8 +46,24 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
+  // Volta da página de retorno do login único: mensagem genérica, sem o código do servidor.
+  const [erro, setErro] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get("erro") === "cmiam"
+      ? "Não foi possível entrar pelo login único. Tente de novo ou entre com e-mail e senha."
+      : null,
+  );
   const [entrando, setEntrando] = useState(false);
+  const [entradaUnica, setEntradaUnica] = useState<EntradaUnica | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    void consultarEntradaUnica().then((resposta) => {
+      if (vivo) setEntradaUnica(resposta);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
@@ -105,6 +121,24 @@ export function LoginPage() {
         <BotaoDeEntrada disabled={entrando} carregando={entrando}>
           Entrar
         </BotaoDeEntrada>
+
+        {entradaUnica?.mode === "redirect" ? (
+          <button
+            type="button"
+            onClick={() => window.location.assign(entradaUnica.url)}
+            className="w-full rounded-lg border border-slate-300 py-2.5 font-sans text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            Entrar com o login único
+          </button>
+        ) : null}
+        {entradaUnica?.mode === "contingency" ? (
+          <AuxiliarDeEntrada>
+            O login único está em contingência. Entre com e-mail e senha.
+          </AuxiliarDeEntrada>
+        ) : null}
+        {entradaUnica?.mode === "unavailable" ? (
+          <AuxiliarDeEntrada>O login único está indisponível no momento.</AuxiliarDeEntrada>
+        ) : null}
 
         <AuxiliarDeEntrada>
           Esqueceu a senha? Peça a quem administra o CMCRM na sua organização — ele gera uma senha

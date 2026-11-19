@@ -1141,3 +1141,10 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - `CreatePermissionProfileDto` e o `update` de perfil não têm `data_scope` (decisão do dono: sem campo novo em API ou tela). Todo perfil criado depois da `0122` fica `own` até alguém mudar por SQL; o CMIaM é quem passará a decidir isso.
 - Perfil `own` perde o que o `pre-vendas` tem (equipe e `presales_user_id`) e vira "restrito": série de saúde e agente de números consolidados ficam indisponíveis para ele.
 - Deploy: aplicar a `0122` ANTES da imagem. Não aplicada no dev nem em outro ambiente nesta entrega.
+
+## Login único, front (M2-3, 19/11/2026)
+
+- Contra o servidor real só depois do M3-1. O front assume que `POST /auth/cmiam/logout` identifica a sessão pelo `Authorization: Bearer` (o contrato diz "sem corpo"); se o servidor usar outro identificador, ajustar `signOut`.
+- `signOut` chama `/auth/cmiam/logout` em toda saída; fora de `managed` o servidor responde 404 e o front ignora.
+- Referrer-Policy da página de retorno é `<meta>` (o `vite.config.ts` é da onda B1); o cabeçalho global segue `strict-origin-when-cross-origin`.
+- e2e de login local não rodou (ambiente fora do ar).

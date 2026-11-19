@@ -20,6 +20,14 @@ Entrada: `POST /auth/login`, `apps/api/src/modules/auth/auth.controller.ts:33-42
 
 **Nota de arquitetura**: até 01/09/2026 este mesmo caminho passava pelo Keycloak (RS256, JWKS remoto). O comentário do próprio `jwt-auth.guard.ts` (linhas 25-43) documenta o que mudou (emissor) e o que não mudou (toda a cadeia de decisão downstream) — ver `05-DECISOES.md`.
 
+### Fluxo 1b — Login único (CMIaM), só o front (M2-3, 19/11/2026)
+
+Servidor do contrato (`/auth/cmiam/{start,callback,logout}`) vem no item M3-1; o front já fala com ele e, sem ele (404), a tela é a de sempre.
+
+1. `LoginPage` consulta `GET /auth/cmiam/start` (`consultarEntradaUnica`, `auth/sessao.ts`). 404, erro de rede ou corpo estranho = nenhum botão. `redirect` mostra "Entrar com o login único" e navega para `url` (só http/https); `contingency` e `unavailable` mostram um aviso curto. O formulário local não muda.
+2. O servidor devolve o navegador em `/auth/cmiam/retorno?code&state&iss` (`RetornoCmiamPage`). A página põe `<meta name="referrer" content="no-referrer">`, lê os três parâmetros, limpa a URL com `history.replaceState` ANTES do POST e chama `POST /auth/cmiam/callback`. Sucesso grava a sessão pelo mesmo caminho de `entrar` (corpo igual ao do login) e vai a `/app` (ou `/senha`). Qualquer falha volta a `/login?erro=cmiam` com mensagem genérica.
+3. `signOut` apaga a sessão local primeiro; depois avisa `POST /auth/cmiam/logout` (Bearer do access token, sem corpo; falha ignorada) e então `/auth/logout`.
+
 ## Fluxo 2 — Criação de oportunidade
 
 Entrada: `POST /opportunities`, `apps/api/src/modules/opportunities/opportunities.controller.ts:93-105`, atrás de `JwtAuthGuard` (herdado do fluxo 1). Handler devolve `this.opportunities.create(tenantContext, viewerEmail, dto)` — `tenantContext` já populado pelo guard.

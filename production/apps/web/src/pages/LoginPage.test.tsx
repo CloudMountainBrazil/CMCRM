@@ -5,8 +5,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 // transformaria a recusa simulada em rejeição não tratada.
 type Entrar = (email: string, senha: string) => Promise<{ mustChangePassword: boolean }>;
 let entrar: Entrar;
+let entradaUnica: () => Promise<unknown>;
 vi.mock("../auth/sessao.js", () => ({
   entrar: (email: string, senha: string) => entrar(email, senha),
+  consultarEntradaUnica: () => entradaUnica(),
 }));
 vi.mock("../shell/theme.js", () => ({ initTheme: vi.fn() }));
 vi.mock("../api/platform-operations.js", () => ({
@@ -18,6 +20,8 @@ import { LoginPage } from "./LoginPage";
 describe("LoginPage (padrão de login da casa)", () => {
   beforeEach(() => {
     entrar = () => new Promise(() => undefined);
+    entradaUnica = () => Promise.resolve(null);
+    window.history.replaceState(null, "", "/");
   });
 
   it("mostra rótulos, placeholders e botão do padrão, sem título nem subtítulo", () => {
@@ -54,6 +58,50 @@ describe("LoginPage (padrão de login da casa)", () => {
     recusar?.(new Error("E-mail ou senha inválidos"));
     await waitFor(() =>
       expect(screen.getByRole("alert").textContent).toContain("E-mail ou senha inválidos"),
+    );
+  });
+
+  it("start 404 (null): nenhum botão de login único", async () => {
+    render(<LoginPage />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Entrar" })).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Entrar com o login único" })).toBeNull();
+  });
+
+  it("mode redirect: mostra o botão e navega para a url", async () => {
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...original, search: "", assign },
+    });
+    try {
+      entradaUnica = () =>
+        Promise.resolve({ mode: "redirect", url: "https://iam.exemplo/oidc/auth?x=1" });
+      render(<LoginPage />);
+      fireEvent.click(await screen.findByRole("button", { name: "Entrar com o login único" }));
+      expect(assign).toHaveBeenCalledWith("https://iam.exemplo/oidc/auth?x=1");
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
+  });
+
+  it("mode contingency e unavailable: aviso curto, sem botão novo", async () => {
+    entradaUnica = () => Promise.resolve({ mode: "contingency" });
+    const a = render(<LoginPage />);
+    expect(await screen.findByText(/em contingência/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Entrar com o login único" })).toBeNull();
+    a.unmount();
+    entradaUnica = () => Promise.resolve({ mode: "unavailable" });
+    render(<LoginPage />);
+    expect(await screen.findByText(/indisponível no momento/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Entrar com o login único" })).toBeNull();
+  });
+
+  it("volta do retorno com ?erro=cmiam: mensagem genérica em role=alert", () => {
+    window.history.replaceState(null, "", "/login?erro=cmiam");
+    render(<LoginPage />);
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Não foi possível entrar pelo login único",
     );
   });
 });

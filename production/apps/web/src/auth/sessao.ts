@@ -134,6 +134,52 @@ export async function entrar(
   return { mustChangePassword: resposta.mustChangePassword, usuario: resposta.user };
 }
 
+/** O que `GET /auth/cmiam/start` pode devolver (contrato do CMIaM F3, M2-3). */
+export type EntradaUnica =
+  { mode: "redirect"; url: string } | { mode: "contingency" } | { mode: "unavailable" };
+
+/**
+ * Pergunta ao servidor se esta instalação usa o login único e em que estado ele está.
+ *
+ * `null` = não mostrar nada: 404 é "fora do modo gerido" (o caso normal, e o único que existia até
+ * aqui), e qualquer outra falha — rede, 5xx, corpo estranho — leva à MESMA tela de sempre. A
+ * consulta é um enfeite opcional sobre o login local; ela nunca pode impedir a entrada.
+ */
+export async function consultarEntradaUnica(): Promise<EntradaUnica | null> {
+  try {
+    const resposta = await fetch(`${API_BASE_URL}/auth/cmiam/start`);
+    if (!resposta.ok) return null;
+    const dados = (await resposta.json()) as { mode?: string; url?: string };
+    if (dados.mode === "contingency" || dados.mode === "unavailable") return { mode: dados.mode };
+    if (dados.mode === "redirect" && typeof dados.url === "string") {
+      // Só navegamos para http(s): `javascript:` ou `data:` num campo de resposta seria XSS.
+      const protocolo = new URL(dados.url).protocol;
+      if (protocolo === "https:" || protocolo === "http:")
+        return { mode: "redirect", url: dados.url };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Conclui a entrada pelo login único: troca `code`/`state`/`iss` por uma sessão do CMCRM.
+ *
+ * O corpo de sucesso é o MESMO do `POST /auth/login`, então a gravação e o retorno são os de
+ * `entrar` — `sessionStorage` e renovação não mudam. A recusa chega como `ErroDeEntrada`; quem
+ * chama decide a mensagem (a tela mostra uma genérica, sem repetir o código do servidor).
+ */
+export async function entrarPeloCmiam(parametros: {
+  code: string;
+  state: string;
+  iss: string;
+}): Promise<{ mustChangePassword: boolean; usuario: UsuarioDaSessao }> {
+  const resposta = await pedir<RespostaDeSessao>("/auth/cmiam/callback", parametros);
+  gravar(daResposta(resposta));
+  return { mustChangePassword: resposta.mustChangePassword, usuario: resposta.user };
+}
+
 /**
  * A sessão ativa, renovando por baixo quando o access token está perto de vencer.
  *
@@ -183,6 +229,17 @@ export async function signOut(): Promise<void> {
   const sessao = ler();
   gravar(null);
   if (!sessao) return;
+  // Saída global (CMIaM): avisa o login único ANTES de revogar a linha local, porque é ela que
+  // identifica a sessão central. Falha é ignorada — a saída local já aconteceu e não depende disto.
+  try {
+    await fetch(`${API_BASE_URL}/auth/cmiam/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${sessao.access_token}` },
+      keepalive: true,
+    });
+  } catch {
+    /* 404 fora do modo gerido, rede fora, 5xx: nada a fazer. */
+  }
   try {
     await fetch(`${API_BASE_URL}/auth/logout`, {
       method: "POST",
