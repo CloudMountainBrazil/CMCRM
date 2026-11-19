@@ -31,3 +31,19 @@ b0dbcbf5795912f141bcfc5c9cde29110e096276:artifacts/reports/fase-01/antes/build.t
 # de-achados.md#cmcrm-p7-001 para a triagem completa.
 docs/evidence/fase12-keycloak/browser-flow-executions.json:generic-api-key:1
 production/infra/temporal/.env.example:generic-api-key:35
+
+# Frente de segredos (2026-11-18) — 4 falsos positivos triados do run 44402376850
+# (commit d65f2c80), todos em arquivos de TESTE. Fingerprint exato, sem allowlist por
+# caminho/regra: um segredo novo nesses arquivos continua sendo pego.
+
+# gateway.spec.ts: `idempotencyKey` de teste (formato UUID) do caso de retry do Temporal;
+# so o fetch mockado (vi.stubGlobal) a consome. Nao e credencial; o gatilho foi o nome do campo.
+c1f3f2a4cce93ca0aa27502fd712cb08d5f19ee2:production/packages/ai-gateway/test/gateway.spec.ts:generic-api-key:363
+
+# report-problem-redact-secrets.spec.ts: fixtures de ENTRADA do redator de relatorio de
+# problema (o teste prova que o valor e mascarado; o cabecalho do arquivo declara chave
+# FICTICIA). Consumidor: so o vitest.
+39ad28ae94de826115b00aa8debc9cb462309d46:production/apps/api/test/unit/report-problem-redact-secrets.spec.ts:generic-api-key:63
+f80a186fdf222dd983787348d8ddc97da3b130c0:production/apps/api/test/unit/report-problem-redact-secrets.spec.ts:generic-api-key:54
+# Idem: JWT sintetico (payload so com sub/org) para o caso "JWT" do redator.
+f80a186fdf222dd983787348d8ddc97da3b130c0:production/apps/api/test/unit/report-problem-redact-secrets.spec.ts:jwt:30
