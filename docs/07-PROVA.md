@@ -810,3 +810,58 @@ Banco de teste (porta 5546) apenas; a migration `0122` não foi aplicada no banc
 
 - `apps/web`: `vitest run` 62 arquivos / 395 testes verdes (novos: `LoginPage.test.tsx` +4, `RetornoCmiamPage.test.tsx` 4, `auth/sessao.test.ts` 3); `tsc --noEmit` exit 0.
 - `e2e/tests/login.spec.ts` NÃO rodou: o web do dev (`https://192.168.3.197:5173`) não está no ar e subir a pilha exigiria processo em segundo plano.
+
+## 19/11/2026 — CMIaM F3, frente B, onda 1: base de integração (base `35e539b5`, branch `f3-crm-base-integracao`)
+
+Banco de teste `5546` (o de sempre, já com a `0122`; `0123` aplicada aqui) e, para o ciclo `down`/`up`, um banco PRÓPRIO desta tarefa (`cmcrm-test-postgres-f3a1`, porta `5560`, criado do zero e descartado ao fim). Só a área da tarefa, uma vez; a suíte inteira é do fecho da fase. Nada foi aplicado em dev, demo ou outro banco.
+
+**Contagens** (saída do `vitest run`, host de dev):
+
+```
+5546  19 arquivos  126 testes passaram   (6 novos = 48 testes; 13 existentes de login, auditoria, licença, export e isolamento)
+        cmiam-integration-base 10 | cmiam-audit-actor-service 5 | cmiam-managed-mode-routes 6
+        cmiam-external-skeleton 4 | cmiam-license-and-rate-limit 5 | trusted-proxies 18
+        + tenant-export-completeness, tenant-export-roundtrip, login-tres-casos, auth-session-revocation,
+          identity-session-capabilities, audit-trail, audit-trail-hash-redaction, license-enforcement,
+          global-rate-limit.guard, users-teams, with-auth-allowlist, tenant-isolation, new-profile-scope
+Web   (depois do rebase sobre d66cceb1) LoginPage + sessao + RetornoCmiamPage + base-url   4 arquivos  17 testes passaram; tsc exit 0
+5560  (banco novo, 0001→0123)   migrations-roundtrip 4/4; test/migrations + os 2 specs de banco: 7 arquivos 23 testes passaram
+tsc --noEmit: apps/api exit 0 | apps/web exit 0 | packages/db exit 0
+eslint nos arquivos tocados: 0 erros, 1 aviso (complexidade do script cmiam-integration.ts)
+```
+
+O que cada teste novo prova: `local` por padrão (sem linha nem dado em nenhuma `iam_*`); `cmcrm_app` não grava em `iam_integration`/`iam_machine_key` (permission denied) e a role do comando não grava em outra organização; as transições e a revogação de chave de cada uma; `public_key` única; `bootstrap-link`; janela de emergência; **managed bloqueia as 12 rotas com 409 e libera as 4, em requisição HTTP real**, e `preparing`/`frozen`/`local` deixam as 16 passarem; **auditoria com `actor_service='cmiam'` sem nome, e-mail, telefone nem cargo (INSERT e UPDATE)** e com `actor_machine`/`actor_human`; GUC não vaza para a transação seguinte; `/api/external/cmiam` responde 404 no envelope (inclusive JSON malformado) e o 429 também; as duas rotas isentas da licença em `read_only` e `full_lockout`; baldes de limite próprios.
+
+**Medição de `request.ip` atrás do nginx de dev** (`apps/api/scripts/medir-ip-do-cliente.ts`, cmcrm-dev-01, nginx `1.27.4-alpine3.21` com o `default.conf` LIDO do `docker-compose.install.yml`, cliente em contêiner com IP próprio, `Fastify` com a mesma opção `trustProxy` de `main.ts`):
+
+```
+rede cmcrm-medir-ip-3494833 sub-rede 172.23.0.0/16 gateway 172.23.0.1; nginx em 172.23.0.2
+
+== SEM TRUSTED_PROXIES (como era até a F3)
+cliente → nginx → API
+   IP real do cliente: 172.23.0.3 | socket da API: 172.23.0.2 | X-Forwarded-For recebido: 172.23.0.3 | request.ip: 172.23.0.2
+cliente → nginx → API, com X-Forwarded-For forjado
+   IP real do cliente: 172.23.0.3 | socket da API: 172.23.0.2 | X-Forwarded-For recebido: 1.2.3.4, 172.23.0.3 | request.ip: 172.23.0.2
+cliente → API direto, com X-Forwarded-For forjado
+   IP real do cliente: 172.23.0.3 | socket da API: 172.23.0.3 | X-Forwarded-For recebido: 1.2.3.4 | request.ip: 172.23.0.3
+
+== TRUSTED_PROXIES=172.23.0.2 (só o nginx)
+cliente → nginx → API
+   IP real do cliente: 172.23.0.3 | socket da API: 172.23.0.2 | X-Forwarded-For recebido: 172.23.0.3 | request.ip: 172.23.0.3
+cliente → nginx → API, com X-Forwarded-For forjado
+   IP real do cliente: 172.23.0.3 | socket da API: 172.23.0.2 | X-Forwarded-For recebido: 1.2.3.4, 172.23.0.3 | request.ip: 172.23.0.3
+cliente → API direto, com X-Forwarded-For forjado
+   IP real do cliente: 172.23.0.3 | socket da API: 172.23.0.3 | X-Forwarded-For recebido: 1.2.3.4 | request.ip: 172.23.0.3
+
+== TRUSTED_PROXIES=172.23.0.0/16 (a sub-rede do compose)
+cliente → nginx → API
+   IP real do cliente: 172.23.0.3 | socket da API: 172.23.0.2 | X-Forwarded-For recebido: 172.23.0.3 | request.ip: 172.23.0.3
+cliente → nginx → API, com X-Forwarded-For forjado
+   IP real do cliente: 172.23.0.3 | socket da API: 172.23.0.2 | X-Forwarded-For recebido: 1.2.3.4, 172.23.0.3 | request.ip: 1.2.3.4
+cliente → API direto, com X-Forwarded-For forjado
+   IP real do cliente: 172.23.0.3 | socket da API: 172.23.0.3 | X-Forwarded-For recebido: 1.2.3.4 | request.ip: 1.2.3.4
+```
+
+Leitura: sem a lista, `request.ip` é sempre o IP do nginx (todos os usuários dividem o balde). Com o IP do nginx, é o cliente real e o `X-Forwarded-For` forjado é ignorado. Com a sub-rede inteira, um cliente DENTRO da sub-rede ainda forja. NÃO medido: Caddy + nginx da demo (demo fora do escopo; ver `08-PENDENCIAS.md`).
+
+NÃO provado aqui: o login único, o verificador de máquina e a contingência (não existem ainda); o e2e (Playwright); o front. A CI do GitHub está vermelha por falhas antigas (trivy) e não prova nada: a prova é esta, rodada à mão.

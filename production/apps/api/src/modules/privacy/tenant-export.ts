@@ -440,6 +440,27 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
    * inútil, é o contrário do que o logout prometeu.
    */
   user_sessions: "hash de refresh token e estado efêmero de sessão, não dado do tenant",
+  /**
+   * F3 do CMIaM (migration 0123, 19/11/2026) — as cinco tabelas `iam_*` da base de integração.
+   * Todas têm `organization_id`, e a decisão é tabela a tabela (CMIaM `docs/04` §13). Nenhuma
+   * viaja: o que elas guardam é estado de ESTA instalação com ESTE CMIaM, e restaurá-lo num tenant
+   * novo ressuscitaria acesso ou abriria uma porta.
+   *
+   * O que se perde ao restaurar, e o que fazer: o tenant volta em `integration_mode = 'local'` (a
+   * ausência de linha vale `local`), sem chave de máquina e sem vínculo. Para voltar ao CMIaM é
+   * preciso parear de novo (`cmiam-admin client register` + `cmiam-integration keys add` +
+   * `bootstrap-link`). É o comportamento certo: restore nunca religa a integração sozinho.
+   */
+  iam_integration:
+    "interruptor da integração: modo e janela de emergência são do servidor, não do tenant; restore volta em 'local'",
+  iam_account_link:
+    "liga contas a um CMIaM possivelmente diferente do de origem; restaurar vínculo ressuscitaria acesso gerido — exige novo pareamento",
+  iam_machine_key:
+    "chave pública de máquina presa a um escopo e cadastrada fora de banda; restaurar abriria a API de máquina com chave que o operador não cadastrou neste servidor",
+  iam_machine_jti:
+    "memória de replay de token de máquina (até exp + 90 s); estado efêmero, sem sentido fora do processo em que foi gravado",
+  iam_applied_operation:
+    "memória de idempotência da API de máquina (lease e fencing, 90 dias); restaurada, faria o produto recusar como repetido um pedido que o CMIaM ainda não mandou",
 };
 
 /**

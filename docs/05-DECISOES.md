@@ -4227,3 +4227,16 @@ Decisões do dono de 17/11/2026, aplicadas na integração da obra 2:
 **Decisão (dono, 18/11/2026).** O CMIaM passará a criar perfis em CMCRM e CMPCP; perfil de slug desconhecido e usuário sem perfil caíam no ramo final do recorte e viam tudo. (1) Marcador: coluna `permission_profiles.data_scope`, valores `legacy` e `own` (nem `legacy_org_wide`, nem capacidade). (2) Tudo o que já existe fica `legacy` e mantém o que vê, inclusive personalizados e `diretor-comercial`; os 5 perfis de sistema são sempre `legacy`, também em organização nova. (3) Perfil novo, por qualquer caminho, nasce `own` e vê só os próprios registros, sem equipe e sem `presales_user_id`. (4) Usuário sem perfil é tratado como `own`; `org_admin` vê tudo. Sem campo novo em API ou tela.
 
 **Por quê coluna e não data de corte ou capacidade.** Explícito, auditável, sobrevive a restore/export e não amplia o catálogo de capacidades nem a tela. **Efeito aceito:** `own` vira "restrito" (`viewerHasScopeRestriction`): série de saúde e agente de números consolidados ficam indisponíveis para ele, como já ocorre com `pre-vendas`. Migration `0122`, ver `02-DOMINIO.md` §5-B; ela precede o código no deploy.
+
+## 19/11/2026 — Base de integração com o CMIaM, com o interruptor em `local` (CMIaM F3, frente B, onda 1)
+
+**Decisão (master, 19/11/2026; contrato F3).** O CMCRM ganha a base para aceitar login e gestão de usuários pelo CMIaM, com `integration_mode='local'` por padrão: depois da migration `0123` nada muda até o comando local `cmiam-integration` ser rodado. O produto continua emitindo a própria sessão.
+
+- **Interruptor só local e por organização.** Vive em `iam_integration` (ausência de linha = `local`); só a role `cmcrm_iam_admin` escreve nele e em `iam_machine_key`. Razão: se a API pudesse mudar o modo ou cadastrar chave, uma chave de máquina vazada abriria a própria porta.
+- **Chave de máquina única no banco, mesmo revogada.** É o que faz "voltar a `preparing` exige chaves novas" valer sem depender de código, e prende a chave a um escopo.
+- **Auditoria sem dado pessoal quando o ator é o CMIaM.** `audit_log` é imutável e sai no export; por isso o gatilho de `users` omite nome, e-mail, telefone e cargo se `actor_service='cmiam'`, em vez de redigir depois. Só `actor_machine`, `actor_human` e `os_operator` entram em `changes` pela GUC de contexto; o resto do JSON é descartado.
+- **409 e não 403 no bloqueio em `managed`** (`MANAGED_BY_CMIAM`): o front trata 403 com código de senha como "troque a senha", e a recusa não é de permissão.
+- **`trustProxy` só por lista fechada** (`TRUSTED_PROXIES`); `true`, `*`, saltos e `/0` derrubam a subida. **Medido:** listar a sub-rede do compose deixa um cliente DENTRO da sub-rede forjar `X-Forwarded-For`; listar só o IP do nginx fecha isso, mas o IP muda quando o contêiner é recriado.
+- **Porta de máquina responde 404 até haver verificador**, igual com e sem token, em qualquer modo.
+- **Rotas bloqueadas: 12, não 13.** A análise de 18/11 e o contrato citam 13; as rotas nomeadas no doc 03 §4 (5 de `users`, 4 de `teams`, 3 de `permission-profiles`) somam 12, e foram essas as bloqueadas. Se existir uma 13ª, está fora da lista do doc.
+- **Fora desta onda:** verificador de JWS de máquina, R01/R08 e R02–R19, login único, contingência, botões do front (F5), LDAP/MFA (F6/F7), repasse (F4).

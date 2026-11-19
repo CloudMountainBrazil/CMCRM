@@ -33,6 +33,12 @@ function matchesAny(path: string, prefixes: readonly string[]): boolean {
  * details}`) — ver o cabeçalho de `PresalesInboundController`. Um 403 no formato deste guard
  * quebraria esse contrato; por isso a rota fica inteiramente fora do enforcement aqui, pelo
  * mesmo motivo arquitetural que já a tira de todo guard global.
+ *
+ * F3 do CMIaM (19/11/2026): `/api/external/cmiam` é a porta de MÁQUINA do CMIaM (corpo de erro
+ * do contrato, mesmo raciocínio acima; a lista de rotas permitidas com a licença suspensa é
+ * aplicada DENTRO do módulo, doc 03 §4) e `/api/auth/cmiam` é o login único (`start`/`callback`/
+ * `logout`/`backchannel-logout`). Só a primeira não basta: as duas são POST e seriam barradas em
+ * `read_only`, enquanto `/api/auth/login` já é isento.
  */
 const ALWAYS_ALLOWED: readonly string[] = [
   "/api/health",
@@ -44,6 +50,8 @@ const ALWAYS_ALLOWED: readonly string[] = [
   "/api/platform-operations/marca-publica",
   "/api/platform-operations/force-heartbeat",
   "/api/external/presales/v1",
+  "/api/external/cmiam",
+  "/api/auth/cmiam",
 ];
 
 /**

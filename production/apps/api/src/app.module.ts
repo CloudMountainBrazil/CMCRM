@@ -51,6 +51,7 @@ import { PlatformOperationsModule } from "./modules/platform-operations/platform
 import { SystemHealthModule } from "./modules/system-health/system-health.module.js";
 import { PresalesModule } from "./modules/presales/presales.module.js";
 import { PresalesInboundModule } from "./modules/presales-inbound/presales-inbound.module.js";
+import { CmiamIntegrationModule } from "./modules/cmiam-integration/cmiam-integration.module.js";
 import { ValueTrailModule } from "./modules/value-trail/value-trail.module.js";
 import { ProductsModule } from "./modules/products/products.module.js";
 import { ProposalsModule } from "./modules/proposals/proposals.module.js";
@@ -133,6 +134,7 @@ import { ReportProblemModule } from "./modules/report-problem/report-problem.mod
     SystemHealthModule,
     PresalesModule,
     PresalesInboundModule,
+    CmiamIntegrationModule,
     ValueTrailModule,
     BillingModule,
     HealthModule,

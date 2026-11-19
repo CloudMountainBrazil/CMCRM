@@ -92,6 +92,9 @@ services:
     env_file:
       - ./shared.env
       - ./api.env
+    environment:
+      # F3 do CMIaM — ver o mesmo comentário em `docker-compose.install.yml`.
+      UV_THREADPOOL_SIZE: "8"
     # ADM4 (28/10/2026): substitui o extra_hosts do ADM2 (IP Tailscale fixo, que a política
     # do dono de 27/10/2026 pede para evitar — pode mudar). Testado NESTE host, nesta rede
     # bridge (`cmcrm_dedicated`), com container efêmero, antes de aplicar: dns:[100.100.100.100]
@@ -116,6 +119,8 @@ services:
     # mesma dependência de armazenamento compartilhado que o cliente vive.
     volumes:
       - cmcrm_dedicated_data:/workspace/data
+      # F3 do CMIaM — CA, chave do cliente e pepper (somente leitura); ver `docker-compose.install.yml`.
+      - ${CMCRM_CMIAM_DIR:-./cmiam}:/etc/cmcrm/cmiam:ro
     networks:
       - cmcrm_dedicated
 

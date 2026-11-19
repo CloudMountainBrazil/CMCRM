@@ -9,6 +9,10 @@ import {
 import * as Sentry from "@sentry/node";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { PinoLogger } from "nestjs-pino";
+import {
+  isCmiamMachinePath,
+  sendCmiamEnvelope,
+} from "../../modules/cmiam-integration/cmiam-error-envelope.js";
 
 /**
  * Fase 6 (doc 10 §3): filtro global de exceção — hoje uma exceção não tratada em produção
@@ -78,6 +82,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         logFields,
         exception instanceof Error ? exception.message : String(exception),
       );
+    }
+
+    // F3 do CMIaM: a porta de máquina responde no envelope do contrato, inclusive para o que
+    // acontece antes de a rota existir (corpo que não é JSON). Só o formato muda: o log acima é o mesmo.
+    if (isCmiamMachinePath(request.url)) {
+      sendCmiamEnvelope(response, status);
+      return;
     }
 
     void response.status(status).send({

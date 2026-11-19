@@ -15,6 +15,7 @@ import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
+import { ManagedModeBlockGuard } from "../cmiam-integration/managed-mode-block.guard.js";
 import { UsersListAdminGuard } from "./users-list-admin.guard.js";
 import { DeactivateUserDto } from "./dto/deactivate-user.dto.js";
 import { InviteUserDto } from "./dto/invite-user.dto.js";
@@ -67,7 +68,7 @@ export class UsersController {
   }
 
   @Post("invite")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -78,7 +79,7 @@ export class UsersController {
   }
 
   @Patch(":id/assignment")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Atribui equipe/perfil de acesso reais a um usuário existente. Restrito a org_admin.",
@@ -95,7 +96,7 @@ export class UsersController {
   // Administrador da Organização ou rebaixar um existente. Restrito a org_admin; rebaixar o
   // último org_admin ativo é recusado por `assertNotLastOrgAdmin` (mesma regra de desativação).
   @Post(":id/role")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -141,7 +142,7 @@ export class UsersController {
   }
 
   @Post(":id/reactivate")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Reativa um usuário desativado. Restrito a org_admin.",
@@ -183,7 +184,7 @@ export class UsersController {
    * primeiro acesso e sessões derrubadas — o corpo não muda a alçada, só a origem da senha.
    */
   @Post(":id/redefinir-senha")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:

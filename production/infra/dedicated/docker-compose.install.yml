@@ -120,6 +120,12 @@ services:
         condition: service_started
     env_file:
       - ./api.env
+    environment:
+      # F3 do CMIaM: o verificador de senha de contingência (R17) usa scrypt com N=131072 (128 MiB)
+      # no pool de threads do libuv. O padrão do Node é 4 threads; com a fila e o limite de 429 do
+      # produto, o contrato do CMIaM pede 8 ou mais. Fixo aqui, e não em `api.env`, para uma
+      # instalação nunca subir com o padrão por esquecimento.
+      UV_THREADPOOL_SIZE: "8"
     # Deixa de publicar porta própria (achado 19/09, ver comentário no topo do arquivo): quem
     # o cliente final alcança de fora do host agora é só o `proxy`, e é ele quem conversa com
     # `api` — pela rede interna do compose, sem porta publicada aqui.
@@ -139,6 +145,11 @@ services:
     # mesmo `FILESYSTEM_STORAGE_ROOT` dos dois lados (comentário em activities.ts linha ~822).
     volumes:
       - cmcrm_dedicated_data:/workspace/data
+      # F3 do CMIaM: a CA da instalação, a chave privada do cliente OIDC (Ed25519) e o pepper do
+      # verificador de contingência. SOMENTE LEITURA, fora do banco e fora da imagem. O dono do
+      # arquivo no host precisa ser o uid 1000 (`USER node` da imagem) com modo 600 — veja
+      # INSTALACAO.md, passo 3.5. Diretório vazio enquanto `integration_mode='local'`.
+      - ${CMCRM_CMIAM_DIR:-./cmiam}:/etc/cmcrm/cmiam:ro
     networks:
       - cmcrm_dedicated
 
@@ -231,6 +242,15 @@ services:
       - -c
       - |
         cat > /etc/nginx/conf.d/default.conf <<'NGINX_CONF'
+        # F3 do CMIaM (19/11/2026): o login único devolve a pessoa ao CMCRM em
+        # `/auth/cmiam/retorno?code=...&state=...&iss=...`. O formato padrão do nginx grava
+        # `$$request` INTEIRO, query incluída, no log de acesso — `code` e `state` ficariam em texto
+        # claro no log do contêiner. Este formato grava só o caminho (`$$uri`, sem `?args`) e fica
+        # restrito à rota do retorno (location abaixo); as demais rotas seguem no formato padrão.
+        log_format cmcrm_sem_query '$$remote_addr - $$remote_user [$$time_local] '
+                                   '"$$request_method $$uri $$server_protocol" $$status '
+                                   '$$body_bytes_sent "-" "$$http_user_agent"';
+
         server {
             listen 80;
 
@@ -259,6 +279,18 @@ services:
                 client_body_timeout 120s;
 
                 proxy_pass http://api:3000;
+                proxy_set_header Host $$host;
+                proxy_set_header X-Real-IP $$remote_addr;
+                proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $$scheme;
+            }
+
+            # Retorno do login único: mesma entrega que `location /`, mas SEM a query no log de acesso
+            # (ver `log_format cmcrm_sem_query` acima). `proxy_pass` sem URI repassa o pedido
+            # original, query incluída, ao `web` — só o LOG deixa de guardá-la.
+            location = /auth/cmiam/retorno {
+                access_log /dev/stdout cmcrm_sem_query;
+                proxy_pass http://web:4173;
                 proxy_set_header Host $$host;
                 proxy_set_header X-Real-IP $$remote_addr;
                 proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;

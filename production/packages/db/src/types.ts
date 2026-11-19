@@ -326,6 +326,75 @@ export interface UserSessionsTable {
 }
 
 /**
+ * Migration 0123 (CMIaM, F3) — o interruptor da integração, por organização. AUSÊNCIA de linha vale
+ * `local`. Só `cmcrm_iam_admin` (comando `cmiam-integration`) escreve; `cmcrm_app` só lê.
+ */
+export interface IamIntegrationTable {
+  organization_id: string;
+  /** 'local' | 'preparing' | 'managed' | 'frozen'. */
+  integration_mode: ColumnType<string, string | undefined, string>;
+  frozen_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  emergency_window_until: ColumnType<Date, string | null | undefined, string | null> | null;
+  issuer: string | null;
+  contract_version: string | null;
+  changed_at: ColumnType<Date, string | undefined, string>;
+  /** 'os_operator' | 'local_admin'. */
+  changed_by_kind: ColumnType<string, string | undefined, string>;
+}
+
+/** `bigint` do Postgres: lê como string; aceita número ou string na escrita. */
+type Int8Input = string | number;
+
+/** Migration 0123 — réplica local do vínculo `external_id` ↔ `users.id`. Tabela lateral: `users` não muda. */
+export interface IamAccountLinkTable {
+  organization_id: string;
+  account_link_id: string;
+  local_user_id: string;
+  external_id: string;
+  /** 'active' | 'frozen'. */
+  status: ColumnType<string, string | undefined, string>;
+  last_known_epoch: ColumnType<string, Int8Input | null | undefined, Int8Input | null> | null;
+  linked_at: ColumnType<Date, string | undefined, never>;
+  frozen_at: ColumnType<Date, string | null | undefined, string | null> | null;
+}
+
+/** Migration 0123 — chave pública de máquina do CMIaM, por classe. Escrita só fora de banda. */
+export interface IamMachineKeyTable {
+  organization_id: string;
+  kid: string;
+  /** 'read' | 'write' | 'admin' | 'contingency'. */
+  key_class: string;
+  /** Coordenada `x` da JWK Ed25519, base64url. Nunca a privada. */
+  public_key: string;
+  not_before: ColumnType<Date, string, string>;
+  not_after: ColumnType<Date, string, string>;
+  revoked_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  added_by: string;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Migration 0123 — `jti` já visto, para recusar replay da API de máquina. */
+export interface IamMachineJtiTable {
+  organization_id: string;
+  jti: string;
+  expires_at: ColumnType<Date, string, string>;
+}
+
+/** Migration 0123 — idempotência da API de máquina (lease e fencing). Sem nome nem e-mail. */
+export interface IamAppliedOperationTable {
+  organization_id: string;
+  idempotency_key: string;
+  request_sha256: string;
+  /** 'in_progress' | 'completed' | 'rejected'. */
+  status: ColumnType<string, string | undefined, string>;
+  lease_expires_at: ColumnType<Date, string, string>;
+  fencing_token: ColumnType<string, Int8Input | undefined, Int8Input>;
+  item_result: ColumnType<unknown, string | null | undefined, string | null> | null;
+  applied_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
  * Migration 0084 (F4) — quem pode agir sobre o Sistema de Atualização de Produção: o papel que
  * era `realm_access.roles` no token do Keycloak (`cmcrm-platform-operator`) e que continua sendo
  * exatamente isso no token, depois desta fase. O que mudou é de onde ele vem.
@@ -1601,6 +1670,12 @@ export interface AuditLogTable {
   /** Fase 6, item 4 (migration 0035) — correlação com log estruturado/tracing; `null` para escritas de job de sistema/scheduler ou com `OTEL_SDK_DISABLED=true`. */
   request_id: string | null;
   trace_id: string | null;
+  /**
+   * Migration 0123 (CMIaM, F3) — o SERVIÇO que agiu (`'cmiam'` na API de máquina; `'cmiam-cli'` no
+   * comando local), lido da GUC `app.current_actor_service`. Nulo para ação de pessoa e de job.
+   * Com `'cmiam'`, `audit_log_capture_users()` omite nome, e-mail, telefone e cargo de `changes`.
+   */
+  actor_service: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** F11 - uma amostra de hardware/servicos deste processo, uma linha por minuto, retida 7 dias
@@ -2655,6 +2730,11 @@ export interface Database {
   password_policies: PasswordPoliciesTable;
   password_history: PasswordHistoryTable;
   user_sessions: UserSessionsTable;
+  iam_integration: IamIntegrationTable;
+  iam_account_link: IamAccountLinkTable;
+  iam_machine_key: IamMachineKeyTable;
+  iam_machine_jti: IamMachineJtiTable;
+  iam_applied_operation: IamAppliedOperationTable;
   platform_operators: PlatformOperatorsTable;
   companies: CompaniesTable;
   people: PeopleTable;

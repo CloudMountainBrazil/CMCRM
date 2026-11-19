@@ -2,3 +2,5 @@
 api.env
 worker.env
 shared.env
+# F3 do CMIaM: CA, chave do cliente e pepper (modo 600) montados no contêiner `api`.
+cmiam/

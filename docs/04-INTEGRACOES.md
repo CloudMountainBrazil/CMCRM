@@ -97,6 +97,22 @@ instalado nunca fala com fornecedor externo". A chamada passou a ir só para o C
 - **O que quebra se cair**: atraso de até um ciclo de polling para novo e-mail aparecer no CMCRM; envio falho não é retentado automaticamente fora do que o Temporal já cobrir (não verificado em detalhe).
 - **Disparo do agente de IA (`comunicacao`), corrigido 23/09/2026 (ver `06-LICOES.md`)**: dispara sempre que a mensagem é a 1ª de uma thread nova (`isNewThread`), independente do domínio do remetente resolver empresa ou não — antes só disparava quando resolvia, então webmail público (`PUBLIC_WEBMAIL_DOMAINS`) nunca era lido pela IA. Bloqueio anticolisão de empresa por domínio de webmail público continua intacto (`resolveOrCreateCompanyByDomain`); sem empresa, a execução roda com `target_type`/`target_id` nulos (mesmo padrão do agente `analise-ia`) e pode propor `create_lead` (lead real sem empresa, humano qualifica depois) em vez de `draft_communication_reply`. Teto de volume dedicado: `COMPANYLESS_AI_TRIGGERS_PER_HOUR_LIMIT` (20/hora por organização, contado em `ai_runs`), mesmo padrão de `DRAFT_COMPANIES_PER_HOUR_LIMIT` já existente neste arquivo.
 
+## CMIaM (login e gestão de usuários únicos) — base, F3 onda 1 (19/11/2026)
+
+Fonte do contrato: CMIaM `docs/01-protocolo-oidc.md`, `02-contingencia.md`, `03-api-de-maquina.md`, `04-modelo-de-dados.md` (repositório `agent-cmiam/cmiam`, Forgejo, `main` `37bd7b8`).
+
+- **Direção**: o CMIaM chama o CMCRM (API de máquina `/api/external/cmiam`, JWS Ed25519 `typ=cmiam-machine+jwt`; back-channel logout em `application/x-www-form-urlencoded`, recusa JSON) e o CMCRM chama o CMIaM (`private_key_jwt`; P01 a P07). **Nesta onda existe só a base**: tabelas, modo, comando local, guard de bloqueio, isenção de licença, limite próprio e o esqueleto da porta (404).
+- **O que NÃO existe ainda** (onda seguinte, via `@cmiam/product-sdk`): verificador do JWS de máquina, R01/R08 e demais rotas R02–R19, login único (`/api/auth/cmiam/*`), canal fixado (CA + pino SPKI), sonda e contingência.
+- **Comando local** (`pnpm --filter api exec tsx scripts/cmiam-integration.ts <comando> --organization-id=<uuid>`; role `cmcrm_iam_admin`, `IAM_ADMIN_DATABASE_URL`; cada ação grava `audit_log` com `actor_service='cmiam-cli'` e o operador do SO em `changes.os_operator`; nunca imprime chave nem URL de banco):
+  - `status` · `mode <local|preparing|managed|frozen> [--issuer=<url>]`
+  - `keys list` · `keys add --class=<read|write|admin|contingency> (--jwk-file=<arquivo>|--jwk='<json>') [--kid] [--not-before] [--not-after]` · `keys revoke --kid=<kid>`. Aceita só JWK pública Ed25519 (a que `cmiam-admin client register` imprime); qualquer campo `d` recusa. Vida padrão 365 dias.
+  - `bootstrap-link --account-link-id --external-id --local-user-id`: par receptor do `cmiam-admin bootstrap-link` do CMIaM (D-8); só em `preparing`, só para conta administradora local ATIVA, idempotente.
+  - `emergency-window open [--minutes=30] | close | status`: só em `managed`, até 30 min, linha crítica na auditoria e alerta no stderr. Quem LÊ a janela (o `login()`) é a onda seguinte.
+  - Saída: 0 ok; 2 uso/configuração; 3 recusa de regra; 1 falha inesperada.
+- **Pareamento (ordem)**: `cmiam-admin client register --product cmcrm ...` no CMIaM → `cmiam-integration mode preparing` → `keys add` para cada classe → `bootstrap-link` → `mode managed`. O CMIaM só lê o modo em R01 (onda seguinte).
+- **IP do cliente**: a medição de `request.ip` atrás do nginx do dev está em `07-PROVA.md`. Atrás de Caddy + nginx (demo) NÃO foi medida (demo fora do escopo desta onda): registrado em `08-PENDENCIAS.md`.
+- **Variáveis**: `TRUSTED_PROXIES`, `IAM_ADMIN_DATABASE_URL`, `CMIAM_*` (comentadas em `apps/api/.env.example`), `CMCRM_CMIAM_DIR` (compose), `UV_THREADPOOL_SIZE=8` (compose). Regra do dono: integração entre sistemas por Tailscale com nome MagicDNS (FQDN), nunca IP de LAN; dev com dev, demo com demo.
+
 ## Keycloak — integração removida
 
 Não é mais uma integração ativa. Estava documentada como identidade multi-tenant (`docs/adr/0004`), foi substituída por autenticação própria em 01/09/2026. Nenhuma variável `KEYCLOAK_*` nos `.env.example` atuais; nenhum `import` ativo de cliente Keycloak encontrado (`grep -r 'import.*Keycloak' apps/api/src` sem resultado). Ver `03-FLUXOS.md` Fluxo 1 e `05-DECISOES.md`.

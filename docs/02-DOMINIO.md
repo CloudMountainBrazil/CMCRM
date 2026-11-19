@@ -89,6 +89,24 @@ Seeds e inserts de perfil de sistema (`insertSystemProfiles`, `seed-dev-tenant.t
 
 **Ordem de deploy: a migration `0122` precede o código.** Código que lê `data_scope` sem a coluna derruba as consultas dos 14 pontos de recorte. `down()` remove a coluna e o código anterior volta a ver tudo no ramo final.
 
+## 5-C. Base de integração com o CMIaM — migration `0123` (F3, 19/11/2026)
+
+Todas por `organization_id`, RLS habilitada e forçada, no molde da `0084` (`password_history`). **AUSÊNCIA de linha em `iam_integration` vale `local`**: a migration não insere nada.
+
+| Tabela | Para quê | Escrita |
+|---|---|---|
+| `iam_integration` | `integration_mode` (`local`/`preparing`/`managed`/`frozen`), `emergency_window_until`, `issuer`, `contract_version`. PK `organization_id` | só `cmcrm_iam_admin` |
+| `iam_machine_key` | chave PÚBLICA de máquina (`x` da JWK Ed25519) por classe (`read`/`write`/`admin`/`contingency`), `not_before`/`not_after`/`revoked_at`. PK (org, `kid`); `public_key` ÚNICA no banco, inclusive revogada | só `cmcrm_iam_admin` |
+| `iam_account_link` | réplica do vínculo `external_id` ↔ `users.id`, tabela lateral (`users` não ganha coluna). Únicos (org, `local_user_id`) e (org, `external_id`); FK `ON DELETE CASCADE` | `cmcrm_app` (rotas futuras); `cmcrm_iam_admin` insere (`bootstrap-link`) |
+| `iam_machine_jti` | `jti` já visto (replay), retenção até `exp + 90 s` | `cmcrm_app` |
+| `iam_applied_operation` | idempotência com lease e `fencing_token`; `item_result` só com ids e códigos, nunca nome/e-mail; retenção 90 dias | `cmcrm_app` |
+
+**Role `cmcrm_iam_admin`** (`NOSUPERUSER NOBYPASSRLS`, criada sem senha; `bootstrap-roles.ts` sincroniza `IAM_ADMIN_DATABASE_URL`): INSERT/UPDATE em `iam_integration` e `iam_machine_key`, INSERT em `iam_account_link` e `audit_log`, SELECT de 6 colunas de `users` (nunca `password_hash`). `cmcrm_app` só LÊ as duas primeiras (permission denied ao escrever).
+
+**Auditoria**: `audit_log.actor_service` (nulo por padrão) alimentado pela GUC `app.current_actor_service` (`withTenant({ actorService })`); `changes` ganha `actor_machine`, `actor_human` e `os_operator` quando a GUC `app.current_actor_context` (JSON) os traz, só essas três chaves. **`audit_log_capture_users()` omite `name`, `email`, `phone` e `job_title` quando `actor_service = 'cmiam'`** (a trilha é imutável e sai no export: não há redação depois). `audit_log_capture()` e `audit_log_capture_company_people()` só ganham as duas colunas.
+
+**Exportação de tenant**: as cinco `iam_*` ficam em `EXCLUDED_TABLES_REASON` com motivo (estado desta instalação com este CMIaM; restore volta em `local` e exige novo pareamento). `iam_event_outbox`, `iam_login_tx` e demais do doc 04 do CMIaM chegam com as ondas seguintes.
+
 ## 6. Comandos de prova (reprodutíveis)
 
 ```bash

@@ -24,6 +24,18 @@ export interface TenantContext {
    */
   requestId?: string;
   traceId?: string;
+  /**
+   * Migration 0123 (CMIaM, F3): o SERVIÇO que age (`'cmiam'` na API de máquina), gravado em
+   * `app.current_actor_service` e copiado para `audit_log.actor_service` pelos gatilhos. Com
+   * `'cmiam'`, o gatilho de `users` omite nome, e-mail, telefone e cargo. Ausente em requisição
+   * de pessoa e em job — `actor_service` fica nulo.
+   */
+  actorService?: string;
+  /**
+   * Detalhe do ator, em JSON, para `audit_log.changes`: só as chaves `actor_machine`,
+   * `actor_human` e `os_operator` chegam à trilha (o resto é descartado em `audit_actor_context()`).
+   */
+  actorContext?: Record<string, unknown>;
 }
 
 /**
@@ -60,6 +72,14 @@ export async function withTenant<T>(
       trx,
     );
     await sql`select set_config('app.current_trace_id', ${context.traceId ?? null}, true)`.execute(
+      trx,
+    );
+    // Migration 0123 (CMIaM, F3): mesmas GUCs transaction-local; nulas quando ausentes, então
+    // `audit_log.actor_service` fica nulo e `changes` não ganha chave de ator.
+    await sql`select set_config('app.current_actor_service', ${context.actorService ?? null}, true)`.execute(
+      trx,
+    );
+    await sql`select set_config('app.current_actor_context', ${context.actorContext ? JSON.stringify(context.actorContext) : null}, true)`.execute(
       trx,
     );
     return fn(trx);

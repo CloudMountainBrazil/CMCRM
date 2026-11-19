@@ -130,6 +130,30 @@ export default defineConfig(({ mode }) => ({
      * proteção que o Vite existe para dar.
      */
     allowedHosts: hostsAlternativos(loadEnv(mode, process.cwd(), "")),
+    /**
+     * F3 do CMIaM, bloco F — ORIGEM ÚNICA EM DESENVOLVIMENTO.
+     *
+     * O `__Host-cmiam_tx` (cookie do login único) exige HTTPS e que front e API respondam na MESMA
+     * origem; até aqui, em dev, o front vivia em `:5173` e a API em `:3000`, com CORS por
+     * `WEB_ORIGIN`. Agora o Vite repassa `/api` à API, e `VITE_API_BASE_URL=/api` (caminho relativo,
+     * que `api/base-url.ts` já aceitava) faz o navegador falar só com `:5173` — o mesmo desenho do
+     * `proxy` nginx da instalação. `WEB_ORIGIN` continua valendo para quem ainda chama a API por URL
+     * absoluta (outros modos, e2e antigo).
+     *
+     * `xfwd` acrescenta `X-Forwarded-For` com o cliente real, igual ao nginx; a API só o aceita se
+     * `127.0.0.1` estiver em `TRUSTED_PROXIES` (ver `apps/api/.env.example`). `secure: false` porque
+     * a API de dev, com `API_DEV_HTTPS=true`, usa certificado autoassinado. O alvo acompanha
+     * `VITE_DEV_HTTPS` e pode ser trocado por `VITE_DEV_API_TARGET`.
+     */
+    proxy: {
+      "/api": {
+        target:
+          process.env.VITE_DEV_API_TARGET ?? `${devHttps ? "https" : "http"}://127.0.0.1:3000`,
+        changeOrigin: false,
+        secure: false,
+        xfwd: true,
+      },
+    },
   },
   // Só no `preview` (o que `infra/dedicated` roda de verdade) — o `server` (dev/HMR) usa
   // WebSocket/eval do próprio Vite para hot-reload, que exigiria relaxar a CSP a ponto de

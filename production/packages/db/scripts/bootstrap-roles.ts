@@ -40,6 +40,10 @@ async function main() {
   const appUrl = process.env.APP_DATABASE_URL;
   const bootstrapUrl = process.env.BOOTSTRAP_DATABASE_URL;
   const retentionUrl = process.env.RETENTION_DATABASE_URL;
+  // Opcional: instalação sem integração com o CMIaM (`integration_mode='local'`) não precisa da
+  // role do comando `cmiam-integration`. Ausente, a role (criada pela migration 0123 sem senha)
+  // segue sem login utilizável.
+  const iamAdminUrl = process.env.IAM_ADMIN_DATABASE_URL;
   if (!migratorUrl || !appUrl || !bootstrapUrl || !retentionUrl) {
     throw new Error(
       "MIGRATOR_DATABASE_URL, APP_DATABASE_URL, BOOTSTRAP_DATABASE_URL e RETENTION_DATABASE_URL precisam estar no .env",
@@ -95,6 +99,27 @@ async function main() {
       console.log(
         "role cmcrm_retention ainda não existe (roda a migration 0038 e execute este script de novo)",
       );
+    }
+
+    // cmcrm_iam_admin: mesma mecânica de cmcrm_retention — a role e seus grants nascem na migration
+    // 0123 (F3 do CMIaM); aqui só se sincroniza a senha real de `IAM_ADMIN_DATABASE_URL`.
+    if (iamAdminUrl) {
+      const iamAdminPassword = new URL(iamAdminUrl).password;
+      if (!iamAdminPassword) throw new Error("IAM_ADMIN_DATABASE_URL precisa ter senha");
+      const iamAdmin = await client.query(
+        "select 1 from pg_roles where rolname = 'cmcrm_iam_admin'",
+      );
+      if (iamAdmin.rows.length > 0) {
+        // eslint-disable-next-line sonarjs/sql-queries
+        await client.query(
+          `alter role cmcrm_iam_admin with login password '${escapeLiteral(iamAdminPassword)}'`,
+        );
+        console.log("role cmcrm_iam_admin: senha sincronizada com .env");
+      } else {
+        console.log(
+          "role cmcrm_iam_admin ainda não existe (roda a migration 0123 e execute este script de novo)",
+        );
+      }
     }
   } finally {
     await client.end();

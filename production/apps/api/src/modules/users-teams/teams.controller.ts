@@ -14,6 +14,7 @@ import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
+import { ManagedModeBlockGuard } from "../cmiam-integration/managed-mode-block.guard.js";
 import { CreateTeamDto } from "./dto/create-team.dto.js";
 import { SetTeamActiveDto, UpdateTeamDto } from "./dto/update-team.dto.js";
 import { UsersTeamsService } from "./users-teams.service.js";
@@ -32,7 +33,7 @@ export class TeamsController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Cria uma equipe real. Restrito a org_admin — 403 real caso contrário.",
@@ -42,7 +43,7 @@ export class TeamsController {
   }
 
   @Patch(":id")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Renomeia a equipe, ajusta a descrição e troca o gestor. Restrito a org_admin.",
@@ -56,7 +57,7 @@ export class TeamsController {
   }
 
   @Patch(":id/active")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -71,7 +72,7 @@ export class TeamsController {
   }
 
   @Delete(":id")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:

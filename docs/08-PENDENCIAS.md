@@ -1148,3 +1148,16 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - `signOut` chama `/auth/cmiam/logout` em toda saída; fora de `managed` o servidor responde 404 e o front ignora.
 - Referrer-Policy da página de retorno é `<meta>` (o `vite.config.ts` é da onda B1); o cabeçalho global segue `strict-origin-when-cross-origin`.
 - e2e de login local não rodou (ambiente fora do ar).
+
+
+## CMIaM F3, frente B, onda 1 (19/11/2026) — o que ficou aberto
+
+- **Medição de `request.ip` atrás de Caddy + nginx NÃO feita.** Só se mediu o nginx de dev (`07-PROVA.md`). A demo tem o Caddy do host na frente do nginx e é proibida nesta onda; sem os DOIS IPs em `TRUSTED_PROXIES`, `request.ip` fica no do Caddy. Medir antes de qualquer instalação com dois saltos.
+- **13 rotas citadas, 12 listadas.** O contrato diz "13 rotas"; as nomeadas no doc 03 §4 são 12 (ver `05-DECISOES.md`). Confirmar com o `agent-cmiam` se há uma 13ª.
+- **`TRUSTED_PROXIES` não vem preenchido por padrão** nem no compose de instalação (a sub-rede é dinâmica): até o operador configurar, o limite por IP continua compartilhado atrás do nginx. Fixar a sub-rede do compose ou resolver o proxy por nome é decisão de instalação.
+- **O limite por IP é em memória, por processo** (os baldes `cmiam-machine` e `cmiam-auth`); o doc 02 pede limites no Postgres para o verificador de contingência (onda seguinte).
+- **Retenção de `iam_machine_jti` (`exp + 90 s`) e de `iam_applied_operation` (90 dias) ainda sem rotina de limpeza**: vem com o verificador.
+- **Log do nginx em erro** (`error_log`) ainda pode citar a query do retorno do login único se o upstream falhar; só o log de ACESSO foi tratado.
+- **`Referrer-Policy: no-referrer` em `/auth/cmiam/retorno`** é do `web` (frente B seguinte); o nginx não define cabeçalhos.
+- **Botões do front das rotas bloqueadas** continuam ativos em `managed` e mostram o 409 da API (tela é F5).
+- **Pino SPKI com `node:https`** continua sem teste real (onda seguinte, canal fixado).

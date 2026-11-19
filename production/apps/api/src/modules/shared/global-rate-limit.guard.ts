@@ -51,6 +51,44 @@ import { RateLimitBucketStore } from "./rate-limit-bucket-store.js";
 
 export const HEAVY_ROUTE_METADATA = "cmcrm:heavy-route";
 
+/**
+ * F3 do CMIaM (19/11/2026): a porta de máquina (`/api/external/cmiam`) e o login único
+ * (`/api/auth/cmiam`) têm LIMITE PRÓPRIO, em baldes separados da cota normal de 600/min:
+ *
+ *  - o CMIaM chama em rajada (fila de reenvio, reconciliação) e não pode ser sufocado pelo tráfego
+ *    da interface que sai do mesmo NAT, nem sufocá-lo;
+ *  - um laço de `start`/`callback` não pode esgotar a cota da tela de quem está logado.
+ *
+ * É o "limite por IP" do passo 1 da ordem de validação do doc 03 §3. O limite POR `kid` (passo 9)
+ * é do verificador, onda seguinte. Valem as mesmas ressalvas do resto deste guard: em memória, por
+ * processo, e a chave é `request.ip` — que só é o IP do cliente de verdade com `TRUSTED_PROXIES`
+ * configurado atrás do nginx (ver `main.ts`). `CMIAM_*_RATE_LIMIT_PER_MINUTE` ajusta cada um.
+ */
+const CMIAM_PREFIXES = [
+  {
+    prefix: "/api/external/cmiam",
+    bucket: "cmiam-machine",
+    envName: "CMIAM_MACHINE_RATE_LIMIT_PER_MINUTE",
+    fallback: 300,
+  },
+  {
+    prefix: "/api/auth/cmiam",
+    bucket: "cmiam-auth",
+    envName: "CMIAM_AUTH_RATE_LIMIT_PER_MINUTE",
+    fallback: 120,
+  },
+] as const;
+
+function cmiamLimitFor(path: string) {
+  const hit = CMIAM_PREFIXES.find((p) => path === p.prefix || path.startsWith(`${p.prefix}/`));
+  if (!hit) return null;
+  const configured = Number(process.env[hit.envName]);
+  return {
+    bucket: hit.bucket,
+    max: Number.isInteger(configured) && configured > 0 ? configured : hit.fallback,
+  };
+}
+
 interface CachedSettings {
   enabled: boolean;
   windowSeconds: number;
@@ -119,9 +157,22 @@ export class GlobalRateLimitGuard implements CanActivate {
       const windowSeconds = settings.windowSeconds;
       const maxRequests = settings.maxRequests;
 
+      // Rotas do CMIaM: balde e limite próprios, e NÃO consomem a cota normal (ver acima).
+      const cmiam = cmiamLimitFor((request.url ?? "").split("?")[0] ?? "");
+      if (cmiam) {
+        this.store.consume(
+          `${cmiam.bucket}:${request.ip ?? "desconhecido"}`,
+          windowSeconds * 1000,
+          cmiam.max,
+          `limite de requisições atingido (${cmiam.max} a cada ${windowSeconds}s)`,
+        );
+        return true;
+      }
+
       // Ver a nota de "Identidade da cota" no topo: aqui só existe o IP, porque este guard roda
-      // antes da autenticação. `request.ip` é o peer do socket — `trustProxy` NÃO está ativado no
-      // `FastifyAdapter`, então `X-Forwarded-For` não forja esta chave.
+      // antes da autenticação. `request.ip` é o peer do socket enquanto `TRUSTED_PROXIES` não estiver
+      // definido (o `main.ts` só liga `trustProxy` com lista fechada de IPs/CIDRs); com a lista, é o
+      // primeiro endereço não confiável do `X-Forwarded-For` — o cliente real atrás do nginx.
       const key = `normal:${request.ip ?? "desconhecido"}`;
 
       /**

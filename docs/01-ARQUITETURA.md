@@ -110,6 +110,18 @@ Nota registrada no próprio `docker-compose.yml` de `infra/dedicated` (linha ~10
 
 Vitest 4.1.10. **150 arquivos** de teste (`find . -name '*.spec.ts' -o -name '*.test.tsx' ... | wc -l`, excluindo a árvore de validação do Gate E, então existente), **652 blocos** `describe`/`it` (`grep -rc 'describe\|it(' apps/api/test`). Estrutura de `apps/api/test/integration/`: inclui testes de segurança nomeados por achado (`calendar-events-idor`, `documents-path-traversal`, `tenant-isolation`, `security-headers`) — cruzar com `06-LICOES.md`. Há também `apps/api/test/migrations/` e `apps/api/test/perf/`, testes unitários `.spec.ts` dentro dos próprios módulos, testes `.test.tsx` em `apps/web/src/`, e uma suíte e2e em `production/e2e/` (21+ diretórios, não contados individualmente nesta varredura).
 
+## 8-A. CMIaM — base de integração (F3, onda 1, 19/11/2026)
+
+O CMIaM (CloudMountain Identity and Access Management) é um serviço próprio, com banco próprio, instalado no cliente: prova quem é a pessoa (OIDC) e cada produto continua emitindo a própria sessão. Esta onda entrega só a BASE no CMCRM, com o interruptor em `local` (padrão): nada do que existia muda.
+
+- **Módulo `apps/api/src/modules/cmiam-integration/`**: `integration-mode.ts` (modos, transições, classes de chave, `readIntegrationMode`), `managed-mode-block.guard.ts` (bloqueio em `managed`), `cmiam-external.controller.ts` + `cmiam-error-envelope.ts` (porta de máquina `/api/external/cmiam`, **esqueleto: tudo responde 404 `NOT_FOUND` no envelope do contrato**), `cmiam-integration.commands.ts` (a lógica do comando local). O verificador de JWS de máquina e R01/R08 vêm do `@cmiam/product-sdk` na onda seguinte e NÃO existem aqui.
+- **Isenção e limite**: `/api/external/cmiam` e `/api/auth/cmiam` entram em `ALWAYS_ALLOWED` (`license-enforcement.guard.ts`); `GlobalRateLimitGuard` ganha baldes próprios por IP (`CMIAM_MACHINE_RATE_LIMIT_PER_MINUTE`, padrão 300; `CMIAM_AUTH_RATE_LIMIT_PER_MINUTE`, padrão 120), fora do 600/min da interface.
+- **Envelope de erro**: o `AllExceptionsFilter` global responde no envelope `{contract_version, request_jti, error{code,message,retryable,details}}` para o prefixo `/api/external/cmiam` (inclusive corpo que não é JSON), e o controller tem filtro próprio para o 429 de guard (com `Retry-After`).
+- **`trustProxy` por lista fechada**: `TRUSTED_PROXIES` (IPs/CIDRs separados por vírgula) em `main.ts` via `common/trusted-proxies.ts`; `true`, `*`, número de saltos e `/0` são recusados e a API não sobe. Ausente: `request.ip` é o IP do socket, como sempre.
+- **Origem única em dev**: `apps/web/vite.config.ts` repassa `/api` à API (`server.proxy`, `xfwd`) e `apps/web/.env.example` passa a `VITE_API_BASE_URL=/api`.
+- **Instalação** (`infra/dedicated/`): `UV_THREADPOOL_SIZE=8` no `api`; montagem somente leitura de `CMCRM_CMIAM_DIR` (padrão `./cmiam`) em `/etc/cmcrm/cmiam` (CA, chave do cliente, pepper, modo 600, uid 1000); log de acesso do nginx SEM query em `/auth/cmiam/retorno`; NTP como requisito. Passo a passo em `INSTALACAO.md` §3.5.
+- **Comando local** `apps/api/scripts/cmiam-integration.ts` (conecta como `cmcrm_iam_admin`): ver `04-INTEGRACOES.md`.
+
 ## 9. Pendências técnicas no código
 
 **10 ocorrências de TODO/FIXME** (0 de `@deprecated`), medido com `grep -rn 'TODO\|FIXME\|XXX' apps/api/src apps/web/src --include='*.ts' --include='*.tsx'`. Lista completa em `08-PENDENCIAS.md`.

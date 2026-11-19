@@ -19,6 +19,7 @@ import { AppModule } from "./app.module.js";
 import { initSentry } from "./observability/sentry.js";
 import { SECURITY_HEADERS_OPTIONS } from "./security-headers.config.js";
 import { exceptionFactoryEmPortugues } from "./common/validation-exception-factory.js";
+import { parseTrustedProxies } from "./common/trusted-proxies.js";
 
 // Fase 6, item 5 (doc 10 §3): mesma razão do tracing acima -- inicializar o quanto antes
 // para capturar o máximo de contexto; diferente do tracing, não precisa ser
@@ -59,6 +60,19 @@ async function bootstrap() {
     AppModule,
     new FastifyAdapter({
       ...(httpsOptions ? { https: httpsOptions } : {}),
+      /**
+       * F3 do CMIaM, bloco F: `request.ip` passa a ser o cliente REAL atrás do nginx. Até aqui o
+       * `trustProxy` ficava desligado, e atrás do `proxy` da instalação (`docker-compose.install.yml`)
+       * `request.ip` era o IP do contêiner do nginx: o teto global por IP e os 20 logins/min por IP
+       * eram compartilhados por TODOS os usuários da instalação.
+       *
+       * `TRUSTED_PROXIES` é uma LISTA FECHADA de IPs/CIDRs (`parseTrustedProxies` recusa `true`, `*` e
+       * `/0`). Só os saltos cujo endereço de socket está na lista são descontados, e `request.ip` é o
+       * primeiro endereço não confiável lido da DIREITA do `X-Forwarded-For` — o nginx ACRESCENTA o
+       * cliente, então o que o cliente forja fica à esquerda e é ignorado. Ausente: comportamento de
+       * sempre (IP do socket).
+       */
+      trustProxy: parseTrustedProxies(process.env.TRUSTED_PROXIES),
       // Fase 6, item 1 (doc 10 §3, achado real desta fase): `pino-http`/`nestjs-pino` NÃO
       // gera o `request.id` sob o adapter Fastify -- quem gera é o próprio Fastify (via
       // esta opção do server), e o `nestjs-pino` só correlaciona com o `request.id` que já

@@ -35,6 +35,10 @@ repositório**). Substitua todo valor entre `< >` — nada entre colchetes é um
   serviços deste compose. Ambiente com volume real de dados pede mais disco para o Postgres,
   mas isso é dimensionamento por cliente, não requisito desta instalação mínima.
 - Porta livre no host para o ponto de entrada único (padrão 80, configurável no passo 3) — API e web deixaram de publicar porta própria (achado 19/09/2026, CSP em tempo de build: ver seção "Por que isto funciona" no passo 8).
+- **Relógio sincronizado por NTP** (`timedatectl show -p NTPSynchronized` deve dizer `yes`).
+  Requisito, não recomendação, desde a integração com o CMIaM: a prova do login único tolera
+  60 s de desvio entre o CMIaM e o CMCRM (30 s na API de máquina). Fora disso as duas pontas se
+  recusam e ninguém entra pelo login único. O compose não garante relógio; é o host que garante.
 - **Nenhuma dependência do repositório, Node, pnpm ou toolchain de build no host da
   instalação** — tudo isso já está dentro das três imagens.
 
@@ -186,6 +190,54 @@ install -m 600 /dev/null worker.env
 Precisa devolver `OK: nenhuma chave de desenvolvimento presente`. Se acusar
 `ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE`, remova a linha — com ela presente, a segunda chamada
 de bootstrap (passo 6) cria organização duplicada em vez de recusar.
+
+### 3.5 IP do cliente e integração com o CMIaM (opcional enquanto `integration_mode='local'`)
+
+**IP do cliente atrás do `proxy` (recomendado em toda instalação).** Sem configuração, o `request.ip`
+da API é o do contêiner do nginx: o limite global por IP (600 pedidos/60 s) e o de login (20 por
+minuto por IP) viram um balde único para todos os usuários da instalação. Para a API enxergar o
+cliente real, liste em `api.env` a sub-rede do compose — LISTA FECHADA de IPs/CIDRs, nunca `true`,
+`*` nem `/0` (a API recusa subir com isso):
+
+```bash
+docker network inspect cmcrm_dedicated --format '{{(index .IPAM.Config 0).Subnet}}'
+# api.env:
+# TRUSTED_PROXIES=<a sub-rede impressa acima>
+```
+
+O nginx do compose ACRESCENTA o endereço de quem o chamou ao `X-Forwarded-For`
+(`$proxy_add_x_forwarded_for`); a API desconta só os saltos da lista e fica com o primeiro
+endereço não confiável lido da direita — o que o cliente forja à esquerda é ignorado. Se houver
+OUTRO proxy na frente do nginx (Caddy ou balanceador do host), o IP dele também entra na lista;
+senão `request.ip` fica no endereço desse proxy. Reinicie o `api` depois de mudar a lista.
+
+Medido no cmcrm-dev-01 com o nginx deste compose (`apps/api/scripts/medir-ip-do-cliente.ts`):
+sem a lista, `request.ip` era sempre o IP do nginx; com o IP do nginx ou com a sub-rede, passa a
+ser o do cliente. **Limite da sub-rede:** um cliente que está DENTRO da própria sub-rede do compose
+(outro contêiner, ou o gateway do host em acesso por `localhost`) também é "confiável" e consegue
+forjar `X-Forwarded-For`; clientes de fora da sub-rede não. Para fechar esse caso, liste só o IP do
+contêiner `proxy` (`docker inspect cmcrm-dedicated-proxy`), sabendo que ele muda se o contêiner for
+recriado.
+
+**Material do CMIaM.** Em `integration_mode='local'` (o padrão) nada abaixo é necessário. Para parear
+com o CMIaM, crie o diretório de montagem e coloque os três arquivos, que o `api` lê em
+`/etc/cmcrm/cmiam` (somente leitura, fora do banco e fora da imagem):
+
+```bash
+install -d -o 1000 -g 1000 -m 700 cmiam        # ou CMCRM_CMIAM_DIR=<outro caminho> no .env
+install -o 1000 -g 1000 -m 644 <CA da instalação>   cmiam/cmiam-ca.pem
+install -o 1000 -g 1000 -m 600 <chave Ed25519 do cliente> cmiam/cmiam-client.key
+install -o 1000 -g 1000 -m 600 <pepper de 32 bytes>        cmiam/contingency-pepper
+```
+
+O dono é o uid 1000 porque a imagem roda como `USER node`; com outro dono e modo 600 a API não lê.
+As variáveis `CMIAM_*` (caminhos acima, URLs do CMIaM, pinos SPKI) estão comentadas em
+`apps/api/.env.example`. O `api` sobe com `UV_THREADPOOL_SIZE=8` (verificador scrypt de 128 MiB).
+**HTTPS é pré-condição do modo `managed`** (seção 10): o cookie `__Host-cmiam_tx` e o pino SPKI
+exigem TLS. O modo só muda pelo comando local `cmiam-integration` (veja `docs/04-INTEGRACOES.md`).
+
+O log de acesso do `proxy` NÃO grava a query do retorno do login único
+(`/auth/cmiam/retorno?code=...&state=...`): essa rota usa um formato de log sem `$args`.
 
 ## 4. Como subir a stack
 
