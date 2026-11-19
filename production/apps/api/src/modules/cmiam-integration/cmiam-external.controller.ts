@@ -59,13 +59,16 @@ export class CmiamExternalController {
       const bytes =
         typeof body === "string" ? Buffer.from(body, "utf8") : (body ?? Buffer.alloc(0));
       const header = request.headers.authorization;
-      const auth = await this.auth.authenticate({
-        method: request.method,
-        // O request-target CRU (caminho e query como na linha de requisição): é o `htp` do token.
-        target: request.raw.url ?? request.url,
-        authorization: Array.isArray(header) ? header[0] : header,
-        body: bytes,
-      });
+      const auth = await this.auth.authenticate(
+        {
+          method: request.method,
+          // O request-target CRU (caminho e query como na linha de requisição): é o `htp` do token.
+          target: request.raw.url ?? request.url,
+          authorization: Array.isArray(header) ? header[0] : header,
+          body: bytes,
+        },
+        request.ip ?? "desconhecido",
+      );
       response = auth.ok
         ? await this.routes.dispatch(auth.request, bytes)
         : {

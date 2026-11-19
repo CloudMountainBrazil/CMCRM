@@ -71,6 +71,25 @@ export async function findMachineKey(
 }
 
 /**
+ * Organização dona do `kid` segundo `cmiam_machine_key_owner` (migration 0127, `SECURITY DEFINER`:
+ * a RLS de `iam_machine_key` esconde as outras organizações). Devolve só o `organization_id`, e só
+ * quando há UMA dona: `kid` inexistente, revogado ou repetido entre organizações → `undefined`
+ * (a API não escolhe dono ao acaso). Quem chama lê a chave por `findMachineKey`, pela RLS.
+ */
+export async function findMachineKeyOwner(
+  db: Kysely<Database>,
+  kid: string,
+): Promise<string | undefined> {
+  const { rows } = await sql<{ organization_id: string; key_class: string }>`
+    select organization_id, key_class from cmiam_machine_key_owner(${kid})
+  `.execute(db);
+  const [only] = rows;
+  return rows.length === 1 && only && KEY_CLASSES.has(only.key_class)
+    ? only.organization_id
+    : undefined;
+}
+
+/**
  * Passo 10: grava o `jti` numa transação PRÓPRIA, já confirmada quando a função retorna — um
  * rollback da operação de negócio, que vem depois, não o libera. `false` = já existia (replay).
  * Retém até `retainUntilSec` (`exp` + 90 s); as linhas vencidas saem por varredura oportunista.

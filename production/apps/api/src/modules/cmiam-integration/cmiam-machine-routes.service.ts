@@ -44,6 +44,9 @@ export const IMPLEMENTED_ROUTES: readonly MachineRouteId[] = [
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** `notifications.kind` dos alertas de R15/R16 (texto livre na coluna; a interface só navega pela `route`). */
+const CMIAM_ALERT_KIND = "cmiam_acesso_administrativo";
+
 /** Motivo gravado em `user_sessions.revoked_reason` quando R16 derruba as sessões da conta. */
 const MOTIVO_VINCULO_REVOGADO = "vinculo-revogado";
 const R08_DEFAULT_LIMIT = 200;
@@ -539,6 +542,41 @@ export class CmiamMachineRoutesService {
     }
   }
 
+  /**
+   * Alerta local aos administradores (doc 03 §6): uma linha em `notifications` (o sino da
+   * interface, mesmo canal de `NotificationsService.createForOrgAdmins`) para cada administrador
+   * ATIVO da organização, na transação do negócio: sem a mudança não há alerta, e a mudança não
+   * fica sem alerta. Texto e `source_id` só trazem identificadores, nunca nome nem e-mail.
+   */
+  private async alertOrgAdmins(
+    trx: Trx,
+    organizationId: string,
+    alert: { title: string; body: string; accountLinkId: string },
+  ): Promise<void> {
+    const admins = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("role", "=", "org_admin")
+      .where("status", "=", "ativo")
+      .execute();
+    if (admins.length === 0) return;
+    await trx
+      .insertInto("notifications")
+      .values(
+        admins.map((admin) => ({
+          organization_id: organizationId,
+          user_id: admin.id,
+          kind: CMIAM_ALERT_KIND,
+          title: alert.title,
+          body: alert.body,
+          route: "/admin/users",
+          source_table: "iam_account_link",
+          source_id: alert.accountLinkId,
+        })),
+      )
+      .execute();
+  }
+
   /** `actor_human` precisa ser, hoje, um administrador ativo do produto com vínculo ativo (doc 03 §6). */
   private async requireProductAdmin(trx: Trx, req: AuthenticatedMachineRequest): Promise<string> {
     const external = req.actorHumanExternalId;
@@ -601,7 +639,7 @@ export class CmiamMachineRoutesService {
           const user = isUuid(localUserId)
             ? await trx
                 .selectFrom("users")
-                .select(["id", "status"])
+                .select(["id", "status", "role"])
                 .where("id", "=", localUserId)
                 .executeTakeFirst()
             : undefined;
@@ -682,6 +720,13 @@ export class CmiamMachineRoutesService {
               local_user_id: user.id,
             },
           );
+          if (user.role === "org_admin") {
+            await this.alertOrgAdmins(trx, organizationId, {
+              title: "Conta administradora vinculada ao login único",
+              body: `O CMIaM vinculou uma conta administradora (usuário ${user.id}) ao login único.`,
+              accountLinkId,
+            });
+          }
           return {
             outcome: "created",
             account_link_id: accountLinkId,
@@ -794,6 +839,11 @@ export class CmiamMachineRoutesService {
               reason_code: reason,
             },
           );
+          await this.alertOrgAdmins(trx, organizationId, {
+            title: "Vínculo de conta com o login único revogado",
+            body: `O CMIaM revogou o vínculo da conta ${link.local_user_id} (motivo: ${reason}); as sessões dela foram encerradas.`,
+            accountLinkId,
+          });
           return { outcome: "updated", account_link_id: accountLinkId };
         },
       ),

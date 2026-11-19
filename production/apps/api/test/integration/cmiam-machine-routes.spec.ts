@@ -11,13 +11,16 @@ import {
   testing,
   type ErrorCode,
 } from "@cmiam/product-sdk";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { sql, type Kysely } from "kysely";
+import type { Database } from "db";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DbModule, KYSELY_DB } from "../../src/db/db.module.js";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter.js";
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { CmiamIntegrationModule } from "../../src/modules/cmiam-integration/cmiam-integration.module.js";
 import { CMIAM_JWKS_INVALIDATION } from "../../src/modules/cmiam-integration/cmiam-jwks-invalidation.js";
 import { IMPLEMENTED_ROUTES } from "../../src/modules/cmiam-integration/cmiam-machine-routes.service.js";
+import { CmiamMachineLimits } from "../../src/modules/cmiam-integration/cmiam-machine-limits.js";
 import { PgIdempotencyStore } from "../../src/modules/cmiam-integration/cmiam-machine-store.js";
 import {
   closeTestDbConnections,
@@ -37,10 +40,11 @@ import {
  *  1. OS VETORES DO SDK (`machine-request-vectors.json`), pedidos já assinados, rodados pelo HTTP real
  *     contra `iam_machine_key`/`iam_machine_jti`/`iam_integration` de um banco de teste: o primeiro
  *     passo do doc 03 §3 que falha tem de ser o que o vetor manda (assinatura inválida, jti repetido,
- *     classe errada, janela da chave, modo, licença...). Os vetores de limite (IP, `kid`, tamanho) não
- *     entram: o limite por IP é o `GlobalRateLimitGuard` (spec do esqueleto), o limite por `kid` é de
- *     R06/R07 (F4) e o tamanho é o `bodyLimit` do Fastify.
+ *     classe errada, janela da chave, modo, licença, TENANT_MISMATCH...). Os 62 vetores rodam; nos
+ *     de limite (IP, `kid`, tamanho) o estado do vetor é PROVOCADO de verdade: teto baixo no
+ *     `CmiamMachineLimits` e, para IP e `kid`, um primeiro pedido que o consome.
  *  2. As rotas, com tokens assinados aqui por chaves geradas em execução (nunca gravadas).
+ *  3. M2-4: TENANT_MISMATCH com chaves geradas, limites por IP, `kid` e tamanho e o alerta de R15/R16.
  */
 
 const migrator = getMigratorDb();
@@ -61,7 +65,14 @@ const sdkVectors = requireJson("@cmiam/product-sdk/vectors/machine-request-vecto
     id: string;
     step: number | "ok";
     request: { method: string; target: string; authorization: string; body_b64u: string };
-    state: { mode?: string; jti_seen?: boolean; license_blocked?: boolean };
+    state: {
+      mode?: string;
+      jti_seen?: boolean;
+      license_blocked?: boolean;
+      ip_limited?: boolean;
+      kid_limited?: boolean;
+      max_body_bytes?: number;
+    };
     expect: { ok: boolean; code?: ErrorCode; route?: string };
   }[];
 };
@@ -167,19 +178,6 @@ async function restoreLicense(): Promise<void> {
 
 const VECTOR_ORG_A = sdkVectors.keys[0]!.tenantId;
 const VECTOR_ORG_B = sdkVectors.keys.find((k) => k.tenantId !== VECTOR_ORG_A)!.tenantId;
-/** Vetores de limite: não são do verificador (ver docblock). */
-const OUT_OF_SCOPE = new Set([
-  "s1.rate_limited_by_ip",
-  "s1.body_too_large",
-  "s9.rate_limited_by_kid",
-]);
-/**
- * O `organization_id` do payload só escolhe ONDE procurar o `kid` (RLS por tenant). Chave de outro
- * tenant, ou token que afirma outro tenant, não é encontrada naquele escopo: `TOKEN_INVALID` (401),
- * não `TENANT_MISMATCH` (403). Em ambos a requisição morre antes de qualquer dado; só o código muda.
- */
-const TENANT_LOOKUP_IS_SCOPED = new Set(["s3.tenant_claim_other", "s3.key_of_other_tenant"]);
-
 describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", () => {
   beforeAll(async () => {
     await bootApp();
@@ -217,9 +215,26 @@ describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", (
     await deleteSyntheticOrg(VECTOR_ORG_B);
   });
 
-  for (const c of sdkVectors.cases) {
-    if (OUT_OF_SCOPE.has(c.id)) continue;
+  const injectVector = (c: (typeof sdkVectors.cases)[number], remoteAddress: string) => {
+    const body = Buffer.from(c.request.body_b64u, "base64url");
+    return app.inject({
+      method: c.request.method as "GET",
+      url: c.request.target,
+      remoteAddress,
+      headers: {
+        ...(c.request.authorization ? { authorization: c.request.authorization } : {}),
+        ...(body.length > 0 ? { "content-type": "application/json" } : {}),
+      },
+      ...(body.length > 0 ? { payload: body } : {}),
+    });
+  };
+
+  for (const [index, c] of sdkVectors.cases.entries()) {
     it(`${c.id}`, async () => {
+      // IP próprio por vetor: o teto de IP de um não alcança o outro.
+      const remoteAddress = `10.77.${Math.floor(index / 250)}.${(index % 250) + 1}`;
+      const limits = app.get(CmiamMachineLimits, { strict: false });
+      const defaults = { ...limits.values };
       await migrator
         .deleteFrom("iam_machine_jti")
         .where("organization_id", "=", VECTOR_ORG_A)
@@ -242,19 +257,25 @@ describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", (
           })
           .execute();
       }
-      const body = Buffer.from(c.request.body_b64u, "base64url");
-      const res = await app.inject({
-        method: c.request.method as "GET",
-        url: c.request.target,
-        headers: {
-          ...(c.request.authorization ? { authorization: c.request.authorization } : {}),
-          ...(body.length > 0 ? { "content-type": "application/json" } : {}),
-        },
-        ...(body.length > 0 ? { payload: body } : {}),
-      });
+      // Estado do vetor provocado de verdade: teto de 1 e um primeiro pedido que o consome.
+      if (c.state.max_body_bytes) limits.values.maxBodyBytes = c.state.max_body_bytes;
+      if (c.state.ip_limited) limits.values.ipPerMinute = 1;
+      if (c.state.kid_limited) limits.values.kidPerMinute = 1;
+      if (c.state.ip_limited || c.state.kid_limited) {
+        await injectVector(c, remoteAddress);
+        await migrator
+          .deleteFrom("iam_machine_jti")
+          .where("organization_id", "=", VECTOR_ORG_A)
+          .execute();
+      }
+      const res = await injectVector(c, remoteAddress);
+      Object.assign(limits.values, defaults);
       const json = res.json();
-      if (token.length > 24)
-        if (token.length > 24) expect(res.body).not.toContain(token.slice(-24));
+      if (token.length > 24) expect(res.body).not.toContain(token.slice(-24));
+      if (c.expect.code === "RATE_LIMITED") {
+        expect(res.headers["retry-after"]).toMatch(/^[1-9]\d*$/);
+        expect(json.error.retryable).toBe(true);
+      }
 
       if (c.expect.ok) {
         if (c.expect.route && !(IMPLEMENTED_ROUTES as readonly string[]).includes(c.expect.route)) {
@@ -269,7 +290,7 @@ describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", (
         }
         return;
       }
-      const code = TENANT_LOOKUP_IS_SCOPED.has(c.id) ? "TOKEN_INVALID" : c.expect.code!;
+      const code = c.expect.code!;
       expect(json.error.code).toBe(code);
       expect(res.statusCode).toBe(ERROR_CATALOG[code].http);
       expect(json.contract_version).toBe("1");
@@ -352,6 +373,8 @@ interface Call {
   /** `null` = sem `actor_human`; ausente = o administrador do contexto. */
   human?: string | null;
   org?: string;
+  /** Endereço do cliente (balde de limite por IP). */
+  remoteAddress?: string;
 }
 
 function mint(
@@ -394,6 +417,7 @@ async function send(ctx: Ctx, cls: KeyClass, call: Call) {
   const res = await app.inject({
     method: call.method,
     url: call.target,
+    ...(call.remoteAddress ? { remoteAddress: call.remoteAddress } : {}),
     headers: {
       authorization: m.authorization,
       ...(m.body === undefined ? {} : { "content-type": "application/json" }),
@@ -402,6 +426,9 @@ async function send(ctx: Ctx, cls: KeyClass, call: Call) {
   });
   return { res, json: res.json(), jti: m.jti, authorization: m.authorization };
 }
+
+/** Endereço de cliente de teste (balde de IP próprio por teste). */
+const clientIp = (b: number, c: number, d: number): string => `10.${b}.${c}.${d}`;
 
 const BASE = "/api/external/cmiam";
 const KEY_A = "chave-de-teste-0000000001";
@@ -1209,5 +1236,384 @@ describe("/api/external/cmiam: R18", () => {
       body: { idempotency_key: KEY_A, items: [] },
     });
     expectError(r, "ROUTE_NOT_AVAILABLE");
+  });
+});
+
+// ===========================================================================================
+// 3. M2-4: TENANT_MISMATCH, limites e alertas
+// ===========================================================================================
+
+describe("/api/external/cmiam: TENANT_MISMATCH (migration 0127)", () => {
+  let a: Ctx;
+  let b: Ctx;
+  const meta = (ctx: Ctx, call: Partial<Call> = {}) =>
+    send(ctx, "read", {
+      method: "GET",
+      target: `${BASE}/meta`,
+      scope: "state.read",
+      trigger: "system_event",
+      human: null,
+      ...call,
+    });
+
+  beforeAll(async () => {
+    await bootApp();
+    a = await setupOrg("m24-ten-a");
+    b = await setupOrg("m24-ten-b");
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await deleteSyntheticOrg(a.org.id);
+    await deleteSyntheticOrg(b.org.id);
+  });
+
+  it("token que afirma a organização B, assinado pela chave de A: 403 TENANT_MISMATCH", async () => {
+    expectError(await meta(a, { org: b.org.id }), "TENANT_MISMATCH");
+  });
+
+  it("token que afirma A, assinado pela chave de B: 403 TENANT_MISMATCH", async () => {
+    expectError(await meta(b, { org: a.org.id }), "TENANT_MISMATCH");
+  });
+
+  it("o 403 só sai para quem prova a chave: assinatura de outra chave com o kid de B continua 401", async () => {
+    const m = mint(a, "read", { method: "GET", target: `${BASE}/meta`, scope: "state.read" });
+    const [, payload] = m.authorization.replace("Bearer ", "").split(".");
+    const forged = signJws(
+      { alg: "EdDSA", typ: "cmiam-machine+jwt", kid: b.keys.read.kid },
+      JSON.parse(Buffer.from(payload!, "base64url").toString("utf8")),
+      a.keys.read.privateKey,
+    );
+    const res = await app.inject({
+      method: "GET",
+      url: `${BASE}/meta`,
+      headers: { authorization: `Bearer ${forged}` },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error.code).toBe("TOKEN_INVALID");
+  });
+
+  it("kid inexistente e chave REVOGADA de outro tenant: 401 TOKEN_INVALID, igual para os dois", async () => {
+    const ghost = testing.generateEd25519("maq-fantasma-m24");
+    const m = mint(a, "read", { method: "GET", target: `${BASE}/meta`, scope: "state.read" });
+    const claims = JSON.parse(
+      Buffer.from(m.authorization.split(".")[1]!, "base64url").toString("utf8"),
+    );
+    const unknown = signJws(
+      { alg: "EdDSA", typ: "cmiam-machine+jwt", kid: ghost.kid },
+      claims,
+      ghost.privateKey,
+    );
+    const res = await app.inject({
+      method: "GET",
+      url: `${BASE}/meta`,
+      headers: { authorization: `Bearer ${unknown}` },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error.code).toBe("TOKEN_INVALID");
+
+    await migrator
+      .updateTable("iam_machine_key")
+      .set({ revoked_at: new Date().toISOString() })
+      .where("organization_id", "=", b.org.id)
+      .where("kid", "=", b.keys.read.kid)
+      .execute();
+    expectError(await meta(b, { org: a.org.id }), "TOKEN_INVALID");
+  });
+
+  it("kid repetido entre organizações é ambíguo: 401, nunca um dono escolhido ao acaso", async () => {
+    const third = await createSyntheticOrg("m24-ten-c");
+    try {
+      await setMode(third.id, "managed");
+      const dup = testing.generateEd25519("maq-dup-m24");
+      for (const org of [a.org.id, b.org.id]) {
+        const kp = org === a.org.id ? dup : testing.generateEd25519("outra-semente-m24");
+        await migrator
+          .insertInto("iam_machine_key")
+          .values({
+            organization_id: org,
+            kid: "maq-dup-m24",
+            key_class: "read",
+            public_key: kp.publicJwk.x,
+            not_before: new Date(Date.now() - 3_600_000).toISOString(),
+            not_after: new Date(Date.now() + 3_600_000).toISOString(),
+            added_by: "teste",
+          })
+          .execute();
+      }
+      const iat = Math.floor(Date.now() / 1000);
+      const token = signJws(
+        { alg: "EdDSA", typ: "cmiam-machine+jwt", kid: "maq-dup-m24" },
+        {
+          iss: "https://iam.teste.invalid",
+          aud: "cmcrm",
+          organization_id: third.id,
+          iat,
+          exp: iat + 60,
+          jti: randomUUID(),
+          contract_version: "1",
+          scope: "state.read",
+          license_state: "active",
+          htm: "GET",
+          htp: `${BASE}/meta`,
+          body_sha256: sha256b64u(new Uint8Array()),
+          actor_machine: { system: "cmiam", component: "teste", trigger: "system_event" },
+          actor_human: null,
+        },
+        dup.privateKey,
+      );
+      const res = await app.inject({
+        method: "GET",
+        url: `${BASE}/meta`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(401);
+      expect(res.json().error.code).toBe("TOKEN_INVALID");
+    } finally {
+      await deleteSyntheticOrg(third.id);
+    }
+  });
+
+  it("a função devolve só (organization_id, key_class), é SECURITY DEFINER, de search_path fixo e só a API executa", async () => {
+    const kid = a.keys.write.kid;
+    const out = await (db as Kysely<Database>)
+      .selectFrom(sql<Record<string, unknown>>`cmiam_machine_key_owner(${kid})`.as("f"))
+      .selectAll()
+      .execute();
+    expect(out).toEqual([{ organization_id: a.org.id, key_class: "write" }]);
+
+    // Sem a função, a RLS esconde a tabela inteira de quem não abriu tenant.
+    const direct = await (db as Kysely<Database>)
+      .selectFrom("iam_machine_key")
+      .select("kid")
+      .execute();
+    expect(direct).toEqual([]);
+
+    const { rows } = await sql<{
+      secdef: boolean;
+      config: string[] | null;
+      acl: string | null;
+      owner: string;
+    }>`
+      select prosecdef as secdef, proconfig as config, proacl::text as acl,
+             pg_get_userbyid(proowner) as owner
+        from pg_proc where proname = 'cmiam_machine_key_owner'
+    `.execute(migrator);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.secdef).toBe(true);
+    expect(rows[0]!.config).toEqual(["search_path=pg_catalog, pg_temp"]);
+    expect(rows[0]!.acl).not.toMatch(/(^\{|,)=X/); // nada para PUBLIC
+    expect(rows[0]!.acl).toMatch(/cmcrm_app=X/);
+    expect(rows[0]!.acl).not.toMatch(/cmcrm_iam_admin|cmcrm_bootstrap|cmcrm_retention/);
+  });
+});
+
+describe("/api/external/cmiam: limites por IP, por kid e de tamanho", () => {
+  let ctx: Ctx;
+  let limits: CmiamMachineLimits;
+  let defaults: CmiamMachineLimits["values"];
+  const r01 = (call: Partial<Call> = {}, cls: KeyClass = "read") =>
+    send(ctx, cls, {
+      method: "GET",
+      target: `${BASE}/meta`,
+      scope: "state.read",
+      trigger: "system_event",
+      human: null,
+      ...call,
+    });
+
+  beforeAll(async () => {
+    await bootApp();
+    ctx = await setupOrg("m24-limits");
+    limits = app.get(CmiamMachineLimits, { strict: false });
+    defaults = { ...limits.values };
+  });
+
+  afterEach(() => {
+    Object.assign(limits.values, defaults);
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await deleteSyntheticOrg(ctx.org.id);
+  });
+
+  it("por IP: o pedido acima do teto responde 429 RATE_LIMITED no envelope, com Retry-After e sem nada ecoado", async () => {
+    limits.values.ipPerMinute = 2;
+    const ip = clientIp(88, 0, 1);
+    expect((await r01({ remoteAddress: ip })).res.statusCode).toBe(200);
+    expect((await r01({ remoteAddress: ip })).res.statusCode).toBe(200);
+    const limited = await r01({ remoteAddress: ip });
+    expectError(limited, "RATE_LIMITED");
+    expect(limited.res.headers["retry-after"]).toMatch(/^[1-9]\d*$/);
+    expect(limited.json.error.retryable).toBe(true);
+    expect(limited.json.request_jti).toBeNull();
+    expect(limited.res.body).not.toContain(limited.authorization.slice(-24));
+    // Outro IP tem balde próprio.
+    expect((await r01({ remoteAddress: clientIp(88, 0, 2) })).res.statusCode).toBe(200);
+  });
+
+  it("por kid: o teto vale por (kid, rota); outra rota da mesma chave segue livre", async () => {
+    limits.values.kidPerMinute = 2;
+    const ip = clientIp(88, 1, 1);
+    const users = (extra: Partial<Call> = {}) =>
+      r01({
+        remoteAddress: ip,
+        target: `${BASE}/state/users`,
+        trigger: "reconciliation",
+        ...extra,
+      });
+    expect((await users()).res.statusCode).toBe(200);
+    expect((await users()).res.statusCode).toBe(200);
+    const limited = await users();
+    expectError(limited, "RATE_LIMITED");
+    expect(limited.res.headers["retry-after"]).toMatch(/^[1-9]\d*$/);
+    expect(limited.json.error.retryable).toBe(true);
+    // O limite vem DEPOIS do token validado: o `request_jti` já existe.
+    expect(limited.json.request_jti).toEqual(expect.any(String));
+    // Outra rota, mesma chave.
+    const validate = await send(ctx, "read", {
+      method: "POST",
+      target: `${BASE}/account-links/validate`,
+      scope: "links.validate",
+      body: { items: [{ item_ref: "1", external_id: randomUUID(), local_user_id: randomUUID() }] },
+      remoteAddress: ip,
+    });
+    expect(validate.res.statusCode).toBe(200);
+  });
+
+  it("de tamanho: corpo acima do teto responde 413 PAYLOAD_TOO_LARGE antes de qualquer outra checagem", async () => {
+    limits.values.maxBodyBytes = 64;
+    const r = await send(ctx, "read", {
+      method: "POST",
+      target: `${BASE}/account-links/validate`,
+      scope: "links.validate",
+      body: { items: [{ item_ref: "1", external_id: randomUUID(), local_user_id: randomUUID() }] },
+    });
+    expectError(r, "PAYLOAD_TOO_LARGE");
+    expect(r.json.request_jti).toBeNull();
+  });
+
+  it("de tamanho no parser: corpo de mais de 1 MiB também sai como 413 PAYLOAD_TOO_LARGE no envelope", async () => {
+    const big = JSON.stringify({ blob: "x".repeat(1_200_000) });
+    const r = await send(ctx, "read", {
+      method: "POST",
+      target: `${BASE}/account-links/validate`,
+      scope: "links.validate",
+      rawBody: big,
+    });
+    expectError(r, "PAYLOAD_TOO_LARGE");
+  });
+});
+
+describe("/api/external/cmiam: alerta aos administradores em R15 e R16", () => {
+  let ctx: Ctx;
+  let admin2: SyntheticUser;
+  let inactiveAdmin: SyntheticUser;
+  let plain: SyntheticUser;
+  let plain2: SyntheticUser;
+
+  const alerts = () =>
+    migrator
+      .selectFrom("notifications")
+      .selectAll()
+      .where("organization_id", "=", ctx.org.id)
+      .where("kind", "=", "cmiam_acesso_administrativo")
+      .orderBy("created_at")
+      .execute();
+  const create = (key: string, linkId: string, external: string, userId: string) =>
+    send(ctx, "admin", {
+      method: "POST",
+      target: `${BASE}/account-links`,
+      scope: "links.confirm",
+      body: {
+        idempotency_key: key,
+        account_link_id: linkId,
+        external_id: external,
+        local_user_id: userId,
+      },
+    });
+
+  beforeAll(async () => {
+    await bootApp();
+    ctx = await setupOrg("m24-alert");
+    const tag = ctx.org.id.slice(0, 6);
+    admin2 = await createSyntheticUser(ctx.org, `adm2-${tag}@teste.invalid`, "org_admin");
+    inactiveAdmin = await createSyntheticUser(ctx.org, `adm3-${tag}@teste.invalid`, "org_admin");
+    plain = await createSyntheticUser(ctx.org, `u1-${tag}@teste.invalid`);
+    plain2 = await createSyntheticUser(ctx.org, `u2-${tag}@teste.invalid`);
+    await migrator
+      .updateTable("users")
+      .set({ status: "inativo" })
+      .where("id", "=", inactiveAdmin.id)
+      .execute();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await deleteSyntheticOrg(ctx.org.id);
+  });
+
+  it("R15 de conta administradora alerta cada administrador ATIVO, sem dado pessoal; replay não repete", async () => {
+    const linkId = randomUUID();
+    const external = randomUUID();
+    const key = "chave-alert-0000000001";
+    const r = await create(key, linkId, external, admin2.id);
+    expect(r.res.statusCode).toBe(200);
+    const rows = await alerts();
+    expect(rows.map((n) => n.user_id).sort()).toEqual([ctx.admin.id, admin2.id].sort());
+    for (const n of rows) {
+      expect(n).toMatchObject({
+        route: "/admin/users",
+        source_table: "iam_account_link",
+        source_id: linkId,
+        read_at: null,
+      });
+      expect(`${n.title} ${n.body}`).not.toContain("@");
+    }
+    const again = await create(key, linkId, external, admin2.id);
+    expect(again.json.idempotent_replay).toBe(true);
+    expect(await alerts()).toHaveLength(2);
+  });
+
+  it("R15 de conta comum não alerta; recusa também não", async () => {
+    const before = (await alerts()).length;
+    expect(
+      (await create("chave-alert-0000000002", randomUUID(), randomUUID(), plain.id)).res.statusCode,
+    ).toBe(200);
+    expectError(
+      await create("chave-alert-0000000003", randomUUID(), randomUUID(), plain.id),
+      "LOCAL_USER_ALREADY_LINKED",
+    );
+    expect(await alerts()).toHaveLength(before);
+  });
+
+  it("R16 alerta os administradores ativos com o vínculo revogado, na mesma transação", async () => {
+    const before = (await alerts()).length;
+    const linkId = await link(ctx.org.id, plain2.id, randomUUID());
+    const r = await send(ctx, "admin", {
+      method: "POST",
+      target: `${BASE}/account-links/${linkId}/revoke`,
+      scope: "links.revoke",
+      body: { idempotency_key: "chave-alert-0000000004", reason_code: "admin" },
+    });
+    expect(r.res.statusCode).toBe(200);
+    const rows = (await alerts()).filter((n) => n.source_id === linkId);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((n) => n.user_id).sort()).toEqual([ctx.admin.id, admin2.id].sort());
+    expect(rows.every((n) => !`${n.title} ${n.body}`.includes("@"))).toBe(true);
+    expect(await alerts()).toHaveLength(before + 2);
+
+    // Recusa de proteção (R16 inexistente): sem alerta.
+    expectError(
+      await send(ctx, "admin", {
+        method: "POST",
+        target: `${BASE}/account-links/${randomUUID()}/revoke`,
+        scope: "links.revoke",
+        body: { idempotency_key: "chave-alert-0000000005", reason_code: "admin" },
+      }),
+      "ACCOUNT_LINK_NOT_FOUND",
+    );
+    expect(await alerts()).toHaveLength(before + 2);
   });
 });

@@ -901,3 +901,10 @@ O que o `cmiam-machine-routes` prova: 59 dos 62 vetores de `machine-request-vect
 
 NÃO provado aqui: contra o CMIaM real (só o contrato e os vetores do SDK); CI do GitHub (o diff toca `.github/workflows/ci.yml`, mas o filtro de caminhos e o runner não foram exercitados: o passo foi rodado à mão); build das imagens (o `Dockerfile` faz `COPY . .` e `pnpm install --frozen-lockfile`, o tarball está dentro do contexto).
 
+## 19/11/2026 — CMIaM F3, M2-4: lacunas da porta de máquina (sobre `eabc416c`, branch `f3-m2-4-lacunas-maquina`)
+
+Banco de teste próprio (container `cmcrm-test-postgres-m24`, porta 5570, descartado no fim), migrations até a `0127`.
+
+- `cmiam-machine-routes.spec.ts`: 95 testes passam; os **62 de 62** vetores de `machine-request-vectors.json` rodam pelo HTTP real (`-t "vetores do SDK"`: 62 passed). Os cinco que antes ficavam fora agora rodam com o resultado do contrato: `s3.tenant_claim_other` e `s3.key_of_other_tenant` dão 403 `TENANT_MISMATCH`; `s1.rate_limited_by_ip`, `s9.rate_limited_by_kid` e `s1.body_too_large` dão 429/429/413, com o estado PROVOCADO (teto baixo e um primeiro pedido que o consome), `Retry-After` conferido.
+- Novos: `TENANT_MISMATCH` com chaves geradas nos dois sentidos; assinatura alheia com `kid` de outro tenant, `kid` inexistente e chave revogada de outro tenant = 401; `kid` repetido = 401; catálogo da função (`prosecdef`, `search_path`, ACL só `cmcrm_app`, só duas colunas, RLS esconde a tabela). Limites: IP (3º pedido = 429 com `Retry-After`, outro IP livre), `kid` por rota (3º = 429, outra rota livre), corpo acima do teto = 413, corpo de mais de 1 MiB no parser = 413 no envelope. Alertas: R15 de conta administradora notifica os administradores ATIVOS (e só eles), sem `@`; R15 de conta comum e recusas não notificam; R16 notifica; replay não repete.
+- Área CMIaM da API (7 arquivos `cmiam-*.spec.ts`): 130 testes passam. `packages/db` `migrations-roundtrip.spec.ts` (up e down com a `0127`): 4 passam. `tsc --noEmit` da API e do `db` e `eslint` do módulo, da spec e da migration: sem erro.

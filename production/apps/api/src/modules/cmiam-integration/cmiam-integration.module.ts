@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
 import { CmiamExternalController } from "./cmiam-external.controller.js";
 import { CMIAM_JWKS_INVALIDATION, NoopCmiamJwksInvalidation } from "./cmiam-jwks-invalidation.js";
+import { CmiamMachineLimits } from "./cmiam-machine-limits.js";
 import { CmiamMachineAuthService } from "./cmiam-machine-auth.service.js";
 import { CmiamMachineRoutesService } from "./cmiam-machine-routes.service.js";
 
@@ -21,6 +22,7 @@ import { CmiamMachineRoutesService } from "./cmiam-machine-routes.service.js";
   imports: [AuthModule],
   controllers: [CmiamExternalController],
   providers: [
+    { provide: CmiamMachineLimits, useFactory: () => new CmiamMachineLimits() },
     CmiamMachineAuthService,
     CmiamMachineRoutesService,
     { provide: CMIAM_JWKS_INVALIDATION, useClass: NoopCmiamJwksInvalidation },

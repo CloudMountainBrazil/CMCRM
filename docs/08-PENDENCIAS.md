@@ -1171,13 +1171,20 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 
 ## CMIaM F3, M2-2 (19/11/2026) — o que ficou aberto
 
-- **`TENANT_MISMATCH` vira `TOKEN_INVALID`** para chave de outro tenant e para token que afirma outro tenant (ver `05-DECISOES.md`). Para devolver o 403 do contrato falta uma busca de `kid` entre organizações: função `SECURITY DEFINER` (migration `0125`, não criada) ou outro desenho. Decisão do `agent-master`/`agent-cmiam`; só muda o código do erro, não o que é recusado.
-- **Limite por `kid` (passo 9) não existe**: R06/R07 têm limite próprio na F4; o gancho `limitByKid` do SDK não está ligado. O limite por IP continua sendo o `GlobalRateLimitGuard` em memória.
-- **Alertas locais aos administradores não existem** (R15 de conta administradora, R16, recusas de proteção): hoje só há a linha em `audit_log`. O canal de alerta é decisão de produto (doc 03 §6).
+- **Resolvidos no M2-4** (seção abaixo): `TENANT_MISMATCH` (migration `0127`), limites por IP, `kid` e tamanho, alerta de R15/R16.
 - **`parked_item_count` de R08 é sempre 0** até existir o repasse de R06 (F4).
 - **"Consegue entrar" na trava do último administrador** = vínculo ativo ou senha local presente; se o modo `managed` passar a bloquear o login local, a conta com senha deixa de contar e a regra muda. Confirmar com o `agent-cmiam`.
 - **R18 `security_events_available` só é registrado em log** (consulta de P05 é da F4) e `jwks_changed` chama um gancho no-op (`CMIAM_JWKS_INVALIDATION`) até o M3-1 ligá-lo.
 - **A janela de 10 s de R18 é em memória do processo**: com mais de uma réplica da API cada uma atende o seu aviso. O aviso não carrega dado, então o efeito é uma busca de JWKS a mais.
 - **Chave de release é a DEV.** `release-dev.pub` vale até a F9 decidir a de produção; trocá-la exige novo `.sig`, nova impressão em `ci.yml` e novo tarball.
-- **Nenhuma migration nova** (a `0124` é do M2-1; a `0125` só entraria para o item do `TENANT_MISMATCH`).
+- **Migrations:** a `0124` é do M2-1; a do `TENANT_MISMATCH` saiu como `0127` (M2-4), porque a `0125` e a `0126` são de outras sessões em paralelo.
 
+## CMIaM F3, M2-4 (19/11/2026) — o que ficou aberto
+
+- **Ordem de aplicação da `0127`.** A `0125` e a `0126` são das sessões M3-1 e M3-2. O Kysely recusa migration anterior ainda não aplicada: quem integrar na `main` precisa mesclar as três antes de migrar um banco que já tenha só a `0127`.
+- **Tetos de 300/min por IP e por (`kid`, rota) são escolha minha:** o doc 03 manda ter o limite, não o número. R06/R07/R09 terão limite próprio na F4. `CMIAM_MACHINE_KID_RATE_LIMIT_PER_MINUTE` ajusta.
+- **Limites em memória, por processo** (como o `GlobalRateLimitGuard`): com mais de uma réplica da API o teto efetivo é `réplicas × limite`. O IP é contado duas vezes em paralelo (guard global e `CmiamMachineLimits`), com o mesmo teto; em produção o guard responde primeiro.
+- **O corpo grande é lido pelo parser antes do teto do SDK.** O Fastify rejeita acima de 1 MiB (413 no envelope); abaixo disso o SDK aplica `CMIAM_MACHINE_MAX_BODY_BYTES`. Subir esse valor acima de 1 MiB não adianta sem mexer no `bodyLimit` do app.
+- **`kind = cmiam_acesso_administrativo` não está na união `NotificationKind` do `web`** (`apps/web/src/api/notifications.ts`, fora do escopo desta tarefa). Em execução o sino só navega pela `route` e funciona; falta o tipo e, se se quiser, ícone próprio.
+- **Alerta só de R15 de conta administradora e de R16** (decisão do master). Recusas de proteção (`LAST_ADMIN_PROTECTED`, `ACTOR_NOT_PRODUCT_ADMIN`) seguem só em `audit_log`, como no M2-2.
+- **`kid` repetido entre organizações** (a PK de `iam_machine_key` permite) dá `TOKEN_INVALID` quando a organização afirmada não o tem; o comando `cmiam-integration` não impede o cadastro repetido. O CMIaM deve emitir `kid` único por instalação.

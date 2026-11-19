@@ -9,7 +9,8 @@ import type { Database } from "db";
 import type { Kysely } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { getEffectiveBlockMode } from "../platform-operations/license-block-mode.js";
-import { findMachineKey, recordMachineJti } from "./cmiam-machine-store.js";
+import { CmiamMachineLimits } from "./cmiam-machine-limits.js";
+import { findMachineKey, findMachineKeyOwner, recordMachineJti } from "./cmiam-machine-store.js";
 import { IMPLEMENTED_ROUTES } from "./cmiam-machine-routes.service.js";
 import { readIntegrationMode } from "./integration-mode.js";
 
@@ -43,17 +44,34 @@ export function unverifiedOrganizationId(authorization: string | undefined): str
 /**
  * F3 do CMIaM — passos 1 a 13 do doc 03 §3 pelo `authenticateMachineRequest` do SDK; este serviço
  * só entrega os ganchos que são do PRODUTO (chaves, `jti`, modo, licença, rotas disponíveis).
- * O limite por IP (passo 1) é o `GlobalRateLimitGuard`, que já responde antes daqui no envelope
- * do contrato.
+ * Os limites (IP e tamanho no passo 1, `kid` no passo 9) são do `CmiamMachineLimits`. O
+ * `GlobalRateLimitGuard` também limita o IP desta rota, em balde próprio e com o mesmo teto; o
+ * 429 que ele lança chega ao cliente no envelope do contrato pelo filtro do controller.
+ *
+ * `findKey` procura o `kid` na organização que o token AFIRMA (RLS por tenant). Se não achar lá,
+ * `cmiam_machine_key_owner` (migration 0127) diz em que organização o `kid` mora e a chave é lida
+ * por essa organização: o SDK confere a assinatura e só então compara tenant com tenant, devolvendo
+ * `TENANT_MISMATCH` (403) a quem prova ter a chave; `kid` inexistente, ambíguo ou revogado segue
+ * `TOKEN_INVALID`.
  */
 @Injectable()
 export class CmiamMachineAuthService {
-  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(CmiamMachineLimits) private readonly limits: CmiamMachineLimits,
+  ) {}
 
-  authenticate(raw: RawMachineRequest): Promise<MachineAuthResult> {
+  authenticate(raw: RawMachineRequest, clientIp: string): Promise<MachineAuthResult> {
     const organizationId = unverifiedOrganizationId(raw.authorization);
     const hooks: MachineAuthHooks = {
-      findKey: (kid) => (organizationId ? findMachineKey(this.db, organizationId, kid) : undefined),
+      findKey: async (kid) => {
+        const own = organizationId ? await findMachineKey(this.db, organizationId, kid) : undefined;
+        if (own) return own;
+        const owner = await findMachineKeyOwner(this.db, kid);
+        return owner && owner !== organizationId ? findMachineKey(this.db, owner, kid) : undefined;
+      },
+      limitByIp: () => this.limits.byIp(clientIp),
+      limitByKid: (kid, route) => this.limits.byKid(kid, route),
       recordJti: (jti, retainUntilSec) =>
         recordMachineJti(this.db, organizationId as string, jti, retainUntilSec),
       integrationMode: () => readIntegrationMode(this.db, organizationId as string),
@@ -61,7 +79,11 @@ export class CmiamMachineAuthService {
       routeAvailable: (route) => IMPLEMENTED_ROUTES.includes(route),
     };
     return authenticateMachineRequest(
-      { product: "cmcrm", now: () => Math.floor(Date.now() / 1000) },
+      {
+        product: "cmcrm",
+        now: () => Math.floor(Date.now() / 1000),
+        maxBodyBytes: this.limits.values.maxBodyBytes,
+      },
       hooks,
       raw,
     );
