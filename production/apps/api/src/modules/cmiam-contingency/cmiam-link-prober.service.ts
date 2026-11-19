@@ -36,8 +36,8 @@ const ACTOR_SERVICE = "cmiam-contingency";
 /**
  * Onde a reconciliação (P06, doc 02 §12) busca os itens de contingência que o CMIaM ainda não
  * confirmou (login por verificador, código usado, desligamento local...) e como os envia. O
- * produto troca este provider quando esses itens passam a existir (C-2a e F4); até lá não há
- * pendência e a volta de `RECOVERING` à `NORMAL` acontece só com `reconcile([])`.
+ * provider real é `CmiamReconciliationService` (C-3, `iam_contingency_event`); sem pendência a volta
+ * de `RECOVERING` à `NORMAL` acontece só com `reconcile([])`.
  */
 export const CMIAM_RECONCILIATION_SOURCE = Symbol("CMIAM_RECONCILIATION_SOURCE");
 export interface ReconciliationSource {
@@ -46,6 +46,8 @@ export interface ReconciliationSource {
     organizationId: string,
     batch: readonly { itemRef: string }[],
   ): Promise<ReadonlyMap<string, string | null>>;
+  /** Pendência acima de 24 h (doc 02 §12): alerta o sino. Chamado a cada volta, em qualquer estado. */
+  alertStale?(organizationId: string, agora: () => number): Promise<number>;
 }
 export const SEM_PENDENCIA_DE_RECONCILIACAO: ReconciliationSource = {
   pending: async () => [],
@@ -214,9 +216,12 @@ export class CmiamLinkProberService implements OnApplicationBootstrap, OnModuleD
       );
       await this.aposAsTransicoes(org, step);
 
-      if (step.snapshot.state === "RECOVERING") {
+      // Doc 02 §12: com a licença suspensa a sonda responde e P06 continua permitida, então o
+      // produto reconcilia em ciclo sem esperar o fim da suspensão (o estado não muda por isso).
+      if (step.snapshot.state === "RECOVERING" || step.snapshot.state === "SERVICE_REFUSED") {
         step = await this.reconciliar(org, agora);
       }
+      await this.alertarPendenciaAntiga(org, agora);
       return { classe: obs.cls, motivo: obs.reason, estado: step.snapshot.state };
     });
     return volta.executado
@@ -240,6 +245,17 @@ export class CmiamLinkProberService implements OnApplicationBootstrap, OnModuleD
     });
     await this.aposAsTransicoes(org, step);
     return step;
+  }
+
+  /** Pendência de reconciliação acima de 24 h vira alerta no sino; falha aqui nunca derruba a volta. */
+  private async alertarPendenciaAntiga(org: string, agora: () => number): Promise<void> {
+    try {
+      await this.fonte.alertStale?.(org, agora);
+    } catch (erro) {
+      this.logger.error(
+        `falha ao checar a pendência de reconciliação: ${erro instanceof Error ? erro.name : "erro"}`,
+      );
+    }
   }
 
   private async aposAsTransicoes(org: string, step: Step): Promise<void> {

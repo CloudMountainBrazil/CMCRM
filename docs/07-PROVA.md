@@ -965,3 +965,7 @@ O que cada grupo de testes novos prova:
 
 NÃO provado: contra o CMIaM real (o listener da sonda e o feed reais são da F2; o servidor de teste fala o contrato do doc 02); `apps/web` só teve `tsc` (a mudança é um literal de união); suíte inteira (é do fecho da fase); CI do GitHub.
 
+
+## 19/11/2026 — CMIaM F3, C-3: reconciliação P06 (base `401e7ce8`, branch `cmiam-f3-c3`)
+
+Banco de teste próprio (porta 5561, apagado no fim). vitest (área): `cmiam-contingency-reconcile.spec.ts` 10 testes (evento por login; P06 em `RECOVERING`; `RECOVERING` só sai com reconcile; `identity_epoch` menor → `revoke_session` derruba a sessão e a renovada; reenvio do mesmo lote não duplica; `retry`; `rejected`; 201 eventos = 200 + 1; `SERVICE_REFUSED`; alerta de 24 h), `iam-contingency-event-0130.spec.ts` 3 testes (RLS, grants, checks). Regressão da área: `cmiam-contingency`, `-ponta-a-ponta`, `-verifier`, `iam-link-state-0128`, `migrate-lifecycle`, `tenant-export-completeness`, `migrations-roundtrip` (up e down da 0130): verdes. NÃO provado: contra o CMIaM real (o servidor de teste fala o contrato do doc 02 §12 e do doc 03 P06; a resposta real é da F2). Observação: `cmiam-contingency.spec.ts` > "declara a partir de ANOMALY" lê `audit_log` sem `ORDER BY` e falhou uma vez em corrida com o host sob carga (load 31); passou em isolamento e na repetição, já passava antes desta entrega.

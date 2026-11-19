@@ -383,6 +383,30 @@ export interface IamContingencyCredentialTable {
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 
+/** Migration 0130 — evento de contingência que a reconciliação P06 envia (um por login pelo verificador). Só ids, códigos e época. */
+export interface IamContingencyEventTable {
+  organization_id: string;
+  /** `item_ref` de P06 e `user_sessions.contingency_event_id`. */
+  contingency_event_id: string;
+  local_user_id: string;
+  /** login_success (F3); os demais tipos do doc 02 §12 chegam na F4. */
+  kind: ColumnType<string, string | undefined, never>;
+  /** Época com que o produto autorizou o login (a do verificador usado). */
+  identity_epoch: ColumnType<string, Int8Input, never>;
+  evidence_id: ColumnType<string | null, string | null | undefined, never>;
+  occurred_at: ColumnType<Date, string, never>;
+  /** Resultado registrado localmente (`success`). */
+  outcome: ColumnType<string, string | undefined, never>;
+  /** Respostas `retry` do CMIaM; entra na `idempotency_key` do lote. */
+  retry_count: ColumnType<number, number | undefined, number>;
+  /** accepted | revoke_session | code_consumed | deactivation_applied | rejected; nulo = pendente. */
+  reconcile_outcome: ColumnType<string | null, never, string | null>;
+  reconciled_at: ColumnType<Date | null, never, string | null>;
+  /** Carimbo do alerta de pendência acima de 24 h. */
+  alerted_at: ColumnType<Date | null, never, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 /** Migration 0129 — contadores do login de contingência no Postgres (janela fixa). Sem RLS: só hash, IP e contagem. */
 export interface IamContingencyLimitTable {
   /** ip | identifier | global. */
@@ -2868,6 +2892,7 @@ export interface Database {
   iam_account_link: IamAccountLinkTable;
   iam_contingency_credential: IamContingencyCredentialTable;
   iam_contingency_limit: IamContingencyLimitTable;
+  iam_contingency_event: IamContingencyEventTable;
   iam_machine_key: IamMachineKeyTable;
   iam_machine_jti: IamMachineJtiTable;
   iam_applied_operation: IamAppliedOperationTable;

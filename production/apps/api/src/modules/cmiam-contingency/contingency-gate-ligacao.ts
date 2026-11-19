@@ -19,8 +19,9 @@ import type { CmiamContingencyGate } from "./contingency-gate.js";
  *    recusa (doc 02 §5: "a recusa sai por `refusal_cleared` ou por prova válida com
  *    `identity_epoch` maior"). O administrador local não remove recusa.
  *  - `registerLogin`: grava a evidência do login de contingência (`iam_availability_evidence`, doc
- *    02 §3.5) e devolve o `contingency_event_id` que vira `user_sessions.contingency_event_id`. A
- *    persistência do evento para a reconciliação P06 (`iam_contingency_event`) é da F4.
+ *    02 §3.5) e o evento para a reconciliação P06 (`iam_contingency_event`, migration 0130, C-3), com
+ *    a época do verificador usado, e devolve o `contingency_event_id` que vira
+ *    `user_sessions.contingency_event_id`.
  */
 @Injectable()
 export class ContingenciaPelaLigacao implements CmiamContingencyGate {
@@ -47,13 +48,20 @@ export class ContingenciaPelaLigacao implements CmiamContingencyGate {
     return r.rows.length > 0;
   }
 
-  async registerLogin(organizationId: string, _localUserId: string): Promise<string> {
+  async registerLogin(
+    organizationId: string,
+    localUserId: string,
+    identityEpoch: string | number | bigint,
+  ): Promise<string> {
     const estado = await lerEstadoDaLigacao(this.db, organizationId);
+    const eventId = randomUUID();
+    // Evidência e evento na MESMA transação: nunca um sem o outro. `occurred_at` em milissegundos,
+    // para o instante que P06 envia ser o mesmo que o banco guarda.
     await withTenant(
       this.db,
       { organizationId, actorService: "cmiam-contingency" },
-      (trx) =>
-        trx
+      async (trx) => {
+        const evidencia = await trx
           .insertInto("iam_availability_evidence")
           .values({
             organization_id: organizationId,
@@ -63,8 +71,23 @@ export class ContingenciaPelaLigacao implements CmiamContingencyGate {
             state_to: estado,
             failure_count: 0,
           })
-          .execute(),
+          .returning("evidence_id")
+          .executeTakeFirstOrThrow();
+        await trx
+          .insertInto("iam_contingency_event")
+          .values({
+            organization_id: organizationId,
+            contingency_event_id: eventId,
+            local_user_id: localUserId,
+            kind: "login_success",
+            identity_epoch: identityEpoch.toString(),
+            evidence_id: evidencia.evidence_id,
+            occurred_at: new Date().toISOString(),
+            outcome: "success",
+          })
+          .execute();
+      },
     );
-    return randomUUID();
+    return eventId;
   }
 }

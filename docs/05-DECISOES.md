@@ -4324,3 +4324,13 @@ Decisões do dono de 17/11/2026, aplicadas na integração da obra 2:
 - **Auditoria `auth.cmiam.*` em `audit_log`** com limite de 30 linhas por minuto nos eventos que um desconhecido provoca; auditar nunca muda o desfecho (falha vai ao log com o nome do erro).
 - **O gate real mora no módulo da C-2a e o sondador num módulo à parte (`CmiamLinkModule`).** O `AuthModule` importa o `CmiamContingencyModule`; o sondador precisa do `AuthModule`; juntar os dois seria um ciclo. A recusa durável vigente é a linha do livro sem `cleared_at` cuja `identity_epoch` ainda não foi superada por `last_known_epoch` (prova válida posterior, doc 02 §5). `registerLogin` grava a evidência (`iam_availability_evidence`, `reason='contingency_login'`); o `iam_contingency_event` é da F4.
 - **Fora:** códigos `CRM-`, liberação temporária, sessão limitada, itens de reconciliação (F4), webhook `CMIAM_ALERT_WEBHOOK_URL`.
+
+## 19/11/2026 — Reconciliação P06 e `iam_contingency_event` (CMIaM F3, C-3)
+
+**Decisão (master, 19/11/2026; contrato C-3).** Um `iam_contingency_event` por login pelo verificador, gravado na transação da evidência; a fonte de P06 troca o provider vazio de C-1 (`CMIAM_RECONCILIATION_SOURCE`) por `CmiamReconciliationService`.
+
+- **Chave de idempotência determinística, com `retry_count`.** O CMIaM guarda a resposta por chave (`runIdempotent`): chave aleatória por tentativa duplicaria o envio depois de uma queda; chave fixa devolveria `retry` para sempre. Hash do conjunto + `retry_count` resolve os dois.
+- **`revoke_session` age por `contingency_event_id`**, não por pessoa: só a sessão limitada daquele login (e as renovadas) cai; a recusa da pessoa tem o seu caminho (feed P05). Revoga ANTES de marcar: se cair no meio, o reenvio repete a mesma resposta e revoga de novo (idempotente).
+- **`rejected` conta como confirmado** (como no SDK) para o estado não ficar preso; o registro local fica e o sino alerta.
+- **`SERVICE_REFUSED` também reconcilia** (doc 02 §12: P06 permitida com a licença suspensa); o estado não muda por isso.
+- **Alerta de 24 h roda a cada volta da sonda, em qualquer estado**, porque a contingência pode passar de um dia antes de existir `RECOVERING`. Um alerta por evento (`alerted_at`).

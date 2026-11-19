@@ -256,7 +256,11 @@ export class CmiamContingencyService {
     }
     if (!confere) return null;
 
-    const eventId = await this.gate.registerLogin(organizationId, candidato.id);
+    const eventId = await this.gate.registerLogin(
+      organizationId,
+      candidato.id,
+      material.identity_epoch,
+    );
     await withTenant(this.db, { organizationId }, async (trx) => {
       await trx
         .updateTable("iam_contingency_credential")

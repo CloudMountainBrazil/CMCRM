@@ -70,6 +70,8 @@ const MOTIVOS_DE_REVOGACAO = {
   janelaEncerrada: "janela-de-emergencia-encerrada",
   /** Sessão de contingência que tentou renovar com o verificador já fechado (C-2a). */
   contingenciaEncerrada: "contingencia-encerrada",
+  /** P06 respondeu `revoke_session` para o login de contingência que abriu a sessão (C-3). */
+  reconciliacaoCmiam: "reconciliacao-cmiam",
 } as const;
 
 /** Estados terminais/suspensos — os mesmos que `JwtAuthGuard` já barrava (migration 0037). */
@@ -554,6 +556,28 @@ export class AuthService {
         revoked_reason: MOTIVOS_DE_REVOGACAO.logoutCentral,
       })
       .where("cmiam_sid", "=", cmiamSid)
+      .where("revoked_at", "is", null)
+      .returning("id")
+      .execute();
+    for (const sessao of revogadas) this.revocationCache.marcarRevogado(sessao.id);
+    return revogadas.length;
+  }
+
+  /**
+   * Reconciliação P06 (C-3, doc 02 §12): `revoke_session` derruba a sessão LIMITADA nascida daquele
+   * login de contingência — a linha original e todas as renovadas, que herdam `contingency_event_id`
+   * —, no ato e no cache de revogação do guard. Só a ligada ao evento: as sessões normais da pessoa
+   * não são tocadas (a recusa da pessoa tem o seu caminho, o feed P05). Idempotente; devolve quantas caíram.
+   */
+  async revogarPorEventoDeContingencia(contingencyEventId: string): Promise<number> {
+    if (typeof contingencyEventId !== "string" || contingencyEventId.length === 0) return 0;
+    const revogadas = await this.db
+      .updateTable("user_sessions")
+      .set({
+        revoked_at: new Date().toISOString(),
+        revoked_reason: MOTIVOS_DE_REVOGACAO.reconciliacaoCmiam,
+      })
+      .where("contingency_event_id", "=", contingencyEventId)
       .where("revoked_at", "is", null)
       .returning("id")
       .execute();

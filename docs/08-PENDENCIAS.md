@@ -1219,9 +1219,18 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 
 - **O login por verificador abre de verdade a partir do C-1**, nos três estados do doc 02 §3.3, pelo gate `ContingenciaPelaLigacao`. Recusa durável vigente = linha do livro sem `cleared_at` e com época não superada por `last_known_epoch`; nada além do feed e do `refusal_cleared` a remove.
 - **`material_revoked` só é auditado.** A remoção do verificador (`iam_contingency_credential`) é de quem criar a tabela (C-2a); o evento já chega, grava `contingency.material_revoked` e, com `revoke_sessions`, derruba as sessões.
-- **Reconciliação sem itens.** `CMIAM_RECONCILIATION_SOURCE` é vazio: `RECOVERING` sai com `reconcile([])`. Itens P06 (`code_id`, `identity_epoch`, `contingency_event_id`) dependem de `iam_contingency_event` (F4/C-2).
+- ~~Reconciliação sem itens~~ — resolvido na C-3: `CMIAM_RECONCILIATION_SOURCE` é `CmiamReconciliationService` e `iam_contingency_event` existe (migration 0130); ver a seção C-3 abaixo.
 - **`kid` e `nonce_hash` de `iam_availability_evidence` ficam nulos**: `probeAvailability` do SDK 0.1.0 não os devolve.
 - **Sem alerta de webhook** (`CMIAM_ALERT_WEBHOOK_URL`) nem faixa de interface: só sino e log. A declaração informa a idade do último feed no alerta, não de forma contínua.
 - **Alerta de declaração e de volta a `NORMAL` usa o mesmo `kind`** (`cmiam_acesso_administrativo`) e a rota `/admin/users`; a tela do sino não os distingue pelo ícone.
 - **Sondador desligado sem `CMIAM_PROBE_BASE_URL`** (o log avisa uma vez): sem ele a contingência nunca abre sozinha, só por declaração a partir de `ANOMALY`, que também depende dele para fazer a sonda.
 - **Sem prova contra o CMIaM real**: a sonda foi provada contra um servidor TLS de teste que fala o contrato do doc 02 §3.1 (assinatura Ed25519, nonce, `X-Cmiam-Listener`). O listener real da sonda do CMIaM é da F2.
+
+## CMIaM F3, C-3 — reconciliação P06 (19/11/2026) — o que ficou aberto
+
+- **Só `login_success`.** `code_consumed` (com `code_id`), `grant_issued`, `grant_used`, `local_deactivation`, `login_failure_summary` e `state_transition` são F4: o CHECK de `kind` já os aceita, nada os grava ainda. O produto marca `code_consumed` e `deactivation_applied` se o CMIaM os devolver, sem efeito próprio.
+- **Sem prova contra o CMIaM real** (a resposta de P06 e a regra de `revoke_session` por época são as do servidor de teste, escritas do doc 02 §12). A F2 do CMIaM fixou o contrato; a prova conjunta é da integração.
+- **`audit_log` do login de contingência** ainda usa `cmiam.contingency.login`; o nome do doc 02 §13 (`contingency.login_succeeded`) não foi adotado nesta entrega.
+- **A volta da sonda executa a reconciliação** (dentro da trava `cmiam-link:<org>`): um lote lento do CMIaM atrasa a próxima sonda do mesmo processo. O timeout do SDK é de 10 s por chamada.
+- **Eventos nunca são apagados** (sem retenção): a tabela só cresce com o número de logins de contingência. Política de retenção é decisão do dono.
+- **Teste frágil já existente**: `cmiam-contingency.spec.ts` "declara a partir de ANOMALY" sem `ORDER BY` (ver `07-PROVA.md`).

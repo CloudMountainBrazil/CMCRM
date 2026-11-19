@@ -27,8 +27,13 @@ export interface CmiamContingencyGate {
   /**
    * Registra o login de contingência bem-sucedido (evidência e `iam_contingency_event`, doc 02 §3.5
    * e §12) e devolve o `contingency_event_id`, que vira `user_sessions.contingency_event_id`.
+   * `identityEpoch` é a época do verificador com que o login foi autorizado: é ela que P06 envia.
    */
-  registerLogin(organizationId: string, localUserId: string): Promise<string>;
+  registerLogin(
+    organizationId: string,
+    localUserId: string,
+    identityEpoch: string | number | bigint,
+  ): Promise<string>;
 }
 
 /** Provider padrão enquanto a C-1 não liga o estado real: verificador fechado, toda conta recusada. */

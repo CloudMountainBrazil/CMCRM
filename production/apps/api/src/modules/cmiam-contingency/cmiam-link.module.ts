@@ -4,8 +4,8 @@ import { CmiamLoginModule } from "../cmiam-login/cmiam-login.module.js";
 import {
   CMIAM_RECONCILIATION_SOURCE,
   CmiamLinkProberService,
-  SEM_PENDENCIA_DE_RECONCILIACAO,
 } from "./cmiam-link-prober.service.js";
+import { CmiamReconciliationService } from "./cmiam-reconciliation.service.js";
 import {
   CMIAM_SECURITY_EVENTS_NOTICE,
   CmiamSecurityFeedService,
@@ -25,13 +25,16 @@ import {
     CmiamSecurityFeedService,
     CmiamLinkProberService,
     { provide: CMIAM_SECURITY_EVENTS_NOTICE, useExisting: CmiamSecurityFeedService },
-    { provide: CMIAM_RECONCILIATION_SOURCE, useValue: SEM_PENDENCIA_DE_RECONCILIACAO },
+    CmiamReconciliationService,
+    // C-3: a fonte REAL de P06 (`iam_contingency_event`); `SEM_PENDENCIA_DE_RECONCILIACAO` fica só para teste.
+    { provide: CMIAM_RECONCILIATION_SOURCE, useExisting: CmiamReconciliationService },
   ],
   exports: [
     CmiamSecurityFeedService,
     CmiamLinkProberService,
     CMIAM_SECURITY_EVENTS_NOTICE,
     CMIAM_RECONCILIATION_SOURCE,
+    CmiamReconciliationService,
   ],
 })
 export class CmiamLinkModule {}

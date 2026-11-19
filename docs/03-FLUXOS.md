@@ -131,3 +131,12 @@ Decisão do master: nenhuma tela nova. O formulário de e-mail e senha de sempre
 ## O que não foi traçado nesta varredura
 
 Outros fluxos citados nos módulos (aprovação hierárquica de oportunidade, execução de ação de IA, sincronização de calendário Google/Microsoft, ingestão de webhook Read.ai) existem no código (ver `01-ARQUITETURA.md` e `04-INTEGRACOES.md`) mas não foram lidos ponta a ponta aqui — marcar como **[não verificado]** até que alguém trace e adicione uma seção própria.
+
+## Fluxo 7b — Reconciliação P06 no retorno ao normal (CMIaM F3, C-3, 19/11/2026)
+
+1. **Evento.** O login de contingência (Fluxo 1d) grava, na mesma transação da evidência, um `iam_contingency_event` (`login_success`, época do verificador, `contingency_event_id` = o da sessão).
+2. **Envio.** A volta da sonda, em `RECOVERING` (e em `SERVICE_REFUSED`, que reconcilia em ciclo sem mudar de estado), chama `runReconciliation` do SDK com `CmiamReconciliationService` como fonte: os eventos sem confirmação, do mais antigo ao mais novo, vão por `ProductChannel.reconcile` (P06) em lotes de até 200, pelo mesmo `OidcClient` (CA e pino) da sonda e do feed.
+3. **Idempotência.** `idempotency_key` determinística = hash do conjunto de eventos do lote + `retry_count` de cada um: reenviar o mesmo lote (rede caiu, processo reiniciou) repete chave e bytes; um item que voltou `retry` muda a chave (o CMIaM guarda a resposta por chave). O CMIaM não deduplica `code_id`; a idempotência por evento é do produto: só se confirma linha sem `reconciled_at`.
+4. **Outcomes.** `accepted`: marca reconciliado. `revoke_session`: derruba a sessão limitada daquele login e as renovadas (`AuthService.revogarPorEventoDeContingencia`, motivo `reconciliacao-cmiam`, cache do guard invalidado) ANTES de marcar; audita `contingency.reconciled` e alerta o sino. `rejected`: mantém o registro, conta como confirmado, alerta. `code_consumed` e `deactivation_applied` só marcam (F4). `retry`, item sem resposta ou falha de transporte: segue pendente, `RECOVERING` não sai.
+5. **Saída de `RECOVERING`.** O SDK reporta `reconciliation` com os outcomes; sem pendência (inclusive `reconcile([])`) e 3 sondas `available`, o estado vira `NORMAL`.
+6. **Pendência acima de 24 h.** A cada volta, em qualquer estado, `alertStale` manda UM alerta ao sino por evento sem confirmação há mais de 24 h (`alerted_at`).

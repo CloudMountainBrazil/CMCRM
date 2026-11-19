@@ -474,6 +474,9 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
   /** Migration 0129 (C-2a): o verificador de contingência. Credencial derivada, presa ao pepper DESTE servidor. */
   iam_contingency_credential:
     "verificador de senha (HMAC com o pepper deste servidor, arquivo fora do banco); restaurado noutro servidor não confere com nada, e restaurado neste ressuscitaria uma senha que o CMIaM já pode ter trocado",
+  /** Migration 0130 (C-3): a fila de reconciliação P06 deste CMIaM. */
+  iam_contingency_event:
+    "eventos de login de contingência ainda por reconciliar com ESTE CMIaM (id, época, confirmação); restaurados noutro servidor reenviariam itens que o novo CMIaM nunca viu e reviveriam sessões que já caíram",
   iam_contingency_limit:
     "contadores de tentativa do login de contingência (hash do identificador, IP e contagem, janela de 15 min); estado efêmero, sem sentido fora do instante em que foi gravado",
   /** Migration 0128 (C-1): a contingência. Estado desta instalação com este CMIaM, nunca dado do tenant. */
