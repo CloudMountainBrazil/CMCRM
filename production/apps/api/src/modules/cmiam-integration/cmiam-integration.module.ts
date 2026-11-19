@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
+import { CmiamContingencyModule } from "../cmiam-contingency/cmiam-contingency.module.js";
 import { CmiamLoginModule } from "../cmiam-login/cmiam-login.module.js";
 import { CmiamBackchannelService } from "./cmiam-backchannel.service.js";
 import { CmiamExternalController } from "./cmiam-external.controller.js";
@@ -26,7 +27,7 @@ import { CmiamSessionExitController } from "./cmiam-session-exit.controller.js";
  * também fornece `CMIAM_JWKS_INVALIDATION`, o gancho de R18 `jwks_changed`.
  */
 @Module({
-  imports: [AuthModule, CmiamLoginModule],
+  imports: [AuthModule, CmiamLoginModule, CmiamContingencyModule],
   controllers: [CmiamExternalController, CmiamSessionExitController],
   providers: [
     { provide: CmiamMachineLimits, useFactory: () => new CmiamMachineLimits() },

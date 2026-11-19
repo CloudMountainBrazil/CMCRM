@@ -232,7 +232,7 @@ install -o 1000 -g 1000 -m 600 <pepper de 32 bytes>        cmiam/contingency-pep
 
 O dono é o uid 1000 porque a imagem roda como `USER node`; com outro dono e modo 600 a API não lê.
 As variáveis `CMIAM_*` (caminhos acima, URLs do CMIaM, pinos SPKI) estão comentadas em
-`apps/api/.env.example`. O `api` sobe com `UV_THREADPOOL_SIZE=8` (verificador scrypt de 128 MiB).
+`apps/api/.env.example`. O `api` sobe com `UV_THREADPOOL_SIZE=8` (verificador scrypt de 128 MiB) e recusa subir com menos de 8. O pepper (`contingency-pepper`) tem 32 bytes crus (ou o texto hex/base64 deles) e modo 600; o `api` recusa arquivo legível por grupo ou outros.
 **HTTPS é pré-condição do modo `managed`** (seção 10): o cookie `__Host-cmiam_tx` e o pino SPKI
 exigem TLS. O modo só muda pelo comando local `cmiam-integration` (veja `docs/04-INTEGRACOES.md`).
 

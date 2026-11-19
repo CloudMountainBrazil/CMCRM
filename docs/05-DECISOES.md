@@ -4300,3 +4300,14 @@ Decisões do dono de 17/11/2026, aplicadas na integração da obra 2:
 - **`iam_ended_sid` tolerante.** A tabela é da M3-2 (`0126`); a consulta do callback trata `undefined_table` como "nenhum sid encerrado" e qualquer outro erro sobe (falha fechada).
 - **Mestre pela janela de emergência.** A sessão local aberta com a senha dentro da janela expira no fim dela; a renovação de sessão local de mestre gerido só vale com a janela aberta e nunca passa do fim dela. Efeito colateral aceito: sessão local ANTIGA de mestre que depois vira gerido cai na próxima renovação. O access token (5–60 min, padrão 15) emitido antes do fim da janela ainda vale até vencer.
 - **`lerEstadoDeContaGerida`** ganhou `janelaAte` e `mestre` (só campos novos; os dois chamadores antigos não mudam).
+
+## 19/11/2026 — Verificador de contingência: R17 e login pelo formulário local (CMIaM F3, C-2a)
+
+**Decisão (master, 19/11/2026; contrato C-2a).** O login de contingência usa o FORMULÁRIO LOCAL que já existe; nenhuma tela nova. Com o vínculo em estado que permite o verificador (doc 02 §3.3), o servidor confere o verificador R17 da conta gerida em vez de recusar. Migration `0129`.
+
+- **O estado entra por uma interface injetável (`CMIAM_CONTINGENCY_GATE`).** A máquina de estados, a sonda e o livro de recusas são da C-1; o verificador só pergunta `verifierOpen`, `refusalActive` e `registerLogin`. O padrão (`ContingenciaFechada`) NUNCA abre e trata toda conta como recusada: sem a C-1 ligada o login se comporta exatamente como antes (provado: conta gerida recusada com o corpo de uma senha errada). A C-1 só troca o provider.
+- **Uma frase só.** Toda falha (senha errada, conta inativa, recusada, material ausente/vencido/epoch velho, MFA exigida, pepper desconhecido, e-mail inexistente com o verificador aberto) devolve o 401 "e-mail ou senha inválidos" do login local, não a frase do doc 02 §4 ("Não foi possível entrar..."): uma frase diferente apenas para contas geridas em contingência enumeraria quais e-mails são geridos. Se o dono quiser a frase do documento, é trocar o texto do login inteiro.
+- **Fila cheia é 429 e não conta como falha** da pessoa (não alimenta o atraso nem o alerta global).
+- **`mfa_required` recusa** enquanto os códigos de contingência (F4) não existirem: abrir sem o segundo fator seria pior que recusar.
+- **Limites no Postgres, em tabela sem RLS** (`iam_contingency_limit`): o identificador é resolvido antes da organização; a chave é HMAC do e-mail (nunca o e-mail). O e-mail inexistente só é contado quando `CMIAM_BOUND_ORG` liga a instalação a uma organização com o verificador aberto.
+- **`refresh()`**: sessão de contingência não alonga e só renova com o verificador aberto (`RECOVERING` em diante exige login normal, doc 02 §11).

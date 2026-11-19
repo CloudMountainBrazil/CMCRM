@@ -5,8 +5,8 @@
   "type": "module",
   "description": "Gate F — apps/api: servidor NestJS 11 + adapter Fastify 5 real do CMCRM. Fase 0: módulo identity parcial (só autenticação). Fase 1: identity completo + organizations/users-teams/permissions — primeiro uso real de DTOs validados (class-validator) e de um segundo pool de conexão privilegiado (bootstrap de tenant).",
   "scripts": {
-    "dev": "NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt tsx watch src/main.ts",
-    "start": "NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt node --enable-source-maps dist/main.js",
+    "dev": "UV_THREADPOOL_SIZE=8 NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt tsx watch src/main.ts",
+    "start": "UV_THREADPOOL_SIZE=8 NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt node --enable-source-maps dist/main.js",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

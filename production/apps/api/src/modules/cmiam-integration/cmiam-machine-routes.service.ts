@@ -8,11 +8,15 @@ import {
   errorEnvelope,
   parseJsonBody,
   requestFingerprint,
+  parseVerifierMaterial,
   requireBatch,
   routeRequiresIdempotencyKey,
   runIdempotent,
+  storedVerifierValue,
   successEnvelope,
   SUPPORTED_CONTRACT_VERSIONS,
+  VerifierError,
+  type VerifierMaterial,
   type AuthenticatedMachineRequest,
   type ErrorCode,
   type MachineRouteId,
@@ -21,6 +25,11 @@ import { withTenant, type Database } from "db";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
+import {
+  CMIAM_CONTINGENCY_OPTIONS,
+  type ContingencyOptions,
+} from "../cmiam-contingency/contingency-options.js";
+import { ContingencyPeppers } from "../cmiam-contingency/contingency-peppers.js";
 import { getEffectiveBlockMode } from "../platform-operations/license-block-mode.js";
 import { CMIAM_JWKS_INVALIDATION, type CmiamJwksInvalidation } from "./cmiam-jwks-invalidation.js";
 import { PgIdempotencyStore } from "./cmiam-machine-store.js";
@@ -40,6 +49,7 @@ export const IMPLEMENTED_ROUTES: readonly MachineRouteId[] = [
   "R14",
   "R15",
   "R16",
+  "R17",
   "R18",
 ];
 
@@ -61,7 +71,74 @@ const ITEM_MESSAGES: Partial<Record<ErrorCode, string>> = {
   LOCAL_USER_ALREADY_LINKED: "A conta local já tem vínculo.",
   EXTERNAL_ID_CONFLICT: "O identificador externo já está vinculado a outra conta.",
   USER_TERMINAL: "A conta local está em estado terminal.",
+  ACCOUNT_LINK_NOT_FOUND: "A conta não tem vínculo ativo com esta identidade.",
+  ACTOR_NOT_PRODUCT_ADMIN: "O autor da ação não é administrador do produto.",
 };
+
+/** Ações de R17 sobre o item (`item_result.outcome`); `failed` carrega o `error` do catálogo. */
+type R17Outcome = "created" | "updated" | "unchanged";
+
+interface R17Item {
+  itemRef: string;
+  externalId: string;
+  localUserId: string;
+  identityEpoch: number;
+  /** `undefined` = o item não traz `mfa_required` (não muda o que está gravado). */
+  mfaRequired: boolean | undefined;
+  verifier: VerifierMaterial | null;
+}
+
+/** Item de R17 como chega no corpo. Erro de esquema recusa o LOTE inteiro, antes de qualquer efeito. */
+function parseR17Item(raw: Record<string, unknown>): R17Item {
+  const allowed = [
+    "item_ref",
+    "external_id",
+    "local_user_id",
+    "identity_epoch",
+    "mfa_required",
+    "verifier",
+    "contingency_codes",
+  ];
+  if (Object.keys(raw).some((k) => !allowed.includes(k))) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  const externalId = raw["external_id"];
+  const localUserId = raw["local_user_id"];
+  const epoch = raw["identity_epoch"];
+  const mfa = raw["mfa_required"];
+  const codes = raw["contingency_codes"];
+  if (!isUuid(externalId) || !isUuid(localUserId)) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  if (typeof epoch !== "number" || !Number.isSafeInteger(epoch) || epoch < 1) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  if (mfa !== undefined && typeof mfa !== "boolean") {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  // Os códigos de contingência (CRM-...) são da F4: o formato é validado, o conteúdo NÃO é gravado.
+  if (codes !== undefined && codes !== null && (!Array.isArray(codes) || codes.length > 50)) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  let verifier: VerifierMaterial | null = null;
+  const rawVerifier = raw["verifier"];
+  if (rawVerifier !== undefined && rawVerifier !== null) {
+    try {
+      verifier = parseVerifierMaterial(rawVerifier);
+    } catch (err) {
+      if (err instanceof VerifierError) throw new MachineRequestError("VALIDATION_FAILED");
+      throw err;
+    }
+  }
+  return {
+    itemRef: str(raw["item_ref"]),
+    externalId,
+    localUserId,
+    identityEpoch: epoch,
+    mfaRequired: mfa,
+    verifier,
+  };
+}
 
 type Trx = Transaction<Database>;
 
@@ -122,6 +199,8 @@ export class CmiamMachineRoutesService {
     @Inject(ConfigService) private readonly config: ConfigService,
     @Inject(AuthService) private readonly auth: Pick<AuthService, "revogarSessoesDoUsuario">,
     @Inject(CMIAM_JWKS_INVALIDATION) private readonly jwks: CmiamJwksInvalidation,
+    @Inject(ContingencyPeppers) private readonly peppers: ContingencyPeppers,
+    @Inject(CMIAM_CONTINGENCY_OPTIONS) private readonly contingencyOptions: ContingencyOptions,
   ) {}
 
   async dispatch(req: AuthenticatedMachineRequest, body: Uint8Array): Promise<MachineResponse> {
@@ -137,6 +216,8 @@ export class CmiamMachineRoutesService {
           return await this.r15(req, body);
         case "R16":
           return await this.r16(req, body);
+        case "R17":
+          return await this.r17(req, body);
         case "R18":
           return this.ok(req, this.r18(req, body));
         default:
@@ -848,6 +929,262 @@ export class CmiamMachineRoutesService {
         },
       ),
     );
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // R17 — material de contingência (verificador)
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * Lote de 1 a 200 itens `{item_ref, external_id, local_user_id, identity_epoch, mfa_required,
+   * verifier, contingency_codes}` (doc 02 §7). Cada item tem transação própria: a falha de um não
+   * desfaz os demais. SÓ chave da classe `contingency` chega aqui (o SDK recusa as outras).
+   *
+   * O produto grava `HMAC-SHA-256(pepper, h)` (`storedVerifierValue` do SDK) e DESCARTA o `h`: ele
+   * nunca é guardado, devolvido, auditado nem registrado, e o `item_result` não o repete. O corpo
+   * desta rota não entra em log (o controller não registra corpo; os serializers do `pino` são lista
+   * de permissão). O pepper é lido ANTES da idempotência: pepper ausente é 500 retentável, sem
+   * deixar uma operação presa em andamento.
+   *
+   * Regras do doc 03 §8 (R17): `identity_epoch` MENOR que o guardado responde `unchanged`; conta
+   * sem vínculo ativo, `ACCOUNT_LINK_NOT_FOUND`; conta removida, `USER_TERMINAL`; conta
+   * ADMINISTRADORA exige `trigger=admin_action` e `actor_human` administrador do produto, senão
+   * `ACTOR_NOT_PRODUCT_ADMIN` (nada gravado, recusa auditada e alerta aos administradores); material
+   * aceito para administrador também gera alerta local. Os códigos de contingência (F4) não são
+   * gravados. Avanço do epoch SEM verificador novo apaga o antigo (a senha mudou: o verificador
+   * velho não vale mais).
+   */
+  private async r17(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
+    const body = parseJsonBody(bytes, ["idempotency_key", "items"]);
+    const items = requireBatch(body["items"]).map(parseR17Item);
+    const pepper = this.peppers.current();
+
+    return this.idempotent(req, body, async ({ organizationId, key, fencingToken }) => {
+      const item_result: Array<Record<string, unknown>> = [];
+      for (const item of items) {
+        item_result.push(
+          await this.r17Item(req, { organizationId, key, fencingToken }, item, pepper),
+        );
+      }
+      const failed = item_result.filter((i) => i["outcome"] === "failed").length;
+      return {
+        summary: { total: items.length, succeeded: items.length - failed, failed },
+        item_result,
+      };
+    });
+  }
+
+  private async r17Item(
+    req: AuthenticatedMachineRequest,
+    ctx: { organizationId: string; key: string; fencingToken: string },
+    item: R17Item,
+    pepper: { id: string; bytes: Uint8Array },
+  ): Promise<Record<string, unknown>> {
+    const { organizationId, key, fencingToken } = ctx;
+    let linkIdForAlert: string | null = null;
+    try {
+      const outcome = await withTenant(
+        this.db,
+        {
+          organizationId,
+          actorService: "cmiam",
+          actorContext: {
+            actor_machine: {
+              system: "cmiam",
+              component: req.actorMachineComponent,
+              trigger: req.trigger,
+            },
+            actor_human: { external_id: req.actorHumanExternalId },
+          },
+        },
+        async (trx): Promise<R17Outcome> => {
+          await this.assertFence(trx, organizationId, key, fencingToken);
+          const link = await trx
+            .selectFrom("iam_account_link")
+            .select(["account_link_id", "external_id"])
+            .where("local_user_id", "=", item.localUserId)
+            .where("status", "=", "active")
+            .executeTakeFirst();
+          if (!link || link.external_id !== item.externalId) {
+            throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
+          }
+          linkIdForAlert = link.account_link_id;
+          const user = await trx
+            .selectFrom("users")
+            .select(["id", "role", "status"])
+            .where("id", "=", item.localUserId)
+            .executeTakeFirst();
+          if (!user) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
+          if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
+
+          const isAdminTarget = user.role === "org_admin";
+          let adminUserId: string | null = null;
+          if (isAdminTarget) {
+            if (req.trigger !== "admin_action") {
+              throw new MachineRequestError("ACTOR_NOT_PRODUCT_ADMIN", {}, false);
+            }
+            adminUserId = await this.requireProductAdmin(trx, req);
+          }
+
+          const result = await this.gravarMaterial(trx, organizationId, item, pepper);
+          if (result !== "unchanged") {
+            await trx
+              .insertInto("audit_log")
+              .values({
+                organization_id: organizationId,
+                actor_user_id: adminUserId,
+                action: "cmiam.contingency.material",
+                entity_table: "iam_contingency_credential",
+                entity_id: item.localUserId,
+                // Só identificadores e metadados: nunca `h`, salt, MAC nem o pepper (só o id dele).
+                changes: this.auditChanges(req, key, {
+                  result,
+                  local_user_id: item.localUserId,
+                  identity_epoch: item.identityEpoch,
+                  pepper_id: pepper.id,
+                  verifier_delivered: item.verifier !== null,
+                }),
+                actor_service: "cmiam",
+              })
+              .execute();
+            if (isAdminTarget) {
+              await this.alertOrgAdmins(trx, organizationId, {
+                title: "Verificador de contingência de administrador gravado",
+                body: `O CMIaM gravou o verificador de contingência da conta administradora ${item.localUserId}.`,
+                accountLinkId: link.account_link_id,
+              });
+            }
+          }
+          return result;
+        },
+      );
+      return { item_ref: item.itemRef, outcome };
+    } catch (err) {
+      if (!(err instanceof MachineRequestError)) throw err;
+      // Perder o lease/fencing aborta o pedido inteiro, não só este item.
+      if (err.code === "IDEMPOTENCY_IN_PROGRESS") throw err;
+      if (err.code === "ACTOR_NOT_PRODUCT_ADMIN") {
+        await this.refuseAdminMaterial(req, key, item.localUserId, linkIdForAlert);
+      }
+      return {
+        item_ref: item.itemRef,
+        outcome: "failed",
+        error: {
+          code: err.code,
+          message: ITEM_MESSAGES[err.code] ?? "Item recusado.",
+          retryable: false,
+          details: {},
+        },
+      };
+    }
+  }
+
+  /** Grava (ou não) o material do item; devolve o que aconteceu. Roda dentro da transação do item. */
+  private async gravarMaterial(
+    trx: Trx,
+    organizationId: string,
+    item: R17Item,
+    pepper: { id: string; bytes: Uint8Array },
+  ): Promise<R17Outcome> {
+    const existing = await trx
+      .selectFrom("iam_contingency_credential")
+      .select(["identity_epoch", "mfa_required", "salt", "verifier_mac", "pepper_id"])
+      .where("local_user_id", "=", item.localUserId)
+      .forUpdate()
+      .executeTakeFirst();
+    const epoch = BigInt(item.identityEpoch);
+    const existingEpoch = existing ? BigInt(existing.identity_epoch) : null;
+    // Epoch MENOR que o guardado: chegou atrasado, nada muda (doc 03, R17).
+    if (existingEpoch !== null && existingEpoch > epoch) return "unchanged";
+
+    if (item.verifier === null) {
+      if (!existing || existingEpoch === null) return "unchanged";
+      if (epoch > existingEpoch) {
+        // A senha mudou e o CMIaM não mandou o verificador novo: o antigo não vale mais.
+        await trx
+          .deleteFrom("iam_contingency_credential")
+          .where("local_user_id", "=", item.localUserId)
+          .execute();
+        return "updated";
+      }
+      if (item.mfaRequired === undefined || item.mfaRequired === existing.mfa_required) {
+        return "unchanged";
+      }
+      await trx
+        .updateTable("iam_contingency_credential")
+        .set({ mfa_required: item.mfaRequired, updated_at: new Date().toISOString() })
+        .where("local_user_id", "=", item.localUserId)
+        .execute();
+      return "updated";
+    }
+
+    const material = item.verifier;
+    const mac = Buffer.from(storedVerifierValue(pepper.bytes, material.h));
+    material.h.fill(0);
+    const salt = Buffer.from(material.salt);
+    const mfaRequired = item.mfaRequired ?? existing?.mfa_required ?? false;
+    if (
+      existing &&
+      existingEpoch === epoch &&
+      existing.pepper_id === pepper.id &&
+      existing.mfa_required === mfaRequired &&
+      Buffer.compare(Buffer.from(existing.salt), salt) === 0 &&
+      Buffer.compare(Buffer.from(existing.verifier_mac), mac) === 0
+    ) {
+      return "unchanged";
+    }
+    // Vale o MENOR entre `expires_at` e `issued_at + verifier_ttl_days` (doc 02 §7): finito sempre.
+    const ttlMs = this.contingencyOptions.verifierTtlDays * 86_400_000;
+    const expiresAt = new Date(
+      Math.min(Date.parse(material.expiresAt), Date.parse(material.issuedAt) + ttlMs),
+    ).toISOString();
+    const values = {
+      alg: material.alg,
+      salt,
+      verifier_mac: mac,
+      pepper_id: pepper.id,
+      identity_epoch: epoch.toString(),
+      mfa_required: mfaRequired,
+      issued_at: new Date(material.issuedAt).toISOString(),
+      expires_at: expiresAt,
+      last_used_at: null,
+      updated_at: new Date().toISOString(),
+    };
+    if (existing) {
+      await trx
+        .updateTable("iam_contingency_credential")
+        .set(values)
+        .where("local_user_id", "=", item.localUserId)
+        .execute();
+      return "updated";
+    }
+    await trx
+      .insertInto("iam_contingency_credential")
+      .values({ organization_id: organizationId, local_user_id: item.localUserId, ...values })
+      .execute();
+    return "created";
+  }
+
+  /** Material de administrador sem autor administrador: recusa auditada e alerta, em transação própria. */
+  private async refuseAdminMaterial(
+    req: AuthenticatedMachineRequest,
+    key: string,
+    localUserId: string,
+    accountLinkId: string | null,
+  ): Promise<void> {
+    await this.auditRefusal(req, key, "ACTOR_NOT_PRODUCT_ADMIN");
+    if (!accountLinkId) return;
+    try {
+      await withTenant(this.db, { organizationId: req.tenantId, actorService: "cmiam" }, (trx) =>
+        this.alertOrgAdmins(trx, req.tenantId, {
+          title: "Verificador de contingência de administrador recusado",
+          body: `O CMIaM tentou gravar o verificador de contingência da conta administradora ${localUserId} sem um administrador do produto como autor; nada foi gravado.`,
+          accountLinkId,
+        }),
+      );
+    } catch {
+      this.logger.error(`não consegui gravar o alerta de R17 recusada (org ${req.tenantId})`);
+    }
   }
 
   // -------------------------------------------------------------------------------------------

@@ -926,3 +926,14 @@ Banco de teste próprio (`cmcrm-test-postgres-m31`, porta 5561), apagado no fim.
 - `tsc --noEmit` do api limpo. `Referrer-Policy: no-referrer` conferido por `curl` no `vite` em `/auth/cmiam/retorno` (e ausente em `/login`).
 
 NÃO provado: contra o CMIaM real (a borda de dev responde, mas o app do CMIaM não estava atrás dela: 502); CI do GitHub.
+
+## 19/11/2026 — CMIaM F3, C-2a: R17 e o verificador de contingência (base `62f41ed6`, branch `cmiam-f3-c2a`)
+
+Banco de teste próprio (porta 5563, apagado no fim), `UV_THREADPOOL_SIZE=8`, uma rodada:
+
+- `cmiam-contingency-verifier.spec.ts` (16, novo): R17 grava e substitui (HMAC com o pepper conferido de forma independente, `h` ausente de resposta e auditoria, `identity_epoch` menor `unchanged`, validade = menor entre `expires_at` e 90 dias), só a classe `contingency` chama (`write`, `admin`, `read` = `SCOPE_DENIED`), falha por item sem desfazer o lote, administrador exige `admin_action` + autor administrador (recusa e aceite alertam), esquema ruim recusa o lote inteiro, replay idempotente, epoch maior sem verificador apaga o antigo; login: fechado = recusa igual à de senha errada, aberto = certo entra com sessão limitada (`auth_method`, `contingency_event_id`, 2 h) e errado recusa com a frase genérica, os 7 caminhos negativos (recusa do livro, inativa, vencida, epoch velho, MFA, sem material, pepper desconhecido) NÃO chamam o scrypt, e-mail inexistente com o verificador aberto, fila cheia (2 rodando + 10 na fila, a 13ª recusada; no login vira 429 e não conta como falha), limites no Postgres (IP, atraso progressivo sem bloqueio, alerta global e limiar 3), `refresh()` (copia, não alonga, fechado exige prova nova), pepper em arquivo (modo aberto recusado, hex/base64, anterior), `assertThreadpoolSize`.
+- `cmiam-machine-routes.spec.ts` (95): o vetor `ok.r17_contingency_key` do SDK manda lote vazio e agora para em `VALIDATION_FAILED` (R17 existe); `available_routes` de R01 inclui R17.
+- Suíte da área (auth, `cmiam-*`, export do tenant, ciclo de migrations; 26 arquivos): 309 passam, 1 pulado (anterior), 0 falham. `tsc --noEmit` do api e `eslint` dos arquivos alterados limpos.
+
+NÃO provado: contra o CMIaM real; com a C-1 (o estado é o provider padrão, fechado, trocado por um de teste); carga real de scrypt (o atraso do caminho negativo é padrão, não medido); CI do GitHub.
+

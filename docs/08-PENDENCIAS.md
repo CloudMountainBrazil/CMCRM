@@ -1205,3 +1205,12 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - **Contingência (bloco C)**: `iam_link_state`, sondador e declaração manual não existem; o `start` usa um provider "sempre disponível". Quando a máquina de estados entrar, troca-se o provider de `CMIAM_LINK_STATE`.
 - **Primeira cópia do JWKS**: o pareamento ainda não grava `iam_jwks_cache`; a primeira cópia vem do primeiro `kid` desconhecido (ou de R18). Sem o CMIaM no ar nesse instante, o primeiro login falha com `invalid_proof`.
 - **Mestre pela janela**: o access token já emitido vive até vencer (5–60 min) depois do fim da janela; a sessão (refresh) é que acaba.
+
+## CMIaM F3, C-2a (19/11/2026) — o que ficou aberto
+
+- **O estado real é da C-1.** `CMIAM_CONTINGENCY_GATE` está no provider padrão (fechado). Até a C-1 trocar o provider por um que leia `iam_link_state` e `iam_refusal_ledger`, o verificador nunca abre em produção; `registerLogin` do padrão só gera um uuid (a evidência e o `iam_contingency_event` são da C-1/F4).
+- **Códigos de contingência e liberação temporária (F4).** R17 valida e ignora `contingency_codes`; conta com `mfa_required` é recusada no login. Sem `grant_code`, `iam_contingency_code` nem `iam_temporary_access`.
+- **Reconciliação P06 e `code_id`/`identity_epoch` por item** não fazem parte desta entrega; `iam_account_link.last_known_epoch` é lido (`identity_epoch >= last_known_epoch`) mas quem o grava é o feed P05.
+- **Frase da recusa** é a do login local (decisão em 05-DECISOES); o documento 02 §4 pede outra.
+- **Medição pendente do scrypt real em carga**: o atraso do caminho negativo (300 ms) é um padrão, não uma calibração medida neste hardware.
+- **`UV_THREADPOOL_SIZE >= 8` agora derruba o boot** se faltar: quem sobe a API fora do compose, do `pnpm dev` e do `pnpm start` precisa exportar a variável.

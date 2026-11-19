@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { CmiamContingencyModule } from "../cmiam-contingency/cmiam-contingency.module.js";
 import { PasswordPolicyCoreModule } from "../password-policy/password-policy-core.module.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
@@ -29,7 +30,7 @@ import { SessionTokenService } from "./session-token.service.js";
   // `PasswordPolicyCoreModule` e NÃO `PasswordPolicyModule`: o segundo importa `IdentityModule`,
   // que importa este módulo — um ciclo que em ESM mata o boot com `Cannot access 'IdentityModule'
   // before initialization`, sem o typecheck ver nada. Ver o comentário do módulo core.
-  imports: [PasswordPolicyCoreModule],
+  imports: [PasswordPolicyCoreModule, CmiamContingencyModule],
   controllers: [AuthController],
   providers: [
     AuthService,

@@ -7,6 +7,7 @@ import "./observability/tracing.js";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { assertThreadpoolSize } from "@cmiam/product-sdk";
 import fastifyHelmet from "@fastify/helmet";
 import fastifyMultipart from "@fastify/multipart";
 import { ValidationPipe } from "@nestjs/common";
@@ -47,6 +48,11 @@ const httpsOptions =
     : undefined;
 
 async function bootstrap() {
+  // F3 do CMIaM, C-2a (doc 02 §6): o verificador de contingência calcula scrypt de 128 MiB no
+  // threadpool do libuv, que divide com o scrypt/argon2 do login. Com o padrão (4) dois cálculos
+  // simultâneos travariam o resto do login. Falha na partida, alto e cedo, em vez de degradar sob
+  // carga: exige `UV_THREADPOOL_SIZE >= 8` (o compose já fixa 8; `pnpm dev`/`start` também).
+  assertThreadpoolSize();
   // Fase 5 (doc 10 §3, achado real desta fase): `rawBody: true` é a opção NATIVA do NestJS
   // (Express e Fastify) para preservar o corpo bruto ao lado do corpo já parseado — tentativa
   // inicial de registrar um `addContentTypeParser("application/json", ...)` manual quebrou o

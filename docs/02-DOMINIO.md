@@ -140,3 +140,9 @@ ssh sakae@192.168.3.110 'docker exec cmcrm-dedicated-postgres psql -U cmcrm_admi
 ```
 
 Mais em `07-PROVA.md`.
+
+## 5-F. Verificador de contingência — migration `0129` (F3, C-2a, 19/11/2026)
+
+- **`iam_contingency_credential`** `(organization_id, local_user_id)` PK, RLS forçada (molde da `0123`): `alg` (`scrypt-n17-r8-p1-v1`), `salt` (bytea, 16 bytes), `verifier_mac` = `HMAC-SHA-256(pepper, h)` (o `h` do scrypt NUNCA é gravado), `pepper_id`, `identity_epoch` (>= 1), `mfa_required`, `issued_at`, `expires_at` (obrigatório; vale o menor entre o `expires_at` do item e `issued_at + verifier_ttl_days`, padrão 90), `last_used_at`. Separada de `users.password_hash`, que nunca é lido nem escrito neste fluxo. Fora do export do tenant (`EXCLUDED_TABLES_REASON`).
+- **`iam_contingency_limit`** `(scope, key)` PK, janela fixa de 15 min: `scope` `ip` (tentativas), `identifier` (falhas; `key` = HMAC do e-mail normalizado, nunca o e-mail) e `global` (falhas da organização). Sem `organization_id` e sem RLS (como `user_sessions`: o identificador é resolvido antes de a organização ser conhecida e a tabela só guarda hash, IP e contagem). Incremento atômico (`insert ... on conflict do update`).
+- **`user_sessions`** ganha `auth_method` (`cmiam_contingency` na sessão aberta pelo verificador; nulo no login de sempre) e `contingency_event_id`. `expires_at` já existia; a sessão limitada só grava um valor menor nele. `cmiam_sid` é da `0124`.

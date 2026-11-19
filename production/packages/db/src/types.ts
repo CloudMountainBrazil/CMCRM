@@ -325,6 +325,10 @@ export interface UserSessionsTable {
   ip: string | null;
   /** Migration 0124: `sid` da sessão central do CMIaM; nulo no login local. Nunca vai para o JWT. */
   cmiam_sid: string | null;
+  /** Migration 0129: `cmiam_contingency` na sessão aberta pelo verificador de contingência; nulo no login de sempre. */
+  auth_method: string | null;
+  /** Migration 0129: o evento de login de contingência que originou a sessão. */
+  contingency_event_id: string | null;
 }
 
 /**
@@ -358,6 +362,34 @@ export interface IamAccountLinkTable {
   last_known_epoch: ColumnType<string, Int8Input | null | undefined, Int8Input | null> | null;
   linked_at: ColumnType<Date, string | undefined, never>;
   frozen_at: ColumnType<Date, string | null | undefined, string | null> | null;
+}
+
+/**
+ * Migration 0129 (C-2a) — o material do verificador de contingência (R17). Só o HMAC com o pepper
+ * (arquivo, fora do banco); o `h` do scrypt nunca é gravado. Uma linha por conta.
+ */
+export interface IamContingencyCredentialTable {
+  organization_id: string;
+  local_user_id: string;
+  alg: string;
+  salt: Buffer;
+  verifier_mac: Buffer;
+  pepper_id: string;
+  identity_epoch: ColumnType<string, Int8Input, Int8Input>;
+  mfa_required: ColumnType<boolean, boolean | undefined, boolean>;
+  issued_at: ColumnType<Date, string, string>;
+  expires_at: ColumnType<Date, string, string>;
+  last_used_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** Migration 0129 — contadores do login de contingência no Postgres (janela fixa). Sem RLS: só hash, IP e contagem. */
+export interface IamContingencyLimitTable {
+  /** ip | identifier | global. */
+  scope: string;
+  key: string;
+  window_start: ColumnType<Date, string | undefined, string>;
+  count: number;
 }
 
 /** Migration 0123 — chave pública de máquina do CMIaM, por classe. Escrita só fora de banda. */
@@ -2778,6 +2810,8 @@ export interface Database {
   user_sessions: UserSessionsTable;
   iam_integration: IamIntegrationTable;
   iam_account_link: IamAccountLinkTable;
+  iam_contingency_credential: IamContingencyCredentialTable;
+  iam_contingency_limit: IamContingencyLimitTable;
   iam_machine_key: IamMachineKeyTable;
   iam_machine_jti: IamMachineJtiTable;
   iam_applied_operation: IamAppliedOperationTable;

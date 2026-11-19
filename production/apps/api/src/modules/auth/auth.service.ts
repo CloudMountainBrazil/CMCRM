@@ -12,6 +12,11 @@ import type { Kysely, Transaction } from "kysely";
 import { withAuth, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { lerEstadoDeContaGerida } from "../cmiam-integration/managed-account.js";
+import {
+  AUTH_METHOD_CONTINGENCY,
+  CmiamContingencyService,
+  type ResultadoDaContingencia,
+} from "../cmiam-contingency/contingency.service.js";
 import { PasswordPolicyService } from "../password-policy/password-policy.service.js";
 import {
   mensagemDeViolacao,
@@ -63,6 +68,8 @@ const MOTIVOS_DE_REVOGACAO = {
   logoutCentral: "logout-central",
   /** Sessão do mestre aberta pela janela de emergência, renovada depois de ela fechar (M3-1). */
   janelaEncerrada: "janela-de-emergencia-encerrada",
+  /** Sessão de contingência que tentou renovar com o verificador já fechado (C-2a). */
+  contingenciaEncerrada: "contingencia-encerrada",
 } as const;
 
 /** Estados terminais/suspensos — os mesmos que `JwtAuthGuard` já barrava (migration 0037). */
@@ -88,6 +95,8 @@ export interface SessaoEmitida {
   user: { id: string; email: string; name: string; role: string; organizationId: string };
 }
 
+type SessaoDeContingencia = Extract<ResultadoDaContingencia, { ok: true }>;
+
 export interface MetadadosDaRequisicao {
   userAgent?: string | null;
   ip?: string | null;
@@ -102,6 +111,7 @@ export class AuthService {
     @Inject(SessionTokenService) private readonly tokens: SessionTokenService,
     @Inject(PasswordPolicyService) private readonly politicas: PasswordPolicyService,
     @Inject(SessionRevocationCache) private readonly revocationCache: SessionRevocationCache,
+    @Inject(CmiamContingencyService) private readonly contingencia: CmiamContingencyService,
   ) {}
 
   // ---------------------------------------------------------------------------------------
@@ -123,7 +133,14 @@ export class AuthService {
     const normalizado = typeof email === "string" ? email.trim().toLowerCase() : "";
     const candidatos = normalizado ? await this.candidatosPorEmail(normalizado) : [];
 
-    const conferidos = await this.conferirSenha(candidatos, senhaInformada);
+    // CMIaM (C-2a): quem entrou pelo verificador de contingência, por id da conta.
+    const porContingencia = new Map<string, SessaoDeContingencia>();
+    const conferidos = await this.conferirSenha(
+      candidatos,
+      senhaInformada,
+      { identificador: normalizado, ip: meta.ip ?? null },
+      porContingencia,
+    );
 
     // Os QUATRO casos chegam aqui iguais — e-mail inexistente, conta com `password_hash` nulo,
     // conta gerida pelo CMIaM e senha errada: mesmo status, mesma frase, mesmo custo.
@@ -136,6 +153,14 @@ export class AuthService {
     }
 
     const usuario = conferidos[0]!;
+    const contingencia = porContingencia.get(usuario.id);
+    if (contingencia) {
+      // `conferir` já exigiu conta ativa; a sessão nasce limitada e marcada (doc 02 §11).
+      return this.abrirSessao(usuario, meta, null, contingencia.sessaoAte, {
+        authMethod: AUTH_METHOD_CONTINGENCY,
+        contingencyEventId: contingencia.eventId,
+      });
+    }
     if (STATUS_BLOQUEADOS.has(usuario.status)) {
       // Só chega aqui quem ACERTOU a senha, então dizer o motivo não conta nada a um estranho —
       // e dizer "senha inválida" a quem digitou a senha certa manda a pessoa procurar o problema
@@ -153,12 +178,18 @@ export class AuthService {
   private async conferirSenha(
     candidatos: UsuarioAutenticavel[],
     senhaInformada: string,
+    origem: { identificador: string; ip: string | null },
+    porContingencia: Map<string, SessaoDeContingencia>,
   ): Promise<UsuarioAutenticavel[]> {
     if (candidatos.length === 0) {
       // Sem candidato não há o que comparar, mas o scrypt é pago do mesmo jeito (alvo falso dentro
       // de `comparePasswords`): o relógio não pode responder o que a mensagem se recusa a
       // responder.
       await comparePasswords(senhaInformada, null);
+      // CMIaM (C-2a): com o verificador aberto, o e-mail inexistente leva o mesmo atraso e o mesmo contador.
+      if (origem.identificador) {
+        await this.contingencia.recusarSemConta(origem.identificador, origem.ip);
+      }
       return [];
     }
     const conferidos: UsuarioAutenticavel[] = [];
@@ -167,8 +198,27 @@ export class AuthService {
       // contra `null` — o MESMO caminho (e o mesmo scrypt) de "conta sem hash" —, então o corpo,
       // o status e o relógio são os de uma senha errada. A exceção é o mestre com a janela de
       // emergência aberta.
-      const hash = (await this.loginLocalRecusado(candidato)) ? null : candidato.password_hash;
-      if (await comparePasswords(senhaInformada, hash)) conferidos.push(candidato);
+      if (await this.loginLocalRecusado(candidato)) {
+        // CMIaM (C-2a): com o verificador de contingência ABERTO (decidido pelo estado da ligação),
+        // o servidor confere o verificador R17 da conta gerida em vez de recusar. Fechado, é o
+        // "compara contra null" de sempre: mesmo scrypt, mesma recusa de uma senha errada.
+        const c = await this.contingencia.conferir(
+          candidato,
+          origem.identificador,
+          senhaInformada,
+          origem.ip,
+        );
+        if (c.aberta && c.ok) {
+          porContingencia.set(candidato.id, c);
+          conferidos.push(candidato);
+        } else if (!c.aberta) {
+          await comparePasswords(senhaInformada, null);
+        }
+        continue;
+      }
+      if (await comparePasswords(senhaInformada, candidato.password_hash)) {
+        conferidos.push(candidato);
+      }
     }
     return conferidos;
   }
@@ -234,6 +284,7 @@ export class AuthService {
     meta: MetadadosDaRequisicao,
     cmiamSid: string | null = null,
     expiraAte: Date | null = null,
+    contingencia: { authMethod: string; contingencyEventId: string | null } | null = null,
   ): Promise<SessaoEmitida> {
     const refreshToken = randomBytes(32).toString("base64url");
     const sessao = await this.db
@@ -246,6 +297,8 @@ export class AuthService {
         user_agent: meta.userAgent ?? null,
         ip: meta.ip ?? null,
         cmiam_sid: cmiamSid,
+        auth_method: contingencia?.authMethod ?? null,
+        contingency_event_id: contingencia?.contingencyEventId ?? null,
       })
       .returning("id")
       .executeTakeFirstOrThrow();
@@ -335,6 +388,8 @@ export class AuthService {
         "revoked_at",
         "revoked_reason",
         "cmiam_sid",
+        "auth_method",
+        "contingency_event_id",
       ])
       .where("refresh_token_hash", "=", hashDoRefresh(refreshToken))
       .executeTakeFirst();
@@ -366,7 +421,9 @@ export class AuthService {
     // janela de emergência. Renovar é possível enquanto ela estiver aberta, e a nova linha não passa
     // do fim dela; com a janela fechada a sessão acaba aqui.
     let expiraAte: Date | null = null;
-    if (linha.cmiam_sid === null) {
+    if (linha.auth_method === AUTH_METHOD_CONTINGENCY) {
+      expiraAte = await this.tetoDaSessaoDeContingencia(linha);
+    } else if (linha.cmiam_sid === null) {
       const estado = await lerEstadoDeContaGerida(this.db, linha.organization_id, linha.user_id);
       if (estado.gerida && estado.mestre) {
         if (!estado.janelaDeEmergenciaAberta) {
@@ -401,6 +458,8 @@ export class AuthService {
           ip: meta.ip ?? null,
           // A sessão renovada continua sendo a mesma sessão central (M2-1).
           cmiam_sid: linha.cmiam_sid,
+          auth_method: linha.auth_method,
+          contingency_event_id: linha.contingency_event_id,
         })
         .returning("id")
         .executeTakeFirstOrThrow();
@@ -410,6 +469,34 @@ export class AuthService {
     this.revocationCache.marcarRevogado(linha.id);
 
     return this.emitirResposta(usuario, nova.id, novoRefresh);
+  }
+
+  /**
+   * CMIaM (C-2a, doc 02 §11): a sessão de contingência só renova enquanto o verificador segue
+   * aberto; depois (RECOVERING em diante, ANOMALY) a pessoa prova de novo no CMIaM. O vencimento
+   * nunca passa do da linha anterior: a renovação não alonga a sessão limitada.
+   */
+  private async tetoDaSessaoDeContingencia(linha: {
+    id: string;
+    organization_id: string;
+    expires_at: Date;
+  }): Promise<Date> {
+    if (!(await this.contingencia.sessaoPodeRenovar(linha.organization_id))) {
+      await this.revogarSessao(linha.id, MOTIVOS_DE_REVOGACAO.contingenciaEncerrada);
+      throw new UnauthorizedException("sessão expirada");
+    }
+    return this.contingencia.tetoDaSessao(new Date(linha.expires_at));
+  }
+
+  /** Revoga UMA sessão e a tira do cache do guard no ato. */
+  private async revogarSessao(sessionId: string, motivo: string): Promise<void> {
+    await this.db
+      .updateTable("user_sessions")
+      .set({ revoked_at: new Date().toISOString(), revoked_reason: motivo })
+      .where("id", "=", sessionId)
+      .where("revoked_at", "is", null)
+      .execute();
+    this.revocationCache.marcarRevogado(sessionId);
   }
 
   /**

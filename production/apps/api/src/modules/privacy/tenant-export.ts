@@ -471,6 +471,11 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
     "lista de sid centrais encerrados (retenção curta) deste CMIaM; restaurada, derrubaria ou deixaria passar sessões de outro login central",
   iam_logout_outbox:
     "fila de aviso de saída ao end-session deste CMIaM (24 h); restaurada, reenviaria avisos antigos a um CMIaM possivelmente diferente",
+  /** Migration 0129 (C-2a): o verificador de contingência. Credencial derivada, presa ao pepper DESTE servidor. */
+  iam_contingency_credential:
+    "verificador de senha (HMAC com o pepper deste servidor, arquivo fora do banco); restaurado noutro servidor não confere com nada, e restaurado neste ressuscitaria uma senha que o CMIaM já pode ter trocado",
+  iam_contingency_limit:
+    "contadores de tentativa do login de contingência (hash do identificador, IP e contagem, janela de 15 min); estado efêmero, sem sentido fora do instante em que foi gravado",
 };
 
 /**
