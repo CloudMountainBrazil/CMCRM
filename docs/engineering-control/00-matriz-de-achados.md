@@ -112,6 +112,7 @@ lote no fim. IDs sequenciais e nunca reutilizados: `CMCRM-P<fase>-<seq3>`.
 | CMCRM-P4-001 | 4 | 2026-08-11 | ameaça/segurança | AB-1 — motor de aprovações sem alçada em camadas: `markItemDiscountApproved()` aprova desconto de qualquer magnitude (até 100%) sem checar `discount_approval_threshold_percent`; só o caminho de REJEIÇÃO capa ao limite da organização | Alta | apps/api/src/modules/proposals/proposals.service.ts:436-454, approvals/approvals.service.ts:378-384 | **Corrigido 12/08** — decisão do usuário: bloquear aprovação de 1 nível acima do teto da organização (sem segunda alçada real ainda) | ver seção detalhada |
 | CMCRM-P4-002 | 4 | 2026-08-11 | ameaça/segurança | AB-3 — reconfirmação do CMCRM-P3-021 com cadeia de exploração completa (token OIDC do Google Pub/Sub verificado sem checar `email`/`email_verified`) via modelagem de ameaças; ver árvore/STRIDE em `modelo-de-ameacas.md` | Média | apps/api/src/modules/integrations/google/verify-push-token.ts | Aberto (mesmo achado do CMCRM-P3-021 — sem ID novo de correção, referência cruzada) | — |
 | CMCRM-P7-005 | 7 | 2026-11-18 | segurança | Frente de segredos: 4 achados `generic-api-key`/`jwt` do gitleaks em fixtures de teste (run 44402376850), 0 segredos reais | Baixa | `.gitleaksignore`; `packages/ai-gateway/test`, `apps/api/test/unit` | Corrigido (fingerprints em `.gitleaksignore`) | f6d3fa51 |
+| CMCRM-P7-006 | 7 | 2026-11-18 | segurança | Frente de segredos: stash do checkout de dev guardava 3 credenciais em uso, em claro (cópia removida) | Média | checkout `~/projects/cmcrm` em cmcrm-dev-01 (`refs/stash`) | Corrigido (cópia removida; rotação não feita por decisão do dono) | — |
 
 ---
 
@@ -1480,7 +1481,7 @@ arquivos** de `apps/web`.
 - **Commit:** f6d3fa51 (fingerprints) + commit de registro desta entrada · **Teste de regressão:**
   job `scan` (gitleaks) no CI
 
-### CMCRM-P7-005 — Stash do checkout de dev guardava 3 credenciais em uso, em claro (cópia removida)
+### CMCRM-P7-006 — Stash do checkout de dev guardava 3 credenciais em uso, em claro (cópia removida)
 
 - **Fase:** frente de segredos (18/11/2026) · **Categoria:** segurança
 - **Severidade:** Média · **Probabilidade:** — · **Impacto:** —
