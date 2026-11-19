@@ -466,7 +466,7 @@ export class CmiamMachineRoutesService {
           .execute();
         return {
           users: new Map(found.map((u) => [u.id, u.status])),
-          byUser: new Set(links.map((l) => l.local_user_id)),
+          byUser: new Map(links.map((l) => [l.local_user_id, l.external_id])),
           byExternal: new Set(linksByExternal.map((l) => l.external_id)),
         };
       },
@@ -477,8 +477,10 @@ export class CmiamMachineRoutesService {
       const status = users.get(item.local_user_id);
       if (status === undefined) code = "LOCAL_USER_NOT_FOUND";
       else if (status === "removido") code = "USER_TERMINAL";
-      else if (byUser.has(item.local_user_id)) code = "LOCAL_USER_ALREADY_LINKED";
-      else if (byExternal.has(item.external_id)) code = "EXTERNAL_ID_CONFLICT";
+      else if (byUser.has(item.local_user_id)) {
+        // Mesmo par já ligado é idempotente (doc 03 §8); só outro external_id é recusado.
+        if (byUser.get(item.local_user_id) !== item.external_id) code = "LOCAL_USER_ALREADY_LINKED";
+      } else if (byExternal.has(item.external_id)) code = "EXTERNAL_ID_CONFLICT";
       if (code === null) return { item_ref: item.item_ref, outcome: "validated" };
       return {
         item_ref: item.item_ref,

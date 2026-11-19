@@ -746,6 +746,22 @@ describe("/api/external/cmiam: R14", () => {
     expect(await linksCount()).toBe(before);
   });
 
+  it("idempotente: o mesmo par (conta, external_id) já ligado valida; outro external_id segue recusado", async () => {
+    const r = await validate({
+      items: [
+        { item_ref: "1", external_id: linkedExternal, local_user_id: linked.id },
+        { item_ref: "2", external_id: randomUUID(), local_user_id: linked.id },
+        { item_ref: "3", external_id: linkedExternal, local_user_id: free.id },
+      ],
+    });
+    expect(r.res.statusCode).toBe(200);
+    const item = (ref: string) =>
+      r.json.result.item_result.find((i: { item_ref: string }) => i.item_ref === ref);
+    expect(item("1")).toEqual({ item_ref: "1", outcome: "validated" });
+    expect(item("2").error.code).toBe("LOCAL_USER_ALREADY_LINKED");
+    expect(item("3").error.code).toBe("EXTERNAL_ID_CONFLICT");
+  });
+
   it("esquema: item_ref repetido, lote vazio ou de 201, campo desconhecido, external_id fora do formato", async () => {
     const ok = { item_ref: "1", external_id: randomUUID(), local_user_id: free.id };
     expectError(await validate({ items: [ok, { ...ok }] }), "VALIDATION_FAILED");
