@@ -107,6 +107,10 @@ Todas por `organization_id`, RLS habilitada e forçada, no molde da `0084` (`pas
 
 **Exportação de tenant**: as cinco `iam_*` ficam em `EXCLUDED_TABLES_REASON` com motivo (estado desta instalação com este CMIaM; restore volta em `local` e exige novo pareamento). `iam_event_outbox`, `iam_login_tx` e demais do doc 04 do CMIaM chegam com as ondas seguintes.
 
+## 5-D. `user_sessions.cmiam_sid` — migration `0124` (F3, M2-1, 19/11/2026)
+
+Coluna `text` nula em `user_sessions`, mais índice parcial `user_sessions_cmiam_sid_idx (cmiam_sid) where cmiam_sid is not null`. Nula em toda sessão aberta pelo login local (todas as existentes). Só `AuthService.abrirSessaoCmiam` a preenche; `refresh()` a copia para a linha nova; `revogarPorCmiamSid` a usa para achar as sessões que o `backchannel-logout` do CMIaM manda encerrar. Guarda o `sid` CENTRAL, que nunca entra no JWT local (o `sid` do JWT é o `id` da linha). Sem RLS (como o resto de `user_sessions`, `0084`) e sem grant novo. `down` remove índice e coluna.
+
 ## 6. Comandos de prova (reprodutíveis)
 
 ```bash

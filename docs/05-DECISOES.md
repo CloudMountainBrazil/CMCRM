@@ -4240,3 +4240,15 @@ Decisões do dono de 17/11/2026, aplicadas na integração da obra 2:
 - **Porta de máquina responde 404 até haver verificador**, igual com e sem token, em qualquer modo.
 - **Rotas bloqueadas: 12, não 13.** A análise de 18/11 e o contrato citam 13; as rotas nomeadas no doc 03 §4 (5 de `users`, 4 de `teams`, 3 de `permission-profiles`) somam 12, e foram essas as bloqueadas. Se existir uma 13ª, está fora da lista do doc.
 - **Fora desta onda:** verificador de JWS de máquina, R01/R08 e R02–R19, login único, contingência, botões do front (F5), LDAP/MFA (F6/F7), repasse (F4).
+
+## 19/11/2026 — Núcleo de sessão do login central (CMIaM F3, M2-1)
+
+**Decisão (master, 19/11/2026; contrato M2-1).** O produto ganha a sessão que o login único vai usar, ainda sem rota: migration `0124` (`user_sessions.cmiam_sid`), `abrirSessaoCmiam`, `revogarPorCmiamSid`, e o fechamento dos caminhos de senha para conta gerida.
+
+- **`sid` do JWT é o id da linha local, nunca o central.** `sessaoRevogada` trata `sid` ausente de `user_sessions` como revogado; o `sid` central só vive na coluna.
+- **Conta gerida é comparada contra `null`, não recusada antes.** Mesmo corpo, mesmo status e mesmo scrypt de uma senha errada; recusar antes abriria um oráculo de tempo e de corpo para "esta conta é gerida".
+- **Gerida = `managed` + vínculo `active`.** Em `preparing`/`frozen`, ou com vínculo `frozen`, a conta segue local (as telas locais voltam em `frozen`).
+- **Mestre: a janela libera só o LOGIN.** Trocar senha continua 409: a conta segue gerida, e trocar a senha local de quem o CMIaM administra criaria uma credencial que ele não conhece.
+- **`precisaTrocarSenha` só consulta o vínculo quando a resposta seria `true`**, para não pôr uma consulta a mais em toda requisição autenticada.
+- **Estado ilegível = falha fechada** (500 no login), nunca senha local aceita para conta que pode ser gerida.
+- **Fora:** rotas `/auth/cmiam/*`, verificação do `id_token` e do `logout_token` (SDK), tabelas `iam_login_tx`/`iam_ended_sid`/`iam_logout_outbox`.

@@ -120,6 +120,7 @@ O CMIaM (CloudMountain Identity and Access Management) é um serviço próprio, 
 - **`trustProxy` por lista fechada**: `TRUSTED_PROXIES` (IPs/CIDRs separados por vírgula) em `main.ts` via `common/trusted-proxies.ts`; `true`, `*`, número de saltos e `/0` são recusados e a API não sobe. Ausente: `request.ip` é o IP do socket, como sempre.
 - **Origem única em dev**: `apps/web/vite.config.ts` repassa `/api` à API (`server.proxy`, `xfwd`) e `apps/web/.env.example` passa a `VITE_API_BASE_URL=/api`.
 - **Instalação** (`infra/dedicated/`): `UV_THREADPOOL_SIZE=8` no `api`; montagem somente leitura de `CMCRM_CMIAM_DIR` (padrão `./cmiam`) em `/etc/cmcrm/cmiam` (CA, chave do cliente, pepper, modo 600, uid 1000); log de acesso do nginx SEM query em `/auth/cmiam/retorno`; NTP como requisito. Passo a passo em `INSTALACAO.md` §3.5.
+- **Núcleo de sessão (M2-1)**: `cmiam-integration/managed-account.ts` (`lerEstadoDeContaGerida`: `managed` + vínculo ativo; mestre + janela de emergência) consultado por `AuthService.login`, `precisaTrocarSenha` (só quando a resposta seria `true`) e `trocarPropriaSenha`; `AuthService.abrirSessaoCmiam` e `revogarPorCmiamSid`. Erro de leitura do estado propaga: o login falha fechado. A verificação de JWS/V1-V19 NÃO mora aqui (é do `@cmiam/product-sdk`, M2-2/M3-1).
 - **Comando local** `apps/api/scripts/cmiam-integration.ts` (conecta como `cmcrm_iam_admin`): ver `04-INTEGRACOES.md`.
 
 ## 9. Pendências técnicas no código

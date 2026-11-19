@@ -1161,3 +1161,10 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - **`Referrer-Policy: no-referrer` em `/auth/cmiam/retorno`** é do `web` (frente B seguinte); o nginx não define cabeçalhos.
 - **Botões do front das rotas bloqueadas** continuam ativos em `managed` e mostram o 409 da API (tela é F5).
 - **Pino SPKI com `node:https`** continua sem teste real (onda seguinte, canal fixado).
+
+## CMIaM F3, M2-1 — núcleo de sessão (19/11/2026) — o que ficou aberto
+
+- **Sem rota ainda.** `abrirSessaoCmiam` e `revogarPorCmiamSid` não têm chamador em produção até o M3-1 (`/auth/cmiam/{callback,backchannel-logout}`); só os testes os exercitam. `abrirSessaoCmiam` NÃO confere vínculo nem modo: quem chama (o `callback`) resolve a conta pelo vínculo.
+- **Janela de emergência e sessão.** Quando a janela fecha, a sessão local que o mestre abriu dentro dela continua válida até expirar ou ser revogada. A regra do contrato é só sobre ENTRAR; revogar na saída da janela seria decisão nova.
+- **Conta gerida sem hash em `managed`** que ainda não tem vínculo ativo segue local (por desenho). Se o CMIaM quiser fechar também "gerida sem vínculo", é regra nova.
+- **Uma consulta a mais por login** (`iam_integration`, uma linha por candidato). Medida só em teste; sem número de latência.

@@ -319,10 +319,12 @@ export interface UserSessionsTable {
   expires_at: ColumnType<Date, string, string>;
   last_used_at: ColumnType<Date, string | null | undefined, string | null> | null;
   revoked_at: ColumnType<Date, string | null | undefined, string | null> | null;
-  /** 'logout' | 'rotacao' | 'troca-de-senha' | 'desativacao' | 'reuso-detectado'. */
+  /** 'logout' | 'rotacao' | 'troca-de-senha' | 'desativacao' | 'reuso-detectado' | 'logout-central'. */
   revoked_reason: string | null;
   user_agent: string | null;
   ip: string | null;
+  /** Migration 0124: `sid` da sessão central do CMIaM; nulo no login local. Nunca vai para o JWT. */
+  cmiam_sid: string | null;
 }
 
 /**

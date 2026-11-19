@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   Logger,
@@ -9,6 +11,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Kysely, Transaction } from "kysely";
 import { withAuth, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { lerEstadoDeContaGerida } from "../cmiam-integration/managed-account.js";
 import { PasswordPolicyService } from "../password-policy/password-policy.service.js";
 import {
   mensagemDeViolacao,
@@ -56,6 +59,8 @@ const MOTIVOS_DE_REVOGACAO = {
   trocaDeSenha: "troca-de-senha",
   desativacao: "desativacao",
   reusoDetectado: "reuso-detectado",
+  /** `backchannel-logout` do CMIaM: a sessão central acabou (M2-1). */
+  logoutCentral: "logout-central",
 } as const;
 
 /** Estados terminais/suspensos — os mesmos que `JwtAuthGuard` já barrava (migration 0037). */
@@ -116,22 +121,10 @@ export class AuthService {
     const normalizado = typeof email === "string" ? email.trim().toLowerCase() : "";
     const candidatos = normalizado ? await this.candidatosPorEmail(normalizado) : [];
 
-    const conferidos: UsuarioAutenticavel[] = [];
-    if (candidatos.length === 0) {
-      // Sem candidato não há o que comparar, mas o scrypt é pago do mesmo jeito (alvo falso dentro
-      // de `comparePasswords`): o relógio não pode responder o que a mensagem se recusa a
-      // responder.
-      await comparePasswords(senhaInformada, null);
-    } else {
-      for (const candidato of candidatos) {
-        if (await comparePasswords(senhaInformada, candidato.password_hash)) {
-          conferidos.push(candidato);
-        }
-      }
-    }
+    const conferidos = await this.conferirSenha(candidatos, senhaInformada);
 
-    // Os TRÊS casos chegam aqui iguais — e-mail inexistente, conta com `password_hash` nulo e
-    // senha errada: mesmo status, mesma frase, mesmo custo.
+    // Os QUATRO casos chegam aqui iguais — e-mail inexistente, conta com `password_hash` nulo,
+    // conta gerida pelo CMIaM e senha errada: mesmo status, mesma frase, mesmo custo.
     if (conferidos.length === 0) throw new UnauthorizedException("e-mail ou senha inválidos");
     if (conferidos.length > 1) {
       this.logger.error(
@@ -149,6 +142,40 @@ export class AuthService {
     }
 
     return this.abrirSessao(usuario, meta);
+  }
+
+  /** Candidatos cuja senha local confere. Sem candidato, paga o scrypt do mesmo jeito. */
+  private async conferirSenha(
+    candidatos: UsuarioAutenticavel[],
+    senhaInformada: string,
+  ): Promise<UsuarioAutenticavel[]> {
+    if (candidatos.length === 0) {
+      // Sem candidato não há o que comparar, mas o scrypt é pago do mesmo jeito (alvo falso dentro
+      // de `comparePasswords`): o relógio não pode responder o que a mensagem se recusa a
+      // responder.
+      await comparePasswords(senhaInformada, null);
+      return [];
+    }
+    const conferidos: UsuarioAutenticavel[] = [];
+    for (const candidato of candidatos) {
+      // CMIaM (M2-1): conta gerida não entra com senha local. Em vez de recusar antes, compara
+      // contra `null` — o MESMO caminho (e o mesmo scrypt) de "conta sem hash" —, então o corpo,
+      // o status e o relógio são os de uma senha errada. A exceção é o mestre com a janela de
+      // emergência aberta.
+      const hash = (await this.loginLocalRecusado(candidato)) ? null : candidato.password_hash;
+      if (await comparePasswords(senhaInformada, hash)) conferidos.push(candidato);
+    }
+    return conferidos;
+  }
+
+  /**
+   * Conta gerida pelo CMIaM (organização `managed` + vínculo ativo) não usa a senha local. O mestre
+   * só passa enquanto a janela de emergência (`cmiam-integration emergency-window`) está aberta.
+   * Em `local` — o padrão — isto é sempre `false`. Erro de leitura propaga (login falha fechado).
+   */
+  private async loginLocalRecusado(candidato: UsuarioAutenticavel): Promise<boolean> {
+    const estado = await lerEstadoDeContaGerida(this.db, candidato.organization_id, candidato.id);
+    return estado.gerida && !estado.janelaDeEmergenciaAberta;
   }
 
   /**
@@ -200,6 +227,7 @@ export class AuthService {
   private async abrirSessao(
     usuario: UsuarioAutenticavel,
     meta: MetadadosDaRequisicao,
+    cmiamSid: string | null = null,
   ): Promise<SessaoEmitida> {
     const refreshToken = randomBytes(32).toString("base64url");
     const sessao = await this.db
@@ -211,11 +239,40 @@ export class AuthService {
         expires_at: this.vencimentoDoRefresh(),
         user_agent: meta.userAgent ?? null,
         ip: meta.ip ?? null,
+        cmiam_sid: cmiamSid,
       })
       .returning("id")
       .executeTakeFirstOrThrow();
 
     return this.emitirResposta(usuario, sessao.id, refreshToken);
+  }
+
+  /**
+   * Sessão local para quem acabou de provar a identidade no CMIaM (OIDC `callback`, doc 01 §7.1).
+   *
+   * O usuário é buscado por `id` E organização: linha ausente é RECUSA. `JwtAuthGuard` aceitaria um
+   * token sem linha em `users`, então a conferência mora aqui. O JWT local leva `sid` = id da
+   * linha de `user_sessions` criada agora — NUNCA o `sid` central, que `sessaoRevogada` trataria
+   * como sessão inexistente (= revogada) e derrubaria todo mundo. O `sid` central só é gravado em
+   * `user_sessions.cmiam_sid`, para o `backchannel-logout` achar a sessão.
+   *
+   * Não verifica vínculo nem modo: quem chama (o `callback`) já resolveu a conta pelo vínculo.
+   */
+  async abrirSessaoCmiam(
+    userId: string,
+    organizationId: string,
+    cmiamSid: string,
+    meta: MetadadosDaRequisicao = {},
+  ): Promise<SessaoEmitida> {
+    if (typeof cmiamSid !== "string" || cmiamSid.length === 0) {
+      throw new UnauthorizedException("sessão inválida");
+    }
+    const usuario = await this.lerUsuario({ organizationId }, userId);
+    if (!usuario) throw new UnauthorizedException("sessão inválida");
+    if (STATUS_BLOQUEADOS.has(usuario.status)) {
+      throw new UnauthorizedException("acesso desativado — procure o administrador da organização");
+    }
+    return this.abrirSessao(usuario, meta, cmiamSid);
   }
 
   private async emitirResposta(
@@ -264,7 +321,15 @@ export class AuthService {
   async refresh(refreshToken: string, meta: MetadadosDaRequisicao = {}): Promise<SessaoEmitida> {
     const linha = await this.db
       .selectFrom("user_sessions")
-      .select(["id", "organization_id", "user_id", "expires_at", "revoked_at", "revoked_reason"])
+      .select([
+        "id",
+        "organization_id",
+        "user_id",
+        "expires_at",
+        "revoked_at",
+        "revoked_reason",
+        "cmiam_sid",
+      ])
       .where("refresh_token_hash", "=", hashDoRefresh(refreshToken))
       .executeTakeFirst();
 
@@ -313,6 +378,8 @@ export class AuthService {
           expires_at: this.vencimentoDoRefresh(),
           user_agent: meta.userAgent ?? null,
           ip: meta.ip ?? null,
+          // A sessão renovada continua sendo a mesma sessão central (M2-1).
+          cmiam_sid: linha.cmiam_sid,
         })
         .returning("id")
         .executeTakeFirstOrThrow();
@@ -365,6 +432,27 @@ export class AuthService {
     for (const sessao of revogadas) this.revocationCache.marcarRevogado(sessao.id);
   }
 
+  /**
+   * `backchannel-logout` do CMIaM: revoga TODAS as sessões locais ligadas a esse `sid` central, pelo
+   * mesmo caminho de `revogarSessoesDoUsuario` — `update` com `returning` e invalidação de cada `id`
+   * no cache de revogação do guard, no instante da revogação. Idempotente; devolve quantas caíram.
+   */
+  async revogarPorCmiamSid(cmiamSid: string): Promise<number> {
+    if (typeof cmiamSid !== "string" || cmiamSid.length === 0) return 0;
+    const revogadas = await this.db
+      .updateTable("user_sessions")
+      .set({
+        revoked_at: new Date().toISOString(),
+        revoked_reason: MOTIVOS_DE_REVOGACAO.logoutCentral,
+      })
+      .where("cmiam_sid", "=", cmiamSid)
+      .where("revoked_at", "is", null)
+      .returning("id")
+      .execute();
+    for (const sessao of revogadas) this.revocationCache.marcarRevogado(sessao.id);
+    return revogadas.length;
+  }
+
   // ---------------------------------------------------------------------------------------
   // O GATE ÚNICO
   // ---------------------------------------------------------------------------------------
@@ -385,6 +473,29 @@ export class AuthService {
    * fora do guard. Procurar por um antes de inventar um segundo foi o item 5 desta fase.)
    */
   async precisaTrocarSenha(
+    tenantContext: Pick<TenantContext, "organizationId">,
+    usuario: {
+      id?: string;
+      must_change_password: boolean;
+      password_changed_at: Date | string | null;
+    },
+  ): Promise<boolean> {
+    const precisa = await this.precisaTrocarSenhaLocal(tenantContext, usuario);
+    // CMIaM (M2-1): a senha de uma conta gerida não é do produto — sem isto, `senhaExpirada` prende
+    // conta provisionada sem senha (ou com senha antiga) em PASSWORD_CHANGE_REQUIRED, e a troca é
+    // recusada. A consulta só roda quando a resposta seria `true`: o caminho comum não paga nada.
+    if (precisa && usuario.id) {
+      const estado = await lerEstadoDeContaGerida(
+        this.db,
+        tenantContext.organizationId,
+        usuario.id,
+      );
+      if (estado.gerida) return false;
+    }
+    return precisa;
+  }
+
+  private async precisaTrocarSenhaLocal(
     tenantContext: Pick<TenantContext, "organizationId">,
     usuario: { must_change_password: boolean; password_changed_at: Date | string | null },
   ): Promise<boolean> {
@@ -417,6 +528,18 @@ export class AuthService {
   ): Promise<void> {
     const usuario = await this.lerUsuario(tenantContext, userId);
     if (!usuario) throw new UnauthorizedException("sessão inválida");
+    // CMIaM (M2-1): a senha desta conta é do CMIaM. Vem ANTES da conferência da senha atual: a
+    // recusa não depende do que foi digitado, então não revela nada.
+    if ((await lerEstadoDeContaGerida(this.db, tenantContext.organizationId, userId)).gerida) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.CONFLICT,
+          code: "MANAGED_BY_CMIAM",
+          message: "A senha desta conta é gerida pelo CMIaM e não pode ser trocada aqui.",
+        },
+        HttpStatus.CONFLICT,
+      );
+    }
     if (!(await comparePasswords(senhaAtual, usuario.password_hash))) {
       throw new BadRequestException("a senha atual não confere");
     }

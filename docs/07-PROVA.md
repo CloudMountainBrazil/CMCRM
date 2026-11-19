@@ -865,3 +865,20 @@ cliente → API direto, com X-Forwarded-For forjado
 Leitura: sem a lista, `request.ip` é sempre o IP do nginx (todos os usuários dividem o balde). Com o IP do nginx, é o cliente real e o `X-Forwarded-For` forjado é ignorado. Com a sub-rede inteira, um cliente DENTRO da sub-rede ainda forja. NÃO medido: Caddy + nginx da demo (demo fora do escopo; ver `08-PENDENCIAS.md`).
 
 NÃO provado aqui: o login único, o verificador de máquina e a contingência (não existem ainda); o e2e (Playwright); o front. A CI do GitHub está vermelha por falhas antigas (trivy) e não prova nada: a prova é esta, rodada à mão.
+
+## CMIaM F3, M2-1 — núcleo de sessão do login central (19/11/2026)
+
+Banco de teste PRÓPRIO desta tarefa (`cmcrm-test-postgres-m21`, porta `5561`, criado do zero, 0001→0124). Só a área da tarefa, uma vez. Nada aplicado em dev, demo ou outro banco.
+
+```
+vitest (api): login-tres-casos, auth-session-revocation, identity-session-capabilities,
+              cmiam-* (6 specs, incluindo o novo cmiam-session-core), with-auth-allowlist, migrate-lifecycle
+  Test Files  11 passed (11)
+  Tests       52 passed (52)
+tsc --noEmit (api): sem erro; eslint (auth, cmiam-integration, spec novo): sem aviso
+```
+
+Os três specs do aceite (local inalterado): `login-tres-casos` 6, `auth-session-revocation` 3, `identity-session-capabilities` 4. O novo `cmiam-session-core` tem 5 testes: conta gerida recusada com corpo igual ao de senha errada (e `local`/`preparing`/`frozen`/vínculo congelado/sem vínculo entrando); `precisaTrocarSenha` falso e `change-password` 409 para gerida, 204 para local; sessão por `cmiam_sid` aberta (JWT com `sid` local, ≠ central), renovada (`cmiam_sid` copiado), revogada (401 no ato, outra sessão intacta, idempotente); `abrirSessaoCmiam` recusa usuário inexistente, de outra organização e inativo; mestre só entra com janela aberta (sem janela e janela vencida = 401; conta comum e `change-password` do mestre continuam recusados).
+
+NÃO provado aqui: rotas `/auth/cmiam/*` (M3-1), latência do login com a consulta a mais, e a suíte inteira (é do fecho da fase). A CI do GitHub está vermelha por falhas antigas e não prova nada.
+
