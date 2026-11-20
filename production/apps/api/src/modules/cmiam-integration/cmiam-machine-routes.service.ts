@@ -55,6 +55,21 @@ import {
   type ProfileEntryRow,
   type TeamEntryRow,
 } from "./cmiam-catalog-entry.js";
+import {
+  ADMIN_CAPABILITIES,
+  addedAdministrative,
+  isAdministrative,
+  readCatalog,
+  readProfile,
+  readTeam,
+} from "./cmiam-catalog-store.js";
+import { isCapabilityKey } from "../permissions/capability.js";
+import { insertCustomProfile } from "../permissions/permission-profiles.service.js";
+import {
+  countTeamMembers,
+  countTeamSalesTargets,
+  isValidTeamManager,
+} from "../users-teams/team-rules.js";
 import { readIntegrationMode } from "./integration-mode.js";
 import { revogarSessoesLocaisDeContasGeridas } from "./managed-account.js";
 
@@ -76,6 +91,10 @@ export const IMPLEMENTED_ROUTES: readonly MachineRouteId[] = [
   "R07",
   "R08",
   "R09",
+  "R10",
+  "R11",
+  "R12",
+  "R13",
   "R14",
   "R15",
   "R16",
@@ -110,8 +129,6 @@ const ITEM_MESSAGES: Partial<Record<ErrorCode, string>> = {
   ADMIN_SCOPE_REQUIRED: "O perfil tem capacidade administrativa; o caminho é R05.",
 };
 
-/** Capacidades administrativas do CMCRM (doc 03 §6): atribuí-las por R02 ou R04 dá `ADMIN_SCOPE_REQUIRED`. */
-const ADMIN_CAPABILITIES: readonly string[] = ["ai.governance", "approvals.decide.exception"];
 const R07_REASONS: ReadonlySet<string> = new Set(["security", "central_logout", "admin_request"]);
 const R06_REASONS: ReadonlySet<string> = new Set([
   "termination",
@@ -172,11 +189,6 @@ function parseName(value: unknown): string {
   const name = str(value, 200).trim();
   if (name === "") throw new MachineRequestError("VALIDATION_FAILED");
   return name;
-}
-
-/** Perfil com capacidade administrativa (doc 03 §6): só R05 pode concedê-lo ou retirá-lo. */
-function isAdministrative(capabilities: readonly string[]): boolean {
-  return capabilities.some((c) => ADMIN_CAPABILITIES.includes(c));
 }
 
 /** `expected_entry_version`: ausente é `undefined`; presente precisa ser `sha256:` + 64 hex minúsculos. */
@@ -325,6 +337,143 @@ function str(value: unknown, max = 128): string {
   return value;
 }
 
+/** `kind` do caminho de R11 a R13: o CMCRM tem `permission_profile` e `team` (o `role` é do CMPCP). */
+function catalogKind(req: AuthenticatedMachineRequest): "permission_profile" | "team" {
+  const kind = req.pathParams["kind"];
+  if (kind !== "permission_profile" && kind !== "team") {
+    throw new MachineRequestError("CATALOG_KIND_NOT_SUPPORTED");
+  }
+  return kind;
+}
+
+function recordOf(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  return value as Record<string, unknown>;
+}
+
+function optionalText(value: unknown, max: number): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string" || value.length > max) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  return value.trim() === "" ? null : value;
+}
+
+function profileName(value: unknown): string {
+  const name = str(value, 60).trim();
+  if (name.length < 2) throw new MachineRequestError("VALIDATION_FAILED");
+  return name;
+}
+
+/** Lista de capacidades sem repetição e só com as do catálogo (`CAPABILITY_UNKNOWN` para as outras). */
+function profileCapabilities(value: unknown): string[] {
+  if (
+    !Array.isArray(value) ||
+    value.length > 100 ||
+    !value.every((c) => typeof c === "string") ||
+    new Set(value).size !== value.length
+  ) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  if (!value.every((c: string) => isCapabilityKey(c))) {
+    throw new MachineRequestError("CAPABILITY_UNKNOWN");
+  }
+  return value as string[];
+}
+
+function onlyKeys(entry: Record<string, unknown>, allowed: readonly string[]): void {
+  if (Object.keys(entry).some((k) => !allowed.includes(k))) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+}
+
+interface ProfileCreate {
+  name: string;
+  jobTitle: string | null;
+  capabilities: string[];
+}
+interface TeamCreate {
+  name: string;
+  description: string | null;
+  managerUserId: string | null;
+}
+
+/** `entry` de R11 para perfil. `data_scope` é declarado só para ser recusado; `slug` e `is_system` não existem. */
+function parseProfileCreate(entry: Record<string, unknown>): ProfileCreate {
+  onlyKeys(entry, ["name", "job_title", "capabilities", "data_scope"]);
+  if (!("name" in entry) || !("capabilities" in entry)) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  const parsed = {
+    name: profileName(entry["name"]),
+    jobTitle: optionalText(entry["job_title"], 60),
+    capabilities: profileCapabilities(entry["capabilities"]),
+  };
+  if ("data_scope" in entry) throw new MachineRequestError("DATA_SCOPE_NOT_ALLOWED");
+  return parsed;
+}
+
+function parseTeamCreate(entry: Record<string, unknown>): TeamCreate {
+  onlyKeys(entry, ["name", "description", "manager_local_user_id"]);
+  const manager = entry["manager_local_user_id"];
+  if (manager !== undefined && manager !== null && !isUuid(manager)) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  return {
+    name: parseName(entry["name"]),
+    description: optionalText(entry["description"], 1000),
+    managerUserId: typeof manager === "string" ? manager : null,
+  };
+}
+
+/** `changes` de R12 para perfil: `slug`, `data_scope` e `job_title` são reconhecidos para serem recusados como protegidos. */
+function parseProfileChanges(changes: Record<string, unknown>): {
+  name?: string;
+  capabilities?: string[];
+  protectedKeys: string[];
+} {
+  onlyKeys(changes, ["name", "capabilities", "slug", "data_scope", "job_title"]);
+  if (Object.keys(changes).length === 0) throw new MachineRequestError("VALIDATION_FAILED");
+  const protectedKeys = ["slug", "data_scope", "job_title"].filter((k) => k in changes);
+  return {
+    protectedKeys,
+    ...("name" in changes ? { name: profileName(changes["name"]) } : {}),
+    ...("capabilities" in changes
+      ? { capabilities: profileCapabilities(changes["capabilities"]) }
+      : {}),
+  };
+}
+
+function parseTeamChanges(changes: Record<string, unknown>): {
+  name?: string;
+  description?: string | null;
+  managerUserId?: string | null;
+  isActive?: boolean;
+} {
+  onlyKeys(changes, ["name", "description", "manager_local_user_id", "is_active"]);
+  if (Object.keys(changes).length === 0) throw new MachineRequestError("VALIDATION_FAILED");
+  const manager = changes["manager_local_user_id"];
+  if (manager !== undefined && manager !== null && !isUuid(manager)) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  const active = changes["is_active"];
+  if (active !== undefined && typeof active !== "boolean") {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  return {
+    ...("name" in changes ? { name: parseName(changes["name"]) } : {}),
+    ...("description" in changes
+      ? { description: optionalText(changes["description"], 1000) }
+      : {}),
+    ...("manager_local_user_id" in changes
+      ? { managerUserId: typeof manager === "string" ? manager : null }
+      : {}),
+    ...(typeof active === "boolean" ? { isActive: active } : {}),
+  };
+}
+
 /**
  * F3 do CMIaM — as rotas de máquina desta onda (doc 03 §8): R01, R08, R14, R15, R16 e R18. R17 e as
  * demais são F4. A AUTENTICAÇÃO (passos 1–13) já aconteceu quando algo daqui roda; este serviço
@@ -384,6 +533,14 @@ export class CmiamMachineRoutesService {
           return this.ok(req, await this.r08(req));
         case "R09":
           return this.ok(req, await this.r09(req));
+        case "R10":
+          return this.ok(req, await this.r10(req));
+        case "R11":
+          return await this.r11(req, body);
+        case "R12":
+          return await this.r12(req, body);
+        case "R13":
+          return await this.r13(req, body);
         case "R14":
           return this.ok(req, await this.r14(req, body));
         case "R15":
@@ -820,6 +977,7 @@ export class CmiamMachineRoutesService {
     action: string,
     entityId: string,
     extra: Record<string, unknown>,
+    entityTable = "iam_account_link",
   ): Promise<void> {
     await trx
       .insertInto("audit_log")
@@ -827,7 +985,7 @@ export class CmiamMachineRoutesService {
         organization_id: ctx.organizationId,
         actor_user_id: ctx.adminUserId,
         action,
-        entity_table: "iam_account_link",
+        entity_table: entityTable,
         entity_id: entityId,
         changes: this.auditChanges(req, key, extra),
         actor_service: "cmiam",
@@ -1916,6 +2074,359 @@ export class CmiamMachineRoutesService {
       : undefined;
     if (!row) throw new MachineRequestError("ASSIGNMENT_INVALID");
     return row;
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // R10 a R13 — catálogo de perfis e equipes (doc 03 R10–R13; doc 05 §7)
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * R10: leitura. `entry_version` de cada entrada vem de `cmiam-catalog-entry.ts` (a função do SDK),
+   * a mesma que R04, R05, R12 e R13 usam para conferir `expected_entry_version`. Não escreve.
+   */
+  private async r10(req: AuthenticatedMachineRequest): Promise<Record<string, unknown>> {
+    if (req.query.size > 0) throw new MachineRequestError("VALIDATION_FAILED");
+    return withTenant(this.db, { organizationId: req.tenantId, actorService: "cmiam" }, (trx) =>
+      readCatalog(trx, req.tenantId),
+    );
+  }
+
+  /**
+   * R11: cria perfil ou equipe. Perfil: o slug é GERADO (colisão, inclusive com perfil de sistema,
+   * é `CATALOG_SLUG_CONFLICT`, nunca 500), `data_scope` nasce `own` (v-perfil: o perfil novo vê só
+   * os registros próprios), enviar `data_scope` é `DATA_SCOPE_NOT_ALLOWED` e `slug`/`is_system` é
+   * `VALIDATION_FAILED`. Capacidade administrativa exige `actor_human` administrador e alerta os
+   * administradores. Equipe: o gestor precisa ser da organização e estar ativo.
+   */
+  private async r11(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
+    const body = parseJsonBody(bytes, ["idempotency_key", "entry"]);
+    const kind = catalogKind(req);
+    const entry = recordOf(body["entry"]);
+    const input =
+      kind === "permission_profile" ? parseProfileCreate(entry) : parseTeamCreate(entry);
+
+    return this.idempotent(req, body, ({ organizationId, key, fencingToken }) =>
+      withTenant(this.db, this.writeContext(req, organizationId), async (trx) => {
+        await this.assertFence(trx, organizationId, key, fencingToken);
+        if ("capabilities" in input) {
+          const administrative = isAdministrative(input.capabilities);
+          const adminUserId = administrative
+            ? await this.requireProductAdmin(trx, req)
+            : ((await this.findProductAdmin(trx, req)) ?? null);
+          const created = await insertCustomProfile(trx, organizationId, {
+            name: input.name,
+            jobRole: input.jobTitle,
+            capabilities: input.capabilities,
+          });
+          if (created.status === "slug_empty") throw new MachineRequestError("VALIDATION_FAILED");
+          if (created.status === "slug_conflict") {
+            throw new MachineRequestError("CATALOG_SLUG_CONFLICT");
+          }
+          const row = created.row;
+          await this.audit(
+            trx,
+            req,
+            { organizationId, adminUserId },
+            key,
+            "cmiam.catalog.create",
+            row.id,
+            {
+              result: "created",
+              kind,
+              catalog_id: row.id,
+              slug: row.slug,
+              data_scope: "own",
+              capabilities: input.capabilities,
+            },
+            "permission_profiles",
+          );
+          if (administrative) {
+            await alertarAdministradores(trx, organizationId, {
+              title: "Perfil com capacidade administrativa criado pelo login único",
+              body: `O CMIaM criou o perfil ${row.id} com capacidade administrativa (${input.capabilities.filter((c) => ADMIN_CAPABILITIES.includes(c)).join(", ")}).`,
+              sourceTable: "permission_profiles",
+              sourceId: row.id,
+            });
+          }
+          return {
+            outcome: "created",
+            kind,
+            catalog_id: row.id,
+            slug: row.slug,
+            entry_version: permissionProfileEntryVersion({
+              id: row.id,
+              slug: row.slug,
+              name: row.name,
+              job_role: row.jobRole,
+              is_system: false,
+              data_scope: "own",
+              capabilities: input.capabilities,
+            }),
+          };
+        }
+
+        const adminUserId = (await this.findProductAdmin(trx, req)) ?? null;
+        if (input.managerUserId !== null && !(await isValidTeamManager(trx, input.managerUserId))) {
+          throw new MachineRequestError("VALIDATION_FAILED");
+        }
+        const team = await trx
+          .insertInto("teams")
+          .values({
+            organization_id: organizationId,
+            name: input.name,
+            description: input.description,
+            manager_user_id: input.managerUserId,
+          })
+          .returning(["id", "name", "is_active", "manager_user_id"])
+          .executeTakeFirstOrThrow();
+        await this.audit(
+          trx,
+          req,
+          { organizationId, adminUserId },
+          key,
+          "cmiam.catalog.create",
+          team.id,
+          { result: "created", kind, catalog_id: team.id },
+          "teams",
+        );
+        return {
+          outcome: "created",
+          kind,
+          catalog_id: team.id,
+          entry_version: teamEntryVersion(team),
+        };
+      }),
+    );
+  }
+
+  /**
+   * R12: edita perfil ou equipe sob `expected_entry_version`.
+   *
+   * Perfil: só `name` e `capabilities` mudam; `slug`, `data_scope` e `job_title` em `changes` são
+   * `CATALOG_ENTRY_PROTECTED`. Os 5 perfis de sistema são editáveis em nome e capacidades (D-13), SÓ
+   * com `actor_human` administrador do CMCRM (senão `ACTOR_NOT_PRODUCT_ADMIN`) e com registro na
+   * auditoria; `slug` e `data_scope` não mudam, então o recorte de dados do perfil não muda. Em perfil
+   * personalizado, acrescentar capacidade administrativa também exige o administrador, e todo
+   * acréscimo administrativo alerta os administradores (doc 03 §6).
+   *
+   * NUNCA toma a trava de último administrador (plano F4, regra 3): no CMCRM o administrador é
+   * `users.role = org_admin`, e nenhuma edição de perfil muda papel de ninguém.
+   *
+   * Ordem (regra 4, no que cabe aqui): esquema → entrada inexistente → entrada protegida →
+   * `ACTOR_NOT_PRODUCT_ADMIN` → `CATALOG_VERSION_MISMATCH` → efeito.
+   */
+  private async r12(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
+    const body = parseJsonBody(bytes, ["idempotency_key", "expected_entry_version", "changes"]);
+    const kind = catalogKind(req);
+    const expected = parseExpectedEntryVersion(body["expected_entry_version"]);
+    if (expected === undefined) throw new MachineRequestError("VALIDATION_FAILED");
+    const changes = recordOf(body["changes"]);
+    const edit =
+      kind === "permission_profile" ? parseProfileChanges(changes) : parseTeamChanges(changes);
+    const catalogId = req.pathParams["catalog_id"];
+
+    return this.idempotent(req, body, ({ organizationId, key, fencingToken }) =>
+      withTenant(this.db, this.writeContext(req, organizationId), async (trx) => {
+        await this.assertFence(trx, organizationId, key, fencingToken);
+        if (!isUuid(catalogId)) throw new MachineRequestError("CATALOG_ENTRY_NOT_FOUND");
+
+        if ("protectedKeys" in edit) {
+          const row = await readProfile(trx, organizationId, catalogId, true);
+          if (!row) throw new MachineRequestError("CATALOG_ENTRY_NOT_FOUND");
+          if (edit.protectedKeys.length > 0) {
+            throw new MachineRequestError("CATALOG_ENTRY_PROTECTED");
+          }
+          const nextCapabilities = edit.capabilities ?? row.capabilities;
+          const added = addedAdministrative(row.capabilities, nextCapabilities);
+          const adminUserId =
+            row.is_system || added.length > 0
+              ? await this.requireProductAdmin(trx, req)
+              : ((await this.findProductAdmin(trx, req)) ?? null);
+          if (expected !== permissionProfileEntryVersion(row)) {
+            throw new MachineRequestError("CATALOG_VERSION_MISMATCH");
+          }
+          const next = { ...row, name: edit.name ?? row.name, capabilities: nextCapabilities };
+          const view = { kind, catalog_id: row.id };
+          const sameCapabilities =
+            [...row.capabilities].sort().join("\u0000") ===
+            [...nextCapabilities].sort().join("\u0000");
+          if (next.name === row.name && sameCapabilities) {
+            return { outcome: "unchanged", ...view, entry_version: expected };
+          }
+          await trx
+            .updateTable("permission_profiles")
+            .set({
+              name: next.name,
+              capabilities: JSON.stringify(nextCapabilities),
+              updated_at: new Date().toISOString(),
+            })
+            .where("id", "=", row.id)
+            .execute();
+          await this.audit(
+            trx,
+            req,
+            { organizationId, adminUserId },
+            key,
+            "cmiam.catalog.update",
+            row.id,
+            {
+              result: "updated",
+              ...view,
+              is_system: row.is_system,
+              name_changed: next.name !== row.name,
+              capabilities_added: nextCapabilities.filter((c) => !row.capabilities.includes(c)),
+              capabilities_removed: row.capabilities.filter((c) => !nextCapabilities.includes(c)),
+              slug: row.slug,
+              data_scope: row.data_scope,
+            },
+            "permission_profiles",
+          );
+          if (added.length > 0) {
+            await alertarAdministradores(trx, organizationId, {
+              title: "Capacidade administrativa concedida a um perfil pelo login único",
+              body: `O CMIaM acrescentou ${added.join(", ")} ao perfil ${row.id}.`,
+              sourceTable: "permission_profiles",
+              sourceId: row.id,
+            });
+          }
+          return {
+            outcome: "updated",
+            ...view,
+            entry_version: permissionProfileEntryVersion(next),
+          };
+        }
+
+        const row = await readTeam(trx, organizationId, catalogId, true);
+        if (!row) throw new MachineRequestError("CATALOG_ENTRY_NOT_FOUND");
+        const adminUserId = (await this.findProductAdmin(trx, req)) ?? null;
+        if (expected !== teamEntryVersion(row)) {
+          throw new MachineRequestError("CATALOG_VERSION_MISMATCH");
+        }
+        if (
+          edit.managerUserId !== undefined &&
+          edit.managerUserId !== null &&
+          edit.managerUserId !== row.manager_user_id &&
+          !(await isValidTeamManager(trx, edit.managerUserId))
+        ) {
+          throw new MachineRequestError("VALIDATION_FAILED");
+        }
+        const next = {
+          ...row,
+          name: edit.name ?? row.name,
+          description: edit.description === undefined ? row.description : edit.description,
+          is_active: edit.isActive ?? row.is_active,
+          manager_user_id:
+            edit.managerUserId === undefined ? row.manager_user_id : edit.managerUserId,
+        };
+        const view = { kind, catalog_id: row.id };
+        if (
+          next.name === row.name &&
+          next.description === row.description &&
+          next.is_active === row.is_active &&
+          next.manager_user_id === row.manager_user_id
+        ) {
+          return { outcome: "unchanged", ...view, entry_version: expected };
+        }
+        await trx
+          .updateTable("teams")
+          .set({
+            name: next.name,
+            description: next.description,
+            is_active: next.is_active,
+            manager_user_id: next.manager_user_id,
+            updated_at: new Date().toISOString(),
+          })
+          .where("id", "=", row.id)
+          .execute();
+        await this.audit(
+          trx,
+          req,
+          { organizationId, adminUserId },
+          key,
+          "cmiam.catalog.update",
+          row.id,
+          { result: "updated", ...view },
+          "teams",
+        );
+        return { outcome: "updated", ...view, entry_version: teamEntryVersion(next) };
+      }),
+    );
+  }
+
+  /**
+   * R13: exclui perfil ou equipe sob `expected_entry_version`. Perfil de sistema: `CATALOG_ENTRY_PROTECTED`.
+   * Perfil com conta atribuída: `CATALOG_ENTRY_IN_USE`. Equipe com pessoa vinculada OU com meta de
+   * venda: `CATALOG_ENTRY_IN_USE`: as metas (`sales_targets.team_id`, `ON DELETE CASCADE`) nunca são
+   * apagadas pela exclusão da equipe (`team-rules.ts` explica por que recusar e não preservar). A
+   * linha fica travada durante a decisão. Ordem: entrada → protegida → versão → em uso → efeito.
+   */
+  private async r13(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
+    const body = parseJsonBody(bytes, ["idempotency_key", "expected_entry_version"]);
+    const kind = catalogKind(req);
+    const expected = parseExpectedEntryVersion(body["expected_entry_version"]);
+    if (expected === undefined) throw new MachineRequestError("VALIDATION_FAILED");
+    const catalogId = req.pathParams["catalog_id"];
+
+    return this.idempotent(req, body, ({ organizationId, key, fencingToken }) =>
+      withTenant(this.db, this.writeContext(req, organizationId), async (trx) => {
+        await this.assertFence(trx, organizationId, key, fencingToken);
+        if (!isUuid(catalogId)) throw new MachineRequestError("CATALOG_ENTRY_NOT_FOUND");
+        const adminUserId = (await this.findProductAdmin(trx, req)) ?? null;
+        const view = { kind, catalog_id: catalogId };
+
+        if (kind === "permission_profile") {
+          const row = await readProfile(trx, organizationId, catalogId, true);
+          if (!row) throw new MachineRequestError("CATALOG_ENTRY_NOT_FOUND");
+          if (row.is_system) throw new MachineRequestError("CATALOG_ENTRY_PROTECTED");
+          if (expected !== permissionProfileEntryVersion(row)) {
+            throw new MachineRequestError("CATALOG_VERSION_MISMATCH");
+          }
+          const inUse = await trx
+            .selectFrom("users")
+            .select("id")
+            .where("permission_profile_id", "=", row.id)
+            .where("status", "!=", "removido")
+            .executeTakeFirst();
+          if (inUse) throw new MachineRequestError("CATALOG_ENTRY_IN_USE", { reason: "users" });
+          await trx.deleteFrom("permission_profiles").where("id", "=", row.id).execute();
+          await this.audit(
+            trx,
+            req,
+            { organizationId, adminUserId },
+            key,
+            "cmiam.catalog.delete",
+            row.id,
+            { result: "deleted", ...view, slug: row.slug },
+            "permission_profiles",
+          );
+          return { outcome: "updated", ...view, deleted: true };
+        }
+
+        const row = await readTeam(trx, organizationId, catalogId, true);
+        if (!row) throw new MachineRequestError("CATALOG_ENTRY_NOT_FOUND");
+        if (expected !== teamEntryVersion(row)) {
+          throw new MachineRequestError("CATALOG_VERSION_MISMATCH");
+        }
+        if ((await countTeamMembers(trx, row.id)) > 0) {
+          throw new MachineRequestError("CATALOG_ENTRY_IN_USE", { reason: "members" });
+        }
+        if ((await countTeamSalesTargets(trx, row.id)) > 0) {
+          throw new MachineRequestError("CATALOG_ENTRY_IN_USE", { reason: "sales_targets" });
+        }
+        await trx.deleteFrom("teams").where("id", "=", row.id).execute();
+        await this.audit(
+          trx,
+          req,
+          { organizationId, adminUserId },
+          key,
+          "cmiam.catalog.delete",
+          row.id,
+          { result: "deleted", ...view },
+          "teams",
+        );
+        return { outcome: "updated", ...view, deleted: true };
+      }),
+    );
   }
 
   // -------------------------------------------------------------------------------------------

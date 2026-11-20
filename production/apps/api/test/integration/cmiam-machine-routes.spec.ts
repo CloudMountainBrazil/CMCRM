@@ -286,7 +286,10 @@ describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", (
         } else if (
           c.expect.route === "R17" ||
           c.expect.route === "R02" ||
-          c.expect.route === "R06"
+          c.expect.route === "R06" ||
+          c.expect.route === "R11" ||
+          c.expect.route === "R12" ||
+          c.expect.route === "R13"
         ) {
           // C-2a/F4-C1/F4-C2: R17, R02 e R06 existem. O vetor do SDK manda um lote VAZIO (`items: []`) ou um
           // corpo sem `reason_code`/`handover`: passa pelos 13 passos e o esquema o recusa no passo 14, sem efeito.
@@ -570,6 +573,10 @@ describe("/api/external/cmiam: R01 e R08", () => {
         "R07",
         "R08",
         "R09",
+        "R10",
+        "R11",
+        "R12",
+        "R13",
         "R14",
         "R15",
         "R16",
@@ -1272,11 +1279,11 @@ describe("/api/external/cmiam: R18", () => {
     await setLicenseBlock(null);
   });
 
-  it("rotas de F4 respondem ROUTE_NOT_AVAILABLE depois de autenticar (R17 já existe: C-2a)", async () => {
+  it("rotas de F4 ainda não feitas respondem ROUTE_NOT_AVAILABLE depois de autenticar (R19; R10 a R13 já existem: C4)", async () => {
     const r = await send(ctx, "admin", {
       method: "POST",
-      target: `${BASE}/catalog/permission_profile`,
-      scope: "catalog.write",
+      target: `${BASE}/users/${randomUUID()}/erase`,
+      scope: "users.erase",
       body: { idempotency_key: KEY_A },
     });
     expectError(r, "ROUTE_NOT_AVAILABLE");

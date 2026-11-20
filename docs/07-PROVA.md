@@ -888,7 +888,7 @@ Banco de teste PRÓPRIO desta tarefa (`cmcrm-test-postgres-m22`, porta `5558`, c
 
 ```
 verify-release.mjs (como o ci.yml o chama, a partir de production/):
-  OK assinatura valida: @cmiam/product-sdk@0.1.0 (25 arquivos) | chave sha256:dec9a5fb…bade2 | sha256 87dcf828…ec6e67 | integrity sha512-Vpmb+/p2…1191w==   exit 0
+  OK assinatura valida: @cmiam/product-sdk@0.1.0 (25 arquivos) | chave sha256:dec9a5fb…bade2 | sha256 87dcf828…ec6e67 | integrity sha512-Vpmb+/p2…1191w==   exit 0   (F3; em F4-C4 o par passou a 0.2.0: 27 arquivos | sha256 1e51f38f…93b0 | integrity sha512-A2vB85Z3…gCgiuwKQ==)
   tarball com 1 byte a mais: RECUSADO: assinatura INVALIDA …   exit 1
 pnpm install --frozen-lockfile (integrity do lockfile = o do tarball)   exit 0
 vitest run test/integration/cmiam- test/integration/trusted-proxies   7 arquivos  114 testes passaram
@@ -987,3 +987,7 @@ Regressão da área (`test/integration/cmiam-*`, `auth-session-revocation`, `ide
 **F4-C3 (R04, R05)**: `test/integration/cmiam-machine-assign-admin.spec.ts` (14 testes pelo HTTP real: versão errada sem efeito, versão certa calculada à mão, equipe inativa, `ADMIN_SCOPE_REQUIRED` ao conceder e ao retirar, sync de diretório, `SELF_ACTION_FORBIDDEN`, `ACTOR_NOT_PRODUCT_ADMIN`, concessão com alerta, `profile_assigned`, mestre protegido, `LAST_ADMIN_PROTECTED`, `setUserRole` × R06 em 12 rodadas, mestre recusando convite-pendente) e `test/unit/cmiam-catalog-entry.spec.ts` (3 testes de JCS e da versão). `cmiam-machine-routes.spec.ts` ajustado (R04/R05 entram em `available_routes`; o teste de `ROUTE_NOT_AVAILABLE` passa a usar R11).
 
 - **C-SEC1 (19/11/2026)**: `test/integration/cmiam-machine-sec1.spec.ts` (14 testes: um por achado 1-7 e verificações A-C, inclusive 30 pedidos simultâneos no pool de 10). Vermelho no código anterior, verde depois; área (cmiam-*, auth, users-teams, allowlist) 25 arquivos / 414 testes verdes.
+
+## 19/11/2026 — CMIaM F4, C4: R10 a R13 e SDK 0.2.0
+
+Suítes da área, uma rodada (`apps/api`, `vitest run`): `cmiam-machine-routes` (97), `cmiam-machine-sec1` (14), `cmiam-machine-assign-admin` (14), `cmiam-machine-catalog` (11, nova), `cmiam-machine-offboard` (12), `cmiam-machine-users` (13), `users-teams` (21), `new-profile-scope` (6) e `unit/cmiam-catalog-entry` (13, com os vetores do SDK 0.2.0) = **201 passando, 0 falhas**. A nova cobre: R10 emite o `entry_version` que o SDK calcula sobre a própria entrada e R04/R05 o aceitam; R11 cria perfil `own`, colisão (nome repetido, slug de sistema, dois pedidos simultâneos) é 409; usuário real com perfil criado por R11 vê só as próprias tarefas; R12 de perfil de sistema altera nome e capacidades com auditoria e mantém `slug`/`data_scope` (sem administrador: `ACTOR_NOT_PRODUCT_ADMIN`, nada muda; com o único administrador da organização, nunca `LAST_ADMIN_PROTECTED`); R13 e `deleteTeam` não apagam `sales_targets`.

@@ -1,0 +1,4 @@
+cmiam-product-sdk-0.2.0.tgz
+sha256 1e51f38f207a1f77a588bc0d49cbb3d44a514ee92771740e4b9f4e68c74593b0
+integrity sha512-A2vB85Z3Lhi4WTEh+4J7/Y6eYm+V9knWJ1L3RupoFLUCX1hKwrxcK6FaFsVtl+NuFMqam27L9v7SN1gCgiuwKQ==
+chave de release (DEV) sha256:dec9a5fbfecd8c229ad4c20546f682a26d758877f6f9351dce36e3f9952bade2

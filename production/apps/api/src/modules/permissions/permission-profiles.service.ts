@@ -84,7 +84,7 @@ export const SYSTEM_PROFILE_SEEDS = [
 ] as const;
 
 /** Slug legível e estável a partir do nome — sem acento, sem espaço, sem caractere solto. */
-function slugify(name: string): string {
+export function slugify(name: string): string {
   return name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -92,6 +92,73 @@ function slugify(name: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "")
     .slice(0, 60);
+}
+
+/** Resultado de `insertCustomProfile`: o perfil criado ou o motivo de não ter criado. */
+export type InsertProfileResult =
+  | {
+      status: "created";
+      row: {
+        id: string;
+        slug: string;
+        name: string;
+        jobRole: string | null;
+        capabilities: unknown;
+        isSystem: boolean;
+      };
+    }
+  | { status: "slug_empty" }
+  | { status: "slug_conflict" };
+
+/**
+ * Cria um perfil PERSONALIZADO (nunca de sistema) dentro de uma transação já aberta: slug gerado do
+ * nome, `data_scope='own'` (perfil novo vê só os próprios registros, migration 0122) e colisão de slug devolvida como resultado, nunca como erro 23505.
+ *
+ * A colisão é detectada duas vezes: por consulta (o caso comum, inclusive com perfil de sistema, que
+ * ocupa o mesmo `slug`) e pela violação de `permission_profiles_org_slug_key` (dois pedidos
+ * simultâneos com o mesmo nome passam da consulta juntos). Depois de `slug_conflict` por violação a
+ * transação está abortada: quem chama deve desistir dela, não seguir usando-a.
+ */
+export async function insertCustomProfile(
+  trx: Transaction<Database>,
+  organizationId: string,
+  input: { name: string; jobRole: string | null; capabilities: readonly string[] },
+): Promise<InsertProfileResult> {
+  const slug = slugify(input.name);
+  if (!slug) return { status: "slug_empty" };
+  const existing = await trx
+    .selectFrom("permission_profiles")
+    .select("id")
+    .where("slug", "=", slug)
+    .executeTakeFirst();
+  if (existing) return { status: "slug_conflict" };
+  try {
+    const row = await trx
+      .insertInto("permission_profiles")
+      .values({
+        organization_id: organizationId,
+        slug,
+        name: input.name,
+        job_role: input.jobRole,
+        capabilities: JSON.stringify(input.capabilities),
+        is_system: false,
+        // Explícito (doc 05 §6): perfil novo vê só os próprios registros, sem depender do default.
+        data_scope: "own" as const,
+      })
+      .returning([
+        "id",
+        "slug",
+        "name",
+        "job_role as jobRole",
+        "capabilities",
+        "is_system as isSystem",
+      ])
+      .executeTakeFirstOrThrow();
+    return { status: "created", row };
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code === "23505") return { status: "slug_conflict" };
+    throw error;
+  }
 }
 
 @Injectable()
@@ -169,37 +236,21 @@ export class PermissionProfilesService {
 
   async create(tenantContext: TenantContext, dto: CreatePermissionProfileDto) {
     const capabilities = this.validateCapabilities(dto.capabilities);
-    const slug = slugify(dto.name);
-    if (!slug) throw new BadRequestException("nome inválido para gerar identificador de perfil");
 
     return withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx
-        .selectFrom("permission_profiles")
-        .select("id")
-        .where("slug", "=", slug)
-        .executeTakeFirst();
-      if (existing)
-        throw new ConflictException(`já existe um perfil de acesso chamado '${dto.name}'`);
-
-      const row = await trx
-        .insertInto("permission_profiles")
-        .values({
-          organization_id: tenantContext.organizationId,
-          slug,
-          name: dto.name,
-          job_role: dto.jobRole ?? null,
-          capabilities: JSON.stringify(capabilities),
-          is_system: false,
-        })
-        .returning([
-          "id",
-          "slug",
-          "name",
-          "job_role as jobRole",
-          "capabilities",
-          "is_system as isSystem",
-        ])
-        .executeTakeFirstOrThrow();
+      const created = await insertCustomProfile(trx, tenantContext.organizationId, {
+        name: dto.name,
+        jobRole: dto.jobRole ?? null,
+        capabilities,
+      });
+      if (created.status === "slug_empty") {
+        throw new BadRequestException("nome inválido para gerar identificador de perfil");
+      }
+      // Sem repetir o nome enviado: a mensagem volta para quem chama e vai a log e tela.
+      if (created.status === "slug_conflict") {
+        throw new ConflictException("já existe um perfil de acesso com este nome");
+      }
+      const { row } = created;
 
       // O trigger de auditoria de `permission_profiles` cobre só UPDATE/DELETE (migration
       // 0036 explica por quê: a transação de bootstrap roda numa role sem GRANT em

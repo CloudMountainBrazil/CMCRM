@@ -19,6 +19,12 @@ import { alertarAdministradores } from "../cmiam-login/cmiam-auditoria.js";
 import { lockEmail } from "../cmiam-integration/email-lock.js";
 import { existsOtherActiveAdmin, lockOrganizationAdmins } from "./last-admin.js";
 import {
+  countTeamMembers,
+  countTeamSalesTargets,
+  isValidTeamManager,
+  lockTeamRow,
+} from "./team-rules.js";
+import {
   violacoesDaPolitica,
   mensagemDeViolacao,
   type PoliticaDeSenha,
@@ -250,8 +256,13 @@ export class UsersTeamsService {
   }
 
   async createTeam(tenantContext: TenantContext, dto: CreateTeamDto) {
-    return withTenant(this.db, tenantContext, (trx) =>
-      trx
+    return withTenant(this.db, tenantContext, async (trx) => {
+      // Mesma disciplina de `updateTeam`: a FK do Postgres ignora RLS, então o gestor de outra
+      // organização (ou desativado) precisa ser recusado aqui.
+      if (dto.managerUserId && !(await isValidTeamManager(trx, dto.managerUserId))) {
+        throw new BadRequestException("gestor inválido");
+      }
+      return trx
         .insertInto("teams")
         .values({
           organization_id: tenantContext.organizationId,
@@ -260,8 +271,8 @@ export class UsersTeamsService {
           manager_user_id: dto.managerUserId ?? null,
         })
         .returningAll()
-        .executeTakeFirstOrThrow(),
-    );
+        .executeTakeFirstOrThrow();
+    });
   }
 
   /**
@@ -1190,19 +1201,9 @@ export class UsersTeamsService {
         .executeTakeFirst();
       if (!existing) throw new NotFoundException("equipe não encontrada");
 
-      if (dto.managerUserId) {
-        // Mesma disciplina de `updateUserAssignment`: a FK do Postgres ignora RLS, então o
-        // vínculo cross-tenant precisa ser recusado aqui explicitamente. E um gestor
-        // desativado não pode assumir equipe.
-        const manager = await trx
-          .selectFrom("users")
-          .select(["id", "status"])
-          .where("id", "=", dto.managerUserId)
-          .executeTakeFirst();
-        if (!manager) throw new BadRequestException("gestor inválido");
-        if (manager.status !== "ativo" && manager.status !== "convite-pendente") {
-          throw new BadRequestException("gestor precisa ser um usuário ativo");
-        }
+      if (dto.managerUserId && !(await isValidTeamManager(trx, dto.managerUserId))) {
+        // A FK do Postgres ignora RLS (vínculo cross-tenant) e um gestor desativado não assume equipe.
+        throw new BadRequestException("gestor inválido");
       }
 
       return trx
@@ -1247,26 +1248,26 @@ export class UsersTeamsService {
    * Excluir equipe é permitido só quando ninguém depende dela. `users.team_id` tem
    * `ON DELETE SET NULL`, então o Postgres aceitaria apagar e silenciosamente desvincular
    * todo mundo — recusar aqui, com contagem no erro, é a diferença entre uma decisão
-   * consciente do admin e uma perda de vínculo que ninguém percebe.
+   * consciente do admin e uma perda de vínculo que ninguém percebe. O mesmo vale para as metas de
+   * venda (`sales_targets.team_id`, `ON DELETE CASCADE`): a exclusão é recusada enquanto existir
+   * alguma, em vez de apagar o histórico (ver `countTeamSalesTargets`). A linha da equipe fica
+   * travada durante a decisão, para uma meta criada em paralelo não ser apagada pela cascata.
    */
   async deleteTeam(tenantContext: TenantContext, teamId: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx
-        .selectFrom("teams")
-        .select(["id", "name"])
-        .where("id", "=", teamId)
-        .executeTakeFirst();
+      const existing = await lockTeamRow(trx, teamId);
       if (!existing) throw new NotFoundException("equipe não encontrada");
 
-      const members = await trx
-        .selectFrom("users")
-        .select((eb) => eb.fn.countAll<string>().as("count"))
-        .where("team_id", "=", teamId)
-        .where("status", "!=", "removido")
-        .executeTakeFirstOrThrow();
-      if (Number(members.count) > 0) {
+      const members = await countTeamMembers(trx, teamId);
+      if (members > 0) {
         throw new ConflictException(
-          `equipe com ${members.count} usuário(s) vinculado(s) — mova essas pessoas para outra equipe (ou desative a equipe) antes de excluir`,
+          `equipe com ${members} usuário(s) vinculado(s) — mova essas pessoas para outra equipe (ou desative a equipe) antes de excluir`,
+        );
+      }
+      const targets = await countTeamSalesTargets(trx, teamId);
+      if (targets > 0) {
+        throw new ConflictException(
+          `equipe com ${targets} meta(s) de venda — a exclusão apagaria o histórico de metas; desative a equipe em vez de excluí-la`,
         );
       }
 

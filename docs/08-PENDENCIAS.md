@@ -1241,3 +1241,8 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - **R04/R05 sem prova contra o CMIaM real** (F4-C3): testados com tokens assinados no teste; a reimplantação no dev é da onda S2. A forma da entrada de catálogo (`entry_version`) foi fixada por mim a partir do exemplo do doc 03; o R10 (C4) precisa emitir o campo pela MESMA função e o CMIaM tratá-lo como opaco, ou as versões lidas em R10 não vão bater com as conferidas em R04/R05.
 - **`LAST_ADMIN_PROTECTED` em R05 é defesa em profundidade**: com o autor exigido (outro administrador ativo com vínculo) a trava não dispara por esse caminho; só a prova forçada a exercita.
 
+## CMIaM F4, C4 — R10 a R13 (19/11/2026) — o que ficou aberto
+- **`approval_ref_count` do perfil é sempre 0**: as faixas de alçada (`approval_tiers`) referenciam capacidade, não perfil. Se um dia referenciarem, R10 e R13 passam a contar.
+- **A FK `sales_targets.team_id` continua `ON DELETE CASCADE`**: a proteção está no código (recusa + trava da linha da equipe), não no banco. Trocar para `RESTRICT` exige migration e prova de que a exclusão da organização continua funcionando.
+- **R11/R12 de perfil não aplicam `GRANT_EXCEEDS_ACTOR`** (D-11 é do CMPCP; o CMCRM usa só `ACTOR_NOT_PRODUCT_ADMIN`).
+- **`catalog_hash` é opaco**: definido pelo CMCRM (capacidades + `kind|catalog_id|entry_version`). O CMIaM só compara igualdade.
