@@ -31,7 +31,8 @@ const CALL_SITES_REVISADOS = new Set([
    * must_change_password) e nenhuma delas sai do serviço: `password_hash` só é comparado, e o
    * resto vira o `TenantContext` da sessão que está sendo aberta. `emailJaUsadoEmOutraOrganizacao`
    * reusa a mesma função e devolve apenas um booleano — de propósito, para quem pergunta não
-   * receber a lista de organizações em que o e-mail existe.
+   * receber a lista de organizações em que o e-mail existe. `emailEmUsoNaInstalacao` (F4 do CMIaM,
+   * R02/R03) lê UMA coluna (`id`) por `lower(email)` com `limit 1` e também só devolve booleano.
    */
   "apps/api/src/modules/auth/auth.service.ts",
   /**

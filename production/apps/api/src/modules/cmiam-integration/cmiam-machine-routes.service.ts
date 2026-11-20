@@ -51,6 +51,9 @@ export interface MachineResponse {
 /** Rotas implementadas nesta onda (corte F3/F4); o resto responde `ROUTE_NOT_AVAILABLE`. */
 export const IMPLEMENTED_ROUTES: readonly MachineRouteId[] = [
   "R01",
+  "R02",
+  "R03",
+  "R07",
   "R08",
   "R14",
   "R15",
@@ -77,7 +80,98 @@ const ITEM_MESSAGES: Partial<Record<ErrorCode, string>> = {
   USER_TERMINAL: "A conta local está em estado terminal.",
   ACCOUNT_LINK_NOT_FOUND: "A conta não tem vínculo ativo com esta identidade.",
   ACTOR_NOT_PRODUCT_ADMIN: "O autor da ação não é administrador do produto.",
+  ACCOUNT_LINK_CONFLICT: "O identificador do vínculo já existe.",
+  // A MESMA frase para e-mail de outra conta deste tenant, de outro tenant ou de operador (doc 03, R02).
+  EMAIL_CONFLICT: "E-mail já usado por outra conta.",
+  ASSIGNMENT_INVALID: "Perfil ou equipe inexistente, inativo ou de outra organização.",
+  ADMIN_SCOPE_REQUIRED: "O perfil tem capacidade administrativa; o caminho é R05.",
 };
+
+/** Capacidades administrativas do CMCRM (doc 03 §6): atribuí-las por R02 ou R04 dá `ADMIN_SCOPE_REQUIRED`. */
+const ADMIN_CAPABILITIES: readonly string[] = ["ai.governance", "approvals.decide.exception"];
+const R07_REASONS: ReadonlySet<string> = new Set(["security", "central_logout", "admin_request"]);
+/** `user_sessions.revoked_reason` de R07 e da troca de e-mail por R03. */
+const MOTIVO_TROCA_DE_EMAIL = "cmiam-troca-de-email";
+
+type R02Outcome = "created" | "unchanged";
+
+/** `users.status` do CMCRM como o contrato fala (mesma tabela de R08). */
+const R03_STATUS: Record<string, string> = {
+  ativo: "active",
+  "convite-pendente": "pending",
+  inativo: "inactive",
+  removido: "removed",
+};
+
+interface R02Item {
+  itemRef: string;
+  externalId: string;
+  accountLinkId: string;
+  name: string;
+  /** Sempre minúsculo: o login procura por `lower(email)` exato (`candidatosPorEmail`). */
+  email: string;
+  permissionProfileId: string | null;
+  teamId: string | null;
+}
+
+/** Forma mínima: uma só `@`, algo antes, domínio com ponto no meio, sem espaço (a entrega é do CMIaM). */
+function emailShapeOk(email: string): boolean {
+  const at = email.indexOf("@");
+  if (at < 1 || at !== email.lastIndexOf("@") || /\s/.test(email)) return false;
+  const dot = email.lastIndexOf(".");
+  return dot > at + 1 && dot < email.length - 1;
+}
+
+function parseEmail(value: unknown): string {
+  const email = str(value, 254).trim().toLowerCase();
+  if (!emailShapeOk(email)) throw new MachineRequestError("VALIDATION_FAILED");
+  return email;
+}
+
+function parseName(value: unknown): string {
+  const name = str(value, 200).trim();
+  if (name === "") throw new MachineRequestError("VALIDATION_FAILED");
+  return name;
+}
+
+/** Item de R02. Erro de esquema recusa o LOTE inteiro, antes de qualquer efeito. */
+function parseR02Item(raw: Record<string, unknown>): R02Item {
+  const allowed = ["item_ref", "external_id", "account_link_id", "name", "email", "assignment"];
+  if (Object.keys(raw).some((k) => !allowed.includes(k))) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  const externalId = raw["external_id"];
+  const accountLinkId = raw["account_link_id"];
+  if (!isUuid(externalId) || !isUuid(accountLinkId)) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  const assignment = raw["assignment"];
+  if (
+    typeof assignment !== "object" ||
+    assignment === null ||
+    Array.isArray(assignment) ||
+    Object.keys(assignment).some((k) => k !== "permission_profile_id" && k !== "team_id")
+  ) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  const a = assignment as Record<string, unknown>;
+  const nullableId = (v: unknown): string | null => {
+    if (v === null) return null;
+    return str(v);
+  };
+  if (!("permission_profile_id" in a) || !("team_id" in a)) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  return {
+    itemRef: str(raw["item_ref"]),
+    externalId,
+    accountLinkId,
+    name: parseName(raw["name"]),
+    email: parseEmail(raw["email"]),
+    permissionProfileId: nullableId(a["permission_profile_id"]),
+    teamId: nullableId(a["team_id"]),
+  };
+}
 
 /** Ações de R17 sobre o item (`item_result.outcome`); `failed` carrega o `error` do catálogo. */
 type R17Outcome = "created" | "updated" | "unchanged";
@@ -202,7 +296,10 @@ export class CmiamMachineRoutesService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(ConfigService) private readonly config: ConfigService,
     @Inject(AuthService)
-    private readonly auth: Pick<AuthService, "revogarSessoesDoUsuario" | "marcarRevogadas">,
+    private readonly auth: Pick<
+      AuthService,
+      "revogarSessoesDoUsuario" | "marcarRevogadas" | "emailEmUsoNaInstalacao"
+    >,
     @Inject(CMIAM_JWKS_INVALIDATION) private readonly jwks: CmiamJwksInvalidation,
     @Inject(ContingencyPeppers) private readonly peppers: ContingencyPeppers,
     @Inject(CMIAM_CONTINGENCY_OPTIONS) private readonly contingencyOptions: ContingencyOptions,
@@ -217,6 +314,12 @@ export class CmiamMachineRoutesService {
       switch (req.route) {
         case "R01":
           return this.ok(req, await this.r01(req));
+        case "R02":
+          return await this.r02(req, body);
+        case "R03":
+          return await this.r03(req, body);
+        case "R07":
+          return await this.r07(req, body);
         case "R08":
           return this.ok(req, await this.r08(req));
         case "R14":
@@ -655,6 +758,16 @@ export class CmiamMachineRoutesService {
 
   /** `actor_human` precisa ser, hoje, um administrador ativo do produto com vínculo ativo (doc 03 §6). */
   private async requireProductAdmin(trx: Trx, req: AuthenticatedMachineRequest): Promise<string> {
+    const admin = await this.findProductAdmin(trx, req);
+    if (!admin) throw new MachineRequestError("ACTOR_NOT_PRODUCT_ADMIN", {}, false);
+    return admin;
+  }
+
+  /** Mesma conferência sem recusar: o id local do administrador, ou `undefined` (auditoria de R02/R03/R07). */
+  private async findProductAdmin(
+    trx: Trx,
+    req: AuthenticatedMachineRequest,
+  ): Promise<string | undefined> {
     const external = req.actorHumanExternalId;
     const admin = external
       ? await trx
@@ -672,8 +785,44 @@ export class CmiamMachineRoutesService {
           .where("u.status", "=", "ativo")
           .executeTakeFirst()
       : undefined;
-    if (!admin) throw new MachineRequestError("ACTOR_NOT_PRODUCT_ADMIN", {}, false);
-    return admin.id;
+    return admin?.id;
+  }
+
+  private writeContext(req: AuthenticatedMachineRequest, organizationId: string) {
+    return {
+      organizationId,
+      actorService: "cmiam" as const,
+      actorContext: {
+        actor_machine: {
+          system: "cmiam",
+          component: req.actorMachineComponent,
+          trigger: req.trigger,
+        },
+        actor_human: { external_id: req.actorHumanExternalId },
+      },
+    };
+  }
+
+  /** Serializa quem mexe no MESMO e-mail (R02, R03), em qualquer tenant: a unicidade por `lower(email)` não é do banco. */
+  private async lockEmail(trx: Trx, email: string): Promise<void> {
+    await sql`select pg_advisory_xact_lock(hashtext(${"cmiam-email:" + email.toLowerCase()}))`.execute(
+      trx,
+    );
+  }
+
+  /** Item recusado: o erro do catálogo no lugar do resultado; perder o lease aborta o pedido inteiro. */
+  private failedItem(itemRef: string, err: MachineRequestError): Record<string, unknown> {
+    if (err.code === "IDEMPOTENCY_IN_PROGRESS") throw err;
+    return {
+      item_ref: itemRef,
+      outcome: "failed",
+      error: {
+        code: err.code,
+        message: ITEM_MESSAGES[err.code] ?? "Item recusado.",
+        retryable: false,
+        details: {},
+      },
+    };
   }
 
   // -------------------------------------------------------------------------------------------
@@ -932,6 +1081,400 @@ export class CmiamMachineRoutesService {
           return { outcome: "updated", account_link_id: accountLinkId };
         },
       ),
+    );
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // R02 — provisão em lote
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * Lote de 1 a 200 itens (doc 03, R02). Cria a conta local `ativo`, SEM senha, papel `member`, e o
+   * vínculo `active` na mesma transação; cada item tem a sua, e a falha de um não desfaz os demais.
+   * Não é `inviteUser`: aquele nasce `convite-pendente` com senha temporária e segue intacto.
+   *
+   * Ordem por item: vínculo existente (`unchanged` ou `EXTERNAL_ID_CONFLICT`), `ACCOUNT_LINK_CONFLICT`,
+   * `EMAIL_CONFLICT`, depois o `assignment`. O e-mail é comparado por `lower(email)` em TODAS as
+   * organizações e em `platform_operators` (`AuthService.emailEmUsoNaInstalacao`), com a MESMA
+   * resposta nos três casos; e-mail existente nunca vincula. O corpo nunca define a organização.
+   */
+  private async r02(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
+    const body = parseJsonBody(bytes, ["idempotency_key", "items"]);
+    const items = requireBatch(body["items"]).map(parseR02Item);
+    return this.idempotent(req, body, async ({ organizationId, key, fencingToken }) => {
+      const item_result: Array<Record<string, unknown>> = [];
+      for (const item of items) {
+        item_result.push(await this.r02Item(req, { organizationId, key, fencingToken }, item));
+      }
+      const failed = item_result.filter((i) => i["outcome"] === "failed").length;
+      return {
+        summary: { total: items.length, succeeded: items.length - failed, failed },
+        item_result,
+      };
+    });
+  }
+
+  private async r02Item(
+    req: AuthenticatedMachineRequest,
+    ctx: { organizationId: string; key: string; fencingToken: string },
+    item: R02Item,
+  ): Promise<Record<string, unknown>> {
+    const { organizationId, key, fencingToken } = ctx;
+    try {
+      const done = await withTenant(
+        this.db,
+        this.writeContext(req, organizationId),
+        async (trx): Promise<{ outcome: R02Outcome; localUserId: string }> => {
+          await this.assertFence(trx, organizationId, key, fencingToken);
+          await this.lockEmail(trx, item.email);
+
+          const byExternal = await trx
+            .selectFrom("iam_account_link")
+            .select(["account_link_id", "local_user_id"])
+            .where("external_id", "=", item.externalId)
+            .executeTakeFirst();
+          if (byExternal) {
+            const current = await trx
+              .selectFrom("users")
+              .select(["name", "email", "permission_profile_id", "team_id"])
+              .where("id", "=", byExternal.local_user_id)
+              .executeTakeFirst();
+            const same =
+              current !== undefined &&
+              byExternal.account_link_id === item.accountLinkId &&
+              current.name === item.name &&
+              current.email.toLowerCase() === item.email &&
+              current.permission_profile_id === item.permissionProfileId &&
+              current.team_id === item.teamId;
+            if (!same) throw new MachineRequestError("EXTERNAL_ID_CONFLICT");
+            return { outcome: "unchanged", localUserId: byExternal.local_user_id };
+          }
+          const byLinkId = await trx
+            .selectFrom("iam_account_link")
+            .select("account_link_id")
+            .where("account_link_id", "=", item.accountLinkId)
+            .executeTakeFirst();
+          if (byLinkId) throw new MachineRequestError("ACCOUNT_LINK_CONFLICT");
+
+          if (await this.auth.emailEmUsoNaInstalacao(item.email)) {
+            throw new MachineRequestError("EMAIL_CONFLICT");
+          }
+          await this.assertAssignment(trx, item.permissionProfileId, item.teamId);
+
+          let localUserId: string;
+          try {
+            const user = await trx
+              .insertInto("users")
+              .values({
+                organization_id: organizationId,
+                email: item.email,
+                name: item.name,
+                role: "member",
+                status: "ativo",
+                team_id: item.teamId,
+                permission_profile_id: item.permissionProfileId,
+                is_master_email: false,
+                // Sem `password_hash`: conta gerida entra pelo CMIaM, e a senha local nunca existiu.
+                must_change_password: false,
+              })
+              .returning("id")
+              .executeTakeFirstOrThrow();
+            localUserId = user.id;
+          } catch (err) {
+            if ((err as { constraint?: string }).constraint === "users_org_email_key") {
+              throw new MachineRequestError("EMAIL_CONFLICT");
+            }
+            throw err;
+          }
+          try {
+            await trx
+              .insertInto("iam_account_link")
+              .values({
+                organization_id: organizationId,
+                account_link_id: item.accountLinkId,
+                local_user_id: localUserId,
+                external_id: item.externalId,
+                status: "active",
+              })
+              .execute();
+          } catch (err) {
+            const constraint = (err as { constraint?: string }).constraint;
+            if (constraint === "iam_account_link_external_uq")
+              throw new MachineRequestError("EXTERNAL_ID_CONFLICT");
+            if (constraint === "iam_account_link_pkey")
+              throw new MachineRequestError("ACCOUNT_LINK_CONFLICT");
+            throw err;
+          }
+          await this.audit(
+            trx,
+            req,
+            { organizationId, adminUserId: (await this.findProductAdmin(trx, req)) ?? null },
+            key,
+            "cmiam.user.provision",
+            item.accountLinkId,
+            {
+              result: "created",
+              account_link_id: item.accountLinkId,
+              external_id: item.externalId,
+              local_user_id: localUserId,
+              permission_profile_id: item.permissionProfileId,
+              team_id: item.teamId,
+            },
+          );
+          return { outcome: "created", localUserId };
+        },
+      );
+      return {
+        item_ref: item.itemRef,
+        outcome: done.outcome,
+        external_id: item.externalId,
+        local_user_id: done.localUserId,
+        account_link_id: item.accountLinkId,
+      };
+    } catch (err) {
+      if (!(err instanceof MachineRequestError)) throw err;
+      return { ...this.failedItem(item.itemRef, err), external_id: item.externalId };
+    }
+  }
+
+  /** Perfil e equipe do `assignment`: existem NESTA organização, perfil sem capacidade administrativa, equipe ativa. */
+  private async assertAssignment(
+    trx: Trx,
+    permissionProfileId: string | null,
+    teamId: string | null,
+  ): Promise<void> {
+    if (permissionProfileId !== null) {
+      const profile = isUuid(permissionProfileId)
+        ? await trx
+            .selectFrom("permission_profiles")
+            .select("capabilities")
+            .where("id", "=", permissionProfileId)
+            .executeTakeFirst()
+        : undefined;
+      if (!profile) throw new MachineRequestError("ASSIGNMENT_INVALID");
+      const caps = Array.isArray(profile.capabilities) ? profile.capabilities : [];
+      if (caps.some((c) => ADMIN_CAPABILITIES.includes(c))) {
+        throw new MachineRequestError("ADMIN_SCOPE_REQUIRED");
+      }
+    }
+    if (teamId !== null) {
+      const team = isUuid(teamId)
+        ? await trx
+            .selectFrom("teams")
+            .select("is_active")
+            .where("id", "=", teamId)
+            .executeTakeFirst()
+        : undefined;
+      if (!team?.is_active) throw new MachineRequestError("ASSIGNMENT_INVALID");
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // R03 — alteração
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * `changes` aceita `name`, `email` e `status` (só `"active"`, para reativar conta inativa). Ordem
+   * das recusas (plano F4, regra 4): esquema, gatilho (`TRIGGER_NOT_ALLOWED`), vínculo ativo
+   * (`ACCOUNT_LINK_NOT_FOUND`), conta removida (`USER_TERMINAL`), autor da reativação
+   * (`REACTIVATION_NOT_ALLOWED`: precisa de `admin_action` E `actor_human` administrador),
+   * e-mail da conta mestre (`MASTER_EMAIL_PROTECTED`), `EMAIL_CONFLICT`. Troca de e-mail revoga as
+   * sessões da conta na mesma operação. Reativar não desfaz repasse; se a conta foi desligada por um
+   * humano local (`deactivated_by_user_id`), a reativação alerta os administradores.
+   */
+  private async r03(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
+    const body = parseJsonBody(bytes, ["idempotency_key", "changes"]);
+    const externalId = req.pathParams["external_id"];
+    if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
+    const rawChanges = body["changes"];
+    if (typeof rawChanges !== "object" || rawChanges === null || Array.isArray(rawChanges)) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+    const c = rawChanges as Record<string, unknown>;
+    const keys = Object.keys(c);
+    if (keys.length === 0 || keys.some((k) => k !== "name" && k !== "email" && k !== "status")) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+    const name = c["name"] === undefined ? undefined : parseName(c["name"]);
+    const email = c["email"] === undefined ? undefined : parseEmail(c["email"]);
+    if (c["status"] !== undefined && c["status"] !== "active") {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+    const reactivate = c["status"] === "active";
+    // Sincronização de diretório nunca reativa conta (doc 03, R03).
+    if (reactivate && req.trigger !== "admin_action") {
+      throw new MachineRequestError("TRIGGER_NOT_ALLOWED");
+    }
+
+    return this.idempotent(req, body, ({ organizationId, key, fencingToken }) =>
+      withTenant(this.db, this.writeContext(req, organizationId), async (trx) => {
+        await this.assertFence(trx, organizationId, key, fencingToken);
+        if (email !== undefined) await this.lockEmail(trx, email);
+
+        const link = await trx
+          .selectFrom("iam_account_link")
+          .select(["account_link_id", "local_user_id"])
+          .where("external_id", "=", externalId)
+          .where("status", "=", "active")
+          .executeTakeFirst();
+        const user = link
+          ? await trx
+              .selectFrom("users")
+              .select([
+                "id",
+                "name",
+                "email",
+                "status",
+                "is_master_email",
+                "deactivated_by_user_id",
+              ])
+              .where("id", "=", link.local_user_id)
+              .forUpdate()
+              .executeTakeFirst()
+          : undefined;
+        if (!link || !user) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
+        if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
+
+        const adminUserId = (await this.findProductAdmin(trx, req)) ?? null;
+        if (reactivate && adminUserId === null) {
+          throw new MachineRequestError("REACTIVATION_NOT_ALLOWED", {}, false);
+        }
+
+        const emailChanges = email !== undefined && email !== user.email.toLowerCase();
+        if (emailChanges) {
+          if (user.is_master_email) throw new MachineRequestError("MASTER_EMAIL_PROTECTED");
+          if (await this.auth.emailEmUsoNaInstalacao(email, user.id)) {
+            throw new MachineRequestError("EMAIL_CONFLICT");
+          }
+        }
+        const nameChanges = name !== undefined && name !== user.name;
+        const reactivates = reactivate && user.status === "inativo";
+
+        const changed: string[] = [];
+        if (nameChanges) changed.push("name");
+        if (emailChanges) changed.push("email");
+        if (reactivates) changed.push("status");
+        const status = reactivates ? "ativo" : user.status;
+        const view = {
+          external_id: externalId,
+          local_user_id: user.id,
+          changed_fields: changed,
+          status: R03_STATUS[status] ?? "inactive",
+        };
+        if (changed.length === 0) {
+          return { outcome: "unchanged", ...view, sessions_revoked: false };
+        }
+
+        await trx
+          .updateTable("users")
+          .set({
+            ...(nameChanges ? { name } : {}),
+            ...(emailChanges ? { email } : {}),
+            ...(reactivates
+              ? {
+                  status: "ativo",
+                  deactivated_at: null,
+                  deactivated_by_user_id: null,
+                  deactivation_reason: null,
+                }
+              : {}),
+          })
+          .where("id", "=", user.id)
+          .execute();
+        await this.audit(
+          trx,
+          req,
+          { organizationId, adminUserId },
+          key,
+          "cmiam.user.update",
+          link.account_link_id,
+          {
+            result: "updated",
+            external_id: externalId,
+            local_user_id: user.id,
+            changed_fields: changed,
+            // Só o campo e o fato: nunca o valor antigo nem o novo (nome e e-mail são dado pessoal).
+            reactivated_after_local_deactivation:
+              reactivates && user.deactivated_by_user_id !== null,
+          },
+        );
+        if (reactivates && user.deactivated_by_user_id !== null) {
+          await this.alertOrgAdmins(trx, organizationId, {
+            title: "Conta desligada localmente foi reativada pelo CMIaM",
+            body: `O CMIaM reativou a conta ${user.id}, que um administrador local havia desativado.`,
+            accountLinkId: link.account_link_id,
+          });
+        }
+        // Os guards resolvem a conta por e-mail: a sessão aberta com o e-mail antigo não vale mais.
+        // Por último na transação: se algo antes falhar, nada foi revogado e a repetição refaz tudo.
+        if (emailChanges) await this.auth.revogarSessoesDoUsuario(user.id, MOTIVO_TROCA_DE_EMAIL);
+        return { outcome: "updated", ...view, sessions_revoked: emailChanges };
+      }),
+    );
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // R07 — revogação de sessões
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * Revoga TODAS as sessões da conta (refresh e access) por `AuthService.revogarSessoesDoUsuario`: o
+   * refresh deixa de funcionar na hora; o access já emitido cai pelo cache de revogação do guard, em
+   * 0 s com um processo da API e até 5 s com vários (janela declarada, doc 03 R07). Vale também para
+   * a sessão limitada de contingência (mesma tabela). Conta inativa também tem as sessões revogadas;
+   * removida é `USER_TERMINAL`. A conta continua como estava: não desliga, não desvincula.
+   */
+  private async r07(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
+    const body = parseJsonBody(bytes, ["idempotency_key", "reason_code"]);
+    const reason = body["reason_code"];
+    if (typeof reason !== "string" || !R07_REASONS.has(reason)) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+    const externalId = req.pathParams["external_id"];
+    if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
+
+    return this.idempotent(req, body, ({ organizationId, key, fencingToken }) =>
+      withTenant(this.db, this.writeContext(req, organizationId), async (trx) => {
+        await this.assertFence(trx, organizationId, key, fencingToken);
+        const link = await trx
+          .selectFrom("iam_account_link")
+          .select(["account_link_id", "local_user_id"])
+          .where("external_id", "=", externalId)
+          .where("status", "=", "active")
+          .executeTakeFirst();
+        const user = link
+          ? await trx
+              .selectFrom("users")
+              .select(["id", "status"])
+              .where("id", "=", link.local_user_id)
+              .executeTakeFirst()
+          : undefined;
+        if (!link || !user) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
+        if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
+
+        await this.auth.revogarSessoesDoUsuario(user.id, `cmiam-${reason}`);
+        const effectiveAt = new Date().toISOString();
+        await this.audit(
+          trx,
+          req,
+          { organizationId, adminUserId: (await this.findProductAdmin(trx, req)) ?? null },
+          key,
+          "cmiam.sessions.revoke",
+          link.account_link_id,
+          {
+            result: "updated",
+            external_id: externalId,
+            local_user_id: user.id,
+            reason_code: reason,
+          },
+        );
+        return {
+          outcome: "updated",
+          external_id: externalId,
+          local_user_id: user.id,
+          effective_at: effectiveAt,
+        };
+      }),
     );
   }
 

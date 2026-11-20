@@ -8,7 +8,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { withAuth, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { lerEstadoDeContaGerida } from "../cmiam-integration/managed-account.js";
@@ -298,6 +298,29 @@ export class AuthService {
   async emailJaUsadoEmOutraOrganizacao(email: string, organizationId: string): Promise<boolean> {
     const candidatos = await this.candidatosPorEmail(email.trim().toLowerCase());
     return candidatos.some((c) => c.organization_id !== organizationId);
+  }
+
+  /**
+   * F4 do CMIaM (R02/R03) — este e-mail já pertence a ALGUÉM na instalação? Compara por
+   * `lower(email)` em TODAS as organizações (a unicidade da tabela é por igualdade exata dentro da
+   * organização, então `Ana@x` e `ana@x` conviveriam) e também em `platform_operators`, porque esse
+   * papel é ligado por e-mail e entraria no token de uma conta nova. `ignorarUserId` tira a própria
+   * conta de quem troca de e-mail. Devolve só um booleano, pelo mesmo motivo de
+   * `emailJaUsadoEmOutraOrganizacao`: quem pergunta não descobre se o dono é deste tenant, de outro
+   * ou um operador — a resposta de R02/R03 é a mesma nos três casos (doc 03, R02).
+   */
+  async emailEmUsoNaInstalacao(email: string, ignorarUserId?: string): Promise<boolean> {
+    const normalizado = email.trim().toLowerCase();
+    const usuario = await withAuth(this.db, (trx) => {
+      let consulta = trx
+        .selectFrom("users")
+        .select("id")
+        .where(sql`lower(email)`, "=", normalizado);
+      if (ignorarUserId) consulta = consulta.where("id", "!=", ignorarUserId);
+      return consulta.limit(1).executeTakeFirst();
+    });
+    if (usuario) return true;
+    return (await this.papeisDeInstalacao(normalizado)).length > 0;
   }
 
   // ---------------------------------------------------------------------------------------

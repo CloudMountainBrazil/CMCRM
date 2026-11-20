@@ -283,8 +283,8 @@ describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", (
           expect(res.statusCode).toBe(ERROR_CATALOG.ROUTE_NOT_AVAILABLE.http);
           expect(json.error.code).toBe("ROUTE_NOT_AVAILABLE");
           expect(json.request_jti).toEqual(expect.any(String));
-        } else if (c.expect.route === "R17") {
-          // C-2a: R17 existe. O vetor do SDK manda um lote VAZIO (`items: []`): passa pelos 13 passos
+        } else if (c.expect.route === "R17" || c.expect.route === "R02") {
+          // C-2a/F4-C1: R17 e R02 existem. O vetor do SDK manda um lote VAZIO (`items: []`): passa pelos 13 passos
           // e o esquema (lote de 1 a 200 itens) o recusa no passo 14, sem efeito nenhum.
           expect(res.statusCode).toBe(ERROR_CATALOG.VALIDATION_FAILED.http);
           expect(json.error.code).toBe("VALIDATION_FAILED");
@@ -553,7 +553,7 @@ describe("/api/external/cmiam: R01 e R08", () => {
       integration_mode: "managed",
       product_license_state: "active",
       supported_contract_versions: ["1"],
-      available_routes: ["R01", "R08", "R14", "R15", "R16", "R17", "R18"],
+      available_routes: ["R01", "R02", "R03", "R07", "R08", "R14", "R15", "R16", "R17", "R18"],
       server_time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
     });
 
@@ -1253,9 +1253,9 @@ describe("/api/external/cmiam: R18", () => {
   it("rotas de F4 respondem ROUTE_NOT_AVAILABLE depois de autenticar (R17 já existe: C-2a)", async () => {
     const r = await send(ctx, "write", {
       method: "POST",
-      target: `${BASE}/users/provision`,
-      scope: "users.provision",
-      body: { idempotency_key: KEY_A, items: [] },
+      target: `${BASE}/users/${randomUUID()}/offboard`,
+      scope: "users.offboard",
+      body: { idempotency_key: KEY_A },
     });
     expectError(r, "ROUTE_NOT_AVAILABLE");
   });
