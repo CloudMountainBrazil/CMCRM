@@ -43,15 +43,13 @@ export default defineConfig({
   // custar tempo relevante — determinismo vale mais que paralelismo aqui.
   workers: 1,
   use: {
-    // Doc 12, Fase 0 (07/08/2026): produção passou a exigir HTTPS real (API via
-    // 192.168.3.197, certificado autoassinado dev-cert.pem) para permitir acesso via LAN
-    // durante testes manuais — não só localhost. `ignoreHTTPSErrors` é necessário porque
-    // esse certificado é autoassinado (CN=cmcrm-dev) e não está em nenhuma cadeia de
-    // confiança do sistema; aceitável aqui porque é ambiente de dev local, nunca produção
-    // real. Chamadas diretas de API dentro dos specs usam `process.env.CMCRM_API_URL_BASE`
-    // (mesmo padrão já usado por `sla-reassignment.spec.ts` desde a Fase 3) — exporte
-    // CMCRM_API_URL_BASE=https://192.168.3.197:3000/api antes de `pnpm test`.
-    baseURL: process.env.E2E_BASE_URL ?? "https://192.168.3.197:5173",
+    // Endereço de dev atual (20/11/2026): o Caddy do cmcrm-dev-01 serve o produto pelo nome
+    // Tailscale, com certificado válido. O antigo 192.168.3.197:5173 (Vite com certificado
+    // autoassinado) não existe mais. Chamadas diretas de API dentro dos specs usam
+    // `process.env.CMCRM_API_URL_BASE` — exporte CMCRM_API_URL_BASE=
+    // https://cmcrm-dev-01.tail7af88b.ts.net/api antes de `pnpm test` (o `e2e/.env` ainda
+    // aponta para a porta 3000 da LAN). `ignoreHTTPSErrors` fica para quem apontar para outro host.
+    baseURL: process.env.E2E_BASE_URL ?? "https://cmcrm-dev-01.tail7af88b.ts.net",
     ignoreHTTPSErrors: true,
     trace: "retain-on-failure",
   },
