@@ -564,6 +564,8 @@ describe("/api/external/cmiam: R01 e R08", () => {
         "R01",
         "R02",
         "R03",
+        "R04",
+        "R05",
         "R06",
         "R07",
         "R08",
@@ -1271,10 +1273,10 @@ describe("/api/external/cmiam: R18", () => {
   });
 
   it("rotas de F4 respondem ROUTE_NOT_AVAILABLE depois de autenticar (R17 já existe: C-2a)", async () => {
-    const r = await send(ctx, "write", {
-      method: "PUT",
-      target: `${BASE}/users/${randomUUID()}/assignment`,
-      scope: "users.assign",
+    const r = await send(ctx, "admin", {
+      method: "POST",
+      target: `${BASE}/catalog/permission_profile`,
+      scope: "catalog.write",
       body: { idempotency_key: KEY_A },
     });
     expectError(r, "ROUTE_NOT_AVAILABLE");

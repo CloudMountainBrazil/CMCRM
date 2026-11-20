@@ -552,6 +552,9 @@ export class UsersTeamsService {
    */
   async setUserRole(tenantContext: TenantContext, userId: string, dto: SetUserRoleDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      // ORDEM ÚNICA (F4, C3): trava do tenant ANTES da linha, como em R06, R16 e no desligamento.
+      // Linha primeiro e trava depois formava AB-BA com R06 (tenant → linha): `deadlock detected`.
+      await lockOrganizationAdmins(trx, tenantContext.organizationId);
       const target = await trx
         .selectFrom("users")
         .select(["id", "role", "status", "organization_id", "is_master_email"])
@@ -1089,15 +1092,18 @@ export class UsersTeamsService {
   // ---------------------------------------------------------------------------------------
 
   /**
-   * Designa o e-mail mestre da organização. Alvo precisa ser 'org_admin' ativo ou com
-   * convite pendente (CHECK da migration 0064 já recusaria 'role' diferente; a validação
-   * aqui devolve um erro legível em vez de estourar a constraint). Idempotente: chamar de
+   * Designa o e-mail mestre da organização. Alvo precisa ser 'org_admin' ATIVO — convite pendente é
+   * recusado, porque não conta como administrador (F4, C3). O CHECK da migration 0064 já recusaria
+   * 'role' diferente; a validação aqui devolve um erro legível em vez de estourar a constraint. Idempotente: chamar de
    * novo com quem já é mestre não muda nada. Atômico: desliga o mestre anterior e liga o
    * novo na mesma transação — o índice único parcial ('users_master_email_per_org') não
    * permite os dois 'true' ao mesmo tempo.
    */
   async setMasterEmail(tenantContext: TenantContext, userId: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      // Mesma trava por tenant das demais rotas de administrador: o alvo não muda de estado (R06,
+      // troca de papel) entre a leitura e a gravação.
+      await lockOrganizationAdmins(trx, tenantContext.organizationId);
       const target = await trx
         .selectFrom("users")
         .select(["id", "role", "status", "is_master_email", "organization_id"])
@@ -1112,7 +1118,9 @@ export class UsersTeamsService {
           "e-mail mestre precisa ser um Administrador da Organização — atribua o perfil antes",
         );
       }
-      if (target.status !== "ativo" && target.status !== "convite-pendente") {
+      // `convite-pendente` não conta como administrador (quem nunca entrou não administra; F4, C3):
+      // o titular do e-mail mestre precisa ser um administrador ativo.
+      if (target.status !== "ativo") {
         throw new BadRequestException("e-mail mestre precisa ser um usuário ativo");
       }
       if (target.is_master_email) {

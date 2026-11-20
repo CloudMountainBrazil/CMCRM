@@ -48,6 +48,12 @@ import {
   type HandoverItemType,
 } from "../users-teams/handover-items.js";
 import { existsOtherActiveAdmin, lockOrganizationAdmins } from "../users-teams/last-admin.js";
+import {
+  permissionProfileEntryVersion,
+  teamEntryVersion,
+  type ProfileEntryRow,
+  type TeamEntryRow,
+} from "./cmiam-catalog-entry.js";
 import { readIntegrationMode } from "./integration-mode.js";
 import { revogarSessoesLocaisDeContasGeridas } from "./managed-account.js";
 
@@ -63,6 +69,8 @@ export const IMPLEMENTED_ROUTES: readonly MachineRouteId[] = [
   "R01",
   "R02",
   "R03",
+  "R04",
+  "R05",
   "R06",
   "R07",
   "R08",
@@ -163,6 +171,20 @@ function parseName(value: unknown): string {
   const name = str(value, 200).trim();
   if (name === "") throw new MachineRequestError("VALIDATION_FAILED");
   return name;
+}
+
+/** Perfil com capacidade administrativa (doc 03 §6): só R05 pode concedê-lo ou retirá-lo. */
+function isAdministrative(capabilities: readonly string[]): boolean {
+  return capabilities.some((c) => ADMIN_CAPABILITIES.includes(c));
+}
+
+/** `expected_entry_version`: ausente é `undefined`; presente precisa ser `sha256:` + 64 hex minúsculos. */
+function parseExpectedEntryVersion(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || !/^sha256:[0-9a-f]{64}$/.test(value)) {
+    throw new MachineRequestError("VALIDATION_FAILED");
+  }
+  return value;
 }
 
 /** Item de R02. Erro de esquema recusa o LOTE inteiro, antes de qualquer efeito. */
@@ -349,6 +371,10 @@ export class CmiamMachineRoutesService {
           return await this.r02(req, body);
         case "R03":
           return await this.r03(req, body);
+        case "R04":
+          return await this.r04(req, body);
+        case "R05":
+          return await this.r05(req, body);
         case "R06":
           return await this.r06(req, body);
         case "R07":
@@ -1371,7 +1397,7 @@ export class CmiamMachineRoutesService {
         : undefined;
       if (!profile) throw new MachineRequestError("ASSIGNMENT_INVALID");
       const caps = Array.isArray(profile.capabilities) ? profile.capabilities : [];
-      if (caps.some((c) => ADMIN_CAPABILITIES.includes(c))) {
+      if (isAdministrative(caps)) {
         throw new MachineRequestError("ADMIN_SCOPE_REQUIRED");
       }
     }
@@ -1529,6 +1555,313 @@ export class CmiamMachineRoutesService {
         return { outcome: "updated", ...view, sessions_revoked: emailChanges };
       }),
     );
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // R04 — perfil e equipe
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * Troca `permission_profile_id` e `team_id` da conta (os DOIS campos, como em R02). Ordem das
+   * recusas (plano F4, regra 4, no que cabe ao CMCRM): esquema, vínculo (`ACCOUNT_LINK_NOT_FOUND`),
+   * conta removida (`USER_TERMINAL`), `ASSIGNMENT_INVALID` (perfil ou equipe inexistente, de outra
+   * organização, ou equipe INATIVA), `CATALOG_VERSION_MISMATCH` e, por último, `ADMIN_SCOPE_REQUIRED`.
+   *
+   * `expected_entry_version` é a versão do perfil atribuído e é obrigatória com perfil não nulo
+   * (esquema: sem ela, `VALIDATION_FAILED`). Sem perfil e com equipe, ela é opcional e, se vier, vale
+   * para a equipe (o gestor faz parte da entrada da equipe). A versão vem de `cmiam-catalog-entry.ts`,
+   * a mesma função de R10.
+   *
+   * `ADMIN_SCOPE_REQUIRED`: perfil com capacidade administrativa (`ADMIN_CAPABILITIES`) que a conta
+   * ainda não tem, ou retirada de um que ela tem. O caminho é R05. Manter o mesmo perfil não é mudança.
+   * A equipe que a conta já tem continua aceita mesmo inativa (reenviar o estado atual não é atribuir).
+   * Sem `actor_human` obrigatório: nenhum item do CMCRM declara `full_view` (o perfil `legacy` não conta).
+   */
+  private async r04(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
+    const body = parseJsonBody(bytes, ["idempotency_key", "expected_entry_version", "assignment"]);
+    const externalId = req.pathParams["external_id"];
+    if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
+    const assignment = body["assignment"];
+    if (
+      typeof assignment !== "object" ||
+      assignment === null ||
+      Array.isArray(assignment) ||
+      Object.keys(assignment).some((k) => k !== "permission_profile_id" && k !== "team_id") ||
+      !("permission_profile_id" in assignment) ||
+      !("team_id" in assignment)
+    ) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+    const a = assignment as Record<string, unknown>;
+    const profileId = a["permission_profile_id"] === null ? null : str(a["permission_profile_id"]);
+    const teamId = a["team_id"] === null ? null : str(a["team_id"]);
+    const expected = parseExpectedEntryVersion(body["expected_entry_version"]);
+    if (profileId !== null && expected === undefined) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+
+    return this.idempotent(req, body, ({ organizationId, key, fencingToken }) =>
+      withTenant(this.db, this.writeContext(req, organizationId), async (trx) => {
+        await this.assertFence(trx, organizationId, key, fencingToken);
+        const found = await this.loadLinkedUser(trx, externalId);
+        if (!found) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
+        const { link, user } = found;
+        if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
+        const adminUserId = (await this.findProductAdmin(trx, req)) ?? null;
+
+        const profile =
+          profileId === null
+            ? null
+            : await this.requireProfileEntry(trx, organizationId, profileId);
+        const team = teamId === null ? null : await this.loadTeamEntry(trx, organizationId, teamId);
+        if (team && !team.is_active && teamId !== user.team_id) {
+          throw new MachineRequestError("ASSIGNMENT_INVALID");
+        }
+
+        if (profile && expected !== permissionProfileEntryVersion(profile)) {
+          throw new MachineRequestError("CATALOG_VERSION_MISMATCH");
+        }
+        if (!profile && team && expected !== undefined && expected !== teamEntryVersion(team)) {
+          throw new MachineRequestError("CATALOG_VERSION_MISMATCH");
+        }
+
+        if (profileId !== user.permission_profile_id) {
+          const current =
+            user.permission_profile_id === null
+              ? null
+              : await this.loadProfileEntry(trx, organizationId, user.permission_profile_id);
+          const grants = profile !== null && isAdministrative(profile.capabilities);
+          const revokes = current !== null && isAdministrative(current.capabilities);
+          if (grants || revokes) throw new MachineRequestError("ADMIN_SCOPE_REQUIRED");
+        }
+
+        const view = {
+          external_id: externalId,
+          local_user_id: user.id,
+          assignment: { permission_profile_id: profileId, team_id: teamId },
+        };
+        if (profileId === user.permission_profile_id && teamId === user.team_id) {
+          return { outcome: "unchanged", ...view };
+        }
+        await trx
+          .updateTable("users")
+          .set({ permission_profile_id: profileId, team_id: teamId })
+          .where("id", "=", user.id)
+          .execute();
+        await this.audit(
+          trx,
+          req,
+          { organizationId, adminUserId },
+          key,
+          "cmiam.user.assign",
+          link.account_link_id,
+          {
+            result: "updated",
+            external_id: externalId,
+            local_user_id: user.id,
+            permission_profile_id: profileId,
+            team_id: teamId,
+          },
+        );
+        return { outcome: "updated", ...view };
+      }),
+    );
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // R05 — permissão administrativa
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * `is_admin` liga ou desliga `users.role = org_admin`. `role_id` é proibido no CMCRM;
+   * `permission_profile_id` é opcional (perfil com capacidade administrativa; com ele,
+   * `expected_entry_version` é obrigatória) e evita que `is_admin=false` deixe um `member` sem
+   * perfil: a resposta traz `profile_assigned`.
+   *
+   * ORDEM (plano F4, regras 3 e 4): trava do tenant (a de `last-admin.ts`, ANTES da linha, como em
+   * R06 e R16) → vínculo (`ACCOUNT_LINK_NOT_FOUND`) → `USER_TERMINAL` → `ACTOR_NOT_PRODUCT_ADMIN` →
+   * `SELF_ACTION_FORBIDDEN` (o `external_id` do autor contra o do VÍNCULO do alvo, nunca
+   * `actorUserId`) → `MASTER_EMAIL_PROTECTED` (só ao rebaixar) → `LAST_ADMIN_PROTECTED` (só quando
+   * sai um administrador ativo) → `ASSIGNMENT_INVALID` → `CATALOG_VERSION_MISMATCH` → efeito.
+   * Recusa não muda nada.
+   *
+   * O autor tem de ser OUTRO administrador ativo com vínculo, que por si só conta como "outro
+   * administrador que entra": com a precondição cumprida, a trava de último administrador nunca
+   * dispara por este caminho. Fica como defesa em profundidade (estado lido sob a trava, e o autor
+   * é declarado pelo CMIaM, doc 03 §6: rastro, não barreira).
+   *
+   * Todo R05 que muda algo alerta os administradores do CMCRM (doc 03 §6), na mesma transação.
+   */
+  private async r05(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
+    const body = parseJsonBody(bytes, [
+      "idempotency_key",
+      "is_admin",
+      "permission_profile_id",
+      "expected_entry_version",
+    ]);
+    const externalId = req.pathParams["external_id"];
+    if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
+    const isAdmin = body["is_admin"];
+    if (typeof isAdmin !== "boolean") throw new MachineRequestError("VALIDATION_FAILED");
+    const rawProfile = body["permission_profile_id"];
+    const profileId = rawProfile === undefined || rawProfile === null ? null : str(rawProfile);
+    const expected = parseExpectedEntryVersion(body["expected_entry_version"]);
+    if (profileId !== null && expected === undefined) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+
+    return this.idempotent(req, body, ({ organizationId, key, fencingToken }) =>
+      withTenant(this.db, this.writeContext(req, organizationId), async (trx) => {
+        await this.assertFence(trx, organizationId, key, fencingToken);
+        await lockOrganizationAdmins(trx, organizationId);
+
+        const found = await this.loadLinkedUser(trx, externalId);
+        if (!found) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
+        const { link, user } = found;
+        if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
+        const adminUserId = await this.requireProductAdmin(trx, req);
+        if (req.actorHumanExternalId === link.external_id) {
+          throw new MachineRequestError("SELF_ACTION_FORBIDDEN");
+        }
+        const demotes = !isAdmin && user.role === "org_admin";
+        if (demotes && user.is_master_email) {
+          throw new MachineRequestError("MASTER_EMAIL_PROTECTED");
+        }
+        // Só um administrador ATIVO sai da contagem (`convite-pendente` não conta); e quem fica
+        // precisa conseguir entrar (a mesma contagem de R06).
+        if (
+          demotes &&
+          user.status === "ativo" &&
+          !(await existsOtherActiveAdmin(trx, organizationId, user.id, { mustBeAbleToLogIn: true }))
+        ) {
+          throw new MachineRequestError("LAST_ADMIN_PROTECTED");
+        }
+
+        const profile =
+          profileId === null
+            ? null
+            : await this.requireProfileEntry(trx, organizationId, profileId);
+        if (profile) {
+          if (!isAdmin && isAdministrative(profile.capabilities)) {
+            throw new MachineRequestError("ASSIGNMENT_INVALID");
+          }
+          if (expected !== permissionProfileEntryVersion(profile)) {
+            throw new MachineRequestError("CATALOG_VERSION_MISMATCH");
+          }
+        }
+
+        const newRole = isAdmin ? "org_admin" : "member";
+        const roleChanges = user.role !== newRole;
+        const profileChanges = profileId !== null && profileId !== user.permission_profile_id;
+        const profileAssigned = (profileId ?? user.permission_profile_id) !== null;
+        const view = {
+          external_id: externalId,
+          local_user_id: user.id,
+          is_admin: isAdmin,
+          profile_assigned: profileAssigned,
+        };
+        if (!roleChanges && !profileChanges) return { outcome: "unchanged", ...view };
+
+        await trx
+          .updateTable("users")
+          .set({
+            ...(roleChanges ? { role: newRole } : {}),
+            ...(profileChanges ? { permission_profile_id: profileId } : {}),
+          })
+          .where("id", "=", user.id)
+          .execute();
+        await this.audit(
+          trx,
+          req,
+          { organizationId, adminUserId },
+          key,
+          "cmiam.user.admin",
+          link.account_link_id,
+          {
+            result: "updated",
+            external_id: externalId,
+            local_user_id: user.id,
+            is_admin: isAdmin,
+            role_changed: roleChanges,
+            permission_profile_id: profileChanges ? profileId : null,
+          },
+        );
+        await this.alertOrgAdmins(trx, organizationId, {
+          title: isAdmin
+            ? "Permissão administrativa concedida pelo login único"
+            : "Permissão administrativa retirada pelo login único",
+          body: `O CMIaM ${isAdmin ? "concedeu" : "retirou"} a permissão de administrador da conta ${user.id}${
+            profileChanges ? " e atribuiu um perfil de acesso" : ""
+          }.`,
+          accountLinkId: link.account_link_id,
+        });
+        return { outcome: "updated", ...view };
+      }),
+    );
+  }
+
+  /** O vínculo ativo e a conta dele, com a linha travada (`for update`). Chame DEPOIS da trava do tenant. */
+  private async loadLinkedUser(trx: Trx, externalId: string) {
+    const link = await trx
+      .selectFrom("iam_account_link")
+      .select(["account_link_id", "local_user_id", "external_id"])
+      .where("external_id", "=", externalId)
+      .where("status", "=", "active")
+      .executeTakeFirst();
+    if (!link) return undefined;
+    const user = await trx
+      .selectFrom("users")
+      .select(["id", "role", "status", "is_master_email", "permission_profile_id", "team_id"])
+      .where("id", "=", link.local_user_id)
+      .forUpdate()
+      .executeTakeFirst();
+    return user ? { link, user } : undefined;
+  }
+
+  /** Perfil desta organização como entrada de catálogo; inexistente ou de outra organização: `null`. */
+  private async loadProfileEntry(
+    trx: Trx,
+    organizationId: string,
+    profileId: string,
+  ): Promise<ProfileEntryRow | null> {
+    const row = isUuid(profileId)
+      ? await trx
+          .selectFrom("permission_profiles")
+          .select(["id", "slug", "name", "job_role", "is_system", "data_scope", "capabilities"])
+          .where("id", "=", profileId)
+          .where("organization_id", "=", organizationId)
+          .executeTakeFirst()
+      : undefined;
+    return row
+      ? { ...row, capabilities: Array.isArray(row.capabilities) ? row.capabilities : [] }
+      : null;
+  }
+
+  private async requireProfileEntry(
+    trx: Trx,
+    organizationId: string,
+    profileId: string,
+  ): Promise<ProfileEntryRow> {
+    const profile = await this.loadProfileEntry(trx, organizationId, profileId);
+    if (!profile) throw new MachineRequestError("ASSIGNMENT_INVALID");
+    return profile;
+  }
+
+  private async loadTeamEntry(
+    trx: Trx,
+    organizationId: string,
+    teamId: string,
+  ): Promise<TeamEntryRow> {
+    const row = isUuid(teamId)
+      ? await trx
+          .selectFrom("teams")
+          .select(["id", "name", "is_active", "manager_user_id"])
+          .where("id", "=", teamId)
+          .where("organization_id", "=", organizationId)
+          .executeTakeFirst()
+      : undefined;
+    if (!row) throw new MachineRequestError("ASSIGNMENT_INVALID");
+    return row;
   }
 
   // -------------------------------------------------------------------------------------------
