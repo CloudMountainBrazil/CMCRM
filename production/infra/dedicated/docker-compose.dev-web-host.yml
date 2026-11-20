@@ -1,0 +1,5 @@
+# Dev (cmcrm-dev-01, 19/11/2026): libera o Host da borda do CMIaM no vite preview. Versionado em 20/11/2026: o dev depende dele (4o arquivo do compose da api/web). Sem segredo.
+services:
+  web:
+    environment:
+      VITE_HOSTS_ALTERNATIVOS: "cmcrm-dev-01.tail7af88b.ts.net,192.168.3.110,100.106.236.106,cmcrm.dev.cloudmountain.lan"

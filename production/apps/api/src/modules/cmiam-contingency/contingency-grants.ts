@@ -16,7 +16,7 @@ import { ContingencyPeppers } from "./contingency-peppers.js";
 export const AUTH_METHOD_GRANT = "cmiam_grant";
 
 export type GrantType = "mfa_waiver" | "no_credential";
-const GRANT_TYPES: readonly GrantType[] = ["mfa_waiver", "no_credential"];
+export const GRANT_TYPES: readonly GrantType[] = ["mfa_waiver", "no_credential"];
 const PREFIXO_DA_LIBERACAO = "LIB";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,7 +41,7 @@ export function normalizarCodigoDeLiberacao(entrada: unknown): string | null {
 }
 
 /** `HMAC-SHA-256(pepper, SHA-256("cmcrm-grant-v1|" || org || "|" || usuário || "|" || código normalizado))`. */
-function macDaLiberacao(
+export function macDaLiberacao(
   pepper: Uint8Array,
   organizationId: string,
   localUserId: string,

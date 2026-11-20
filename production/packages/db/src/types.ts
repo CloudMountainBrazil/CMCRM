@@ -427,7 +427,9 @@ export interface IamTemporaryAccessTable {
   organization_id: string;
   local_user_id: string;
   grant_type: string;
-  granted_by_local_user_id: string;
+  /** Nulo na liberação local do servidor (migration 0136): então `granted_by_os_operator` é o autor. */
+  granted_by_local_user_id: ColumnType<string | null, string | null | undefined, never>;
+  granted_by_os_operator: ColumnType<string | null, string | null | undefined, never>;
   second_approver_local_user_id: ColumnType<
     string | null,
     string | null | undefined,

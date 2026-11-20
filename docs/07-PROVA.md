@@ -1001,3 +1001,7 @@ Provas novas: `test/integration/cmiam-contingency-codes-grants.spec.ts` (14: R17
 ## 20/11/2026 — CMIaM F4, SEC-2
 
 Provas novas, vermelho antes e verde depois: `test/integration/cmiam-grant-session-reduzida.spec.ts` (30: 403 `GRANT_SESSION_RESTRICTED` nas 15 rotas com sessão `cmiam_grant`; as mesmas 15 com `cmiam_contingency` e com sessão comum NÃO recebem esse 403), um teste novo em cada um de `cmiam-machine-assign-admin` (R05), `cmiam-machine-catalog` (R12) e `cmiam-machine-offboard` (R06 `master_retained`), `infra/temporal/test/subject-audit-purge.spec.ts` (2: purga por `entity_id`, `changes.local_user_id` e `changes.external_id`, mantém a ação listada e as de outras contas) e `cmiam-machine-erase` (ip/user-agent anulados e escopo da purga). CI: `verify-release.mjs` com `--version 0.3.0` e o `integrity` do lock, exit 0 (o filtro de caminhos do CI não roda sem mudança em `production/`: rodado à mão).
+
+## 20/11/2026 — CMIaM F4, C7 (`cmiam-contingency grant`)
+
+Prova nova: `test/integration/cmiam-contingency-grant-local.spec.ts` (6, como `cmcrm_iam_admin`: fora de contingência e sonda `available`/`anomaly` recusam; recusa durável, conta inativa e alvo sem vínculo recusam; motivo curto/longo, tipo e UUID inválidos recusam; sucesso grava autor do SO, `grant_issued`, auditoria sem o código e alerta crítico; alvo administrador sem segunda aprovação, `DECLARED` e `SERVICE_REFUSED` abrem; CHECK de autor no banco). Área cmiam: 29 arquivos, 478 passam, 1 pulado. `tsc --noEmit` limpo; eslint sem erro.

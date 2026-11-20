@@ -8,6 +8,7 @@ import { lerConfigDoAmbiente } from "../src/modules/cmiam-login/cmiam-login.conf
 import {
   declararContingencia,
   encerrarContingencia,
+  liberarLocalmente,
   statusDaContingencia,
 } from "../src/modules/cmiam-contingency/cmiam-contingency.commands.js";
 
@@ -23,6 +24,9 @@ import {
  *   status
  *   declare --reason="<texto>" [--ttl-minutes=60]    (só a partir de ANOMALY; faz uma sonda e recusa se available/service_refused)
  *   end --reason="<texto>"
+ *   grant --local-user-id=<uuid> --grant-type=<mfa_waiver|no_credential> --reason="<texto>"
+ *         (D-4, sem administrador: autor = usuário do SO, alerta crítico, sem segunda aprovação;
+ *          exibe o grant_code UMA vez; exige o pepper `CMIAM_CONTINGENCY_PEPPER_FILE` e `CMIAM_*`)
  *
  * `declare` lê `CMIAM_*` do ambiente (inclusive `CMIAM_PROBE_BASE_URL`) para fazer a sonda pelo
  * canal fixado, igual à API. Saída: 0 ok; 2 uso; 3 recusa de regra; 1 falha inesperada.
@@ -33,12 +37,13 @@ function operadorReal(): string {
   return process.env.SUDO_USER || userInfo().username;
 }
 
-function uso(mensagem?: string): never {
+function uso(mensagem?: string, saida = 2): never {
   if (mensagem) console.error(`erro: ${mensagem}`);
   console.error(
-    'uso: cmiam-contingency <status|declare|end> --organization-id=<uuid> [--reason="<texto>"] [--ttl-minutes=60]',
+    'uso: cmiam-contingency <status|declare|end|grant> --organization-id=<uuid> [--reason="<texto>"] [--ttl-minutes=60]\n' +
+      '     cmiam-contingency grant --organization-id=<uuid> --local-user-id=<uuid> --grant-type=<mfa_waiver|no_credential> --reason="<texto>"',
   );
-  process.exit(2);
+  process.exit(saida);
 }
 
 /** A mesma sonda que a API faz: canal fixado (CA e pino), 2 s, JWKS buscado no CMIaM. */
@@ -81,9 +86,13 @@ async function main(): Promise<void> {
       "organization-id": { type: "string" },
       reason: { type: "string" },
       "ttl-minutes": { type: "string" },
+      "local-user-id": { type: "string" },
+      "grant-type": { type: "string" },
+      help: { type: "boolean", short: "h" },
     },
   });
   const [comando] = positionals;
+  if (values.help || comando === "help") uso(undefined, 0);
   const organizationId = values["organization-id"];
   if (!comando) uso();
   if (!organizationId) uso("informe --organization-id=<uuid>");
@@ -129,6 +138,22 @@ async function main(): Promise<void> {
           operator: operador,
         });
         console.log(`declaração encerrada; estado: ${r.state}`);
+        break;
+      }
+      case "grant": {
+        const r = await liberarLocalmente(db, organizationId, {
+          localUserId: values["local-user-id"],
+          grantType: values["grant-type"],
+          reason: values.reason,
+          operator: operador,
+          probe: sondaDoAmbiente(),
+        });
+        console.error(
+          `ALERTA CRÍTICO: liberação ${r.grantType} emitida por ${operador} até ${r.expiresAt.toISOString()}` +
+            (r.targetIsAdmin ? " para conta ADMINISTRADORA, sem segunda aprovação." : "."),
+        );
+        console.error("O grant_code abaixo é exibido UMA vez e não fica guardado em claro.");
+        console.log(`grant_id=${r.grantId}\ngrant_code=${r.grantCode}`);
         break;
       }
       default:
