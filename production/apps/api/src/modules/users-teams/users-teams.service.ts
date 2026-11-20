@@ -8,13 +8,15 @@ import {
 } from "@nestjs/common";
 // doc 10 §6 item 1 (achado da Fase 0): @Inject() explícito em todo construtor Nest.
 import { randomInt } from "node:crypto";
-import { sql, type Kysely, type Transaction } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
 import { hasCapability } from "../permissions/capability.js";
 import { PermissionProfilesService } from "../permissions/permission-profiles.service.js";
 import { PasswordPolicyService } from "../password-policy/password-policy.service.js";
+import { alertarAdministradores } from "../cmiam-login/cmiam-auditoria.js";
+import { existsOtherActiveAdmin, lockOrganizationAdmins } from "./last-admin.js";
 import {
   violacoesDaPolitica,
   mensagemDeViolacao,
@@ -545,7 +547,7 @@ export class UsersTeamsService {
    * a ação que faltava, restrita a `org_admin` como qualquer outra desta categoria.
    *
    * Rebaixar reusa `assertNotLastOrgAdmin` — a mesma regra de `deactivateUser`/`removeUser`:
-   * a organização nunca pode ficar sem nenhum `org_admin` ativo ou com convite pendente.
+   * a organização nunca pode ficar sem nenhum `org_admin` ativo (`convite-pendente` não conta, F4 C2).
    * Promover não tem restrição equivalente (não há "máximo de admins").
    */
   async setUserRole(tenantContext: TenantContext, userId: string, dto: SetUserRoleDto) {
@@ -588,17 +590,28 @@ export class UsersTeamsService {
   // ---------------------------------------------------------------------------------------
 
   /**
-   * Desativa um usuário: derruba as sessões abertas, marca `inativo` (o `JwtAuthGuard` recusa
-   * token já emitido a partir deste instante) e, se pedido, reatribui a carteira inteira para
-   * outro usuário ativo.
+   * Desativa um usuário: marca `inativo` (o `JwtAuthGuard` recusa token já emitido a partir deste
+   * instante), derruba as sessões abertas e, se pedido, reatribui a carteira inteira para outro
+   * usuário ativo.
    *
-   * F4: as sessões são revogadas ANTES do banco, pela mesma razão que o Keycloak vinha antes —
-   * se o UPDATE falhar depois, o acesso já foi cortado e o administrador só repete a operação;
-   * a ordem inversa deixaria uma janela em que a linha diz "inativo" e a sessão continua viva.
-   * Por isso o destino da carteira é validado ANTES de revogar (`assertReassignDestination`):
-   * recusa previsível de destino não pode deixar a pessoa ativa e deslogada. A regra roda de
-   * novo dentro da transação (`reassignPortfolio`), que é quem decide; falha de banco ou de
-   * último admin depois da revogação continua possível e segue a regra acima.
+   * ORDEM (F4 do CMIaM, C2 — a mesma de R06, doc 03): trava do tenant → validação → grava inativo →
+   * COMMIT → só então revoga as sessões. Antes, as sessões caíam ANTES da transação e uma recusa
+   * de último administrador (ou de banco) já tinha deslogado quem continuava ativo. Agora a recusa
+   * não muda nada, nem as sessões. É seguro revogar depois do commit porque o guard recusa conta
+   * inativa na requisição seguinte (`jwt-auth.guard.ts`) e `refresh()` também; se a revogação
+   * falhar depois do commit, o administrador repete e a conta (já inativa) tem as sessões
+   * derrubadas de novo — por isso o repasse é validado ANTES (`assertReassignDestination`): recusa
+   * previsível de destino nem abre a transação.
+   *
+   * ÚLTIMO ADMINISTRADOR: só conta `ativo` (convite-pendente não: quem nunca entrou não
+   * administra), a mesma contagem de R06 (`last-admin.ts`), sob a mesma trava.
+   *
+   * CONTA MESTRE (D-6): desligar o titular do e-mail mestre derruba as sessões, MANTÉM a conta,
+   * não repassa nada, alerta os administradores e responde `masterTransferRequired`. A saída só se
+   * conclui depois que um administrador indica o novo titular (`POST /users/:id/master`).
+   *
+   * O repasse local continua tudo ou nada com as oito colunas de sempre (`reassignPortfolio`); o
+   * repasse por tipo, ampliado, é do desligamento por máquina (R06, `handover-items.ts`).
    *
    * O cuidado de escopo que existia aqui deixou de ser necessário, e vale dizer por quê: a conta
    * do Keycloak era GLOBAL do realm, então desabilitá-la a partir de um tenant tirava o acesso
@@ -621,17 +634,37 @@ export class UsersTeamsService {
       throw new BadRequestException("usuário já está desativado");
     }
     await this.assertNotSelf(tenantContext, target, "desativar");
-    await this.precheckNotLastOrgAdmin(tenantContext, target);
-    // ANTES de revogar sessão: uma recusa de permissão não pode ter cortado o acesso de ninguém.
+    // ANTES de abrir a transação: uma recusa de permissão ou de destino não faz nada.
     if (dto.reassignToUserId) {
       await this.assertCanReassignPortfolio(tenantContext, viewerEmail);
       await this.precheckReassignDestination(tenantContext, userId, dto.reassignToUserId);
     }
 
-    await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
+    const outcome = await withTenant(this.db, tenantContext, async (trx) => {
+      await lockOrganizationAdmins(trx, target.organization_id);
+      // Relê SOB a trava: o que o precheck viu pode ter mudado (outro desligamento, nova mestre).
+      const current = await trx
+        .selectFrom("users")
+        .select(["id", "role", "status", "is_master_email", "organization_id"])
+        .where("id", "=", userId)
+        .executeTakeFirst();
+      if (!current) throw new NotFoundException("usuário não encontrado");
+      if (current.status === "removido") {
+        throw new BadRequestException("usuário removido não pode ser desativado");
+      }
+      if (current.status === "inativo") throw new BadRequestException("usuário já está desativado");
 
-    return withTenant(this.db, tenantContext, async (trx) => {
-      await this.assertNotLastOrgAdmin(trx, target);
+      if (current.is_master_email) {
+        await alertarAdministradores(trx, current.organization_id, {
+          title: "Titular do e-mail mestre desligado",
+          body: `Foi pedido o desligamento da conta ${userId}, titular do e-mail mestre. As sessões dela foram encerradas, a conta foi mantida e nada foi repassado. Indique o novo titular para concluir.`,
+          sourceTable: "users",
+          sourceId: userId,
+        });
+        return { masterRetained: true as const };
+      }
+
+      await this.assertNotLastOrgAdmin(trx, current);
       const reassigned = dto.reassignToUserId
         ? await this.reassignPortfolio(trx, userId, dto.reassignToUserId)
         : null;
@@ -654,16 +687,34 @@ export class UsersTeamsService {
           "deactivation_reason as deactivationReason",
         ])
         .executeTakeFirstOrThrow();
-
-      return {
-        ...row,
-        // F4: o nome do campo mudou junto com o mecanismo. `keycloakSessionRevoked` afirmava algo
-        // sobre um sistema que este produto já não usa; manter o nome antigo apontando para
-        // outro efeito seria pior do que renomear (`apps/web/src/api/users-teams.ts` acompanha).
-        sessoesRevogadas: true,
-        reassigned,
-      };
+      return { masterRetained: false as const, row, reassigned };
     });
+
+    // Depois do commit: se esta chamada falhar, a conta já está inativa e o administrador repete.
+    await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
+
+    if (outcome.masterRetained) {
+      return {
+        id: target.id,
+        name: target.name,
+        email: target.email,
+        status: target.status,
+        deactivatedAt: null,
+        deactivationReason: null,
+        sessoesRevogadas: true,
+        reassigned: null,
+        masterRetained: true,
+        masterTransferRequired: true,
+      };
+    }
+    return {
+      ...outcome.row,
+      // F4: o nome do campo mudou junto com o mecanismo. `keycloakSessionRevoked` afirmava algo
+      // sobre um sistema que este produto já não usa; manter o nome antigo apontando para
+      // outro efeito seria pior do que renomear (`apps/web/src/api/users-teams.ts` acompanha).
+      sessoesRevogadas: true,
+      reassigned: outcome.reassigned,
+    };
   }
 
   /**
@@ -988,19 +1039,13 @@ export class UsersTeamsService {
    */
   private async precheckNotLastOrgAdmin(
     tenantContext: TenantContext,
-    target: { id: string; role: string },
+    target: { id: string; role: string; status: string; organization_id: string },
   ): Promise<void> {
-    if (target.role !== "org_admin") return;
-    const remaining = await withTenant(this.db, tenantContext, (trx) =>
-      trx
-        .selectFrom("users")
-        .select("id")
-        .where("role", "=", "org_admin")
-        .where("status", "in", ["ativo", "convite-pendente"])
-        .where("id", "!=", target.id)
-        .executeTakeFirst(),
+    if (target.role !== "org_admin" || target.status !== "ativo") return;
+    const hasOther = await withTenant(this.db, tenantContext, (trx) =>
+      existsOtherActiveAdmin(trx, target.organization_id, target.id),
     );
-    if (!remaining) {
+    if (!hasOther) {
       throw new BadRequestException(
         "esta organização ficaria sem nenhum administrador ativo — promova outro usuário a administrador antes",
       );
@@ -1009,25 +1054,23 @@ export class UsersTeamsService {
 
   private async assertNotLastOrgAdmin(
     trx: Transaction<Database>,
-    target: { id: string; role: string; organization_id: string },
+    target: { id: string; role: string; status?: string; organization_id: string },
   ): Promise<void> {
-    if (target.role !== "org_admin") return;
+    // Só um administrador ATIVO sai da contagem: desligar quem nunca entrou (`convite-pendente`)
+    // não tira ninguém que administre.
+    if (target.role !== "org_admin" || (target.status !== undefined && target.status !== "ativo")) {
+      return;
+    }
     // Advisory lock por organização ANTES de contar — ver o comentário do método acima para
     // por que um recurso único substitui o `for update` (de uma linha ou de todas): nenhuma
     // das duas transações concorrentes precisa de uma linha que a outra já tem, só deste
     // mesmo lock, então elas serializam, nunca formam ciclo. Transaction-level (libera só no
     // commit/rollback, sem lock de tabela/linha dedicado — mesmo padrão de
     // `organizations.service.ts` no bootstrap, aqui com chave por `organization_id` em vez de
-    // uma constante fixa, porque o recurso disputado é por tenant, não global).
-    await sql`select pg_advisory_xact_lock(hashtext(${target.organization_id}))`.execute(trx);
-    const remaining = await trx
-      .selectFrom("users")
-      .select("id")
-      .where("role", "=", "org_admin")
-      .where("status", "in", ["ativo", "convite-pendente"])
-      .where("id", "!=", target.id)
-      .executeTakeFirst();
-    if (!remaining) {
+    // uma constante fixa, porque o recurso disputado é por tenant, não global). A definição de
+    // "administrador que conta" e a chave são de `last-admin.ts`, a mesma de R06 e R16.
+    await lockOrganizationAdmins(trx, target.organization_id);
+    if (!(await existsOtherActiveAdmin(trx, target.organization_id, target.id))) {
       throw new BadRequestException(
         "esta organização ficaria sem nenhum administrador ativo — promova outro usuário a administrador antes",
       );

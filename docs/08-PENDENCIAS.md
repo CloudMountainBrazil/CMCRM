@@ -1234,4 +1234,8 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - **A volta da sonda executa a reconciliação** (dentro da trava `cmiam-link:<org>`): um lote lento do CMIaM atrasa a próxima sonda do mesmo processo. O timeout do SDK é de 10 s por chamada.
 - **Eventos nunca são apagados** (sem retenção): a tabela só cresce com o número de logins de contingência. Política de retenção é decisão do dono.
 - **Teste frágil já existente**: `cmiam-contingency.spec.ts` "declara a partir de ANOMALY" sem `ORDER BY` (ver `07-PROVA.md`).
-- **R02/R03/R07 sem prova contra o CMIaM real** (F4-C1): testados com tokens assinados no teste. A trava de último administrador, o limite próprio de R06/R07/R09 e a reimplantação no dev são de ondas seguintes (S2).
+- **R02/R03/R07 sem prova contra o CMIaM real** (F4-C1): testados com tokens assinados no teste. A reimplantação no dev é da onda S2. A trava de último administrador e o teto de R06 entraram no F4-C2.
+- **R06/R09 sem prova contra o CMIaM real** (F4-C2): testados com tokens assinados no teste. O teto de 30/h e o `Retry-After` valem para R06; R07/R08/R09 seguem só nos tetos de 300/min por IP e por `kid`.
+- **R06 não invalida "códigos locais"** (doc 03, passo 2): os códigos de contingência `CRM-...` ainda não são gravados (C6); quando forem, o desligamento precisa invalidá-los junto com o verificador. Liberações temporárias (grants) idem.
+- **Deadlock herdado**: `setUserRole` trava a linha do alvo ANTES da trava do tenant, e R06/desligamento local fazem o contrário. Só afeta dois pedidos simultâneos sobre a MESMA conta (um papel, um desligamento): o Postgres derruba um com `40P01`, sem efeito parcial. Existia antes (desligamento local); fica para o C3 (R05) unificar a ordem.
+

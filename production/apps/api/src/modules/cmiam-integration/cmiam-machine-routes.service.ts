@@ -38,6 +38,16 @@ import { alertarAdministradores } from "../cmiam-login/cmiam-auditoria.js";
 import { getEffectiveBlockMode } from "../platform-operations/license-block-mode.js";
 import { CMIAM_JWKS_INVALIDATION, type CmiamJwksInvalidation } from "./cmiam-jwks-invalidation.js";
 import { PgIdempotencyStore } from "./cmiam-machine-store.js";
+import {
+  checkHandoverDestination,
+  countHandoverItemsForUsers,
+  HANDOVER_ITEM_TYPES,
+  listHandoverItems,
+  moveHandoverItems,
+  parkedReasons,
+  type HandoverItemType,
+} from "../users-teams/handover-items.js";
+import { existsOtherActiveAdmin, lockOrganizationAdmins } from "../users-teams/last-admin.js";
 import { readIntegrationMode } from "./integration-mode.js";
 import { revogarSessoesLocaisDeContasGeridas } from "./managed-account.js";
 
@@ -53,8 +63,10 @@ export const IMPLEMENTED_ROUTES: readonly MachineRouteId[] = [
   "R01",
   "R02",
   "R03",
+  "R06",
   "R07",
   "R08",
+  "R09",
   "R14",
   "R15",
   "R16",
@@ -71,6 +83,8 @@ const R08_MAX_LIMIT = 500;
 const PROTECTION_REFUSALS: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
   "ACTOR_NOT_PRODUCT_ADMIN",
   "LAST_ADMIN_PROTECTED",
+  "SELF_ACTION_FORBIDDEN",
+  "RATE_LIMITED",
 ]);
 
 const ITEM_MESSAGES: Partial<Record<ErrorCode, string>> = {
@@ -90,6 +104,23 @@ const ITEM_MESSAGES: Partial<Record<ErrorCode, string>> = {
 /** Capacidades administrativas do CMCRM (doc 03 §6): atribuí-las por R02 ou R04 dá `ADMIN_SCOPE_REQUIRED`. */
 const ADMIN_CAPABILITIES: readonly string[] = ["ai.governance", "approvals.decide.exception"];
 const R07_REASONS: ReadonlySet<string> = new Set(["security", "central_logout", "admin_request"]);
+const R06_REASONS: ReadonlySet<string> = new Set([
+  "termination",
+  "directory_absent",
+  "admin_request",
+]);
+/** R06: teto de desligamentos por organização na última hora (doc 03 §6); `CMIAM_R06_MAX_PER_HOUR` ajusta. */
+const R06_DEFAULT_MAX_PER_HOUR = 30;
+const R06_ACTION = "cmiam.user.offboard";
+/** `user_sessions.revoked_reason` de R06. */
+const MOTIVO_DESLIGAMENTO = "cmiam-offboard";
+const R09_DEFAULT_LIMIT = 200;
+const R09_MAX_LIMIT = 500;
+
+function r06MaxPerHour(): number {
+  const configured = Number(process.env["CMIAM_R06_MAX_PER_HOUR"]);
+  return Number.isInteger(configured) && configured > 0 ? configured : R06_DEFAULT_MAX_PER_HOUR;
+}
 /** `user_sessions.revoked_reason` de R07 e da troca de e-mail por R03. */
 const MOTIVO_TROCA_DE_EMAIL = "cmiam-troca-de-email";
 
@@ -318,10 +349,14 @@ export class CmiamMachineRoutesService {
           return await this.r02(req, body);
         case "R03":
           return await this.r03(req, body);
+        case "R06":
+          return await this.r06(req, body);
         case "R07":
           return await this.r07(req, body);
         case "R08":
           return this.ok(req, await this.r08(req));
+        case "R09":
+          return this.ok(req, await this.r09(req));
         case "R14":
           return this.ok(req, await this.r14(req, body));
         case "R15":
@@ -380,10 +415,56 @@ export class CmiamMachineRoutesService {
   // R08 — estado das contas
   // -------------------------------------------------------------------------------------------
 
-  private cursorKey(): Buffer {
+  private cursorKey(label = "cmiam-r08-cursor-v1"): Buffer {
     const secret = this.config.get<string>("AUTH_JWT_SECRET");
     if (!secret) throw new Error("AUTH_JWT_SECRET ausente");
-    return createHmac("sha256", secret).update("cmiam-r08-cursor-v1").digest();
+    return createHmac("sha256", secret).update(label).digest();
+  }
+
+  private signHandoverCursor(
+    organizationId: string,
+    userId: string,
+    after: { t: string; a: string },
+  ): string {
+    const payload = Buffer.from(
+      JSON.stringify({ o: organizationId, u: userId, t: after.t, a: after.a }),
+    ).toString("base64url");
+    const mac = createHmac("sha256", this.cursorKey("cmiam-r09-cursor-v1"))
+      .update(payload)
+      .digest("base64url");
+    return `${payload}.${mac}`;
+  }
+
+  /** Cursor de R09: assinado, preso ao tenant E à conta consultada. Adulterado ou de outra conta: `VALIDATION_FAILED`. */
+  private readHandoverCursor(
+    organizationId: string,
+    userId: string,
+    cursor: string,
+  ): { itemType: HandoverItemType; itemId: string } {
+    const [payload, mac, extra] = cursor.split(".");
+    if (!payload || !mac || extra !== undefined) throw new MachineRequestError("VALIDATION_FAILED");
+    const expected = createHmac("sha256", this.cursorKey("cmiam-r09-cursor-v1"))
+      .update(payload)
+      .digest();
+    const given = Buffer.from(mac, "base64url");
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+    try {
+      const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
+        o?: unknown;
+        u?: unknown;
+        t?: unknown;
+        a?: unknown;
+      };
+      const type = HANDOVER_ITEM_TYPES.find((t) => t === parsed.t);
+      if (parsed.o !== organizationId || parsed.u !== userId || !type || !isUuid(parsed.a)) {
+        throw new Error("cursor");
+      }
+      return { itemType: type, itemId: parsed.a };
+    } catch {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
   }
 
   private signCursor(organizationId: string, afterId: string): string {
@@ -430,7 +511,7 @@ export class CmiamMachineRoutesService {
     const rawCursor = req.query.get("cursor");
     const after = rawCursor === null ? null : this.readCursor(organizationId, rawCursor);
 
-    const { rows, sessions } = await withTenant(
+    const { rows, sessions, parked } = await withTenant(
       this.db,
       { organizationId, actorService: "cmiam" },
       async (trx) => {
@@ -472,7 +553,16 @@ export class CmiamMachineRoutesService {
                 .where("user_id", "in", ids)
                 .groupBy("user_id")
                 .execute();
-        return { rows: page, sessions: new Map(last.map((s) => [s.user_id, s.last_session_at])) };
+        // Itens que ficaram com a conta desligada por R06 (só contas inativas têm item parado).
+        const inactive = page
+          .slice(0, limit)
+          .filter((r) => r.status === "inativo")
+          .map((r) => r.id);
+        return {
+          rows: page,
+          sessions: new Map(last.map((s) => [s.user_id, s.last_session_at])),
+          parked: await countHandoverItemsForUsers(trx, inactive),
+        };
       },
     );
 
@@ -502,8 +592,7 @@ export class CmiamMachineRoutesService {
         // O CMCRM não tem `last_login_at`: max(user_sessions.created_at) inclui renovações, mede última atividade.
         last_session_at: last ? new Date(last).toISOString() : null,
         assignment: { permission_profile_id: r.permission_profile_id, team_id: r.team_id },
-        // Itens parados nascem do repasse de R06 (F4); até lá não existe fila de parados no CMCRM.
-        parked_item_count: 0,
+        parked_item_count: parked.get(r.id) ?? 0,
       };
     });
     const lastRow = pageRows[pageRows.length - 1];
@@ -619,6 +708,7 @@ export class CmiamMachineRoutesService {
     if (!routeRequiresIdempotencyKey(req.route)) throw new Error(`${req.route} não escreve`);
     const organizationId = req.tenantId;
     const key = body["idempotency_key"];
+    let rateLimitRetryAfter: number | undefined;
     const out = await runIdempotent({
       store: new PgIdempotencyStore(this.db, organizationId),
       key,
@@ -631,6 +721,10 @@ export class CmiamMachineRoutesService {
           if (err instanceof MachineRequestError && PROTECTION_REFUSALS.has(err.code)) {
             await this.auditRefusal(req, key as string, err.code);
           }
+          if (err instanceof MachineRequestError && err.code === "RATE_LIMITED") {
+            const seconds = Number(err.details["retry_after_sec"]);
+            rateLimitRetryAfter = Number.isFinite(seconds) && seconds >= 1 ? seconds : 1;
+          }
           throw err;
         }
       },
@@ -640,7 +734,7 @@ export class CmiamMachineRoutesService {
     if (error.error.code === "IDEMPOTENCY_KEY_REUSED") {
       await this.auditRefusal(req, typeof key === "string" ? key : null, "IDEMPOTENCY_KEY_REUSED");
     }
-    const retryAfterSec = (out as { retryAfterSec?: number }).retryAfterSec;
+    const retryAfterSec = (out as { retryAfterSec?: number }).retryAfterSec ?? rateLimitRetryAfter;
     return {
       status: out.status,
       body: error,
@@ -721,16 +815,40 @@ export class CmiamMachineRoutesService {
     code: ErrorCode,
   ): Promise<void> {
     try {
-      await withTenant(this.db, { organizationId: req.tenantId, actorService: "cmiam" }, (trx) =>
-        this.audit(
-          trx,
-          req,
-          { organizationId: req.tenantId, adminUserId: null },
-          key,
-          `cmiam.refused.${code.toLowerCase()}`,
-          req.tenantId,
-          { result: "refused", error_code: code },
-        ),
+      await withTenant(
+        this.db,
+        { organizationId: req.tenantId, actorService: "cmiam" },
+        async (trx) => {
+          const action = `cmiam.refused.${code.toLowerCase()}`;
+          // O teto de R06 alerta os administradores UMA vez por hora, não a cada tentativa recusada.
+          const alerted =
+            code === "RATE_LIMITED"
+              ? await trx
+                  .selectFrom("audit_log")
+                  .select("id")
+                  .where("organization_id", "=", req.tenantId)
+                  .where("action", "=", action)
+                  .where("created_at", ">", new Date(Date.now() - 3_600_000))
+                  .executeTakeFirst()
+              : undefined;
+          await this.audit(
+            trx,
+            req,
+            { organizationId: req.tenantId, adminUserId: null },
+            key,
+            action,
+            req.tenantId,
+            { result: "refused", error_code: code },
+          );
+          if (code === "RATE_LIMITED" && !alerted) {
+            await alertarAdministradores(trx, req.tenantId, {
+              title: "Teto de desligamentos pelo login único atingido",
+              body: `A organização atingiu o teto de ${r06MaxPerHour()} desligamentos por hora pelo CMIaM; novos pedidos foram adiados e a fila do CMIaM repete depois.`,
+              sourceTable: "organizations",
+              sourceId: req.tenantId,
+            });
+          }
+        },
       );
     } catch {
       this.logger.error(`não consegui auditar a recusa ${code} (org ${req.tenantId})`);
@@ -1476,6 +1594,278 @@ export class CmiamMachineRoutesService {
         };
       }),
     );
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // R06 — desligamento com repasse
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * Desliga a conta ligada a `external_id` e repassa os itens dela (doc 03, R06). ORDEM, numa só
+   * transação: fence → trava do tenant (`pg_advisory_xact_lock(hashtext(organization_id))`, a mesma
+   * de R16 e do desligamento local) → teto por hora → validação na ordem única da regra 4
+   * (`ACCOUNT_LINK_NOT_FOUND`, `USER_TERMINAL`, `SELF_ACTION_FORBIDDEN`, conta mestre,
+   * `LAST_ADMIN_PROTECTED`) → grava `inativo` → repasse por tipo (um savepoint por tipo) → auditoria
+   * e alerta → COMMIT. SÓ DEPOIS do commit as sessões são revogadas: uma recusa não muda nada, nem
+   * as sessões, e o guard já recusa a conta inativa na requisição seguinte, então não há janela.
+   * Se a revogação falhar depois do commit a chave é liberada, a repetição acha a conta inativa e
+   * derruba as sessões de novo (`account_status: "unchanged"`).
+   *
+   * - `ACTOR_NOT_PRODUCT_ADMIN` não vale aqui (não está nos erros de R06): o autodesligamento compara
+   *   `actor_human.external_id` com o `external_id` do VÍNCULO do alvo, e a proteção do último
+   *   administrador é a barreira real.
+   * - Destino inválido ou ausente NUNCA recusa: desliga e deixa os itens `parked` (`no_target`,
+   *   `target_invalid`, `transfer_error`). Repetir R06 com nova chave e um destino válido move o que
+   *   ficou, com a conta já inativa.
+   * - Conta mestre (D-6): derruba as sessões, MANTÉM a conta, não repassa nada, alerta e responde
+   *   `master_transfer_required`. Conclui-se repetindo R06 (nova chave) depois de `POST /users/:id/master`.
+   * - Tira o verificador de contingência da conta (`iam_contingency_credential`): o login de
+   *   contingência já recusa conta inativa, e reativar a conta exige material novo por R17.
+   * - Teto: `CMIAM_R06_MAX_PER_HOUR` (padrão 30) desligamentos por organização na última hora,
+   *   contados pela auditoria na própria transação (exato entre processos); acima, `RATE_LIMITED` com
+   *   `Retry-After`, recusa auditada e alerta (um por hora).
+   */
+  private async r06(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
+    const body = parseJsonBody(bytes, ["idempotency_key", "reason_code", "handover"]);
+    const reason = body["reason_code"];
+    if (typeof reason !== "string" || !R06_REASONS.has(reason)) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+    const handover = body["handover"];
+    if (
+      typeof handover !== "object" ||
+      handover === null ||
+      Array.isArray(handover) ||
+      Object.keys(handover).some((k) => k !== "target_local_user_id") ||
+      !("target_local_user_id" in handover)
+    ) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+    const rawTarget = (handover as Record<string, unknown>)["target_local_user_id"];
+    const targetLocalUserId = rawTarget === null ? null : str(rawTarget);
+    const externalId = req.pathParams["external_id"];
+    if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
+
+    return this.idempotent(req, body, async ({ organizationId, key, fencingToken }) => {
+      const done = await withTenant(
+        this.db,
+        this.writeContext(req, organizationId),
+        async (trx) => {
+          await this.assertFence(trx, organizationId, key, fencingToken);
+          await lockOrganizationAdmins(trx, organizationId);
+          await this.assertOffboardRate(trx, organizationId);
+
+          const link = await trx
+            .selectFrom("iam_account_link")
+            .select(["account_link_id", "local_user_id", "external_id"])
+            .where("external_id", "=", externalId)
+            .where("status", "=", "active")
+            .executeTakeFirst();
+          const user = link
+            ? await trx
+                .selectFrom("users")
+                .select(["id", "role", "status", "is_master_email"])
+                .where("id", "=", link.local_user_id)
+                .executeTakeFirst()
+            : undefined;
+          if (!link || !user) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
+          if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
+          // Autoação: o `external_id` do autor contra o do VÍNCULO do alvo (nunca `actorUserId`).
+          if (req.actorHumanExternalId && req.actorHumanExternalId === link.external_id) {
+            throw new MachineRequestError("SELF_ACTION_FORBIDDEN");
+          }
+          const adminUserId = (await this.findProductAdmin(trx, req)) ?? null;
+          const ctx = { organizationId, adminUserId };
+
+          if (user.is_master_email && user.status !== "inativo") {
+            await this.audit(trx, req, ctx, key, R06_ACTION, link.account_link_id, {
+              result: "master_retained",
+              external_id: externalId,
+              local_user_id: user.id,
+              reason_code: reason,
+            });
+            await this.alertOrgAdmins(trx, organizationId, {
+              title: "Titular do e-mail mestre desligado pelo login único",
+              body: `O CMIaM pediu o desligamento da conta ${user.id}, titular do e-mail mestre (motivo: ${reason}). As sessões foram encerradas, a conta foi mantida e nada foi repassado. Indique o novo titular para concluir.`,
+              accountLinkId: link.account_link_id,
+            });
+            return {
+              userId: user.id,
+              result: {
+                external_id: externalId,
+                local_user_id: user.id,
+                account_status: "unchanged",
+                master_retained: true,
+                master_transfer_required: true,
+                sessions_revoked: true,
+                summary: { moved: 0, parked: 0 },
+                alert_raised: true,
+                item_result: [],
+              },
+            };
+          }
+
+          if (
+            user.role === "org_admin" &&
+            user.status === "ativo" &&
+            !(await existsOtherActiveAdmin(trx, organizationId, user.id, {
+              mustBeAbleToLogIn: true,
+            }))
+          ) {
+            throw new MachineRequestError("LAST_ADMIN_PROTECTED");
+          }
+
+          const deactivates = user.status !== "inativo";
+          if (deactivates) {
+            await trx
+              .updateTable("users")
+              .set({
+                status: "inativo",
+                deactivated_at: new Date().toISOString(),
+                deactivated_by_user_id: adminUserId,
+                deactivation_reason: reason,
+              })
+              .where("id", "=", user.id)
+              .execute();
+          }
+          await trx
+            .deleteFrom("iam_contingency_credential")
+            .where("organization_id", "=", organizationId)
+            .where("local_user_id", "=", user.id)
+            .execute();
+
+          const destinationValid =
+            targetLocalUserId !== null &&
+            (await checkHandoverDestination(trx, organizationId, user.id, targetLocalUserId)).ok;
+          const results = await moveHandoverItems(trx, {
+            organizationId,
+            fromUserId: user.id,
+            toUserId: targetLocalUserId,
+            destinationValid,
+          });
+          const moved = results.reduce((n, r) => n + r.movedCount, 0);
+          const parked = results.reduce((n, r) => n + r.parkedCount, 0);
+
+          await this.audit(trx, req, ctx, key, R06_ACTION, link.account_link_id, {
+            result: "updated",
+            external_id: externalId,
+            local_user_id: user.id,
+            reason_code: reason,
+            account_status: deactivates ? "inactive" : "unchanged",
+            moved,
+            parked,
+          });
+          if (parked > 0) {
+            await this.alertOrgAdmins(trx, organizationId, {
+              title: "Itens do usuário desligado ficaram sem responsável",
+              body: `Depois do desligamento da conta ${user.id} pelo login único, ${parked} item(ns) continuam com ela (sem destino válido). Indique um destino para repassar.`,
+              accountLinkId: link.account_link_id,
+            });
+          }
+          return {
+            userId: user.id,
+            result: {
+              external_id: externalId,
+              local_user_id: user.id,
+              account_status: deactivates ? "inactive" : "unchanged",
+              sessions_revoked: true,
+              summary: { moved, parked },
+              alert_raised: parked > 0,
+              item_result: results.map((r) => ({
+                item_ref: r.itemType,
+                outcome: r.outcome,
+                moved_count: r.movedCount,
+                parked_count: r.parkedCount,
+                ...(r.parkedReason ? { parked_reason: r.parkedReason } : {}),
+              })),
+            },
+          };
+        },
+      );
+      // Depois do commit (a conta já está inativa): uma falha aqui libera a chave e a repetição refaz.
+      await this.auth.revogarSessoesDoUsuario(done.userId, MOTIVO_DESLIGAMENTO);
+      return done.result;
+    });
+  }
+
+  /** Teto de R06 por organização/hora, contado pela auditoria sob a trava do tenant; `RATE_LIMITED` com `Retry-After`. */
+  private async assertOffboardRate(trx: Trx, organizationId: string): Promise<void> {
+    const { rows } = await sql<{ n: string; retry: string | null }>`
+      select count(*)::text as n,
+             ceil(extract(epoch from (min(created_at) + interval '1 hour' - now())))::text as retry
+      from audit_log
+      where organization_id = ${organizationId} and action = ${R06_ACTION}
+        and created_at > now() - interval '1 hour'`.execute(trx);
+    if (Number(rows[0]?.n ?? 0) >= r06MaxPerHour()) {
+      throw new MachineRequestError("RATE_LIMITED", {
+        retry_after_sec: Math.max(1, Number(rows[0]?.retry ?? 1)),
+      });
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // R09 — itens de repasse
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * O que continua com uma conta DESLIGADA (`inativo`/`removido`), lido ao vivo das colunas de
+   * responsabilidade (`handover-items.ts`), com o motivo gravado por R06 (`iam_handover_parked`;
+   * sem linha, `no_target`). Conta ativa ou com convite pendente não tem item parado: lista vazia.
+   * Só identificadores e tipo, nenhum conteúdo de negócio. Cursor assinado, preso ao tenant e à conta.
+   */
+  private async r09(req: AuthenticatedMachineRequest): Promise<Record<string, unknown>> {
+    const organizationId = req.tenantId;
+    for (const name of new Set(req.query.keys())) {
+      if ((name !== "limit" && name !== "cursor") || req.query.getAll(name).length !== 1) {
+        throw new MachineRequestError("VALIDATION_FAILED");
+      }
+    }
+    const rawLimit = req.query.get("limit");
+    if (rawLimit !== null && !/^\d{1,3}$/.test(rawLimit)) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+    const limit = rawLimit === null ? R09_DEFAULT_LIMIT : Number(rawLimit);
+    if (limit < 1 || limit > R09_MAX_LIMIT) throw new MachineRequestError("VALIDATION_FAILED");
+    const localUserId = req.pathParams["local_user_id"];
+    if (!isUuid(localUserId)) throw new MachineRequestError("LOCAL_USER_NOT_FOUND");
+    const rawCursor = req.query.get("cursor");
+    const after =
+      rawCursor === null ? null : this.readHandoverCursor(organizationId, localUserId, rawCursor);
+
+    const page = await withTenant(
+      this.db,
+      { organizationId, actorService: "cmiam" },
+      async (trx) => {
+        const user = await trx
+          .selectFrom("users")
+          .select(["id", "status"])
+          .where("id", "=", localUserId)
+          .where("organization_id", "=", organizationId)
+          .executeTakeFirst();
+        if (!user) throw new MachineRequestError("LOCAL_USER_NOT_FOUND");
+        if (user.status !== "inativo" && user.status !== "removido") {
+          return { items: [], hasMore: false, reasons: new Map<string, string>() };
+        }
+        const listed = await listHandoverItems(trx, user.id, limit, after);
+        return { ...listed, reasons: await parkedReasons(trx, organizationId, user.id) };
+      },
+    );
+    const last = page.items[page.items.length - 1];
+    return {
+      local_user_id: localUserId,
+      next_cursor:
+        page.hasMore && last
+          ? this.signHandoverCursor(organizationId, localUserId, {
+              t: last.itemType,
+              a: last.itemId,
+            })
+          : null,
+      items: page.items.map((item) => ({
+        item_type: item.itemType,
+        item_id: item.itemId,
+        parked_reason: page.reasons.get(item.itemType) ?? "no_target",
+      })),
+    };
   }
 
   // -------------------------------------------------------------------------------------------

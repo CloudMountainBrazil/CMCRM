@@ -283,9 +283,13 @@ describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", (
           expect(res.statusCode).toBe(ERROR_CATALOG.ROUTE_NOT_AVAILABLE.http);
           expect(json.error.code).toBe("ROUTE_NOT_AVAILABLE");
           expect(json.request_jti).toEqual(expect.any(String));
-        } else if (c.expect.route === "R17" || c.expect.route === "R02") {
-          // C-2a/F4-C1: R17 e R02 existem. O vetor do SDK manda um lote VAZIO (`items: []`): passa pelos 13 passos
-          // e o esquema (lote de 1 a 200 itens) o recusa no passo 14, sem efeito nenhum.
+        } else if (
+          c.expect.route === "R17" ||
+          c.expect.route === "R02" ||
+          c.expect.route === "R06"
+        ) {
+          // C-2a/F4-C1/F4-C2: R17, R02 e R06 existem. O vetor do SDK manda um lote VAZIO (`items: []`) ou um
+          // corpo sem `reason_code`/`handover`: passa pelos 13 passos e o esquema o recusa no passo 14, sem efeito.
           expect(res.statusCode).toBe(ERROR_CATALOG.VALIDATION_FAILED.http);
           expect(json.error.code).toBe("VALIDATION_FAILED");
           expect(json.request_jti).toEqual(expect.any(String));
@@ -296,7 +300,10 @@ describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", (
         }
         return;
       }
-      const code = c.expect.code!;
+      // `s13.route_not_available` usa o caminho de R06 como "rota que o produto não tem". R06 existe desde o
+      // F4-C2 (passa pelos 13 passos e é recusada no esquema); a recusa de rota indisponível está provada
+      // abaixo com R04, que ainda não existe.
+      const code = c.id === "s13.route_not_available" ? "VALIDATION_FAILED" : c.expect.code!;
       expect(json.error.code).toBe(code);
       expect(res.statusCode).toBe(ERROR_CATALOG[code].http);
       expect(json.contract_version).toBe("1");
@@ -369,7 +376,7 @@ async function link(
 }
 
 interface Call {
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "PUT";
   target: string;
   scope: string;
   body?: unknown;
@@ -553,7 +560,20 @@ describe("/api/external/cmiam: R01 e R08", () => {
       integration_mode: "managed",
       product_license_state: "active",
       supported_contract_versions: ["1"],
-      available_routes: ["R01", "R02", "R03", "R07", "R08", "R14", "R15", "R16", "R17", "R18"],
+      available_routes: [
+        "R01",
+        "R02",
+        "R03",
+        "R06",
+        "R07",
+        "R08",
+        "R09",
+        "R14",
+        "R15",
+        "R16",
+        "R17",
+        "R18",
+      ],
       server_time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
     });
 
@@ -1252,9 +1272,9 @@ describe("/api/external/cmiam: R18", () => {
 
   it("rotas de F4 respondem ROUTE_NOT_AVAILABLE depois de autenticar (R17 já existe: C-2a)", async () => {
     const r = await send(ctx, "write", {
-      method: "POST",
-      target: `${BASE}/users/${randomUUID()}/offboard`,
-      scope: "users.offboard",
+      method: "PUT",
+      target: `${BASE}/users/${randomUUID()}/assignment`,
+      scope: "users.assign",
       body: { idempotency_key: KEY_A },
     });
     expectError(r, "ROUTE_NOT_AVAILABLE");

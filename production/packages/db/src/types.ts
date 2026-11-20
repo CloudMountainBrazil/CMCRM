@@ -407,6 +407,17 @@ export interface IamContingencyEventTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/** Migration 0132 — por que um tipo de item de repasse ficou com a conta desligada por R06 (R09 lê os itens ao vivo). */
+export interface IamHandoverParkedTable {
+  organization_id: string;
+  local_user_id: string;
+  /** company_owner | ... | crm_owner | ai_schedule_owner (CHECK da migration). */
+  item_type: string;
+  /** no_target | target_invalid | item_not_transferable | transfer_error. */
+  parked_reason: ColumnType<string, string, string>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
 /** Migration 0129 — contadores do login de contingência no Postgres (janela fixa). Sem RLS: só hash, IP e contagem. */
 export interface IamContingencyLimitTable {
   /** ip | identifier (legado) | identifier_ip | global | start_ip. */
@@ -2895,6 +2906,7 @@ export interface Database {
   iam_contingency_credential: IamContingencyCredentialTable;
   iam_contingency_limit: IamContingencyLimitTable;
   iam_contingency_event: IamContingencyEventTable;
+  iam_handover_parked: IamHandoverParkedTable;
   iam_machine_key: IamMachineKeyTable;
   iam_machine_jti: IamMachineJtiTable;
   iam_applied_operation: IamAppliedOperationTable;
