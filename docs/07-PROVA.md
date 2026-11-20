@@ -1005,3 +1005,7 @@ Provas novas, vermelho antes e verde depois: `test/integration/cmiam-grant-sessi
 ## 20/11/2026 — CMIaM F4, C7 (`cmiam-contingency grant`)
 
 Prova nova: `test/integration/cmiam-contingency-grant-local.spec.ts` (6, como `cmcrm_iam_admin`: fora de contingência e sonda `available`/`anomaly` recusam; recusa durável, conta inativa e alvo sem vínculo recusam; motivo curto/longo, tipo e UUID inválidos recusam; sucesso grava autor do SO, `grant_issued`, auditoria sem o código e alerta crítico; alvo administrador sem segunda aprovação, `DECLARED` e `SERVICE_REFUSED` abrem; CHECK de autor no banco). Área cmiam: 29 arquivos, 478 passam, 1 pulado. `tsc --noEmit` limpo; eslint sem erro.
+
+## 20/11/2026 — CMIaM F4, 0136 no dev e ganchos do roteiro (F-1b-CRM)
+
+Migration `0136_iam_temporary_access_os_operator` aplicada no banco de dev (`kysely_migration` = 0136 por último). Backup antes: `/home/sakae/backups/cmcrm-dev-pre-0136-20261120.dump` (`pg_dump -Fc`, 1734 entradas no `pg_restore -l`). Desfazer: `pnpm --filter db migrate:down` ou restaurar o dump. `cmiam-contingency grant` responde o uso; pré-condição (`IAM_ADMIN_DATABASE_URL` no `.env` do api e pepper em `/etc/cmcrm/cmiam/contingency-pepper`, montado de `/home/sakae/cmcrm-dev-cmiam`) presente, valores não exibidos. Gancho `scripts/cmiam-f4-hook.sh`: as quatro ações rodadas uma vez no dev (conta de teste nova; a titularidade foi e voltou ao titular original).
