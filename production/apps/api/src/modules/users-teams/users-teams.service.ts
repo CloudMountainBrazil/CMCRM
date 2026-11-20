@@ -16,6 +16,7 @@ import { hasCapability } from "../permissions/capability.js";
 import { PermissionProfilesService } from "../permissions/permission-profiles.service.js";
 import { PasswordPolicyService } from "../password-policy/password-policy.service.js";
 import { alertarAdministradores } from "../cmiam-login/cmiam-auditoria.js";
+import { lockEmail } from "../cmiam-integration/email-lock.js";
 import { existsOtherActiveAdmin, lockOrganizationAdmins } from "./last-admin.js";
 import {
   violacoesDaPolitica,
@@ -295,11 +296,9 @@ export class UsersTeamsService {
      *
      * Recusar aqui é o que impede que esse estado seja criado pela porta da frente.
      */
-    if (await this.auth.emailJaUsadoEmOutraOrganizacao(dto.email, tenantContext.organizationId)) {
-      throw new ConflictException(
-        "este e-mail já pertence a outra organização desta instalação — use um endereço próprio desta organização",
-      );
-    }
+    const emailEmOutraOrganizacao = new ConflictException(
+      "este e-mail já pertence a outra organização desta instalação — use um endereço próprio desta organização",
+    );
 
     const temporaryPassword = this.senhaTemporaria(
       await this.passwordPolicy.lerPolitica(tenantContext),
@@ -312,40 +311,56 @@ export class UsersTeamsService {
     // ConflictException em pt-BR), só que aqui o alvo é a mesma organização.
     let row;
     try {
-      row = await withTenant(this.db, tenantContext, (trx) =>
-        trx
-          .insertInto("users")
-          .values({
-            organization_id: tenantContext.organizationId,
-            email: dto.email,
-            name: dto.name,
-            role: "member",
-            status: "convite-pendente",
-            team_id: dto.teamId ?? null,
-            permission_profile_id: profile.id,
-            // Fase 9 (D32): convidado nunca nasce e-mail mestre — só vira via setMasterEmail,
-            // e só depois de já ser org_admin.
-            is_master_email: false,
+      row = await withTenant(this.db, tenantContext, async (trx) => {
+        // SEC-1, achado 6: a mesma trava de R02/R03 e a consulta na MESMA transação do INSERT —
+        // consultar antes, em outra, deixava duas criações do mesmo e-mail se cruzarem.
+        await lockEmail(trx, dto.email);
+        if (
+          await this.auth.emailEmUsoNaInstalacao(trx, dto.email, {
+            apenasForaDaOrganizacao: tenantContext.organizationId,
           })
-          // CMCRM-002: era `.returningAll()` — a linha inteira de `users` (inclusive
-          // `password_hash`, `must_change_password`, `password_changed_at`) ia para o corpo
-          // da resposta HTTP. Só as colunas abaixo são necessárias: `id`/`organization_id`
-          // para o `definirSenha` logo adiante, e o resto para o retorno ao chamador.
-          .returning([
-            "id",
-            "organization_id",
-            "email",
-            "name",
-            "role",
-            "status",
-            "team_id",
-            "permission_profile_id",
-            "is_master_email",
-          ])
-          .executeTakeFirstOrThrow(),
-      );
+        ) {
+          throw emailEmOutraOrganizacao;
+        }
+        return (
+          trx
+            .insertInto("users")
+            .values({
+              organization_id: tenantContext.organizationId,
+              email: dto.email,
+              name: dto.name,
+              role: "member",
+              status: "convite-pendente",
+              team_id: dto.teamId ?? null,
+              permission_profile_id: profile.id,
+              // Fase 9 (D32): convidado nunca nasce e-mail mestre — só vira via setMasterEmail,
+              // e só depois de já ser org_admin.
+              is_master_email: false,
+            })
+            // CMCRM-002: era `.returningAll()` — a linha inteira de `users` (inclusive
+            // `password_hash`, `must_change_password`, `password_changed_at`) ia para o corpo
+            // da resposta HTTP. Só as colunas abaixo são necessárias: `id`/`organization_id`
+            // para o `definirSenha` logo adiante, e o resto para o retorno ao chamador.
+            .returning([
+              "id",
+              "organization_id",
+              "email",
+              "name",
+              "role",
+              "status",
+              "team_id",
+              "permission_profile_id",
+              "is_master_email",
+            ])
+            .executeTakeFirstOrThrow()
+        );
+      });
     } catch (error) {
       if (isUniqueViolation(error)) {
+        // `users_email_lower_key` (0133) é global: ele só dispara aqui para e-mail de outra organização.
+        if ((error as { constraint?: string }).constraint === "users_email_lower_key") {
+          throw emailEmOutraOrganizacao;
+        }
         throw new ConflictException(
           "já existe um usuário com este e-mail nesta organização — convide com outro endereço ou reative o usuário existente",
         );

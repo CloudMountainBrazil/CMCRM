@@ -22,6 +22,7 @@ import {
   type MachineRouteId,
 } from "@cmiam/product-sdk";
 import { withTenant, type Database } from "db";
+import { lockEmail } from "./email-lock.js";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
@@ -579,10 +580,10 @@ export class CmiamMachineRoutesService {
                 .where("user_id", "in", ids)
                 .groupBy("user_id")
                 .execute();
-        // Itens que ficaram com a conta desligada por R06 (só contas inativas têm item parado).
+        // Itens que ficaram com a conta desligada por R06: inativa ou removida, a mesma regra de R09.
         const inactive = page
           .slice(0, limit)
-          .filter((r) => r.status === "inativo")
+          .filter((r) => r.status === "inativo" || r.status === "removido")
           .map((r) => r.id);
         return {
           rows: page,
@@ -834,6 +835,33 @@ export class CmiamMachineRoutesService {
       .execute();
   }
 
+  /**
+   * Resultado já gravado por esta chave (SEC-1, achados 2 e 4): o `replay` da auditoria da operação
+   * que fez commit e perdeu a revogação de sessões depois. A repetição devolve o resultado ORIGINAL e
+   * só refaz a revogação, em vez de reavaliar uma conta que já mudou (`unchanged`/`moved: 0`) e gravar
+   * uma segunda auditoria.
+   */
+  private async priorResult(
+    trx: Trx,
+    organizationId: string,
+    key: string,
+    action: string,
+  ): Promise<Record<string, unknown> | null> {
+    const row = await trx
+      .selectFrom("audit_log")
+      .select("changes")
+      .where("organization_id", "=", organizationId)
+      .where("action", "=", action)
+      .where(sql`changes->>'idempotency_key'`, "=", key)
+      .orderBy("created_at", "desc")
+      .limit(1)
+      .executeTakeFirst();
+    const replay = (row?.changes as { replay?: unknown } | undefined)?.replay;
+    return typeof replay === "object" && replay !== null
+      ? (replay as Record<string, unknown>)
+      : null;
+  }
+
   /** Recusa de proteção e chave reutilizada: alerta auditado, em transação própria (best effort). */
   private async auditRefusal(
     req: AuthenticatedMachineRequest,
@@ -945,13 +973,6 @@ export class CmiamMachineRoutesService {
         actor_human: { external_id: req.actorHumanExternalId },
       },
     };
-  }
-
-  /** Serializa quem mexe no MESMO e-mail (R02, R03), em qualquer tenant: a unicidade por `lower(email)` não é do banco. */
-  private async lockEmail(trx: Trx, email: string): Promise<void> {
-    await sql`select pg_advisory_xact_lock(hashtext(${"cmiam-email:" + email.toLowerCase()}))`.execute(
-      trx,
-    );
   }
 
   /** Item recusado: o erro do catálogo no lugar do resultado; perder o lease aborta o pedido inteiro. */
@@ -1270,7 +1291,7 @@ export class CmiamMachineRoutesService {
         this.writeContext(req, organizationId),
         async (trx): Promise<{ outcome: R02Outcome; localUserId: string }> => {
           await this.assertFence(trx, organizationId, key, fencingToken);
-          await this.lockEmail(trx, item.email);
+          await lockEmail(trx, item.email);
 
           const byExternal = await trx
             .selectFrom("iam_account_link")
@@ -1300,7 +1321,7 @@ export class CmiamMachineRoutesService {
             .executeTakeFirst();
           if (byLinkId) throw new MachineRequestError("ACCOUNT_LINK_CONFLICT");
 
-          if (await this.auth.emailEmUsoNaInstalacao(item.email)) {
+          if (await this.auth.emailEmUsoNaInstalacao(trx, item.email)) {
             throw new MachineRequestError("EMAIL_CONFLICT");
           }
           await this.assertAssignment(trx, item.permissionProfileId, item.teamId);
@@ -1450,111 +1471,144 @@ export class CmiamMachineRoutesService {
       throw new MachineRequestError("TRIGGER_NOT_ALLOWED");
     }
 
-    return this.idempotent(req, body, ({ organizationId, key, fencingToken }) =>
-      withTenant(this.db, this.writeContext(req, organizationId), async (trx) => {
-        await this.assertFence(trx, organizationId, key, fencingToken);
-        if (email !== undefined) await this.lockEmail(trx, email);
+    return this.idempotent(req, body, async ({ organizationId, key, fencingToken }) => {
+      const done = await withTenant(
+        this.db,
+        this.writeContext(req, organizationId),
+        async (trx): Promise<{ result: Record<string, unknown>; revokeUserId: string | null }> => {
+          await this.assertFence(trx, organizationId, key, fencingToken);
+          if (email !== undefined) await lockEmail(trx, email);
 
-        const link = await trx
-          .selectFrom("iam_account_link")
-          .select(["account_link_id", "local_user_id"])
-          .where("external_id", "=", externalId)
-          .where("status", "=", "active")
-          .executeTakeFirst();
-        const user = link
-          ? await trx
-              .selectFrom("users")
-              .select([
-                "id",
-                "name",
-                "email",
-                "status",
-                "is_master_email",
-                "deactivated_by_user_id",
-              ])
-              .where("id", "=", link.local_user_id)
-              .forUpdate()
-              .executeTakeFirst()
-          : undefined;
-        if (!link || !user) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
-        if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
-
-        const adminUserId = (await this.findProductAdmin(trx, req)) ?? null;
-        if (reactivate && adminUserId === null) {
-          throw new MachineRequestError("REACTIVATION_NOT_ALLOWED", {}, false);
-        }
-
-        const emailChanges = email !== undefined && email !== user.email.toLowerCase();
-        if (emailChanges) {
-          if (user.is_master_email) throw new MachineRequestError("MASTER_EMAIL_PROTECTED");
-          if (await this.auth.emailEmUsoNaInstalacao(email, user.id)) {
-            throw new MachineRequestError("EMAIL_CONFLICT");
+          // Repetição de quem fez commit e perdeu a revogação: devolve o resultado original e refaz só a revogação.
+          const prior = await this.priorResult(trx, organizationId, key, "cmiam.user.update");
+          if (prior) {
+            return {
+              result: prior,
+              revokeUserId:
+                prior["sessions_revoked"] === true ? String(prior["local_user_id"]) : null,
+            };
           }
-        }
-        const nameChanges = name !== undefined && name !== user.name;
-        const reactivates = reactivate && user.status === "inativo";
 
-        const changed: string[] = [];
-        if (nameChanges) changed.push("name");
-        if (emailChanges) changed.push("email");
-        if (reactivates) changed.push("status");
-        const status = reactivates ? "ativo" : user.status;
-        const view = {
-          external_id: externalId,
-          local_user_id: user.id,
-          changed_fields: changed,
-          status: R03_STATUS[status] ?? "inactive",
-        };
-        if (changed.length === 0) {
-          return { outcome: "unchanged", ...view, sessions_revoked: false };
-        }
+          const link = await trx
+            .selectFrom("iam_account_link")
+            .select(["account_link_id", "local_user_id"])
+            .where("external_id", "=", externalId)
+            .where("status", "=", "active")
+            .executeTakeFirst();
+          const user = link
+            ? await trx
+                .selectFrom("users")
+                .select([
+                  "id",
+                  "name",
+                  "email",
+                  "status",
+                  "is_master_email",
+                  "deactivated_by_user_id",
+                  "deactivation_reason",
+                ])
+                .where("id", "=", link.local_user_id)
+                .forUpdate()
+                .executeTakeFirst()
+            : undefined;
+          if (!link || !user) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
+          if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
 
-        await trx
-          .updateTable("users")
-          .set({
-            ...(nameChanges ? { name } : {}),
-            ...(emailChanges ? { email } : {}),
-            ...(reactivates
-              ? {
-                  status: "ativo",
-                  deactivated_at: null,
-                  deactivated_by_user_id: null,
-                  deactivation_reason: null,
-                }
-              : {}),
-          })
-          .where("id", "=", user.id)
-          .execute();
-        await this.audit(
-          trx,
-          req,
-          { organizationId, adminUserId },
-          key,
-          "cmiam.user.update",
-          link.account_link_id,
-          {
-            result: "updated",
+          const adminUserId = (await this.findProductAdmin(trx, req)) ?? null;
+          if (reactivate && adminUserId === null) {
+            throw new MachineRequestError("REACTIVATION_NOT_ALLOWED", {}, false);
+          }
+
+          const emailChanges = email !== undefined && email !== user.email.toLowerCase();
+          if (emailChanges) {
+            if (user.is_master_email) throw new MachineRequestError("MASTER_EMAIL_PROTECTED");
+            if (await this.auth.emailEmUsoNaInstalacao(trx, email, { ignorarUserId: user.id })) {
+              throw new MachineRequestError("EMAIL_CONFLICT");
+            }
+          }
+          const nameChanges = name !== undefined && name !== user.name;
+          const reactivates = reactivate && user.status === "inativo";
+
+          const changed: string[] = [];
+          if (nameChanges) changed.push("name");
+          if (emailChanges) changed.push("email");
+          if (reactivates) changed.push("status");
+          const status = reactivates ? "ativo" : user.status;
+          const view = {
             external_id: externalId,
             local_user_id: user.id,
             changed_fields: changed,
-            // Só o campo e o fato: nunca o valor antigo nem o novo (nome e e-mail são dado pessoal).
-            reactivated_after_local_deactivation:
-              reactivates && user.deactivated_by_user_id !== null,
-          },
-        );
-        if (reactivates && user.deactivated_by_user_id !== null) {
-          await this.alertOrgAdmins(trx, organizationId, {
-            title: "Conta desligada localmente foi reativada pelo CMIaM",
-            body: `O CMIaM reativou a conta ${user.id}, que um administrador local havia desativado.`,
-            accountLinkId: link.account_link_id,
-          });
-        }
-        // Os guards resolvem a conta por e-mail: a sessão aberta com o e-mail antigo não vale mais.
-        // Por último na transação: se algo antes falhar, nada foi revogado e a repetição refaz tudo.
-        if (emailChanges) await this.auth.revogarSessoesDoUsuario(user.id, MOTIVO_TROCA_DE_EMAIL);
-        return { outcome: "updated", ...view, sessions_revoked: emailChanges };
-      }),
-    );
+            status: R03_STATUS[status] ?? "inactive",
+          };
+          if (changed.length === 0) {
+            return {
+              result: { outcome: "unchanged", ...view, sessions_revoked: false },
+              revokeUserId: null,
+            };
+          }
+          // R06 grava `deactivated_by_user_id` com o administrador do pedido: só um motivo fora do
+          // catálogo de R06 prova desligamento feito por um humano local (SEC-1, achado 5).
+          const localDeactivation =
+            user.deactivated_by_user_id !== null &&
+            !R06_REASONS.has(user.deactivation_reason ?? "");
+          const result = {
+            outcome: "updated",
+            ...view,
+            sessions_revoked: emailChanges,
+          };
+
+          await trx
+            .updateTable("users")
+            .set({
+              ...(nameChanges ? { name } : {}),
+              ...(emailChanges ? { email } : {}),
+              ...(reactivates
+                ? {
+                    status: "ativo",
+                    deactivated_at: null,
+                    deactivated_by_user_id: null,
+                    deactivation_reason: null,
+                  }
+                : {}),
+            })
+            .where("id", "=", user.id)
+            .execute();
+          await this.audit(
+            trx,
+            req,
+            { organizationId, adminUserId },
+            key,
+            "cmiam.user.update",
+            link.account_link_id,
+            {
+              result: "updated",
+              external_id: externalId,
+              local_user_id: user.id,
+              changed_fields: changed,
+              // Só o campo e o fato: nunca o valor antigo nem o novo (nome e e-mail são dado pessoal).
+              reactivated_after_local_deactivation: reactivates && localDeactivation,
+              replay: result,
+            },
+          );
+          if (reactivates && localDeactivation) {
+            await this.alertOrgAdmins(trx, organizationId, {
+              title: "Conta desligada localmente foi reativada pelo CMIaM",
+              body: `O CMIaM reativou a conta ${user.id}, que um administrador local havia desativado.`,
+              accountLinkId: link.account_link_id,
+            });
+          }
+          return { result, revokeUserId: emailChanges ? user.id : null };
+        },
+      );
+      // Os guards resolvem a conta por e-mail: a sessão aberta com o e-mail antigo não vale mais. Só
+      // DEPOIS do commit (SEC-1, achado 2): revogar antes deixava uma janela em que o login com o
+      // e-mail antigo abria sessão nova que sobrevivia. Se falhar aqui, a chave é liberada e a
+      // repetição devolve o resultado gravado e refaz a revogação.
+      if (done.revokeUserId) {
+        await this.auth.revogarSessoesDoUsuario(done.revokeUserId, MOTIVO_TROCA_DE_EMAIL);
+      }
+      return done.result;
+    });
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1884,49 +1938,59 @@ export class CmiamMachineRoutesService {
     const externalId = req.pathParams["external_id"];
     if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
 
-    return this.idempotent(req, body, ({ organizationId, key, fencingToken }) =>
-      withTenant(this.db, this.writeContext(req, organizationId), async (trx) => {
-        await this.assertFence(trx, organizationId, key, fencingToken);
-        const link = await trx
-          .selectFrom("iam_account_link")
-          .select(["account_link_id", "local_user_id"])
-          .where("external_id", "=", externalId)
-          .where("status", "=", "active")
-          .executeTakeFirst();
-        const user = link
-          ? await trx
-              .selectFrom("users")
-              .select(["id", "status"])
-              .where("id", "=", link.local_user_id)
-              .executeTakeFirst()
-          : undefined;
-        if (!link || !user) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
-        if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
+    return this.idempotent(req, body, async ({ organizationId, key, fencingToken }) => {
+      const done = await withTenant(
+        this.db,
+        this.writeContext(req, organizationId),
+        async (trx) => {
+          await this.assertFence(trx, organizationId, key, fencingToken);
+          const link = await trx
+            .selectFrom("iam_account_link")
+            .select(["account_link_id", "local_user_id"])
+            .where("external_id", "=", externalId)
+            .where("status", "=", "active")
+            .executeTakeFirst();
+          const user = link
+            ? await trx
+                .selectFrom("users")
+                .select(["id", "status"])
+                .where("id", "=", link.local_user_id)
+                .executeTakeFirst()
+            : undefined;
+          if (!link || !user) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
+          if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
 
-        await this.auth.revogarSessoesDoUsuario(user.id, `cmiam-${reason}`);
-        const effectiveAt = new Date().toISOString();
-        await this.audit(
-          trx,
-          req,
-          { organizationId, adminUserId: (await this.findProductAdmin(trx, req)) ?? null },
-          key,
-          "cmiam.sessions.revoke",
-          link.account_link_id,
-          {
-            result: "updated",
-            external_id: externalId,
-            local_user_id: user.id,
-            reason_code: reason,
-          },
-        );
-        return {
-          outcome: "updated",
-          external_id: externalId,
-          local_user_id: user.id,
-          effective_at: effectiveAt,
-        };
-      }),
-    );
+          const effectiveAt = new Date().toISOString();
+          await this.audit(
+            trx,
+            req,
+            { organizationId, adminUserId: (await this.findProductAdmin(trx, req)) ?? null },
+            key,
+            "cmiam.sessions.revoke",
+            link.account_link_id,
+            {
+              result: "updated",
+              external_id: externalId,
+              local_user_id: user.id,
+              reason_code: reason,
+            },
+          );
+          return {
+            userId: user.id,
+            result: {
+              outcome: "updated",
+              external_id: externalId,
+              local_user_id: user.id,
+              effective_at: effectiveAt,
+            },
+          };
+        },
+      );
+      // Depois do commit, fora da transação (SEC-1, achado 1): `revogarSessoesDoUsuario` usa outra
+      // conexão do pool. Falhar aqui libera a chave e a repetição revoga de novo (idempotente).
+      await this.auth.revogarSessoesDoUsuario(done.userId, `cmiam-${reason}`);
+      return done.result;
+    });
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1986,6 +2050,10 @@ export class CmiamMachineRoutesService {
         async (trx) => {
           await this.assertFence(trx, organizationId, key, fencingToken);
           await lockOrganizationAdmins(trx, organizationId);
+          // Repetição de quem fez commit e perdeu a revogação: devolve o resultado ORIGINAL e refaz só a
+          // revogação — sem segunda auditoria, sem gastar o teto de novo (SEC-1, achado 4).
+          const prior = await this.priorResult(trx, organizationId, key, R06_ACTION);
+          if (prior) return { userId: String(prior["local_user_id"]), result: prior };
           await this.assertOffboardRate(trx, organizationId);
 
           const link = await trx
@@ -1999,6 +2067,9 @@ export class CmiamMachineRoutesService {
                 .selectFrom("users")
                 .select(["id", "role", "status", "is_master_email"])
                 .where("id", "=", link.local_user_id)
+                // Trava a linha: R03 de reativação concorrente não pode deixar a conta `ativo` com os
+                // itens já repassados e as sessões revogadas (SEC-1, achado 3).
+                .forUpdate()
                 .executeTakeFirst()
             : undefined;
           if (!link || !user) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
@@ -2011,31 +2082,31 @@ export class CmiamMachineRoutesService {
           const ctx = { organizationId, adminUserId };
 
           if (user.is_master_email && user.status !== "inativo") {
+            const retained = {
+              external_id: externalId,
+              local_user_id: user.id,
+              account_status: "unchanged",
+              master_retained: true,
+              master_transfer_required: true,
+              sessions_revoked: true,
+              summary: { moved: 0, parked: 0 },
+              alert_raised: true,
+              item_result: [],
+            };
             await this.audit(trx, req, ctx, key, R06_ACTION, link.account_link_id, {
               result: "master_retained",
               external_id: externalId,
               local_user_id: user.id,
               reason_code: reason,
+              account_status: "unchanged",
+              replay: retained,
             });
             await this.alertOrgAdmins(trx, organizationId, {
               title: "Titular do e-mail mestre desligado pelo login único",
               body: `O CMIaM pediu o desligamento da conta ${user.id}, titular do e-mail mestre (motivo: ${reason}). As sessões foram encerradas, a conta foi mantida e nada foi repassado. Indique o novo titular para concluir.`,
               accountLinkId: link.account_link_id,
             });
-            return {
-              userId: user.id,
-              result: {
-                external_id: externalId,
-                local_user_id: user.id,
-                account_status: "unchanged",
-                master_retained: true,
-                master_transfer_required: true,
-                sessions_revoked: true,
-                summary: { moved: 0, parked: 0 },
-                alert_raised: true,
-                item_result: [],
-              },
-            };
+            return { userId: user.id, result: retained };
           }
 
           if (
@@ -2079,14 +2150,30 @@ export class CmiamMachineRoutesService {
           const moved = results.reduce((n, r) => n + r.movedCount, 0);
           const parked = results.reduce((n, r) => n + r.parkedCount, 0);
 
+          const result = {
+            external_id: externalId,
+            local_user_id: user.id,
+            account_status: deactivates ? "inactive" : "unchanged",
+            sessions_revoked: true,
+            summary: { moved, parked },
+            alert_raised: parked > 0,
+            item_result: results.map((r) => ({
+              item_ref: r.itemType,
+              outcome: r.outcome,
+              moved_count: r.movedCount,
+              parked_count: r.parkedCount,
+              ...(r.parkedReason ? { parked_reason: r.parkedReason } : {}),
+            })),
+          };
           await this.audit(trx, req, ctx, key, R06_ACTION, link.account_link_id, {
             result: "updated",
             external_id: externalId,
             local_user_id: user.id,
             reason_code: reason,
-            account_status: deactivates ? "inactive" : "unchanged",
+            account_status: result.account_status,
             moved,
             parked,
+            replay: result,
           });
           if (parked > 0) {
             await this.alertOrgAdmins(trx, organizationId, {
@@ -2095,24 +2182,7 @@ export class CmiamMachineRoutesService {
               accountLinkId: link.account_link_id,
             });
           }
-          return {
-            userId: user.id,
-            result: {
-              external_id: externalId,
-              local_user_id: user.id,
-              account_status: deactivates ? "inactive" : "unchanged",
-              sessions_revoked: true,
-              summary: { moved, parked },
-              alert_raised: parked > 0,
-              item_result: results.map((r) => ({
-                item_ref: r.itemType,
-                outcome: r.outcome,
-                moved_count: r.movedCount,
-                parked_count: r.parkedCount,
-                ...(r.parkedReason ? { parked_reason: r.parkedReason } : {}),
-              })),
-            },
-          };
+          return { userId: user.id, result };
         },
       );
       // Depois do commit (a conta já está inativa): uma falha aqui libera a chave e a repetição refaz.
@@ -2128,6 +2198,7 @@ export class CmiamMachineRoutesService {
              ceil(extract(epoch from (min(created_at) + interval '1 hour' - now())))::text as retry
       from audit_log
       where organization_id = ${organizationId} and action = ${R06_ACTION}
+        and changes->>'account_status' = 'inactive'
         and created_at > now() - interval '1 hour'`.execute(trx);
     if (Number(rows[0]?.n ?? 0) >= r06MaxPerHour()) {
       throw new MachineRequestError("RATE_LIMITED", {

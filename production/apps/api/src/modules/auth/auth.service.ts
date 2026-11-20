@@ -308,19 +308,38 @@ export class AuthService {
    * conta de quem troca de e-mail. Devolve só um booleano, pelo mesmo motivo de
    * `emailJaUsadoEmOutraOrganizacao`: quem pergunta não descobre se o dono é deste tenant, de outro
    * ou um operador — a resposta de R02/R03 é a mesma nos três casos (doc 03, R02).
+   *
+   * Roda NA TRANSAÇÃO de quem pergunta (SEC-1, achado 1), depois da trava `lockEmail`.
+   * `apenasForaDaOrganizacao` é o convite local: só conta conta de OUTRA organização.
    */
-  async emailEmUsoNaInstalacao(email: string, ignorarUserId?: string): Promise<boolean> {
+  async emailEmUsoNaInstalacao(
+    trx: Transaction<Database>,
+    email: string,
+    opcoes: { ignorarUserId?: string; apenasForaDaOrganizacao?: string } = {},
+  ): Promise<boolean> {
     const normalizado = email.trim().toLowerCase();
-    const usuario = await withAuth(this.db, (trx) => {
-      let consulta = trx
-        .selectFrom("users")
-        .select("id")
-        .where(sql`lower(email)`, "=", normalizado);
-      if (ignorarUserId) consulta = consulta.where("id", "!=", ignorarUserId);
-      return consulta.limit(1).executeTakeFirst();
-    });
+    // Na transação de quem chama (que já segura uma conexão do pool): abrir `withAuth()` aqui pediria
+    // uma SEGUNDA conexão por pedido, e com o pool inteiro preso em pedidos assim ninguém a obtém.
+    // A janela de leitura entre organizações vale só para esta consulta e é fechada logo depois.
+    await sql`select set_config('app.is_authenticating', 'true', true)`.execute(trx);
+    let consulta = trx
+      .selectFrom("users")
+      .select("id")
+      .where(sql`lower(email)`, "=", normalizado);
+    if (opcoes.ignorarUserId) consulta = consulta.where("id", "!=", opcoes.ignorarUserId);
+    if (opcoes.apenasForaDaOrganizacao) {
+      consulta = consulta.where("organization_id", "!=", opcoes.apenasForaDaOrganizacao);
+    }
+    const usuario = await consulta.limit(1).executeTakeFirst();
+    await sql`select set_config('app.is_authenticating', 'false', true)`.execute(trx);
     if (usuario) return true;
-    return (await this.papeisDeInstalacao(normalizado)).length > 0;
+    if (opcoes.apenasForaDaOrganizacao) return false;
+    const operador = await trx
+      .selectFrom("platform_operators")
+      .select("email")
+      .where("email", "=", normalizado)
+      .executeTakeFirst();
+    return operador !== undefined;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -825,6 +844,8 @@ export class AuthService {
       exigirTrocaDepois: false,
     },
   ): Promise<void> {
+    await this.recusarSenhaLocalEmContaDoCmiam(tenantContext.organizationId, usuario.id);
+
     // Mesmo cuidado do login, pelo mesmo motivo: `violacoesDaPolitica` mede o comprimento da
     // senha, e um `undefined` ali seria um 500 no lugar do 400 que a política tem a dizer.
     const nova = typeof senhaNova === "string" ? senhaNova : "";
@@ -876,6 +897,57 @@ export class AuthService {
       MOTIVOS_DE_REVOGACAO.trocaDeSenha,
       opcoes.manterSessao,
     );
+  }
+
+  /**
+   * SEC-1 (verificação A): conta criada por R02 nasce ativa SEM senha, e nenhum caminho local pode
+   * dar uma a ela enquanto a integração a administra. `definirSenha` é o caminho único de toda senha
+   * (convite, redefinição pelo administrador, troca); a recusa fica aqui para valer para todos eles,
+   * inclusive nos modos em que `ManagedModeBlockGuard` não age (`preparing`). Vale para conta SEM
+   * `password_hash` com vínculo ativo em `preparing`/`managed`; em `local` e `frozen` a conta volta a
+   * ser local e o administrador pode dar a senha que falta.
+   */
+  private async recusarSenhaLocalEmContaDoCmiam(
+    organizationId: string,
+    userId: string,
+  ): Promise<void> {
+    const gerida = await withTenant(this.db, { organizationId }, async (trx) => {
+      const conta = await trx
+        .selectFrom("users")
+        .select("password_hash")
+        .where("id", "=", userId)
+        .executeTakeFirst();
+      if (!conta || conta.password_hash !== null) return false;
+      const integracao = await trx
+        .selectFrom("iam_integration")
+        .select("integration_mode")
+        .where("organization_id", "=", organizationId)
+        .executeTakeFirst();
+      if (
+        integracao?.integration_mode !== "preparing" &&
+        integracao?.integration_mode !== "managed"
+      ) {
+        return false;
+      }
+      const vinculo = await trx
+        .selectFrom("iam_account_link")
+        .select("account_link_id")
+        .where("organization_id", "=", organizationId)
+        .where("local_user_id", "=", userId)
+        .where("status", "=", "active")
+        .executeTakeFirst();
+      return vinculo !== undefined;
+    });
+    if (gerida) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.CONFLICT,
+          code: "MANAGED_BY_CMIAM",
+          message: "Esta conta é gerida pelo CMIaM e não tem senha local.",
+        },
+        HttpStatus.CONFLICT,
+      );
+    }
   }
 
   /**

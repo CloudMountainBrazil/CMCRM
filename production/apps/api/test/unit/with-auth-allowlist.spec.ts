@@ -32,7 +32,9 @@ const CALL_SITES_REVISADOS = new Set([
    * resto vira o `TenantContext` da sessão que está sendo aberta. `emailJaUsadoEmOutraOrganizacao`
    * reusa a mesma função e devolve apenas um booleano — de propósito, para quem pergunta não
    * receber a lista de organizações em que o e-mail existe. `emailEmUsoNaInstalacao` (F4 do CMIaM,
-   * R02/R03) lê UMA coluna (`id`) por `lower(email)` com `limit 1` e também só devolve booleano.
+   * R02/R03/convite) lê UMA coluna (`id`) por `lower(email)` com `limit 1` e também só devolve
+   * booleano; roda NA transação de quem chama e liga `app.is_authenticating` só em volta da consulta
+   * (SEC-1), por isso o segundo teste abaixo vigia essa GUC também.
    */
   "apps/api/src/modules/auth/auth.service.ts",
   /**
@@ -104,5 +106,19 @@ describe("withAuth(): allowlist de call sites (F4 do doc 17)", () => {
       if (!/withAuth\(/.test(content)) stale.push(relative);
     }
     expect(stale, `remova da allowlist (não usa mais withAuth): ${stale.join(", ")}`).toEqual([]);
+  });
+
+  it("a janela `app.is_authenticating` só é aberta por arquivo já revisado (inclui a do convite/R02/R03)", () => {
+    const abertas = new Set([...CALL_SITES_REVISADOS]);
+    const offenders: string[] = [];
+    for (const root of ["apps/api/src", "apps/api/scripts", "infra/temporal/src"]) {
+      for (const file of listTsFiles(path.join(repoRoot, root))) {
+        const relative = path.relative(repoRoot, file).split(path.sep).join("/");
+        if (/is_authenticating/.test(readFileSync(file, "utf-8")) && !abertas.has(relative)) {
+          offenders.push(relative);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });
