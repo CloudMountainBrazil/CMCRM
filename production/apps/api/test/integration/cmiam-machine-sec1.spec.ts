@@ -477,6 +477,15 @@ describe("SEC-1 achados 3, 4 e 5: R06", () => {
       })
       .where("id", "=", local.user.id)
       .execute();
+    // F4 (C5): quem prova a origem local é o `local_deactivation` do outbox, gravado com o desligamento.
+    await migrator
+      .insertInto("iam_event_outbox")
+      .values({
+        organization_id: ctx.org.id,
+        event_type: "local_deactivation",
+        local_user_id: local.user.id,
+      })
+      .execute();
     expect((await patchUser(ctx, local.external, { status: "active" })).res.statusCode).toBe(200);
     expect(await countAlerts()).toBeGreaterThan(before);
   });

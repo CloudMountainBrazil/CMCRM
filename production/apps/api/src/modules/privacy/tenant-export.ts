@@ -486,6 +486,9 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
     "evidência de disponibilidade deste CMIaM neste servidor; não descreve nada do tenant restaurado",
   iam_refusal_ledger:
     "recusas duráveis de pessoa deste CMIaM, presas a um cursor e a uma época de identidade; restauradas, bloqueariam ou liberariam contas com base em época que o novo servidor não conhece",
+  /** Migration 0134 (F4, C5): os eventos P07 do produto para este CMIaM. */
+  iam_event_outbox:
+    "fila de eventos P07 (`local_deactivation`, `local_erasure`) para ESTE CMIaM, só ids e códigos; restaurada, reenviaria ao CMIaM (possivelmente outro) desligamentos e eliminações que já foram avisados, e reabriria a origem de um desligamento local de uma conta que o restore já trouxe com o estado dela",
   /** Migration 0132 (F4, C2): o motivo do item parado no repasse de R06. */
   iam_handover_parked:
     "motivo do item parado no repasse de R06 deste CMIaM (só ids e códigos); os itens vivem nas colunas de dono, que já viajam, e restaurar o motivo sem o desligamento que o gerou descreveria uma situação que não existe mais",

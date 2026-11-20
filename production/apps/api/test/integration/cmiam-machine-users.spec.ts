@@ -704,6 +704,15 @@ describe("/api/external/cmiam: R03 alteração", () => {
       })
       .where("id", "=", member.id)
       .execute();
+    // F4 (C5): a origem do desligamento local é o `local_deactivation` do outbox, gravado junto com ele.
+    await migrator
+      .insertInto("iam_event_outbox")
+      .values({
+        organization_id: ctx.org.id,
+        event_type: "local_deactivation",
+        local_user_id: member.id,
+      })
+      .execute();
     expectError(
       await patch(memberExt, { status: "active" }, { trigger: "directory_sync", human: null }),
       "TRIGGER_NOT_ALLOWED",

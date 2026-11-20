@@ -1,0 +1,149 @@
+import { randomUUID } from "node:crypto";
+import type { Transaction } from "kysely";
+import type { Database } from "db";
+
+/**
+ * F4 do CMIaM, C5 — o núcleo ÚNICO da eliminação local de dados pessoais de uma conta (doc 03, R19).
+ * Quem o chama: `UsersTeamsService.removeUser` (eliminação local, pela tela) e R19 (pelo CMIaM). A
+ * linha de `users` SOBREVIVE (é FK de ~20 colunas de histórico), então o `ON DELETE CASCADE` não
+ * dispara: tudo o que é `iam_*` da conta sai AQUI, na mesma transação, por DELETE explícito.
+ *
+ * O que sai: o vínculo (`iam_account_link`), o verificador de contingência
+ * (`iam_contingency_credential`) e a credencial local. Liberações temporárias e códigos de
+ * contingência da conta são `iam_*` por conta; quando essas tabelas existirem, entram NESTA função
+ * (regra 9 do plano F4: R06, R19 e o retorno ao normal invalidam liberações).
+ *
+ * Quem chama já tomou `lockOrganizationAdmins`, recusou conta mestre e último administrador, e
+ * decide a trilha de auditoria: ela é purgada DEPOIS do commit (`UserAuditPurger`), porque as linhas
+ * de `audit_log` só existem quando o gatilho commitou.
+ */
+export interface EraseUserInput {
+  organizationId: string;
+  userId: string;
+  actorUserId: string | null;
+  /** Gestor substituto das equipes que a conta gerenciava; `null` deixa as equipes sem gestor. */
+  replacementManagerId: string | null;
+}
+
+export async function eraseUserAccount(
+  trx: Transaction<Database>,
+  input: EraseUserInput,
+): Promise<{ id: string; name: string; email: string; status: string; removedAt: Date | null }> {
+  const { organizationId, userId } = input;
+  const now = new Date().toISOString();
+
+  // Equipes que a pessoa gerenciava ficam sem gestor (ou com o substituto) — deixar o id de um
+  // usuário removido como gestor manteria um nome anonimizado no topo da equipe.
+  await trx
+    .updateTable("teams")
+    .set({ manager_user_id: input.replacementManagerId, updated_at: now })
+    .where("manager_user_id", "=", userId)
+    .execute();
+
+  const row = await trx
+    .updateTable("users")
+    .set({
+      status: "removido",
+      name: "Usuário removido",
+      email: `removido+${userId}@cmcrm.invalid`,
+      phone: null,
+      job_title: null,
+      team_id: null,
+      permission_profile_id: null,
+      removed_at: now,
+      removed_by_user_id: input.actorUserId,
+      deactivated_at: now,
+      deactivated_by_user_id: input.actorUserId,
+      /**
+       * A credencial vai junto com os dados pessoais. `password_hash` nulo é o estado de "conta
+       * sem senha" — `comparePasswords` recusa, e o login responde o mesmo que para senha errada.
+       * `must_change_password` volta a `false`: afirmar uma pendência que nunca será cumprida seria
+       * mentira.
+       */
+      password_hash: null,
+      password_changed_at: null,
+      must_change_password: false,
+    })
+    .where("id", "=", userId)
+    .returning(["id", "name", "email", "status", "removed_at as removedAt"])
+    .executeTakeFirstOrThrow();
+
+  // O histórico de reuso inteiro sai: hash de senha de quem não troca mais de senha não serve a nada.
+  await trx.deleteFrom("password_history").where("user_id", "=", userId).execute();
+
+  // `iam_*` da conta (R19): vínculo e verificador. Sem eles a conta não entra por caminho nenhum.
+  await trx
+    .deleteFrom("iam_account_link")
+    .where("organization_id", "=", organizationId)
+    .where("local_user_id", "=", userId)
+    .execute();
+  await trx
+    .deleteFrom("iam_contingency_credential")
+    .where("organization_id", "=", organizationId)
+    .where("local_user_id", "=", userId)
+    .execute();
+  // A conta nunca mais é reativada: o desligamento local que ela tinha deixa de ser "origem".
+  await clearLocalDeactivation(trx, organizationId, userId);
+
+  return row;
+}
+
+/** Grava um evento de P07 NA TRANSAÇÃO do efeito. `payload` só leva ids e códigos curtos. */
+export async function enqueueProductEvent(
+  trx: Transaction<Database>,
+  event: {
+    organizationId: string;
+    eventType: "local_deactivation" | "local_erasure";
+    localUserId: string;
+    actorLocalUserId: string | null;
+    payload?: Record<string, string | number | boolean | null>;
+  },
+): Promise<string> {
+  const eventId = randomUUID();
+  await trx
+    .insertInto("iam_event_outbox")
+    .values({
+      organization_id: event.organizationId,
+      event_id: eventId,
+      event_type: event.eventType,
+      local_user_id: event.localUserId,
+      actor_local_user_id: event.actorLocalUserId,
+      payload: JSON.stringify(event.payload ?? {}),
+    })
+    .execute();
+  return eventId;
+}
+
+/** A conta foi desligada por um administrador DESTE produto e ainda não foi reativada? */
+export async function wasLocallyDeactivated(
+  trx: Transaction<Database>,
+  organizationId: string,
+  userId: string,
+): Promise<boolean> {
+  const row = await trx
+    .selectFrom("iam_event_outbox")
+    .select("id")
+    .where("organization_id", "=", organizationId)
+    .where("local_user_id", "=", userId)
+    .where("event_type", "=", "local_deactivation")
+    .where("cleared_at", "is", null)
+    .limit(1)
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
+/** Encerra a vida do desligamento local como origem (reativação ou eliminação da conta). */
+export async function clearLocalDeactivation(
+  trx: Transaction<Database>,
+  organizationId: string,
+  userId: string,
+): Promise<void> {
+  await trx
+    .updateTable("iam_event_outbox")
+    .set({ cleared_at: new Date().toISOString() })
+    .where("organization_id", "=", organizationId)
+    .where("local_user_id", "=", userId)
+    .where("event_type", "=", "local_deactivation")
+    .where("cleared_at", "is", null)
+    .execute();
+}

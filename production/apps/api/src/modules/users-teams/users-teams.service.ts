@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 // doc 10 §6 item 1 (achado da Fase 0): @Inject() explícito em todo construtor Nest.
 import { randomInt } from "node:crypto";
@@ -18,6 +19,8 @@ import { PasswordPolicyService } from "../password-policy/password-policy.servic
 import { alertarAdministradores } from "../cmiam-login/cmiam-auditoria.js";
 import { lockEmail } from "../cmiam-integration/email-lock.js";
 import { existsOtherActiveAdmin, lockOrganizationAdmins } from "./last-admin.js";
+import { clearLocalDeactivation, enqueueProductEvent, eraseUserAccount } from "./erase-user.js";
+import { USER_AUDIT_PURGER, type UserAuditPurger } from "./user-audit-purger.js";
 import {
   countTeamMembers,
   countTeamSalesTargets,
@@ -57,6 +60,8 @@ export class UsersTeamsService {
     // organização — é a única senha que este produto gera hoje.
     @Inject(PasswordPolicyService)
     private readonly passwordPolicy: PasswordPolicyService,
+    // F4 (C5): a trilha de auditoria do titular eliminado sai pela role `cmcrm_retention` do worker.
+    @Inject(USER_AUDIT_PURGER) private readonly auditPurger: UserAuditPurger,
   ) {}
 
   /**
@@ -716,6 +721,15 @@ export class UsersTeamsService {
           "deactivation_reason as deactivationReason",
         ])
         .executeTakeFirstOrThrow();
+      // P07 NA MESMA transação do efeito: sem o desligamento não há evento, e sem o evento não há
+      // desligamento. Só ids e códigos (o texto livre do motivo é dado pessoal em potencial).
+      await enqueueProductEvent(trx, {
+        organizationId: current.organization_id,
+        eventType: "local_deactivation",
+        localUserId: userId,
+        actorLocalUserId: tenantContext.actorUserId ?? null,
+        payload: { handover: dto.reassignToUserId !== undefined },
+      });
       return { masterRetained: false as const, row, reassigned };
     });
 
@@ -764,8 +778,8 @@ export class UsersTeamsService {
       throw new BadRequestException("usuário não está desativado");
     }
 
-    const row = await withTenant(this.db, tenantContext, (trx) =>
-      trx
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const row = await trx
         .updateTable("users")
         .set({
           status: "ativo",
@@ -775,14 +789,43 @@ export class UsersTeamsService {
         })
         .where("id", "=", userId)
         .returning(["id", "name", "email", "status"])
-        .executeTakeFirstOrThrow(),
-    );
-
-    return row;
+        .executeTakeFirstOrThrow();
+      // A origem do desligamento acaba com a reativação (`iam_event_outbox` é quem a guarda).
+      await clearLocalDeactivation(trx, target.organization_id, userId);
+      return row;
+    });
   }
 
   /**
-   * Remoção terminal: apaga a CREDENCIAL (hash da senha e histórico de reuso inteiro), derruba
+   * A eliminação já vale quando a trilha é purgada (passo fora da transação, pelo worker). Se o worker
+   * estiver fora, a resposta diz isso em vez de um 500 genérico: repetir a eliminação refaz só este passo.
+   */
+  private async purgeTrail(organizationId: string, userId: string) {
+    try {
+      return await this.auditPurger.purge(organizationId, userId);
+    } catch {
+      throw new ServiceUnavailableException(
+        "os dados pessoais da conta foram eliminados, mas a trilha de auditoria ainda não pôde ser apagada — repita a eliminação para concluir",
+      );
+    }
+  }
+
+  /** Repetir a eliminação é seguro (R19: `unchanged`): refaz só a trilha, único passo fora da transação. */
+  private async erasureUnchanged(target: { id: string; organization_id: string }) {
+    const trail = await this.purgeTrail(target.organization_id, target.id);
+    return {
+      id: target.id,
+      status: "removido" as const,
+      unchanged: true as const,
+      auditEntriesDeleted: trail.auditEntriesDeleted,
+    };
+  }
+
+  /**
+   * Remoção terminal (F4, C5: é a eliminação local de R19 — o núcleo `eraseUserAccount` é o mesmo da
+   * rota de máquina, e apaga o `iam_*` da conta na mesma transação; recusa a conta mestre e o último
+   * administrador; grava `local_erasure` em P07 e purga a trilha por titular depois do commit).
+   * Apaga a CREDENCIAL (hash da senha e histórico de reuso inteiro), derruba
    * as sessões, reatribui a carteira e substitui os dados pessoais da linha por marcadores,
    * mantendo `users.id` vivo — é FK de ~20 colunas de
    * histórico (`created_by_user_id`, `audit_log.actor_user_id`…), e um DELETE real
@@ -796,77 +839,59 @@ export class UsersTeamsService {
     viewerEmail?: string,
   ) {
     const target = await this.loadTargetUser(tenantContext, userId);
-    if (target.status === "removido") throw new BadRequestException("usuário já foi removido");
+    if (target.status === "removido") return this.erasureUnchanged(target);
     await this.assertNotSelf(tenantContext, target, "remover");
-    await this.precheckNotLastOrgAdmin(tenantContext, target);
+    if (target.is_master_email) throw masterEmailProtected();
     if (dto.reassignToUserId) {
       await this.assertCanReassignPortfolio(tenantContext, viewerEmail);
       await this.precheckReassignDestination(tenantContext, userId, dto.reassignToUserId);
     }
 
-    await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
-
-    return withTenant(this.db, tenantContext, async (trx) => {
-      await this.assertNotLastOrgAdmin(trx, target);
+    // Ordem única (plano F4, regra 3): trava → validação → efeito, numa transação. Uma recusa não muda
+    // nada, nem as sessões: elas só caem DEPOIS do commit (a conta removida já não passa no guard).
+    const outcome = await withTenant(this.db, tenantContext, async (trx) => {
+      await lockOrganizationAdmins(trx, target.organization_id);
+      const current = await trx
+        .selectFrom("users")
+        .select(["id", "role", "status", "is_master_email", "organization_id"])
+        .where("id", "=", userId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!current) throw new NotFoundException("usuário não encontrado");
+      if (current.status === "removido") return { already: true as const };
+      if (current.is_master_email) throw masterEmailProtected();
+      await this.assertNotLastOrgAdmin(trx, current);
       const reassigned = dto.reassignToUserId
         ? await this.reassignPortfolio(trx, userId, dto.reassignToUserId)
         : null;
-
-      // Equipes que a pessoa gerenciava ficam sem gestor (ou com o substituto) — deixar o id
-      // de um usuário removido como gestor manteria um nome anonimizado no topo da equipe.
-      await trx
-        .updateTable("teams")
-        .set({
-          manager_user_id: dto.reassignToUserId ?? null,
-          updated_at: new Date().toISOString(),
-        })
-        .where("manager_user_id", "=", userId)
-        .execute();
-
-      const row = await trx
-        .updateTable("users")
-        .set({
-          status: "removido",
-          name: "Usuário removido",
-          email: `removido+${userId}@cmcrm.invalid`,
-          phone: null,
-          job_title: null,
-          team_id: null,
-          permission_profile_id: null,
-          removed_at: new Date().toISOString(),
-          removed_by_user_id: tenantContext.actorUserId ?? null,
-          deactivated_at: new Date().toISOString(),
-          deactivated_by_user_id: tenantContext.actorUserId ?? null,
-          /**
-           * F4: a credencial vai junto com os dados pessoais. `password_hash` nulo é o estado de
-           * "conta sem senha" — `comparePasswords` recusa, e o login responde a mesma coisa que
-           * para uma senha errada. Era o `deleteUser` no realm; agora é uma coluna.
-           *
-           * `must_change_password` volta a `false` de propósito: deixá-lo `true` numa conta que
-           * não pode mais entrar seria afirmar uma pendência que nunca será cumprida.
-           */
-          password_hash: null,
-          password_changed_at: null,
-          must_change_password: false,
-        })
-        .where("id", "=", userId)
-        .returning(["id", "name", "email", "status", "removed_at as removedAt"])
-        .executeTakeFirstOrThrow();
-
-      /**
-       * O histórico de reuso inteiro sai. Guardar o hash das senhas antigas de alguém que foi
-       * removido é material de senha sem nenhum uso possível — a verificação de reuso só existe
-       * para contas que ainda trocam de senha. É a mesma regra que a poda aplica todo dia,
-       * levada ao caso terminal.
-       */
-      await trx.deleteFrom("password_history").where("user_id", "=", userId).execute();
-
-      return {
-        ...row,
-        credencialApagada: true,
-        reassigned,
-      };
+      const row = await eraseUserAccount(trx, {
+        organizationId: current.organization_id,
+        userId,
+        actorUserId: tenantContext.actorUserId ?? null,
+        replacementManagerId: dto.reassignToUserId ?? null,
+      });
+      // D-15: a eliminação local NÃO elimina no outro produto, só AVISA o CMIaM (P07), na mesma transação.
+      await enqueueProductEvent(trx, {
+        organizationId: current.organization_id,
+        eventType: "local_erasure",
+        localUserId: userId,
+        actorLocalUserId: tenantContext.actorUserId ?? null,
+      });
+      return { already: false as const, row, reassigned };
     });
+    if (outcome.already) return this.erasureUnchanged(target);
+
+    await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
+    // Fora da transação de propósito: as linhas de `audit_log` só existem depois do commit. Se
+    // falhar, a eliminação já vale e repetir a chamada refaz só este passo.
+    const trail = await this.purgeTrail(target.organization_id, userId);
+
+    return {
+      ...outcome.row,
+      credencialApagada: true,
+      reassigned: outcome.reassigned,
+      auditEntriesDeleted: trail.auditEntriesDeleted,
+    };
   }
 
   /**
@@ -1060,27 +1085,6 @@ export class UsersTeamsService {
    * delas precisa da linha que a outra já tem, então não há ciclo possível — a segunda
    * simplesmente espera a primeira comitar e só então conta de novo, já com o estado real.
    */
-  /**
-   * Mesma regra, avaliada ANTES de derrubar as sessões: sem isto, uma tentativa inválida já
-   * teria expulsado a pessoa de todas as sessões abertas antes de a transação recusar. Não
-   * substitui a checagem transacional — é a que evita efeito colateral no caso comum. (Era
-   * "antes de tocar no Keycloak"; o efeito colateral mudou de lugar, não deixou de existir.)
-   */
-  private async precheckNotLastOrgAdmin(
-    tenantContext: TenantContext,
-    target: { id: string; role: string; status: string; organization_id: string },
-  ): Promise<void> {
-    if (target.role !== "org_admin" || target.status !== "ativo") return;
-    const hasOther = await withTenant(this.db, tenantContext, (trx) =>
-      existsOtherActiveAdmin(trx, target.organization_id, target.id),
-    );
-    if (!hasOther) {
-      throw new BadRequestException(
-        "esta organização ficaria sem nenhum administrador ativo — promova outro usuário a administrador antes",
-      );
-    }
-  }
-
   private async assertNotLastOrgAdmin(
     trx: Transaction<Database>,
     target: { id: string; role: string; status?: string; organization_id: string },
@@ -1285,4 +1289,13 @@ function isUniqueViolation(error: unknown): boolean {
     "code" in error &&
     (error as { code: unknown }).code === "23505"
   );
+}
+
+/** Eliminação (R19 e local): a conta que responde pela instalação não é eliminada (doc 03, `MASTER_EMAIL_PROTECTED`). */
+function masterEmailProtected(): BadRequestException {
+  return new BadRequestException({
+    code: "MASTER_EMAIL_PROTECTED",
+    message:
+      "esta conta é a titular do e-mail mestre da organização — defina outro titular antes de eliminar os dados dela",
+  });
 }

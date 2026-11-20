@@ -7,6 +7,7 @@ import { DbModule } from "../../src/db/db.module.js";
 import { CnpjEnrichmentService } from "../../src/modules/cnpj-enrichment/cnpj-enrichment.service.js";
 import { CompaniesModule } from "../../src/modules/companies/companies.module.js";
 import { CompaniesService } from "../../src/modules/companies/companies.service.js";
+import { USER_AUDIT_PURGER } from "../../src/modules/users-teams/user-audit-purger.js";
 import { UsersTeamsModule } from "../../src/modules/users-teams/users-teams.module.js";
 import { UsersTeamsService } from "../../src/modules/users-teams/users-teams.service.js";
 import {
@@ -140,6 +141,9 @@ describe("Dono da conta — caminhos fora de assertOwnerAssignable (I1)", () => 
         UsersTeamsModule,
       ],
     })
+      // A trilha do titular eliminado sai pelo worker (Temporal): aqui o ponto é a sessão e o repasse.
+      .overrideProvider(USER_AUDIT_PURGER)
+      .useValue({ purge: async () => ({ auditEntriesDeleted: 0 }) })
       .overrideProvider(CnpjEnrichmentService)
       .useValue({
         // A fonte externa responde COM dados — o ponto é que nem assim o enriquecimento toca o dono.

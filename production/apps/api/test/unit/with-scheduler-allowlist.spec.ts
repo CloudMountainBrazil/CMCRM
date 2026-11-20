@@ -45,6 +45,11 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // na tabela — nenhuma credencial nem dado pessoal). Toda leitura de linha, todo update e todo
   // delete acontecem depois, dentro de `withTenant()` por organização.
   "apps/api/src/modules/cmiam-integration/cmiam-logout-outbox.service.ts",
+  // F4 do CMIaM, C5: o drenador de P07 (`iam_event_outbox`) tem o mesmo desenho do anterior. O único
+  // `withScheduler()` lê **uma coluna** (`organization_id`) pela policy `iam_event_outbox_select_
+  // scheduler` (migration 0134, SELECT apenas; a tabela guarda só ids e códigos). Toda leitura de
+  // linha, update e delete acontece depois, dentro de `withTenant()` por organização.
+  "apps/api/src/modules/cmiam-integration/cmiam-product-events.service.ts",
   // Fase 5 do doc 14 (escopo 5): o snapshot diário de saúde do pipeline precisa saber QUAIS
   // organizações existem antes de entrar em cada uma. Revisado sob o critério do CMCRM-P3-005:
   // o único `withScheduler()` deste arquivo lê **uma coluna** (`organizations.id`) pela policy

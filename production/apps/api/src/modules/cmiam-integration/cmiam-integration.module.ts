@@ -3,10 +3,12 @@ import { AuthModule } from "../auth/auth.module.js";
 import { CmiamContingencyModule } from "../cmiam-contingency/cmiam-contingency.module.js";
 import { CmiamLinkModule } from "../cmiam-contingency/cmiam-link.module.js";
 import { CmiamLoginModule } from "../cmiam-login/cmiam-login.module.js";
+import { UserAuditPurgerModule } from "../users-teams/user-audit-purger.js";
 import { CmiamBackchannelService } from "./cmiam-backchannel.service.js";
 import { CmiamExternalController } from "./cmiam-external.controller.js";
 import { CmiamMachineLimits } from "./cmiam-machine-limits.js";
 import { CmiamMachineAuthService } from "./cmiam-machine-auth.service.js";
+import { CmiamProductEventsService } from "./cmiam-product-events.service.js";
 import { CmiamLogoutOutboxService } from "./cmiam-logout-outbox.service.js";
 import { CmiamMachineRoutesService } from "./cmiam-machine-routes.service.js";
 import { CMIAM_OIDC_RUNTIME, EnvCmiamOidcRuntime } from "./cmiam-oidc-runtime.js";
@@ -28,13 +30,20 @@ import { CmiamSessionExitController } from "./cmiam-session-exit.controller.js";
  * também fornece `CMIAM_JWKS_INVALIDATION`, o gancho de R18 `jwks_changed`.
  */
 @Module({
-  imports: [AuthModule, CmiamLoginModule, CmiamContingencyModule, CmiamLinkModule],
+  imports: [
+    AuthModule,
+    CmiamLoginModule,
+    CmiamContingencyModule,
+    CmiamLinkModule,
+    UserAuditPurgerModule,
+  ],
   controllers: [CmiamExternalController, CmiamSessionExitController],
   providers: [
     { provide: CmiamMachineLimits, useFactory: () => new CmiamMachineLimits() },
     CmiamMachineAuthService,
     CmiamMachineRoutesService,
     CmiamLogoutOutboxService,
+    CmiamProductEventsService,
     CmiamBackchannelService,
     { provide: CMIAM_OIDC_RUNTIME, useClass: EnvCmiamOidcRuntime },
   ],

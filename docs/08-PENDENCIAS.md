@@ -1246,3 +1246,5 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - **A FK `sales_targets.team_id` continua `ON DELETE CASCADE`**: a proteção está no código (recusa + trava da linha da equipe), não no banco. Trocar para `RESTRICT` exige migration e prova de que a exclusão da organização continua funcionando.
 - **R11/R12 de perfil não aplicam `GRANT_EXCEEDS_ACTOR`** (D-11 é do CMPCP; o CMCRM usa só `ACTOR_NOT_PRODUCT_ADMIN`).
 - **`catalog_hash` é opaco**: definido pelo CMCRM (capacidades + `kind|catalog_id|entry_version`). O CMIaM só compara igualdade.
+- **R19/R06 e liberações temporárias (F4-C5)**: as tabelas de liberação e de códigos de contingência (`iam_temporary_access`, códigos) ainda não existem neste repositório; a invalidação delas na eliminação (regra 9 do plano) entra em `eraseUserAccount` quando a onda que as cria fechar. Hoje R19 apaga vínculo e verificador.
+- **`catalog_changed` em P07**: o tipo está no CHECK de `iam_event_outbox` e o drenador o entregaria, mas nenhum ponto do CMCRM o grava ainda (R10 segue como fonte de verdade).

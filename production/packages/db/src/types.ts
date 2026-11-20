@@ -474,6 +474,26 @@ export interface IamLogoutOutboxTable {
   completed_at: ColumnType<Date | null, string | null | undefined, string | null>;
 }
 
+/** Migration 0134 (CMIaM F4, C5) — eventos do produto para o CMIaM (P07): `local_deactivation`, `local_erasure`, `catalog_changed`. */
+export interface IamEventOutboxTable {
+  id: Generated<string>;
+  organization_id: string;
+  event_id: ColumnType<string, string | undefined, never>;
+  event_type: string;
+  local_user_id: string | null;
+  actor_local_user_id: ColumnType<string | null, string | null | undefined, never>;
+  occurred_at: ColumnType<Date, string | undefined, never>;
+  /** Só ids e códigos (doc 04 §7). */
+  payload: ColumnType<Record<string, unknown>, string | undefined, never>;
+  attempts: ColumnType<number, number | undefined, number>;
+  next_attempt_at: ColumnType<Date, string | undefined, string>;
+  sent_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  last_error: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Fim da vida de um `local_deactivation` como origem do desligamento (reativação da conta). */
+  cleared_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 /** Migration 0128 (CMIaM F3, C-1) — estado da ligação com o CMIaM (doc 02 §3.3): o `LinkSnapshot` do SDK em colunas. */
 export interface IamLinkStateTable {
   organization_id: string;
@@ -2906,6 +2926,7 @@ export interface Database {
   iam_contingency_credential: IamContingencyCredentialTable;
   iam_contingency_limit: IamContingencyLimitTable;
   iam_contingency_event: IamContingencyEventTable;
+  iam_event_outbox: IamEventOutboxTable;
   iam_handover_parked: IamHandoverParkedTable;
   iam_machine_key: IamMachineKeyTable;
   iam_machine_jti: IamMachineJtiTable;

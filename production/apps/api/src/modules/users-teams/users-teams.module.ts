@@ -4,11 +4,12 @@ import { IdentityModule } from "../identity/identity.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
 import { TeamsController } from "./teams.controller.js";
 import { UsersController } from "./users.controller.js";
+import { UserAuditPurgerModule } from "./user-audit-purger.js";
 import { UsersTeamsService } from "./users-teams.service.js";
 import { UsersListAdminGuard } from "./users-list-admin.guard.js";
 
 @Module({
-  imports: [IdentityModule, PermissionsModule, PasswordPolicyModule],
+  imports: [IdentityModule, PermissionsModule, PasswordPolicyModule, UserAuditPurgerModule],
   controllers: [UsersController, TeamsController],
   providers: [UsersTeamsService, UsersListAdminGuard],
   exports: [UsersTeamsService],

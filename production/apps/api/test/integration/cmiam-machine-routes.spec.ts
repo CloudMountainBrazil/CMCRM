@@ -582,6 +582,7 @@ describe("/api/external/cmiam: R01 e R08", () => {
         "R16",
         "R17",
         "R18",
+        "R19",
       ],
       server_time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
     });
@@ -1279,14 +1280,14 @@ describe("/api/external/cmiam: R18", () => {
     await setLicenseBlock(null);
   });
 
-  it("rotas de F4 ainda não feitas respondem ROUTE_NOT_AVAILABLE depois de autenticar (R19; R10 a R13 já existem: C4)", async () => {
+  it("R19 existe (F4, C5): conta sem vínculo responde ACCOUNT_LINK_NOT_FOUND, não ROUTE_NOT_AVAILABLE", async () => {
     const r = await send(ctx, "admin", {
       method: "POST",
       target: `${BASE}/users/${randomUUID()}/erase`,
       scope: "users.erase",
       body: { idempotency_key: KEY_A },
     });
-    expectError(r, "ROUTE_NOT_AVAILABLE");
+    expectError(r, "ACCOUNT_LINK_NOT_FOUND");
   });
 });
 

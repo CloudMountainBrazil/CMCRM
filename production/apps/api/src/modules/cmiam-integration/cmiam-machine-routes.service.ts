@@ -50,6 +50,12 @@ import {
 } from "../users-teams/handover-items.js";
 import { existsOtherActiveAdmin, lockOrganizationAdmins } from "../users-teams/last-admin.js";
 import {
+  clearLocalDeactivation,
+  eraseUserAccount,
+  wasLocallyDeactivated,
+} from "../users-teams/erase-user.js";
+import { USER_AUDIT_PURGER, type UserAuditPurger } from "../users-teams/user-audit-purger.js";
+import {
   permissionProfileEntryVersion,
   teamEntryVersion,
   type ProfileEntryRow,
@@ -100,6 +106,7 @@ export const IMPLEMENTED_ROUTES: readonly MachineRouteId[] = [
   "R16",
   "R17",
   "R18",
+  "R19",
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -138,8 +145,10 @@ const R06_REASONS: ReadonlySet<string> = new Set([
 /** R06: teto de desligamentos por organização na última hora (doc 03 §6); `CMIAM_R06_MAX_PER_HOUR` ajusta. */
 const R06_DEFAULT_MAX_PER_HOUR = 30;
 const R06_ACTION = "cmiam.user.offboard";
+const R19_ACTION = "cmiam.user.erase";
 /** `user_sessions.revoked_reason` de R06. */
 const MOTIVO_DESLIGAMENTO = "cmiam-offboard";
+const MOTIVO_ELIMINACAO = "cmiam-erase";
 const R09_DEFAULT_LIMIT = 200;
 const R09_MAX_LIMIT = 500;
 
@@ -506,6 +515,8 @@ export class CmiamMachineRoutesService {
     @Inject(CMIAM_JWKS_INVALIDATION) private readonly jwks: CmiamJwksInvalidation,
     @Inject(ContingencyPeppers) private readonly peppers: ContingencyPeppers,
     @Inject(CMIAM_CONTINGENCY_OPTIONS) private readonly contingencyOptions: ContingencyOptions,
+    /** R19: a trilha de `users` do titular eliminado sai pela role `cmcrm_retention` do worker. */
+    @Inject(USER_AUDIT_PURGER) private readonly auditPurger: UserAuditPurger,
     /** C-1: o aviso R18 `security_events_available` antecipa a consulta de P05. Ausente em teste que não a quer. */
     @Optional()
     @Inject(CMIAM_SECURITY_EVENTS_NOTICE)
@@ -551,6 +562,8 @@ export class CmiamMachineRoutesService {
           return await this.r17(req, body);
         case "R18":
           return this.ok(req, this.r18(req, body));
+        case "R19":
+          return await this.r19(req, body);
         default:
           return failure("ROUTE_NOT_AVAILABLE", req.jti);
       }
@@ -1706,9 +1719,9 @@ export class CmiamMachineRoutesService {
           }
           // R06 grava `deactivated_by_user_id` com o administrador do pedido: só um motivo fora do
           // catálogo de R06 prova desligamento feito por um humano local (SEC-1, achado 5).
-          const localDeactivation =
-            user.deactivated_by_user_id !== null &&
-            !R06_REASONS.has(user.deactivation_reason ?? "");
+          // F4 (C5): quem prova a origem é `iam_event_outbox` (`local_deactivation`), gravado na mesma
+          // transação do desligamento; `reactivateUser` apaga as colunas da linha de `users`.
+          const localDeactivation = await wasLocallyDeactivated(trx, organizationId, user.id);
           const result = {
             outcome: "updated",
             ...view,
@@ -1731,6 +1744,7 @@ export class CmiamMachineRoutesService {
             })
             .where("id", "=", user.id)
             .execute();
+          if (reactivates) await clearLocalDeactivation(trx, organizationId, user.id);
           await this.audit(
             trx,
             req,
@@ -2716,6 +2730,141 @@ export class CmiamMachineRoutesService {
         retry_after_sec: Math.max(1, Number(rows[0]?.retry ?? 1)),
       });
     }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // R19 — eliminação de dados pessoais
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * Elimina os dados pessoais da conta ligada a `external_id` (doc 03, R19; estado terminal). O núcleo
+   * é o MESMO da eliminação local (`eraseUserAccount`): anonimiza a linha, tira a credencial e apaga o
+   * `iam_*` da conta (vínculo e verificador) NA MESMA transação. Ordem da regra 4 do plano F4: fence →
+   * trava do tenant → vínculo (`ACCOUNT_LINK_NOT_FOUND`) → `USER_TERMINAL` (aqui, `unchanged`) →
+   * `ACTOR_NOT_PRODUCT_ADMIN` → conta mestre (`MASTER_EMAIL_PROTECTED`) → último administrador
+   * (`LAST_ADMIN_PROTECTED`) → efeito. Recusa não muda nada, nem as sessões.
+   *
+   * - Depois do commit: derruba as sessões e apaga a trilha de `users` por titular
+   *   (`entity_id = local_user_id`, role `cmcrm_retention`). Se falhar, a chave é liberada e a
+   *   repetição devolve o resultado gravado e refaz só esses dois passos.
+   * - Repetir R19 (mesma chave OU outra) responde `unchanged`: com outra chave o vínculo já não
+   *   existe, então a conta é achada pela auditoria da primeira eliminação (só ids).
+   * - Não grava `local_erasure`: o evento é do que parte do PRODUTO. Aqui a eliminação veio do CMIaM
+   *   (D-15). Não elimina no outro produto: não há outro lado a avisar.
+   */
+  private async r19(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
+    const body = parseJsonBody(bytes, ["idempotency_key"]);
+    const externalId = req.pathParams["external_id"];
+    if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
+
+    return this.idempotent(req, body, async ({ organizationId, key, fencingToken }) => {
+      const done = await withTenant(
+        this.db,
+        this.writeContext(req, organizationId),
+        async (trx) => {
+          await this.assertFence(trx, organizationId, key, fencingToken);
+          await lockOrganizationAdmins(trx, organizationId);
+          const prior = await this.priorResult(trx, organizationId, key, R19_ACTION);
+          if (prior) return { userId: String(prior["local_user_id"]), result: prior };
+
+          const link = await trx
+            .selectFrom("iam_account_link")
+            .select(["account_link_id", "local_user_id", "external_id"])
+            .where("external_id", "=", externalId)
+            .where("status", "=", "active")
+            .executeTakeFirst();
+          if (!link) {
+            // Repetição com chave nova: o vínculo saiu na primeira eliminação.
+            const erased = await trx
+              .selectFrom("audit_log")
+              .select(sql<string>`changes->>'local_user_id'`.as("local_user_id"))
+              .where("organization_id", "=", organizationId)
+              .where("action", "=", R19_ACTION)
+              .where(sql`changes->>'external_id'`, "=", externalId)
+              .where(sql`changes->>'outcome'`, "=", "erased")
+              .limit(1)
+              .executeTakeFirst();
+            if (!erased) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
+            return {
+              userId: erased.local_user_id,
+              result: {
+                external_id: externalId,
+                local_user_id: erased.local_user_id,
+                outcome: "unchanged",
+                sessions_revoked: true,
+              },
+            };
+          }
+          const user = await trx
+            .selectFrom("users")
+            .select(["id", "role", "status", "is_master_email", "organization_id"])
+            .where("id", "=", link.local_user_id)
+            .forUpdate()
+            .executeTakeFirst();
+          if (!user) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
+          const adminUserId = await this.requireProductAdmin(trx, req);
+          const ctx = { organizationId, adminUserId };
+
+          if (user.status === "removido") {
+            // Conta já eliminada por outro caminho que deixou o vínculo: só termina de apagar o `iam_*`.
+            await trx
+              .deleteFrom("iam_account_link")
+              .where("organization_id", "=", organizationId)
+              .where("local_user_id", "=", user.id)
+              .execute();
+            await trx
+              .deleteFrom("iam_contingency_credential")
+              .where("organization_id", "=", organizationId)
+              .where("local_user_id", "=", user.id)
+              .execute();
+            const result = {
+              external_id: externalId,
+              local_user_id: user.id,
+              outcome: "unchanged",
+              sessions_revoked: true,
+            };
+            return { userId: user.id, result };
+          }
+          if (user.is_master_email) throw new MachineRequestError("MASTER_EMAIL_PROTECTED");
+          if (
+            user.role === "org_admin" &&
+            user.status === "ativo" &&
+            !(await existsOtherActiveAdmin(trx, organizationId, user.id, {
+              mustBeAbleToLogIn: true,
+            }))
+          ) {
+            throw new MachineRequestError("LAST_ADMIN_PROTECTED");
+          }
+
+          await eraseUserAccount(trx, {
+            organizationId,
+            userId: user.id,
+            actorUserId: adminUserId,
+            replacementManagerId: null,
+          });
+          const result = {
+            external_id: externalId,
+            local_user_id: user.id,
+            outcome: "erased",
+            sessions_revoked: true,
+          };
+          // Só ids e códigos. `entity_id` é o do vínculo (que acabou de sair): a trilha purgada é a
+          // de `users`, por `local_user_id`, e esta auditoria é o que PROVA a operação depois dela.
+          await this.audit(trx, req, ctx, key, R19_ACTION, link.account_link_id, {
+            result: "updated",
+            outcome: "erased",
+            external_id: externalId,
+            local_user_id: user.id,
+            replay: result,
+          });
+          return { userId: user.id, result };
+        },
+      );
+      // Depois do commit: a conta já não entra. Falhar aqui libera a chave e a repetição refaz.
+      await this.auth.revogarSessoesDoUsuario(done.userId, MOTIVO_ELIMINACAO);
+      await this.auditPurger.purge(organizationId, done.userId);
+      return done.result;
+    });
   }
 
   // -------------------------------------------------------------------------------------------
