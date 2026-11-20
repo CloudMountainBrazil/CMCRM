@@ -464,6 +464,10 @@ export async function runRetentionSweepActivity(input: RunRetentionSweepInput = 
 export interface PurgeSubjectAuditInput {
   organizationId: string;
   entityIds: string[];
+  /** SEC-2, achado 5: ver `purgeSubjectAuditTrail`. */
+  localUserIds?: string[];
+  externalIds?: string[];
+  keepActions?: string[];
 }
 
 /**
@@ -478,6 +482,9 @@ export async function purgeSubjectAuditActivity(
     retentionDb: getRetentionDb(),
     organizationId: input.organizationId,
     entityIds: input.entityIds,
+    ...(input.localUserIds ? { localUserIds: input.localUserIds } : {}),
+    ...(input.externalIds ? { externalIds: input.externalIds } : {}),
+    ...(input.keepActions ? { keepActions: input.keepActions } : {}),
   });
 }
 

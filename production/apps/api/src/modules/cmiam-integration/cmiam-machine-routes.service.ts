@@ -1984,6 +1984,18 @@ export class CmiamMachineRoutesService {
           if (expected !== permissionProfileEntryVersion(profile)) {
             throw new MachineRequestError("CATALOG_VERSION_MISMATCH");
           }
+        } else if (demotes && user.permission_profile_id !== null) {
+          // SEC-2, achado 2: `hasCapability` avalia o perfil também para `member`. Rebaixar sem
+          // trazer um perfil não administrativo deixaria `ai.governance` e afins com quem deixou de
+          // ser administrador (e R04 recusa trocar esse perfil depois: ADMIN_SCOPE_REQUIRED).
+          const current = await this.loadProfileEntry(
+            trx,
+            organizationId,
+            user.permission_profile_id,
+          );
+          if (current && isAdministrative(current.capabilities)) {
+            throw new MachineRequestError("ASSIGNMENT_INVALID");
+          }
         }
 
         const newRole = isAdmin ? "org_admin" : "member";
@@ -2262,8 +2274,11 @@ export class CmiamMachineRoutesService {
           }
           const nextCapabilities = edit.capabilities ?? row.capabilities;
           const added = addedAdministrative(row.capabilities, nextCapabilities);
+          // SEC-2, achado 4: retirar capacidade administrativa muda o que quem usa o perfil pode
+          // fazer tanto quanto acrescentar; a mesma exigência vale para os dois sentidos.
+          const removed = addedAdministrative(nextCapabilities, row.capabilities);
           const adminUserId =
-            row.is_system || added.length > 0
+            row.is_system || added.length > 0 || removed.length > 0
               ? await this.requireProductAdmin(trx, req)
               : ((await this.findProductAdmin(trx, req)) ?? null);
           if (expected !== permissionProfileEntryVersion(row)) {
@@ -2617,6 +2632,9 @@ export class CmiamMachineRoutesService {
           const ctx = { organizationId, adminUserId };
 
           if (user.is_master_email && user.status !== "inativo") {
+            // SEC-2, achado 6: a conta fica, mas o CMIaM a desligou — os códigos CRM-... e as
+            // liberações não podem sobreviver a isso (mesma regra 9 do ramo normal abaixo).
+            await invalidarAcessoDeContingencia(trx, organizationId, user.id);
             const retained = {
               external_id: externalId,
               local_user_id: user.id,
@@ -2777,7 +2795,9 @@ export class CmiamMachineRoutesService {
           await this.assertFence(trx, organizationId, key, fencingToken);
           await lockOrganizationAdmins(trx, organizationId);
           const prior = await this.priorResult(trx, organizationId, key, R19_ACTION);
-          if (prior) return { userId: String(prior["local_user_id"]), result: prior };
+          if (prior) {
+            return { userId: String(prior["local_user_id"]), accountLinkId: null, result: prior };
+          }
 
           const link = await trx
             .selectFrom("iam_account_link")
@@ -2799,6 +2819,7 @@ export class CmiamMachineRoutesService {
             if (!erased) throw new MachineRequestError("ACCOUNT_LINK_NOT_FOUND");
             return {
               userId: erased.local_user_id,
+              accountLinkId: null,
               result: {
                 external_id: externalId,
                 local_user_id: erased.local_user_id,
@@ -2838,7 +2859,7 @@ export class CmiamMachineRoutesService {
               outcome: "unchanged",
               sessions_revoked: true,
             };
-            return { userId: user.id, result };
+            return { userId: user.id, accountLinkId: link.account_link_id, result };
           }
           if (user.is_master_email) throw new MachineRequestError("MASTER_EMAIL_PROTECTED");
           if (
@@ -2872,12 +2893,18 @@ export class CmiamMachineRoutesService {
             local_user_id: user.id,
             replay: result,
           });
-          return { userId: user.id, result };
+          return { userId: user.id, accountLinkId: link.account_link_id, result };
         },
       );
       // Depois do commit: a conta já não entra. Falhar aqui libera a chave e a repetição refaz.
       await this.auth.revogarSessoesDoUsuario(done.userId, MOTIVO_ELIMINACAO);
-      await this.auditPurger.purge(organizationId, done.userId);
+      // SEC-2, achado 5: eliminação completa — a trilha por `entity_id`, a que cita a conta em
+      // `changes` (R02 a R07) e a do vínculo. Só a auditoria do próprio R19 fica (prova a operação).
+      await this.auditPurger.purge(organizationId, done.userId, {
+        accountLinkId: done.accountLinkId,
+        externalId,
+        keepActions: [R19_ACTION],
+      });
       return done.result;
     });
   }

@@ -373,14 +373,39 @@ export async function purgeSubjectAuditTrail(params: {
   retentionDb: Kysely<Database>;
   organizationId: string;
   entityIds: string[];
+  /**
+   * SEC-2, achado 5 (eliminação R19): auditorias que NÃO têm o titular como `entity_id` mas o
+   * citam em `changes` — R02 a R07 gravam `entity_id = account_link_id` com `local_user_id` e
+   * `external_id`. Casam por `changes->>'local_user_id'` e `changes->>'external_id'`.
+   */
+  localUserIds?: string[];
+  externalIds?: string[];
+  /** Ações que ficam mesmo casando (a auditoria do próprio R19 prova a eliminação e só leva ids). */
+  keepActions?: string[];
 }): Promise<{ auditEntriesDeleted: number }> {
   const { retentionDb, organizationId, entityIds } = params;
-  if (entityIds.length === 0) return { auditEntriesDeleted: 0 };
+  const localUserIds = params.localUserIds ?? [];
+  const externalIds = params.externalIds ?? [];
+  const keepActions = params.keepActions ?? [];
+  if (entityIds.length + localUserIds.length + externalIds.length === 0) {
+    return { auditEntriesDeleted: 0 };
+  }
 
   return withTenant(retentionDb, { organizationId }, async (trx) => {
     const deleted = await trx
       .deleteFrom("audit_log")
-      .where("entity_id", "in", entityIds)
+      .where((eb) =>
+        eb.or([
+          ...(entityIds.length > 0 ? [eb("entity_id", "in", entityIds)] : []),
+          ...(localUserIds.length > 0
+            ? [eb(sql<string>`changes->>'local_user_id'`, "in", localUserIds)]
+            : []),
+          ...(externalIds.length > 0
+            ? [eb(sql<string>`changes->>'external_id'`, "in", externalIds)]
+            : []),
+        ]),
+      )
+      .$if(keepActions.length > 0, (q) => q.where("action", "not in", keepActions))
       .executeTakeFirst();
     return { auditEntriesDeleted: Number(deleted.numDeletedRows) };
   });

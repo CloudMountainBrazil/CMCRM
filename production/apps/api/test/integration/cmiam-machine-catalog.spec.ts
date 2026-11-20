@@ -662,6 +662,31 @@ describe("/api/external/cmiam/catalog: R10 a R13", () => {
     );
   });
 
+  it("SEC-2 achado 4: R12 retirar capacidade administrativa também exige administrador", async () => {
+    const custom = await makeProfile(
+      ctx,
+      "sec2-retira",
+      ["reports.view", "ai.governance"],
+      "Retira Admin",
+    );
+    const v0 = (await entryOf(ctx, custom.id)).entry_version;
+    expectError(
+      await edit(
+        ctx,
+        "permission_profile",
+        custom.id,
+        v0,
+        { capabilities: ["reports.view"] },
+        stranger,
+      ),
+      "ACTOR_NOT_PRODUCT_ADMIN",
+    );
+    const ok = await edit(ctx, "permission_profile", custom.id, v0, {
+      capabilities: ["reports.view"],
+    });
+    expect(ok.json.result.outcome).toBe("updated");
+  });
+
   it("R12 de equipe: troca gestor e estado; gestor inválido é recusado", async () => {
     const team = await createSyntheticTeam(ctx.org, `Equipe Edit ${ctx.tag}`);
     const v0 = (await entryOf(ctx, team)).entry_version;

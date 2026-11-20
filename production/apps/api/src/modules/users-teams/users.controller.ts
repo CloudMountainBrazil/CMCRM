@@ -14,6 +14,7 @@ import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
+import { GrantSessionBlockGuard } from "../cmiam-contingency/grant-session-block.guard.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { ManagedModeBlockGuard } from "../cmiam-integration/managed-mode-block.guard.js";
 import { UsersListAdminGuard } from "./users-list-admin.guard.js";
@@ -68,7 +69,7 @@ export class UsersController {
   }
 
   @Post("invite")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -79,7 +80,7 @@ export class UsersController {
   }
 
   @Patch(":id/assignment")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Atribui equipe/perfil de acesso reais a um usuário existente. Restrito a org_admin.",
@@ -96,7 +97,7 @@ export class UsersController {
   // Administrador da Organização ou rebaixar um existente. Restrito a org_admin; rebaixar o
   // último org_admin ativo é recusado por `assertNotLastOrgAdmin` (mesma regra de desativação).
   @Post(":id/role")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -115,7 +116,7 @@ export class UsersController {
   // atômico (desliga o mestre anterior, liga o novo). Restrito a org_admin, como toda ação
   // desta categoria.
   @Post(":id/master")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -126,7 +127,7 @@ export class UsersController {
   }
 
   @Post(":id/deactivate")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -142,7 +143,7 @@ export class UsersController {
   }
 
   @Post(":id/reactivate")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Reativa um usuário desativado. Restrito a org_admin.",
@@ -154,7 +155,7 @@ export class UsersController {
   // POST (e não DELETE) de propósito: remover carrega um corpo — para quem vai a carteira —
   // e não é uma exclusão de linha, e sim uma transição de estado com anonimização.
   @Post(":id/remove")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -184,7 +185,7 @@ export class UsersController {
    * primeiro acesso e sessões derrubadas — o corpo não muda a alçada, só a origem da senha.
    */
   @Post(":id/redefinir-senha")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:

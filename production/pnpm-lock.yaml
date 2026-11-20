@@ -701,7 +701,7 @@ packages:
 
   '@cmiam/product-sdk@file:vendor/cmiam/cmiam-product-sdk-0.3.0.tgz':
     resolution: {integrity: sha512-uxN8Ow0e7Ii9r+y2EvT9sGox9sZKZf+ywc/3jIl4h7F+TUd8ab9VZr2cl/QXgky2fOXMXhiCr/BgRZMhuteFRw==, tarball: file:vendor/cmiam/cmiam-product-sdk-0.3.0.tgz}
-    version: 0.2.0
+    version: 0.3.0
     engines: {node: '>=24'}
 
   '@csstools/color-helpers@6.1.0':

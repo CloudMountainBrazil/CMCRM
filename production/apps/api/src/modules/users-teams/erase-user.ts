@@ -28,7 +28,16 @@ export interface EraseUserInput {
 export async function eraseUserAccount(
   trx: Transaction<Database>,
   input: EraseUserInput,
-): Promise<{ id: string; name: string; email: string; status: string; removedAt: Date | null }> {
+): Promise<{
+  id: string;
+  name: string;
+  email: string;
+  status: string;
+  removedAt: Date | null;
+  /** O vínculo que saiu (SEC-2, achado 5: a trilha dele também é purgada); `null` se já não havia. */
+  accountLinkId: string | null;
+  externalId: string | null;
+}> {
   const { organizationId, userId } = input;
   const now = new Date().toISOString();
 
@@ -71,6 +80,22 @@ export async function eraseUserAccount(
   // O histórico de reuso inteiro sai: hash de senha de quem não troca mais de senha não serve a nada.
   await trx.deleteFrom("password_history").where("user_id", "=", userId).execute();
 
+  // SEC-2, achado 5: IP e user-agent das sessões são dado pessoal. As linhas ficam (já revogadas
+  // ou por revogar): o cache de revogação do guard as consulta; só o dado do titular sai.
+  await trx
+    .updateTable("user_sessions")
+    .set({ ip: null, user_agent: null })
+    .where("user_id", "=", userId)
+    .execute();
+
+  // O vínculo é lido ANTES de sair: a purga da trilha precisa do `account_link_id` e do `external_id`.
+  const vinculo = await trx
+    .selectFrom("iam_account_link")
+    .select(["account_link_id", "external_id"])
+    .where("organization_id", "=", organizationId)
+    .where("local_user_id", "=", userId)
+    .executeTakeFirst();
+
   // `iam_*` da conta (R19): vínculo e verificador. Sem eles a conta não entra por caminho nenhum.
   await trx
     .deleteFrom("iam_account_link")
@@ -86,7 +111,11 @@ export async function eraseUserAccount(
   // A conta nunca mais é reativada: o desligamento local que ela tinha deixa de ser "origem".
   await clearLocalDeactivation(trx, organizationId, userId);
 
-  return row;
+  return {
+    ...row,
+    accountLinkId: vinculo?.account_link_id ?? null,
+    externalId: vinculo?.external_id ?? null,
+  };
 }
 
 /** Grava um evento de P07 NA TRANSAÇÃO do efeito. `payload` só leva ids e códigos curtos. */

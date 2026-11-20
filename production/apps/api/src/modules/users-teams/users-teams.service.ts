@@ -800,9 +800,13 @@ export class UsersTeamsService {
    * A eliminação já vale quando a trilha é purgada (passo fora da transação, pelo worker). Se o worker
    * estiver fora, a resposta diz isso em vez de um 500 genérico: repetir a eliminação refaz só este passo.
    */
-  private async purgeTrail(organizationId: string, userId: string) {
+  private async purgeTrail(
+    organizationId: string,
+    userId: string,
+    scope?: { accountLinkId: string | null; externalId: string | null },
+  ) {
     try {
-      return await this.auditPurger.purge(organizationId, userId);
+      return await this.auditPurger.purge(organizationId, userId, scope);
     } catch {
       throw new ServiceUnavailableException(
         "os dados pessoais da conta foram eliminados, mas a trilha de auditoria ainda não pôde ser apagada — repita a eliminação para concluir",
@@ -884,10 +888,15 @@ export class UsersTeamsService {
     await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
     // Fora da transação de propósito: as linhas de `audit_log` só existem depois do commit. Se
     // falhar, a eliminação já vale e repetir a chamada refaz só este passo.
-    const trail = await this.purgeTrail(target.organization_id, userId);
+    // SEC-2, achado 5: eliminação completa — o vínculo que saiu entra na purga da trilha.
+    const { accountLinkId, externalId, ...row } = outcome.row;
+    const trail = await this.purgeTrail(target.organization_id, userId, {
+      accountLinkId,
+      externalId,
+    });
 
     return {
-      ...outcome.row,
+      ...row,
       credencialApagada: true,
       reassigned: outcome.reassigned,
       auditEntriesDeleted: trail.auditEntriesDeleted,

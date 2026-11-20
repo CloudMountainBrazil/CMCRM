@@ -683,6 +683,62 @@ describe("/api/external/cmiam: R06 desligamento com repasse e R09", () => {
     }
   });
 
+  it("SEC-2 achado 6: master_retained também invalida os códigos CRM- e as liberações da conta", async () => {
+    const m = await setupOrg("sec2-master");
+    try {
+      const master = await linkedUser(m, "mestre6", "org_admin");
+      await migrator
+        .updateTable("users")
+        .set({ is_master_email: true })
+        .where("id", "=", master.user.id)
+        .execute();
+      const dest = await createSyntheticUser(m.org, `d6-${m.tag}@teste.invalid`);
+      await migrator
+        .insertInto("iam_contingency_code")
+        .values({
+          organization_id: m.org.id,
+          code_id: randomUUID(),
+          local_user_id: master.user.id,
+          code_mac: Buffer.alloc(32, 1),
+          pepper_id: "p1",
+          identity_epoch: "1",
+        })
+        .execute();
+      await migrator
+        .insertInto("iam_temporary_access")
+        .values({
+          organization_id: m.org.id,
+          local_user_id: master.user.id,
+          grant_type: "mfa_waiver",
+          granted_by_local_user_id: m.admin.id,
+          target_is_admin: false,
+          code_mac: Buffer.alloc(32, 2),
+          pepper_id: "p1",
+          reason: "queda do login único, preciso entrar para fechar o mês",
+          expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+        })
+        .execute();
+
+      const r = await offboard(m, master.external, dest.id, { human: randomUUID() });
+      expect(r.json.result.master_retained).toBe(true);
+      expect(
+        await migrator
+          .selectFrom("iam_contingency_code")
+          .selectAll()
+          .where("local_user_id", "=", master.user.id)
+          .execute(),
+      ).toHaveLength(0);
+      const [lib] = await migrator
+        .selectFrom("iam_temporary_access")
+        .selectAll()
+        .where("local_user_id", "=", master.user.id)
+        .execute();
+      expect(lib!.revoked_at).not.toBeNull();
+    } finally {
+      await deleteSyntheticOrg(m.org.id);
+    }
+  });
+
   it("aceite 2: conta mestre mantém a conta, derruba as sessões, não repassa e conclui depois da troca do titular", async () => {
     const m = await setupOrg("c2-master");
     try {

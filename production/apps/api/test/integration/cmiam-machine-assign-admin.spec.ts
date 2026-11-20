@@ -584,6 +584,32 @@ describe("/api/external/cmiam: R05 permissão administrativa", () => {
     });
   });
 
+  it("SEC-2 achado 2: rebaixar sem perfil novo não deixa o perfil administrativo (ASSIGNMENT_INVALID); com perfil comum rebaixa", async () => {
+    const t = await linkedUser(ctx, "r05s2", "org_admin");
+    const adminProfile = await makeProfile(ctx, "sec2-dir", ["ai.governance"]);
+    await migrator
+      .updateTable("users")
+      .set({ permission_profile_id: adminProfile.id })
+      .where("id", "=", t.user.id)
+      .execute();
+    expectError(await setAdmin(ctx, t.external, { is_admin: false }), "ASSIGNMENT_INVALID");
+    expect(await userRow(t.user.id)).toMatchObject({
+      role: "org_admin",
+      permission_profile_id: adminProfile.id,
+    });
+    const comum = await makeProfile(ctx, "sec2-comum", ["reports.view"]);
+    const ok = await setAdmin(ctx, t.external, {
+      is_admin: false,
+      permission_profile_id: comum.id,
+      expected_entry_version: profileVersion(comum),
+    });
+    expect(ok.json.result.outcome).toBe("updated");
+    expect(await userRow(t.user.id)).toMatchObject({
+      role: "member",
+      permission_profile_id: comum.id,
+    });
+  });
+
   it("e-mail mestre não é rebaixado (MASTER_EMAIL_PROTECTED)", async () => {
     const m = await linkedUser(ctx, "r05m", "org_admin");
     await migrator

@@ -203,7 +203,7 @@ async function linkedMember(ctx: Ctx, label: string, role: "org_admin" | "member
 const session = (id: string) =>
   migrator
     .selectFrom("user_sessions")
-    .select(["revoked_at"])
+    .select(["revoked_at", "ip", "user_agent"])
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
 
@@ -242,6 +242,17 @@ describe("R19 — eliminação de dados pessoais (aceite 1)", () => {
     const ctx = await setupOrg("c5-r19");
     const t = await linkedMember(ctx, "alvo");
     purge.mockClear();
+    const linkRow = await migrator
+      .selectFrom("iam_account_link")
+      .select("account_link_id")
+      .where("local_user_id", "=", t.user.id)
+      .executeTakeFirstOrThrow();
+    // SEC-2, achado 5: IP e user-agent da sessão são dado pessoal e saem com a eliminação.
+    await migrator
+      .updateTable("user_sessions")
+      .set({ ip: ["10", "9", "8", "7"].join("."), user_agent: "Agente-do-Titular/1.0" })
+      .where("user_id", "=", t.user.id)
+      .execute();
 
     const key = nextKey();
     const r = await erase(ctx, t.external, { key });
@@ -271,8 +282,14 @@ describe("R19 — eliminação de dados pessoais (aceite 1)", () => {
         .execute(),
     ).toHaveLength(0);
     expect((await session(t.sessionId)).revoked_at).not.toBeNull();
-    // trilha por titular: `entity_id = local_user_id`, depois do commit
-    expect(purge).toHaveBeenCalledWith(ctx.org.id, t.user.id);
+    expect(await session(t.sessionId)).toMatchObject({ ip: null, user_agent: null });
+    // trilha completa do titular, depois do commit: `entity_id = local_user_id`, o que o cita em
+    // `changes`, o vínculo que saiu — e só a auditoria do próprio R19 fica
+    expect(purge).toHaveBeenCalledWith(ctx.org.id, t.user.id, {
+      accountLinkId: linkRow.account_link_id,
+      externalId: t.external,
+      keepActions: ["cmiam.user.erase"],
+    });
     // a eliminação veio do CMIaM: não há `local_erasure` de volta
     expect(await outbox(ctx.org.id, "local_erasure")).toHaveLength(0);
 
@@ -348,11 +365,20 @@ describe("R19 — eliminação de dados pessoais (aceite 1)", () => {
     expect((await session(master.sessionId)).revoked_at).toBeNull();
 
     purge.mockClear();
+    const linkLocal = await migrator
+      .selectFrom("iam_account_link")
+      .select("account_link_id")
+      .where("local_user_id", "=", t.user.id)
+      .executeTakeFirstOrThrow();
     const out = await users.removeUser(tenant, t.user.id, {}, actor.email);
     expect(out).toMatchObject({ status: "removido", credencialApagada: true });
     expect(await linkCount(t.user.id)).toBe(0);
     expect((await session(t.sessionId)).revoked_at).not.toBeNull();
-    expect(purge).toHaveBeenCalledWith(ctx.org.id, t.user.id);
+    expect(purge).toHaveBeenCalledWith(ctx.org.id, t.user.id, {
+      accountLinkId: linkLocal.account_link_id,
+      externalId: t.external,
+    });
+    expect(out).not.toHaveProperty("accountLinkId");
     const erased = await outbox(ctx.org.id, "local_erasure");
     expect(erased).toHaveLength(1);
     expect(erased[0]).toMatchObject({ local_user_id: t.user.id, actor_local_user_id: actor.id });

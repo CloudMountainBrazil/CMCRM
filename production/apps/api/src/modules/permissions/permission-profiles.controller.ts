@@ -16,6 +16,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { CreatePermissionProfileDto } from "./dto/create-permission-profile.dto.js";
 import { UpdatePermissionProfileDto } from "./dto/update-permission-profile.dto.js";
 import { OrgAdminGuard } from "./org-admin.guard.js";
+import { GrantSessionBlockGuard } from "../cmiam-contingency/grant-session-block.guard.js";
 import { ManagedModeBlockGuard } from "../cmiam-integration/managed-mode-block.guard.js";
 import { PermissionProfilesService } from "./permission-profiles.service.js";
 
@@ -50,7 +51,7 @@ export class PermissionProfilesController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Cria um perfil de acesso da organização. Restrito a org_admin." })
   create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreatePermissionProfileDto) {
@@ -58,7 +59,7 @@ export class PermissionProfilesController {
   }
 
   @Patch(":id")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -73,7 +74,7 @@ export class PermissionProfilesController {
   }
 
   @Delete(":id")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:

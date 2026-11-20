@@ -10,8 +10,23 @@ import { PrivacyTemporalClientService } from "../privacy/privacy-temporal-client
  */
 export const USER_AUDIT_PURGER = Symbol("USER_AUDIT_PURGER");
 
+/**
+ * SEC-2, achado 5 — eliminação COMPLETA: além de `entity_id = local_user_id`, sai o que cita a conta
+ * em `changes` (`local_user_id`, `external_id`) e o que tem o vínculo dela como `entity_id`
+ * (R02 a R07). `keepActions` preserva a auditoria do próprio R19, que prova a operação.
+ */
+export interface UserAuditPurgeScope {
+  accountLinkId?: string | null;
+  externalId?: string | null;
+  keepActions?: string[];
+}
+
 export interface UserAuditPurger {
-  purge(organizationId: string, localUserId: string): Promise<{ auditEntriesDeleted: number }>;
+  purge(
+    organizationId: string,
+    localUserId: string,
+    scope?: UserAuditPurgeScope,
+  ): Promise<{ auditEntriesDeleted: number }>;
 }
 
 @Injectable()
@@ -20,8 +35,20 @@ export class TemporalUserAuditPurger implements UserAuditPurger {
     @Inject(PrivacyTemporalClientService) private readonly temporal: PrivacyTemporalClientService,
   ) {}
 
-  purge(organizationId: string, localUserId: string): Promise<{ auditEntriesDeleted: number }> {
-    return this.temporal.purgeSubjectAudit(organizationId, [localUserId]);
+  purge(
+    organizationId: string,
+    localUserId: string,
+    scope: UserAuditPurgeScope = {},
+  ): Promise<{ auditEntriesDeleted: number }> {
+    return this.temporal.purgeSubjectAudit(
+      organizationId,
+      scope.accountLinkId ? [localUserId, scope.accountLinkId] : [localUserId],
+      {
+        localUserIds: [localUserId],
+        ...(scope.externalId ? { externalIds: [scope.externalId] } : {}),
+        ...(scope.keepActions ? { keepActions: scope.keepActions } : {}),
+      },
+    );
   }
 }
 

@@ -63,13 +63,14 @@ export class PrivacyTemporalClientService implements OnModuleDestroy {
   async purgeSubjectAudit(
     organizationId: string,
     entityIds: string[],
+    extra: { localUserIds?: string[]; externalIds?: string[]; keepActions?: string[] } = {},
   ): Promise<{ auditEntriesDeleted: number }> {
     if (entityIds.length === 0) return { auditEntriesDeleted: 0 };
     const client = await this.getClient();
     return client.execute("purgeSubjectAuditWorkflow", {
       taskQueue: TASK_QUEUE,
       workflowId: `purge-subject-audit-${randomUUID()}`,
-      args: [{ organizationId, entityIds }],
+      args: [{ organizationId, entityIds, ...extra }],
     });
   }
 
