@@ -48,6 +48,8 @@ export interface ReconciliationSource {
   ): Promise<ReadonlyMap<string, string | null>>;
   /** Pendência acima de 24 h (doc 02 §12): alerta o sino. Chamado a cada volta, em qualquer estado. */
   alertStale?(organizationId: string, agora: () => number): Promise<number>;
+  /** Retorno ao normal: expira as liberações não usadas e derruba as sessões nascidas de liberação (F4, C6). */
+  encerrarLiberacoes?(organizationId: string): Promise<{ expiradas: number; sessoes: number }>;
 }
 export const SEM_PENDENCIA_DE_RECONCILIACAO: ReconciliationSource = {
   pending: async () => [],
@@ -266,8 +268,16 @@ export class CmiamLinkProberService implements OnApplicationBootstrap, OnModuleD
       const alerta = alertaDaEntrada(t.from, t.to, org);
       if (alerta) await this.auditoria.alertar(org, alerta);
     }
-    // `expire_unused_grants` e `revoke_grant_sessions` são da liberação temporária (F4): ainda não
-    // há grant para expirar nem sessão de grant para revogar.
+    // Doc 02 §12, passo 1: na primeira resposta `available` as liberações não usadas expiram e as
+    // sessões nascidas de liberação são revogadas. Os efeitos vêm do SDK, depois do commit do estado.
+    if (
+      step.effects.includes("expire_unused_grants") ||
+      step.effects.includes("revoke_grant_sessions")
+    ) {
+      const r = await this.fonte.encerrarLiberacoes?.(org);
+      if (r)
+        this.logger.log(`contingency.grants_closed: expiradas=${r.expiradas} sessoes=${r.sessoes}`);
+    }
   }
 }
 

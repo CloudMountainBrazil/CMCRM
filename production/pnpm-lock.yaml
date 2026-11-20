@@ -82,8 +82,8 @@ importers:
         specifier: 7.1.0
         version: 7.1.0
       '@cmiam/product-sdk':
-        specifier: file:../../vendor/cmiam/cmiam-product-sdk-0.2.0.tgz
-        version: file:vendor/cmiam/cmiam-product-sdk-0.2.0.tgz
+        specifier: file:../../vendor/cmiam/cmiam-product-sdk-0.3.0.tgz
+        version: file:vendor/cmiam/cmiam-product-sdk-0.3.0.tgz
       '@fastify/cors':
         specifier: ^11.3.0
         version: 11.3.0
@@ -699,8 +699,8 @@ packages:
     resolution: {integrity: sha512-ctxtJ/eA+t+6q2++vj5j7FYX3nRu311q1wfYH3xjlLOsczhlhxAg2FWNUXhpGvAw3BWo1xBcvOV6/YLc2r5FJw==}
     hasBin: true
 
-  '@cmiam/product-sdk@file:vendor/cmiam/cmiam-product-sdk-0.2.0.tgz':
-    resolution: {integrity: sha512-A2vB85Z3Lhi4WTEh+4J7/Y6eYm+V9knWJ1L3RupoFLUCX1hKwrxcK6FaFsVtl+NuFMqam27L9v7SN1gCgiuwKQ==, tarball: file:vendor/cmiam/cmiam-product-sdk-0.2.0.tgz}
+  '@cmiam/product-sdk@file:vendor/cmiam/cmiam-product-sdk-0.3.0.tgz':
+    resolution: {integrity: sha512-uxN8Ow0e7Ii9r+y2EvT9sGox9sZKZf+ywc/3jIl4h7F+TUd8ab9VZr2cl/QXgky2fOXMXhiCr/BgRZMhuteFRw==, tarball: file:vendor/cmiam/cmiam-product-sdk-0.3.0.tgz}
     version: 0.2.0
     engines: {node: '>=24'}
 
@@ -7035,7 +7035,7 @@ snapshots:
     dependencies:
       css-tree: 3.2.1
 
-  '@cmiam/product-sdk@file:vendor/cmiam/cmiam-product-sdk-0.2.0.tgz': {}
+  '@cmiam/product-sdk@file:vendor/cmiam/cmiam-product-sdk-0.3.0.tgz': {}
 
   '@csstools/color-helpers@6.1.0': {}
 

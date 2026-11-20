@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Transaction } from "kysely";
 import type { Database } from "db";
+import { invalidarAcessoDeContingencia } from "../cmiam-contingency/contingency-access.js";
 
 /**
  * F4 do CMIaM, C5 — o núcleo ÚNICO da eliminação local de dados pessoais de uma conta (doc 03, R19).
@@ -9,9 +10,8 @@ import type { Database } from "db";
  * dispara: tudo o que é `iam_*` da conta sai AQUI, na mesma transação, por DELETE explícito.
  *
  * O que sai: o vínculo (`iam_account_link`), o verificador de contingência
- * (`iam_contingency_credential`) e a credencial local. Liberações temporárias e códigos de
- * contingência da conta são `iam_*` por conta; quando essas tabelas existirem, entram NESTA função
- * (regra 9 do plano F4: R06, R19 e o retorno ao normal invalidam liberações).
+ * (`iam_contingency_credential`), os códigos CRM-... (`iam_contingency_code`), as liberações
+ * temporárias da conta (`iam_temporary_access`) e a credencial local (regra 9 do plano F4).
  *
  * Quem chama já tomou `lockOrganizationAdmins`, recusou conta mestre e último administrador, e
  * decide a trilha de auditoria: ela é purgada DEPOIS do commit (`UserAuditPurger`), porque as linhas
@@ -82,6 +82,7 @@ export async function eraseUserAccount(
     .where("organization_id", "=", organizationId)
     .where("local_user_id", "=", userId)
     .execute();
+  await invalidarAcessoDeContingencia(trx, organizationId, userId, { apagarLiberacoes: true });
   // A conta nunca mais é reativada: o desligamento local que ela tinha deixa de ser "origem".
   await clearLocalDeactivation(trx, organizationId, userId);
 

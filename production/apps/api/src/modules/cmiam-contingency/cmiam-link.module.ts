@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
 import { CmiamLoginModule } from "../cmiam-login/cmiam-login.module.js";
+import { CmiamContingencyModule } from "./cmiam-contingency.module.js";
 import {
   CMIAM_RECONCILIATION_SOURCE,
   CmiamLinkProberService,
@@ -20,7 +21,7 @@ import {
  * o `CmiamContingencyModule`: reuni-los criaria um ciclo.
  */
 @Module({
-  imports: [AuthModule, CmiamLoginModule],
+  imports: [AuthModule, CmiamLoginModule, CmiamContingencyModule],
   providers: [
     CmiamSecurityFeedService,
     CmiamLinkProberService,

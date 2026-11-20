@@ -1,5 +1,8 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
+import { ContingencyGrantsController } from "../cmiam-contingency/contingency-grants.controller.js";
+import { IdentityModule } from "../identity/identity.module.js";
+import { PermissionsModule } from "../permissions/permissions.module.js";
 import { CmiamContingencyModule } from "../cmiam-contingency/cmiam-contingency.module.js";
 import { CmiamLinkModule } from "../cmiam-contingency/cmiam-link.module.js";
 import { CmiamLoginModule } from "../cmiam-login/cmiam-login.module.js";
@@ -36,8 +39,10 @@ import { CmiamSessionExitController } from "./cmiam-session-exit.controller.js";
     CmiamContingencyModule,
     CmiamLinkModule,
     UserAuditPurgerModule,
+    IdentityModule,
+    PermissionsModule,
   ],
-  controllers: [CmiamExternalController, CmiamSessionExitController],
+  controllers: [CmiamExternalController, CmiamSessionExitController, ContingencyGrantsController],
   providers: [
     { provide: CmiamMachineLimits, useFactory: () => new CmiamMachineLimits() },
     CmiamMachineAuthService,

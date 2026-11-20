@@ -3,8 +3,11 @@ import { checkVerifier, VerifierError } from "@cmiam/product-sdk";
 import { withTenant, type Database } from "db";
 import type { Kysely } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { lerEstadoDaLigacao } from "../cmiam-login/cmiam-link-state.js";
 import { comparePasswords } from "../auth/password-hash.js";
+import { consumirCodigoDeContingencia } from "./contingency-codes.js";
 import { CMIAM_CONTINGENCY_GATE, type CmiamContingencyGate } from "./contingency-gate.js";
+import { AUTH_METHOD_GRANT, ContingencyGrants } from "./contingency-grants.js";
 import { ContingencyLimitKey } from "./contingency-limit-key.js";
 import { ContingencyLimits } from "./contingency-limits.js";
 import { CMIAM_CONTINGENCY_OPTIONS, type ContingencyOptions } from "./contingency-options.js";
@@ -24,7 +27,19 @@ export interface CandidatoDeContingencia {
 export type ResultadoDaContingencia =
   | { aberta: false }
   | { aberta: true; ok: false }
-  | { aberta: true; ok: true; eventId: string; sessaoAte: Date };
+  | { aberta: true; ok: true; eventId: string; sessaoAte: Date; metodo: MetodoDaContingencia };
+
+/** Como a sessão limitada nasceu: pelo verificador (e código de MFA) ou por liberação temporária (sem renovação). */
+export type MetodoDaContingencia = "contingency" | "grant";
+
+/**
+ * O que o corpo do login traz além de e-mail e senha (F4, C6): `codigoContingencia` é o CRM-... do MFA;
+ * `codigoLiberacao` é o `grant_code` da liberação temporária (sozinho = `no_credential`; com a senha = `mfa_waiver`).
+ */
+export interface SegundoFatorDoLogin {
+  codigoContingencia?: string;
+  codigoLiberacao?: string;
+}
 
 /** A tentativa de UMA requisição de login: o par (identificador, IP) e as organizações com o verificador aberto. */
 export interface TentativaDeContingencia {
@@ -50,9 +65,11 @@ const STATUS_QUE_ENTRAM = new Set(["ativo", "convite-pendente"]);
  *      senão CAMINHO NEGATIVO: o scrypt FALSO do login local (`comparePasswords(senha, null)`, o mesmo
  *      custo da conta inexistente e da local, sem os 128 MiB do verificador), nega;
  *   9. `checkVerifier` do SDK (scrypt, tempo constante), com concorrência 2, fila 10 e 429 próprios;
- *  10. MFA: sem os códigos de contingência (F4) a conta com `mfa_required` é NEGADA, nunca aberta
- *      sem o segundo fator;
- *  11. sessão de contingência (o chamador abre) e auditoria.
+ *  10. MFA: a conta com `mfa_required` só entra com um código CRM-... (consumo atômico, `code_id` e
+ *      evento `contingency_code_used` na mesma transação) ou com uma liberação `mfa_waiver`; sem um dos
+ *      dois é NEGADA, nunca aberta sem o segundo fator (F4, C6);
+ *  7a. corpo só com `grant_code`: liberação `no_credential` no lugar de senha e MFA (doc 02 §4);
+ *  11. sessão de contingência (o chamador abre) e auditoria. A sessão nascida de liberação dura 1 h e não renova.
  *
  * Todas as negativas terminam na MESMA recusa do login local ("e-mail ou senha inválidos"), com
  * custo parecido: nada aqui diz qual passo falhou. O que o corpo nunca carrega: senha, `h`, salt,
@@ -70,6 +87,7 @@ export class CmiamContingencyService {
     @Inject(VerifierConcurrency) private readonly concurrency: VerifierConcurrency,
     @Inject(CMIAM_CONTINGENCY_OPTIONS) private readonly options: ContingencyOptions,
     @Inject(ContingencyLimitKey) private readonly chaves: ContingencyLimitKey,
+    @Inject(ContingencyGrants) private readonly grants: ContingencyGrants,
   ) {}
 
   /** Caminho negativo: o scrypt falso do login local — mesmo custo do e-mail inexistente e da conta local. */
@@ -136,9 +154,13 @@ export class CmiamContingencyService {
     candidato: CandidatoDeContingencia,
     tentativa: TentativaDeContingencia | null,
     senha: string,
+    segundoFator: SegundoFatorDoLogin = {},
   ): Promise<ResultadoDaContingencia> {
     if (!tentativa?.abertas.has(candidato.organization_id)) return { aberta: false };
-    const resultado = await this.verificar(candidato, senha);
+    const resultado =
+      senha === "" && segundoFator.codigoLiberacao !== undefined
+        ? await this.verificarSemCredencial(candidato, segundoFator.codigoLiberacao)
+        : await this.verificar(candidato, senha, segundoFator);
     if (!resultado) return { aberta: true, ok: false };
     return { aberta: true, ok: true, ...resultado };
   }
@@ -175,7 +197,7 @@ export class CmiamContingencyService {
     }
   }
 
-  /** Material utilizável da conta (passo 8) ou `null`: ausente, vencido, epoch velho ou com MFA exigida. */
+  /** Material utilizável da conta (passo 8) ou `null`: ausente, vencido ou epoch velho. `mfa_required` vai junto. */
   private async lerMaterial(candidato: CandidatoDeContingencia) {
     const material = await withTenant(
       this.db,
@@ -206,8 +228,6 @@ export class CmiamContingencyService {
     if (!material) return null;
     if (new Date(material.expires_at).getTime() <= this.options.now()) return null;
     if (BigInt(material.identity_epoch) < BigInt(material.last_known_epoch ?? 0)) return null;
-    // Sem os códigos de contingência (F4) não há segundo fator a pedir: recusa em vez de abrir sem ele.
-    if (material.mfa_required) return null;
     return material;
   }
 
@@ -221,11 +241,104 @@ export class CmiamContingencyService {
     }
   }
 
+  /** Fim da sessão nascida de liberação: 1 h, e o `refresh` a recusa (doc 02 §9). */
+  private sessaoDaLiberacao(): Date {
+    return new Date(this.options.now() + this.options.grantSessionMinutes * 60_000);
+  }
+
+  /**
+   * Passo 7a: `grant_code` sem senha (`no_credential`). Conta ativa, vínculo ativo e sem recusa durável;
+   * a liberação é consumida de forma atômica e o `grant_used` de P06 nasce na mesma transação. Recusa
+   * paga o mesmo scrypt falso do caminho negativo.
+   */
+  private async verificarSemCredencial(
+    candidato: CandidatoDeContingencia,
+    codigo: string,
+  ): Promise<{ eventId: string; sessaoAte: Date; metodo: MetodoDaContingencia } | null> {
+    const organizationId = candidato.organization_id;
+    if (candidato.status !== "ativo") return this.negativo("");
+    if (await this.gate.refusalActive(organizationId, candidato.id)) return this.negativo("");
+    const vinculo = await withTenant(this.db, { organizationId }, (trx) =>
+      trx
+        .selectFrom("iam_account_link")
+        .select("external_id")
+        .where("local_user_id", "=", candidato.id)
+        .where("status", "=", "active")
+        .executeTakeFirst(),
+    );
+    if (!vinculo) return this.negativo("");
+    const usada = await this.grants.consumir({
+      organizationId,
+      localUserId: candidato.id,
+      tipo: "no_credential",
+      codigo,
+    });
+    if (!usada) return this.negativo("");
+    await this.auditarEntrada(organizationId, candidato.id, usada.eventId, AUTH_METHOD_GRANT);
+    return { eventId: usada.eventId, sessaoAte: this.sessaoDaLiberacao(), metodo: "grant" };
+  }
+
+  /**
+   * Passo 10: o segundo fator da conta com `mfa_required`. Primeiro o código CRM-... (nunca o de outro
+   * produto: `normalizeContingencyCode` o recusa como a um código errado); se não servir, a liberação
+   * `mfa_waiver`. Devolve `null` quando nenhum vale.
+   */
+  private async segundoFatorDaConta(
+    candidato: CandidatoDeContingencia,
+    externalId: string,
+    segundoFator: SegundoFatorDoLogin,
+  ): Promise<{ tipo: "codigo" } | { tipo: "liberacao"; eventId: string } | null> {
+    const organizationId = candidato.organization_id;
+    if (segundoFator.codigoContingencia !== undefined) {
+      const consumido = await consumirCodigoDeContingencia(this.db, this.peppers, {
+        organizationId,
+        localUserId: candidato.id,
+        externalId,
+        codigo: segundoFator.codigoContingencia,
+        estado: await lerEstadoDaLigacao(this.db, organizationId),
+      });
+      if (consumido) return { tipo: "codigo" };
+    }
+    if (segundoFator.codigoLiberacao !== undefined) {
+      const usada = await this.grants.consumir({
+        organizationId,
+        localUserId: candidato.id,
+        tipo: "mfa_waiver",
+        codigo: segundoFator.codigoLiberacao,
+      });
+      if (usada) return { tipo: "liberacao", eventId: usada.eventId };
+    }
+    return null;
+  }
+
+  /** Auditoria do login de contingência (só ids e o método). */
+  private async auditarEntrada(
+    organizationId: string,
+    userId: string,
+    eventId: string,
+    authMethod: string,
+  ): Promise<void> {
+    await withTenant(this.db, { organizationId }, async (trx) => {
+      await trx
+        .insertInto("audit_log")
+        .values({
+          organization_id: organizationId,
+          actor_user_id: userId,
+          action: "cmiam.contingency.login",
+          entity_table: "iam_contingency_credential",
+          entity_id: userId,
+          changes: JSON.stringify({ contingency_event_id: eventId, auth_method: authMethod }),
+        })
+        .execute();
+    });
+  }
+
   /** Passos 6 a 11. `null` = recusa genérica (já pagou o scrypt falso do caminho negativo, ou o real). */
   private async verificar(
     candidato: CandidatoDeContingencia,
     senha: string,
-  ): Promise<{ eventId: string; sessaoAte: Date } | null> {
+    segundoFator: SegundoFatorDoLogin,
+  ): Promise<{ eventId: string; sessaoAte: Date; metodo: MetodoDaContingencia } | null> {
     const organizationId = candidato.organization_id;
     if (!STATUS_QUE_ENTRAM.has(candidato.status)) return this.negativo(senha);
     if (await this.gate.refusalActive(organizationId, candidato.id)) return this.negativo(senha);
@@ -234,6 +347,15 @@ export class CmiamContingencyService {
     if (!material) return this.negativo(senha);
     const pepper = this.pepperDe(material.pepper_id);
     if (!pepper) return this.negativo(senha);
+    // Conta com `mfa_required` e nenhum segundo fator no corpo: nunca abre, e o caminho é negativo
+    // (sem os 128 MiB do scrypt), como na F3.
+    if (
+      material.mfa_required &&
+      segundoFator.codigoContingencia === undefined &&
+      segundoFator.codigoLiberacao === undefined
+    ) {
+      return this.negativo(senha);
+    }
 
     let confere: boolean;
     try {
@@ -267,6 +389,16 @@ export class CmiamContingencyService {
     }
     if (!confere) return null;
 
+    // Passo 10: o segundo fator vem DEPOIS do scrypt (só quem acertou a senha gasta código).
+    if (material.mfa_required) {
+      const segundo = await this.segundoFatorDaConta(candidato, material.external_id, segundoFator);
+      if (!segundo) return null;
+      if (segundo.tipo === "liberacao") {
+        await this.auditarEntrada(organizationId, candidato.id, segundo.eventId, AUTH_METHOD_GRANT);
+        return { eventId: segundo.eventId, sessaoAte: this.sessaoDaLiberacao(), metodo: "grant" };
+      }
+    }
+
     const eventId = await this.gate.registerLogin(
       organizationId,
       candidato.id,
@@ -296,6 +428,7 @@ export class CmiamContingencyService {
     return {
       eventId,
       sessaoAte: new Date(this.options.now() + this.options.sessionHours * 3_600_000),
+      metodo: "contingency",
     };
   }
 

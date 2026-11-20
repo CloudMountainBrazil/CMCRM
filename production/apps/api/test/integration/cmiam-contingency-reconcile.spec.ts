@@ -670,6 +670,67 @@ describe("C-3: reconciliação P06 do retorno ao normal", () => {
     expect(avisos).toHaveLength(1);
   });
 
+  it("F4 C6: contingency_code_used vai a P06 SEMPRE com code_id; code_consumed só confirma; o reenvio não duplica o evento", async () => {
+    const a = await loginDeContingencia("codigo", 3);
+    const codeId = randomUUID();
+    const eventId = randomUUID();
+    await m
+      .insertInto("iam_contingency_event")
+      .values({
+        organization_id: org.id,
+        contingency_event_id: eventId,
+        local_user_id: a.user.id,
+        kind: "contingency_code_used",
+        identity_epoch: 3,
+        occurred_at: new Date().toISOString(),
+        outcome: "success",
+        code_id: codeId,
+      })
+      .execute();
+    cmiam.forcar.set(eventId, "code_consumed");
+
+    cmiam.perderResposta = true;
+    expect((await volta()).estado).toBe("RECOVERING");
+    const item = cmiam.pedidos[0]!.itens.find((i) => i.item_ref === eventId)!;
+    expect(item).toMatchObject({
+      item_ref: eventId,
+      contingency_event_id: eventId,
+      kind: "contingency_code_used",
+      local_user_id: a.user.id,
+      identity_epoch: 3,
+      outcome: "success",
+      code_id: codeId,
+    });
+    // O login_success da mesma sessão NÃO leva code_id.
+    expect(cmiam.pedidos[0]!.itens.find((i) => i.item_ref === a.eventId)).not.toHaveProperty(
+      "code_id",
+    );
+
+    // Reenvio (a resposta se perdeu): mesma chave e mesmos bytes; `code_consumed` só marca a confirmação.
+    cmiam.perderResposta = false;
+    await volta();
+    const [p1, p2] = cmiam.pedidos;
+    expect(p2!.chave).toBe(p1!.chave);
+    expect(p2!.corpo).toBe(p1!.corpo);
+    const e = await evento(eventId);
+    expect(e.reconcile_outcome).toBe("code_consumed");
+    expect(e.reconciled_at).not.toBeNull();
+    expect(e.code_id).toBe(codeId);
+    const enviados = cmiam.pedidos.length;
+    const direto = await fonte.send(org.id, [{ itemRef: eventId }]);
+    expect(direto.get(eventId)).toBe("code_consumed");
+    expect(cmiam.pedidos).toHaveLength(enviados);
+    const linhas = await m
+      .selectFrom("iam_contingency_event")
+      .select("contingency_event_id")
+      .where("contingency_event_id", "=", eventId)
+      .execute();
+    expect(linhas).toHaveLength(1);
+    expect(await auditoriasDe(eventId)).toHaveLength(1);
+    // A auditoria leva o code_id (só id), nunca o código.
+    expect(JSON.stringify((await auditoriasDe(eventId))[0]!.changes)).toContain(codeId);
+  });
+
   it("lote de 201 eventos sai em dois pedidos (200 + 1)", async () => {
     const a = await loginDeContingencia("grande");
     const base = new Date();

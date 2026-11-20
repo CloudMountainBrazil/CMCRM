@@ -7,6 +7,8 @@
  *   CMIAM_CONTINGENCY_IP_MAX                 tentativas por IP em 15 min, padrão 20
  *   CMIAM_CONTINGENCY_ID_THRESHOLD           falhas por identificador em 15 min antes do atraso, padrão 5
  *   CMIAM_CONTINGENCY_GLOBAL_FAILURES        falhas por organização em 15 min para o alerta crítico, padrão 100
+ *   CMIAM_CONTINGENCY_GRANT_MINUTES          validade do grant_code e da aprovação pendente, padrão 15, de 5 a 60 (F4, C6)
+ *   CMIAM_CONTINGENCY_GRANTS_PER_HOUR        liberações por administrador por hora, padrão 10, de 1 a 100 (F4, C6)
  *   CMIAM_START_IP_MAX                       pedidos de `GET /auth/cmiam/start` por IP em 1 min, padrão 60
  */
 export const CMIAM_CONTINGENCY_OPTIONS = Symbol("CMIAM_CONTINGENCY_OPTIONS");
@@ -25,6 +27,12 @@ export interface ContingencyOptions {
   startWindowMs: number;
   /** Teto da espera progressiva do par (identificador, IP), em segundos (doc 02 §6: de 1 s a 30 s). */
   maxDelaySeconds: number;
+  /** Liberação temporária (doc 02 §9): validade do `grant_code`, que também é a da aprovação pendente. */
+  grantCodeMinutes: number;
+  /** Sessão aberta por liberação: 1 h e SEM renovação (doc 02 §9 e §11). Fixo no código. */
+  grantSessionMinutes: number;
+  /** Liberações por administrador por hora, contadas no pedido (doc 02 §9, condição 7). */
+  grantsPerHour: number;
   /** Só o teste troca este. */
   now: () => number;
 }
@@ -52,6 +60,9 @@ export function lerOpcoesDoAmbiente(env: NodeJS.ProcessEnv = process.env): Conti
     startIpMax: inteiro("CMIAM_START_IP_MAX", 60, 1, 100_000, env),
     startWindowMs: 60 * 1000,
     maxDelaySeconds: 30,
+    grantCodeMinutes: inteiro("CMIAM_CONTINGENCY_GRANT_MINUTES", 15, 5, 60, env),
+    grantSessionMinutes: 60,
+    grantsPerHour: inteiro("CMIAM_CONTINGENCY_GRANTS_PER_HOUR", 10, 1, 100, env),
     now: () => Date.now(),
   };
 }

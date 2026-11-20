@@ -404,6 +404,43 @@ export interface IamContingencyEventTable {
   reconciled_at: ColumnType<Date | null, never, string | null>;
   /** Carimbo do alerta de pendência acima de 24 h. */
   alerted_at: ColumnType<Date | null, never, string | null>;
+  /** Migration 0135: o `code_id` do código consumido (`contingency_code_used`); P06 sempre o envia. */
+  code_id: ColumnType<string | null, string | null | undefined, never>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Migration 0135 — códigos de contingência CRM-... (uso único): só o HMAC do `h`, nunca o código. */
+export interface IamContingencyCodeTable {
+  organization_id: string;
+  code_id: string;
+  local_user_id: string;
+  code_mac: Buffer;
+  pepper_id: string;
+  identity_epoch: ColumnType<string, Int8Input, never>;
+  used_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Migration 0135 — liberação temporária (doc 02 §9). `code_mac` nulo até a aprovação do alvo administrador. */
+export interface IamTemporaryAccessTable {
+  id: ColumnType<string, string | undefined, never>;
+  organization_id: string;
+  local_user_id: string;
+  grant_type: string;
+  granted_by_local_user_id: string;
+  second_approver_local_user_id: ColumnType<
+    string | null,
+    string | null | undefined,
+    string | null
+  >;
+  target_is_admin: boolean;
+  code_mac: ColumnType<Buffer | null, Buffer | null | undefined, Buffer | null>;
+  pepper_id: ColumnType<string | null, string | null | undefined, string | null>;
+  reason: string;
+  expires_at: ColumnType<Date, string, never>;
+  approved_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  used_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  revoked_at: ColumnType<Date | null, string | null | undefined, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -2926,6 +2963,8 @@ export interface Database {
   iam_contingency_credential: IamContingencyCredentialTable;
   iam_contingency_limit: IamContingencyLimitTable;
   iam_contingency_event: IamContingencyEventTable;
+  iam_contingency_code: IamContingencyCodeTable;
+  iam_temporary_access: IamTemporaryAccessTable;
   iam_event_outbox: IamEventOutboxTable;
   iam_handover_parked: IamHandoverParkedTable;
   iam_machine_key: IamMachineKeyTable;

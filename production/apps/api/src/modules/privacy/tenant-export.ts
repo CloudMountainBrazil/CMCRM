@@ -477,6 +477,11 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
   /** Migration 0130 (C-3): a fila de reconciliação P06 deste CMIaM. */
   iam_contingency_event:
     "eventos de login de contingência ainda por reconciliar com ESTE CMIaM (id, época, confirmação); restaurados noutro servidor reenviariam itens que o novo CMIaM nunca viu e reviveriam sessões que já caíram",
+  /** Migration 0135 (F4, C6): códigos CRM-... e liberações. Derivados do pepper e do CMIaM DESTE servidor. */
+  iam_contingency_code:
+    "códigos de contingência CRM-... (HMAC do `h` com o pepper deste servidor, uso único); restaurados noutro servidor não conferem com nada, e restaurados neste ressuscitariam códigos já gastos ou regenerados pelo CMIaM",
+  iam_temporary_access:
+    "liberações temporárias da contingência (HMAC do `grant_code`, validade de minutos, motivo em texto livre); restauradas, ressuscitariam um acesso concedido numa queda que já acabou",
   iam_contingency_limit:
     "contadores de tentativa do login de contingência (hash do identificador, IP e contagem, janela de 15 min); estado efêmero, sem sentido fora do instante em que foi gravado",
   /** Migration 0128 (C-1): a contingência. Estado desta instalação com este CMIaM, nunca dado do tenant. */

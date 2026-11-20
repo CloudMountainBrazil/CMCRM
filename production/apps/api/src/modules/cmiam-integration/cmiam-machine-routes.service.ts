@@ -31,6 +31,12 @@ import {
   type SecurityEventsNotice,
 } from "../cmiam-contingency/cmiam-security-feed.service.js";
 import {
+  lerCodigosDeR17,
+  substituirCodigosDaConta,
+  type CodigoDeR17,
+} from "../cmiam-contingency/contingency-codes.js";
+import { invalidarAcessoDeContingencia } from "../cmiam-contingency/contingency-access.js";
+import {
   CMIAM_CONTINGENCY_OPTIONS,
   type ContingencyOptions,
 } from "../cmiam-contingency/contingency-options.js";
@@ -259,6 +265,8 @@ interface R17Item {
   /** `undefined` = o item não traz `mfa_required` (não muda o que está gravado). */
   mfaRequired: boolean | undefined;
   verifier: VerifierMaterial | null;
+  /** `null` = o item não traz `contingency_codes` (não muda os códigos gravados); lista = substitui todos. */
+  codigos: CodigoDeR17[] | null;
 }
 
 /** Item de R17 como chega no corpo. Erro de esquema recusa o LOTE inteiro, antes de qualquer efeito. */
@@ -289,8 +297,9 @@ function parseR17Item(raw: Record<string, unknown>): R17Item {
   if (mfa !== undefined && typeof mfa !== "boolean") {
     throw new MachineRequestError("VALIDATION_FAILED");
   }
-  // Os códigos de contingência (CRM-...) são da F4: o formato é validado, o conteúdo NÃO é gravado.
-  if (codes !== undefined && codes !== null && (!Array.isArray(codes) || codes.length > 50)) {
+  // `contingency_codes`: `[{code_id, h}]` (doc 02 §7). Esquema inválido recusa o LOTE inteiro.
+  const codigos = codes === undefined || codes === null ? null : lerCodigosDeR17(codes);
+  if (codes !== undefined && codes !== null && codigos === null) {
     throw new MachineRequestError("VALIDATION_FAILED");
   }
   let verifier: VerifierMaterial | null = null;
@@ -310,6 +319,7 @@ function parseR17Item(raw: Record<string, unknown>): R17Item {
     identityEpoch: epoch,
     mfaRequired: mfa,
     verifier,
+    codigos,
   };
 }
 
@@ -2662,6 +2672,8 @@ export class CmiamMachineRoutesService {
             .where("organization_id", "=", organizationId)
             .where("local_user_id", "=", user.id)
             .execute();
+          // Regra 9 do plano F4: R06 invalida os códigos CRM-... e as liberações da conta.
+          await invalidarAcessoDeContingencia(trx, organizationId, user.id);
 
           const destinationValid =
             targetLocalUserId !== null &&
@@ -2817,6 +2829,9 @@ export class CmiamMachineRoutesService {
               .where("organization_id", "=", organizationId)
               .where("local_user_id", "=", user.id)
               .execute();
+            await invalidarAcessoDeContingencia(trx, organizationId, user.id, {
+              apagarLiberacoes: true,
+            });
             const result = {
               external_id: externalId,
               local_user_id: user.id,
@@ -3027,7 +3042,20 @@ export class CmiamMachineRoutesService {
             adminUserId = await this.requireProductAdmin(trx, req);
           }
 
-          const result = await this.gravarMaterial(trx, organizationId, item, pepper);
+          const codigosAntigos =
+            item.codigos !== null && (await this.codigosSaoAtrasados(trx, organizationId, item));
+          let result = await this.gravarMaterial(trx, organizationId, item, pepper);
+          const codigosGravados = item.codigos !== null && !codigosAntigos;
+          if (item.codigos !== null && codigosGravados) {
+            await substituirCodigosDaConta(trx, {
+              organizationId,
+              localUserId: item.localUserId,
+              identityEpoch: item.identityEpoch,
+              pepper,
+              codigos: item.codigos,
+            });
+            if (result === "unchanged") result = "updated";
+          }
           if (result !== "unchanged") {
             await trx
               .insertInto("audit_log")
@@ -3044,6 +3072,7 @@ export class CmiamMachineRoutesService {
                   identity_epoch: item.identityEpoch,
                   pepper_id: pepper.id,
                   verifier_delivered: item.verifier !== null,
+                  codes_delivered: codigosGravados ? item.codigos!.length : 0,
                 }),
                 actor_service: "cmiam",
               })
@@ -3078,6 +3107,34 @@ export class CmiamMachineRoutesService {
         },
       };
     }
+  }
+
+  /**
+   * `contingency_codes` com `identity_epoch` MENOR que o guardado (do verificador ou dos códigos da
+   * conta) chega atrasado e é ignorado, como o verificador (doc 03, R17).
+   */
+  private async codigosSaoAtrasados(
+    trx: Trx,
+    organizationId: string,
+    item: R17Item,
+  ): Promise<boolean> {
+    const credencial = await trx
+      .selectFrom("iam_contingency_credential")
+      .select("identity_epoch")
+      .where("organization_id", "=", organizationId)
+      .where("local_user_id", "=", item.localUserId)
+      .executeTakeFirst();
+    const codigos = await trx
+      .selectFrom("iam_contingency_code")
+      .select(sql<string | null>`max(identity_epoch)`.as("epoca"))
+      .where("organization_id", "=", organizationId)
+      .where("local_user_id", "=", item.localUserId)
+      .executeTakeFirst();
+    const guardada = [credencial?.identity_epoch, codigos?.epoca]
+      .filter((e): e is string => e !== null && e !== undefined)
+      .map((e) => BigInt(e))
+      .reduce((a, b) => (a > b ? a : b), 0n);
+    return BigInt(item.identityEpoch) < guardada;
   }
 
   /** Grava (ou não) o material do item; devolve o que aconteceu. Roda dentro da transação do item. */

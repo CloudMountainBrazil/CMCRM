@@ -24,8 +24,10 @@ describe("migration 0130: iam_contingency_event", () => {
     `.execute(db());
     expect(t.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
     const p = await sql<{ cmd: string; qual: string | null; with_check: string | null }>`
-      select cmd, qual, with_check from pg_policies where tablename = 'iam_contingency_event'
+      select cmd, qual, with_check from pg_policies
+       where tablename = 'iam_contingency_event' and 'cmcrm_retention' <> all (roles::text[])
     `.execute(db());
+    // As políticas de `cmcrm_retention` (migration 0135) são provadas no spec da 0135.
     expect(p.rows.map((x) => x.cmd).sort()).toEqual(["INSERT", "SELECT", "UPDATE"]);
     for (const politica of p.rows) {
       expect(`${politica.qual ?? ""}${politica.with_check ?? ""}`).toContain("current_org_id()");

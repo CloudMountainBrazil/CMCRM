@@ -38,7 +38,11 @@ export class AuthController {
       "Entra com e-mail e senha. Devolve access token (curto) + refresh token (rotativo) e diz se a senha precisa ser trocada antes de qualquer outra coisa.",
   })
   login(@Body() dto: LoginDto, @Req() request: FastifyRequest) {
-    return this.auth.login(dto.email, dto.senha, metadados(request));
+    return this.auth.login(dto.email, dto.senha, metadados(request), {
+      codigoContingencia:
+        typeof dto.codigoContingencia === "string" ? dto.codigoContingencia : undefined,
+      codigoLiberacao: typeof dto.codigoLiberacao === "string" ? dto.codigoLiberacao : undefined,
+    });
   }
 
   /**

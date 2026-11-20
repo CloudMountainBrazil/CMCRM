@@ -13,6 +13,7 @@ import {
 import { withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
+import { ContingencyGrants } from "./contingency-grants.js";
 import { CmiamAuditoria } from "../cmiam-login/cmiam-auditoria.js";
 import { CmiamOidcService } from "../cmiam-login/cmiam-oidc.service.js";
 import type { ReconciliationSource } from "./cmiam-link-prober.service.js";
@@ -30,6 +31,7 @@ interface LinhaDoEvento {
   local_user_id: string;
   kind: string;
   identity_epoch: string;
+  code_id: string | null;
   evidence_id: string | null;
   occurred_at: Date;
   outcome: string;
@@ -61,7 +63,8 @@ interface LinhaDoEvento {
  *  - `revoke_session`: derruba a sessão limitada daquele login (e as renovadas dela) ANTES de marcar,
  *    grava auditoria e alerta o sino. Se a queda vier entre os dois passos o item segue pendente e o
  *    reenvio (mesma chave, mesma resposta) revoga de novo, o que é idempotente;
- *  - `code_consumed` e `deactivation_applied`: confirmam (são itens de F4; o produto só os marca);
+ *  - `code_consumed` e `deactivation_applied`: confirmam (o produto só marca `reconciled_at`; quem baixa o
+ *    saldo do código é o CMIaM, pelo `code_id` que o item leva);
  *  - `rejected`: item inválido para o CMIaM. O registro local FICA (o evento não é apagado), conta
  *    como confirmado para o estado não ficar preso para sempre, e alerta o sino;
  *  - `retry`, item sem resposta ou falha de transporte: segue pendente, e `RECOVERING` não sai.
@@ -80,8 +83,13 @@ export class CmiamReconciliationService implements ReconciliationSource {
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(CmiamOidcService) private readonly oidc: CmiamOidcService,
-    @Inject(AuthService) private readonly auth: Pick<AuthService, "revogarPorEventoDeContingencia">,
+    @Inject(AuthService)
+    private readonly auth: Pick<
+      AuthService,
+      "revogarPorEventoDeContingencia" | "revogarSessoesDeLiberacao"
+    >,
     @Inject(CmiamAuditoria) private readonly auditoria: CmiamAuditoria,
+    @Inject(ContingencyGrants) private readonly grants: Pick<ContingencyGrants, "expirarNaoUsadas">,
   ) {}
 
   /** Eventos sem confirmação, do mais antigo ao mais novo (ordem estável: o lote é reproduzível). */
@@ -157,6 +165,7 @@ export class CmiamReconciliationService implements ReconciliationSource {
           "kind",
           "identity_epoch",
           "evidence_id",
+          "code_id",
           "occurred_at",
           "outcome",
           "retry_count",
@@ -179,6 +188,8 @@ export class CmiamReconciliationService implements ReconciliationSource {
       kind: l.kind as ReconcileKind,
       local_user_id: l.local_user_id,
       ...(l.evidence_id ? { evidence_id: l.evidence_id } : {}),
+      // P06 SEMPRE leva o `code_id` do código consumido: é ele que baixa o saldo no CMIaM (regra 1, F4).
+      ...(l.code_id ? { code_id: l.code_id } : {}),
       occurred_at: new Date(l.occurred_at).toISOString(),
       identity_epoch: Number(l.identity_epoch),
       outcome: l.outcome,
@@ -246,6 +257,7 @@ export class CmiamReconciliationService implements ReconciliationSource {
               kind: linha.kind,
               result: outcome,
               identity_epoch: Number(linha.identity_epoch),
+              code_id: linha.code_id,
               local_user_id: linha.local_user_id,
               evidence_id: linha.evidence_id,
               sessions_revoked: sessoesDerrubadas,
@@ -273,6 +285,18 @@ export class CmiamReconciliationService implements ReconciliationSource {
         sourceId: id,
       });
     }
+  }
+
+  /**
+   * Retorno ao normal (doc 02 §12, passo 1; efeitos `expire_unused_grants` e `revoke_grant_sessions` do
+   * SDK): as liberações não usadas expiram e as sessões nascidas de liberação caem. Idempotente.
+   */
+  async encerrarLiberacoes(
+    organizationId: string,
+  ): Promise<{ expiradas: number; sessoes: number }> {
+    const expiradas = await this.grants.expirarNaoUsadas(organizationId);
+    const sessoes = await this.auth.revogarSessoesDeLiberacao(organizationId);
+    return { expiradas, sessoes };
   }
 
   /**

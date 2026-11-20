@@ -40,6 +40,7 @@ export type { AtualizacaoResultado, CancelamentoResultado, ExpurgoResultado };
 import { chaveDaTentativa } from "./ai/chave-da-tentativa.js";
 import { transcreverViaGateway, gerarEmbeddingsViaGateway, chaveDoPasso, GatewayConflitoDeIdempotenciaError, type GatewayOptions, type NaturezaDaChamada, type Atribuicao } from "ai-gateway";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
+import { purgeConfirmedContingencyEvents } from "./privacy/contingency-event-retention.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
 import { capturePipelineHealthSnapshots } from "./health/pipeline-health-snapshot.js";
 import {
@@ -438,6 +439,17 @@ export async function runRetentionSweepActivity(input: RunRetentionSweepInput = 
       organizationId: input.organizationId,
       actorUserId: input.actorUserId,
     });
+    // F4 (C6): `iam_contingency_event` confirmado há mais de 90 dias, idade fixa e fora das políticas da organização.
+    try {
+      const eventos = await purgeConfirmedContingencyEvents({
+        db,
+        retentionDb: getRetentionDb(),
+        organizationId: input.organizationId,
+      });
+      if (eventos.deleted > 0) result.deletedByType["iam_contingency_event"] = eventos.deleted;
+    } catch (error) {
+      result.errors.push(`iam_contingency_event: ${error instanceof Error ? error.message : String(error)}`);
+    }
     const total = Object.values(result.deletedByType).reduce((sum, n) => sum + n, 0);
     const detail = `${result.organizationsScanned} organização(ões), ${total} registro(s) expurgado(s), ${result.storageObjectsDeleted} arquivo(s) removido(s)${result.errors.length > 0 ? `, ${result.errors.length} erro(s)` : ""}`;
     await advanceJobRun(db, jobRunId, detail);

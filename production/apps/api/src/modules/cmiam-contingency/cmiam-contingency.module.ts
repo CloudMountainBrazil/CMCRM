@@ -1,5 +1,6 @@
 import { Inject, Module, type OnModuleInit } from "@nestjs/common";
 import { CmiamContingencyService } from "./contingency.service.js";
+import { ContingencyGrants } from "./contingency-grants.js";
 import { CMIAM_CONTINGENCY_GATE } from "./contingency-gate.js";
 import { ContingenciaPelaLigacao } from "./contingency-gate-ligacao.js";
 import { ContingencyLimitKey } from "./contingency-limit-key.js";
@@ -31,6 +32,7 @@ import { VerifierConcurrency } from "./verifier-concurrency.js";
     { provide: ContingencyLimitKey, useFactory: () => new ContingencyLimitKey() },
     { provide: VerifierConcurrency, useFactory: () => new VerifierConcurrency(2, 10) },
     ContingencyLimits,
+    ContingencyGrants,
     CmiamContingencyService,
   ],
   exports: [
@@ -39,6 +41,7 @@ import { VerifierConcurrency } from "./verifier-concurrency.js";
     ContingencyPeppers,
     ContingencyLimitKey,
     ContingencyLimits,
+    ContingencyGrants,
     CmiamContingencyService,
   ],
 })
