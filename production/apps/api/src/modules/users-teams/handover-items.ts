@@ -111,6 +111,8 @@ export async function countHandoverItemsByTypeForUsers(
 ): Promise<Map<string, Map<HandoverItemType, number>>> {
   const out = new Map<string, Map<HandoverItemType, number>>();
   if (userIds.length === 0) return out;
+  // Sem `::text` na coluna: o cast impede o índice (organization_id, responsável) da 0137. Literal sem tipo
+  // assume o tipo da coluna (uuid; `text` em `crm_owner`); os ids vêm de `users.id`.
   const ids = sql.join(userIds.map((id) => sql.lit(id)));
   for (const type of HANDOVER_ITEM_TYPES) {
     const def = DEFS[type];
@@ -118,7 +120,7 @@ export async function countHandoverItemsByTypeForUsers(
     const { rows } = await sql<{ uid: string; n: string }>`
       select ${sql.ref(def.column)}::text as uid, count(*)::text as n
       from ${sql.table(def.table)}
-      where ${sql.ref(def.column)}::text in (${ids})${extra}
+      where ${sql.ref(def.column)} in (${ids})${extra}
       group by 1`.execute(trx);
     for (const r of rows) {
       const perType = out.get(r.uid) ?? new Map<HandoverItemType, number>();
