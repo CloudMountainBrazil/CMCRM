@@ -1009,3 +1009,8 @@ Prova nova: `test/integration/cmiam-contingency-grant-local.spec.ts` (6, como `c
 ## 20/11/2026 — CMIaM F4, 0136 no dev e ganchos do roteiro (F-1b-CRM)
 
 Migration `0136_iam_temporary_access_os_operator` aplicada no banco de dev (`kysely_migration` = 0136 por último). Backup antes: `/home/sakae/backups/cmcrm-dev-pre-0136-20261120.dump` (`pg_dump -Fc`, 1734 entradas no `pg_restore -l`). Desfazer: `pnpm --filter db migrate:down` ou restaurar o dump. `cmiam-contingency grant` responde o uso; pré-condição (`IAM_ADMIN_DATABASE_URL` no `.env` do api e pepper em `/etc/cmcrm/cmiam/contingency-pepper`, montado de `/home/sakae/cmcrm-dev-cmiam`) presente, valores não exibidos. Gancho `scripts/cmiam-f4-hook.sh`: as quatro ações rodadas uma vez no dev (conta de teste nova; a titularidade foi e voltou ao titular original).
+
+## F5-R20 — prova (23/11/2026)
+
+`cmiam-machine-workload.spec.ts` (6 testes, HTTP real da porta de máquina): (1) por tipo, count do R20 = itens que o R09 lista depois do desligamento; (2) esquema estrito, sem `item_id`, nome ou e-mail; (3) `frozen`/`local` recusam, `preparing` abre; (4) com o balde do R20 estourado (`RATE_LIMITED`), o R08 segue 200; (5) R01 lista R20; (6) conta removida não aparece. Com `cmiam-machine-routes`, `-offboard` e `-users`: 123 + 6 verdes; `tsc` limpo; eslint sem erro nos arquivos novos/alterados.
+

@@ -101,13 +101,16 @@ export async function countHandoverItems(
   return out;
 }
 
-/** Total de itens parados por conta, para uma página de contas (R08). Contas sem item não aparecem. */
-export async function countHandoverItemsForUsers(
+/**
+ * Itens por tipo de cada conta de uma página (R20). Só contagem, com o MESMO critério de R06/R09 (`DEFS`).
+ * Contas sem item não aparecem; dentro de cada conta, só os tipos com pelo menos um.
+ */
+export async function countHandoverItemsByTypeForUsers(
   trx: Trx,
   userIds: readonly string[],
-): Promise<Map<string, number>> {
-  const totals = new Map<string, number>();
-  if (userIds.length === 0) return totals;
+): Promise<Map<string, Map<HandoverItemType, number>>> {
+  const out = new Map<string, Map<HandoverItemType, number>>();
+  if (userIds.length === 0) return out;
   const ids = sql.join(userIds.map((id) => sql.lit(id)));
   for (const type of HANDOVER_ITEM_TYPES) {
     const def = DEFS[type];
@@ -117,7 +120,26 @@ export async function countHandoverItemsForUsers(
       from ${sql.table(def.table)}
       where ${sql.ref(def.column)}::text in (${ids})${extra}
       group by 1`.execute(trx);
-    for (const r of rows) totals.set(r.uid, (totals.get(r.uid) ?? 0) + Number(r.n));
+    for (const r of rows) {
+      const perType = out.get(r.uid) ?? new Map<HandoverItemType, number>();
+      perType.set(type, Number(r.n));
+      out.set(r.uid, perType);
+    }
+  }
+  return out;
+}
+
+/** Total de itens parados por conta, para uma página de contas (R08). Contas sem item não aparecem. */
+export async function countHandoverItemsForUsers(
+  trx: Trx,
+  userIds: readonly string[],
+): Promise<Map<string, number>> {
+  const totals = new Map<string, number>();
+  for (const [uid, perType] of await countHandoverItemsByTypeForUsers(trx, userIds)) {
+    totals.set(
+      uid,
+      [...perType.values()].reduce((sum, n) => sum + n, 0),
+    );
   }
   return totals;
 }

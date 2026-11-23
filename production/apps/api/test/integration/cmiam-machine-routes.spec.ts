@@ -583,6 +583,7 @@ describe("/api/external/cmiam: R01 e R08", () => {
         "R17",
         "R18",
         "R19",
+        "R20",
       ],
       server_time: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
     });

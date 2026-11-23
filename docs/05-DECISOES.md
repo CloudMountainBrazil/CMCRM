@@ -4410,3 +4410,8 @@ Decisões do dono de 17/11/2026, aplicadas na integração da obra 2:
 **Decisão (agent-cmcrm, doc 02 §3.4 e §9, D-4).** `cmiam-contingency grant` grava a liberação sem administrador: `iam_temporary_access.granted_by_local_user_id` passa a aceitar nulo e nasce `granted_by_os_operator`, com CHECK `iam_temporary_access_author_check` (exatamente um dos dois). Migration 0136, que também dá a `cmcrm_iam_admin` SELECT e INSERT em `iam_temporary_access` e `iam_contingency_event`. O comando não dispensa as condições 1, 5 e 6; o acesso ao servidor substitui a segunda aprovação.
 
 **Alternativas recusadas.** Gravar um administrador qualquer como autor: falsifica a trilha. Criar rota HTTP para o caso: o doc 02 manda procedimento local e a rota exige sessão de administrador, que é justamente o que falta em D-4.
+
+## F5-R20 — rota de máquina "Carga por conta" e SDK 0.4.0 (23/11/2026)
+
+**Decisão (dono, 23/11/2026, f5-ficha-carteira-demandas, via agent-master).** O CMCRM expõe R20 para a Ficha da pessoa no CMIaM mostrar Carteira/Demandas de pessoa ativa. Só contagens por tipo, com o MESMO critério de R06/R08/R09 (`DEFS` em `handover-items.ts`); R08 passou a somar o resultado de `countHandoverItemsByTypeForUsers`, sem mudar comportamento. SDK `@cmiam/product-sdk` 0.3.0 → 0.4.0 (assinatura Ed25519 e fingerprint conferidos; tarball sha256 `dc1eda4a…564ef0`), `ci.yml` e lock atualizados. Sem migration e sem índice novo; avaliar índice quando uma organização tiver tabelas grandes (ver `04-INTEGRACOES.md`). Alternativas recusadas: campo novo no R08 (acopla exibição à fonte do desligamento) e R09 por conta ativa (expõe `item_id`).
+

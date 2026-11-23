@@ -47,6 +47,7 @@ import { CMIAM_JWKS_INVALIDATION, type CmiamJwksInvalidation } from "./cmiam-jwk
 import { PgIdempotencyStore } from "./cmiam-machine-store.js";
 import {
   checkHandoverDestination,
+  countHandoverItemsByTypeForUsers,
   countHandoverItemsForUsers,
   HANDOVER_ITEM_TYPES,
   listHandoverItems,
@@ -113,6 +114,7 @@ export const IMPLEMENTED_ROUTES: readonly MachineRouteId[] = [
   "R17",
   "R18",
   "R19",
+  "R20",
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -121,6 +123,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MOTIVO_VINCULO_REVOGADO = "vinculo-revogado";
 const R08_DEFAULT_LIMIT = 200;
 const R08_MAX_LIMIT = 500;
+const R20_CURSOR_LABEL = "cmiam-r20-cursor-v1";
 const PROTECTION_REFUSALS: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
   "ACTOR_NOT_PRODUCT_ADMIN",
   "LAST_ADMIN_PROTECTED",
@@ -554,6 +557,8 @@ export class CmiamMachineRoutesService {
           return this.ok(req, await this.r08(req));
         case "R09":
           return this.ok(req, await this.r09(req));
+        case "R20":
+          return this.ok(req, await this.r20(req));
         case "R10":
           return this.ok(req, await this.r10(req));
         case "R11":
@@ -674,19 +679,19 @@ export class CmiamMachineRoutesService {
     }
   }
 
-  private signCursor(organizationId: string, afterId: string): string {
+  private signCursor(organizationId: string, afterId: string, label?: string): string {
     const payload = Buffer.from(JSON.stringify({ o: organizationId, a: afterId })).toString(
       "base64url",
     );
-    const mac = createHmac("sha256", this.cursorKey()).update(payload).digest("base64url");
+    const mac = createHmac("sha256", this.cursorKey(label)).update(payload).digest("base64url");
     return `${payload}.${mac}`;
   }
 
   /** Cursor opaco, assinado pelo produto e preso ao tenant (doc 03 §2). Adulterado ou de outro tenant: `VALIDATION_FAILED`. */
-  private readCursor(organizationId: string, cursor: string): string {
+  private readCursor(organizationId: string, cursor: string, label?: string): string {
     const [payload, mac, extra] = cursor.split(".");
     if (!payload || !mac || extra !== undefined) throw new MachineRequestError("VALIDATION_FAILED");
-    const expected = createHmac("sha256", this.cursorKey()).update(payload).digest();
+    const expected = createHmac("sha256", this.cursorKey(label)).update(payload).digest();
     const given = Buffer.from(mac, "base64url");
     if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
       throw new MachineRequestError("VALIDATION_FAILED");
@@ -703,8 +708,11 @@ export class CmiamMachineRoutesService {
     }
   }
 
-  private async r08(req: AuthenticatedMachineRequest): Promise<Record<string, unknown>> {
-    const organizationId = req.tenantId;
+  /** `limit` (1..500) e `cursor` de R08 e R20: só esses dois, uma vez cada. */
+  private pageParams(
+    req: AuthenticatedMachineRequest,
+    cursorLabel?: string,
+  ): { limit: number; after: string | null } {
     for (const name of new Set(req.query.keys())) {
       if ((name !== "limit" && name !== "cursor") || req.query.getAll(name).length !== 1) {
         throw new MachineRequestError("VALIDATION_FAILED");
@@ -716,7 +724,13 @@ export class CmiamMachineRoutesService {
     const limit = rawLimit === null ? R08_DEFAULT_LIMIT : Number(rawLimit);
     if (limit < 1 || limit > R08_MAX_LIMIT) throw new MachineRequestError("VALIDATION_FAILED");
     const rawCursor = req.query.get("cursor");
-    const after = rawCursor === null ? null : this.readCursor(organizationId, rawCursor);
+    const after = rawCursor === null ? null : this.readCursor(req.tenantId, rawCursor, cursorLabel);
+    return { limit, after };
+  }
+
+  private async r08(req: AuthenticatedMachineRequest): Promise<Record<string, unknown>> {
+    const organizationId = req.tenantId;
+    const { limit, after } = this.pageParams(req);
 
     const { rows, sessions, parked } = await withTenant(
       this.db,
@@ -807,6 +821,50 @@ export class CmiamMachineRoutesService {
       snapshot_at: new Date().toISOString(),
       next_cursor: hasMore && lastRow ? this.signCursor(organizationId, lastRow.id) : null,
       users,
+    };
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // R20 — carga por conta (só contagens por tipo de item de repasse)
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * Contagem do que entraria num repasse (os tipos e o critério de `handover-items.ts`, os mesmos de
+   * R06/R08/R09), por conta e por tipo. Nenhum identificador de item, nome, e-mail ou texto livre.
+   * Conta removida fica de fora. Cursor com chave própria: um cursor de R08 não vale aqui.
+   */
+  private async r20(req: AuthenticatedMachineRequest): Promise<Record<string, unknown>> {
+    const organizationId = req.tenantId;
+    const { limit, after } = this.pageParams(req, R20_CURSOR_LABEL);
+    const { page, counts } = await withTenant(
+      this.db,
+      { organizationId, actorService: "cmiam" },
+      async (trx) => {
+        let query = trx
+          .selectFrom("users as u")
+          .select("u.id")
+          .where("u.organization_id", "=", organizationId)
+          .where("u.status", "<>", "removido");
+        if (after !== null) query = query.where("u.id", ">", after);
+        const rows = await query
+          .orderBy("u.id")
+          .limit(limit + 1)
+          .execute();
+        const ids = rows.slice(0, limit).map((r) => r.id);
+        return { page: rows, counts: await countHandoverItemsByTypeForUsers(trx, ids) };
+      },
+    );
+    const hasMore = page.length > limit;
+    const pageRows = page.slice(0, limit);
+    const lastRow = pageRows[pageRows.length - 1];
+    return {
+      snapshot_at: new Date().toISOString(),
+      next_cursor:
+        hasMore && lastRow ? this.signCursor(organizationId, lastRow.id, R20_CURSOR_LABEL) : null,
+      users: pageRows.map((r) => ({
+        local_user_id: r.id,
+        counts: Object.fromEntries(counts.get(r.id) ?? []),
+      })),
     };
   }
 
