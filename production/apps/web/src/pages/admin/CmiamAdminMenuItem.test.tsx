@@ -7,9 +7,9 @@ const URL_CMIAM = "https://cmiam.dev.cloudmountain.lan:9442/admin?look=cmcrm";
 describe("CmiamAdminMenuItem (F5 do CMIaM)", () => {
   it("aparece em modo gerido para administrador, com o href vindo da configuração", () => {
     render(<CmiamAdminMenuItem role="org_admin" url={URL_CMIAM} />);
-    const link = screen.getByRole("link", { name: /Usuários e Acessos/ });
-    expect(screen.getByText("Usuários e Acessos")).toBeInTheDocument();
-    expect(screen.queryByText(/\(CMIaM\)/)).toBeNull();
+    const link = screen.getByRole("link", { name: /Usuários e Acessos \(CMIaM\)/ });
+    expect(screen.getByText("Usuários e Acessos (CMIaM)")).toBeInTheDocument();
+    expect(screen.getByText("Administração no CMIaM, em nova aba")).toBeInTheDocument();
     expect(link).toHaveAttribute("href", URL_CMIAM);
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
