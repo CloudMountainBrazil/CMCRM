@@ -46,6 +46,7 @@ vi.mock("../../shell/useSession.js", () => ({
     },
     navCounts: { communications: 0, approvals: 0, leads: 0, messages: 0 },
     presalesConfigured: false,
+    cmiamAdminUrl: null,
     loading: false,
     indisponivel: false,
     motivoDaIndisponibilidade: null,

@@ -73,6 +73,11 @@ export interface ShellData {
    * `integration-catalog.service.ts`.
    */
   presalesConfigured: boolean;
+  /**
+   * F5 do CMIaM — URL da administração do CMIaM, decidida pelo SERVIDOR (`GET /session`): só vem
+   * preenchida para `org_admin` com a integração em `managed`. `null` em qualquer outro caso.
+   */
+  cmiamAdminUrl: string | null;
   loading: boolean;
   /**
    * Fase 8 do doc 19: o carregamento do shell **falhou**. É diferente de `loading` (ainda não
@@ -90,6 +95,7 @@ export interface ShellData {
 }
 
 interface SessionResponse {
+  cmiamAdminUrl?: string | null;
   organization: { id: string; name: string; slug: string } | null;
   user: {
     id: string;
@@ -130,6 +136,7 @@ export function useShellData(): ShellData {
     user: null,
     navCounts: EMPTY_COUNTS,
     presalesConfigured: false,
+    cmiamAdminUrl: null,
   });
   const [motivoDaIndisponibilidade, setMotivo] = useState<string | null>(null);
 
@@ -182,6 +189,7 @@ export function useShellData(): ShellData {
             messages: threads.filter((thread) => thread.awaitingComercialResponse).length,
           },
           presalesConfigured: catalog.unlocked.proposals,
+          cmiamAdminUrl: session.cmiamAdminUrl ?? null,
         });
       })
       .catch((erro: unknown) => {

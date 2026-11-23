@@ -8,6 +8,8 @@ import type { CmcrmTokenClaims } from "../auth/token-claims.js";
 import { JwtAuthGuard } from "./infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "./infrastructure/tenant-context.decorator.js";
 import { CAPABILITY_KEYS } from "../permissions/capability.js";
+import { readIntegrationMode } from "../cmiam-integration/integration-mode.js";
+import { lerConfigDoAmbiente } from "../cmiam-login/cmiam-login.config.js";
 
 /**
  * `GET /session` — o `GET /me` deste produto. É a rota que o front chama ao carregar a página
@@ -106,6 +108,13 @@ export class IdentityController {
       // com o contexto de tenant já setado por withTenant().
       const selectOne = await sql<{ ok: number }>`select 1 as ok`.execute(trx);
 
+      // F5 do CMIaM — caminho do administrador até a administração do CMIaM. SÓ em `managed` (mesmo
+      // predicado do `ManagedModeBlockGuard`: `readIntegrationMode`) e SÓ para `org_admin`; fora disso
+      // `null`, e o menu não existe. A URL vem do `CMIAM_ISSUER` (F3), nunca chumbada. Falha ao ler o
+      // modo ou a configuração = sem item (nunca um link para um endereço adivinhado).
+      const cmiamAdminUrl =
+        user?.role === "org_admin" ? await this.cmiamAdminUrl(tenantContext.organizationId) : null;
+
       return {
         tokenClaims: { sub: claims.sub, org_id: claims.org_id, email, iss: claims.iss },
         tenantContext,
@@ -122,8 +131,19 @@ export class IdentityController {
               capabilities,
             }
           : null,
+        cmiamAdminUrl,
         rlsProbe: { selectOne: selectOne.rows[0]?.ok ?? null },
       };
     });
+  }
+
+  private async cmiamAdminUrl(organizationId: string): Promise<string | null> {
+    try {
+      const mode = await readIntegrationMode(this.db, organizationId);
+      const issuer = mode === "managed" ? lerConfigDoAmbiente()?.issuer : undefined;
+      return issuer ? `${issuer}/admin?look=cmcrm` : null;
+    } catch {
+      return null;
+    }
   }
 }

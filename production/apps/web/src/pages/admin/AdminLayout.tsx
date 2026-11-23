@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { useShellData } from "../../shell/useSession.js";
 import type { ShellUser } from "../../shell/useSession.js";
+import { CmiamAdminMenuItem } from "./CmiamAdminMenuItem.js";
 
 export type AdminSection =
   | "organizacao"
@@ -224,7 +225,7 @@ export function AdminLayout({
   publishTitle,
 }: AdminLayoutProps) {
   const navigate = useNavigate();
-  const { user } = useShellData();
+  const { user, cmiamAdminUrl } = useShellData();
   const location = findActiveLocation(active);
   const activeGroup = location?.group;
   const { heading, overline } = resolveHeaderText(location, title);
@@ -258,6 +259,7 @@ export function AdminLayout({
             onNavigate={() => navigate({ to: firstPagePath(group) })}
           />
         ))}
+        <CmiamAdminMenuItem role={user?.role ?? null} url={cmiamAdminUrl} compact />
       </nav>
       <aside className="hidden w-72 flex-shrink-0 flex-col border-r border-nav-border bg-nav-bg text-nav-text-muted lg:flex">
         <div className="border-b border-nav-border p-5">
@@ -280,6 +282,7 @@ export function AdminLayout({
                 onNavigate={() => navigate({ to: firstPagePath(group) })}
               />
             ))}
+            <CmiamAdminMenuItem role={user?.role ?? null} url={cmiamAdminUrl} />
           </div>
         </div>
       </aside>
