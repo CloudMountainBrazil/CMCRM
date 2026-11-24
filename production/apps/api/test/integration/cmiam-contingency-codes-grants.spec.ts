@@ -19,6 +19,7 @@ import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.fil
 import { DbModule } from "../../src/db/db.module.js";
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { CmiamContingencyModule } from "../../src/modules/cmiam-contingency/cmiam-contingency.module.js";
+import { ContingencyPeppers } from "../../src/modules/cmiam-contingency/contingency-peppers.js";
 import { CmiamReconciliationService } from "../../src/modules/cmiam-contingency/cmiam-reconciliation.service.js";
 import {
   CMIAM_CONTINGENCY_GATE,
@@ -51,6 +52,8 @@ import {
 const migrator = getMigratorDb();
 const SENHA = "Senha-De-Contingencia-2026#";
 const FRASE = { statusCode: 401, message: "e-mail ou senha inválidos" };
+/** Razão máxima entre as medianas de tempo de duas recusas que devem ser indistinguíveis (F7-C14, M2). */
+const RAZAO_MAXIMA = 1.25;
 const BASE = "/api/external/cmiam";
 const MATERIAL = `${BASE}/contingency/material`;
 const GRANTS = "/api/auth/cmiam/contingency/grants";
@@ -537,6 +540,24 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
     ]);
     expect([x.statusCode, y.statusCode].sort()).toEqual([200, 401]);
     expect(await eventos("contingency_code_used", c.user.id)).toHaveLength(1);
+    // F7-C14 (c): quem perde recebe a MESMA 401 de qualquer outra falha (nunca 40001 nem 500).
+    expect([x, y].find((r) => r.statusCode === 401)!.json()).toMatchObject(FRASE);
+  });
+
+  it("F7-C14 (c): consumo concorrente do mesmo code_id, repetido em 6 contas — uma passa e a outra é a mesma 401", async () => {
+    for (let i = 0; i < 6; i++) {
+      const c = await contaGerida(`conc-${i}`, { mfa: true, codigos: [undefined, undefined] });
+      const corpo = { senha: SENHA, codigoContingencia: c.codigos[0]!.code };
+      const rs = await Promise.all([
+        login(c.user.email, corpo),
+        login(c.user.email, corpo),
+        login(c.user.email, corpo),
+      ]);
+      expect(rs.map((r) => r.statusCode).sort(), `rodada ${i}`).toEqual([200, 401, 401]);
+      for (const r of rs.filter((x) => x.statusCode === 401)) expect(r.json()).toMatchObject(FRASE);
+      expect(await eventos("contingency_code_used", c.user.id)).toHaveLength(1);
+      expect((await codigosDe(c.user.id)).filter((l) => l.used_at !== null)).toHaveLength(1);
+    }
   });
 
   // ---------------------------------------------------------------------------------------
@@ -664,6 +685,9 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
       ["código ausente", () => ({ senha: SENHA })],
     ];
     const medianas: Record<string, number> = {};
+    // Aquece (JIT, pool, cache do banco): a primeira recusa do arquivo era a mais lenta por isso.
+    const aquece = await prepara("f7-aquece");
+    for (let i = 0; i < 2; i++) await login(aquece.conta.user.email, casos[0]![1](aquece));
     for (const [nome, corpo] of casos) {
       const c = await prepara(`f7-${Object.keys(medianas).length}`);
       if (nome === "código já consumido") {
@@ -681,7 +705,8 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
         expect(r.statusCode, nome).toBe(401);
         expect(r.json(), nome).toMatchObject(FRASE);
       }
-      medianas[nome] = tempos.sort((x, y) => x - y)[1]!;
+      // A mais rápida das 3: o relógio sem os picos de carga do host de teste (a mediana de 3 oscilava).
+      medianas[nome] = tempos.sort((x, y) => x - y)[0]!;
       // Nenhuma falha gastou o código `a`; só a entrada certa do caso "consumido" gastou o `usado`.
       const gastos = (await codigosDe(c.conta.user.id))
         .filter((l) => l.used_at !== null)
@@ -703,7 +728,7 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
         expect(r.statusCode).toBe(401);
         expect(r.json()).toMatchObject(FRASE);
       }
-      return tempos.sort((x, y) => x - y)[1]!;
+      return tempos.sort((x, y) => x - y)[0]!;
     };
     const errada = await medir({ senha: "errada-errada-123" });
     const semSenha = await medir({ codigoLiberacao: "grant-que-nao-existe-1234" });
@@ -713,8 +738,190 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
     ).toBeLessThan(1.6);
   });
 
+  it("F7-C14 M2: senha errada faz o MESMO trabalho pós-scrypt de senha certa + código errado (leituras de pepper = MACs), sem consumir nada", async () => {
+    const peppers = app.get(ContingencyPeppers);
+    const original = peppers.byId.bind(peppers);
+    let chamadas = 0;
+    const espia = vi.spyOn(peppers, "byId").mockImplementation((id: string) => {
+      chamadas++;
+      return original(id);
+    });
+    const tela = (senha: string, texto: string) => ({
+      senha,
+      codigoContingencia: texto,
+      codigoLiberacao: texto,
+    });
+    const medidas: Record<string, number> = {};
+    try {
+      const casos: Array<[string, (c: Conta) => Record<string, unknown>]> = [
+        ["senha errada + código válido", (c) => tela("errada-errada-123", c.codigos[0]!.code)],
+        [
+          "senha errada + código errado",
+          () => tela("errada-errada-123", "CRM-0000-0000-0000-0000"),
+        ],
+        ["senha certa + código errado", () => tela(SENHA, "CRM-0000-0000-0000-0000")],
+        ["senha errada + LIB-", () => tela("errada-errada-123", "LIB-0000-0000-0000-0000")],
+        ["senha certa + LIB-", () => tela(SENHA, "LIB-0000-0000-0000-0000")],
+      ];
+      for (const [nome, corpo] of casos) {
+        const c = await contaGerida("m2c", {
+          mfa: true,
+          codigos: [undefined, undefined, undefined],
+        });
+        chamadas = 0;
+        expect((await login(c.user.email, corpo(c))).statusCode, nome).toBe(401);
+        medidas[nome] = chamadas;
+        expect(
+          (await codigosDe(c.user.id)).filter((l) => l.used_at !== null),
+          nome,
+        ).toEqual([]);
+      }
+    } finally {
+      espia.mockRestore();
+    }
+    // 1 (o pepper do verificador) + 3 (um MAC por código livre) em TODOS os casos.
+    expect(medidas).toEqual(Object.fromEntries(Object.keys(medidas).map((nome) => [nome, 4])));
+  });
+
+  it("F7-C14 M2: senha certa + código errado e senha errada têm o mesmo tempo no formato real da tela (os dois campos com o mesmo texto)", async () => {
+    // 3 contas por caso x 5 amostras = 15 por caso (o login tem teto de 10/min por e-mail). Os casos
+    // se alternam a cada rodada, para a deriva da máquina cair igual sobre todos.
+    const CONTAS = 3;
+    const RODADAS = 5;
+    const casos: Array<[string, (c: Conta) => Record<string, unknown>]> = [
+      [
+        "senha errada + código válido",
+        (c) => ({
+          senha: "errada-errada-123",
+          codigoContingencia: c.codigos[0]!.code,
+          codigoLiberacao: c.codigos[0]!.code,
+        }),
+      ],
+      [
+        "senha errada + código errado",
+        () => ({
+          senha: "errada-errada-123",
+          codigoContingencia: "CRM-0000-0000-0000-0000",
+          codigoLiberacao: "CRM-0000-0000-0000-0000",
+        }),
+      ],
+      [
+        "senha certa + código errado",
+        () => ({
+          senha: SENHA,
+          codigoContingencia: "CRM-0000-0000-0000-0000",
+          codigoLiberacao: "CRM-0000-0000-0000-0000",
+        }),
+      ],
+    ];
+    const contas = new Map<string, Conta[]>();
+    for (const [nome] of casos) {
+      const lista: Conta[] = [];
+      for (let i = 0; i < CONTAS; i++)
+        lista.push(
+          await contaGerida(`m2-${lista.length}`, { mfa: true, codigos: [undefined, undefined] }),
+        );
+      contas.set(nome, lista);
+    }
+    const tempos = new Map<string, number[]>(casos.map(([nome]) => [nome, []]));
+    // Aquece o JIT, o pool e a cache do banco antes de medir.
+    for (const [nome, corpo] of casos) {
+      const c = contas.get(nome)![CONTAS - 1]!;
+      expect((await login(c.user.email, corpo(c))).statusCode).toBe(401);
+    }
+    for (let rodada = 0; rodada < RODADAS; rodada++) {
+      for (let i = 0; i < CONTAS; i++) {
+        // A ordem gira a cada amostra: nenhum caso é sempre o primeiro (o primeiro após uma pausa é mais lento).
+        for (let k = 0; k < casos.length; k++) {
+          const [nome, corpo] = casos[(k + rodada + i) % casos.length]!;
+          const c = contas.get(nome)![i]!;
+          const t0 = performance.now();
+          const r = await login(c.user.email, corpo(c));
+          tempos.get(nome)!.push(performance.now() - t0);
+          expect(r.statusCode, nome).toBe(401);
+          expect(r.json(), nome).toMatchObject(FRASE);
+        }
+      }
+    }
+    // 1º quartil, não a mediana: no host de teste (carga ~12) o tempo é bimodal — ~540 ms normal e 800-1000 ms
+    // nos picos de carga, que atingem ~40% das amostras e viravam a mediana (razão 1,44 sem diferença de caso).
+    // O quartil baixo é o que um atacante usa (o relógio sem o ruído) e ficou estável.
+    const quartil = (v: number[]) => [...v].sort((x, y) => x - y)[Math.floor(v.length / 4)]!;
+    const medianas = Object.fromEntries([...tempos].map(([nome, v]) => [nome, quartil(v)]));
+    for (const v of tempos.values()) expect(v.length).toBeGreaterThanOrEqual(15);
+    const valores = Object.values(medianas);
+    const razao = Math.max(...valores) / Math.min(...valores);
+    console.info(
+      `F7-C14 M2 1º quartil (ms): ${JSON.stringify(medianas)} razão=${razao.toFixed(3)}`,
+    );
+    expect(razao, JSON.stringify(medianas)).toBeLessThan(RAZAO_MAXIMA);
+    // Nenhum dos códigos foi gasto, nem pelo caso "senha errada + código válido".
+    for (const lista of contas.values())
+      for (const c of lista)
+        expect((await codigosDe(c.user.id)).filter((l) => l.used_at !== null)).toEqual([]);
+  }, 180_000);
+
+  it("F7-C14 B3: falha de código/liberação nunca grava o texto recebido em log, auditoria nem evento", async () => {
+    const errado = codigoDe(); // bem formado, nunca registrado
+    const textos = [
+      errado.code,
+      errado.normalized,
+      "LIB-ZZZZ-YYYY-XXXX-WWWW",
+      "lixo-marcador-b3-9137",
+    ];
+    const saidas: string[] = [];
+    const espia = (escreve: typeof process.stdout.write) =>
+      vi.spyOn(process.stdout, "write").mockImplementation(((
+        trecho: unknown,
+        ...resto: unknown[]
+      ) => {
+        saidas.push(String(trecho));
+        return (escreve as (...a: unknown[]) => boolean).call(process.stdout, trecho, ...resto);
+      }) as typeof process.stdout.write);
+    const out = espia(process.stdout.write.bind(process.stdout));
+    const err = vi.spyOn(process.stderr, "write").mockImplementation(((trecho: unknown) => {
+      saidas.push(String(trecho));
+      return true;
+    }) as typeof process.stderr.write);
+    try {
+      for (const texto of textos) {
+        // Uma conta por texto: o login tem teto de 10/min por e-mail.
+        const conta = await contaGerida("b3", { mfa: true, codigos: [undefined] });
+        for (const senha of [SENHA, "errada-errada-123"]) {
+          const r = await login(conta.user.email, {
+            senha,
+            codigoContingencia: texto,
+            codigoLiberacao: texto,
+          });
+          expect(r.statusCode).toBe(401);
+        }
+        const sozinho = await login(conta.user.email, { codigoLiberacao: texto });
+        expect(sozinho.statusCode).toBe(401);
+      }
+    } finally {
+      out.mockRestore();
+      err.mockRestore();
+    }
+    const tabelas = await Promise.all([
+      migrator.selectFrom("audit_log").selectAll().where("organization_id", "=", org.id).execute(),
+      migrator
+        .selectFrom("iam_contingency_event")
+        .selectAll()
+        .where("organization_id", "=", org.id)
+        .execute(),
+      migrator.selectFrom("iam_contingency_limit").selectAll().execute(),
+    ]);
+    const tudo = JSON.stringify([saidas, tabelas]).toLowerCase();
+    for (const texto of textos) expect(tudo, texto).not.toContain(texto.toLowerCase());
+  });
+
   it("F7 §5.7 (3): toda falha, de qualquer dos 6 tipos, conta no par e no IP; a espera começa em 1 s e vai a 30 s", async () => {
     const conta = await contaGerida("f7-limite", { mfa: true });
+    // Só as linhas deste caso: as de outros testes do arquivo falsificariam a leitura por escopo.
+    await migrator
+      .deleteFrom("iam_contingency_limit")
+      .where("scope", "in", ["ip", "identifier_ip"])
+      .execute();
     const ip = novoIp();
     const tentar = (corpo: Record<string, unknown>) =>
       app.inject({

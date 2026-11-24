@@ -133,12 +133,14 @@ export async function consumirCodigoDeContingencia(
     externalId: string;
     codigo: unknown;
     estado: LinkState;
+    /** Só gasta o custo (leitura e MACs), sem consumir nada: a cobertura da senha errada (F7, M2). */
+    semConsumir?: boolean;
   },
 ): Promise<{ codeId: string; eventId: string } | null> {
   const normalizado = normalizeContingencyCode(p.codigo, "cmcrm");
   // Formato inválido (inclusive `PCP-...`) percorre o MESMO caminho de um código errado — mesma leitura,
   // mesmos MACs — e só no fim é recusado: o relógio não separa "prefixo errado" de "código errado" (F7, §5.7).
-  const valido = normalizado !== null;
+  const valido = normalizado !== null && !p.semConsumir;
   const procurado = normalizado ?? CODIGO_FALSO;
   return withTenant(
     db,

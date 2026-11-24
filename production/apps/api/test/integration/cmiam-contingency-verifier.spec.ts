@@ -694,7 +694,7 @@ describe("C-2a: R17 e o login de contingência", () => {
     expect(gate.logins).toHaveLength(1);
   });
 
-  it("caminho negativo SEM scrypt: conta recusada pelo livro, inativa, vencida, epoch velho, MFA, sem material, pepper desconhecido", async () => {
+  it("caminho negativo SEM scrypt: conta recusada pelo livro, inativa, vencida, epoch velho, sem material, pepper desconhecido (MFA sem código paga o scrypt real)", async () => {
     gate.open = true;
     const recusada = await contaGerida("recusada");
     gate.refused.add(recusada.user.id);
@@ -734,7 +734,6 @@ describe("C-2a: R17 e o login de contingência", () => {
       inativa.user,
       vencida.user,
       epochVelho.user,
-      comMfa.user,
       semMaterial,
       pepperOutro.user,
     ]) {
@@ -745,6 +744,14 @@ describe("C-2a: R17 e o login de contingência", () => {
       expect(await tentativasDoIp(ip), u.email).toBe(1); // contou o IP, como as outras saídas
     }
     expect(concurrencySpy).not.toHaveBeenCalled();
+    // MFA sem código (F7-C06): NÃO é caminho barato — paga o scrypt real de uma senha errada, para o relógio
+    // não dizer que a conta pede segundo fator. Por isso sai da lista acima e conta UMA passagem pelo verificador.
+    const ipMfa = novoIp();
+    const rMfa = await login(comMfa.user.email, SENHA, ipMfa);
+    expect(rMfa.statusCode).toBe(401);
+    expect(rMfa.json()).toMatchObject(FRASE);
+    expect(await tentativasDoIp(ipMfa)).toBe(1);
+    expect(concurrencySpy).toHaveBeenCalledTimes(1);
     expect(gate.logins).toHaveLength(0);
     // Nenhuma sessão foi aberta.
     const sessoes = await migrator

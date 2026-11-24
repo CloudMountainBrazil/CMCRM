@@ -4425,3 +4425,10 @@ Decisões do dono de 17/11/2026, aplicadas na integração da obra 2:
 
 **Alternativas recusadas.** Migrar o CMCRM para dois passos: fora da especificação (lista "NÃO fazer"). Dar código de erro próprio `contingency_login_failed` só à contingência: distinguiria a falha da do login local, que o servidor se recusa a distinguir.
 
+## F7-C14 — revisão de segurança do passo único: M2 e B3 (24/11/2026)
+
+**M2 (médio).** Com `mfa_required`, "senha certa + código errado" pagava scrypt + leitura dos códigos livres + até 20 HMACs (e a consulta de liberação, pois a tela manda o mesmo texto em `codigoContingencia` e `codigoLiberacao`); "senha errada" pagava só o scrypt, e a diferença revelava a senha certa pelo relógio. **Decisão:** toda recusa de `CmiamContingencyService.verificar` (conta fora dos status que entram, recusa durável, sem material, sem pepper, `VerifierError`, senha errada) termina em `recusar`, que paga o scrypt do caso e, depois, o MESMO trabalho do segundo fator com `semConsumir` (nada é gasto nem gravado; conta sem verificador usa `externalId` vazio). `grants.consumir` passou a percorrer o mesmo caminho para formato inválido (um `CRM-...` no campo da liberação deixou de sair barato). Prova: contagem de leituras de pepper igual (4) nos cinco casos da tela (antes 1 x 4) e 1º quartil de 15 amostras por caso com razão < 1,25 (medido 1,01 a 1,07). O 1º quartil substitui a mediana porque no host de teste o tempo é bimodal sob carga e a mediana oscilava sem diferença de caso.
+
+**B3 (baixo).** O texto recebido em `codigoContingencia`/`codigoLiberacao` nunca é gravado: o filtro de exceções loga só rota, método e status; `iam_contingency_event`, `audit_log` e `iam_contingency_limit` não têm campo para ele. Teste grava os textos de uma falha e procura nas saídas e nas tabelas.
+
+**Sem diff:** `trustProxy` só confia em `TRUSTED_PROXIES` (`main.ts`, `trusted-proxies.spec.ts`); a 429 do limite é igual para identificador inexistente (`cmiam-contingency-verifier.spec.ts`); consumo concorrente do mesmo `code_id`: uma passa, as outras recebem a mesma 401 (teste concorrente em `cmiam-contingency-codes-grants.spec.ts`).

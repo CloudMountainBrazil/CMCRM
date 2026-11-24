@@ -29,6 +29,9 @@ export function novoCodigoDeLiberacao(): { exibido: string; normalizado: string 
   return { exibido: `${PREFIXO_DA_LIBERACAO}-${grupos.join("-")}`, normalizado };
 }
 
+/** Corpo de 16 caracteres que nunca é aceito: dá ao formato inválido o custo de um código errado. */
+const CODIGO_DE_LIBERACAO_FALSO = "0000000000000000";
+
 /** Mesma regra do código de contingência (sem espaço e hífen, maiúsculas, I/L→1, O→0), com o prefixo `LIB`. */
 export function normalizarCodigoDeLiberacao(entrada: unknown): string | null {
   if (typeof entrada !== "string" || entrada.length > 64) return null;
@@ -468,9 +471,14 @@ export class ContingencyGrants {
     localUserId: string;
     tipo: GrantType;
     codigo: unknown;
+    /** Só gasta o custo (leituras e MACs), sem consumir nada: a cobertura da senha errada (F7, M2). */
+    semConsumir?: boolean;
   }): Promise<{ eventId: string; grantId: string } | null> {
+    // Formato inválido (inclusive um CRM-...) percorre o MESMO caminho de um código errado, com um
+    // código que nunca confere: o relógio não separa "formato errado" de "código errado" (F7, M2).
     const normalizado = normalizarCodigoDeLiberacao(p.codigo);
-    if (normalizado === null) return null;
+    const valido = normalizado !== null && !p.semConsumir;
+    const procurado = normalizado ?? CODIGO_DE_LIBERACAO_FALSO;
     const estado = await lerEstadoDaLigacao(this.db, p.organizationId);
     return withTenant(
       this.db,
@@ -491,11 +499,11 @@ export class ContingencyGrants {
         for (const aberta of abertas) {
           const pepper = aberta.pepper_id ? pepperOuNull(this.peppers, aberta.pepper_id) : null;
           if (!pepper || !aberta.code_mac) continue;
-          const mac = macDaLiberacao(pepper, p.organizationId, p.localUserId, normalizado);
+          const mac = macDaLiberacao(pepper, p.organizationId, p.localUserId, procurado);
           if (constantTimeEqual(new Uint8Array(mac), new Uint8Array(aberta.code_mac)))
             alvo = aberta.id;
         }
-        if (!alvo) return null;
+        if (!alvo || !valido) return null;
         const gasta = await trx
           .updateTable("iam_temporary_access")
           .set({ used_at: agora })

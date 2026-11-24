@@ -345,6 +345,7 @@ export class CmiamContingencyService {
     candidato: CandidatoDeContingencia,
     externalId: string,
     segundoFator: SegundoFatorDoLogin,
+    semConsumir = false,
   ): Promise<{ tipo: "codigo" } | { tipo: "liberacao"; eventId: string } | null> {
     const organizationId = candidato.organization_id;
     if (segundoFator.codigoContingencia !== undefined) {
@@ -354,6 +355,7 @@ export class CmiamContingencyService {
         externalId,
         codigo: segundoFator.codigoContingencia,
         estado: await lerEstadoDaLigacao(this.db, organizationId),
+        semConsumir,
       });
       if (consumido) return { tipo: "codigo" };
     }
@@ -363,8 +365,32 @@ export class CmiamContingencyService {
         localUserId: candidato.id,
         tipo: "mfa_waiver",
         codigo: segundoFator.codigoLiberacao,
+        semConsumir,
       });
       if (usada) return { tipo: "liberacao", eventId: usada.eventId };
+    }
+    return null;
+  }
+
+  /**
+   * Toda recusa de `verificar` termina aqui (F7, M2): o scrypt que cabe ao caso e, depois dele, o MESMO
+   * trabalho do segundo fator que a senha certa com código errado paga (leitura dos códigos livres, os
+   * MACs, a consulta de liberação), com `semConsumir` — nada é gasto e nada é gravado. Sem isso o relógio
+   * separava "senha certa" de "senha errada". Conta sem verificador não tem `externalId`: usa um vazio.
+   */
+  private async recusar(
+    candidato: CandidatoDeContingencia,
+    externalId: string | null,
+    segundoFator: SegundoFatorDoLogin,
+    scrypt: () => Promise<unknown>,
+  ): Promise<null> {
+    await scrypt();
+    try {
+      await this.segundoFatorDaConta(candidato, externalId ?? "", segundoFator, true);
+    } catch (err) {
+      this.logger.error(
+        `cobertura do segundo fator falhou: ${err instanceof Error ? err.name : "erro"}`,
+      );
     }
     return null;
   }
@@ -398,22 +424,27 @@ export class CmiamContingencyService {
     segundoFator: SegundoFatorDoLogin,
   ): Promise<{ eventId: string; sessaoAte: Date; metodo: MetodoDaContingencia } | null> {
     const organizationId = candidato.organization_id;
-    if (!STATUS_QUE_ENTRAM.has(candidato.status)) return this.negativo(senha);
-    if (await this.gate.refusalActive(organizationId, candidato.id)) return this.negativo(senha);
+    const falso = () => this.negativo(senha);
+    if (!STATUS_QUE_ENTRAM.has(candidato.status))
+      return this.recusar(candidato, null, segundoFator, falso);
+    if (await this.gate.refusalActive(organizationId, candidato.id))
+      return this.recusar(candidato, null, segundoFator, falso);
 
     const material = await this.lerMaterial(candidato);
-    if (!material) return this.negativo(senha);
+    if (!material) return this.recusar(candidato, null, segundoFator, falso);
+    const externalId = material.external_id;
     const pepper = this.pepperDe(material.pepper_id);
-    if (!pepper) return this.negativo(senha);
+    if (!pepper) return this.recusar(candidato, externalId, segundoFator, falso);
     let confere: boolean;
     try {
       confere = await this.executarVerificador(material, pepper, senha);
     } catch (err) {
       // Senha vazia, grande demais ou com surrogate isolado: é só uma senha errada.
-      if (err instanceof VerifierError) return this.negativo(senha);
+      if (err instanceof VerifierError)
+        return this.recusar(candidato, externalId, segundoFator, falso);
       throw err;
     }
-    if (!confere) return null;
+    if (!confere) return this.recusar(candidato, externalId, segundoFator, async () => undefined);
 
     // Passo 10: o segundo fator vem DEPOIS do scrypt (só quem acertou a senha gasta código).
     if (material.mfa_required) {
