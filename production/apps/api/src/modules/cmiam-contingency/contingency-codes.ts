@@ -23,6 +23,9 @@ export function pepperOuNull(
   }
 }
 
+/** Código de 16 caracteres que nunca é aceito: só dá ao formato inválido o custo de um código errado. */
+const CODIGO_FALSO = "0000000000000000";
+
 /** Um item de `contingency_codes` de R17, já validado: `h` é descartado depois do HMAC. */
 export interface CodigoDeR17 {
   codeId: string;
@@ -115,7 +118,7 @@ export async function contarCodigosLivres(
  *     `PCP-...` — devolve `null`, o MESMO resultado de um código errado (C-20).
  *  2. O `h` depende do `code_id`, que o digitador não conhece: calcula o MAC de cada código livre da
  *     conta (no máximo 20) e compara em tempo constante.
- *  3. O consumo é UM `UPDATE ... WHERE code_mac = $1 AND used_at IS NULL RETURNING code_id`; em chamadas
+ *  3. O consumo é UM `UPDATE ... WHERE code_id = $1 AND used_at IS NULL RETURNING code_id`; em chamadas
  *     simultâneas só uma devolve linha (C-19). Na MESMA transação grava o `iam_contingency_event`
  *     (`contingency_code_used`, `contingency_event_id` novo, `code_id`, `identity_epoch` do código).
  *
@@ -133,7 +136,10 @@ export async function consumirCodigoDeContingencia(
   },
 ): Promise<{ codeId: string; eventId: string } | null> {
   const normalizado = normalizeContingencyCode(p.codigo, "cmcrm");
-  if (normalizado === null) return null;
+  // Formato inválido (inclusive `PCP-...`) percorre o MESMO caminho de um código errado — mesma leitura,
+  // mesmos MACs — e só no fim é recusado: o relógio não separa "prefixo errado" de "código errado" (F7, §5.7).
+  const valido = normalizado !== null;
+  const procurado = normalizado ?? CODIGO_FALSO;
   return withTenant(
     db,
     { organizationId: p.organizationId, actorService: "cmiam-contingency" },
@@ -144,7 +150,7 @@ export async function consumirCodigoDeContingencia(
         .where("local_user_id", "=", p.localUserId)
         .where("used_at", "is", null)
         .execute();
-      let alvo: Buffer | null = null;
+      let alvo: string | null = null;
       for (const livre of livres) {
         const pepper = pepperOuNull(peppers, livre.pepper_id);
         if (!pepper) continue;
@@ -152,18 +158,19 @@ export async function consumirCodigoDeContingencia(
           product: "cmcrm",
           externalId: p.externalId,
           codeId: livre.code_id,
-          normalizedCode: normalizado,
+          normalizedCode: procurado,
         });
         const mac = storedVerifierValue(pepper, h);
-        if (constantTimeEqual(mac, new Uint8Array(livre.code_mac)))
-          alvo = Buffer.from(livre.code_mac);
+        if (constantTimeEqual(mac, new Uint8Array(livre.code_mac))) alvo = livre.code_id;
       }
-      if (!alvo) return null;
+      if (!alvo || !valido) return null;
+      // Dedupe por `code_id`: o UPDATE só devolve linha para quem ainda o encontra livre.
       const gasto = await trx
         .updateTable("iam_contingency_code")
         .set({ used_at: new Date().toISOString() })
         .where("organization_id", "=", p.organizationId)
-        .where("code_mac", "=", alvo)
+        .where("local_user_id", "=", p.localUserId)
+        .where("code_id", "=", alvo)
         .where("used_at", "is", null)
         .returning(["code_id", "identity_epoch"])
         .executeTakeFirst();

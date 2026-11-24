@@ -3,11 +3,15 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 // Função simples (não `vi.fn`): o espião do vitest anexa um `.then` sem `catch` ao retorno e
 // transformaria a recusa simulada em rejeição não tratada.
-type Entrar = (email: string, senha: string) => Promise<{ mustChangePassword: boolean }>;
+type Entrar = (
+  email: string,
+  senha: string,
+  codigo?: string,
+) => Promise<{ mustChangePassword: boolean }>;
 let entrar: Entrar;
 let entradaUnica: () => Promise<unknown>;
 vi.mock("../auth/sessao.js", () => ({
-  entrar: (email: string, senha: string) => entrar(email, senha),
+  entrar: (email: string, senha: string, codigo?: string) => entrar(email, senha, codigo),
   consultarEntradaUnica: () => entradaUnica(),
 }));
 vi.mock("../shell/theme.js", () => ({ initTheme: vi.fn() }));
@@ -95,6 +99,36 @@ describe("LoginPage (padrão de login da casa)", () => {
     render(<LoginPage />);
     expect(await screen.findByText(/indisponível no momento/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Entrar com o login único" })).toBeNull();
+  });
+
+  it("contingência: o campo do código aparece sempre, e o texto digitado segue para entrar()", async () => {
+    entradaUnica = () => Promise.resolve({ mode: "contingency" });
+    const recebidos: Array<string | undefined> = [];
+    entrar = (_e, _s, codigo) => {
+      recebidos.push(codigo);
+      return new Promise(() => undefined);
+    };
+    render(<LoginPage />);
+    const campo = await screen.findByLabelText("Código de contingência ou de liberação");
+    fireEvent.change(screen.getByLabelText("E-mail Corporativo"), { target: { value: "a@b.co" } });
+    fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "x" } });
+    fireEvent.change(campo, { target: { value: "CRM-AAAA-BBBB-CCCC-DDDD" } });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    await waitFor(() => expect(recebidos).toEqual(["CRM-AAAA-BBBB-CCCC-DDDD"]));
+  });
+
+  it("fora da contingência (local, redirect, indisponível) não há campo de código", async () => {
+    for (const modo of [
+      null,
+      { mode: "redirect", url: "https://iam.exemplo/" },
+      { mode: "unavailable" },
+    ]) {
+      entradaUnica = () => Promise.resolve(modo);
+      const r = render(<LoginPage />);
+      await new Promise((ok) => setTimeout(ok, 0));
+      expect(screen.queryByLabelText("Código de contingência ou de liberação")).toBeNull();
+      r.unmount();
+    }
   });
 
   it("volta do retorno com ?erro=cmiam: mensagem genérica em role=alert", () => {

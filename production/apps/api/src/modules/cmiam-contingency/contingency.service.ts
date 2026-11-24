@@ -49,6 +49,9 @@ export interface TentativaDeContingencia {
 
 const STATUS_QUE_ENTRAM = new Set(["ativo", "convite-pendente"]);
 
+/** Senha sem valor, só para gastar o scrypt real quando não há senha a conferir (liberação inválida). */
+const SENHA_DESCARTADA = "descartada-sem-valor";
+
 /**
  * F3 do CMIaM, C-2a — o login de contingência pelo FORMULÁRIO LOCAL (decisão do master; nenhuma
  * tela nova). Chamado por `AuthService.login` para a conta GERIDA (organização `managed` + vínculo
@@ -241,6 +244,61 @@ export class CmiamContingencyService {
     }
   }
 
+  /**
+   * O scrypt real do verificador (passo 9), com a concorrência da casa. Fila cheia vira 429; erro de
+   * senha inválida para o SDK (`VerifierError`) sobe para quem chama tratar como senha errada.
+   */
+  private async executarVerificador(
+    material: NonNullable<Awaited<ReturnType<CmiamContingencyService["lerMaterial"]>>>,
+    pepper: Uint8Array,
+    senha: string,
+  ): Promise<boolean> {
+    try {
+      return await this.concurrency.run(() =>
+        checkVerifier({
+          password: senha,
+          product: "cmcrm",
+          externalId: material.external_id,
+          stored: {
+            alg: material.alg,
+            salt: new Uint8Array(material.salt),
+            value: new Uint8Array(material.verifier_mac),
+          },
+          pepper,
+        }),
+      );
+    } catch (err) {
+      if (err instanceof VerifierBusyError) {
+        throw new HttpException(
+          {
+            statusCode: HttpStatus.TOO_MANY_REQUESTS,
+            message: "verificador ocupado — tente novamente em instantes",
+            retryAfterSeconds: 2,
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Liberação `no_credential` inválida: paga o MESMO scrypt real de uma senha errada (F7, §5.7 —
+   * `grant_code` inválido não pode ser mais rápido que as outras falhas). Conta sem verificador, ou
+   * sem pepper, cai no scrypt falso de sempre.
+   */
+  private async recusaComCustoDoVerificador(candidato: CandidatoDeContingencia): Promise<null> {
+    const material = await this.lerMaterial(candidato);
+    const pepper = material ? this.pepperDe(material.pepper_id) : null;
+    if (!material || !pepper) return this.negativo("");
+    try {
+      await this.executarVerificador(material, pepper, SENHA_DESCARTADA);
+    } catch (err) {
+      if (!(err instanceof VerifierError)) throw err;
+    }
+    return null;
+  }
+
   /** Fim da sessão nascida de liberação: 1 h, e o `refresh` a recusa (doc 02 §9). */
   private sessaoDaLiberacao(): Date {
     return new Date(this.options.now() + this.options.grantSessionMinutes * 60_000);
@@ -273,7 +331,7 @@ export class CmiamContingencyService {
       tipo: "no_credential",
       codigo,
     });
-    if (!usada) return this.negativo("");
+    if (!usada) return this.recusaComCustoDoVerificador(candidato);
     await this.auditarEntrada(organizationId, candidato.id, usada.eventId, AUTH_METHOD_GRANT);
     return { eventId: usada.eventId, sessaoAte: this.sessaoDaLiberacao(), metodo: "grant" };
   }
@@ -347,42 +405,10 @@ export class CmiamContingencyService {
     if (!material) return this.negativo(senha);
     const pepper = this.pepperDe(material.pepper_id);
     if (!pepper) return this.negativo(senha);
-    // Conta com `mfa_required` e nenhum segundo fator no corpo: nunca abre, e o caminho é negativo
-    // (sem os 128 MiB do scrypt), como na F3.
-    if (
-      material.mfa_required &&
-      segundoFator.codigoContingencia === undefined &&
-      segundoFator.codigoLiberacao === undefined
-    ) {
-      return this.negativo(senha);
-    }
-
     let confere: boolean;
     try {
-      confere = await this.concurrency.run(() =>
-        checkVerifier({
-          password: senha,
-          product: "cmcrm",
-          externalId: material.external_id,
-          stored: {
-            alg: material.alg,
-            salt: new Uint8Array(material.salt),
-            value: new Uint8Array(material.verifier_mac),
-          },
-          pepper,
-        }),
-      );
+      confere = await this.executarVerificador(material, pepper, senha);
     } catch (err) {
-      if (err instanceof VerifierBusyError) {
-        throw new HttpException(
-          {
-            statusCode: HttpStatus.TOO_MANY_REQUESTS,
-            message: "verificador ocupado — tente novamente em instantes",
-            retryAfterSeconds: 2,
-          },
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
       // Senha vazia, grande demais ou com surrogate isolado: é só uma senha errada.
       if (err instanceof VerifierError) return this.negativo(senha);
       throw err;
@@ -391,6 +417,14 @@ export class CmiamContingencyService {
 
     // Passo 10: o segundo fator vem DEPOIS do scrypt (só quem acertou a senha gasta código).
     if (material.mfa_required) {
+      // Código AUSENTE: recusa depois do mesmo scrypt real de uma senha errada. Antes ele saía antes
+      // do verificador (caminho barato) e o relógio dizia que a conta pedia segundo fator (F7, §5.7).
+      if (
+        segundoFator.codigoContingencia === undefined &&
+        segundoFator.codigoLiberacao === undefined
+      ) {
+        return null;
+      }
       const segundo = await this.segundoFatorDaConta(candidato, material.external_id, segundoFator);
       if (!segundo) return null;
       if (segundo.tipo === "liberacao") {

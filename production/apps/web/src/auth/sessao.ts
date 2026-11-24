@@ -128,8 +128,17 @@ export class ErroDeEntrada extends Error {
 export async function entrar(
   email: string,
   senha: string,
+  codigo?: string,
 ): Promise<{ mustChangePassword: boolean; usuario: UsuarioDaSessao }> {
-  const resposta = await pedir<RespostaDeSessao>("/auth/login", { email, senha });
+  // Contingência (F7, §5.7 — passo único): o campo da tela é UM só, e o servidor sabe o que é. O mesmo
+  // texto vai como código de contingência (CRM-...) e como código de liberação; só um deles pode valer.
+  const segundo = codigo?.trim();
+  const resposta = await pedir<RespostaDeSessao>(
+    "/auth/login",
+    segundo
+      ? { email, senha, codigoContingencia: segundo, codigoLiberacao: segundo }
+      : { email, senha },
+  );
   gravar(daResposta(resposta));
   return { mustChangePassword: resposta.mustChangePassword, usuario: resposta.user };
 }

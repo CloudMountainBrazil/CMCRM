@@ -46,6 +46,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [codigo, setCodigo] = useState("");
   // Volta da página de retorno do login único: mensagem genérica, sem o código do servidor.
   const [erro, setErro] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get("erro") === "cmiam"
@@ -70,7 +71,11 @@ export function LoginPage() {
     setErro(null);
     setEntrando(true);
     try {
-      const { mustChangePassword } = await entrar(email, senha);
+      const { mustChangePassword } = await entrar(
+        email,
+        senha,
+        entradaUnica?.mode === "contingency" ? codigo : undefined,
+      );
       // A sessão já está gravada nos dois casos — é com ela que a troca obrigatória é feita.
       await navigate({ to: mustChangePassword ? "/senha" : "/app" });
     } catch (falha: unknown) {
@@ -118,6 +123,25 @@ export function LoginPage() {
           />
         </div>
 
+        {entradaUnica?.mode === "contingency" ? (
+          <div>
+            <RotuloDeEntrada htmlFor="login-codigo">
+              Código de contingência ou de liberação
+            </RotuloDeEntrada>
+            <CampoDeEntrada
+              icone="lock"
+              id="login-codigo"
+              type="text"
+              name="codigo"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="CRM-XXXX-XXXX-XXXX-XXXX"
+              value={codigo}
+              onChange={(e) => setCodigo(e.target.value)}
+            />
+          </div>
+        ) : null}
+
         <BotaoDeEntrada disabled={entrando} carregando={entrando}>
           Entrar
         </BotaoDeEntrada>
@@ -133,7 +157,8 @@ export function LoginPage() {
         ) : null}
         {entradaUnica?.mode === "contingency" ? (
           <AuxiliarDeEntrada>
-            O login único está em contingência. Entre com e-mail e senha.
+            O login único está em contingência. Entre com e-mail, senha e o código de contingência
+            ou de liberação.
           </AuxiliarDeEntrada>
         ) : null}
         {entradaUnica?.mode === "unavailable" ? (

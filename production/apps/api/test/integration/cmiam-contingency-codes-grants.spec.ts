@@ -628,6 +628,130 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
     expect((await sessaoMaisNova(alvo.user.id)).auth_method).toBe("cmiam_grant");
   });
 
+  it("F7 §5.7 (1)(2): as 6 falhas dão a MESMA 401, com tempo equivalente, e só a senha certa gasta o código", async () => {
+    // Uma conta por caso: o login tem teto de 10/min por e-mail, e cada caso entra 3 vezes.
+    const prepara = async (rotulo: string) => {
+      const conta = await contaGerida(rotulo, { mfa: true });
+      const a = codigoDe();
+      const usado = codigoDe();
+      const reenvio = await itemR17(conta.user, conta.externalId, 4, {
+        mfa_required: true,
+        contingency_codes: [
+          entradaDeCodigo(conta.externalId, a),
+          entradaDeCodigo(conta.externalId, usado),
+        ],
+      });
+      expect((await r17([reenvio])).json.result.item_result[0].outcome).toBe("updated");
+      return { conta, a, usado };
+    };
+    const casos: Array<
+      [string, (c: Awaited<ReturnType<typeof prepara>>) => Record<string, unknown>]
+    > = [
+      ["senha errada", (c) => ({ senha: "errada-errada-123", codigoContingencia: c.a.code })],
+      ["código errado", () => ({ senha: SENHA, codigoContingencia: "CRM-0000-0000-0000-0000" })],
+      [
+        "prefixo do outro produto",
+        (c) => ({
+          senha: SENHA,
+          codigoContingencia: `PCP-${c.a.normalized.match(/.{4}/g)!.join("-")}`,
+        }),
+      ],
+      ["código já consumido", (c) => ({ senha: SENHA, codigoContingencia: c.usado.code })],
+      [
+        "grant_code inválido",
+        () => ({ senha: SENHA, codigoLiberacao: "grant-que-nao-existe-1234" }),
+      ],
+      ["código ausente", () => ({ senha: SENHA })],
+    ];
+    const medianas: Record<string, number> = {};
+    for (const [nome, corpo] of casos) {
+      const c = await prepara(`f7-${Object.keys(medianas).length}`);
+      if (nome === "código já consumido") {
+        const entrou = await login(c.conta.user.email, {
+          senha: SENHA,
+          codigoContingencia: c.usado.code,
+        });
+        expect(entrou.statusCode).toBe(200);
+      }
+      const tempos: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        const t0 = performance.now();
+        const r = await login(c.conta.user.email, corpo(c));
+        tempos.push(performance.now() - t0);
+        expect(r.statusCode, nome).toBe(401);
+        expect(r.json(), nome).toMatchObject(FRASE);
+      }
+      medianas[nome] = tempos.sort((x, y) => x - y)[1]!;
+      // Nenhuma falha gastou o código `a`; só a entrada certa do caso "consumido" gastou o `usado`.
+      const gastos = (await codigosDe(c.conta.user.id))
+        .filter((l) => l.used_at !== null)
+        .map((l) => l.code_id);
+      expect(gastos, nome).toEqual(nome === "código já consumido" ? [c.usado.codeId] : []);
+    }
+    const valores = Object.values(medianas);
+    expect(Math.max(...valores) / Math.min(...valores), JSON.stringify(medianas)).toBeLessThan(1.6);
+  });
+
+  it("F7 §5.7 (1): grant_code inválido SOZINHO (no_credential) também é a mesma 401, no tempo de uma senha errada", async () => {
+    const conta = await contaGerida("f7-nocred", { mfa: true });
+    const medir = async (corpo: Record<string, unknown>) => {
+      const tempos: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        const t0 = performance.now();
+        const r = await login(conta.user.email, corpo);
+        tempos.push(performance.now() - t0);
+        expect(r.statusCode).toBe(401);
+        expect(r.json()).toMatchObject(FRASE);
+      }
+      return tempos.sort((x, y) => x - y)[1]!;
+    };
+    const errada = await medir({ senha: "errada-errada-123" });
+    const semSenha = await medir({ codigoLiberacao: "grant-que-nao-existe-1234" });
+    expect(
+      Math.max(errada, semSenha) / Math.min(errada, semSenha),
+      `${errada} x ${semSenha}`,
+    ).toBeLessThan(1.6);
+  });
+
+  it("F7 §5.7 (3): toda falha, de qualquer dos 6 tipos, conta no par e no IP; a espera começa em 1 s e vai a 30 s", async () => {
+    const conta = await contaGerida("f7-limite", { mfa: true });
+    const ip = novoIp();
+    const tentar = (corpo: Record<string, unknown>) =>
+      app.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        remoteAddress: ip,
+        headers: { "content-type": "application/json" },
+        payload: JSON.stringify({ email: conta.user.email, ...corpo }),
+      });
+    const falhas = [
+      { senha: "errada-errada-123" },
+      { senha: SENHA, codigoContingencia: "CRM-0000-0000-0000-0000" },
+      { senha: SENHA, codigoContingencia: "PCP-0000-0000-0000-0000" },
+      { senha: SENHA, codigoLiberacao: "grant-que-nao-existe-1234" },
+      { senha: SENHA },
+    ];
+    for (const corpo of falhas) expect((await tentar(corpo)).statusCode).toBe(401);
+    // A 5ª falha armou a espera: a próxima, do mesmo par, é recusada NA HORA com 429 e Retry-After de 1 s.
+    const barrada = await tentar({ senha: SENHA });
+    expect(barrada.statusCode).toBe(429);
+    // A recusa diz quanto falta ("tente novamente em Ns"): de 1 s (1ª espera) a 30 s (teto).
+    const espera = Number(/em (\d+)s/.exec(String(barrada.json().message))?.[1]);
+    expect(espera).toBeGreaterThanOrEqual(1);
+    expect(espera).toBeLessThanOrEqual(30);
+    // O IP contou todas as tentativas (5 falhas + a barrada); o par tem 5 falhas.
+    const linhas = await migrator
+      .selectFrom("iam_contingency_limit")
+      .select(["scope", "count"])
+      .where("scope", "in", ["ip", "identifier_ip"])
+      .execute();
+    const porEscopo = Object.fromEntries(linhas.map((l) => [l.scope, Number(l.count)]));
+    expect(porEscopo["ip"]).toBeGreaterThanOrEqual(6);
+    expect(porEscopo["identifier_ip"]).toBe(5);
+    // Outro IP, mesma conta: não herda a espera do par (não é bloqueio da conta), mas a falha segue contada.
+    expect((await login(conta.user.email, { senha: "errada-errada-123" })).statusCode).toBe(401);
+  });
+
   it("aceite 2: alvo administrador → 202 sem código; o mesmo admin e o alvo são recusados; o 2º admin libera; a sessão da liberação não libera outra", async () => {
     const tokenA = await entrar(adminA);
     const r = await liberar(tokenA, adminB, "mfa_waiver");
