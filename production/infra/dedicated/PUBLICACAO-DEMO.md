@@ -169,6 +169,14 @@ continuam.** São gitignored de propósito (`production/infra/dedicated/.gitigno
   `production/infra/dedicated/.env`/`api.env`/`worker.env` de desenvolvimento em
   `cmcrm-dev-01` como referência de NOME — o mesmo padrão que INSTALACAO.md §3 já usa para
   instalação nova.
+- **`worker.env` precisa de `INTEGRATIONS_TOKEN_ENCRYPTION_KEY` e `PRESALES_BASE_URL`, com o MESMO
+  valor de `api.env` (achado 25/11/2026, F3 das demos no Proxmox)**: sem a primeira, o heartbeat do
+  worker recebe `pair_key` na licença assinada mas não consegue cifrá-la
+  (`cdc16-f2: falha ao guardar a chave do par`), `platform_presales_pair` fica vazia e o modo
+  integrado nunca liga, com o heartbeat `ok` e a licença `verified` — nada na tela acusa. A segunda
+  é lida pela entrega de demandas (`infra/temporal/src/presales/delivery.ts`). Copie por nome,
+  dentro do host, sem exibir valor, e recrie só o worker. Prova na demo: demanda entregue ao
+  CMPCP (`remoteStatus=queued`, sem 502) e `cancellation_ack` devolvido ao CMCRM (202).
 - `check-release-env.sh .env api.env worker.env` roda **antes** de qualquer `up` (passo 2.7)
   para garantir que nenhuma chave de desenvolvimento (`ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE`,
   `API_DEV_HTTPS`, `VITE_DEV_HTTPS`) foi introduzida por engano.
