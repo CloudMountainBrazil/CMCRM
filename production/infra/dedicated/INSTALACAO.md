@@ -103,6 +103,12 @@ CMCRM_IMAGE_TAG=<TAG das imagens carregadas no passo 2>
 # 23/09/2026: o default cobre os 60MB atuais desse teto com folga; ver comentário no `command`
 # do serviço `proxy` em docker-compose.install.yml):
 # CMCRM_PROXY_MAX_BODY_MB=64
+# Hosts pelos quais o navegador abre o produto (FQDN do Caddy/proxy na frente, IP, nome do
+# Tailscale), separados por vírgula, sem esquema nem porta. OBRIGATÓRIO em instalação atrás de
+# proxy com nome: o `web` (vite preview) confere o cabeçalho Host e responde 403 "Blocked
+# request" na home para qualquer nome que não esteja aqui (achado 24/11/2026, demo nova).
+# Vazio mantém só `localhost`. Lido em runtime — mudou, recrie só o `web`.
+VITE_HOSTS_ALTERNATIVOS=<fqdn-da-instalacao>[,<outro-host>]
 ```
 
 ### 3.2 `api.env`
@@ -229,13 +235,19 @@ primeiro tenant) e é single-shot — a segunda chamada dá 409. Rode uma vez:
 curl -sS -X POST "http://localhost:<CMCRM_PORT>/api/organizations/bootstrap" \
   -H 'Content-Type: application/json' \
   -d '{
-    "admin": { "nomeCompleto": "<nome do admin>", "email": "<email do admin>", "senha": "<SENHA NOVA, 8+ caracteres>" },
+    "admin": { "nomeCompleto": "<nome do admin>", "email": "<email do admin>", "senha": "<SENHA NOVA, política de fábrica: 12+ caracteres, com número e caractere especial>" },
     "organization": { "nomeExibicao": "<nome fantasia>", "razaoSocial": "<razão social>", "cnpj": "<cnpj>", "pais": "BR", "fusoHorario": "America/Sao_Paulo", "moeda": "BRL" },
     "teams": [ { "nome": "<nome do primeiro time>" } ]
   }'
 ```
 
 Espera-se `201`. Confirme o login — **o campo é `senha`, não `password`** (a API devolve 401
+
+**Política de senha do admin (padrão de fábrica):** mínimo de **12 caracteres**, com **ao menos um
+número** e **ao menos um caractere especial** (pontuação ou símbolo; letra acentuada NÃO conta como
+especial). Senha sem especial é recusada na criação do admin — o erro só aparece aqui, no
+bootstrap. Maiúscula e minúscula não são exigidas por padrão. A política pode ser mudada depois,
+na tela, por quem já é administrador (`packages/password-policy`).
 com `password`):
 
 ```bash

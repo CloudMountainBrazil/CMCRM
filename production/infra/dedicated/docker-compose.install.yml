@@ -201,6 +201,16 @@ services:
     restart: unless-stopped
     depends_on:
       - api
+    # Hosts (FQDN/IP) pelos quais o navegador abre o produto atrás de proxy/Caddy. `vite preview`
+    # (o CMD da imagem) confere o cabeçalho Host e devolve 403 "Blocked request" para qualquer
+    # nome fora da allowlist (`preview.allowedHosts` em apps/web/vite.config.ts, lida de
+    # `VITE_HOSTS_ALTERNATIVOS` em RUNTIME — `loadEnv` também lê o ambiente do processo, então
+    # não exige rebuild). Achado 24/11/2026, instalação da demo nova: sem esta variável toda
+    # instalação atrás de proxy com FQDN dava 403 na home. Lista separada por vírgula, vem do
+    # `.env` da instalação (INSTALACAO.md §3.1); vazio (padrão) mantém o comportamento anterior,
+    # só `localhost` — instalação por IP:porta direto na porta do `proxy` não é afetada.
+    environment:
+      VITE_HOSTS_ALTERNATIVOS: ${VITE_HOSTS_ALTERNATIVOS:-}
     # Idem à `api` acima: deixa de publicar porta própria. O bundle estático embute
     # VITE_API_BASE_URL=/api no build (build.sh) — caminho RELATIVO, não mais URL absoluta
     # (achado 23/09/2026: o valor absoluto antigo preservava o esquema `http://` do build
