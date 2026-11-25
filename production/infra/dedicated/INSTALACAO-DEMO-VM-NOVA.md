@@ -48,10 +48,15 @@ Postgres vazio (<1 GB cada no início). Uso previsto ~10 GB.
    `CMCRM_IMAGE_TAG=3c8330f6`, `CMCRM_PORT=8080`, `CMCRM_BIND_ADDRESS=127.0.0.1` (o Caddy do
    host termina TLS e faz `reverse_proxy 127.0.0.1:8080`); `WEB_ORIGIN=https://<FQDN da demo>`;
    `TEMPORAL_ADDRESS=temporal:7233`; `AUTH_JWT_SECRET` igual nos dois arquivos.
+   **No `.env`: `VITE_HOSTS_ALTERNATIVOS=<FQDN da demo>`** — sem isso o `web` (vite preview) recusa
+   o Host do Caddy e a home dá **403** "Blocked request" (achado 24/11/2026). Mudou depois?
+   `docker compose -f docker-compose.install.yml up -d web` (recria só o web).
    `./check-release-env.sh .env api.env worker.env` precisa dar OK.
 4. `docker compose -f docker-compose.install.yml up -d --wait` (1ª subida: minutos, clamav baixa a base).
 5. Bootstrap de banco: `bootstrap-roles.ts` → `migrate.ts up` → `bootstrap-roles.ts` (INSTALACAO.md §5).
-6. `POST /api/organizations/bootstrap` (1 vez) e login do admin (INSTALACAO.md §6).
+6. `POST /api/organizations/bootstrap` (1 vez) e login do admin (INSTALACAO.md §6). **A senha do
+   admin exige 12+ caracteres, número e caractere especial** (política de fábrica); sem especial
+   o bootstrap recusa.
 7. Os 11 `ensure-*-schedule` no worker; `temporal schedule list` deve dar 11 (INSTALACAO.md §7).
 8. Caddy do host com o FQDN da demo → `127.0.0.1:8080`; provar `/api/health/readiness` 200 de fora.
 9. Só na F3, com a chave nova já embutida: `docker-compose.cmsaas-peer.yml` (`CMSAAS_PEER_HOST` =
