@@ -1135,3 +1135,12 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - "Enviada" acende sempre (catálogo), mesmo com a entrega `pendente`/`falhou`; o badge de entrega
   do cabeçalho do cartão é quem diz que a entrega não aconteceu.
 
+
+## Demos no Proxmox — F2, preparação (24/11/2026)
+
+Build das três imagens no sha `3c8330f6` (label de revisão conferido nas três) e pacote de
+instalação da VM nova prontos em `cmcrm-dev-01:/home/sakae/demo2-pacote/`; roteiro versionado em
+`production/infra/dedicated/INSTALACAO-DEMO-VM-NOVA.md`. **Aberto:** a chave pública do CMSaaS demo
+novo ainda não existe; ela é literal do fonte do worker, trocada no build (`CMSAAS_LICENSE_PUBLIC_KEY`),
+então exige rebuild só do `cmcrm-worker` quando a seed do CMSaaS a gerar (dono: operação do CMSaaS
+demo). Imagem atual usa a chave de produção (`license_verified=f` até o rebuild).
