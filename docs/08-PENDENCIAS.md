@@ -1252,3 +1252,14 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 - **Validade do `grant_code` (F4-C6)**: o doc 02 §9 não fixa o prazo; o CMCRM usa 15 min (`CMIAM_CONTINGENCY_GRANT_MINUTES`, 5 a 60). Se o CMIaM ou o CMPCP fixarem outro valor, alinhar os dois produtos.
 - **`local_deactivation` e `state_transition` em P06 (F4-C6)**: continuam sem emissor no CMCRM (só `login_success`, `contingency_code_used`, `grant_issued` e `grant_used`).
 - **Worker do dev sem `RETENTION_DATABASE_URL` (20/11/2026)**: a purga da trilha de auditoria depois de `removeUser`/R19 (`purgeSubjectAuditActivity`) falha no `cmcrm-dedicated-worker`; a eliminação e o P07 valem, a trilha da conta fica sem purgar. O gancho `local-erase` avisa e devolve `{"ok":true,"audit_purge":"failed"}`. Conserto é configuração do compose do worker (credencial da role `cmcrm_retention`), fora do mandato do lead; devolvido ao `agent-master`.
+
+## Demos no Proxmox — F2, preparação (24/11/2026)
+
+Build das três imagens no sha `3c8330f6` (label de revisão conferido nas três) e pacote de
+instalação da VM nova prontos em `cmcrm-dev-01:/home/sakae/demo2-pacote/`; roteiro versionado em
+`production/infra/dedicated/INSTALACAO-DEMO-VM-NOVA.md`. **Aberto:** a chave pública do CMSaaS demo
+novo ainda não existe; ela é literal do fonte do worker, trocada no build (`CMSAAS_LICENSE_PUBLIC_KEY`),
+então exige rebuild só do `cmcrm-worker` quando a seed do CMSaaS a gerar (dono: operação do CMSaaS
+demo). Imagem atual usa a chave de produção (`license_verified=f` até o rebuild).
+
+Atualização: a chave pendente acima foi resolvida pelo commit seguinte (worker refeito com a chave do CMSaaS demo novo, ver INSTALACAO-DEMO-VM-NOVA.md).

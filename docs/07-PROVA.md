@@ -1022,3 +1022,12 @@ EXPLAIN no banco de teste (5546), em cópia descartável com 150 mil linhas por 
 
 Backup antes: `/home/sakae/backups/cmcrm-dev-pre-0137-20261123.dump` (`pg_dump -Fc`, 1734 entradas). 0137 aplicada no banco do dev antes do código (`kysely_migration` = 0137 por último; os 10 índices existem e válidos). API reimplantada na imagem `ea83701a` (label `org.opencontainers.image.revision` = `ea83701a616592a419edb9231c590595e9510d47`, saudável, `/api/health` 200). Desfazer: `/home/sakae/backups/f5-idx-desfazer-20261123.txt` (api anterior `ca2b4607`, imagem `sha256:32337f30…`; índices: `migrate:down` ou `drop index if exists`). Incidente: o disco do .110 encheu durante o build (0 livre) e o Postgres do dev fez recuperação de queda às 19:03 UTC, voltou sozinho e íntegro; liberados 29 GB removendo tags antigas de build `cmcrm-{api,web,worker}` (ficaram `ea83701a`, `ca2b4607`, `f24581e0` e `551db7f7`).
 
+
+### Suíte no sha 3c8330f6 (24/11/2026, obra Demos no Proxmox F2)
+
+Worktree limpo `3c8330f6`, `cmcrm-dev-01`, host com load ~30, banco de teste compartilhado (5546).
+API (`flock`, `npx vitest run`): 138/140 arquivos, 1112 passed, 1 skipped, 2 failed — ambos
+ambientais: `tenant-export-completeness` e `migrate-lifecycle` leem o banco compartilhado, que
+contém tabelas `iam_*` de outras branches (ausentes das 112 migrations deste sha). Web: 1ª passada
+42/53 arquivos (11 com timeout/"failed to start forks worker" por carga); os 11 reexecutados com
+`--maxWorkers=2`: 11/11, 57 testes verdes.
