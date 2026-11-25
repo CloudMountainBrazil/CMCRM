@@ -10,7 +10,16 @@ MagicDNS (FQDN), demo com demo. Corte para o nome definitivo e integrações = F
 Versão: commit **3c8330f6**, imagens `cmcrm-api`, `cmcrm-worker`, `cmcrm-web`, todas com a tag
 `3c8330f6` e o label `org.opencontainers.image.revision` com o commit completo.
 
-## Pendência que bloqueia o build final: chave pública do CMSaaS demo novo
+## Chave pública do CMSaaS demo novo — worker refeito em 24/11/2026
+
+Resolvido: worker `cmcrm-worker:3c8330f6` refeito com a chave nova
+`MCowBQYDK2VwAyEAIAm9SD5llCabTvX3Y7/7BqHeQ6sG1Q+RDUsl3WzXucQ=` (id `86bb852afe13`; antes `2480fc0ade93`),
+conferida no fonte `infra/temporal/src/platform/cmsaas-client.ts` dentro da imagem, e recriado só o worker
+na VM. **Armadilha medida:** `build.sh` clona e reconstrói as TRÊS imagens sem cache de pnpm e o resultado
+não é reprodutível — `api` e `web` saíram com ids diferentes (`677365f41e0c`, `b8ed4f17720b`) do que roda
+na VM (`3ae5aac60d35`, `1a15ff34f186`). Só o worker foi enviado; os tags locais de api/web foram
+devolvidos aos ids em execução. `license_verified` segue `f` até o registro no CMSaaS (F3).
+O procedimento original, para uma nova troca de chave:
 
 A chave de licença é **literal no código-fonte do worker, trocado no build** (`Dockerfile.worker`,
 build-arg `CMSAAS_LICENSE_PUBLIC_KEY`). Não existe caminho sem rebuild — por desenho, para que
