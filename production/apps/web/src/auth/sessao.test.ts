@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api/base-url.js", () => ({ API_BASE_URL: "/api" }));
 
-import { consultarEntradaUnica, signOut, usuarioDaSessao } from "./sessao.js";
+import { consultarEntradaUnica, iniciarEntradaUnica, signOut, usuarioDaSessao } from "./sessao.js";
 
 const sessao = {
   access_token: "acc",
@@ -43,20 +43,38 @@ describe("sessao: login único", () => {
     expect(usuarioDaSessao()).toBeNull();
   });
 
-  it("start: 404 vira null; redirect/contingency/unavailable passam; url não-http é recusada", async () => {
+  it("modo: 404 vira null; available/contingency/unavailable passam; só GET /modo, nunca /start", async () => {
+    const urls: string[] = [];
+    const responder = (status: number, corpo?: unknown) =>
+      vi.stubGlobal("fetch", (url: string) => {
+        urls.push(url);
+        return Promise.resolve(new Response(JSON.stringify(corpo ?? {}), { status }));
+      });
+    responder(404);
+    expect(await consultarEntradaUnica()).toBeNull();
+    responder(200, { mode: "available" });
+    expect(await consultarEntradaUnica()).toEqual({ mode: "redirect" });
+    responder(200, { mode: "contingency" });
+    expect(await consultarEntradaUnica()).toEqual({ mode: "contingency" });
+    responder(200, { mode: "unavailable" });
+    expect(await consultarEntradaUnica()).toEqual({ mode: "unavailable" });
+    responder(200, { mode: "outra" });
+    expect(await consultarEntradaUnica()).toBeNull();
+    expect(urls.every((u) => u.endsWith("/auth/cmiam/modo"))).toBe(true);
+  });
+
+  it("start (clique): redirect com url http(s), contingency/unavailable passam; url não-http e 404 viram null", async () => {
     const responder = (status: number, corpo?: unknown) =>
       vi.stubGlobal("fetch", () =>
         Promise.resolve(new Response(JSON.stringify(corpo ?? {}), { status })),
       );
     responder(404);
-    expect(await consultarEntradaUnica()).toBeNull();
+    expect(await iniciarEntradaUnica()).toBeNull();
     responder(200, { mode: "redirect", url: "https://iam/x" });
-    expect(await consultarEntradaUnica()).toEqual({ mode: "redirect", url: "https://iam/x" });
+    expect(await iniciarEntradaUnica()).toEqual({ mode: "redirect", url: "https://iam/x" });
     responder(200, { mode: "contingency" });
-    expect(await consultarEntradaUnica()).toEqual({ mode: "contingency" });
-    responder(200, { mode: "unavailable" });
-    expect(await consultarEntradaUnica()).toEqual({ mode: "unavailable" });
+    expect(await iniciarEntradaUnica()).toEqual({ mode: "contingency" });
     responder(200, { mode: "redirect", url: "javascript:alert(1)" });
-    expect(await consultarEntradaUnica()).toBeNull();
+    expect(await iniciarEntradaUnica()).toBeNull();
   });
 });

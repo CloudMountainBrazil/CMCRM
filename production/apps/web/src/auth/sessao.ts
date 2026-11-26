@@ -143,18 +143,41 @@ export async function entrar(
   return { mustChangePassword: resposta.mustChangePassword, usuario: resposta.user };
 }
 
+/** O que a tela sabe do login único. `redirect` = disponível; a URL só nasce no clique (`iniciarEntradaUnica`). */
+export type EntradaUnica = { mode: "redirect" } | { mode: "contingency" } | { mode: "unavailable" };
+
+/**
+ * Pergunta ao servidor se esta instalação usa o login único e em que estado ele está — por
+ * `GET /auth/cmiam/modo`, que NÃO cria transação nem grava cookie (o `/start` faz as duas coisas, e
+ * duas chamadas dele no mesmo navegador deixavam o cookie de uma com o `state` da outra: F11-C70).
+ *
+ * `null` = não mostrar nada: 404 é "fora do modo gerido" (o caso normal), e qualquer outra falha —
+ * rede, 5xx, corpo estranho — leva à MESMA tela de sempre. A consulta é um enfeite opcional sobre o
+ * login local; ela nunca pode impedir a entrada.
+ */
+export async function consultarEntradaUnica(): Promise<EntradaUnica | null> {
+  try {
+    const resposta = await fetch(`${API_BASE_URL}/auth/cmiam/modo`);
+    if (!resposta.ok) return null;
+    const dados = (await resposta.json()) as { mode?: string };
+    if (dados.mode === "contingency" || dados.mode === "unavailable") return { mode: dados.mode };
+    if (dados.mode === "available") return { mode: "redirect" };
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /** O que `GET /auth/cmiam/start` pode devolver (contrato do CMIaM F3, M2-3). */
-export type EntradaUnica =
+export type InicioDaEntradaUnica =
   { mode: "redirect"; url: string } | { mode: "contingency" } | { mode: "unavailable" };
 
 /**
- * Pergunta ao servidor se esta instalação usa o login único e em que estado ele está.
- *
- * `null` = não mostrar nada: 404 é "fora do modo gerido" (o caso normal, e o único que existia até
- * aqui), e qualquer outra falha — rede, 5xx, corpo estranho — leva à MESMA tela de sempre. A
- * consulta é um enfeite opcional sobre o login local; ela nunca pode impedir a entrada.
+ * O clique do botão: UMA chamada a `GET /auth/cmiam/start`, que cria a transação e grava o cookie
+ * `__Host-cmiam_tx`. Quem navega usa a URL DESTA resposta. Devolve `{mode:"redirect", url}` ou, se o
+ * estado mudou desde a consulta, o modo novo; `null` em qualquer falha.
  */
-export async function consultarEntradaUnica(): Promise<EntradaUnica | null> {
+export async function iniciarEntradaUnica(): Promise<InicioDaEntradaUnica | null> {
   try {
     const resposta = await fetch(`${API_BASE_URL}/auth/cmiam/start`);
     if (!resposta.ok) return null;

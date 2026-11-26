@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { consultarEntradaUnica, entrar, type EntradaUnica } from "../auth/sessao.js";
+import {
+  consultarEntradaUnica,
+  entrar,
+  iniciarEntradaUnica,
+  type EntradaUnica,
+} from "../auth/sessao.js";
 import {
   AuxiliarDeEntrada,
   AvisoDeErroDeEntrada,
@@ -55,6 +60,7 @@ export function LoginPage() {
   );
   const [entrando, setEntrando] = useState(false);
   const [entradaUnica, setEntradaUnica] = useState<EntradaUnica | null>(null);
+  const [indoParaOLoginUnico, setIndoParaOLoginUnico] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -65,6 +71,23 @@ export function LoginPage() {
       vivo = false;
     };
   }, []);
+
+  /**
+   * O `/start` nasce AQUI, no clique, e a navegação usa a URL da mesma resposta: cada chamada cria uma
+   * transação e regrava o cookie `__Host-cmiam_tx`, então chamá-lo na montagem (duas vezes, num
+   * redirecionamento de rota protegida ou em efeito repetido) deixava o cookie de uma com o `state` de
+   * outra (`browser_mismatch`, F11-C70). Enquanto a chamada está no ar o botão fica desabilitado.
+   */
+  async function irParaOLoginUnico() {
+    setIndoParaOLoginUnico(true);
+    const inicio = await iniciarEntradaUnica();
+    if (inicio?.mode === "redirect") {
+      window.location.assign(inicio.url);
+      return;
+    }
+    setEntradaUnica(inicio);
+    setIndoParaOLoginUnico(false);
+  }
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault();
@@ -149,7 +172,8 @@ export function LoginPage() {
         {entradaUnica?.mode === "redirect" ? (
           <button
             type="button"
-            onClick={() => window.location.assign(entradaUnica.url)}
+            disabled={indoParaOLoginUnico}
+            onClick={() => void irParaOLoginUnico()}
             className="w-full rounded-lg border border-slate-300 py-2.5 font-sans text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             Entrar com o login único

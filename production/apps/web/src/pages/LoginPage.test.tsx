@@ -10,9 +10,18 @@ type Entrar = (
 ) => Promise<{ mustChangePassword: boolean }>;
 let entrar: Entrar;
 let entradaUnica: () => Promise<unknown>;
+let iniciar: () => Promise<unknown>;
+const chamadas = { modo: 0, start: 0 };
 vi.mock("../auth/sessao.js", () => ({
   entrar: (email: string, senha: string, codigo?: string) => entrar(email, senha, codigo),
-  consultarEntradaUnica: () => entradaUnica(),
+  consultarEntradaUnica: () => {
+    chamadas.modo += 1;
+    return entradaUnica();
+  },
+  iniciarEntradaUnica: () => {
+    chamadas.start += 1;
+    return iniciar();
+  },
 }));
 vi.mock("../shell/theme.js", () => ({ initTheme: vi.fn() }));
 vi.mock("../api/platform-operations.js", () => ({
@@ -25,6 +34,9 @@ describe("LoginPage (padrão de login da casa)", () => {
   beforeEach(() => {
     entrar = () => new Promise(() => undefined);
     entradaUnica = () => Promise.resolve(null);
+    iniciar = () => Promise.resolve({ mode: "redirect", url: "https://iam.exemplo/oidc/auth?x=1" });
+    chamadas.modo = 0;
+    chamadas.start = 0;
     window.history.replaceState(null, "", "/");
   });
 
@@ -79,11 +91,17 @@ describe("LoginPage (padrão de login da casa)", () => {
       value: { ...original, search: "", assign },
     });
     try {
-      entradaUnica = () =>
-        Promise.resolve({ mode: "redirect", url: "https://iam.exemplo/oidc/auth?x=1" });
+      entradaUnica = () => Promise.resolve({ mode: "redirect" });
       render(<LoginPage />);
-      fireEvent.click(await screen.findByRole("button", { name: "Entrar com o login único" }));
-      expect(assign).toHaveBeenCalledWith("https://iam.exemplo/oidc/auth?x=1");
+      // Montar a tela NÃO chama o /start (F11-C70): ele cria transação e grava cookie.
+      const botao = await screen.findByRole("button", { name: "Entrar com o login único" });
+      expect(chamadas.start).toBe(0);
+      // Um clique = UMA chamada ao /start, e a navegação usa a URL dessa resposta.
+      fireEvent.click(botao);
+      fireEvent.click(botao);
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("https://iam.exemplo/oidc/auth?x=1"));
+      expect(chamadas.start).toBe(1);
+      expect(assign).toHaveBeenCalledTimes(1);
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: original });
     }
@@ -118,11 +136,7 @@ describe("LoginPage (padrão de login da casa)", () => {
   });
 
   it("fora da contingência (local, redirect, indisponível) não há campo de código", async () => {
-    for (const modo of [
-      null,
-      { mode: "redirect", url: "https://iam.exemplo/" },
-      { mode: "unavailable" },
-    ]) {
+    for (const modo of [null, { mode: "redirect" }, { mode: "unavailable" }]) {
       entradaUnica = () => Promise.resolve(modo);
       const r = render(<LoginPage />);
       await new Promise((ok) => setTimeout(ok, 0));

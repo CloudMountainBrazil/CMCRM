@@ -138,13 +138,45 @@ export class CmiamLoginService {
   // start
   // -------------------------------------------------------------------------------------------
 
-  /** 404 fora de `managed`; senão `redirect` (com a transação gravada), `contingency` ou `unavailable`. */
-  async iniciar(returnTo?: unknown, ip?: string | null): Promise<ResultadoDoStart> {
+  /**
+   * O modo da entrada única SEM efeito colateral: nada gravado, nenhum cookie. `null` = fora de
+   * `managed` (404). `available` = um `start` produziria `redirect`. É o que a tela de login consulta
+   * ao montar: só o CLIQUE cria transação (F11-C70).
+   */
+  async modo(): Promise<"available" | "contingency" | "unavailable"> {
+    const org = await this.organizacaoGerida();
+    const estado = await this.ligacao.ler(org);
+    if (estado === "contingency") return "contingency";
+    if (estado === "anomaly") return "unavailable";
+    return (await this.configuradoOuNull(org)) ? "available" : "unavailable";
+  }
+
+  private async organizacaoGerida(): Promise<string> {
     const org = this.oidc.organizacao();
     if (!org) throw new CmiamLoginError(404, "not_found");
     if ((await readIntegrationMode(this.db, org)) !== "managed") {
       throw new CmiamLoginError(404, "not_found");
     }
+    return org;
+  }
+
+  /**
+   * 404 fora de `managed`; senão `redirect` (com a transação gravada), `contingency` ou `unavailable`.
+   *
+   * Duas `start` do MESMO navegador (montagem dupla da tela, duplo clique) não podem deixar o cookie de
+   * uma com o `state` da outra: o cookie é UM só por navegador e a última resposta processada o
+   * sobrescreve. Por isso, se o pedido traz o cookie da transação e ele ainda amarra uma transação
+   * pendente e válida desta organização, a nova transação REAPROVEITA o mesmo `binding`: qualquer das
+   * URLs entregues fecha com o cookie que ficou. O `state` continua sendo de uma transação só, e o
+   * binding só é reaproveitado por quem JÁ o apresentou (HttpOnly, Strict): um terceiro com o `state` de
+   * outro navegador continua sem o cookie e leva `browser_mismatch`.
+   */
+  async iniciar(
+    returnTo?: unknown,
+    ip?: string | null,
+    cabecalhoCookie?: CabecalhoCookie,
+  ): Promise<ResultadoDoStart> {
+    const org = await this.organizacaoGerida();
     await this.limitarInicioPorIp(org, ip);
 
     const estado = await this.ligacao.ler(org);
@@ -156,13 +188,24 @@ export class CmiamLoginService {
     const { client } = configurado;
 
     const tx = client.newTransaction();
-    const binding = randomBytes(32).toString("base64url");
+    const apresentado = lerCookieDaTransacao(cabecalhoCookie);
+    let binding = randomBytes(32).toString("base64url");
     await withTenant(this.db, { organizationId: org }, async (trx) => {
       // Faxina das transações vencidas na mesma ida: a tabela nunca cresce sem teto.
       await trx
         .deleteFrom("iam_login_tx")
         .where(sql<boolean>`expires_at < now()`)
         .execute();
+      if (apresentado) {
+        const pendente = await trx
+          .selectFrom("iam_login_tx")
+          .select("state_sha256")
+          .where("organization_id", "=", org)
+          .where("browser_binding_sha256", "=", sha256(apresentado))
+          .where(sql<boolean>`expires_at > now()`)
+          .executeTakeFirst();
+        if (pendente) binding = apresentado;
+      }
       await trx
         .insertInto("iam_login_tx")
         .values({

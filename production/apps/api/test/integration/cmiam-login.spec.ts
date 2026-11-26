@@ -226,6 +226,10 @@ describe("M3-1: login único (start + callback)", () => {
     return { state, binding, cookie: `__Host-cmiam_tx=${binding}` };
   }
 
+  /** `nome=valor` do `Set-Cookie` da resposta, pronto para reenviar como `Cookie`. */
+  const cookieDe = (r: { headers: Record<string, unknown> }) =>
+    String(([] as string[]).concat((r.headers["set-cookie"] as string[]) ?? [])[0]).split(";")[0]!;
+
   const callback = (corpo: Record<string, unknown>, cookie?: string) => {
     const r = request(server()).post("/auth/cmiam/callback");
     if (cookie) r.set("cookie", cookie);
@@ -724,6 +728,73 @@ describe("M3-1: login único (start + callback)", () => {
       expect(r.body).toEqual({ error: "login_rejected" });
       expect(cmiam.tokenCalls).toBe(1);
       expect(await sessoesDoUsuario()).toBe(antes);
+    });
+
+    it("F11-C70: duas /start do mesmo navegador (cookie reapresentado) dividem o binding; o callback com o cookie da última fecha com a URL de QUALQUER das duas", async () => {
+      await preparar();
+      const a = await request(server()).get("/auth/cmiam/start").expect(200);
+      const cookieA = cookieDe(a);
+      // A segunda chegou com o cookie da primeira (a tela montou duas vezes): mesmo binding.
+      const b = await request(server()).get("/auth/cmiam/start").set("cookie", cookieA).expect(200);
+      expect(cookieDe(b)).toBe(cookieA);
+      const stateA = new URL(a.body.url as string).searchParams;
+      const stateB = new URL(b.body.url as string).searchParams;
+      expect(stateA.get("state")).not.toBe(stateB.get("state"));
+      // Cookie e state da MESMA transação: a URL da primeira também fecha com o cookie que ficou.
+      cmiam.idToken = assinar({ nonce: stateA.get("nonce"), sid: `csid_${b64u(8)}` });
+      await callback({ code: b64u(24), state: stateA.get("state"), iss: ISSUER }, cookieA).expect(
+        200,
+      );
+      cmiam.idToken = assinar({ nonce: stateB.get("nonce"), sid: `csid_${b64u(8)}` });
+      await callback({ code: b64u(24), state: stateB.get("state"), iss: ISSUER }, cookieA).expect(
+        200,
+      );
+    });
+
+    it("F11-C70: a defesa CSRF segue inteira — cookie de OUTRA transação/navegador é recusado, e cookie sem pendente não é reaproveitado", async () => {
+      await preparar();
+      const dono = await request(server()).get("/auth/cmiam/start").expect(200);
+      const outro = await request(server()).get("/auth/cmiam/start").expect(200); // sem cookie: outro navegador
+      expect(cookieDe(outro)).not.toBe(cookieDe(dono));
+      const q = new URL(dono.body.url as string).searchParams;
+      cmiam.idToken = assinar({ nonce: q.get("nonce"), sid: `csid_${b64u(8)}` });
+      const corpo = { code: b64u(24), state: q.get("state"), iss: ISSUER };
+      expect((await callback(corpo, cookieDe(outro)).expect(400)).body).toEqual({
+        error: "browser_mismatch",
+      });
+      expect(cmiam.tokenCalls).toBe(0);
+      // Cookie bem formado mas sem transação pendente (vencida/gasta/inventada): binding NOVO.
+      const orfao = `__Host-cmiam_tx=${b64u()}`;
+      const novo = await request(server())
+        .get("/auth/cmiam/start")
+        .set("cookie", orfao)
+        .expect(200);
+      expect(cookieDe(novo)).not.toBe(orfao);
+      // A transação do dono não foi gasta e ainda fecha com o cookie dele.
+      await callback(corpo, cookieDe(dono)).expect(200);
+    });
+
+    it("F11-C70: GET /modo não grava transação nem cookie; 404 fora de managed; os três modos", async () => {
+      await migrator.deleteFrom("iam_login_tx").where("organization_id", "=", ZERO_ORG).execute();
+      await modo("local");
+      await request(server()).get("/auth/cmiam/modo").expect(404);
+      await preparar();
+      const ok = await request(server()).get("/auth/cmiam/modo").expect(200);
+      expect(ok.body).toEqual({ mode: "available" });
+      expect(ok.headers["set-cookie"]).toBeUndefined();
+      expect(ok.headers["cache-control"]).toBe("no-store");
+      estadoDaLigacao = "contingency";
+      expect((await request(server()).get("/auth/cmiam/modo").expect(200)).body).toEqual({
+        mode: "contingency",
+      });
+      estadoDaLigacao = "anomaly";
+      expect((await request(server()).get("/auth/cmiam/modo").expect(200)).body).toEqual({
+        mode: "unavailable",
+      });
+      estadoDaLigacao = "available";
+      expect(
+        await migrator.selectFrom("iam_login_tx").select("state_sha256").execute(),
+      ).toHaveLength(0);
     });
 
     it("cookie ausente ou diferente: browser_mismatch, e a transação do dono NÃO é gasta", async () => {

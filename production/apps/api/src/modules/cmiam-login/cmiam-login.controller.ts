@@ -36,9 +36,27 @@ export class CmiamLoginController {
   ) {
     reply.header("Cache-Control", "no-store");
     try {
-      const { corpo, cookie } = await this.login.iniciar(returnTo, request.ip);
+      const { corpo, cookie } = await this.login.iniciar(
+        returnTo,
+        request.ip,
+        request.headers.cookie,
+      );
       if (cookie) reply.header("Set-Cookie", cookie);
       return corpo;
+    } catch (erro) {
+      return responderErro(reply, erro);
+    }
+  }
+
+  @Get("modo")
+  @ApiOperation({
+    summary:
+      "Estado da entrada única SEM criar transação nem cookie: {mode:'available'|'contingency'|'unavailable'}; 404 fora de managed. A tela de login consulta aqui; o /start é do clique.",
+  })
+  async modo(@Res({ passthrough: true }) reply: FastifyReply) {
+    reply.header("Cache-Control", "no-store");
+    try {
+      return { mode: await this.login.modo() };
     } catch (erro) {
       return responderErro(reply, erro);
     }
