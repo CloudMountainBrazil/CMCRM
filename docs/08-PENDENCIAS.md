@@ -1152,7 +1152,7 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 
 ## CMIaM F3, frente B, onda 1 (19/11/2026) — o que ficou aberto
 
-- **Medição de `request.ip` atrás de Caddy + nginx NÃO feita.** Só se mediu o nginx de dev (`07-PROVA.md`). A demo tem o Caddy do host na frente do nginx e é proibida nesta onda; sem os DOIS IPs em `TRUSTED_PROXIES`, `request.ip` fica no do Caddy. Medir antes de qualquer instalação com dois saltos.
+- **Medição de `request.ip` atrás de Caddy + nginx: FEITA na demo (F11-C53, 26/11/2026)**; resultado e lista em `04-INTEGRACOES.md` (IP do cliente). Cuidado permanente: se o contêiner `proxy` for recriado, o IP do nginx pode mudar e `TRUSTED_PROXIES` precisa ser atualizada; sem os DOIS IPs, `request.ip` fica no do Caddy. Reconferir antes de qualquer instalação nova com dois saltos.
 - **13 rotas citadas, 12 listadas.** O contrato diz "13 rotas"; as nomeadas no doc 03 §4 são 12 (ver `05-DECISOES.md`). Confirmar com o `agent-cmiam` se há uma 13ª.
 - **`TRUSTED_PROXIES` não vem preenchido por padrão** nem no compose de instalação (a sub-rede é dinâmica): até o operador configurar, o limite por IP continua compartilhado atrás do nginx. Fixar a sub-rede do compose ou resolver o proxy por nome é decisão de instalação.
 - **O limite por IP é em memória, por processo** (os baldes `cmiam-machine` e `cmiam-auth`); o doc 02 pede limites no Postgres para o verificador de contingência (onda seguinte).
