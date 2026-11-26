@@ -4432,3 +4432,7 @@ Decisões do dono de 17/11/2026, aplicadas na integração da obra 2:
 **B3 (baixo).** O texto recebido em `codigoContingencia`/`codigoLiberacao` nunca é gravado: o filtro de exceções loga só rota, método e status; `iam_contingency_event`, `audit_log` e `iam_contingency_limit` não têm campo para ele. Teste grava os textos de uma falha e procura nas saídas e nas tabelas.
 
 **Sem diff:** `trustProxy` só confia em `TRUSTED_PROXIES` (`main.ts`, `trusted-proxies.spec.ts`); a 429 do limite é igual para identificador inexistente (`cmiam-contingency-verifier.spec.ts`); consumo concorrente do mesmo `code_id`: uma passa, as outras recebem a mesma 401 (teste concorrente em `cmiam-contingency-codes-grants.spec.ts`).
+
+## F11-C75 — `--chart-5` converge para o verde do CMSaaS (dono, 26/11/2026, f11-d10)
+
+`--chart-5` passa de `#5a7a1a`/`#69970c` para `#168839` (claro) e `#1eb84c` (escuro), os valores medidos no CMSaaS (hsl 138,72%,31% e 138,72%,42%), nos quatro blocos de `production/apps/web/src/tokens.css`. O `DistributionPieChart` escreve a porcentagem dentro da fatia com `fill-surface` (10 px, texto normal, limite 4,5:1). Medido pelo WCAG: claro `#ffffff` sobre `#168839` = 4,55:1; escuro `#16202b` sobre `#1eb84c` = 6,28:1. Os dois passam.
