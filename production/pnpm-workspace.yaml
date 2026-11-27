@@ -63,8 +63,15 @@ overrides:
   # Dependabot 29/10/2026 (C8C): alvo sobe de 4.2.1 (ja no patch anterior) para 4.2.3 -
   # fecha GHSA-w74x-v6f9-j3xg/GHSA-xhq7-xmqj-769h/GHSA-wjr9-j795-jxcr/GHSA-333x-w4r6-6crp.
   "fast-uri": ">=4.2.3"
-  "@fastify/static": ">=10.1.2"
+  "@fastify/static": ">=10.1.12"
   "find-my-way": ">=9.7.0"
+  # Dependabot #196/#197 (27/11/2026): @opentelemetry/resource-detector-gcp (0.57-0.60, puxado por
+  # auto-instrumentations-node) fixa gcp-metadata ^8, que fixa gaxios 7.1.3 -> rimraf 5 -> glob 10.5 /
+  # minimatch 9.0.9 (faixas vulneraveis). Nenhuma versao do detector sai do gcp-metadata 8. Override
+  # ESCOPADO ao pai (nao global, nao no gaxios): gcp-metadata 9.2.x tem a mesma superficie usada pelo
+  # detector (isAvailable/instance/project/bulk, node>=22) e usa gaxios 8 (sem rimraf), o mesmo gaxios
+  # do googleapis 190. Remover quando o detector subir para gcp-metadata 9.
+  "@opentelemetry/resource-detector-gcp>gcp-metadata": "9.2.3"
   # doc 12 Fase 1 (08/08/2026): >=4.3.0 já não cobre CVE-2026-59870 (quadratic CPU em !!omap), bump para o patch real.
   # Dependabot 30/09/2026 (2a rodada), decisao do dono "tentar; se quebrar, deixar aberto":
   # testado ">=5.4.1" (resolveu js-yaml 5.4.2 unico, substituindo as duas copias 5.2.3/5.3.0

@@ -4,7 +4,7 @@ Medido no código (`apps/api/src/modules/integrations/`, `production/infra/tempo
 
 ## Google Workspace
 
-- **Código**: `apps/api/src/modules/integrations/google/` — `oauth-client.ts` (OAuth2 via `googleapis` 174.0.0), `calendar-client.ts` (Google Calendar), `verify-push-token.ts` (valida JWT de push do Google), `scopes.ts` (`GMAIL_SCOPES`, `CALENDAR_SCOPES`).
+- **Código**: `apps/api/src/modules/integrations/google/` — `oauth-client.ts` (OAuth2 via `googleapis` 190.0.0 — google-auth-library 11 / gaxios 8, sem mudança de código nem de fluxo OAuth; ver 05-DECISOES), `calendar-client.ts` (Google Calendar), `verify-push-token.ts` (valida JWT de push do Google), `scopes.ts` (`GMAIL_SCOPES`, `CALENDAR_SCOPES`).
 - **Direção**: CMCRM chama (OAuth2 iniciado pelo usuário, refresh token armazenado e rotacionado) **e** recebe (webhook Google Pub/Sub → `integrations/webhooks/google`).
 - **Contrato**: OAuth 2.0 Authorization Code + Google Calendar API + Pub/Sub push.
 - **Credencial esperada**: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_PUBSUB_TOPIC`, `GOOGLE_PUBSUB_PUSH_AUDIENCE`, `GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL` (`apps/api/.env.example`).

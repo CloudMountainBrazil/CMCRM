@@ -4436,3 +4436,11 @@ Decisões do dono de 17/11/2026, aplicadas na integração da obra 2:
 ## F11-C75 — `--chart-5` converge para o verde do CMSaaS (dono, 26/11/2026, f11-d10)
 
 `--chart-5` passa de `#5a7a1a`/`#69970c` para `#168839` (claro) e `#1eb84c` (escuro), os valores medidos no CMSaaS (hsl 138,72%,31% e 138,72%,42%), nos quatro blocos de `production/apps/web/src/tokens.css`. O `DistributionPieChart` escreve a porcentagem dentro da fatia com `fill-surface` (10 px, texto normal, limite 4,5:1). Medido pelo WCAG: claro `#ffffff` sobre `#168839` = 4,55:1; escuro `#16202b` sobre `#1eb84c` = 6,28:1. Os dois passam.
+
+## P7 — Dependabot #196/#197/#198: googleapis 190, OpenTelemetry 0.222, fastify/static 10.1.12 (27/11/2026)
+
+`googleapis` 174 → 190 (com `google-auth-library` 11, `googleapis-common` 9, `gaxios` 8, sem `rimraf`/`glob` 10); `@opentelemetry/auto-instrumentations-node` 0.79 → 0.80 (instrumentation-http 0.222) com `sdk-node` e exporters 0.222.0 e `resources`/`sdk-metrics` 2.11.0; `@fastify/static` ≥ 10.1.12 (glob 14 — o override passou de `>=10.1.2`); eslint 10.15.0, typescript-eslint 8.73.0, eslint-plugin-sonarjs 4.2.2. O CHANGELOG do googleapis 175–190 não lista quebra em `calendar` nem `gmail`; os usos do CMCRM (OAuth2 do usuário, `calendar.events.*`, `gmail.users.*`) compilam e se comportam igual — **zero linha de código alterada**. Prova: smoke contra servidor HTTP local (consent, `getToken`, `refreshAccessToken`, `events.insert`, `delete` engolindo 404/410 e relançando 500 com `response.status`).
+
+Override novo, ESCOPADO ao pai (`@opentelemetry/resource-detector-gcp>gcp-metadata: 9.2.3`): o detector (todas as versões até 0.60) fixa `gcp-metadata` ^8, que fixa `gaxios` 7.1.3 → `rimraf` 5 → `glob` 10.5 / `minimatch` 9.0.9. `gcp-metadata` 9.2 tem a mesma superfície usada pelo detector e usa `gaxios` 8. Remover quando o detector subir para `gcp-metadata` 9.
+
+Resto: `minimatch` 10.2.6 só via `eslint-plugin-sonarjs` 4.2.2 (devDependency); a 4.2.3 (`minimatch` ^11) tem menos de 7 dias e o `minimumReleaseAge` a barra até 02/12/2026 — a guarda não foi afrouxada.
