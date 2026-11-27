@@ -534,8 +534,8 @@ de instalação, sem precisar de outra sessão já autenticada:
 docker compose -f docker-compose.install.yml exec api pnpm exec tsx scripts/f4-senha-do-master.ts --email=<email do admin master>
 ```
 
-Sem `--senha=`, o script sorteia uma senha que cumpre a política, imprime-a **uma única vez**
-(não é recuperável depois disso) e força a troca no próximo acesso. Passando
+Sem `--senha=`, o script sorteia uma senha que cumpre a política, grava-a num arquivo de permissão 600
+(só o caminho é impresso; leia, entregue e apague o arquivo) e força a troca no próximo acesso. Passando
 `--senha='<valor>'` a senha escolhida é definida sem ser ecoada; junte `--sem-forcar-troca`
 para não exigir troca no próximo acesso de quem digitou a própria senha.
 

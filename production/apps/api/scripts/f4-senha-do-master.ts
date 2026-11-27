@@ -1,5 +1,8 @@
 import "dotenv/config";
 import { randomInt } from "node:crypto";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createDb, createPool, withAuth, withTenant } from "db";
 import {
   POLITICA_PADRAO,
@@ -41,7 +44,7 @@ import { hashPassword } from "../src/modules/auth/password-hash.js";
  *
  * ## Uso
  *
- *     # sorteia uma senha que cumpre a política e a imprime UMA vez
+ *     # sorteia uma senha que cumpre a política e a grava em arquivo (600); imprime só o caminho
  *     pnpm --filter api exec tsx scripts/f4-senha-do-master.ts --email=alguem@empresa.com
  *
  *     # define uma senha escolhida (o valor NÃO é ecoado)
@@ -269,10 +272,15 @@ async function principal(): Promise<void> {
     console.log(`Organização: ${usuario.organization_id}`);
     console.log(`Troca obrigatória no próximo acesso: ${forcarTroca ? "sim" : "não"}`);
     if (!senhaInformada) {
-      // Só a senha SORTEADA é impressa, e uma vez só: ela não existe em lugar nenhum além desta
-      // linha. Uma senha que veio por argumento não é ecoada — quem a digitou já a tem, e
-      // repeti-la só a espalharia para o histórico do shell e para o log de quem estiver vendo.
-      console.log(`\nSenha (anote agora, não é recuperável):\n\n    ${senha}\n`);
+      // A senha SORTEADA nunca vai para a saída: stdout cai em log de terminal, de CI e de
+      // histórico de sessão. Ela vai para um arquivo 600 em diretório 700, e só o caminho é
+      // impresso. Quem lê o arquivo, lê com a permissão do servidor — a mesma credencial que
+      // este script já exige. Apague o arquivo depois de entregar a senha.
+      const pasta = mkdtempSync(join(tmpdir(), "f4-senha-"));
+      const caminho = join(pasta, "senha.txt");
+      writeFileSync(caminho, `${senha}\n`, { mode: 0o600, flag: "wx" });
+      console.log(`\nSenha sorteada gravada em: ${caminho} (permissão 600).`);
+      console.log("Leia, entregue por canal seguro e apague o arquivo.\n");
     }
   } finally {
     await db.destroy();
