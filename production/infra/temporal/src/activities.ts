@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
 import { Connection, WorkflowClient } from "@temporalio/client";
 import { sql, type Kysely, type Transaction } from "kysely";
+import { licencaEhReplay } from "./platform/license-replay.js";
 import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand, fetchReleaseNotes } from "./platform/cmsaas-client.js";
 import { processarEntradaDoHeartbeat, registrarDesfechoDoForcamento } from "./platform/heartbeat-inbox.js";
 import { dispararAgendamentoVencido, executarApplyUpdate, registrarReleaseOferecida } from "./platform/update-state.js";
@@ -2643,11 +2644,29 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
 
   const httpOk = result.status === 200 && result.data.success === true;
   let licenseVerified = false;
+  let replaySuspeito = false;
   if (httpOk && result.data.license && result.data.signature) {
     licenseVerified = verifyLicenseSignature(result.data.license, result.data.signature);
+    if (licenseVerified) {
+      // A assinatura prova a ORIGEM, não a atualidade: uma resposta antiga, autêntica, reaplicada
+      // por quem controla a rede/CMSaaS_BASE_URL reviveria módulos e `valid_until` já revogados.
+      // Recusa a licença mais velha que a já gravada (primeiro boot: nada gravado, aceita).
+      const gravada = await db
+        .selectFrom("platform_installation_status")
+        .select("license_issued_at")
+        .where("id", "=", "singleton")
+        .executeTakeFirst();
+      if (licencaEhReplay(result.data.license.issued_at, gravada?.license_issued_at)) {
+        replaySuspeito = true;
+        logger.warn(
+          { emitida: result.data.license.issued_at, gravada: gravada?.license_issued_at },
+          "replay suspected: licença com issued_at anterior ao já gravado — recusada, estado atual mantido",
+        );
+      }
+    }
   }
 
-  const license = httpOk && licenseVerified ? result.data.license : undefined;
+  const license = httpOk && licenseVerified && !replaySuspeito ? result.data.license : undefined;
 
   // F2 do doc 16 (D39): a chave do par chega DENTRO deste envelope, e é guardada só quando a
   // assinatura Ed25519 verificou — `license` acima já é `undefined` quando não verificou. Uma
@@ -2672,7 +2691,9 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // (try/catch interno).
   await verificarParDoPresales(db);
 
-  await upsertPlatformInstallationStatus(db, {
+  // Replay: só registra que o heartbeat respondeu; NENHUM campo de licença é tocado (nem os que
+  // `?? null` zerariam), senão a recusa rebaixaria o estado que ela existe para proteger.
+  await upsertPlatformInstallationStatus(db, replaySuspeito ? { last_heartbeat_ok: httpOk, last_heartbeat_error: null } : {
     installation_id: license?.installation_id,
     customer_name: license?.customer_name,
     customer_city: license?.customer_city ?? null,
@@ -2813,7 +2834,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   return {
     ok: httpOk,
     httpStatus: result.status,
-    licenseVerified,
+    licenseVerified: licenseVerified && !replaySuspeito,
     parDoPresales,
     error: httpOk ? undefined : (result.data.message ?? `HTTP ${result.status}`),
     inbox,

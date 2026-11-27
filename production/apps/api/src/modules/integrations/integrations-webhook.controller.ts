@@ -79,11 +79,23 @@ export class IntegrationsWebhookController {
       reply.status(200).send();
       return;
     }
-    const decoded = JSON.parse(Buffer.from(rawData, "base64").toString("utf8")) as {
-      emailAddress?: string;
-      historyId?: string;
-    };
-    if (!decoded.emailAddress) {
+    // Corpo malformado nunca vira 500: o Pub/Sub reentrega toda resposta não-2xx, então um
+    // `data` que nunca vai parsear ficaria em loop de reentrega para sempre. Log SEM o conteúdo
+    // (é dado do e-mail do usuário) e 200 — descartar é a única saída que encerra a reentrega.
+    let decoded: { emailAddress?: string; historyId?: string } | null;
+    try {
+      decoded = JSON.parse(Buffer.from(rawData, "base64").toString("utf8")) as {
+        emailAddress?: string;
+        historyId?: string;
+      } | null;
+    } catch {
+      this.logger.warn(
+        `corpo do Pub/Sub malformado (messageId=${envelope.message?.messageId ?? "?"}) — descartado`,
+      );
+      reply.status(200).send();
+      return;
+    }
+    if (!decoded?.emailAddress || typeof decoded.emailAddress !== "string") {
       reply.status(200).send();
       return;
     }
