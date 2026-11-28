@@ -74,12 +74,6 @@ export function opportunityRiskLevel(opportunity: OpportunityLike): OpportunityR
   return "baixo";
 }
 
-export function opportunityRiskReasons(opportunity: OpportunityLike): string[] {
-  const reasons = [...(opportunity.risks ?? [])];
-  if (!opportunity.nextAction) reasons.push("Sem próxima ação definida");
-  return reasons;
-}
-
 /**
  * Agrega valor (soma de `value`) de oportunidades abertas por uma dimensão qualquer
  * (estágio/origem/equipe/vendedor, Fase 10 doc 12 §3) — usado por `pipelineOverview()` para

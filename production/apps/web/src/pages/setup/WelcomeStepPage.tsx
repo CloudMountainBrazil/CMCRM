@@ -2,10 +2,7 @@ import { Badge } from "./ui.js";
 import { useSetupStepGroup } from "./SetupWizardContext.js";
 import { SetupStepCard } from "./SetupStepCard.js";
 
-const SYSTEM_CHECKS = [
-  "Conexão com o Postgres real (RLS ativo)",
-  "Conexão com o Keycloak real (realm cmcrm)",
-];
+const SYSTEM_CHECKS = ["Conexão com o Postgres real (RLS ativo)", "Autenticação própria do CMCRM"];
 
 /** `/setup/welcome` — etapas "Boas-vindas" e "Sistema" (evolução do Gate D, doc 08 Fase 5). */
 export function WelcomeStepPage() {

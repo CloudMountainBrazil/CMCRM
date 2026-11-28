@@ -173,13 +173,6 @@ export function updatePerson(id: string, payload: UpdatePersonPayload): Promise<
   return apiPatch(`/people/${id}`, payload);
 }
 
-export function linkPersonToCompany(
-  id: string,
-  payload: LinkCompanyPayload,
-): Promise<{ linked: true }> {
-  return apiPost(`/people/${id}/companies`, payload);
-}
-
 /** Organograma da empresa: vínculos atuais + sugestão por nível de decisão (escopo 7). */
 export function getCompanyHierarchy(companyId: string): Promise<HierarchyNodeDto[]> {
   return apiGet(`/people/hierarchy/${companyId}`);

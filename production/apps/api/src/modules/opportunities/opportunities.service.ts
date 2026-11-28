@@ -536,11 +536,9 @@ export class OpportunitiesService {
 
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateOpportunityDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      // Achado 1.2 item 4 (doc 10 §6), repetido aqui: `tenantContext.userId` é o `sub` do
-      // Keycloak, espaço de UUID diferente de `users.id` gerado pelo Postgres — usar
-      // direto como FK de `opportunity_stage_history.changed_by_user_id` viola a
-      // constraint (23503, "Key is not present in table users"). Resolve o `users.id`
-      // real por e-mail, mesmo padrão de `resolveViewer()`.
+      // Achado 1.2 item 4 (doc 10 §6), repetido aqui: o ator de `opportunity_stage_history.changed_by_user_id`
+      // é resolvido como `users.id` real por e-mail, mesmo padrão de `resolveViewer()` (herança de
+      // quando o `sub` do token não era o `users.id`; desde a F4 do doc 17 é).
       const actor = await this.resolveViewer(trx, viewerEmail);
       await this.assertCompanyInOrg(trx, dto.companyId);
       if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);

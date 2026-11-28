@@ -14,7 +14,3 @@ export const DEAL_TYPE_LABEL: Record<DealType, string> = {
   renovacao: "Renovação",
   expansao: "Expansão",
 };
-
-export function isDealType(value: unknown): value is DealType {
-  return typeof value === "string" && (DEAL_TYPES as readonly string[]).includes(value);
-}

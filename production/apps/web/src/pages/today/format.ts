@@ -10,16 +10,7 @@ export { formatCurrencyBRL } from "../../shared/currency.js";
 export { formatDeltaPct, formatDeltaPts } from "../../shared/number.js";
 import { formatEventTime } from "../../shared/datetime.js";
 
-export function formatDaysAgo(days: number): string {
-  return days === 1 ? "há 1 dia" : `há ${days} dias`;
-}
-
 /** Fase 2 (doc 18 §2 item 4): delega ao helper único de fuso — ver `shared/datetime.ts`. */
 export function formatMeetingTime(iso: string): string {
   return formatEventTime(iso);
-}
-
-export function formatConfidence(confidence: number | null): string | null {
-  if (confidence === null) return null;
-  return `${Math.round(confidence * 100)}% de confiança`;
 }

@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost, apiUpload, apiUploadWithProgress } from "./client.js";
+import { apiGet, apiPatch, apiPost, apiUploadWithProgress } from "./client.js";
 import type { CnpjEnrichmentDto } from "./cnpj-enrichment.js";
 import type { CompletenessTrendDto, CountTrendDto } from "./trends.js";
 
@@ -297,10 +297,6 @@ export function updateCompany(
   payload: UpdateCompanyPayload,
 ): Promise<CompanyDetailDto> {
   return apiPatch(`/companies/${id}`, payload);
-}
-
-export function importCompaniesCsv(file: File): Promise<ImportCompaniesResult> {
-  return apiUpload("/companies/import", file);
 }
 
 /**

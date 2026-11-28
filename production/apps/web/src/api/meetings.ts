@@ -55,10 +55,6 @@ export function updateMeeting(id: string, payload: { archived: boolean }): Promi
   return apiPatch(`/meetings/${id}`, payload);
 }
 
-export function listTodayMeetings(): Promise<MeetingDto[]> {
-  return apiGet("/meetings/today");
-}
-
 export function getMeeting(id: string): Promise<MeetingDto> {
   return apiGet(`/meetings/${id}`);
 }

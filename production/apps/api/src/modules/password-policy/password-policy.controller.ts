@@ -13,8 +13,8 @@ import { PasswordPolicyService } from "./password-policy.service.js";
  * `OrgAdminGuard` nas duas rotas, sem recorte por capacidade: dizer como as senhas desta
  * organização devem ser é a mesma alçada de convidar e desligar gente, que já é do org_admin.
  *
- * Não há rota pública equivalente à do PreSales/CMSaaS porque neste produto não existe (ainda)
- * formulário de senha para avisar: quem troca senha aqui é o Keycloak, até a F4.
+ * Não há rota pública equivalente à do PreSales/CMSaaS: as duas rotas deste controller exigem
+ * sessão de org_admin.
  */
 @ApiTags("password-policy")
 @Controller("password-policy")

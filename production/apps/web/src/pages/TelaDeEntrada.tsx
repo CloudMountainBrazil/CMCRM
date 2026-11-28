@@ -13,18 +13,16 @@ import { getMarcaPublica, type MarcaPublicaDto } from "../api/platform-operation
 import { initTheme } from "../shell/theme.js";
 
 /**
- * A moldura das telas de ENTRADA deste app — `/login` e `/callback`.
+ * A moldura das telas de ENTRADA deste app — `/login`, a troca de senha e o retorno do login
+ * único do CMIaM (`/auth/cmiam/retorno`).
  *
- * Nenhuma das duas coleta credencial: quem pergunta usuário e senha é o Keycloak, no tema
- * `cloudmountain` compartilhado pelos três produtos (Fase 13). Mas as duas APARECEM, e por tempo
- * suficiente para serem julgadas: `/login` enquanto o redirecionamento não acontece, e as duas
- * quando ele falha — Keycloak fora do ar, certificado que este navegador não conhece, rede caindo
- * no meio.
+ * A autenticação é própria do produto (F4 do doc 17): a credencial é coletada aqui mesmo, não
+ * numa página hospedada. A moldura também aparece quando a entrada falha — API fora do ar,
+ * certificado que este navegador não conhece, rede caindo no meio — e por tempo suficiente para
+ * ser julgada.
  *
- * Até a F14b elas eram um cartão branco sobre `bg-neutral-50`, sem nada em volta, enquanto a tela
- * para onde elas levam tem vídeo, véu e rodapé de marca. Quem batia numa falha via uma tela de
- * outro produto. O relato do dono foi exatamente esse: "a tela do CMCRM ainda está antiga, sem o
- * vídeo atrás" — e ele estava olhando para cá, não para o Keycloak.
+ * Até a F14b eram um cartão branco sobre `bg-neutral-50`, sem nada em volta. O relato do dono
+ * foi: "a tela do CMCRM ainda está antiga, sem o vídeo atrás".
  *
  * Componente compartilhado, e não a mesma marcação copiada nos dois arquivos, porque foi
  * justamente a cópia que deixou as duas divergirem da tela real sem ninguém perceber.
@@ -159,8 +157,7 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
         `aria-hidden` porque é decoração: um leitor de tela anunciando "vídeo" antes da mensagem
         só atrapalha quem já está numa tela que não deu certo. `muted` mais um arquivo sem trilha
         de áudio é o que faz o navegador permitir o autoplay sem interação; `playsInline` impede o
-        iOS de abrir em tela cheia. Mesmos atributos, pelos mesmos motivos, que o tema do Keycloak
-        usa em `cloudmountain-fundo.js`.
+        iOS de abrir em tela cheia.
       */}
       {/*
         O poster tambem entra como FUNDO do contentor, e nao so como atributo do <video>.
@@ -186,9 +183,6 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
          * Resultado: `networkState === 3` (NETWORK_NO_SOURCE), `readyState === 0`, o arquivo
          * nunca chega a ser pedido na rede, e a tela fica branca sem nenhum erro. O poster
          * carrega (200) e mesmo assim nao pinta, porque o elemento esta em estado de "sem fonte".
-         *
-         * O tema do Keycloak nao tem esse problema porque monta o <video> por JS, com
-         * appendChild — o filho ja esta la quando o elemento entra no documento.
          */
         src="/login-bg.mp4"
         className="absolute inset-0 h-full w-full object-cover"
@@ -206,7 +200,7 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {/* Rodapé de marca, na mesma anatomia do tema do Keycloak: rótulo minúsculo em versalete
+      {/* Rodapé de marca: rótulo minúsculo em versalete
           sobre a marca da casa, num scrim escuro — escuro nos dois temas, porque o vídeo atrás
           dele também é.
 

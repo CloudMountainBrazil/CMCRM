@@ -96,10 +96,6 @@ export function getTaskScope(): Promise<{ scope: TaskScope }> {
   return apiGet("/tasks/scope");
 }
 
-export function getTask(id: string): Promise<TaskDto> {
-  return apiGet(`/tasks/${id}`);
-}
-
 export function createTask(payload: CreateTaskPayload): Promise<TaskDto> {
   return apiPost("/tasks", payload);
 }
@@ -120,12 +116,4 @@ export function completeTask(id: string): Promise<TaskDto> {
  */
 export function bulkUpdateTasks(payload: BulkTaskActionPayload): Promise<BulkTaskActionResult> {
   return apiPatch("/tasks/bulk", payload);
-}
-
-/**
- * Painel "Tarefas" de Meu Dia (doc 10 §3, Fase 4) — consumido via polling real
- * (`useMyDayTasks`, `TodayPage`), nunca WebSocket ad-hoc (doc 06 §3.2).
- */
-export function getMyDayTasks(): Promise<MyDayTasksDto> {
-  return apiGet("/tasks/me/day");
 }

@@ -85,10 +85,6 @@ export function listApprovals(): Promise<ApprovalDto[]> {
   return apiGet("/approvals");
 }
 
-export function getApproval(id: string): Promise<ApprovalDto> {
-  return apiGet(`/approvals/${id}`);
-}
-
 /**
  * Único caminho real para enviar uma proposta (Fase 9): dentro do limite de desconto,
  * `requiresApproval:false` e a proposta já vem 'enviada'; acima, `requiresApproval:true` e

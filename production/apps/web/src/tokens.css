@@ -182,9 +182,8 @@
      ja foi assim e divergia do alvo.
 
      Quem mais depende deste token: `--font-sans` (logo abaixo, o que alimenta os utilitarios do
-     Tailwind) e o tema Keycloak em `infra/keycloak/themes/cmcrm/login/resources/css/cmcrm.css`,
-     que o espelha a mao em `--cmcrm-font` porque roda noutro processo e nao importa este arquivo.
-     Os dois precisam mudar juntos, ou a tela de login volta a destoar do app que ela autentica. */
+     Tailwind). O tema de login do Keycloak, que espelhava este valor a mao, saiu com o Keycloak
+     (F5 do doc 17); a tela de login agora e do proprio app e usa este mesmo token. */
   --font-ui:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial,
     sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";

@@ -72,7 +72,7 @@ export class StakeholdersController {
       tenantContext,
       viewerEmail,
       opportunityId,
-      // `actorUserId` (users.id real), não `userId` (sub do Keycloak) — é o campo que
+      // `actorUserId` (users.id real) é o campo que
       // `confirmed_by_user_id` referencia (mesma distinção documentada em tenant-context.ts).
       tenantContext.actorUserId ?? null,
       dto,

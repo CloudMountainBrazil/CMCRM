@@ -147,8 +147,8 @@ export class TodayController {
   }
 
   /**
-   * `tenantContext.userId` é o `sub` do Keycloak, não `users.id` — mesma resolução já duplicada
-   * em todo módulo do sistema.
+   * Resolve o `users.id` pelo e-mail da sessão — resolução herdada da época em que o `sub` não era
+   * o `users.id` (hoje é, F4 do doc 17), mesma já duplicada em todo módulo do sistema.
    */
   private async resolveViewerId(tenantContext: TenantContext, email: string): Promise<string> {
     const user = await withTenant(this.db, tenantContext, (trx) =>

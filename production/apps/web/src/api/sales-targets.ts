@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from "./client.js";
+import { apiDelete, apiPost } from "./client.js";
 
 /**
  * Cliente de `sales_targets` — **generalizado na Fase 5 do doc 14** (escopo 4, D22): a meta
@@ -51,19 +51,8 @@ export interface UpdateSalesTargetInput {
   label?: string;
 }
 
-export function listSalesTargets(): Promise<SalesTargetDto[]> {
-  return apiGet("/sales-targets");
-}
-
 export function createSalesTarget(input: CreateSalesTargetInput): Promise<SalesTargetDto> {
   return apiPost("/sales-targets", input);
-}
-
-export function updateSalesTarget(
-  id: string,
-  input: UpdateSalesTargetInput,
-): Promise<SalesTargetDto> {
-  return apiPatch(`/sales-targets/${id}`, input);
 }
 
 export function deleteSalesTarget(id: string): Promise<void> {

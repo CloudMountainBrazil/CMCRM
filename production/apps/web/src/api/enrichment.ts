@@ -68,10 +68,6 @@ export function getCompanyEnrichment(companyId: string): Promise<CompanyEnrichme
   return apiGet(`/companies/${companyId}/enrichment`);
 }
 
-export function listEnrichmentRuns(companyId: string): Promise<EnrichmentRunDto[]> {
-  return apiGet(`/companies/${companyId}/enrichment/runs`);
-}
-
 export function runEnrichment(
   companyId: string,
   options?: { buckets?: string[]; includeFullOrgChart?: boolean },
@@ -86,17 +82,6 @@ export function setEnrichmentField(
   value: unknown,
 ): Promise<EnrichmentFieldDto> {
   return apiPatch(`/companies/${companyId}/enrichment/field`, { fieldKey, value });
-}
-
-export function getEnrichmentQuota(): Promise<EnrichmentQuotaDto> {
-  return apiGet("/enrichment/quota");
-}
-
-export function updateEnrichmentSettings(payload: {
-  monthlyTokenCap?: number | null;
-  refreshDays?: number;
-}): Promise<EnrichmentQuotaDto> {
-  return apiPatch("/enrichment/settings", payload);
 }
 
 /**

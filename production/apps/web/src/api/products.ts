@@ -38,10 +38,6 @@ export function listProducts(status?: string): Promise<ProductDto[]> {
   return apiGet(`/products${search}`);
 }
 
-export function getProduct(id: string): Promise<ProductDto> {
-  return apiGet(`/products/${id}`);
-}
-
 export function createProduct(payload: CreateProductPayload): Promise<ProductDto> {
   return apiPost("/products", payload);
 }

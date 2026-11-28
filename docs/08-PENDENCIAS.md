@@ -277,7 +277,7 @@ Quem destrava as fases 3-6 não está nomeado nos documentos lidos — **[não v
 4. `apps/api/src/modules/presales-inbound/presales-inbound.service.ts` — evento de origem da demanda.
 5. `apps/api/src/modules/privacy/privacy.controller.ts` — guard do endpoint deve ser `OrgAdminGuard`.
 6. `apps/api/src/main.ts` — endpoint deveria exigir HTTPS.
-7. `apps/web/src/shell/Sidebar.tsx`.
+7. `apps/web/src/shell/Sidebar.tsx` (arquivo removido em 28/11/2026, ver "Limpeza de código morto").
 8. `apps/web/src/pages/opportunities/OpportunityDetailPage.test.tsx` — teste incompleto.
 9. `apps/web/src/pages/people/PersonDetailPage.tsx` — tratamento de erro.
 10. `apps/web/src/pages/leads/LeadDetailPage.tsx` — tratamento de erro.
@@ -1125,7 +1125,7 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 ## Obra 2 / 1B (16/11/2026) — sobras da lista de etapas
 
 - `apps/web/src/pages/opportunities/TimelineRail.tsx` ficou SEM consumidor (a `FaseBar` era o único);
-  apagar com o aval do dono, junto de `docs/reference/21stdev-sources/timeline-rail.md` se não
+  arquivo removido em 28/11/2026 (ordem do dono de tirar código morto). Resta decidir, junto de `docs/reference/21stdev-sources/timeline-rail.md` se não
   houver outro uso previsto.
 - Integração real com a frente 1A: confirmar no PreSales que `details` e os 13 nomes novos chegam
   e que as chaves batem com `details_keys` do `event-catalog` (`chipsDoEvento` ignora chave
@@ -1263,3 +1263,25 @@ então exige rebuild só do `cmcrm-worker` quando a seed do CMSaaS a gerar (dono
 demo). Imagem atual usa a chave de produção (`license_verified=f` até o rebuild).
 
 Atualização: a chave pendente acima foi resolvida pelo commit seguinte (worker refeito com a chave do CMSaaS demo novo, ver INSTALACAO-DEMO-VM-NOVA.md).
+
+## Limpeza de código morto, risco baixo (28/11/2026)
+
+Origem: revisão independente do master 803158e (`cmcrm-803158e.md`) e ordem do dono de 28/11/2026 de tirar
+"código sujo, lixo deixado durante o desenvolvimento". Cada item só saiu depois de `git grep -w` no repositório
+inteiro (apps, packages, e2e, scripts, docs) sem nenhum uso fora da própria definição.
+
+**Saiu:** `shell/Sidebar.tsx` e `pages/opportunities/TimelineRail.tsx` (arquivos); `DuplicatesIcon`;
+`EnrichmentCardFallback`; `formatDaysAgo` e `formatConfidence` (`today/format.ts`); na api `isDealType`,
+`opportunityRiskReasons`, `profileCatalogEntry`, `documentoPendente`, `contarCodigosLivres` e a classe
+`NoopCmiamJwksInvalidation` (nenhum provider, módulo ou teste a usava: o provider real de
+`CMIAM_JWKS_INVALIDATION` é o `CmiamOidcService`, `useExisting` em `cmiam-login.module.ts`; o token e a
+interface ficam); 20 funções de clientes web sem chamador em `api/` (ai-analysis, approvals, automations,
+communications, companies, enrichment, meetings, organizations, people, products, sales-targets, tasks, today).
+Comentários e o texto da tela "Verificação do sistema" (Boas-vindas) deixaram de citar o Keycloak.
+
+**Ficou, de propósito (registro):** `heavy-route.decorator.ts`, `integrations/microsoft/subscriptions.ts:29-78`,
+a duplicação dos `pages/*/ui.tsx` e do `FileDropzone`, `getStorageRoot`, `formatCnpj`/`checkDigit`,
+`e2e/tests/triagem-inbound.spec.ts` (médio/alto, fora do escopo); `isCustomFieldDimension`
+(`api/report-definitions.ts`, sem chamador, mas fora da lista do contrato); os tipos `AiAnalysisRunDto` e
+`MyDayTasksDto`, que perderam o único consumidor; restos de "Keycloak" em outros comentários (`InviteUserDialog`,
+`PasswordPolicyPanel`, `LoginPage`, `users-teams.service`, `packages/db`, `e2e`, `contracts/generated`).

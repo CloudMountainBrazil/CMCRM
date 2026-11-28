@@ -116,7 +116,7 @@ export class TodayService {
     @Inject(StakeholdersService) private readonly stakeholders: StakeholdersService,
   ) {}
 
-  /** Mesmo padrão de `resolveViewer`/`resolveActor` já duplicado em todo módulo do sistema (`tenantContext.userId` é o `sub` do Keycloak, não `users.id`). */
+  /** Mesmo padrão de `resolveViewer`/`resolveActor` já duplicado em todo módulo do sistema (resolve o `users.id` pelo e-mail da sessão, herança de quando o `sub` não era o `users.id`). */
   private async resolveViewerId(
     tenantContext: TenantContext,
     email: string,

@@ -1219,19 +1219,6 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
   };
 }
 
-/**
- * Uma proposta que declara documento e ainda não o recebeu não é um erro — é o meio do caminho que
- * a regra 2 do §4 do plano descreve ("o binário sobe separado do registro"). Esta função existe
- * para que a tela possa dizer isso com essas palavras em vez de mostrar um botão de download que
- * dá 404.
- */
-export function documentoPendente(p: {
-  document_sha256: string | null;
-  document_storage_key: string | null;
-}): boolean {
-  return p.document_sha256 !== null && p.document_storage_key === null;
-}
-
 // ─── F6: o caminho secundário ──────────────────────────────────────────────────────────────────
 //
 // `GET /companies/search`, `POST /companies` e `POST /opportunities` da spec. Os três existem para

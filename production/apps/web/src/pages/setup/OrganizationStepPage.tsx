@@ -351,9 +351,9 @@ function TeamsSubStep({
 /**
  * `/setup/organization` — etapas "Administrador", "Organização" e "Equipes". Fase 1 (doc
  * 10 §3): ao concluir "Equipes", chama `POST /organizations/bootstrap` de verdade — o
- * tenant passa a existir no Postgres/Keycloak reais neste ponto, não antes. Sucesso leva a
- * `/login` (login real via Keycloak, já construído na Fase 0) — o wizard não tenta logar o
- * usuário automaticamente, ele entra pelo mesmo fluxo OIDC de qualquer outro usuário.
+ * tenant passa a existir no Postgres real neste ponto, não antes. Sucesso leva a
+ * `/login` (autenticação própria do produto) — o wizard não tenta logar o
+ * usuário automaticamente, ele entra pelo mesmo fluxo de qualquer outro usuário.
  */
 export function OrganizationStepPage() {
   const { localIndex, next, prev, data, patchData } = useSetupStepGroup([

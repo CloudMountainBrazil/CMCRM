@@ -98,20 +98,6 @@ export async function countProfileAssigned(trx: Trx, profileId: string): Promise
   return Number(row.count);
 }
 
-/** A entrada de R10 de um perfil, com as contagens e a versão. */
-export async function profileCatalogEntry(
-  trx: Trx,
-  row: ProfileEntryRow,
-): Promise<Record<string, unknown>> {
-  return {
-    ...permissionProfileEntry(row),
-    assigned_count: await countProfileAssigned(trx, row.id),
-    // O CMCRM não tem referência de aprovação a perfil (as faixas de alçada citam capacidade, não perfil).
-    approval_ref_count: 0,
-    entry_version: permissionProfileEntryVersion(row),
-  };
-}
-
 /** R10: todas as entradas (perfis e equipes), as capacidades declaradas e o `catalog_hash`. */
 export async function readCatalog(
   trx: Trx,

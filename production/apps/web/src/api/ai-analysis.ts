@@ -53,19 +53,6 @@ export interface SavedAiAnalysisDto {
   createdAt: string;
 }
 
-/**
- * Cliente real de "Inteligência - Análise de IA" (doc 12 §3 Fase 19, Parte B). O chamador
- * dispara com `runAiAnalysis` e faz polling em `getAiAnalysisRun` até `status` sair de
- * `'em_execucao'` — mesmo padrão já usado por `account-intelligence.ts` (Fase 16).
- */
-export function runAiAnalysis(prompt: string): Promise<{ runId: string }> {
-  return apiPost("/ai-analysis/run", { prompt });
-}
-
-export function getAiAnalysisRun(runId: string): Promise<AiAnalysisRunDto> {
-  return apiGet(`/ai-analysis/runs/${runId}`);
-}
-
 export function saveAiAnalysis(runId: string, name: string): Promise<SavedAiAnalysisDto> {
   return apiPost("/ai-analysis/saved", { runId, name });
 }
@@ -168,10 +155,6 @@ export function consolidateAnalysisTurn(
   runId: string,
 ): Promise<{ status: string; consolidated: boolean }> {
   return apiGet(`/ai-analysis/threads/${threadId}/runs/${runId}`);
-}
-
-export function deleteAnalysisThread(threadId: string): Promise<{ deleted: boolean }> {
-  return apiDelete(`/ai-analysis/threads/${threadId}`);
 }
 
 export function listAnalysisSchedules(): Promise<AnalysisScheduleDto[]> {

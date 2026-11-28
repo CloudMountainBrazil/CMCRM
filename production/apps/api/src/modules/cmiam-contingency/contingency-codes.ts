@@ -93,23 +93,6 @@ export async function substituirCodigosDaConta(
   }
 }
 
-/** Quantos códigos ainda não usados a conta tem (o aviso de "poucos restantes" é do CMIaM). */
-export async function contarCodigosLivres(
-  db: Kysely<Database>,
-  organizationId: string,
-  localUserId: string,
-): Promise<number> {
-  const linhas = await withTenant(db, { organizationId }, (trx) =>
-    trx
-      .selectFrom("iam_contingency_code")
-      .select("code_id")
-      .where("local_user_id", "=", localUserId)
-      .where("used_at", "is", null)
-      .execute(),
-  );
-  return linhas.length;
-}
-
 /**
  * Consumo de um código de contingência CRM-... (doc 02 §8; regra 1 do plano F4).
  *

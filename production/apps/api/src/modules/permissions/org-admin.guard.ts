@@ -40,12 +40,12 @@ export class OrgAdminGuard implements CanActivate {
       throw new ForbiddenException("sessão sem tenant identificado");
     }
 
-    // Achado real desta fase (doc 10 §6): `tenantContext.userId` é o `sub` do Keycloak —
-    // um espaço de ID totalmente diferente do `users.id` gerado pelo Postgres
-    // (`gen_random_uuid()`, migration 0002). Não existe FK entre os dois; o único vínculo
-    // real hoje é o e-mail (mesmo padrão já usado por `IdentityController.getSession`,
-    // Fase 0) — comparar por `id` aqui SEMPRE falha (bug real: até o próprio org_admin
-    // levava 403 na própria organização antes deste fix).
+    // Achado real desta fase (doc 10 §6): antes da F4 do doc 17, `tenantContext.userId` era o
+    // `sub` do Keycloak — um espaço de ID diferente do `users.id` gerado pelo Postgres
+    // (`gen_random_uuid()`, migration 0002), então comparar por `id` SEMPRE falhava (bug real:
+    // até o próprio org_admin levava 403 na própria organização). Hoje o `sub` é o `users.id`,
+    // e a identidade continua resolvida pelo e-mail (mesmo padrão de
+    // `IdentityController.getSession`, Fase 0).
     const email = request.authClaims?.email ?? request.authClaims?.preferred_username;
     if (!email) {
       throw new ForbiddenException("token sem e-mail identificável");

@@ -25,7 +25,7 @@ export interface NavDrawerProps {
 }
 
 /**
- * Link de um item dentro da gaveta — mesma anatomia e navegação do `NavLink` de `Sidebar.tsx`
+ * Link de um item dentro da gaveta — mesma anatomia e navegação do `NavLink` da antiga `Sidebar` (removida)
  * (âncora manual, não `<Link>`, pelo mesmo motivo: `aria-current`/`data-status` automáticos do
  * TanStack Router não respeitam a aba de destino nem o item "Administração" em sub-rota).
  * Fecha a gaveta ao navegar — é o item 1 do contrato, "clicar num item navega e fecha".

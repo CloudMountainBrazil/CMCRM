@@ -40,16 +40,6 @@ export interface TodayRecommendationDto {
   createdAt: string;
 }
 
-/** 4 KPIs reais de Meu Dia (doc 12 §3 Fase 2) — calculados ao vivo, nenhum valor fixo. */
-export function getTodayMetrics(): Promise<TodayMetricsDto> {
-  return apiGet("/today/metrics");
-}
-
-/** Fila real de recomendações de IA pendentes (categoria 'ia' de `approvals`, doc 12 §3 Fase 2). */
-export function getTodayRecommendations(): Promise<TodayRecommendationDto[]> {
-  return apiGet("/today/recommendations");
-}
-
 // ═══════════════════════════════════════════════════════════════════════════════════════════
 // Fase 6 do doc 14 (escopo 2) — o agregador. A tela passa a fazer UMA requisição em vez de 7.
 // Os endpoints antigos continuam existindo: outras telas e a suíte e2e os usam.

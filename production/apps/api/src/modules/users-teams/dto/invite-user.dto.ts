@@ -2,11 +2,9 @@ import { ApiProperty } from "@nestjs/swagger";
 import { IsEmail, IsOptional, IsString, IsUUID, MaxLength, MinLength } from "class-validator";
 
 /**
- * "Convidar usuário real" (doc 10 §3, Fase 1): cria de verdade um usuário no Keycloak (com
- * senha temporária — força troca no primeiro login, mesma feature real já validada em
- * CMSaaS/PreSales) e uma linha em `users` com `status='convite-pendente'`. Não há SMTP
- * configurado no realm (achado do fork de investigação desta fase) — não existe entrega de
- * e-mail real; o convite é a criação da conta em si, não um e-mail.
+ * "Convidar usuário real" (doc 10 §3, Fase 1): cria a conta — uma linha em `users` com
+ * `status='convite-pendente'` e senha temporária, que força a troca no primeiro login. Não
+ * existe entrega de e-mail; o convite é a criação da conta em si, não um e-mail.
  */
 export class InviteUserDto {
   @ApiProperty()

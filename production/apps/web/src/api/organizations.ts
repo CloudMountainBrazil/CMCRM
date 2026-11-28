@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPut, apiPublicGet, apiPublicPost } from "./client.js";
+import { apiGet, apiPatch, apiPublicGet, apiPublicPost } from "./client.js";
 
 export interface OrganizationDto {
   id: string;
@@ -96,10 +96,4 @@ export interface ApprovalTierDto {
 
 export function listApprovalTiers(): Promise<ApprovalTierDto[]> {
   return apiGet("/approval-tiers");
-}
-
-export function replaceApprovalTiers(
-  tiers: Array<Omit<ApprovalTierDto, "level">>,
-): Promise<ApprovalTierDto[]> {
-  return apiPut("/approval-tiers", { tiers });
 }

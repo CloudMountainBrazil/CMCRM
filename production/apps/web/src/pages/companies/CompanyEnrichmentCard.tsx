@@ -763,7 +763,3 @@ export function CompanyEnrichmentCard({
     </SectionCard>
   );
 }
-
-export function EnrichmentCardFallback({ children }: { children: ReactNode }) {
-  return <p className="font-sans type-aux text-text-muted">{children}</p>;
-}

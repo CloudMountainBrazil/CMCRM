@@ -125,7 +125,7 @@ const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0, mes
  * em produção). Contador de leads conta todos os leads, mesmo comportamento do protótipo
  * (não filtra por status "novo").
  *
- * Não existe `session.permissions.canManageTeam` em produção — o `Sidebar` decide exibir
+ * Não existe `session.permissions.canManageTeam` em produção — a antiga `Sidebar` decidia exibir
  * "Administração" a partir de `user.role === "org_admin"` diretamente.
  */
 export function useShellData(): ShellData {

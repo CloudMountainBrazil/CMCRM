@@ -5,7 +5,7 @@ import { API_BASE_URL } from "../api/base-url.js";
  *
  * Este arquivo substitui `auth/oidc.ts`, que sumiu. Ele mantém de propósito a MESMA superfície
  * (`getActiveUser`, `signOut`) que os onze arquivos consumidores já usavam — `api/client.ts`,
- * `api/documents.ts`, os dois canais SSE, `routes/app/shell.tsx`, `shell/Sidebar.tsx` — para que
+ * `api/documents.ts`, os dois canais SSE, `routes/app/shell.tsx`, o shell — para que
  * a troca de mecanismo não vire uma reescrita de onze arquivos. `user.access_token` continua
  * sendo o campo, pelo mesmo motivo.
  *

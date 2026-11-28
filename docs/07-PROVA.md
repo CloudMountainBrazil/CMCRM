@@ -1031,3 +1031,7 @@ ambientais: `tenant-export-completeness` e `migrate-lifecycle` leem o banco comp
 contém tabelas `iam_*` de outras branches (ausentes das 112 migrations deste sha). Web: 1ª passada
 42/53 arquivos (11 com timeout/"failed to start forks worker" por carga); os 11 reexecutados com
 `--maxWorkers=2`: 11/11, 57 testes verdes.
+
+## Limpeza de código morto, risco baixo (28/11/2026) — base master db751cde
+
+`tsc --noEmit` da api e `tsc -b` do web limpos; `eslint` nos 38 arquivos alterados: 0 erros; testes de unidade da api (81 arquivos, inclui os 3 `cmiam-*`) e do web (64 arquivos) verdes; integração `cmiam-machine-catalog` e `cmiam-login` verdes (65 passaram, 1 pulado); `vite build` do web verde. Os specs de integração `cmiam-contingency-*` e `cmiam-machine-routes` estouraram 57 s sob carga e não foram concluídos. Lista do que saiu e do que ficou: `08-PENDENCIAS.md`, seção "Limpeza de código morto".

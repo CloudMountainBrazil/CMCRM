@@ -78,10 +78,6 @@ export function listAutomationRules(
   return apiGet(`/automation-rules${query}`);
 }
 
-export function getAutomationRule(id: string): Promise<AutomationRuleDto> {
-  return apiGet(`/automation-rules/${id}`);
-}
-
 export function listAutomationRuns(ruleId: string): Promise<AutomationRunDto[]> {
   return apiGet(`/automation-rules/${ruleId}/runs`);
 }

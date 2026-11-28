@@ -182,8 +182,8 @@ export class SubscriptionService {
 
   /**
    * Mesma resolução de identidade de `OrgAdminGuard`: por E-MAIL, não por `tenantContext.userId`
-   * — o `userId` é o `sub` do Keycloak, espaço de id diferente de `users.id`, e comparar por id
-   * ali já foi um bug real que dava 403 até para o próprio administrador. Aqui a consequência
+   * — antes da F4 do doc 17 o `userId` era o `sub` do Keycloak, espaço de id diferente de `users.id`,
+   * e comparar por id ali foi um bug real que dava 403 até para o próprio administrador. Aqui a consequência
    * seria inversa e pior: um `admin_only` vazando para quem não é admin.
    */
   private async isOrgAdmin(tenantContext: TenantContext, email: string): Promise<boolean> {
@@ -262,9 +262,8 @@ export class SubscriptionService {
       masked_hint: maskedHintOf(chave),
       updated_at: new Date().toISOString(),
       // `actorUserId` é o `users.id` real do Postgres, já resolvido pelo `JwtAuthGuard` a
-      // partir do e-mail do token — NÃO `userId`, que é o `sub` do Keycloak e apontaria para
-      // um id que não existe nesta tabela (o mesmo tropeço que a Fase 11 registrou em
-      // `audit_log`).
+      // partir do e-mail do token — é o campo que as colunas de autoria usam (a Fase 11
+      // registrou o tropeço de usar `userId` em `audit_log`, quando ele ainda era o `sub` do Keycloak).
       updated_by_user_id: tenantContext.actorUserId ?? null,
     };
 

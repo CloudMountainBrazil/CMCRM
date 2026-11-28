@@ -157,10 +157,6 @@ export function createCommunication(
   return apiPost("/communications", payload);
 }
 
-export function getCommunication(id: string): Promise<CommunicationDto> {
-  return apiGet(`/communications/${id}`);
-}
-
 export function listCommunicationMessages(id: string): Promise<CommunicationMessageDto[]> {
   return apiGet(`/communications/${id}/messages`);
 }
