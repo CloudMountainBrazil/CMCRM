@@ -4472,3 +4472,13 @@ Ordem do dono (28/11): toda tela que envia documento para a IA avisa o limite de
 **Consumidores mapeados** (todos usam só `estaRevogado`/`lembrarValido`/`marcarRevogado`; a API pública não mudou): `JwtAuthGuard`, `SessaoPendenteGuard`, `AuthService` (logout, rotação, troca de senha, desativação, saída global, revogação por vínculo). O construtor agora recebe `SessionTokenService` (mesmo `AuthModule`).
 
 **Prova.** `test/unit/session-revocation-cache.spec.ts` (7): prazo da revogada, TTL de 5 s, teto expulsa válidas e nunca revogada no prazo, só-revogadas passam do teto, sid nunca mais lido é recolhido, tamanho limitado após 100 mil rotações, revogada expulsa continua recusada pelo banco no `JwtAuthGuard`. Mutante (varredura desligada) derruba 3.
+
+## AUD-CMCRM-002 — o PATCH genérico recusa `ownerUserId` (28/11/2026)
+
+**Defeito.** `PATCH /opportunities/:id` (só `BusinessWriteGuard`) aceitava `ownerUserId` pelo DTO herdado de `CreateOpportunityDto` e o serviço o gravava sem `perfilPodeAtribuir`. Um pré-vendas vinculado trocava o dono por fora da fila, contra a regra vigente (o editor genérico não reatribui; a reatribuição vai pela fila `PATCH /opportunities/sem-dono/:id/dono`).
+
+**Correção.** `opportunities.controller.ts`: o `update` devolve 400 ("a troca de responsável é feita pela fila de atribuição…") quando o corpo traz `ownerUserId` (inclusive `null`). Só a entrada HTTP: `OpportunitiesService.update` não mudou (o lote do `analytics.service.ts` o usa), nem a política global de DTOs, nem o bulk-action `atribuir_responsavel` (pergunta CMCRM-Q3, com o dono).
+
+**Chamadores mapeados.** Web: um só (`OpportunityDetailPage` → `updateOpportunity`, manda `name/origin/value`). E2E e integração mandam `value`, `expectedCloseDate`, `nextAction`. Copiloto, importação, worker e PreSales→CMCRM não passam por esse PATCH (chamadores internos usam o serviço direto). Nenhum chamador legítimo mandava `ownerUserId`.
+
+**Prova.** `test/integration/aud-cmcrm-002-owner-patch.spec.ts` (3): edição permitida (200), `ownerUserId` → 400 com o dono intacto, fila sem dono segue atribuindo.

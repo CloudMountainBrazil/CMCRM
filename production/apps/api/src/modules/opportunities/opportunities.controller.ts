@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -130,6 +131,14 @@ export class OpportunitiesController {
     @Param("id") id: string,
     @Body() dto: UpdateOpportunityDto,
   ) {
+    // AUD-CMCRM-002: o editor generico nao reatribui o dono (docs/05-DECISOES.md). A troca vai
+    // pela fila, que exige `perfilPodeAtribuir`. Recusa so na entrada HTTP: o servico `update`
+    // segue aceitando `ownerUserId` para os chamadores internos (lote do analytics).
+    if (dto.ownerUserId !== undefined) {
+      throw new BadRequestException(
+        "a troca de responsável é feita pela fila de atribuição (PATCH /opportunities/sem-dono/:id/dono)",
+      );
+    }
     return this.opportunities.update(tenantContext, viewerEmail, id, dto);
   }
 
