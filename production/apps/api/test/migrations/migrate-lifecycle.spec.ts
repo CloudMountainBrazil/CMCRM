@@ -107,7 +107,12 @@ describe(`migrations: up() e down() de verdade, todas as ${EXPECTED_MIGRATIONS}`
     }
   });
 
-  it(`migrateDown() passo a passo e migrateTo(NO_MIGRATIONS) desfazem as ${EXPECTED_MIGRATIONS} migrations sem erro, restando só as tabelas do Kysely`, async () => {
+  // Alcance deliberado (MUDANÇA ACEITA pelo dono, 28/11/2026): `migrateDown()` é exercitado em
+  // só os SINGLE_DOWN_STEPS (3) últimos passos individuais; as demais (total − 3) são desfeitas de
+  // uma vez por `migrateTo(NO_MIGRATIONS)`. NÃO é equivalente ao laço antigo de uma chamada de
+  // `migrateDown()` por migration — o custo quadrático dele (~6 introspecções por chamada)
+  // levava 20–30 s no dev.
+  it(`migrateDown() em ${SINGLE_DOWN_STEPS} passos individuais + migrateTo(NO_MIGRATIONS) no restante desfazem as ${EXPECTED_MIGRATIONS} migrations sem erro, restando só as tabelas do Kysely`, async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -120,23 +125,29 @@ describe(`migrations: up() e down() de verdade, todas as ${EXPECTED_MIGRATIONS}`
       expect(expectedOrder).toHaveLength(EXPECTED_MIGRATIONS);
 
       // Contrato do migrateDown() em si: cada chamada desfaz exatamente UMA migration, a última
-      // aplicada. Só alguns passos individuais — um laço de ${EXPECTED_MIGRATIONS} chamadas
-      // custava ~6 introspecções do Kysely por chamada (custo quadrático, 20–30 s no dev).
-      const undoneNames: string[] = [];
+      // aplicada. Os SINGLE_DOWN_STEPS passos individuais têm de desfazer, pelo nome, as últimas
+      // SINGLE_DOWN_STEPS migrations, na ordem inversa de aplicação.
+      const singleNames: string[] = [];
       for (let step = 0; step < SINGLE_DOWN_STEPS; step++) {
         const { error, results } = await migrator.migrateDown();
         expect(error).toBeUndefined();
         expect(results?.length).toBe(1);
         expect(results?.every((r) => r.status === "Success" && r.direction === "Down")).toBe(true);
-        undoneNames.push(...(results ?? []).map((r) => r.migrationName));
+        singleNames.push(...(results ?? []).map((r) => r.migrationName));
       }
+      expect(singleNames).toEqual(expectedOrder.slice(0, SINGLE_DOWN_STEPS));
 
-      // O restante de uma vez: uma só introspecção, todas desfeitas em ordem inversa.
+      // O restante de uma vez (uma só introspecção): exatamente as migrations que ainda faltavam
+      // (total − SINGLE_DOWN_STEPS), sem repetir nenhuma das já desfeitas acima.
       const { error, results } = await migrator.migrateTo(NO_MIGRATIONS);
       expect(error).toBeUndefined();
       expect(results?.every((r) => r.status === "Success" && r.direction === "Down")).toBe(true);
-      undoneNames.push(...(results ?? []).map((r) => r.migrationName));
+      const bulkNames = (results ?? []).map((r) => r.migrationName);
+      expect(bulkNames).toHaveLength(EXPECTED_MIGRATIONS - SINGLE_DOWN_STEPS);
+      expect(bulkNames).toEqual(expectedOrder.slice(SINGLE_DOWN_STEPS));
 
+      // Ordem total e contagem total, cada migration contada uma única vez.
+      const undoneNames = [...singleNames, ...bulkNames];
       expect(undoneNames).toHaveLength(EXPECTED_MIGRATIONS);
       expect(undoneNames).toEqual(expectedOrder);
 
