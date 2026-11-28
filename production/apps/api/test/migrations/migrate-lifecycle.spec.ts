@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "pg";
 import { createDb, createPool } from "db";
-import { FileMigrationProvider, Migrator } from "kysely/migration";
+import { FileMigrationProvider, Migrator, NO_MIGRATIONS } from "kysely/migration";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -46,6 +46,9 @@ function lifecycleUrl(): string {
 const EXPECTED_MIGRATIONS = readdirSync(migrationFolder).filter((name) =>
   /^\d+_.*\.ts$/.test(name),
 ).length;
+
+/** Passos individuais de `migrateDown()` antes do `migrateTo(NO_MIGRATIONS)` (ver o caso abaixo). */
+const SINGLE_DOWN_STEPS = 3;
 
 describe(`migrations: up() e down() de verdade, todas as ${EXPECTED_MIGRATIONS}`, () => {
   beforeAll(async () => {
@@ -104,7 +107,7 @@ describe(`migrations: up() e down() de verdade, todas as ${EXPECTED_MIGRATIONS}`
     }
   });
 
-  it(`migrateDown() repetido desfaz as ${EXPECTED_MIGRATIONS} migrations sem erro, restando só as tabelas do Kysely`, async () => {
+  it(`migrateDown() passo a passo e migrateTo(NO_MIGRATIONS) desfazem as ${EXPECTED_MIGRATIONS} migrations sem erro, restando só as tabelas do Kysely`, async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -112,19 +115,35 @@ describe(`migrations: up() e down() de verdade, todas as ${EXPECTED_MIGRATIONS}`
       provider: new FileMigrationProvider({ fs, path, migrationFolder }),
     });
     try {
-      let undone = 0;
-      for (;;) {
+      // Ordem esperada do down: a inversa da ordem de aplicação (nome do arquivo, crescente).
+      const expectedOrder = (await migrator.getMigrations()).map((m) => m.name).reverse();
+      expect(expectedOrder).toHaveLength(EXPECTED_MIGRATIONS);
+
+      // Contrato do migrateDown() em si: cada chamada desfaz exatamente UMA migration, a última
+      // aplicada. Só alguns passos individuais — um laço de ${EXPECTED_MIGRATIONS} chamadas
+      // custava ~6 introspecções do Kysely por chamada (custo quadrático, 20–30 s no dev).
+      const undoneNames: string[] = [];
+      for (let step = 0; step < SINGLE_DOWN_STEPS; step++) {
         const { error, results } = await migrator.migrateDown();
         expect(error).toBeUndefined();
-        if (!results || results.length === 0) break;
-        expect(results.every((r) => r.status === "Success")).toBe(true);
-        undone += results.length;
-        // Guarda do laço: precisa acompanhar o número de migrations, senão o teste falha com
-        // "não convergiu" a cada migration nova em vez de dizer o que realmente mudou.
-        if (undone > EXPECTED_MIGRATIONS)
-          throw new Error("loop de down() não convergiu — possível bug no teste");
+        expect(results?.length).toBe(1);
+        expect(results?.every((r) => r.status === "Success" && r.direction === "Down")).toBe(true);
+        undoneNames.push(...(results ?? []).map((r) => r.migrationName));
       }
-      expect(undone).toBe(EXPECTED_MIGRATIONS);
+
+      // O restante de uma vez: uma só introspecção, todas desfeitas em ordem inversa.
+      const { error, results } = await migrator.migrateTo(NO_MIGRATIONS);
+      expect(error).toBeUndefined();
+      expect(results?.every((r) => r.status === "Success" && r.direction === "Down")).toBe(true);
+      undoneNames.push(...(results ?? []).map((r) => r.migrationName));
+
+      expect(undoneNames).toHaveLength(EXPECTED_MIGRATIONS);
+      expect(undoneNames).toEqual(expectedOrder);
+
+      // Nada mais a desfazer.
+      const again = await migrator.migrateDown();
+      expect(again.error).toBeUndefined();
+      expect(again.results ?? []).toEqual([]);
 
       const tables = await db
         .selectFrom("information_schema.tables" as never)
