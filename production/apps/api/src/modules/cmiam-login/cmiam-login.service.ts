@@ -364,6 +364,7 @@ export class CmiamLoginService {
         challenge: challengeOf(tx.code_verifier),
         createdAt: Math.floor(new Date(tx.created_at).getTime() / 1000),
         promptLogin: tx.prompt === "login",
+        acrMfa: false, // SDK 0.6.0: o CMCRM nao pede segundo fator no authorize (comportamento igual ao do 0.4.0)
       },
     };
   }

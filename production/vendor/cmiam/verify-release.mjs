@@ -2,7 +2,7 @@
 // Verificador STANDALONE do release do @cmiam/product-sdk. Node >= 20, so `node:*`: sem dependencia, sem token, sem rede.
 // O CI de cada produto o roda ANTES do `pnpm install`/`npm ci`, sobre vendor/cmiam/.
 //
-//   node verify-release.mjs <tarball.tgz> <tarball.tgz.sig> <chave-publica.pub> [--fingerprint sha256:<hex>] [--name @cmiam/product-sdk] [--version 0.4.0] [--integrity sha512-...]
+//   node verify-release.mjs <tarball.tgz> <tarball.tgz.sig> <chave-publica.pub> [--fingerprint sha256:<hex>] [--name @cmiam/product-sdk] [--version 0.5.0] [--integrity sha512-...]
 //
 // Confere, nesta ordem: (1) a assinatura Ed25519 destacada sobre os BYTES do tarball, com a chave publica fixada no repositorio do produto;
 // (2) opcionalmente o fingerprint dessa chave (sha256 do SPKI DER) e o `integrity` (sha512 base64) que o lockfile guarda; (3) so depois de
