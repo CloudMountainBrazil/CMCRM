@@ -2158,6 +2158,18 @@ export class PresalesInboundService {
       throw err;
     }
 
+    // AUD-CMCRM-005: o 404 `company_not_found` é pré-condição não atendida e não grava nada.
+    // Guardá-lo queimava a chave (`opp-<projectId>` é fixa): criada a empresa, o mesmo corpo
+    // repetia o 404 e o corpo corrigido dava 409 `idempotency_key_reused`. Libera a reserva,
+    // como o 500 já faz, e a retentativa executa de novo. Só este erro: os demais devolvidos
+    // depois da reserva em outras rotas têm contrato de replay próprio (ver 03-FLUXOS).
+    if (resposta.status === 404) {
+      await withTenant(this.db, tenant, (trx) =>
+        soltarIdempotencia(trx, org.organizationId, ESCOPO_OPORTUNIDADE, chave),
+      );
+      return resposta;
+    }
+
     await withTenant(this.db, tenant, (trx) =>
       concluirIdempotencia(
         trx,

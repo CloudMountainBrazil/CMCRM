@@ -1035,3 +1035,6 @@ contém tabelas `iam_*` de outras branches (ausentes das 112 migrations deste sh
 ## Limpeza de código morto, risco baixo (28/11/2026) — base master db751cde
 
 `tsc --noEmit` da api e `tsc -b` do web limpos; `eslint` nos 38 arquivos alterados: 0 erros; testes de unidade da api (81 arquivos, inclui os 3 `cmiam-*`) e do web (64 arquivos) verdes; integração `cmiam-machine-catalog` e `cmiam-login` verdes (65 passaram, 1 pulado); `vite build` do web verde. Os specs de integração `cmiam-contingency-*` e `cmiam-machine-routes` estouraram 57 s sob carga e não foram concluídos. Lista do que saiu e do que ficou: `08-PENDENCIAS.md`, seção "Limpeza de código morto".
+
+## AUD-CMCRM-005 parte 2 — idempotência de `/opportunities` (28/11/2026) — base master d503724f
+`presales-inbound-idempotency.spec.ts` (7 testes, integração com banco de teste): (a) 404 → criar empresa → mesma chave e mesmo corpo = 201; (b) corpo corrigido após o 404 = 201 (antes 409); (c) sucesso repetido = mesmo 201 e mesmo id, uma oportunidade; (c2) corpo diferente = 409 `idempotency_key_reused`; (d) 6 chamadas simultâneas = uma oportunidade; (d2) simultâneas sem empresa = nenhuma oportunidade e chave livre; (e) 409 `event_out_of_order` com replay estável. Vermelho antes da correção em (a), (b) e (d2); verde depois. Suíte `presales-inbound`: 6 arquivos, 197 testes verdes.

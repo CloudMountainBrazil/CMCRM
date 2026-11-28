@@ -1,0 +1,255 @@
+import { randomUUID } from "node:crypto";
+import { ConfigModule } from "@nestjs/config";
+import { EventEmitterModule } from "@nestjs/event-emitter";
+import { Test } from "@nestjs/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DbModule } from "../../src/db/db.module.js";
+import { PresalesInboundModule } from "../../src/modules/presales-inbound/presales-inbound.module.js";
+import { PresalesModule } from "../../src/modules/presales/presales.module.js";
+import { PresalesInboundService } from "../../src/modules/presales-inbound/presales-inbound.service.js";
+import type { VerifiedPair } from "../../src/modules/presales-inbound/pair-key-verifier.service.js";
+import {
+  closeTestDbConnections,
+  createSyntheticCompany,
+  createSyntheticOpportunity,
+  createSyntheticOrg,
+  createSyntheticPipelineStage,
+  createSyntheticUser,
+  deleteSyntheticOrg,
+  getMigratorDb,
+  type SyntheticOrg,
+  type SyntheticPipelineStage,
+} from "../helpers/test-db.js";
+
+/**
+ * AUD-CMCRM-005 (28/11/2026): `POST /external/presales/v1/opportunities` guardava como resposta
+ * concluída o 404 `company_not_found`. Com a chave fixa `opp-<projectId>` o integrador ficava
+ * preso: depois de criar a empresa, o mesmo corpo repetia o 404 guardado e o corpo corrigido
+ * dava 409 `idempotency_key_reused`. O 404 não grava nada (pré-condição não atendida), então
+ * LIBERA a reserva, como o 500 já fazia. Sucesso, hash do corpo, escopo e exclusão concorrente
+ * continuam como eram, e os erros que o mapa não provou sem efeito continuam com replay estável.
+ */
+const par = {} as VerifiedPair;
+const ESCOPO = "opportunity_create";
+
+describe("AUD-CMCRM-005: idempotência de /opportunities com erro sem efeito", () => {
+  let org: SyntheticOrg;
+  let stage: SyntheticPipelineStage;
+  let empresaSemente: string;
+  let service: PresalesInboundService;
+  let seq = 0;
+
+  const novaChave = () => `idem-aud005-${++seq}-${randomUUID().slice(0, 8)}`;
+  const linhasDaChave = (organizationId: string, chave: string, scope = ESCOPO) =>
+    getMigratorDb()
+      .selectFrom("presales_inbound_idempotency")
+      .select(["state", "status_code"])
+      .where("organization_id", "=", organizationId)
+      .where("scope", "=", scope)
+      .where("idempotency_key", "=", chave)
+      .execute();
+  const oportunidadesPeloNome = (nome: string) =>
+    getMigratorDb().selectFrom("opportunities").select("id").where("name", "=", nome).execute();
+
+  beforeAll(async () => {
+    org = await createSyntheticOrg("aud005-idem");
+    await createSyntheticUser(org, "admin@aud005.test", "org_admin");
+    stage = await createSyntheticPipelineStage(org);
+    empresaSemente = await createSyntheticCompany(org, "Empresa AUD-005");
+    // Eligibilidade de organização exige ao menos uma demanda prévia (mesma semente do
+    // presales-inbound-create-opportunity.spec).
+    const opp = await createSyntheticOpportunity(org, empresaSemente, stage, "Semente AUD-005");
+    await getMigratorDb()
+      .insertInto("presales_demands")
+      .values({
+        organization_id: org.id,
+        opportunity_id: opp,
+        company_id: empresaSemente,
+        demand_ref: "semente-aud005",
+        sequence: 1,
+        idempotency_key: "idem-semente-aud005",
+        sent_by_user_id: null,
+        sent_at: new Date().toISOString(),
+        envelope: JSON.stringify({ opportunity: { name: "semente" } }),
+        sheet: JSON.stringify({}),
+      } as never)
+      .execute();
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true }),
+        EventEmitterModule.forRoot(),
+        DbModule,
+        PresalesInboundModule,
+        PresalesModule,
+      ],
+    }).compile();
+    service = moduleRef.get(PresalesInboundService);
+  });
+
+  afterAll(async () => {
+    await deleteSyntheticOrg(org.id);
+    await closeTestDbConnections();
+  });
+
+  it("(a) 404 sem empresa -> cria a empresa -> a MESMA chave com o MESMO corpo dá 201", async () => {
+    const chave = novaChave();
+    const empresaId = randomUUID();
+    const corpo = {
+      crm_company_id: empresaId,
+      name: `PROJ-A ${chave}`,
+      presales_project_id: `p-${chave}`,
+    };
+
+    const primeira = await service.criarOportunidade(par, org.id, chave, corpo);
+    expect(primeira.status).toBe(404);
+    expect((primeira.corpo as { error: string }).error).toBe("company_not_found");
+    // Nada guardado: a chave não foi queimada.
+    expect(await linhasDaChave(org.id, chave)).toHaveLength(0);
+
+    await getMigratorDb()
+      .insertInto("companies")
+      .values({ id: empresaId, organization_id: org.id, name: "Empresa criada depois" })
+      .execute();
+
+    const segunda = await service.criarOportunidade(par, org.id, chave, corpo);
+    expect(segunda.status).toBe(201);
+    expect(await oportunidadesPeloNome(corpo.name)).toHaveLength(1);
+  });
+
+  it("(b) o corpo corrigido depois da falha liberada passa (antes: 409 idempotency_key_reused)", async () => {
+    const chave = novaChave();
+    const nome = `PROJ-B ${chave}`;
+    const projeto = `p-${chave}`;
+
+    const falha = await service.criarOportunidade(par, org.id, chave, {
+      crm_company_id: randomUUID(),
+      name: nome,
+      presales_project_id: projeto,
+    });
+    expect(falha.status).toBe(404);
+
+    const corrigido = await service.criarOportunidade(par, org.id, chave, {
+      crm_company_id: empresaSemente,
+      name: nome,
+      presales_project_id: projeto,
+    });
+    expect(corrigido.status).toBe(201);
+    expect(await oportunidadesPeloNome(nome)).toHaveLength(1);
+  });
+
+  it("(c) sucesso repetido devolve o MESMO 201 e o MESMO id, sem duplicar", async () => {
+    const chave = novaChave();
+    const corpo = {
+      crm_company_id: empresaSemente,
+      name: `PROJ-C ${chave}`,
+      presales_project_id: `p-${chave}`,
+    };
+    const primeira = await service.criarOportunidade(par, org.id, chave, corpo);
+    const segunda = await service.criarOportunidade(par, org.id, chave, corpo);
+    expect(primeira.status).toBe(201);
+    expect(segunda).toEqual(primeira);
+    expect(await oportunidadesPeloNome(corpo.name)).toHaveLength(1);
+  });
+
+  it("(c2) hash preservado: mesma chave com corpo diferente após sucesso = 409 idempotency_key_reused", async () => {
+    const chave = novaChave();
+    const nome = `PROJ-C2 ${chave}`;
+    const ok = await service.criarOportunidade(par, org.id, chave, {
+      crm_company_id: empresaSemente,
+      name: nome,
+      presales_project_id: `p-${chave}`,
+    });
+    expect(ok.status).toBe(201);
+    const outroCorpo = await service.criarOportunidade(par, org.id, chave, {
+      crm_company_id: empresaSemente,
+      name: `${nome} outro`,
+      presales_project_id: `p-${chave}`,
+    });
+    expect(outroCorpo.status).toBe(409);
+    expect((outroCorpo.corpo as { error: string }).error).toBe("idempotency_key_reused");
+    expect(await linhasDaChave(org.id, chave)).toHaveLength(1);
+  });
+
+  it("(d) chamadas SIMULTÂNEAS com a mesma chave não duplicam a oportunidade", async () => {
+    const chave = novaChave();
+    const corpo = {
+      crm_company_id: empresaSemente,
+      name: `PROJ-D ${chave}`,
+      presales_project_id: `p-${chave}`,
+    };
+    const resultados = await Promise.allSettled(
+      Array.from({ length: 6 }, () => service.criarOportunidade(par, org.id, chave, corpo)),
+    );
+    const respostas = resultados.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    const criadas = respostas.filter((r) => r.status === 201);
+    expect(criadas.length).toBeGreaterThanOrEqual(1);
+    // Todo 201 devolvido é o mesmo registro; o resto é exclusão concorrente (409) ou falha da
+    // corrida na reserva -- nunca uma segunda oportunidade.
+    expect(new Set(criadas.map((r) => JSON.stringify(r.corpo))).size).toBe(1);
+    for (const r of respostas.filter((x) => x.status !== 201)) {
+      expect(r.status).toBe(409);
+      expect((r.corpo as { error: string }).error).toBe("idempotency_in_progress");
+    }
+    expect(await oportunidadesPeloNome(corpo.name)).toHaveLength(1);
+  });
+
+  it("(d2) simultâneas com a empresa ausente: nenhuma oportunidade, e a chave segue livre", async () => {
+    const chave = novaChave();
+    const corpo = {
+      crm_company_id: randomUUID(),
+      name: `PROJ-D2 ${chave}`,
+      presales_project_id: `p-${chave}`,
+    };
+    const resultados = await Promise.allSettled(
+      Array.from({ length: 4 }, () => service.criarOportunidade(par, org.id, chave, corpo)),
+    );
+    for (const r of resultados) {
+      if (r.status === "fulfilled") expect([404, 409]).toContain(r.value.status);
+    }
+    expect(await oportunidadesPeloNome(corpo.name)).toHaveLength(0);
+    expect(await linhasDaChave(org.id, chave)).toHaveLength(0);
+  });
+
+  it("(e) erro que NÃO é liberado (409 event_out_of_order) continua com replay estável", async () => {
+    const ref = `ref-aud005-${randomUUID().slice(0, 8)}`;
+    const opp = await createSyntheticOpportunity(org, empresaSemente, stage, `Opp ${ref}`);
+    await getMigratorDb()
+      .insertInto("presales_demands")
+      .values({
+        organization_id: org.id,
+        opportunity_id: opp,
+        company_id: empresaSemente,
+        demand_ref: ref,
+        sequence: 1,
+        idempotency_key: `idem-${ref}`,
+        sent_by_user_id: null,
+        sent_at: new Date().toISOString(),
+        envelope: JSON.stringify({ opportunity: { name: "x" } }),
+        sheet: JSON.stringify({}),
+        remote_status: "completed",
+      } as never)
+      .execute();
+
+    const chave = novaChave();
+    const evento = {
+      event: "reassigned",
+      occurred_at: new Date().toISOString(),
+      actor: { name: "Fulano" },
+    };
+    const primeira = await service.registrarEvento(par, ref, chave, evento);
+    expect(primeira.status).toBe(409);
+    expect((primeira.corpo as { error: string }).error).toBe("event_out_of_order");
+
+    // A demanda muda de estado; o replay segue sendo o MESMO 409 guardado.
+    await getMigratorDb()
+      .updateTable("presales_demands")
+      .set({ remote_status: "assigned" } as never)
+      .where("demand_ref", "=", ref)
+      .execute();
+    const replay = await service.registrarEvento(par, ref, chave, evento);
+    expect(replay).toEqual(primeira);
+    const linhas = await linhasDaChave(org.id, chave, "demand_event");
+    expect(linhas).toEqual([{ state: "concluida", status_code: 409 }]);
+  });
+});
