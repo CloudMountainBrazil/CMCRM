@@ -154,8 +154,8 @@ jobs:
           pnpm --filter db run bootstrap:test:roles
           pnpm --filter db run migrate:test:up
           pnpm --filter db run bootstrap:test:roles
-      - name: instalar git e ca-certificates (ausentes na imagem; app-version.spec.ts chama o binario de verdade e o Temporal test server baixa binario via HTTPS)
-        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+      - name: instalar git, ca-certificates e openssl (ausentes na imagem; app-version.spec.ts chama o git de verdade, o Temporal test server baixa binario via HTTPS e os specs cmiam-contingency/-reconcile/session-exit geram certificado de teste com /usr/bin/openssl)
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates openssl && rm -rf /var/lib/apt/lists/*
       - name: recriar .git real (o worktree do checkout usa gitdir fora do mount deste container)
         run: |
           cd "$GITHUB_WORKSPACE"

@@ -54,6 +54,8 @@ jobs:
         cmd: ["-p", "5546"]
     steps:
       - uses: actions/checkout@v4
+      - name: instalar openssl (ausente na imagem; specs cmiam-contingency/-reconcile/session-exit geram certificado de teste com /usr/bin/openssl)
+        run: apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
 
