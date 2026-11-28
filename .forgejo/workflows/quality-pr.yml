@@ -9,7 +9,9 @@
 # workflow roda inteiro em runs-on: quality (runner isolado, DinD proprio, sem acesso ao
 # Docker do host nem as redes do SonarQube).
 #
-# Gate: qualquer job FAIL bloqueia o merge via branch protection (ver Fase 5 no painel).
+# Gate: qualquer job FAIL reprova o run. Isto e so documentacao do workflow: NAO ha branch
+# protection garantida aqui — o push direto no master e decisao do dono (19/09/2026) e continua.
+# Cada job examina o SHA exato do evento (EXPECTED_SHA) e falha se o HEAD divergir (AUD-PROC-001).
 name: quality-pr
 
 on:
@@ -104,12 +106,21 @@ jobs:
         - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
     steps:
       - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
           git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
-          git fetch --quiet origin "$GITHUB_REF"
-          git checkout -q FETCH_HEAD
+          # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
+          [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
+            || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
+          git fetch --quiet origin "$EXPECTED_SHA"
+          git checkout -q --detach "$EXPECTED_SHA"
+          HEAD_SHA=$(git rev-parse HEAD)
+          echo "SHA esperado: $EXPECTED_SHA"
+          echo "HEAD:         $HEAD_SHA"
+          [ "$HEAD_SHA" = "$EXPECTED_SHA" ] || { echo "FALHA: HEAD diverge do SHA do evento"; exit 1; }
         # Fetch completo (sem --depth) — equivalente a fetch-depth: 0, exigido pelo gitleaks
         # para escanear o historico inteiro, nao so o working tree.
       - name: Gitleaks (sempre --redact)
@@ -144,12 +155,21 @@ jobs:
         - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
     steps:
       - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
           git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
-          git fetch --quiet --depth 1 origin "$GITHUB_REF"
-          git checkout -q FETCH_HEAD
+          # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
+          [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
+            || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
+          git fetch --quiet --depth 1 origin "$EXPECTED_SHA"
+          git checkout -q --detach "$EXPECTED_SHA"
+          HEAD_SHA=$(git rev-parse HEAD)
+          echo "SHA esperado: $EXPECTED_SHA"
+          echo "HEAD:         $HEAD_SHA"
+          [ "$HEAD_SHA" = "$EXPECTED_SHA" ] || { echo "FALHA: HEAD diverge do SHA do evento"; exit 1; }
       - name: Semgrep (relatorio + resumo)
         run: |
           semgrep scan --config p/javascript --config p/typescript --json --output=.semgrep.json . || true
@@ -194,12 +214,21 @@ jobs:
         - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
     steps:
       - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
           git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
-          git fetch --quiet --depth 1 origin "$GITHUB_REF"
-          git checkout -q FETCH_HEAD
+          # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
+          [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
+            || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
+          git fetch --quiet --depth 1 origin "$EXPECTED_SHA"
+          git checkout -q --detach "$EXPECTED_SHA"
+          HEAD_SHA=$(git rev-parse HEAD)
+          echo "SHA esperado: $EXPECTED_SHA"
+          echo "HEAD:         $HEAD_SHA"
+          [ "$HEAD_SHA" = "$EXPECTED_SHA" ] || { echo "FALHA: HEAD diverge do SHA do evento"; exit 1; }
       - name: Checar idade do snapshot do trivy-db (doc SS49.3) — FAIL CLOSED se >7 dias
         run: /opt/cloudmountain-quality/scripts/trivy-db-age-check.sh || [ $? -ne 1 ]
       - name: Trivy fs — relatorio + resumo
@@ -223,7 +252,19 @@ jobs:
         # CRITICAL/HIGH bloqueiam e MEDIUM avisa: sao as tres severidades que mudam veredito no
         # gate de release. O gate deste job continua sendo o passo seguinte, so em HIGH/CRITICAL.
         run: python3 scripts/ci/infraops_findings.py trivy .trivy.json || true
-          trivy fs --include-dev-deps --skip-db-update --format cyclonedx --output sbom/cmcrm-fs-${GITHUB_SHA}.cdx.json .
+      - name: SBOM CycloneDX (WF-CMCRM-002) com prova
+        # Passo proprio: antes o comando era continuacao da linha do python3 e nunca era invocado.
+        # So o SBOM nao era gerado; o scan e o gate HIGH/CRITICAL ja rodavam.
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir -p sbom
+          SBOM="sbom/cmcrm-fs-${EXPECTED_SHA}.cdx.json"
+          trivy fs --include-dev-deps --skip-db-update --format cyclonedx --output "$SBOM" .
+          [ -s "$SBOM" ] || { echo "FALHA: SBOM vazio ou ausente"; exit 1; }
+          grep -q '"bomFormat": *"CycloneDX"' "$SBOM" || { echo "FALHA: nao e CycloneDX JSON"; exit 1; }
+          [ "$(git rev-parse HEAD)" = "$EXPECTED_SHA" ] || { echo "FALHA: HEAD diverge do SHA do evento"; exit 1; }
+          echo "SBOM: $SBOM ($(wc -c < "$SBOM") bytes, CycloneDX, vinculado ao SHA $EXPECTED_SHA no nome)"
       - name: Trivy fs (Caminho A, gate obrigatorio)
         run: trivy fs --include-dev-deps --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
 
@@ -244,12 +285,21 @@ jobs:
       # via git (nao o download por API/Node) — e o git NAO respeita NODE_EXTRA_CA_CERTS,
       # so o metodo de download por API respeita. Checkout manual como nos outros 3 jobs.
       - name: Checkout manual (git nao respeita NODE_EXTRA_CA_CERTS)
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
           git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
-          git fetch --quiet origin "$GITHUB_REF"
-          git checkout -q FETCH_HEAD
+          # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
+          [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
+            || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
+          git fetch --quiet origin "$EXPECTED_SHA"
+          git checkout -q --detach "$EXPECTED_SHA"
+          HEAD_SHA=$(git rev-parse HEAD)
+          echo "SHA esperado: $EXPECTED_SHA"
+          echo "HEAD:         $HEAD_SHA"
+          [ "$HEAD_SHA" = "$EXPECTED_SHA" ] || { echo "FALHA: HEAD diverge do SHA do evento"; exit 1; }
       - name: Confiar na CA local do Caddy (sonar.lan)
         # Achado real da Fase 5: a imagem repinada (Amazon Linux Corretto, Java 21) tem o
         # cacerts do sistema root:root, e o usuario do step nao e root nem dono do arquivo —
