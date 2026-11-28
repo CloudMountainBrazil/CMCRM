@@ -11,7 +11,10 @@
 #
 # Gate: qualquer job FAIL reprova o run. Isto e so documentacao do workflow: NAO ha branch
 # protection garantida aqui — o push direto no master e decisao do dono (19/09/2026) e continua.
-# Cada job examina o SHA exato do evento (EXPECTED_SHA) e falha se o HEAD divergir (AUD-PROC-001).
+# Os 4 scans (gitleaks, semgrep, trivy-fs, sonar-scan) e o SBOM fazem checkout manual do SHA do evento
+# (EXPECTED_SHA = pull_request.head.sha || github.sha) e falham se o HEAD divergir (AUD-PROC-001).
+# O build-and-test NAO: usa actions/checkout padrao, que em pull_request e o commit de MERGE da PR.
+# Logo, em PR os scans e o build-and-test nao examinam necessariamente o mesmo commit.
 name: quality-pr
 
 on:

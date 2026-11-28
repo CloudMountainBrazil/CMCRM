@@ -32,6 +32,54 @@ import {
 const par = {} as VerifiedPair;
 const ESCOPO = "opportunity_create";
 
+type Resposta = { status: number; corpo: unknown };
+type Esperada = { status: number; code?: string };
+
+/**
+ * CORRIDA CONHECIDA, reportada ao agent-master e NÃO corrigida aqui: `reservarIdempotencia` faz
+ * SELECT e depois INSERT, sem ON CONFLICT. Duas primeiras chamadas simultâneas com a mesma chave
+ * passam as duas pelo SELECT vazio e a segunda INSERT estoura a unique
+ * `presales_inbound_idempotency_org_scope_key` (SQLSTATE 23505): a promessa é REJEITADA (500 na
+ * rota) em vez de virar 409 idempotency_in_progress. Nenhuma oportunidade é duplicada e o vencedor
+ * conclui ou libera a chave. É a ÚNICA rejeição tolerada, identificada por código e constraint;
+ * qualquer outra reprova.
+ */
+const ehCorridaConhecidaDaReserva = (reason: unknown): boolean => {
+  const e = reason as { code?: string; constraint?: string } | null;
+  return e?.code === "23505" && e?.constraint === "presales_inbound_idempotency_org_scope_key";
+};
+
+/**
+ * Classifica cada chamada de uma rodada simultânea. Só passam os pares (status, code) listados
+ * em `esperadas` e a corrida conhecida acima (contada em `corridas`); outra REJEIÇÃO da promessa
+ * (exceção do service) e resposta fora da lista entram em `inesperadas` e reprovam o teste.
+ */
+function classificar(resultados: PromiseSettledResult<Resposta>[], esperadas: Esperada[]) {
+  const respostas: Resposta[] = [];
+  const inesperadas: string[] = [];
+  let corridas = 0;
+  resultados.forEach((r, i) => {
+    if (r.status === "rejected") {
+      if (ehCorridaConhecidaDaReserva(r.reason)) {
+        corridas += 1;
+        return;
+      }
+      inesperadas.push(`chamada ${i}: REJEITADA (${String(r.reason)})`);
+      return;
+    }
+    const code = codigoDe(r.value);
+    if (esperadas.some((e) => e.status === r.value.status && e.code === code)) {
+      respostas.push(r.value);
+    } else {
+      inesperadas.push(`chamada ${i}: ${r.value.status} ${code ?? "(sem code)"}`);
+    }
+  });
+  return { respostas, inesperadas, corridas };
+}
+function codigoDe(r: Resposta): string | undefined {
+  return (r.corpo as { error?: string } | null)?.error;
+}
+
 describe("AUD-CMCRM-005: idempotência de /opportunities com erro sem efeito", () => {
   let org: SyntheticOrg;
   let stage: SyntheticPipelineStage;
@@ -181,16 +229,17 @@ describe("AUD-CMCRM-005: idempotência de /opportunities com erro sem efeito", (
     const resultados = await Promise.allSettled(
       Array.from({ length: 6 }, () => service.criarOportunidade(par, org.id, chave, corpo)),
     );
-    const respostas = resultados.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    // Esperado por chamada: 201 (o vencedor e seus replays) ou 409 idempotency_in_progress
+    // (exclusão concorrente). Qualquer outra coisa, inclusive rejeição, reprova.
+    const { respostas, inesperadas } = classificar(resultados, [
+      { status: 201 },
+      { status: 409, code: "idempotency_in_progress" },
+    ]);
+    expect(inesperadas).toEqual([]);
     const criadas = respostas.filter((r) => r.status === 201);
     expect(criadas.length).toBeGreaterThanOrEqual(1);
-    // Todo 201 devolvido é o mesmo registro; o resto é exclusão concorrente (409) ou falha da
-    // corrida na reserva -- nunca uma segunda oportunidade.
+    // Todo 201 devolvido é o mesmo registro; nunca uma segunda oportunidade.
     expect(new Set(criadas.map((r) => JSON.stringify(r.corpo))).size).toBe(1);
-    for (const r of respostas.filter((x) => x.status !== 201)) {
-      expect(r.status).toBe(409);
-      expect((r.corpo as { error: string }).error).toBe("idempotency_in_progress");
-    }
     expect(await oportunidadesPeloNome(corpo.name)).toHaveLength(1);
   });
 
@@ -204,9 +253,15 @@ describe("AUD-CMCRM-005: idempotência de /opportunities com erro sem efeito", (
     const resultados = await Promise.allSettled(
       Array.from({ length: 4 }, () => service.criarOportunidade(par, org.id, chave, corpo)),
     );
-    for (const r of resultados) {
-      if (r.status === "fulfilled") expect([404, 409]).toContain(r.value.status);
-    }
+    // Esperado por chamada: 404 company_not_found (quem reservou executou e liberou a chave) ou
+    // 409 idempotency_in_progress (chegou com a reserva do outro ainda aberta). Rejeição ou
+    // qualquer outro par reprova; e ao menos UM 404 company_not_found tem de ter acontecido.
+    const { respostas, inesperadas } = classificar(resultados, [
+      { status: 404, code: "company_not_found" },
+      { status: 409, code: "idempotency_in_progress" },
+    ]);
+    expect(inesperadas).toEqual([]);
+    expect(respostas.filter((r) => r.status === 404).length).toBeGreaterThanOrEqual(1);
     expect(await oportunidadesPeloNome(corpo.name)).toHaveLength(0);
     expect(await linhasDaChave(org.id, chave)).toHaveLength(0);
   });
