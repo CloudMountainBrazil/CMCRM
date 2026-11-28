@@ -125,7 +125,7 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
         accept={DOCUMENT_EXTENSIONS}
         maxBytes={uploadMaxBytes}
         label="Arraste documentos aqui ou clique para escolher"
-        hint="O arquivo passa por verificação antivírus e extração de texto antes de ficar disponível."
+        hint="O arquivo passa por verificação antivírus e extração de texto antes de ficar disponível. Limite de 300 páginas por documento."
         upload={(file, onProgress) =>
           uploadDocumentWithProgress(file, { companyId, opportunityId }, onProgress)
         }
