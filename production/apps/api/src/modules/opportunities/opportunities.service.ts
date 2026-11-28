@@ -14,6 +14,7 @@ import type { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
 import type { MoveStageDto } from "./dto/move-stage.dto.js";
 import type { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
 import { DEAL_TYPE_LABEL } from "../pipelines/dto/deal-types.js";
+import { assertOwnerAssignable } from "../companies/owner-assignable.js";
 import { PresalesService } from "../presales/presales.service.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
 import { resolverPipelineEEtapa } from "./pipeline-routing.js";
@@ -541,7 +542,9 @@ export class OpportunitiesService {
       // quando o `sub` do token não era o `users.id`; desde a F4 do doc 17 é).
       const actor = await this.resolveViewer(trx, viewerEmail);
       await this.assertCompanyInOrg(trx, dto.companyId);
-      if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
+      // CMCRM-Q2 (dono, 28/11/2026): dono NOVO de oportunidade é usuário ATIVO (mesma regra de
+      // empresa/pessoa/R06). Só vale para destino novo; oportunidade antiga de dono inativado não é reescrita.
+      if (dto.ownerUserId) await assertOwnerAssignable(trx, dto.ownerUserId);
       if (dto.presalesUserId) await this.assertUserInOrg(trx, dto.presalesUserId);
       const dealType: DealType = dto.dealType ?? "nova_venda";
       const defaults =
@@ -668,7 +671,7 @@ export class OpportunitiesService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let existingBuilder = trx
         .selectFrom("opportunities")
-        .select(["id", "company_id as companyId"])
+        .select(["id", "company_id as companyId", "owner_user_id as ownerUserId"])
         .where("id", "=", id)
         .where("deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
@@ -688,7 +691,10 @@ export class OpportunitiesService {
       if (dto.companyId !== undefined && dto.companyId !== existing.companyId) {
         await this.assertCompanyInOrg(trx, dto.companyId);
       }
-      if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
+      // CMCRM-Q2: só exige dono ativo quando o dono MUDA — reenviar o mesmo dono (hoje inativo) não recusa.
+      if (dto.ownerUserId && dto.ownerUserId !== existing.ownerUserId) {
+        await assertOwnerAssignable(trx, dto.ownerUserId);
+      }
       if (dto.presalesUserId) await this.assertUserInOrg(trx, dto.presalesUserId);
 
       /*
@@ -1125,6 +1131,21 @@ export class OpportunitiesService {
     );
   }
 
+  /**
+   * CMCRM-Q3 (dono, 28/11/2026): o lote `atribuir_responsavel` do analytics exige o MESMO perfil da
+   * fila. Reaproveita `perfilPodeAtribuir` em vez de duplicar a regra.
+   */
+  async assertViewerPodeAtribuir(tenantContext: TenantContext, viewerEmail: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      if (!this.perfilPodeAtribuir(viewer)) {
+        throw new ForbiddenException(
+          "somente administrador, executivo comercial ou gestor comercial atribui responsável em lote",
+        );
+      }
+    });
+  }
+
   async listUnassigned(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
@@ -1180,15 +1201,9 @@ export class OpportunitiesService {
         );
       }
 
-      // A FK de `opportunities` para `users` é checada pelo Postgres IGNORANDO RLS (o mesmo achado
-      // que `assertUserInOrg` documenta acima): sem esta leitura escopada, um id de usuário de
-      // OUTRO tenant entraria como dono e a FK aceitaria calada.
-      const dono = await trx
-        .selectFrom("users")
-        .select(["id"])
-        .where("id", "=", ownerUserId)
-        .executeTakeFirst();
-      if (!dono) throw new NotFoundException("usuário não encontrado na organização");
+      // CMCRM-Q2: destino ativo desta organização (leitura com RLS: usuário de outro tenant não
+      // aparece; a FK do Postgres ignora RLS). Mesma regra de `create`/`update`.
+      await assertOwnerAssignable(trx, ownerUserId);
 
       const existente = await trx
         .selectFrom("opportunities")

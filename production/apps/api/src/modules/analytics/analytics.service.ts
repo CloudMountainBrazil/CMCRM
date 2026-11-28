@@ -1217,6 +1217,8 @@ export class AnalyticsService {
       if (!input.assigneeUserId) throw new BadRequestException("informe o responsável a atribuir");
       if (input.entity !== "opportunity")
         throw new BadRequestException("atribuir responsável em lote só vale para oportunidades");
+      // CMCRM-Q3: mesmo perfil da fila de atribuição; recusa o lote inteiro (403) antes de tocar item.
+      await this.opportunities.assertViewerPodeAtribuir(tenantContext, viewerEmail);
     }
     if (input.action === "criar_tarefa" && !input.taskTitle)
       throw new BadRequestException("informe o título da tarefa");
