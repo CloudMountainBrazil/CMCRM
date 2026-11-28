@@ -36,34 +36,15 @@ type Resposta = { status: number; corpo: unknown };
 type Esperada = { status: number; code?: string };
 
 /**
- * CORRIDA CONHECIDA, reportada ao agent-master e NÃO corrigida aqui: `reservarIdempotencia` faz
- * SELECT e depois INSERT, sem ON CONFLICT. Duas primeiras chamadas simultâneas com a mesma chave
- * passam as duas pelo SELECT vazio e a segunda INSERT estoura a unique
- * `presales_inbound_idempotency_org_scope_key` (SQLSTATE 23505): a promessa é REJEITADA (500 na
- * rota) em vez de virar 409 idempotency_in_progress. Nenhuma oportunidade é duplicada e o vencedor
- * conclui ou libera a chave. É a ÚNICA rejeição tolerada, identificada por código e constraint;
- * qualquer outra reprova.
- */
-const ehCorridaConhecidaDaReserva = (reason: unknown): boolean => {
-  const e = reason as { code?: string; constraint?: string } | null;
-  return e?.code === "23505" && e?.constraint === "presales_inbound_idempotency_org_scope_key";
-};
-
-/**
  * Classifica cada chamada de uma rodada simultânea. Só passam os pares (status, code) listados
- * em `esperadas` e a corrida conhecida acima (contada em `corridas`); outra REJEIÇÃO da promessa
- * (exceção do service) e resposta fora da lista entram em `inesperadas` e reprovam o teste.
+ * em `esperadas`; REJEIÇÃO da promessa (exceção do service, que viraria 500 na rota) e resposta
+ * fora da lista entram em `inesperadas` e reprovam o teste. Sem exceção: AUD-CMCRM-006.
  */
 function classificar(resultados: PromiseSettledResult<Resposta>[], esperadas: Esperada[]) {
   const respostas: Resposta[] = [];
   const inesperadas: string[] = [];
-  let corridas = 0;
   resultados.forEach((r, i) => {
     if (r.status === "rejected") {
-      if (ehCorridaConhecidaDaReserva(r.reason)) {
-        corridas += 1;
-        return;
-      }
       inesperadas.push(`chamada ${i}: REJEITADA (${String(r.reason)})`);
       return;
     }
@@ -74,7 +55,7 @@ function classificar(resultados: PromiseSettledResult<Resposta>[], esperadas: Es
       inesperadas.push(`chamada ${i}: ${r.value.status} ${code ?? "(sem code)"}`);
     }
   });
-  return { respostas, inesperadas, corridas };
+  return { respostas, inesperadas };
 }
 function codigoDe(r: Resposta): string | undefined {
   return (r.corpo as { error?: string } | null)?.error;
@@ -227,7 +208,7 @@ describe("AUD-CMCRM-005: idempotência de /opportunities com erro sem efeito", (
       presales_project_id: `p-${chave}`,
     };
     const resultados = await Promise.allSettled(
-      Array.from({ length: 6 }, () => service.criarOportunidade(par, org.id, chave, corpo)),
+      Array.from({ length: 12 }, () => service.criarOportunidade(par, org.id, chave, corpo)),
     );
     // Esperado por chamada: 201 (o vencedor e seus replays) ou 409 idempotency_in_progress
     // (exclusão concorrente). Qualquer outra coisa, inclusive rejeição, reprova.
@@ -252,7 +233,7 @@ describe("AUD-CMCRM-005: idempotência de /opportunities com erro sem efeito", (
       presales_project_id: `p-${chave}`,
     };
     const resultados = await Promise.allSettled(
-      Array.from({ length: 4 }, () => service.criarOportunidade(par, org.id, chave, corpo)),
+      Array.from({ length: 12 }, () => service.criarOportunidade(par, org.id, chave, corpo)),
     );
     // Esperado por chamada: 404 company_not_found (quem reservou executou e liberou a chave) ou
     // 409 idempotency_in_progress (chegou com a reserva do outro ainda aberta). Rejeição ou
@@ -265,6 +246,73 @@ describe("AUD-CMCRM-005: idempotência de /opportunities com erro sem efeito", (
     expect(respostas.filter((r) => r.status === 404).length).toBeGreaterThanOrEqual(1);
     expect(await oportunidadesPeloNome(corpo.name)).toHaveLength(0);
     expect(await linhasDaChave(org.id, chave)).toHaveLength(0);
+  });
+
+  it("(f) simultâneas, mesma chave e CORPOS DIFERENTES: zero rejeição, uma só oportunidade", async () => {
+    const chave = novaChave();
+    const corpos = ["A", "B"].map((x) => ({
+      crm_company_id: empresaSemente,
+      name: `PROJ-F${x} ${chave}`,
+      presales_project_id: `p-${chave}`,
+    }));
+    const resultados = await Promise.allSettled(
+      Array.from({ length: 12 }, (_, i) =>
+        service.criarOportunidade(par, org.id, chave, corpos[i % 2]!),
+      ),
+    );
+    const { respostas, inesperadas } = classificar(resultados, [
+      { status: 201 },
+      { status: 409, code: "idempotency_in_progress" },
+      { status: 409, code: "idempotency_key_reused" },
+    ]);
+    expect(inesperadas).toEqual([]);
+    expect(respostas.some((r) => codigoDe(r) === "idempotency_key_reused")).toBe(true);
+    const total =
+      (await oportunidadesPeloNome(corpos[0]!.name)).length +
+      (await oportunidadesPeloNome(corpos[1]!.name)).length;
+    expect(total).toBe(1);
+  });
+
+  it("(g) tenants diferentes com a MESMA chave e o mesmo corpo não colidem", async () => {
+    const outra = await createSyntheticOrg("aud006-idem");
+    try {
+      await createSyntheticUser(outra, "admin@aud006.test", "org_admin");
+      const stage2 = await createSyntheticPipelineStage(outra);
+      const empresa2 = await createSyntheticCompany(outra, "Empresa AUD-006");
+      const opp = await createSyntheticOpportunity(outra, empresa2, stage2, "Semente AUD-006");
+      await getMigratorDb()
+        .insertInto("presales_demands")
+        .values({
+          organization_id: outra.id,
+          opportunity_id: opp,
+          company_id: empresa2,
+          demand_ref: "semente-aud006",
+          sequence: 1,
+          idempotency_key: "idem-semente-aud006",
+          sent_by_user_id: null,
+          sent_at: new Date().toISOString(),
+          envelope: JSON.stringify({ opportunity: { name: "semente" } }),
+          sheet: JSON.stringify({}),
+        } as never)
+        .execute();
+      const chave = novaChave();
+      const corpoDe = (empresa: string) => ({
+        crm_company_id: empresa,
+        name: `PROJ-G ${chave}`,
+        presales_project_id: `p-${chave}`,
+      });
+      const resultados = await Promise.allSettled([
+        service.criarOportunidade(par, org.id, chave, corpoDe(empresaSemente)),
+        service.criarOportunidade(par, outra.id, chave, corpoDe(empresa2)),
+      ]);
+      const { respostas, inesperadas } = classificar(resultados, [{ status: 201 }]);
+      expect(inesperadas).toEqual([]);
+      expect(respostas).toHaveLength(2);
+      expect(await linhasDaChave(org.id, chave)).toHaveLength(1);
+      expect(await linhasDaChave(outra.id, chave)).toHaveLength(1);
+    } finally {
+      await deleteSyntheticOrg(outra.id);
+    }
   });
 
   it("(e) erro que NÃO é liberado (409 event_out_of_order) continua com replay estável", async () => {

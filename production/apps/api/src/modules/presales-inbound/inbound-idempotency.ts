@@ -48,16 +48,24 @@ export async function reservarIdempotencia(
   chave: string,
   hash: string,
 ): Promise<ResultadoDaReserva> {
-  const existente = await trx
-    .selectFrom("presales_inbound_idempotency")
-    .select(["id", "request_hash", "state", "status_code", "response", "created_at"])
-    .where("organization_id", "=", organizationId)
-    .where("scope", "=", scope)
-    .where("idempotency_key", "=", chave)
-    .executeTakeFirst();
-
-  if (!existente) {
-    await trx
+  // INSERT ... ON CONFLICT DO NOTHING em vez de SELECT-depois-INSERT: duas primeiras chamadas
+  // simultâneas passavam as duas pelo SELECT vazio e a segunda estourava a unique
+  // (SQLSTATE 23505), que ABORTA a transação do `withTenant` — não dá para capturar e reler.
+  // Com DO NOTHING a transação segue sã: a perdedora espera o commit da vencedora, não recebe
+  // linha, e relê (READ COMMITTED enxerga a linha já commitada) caindo nos ramos de baixo.
+  // A releitura vazia só ocorre se a linha foi solta entre os dois passos; tenta de novo.
+  let existente:
+    | {
+        id: string;
+        request_hash: string;
+        state: string;
+        status_code: number | null;
+        response: unknown;
+        created_at: unknown;
+      }
+    | undefined;
+  for (let tentativa = 0; tentativa < 3 && !existente; tentativa++) {
+    const inserida = await trx
       .insertInto("presales_inbound_idempotency")
       .values({
         organization_id: organizationId,
@@ -66,9 +74,20 @@ export async function reservarIdempotencia(
         request_hash: hash,
         state: "em_execucao",
       })
-      .execute();
-    return { tipo: "reservada" };
+      .onConflict((oc) => oc.doNothing())
+      .returning("id")
+      .executeTakeFirst();
+    if (inserida) return { tipo: "reservada" };
+
+    existente = await trx
+      .selectFrom("presales_inbound_idempotency")
+      .select(["id", "request_hash", "state", "status_code", "response", "created_at"])
+      .where("organization_id", "=", organizationId)
+      .where("scope", "=", scope)
+      .where("idempotency_key", "=", chave)
+      .executeTakeFirst();
   }
+  if (!existente) return { tipo: "em_execucao" };
 
   if (existente.request_hash !== hash) return { tipo: "conflito" };
 
