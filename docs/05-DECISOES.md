@@ -4482,3 +4482,11 @@ Ordem do dono (28/11): toda tela que envia documento para a IA avisa o limite de
 **Chamadores mapeados.** Web: um só (`OpportunityDetailPage` → `updateOpportunity`, manda `name/origin/value`). E2E e integração mandam `value`, `expectedCloseDate`, `nextAction`. Copiloto, importação, worker e PreSales→CMCRM não passam por esse PATCH (chamadores internos usam o serviço direto). Nenhum chamador legítimo mandava `ownerUserId`.
 
 **Prova.** `test/integration/aud-cmcrm-002-owner-patch.spec.ts` (3): edição permitida (200), `ownerUserId` → 400 com o dono intacto, fila sem dono segue atribuindo.
+
+## 28/11/2026 — artifacts/: saída bruta de scanner fora do índice
+
+**Decisão.** Os 38 arquivos .json/.html/.txt de `artifacts/` (~12 MB: SBOM, trivy, grype, semgrep, zap, k6, lint, knip) saíram do índice (`git rm --cached`) e entraram no `.gitignore`. Seguem no histórico do git e no disco de quem os gerou. Ficam versionados os 8 arquivos autorais (.md e zap.yaml).
+
+**Quem lê.** Nenhum CI, build ou script lê esses arquivos commitados. O `ci.yml` só os cita em comentário. O vitest e o sonar usam `artifacts/test-results/`, gerado em runner. O `.dockerignore` já exclui `artifacts`. O `.gitleaks.toml` e o `.gitleaksignore` só tratam o caminho como allowlist/histórico. Os docs de `docs/engineering-control/` citam os caminhos como evidência, em texto, sem link.
+
+**SDK.** `production/vendor/cmiam/cmiam-product-sdk-0.6.0.tgz` fica: o ci.yml o verifica por assinatura (`verify-release.mjs`) em todo job. O `.sha256` ao lado já existe e confere.

@@ -1,9 +1,0 @@
-$ pnpm -r --workspace-concurrency=1 run typecheck
-Scope: 8 of 9 workspace projects
-$ tsc --noEmit
-$ tsc --noEmit
-$ tsc --noEmit
-$ tsc --noEmit
-$ tsc -b
-$ tsc --noEmit
-EXIT:0

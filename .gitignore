@@ -37,3 +37,14 @@ production/e2e/capturas-cdc16-f2/
 # que o spec de prova desta fase gera, nenhuma delas baseline versionado).
 capturas-cdc16-f14*/
 production/e2e/capturas-cdc16-f14*/
+
+# Revisão de segurança (28/11/2026): saída BRUTA de scanner/relatório em artifacts/ (~12 MB:
+# SBOM, trivy, grype, semgrep, zap, k6, lint, knip) não é fonte e nenhum CI, build ou script
+# a lê (o CI GERA em runner e sobe como artifact; as imagens a excluem via .dockerignore).
+# Fica versionado só o texto AUTORAL (.md: modelo de ameaças, matriz de autorização, triagem,
+# resumos) e zap.yaml. As versões antigas seguem no histórico do git.
+artifacts/sbom/
+artifacts/test-results/
+artifacts/**/*.json
+artifacts/**/*.html
+artifacts/**/*.txt
