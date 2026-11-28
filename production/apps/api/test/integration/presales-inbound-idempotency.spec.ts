@@ -238,8 +238,9 @@ describe("AUD-CMCRM-005: idempotência de /opportunities com erro sem efeito", (
     expect(inesperadas).toEqual([]);
     const criadas = respostas.filter((r) => r.status === 201);
     expect(criadas.length).toBeGreaterThanOrEqual(1);
-    // Todo 201 devolvido é o mesmo registro; nunca uma segunda oportunidade.
-    expect(new Set(criadas.map((r) => JSON.stringify(r.corpo))).size).toBe(1);
+    // Todo 201 devolvido é o mesmo registro. Comparação estrutural (toEqual): o replay vem de
+    // `jsonb`, que reordena as chaves, então JSON.stringify do corpo original e do replay difere.
+    for (const r of criadas) expect(r.corpo).toEqual(criadas[0]!.corpo);
     expect(await oportunidadesPeloNome(corpo.name)).toHaveLength(1);
   });
 
