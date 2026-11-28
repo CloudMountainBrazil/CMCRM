@@ -4496,3 +4496,9 @@ Ordem do dono (28/11): toda tela que envia documento para a IA avisa o limite de
 **Decisão.** Os specs `cmiam-contingency`, `cmiam-contingency-reconcile` e `cmiam-session-exit` (em `production/apps/api/test/integration/`) geram certificado de teste com `/usr/bin/openssl`. Rodam no job `test` (`pnpm --filter api run test:cov`), cuja imagem não traz o binário: falhavam com `spawnSync /usr/bin/openssl ENOENT` (run 3548). O passo `apt-get install openssl` estava no `test-temporal` por engano (commit b4c29751); passou para o `test` e saiu do `test-temporal`, que roda só `infra-temporal` e não chama openssl. O `quality-pr.yml` já tinha o passo.
 
 **Prova.** A execução dos 3 specs dentro do job `test` vem do run no Forgejo, lido pelo agent-infraops; não foi rodada à mão aqui.
+
+## 28/11/2026 — Setup: a etapa "Sistema" não afirma mais verificação (AUD-CMCRM-003)
+
+**Decisão.** A tela de Boas-vindas/Sistema (`apps/web/src/pages/setup/WelcomeStepPage.tsx`) mostrava selos "OK" fixos e o texto "Confirmamos que o ambiente está pronto", sem checagem nenhuma por trás. Os selos e a afirmação saíram; a segunda etapa agora se chama "Próximos passos" e lista só o que o wizard vai pedir (Administrador, Organização, Equipes). Navegação, rota e botão são os mesmos. Não foi criada checagem nem gate de instalação.
+
+**Prova.** `tsc -p tsconfig.app.json`, eslint (0 erros) e `vite build` em `apps/web`; os e2e que passam por `/setup/welcome` só clicam "Começar" e "Continuar", que continuam existindo.

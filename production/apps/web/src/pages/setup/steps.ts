@@ -16,7 +16,7 @@ export interface SetupStepMeta {
  */
 export const SETUP_STEPS: SetupStepMeta[] = [
   { key: "welcome", label: "Boas-vindas", route: "/setup/welcome" },
-  { key: "system", label: "Sistema", route: "/setup/welcome" },
+  { key: "system", label: "Próximos passos", route: "/setup/welcome" },
   { key: "admin", label: "Administrador", route: "/setup/organization" },
   { key: "organization", label: "Organização", route: "/setup/organization" },
   { key: "teams", label: "Equipes", route: "/setup/organization" },

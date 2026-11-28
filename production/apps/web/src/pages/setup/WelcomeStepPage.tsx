@@ -1,10 +1,13 @@
-import { Badge } from "./ui.js";
 import { useSetupStepGroup } from "./SetupWizardContext.js";
 import { SetupStepCard } from "./SetupStepCard.js";
 
-const SYSTEM_CHECKS = ["Conexão com o Postgres real (RLS ativo)", "Autenticação própria do CMCRM"];
+const NEXT_STEPS = [
+  "1. Administrador: nome, e-mail e senha de quem vai gerenciar a organização",
+  "2. Organização: dados da empresa, como nome, CNPJ, fuso horário e moeda",
+  "3. Equipes: as equipes iniciais da organização",
+];
 
-/** `/setup/welcome` — etapas "Boas-vindas" e "Sistema" (evolução do Gate D, doc 08 Fase 5). */
+/** `/setup/welcome` — etapas "Boas-vindas" e "Próximos passos" (evolução do Gate D, doc 08 Fase 5). */
 export function WelcomeStepPage() {
   const { localIndex, isFirstOverall, next, prev } = useSetupStepGroup(["welcome", "system"]);
 
@@ -28,20 +31,14 @@ export function WelcomeStepPage() {
 
   return (
     <SetupStepCard
-      title="Verificação do sistema"
-      description="Confirmamos que o ambiente está pronto antes de começar."
+      title="Próximos passos"
+      description="Nas próximas telas você informa os dados abaixo. Ao final, a organização é criada e você entra pelo login."
       onBack={prev}
       onNextWithoutForm={next}
     >
-      <ul className="flex flex-col gap-2">
-        {SYSTEM_CHECKS.map((label) => (
-          <li
-            key={label}
-            className="flex items-center justify-between gap-3 border-b border-border py-1.5 last:border-none"
-          >
-            <span className="font-sans type-aux text-text">{label}</span>
-            <Badge variant="success">OK</Badge>
-          </li>
+      <ul className="flex flex-col gap-1.5 font-sans type-aux text-text-soft">
+        {NEXT_STEPS.map((label) => (
+          <li key={label}>{label}</li>
         ))}
       </ul>
     </SetupStepCard>
