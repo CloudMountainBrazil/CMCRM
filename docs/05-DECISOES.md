@@ -4490,3 +4490,9 @@ Ordem do dono (28/11): toda tela que envia documento para a IA avisa o limite de
 **Quem lê.** Nenhum CI, build ou script lê esses arquivos commitados. O `ci.yml` só os cita em comentário. O vitest e o sonar usam `artifacts/test-results/`, gerado em runner. O `.dockerignore` já exclui `artifacts`. O `.gitleaks.toml` e o `.gitleaksignore` só tratam o caminho como allowlist/histórico. Os docs de `docs/engineering-control/` citam os caminhos como evidência, em texto, sem link.
 
 **SDK.** `production/vendor/cmiam/cmiam-product-sdk-0.6.0.tgz` fica: o ci.yml o verifica por assinatura (`verify-release.mjs`) em todo job. O `.sha256` ao lado já existe e confere.
+
+## 28/11/2026 — CI Forgejo: openssl no job `test`, não no `test-temporal`
+
+**Decisão.** Os specs `cmiam-contingency`, `cmiam-contingency-reconcile` e `cmiam-session-exit` (em `production/apps/api/test/integration/`) geram certificado de teste com `/usr/bin/openssl`. Rodam no job `test` (`pnpm --filter api run test:cov`), cuja imagem não traz o binário: falhavam com `spawnSync /usr/bin/openssl ENOENT` (run 3548). O passo `apt-get install openssl` estava no `test-temporal` por engano (commit b4c29751); passou para o `test` e saiu do `test-temporal`, que roda só `infra-temporal` e não chama openssl. O `quality-pr.yml` já tinha o passo.
+
+**Prova.** A execução dos 3 specs dentro do job `test` vem do run no Forgejo, lido pelo agent-infraops; não foi rodada à mão aqui.
