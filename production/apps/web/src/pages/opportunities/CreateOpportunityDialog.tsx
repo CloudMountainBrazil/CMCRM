@@ -94,7 +94,7 @@ export function CreateOpportunityDialog({
 
   useEffect(() => {
     if (!open) return;
-    void listUsers().then(setUsers);
+    void listUsers({ assignable: true }).then(setUsers);
     void listPipelines().then(setPipelines);
   }, [open]);
 

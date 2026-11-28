@@ -187,20 +187,31 @@ export class UsersTeamsService {
    * `UsersListAdminGuard` deixar passar (`org_admin`), mesmo critério que approval-tiers e
    * pipelines já usam para separar leitura de negócio vs. administração.
    */
-  async listUsers(tenantContext: TenantContext, options: { includeInactive?: boolean } = {}) {
+  async listUsers(
+    tenantContext: TenantContext,
+    options: { includeInactive?: boolean; assignable?: boolean } = {},
+  ) {
     return withTenant(this.db, tenantContext, (trx) => {
       if (!options.includeInactive) {
         // `analytics.service.ts` consome este mesmo retorno server-side (nunca pela rota
         // HTTP, então nunca passa pelo `UsersListAdminGuard`) e precisa de `teamId`/`teamName`
         // para agrupar métricas por equipe — não é o dado sensível apontado em CMCRM-019
         // (e-mail/role/perfil), por isso continua na projeção mínima.
-        return trx
-          .selectFrom("users")
-          .leftJoin("teams", "teams.id", "users.team_id")
-          .select(["users.id", "users.name", "users.team_id as teamId", "teams.name as teamName"])
-          .where("users.status", "in", ["ativo", "convite-pendente"])
-          .orderBy("users.name")
-          .execute();
+        return (
+          trx
+            .selectFrom("users")
+            .leftJoin("teams", "teams.id", "users.team_id")
+            .select(["users.id", "users.name", "users.team_id as teamId", "teams.name as teamName"])
+            // AUD-CMCRM-004: `assignable` é o filtro dos seletores de dono — só `ativo` recebe
+            // trabalho. O padrão segue incluindo `convite-pendente` (telas que veem convites).
+            .where(
+              "users.status",
+              "in",
+              options.assignable ? ["ativo"] : ["ativo", "convite-pendente"],
+            )
+            .orderBy("users.name")
+            .execute()
+        );
       }
 
       return trx

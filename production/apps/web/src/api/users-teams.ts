@@ -57,8 +57,12 @@ export interface InviteUserPayload {
   teamId?: string;
 }
 
-export function listUsers(options: { includeInactive?: boolean } = {}): Promise<UserDto[]> {
-  return apiGet(`/users${options.includeInactive ? "?includeInactive=true" : ""}`);
+export function listUsers(
+  options: { includeInactive?: boolean; assignable?: boolean } = {},
+): Promise<UserDto[]> {
+  if (options.includeInactive) return apiGet("/users?includeInactive=true");
+  // AUD-CMCRM-004: `assignable` = só ativos (seletores de dono); sem ele, o GET genérico.
+  return apiGet(`/users${options.assignable ? "?assignable=true" : ""}`);
 }
 
 /** Fase 12 ampliada (11/08/2026): auto-atualização do PRÓPRIO perfil (telefone/cargo, usados na assinatura de e-mail) — qualquer usuário autenticado, sem exigir `org_admin`. */

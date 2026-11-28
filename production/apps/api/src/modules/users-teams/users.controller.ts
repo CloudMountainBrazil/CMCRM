@@ -43,13 +43,22 @@ export class UsersController {
       "(e-mail, role, perfil) — só org_admin (CMCRM-019). Padrão false: qualquer autenticado, " +
       "projeção mínima (id, nome) para listas de atribuição.",
   })
+  @ApiQuery({
+    name: "assignable",
+    required: false,
+    description:
+      "true devolve só usuários ATIVOS (sem convite pendente), mesma projeção mínima — " +
+      "seletores de dono (AUD-CMCRM-004). Ignorado quando includeInactive=true.",
+  })
   @ApiOperation({ summary: "Lista usuários reais da organização do tenant autenticado" })
   list(
     @TenantCtx() tenantContext: TenantContext,
     @Query("includeInactive") includeInactive?: string,
+    @Query("assignable") assignable?: string,
   ) {
     return this.usersTeams.listUsers(tenantContext, {
       includeInactive: includeInactive === "true",
+      assignable: assignable === "true",
     });
   }
 

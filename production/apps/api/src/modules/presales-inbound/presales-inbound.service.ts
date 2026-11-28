@@ -1971,6 +1971,7 @@ export class PresalesInboundService {
             "companies.owner_user_id as ownerUserId",
             "users.name as ownerName",
             "users.email as ownerEmail",
+            "users.status as ownerStatus",
           ])
           .where("companies.id", "=", pedido.crm_company_id)
           .executeTakeFirst();
@@ -1981,6 +1982,15 @@ export class PresalesInboundService {
           });
         }
 
+        // AUD-CMCRM-004: dono da empresa que não está ativo (inativo, removido, convite pendente)
+        // não recebe a oportunidade: ela nasce sem dono e vai para a fila. A empresa não é tocada.
+        const donoDaOportunidade = empresa.ownerStatus === "ativo" ? empresa.ownerUserId : null;
+        if (empresa.ownerUserId && !donoDaOportunidade) {
+          this.logger.warn(
+            { motivo: "dono_da_empresa_nao_ativo" },
+            "criarOportunidade: oportunidade criada sem dono (fila)",
+          );
+        }
         const rota = await resolverPipelineEEtapa(trx, "nova_venda");
 
         // `created_by.crm_user_id` é texto livre no contrato. Mesma regra da tela
@@ -2015,7 +2025,7 @@ export class PresalesInboundService {
             pipeline_id: rota.pipelineId,
             stage_id: rota.stageId,
             deal_type: "nova_venda",
-            owner_user_id: empresa.ownerUserId,
+            owner_user_id: donoDaOportunidade,
             // `presales_user_id` só quando a pessoa por acaso TAMBÉM é usuária do CRM (D34/ADR
             // 0014 §2.8). Nome sem conta local não vira usuário aqui.
             presales_user_id: presalesUserId,
@@ -2128,15 +2138,15 @@ export class PresalesInboundService {
           status: 201,
           corpo: {
             crm_opportunity_id: oportunidade.id,
-            ...(empresa.ownerUserId
+            ...(donoDaOportunidade
               ? {
                   owner: {
                     name: empresa.ownerName ?? empresa.ownerEmail ?? "sem nome",
-                    crm_user_id: empresa.ownerUserId,
+                    crm_user_id: donoDaOportunidade,
                   },
                 }
               : {}),
-            unassigned: empresa.ownerUserId === null,
+            unassigned: donoDaOportunidade === null,
             demand_ref: demandRef,
           },
         };

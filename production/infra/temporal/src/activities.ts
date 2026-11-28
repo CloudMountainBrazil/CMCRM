@@ -672,9 +672,19 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
               const team = owner?.teamId
                 ? await trx.selectFrom("teams").select("manager_user_id as managerUserId").where("id", "=", owner.teamId).executeTakeFirst()
                 : undefined;
-              const newOwnerId = team?.managerUserId;
+              const managerUserId = team?.managerUserId;
+              // AUD-CMCRM-004: gestor que não está ativo (inativo, removido, convite pendente) não
+              // recebe a oportunidade — ela vai para a fila sem dono (owner NULL), não fica com o dono atual.
+              const manager = managerUserId
+                ? await trx.selectFrom("users").select("status").where("id", "=", managerUserId).executeTakeFirst()
+                : undefined;
+              const managerAtivo = manager?.status === "ativo";
+              const newOwnerId = managerUserId ? (managerAtivo ? managerUserId : null) : undefined;
+              if (managerUserId && !managerAtivo && managerUserId !== opportunity.ownerUserId) {
+                logger.info({ organizationId: org.id, opportunityId: opportunity.id }, "sla: gestor da equipe não está ativo; oportunidade vai para a fila sem dono");
+              }
 
-              if (newOwnerId && newOwnerId !== opportunity.ownerUserId) {
+              if (newOwnerId !== undefined && newOwnerId !== opportunity.ownerUserId) {
                 await trx.updateTable("opportunities").set({ owner_user_id: newOwnerId }).where("id", "=", opportunity.id).execute();
                 await trx
                   .insertInto("sla_events")
@@ -685,18 +695,22 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
                     days_since_last_contact: daysSinceLastContact,
                     previous_owner_user_id: opportunity.ownerUserId,
                     new_owner_user_id: newOwnerId,
-                    detail: `reatribuída ao gestor da equipe após ${daysSinceLastContact} dias sem contato (limite: ${reassignThresholdDays})`,
+                    detail: newOwnerId
+                      ? `reatribuída ao gestor da equipe após ${daysSinceLastContact} dias sem contato (limite: ${reassignThresholdDays})`
+                      : `devolvida à fila sem dono (gestor da equipe não está ativo) após ${daysSinceLastContact} dias sem contato (limite: ${reassignThresholdDays})`,
                   })
                   .execute();
                 reassignments += 1;
-                await notifyUser(trx, org.id, newOwnerId, {
-                  kind: "sla",
-                  title: `Oportunidade reatribuída: ${opportunity.name}`,
-                  body: `Reatribuída a você após ${daysSinceLastContact} dias sem contato.`,
-                  route: opportunityRoute,
-                  sourceTable: "sla_events",
-                  sourceId: opportunity.id,
-                });
+                if (newOwnerId) {
+                  await notifyUser(trx, org.id, newOwnerId, {
+                    kind: "sla",
+                    title: `Oportunidade reatribuída: ${opportunity.name}`,
+                    body: `Reatribuída a você após ${daysSinceLastContact} dias sem contato.`,
+                    route: opportunityRoute,
+                    sourceTable: "sla_events",
+                    sourceId: opportunity.id,
+                  });
+                }
               }
             }
           }

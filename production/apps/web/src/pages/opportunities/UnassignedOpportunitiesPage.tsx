@@ -359,17 +359,14 @@ function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
 
 export function UnassignedOpportunitiesPage() {
   const fila = useAsyncData<OpportunityListItemDto[]>(listUnassignedOpportunities, []);
-  const usuarios = useAsyncData<UserDto[]>(() => listUsers(), []);
+  const usuarios = useAsyncData<UserDto[]>(() => listUsers({ assignable: true }), []);
   const [escolha, setEscolha] = useState<Record<string, string>>({});
   const [atribuindo, setAtribuindo] = useState<string | null>(null);
   const [erroDaAcao, setErroDaAcao] = useState<string | null>(null);
 
   const oportunidades = fila.data ?? SEM_OPORTUNIDADES;
   const opcoes = useMemo(
-    () =>
-      (usuarios.data ?? SEM_USUARIOS)
-        .filter((u) => u.status !== "inativo")
-        .map((u) => ({ value: u.id, label: u.name || u.email })),
+    () => (usuarios.data ?? SEM_USUARIOS).map((u) => ({ value: u.id, label: u.name || u.email })),
     [usuarios.data],
   );
 
