@@ -4547,3 +4547,7 @@ Os 4 scans (gitleaks, semgrep, trivy-fs, sonar-scan) e o passo do SBOM fazem che
 **Alternativas recusadas.** Apagar as linhas: perde o registro do que foi recusado e por quê. Reenviar com chave nova: reabriria a demanda terminal com um corpo reconstruído, sem prova do original.
 
 **Fonte.** Análise da AUDITORIA, `/tmp/auditoria/cmcrm-005-medicao.md` (complementos 1 e 2).
+
+## CP1c (29/11/2026) — porta e cache por job na CI
+
+**Decisão do dono (sessão AUDITORIA).** Testes de `infra/temporal` leem `CMCRM_TEST_PG_PORT` (fallback 5546) também em `sla-sweep-deleted-opportunity.spec.ts`, o 5º spec com a guarda `:5546/` fixa. No `quality-pr.yml`, o job `trivy-fs` monta o volume `trivy-db-cache` só leitura em `/trivy-db-ro`, copia `db/trivy.db` e `db/metadata.json` para `/tmp/trivy-cache` e roda os três `trivy fs` com `--cache-dir /tmp/trivy-cache --skip-db-update`. O `fanal.db` (lock exclusivo) fica local ao job e o mirror das 03:15 UTC não colide mais com scans em curso. Mirror, script de idade e severidades ficam como estavam.
