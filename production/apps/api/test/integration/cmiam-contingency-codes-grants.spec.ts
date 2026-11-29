@@ -14,7 +14,7 @@ import {
   testing,
 } from "@cmiam/product-sdk";
 import { withTenant } from "db";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter.js";
 import { DbModule } from "../../src/db/db.module.js";
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
@@ -54,6 +54,28 @@ const SENHA = "Senha-De-Contingencia-2026#";
 const FRASE = { statusCode: 401, message: "e-mail ou senha inválidos" };
 /** Razão máxima entre as medianas de tempo de duas recusas que devem ser indistinguíveis (F7-C14, M2). */
 const RAZAO_MAXIMA = 1.25;
+/**
+ * Timeout LOCAL, dos testes de scrypt pesados do arquivo (o §5.7 (1)(2) tem constante própria, abaixo; o
+ * texto a seguir é o histórico do F2e, quando os três dividiam este teto), pelo orçamento das derivações
+ * (scrypt de 128 MiB, ~530 ms no .110 sem carga): (c) "consumo concorrente ... 6 contas" (~22 derivações),
+ * §5.7 (1)(2) "as 6 falhas" (F2e: 25 amostras por caso = 150 logins mais 5 entradas e 2 de aquecimento,
+ * ~160 derivações) e a TERCEIRA exceção, §5.7 (1) "SOZINHO" (20 logins, F2b). Medido antes do F2e, contra o
+ * limite global de 30 s: (c) 12,4 s e (1)(2) 24,0 s (então com 5 amostras por caso). No quality-01 o scrypt
+ * custou 616 ms (run 3561) e 922-1265 ms (run 3635, 2,4x). 120 s é teto operacional, NÃO prova de
+ * desempenho; a causa da lentidão do quality-01 segue PENDENTE.
+ * Não mexe nos parâmetros do scrypt, nos limiares de tempo nem no timeout global do vitest.
+ */
+const TIMEOUT_SCRYPT_PESADO = 120_000;
+/**
+ * Timeout LOCAL do teste §5.7 (1)(2) "as 6 falhas", e só dele (F2f, 28/11/2026, parecer do Codex, opção i).
+ * ORÇAMENTO: o T4 mediu ~138 s só de amostragem (25 amostras por caso = 150 logins, ~160 derivações de
+ * scrypt), fora a preparação (contas, reenvios R17) e as asserções por lote. Os 120 s do F2e ficavam
+ * ABAIXO do custo observado: ao passar de 5 para 25 amostras o teto não foi revisto e ficou insuficiente
+ * (F2e: "Test timed out in 120000ms"). 240 s é margem operacional sobre o custo medido, NÃO é SLA nem
+ * prova de desempenho. Não reduz a amostra e não mexe no timeout global, no do arquivo nem no
+ * TIMEOUT_SCRYPT_PESADO dos outros testes.
+ */
+const TIMEOUT_AMOSTRAGEM_5_7_1_2 = 240_000;
 const BASE = "/api/external/cmiam";
 const MATERIAL = `${BASE}/contingency/material`;
 const GRANTS = "/api/auth/cmiam/contingency/grants";
@@ -239,6 +261,17 @@ async function contaSemCredencial(label: string): Promise<Conta> {
   return { user, externalId, codigos: [] };
 }
 
+/**
+ * Espião de `peppers.byId` do teste M2, restaurado pelo `afterEach`. LIMITAÇÃO DECLARADA (F2b, 28/11/2026):
+ * o timeout do vitest NÃO cancela o corpo do teste. Um corpo que estourou o tempo segue rodando e pode
+ * chamar `login` depois, contaminando a contagem de leituras de pepper do M2 (6/7 em vez de 4, quality-pr
+ * 3635). O `afterEach` só devolve o espião ao fim de cada teste; NÃO cancela o trabalho pendente e NÃO
+ * garante isolamento. Um guard de época foi tentado e retirado (não isolou o corpo do teste: com timeout
+ * forçado em 8 s deu 7, 5, 6, 7 contra 4). A contagem 4 não foi relaxada e nenhuma atividade tardia é
+ * ocultada.
+ */
+let espiaPepper: { mockRestore(): void } | undefined;
+
 const login = (email: string, corpo: Record<string, unknown>) =>
   app.inject({
     method: "POST",
@@ -379,6 +412,13 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
     await deleteSyntheticOrg(org.id);
     rmSync(pepperDir, { recursive: true, force: true });
     await closeTestDbConnections();
+  });
+
+  // Devolve o espião de pepper ao fim de QUALQUER teste (o `finally` de um corpo estourado só roda tarde).
+  // Só restaura o espião: não cancela o corpo pendente (ver a limitação em `espiaPepper`).
+  afterEach(() => {
+    espiaPepper?.mockRestore();
+    espiaPepper = undefined;
   });
 
   beforeEach(async () => {
@@ -544,21 +584,26 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
     expect([x, y].find((r) => r.statusCode === 401)!.json()).toMatchObject(FRASE);
   });
 
-  it("F7-C14 (c): consumo concorrente do mesmo code_id, repetido em 6 contas — uma passa e a outra é a mesma 401", async () => {
-    for (let i = 0; i < 6; i++) {
-      const c = await contaGerida(`conc-${i}`, { mfa: true, codigos: [undefined, undefined] });
-      const corpo = { senha: SENHA, codigoContingencia: c.codigos[0]!.code };
-      const rs = await Promise.all([
-        login(c.user.email, corpo),
-        login(c.user.email, corpo),
-        login(c.user.email, corpo),
-      ]);
-      expect(rs.map((r) => r.statusCode).sort(), `rodada ${i}`).toEqual([200, 401, 401]);
-      for (const r of rs.filter((x) => x.statusCode === 401)) expect(r.json()).toMatchObject(FRASE);
-      expect(await eventos("contingency_code_used", c.user.id)).toHaveLength(1);
-      expect((await codigosDe(c.user.id)).filter((l) => l.used_at !== null)).toHaveLength(1);
-    }
-  });
+  it(
+    "F7-C14 (c): consumo concorrente do mesmo code_id, repetido em 6 contas — uma passa e a outra é a mesma 401",
+    async () => {
+      for (let i = 0; i < 6; i++) {
+        const c = await contaGerida(`conc-${i}`, { mfa: true, codigos: [undefined, undefined] });
+        const corpo = { senha: SENHA, codigoContingencia: c.codigos[0]!.code };
+        const rs = await Promise.all([
+          login(c.user.email, corpo),
+          login(c.user.email, corpo),
+          login(c.user.email, corpo),
+        ]);
+        expect(rs.map((r) => r.statusCode).sort(), `rodada ${i}`).toEqual([200, 401, 401]);
+        for (const r of rs.filter((x) => x.statusCode === 401))
+          expect(r.json()).toMatchObject(FRASE);
+        expect(await eventos("contingency_code_used", c.user.id)).toHaveLength(1);
+        expect((await codigosDe(c.user.id)).filter((l) => l.used_at !== null)).toHaveLength(1);
+      }
+    },
+    TIMEOUT_SCRYPT_PESADO,
+  );
 
   // ---------------------------------------------------------------------------------------
   // (c) liberação temporária
@@ -649,94 +694,162 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
     expect((await sessaoMaisNova(alvo.user.id)).auth_method).toBe("cmiam_grant");
   });
 
-  it("F7 §5.7 (1)(2): as 6 falhas dão a MESMA 401, com tempo equivalente, e só a senha certa gasta o código", async () => {
-    // Uma conta por caso: o login tem teto de 10/min por e-mail, e cada caso entra 3 vezes.
-    const prepara = async (rotulo: string) => {
-      const conta = await contaGerida(rotulo, { mfa: true });
-      const a = codigoDe();
-      const usado = codigoDe();
-      const reenvio = await itemR17(conta.user, conta.externalId, 4, {
-        mfa_required: true,
-        contingency_codes: [
-          entradaDeCodigo(conta.externalId, a),
-          entradaDeCodigo(conta.externalId, usado),
-        ],
-      });
-      expect((await r17([reenvio])).json.result.item_result[0].outcome).toBe("updated");
-      return { conta, a, usado };
-    };
-    const casos: Array<
-      [string, (c: Awaited<ReturnType<typeof prepara>>) => Record<string, unknown>]
-    > = [
-      ["senha errada", (c) => ({ senha: "errada-errada-123", codigoContingencia: c.a.code })],
-      ["código errado", () => ({ senha: SENHA, codigoContingencia: "CRM-0000-0000-0000-0000" })],
-      [
-        "prefixo do outro produto",
-        (c) => ({
-          senha: SENHA,
-          codigoContingencia: `PCP-${c.a.normalized.match(/.{4}/g)!.join("-")}`,
-        }),
-      ],
-      ["código já consumido", (c) => ({ senha: SENHA, codigoContingencia: c.usado.code })],
-      [
-        "grant_code inválido",
-        () => ({ senha: SENHA, codigoLiberacao: "grant-que-nao-existe-1234" }),
-      ],
-      ["código ausente", () => ({ senha: SENHA })],
-    ];
-    const medianas: Record<string, number> = {};
-    // Aquece (JIT, pool, cache do banco): a primeira recusa do arquivo era a mais lenta por isso.
-    const aquece = await prepara("f7-aquece");
-    for (let i = 0; i < 2; i++) await login(aquece.conta.user.email, casos[0]![1](aquece));
-    for (const [nome, corpo] of casos) {
-      const c = await prepara(`f7-${Object.keys(medianas).length}`);
-      if (nome === "código já consumido") {
-        const entrou = await login(c.conta.user.email, {
-          senha: SENHA,
-          codigoContingencia: c.usado.code,
+  it(
+    "F7 §5.7 (1)(2): as 6 falhas dão a MESMA 401, com tempo equivalente, e só a senha certa gasta o código",
+    async () => {
+      // Uma conta por caso: o login tem teto de 10/min por e-mail, e cada caso entra 3 vezes.
+      const prepara = async (rotulo: string) => {
+        const conta = await contaGerida(rotulo, { mfa: true });
+        const a = codigoDe();
+        const usado = codigoDe();
+        const reenvio = await itemR17(conta.user, conta.externalId, 4, {
+          mfa_required: true,
+          contingency_codes: [
+            entradaDeCodigo(conta.externalId, a),
+            entradaDeCodigo(conta.externalId, usado),
+          ],
         });
-        expect(entrou.statusCode).toBe(200);
+        expect((await r17([reenvio])).json.result.item_result[0].outcome).toBe("updated");
+        return { conta, a, usado };
+      };
+      const casos: Array<
+        [string, (c: Awaited<ReturnType<typeof prepara>>) => Record<string, unknown>]
+      > = [
+        ["senha errada", (c) => ({ senha: "errada-errada-123", codigoContingencia: c.a.code })],
+        ["código errado", () => ({ senha: SENHA, codigoContingencia: "CRM-0000-0000-0000-0000" })],
+        [
+          "prefixo do outro produto",
+          (c) => ({
+            senha: SENHA,
+            codigoContingencia: `PCP-${c.a.normalized.match(/.{4}/g)!.join("-")}`,
+          }),
+        ],
+        ["código já consumido", (c) => ({ senha: SENHA, codigoContingencia: c.usado.code })],
+        [
+          "grant_code inválido",
+          () => ({ senha: SENHA, codigoLiberacao: "grant-que-nao-existe-1234" }),
+        ],
+        ["código ausente", () => ({ senha: SENHA })],
+      ];
+      // AMOSTRAGEM E ESTATÍSTICA (FIXADAS ANTES de rodar, F2e 28/11/2026, parecer do Codex):
+      //  - 25 AMOSTRAS POR CASO = 5 LOTES x 5 RODADAS. Cada rodada faz 1 login de cada um dos 6 casos, e a
+      //    ordem dos casos GIRA a cada rodada, sem reiniciar entre lotes: a rodada global g (0..24) começa
+      //    no caso g mod 6. Assim a deriva da máquina cai nos casos em posições diferentes.
+      //  - Contas RENOVADAS por lote: 1 conta por caso e por lote (5 logins + 1 de entrada no "consumido" =
+      //    6 por e-mail, abaixo do teto de 10/min). O teste NÃO mede rate limit. Mais 1 conta de aquecimento.
+      //  - Estatística: a MEDIANA das 25 amostras de cada caso; razão = maior mediana / menor mediana; limiar
+      //    1,6 (o MESMO de antes; não é o 1,25 do M2). Sem retry e sem escolher lote: as 25 amostras de cada
+      //    caso vão inteiras ao log, na ordem de coleta, passando ou não.
+      //  - Isto NÃO é "garantia idêntica" à medição anterior: com mais amostras a janela observada muda
+      //    (a de antes eram 5 por caso, em 1 lote), e uma razão de lote isolado pode passar de 1,6 sem que a
+      //    mediana das 25 passe. O T4 (28/11) viu 1,604 num lote de 5 e 1,058 nas 25.
+      //  - Não afirma corrigir a equalização nem ausência de canal temporal: a suspeita de que o caso
+      //    "prefixo do outro produto" fosse sistematicamente mais rápido NÃO foi confirmada no T4.
+      const LOTES = 5;
+      const RODADAS_POR_LOTE = 5;
+      // Aquece (JIT, pool, cache do banco): a primeira recusa do arquivo era a mais lenta por isso.
+      const aquece = await prepara("f7-aquece");
+      for (let i = 0; i < 2; i++) await login(aquece.conta.user.email, casos[0]![1](aquece));
+      const tempos: Record<string, number[]> = Object.fromEntries(casos.map(([n]) => [n, []]));
+      for (let lote = 0; lote < LOTES; lote++) {
+        const preparadas: Array<Awaited<ReturnType<typeof prepara>>> = [];
+        for (const [i, [nome]] of casos.entries()) {
+          const c = await prepara(`f7-${lote}-${i}`);
+          if (nome === "código já consumido") {
+            const entrou = await login(c.conta.user.email, {
+              senha: SENHA,
+              codigoContingencia: c.usado.code,
+            });
+            expect(entrou.statusCode).toBe(200);
+          }
+          preparadas.push(c);
+        }
+        for (let rodada = 0; rodada < RODADAS_POR_LOTE; rodada++) {
+          const g = lote * RODADAS_POR_LOTE + rodada;
+          for (let k = 0; k < casos.length; k++) {
+            const i = (g + k) % casos.length;
+            const [nome, corpo] = casos[i]!;
+            const c = preparadas[i]!;
+            const t0 = performance.now();
+            const r = await login(c.conta.user.email, corpo(c));
+            tempos[nome]!.push(performance.now() - t0);
+            expect(r.statusCode, nome).toBe(401);
+            expect(r.json(), nome).toMatchObject(FRASE);
+          }
+        }
+        // Nenhuma falha gastou o código `a`; só a entrada certa do caso "consumido" gastou o `usado`.
+        for (const [i, [nome]] of casos.entries()) {
+          const gastos = (await codigosDe(preparadas[i]!.conta.user.id))
+            .filter((l) => l.used_at !== null)
+            .map((l) => l.code_id);
+          expect(gastos, nome).toEqual(
+            nome === "código já consumido" ? [preparadas[i]!.usado.codeId] : [],
+          );
+        }
       }
-      const tempos: number[] = [];
-      for (let i = 0; i < 3; i++) {
-        const t0 = performance.now();
-        const r = await login(c.conta.user.email, corpo(c));
-        tempos.push(performance.now() - t0);
-        expect(r.statusCode, nome).toBe(401);
-        expect(r.json(), nome).toMatchObject(FRASE);
-      }
-      // A mais rápida das 3: o relógio sem os picos de carga do host de teste (a mediana de 3 oscilava).
-      medianas[nome] = tempos.sort((x, y) => x - y)[0]!;
-      // Nenhuma falha gastou o código `a`; só a entrada certa do caso "consumido" gastou o `usado`.
-      const gastos = (await codigosDe(c.conta.user.id))
-        .filter((l) => l.used_at !== null)
-        .map((l) => l.code_id);
-      expect(gastos, nome).toEqual(nome === "código já consumido" ? [c.usado.codeId] : []);
-    }
-    const valores = Object.values(medianas);
-    expect(Math.max(...valores) / Math.min(...valores), JSON.stringify(medianas)).toBeLessThan(1.6);
-  });
+      const mediana = (v: number[]) => [...v].sort((x, y) => x - y)[Math.floor(v.length / 2)]!;
+      const medianas = Object.fromEntries(
+        Object.entries(tempos).map(([nome, v]) => [nome, mediana(v)]),
+      );
+      const valores = Object.values(medianas);
+      const razao = Math.max(...valores) / Math.min(...valores);
+      console.info(
+        `F7 §5.7 (1)(2) ${LOTES} lotes x ${RODADAS_POR_LOTE} rodadas = ${LOTES * RODADAS_POR_LOTE} amostras por caso, ` +
+          `intercaladas, em ordem de coleta (ms): ${JSON.stringify(
+            Object.fromEntries(Object.entries(tempos).map(([n, v]) => [n, v.map(Math.round)])),
+          )} medianas=${JSON.stringify(medianas)} razão=${razao.toFixed(3)} (limiar 1,6)`,
+      );
+      expect(razao, JSON.stringify(medianas)).toBeLessThan(1.6);
+    },
+    TIMEOUT_AMOSTRAGEM_5_7_1_2,
+  );
 
-  it("F7 §5.7 (1): grant_code inválido SOZINHO (no_credential) também é a mesma 401, no tempo de uma senha errada", async () => {
-    const conta = await contaGerida("f7-nocred", { mfa: true });
-    const medir = async (corpo: Record<string, unknown>) => {
-      const tempos: number[] = [];
-      for (let i = 0; i < 3; i++) {
+  it(
+    "F7 §5.7 (1): grant_code inválido SOZINHO (no_credential) também é a mesma 401, no tempo de uma senha errada",
+    async () => {
+      // AMOSTRAGEM E ESTATÍSTICA (definidas antes de medir, F2 28/11/2026):
+      //  - 10 PARES (errada, semSenha), os dois tipos intercalados par a par; a ordem dentro do par alterna
+      //    (par par: errada primeiro; par ímpar: semSenha primeiro), para a deriva da máquina cair igual nos dois.
+      //  - 5 contas, 2 pares por conta (4 logins por conta, abaixo do teto de 10/min por e-mail).
+      //  - Estatística: a MEDIANA dos 10 tempos de cada tipo; razão = maior mediana / menor mediana, limiar 1,6
+      //    (o mesmo de antes). Antes eram 2 blocos sequenciais de 3, com o mínimo de cada bloco.
+      //  - Sem retry e sem escolher a melhor execução: todos os tempos vão ao log abaixo, passando ou não.
+      //  - Isto NÃO afirma resolver a falha de 1,776 do quality-pr 3635; a causa segue desconhecida (o M2 já
+      //    intercala e também falhou). A razão deste teste se compara ao limiar 1,6 DELE, não ao 1,25 do M2.
+      const PARES = 10;
+      const contas: Conta[] = [];
+      for (let k = 0; k < PARES / 2; k++)
+        contas.push(await contaGerida(`f7-nocred-${k}`, { mfa: true }));
+      const tempos: Record<"errada" | "semSenha", number[]> = { errada: [], semSenha: [] };
+      const corpos = {
+        errada: { senha: "errada-errada-123" },
+        semSenha: { codigoLiberacao: "grant-que-nao-existe-1234" },
+      } as const;
+      const medir = async (tipo: "errada" | "semSenha", conta: Conta) => {
         const t0 = performance.now();
-        const r = await login(conta.user.email, corpo);
-        tempos.push(performance.now() - t0);
-        expect(r.statusCode).toBe(401);
-        expect(r.json()).toMatchObject(FRASE);
+        const r = await login(conta.user.email, corpos[tipo]);
+        tempos[tipo].push(performance.now() - t0);
+        expect(r.statusCode, tipo).toBe(401);
+        expect(r.json(), tipo).toMatchObject(FRASE);
+      };
+      for (let par = 0; par < PARES; par++) {
+        const conta = contas[Math.floor(par / 2)]!;
+        const ordem =
+          par % 2 === 0 ? (["errada", "semSenha"] as const) : (["semSenha", "errada"] as const);
+        for (const tipo of ordem) await medir(tipo, conta);
       }
-      return tempos.sort((x, y) => x - y)[0]!;
-    };
-    const errada = await medir({ senha: "errada-errada-123" });
-    const semSenha = await medir({ codigoLiberacao: "grant-que-nao-existe-1234" });
-    expect(
-      Math.max(errada, semSenha) / Math.min(errada, semSenha),
-      `${errada} x ${semSenha}`,
-    ).toBeLessThan(1.6);
-  });
+      const mediana = (v: number[]) => [...v].sort((x, y) => x - y)[Math.floor(v.length / 2)]!;
+      const medianas = { errada: mediana(tempos.errada), semSenha: mediana(tempos.semSenha) };
+      const razao =
+        Math.max(medianas.errada, medianas.semSenha) / Math.min(medianas.errada, medianas.semSenha);
+      console.info(
+        `F7 §5.7 (1) ${PARES} pares intercalados (ms): errada=${JSON.stringify(tempos.errada.map(Math.round))} ` +
+          `semSenha=${JSON.stringify(tempos.semSenha.map(Math.round))} medianas=${JSON.stringify(medianas)} razão=${razao.toFixed(3)}`,
+      );
+      expect(razao, JSON.stringify(medianas)).toBeLessThan(1.6);
+    },
+    TIMEOUT_SCRYPT_PESADO,
+  ); // 3ª exceção do timeout local: 20 logins + 5 contas, o triplo do que o teste fazia.
 
   it("F7-C14 M2: senha errada faz o MESMO trabalho pós-scrypt de senha certa + código errado (leituras de pepper = MACs), sem consumir nada", async () => {
     const peppers = app.get(ContingencyPeppers);
@@ -746,6 +859,7 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
       chamadas++;
       return original(id);
     });
+    espiaPepper = espia;
     const tela = (senha: string, texto: string) => ({
       senha,
       codigoContingencia: texto,

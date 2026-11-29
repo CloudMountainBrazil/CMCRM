@@ -13,6 +13,7 @@ import {
   storedVerifierValue,
   testing,
 } from "@cmiam/product-sdk";
+import { sql } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter.js";
@@ -113,6 +114,16 @@ async function paresComFalha(): Promise<number> {
     .where("scope", "=", "identifier_ip")
     .execute();
   return linhas.length;
+}
+
+/** Chaves (HMAC) das linhas de falha do PAR, para achar a que uma sequência de tentativas acabou de criar. */
+async function chavesDosPares(): Promise<string[]> {
+  const linhas = await migrator
+    .selectFrom("iam_contingency_limit")
+    .select("key")
+    .where("scope", "=", "identifier_ip")
+    .execute();
+  return linhas.map((l) => l.key);
 }
 
 let app: NestFastifyApplication;
@@ -841,7 +852,32 @@ describe("C-2a: R17 e o login de contingência", () => {
         const ip = novoIp();
         // O global de 8 falhas rebaixaria o limiar para 3: zera, para medir o limiar normal (5).
         await migrator.deleteFrom("iam_contingency_limit").where("scope", "=", "global").execute();
+        const antes = new Set(await chavesDosPares());
         for (let i = 0; i < 5; i++) expect((await login(email, "errada", ip)).statusCode).toBe(401);
+        // F2 (28/11/2026): o bloqueio de 1 s armado no 5º erro pode vencer entre a 5ª e a 6ª requisição
+        // (pausa de 1,2 s do runner do quality-pr 3635 → 401 em vez de 429). O degrau de 1 s segue provado
+        // em "a espera do par escala"; aqui o que se mede é a atribuição por par e por usuário. Por isso o
+        // bloqueio é ESTENDIDO, mas só depois de provar no banco que a APLICAÇÃO o criou, com o contador
+        // esperado, e só no registro já bloqueado: o UPDATE nunca fabrica um bloqueio.
+        const novas = (await chavesDosPares()).filter((k) => !antes.has(k));
+        expect(novas, `${email}: um par novo`).toHaveLength(1);
+        const par = await migrator
+          .selectFrom("iam_contingency_limit")
+          .select(["count", "blocked_until"])
+          .where("scope", "=", "identifier_ip")
+          .where("key", "=", novas[0]!)
+          .executeTakeFirstOrThrow();
+        expect(Number(par.count), `${email}: contador do par`).toBe(5);
+        expect(par.blocked_until, `${email}: a aplicação criou o bloqueio`).not.toBeNull();
+        const estendido = await migrator
+          .updateTable("iam_contingency_limit")
+          .set({ blocked_until: sql`now() + interval '30 seconds'` })
+          .where("scope", "=", "identifier_ip")
+          .where("key", "=", novas[0]!)
+          .where("count", "=", 5)
+          .where("blocked_until", "is not", null)
+          .executeTakeFirst();
+        expect(Number(estendido.numUpdatedRows), `${email}: UPDATE em exatamente 1 linha`).toBe(1);
         const r = await login(email, "errada", ip);
         expect(r.statusCode, email).toBe(429);
         expect(Number(r.headers["retry-after"]), email).toBeGreaterThanOrEqual(1);
