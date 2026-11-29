@@ -210,8 +210,10 @@ jobs:
     runs-on: quality
     container:
       image: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a # 0.56.2
+      # O runner (act) le "volume:/dir:ro" como diretorio literal "/dir:ro" montado rw (medido no
+      # run 3684); o somente-leitura vai por options.
+      options: --mount type=volume,src=trivy-db-cache,dst=/trivy-db-ro,readonly
       volumes:
-        - trivy-db-cache:/trivy-db-ro:ro
         - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
     steps:
       - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
