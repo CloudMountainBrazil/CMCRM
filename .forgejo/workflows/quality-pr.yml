@@ -236,7 +236,12 @@ jobs:
         # trivy.db e metadata.json para um diretorio proprio e roda com --cache-dir nele.
         run: |
           mkdir -p /tmp/trivy-cache/db
-          cp /trivy-db-ro/db/trivy.db /trivy-db-ro/db/metadata.json /tmp/trivy-cache/db/
+          cp /trivy-db-ro/db/trivy.db /trivy-db-ro/db/metadata.json /tmp/trivy-cache/db/ || {
+            echo "FALHA: db do trivy ausente no volume somente leitura"
+            ls -la /trivy-db-ro /trivy-db-ro/db 2>&1 | head -20
+            grep trivy /proc/mounts | cut -d" " -f1-4
+            exit 1
+          }
       - name: Checar idade do snapshot do trivy-db (doc SS49.3) — FAIL CLOSED se >7 dias
         run: /opt/cloudmountain-quality/scripts/trivy-db-age-check.sh || [ $? -ne 1 ]
       - name: Trivy fs — relatorio + resumo
