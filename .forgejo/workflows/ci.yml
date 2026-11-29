@@ -122,7 +122,7 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
       - name: apontar .env.test para a porta do job (rede host, porta por job)
-        run: sed -i "s/127\\.0\\.1:5546/127.0.0.1:${CMCRM_TEST_PG_PORT}/g" packages/db/.env.test
+        run: sed -i "s/127\\.0\\.0\\.1:5546/127.0.0.1:${CMCRM_TEST_PG_PORT}/g" packages/db/.env.test
       - run: pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build
       - run: |
           pnpm --filter db run bootstrap:test:roles
@@ -157,7 +157,7 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
       - name: apontar .env.test para a porta do job (rede host, porta por job)
-        run: sed -i "s/127\\.0\\.1:5546/127.0.0.1:${CMCRM_TEST_PG_PORT}/g" packages/db/.env.test
+        run: sed -i "s/127\\.0\\.0\\.1:5546/127.0.0.1:${CMCRM_TEST_PG_PORT}/g" packages/db/.env.test
       - run: |
           pnpm --filter db run bootstrap:test:roles
           pnpm --filter db run migrate:test:up
@@ -201,7 +201,7 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
       - name: apontar .env.test para a porta do job (rede host, porta por job)
-        run: sed -i "s/127\\.0\\.1:5546/127.0.0.1:${CMCRM_TEST_PG_PORT}/g" packages/db/.env.test
+        run: sed -i "s/127\\.0\\.0\\.1:5546/127.0.0.1:${CMCRM_TEST_PG_PORT}/g" packages/db/.env.test
       - run: pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build
       - run: |
           pnpm --filter db run bootstrap:test:roles
