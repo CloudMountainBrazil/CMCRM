@@ -708,7 +708,7 @@ packages:
 
   '@cmiam/product-sdk@file:vendor/cmiam/cmiam-product-sdk-0.6.0.tgz':
     resolution: {integrity: sha512-grGueJhf/Rk5BIQgH6jS3Wz3WnB5YDT/e5hiOJo0yLoWNVgeZB+3At0Ec9nj3C5Yhar5XeSVu7Yfu0MLkyZLWA==, tarball: file:vendor/cmiam/cmiam-product-sdk-0.6.0.tgz}
-    version: 0.4.0
+    version: 0.6.0
     engines: {node: '>=24'}
 
   '@csstools/color-helpers@6.1.0':
