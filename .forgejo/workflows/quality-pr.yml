@@ -208,6 +208,8 @@ jobs:
 
   trivy-fs:
     runs-on: quality
+    env:
+      TRIVY_JOB_CACHE: /tmp/trivy-${{ github.run_id }}-${{ github.job }}
     container:
       image: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a # 0.56.2
       volumes:
@@ -232,6 +234,11 @@ jobs:
           [ "$HEAD_SHA" = "$EXPECTED_SHA" ] || { echo "FALHA: HEAD diverge do SHA do evento"; exit 1; }
       - name: Checar idade do snapshot do trivy-db (doc SS49.3) — FAIL CLOSED se >7 dias
         run: /opt/cloudmountain-quality/scripts/trivy-db-age-check.sh || [ $? -ne 1 ]
+      - name: Cache do trivy por job (copia do db do volume; o job nao grava no volume compartilhado)
+        run: |
+          mkdir -p "$TRIVY_JOB_CACHE"
+          cp -a /root/.cache/trivy/db "$TRIVY_JOB_CACHE/db"
+          ls -l "$TRIVY_JOB_CACHE/db"
       - name: Trivy fs — relatorio + resumo
         run: |
           apk add --no-cache python3 >/dev/null
@@ -247,7 +254,7 @@ jobs:
           # bloquear alguem.
           # nos dois de uma vez reprovaria varios repositorios no mesmo instante, antes de alguem
           # ter olhado a divida. Expor primeiro, tratar item a item, bloquear depois.
-          trivy fs --include-dev-deps --skip-db-update --scanners vuln --severity CRITICAL,HIGH,MEDIUM --format json --output .trivy.json . || true
+          trivy fs --cache-dir "$TRIVY_JOB_CACHE" --include-dev-deps --skip-db-update --scanners vuln --severity CRITICAL,HIGH,MEDIUM --format json --output .trivy.json . || true
           python3 scripts/ci/trivy_summary.py >> "$FORGEJO_STEP_SUMMARY" || true
       - name: Gerando relatorio de achados (painel Infra Ops)
         # CRITICAL/HIGH bloqueiam e MEDIUM avisa: sao as tres severidades que mudam veredito no
@@ -261,13 +268,13 @@ jobs:
         run: |
           mkdir -p sbom
           SBOM="sbom/cmcrm-fs-${EXPECTED_SHA}.cdx.json"
-          trivy fs --include-dev-deps --skip-db-update --format cyclonedx --output "$SBOM" .
+          trivy fs --cache-dir "$TRIVY_JOB_CACHE" --include-dev-deps --skip-db-update --format cyclonedx --output "$SBOM" .
           [ -s "$SBOM" ] || { echo "FALHA: SBOM vazio ou ausente"; exit 1; }
           grep -q '"bomFormat": *"CycloneDX"' "$SBOM" || { echo "FALHA: nao e CycloneDX JSON"; exit 1; }
           [ "$(git rev-parse HEAD)" = "$EXPECTED_SHA" ] || { echo "FALHA: HEAD diverge do SHA do evento"; exit 1; }
           echo "SBOM: $SBOM ($(wc -c < "$SBOM") bytes, CycloneDX, vinculado ao SHA $EXPECTED_SHA no nome)"
       - name: Trivy fs (Caminho A, gate obrigatorio)
-        run: trivy fs --include-dev-deps --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
+        run: trivy fs --cache-dir "$TRIVY_JOB_CACHE" --include-dev-deps --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
 
   sonar-scan:
     needs: [build-and-test]

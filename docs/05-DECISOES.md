@@ -4553,3 +4553,7 @@ Os 4 scans (gitleaks, semgrep, trivy-fs, sonar-scan) e o passo do SBOM fazem che
 **Decisão do dono (sessão AUDITORIA).** `sla-sweep-deleted-opportunity.spec.ts`, o 5º spec com a guarda `:5546/` fixa, lê `CMCRM_TEST_PG_PORT` (fallback 5546) como os outros quatro.
 
 **Cache por job do `trivy-fs`: tentado e revertido.** O plano era montar `trivy-db-cache` somente leitura e rodar `trivy fs --cache-dir` numa cópia de `db/`. O runner `quality` não monta volume nomeado somente leitura: `trivy-db-cache:/dir:ro` vira o diretório literal `/dir:ro`, montado rw (run 3684), e `options: --mount ...,readonly` é ignorado, sem montagem nenhuma (run 3686). O job voltou ao `quality-pr.yml` de afd757b4 (volume rw em `/root/.cache/trivy`). Pendente de decisão do dono.
+
+## CP1d (29/11/2026) — cache por job do trivy-fs, variante volume rw
+
+**Decisão do dono (sessão AUDITORIA, "porta e cache por job"); variante técnica do agent-master.** O volume `trivy-db-cache` segue montado como antes (leitura e escrita, em `/root/.cache/trivy`). Um passo novo copia `db/` (`trivy.db` e `metadata.json`) para `/tmp/trivy-<run_id>-<job>` e os três `trivy fs` rodam com `--cache-dir` nessa cópia e `--skip-db-update`. O `fanal.db` fica no diretório do job; o job não grava no volume compartilhado. Severidades, saídas e o passo de idade do snapshot não mudam.
