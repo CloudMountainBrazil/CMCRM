@@ -19,6 +19,7 @@ import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.fil
 import { DbModule } from "../../src/db/db.module.js";
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { CmiamContingencyModule } from "../../src/modules/cmiam-contingency/cmiam-contingency.module.js";
+import { ContingencyLimitKey } from "../../src/modules/cmiam-contingency/contingency-limit-key.js";
 import { ContingencyPeppers } from "../../src/modules/cmiam-contingency/contingency-peppers.js";
 import { CmiamReconciliationService } from "../../src/modules/cmiam-contingency/cmiam-reconciliation.service.js";
 import {
@@ -1157,7 +1158,7 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
 
   it("F7 §5.7 (3): toda falha, de qualquer dos 6 tipos, conta no par e no IP; a espera começa em 1 s e vai a 30 s", async () => {
     const conta = await contaGerida("f7-limite", { mfa: true });
-    // Só as linhas deste caso: as de outros testes do arquivo falsificariam a leitura por escopo.
+    // Preparo do caso: limpa os contadores de ip e de par antes do cenário; a leitura abaixo usa a chave exata deste cenário.
     await migrator
       .deleteFrom("iam_contingency_limit")
       .where("scope", "in", ["ip", "identifier_ip"])
@@ -1186,15 +1187,26 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
     const espera = Number(/em (\d+)s/.exec(String(barrada.json().message))?.[1]);
     expect(espera).toBeGreaterThanOrEqual(1);
     expect(espera).toBeLessThanOrEqual(30);
-    // O IP contou todas as tentativas (5 falhas + a barrada); o par tem 5 falhas.
-    const linhas = await migrator
-      .selectFrom("iam_contingency_limit")
-      .select(["scope", "count"])
-      .where("scope", "in", ["ip", "identifier_ip"])
-      .execute();
-    const porEscopo = Object.fromEntries(linhas.map((l) => [l.scope, Number(l.count)]));
-    expect(porEscopo["ip"]).toBeGreaterThanOrEqual(6);
-    expect(porEscopo["identifier_ip"]).toBe(5);
+    // O IP contou todas as tentativas (5 falhas + a barrada); o par tem 5 falhas. Lê as chaves EXATAS
+    // deste cenário, derivadas como o produto as deriva (contingency-limits.ts:69 e contingency.service.ts:122):
+    // `ip` = o próprio IP; `identifier_ip` = HMAC("par", e-mail normalizado como auth.service.ts:136, IP).
+    // Exatamente UMA linha por chave: linha de outro IP ou par não entra, e duplicada ou ausente reprova.
+    const chaveDoPar = app
+      .get(ContingencyLimitKey, { strict: false })
+      .hmac("par", conta.user.email.trim().toLowerCase(), ip);
+    const linhasDe = (scope: string, key: string) =>
+      migrator
+        .selectFrom("iam_contingency_limit")
+        .select(["count"])
+        .where("scope", "=", scope)
+        .where("key", "=", key)
+        .execute();
+    const linhasDoIp = await linhasDe("ip", ip);
+    const linhasDoPar = await linhasDe("identifier_ip", chaveDoPar);
+    expect(linhasDoIp).toHaveLength(1);
+    expect(linhasDoPar).toHaveLength(1);
+    expect(Number(linhasDoIp[0]!.count)).toBeGreaterThanOrEqual(6);
+    expect(Number(linhasDoPar[0]!.count)).toBe(5);
     // Outro IP, mesma conta: não herda a espera do par (não é bloqueio da conta), mas a falha segue contada.
     expect((await login(conta.user.email, { senha: "errada-errada-123" })).statusCode).toBe(401);
   });
