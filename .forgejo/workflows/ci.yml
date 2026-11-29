@@ -23,6 +23,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Runner em rede host: dois jobs simultaneos no mesmo host colidem em porta fixa. Este job
+  # escolhe, por run, portas livres (sondadas por /dev/tcp) e os jobs com service as leem em
+  # needs.ports.outputs.*; os specs leem CMCRM_TEST_PG_PORT / _IMAP_PORT / _SMTP_PORT.
+  ports:
+    runs-on: pilot-node24
+    defaults:
+      run:
+        working-directory: /tmp
+    outputs:
+      pg_test: ${{ steps.pick.outputs.pg_test }}
+      pg_db: ${{ steps.pick.outputs.pg_db }}
+      pg_temporal: ${{ steps.pick.outputs.pg_temporal }}
+      imap: ${{ steps.pick.outputs.imap }}
+      smtp: ${{ steps.pick.outputs.smtp }}
+    steps:
+      - id: pick
+        run: |
+          used=" "
+          pick() {
+            local p
+            while :; do
+              p=$((20000 + RANDOM * 40000 / 32768))
+              case "$used" in *" $p "*) continue ;; esac
+              (exec 3<>/dev/tcp/127.0.0.1/$p) 2>/dev/null && continue
+              used="$used$p "
+              echo "$p"
+              return
+            done
+          }
+          for k in pg_test pg_db pg_temporal imap smtp; do
+            p=$(pick); used="$used$p "
+            echo "$k=$p" | tee -a "$GITHUB_OUTPUT"
+          done
+
   lint:
     runs-on: pilot-node24
     steps:
@@ -65,6 +99,9 @@ jobs:
 
   test:
     runs-on: pilot-node24
+    needs: [ports]
+    env:
+      CMCRM_TEST_PG_PORT: ${{ needs.ports.outputs.pg_test }}
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -73,17 +110,19 @@ jobs:
           POSTGRES_USER: cmcrm_migrator
           POSTGRES_PASSWORD: cmcrm_test_only_not_a_secret
         ports:
-          - 5546:5546
+          - ${{ needs.ports.outputs.pg_test }}:${{ needs.ports.outputs.pg_test }}
         options: >-
-          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p 5546"
+          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p ${{ needs.ports.outputs.pg_test }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-        cmd: ["-p", "5546"]
+        cmd: ["-p", "${{ needs.ports.outputs.pg_test }}"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
+      - name: apontar .env.test para a porta do job (rede host, porta por job)
+        run: sed -i "s/127\\.0\\.1:5546/127.0.0.1:${CMCRM_TEST_PG_PORT}/g" packages/db/.env.test
       - run: pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build
       - run: |
           pnpm --filter db run bootstrap:test:roles
@@ -95,6 +134,9 @@ jobs:
 
   test-db:
     runs-on: pilot-node24
+    needs: [ports]
+    env:
+      CMCRM_TEST_PG_PORT: ${{ needs.ports.outputs.pg_db }}
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -103,17 +145,19 @@ jobs:
           POSTGRES_USER: cmcrm_migrator
           POSTGRES_PASSWORD: cmcrm_test_only_not_a_secret
         ports:
-          - 5546:5546
+          - ${{ needs.ports.outputs.pg_db }}:${{ needs.ports.outputs.pg_db }}
         options: >-
-          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p 5546"
+          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p ${{ needs.ports.outputs.pg_db }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-        cmd: ["-p", "5546"]
+        cmd: ["-p", "${{ needs.ports.outputs.pg_db }}"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
+      - name: apontar .env.test para a porta do job (rede host, porta por job)
+        run: sed -i "s/127\\.0\\.1:5546/127.0.0.1:${CMCRM_TEST_PG_PORT}/g" packages/db/.env.test
       - run: |
           pnpm --filter db run bootstrap:test:roles
           pnpm --filter db run migrate:test:up
@@ -122,6 +166,11 @@ jobs:
 
   test-temporal:
     runs-on: pilot-node24
+    needs: [ports]
+    env:
+      CMCRM_TEST_PG_PORT: ${{ needs.ports.outputs.pg_temporal }}
+      CMCRM_TEST_IMAP_PORT: ${{ needs.ports.outputs.imap }}
+      CMCRM_TEST_SMTP_PORT: ${{ needs.ports.outputs.smtp }}
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -130,27 +179,29 @@ jobs:
           POSTGRES_USER: cmcrm_migrator
           POSTGRES_PASSWORD: cmcrm_test_only_not_a_secret
         ports:
-          - 5546:5546
+          - ${{ needs.ports.outputs.pg_temporal }}:${{ needs.ports.outputs.pg_temporal }}
         options: >-
-          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p 5546"
+          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p ${{ needs.ports.outputs.pg_temporal }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-        cmd: ["-p", "5546"]
+        cmd: ["-p", "${{ needs.ports.outputs.pg_temporal }}"]
       greenmail:
         image: greenmail/standalone:2.1.3
         env:
           GREENMAIL_OPTS: >-
             -Dgreenmail.users=e2e-imap-test:e2eImapTest123!@localhost
             -Dgreenmail.hostname=0.0.0.0
-            -Dgreenmail.smtp.port=13025 -Dgreenmail.imap.port=13143
+            -Dgreenmail.smtp.port=${{ needs.ports.outputs.smtp }} -Dgreenmail.imap.port=${{ needs.ports.outputs.imap }}
         ports:
-          - 13025:13025
-          - 13143:13143
+          - ${{ needs.ports.outputs.smtp }}:${{ needs.ports.outputs.smtp }}
+          - ${{ needs.ports.outputs.imap }}:${{ needs.ports.outputs.imap }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
+      - name: apontar .env.test para a porta do job (rede host, porta por job)
+        run: sed -i "s/127\\.0\\.1:5546/127.0.0.1:${CMCRM_TEST_PG_PORT}/g" packages/db/.env.test
       - run: pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build
       - run: |
           pnpm --filter db run bootstrap:test:roles

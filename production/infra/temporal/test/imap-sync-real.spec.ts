@@ -62,8 +62,8 @@ if (!process.env.INTEGRATIONS_TOKEN_ENCRYPTION_KEY) {
 }
 
 const GREENMAIL_HOST = "127.0.0.1";
-const GREENMAIL_IMAP_PORT = 13143;
-const GREENMAIL_SMTP_PORT = 13025;
+const GREENMAIL_IMAP_PORT = Number(process.env.CMCRM_TEST_IMAP_PORT ?? 13143);
+const GREENMAIL_SMTP_PORT = Number(process.env.CMCRM_TEST_SMTP_PORT ?? 13025);
 const GREENMAIL_USER = "e2e-imap-test";
 const GREENMAIL_PASS = "e2eImapTest123!";
 

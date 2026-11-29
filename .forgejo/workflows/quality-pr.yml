@@ -49,8 +49,6 @@ jobs:
           POSTGRES_DB: cmcrm_test
           POSTGRES_USER: cmcrm_migrator
           POSTGRES_PASSWORD: cmcrm_test_only_not_a_secret
-        ports:
-          - 5546:5546
         options: >-
           --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p 5546"
           --health-interval 5s
