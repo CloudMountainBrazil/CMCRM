@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { loadavg, tmpdir } from "node:os";
 import path from "node:path";
 import { ConfigModule } from "@nestjs/config";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
@@ -52,7 +52,11 @@ import {
 const migrator = getMigratorDb();
 const SENHA = "Senha-De-Contingencia-2026#";
 const FRASE = { statusCode: 401, message: "e-mail ou senha inválidos" };
-/** Razão máxima entre as medianas de tempo de duas recusas que devem ser indistinguíveis (F7-C14, M2). */
+/**
+ * Razão máxima entre o MAIOR e o MENOR dos 1ºs quartis (Q1, índice floor(n/4)) dos tempos dos TRÊS casos de
+ * recusa que devem ser indistinguíveis (F7-C14, M2). O par extremo pode mudar entre execuções: decorre de
+ * max/min, não de escolha. Q1 aprovado não prova ausência de canal temporal.
+ */
 const RAZAO_MAXIMA = 1.25;
 /**
  * Timeout LOCAL, dos testes de scrypt pesados do arquivo (o §5.7 (1)(2) tem constante própria, abaixo; o
@@ -271,6 +275,48 @@ async function contaSemCredencial(label: string): Promise<Conta> {
  * ocultada.
  */
 let espiaPepper: { mockRestore(): void } | undefined;
+
+/**
+ * Registro do M2 (F7-C14) SEM credencial: só índices de conta, nomes de caso e tempos. Nunca e-mail, senha,
+ * código, token nem corpo de resposta. Roda num `finally` do teste: sai com o que foi coletado mesmo se uma
+ * amostra falhar antes da razão (vetor vazio é pulado) e nunca lança, para não mascarar a falha original.
+ */
+function registrarM2(r: {
+  cabecalho: string;
+  carga0: number[];
+  amostras: Array<{
+    seq: number;
+    rodada: number;
+    conta: number;
+    posicao: number;
+    caso: string;
+    ms: number;
+    status: number;
+  }>;
+  tempos: Map<string, number[]>;
+  lentoMs: number;
+}): void {
+  const um = (n: number) => n.toFixed(1);
+  console.info(
+    `F7-C14 M2 cabeçalho: ${r.cabecalho} loadavg_inicio=${r.carga0.map(um).join("/")} loadavg_fim=${loadavg().map(um).join("/")}`,
+  );
+  for (const a of r.amostras)
+    console.info(
+      `F7-C14 M2 amostra seq=${a.seq} rodada=${a.rodada} conta=${a.conta} posicao=${a.posicao} caso="${a.caso}" ms=${um(a.ms)} status=${a.status}`,
+    );
+  for (const [nome, v] of r.tempos) {
+    if (v.length === 0) {
+      console.info(`F7-C14 M2 caso="${nome}" sem amostras`);
+      continue;
+    }
+    const o = [...v].sort((x, y) => x - y);
+    const q = (p: number) => o[Math.floor(o.length * p)]!;
+    const lentas = o.filter((x) => x > r.lentoMs).length / o.length;
+    console.info(
+      `F7-C14 M2 caso="${nome}" ordenado=[${o.map(um).join(",")}] piso=${um(o[0]!)} q1=${um(q(0.25))} mediana=${um(q(0.5))} q3=${um(q(0.75))} max=${um(o[o.length - 1]!)} frac_acima_${r.lentoMs}ms=${lentas.toFixed(2)}`,
+    );
+  }
+}
 
 const login = (email: string, corpo: Record<string, unknown>) =>
   app.inject({
@@ -897,11 +943,30 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
     expect(medidas).toEqual(Object.fromEntries(Object.keys(medidas).map((nome) => [nome, 4])));
   });
 
+  /* Timeout LOCAL deste teste (formato real da tela), e só dele: 180 s. ORÇAMENTO ESTIMADO (não é SLA nem prova
+   * de desempenho): 30 amostras por caso = 90 logins + 3 de aquecimento + 21 contas = ~114 derivações de scrypt;
+   * a ~0,72-1,27 s por derivação (F2f no .110, CI 3656, quality-01 3635) dá ~82-145 s. Mesmo valor de antes; não
+   * reaproveita o do §5.7 e não mexe no timeout global. */
   it("F7-C14 M2: senha certa + código errado e senha errada têm o mesmo tempo no formato real da tela (os dois campos com o mesmo texto)", async () => {
-    // 3 contas por caso x 5 amostras = 15 por caso (o login tem teto de 10/min por e-mail). Os casos
-    // se alternam a cada rodada, para a deriva da máquina cair igual sobre todos.
-    const CONTAS = 3;
+    // 30 amostras FIXAS por caso (definidas aqui, antes de medir; nada depende do resultado): 6 contas x 5
+    // rodadas. Cada conta recebe exatamente 5 logins, todos do mesmo caso (teto de 10/min por e-mail). Os casos
+    // se alternam a cada amostra, para a deriva da máquina cair igual sobre todos; a posição no trio (1ª, 2ª,
+    // 3ª) é balanceada: cada caso ocupa cada posição 10 vezes de 30.
+    // LIMITES (lidos no código em 141611a6, não executados): `login` sai de um IP NOVO a cada chamada
+    // (`novoIp()`), então o contador do IP e o do par (identificador, IP) valem 1 e a espera por par nunca
+    // arma. O que limita é o contador GLOBAL de falhas da organização (`opcoes.globalFailures`, 100): 90
+    // medidas + 3 de aquecimento = 93 e o alerta (trabalho extra dentro do login medido) não pode disparar.
+    // NÃO troque `novoIp()` por IP fixo: com IP fixo o IP (20) e o par (5 falhas) passam a limitar.
+    // O alerta sai em `count === globalFailures + 1` (contingency-limits.ts:142): a 101ª falha. Sem ele, o
+    // total tem de ser <= globalFailures, que é o `expect` abaixo. A margem (93 de 100) vale por ser um desenho
+    // determinístico com o contador zerado pelo `beforeEach`, não por probabilidade: nada mais soma falhas na
+    // organização durante este teste (o pressuposto é um escopo sem outro teste concorrente).
+    const inicioTotal = performance.now();
+    const CONTAS_POR_CASO = 6;
     const RODADAS = 5;
+    const AMOSTRAS = CONTAS_POR_CASO * RODADAS;
+    const INDICE_Q1 = Math.floor(AMOSTRAS / 4);
+    const LENTO_MS = 700;
     const casos: Array<[string, (c: Conta) => Record<string, unknown>]> = [
       [
         "senha errada + código válido",
@@ -928,49 +993,110 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
         }),
       ],
     ];
+    // Falhas de login que o teste soma no contador GLOBAL da organização (o `beforeEach` o zerou): as medidas
+    // mais 1 de aquecimento por caso. Passando de `globalFailures` o alerta dispara DENTRO de um login medido.
+    const FALHAS_TOTAIS = (AMOSTRAS + 1) * casos.length;
+    expect(FALHAS_TOTAIS).toBeLessThanOrEqual(opcoes.globalFailures);
     const contas = new Map<string, Conta[]>();
+    const aquecimento = new Map<string, Conta>();
     for (const [nome] of casos) {
       const lista: Conta[] = [];
-      for (let i = 0; i < CONTAS; i++)
+      for (let i = 0; i < CONTAS_POR_CASO; i++)
         lista.push(
           await contaGerida(`m2-${lista.length}`, { mfa: true, codigos: [undefined, undefined] }),
         );
       contas.set(nome, lista);
+      aquecimento.set(
+        nome,
+        await contaGerida("m2-aquece", { mfa: true, codigos: [undefined, undefined] }),
+      );
     }
     const tempos = new Map<string, number[]>(casos.map(([nome]) => [nome, []]));
-    // Aquece o JIT, o pool e a cache do banco antes de medir.
-    for (const [nome, corpo] of casos) {
-      const c = contas.get(nome)![CONTAS - 1]!;
-      expect((await login(c.user.email, corpo(c))).statusCode).toBe(401);
-    }
-    for (let rodada = 0; rodada < RODADAS; rodada++) {
-      for (let i = 0; i < CONTAS; i++) {
-        // A ordem gira a cada amostra: nenhum caso é sempre o primeiro (o primeiro após uma pausa é mais lento).
-        for (let k = 0; k < casos.length; k++) {
-          const [nome, corpo] = casos[(k + rodada + i) % casos.length]!;
-          const c = contas.get(nome)![i]!;
-          const t0 = performance.now();
-          const r = await login(c.user.email, corpo(c));
-          tempos.get(nome)!.push(performance.now() - t0);
-          expect(r.statusCode, nome).toBe(401);
-          expect(r.json(), nome).toMatchObject(FRASE);
+    const amostras: Array<{
+      seq: number;
+      rodada: number;
+      conta: number;
+      posicao: number;
+      caso: string;
+      ms: number;
+      status: number;
+    }> = [];
+    // Aquece o JIT, o pool e a cache do banco antes de medir: 1 login por caso, em conta PRÓPRIA do
+    // aquecimento (nenhuma conta medida passa de 5 logins) e fora das amostras.
+    // O `finally` descarrega o que foi coletado se uma asserção do aquecimento ou do laço interromper o teste
+    // (429, status ou corpo inesperado); a falha original segue falhando com a mesma mensagem. LIMITAÇÃO: se o
+    // teste estourar o timeout, o corpo não é cancelado e o `finally` só roda quando o `await` em curso
+    // terminar, possivelmente depois de o teste já ter sido dado como falho; nesse caso não há garantia de log.
+    const carga0 = loadavg();
+    let inicio: number;
+    let fimAmostragem: number;
+    try {
+      for (const [nome, corpo] of casos) {
+        const c = aquecimento.get(nome)!;
+        expect((await login(c.user.email, corpo(c))).statusCode).toBe(401);
+      }
+      inicio = performance.now();
+      for (let rodada = 0; rodada < RODADAS; rodada++) {
+        for (let i = 0; i < CONTAS_POR_CASO; i++) {
+          // A ordem gira a cada amostra: nenhum caso é sempre o primeiro (o primeiro após uma pausa é mais lento).
+          for (let k = 0; k < casos.length; k++) {
+            const [nome, corpo] = casos[(k + rodada + i) % casos.length]!;
+            const c = contas.get(nome)![i]!;
+            const t0 = performance.now();
+            const r = await login(c.user.email, corpo(c));
+            const ms = performance.now() - t0;
+            tempos.get(nome)!.push(ms);
+            amostras.push({
+              seq: amostras.length,
+              rodada,
+              conta: i,
+              posicao: k,
+              caso: nome,
+              ms,
+              status: r.statusCode,
+            });
+            expect(r.statusCode, nome).toBe(401);
+            expect(r.json(), nome).toMatchObject(FRASE);
+          }
         }
       }
+      // Fim do laço, logo após a última amostra e antes do registro (que imprime os logs e fica fora da duração).
+      fimAmostragem = performance.now();
+    } finally {
+      // Registro SEM credencial (só índices, nomes de caso e tempos), também na falha antecipada. Nunca
+      // e-mail, senha, código, token nem corpo de resposta; e nunca lança (não mascara a falha original).
+      try {
+        registrarM2({
+          cabecalho: `amostras=${AMOSTRAS} contas_por_caso=${CONTAS_POR_CASO} rodadas=${RODADAS} indice_q1=${INDICE_Q1} limiar=${RAZAO_MAXIMA} coletadas=${amostras.length}`,
+          carga0,
+          amostras,
+          tempos,
+          lentoMs: LENTO_MS,
+        });
+      } catch {
+        console.info(
+          "F7-C14 M2 registro dos brutos falhou (a falha original do teste segue valendo)",
+        );
+      }
     }
+    const duracaoAmostragemMs = fimAmostragem - inicio;
     // 1º quartil, não a mediana: no host de teste (carga ~12) o tempo é bimodal — ~540 ms normal e 800-1000 ms
     // nos picos de carga, que atingem ~40% das amostras e viravam a mediana (razão 1,44 sem diferença de caso).
-    // O quartil baixo é o que um atacante usa (o relógio sem o ruído) e ficou estável.
-    const quartil = (v: number[]) => [...v].sort((x, y) => x - y)[Math.floor(v.length / 4)]!;
-    const medianas = Object.fromEntries([...tempos].map(([nome, v]) => [nome, quartil(v)]));
-    for (const v of tempos.values()) expect(v.length).toBeGreaterThanOrEqual(15);
-    const valores = Object.values(medianas);
-    const razao = Math.max(...valores) / Math.min(...valores);
+    // Q1 aprovado não prova ausência de canal temporal.
+    const ordenado = (v: number[]) => [...v].sort((x, y) => x - y);
+    const quartil = (v: number[]) => ordenado(v)[Math.floor(v.length / 4)]!;
+    const quartis = Object.fromEntries([...tempos].map(([nome, v]) => [nome, quartil(v)]));
+    for (const v of tempos.values()) expect(v).toHaveLength(AMOSTRAS);
+    const nomes = Object.keys(quartis);
+    const maior = nomes.reduce((a, b) => (quartis[b]! > quartis[a]! ? b : a));
+    const menor = nomes.reduce((a, b) => (quartis[b]! < quartis[a]! ? b : a));
+    const razao = quartis[maior]! / quartis[menor]!;
     console.info(
-      `F7-C14 M2 1º quartil (ms): ${JSON.stringify(medianas)} razão=${razao.toFixed(3)}`,
+      `F7-C14 M2 1º quartil (ms): ${JSON.stringify(quartis)} razão=${razao.toFixed(3)} maior_q1="${maior}" menor_q1="${menor}" duracao_amostragem_ms=${duracaoAmostragemMs.toFixed(0)} duracao_ate_resumo_ms=${(performance.now() - inicioTotal).toFixed(0)}`,
     );
-    expect(razao, JSON.stringify(medianas)).toBeLessThan(RAZAO_MAXIMA);
+    expect(razao, JSON.stringify(quartis)).toBeLessThan(RAZAO_MAXIMA);
     // Nenhum dos códigos foi gasto, nem pelo caso "senha errada + código válido".
-    for (const lista of contas.values())
+    for (const lista of [...contas.values(), [...aquecimento.values()]])
       for (const c of lista)
         expect((await codigosDe(c.user.id)).filter((l) => l.used_at !== null)).toEqual([]);
   }, 180_000);
