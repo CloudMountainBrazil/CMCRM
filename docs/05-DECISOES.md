@@ -4548,6 +4548,8 @@ Os 4 scans (gitleaks, semgrep, trivy-fs, sonar-scan) e o passo do SBOM fazem che
 
 **Fonte.** Análise da AUDITORIA, `/tmp/auditoria/cmcrm-005-medicao.md` (complementos 1 e 2).
 
-## CP1c (29/11/2026) — porta e cache por job na CI
+## CP1c (29/11/2026) — porta por job na CI; cache por job do trivy NÃO aplicado
 
-**Decisão do dono (sessão AUDITORIA).** Testes de `infra/temporal` leem `CMCRM_TEST_PG_PORT` (fallback 5546) também em `sla-sweep-deleted-opportunity.spec.ts`, o 5º spec com a guarda `:5546/` fixa. No `quality-pr.yml`, o job `trivy-fs` monta o volume `trivy-db-cache` só leitura em `/trivy-db-ro`, copia `db/trivy.db` e `db/metadata.json` para `/tmp/trivy-cache` e roda os três `trivy fs` com `--cache-dir /tmp/trivy-cache --skip-db-update`. O `fanal.db` (lock exclusivo) fica local ao job e o mirror das 03:15 UTC não colide mais com scans em curso. Mirror, script de idade e severidades ficam como estavam.
+**Decisão do dono (sessão AUDITORIA).** `sla-sweep-deleted-opportunity.spec.ts`, o 5º spec com a guarda `:5546/` fixa, lê `CMCRM_TEST_PG_PORT` (fallback 5546) como os outros quatro.
+
+**Cache por job do `trivy-fs`: tentado e revertido.** O plano era montar `trivy-db-cache` somente leitura e rodar `trivy fs --cache-dir` numa cópia de `db/`. O runner `quality` não monta volume nomeado somente leitura: `trivy-db-cache:/dir:ro` vira o diretório literal `/dir:ro`, montado rw (run 3684), e `options: --mount ...,readonly` é ignorado, sem montagem nenhuma (run 3686). O job voltou ao `quality-pr.yml` de afd757b4 (volume rw em `/root/.cache/trivy`). Pendente de decisão do dono.
