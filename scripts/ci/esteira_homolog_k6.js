@@ -1,3 +1,4 @@
+/* global __ENV, open */
 // k6 da homologação: VUs baixos, só leitura (GET), login por papel no setup. Roda via homolog-k6.yml.
 // Env: CONFIG (caminho do homolog.json), METAS (caminho do k6-metas.json, pode não existir),
 // SAIDA (relatório para esteira_homolog.py), ZAP_BASE_URL (único alvo) e as credenciais dos papéis.
@@ -8,8 +9,9 @@ import { check, sleep, fail } from "k6";
 const todo = JSON.parse(open(__ENV.CONFIG));
 const cfg = todo.k6;
 let metas = {};
-try { metas = JSON.parse(open(__ENV.METAS)); } catch (e) { metas = {}; }
-const BASE = __ENV.ZAP_BASE_URL.replace(/\/+$/, "");
+try { metas = JSON.parse(open(__ENV.METAS)); } catch { metas = {}; }
+let BASE = __ENV.ZAP_BASE_URL;
+while (BASE.endsWith("/")) BASE = BASE.slice(0, -1);
 const nomes = cfg.endpoints.map((e) => e.nome);
 const LOGIN = Object.assign({ caminho: "/api/auth/login", campo_usuario: "email", campo_senha: "password", campo_token: "token" }, todo.login || {});
 
