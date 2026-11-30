@@ -210,7 +210,8 @@ jobs:
               sys.exit(1)
           erros = [r for r in (d.get("errors") or []) if r.get("level") == "error"]
           achados = d.get("results") or []
-          for a in achados[:50]:
+          # TODOS os achados, sem corte: o corte em 50 impedia a triagem completa.
+          for a in achados:
               print(f"{a.get('check_id')}  {a.get('path')}:{(a.get('start') or {}).get('line')}")
           if erros:
               print(f"semgrep reportou {len(erros)} erro(s) de execucao")
