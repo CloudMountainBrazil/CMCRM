@@ -140,7 +140,7 @@ jobs:
         # package-lock.json e não há node_modules; ESTEIRA_PREPARO substitui o comando (ex. pnpm);
         # lockfile sem node_modules no fim reprova o check em qualquer modo.
         env:
-          ESTEIRA_PREPARO: ${{ vars.ESTEIRA_PREPARO || 'apk add --no-cache nodejs npm >/dev/null && npm install -g pnpm@11.17.0 >/dev/null && cd production && pnpm install --frozen-lockfile --ignore-scripts' }}
+          ESTEIRA_PREPARO: ${{ vars.ESTEIRA_PREPARO || 'apk add --no-cache nodejs npm >/dev/null && npm install -g @pnpm/exe@11.17.0 >/dev/null && cd production && pnpm install --frozen-lockfile --ignore-scripts' }}
         run: |
           set -eu
           if [ -n "$ESTEIRA_PREPARO" ]; then
