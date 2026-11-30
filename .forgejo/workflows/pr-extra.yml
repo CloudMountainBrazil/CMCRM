@@ -1,0 +1,169 @@
+# Template canônico — verificações extras de PR da esteira de qualidade (F4 onda 1).
+# Copie para .forgejo/workflows/ do produto, junto com scripts/ci/esteira_pr_extra.py (cópia de
+# templates/scripts/) e a política policies/licencas-proibidas.txt. Resolva os pontos "# ADAPTAR:".
+# runs-on: quality sempre — nunca scan/semgrep/trivy/pilot* (runner de deploy pré-existente).
+#
+# Duas verificações, as duas em MODO AVISO por 14 dias (decisão do dono, 30/11/2026):
+#   squawk   — migrações SQL alteradas no PR (migração perigosa: DROP COLUMN, índice sem
+#              CONCURRENTLY, NOT NULL sem default, falta de lock_timeout...).
+#   licencas — dependência com licença da lista policies/licencas-proibidas.txt (GPL-*, AGPL-*;
+#              LGPL e MPL passam).
+#
+# ESTEIRA_MODO = aviso (padrão) | bloqueio, lido da variável do repositório ESTEIRA_MODO.
+#   aviso    : o achado vira ::warning:: no log, resumo no passo e uma issue aberta no repositório
+#              com o rótulo `esteira-aviso` (a mesma issue é atualizada a cada run); o merge não é
+#              bloqueado. Não há `continue-on-error`: o passo termina 0 porque o script decidiu,
+#              por escrito no log, e não porque o erro foi engolido.
+#   bloqueio : o achado reprova o check.
+# Scanner que NÃO RODOU (binário ausente, hash que não confere, relatório ilegível, issue que não
+# pôde ser registrada) reprova o check em QUALQUER modo: não procurar não é não achar.
+#
+# O modo aviso vale SÓ para estas duas verificações. Vulnerabilidade ALTA/CRÍTICA confirmada
+# continua sendo barrada pelo gate do quality-pr.yml/scan-padrao.yml (trivy --exit-code 1) —
+# este template não afrouxa nenhum gate existente.
+#
+# Achados que custaram rodada de CI (herdados de quality-pr.yml): as imagens de scanner não têm
+# Node.js (checkout manual com a CA interna) e os artifacts deste Forgejo respondem 500 (relatório
+# só pelo log e pela issue).
+name: pr-extra
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+# O token do job precisa criar issue e rótulo (modo aviso). Só isso além de ler o código.
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: pr-extra-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ESTEIRA_MODO: ${{ vars.ESTEIRA_MODO || 'aviso' }}
+  # Variável do repositório: glob git (pathspec :(glob)) das migrações SQL. `**` casa zero ou mais
+  # diretórios. ADAPTAR por repo, ex.: packages/db/migrations/*.sql
+  ESTEIRA_MIGRACOES: ${{ vars.ESTEIRA_MIGRACOES || 'production/packages/db/migrations/**/*.sql' }}
+  ESTEIRA_POLITICA_LICENCAS: ${{ vars.ESTEIRA_POLITICA_LICENCAS || 'policies/licencas-proibidas.txt' }}
+
+jobs:
+  squawk:
+    runs-on: quality
+    container:
+      # Mesma imagem do trivy do toolchain.lock.md (Alpine, tem apk). Só serve de base: o squawk
+      # é o binário musl pinado por sha256 abaixo, baixado no passo.
+      image: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a # 0.56.2
+      volumes:
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    steps:
+      - name: Checkout manual (imagem sem Node.js)
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -eu
+          apk add --no-cache git python3 >/dev/null
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin "https://x-access-token:${FORGEJO_TOKEN}@forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+          # Histórico completo da base: o merge-base precisa dele.
+          [ -z "$BASE_REF" ] || git fetch --quiet origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+      - name: Instalar squawk 2.74.0 (binário musl, sha256 pinado — falha fechado)
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import hashlib, os, sys, urllib.request
+          URL = "https://github.com/sbdchd/squawk/releases/download/v2.74.0/squawk-linux-musl-x64"
+          SHA = "ad69ad8c5dc3791a2cf30b8682ae80d626530e2842279ef4ec4fd75f0d104b69"
+          dados = urllib.request.urlopen(URL, timeout=120).read()
+          if hashlib.sha256(dados).hexdigest() != SHA:
+              print("FALHA DE VERIFICAÇÃO: sha256 do squawk não confere")
+              sys.exit(1)
+          open("/usr/local/bin/squawk", "wb").write(dados)
+          os.chmod("/usr/local/bin/squawk", 0o755)
+          PY
+          squawk --version
+      - name: Squawk nas migrações alteradas no PR
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -eu
+          if [ -z "$BASE_REF" ]; then
+            echo "Sem PR (evento ${GITHUB_EVENT_NAME}): não há diff de migração para verificar."
+            echo "[]" > .squawk.json
+          else
+            base=$(git merge-base "origin/${BASE_REF}" HEAD)
+            git diff --name-only --diff-filter=ACMR "$base" HEAD -- ":(glob)${ESTEIRA_MIGRACOES}" > .migracoes.txt
+            echo "migrações alteradas: $(wc -l < .migracoes.txt)"
+            if [ -s .migracoes.txt ]; then
+              # exit 1 do squawk = achado; o relatório JSON é a fonte, validada pelo passo seguinte.
+              # Qualquer outra coisa que não JSON vira falha lá. `|| true` aqui NÃO é silêncio:
+              # o veredito é do passo de relatório.
+              tr "\n" "\0" < .migracoes.txt | xargs -0 squawk --reporter json > .squawk.json || true
+            else
+              echo "[]" > .squawk.json
+            fi
+          fi
+      - name: Relatório e veredito (ESTEIRA_MODO)
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ESTEIRA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ESTEIRA_PR: ${{ github.event.pull_request.number }}
+        run: python3 scripts/ci/esteira_pr_extra.py squawk .squawk.json
+
+  licencas:
+    runs-on: quality
+    container:
+      image: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a # 0.56.2
+      volumes:
+        - trivy-db-cache:/root/.cache/trivy
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    steps:
+      - name: Checkout manual (imagem sem Node.js)
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          apk add --no-cache git python3 >/dev/null
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin "https://x-access-token:${FORGEJO_TOKEN}@forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - name: Preparar dependências (o Trivy lê licença de node_modules, não do lockfile)
+        # Sem node_modules o Trivy avisa "npm install needs to be performed" e devolve ZERO achado —
+        # "não olhei" parecendo "não achei". Por isso: instala (sem rodar script de pacote) quando há
+        # package-lock.json e não há node_modules; ESTEIRA_PREPARO substitui o comando (ex. pnpm);
+        # lockfile sem node_modules no fim reprova o check em qualquer modo.
+        env:
+          ESTEIRA_PREPARO: ${{ vars.ESTEIRA_PREPARO || 'apk add --no-cache nodejs npm >/dev/null && npm install -g pnpm@11.17.0 >/dev/null && cd production && pnpm install --frozen-lockfile --ignore-scripts' }}
+        run: |
+          set -eu
+          if [ -n "$ESTEIRA_PREPARO" ]; then
+            sh -c "$ESTEIRA_PREPARO"
+          elif [ -f package-lock.json ] && [ ! -d node_modules ]; then
+            apk add --no-cache nodejs npm >/dev/null
+            npm ci --ignore-scripts --no-audit --no-fund
+          fi
+          if { [ -f package-lock.json ] || [ -f pnpm-lock.yaml ] || [ -f yarn.lock ]; } && [ ! -d node_modules ]; then
+            echo "FALHA DE VERIFICAÇÃO: há lockfile e não há node_modules; o Trivy não leria nenhuma licença (defina ESTEIRA_PREPARO)"
+            exit 1
+          fi
+      - name: Trivy fs — licenças (0.56.2)
+        # Licença não usa a base de vulnerabilidades: --skip-db-update só impede o download inútil.
+        # --include-dev-deps pelo mesmo motivo do scan de vulnerabilidade: devDependency também
+        # entra no artefato e na cadeia de suprimentos. O Trivy sai 0 com achado; o veredito é da
+        # política, aplicada pelo passo seguinte. Falha do próprio trivy derruba este passo (set -e).
+        run: |
+          set -eu
+          trivy fs --skip-db-update --include-dev-deps --scanners license --format json --output .trivy-licencas.json .
+      - name: Política de licenças e veredito (ESTEIRA_MODO)
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ESTEIRA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ESTEIRA_PR: ${{ github.event.pull_request.number }}
+        run: python3 scripts/ci/esteira_pr_extra.py licencas .trivy-licencas.json "$ESTEIRA_POLITICA_LICENCAS"

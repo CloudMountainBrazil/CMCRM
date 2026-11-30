@@ -1,0 +1,10 @@
+# Licenças acusadas pelo check `licencas` do template pr-extra.yml.
+# Decisão do dono, 30/11/2026: "GPL e AGPL" são acusadas; LGPL e MPL passam.
+#
+# Uma regra por linha, padrão estilo shell (fnmatch), comparado ao identificador SPDX que o
+# Trivy reporta, sem diferenciar maiúscula de minúscula. `GPL-*` NÃO casa `LGPL-*`: o padrão é
+# ancorado no início do identificador. Linha vazia ou iniciada por `#` é ignorada.
+#
+# Mudar esta lista é decisão do dono. Exceção pontual segue policies/exceptions.md.
+GPL-*
+AGPL-*

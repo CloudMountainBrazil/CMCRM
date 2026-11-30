@@ -1,0 +1,191 @@
+# Template canônico — build UMA vez, push ao registro do Forgejo por digest, SBOM e assinatura (F4, C2).
+# Fluxo: build -> push -> SBOM CycloneDX do trivy (da imagem local, mesmo conteúdo do digest) ->
+# cosign sign do DIGEST -> cosign attest do SBOM no mesmo digest -> cosign verify (cosign/cosign.pub).
+# O job `promover` (só por workflow_dispatch com promover=true) verifica a assinatura de novo e então
+# marca o digest como `producao`, movendo o anterior para `producao-anterior` (retenção: docs/registro-e-assinatura.md).
+#
+# Mesmo padrão do trivy-image.yml: job container docker:28-cli com o docker.sock do DinD isolado do runner
+# `quality` (nunca o do host físico). Nada de bind mount de arquivo do job para o DinD: o SBOM sai por
+# stdout e o cosign roda como binário DENTRO do job container, que já tem a CA do Forgejo
+# (SSL_CERT_FILE) e o nome do forge-01 (add-host) pelas opções do runner.
+#
+# Secrets: COSIGN_PRIVATE_KEY e COSIGN_PASSWORD (organização `cloudmountain`; para repos de outro dono, o secret
+# precisa existir no dono ou no repo). Login no registro: FORGE_PACKAGES_USER/FORGE_PACKAGES_TOKEN (usuário bot
+# registry-bot, token só de pacote; secret da organização e dos donos). O token do job NÃO tem escopo de pacote,
+# por isso não há fallback: sem os secrets o job falha cedo, com mensagem clara.
+# ADAPTAR: dockerfile, contexto, nome da imagem e a cópia de cosign/cosign.pub no repo do produto.
+name: build-sign-web
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      promover:
+        description: "true = marcar o digest construído como producao (move o anterior para producao-anterior)"
+        default: "false"
+
+env:
+  REGISTRY: forge-01.cloudmountain.internal
+  DOCKERFILE: production/infra/dedicated/Dockerfile.web
+  CONTEXT: .                        # ADAPTAR
+  # bot de registro só empurra em cloudmountain/* (C2b); repo é de sakae
+  IMAGE_NAME: cloudmountain/cmcrm-web
+  COSIGN_IMAGE: ghcr.io/sigstore/cosign/cosign@sha256:f1946d0f30fc8e3777b02f2201e02efdba9fe38f4918162f937052fac98e083f # v2.5.3
+  TRIVY_IMAGE: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a
+
+jobs:
+  build-sign:
+    runs-on: quality
+    container:
+      image: docker:28-cli@sha256:625d9431a9f54c5a2bc90f24f0e1c3d55b1349fd857dd85035f98c2c9acbdd4d # 28.5.2, pinado na Fase 5
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+        - trivy-db-cache:/root/.cache/trivy
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+      image: ${{ steps.nome.outputs.image }}
+    steps:
+      - name: Checkout (git do próprio docker:28-cli; actions/checkout precisa de node, que esta imagem não tem)
+        env:
+          GIT_TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$GIT_TOKEN"; }; f' \
+            fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Nome da imagem
+        id: nome
+        run: |
+          echo "image=${REGISTRY}/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
+      - name: Cosign (binário estático extraído da imagem pinada)
+        run: |
+          cid=$(docker create "$COSIGN_IMAGE")
+          docker cp "$cid:/ko-app/cosign" /usr/local/bin/cosign
+          docker rm "$cid" >/dev/null
+          cosign version | grep -i gitversion
+      - name: Login no registro
+        env:
+          REG_USER: ${{ secrets.FORGE_PACKAGES_USER }}
+          REG_TOKEN: ${{ secrets.FORGE_PACKAGES_TOKEN }}
+        run: |
+          [ -n "$REG_USER" ] && [ -n "$REG_TOKEN" ] || { echo "FAIL CLOSED: FORGE_PACKAGES_USER/FORGE_PACKAGES_TOKEN ausentes (secret da organizacao ou do dono)"; exit 1; }
+          printf '%s' "$REG_TOKEN" | docker login "$REGISTRY" -u "$REG_USER" --password-stdin
+      - name: Build (uma vez)
+        run: |
+          docker build --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --build-arg "IMAGE_REVISION=${GITHUB_SHA}" --build-arg "IMAGE_SOURCE=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" --build-arg "VITE_API_BASE_URL=/api" --build-arg "VITE_GIT_COMMIT_SHA=${GITHUB_SHA}" \
+            -t "${{ steps.nome.outputs.image }}:${GITHUB_SHA}" -f "$DOCKERFILE" "$CONTEXT"
+      - name: Push e digest
+        id: push
+        run: |
+          img="${{ steps.nome.outputs.image }}"
+          docker push "$img:${GITHUB_SHA}"
+          digest=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$img:${GITHUB_SHA}" | sed -n "s|^$img@||p" | head -n1)
+          case "$digest" in sha256:*) ;; *) echo "FAIL CLOSED: digest do push nao encontrado"; exit 1;; esac
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "imagem publicada: $img@$digest"
+      - name: Checar idade do snapshot do trivy-db — FAIL CLOSED se >7 dias
+        run: |
+          docker run --rm -v trivy-db-cache:/root/.cache/trivy --entrypoint sh "$TRIVY_IMAGE" -c '
+          set -eu
+          falha() { echo "FAIL CLOSED (trivy-db): $1"; exit 1; }
+          command -v trivy >/dev/null 2>&1 || falha "ferramenta trivy ausente no container"
+          f=/root/.cache/trivy/db/metadata.json
+          [ -s "$f" ] || falha "metadata.json do db ausente ou vazio"
+          ts=$(sed -n "s/.*\"UpdatedAt\":\"\([0-9-]*\)T\([0-9:]*\).*/\1 \2/p" "$f")
+          [ -n "$ts" ] || falha "UpdatedAt ilegivel em metadata.json"
+          upd=$(date -u -d "$ts" +%s) || falha "data invalida: $ts"
+          now=$(date -u +%s)
+          dias=$(( (now - upd) / 86400 ))
+          [ "$dias" -le 7 ] || falha "snapshot com $dias dias (> 7)"
+          echo "trivy-db ok: snapshot com $dias dia(s) (UpdatedAt $ts UTC)"
+          '
+      - name: SBOM CycloneDX (trivy, da imagem enviada)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-db-cache:/root/.cache/trivy \
+            "$TRIVY_IMAGE" image --skip-db-update --quiet --format cyclonedx --output /dev/stdout \
+            "${{ steps.nome.outputs.image }}:${GITHUB_SHA}" > sbom.cdx.json
+          test -s sbom.cdx.json
+          echo "sbom.cdx.json: $(wc -c < sbom.cdx.json) bytes"
+      - name: Assinar o digest e anexar o SBOM (cosign)
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          ref="${{ steps.nome.outputs.image }}@${{ steps.push.outputs.digest }}"
+          # sem Rekor: a esteira é interna e o nome das imagens não vai para log público
+          cosign sign --yes --tlog-upload=false --key env://COSIGN_PRIVATE_KEY "$ref"
+          cosign attest --yes --tlog-upload=false --key env://COSIGN_PRIVATE_KEY \
+            --type cyclonedx --predicate sbom.cdx.json "$ref"
+      - name: Verificar assinatura e SBOM com a chave pública
+        run: |
+          ref="${{ steps.nome.outputs.image }}@${{ steps.push.outputs.digest }}"
+          cosign verify --key cosign/cosign.pub --insecure-ignore-tlog=true "$ref" >/dev/null 2>verify.err \
+            && echo "cosign verify: OK $ref" || { cat verify.err; exit 1; }
+          cosign verify-attestation --type cyclonedx --key cosign/cosign.pub --insecure-ignore-tlog=true "$ref" >/dev/null 2>verify.err \
+            && echo "cosign verify-attestation (cyclonedx): OK" || { cat verify.err; exit 1; }
+      - name: Logout
+        if: always()
+        run: docker logout "$REGISTRY"; rm -f verify.err sbom.cdx.json
+
+  promover:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.promover == 'true' }}
+    needs: build-sign
+    runs-on: quality
+    container:
+      image: docker:28-cli@sha256:625d9431a9f54c5a2bc90f24f0e1c3d55b1349fd857dd85035f98c2c9acbdd4d
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+    steps:
+      - name: Checkout (git do próprio docker:28-cli; actions/checkout precisa de node, que esta imagem não tem)
+        env:
+          GIT_TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$GIT_TOKEN"; }; f' \
+            fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Cosign
+        run: |
+          cid=$(docker create "$COSIGN_IMAGE")
+          docker cp "$cid:/ko-app/cosign" /usr/local/bin/cosign
+          docker rm "$cid" >/dev/null
+      - name: Login no registro
+        env:
+          REG_USER: ${{ secrets.FORGE_PACKAGES_USER }}
+          REG_TOKEN: ${{ secrets.FORGE_PACKAGES_TOKEN }}
+        run: |
+          [ -n "$REG_USER" ] && [ -n "$REG_TOKEN" ] || { echo "FAIL CLOSED: FORGE_PACKAGES_USER/FORGE_PACKAGES_TOKEN ausentes (secret da organizacao ou do dono)"; exit 1; }
+          printf '%s' "$REG_TOKEN" | docker login "$REGISTRY" -u "$REG_USER" --password-stdin
+      - name: Promover o digest (producao) e mover o anterior (producao-anterior)
+        run: |
+          img="${{ needs.build-sign.outputs.image }}"
+          novo="${{ needs.build-sign.outputs.digest }}"
+          # só promove o que está assinado
+          cosign verify --key cosign/cosign.pub --insecure-ignore-tlog=true "$img@$novo" >/dev/null
+          # digest = sha256 dos bytes do manifesto (o --format do buildx não é confiável); vazio se a tag não existe
+          resolve() {
+            docker buildx imagetools inspect --raw "$1" > manifesto.raw 2>/dev/null || { rm -f manifesto.raw; return 0; }
+            printf 'sha256:%s\n' "$(sha256sum manifesto.raw | cut -d' ' -f1)"; rm -f manifesto.raw
+          }
+          # pull + tag + push repete o manifesto byte a byte (imagetools create embrulharia num índice novo,
+          # com digest diferente do assinado)
+          marcar() { docker pull -q "$img@$1" >/dev/null; docker tag "$img@$1" "$img:$2"; docker push -q "$img:$2" >/dev/null; }
+          atual=$(resolve "$img:producao")
+          if [ "$atual" = "$novo" ]; then
+            echo "producao ja aponta para $novo; producao-anterior preservada"
+          else
+            if [ -n "$atual" ]; then marcar "$atual" producao-anterior; fi
+            marcar "$novo" producao
+          fi
+          # fail closed: a tag tem de apontar para o digest assinado, e a assinatura tem de valer pela tag
+          [ "$(resolve "$img:producao")" = "$novo" ] || { echo "FAIL CLOSED: producao nao aponta para $novo"; exit 1; }
+          cosign verify --key cosign/cosign.pub --insecure-ignore-tlog=true "$img:producao" >/dev/null
+          echo "producao          = $(resolve "$img:producao")"
+          echo "producao-anterior = $(resolve "$img:producao-anterior")"
+      - name: Logout
+        if: always()
+        run: docker logout "$REGISTRY"
