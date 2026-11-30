@@ -1,4 +1,13 @@
-# CMCRM
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-escuro.png">
+    <img src="docs/assets/logo-claro.png" alt="CMCRM" width="240">
+  </picture>
+</p>
+
+<h1 align="center">CMCRM</h1>
+
+<p align="center">CRM B2B da CloudMountain: registra empresas, pessoas e oportunidades e leva cada negócio pelo funil até o fechamento.</p>
 
 CRM B2B da CloudMountain. Registra empresas, pessoas e oportunidades, leva cada negócio pelo funil até o fechamento e põe a comunicação, as reuniões, os documentos e a IA no mesmo lugar em que o vendedor trabalha.
 
