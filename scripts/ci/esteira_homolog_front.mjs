@@ -28,7 +28,7 @@ async function assentar(page) {
 
 async function entrar(page, usuario, senha) {
   await page.goto(origemPermitida + UI.rota, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(UI.espera, { visible: true, timeout: 30000 });
+  await page.waitForSelector(UI.espera, { visible: true, timeout: 60000 });
   await page.type(UI.email, usuario);
   await page.type(UI.senha, senha);
   const clicou = await page.evaluate((texto, seletor) => {
@@ -58,8 +58,20 @@ async function abrirAba(page, nome) {
   return ok;
 }
 
+// Trilha de diagnóstico: só vai ao log quando o scanner falha (URL sem query, nunca cabeçalho nem corpo).
+const trilha = [];
+const estrangeiras = new Set();
+let paginaAtual = null;
+const anota = (t) => { if (trilha.length < 25) trilha.push(t.slice(0, 200)); };
+
 const relatorio = { check: "homolog-front", rodou: false, achados: [], resumo: [], telas: [] };
-const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+// Allowlist do alvo SEM interceptação CDP (que travava o axe com "Network.enable timed out"): o Chromium só
+// resolve o host de ZAP_BASE_URL (o /etc/hosts do job entra pela exceção); o resto vira ~NOTFOUND.
+const hostPermitido = new URL(base).hostname;
+const browser = await puppeteer.launch({
+  executablePath, headless: true, protocolTimeout: 300000,
+  args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${hostPermitido}`],
+});
 try {
   for (const [papel, p] of Object.entries(todo.papeis)) {
     const usuario = process.env[p.user_env], senha = process.env[p.pass_env];
@@ -67,12 +79,14 @@ try {
     const ctx = await browser.createBrowserContext();
     const page = await ctx.newPage();
     await page.setViewport({ width: 1440, height: 900 });
-    // Allowlist: nada sai do alvo (CDN, analytics, outro host) durante a homologação.
-    await page.setRequestInterception(true);
+    paginaAtual = page;
+    page.on("requestfailed", (r) => anota(`requestfailed ${new URL(r.url()).pathname} ${r.failure()?.errorText}`));
+    page.on("pageerror", (e) => anota(`pageerror ${String(e.message || e)}`));
+    page.on("response", (r) => { if (r.status() >= 400) anota(`HTTP ${r.status()} ${new URL(r.url()).pathname}`); });
+    // Só observa: pedido a outra origem (que a regra de DNS acima já derruba) vira linha de resumo.
     page.on("request", (r) => {
       const u = r.url();
-      if (u.startsWith("data:") || u.startsWith("blob:") || u.startsWith("about:") || new URL(u).origin === origemPermitida) r.continue();
-      else r.abort("blockedbyclient");
+      if (!/^(data|blob|about):/.test(u) && new URL(u).origin !== origemPermitida) estrangeiras.add(new URL(u).origin);
     });
     await entrar(page, usuario, senha);
     const flow = await startFlow(page, {
@@ -113,10 +127,16 @@ try {
     if (min.boas_praticas && t.boas_praticas < min.boas_praticas) relatorio.achados.push(`lighthouse boas práticas ${t.boas_praticas} < ${min.boas_praticas}: ${t.papel} / ${t.tela}`);
   }
   if (!relatorio.telas.some((t) => !t.ausente)) throw new Error("nenhuma tela foi aberta");
+  if (estrangeiras.size) relatorio.resumo.push(`pedidos a outra origem (bloqueados por DNS): ${[...estrangeiras].join(", ")}`);
   relatorio.rodou = true;
 } catch (e) {
   relatorio.motivo = String(e.message || e).slice(0, 200);
   console.log("ERRO:", relatorio.motivo);
+  if (paginaAtual) {
+    const quadro = await paginaAtual.evaluate(() => `${location.pathname} | inputs ${document.querySelectorAll("input").length} | ${document.body.innerText.slice(0, 160).replace(/\s+/g, " ")}`).catch(() => "página indisponível");
+    console.log("DIAGNÓSTICO da página:", quadro);
+  }
+  for (const t of trilha) console.log("DIAGNÓSTICO:", t);
 } finally {
   await browser.close();
   fs.writeFileSync(outPath, JSON.stringify(relatorio));
