@@ -247,13 +247,24 @@ jobs:
           echo "SHA esperado: $EXPECTED_SHA"
           echo "HEAD:         $HEAD_SHA"
           [ "$HEAD_SHA" = "$EXPECTED_SHA" ] || { echo "FALHA: HEAD diverge do SHA do evento"; exit 1; }
-      - name: Checar idade do snapshot do trivy-db (doc SS49.3) — FAIL CLOSED se >7 dias
-        # Fail closed: QUALQUER saida != 0 reprova (1 = base vencida; 127 = script ausente; outro = erro).
-        # O texto anterior (`|| [ $? -ne 1 ]`) so reprovava a saida 1 e dava verde para 127 e demais erros.
+      - name: Checar idade do snapshot do trivy-db — FAIL CLOSED se >7 dias
+        # Roda DENTRO do container do trivy: o script do host (/opt/cloudmountain-quality/scripts/)
+        # não existe aqui, e o antigo `script || [ $? -ne 1 ]` transformava o erro 127 (script
+        # ausente) em verde. Agora ferramenta ausente, metadata ilegível ou base > 7 dias FALHAM.
         run: |
-          CHECK=/opt/cloudmountain-quality/scripts/trivy-db-age-check.sh
-          [ -x "$CHECK" ] || { echo "FALHA: $CHECK ausente ou nao executavel -- idade do trivy-db nao verificada"; exit 1; }
-          "$CHECK" || { rc=$?; echo "FALHA: checagem de idade do trivy-db terminou com $rc"; exit 1; }
+          set -eu
+          falha() { echo "FAIL CLOSED (trivy-db): $1"; exit 1; }
+          command -v trivy >/dev/null 2>&1 || falha "ferramenta trivy ausente no container"
+          f=/root/.cache/trivy/db/metadata.json
+          [ -s "$f" ] || falha "metadata.json do db ausente ou vazio"
+          ts=$(sed -n 's/.*"UpdatedAt":"\([0-9-]*\)T\([0-9:]*\).*/\1 \2/p' "$f")
+          [ -n "$ts" ] || falha "UpdatedAt ilegivel em metadata.json"
+          upd=$(date -u -d "$ts" +%s) || falha "data invalida: $ts"
+          now=$(date -u +%s)
+          dias=$(( (now - upd) / 86400 ))
+          [ "$dias" -le 7 ] || falha "snapshot com $dias dias (> 7)"
+          [ "$dias" -le 2 ] || echo "WARN: snapshot com $dias dias (> 2), mirror pode estar falhando"
+          echo "trivy-db ok: snapshot com $dias dia(s) (UpdatedAt $ts UTC)"
       - name: Cache do trivy por job (copia do db do volume; o job nao grava no volume compartilhado)
         run: |
           mkdir -p "$TRIVY_JOB_CACHE"
