@@ -7,8 +7,6 @@
 
 <h1 align="center">CMCRM</h1>
 
-<p align="center">CRM B2B da CloudMountain: registra empresas, pessoas e oportunidades e leva cada negócio pelo funil até o fechamento.</p>
-
 CRM B2B da CloudMountain. Registra empresas, pessoas e oportunidades, leva cada negócio pelo funil até o fechamento e põe a comunicação, as reuniões, os documentos e a IA no mesmo lugar em que o vendedor trabalha.
 
 Cada cliente roda a própria instalação, com banco e fila próprios. Dentro dela, cada organização enxerga só os próprios dados (isolamento por linha no PostgreSQL).
