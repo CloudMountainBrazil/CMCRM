@@ -4557,3 +4557,9 @@ Os 4 scans (gitleaks, semgrep, trivy-fs, sonar-scan) e o passo do SBOM fazem che
 ## CP1d (29/11/2026) — cache por job do trivy-fs, variante volume rw
 
 **Decisão do dono (sessão AUDITORIA, "porta e cache por job"); variante técnica do agent-master.** O volume `trivy-db-cache` segue montado como antes (leitura e escrita, em `/root/.cache/trivy`). Um passo novo copia `db/` (`trivy.db` e `metadata.json`) para `/tmp/trivy-<run_id>-<job>` e os três `trivy fs` rodam com `--cache-dir` nessa cópia e `--skip-db-update`. O `fanal.db` fica no diretório do job; o job não grava no volume compartilhado. Severidades, saídas e o passo de idade do snapshot não mudam.
+
+## F1c (30/11/2026) — quality-pr: M2 isolado e idade do trivy-db fail closed
+
+**Decisão do dono (30/11/2026): "M2 roda isolado, segue bloqueando".** No job `build-and-test` o teste `F7-C14 M2 ... mesmo tempo no formato real da tela` sai da suíte principal (filtro `-t` com lookahead negativo, sem `skip`) e roda num passo próprio, depois da suíte, com um arquivo e um teste, sem paralelismo. Limiar 1,25, timeout e teste não mudam; o passo reprova o job.
+
+**Verde falso do trivy-fs.** `trivy-db-age-check.sh || [ $? -ne 1 ]` só reprovava a saída 1; ferramenta ausente (127) ou erro davam verde. O passo agora reprova script ausente, não executável ou qualquer saída diferente de 0.

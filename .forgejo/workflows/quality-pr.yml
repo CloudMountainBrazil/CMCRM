@@ -89,8 +89,13 @@ jobs:
           pnpm --filter db run migrate:test:up
           pnpm --filter db run bootstrap:test:roles
 
-      - name: Testes + cobertura (api + web)
-        run: pnpm run test:coverage
+      - name: Testes + cobertura (api + web) — sem o M2 de tempo, que roda isolado no passo seguinte
+        # O filtro -t exclui SO o teste de razao de tempo (F7-C14 M2 "mesmo tempo no formato real da
+        # tela"); ele NAO e skip: roda no passo "M2 isolado", que bloqueia. O -t so vale para o api
+        # (o web nao tem esse teste e roda inteiro).
+        run: |
+          pnpm --filter api run test:cov -t '^(?!.*mesmo tempo no formato real da tela)'
+          pnpm --filter web run test:cov
         # Achado real da Fase 5: upload-artifact v3 E v4 falham neste Forgejo ("Artifact
         # service responded with 500" mesmo em v3 — nao e so incompatibilidade de versao, o
         # backend de artifacts nao esta funcional aqui). Cobertura NAO chega ao job
@@ -98,6 +103,16 @@ jobs:
         # (bugs/code smells/duplicacao/security hotspots continuam cobertos). Pendencia
         # registrada para Fase 6+: decidir um jeito real de levar coverage ate o Sonar
         # (self-hosted registry de artifacts, ou rodar tudo num unico job/imagem).
+      - name: M2 isolado (F7-C14, razao de tempo) — sozinho, DEPOIS do resto da suite; bloqueia
+        # Decisao do dono (30/11/2026): "M2 roda isolado, segue bloqueando". Mede a razao de 1o quartil
+        # entre "senha certa + codigo errado" e "senha errada"; competir por CPU com outro teste
+        # distorce a razao. Aqui roda um unico arquivo e um unico teste (-t), sem outro teste ao
+        # mesmo tempo. Limiar (1,25), timeout do teste e o proprio teste ficam como estao. Falha deste
+        # passo reprova o job. A linha "razao=" sai no log do passo.
+        run: |
+          NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt pnpm --filter api exec vitest run \
+            test/integration/cmiam-contingency-codes-grants.spec.ts \
+            --no-file-parallelism -t 'mesmo tempo no formato real da tela'
 
   gitleaks:
     runs-on: quality
@@ -233,7 +248,12 @@ jobs:
           echo "HEAD:         $HEAD_SHA"
           [ "$HEAD_SHA" = "$EXPECTED_SHA" ] || { echo "FALHA: HEAD diverge do SHA do evento"; exit 1; }
       - name: Checar idade do snapshot do trivy-db (doc SS49.3) — FAIL CLOSED se >7 dias
-        run: /opt/cloudmountain-quality/scripts/trivy-db-age-check.sh || [ $? -ne 1 ]
+        # Fail closed: QUALQUER saida != 0 reprova (1 = base vencida; 127 = script ausente; outro = erro).
+        # O texto anterior (`|| [ $? -ne 1 ]`) so reprovava a saida 1 e dava verde para 127 e demais erros.
+        run: |
+          CHECK=/opt/cloudmountain-quality/scripts/trivy-db-age-check.sh
+          [ -x "$CHECK" ] || { echo "FALHA: $CHECK ausente ou nao executavel -- idade do trivy-db nao verificada"; exit 1; }
+          "$CHECK" || { rc=$?; echo "FALHA: checagem de idade do trivy-db terminou com $rc"; exit 1; }
       - name: Cache do trivy por job (copia do db do volume; o job nao grava no volume compartilhado)
         run: |
           mkdir -p "$TRIVY_JOB_CACHE"
