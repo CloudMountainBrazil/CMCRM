@@ -34,7 +34,6 @@ import {
   resolveModelSpec,
   taskTypeForAgent,
   type AiProvider,
-  type ModelOverrides,
   type ResolvedModel,
   type TokenUsage,
 } from "./model-catalog.js";
@@ -1078,20 +1077,13 @@ async function callWithRetry(label: string, attemptFn: () => Promise<ModelCallRe
  * CMSaaS, que não a devolve nesta rota. `timeoutMs` continua só para `stepTimeoutFor` orçar o
  * passo; a chamada em si é controlada do lado do proxy.
  *
- * `modelPin` é a EXCEÇÃO deliberada à regra acima — conserta a regressão registrada em
- * `08-PENDENCIAS.md` (20/10/2026): `organizations.ai_model_overrides` continuava sendo
- * resolvido (`resolveModelSpec`) e gravado como rótulo, mas nunca chegava à chamada real depois
- * da ETAPA 3C, porque este transporte não mandava mais `provider`/`model` nenhum. Quando
- * `runAgentToolLoop` encontra um override configurado para o tipo de tarefa do agente, ele monta
- * `modelPin` e este repassa ao CMSaaS — não é o produto escolhendo provedor por conta própria
- * (isso continua proibido, doc 00 §5), é a configuração explícita da organização sendo
- * RESPEITADA em vez de silenciosamente ignorada. Sem override, `modelPin` é `undefined` e o
- * comportamento de hoje (CMSaaS decide por `task_type`) continua idêntico.
+ * Nunca manda `provider`/`model` (CM2, 30/11/2026, decisão do dono: o CMSaaS define o modelo; o
+ * `organizations.ai_model_overrides` deixou de ser repassado — a coluna fica sem uso).
  *
  * Nunca mandar `tool_choice`/`parallel_tool_calls`/`cache_control` aqui — são decisão do CMSaaS,
  * fixados por ele (ver o cabeçalho de `chatComFerramentasViaGateway`).
  */
-async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messages: ChatMessage[], tools: ToolSchema[], rotulo: string, modelPin: { provider: AiProvider; model: string } | undefined, _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
+async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messages: ChatMessage[], tools: ToolSchema[], rotulo: string, _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
   const wireMessages: ChatMensagem[] = messages.map((m) => {
     if (m.role === "assistant" && m.tool_calls?.length) {
       return {
@@ -1115,7 +1107,7 @@ async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messag
   try {
     const resultado = await chatComFerramentasViaGateway(
       gateway,
-      { taskType: atribuicao.agentKey ?? "agente", messages: wireMessages, tools: wireTools, provider: modelPin?.provider, model: modelPin?.model },
+      { taskType: atribuicao.agentKey ?? "agente", messages: wireMessages, tools: wireTools },
       atribuicao,
     );
     // O laço roda em Activity do Temporal, então o gateway é `assincrono` e já teria lançado no
@@ -2176,8 +2168,6 @@ export interface RunAiAgentOutcome {
 
 /** Fase 2 — opções resolvidas pela Activity (que conhece a organização) e repassadas ao loop. */
 export interface AgentLoopOptions {
-  /** `organizations.ai_model_overrides` — seleção de modelo por tipo de tarefa. */
-  modelOverrides?: ModelOverrides | null;
   /** Nível efetivo de autonomia do agente nesta organização (`ai_agent_settings.autonomy_level` ou o baseline do catálogo). */
   autonomyLevel?: string | null;
 }
@@ -2204,7 +2194,7 @@ const TERMINAL_TOOL_NAMES = new Set(["no_action", "propose_suggestion", "submit_
  */
 export async function runAgentDryRun(provider: AiProvider, input: RunAiAgentInput, actorId: string | null, db: Kysely<Database>, options: AgentLoopOptions = {}): Promise<RunAiAgentOutcome> {
   const taskType = taskTypeForAgent(input.agentKey);
-  const resolved = resolveModelSpec(provider, taskType, options.modelOverrides ?? null);
+  const resolved = resolveModelSpec(provider, taskType);
   const base = {
     evidence: null,
     confidence: null,
@@ -2314,14 +2304,8 @@ export const USER_LANGUAGE_INSTRUCTION =
  */
 export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOptions, atribuicao: Atribuicao, input: RunAiAgentInput, actorId: string | null, db: Kysely<Database>, options: AgentLoopOptions = {}): Promise<RunAiAgentOutcome> {
   const taskType = taskTypeForAgent(input.agentKey);
-  const resolved: ResolvedModel = resolveModelSpec(provider, taskType, options.modelOverrides ?? null);
+  const resolved: ResolvedModel = resolveModelSpec(provider, taskType);
   const spec = resolved.spec;
-  // Conserto da regressão de `ai_model_overrides` (ver docblock de `callModel`): só manda
-  // `provider`/`model` reais ao CMSaaS quando a organização configurou um override EXPLÍCITO
-  // para este tipo de tarefa — sem override, `modelPin` é `undefined` e a chamada segue 100%
-  // agnóstica (comportamento de hoje, inalterado).
-  const override = options.modelOverrides?.[taskType];
-  const modelPin = override?.model ? { provider: override.provider ?? provider, model: override.model } : undefined;
   const emptyOutcomeBase = {
     tokensInput: 0,
     tokensOutput: 0,
@@ -2422,7 +2406,7 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
       // anteriores continua em `usageTotal` — um 429 transitório não descarta mais tokens pagos.
       result = await callWithRetry(
         `${input.agentKey} passo ${step + 1}`,
-        () => callModel({ ...gateway, idempotencyKey: chaveDoPasso(gateway.idempotencyKey, step) }, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", modelPin, stepTimeoutFor(input.agentKey)),
+        () => callModel({ ...gateway, idempotencyKey: chaveDoPasso(gateway.idempotencyKey, step) }, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", stepTimeoutFor(input.agentKey)),
         (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactSecrets(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {

@@ -11,8 +11,6 @@ import { Connection, WorkflowClient } from "@temporalio/client";
  */
 export interface CmsaasAiProxyTestWorkflowInput {
   taskType: string;
-  provider: string;
-  model: string;
   prompt: string;
 }
 

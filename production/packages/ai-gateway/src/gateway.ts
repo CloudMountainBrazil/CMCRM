@@ -406,16 +406,9 @@ export interface ChatComFerramentasResultado {
  * remoção do laço `AI_PROVIDERS` do lado do CMCRM. Nunca mandar `tool_choice`/
  * `parallel_tool_calls`/`cache_control` aqui: são decisão do CMSaaS, fixados por ele.
  *
- * `provider`/`model` são o ÚNICO par que esta função deixa o chamador fixar — existem para
- * `organizations.ai_model_overrides` (seleção de modelo por tarefa, tela de Administração):
- * quando o admin configurou um override para o tipo de tarefa do agente, o CMCRM precisa
- * REPASSAR essa escolha ao CMSaaS, não só rotulá-la localmente (ver `runAgentToolLoop`,
- * `agent-runtime.ts` — achado de regressão, doc 20 §08-PENDENCIAS, 20/10/2026: antes da ETAPA
- * 3C o par ia no corpo nativo do provedor e valia; a conversão para este contrato agnóstico
- * parou de mandar o par e o override silenciosamente deixou de ter efeito). Omitidos (ausentes
- * do corpo, não `undefined` explícito), a escolha do provedor CONTINUA do lado do CMSaaS — isto
- * não reabre a escolha de provedor pelo produto, só deixa a configuração explícita da
- * organização atravessar quando ela existe.
+ * Esta função NÃO aceita `provider`/`model` (CM2, 30/11/2026, decisão do dono: "quem deve definir o
+ * modelo é o CMSaaS, produto não define modelo"). O override por organização
+ * (`organizations.ai_model_overrides`) deixou de ser repassado; a coluna permanece sem uso.
  *
  * A tradução para o dialeto real (OpenAI Chat Completions, Anthropic Messages, ou outro) sai
  * deste pacote — `callOpenAi`/`callAnthropic` em `agent-runtime.ts` existiam exatamente para
@@ -427,8 +420,6 @@ export async function chatComFerramentasViaGateway(
     taskType: string;
     messages: ChatMensagem[];
     tools: ChatFerramenta[];
-    provider?: string;
-    model?: string;
   },
   atribuicao?: Atribuicao,
 ): Promise<ResultadoDoGateway<ChatComFerramentasResultado>> {
@@ -438,8 +429,6 @@ export async function chatComFerramentasViaGateway(
     corpoComAtribuicao(
       {
         task_type: entrada.taskType,
-        ...(entrada.provider ? { provider: entrada.provider } : {}),
-        ...(entrada.model ? { model: entrada.model } : {}),
         messages: entrada.messages,
         tools: entrada.tools,
       },

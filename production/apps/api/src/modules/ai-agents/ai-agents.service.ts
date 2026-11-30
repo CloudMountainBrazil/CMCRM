@@ -86,11 +86,7 @@ export class AiAgentsService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const org = await trx
         .selectFrom("organizations")
-        .select([
-          "ai_enabled as aiEnabled",
-          "ai_monthly_budget_usd as monthlyBudgetUsd",
-          "ai_model_overrides as modelOverrides",
-        ])
+        .select(["ai_enabled as aiEnabled", "ai_monthly_budget_usd as monthlyBudgetUsd"])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();
       // Consumo do período vigente (ciclo de cobrança, ou mês civil sem heartbeat), sem gravar:
@@ -104,8 +100,6 @@ export class AiAgentsService {
         currentMonthUsageUsd: budget.usageUsd,
         /** Chave do período: `AAAA-MM-DD` do início do ciclo de cobrança, ou `AAAA-MM` (fallback mês civil). */
         currentMonthKey: budget.period.key,
-        /** Fase 3: seleção de modelo por tipo de tarefa — coluna existia sem tela (§4.3 item 18). */
-        modelOverrides: (org.modelOverrides ?? null) as Record<string, unknown> | null,
         // Fase 2 (doc 14 §2, "adapters não provados") — a tela precisa dizer quais provedores
         // foram REALMENTE executados contra uma credencial verdadeira e quais só existem como
         // implementação do contrato documentado. Continua valendo: é sobre o ADAPTADOR (o
@@ -121,15 +115,6 @@ export class AiAgentsService {
       const patch: Record<string, unknown> = {};
       if (dto.aiEnabled !== undefined) patch.ai_enabled = dto.aiEnabled;
       if (dto.monthlyBudgetUsd !== undefined) patch.ai_monthly_budget_usd = dto.monthlyBudgetUsd;
-      /**
-       * Fase 3: `ai_model_overrides` ganhou tela (§4.3 item 18 fechado). `null` explícito volta
-       * ao catálogo padrão do worker (`model-catalog.ts`) — é a forma de desfazer um override,
-       * distinta de "não mandou o campo", que preserva o que está gravado.
-       */
-      if (dto.modelOverrides !== undefined) {
-        patch.ai_model_overrides =
-          dto.modelOverrides === null ? null : JSON.stringify(dto.modelOverrides);
-      }
       if (Object.keys(patch).length > 0) {
         await trx
           .updateTable("organizations")

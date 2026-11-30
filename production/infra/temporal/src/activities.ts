@@ -105,7 +105,6 @@ import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyn
 import { ModelCallError, resolveActor, runAgentDryRun, runAgentToolLoop, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
 import { buildSystemAiRunRow, PRICING_SOURCE_PROXY } from "./ai/system-ai-run.js";
-import { type ModelOverrides } from "./ai/model-catalog.js";
 import { triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
 import { resolveAutomaticExecution } from "./ai/autonomy-api-client.js";
 import { elapsedDays, type BusinessCalendar, type BusinessHours, type HolidayRow } from "./sla/business-days.js";
@@ -1861,12 +1860,6 @@ const BASELINE_AUTONOMY_BY_AGENT: Record<string, string> = {
   copiloto: "automatico_informativo",
 };
 
-/** `organizations.ai_model_overrides` chega como jsonb; conteúdo inválido é ignorado (cai no catálogo padrão) em vez de derrubar a execução. */
-function parseModelOverrides(raw: unknown): ModelOverrides | null {
-  if (!raw || typeof raw !== "object") return null;
-  return raw as ModelOverrides;
-}
-
 // =============================================================================================
 // Fase 2 (doc 14 §2 item 4) — CUSTO DE IA QUE NÃO É DE AGENTE
 //
@@ -2154,7 +2147,6 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
       .select([
         "ai_enabled as aiEnabled",
         "ai_monthly_budget_usd as monthlyBudgetUsd",
-        "ai_model_overrides as modelOverrides",
       ])
       .where("id", "=", organizationId)
       .executeTakeFirstOrThrow(),
@@ -2222,7 +2214,6 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // havia resiliência para preservar, só risco de cobrança duplicada (um erro definitivo a meio
   // do loop, com passos já faturados em `costTotal`, reenviava a conversa inteira do zero na
   // "próxima tentativa", faturando de novo o que a primeira já tinha pago).
-  const modelOverrides = parseModelOverrides(org.modelOverrides);
 
   const gateway = await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey));
   const actor = await resolveActor(db, organizationId, input.requestedByUserEmail);
@@ -2253,7 +2244,7 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     conversationId: input.conversationId ?? null,
     history: input.history ?? null,
   };
-  const loopOptions = { modelOverrides, autonomyLevel };
+  const loopOptions = { autonomyLevel };
 
   /**
    * Fase 2 (doc 14 §2 item 1) — `dry_run` roda seco, sem tocar em provedor nenhum (custo zero
@@ -3066,8 +3057,6 @@ async function upsertPlatformInstallationStatus(db: Kysely<Database>, patch: Pla
 
 export interface CmsaasAiProxyTestInput {
   taskType: string;
-  provider: string;
-  model: string;
   prompt: string;
 }
 
@@ -3102,7 +3091,7 @@ export async function callCmsaasAiProxyTest(input: CmsaasAiProxyTestInput): Prom
 
   const result = await callAiProxyGenerateText(
     { baseUrl, apiKey },
-    { task_type: input.taskType, provider: input.provider, model: input.model, prompt: input.prompt },
+    { task_type: input.taskType, prompt: input.prompt },
   );
 
   if (result.status === 200 && "text" in result.data) {

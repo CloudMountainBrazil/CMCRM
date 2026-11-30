@@ -4563,3 +4563,11 @@ Os 4 scans (gitleaks, semgrep, trivy-fs, sonar-scan) e o passo do SBOM fazem che
 **Decisão do dono (30/11/2026): "M2 roda isolado, segue bloqueando".** No job `build-and-test` o teste `F7-C14 M2 ... mesmo tempo no formato real da tela` sai da suíte principal (filtro `-t` com lookahead negativo, sem `skip`) e roda num passo próprio, depois da suíte, com um arquivo e um teste, sem paralelismo. Limiar 1,25, timeout e teste não mudam; o passo reprova o job.
 
 **Verde falso do trivy-fs.** `trivy-db-age-check.sh || [ $? -ne 1 ]` só reprovava a saída 1; ferramenta ausente (127) ou erro davam verde. O passo agora reprova script ausente, não executável ou qualquer saída diferente de 0.
+
+## CM2 — o CMCRM não escolhe modelo de IA (30/11/2026, decisão do dono)
+"Quem deve definir o modelo é o CMSaaS. Produto não define modelo." Toda chamada de IA do CMCRM leva só
+`task_type` (mais o contexto/atribuição de sempre), nunca `provider`/`model`. Saíram: o par openai/gpt-4o-mini
+fixo do teste de IA do Billing (`POST /billing/ai-proxy-test`, agora só `prompt` e `taskType` opcional, padrão
+`analise-ia`) e o repasse de `organizations.ai_model_overrides` pelo agent-runtime; `PATCH /ai/org-settings` deixa
+de aceitar `modelOverrides`. Coluna e migration 0039 ficam (sem uso). Detalhe e risco de rótulo divergente em
+`08-PENDENCIAS.md`.

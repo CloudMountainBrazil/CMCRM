@@ -1038,3 +1038,9 @@ contém tabelas `iam_*` de outras branches (ausentes das 112 migrations deste sh
 
 ## AUD-CMCRM-005 parte 2 — idempotência de `/opportunities` (28/11/2026) — base master d503724f
 `presales-inbound-idempotency.spec.ts` (7 testes, integração com banco de teste): (a) 404 → criar empresa → mesma chave e mesmo corpo = 201; (b) corpo corrigido após o 404 = 201 (antes 409); (c) sucesso repetido = mesmo 201 e mesmo id, uma oportunidade; (c2) corpo diferente = 409 `idempotency_key_reused`; (d) 6 chamadas simultâneas = uma oportunidade; (d2) simultâneas sem empresa = nenhuma oportunidade e chave livre; (e) 409 `event_out_of_order` com replay estável. Vermelho antes da correção em (a), (b) e (d2); verde depois. Suíte `presales-inbound`: 6 arquivos, 197 testes verdes.
+
+## CM2 — nenhuma chamada de IA sai com provider/model (30/11/2026)
+Testes novos/ajustados: `apps/api/test/unit/billing-ai-proxy-test-sem-modelo.spec.ts` (DTO recusa `provider`/`model`;
+service entrega ao Temporal só `taskType`+`prompt`), `infra/temporal/test/cmsaas-ai-proxy-sem-modelo.spec.ts` (corpo do
+teste = `task_type`+`prompt`) e `infra/temporal/test/agent-runtime.spec.ts` (mesmo com override gravado, o corpo do agente
+não leva `provider`/`model`; substitui a regressão de 20/10/2026).

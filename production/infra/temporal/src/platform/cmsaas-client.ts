@@ -438,8 +438,6 @@ export async function fetchReleaseNotes(
 
 export interface AiProxyCallInput {
   task_type: string;
-  provider: string;
-  model: string;
   prompt: string;
 }
 

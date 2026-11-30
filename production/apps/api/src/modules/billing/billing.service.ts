@@ -136,9 +136,10 @@ export class BillingService {
     let result;
     try {
       result = await this.temporalClient.runAiProxyTest({
-        taskType: dto.taskType ?? "platform_operations_test",
-        provider: dto.provider ?? "openai",
-        model: dto.model ?? "gpt-4o-mini",
+        // CM2: só o task_type — o modelo é decisão do CMSaaS (curadoria/override da instalação).
+        // `analise-ia` é um task_type do catálogo do CMCRM no CMSaaS; `platform_operations_test`
+        // não consta nele.
+        taskType: dto.taskType ?? "analise-ia",
         prompt: dto.prompt,
       });
     } catch (err) {

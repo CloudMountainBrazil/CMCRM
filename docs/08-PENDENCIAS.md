@@ -127,7 +127,22 @@ Nenhuma das duas foi corrigida nesta fase. Registradas aqui para quem decidir se
 atribuição/cache como trabalho próprio. (A terceira perda desta lista, `ai_model_overrides` sem
 efeito, foi corrigida — ver item abaixo.)
 
-## `organizations.ai_model_overrides` sem efeito no chat de agente — CORRIGIDO (20/10/2026)
+## `organizations.ai_model_overrides` — REVOGADO pela decisão CM2 (30/11/2026)
+
+**Decisão do dono (30/11/2026): "Quem deve definir o modelo é o CMSaaS. Produto não define modelo."**
+O conserto de 20/10/2026 descrito abaixo foi **desfeito de propósito**: `chatComFerramentasViaGateway`
+não aceita mais `provider`/`model`, `runAgentToolLoop` não monta mais `modelPin`, o worker não lê
+mais a coluna, e `GET/PATCH /ai/org-settings` não expõem nem gravam `modelOverrides` (o campo, se
+enviado, dá 400 por `forbidNonWhitelisted`). A coluna `organizations.ai_model_overrides` e a
+migration 0039 **permanecem** (sem migration destrutiva): dado já gravado fica sem uso. O CMSaaS
+decide por `task_type` (curadoria ou override por instalação). O teste de IA do Billing também
+manda só `taskType` (`analise-ia`, do catálogo do CMCRM no CMSaaS) + `prompt`; o DTO não aceita
+`provider`/`model`. **Risco registrado:** `model-catalog.ts` continua rotulando e precificando
+`ai_runs` com um modelo local, que pode divergir do modelo que a curadoria do CMSaaS usou de fato;
+o rótulo correto viria do par devolvido pelo proxy (não feito aqui). A tela de Administração do
+CMCRM não tinha campo de modelo (só a API aceitava `modelOverrides`); nada a remover no web.
+
+Histórico do conserto de 20/10/2026 (revogado): título original "sem efeito no chat de agente — CORRIGIDO".
 
 **Medição, não suposição**: a base de desenvolvimento (`cmcrm-dedicated-postgres`, a mesma que
 o worker usa) está com **zero organizações** hoje (`select count(*) from organizations` = 0,

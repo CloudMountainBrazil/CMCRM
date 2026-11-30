@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "db";
 import type { Kysely } from "kysely";
 import type { GatewayOptions } from "ai-gateway";
-import { runAgentToolLoop, USER_LANGUAGE_INSTRUCTION } from "../src/ai/agent-runtime.js";
+import { runAgentToolLoop, USER_LANGUAGE_INSTRUCTION, type AgentLoopOptions } from "../src/ai/agent-runtime.js";
 
 /**
  * CMCRM-P3-008 / AB-2 (Fase 4, modelo de ameacas — artifacts/security/fase-04/
@@ -108,15 +108,12 @@ describe("runAgentToolLoop: dispatch de tools terminais respeita a capability do
 });
 
 /**
- * Regressão `organizations.ai_model_overrides` (08-PENDENCIAS.md, 20/10/2026): a ETAPA 3C
- * passou a mandar só `{task_type, messages, tools}` ao ai-proxy — o override, resolvido por
- * `resolveModelSpec`, continuava rotulando `ai_runs.provider`/`model` mas nunca chegava à
- * chamada real. O conserto (`callModel`/`chatComFerramentasViaGateway`) manda `provider`/
- * `model` só quando a organização configurou um override para o tipo de tarefa do agente —
- * sem override, a chamada continua 100% agnóstica (não reabre a escolha de provedor pelo
- * produto).
+ * CM2 (30/11/2026, decisão do dono: "quem deve definir o modelo é o CMSaaS, produto não define
+ * modelo"): o override por organização (`organizations.ai_model_overrides`) deixou de ser repassado
+ * ao proxy. A chamada do agente leva só `task_type`, `messages` e `tools`, haja ou não um override
+ * gravado (a coluna fica sem uso). Substitui a regressão de 20/10/2026, que provava o contrário.
  */
-describe("runAgentToolLoop: organizations.ai_model_overrides chega à chamada real", () => {
+describe("runAgentToolLoop: nenhuma chamada sai com provider/model (CM2)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -130,7 +127,7 @@ describe("runAgentToolLoop: organizations.ai_model_overrides chega à chamada re
     );
   }
 
-  it("com override configurado para o tipo de tarefa do agente: provider/model viajam no corpo", async () => {
+  it("mesmo com override gravado na organização: provider/model NÃO viajam no corpo", async () => {
     const fetchMock = stubRespostaUnica();
     vi.stubGlobal("fetch", fetchMock);
 
@@ -152,12 +149,12 @@ describe("runAgentToolLoop: organizations.ai_model_overrides chega à chamada re
       },
       null,
       {} as unknown as Kysely<Database>,
-      { modelOverrides: { extracao: { provider: "anthropic", model: "claude-haiku-4-5" } } },
+      { modelOverrides: { extracao: { provider: "anthropic", model: "claude-haiku-4-5" } } } as unknown as AgentLoopOptions,
     );
 
     const corpo = JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string);
-    expect(corpo.provider).toBe("anthropic");
-    expect(corpo.model).toBe("claude-haiku-4-5");
+    expect(corpo).not.toHaveProperty("provider");
+    expect(corpo).not.toHaveProperty("model");
   });
 
   it("sem override: nenhum provider/model viaja no corpo (CMSaaS continua decidindo por task_type)", async () => {
