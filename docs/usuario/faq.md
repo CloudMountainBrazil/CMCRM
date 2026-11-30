@@ -1,0 +1,40 @@
+# Perguntas frequentes
+
+**Esqueci a senha. Como recupero?**
+Peça ao administrador. O produto não envia link de recuperação por e-mail.
+
+**O produto pediu para trocar a senha. Por quê?**
+É o comportamento depois do primeiro acesso ou de uma redefinição pelo administrador.
+
+**Um menu não aparece para mim.**
+O seu perfil de acesso não inclui aquela área. O administrador ajusta o perfil. Os itens de Administração só aparecem para administradores.
+
+**Não aparece o botão "Enviar para pré-vendas".**
+A instalação não está pareada com o PreSales. Confira o selo no topo da aba PreSales. O pareamento é feito no CMSaaS pelo administrador da plataforma.
+
+**O valor da minha oportunidade mudou sozinho.**
+Quando o pré-vendas propõe um valor, ele substitui o da oportunidade. A Trilha de valor, na Visão geral, mostra quem mudou, quando e o valor anterior.
+
+**Uma oportunidade apareceu em "Sem dono".**
+A empresa não tem responsável cadastrado ou a oportunidade veio do pré-vendas. Atribua alguém na própria fila.
+
+**O envio de um arquivo foi recusado.**
+Arquivos passam por antivírus e por limite de tamanho (a tela de Documentos informa o limite). Documentos enviados à IA têm limite de 300 páginas.
+
+**O produto avisou de um possível duplicado.**
+Não crie um segundo cadastro. Peça ao administrador para fundir os registros.
+
+**Por que a IA não executou a ação?**
+Ações de IA que alteram dados seguem as regras de aprovação da organização. Procure o pedido em Aprovações.
+
+**Posso editar a proposta que o pré-vendas mandou?**
+Não pelo CMCRM. A proposta chega como registro. Mudanças acontecem no PreSales e chegam como nova versão.
+
+**A tela carrega e trava na primeira chamada.** (administrador)
+Confira se a origem usada no navegador está em `WEB_ORIGIN` e, atrás de um nome de domínio, em `VITE_HOSTS_ALTERNATIVOS`.
+
+**Nenhuma retenção de dados está apagando nada.** (administrador)
+É o esperado até alguém ativar a política em Privacidade e Retenção. Depois de ativada, a operação confere se o agendador de retenção existe.
+
+**Onde vejo o que mudou no produto?**
+No [CHANGELOG](../../CHANGELOG.md).

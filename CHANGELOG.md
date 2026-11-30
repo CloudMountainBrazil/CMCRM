@@ -1,0 +1,70 @@
+# Changelog
+
+Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
+
+## Em andamento (a partir de 30/11/2026)
+
+Último commit de código na data desta edição: `dccc65af` (30/11/2026).
+
+### Corrigido
+- IA: o CMCRM deixa de escolher o modelo e envia só o tipo de tarefa. Quem escolhe é o CMSaaS.
+
+## 20 a 29/11/2026
+
+### Corrigido
+- Atribuição: dono ou gestor inativo não recebe oportunidade, que vai para a fila. O dono novo precisa ser usuário ativo. O lote de atribuição exige o perfil da fila. O `PATCH` genérico recusa `ownerUserId` com 400.
+- Entrada do PreSales: a reserva de idempotência não tem mais corrida, e `company_not_found` libera a chave de idempotência.
+- Sessão: o cache de revogação tem limite de memória.
+- Segurança: o webhook do Google Pub/Sub tolera corpo malformado e a licença do CMSaaS recusa reenvio de mensagem já usada.
+- Setup: a tela não afirma mais uma verificação de ambiente que não existe.
+- Instalação: `VITE_HOSTS_ALTERNATIVOS` entra no compose de instalação e os guias passam a explicar a senha do administrador.
+- Login único: `/start` só dispara no clique e a repetição no mesmo navegador reaproveita o vínculo.
+
+### Adicionado
+- Aviso "Limite de 300 páginas por documento" nos envios que vão para a IA.
+- Contingência do login em passo único: depois de 6 falhas iguais, a tela de login mostra o campo de código.
+- Rótulo "Usuários e Acessos (CMIaM)" e item de Administração que abre o CMIaM, só para administrador em modo gerido.
+- Rota de máquina R20 (carga por conta) e SDK do CMIaM atualizado (0.6.0).
+- Índices de responsável nos itens de repasse (migração `0137`).
+
+## 19 a 20/11/2026: integração com o CMIaM
+
+### Adicionado
+- Login único com o CMIaM (OIDC), saída global, porta de máquina `/api/external/cmiam` e contingência pelo formulário local com sondagem de disponibilidade. Modo `local` por padrão: nada muda até alguém ligar o modo gerido.
+- Desligamento de usuário com repasse de itens, catálogo de perfis e equipes pela porta de máquina, eliminação de conta e liberação temporária de acesso.
+- Migrações `0124` a `0136`.
+- Lista fechada de proxies confiáveis (`TRUSTED_PROXIES`) para obter o IP real do cliente.
+
+## 11 a 18/11/2026
+
+### Adicionado
+- Dono da conta: capacidades `companies.owner.queue` e `companies.owner.reassign`, painel "Contas sem dono" no Meu Dia, filtro de contas sem dono (migração `0120`).
+- Integração com o PreSales: catálogo de 29 eventos com campo `details` (migração `0121`), endpoint `event-catalog` e lista de etapas na aba PreSales.
+- Escopo de dados por perfil (`data_scope`).
+- Novo login padronizado, nos dois temas.
+- Orçamento de IA pelo ciclo de cobrança do CMSaaS e chave de idempotência por chamada de IA.
+
+### Corrigido
+- Resumo de proposta do PreSales, suspensão de licença tratada em um só lugar, contagem dupla de uso de IA e `created_by.crm_user_id` inválido na criação de oportunidade, que dava erro 500.
+
+## Outubro de 2026
+
+### Adicionado
+- Pontuação determinística de leads.
+- Rodapé de jobs permanente, ícones e títulos nas telas de relatórios e de retenção.
+- Enriquecimento de CNPJ passa pelo proxy de dados do CMSaaS, não mais direto a fornecedor externo.
+
+### Alterado
+- Keycloak removido (decisão de 09/09/2026). A autenticação é própria do produto.
+- Árvore descartável de validação do Gate E removida do repositório (08/10/2026).
+
+## Setembro de 2026
+
+### Adicionado
+- Instalação por imagem (`docker-compose.install.yml`, `build.sh` com imagens rastreáveis por commit, `backup.sh`, `check-release-env.sh`).
+- Despacho ao PreSales move a oportunidade para Qualificação.
+- Proxy único na frente do web e da API.
+
+## `v0.6.0` (29/08/2026)
+
+Marco anterior à instalação por imagem. O que ele contém além do que está nos períodos acima: a confirmar pelo histórico de agosto, que reúne 519 commits.

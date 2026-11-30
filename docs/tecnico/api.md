@@ -1,0 +1,48 @@
+# API
+
+A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger em `/api/docs` (JSON em `/api/docs-json`), disponível só fora de produção. Os tipos gerados dele estão em `production/packages/contracts`.
+
+## Convenções
+
+- Corpo e resposta em JSON.
+- Autenticação por token Bearer, obtido em `POST /api/auth/login` (`{ "email", "senha" }`, com `accessToken` e `refreshToken` na resposta).
+- Todo dado é isolado pela organização da sessão. Não há como pedir dado de outra organização.
+- Cada módulo expõe um controller em `apps/api/src/modules/<modulo>`. As rotas abaixo são as de uso mais comum. Para a lista exata, consulte o controller ou o Swagger.
+
+## Rotas principais
+
+| Área | Prefixo | O que faz |
+|---|---|---|
+| Saúde | `GET /api/health`, `GET /api/health/readiness` | Liveness e readiness |
+| Instalação | `POST /api/organizations/bootstrap` | Cria a primeira organização. Uso único, sem sessão |
+| Autenticação | `/api/auth/*` | Login, renovação, troca de senha, saída |
+| Empresas | `/api/companies` | Cadastro, lista, dono da conta, importação |
+| Pessoas | `/api/people` | Contatos das empresas |
+| Grupos econômicos | `/api/economic-groups` | Agrupa empresas relacionadas |
+| Oportunidades | `/api/opportunities` | Lista, detalhe, atribuição de responsável, fila sem dono |
+| Funil | `/api/pipelines` | Etapas e pipeline |
+| Produtos e propostas | `/api/products`, `/api/proposals` | Catálogo e propostas |
+| Tarefas e agenda | `/api/tasks`, `/api/calendar-events`, `/api/meetings` | Atividades do dia a dia |
+| Meu Dia | `/api/today` | Painel pessoal |
+| Comunicação | `/api/communications` | E-mail |
+| Aprovações | `/api/approvals` | Fila de decisões por alçada |
+| Usuários e equipes | `/api/users`, `/api/teams`, `/api/permission-profiles` | Convites, perfis e equipes |
+| IA | `/api/ai-analysis`, `/api/ai-agents`, `/api/ai-runs` | Análises, agentes e execuções |
+| Integrações | `/api/integrations` | Google, Microsoft, e-mail próprio, Read.ai |
+| Privacidade | `/api/privacy` | Pedidos de titulares, retenção, exportação |
+| Pesquisa e relatórios | `/api/search`, `/api/analytics` | Busca global e indicadores |
+| Operação | `/api/platform-operations`, `/api/system-health` | Licença, atualização e saúde |
+
+## Portas de máquina
+
+| Porta | Quem chama | Autenticação |
+|---|---|---|
+| `/api/external/presales/v1/*` | PreSales | Chave de par no cabeçalho `x-pair-key`. Cobre verificação do par, empresa, oportunidade, eventos, proposta e documento. `GET .../event-catalog` lista os eventos aceitos |
+| `/api/external/cmiam/*` | CMIaM | Token de máquina do contrato do CMIaM. Erros no envelope `{contract_version, request_jti, error}` |
+| `/api/integrations/webhooks/*` | Google, Microsoft, Read.ai | Token de push ou segredo de webhook por provedor |
+
+O contrato do PreSales é versionado (`cmcrm-inbound.v1`). Caminho fora do contrato responde 404 mesmo com chave válida.
+
+## Limites
+
+Limite global por IP na interface de 600 requisições por minuto. A porta do CMIaM tem baldes próprios (ver variáveis). A consulta de CNPJ sem sessão aceita 5 por minuto por IP e 30 por minuto no total. Com sessão, 20 por minuto por IP.

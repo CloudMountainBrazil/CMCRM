@@ -1,0 +1,64 @@
+# Guia do administrador
+
+Para quem administra uma organização no CMCRM. Tudo isso fica em **Administração**, na barra lateral, visível só para o administrador. O guia assume que a instalação já está de pé. Para instalar, veja [instalação e configuração](../tecnico/instalacao-e-configuracao.md).
+
+Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercial e Cadastros, Agentes de IA, Consumo de IA, Subscrição e Licença, Integrações e APIs, Auditoria e Diagnóstico, Privacidade e Retenção.
+
+## Primeiro acesso à instalação
+
+1. A primeira organização é criada na instalação, com o primeiro administrador. A senha precisa ter 12 caracteres ou mais, com número e caractere especial.
+2. Entre e troque a senha se o produto pedir.
+3. **Crie um segundo administrador.** Se o único administrador perder a senha, ninguém dentro do produto consegue redefini-la, e a recuperação passa a depender de acesso ao servidor.
+
+## Usuários, equipes e perfis
+
+**Convidar um usuário**: em **Usuários e Acessos**, use "Convidar usuário", informe nome e e-mail e escolha o perfil e a equipe. Ao entrar pela primeira vez, a pessoa troca a senha.
+
+**Redefinir senha**: abra o usuário e use a redefinição. A pessoa troca a senha no próximo acesso.
+
+**Desligar um usuário**: o desligamento pede o destino dos itens que ele deixa (oportunidades, contas, tarefas). O produto recusa desligar o último administrador.
+
+**Equipes**: crie equipes e coloque nelas os usuários. Na integração com o PreSales, o líder direto aprova os pedidos de cancelamento da pessoa; sem equipe, aprova um administrador.
+
+**Perfis de acesso**: cinco perfis de fábrica (Executivo Comercial, Gestor Comercial, Diretor Comercial, Pré-vendas e Visualizador). Você pode renomeá-los e editar as capacidades, mas não excluí-los. Pode criar perfis novos. As capacidades incluem, por exemplo, ver relatórios, definir metas, decidir aprovações, tratar a fila de contas sem dono e reatribuir contas.
+
+**Política de senha**: o administrador a ajusta na tela da organização. O caminho exato no menu: a confirmar.
+
+Com o CMIaM em modo gerido, o item "Usuários e Acessos (CMIaM)" abre o gerenciamento central, e o cadastro local de usuários fica bloqueado.
+
+## Comercial e cadastros
+
+- **Pipelines e etapas**: defina o funil.
+- **Regras comerciais e alçadas**: quem aprova o quê.
+- **Campos personalizados**: acrescente campos às empresas, pessoas e oportunidades.
+- **Automações**: regras que disparam ações no funil.
+- **Duplicados**: revise e funda cadastros repetidos.
+- **Produtos**: catálogo usado nas oportunidades.
+
+## Integrações
+
+Em **Integrações e APIs**: conecte Google Workspace, Microsoft 365, e-mail próprio (SMTP/IMAP) e Read.ai. Cada provedor precisa de credenciais configuradas na instalação pela equipe de operação. Enquanto elas não existem, o provedor aparece como não configurado. Para o Read.ai, a tela entrega a URL de webhook que você cola no painel do serviço.
+
+A integração com o PreSales é ligada no CMSaaS. Aqui você só vê o estado.
+
+## IA
+
+- **Agentes de IA**: configure agentes, habilidades, base de conhecimento e o nível de autonomia.
+- **Consumo de IA**: acompanhe o uso e o orçamento do ciclo. O custo é controlado pelo CMSaaS.
+- Ações de IA que mudam dados seguem as regras de aprovação.
+
+## Privacidade e retenção (LGPD)
+
+Em **Privacidade e Retenção**: registre pedidos de titulares e configure os prazos de retenção. **Nenhuma política nasce ligada.** Enquanto você não definir o prazo e ativar, nada é apagado. O expurgo roda uma vez por dia por um agendador, que a equipe de operação precisa ter criado na instalação.
+
+## Licença e atualizações
+
+**Subscrição e Licença** mostra o estado da licença enviada pelo CMSaaS. Com a licença suspensa, o produto bloqueia o uso. Atualizações aparecem na mesma área.
+
+## Auditoria e diagnóstico
+
+**Auditoria e Diagnóstico** reúne a trilha de auditoria (imutável) e a saúde do sistema. Se algo parece parado em segundo plano, comece pela saúde e peça à operação para conferir os agendadores.
+
+## Recuperar o acesso
+
+Se você perdeu a senha e há outro administrador, ele redefine pela tela. Se era o único, a equipe de operação usa o script de recuperação no servidor.

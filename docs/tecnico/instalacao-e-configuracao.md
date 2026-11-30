@@ -1,0 +1,58 @@
+# Instalação e configuração
+
+Dois caminhos: **instalação por imagem** (cliente, sem o repositório no host) e **desenvolvimento** (checkout completo). O roteiro completo e testado da instalação por imagem é [production/infra/dedicated/INSTALACAO.md](../../production/infra/dedicated/INSTALACAO.md). Este documento resume a ordem e lista as variáveis.
+
+## Requisitos do host
+
+- Linux com Docker Engine e Compose v2.
+- Relógio sincronizado por NTP. É requisito: a prova do login único tolera 60 s de desvio, e a API de máquina 30 s.
+- Porta livre para o ponto de entrada (padrão 80).
+- Referência medida na demonstração: 2 vCPU, 5 GB de RAM e 18 GB de disco, Ubuntu 24.04. Dimensionamento por cliente: a confirmar.
+
+## Ordem da instalação por imagem
+
+1. Levar `docker-compose.install.yml`, `check-release-env.sh` e as três imagens (`cmcrm-api`, `cmcrm-worker`, `cmcrm-web`) ao host.
+2. Preencher `.env`, `api.env` e `worker.env` (sem valor de desenvolvimento) e conferir com `./check-release-env.sh .env api.env worker.env`.
+3. Subir: `docker compose -f docker-compose.install.yml up -d --wait`. A primeira subida leva minutos porque o ClamAV baixa a base de vírus.
+4. Aplicar roles e migrações (`bootstrap-roles.ts`, `migrate.ts up`, `bootstrap-roles.ts`).
+5. Criar a primeira organização: `POST /api/organizations/bootstrap`, rota única e de uso único.
+6. Criar os agendadores do Temporal (scripts `ensure-*-schedule`).
+7. Conferir: `/api/health` e `/api/health/readiness`, login pelo navegador e `check-release-env.sh`.
+8. Recomendado: TLS na frente e um segundo administrador logo após o bootstrap.
+
+## Variáveis de ambiente
+
+Só nomes. Nunca versionar valores. Fonte: os arquivos `.env.example` de cada pacote.
+
+**`apps/api/.env`**
+
+| Grupo | Variáveis |
+|---|---|
+| Rede e origem | `PORT`, `WEB_ORIGIN` (lista de origens do navegador), `API_PUBLIC_URL`, `CRM_PUBLIC_BASE_URL`, `TRUSTED_PROXIES` (lista fechada de IPs ou CIDRs; `true`, `*` e `/0` são recusados e a API não sobe) |
+| Banco | `APP_DATABASE_URL`, `BOOTSTRAP_DATABASE_URL` |
+| Sessão | `AUTH_JWT_SECRET` (mínimo de 32 caracteres, obrigatória) |
+| Temporal | `TEMPORAL_*` (dentro da rede do compose, o endereço é o nome do serviço, não loopback) |
+| Armazenamento | `FILESYSTEM_STORAGE_ROOT`, `SIGNED_URL_HMAC_SECRET` |
+| Antivírus | `CLAMAV_HOST`, `CLAMAV_PORT` |
+| CMSaaS | `CMSAAS_BASE_URL`, `CMSAAS_INSTALLATION_API_KEY`, `CMSAAS_HEARTBEAT_INTERVAL_SECONDS` (padrão 1800) |
+| PreSales | `PRESALES_BASE_URL` |
+| Google | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_PUBSUB_TOPIC`, `GOOGLE_PUBSUB_PUSH_AUDIENCE`, `GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL` |
+| Microsoft | `MS_OAUTH_CLIENT_ID`, `MS_OAUTH_CLIENT_SECRET`, `MS_OAUTH_REDIRECT_URI`, `MS_GRAPH_NOTIFICATION_PUBLIC_URL` |
+| Cifragem de tokens | `INTEGRATIONS_TOKEN_ENCRYPTION_KEY` |
+| Meta | `META_*` |
+| IA | `OPENAI_API_KEY` (em instalação gerenciada, o uso passa pelo proxy do CMSaaS) |
+| Observabilidade | `LOG_*`, `OTEL_*`, `GLITCHTIP_DSN` |
+| Limites | `CMIAM_MACHINE_RATE_LIMIT_PER_MINUTE` (padrão 300), `CMIAM_AUTH_RATE_LIMIT_PER_MINUTE` (padrão 120) |
+| CMIaM (opcional) | `CMIAM_*` e `UV_THREADPOOL_SIZE` (mínimo 8) |
+
+**`apps/web/.env`**: `VITE_API_BASE_URL` (use `/api`, relativo, para a mesma imagem servir qualquer host), `VITE_GLITCHTIP_DSN`, `VITE_GIT_COMMIT_SHA`.
+
+**`packages/db/.env`**: URLs de conexão dos bancos lógicos de aplicação, bootstrap e retenção (`RETENTION_DATABASE_URL`), com as senhas das roles.
+
+**`.env` do compose de instalação**: `CMCRM_PORT`, `CMCRM_BIND_ADDRESS`, `CMCRM_PROXY_MAX_BODY_MB` (padrão 64), `VITE_HOSTS_ALTERNATIVOS` (nomes pelos quais o navegador abre o produto; sem eles o `web` responde 403 a qualquer nome fora de `localhost`) e `CMCRM_CMIAM_DIR`.
+
+**Worker** (`worker.env`, `shared.env`): superconjunto do que a API usa para banco, Temporal e CMSaaS, mais `CMCRM_LOKI_URL` (opcional; ausente, a coleta de logs do heartbeat é pulada).
+
+## Recuperação de acesso do administrador
+
+Não existe "esqueci minha senha" por e-mail. Outro administrador redefine a senha pela tela. Se o único administrador perde a senha, o script `apps/api/scripts/f4-senha-do-master.ts` redefine a senha de um usuário existente, de dentro da imagem `cmcrm-api` (ver o roteiro de instalação, passo 11).

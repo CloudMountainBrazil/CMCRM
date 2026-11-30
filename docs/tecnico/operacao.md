@@ -1,0 +1,49 @@
+# Operação
+
+## Publicar uma versão
+
+1. **Build rastreável**: `production/infra/dedicated/build.sh [commit]` clona o repositório num diretório temporário, faz checkout do commit e constrói as três imagens a partir dele. Cada imagem sai com tag do commit curto e `latest`, e com o commit completo no label `org.opencontainers.image.revision`. Detalhes em [README-build.md](../../production/infra/dedicated/README-build.md).
+2. **Versão em execução**: prove-a pelo label `org.opencontainers.image.revision` do container, não pelo `git log`.
+3. **Levar ao host**: imagens carregadas e `docker compose -f docker-compose.install.yml up -d`. Para trocar só `api` e `web`, recrie esses serviços e recarregue o nginx do `proxy`, que guarda em cache o IP antigo dos containers.
+4. **Migrações**: `bootstrap-roles.ts`, `migrate.ts up`, `bootstrap-roles.ts`, como na instalação.
+5. **Demonstração**: o roteiro está em [PUBLICACAO-DEMO.md](../../production/infra/dedicated/PUBLICACAO-DEMO.md) e [INSTALACAO-DEMO-VM-NOVA.md](../../production/infra/dedicated/INSTALACAO-DEMO-VM-NOVA.md).
+
+Antes de publicar, atualize README, `docs/` e o CHANGELOG.
+
+## Integração contínua
+
+Os workflows ficam em `.forgejo/workflows`: `ci.yml` (testes, tipos e lint), `quality-pr.yml`, `pr-extra.yml`, `trivy-image.yml` (varredura de imagens), `build-sign-api.yml`, `build-sign-web.yml` e `build-sign-worker.yml` (build e assinatura), `staging-health.yml`, e as homologações `homolog-zap.yml`, `homolog-k6.yml` e `homolog-front.yml` (em modo aviso). O CI roda no Forgejo. O GitHub é só espelho e não executa Actions.
+
+## Saúde
+
+| Verificação | Rota | Significado |
+|---|---|---|
+| Liveness | `GET /api/health` | O processo está de pé. Responde `ok` mesmo com Postgres ou Temporal fora |
+| Readiness | `GET /api/health/readiness` | `200` só se Postgres e Temporal respondem. `503` informa qual falhou |
+| Hardware | `GET /api/system-health/hardware` | Amostra de recursos do host, para administradores |
+
+Na interface, **Administração → Auditoria e Diagnóstico** mostra a saúde do sistema. O rodapé de jobs mostra o andamento das tarefas em segundo plano.
+
+Os agendadores do Temporal são parte da saúde. Se o heartbeat para, o CMSaaS deixa de ver a instalação viva. Se a retenção para, o expurgo da LGPD não acontece. Confira a lista de agendadores na UI do Temporal depois de toda instalação.
+
+## Logs
+
+- Logs da API e do worker: `docker compose -f docker-compose.install.yml logs -f api` (e `worker`, `proxy`, `clamav`). O compose de instalação limita a rotação de log do Temporal a 50 MB por arquivo, 3 arquivos.
+- Formato JSON (Pino). Nível e destino por `LOG_*`.
+- Erros: GlitchTip, pelo DSN configurado em `GLITCHTIP_DSN` e `VITE_GLITCHTIP_DSN`.
+- Pilha opcional (`production/infra/observability`): Grafana, Tempo, Loki e Prometheus. Ela não vem na instalação do cliente.
+- Auditoria de negócio: **Administração → Auditoria e Diagnóstico** (tabela `audit_log`, imutável para a aplicação).
+
+## Backup e restauração
+
+`production/infra/dedicated/backup.sh` gera um `pg_dump` em formato custom do banco `cmcrm`, confere o arquivo com `pg_restore --list` e apaga dumps com mais de 14 dias (`CMCRM_BACKUP_RETENCAO_DIAS`). Sai com código 0 só se o dump é confiável. O script não agenda a si mesmo: coloque-o no cron do host, por exemplo diariamente às 03:00.
+
+Restaure sempre num banco novo, compare as tabelas e só então promova, com o produto parado e um segundo backup do estado atual. O passo a passo, com os comandos, está em [README-backup.md](../../production/infra/dedicated/README-backup.md). Backup dos documentos enviados (volume `cmcrm_dedicated_data`): a confirmar, o `backup.sh` cobre só o banco.
+
+Exportação e importação de uma organização inteira: `GET /privacy/export` e `scripts/import-tenant-export.ts`.
+
+## Segurança operacional
+
+- Nenhuma chave de desenvolvimento em instalação real: `check-release-env.sh` barra.
+- A UI do Temporal em `infra/temporal` não tem autenticação e expõe dados de todas as organizações. Não a publique fora do loopback.
+- O Swagger (`/api/docs`) fica desligado quando `NODE_ENV=production`.

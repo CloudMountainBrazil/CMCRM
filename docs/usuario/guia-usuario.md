@@ -1,0 +1,71 @@
+# Guia do usuário
+
+Para quem vende, acompanha contas ou faz pré-vendas no CMCRM. Os nomes de menu abaixo são os que aparecem na barra lateral. Quem administra a organização lê também o [guia do administrador](guia-administrador.md).
+
+O que cada pessoa vê depende do perfil de acesso: Executivo Comercial, Gestor Comercial, Diretor Comercial, Pré-vendas ou Visualizador (os cinco perfis de fábrica; o administrador pode ajustá-los). Se um item não aparece para você, o perfil não o inclui. Fale com o administrador.
+
+## Entrar
+
+1. Abra o endereço da instalação, informado pelo administrador.
+2. Informe e-mail e senha.
+3. No primeiro acesso, ou depois de uma redefinição, o produto pede a troca da senha. A senha precisa seguir a política da organização. O padrão de fábrica é 12 caracteres ou mais, com ao menos um número e um caractere especial.
+4. Se a organização usa o login único do CMIaM, use o botão correspondente na tela de entrada.
+
+Quem esquece a senha pede a redefinição ao administrador. Não há recuperação por e-mail.
+
+## Começar o dia: Meu Dia
+
+**Meu Dia** reúne o que pede ação hoje: agenda e tarefas, contas em risco, contas sem dono, mensagens do pré-vendas e um ranking. A área "Onde intervir" aponta o que está parado. Clique num item para abrir o registro.
+
+## Cadastrar e consultar empresas e pessoas
+
+1. Vá em **Relacionamentos → Empresas** e use o botão de criar. Informe o CNPJ: o produto consulta e preenche os dados cadastrais.
+2. Abra a empresa para ver contatos, oportunidades, histórico e documentos.
+3. Em **Pessoas**, cadastre os contatos e vincule cada um à empresa.
+4. **Grupos econômicos** agrupa empresas do mesmo conglomerado.
+
+A busca global procura em todos os cadastros. Se o produto avisar de um possível duplicado, não crie outro registro: peça ao administrador para fundir os dois.
+
+## Conduzir uma oportunidade
+
+1. Em **Vendas → Oportunidades**, crie a oportunidade com empresa, valor, moeda, probabilidade e prazo. Leads novos ficam em **Leads**.
+2. Abra a oportunidade. As abas são: Visão geral, Stakeholders, Atividades, Comunicações, Reuniões, Produtos, Propostas, Documentos, PreSales e Histórico.
+3. Registre quem decide e quem influencia em **Stakeholders**, os itens vendidos em **Produtos** e os arquivos em **Documentos**. Cada arquivo passa por varredura antivírus antes de ser aceito.
+4. Mova a oportunidade de etapa pelo **Pipeline**, que mostra as abertas por etapa.
+5. Acompanhe o valor em **Visão geral**: a Trilha de valor registra quem mudou, quando e de quanto.
+
+**Sem dono** lista oportunidades sem responsável. Quem tem permissão escolhe o responsável na lista e clica em "Atribuir". A linha sai da fila na hora.
+
+## Tarefas, agenda e reuniões
+
+- **Tarefas**: crie, atribua e conclua. Elas aparecem em Meu Dia.
+- **Calendário**: mostra os eventos das agendas conectadas (Google ou Microsoft, conforme a organização).
+- **Reuniões**: registra encontros, com briefing e transcrição quando a integração de reuniões está ligada.
+
+## E-mail e mensagens
+
+**E-mail** lê e envia pela conta conectada. As mensagens de uma oportunidade ficam também na aba Comunicações dela. **Mensagens** traz as conversas vinculadas às oportunidades.
+
+## Aprovações
+
+Decisões que passam do limite do seu perfil vão para a fila de quem tem alçada. Em **Aprovações** você vê o que espera a sua decisão e o que você pediu. O número ao lado do item mostra quantas decisões estão pendentes.
+
+## Trabalhar com o PreSales
+
+Quando a instalação está pareada com o PreSales, a oportunidade ganha o botão "Enviar para pré-vendas" e a aba PreSales, com a ficha do projeto, o andamento e a proposta que volta. O pareamento é feito no CMSaaS, não no CMCRM. O passo a passo completo, com telas, está no [manual da integração](../manual/MANUAL_DO_USUARIO.md).
+
+## IA
+
+A análise de documentos e as sugestões de IA aparecem nas oportunidades e em **Análise de IA**. Há um limite de 300 páginas por documento enviado à IA. A IA propõe; as ações que alteram dados passam pelas regras de aprovação da organização. O copiloto fica no widget do canto da tela.
+
+## Relatórios
+
+**Relatórios** reúne os painéis (inclui "Pipeline em risco") e **Qualidade dos dados** aponta cadastros incompletos. Quem tem a permissão de relatórios vê os dois.
+
+## Sua conta
+
+Em **Minha conta** ficam seus dados de contato (cargo, e-mail, telefone). Os demais campos e a conexão de e-mail e agenda por essa tela: a confirmar.
+
+## Reportar um problema
+
+Há um botão de reportar problema na barra da tela. Para o destino do relato e o que ele leva junto: a confirmar.
