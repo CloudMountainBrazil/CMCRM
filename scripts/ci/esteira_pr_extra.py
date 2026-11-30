@@ -98,6 +98,7 @@ class Forgejo:
         r = urllib.request.Request(self.url + caminho, data=dados, method=metodo, headers={
             "Authorization": f"token {self.token}", "Content-Type": "application/json"})
         self.ultima = f"{metodo} {caminho.split('?')[0]}"
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL montada de ESTEIRA_FORGE_URL (variavel do workflow, https por padrao) + GITHUB_REPOSITORY do runner; nao e entrada externa
         with urllib.request.urlopen(r, timeout=30, context=self.ctx) as resp:
             return json.load(resp)
 

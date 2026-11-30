@@ -25,6 +25,8 @@ import urllib.request
 cfg = json.load(open(sys.argv[1], encoding="utf-8"))
 zcfg = cfg["zap"]
 BASE = os.environ["ZAP_BASE_URL"].rstrip("/")
+if urllib.parse.urlsplit(BASE).scheme not in ("http", "https") or not urllib.parse.urlsplit(BASE).netloc:
+    sys.exit("ZAP_BASE_URL invalida (esperado http/https com host)")
 ORIG = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(BASE))
 API = os.environ["ZAP_API"].rstrip("/")
 KEY = os.environ["ZAP_KEY"]
@@ -35,6 +37,7 @@ rel = {"check": "homolog-zap", "rodou": False, "achados": [], "resumo": []}
 def zap(caminho, **params):
     params["apikey"] = KEY
     url = f"{API}/JSON/{caminho}/?{urllib.parse.urlencode(params)}"
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL = ZAP_API, constante http://zap:8080 do workflow homolog-zap.yml (rede interna do job)
     with urllib.request.urlopen(url, timeout=120) as r:
         return json.load(r)
 
@@ -45,6 +48,7 @@ def http(metodo, url, corpo=None, token=None):
         h["Authorization"] = f"Bearer {token}"
     r = urllib.request.Request(url, data=json.dumps(corpo).encode() if corpo else None, method=metodo, headers=h)
     try:
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL = ZAP_BASE_URL (esquema http/https validado no inicio) + semente do homolog.json versionado
         with urllib.request.urlopen(r, timeout=30) as resp:
             return resp.status, resp.read()
     except urllib.error.HTTPError as e:
