@@ -1,0 +1,174 @@
+{
+ "produto": "cmcrm",
+ "login": {
+  "caminho": "/auth/login",
+  "campo_usuario": "email",
+  "campo_senha": "senha",
+  "campo_token": "accessToken"
+ },
+ "papeis": {
+  "admin": {
+   "user_env": "ZAP_ADMIN_USER",
+   "pass_env": "ZAP_ADMIN_PASS"
+  },
+  "usuario": {
+   "user_env": "ZAP_USER_USER",
+   "pass_env": "ZAP_USER_PASS"
+  }
+ },
+ "ia": {
+  "tipo": "cmcrm-org"
+ },
+ "front": {
+  "login_ui": {
+   "rota": "/login",
+   "espera": "#login-email",
+   "email": "#login-email",
+   "senha": "#login-senha",
+   "botao_texto": "Entrar"
+  },
+  "telas": {
+   "admin": [
+    {
+     "nome": "Meu Dia",
+     "rota": "/app/today"
+    },
+    {
+     "nome": "Calendário",
+     "rota": "/app/calendar"
+    },
+    {
+     "nome": "Leads",
+     "rota": "/app/leads"
+    },
+    {
+     "nome": "Oportunidades",
+     "rota": "/app/opportunities"
+    },
+    {
+     "nome": "Empresas",
+     "rota": "/app/companies"
+    },
+    {
+     "nome": "Pessoas",
+     "rota": "/app/people"
+    },
+    {
+     "nome": "Pipeline",
+     "rota": "/app/pipeline"
+    },
+    {
+     "nome": "Tarefas",
+     "rota": "/app/tasks"
+    },
+    {
+     "nome": "Relatórios",
+     "rota": "/app/reports"
+    },
+    {
+     "nome": "Admin Usuários",
+     "rota": "/app/admin/users"
+    },
+    {
+     "nome": "Admin Organização",
+     "rota": "/app/admin/organization"
+    },
+    {
+     "nome": "Admin IA Uso",
+     "rota": "/app/admin/ai/usage"
+    }
+   ],
+   "usuario": [
+    {
+     "nome": "Meu Dia",
+     "rota": "/app/today"
+    },
+    {
+     "nome": "Calendário",
+     "rota": "/app/calendar"
+    },
+    {
+     "nome": "Leads",
+     "rota": "/app/leads"
+    },
+    {
+     "nome": "Oportunidades",
+     "rota": "/app/opportunities"
+    },
+    {
+     "nome": "Empresas",
+     "rota": "/app/companies"
+    },
+    {
+     "nome": "Tarefas",
+     "rota": "/app/tasks"
+    },
+    {
+     "nome": "Admin Usuários",
+     "rota": "/app/admin/users"
+    }
+   ]
+  },
+  "minimos": {
+   "acessibilidade": 90,
+   "boas_praticas": 80
+  }
+ },
+ "zap": {
+  "sementes": [
+   "/health",
+   "/users",
+   "/companies",
+   "/leads",
+   "/opportunities",
+   "/people",
+   "/tasks",
+   "/products",
+   "/pipelines",
+   "/meetings",
+   "/approvals",
+   "/ai/org-settings"
+  ],
+  "spider_na_origem": true,
+  "threads": 2,
+  "atraso_ms": 200,
+  "max_min": 15,
+  "max_filhos": 50,
+  "risco_achado": [
+   "High",
+   "Medium"
+  ]
+ },
+ "k6": {
+  "vus": 2,
+  "duracao": "3m",
+  "pausa_s": 3,
+  "endpoints": [
+   {
+    "nome": "health",
+    "path": "/health",
+    "papel": "admin"
+   },
+   {
+    "nome": "usuarios",
+    "path": "/users",
+    "papel": "admin"
+   },
+   {
+    "nome": "empresas",
+    "path": "/companies",
+    "papel": "usuario"
+   },
+   {
+    "nome": "oportunidades",
+    "path": "/opportunities",
+    "papel": "usuario"
+   },
+   {
+    "nome": "tarefas",
+    "path": "/tasks",
+    "papel": "usuario"
+   }
+  ]
+ }
+}

@@ -1,0 +1,123 @@
+// Homologação de front da esteira: Lighthouse (flow, snapshot por tela) + axe-core, por papel.
+// Uso: node esteira_homolog_front.mjs CONFIG.json SAIDA.json
+// Env: ZAP_BASE_URL (único alvo permitido), e as variáveis de usuário/senha que o CONFIG nomeia
+// (valores nunca são impressos). Chromium é o do image pinado do workflow (/ms-playwright).
+// Tela = aba do menu superior (texto) ou rota ({nome, rota}, para SPA com roteador). A tela do login
+// vem de front.login_ui (padrão = a do PreSales). A origem do front é a de ZAP_BASE_URL (sem o caminho).
+import fs from "node:fs";
+import puppeteer from "puppeteer-core";
+import { startFlow } from "lighthouse";
+import { AxePuppeteer } from "@axe-core/puppeteer";
+
+const [, , configPath, outPath] = process.argv;
+const todo = JSON.parse(fs.readFileSync(configPath, "utf8"));
+const cfg = todo.front;
+const base = (process.env.ZAP_BASE_URL || "").replace(/\/+$/, "");
+if (!/^https?:\/\/[^/]+/.test(base)) throw new Error("ZAP_BASE_URL ausente ou inválida");
+const origemPermitida = new URL(base).origin;
+const UI = { rota: "/", espera: "#login-card", email: 'input[type="email"]', senha: 'input[type="password"]', botao_texto: "Entrar", botao_seletor: null, ...(cfg.login_ui || {}) };
+
+const chromium = fs.readdirSync("/ms-playwright").filter((d) => d.startsWith("chromium-")).sort().pop();
+const executablePath = `/ms-playwright/${chromium}/chrome-linux/chrome`;
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function assentar(page) {
+  await page.waitForNetworkIdle({ idleTime: 800, timeout: 8000 }).catch(() => undefined);
+  await espera(500);
+}
+
+async function entrar(page, usuario, senha) {
+  await page.goto(origemPermitida + UI.rota, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(UI.espera, { visible: true, timeout: 30000 });
+  await page.type(UI.email, usuario);
+  await page.type(UI.senha, senha);
+  const clicou = await page.evaluate((texto, seletor) => {
+    const b = seletor ? document.querySelector(seletor) : [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === texto);
+    if (b) b.click();
+    return !!b;
+  }, UI.botao_texto, UI.botao_seletor);
+  if (!clicou) throw new Error("botão de entrar não encontrado");
+  await page.waitForSelector(UI.espera, { hidden: true, timeout: 30000 });
+  await assentar(page);
+}
+
+async function abrirRota(page, rota) {
+  await page.goto(origemPermitida + rota, { waitUntil: "domcontentloaded" });
+  await assentar(page);
+  // Sem permissão o roteador devolve a outra rota (ou o login): a tela pedida não existe para o papel.
+  return new URL(page.url()).pathname.replace(/\/+$/, "") === rota.replace(/\/+$/, "");
+}
+
+async function abrirAba(page, nome) {
+  const ok = await page.evaluate((n) => {
+    const b = [...document.querySelectorAll("nav button")].find((x) => x.textContent.trim().startsWith(n));
+    if (b) b.click();
+    return !!b;
+  }, nome);
+  if (ok) await assentar(page);
+  return ok;
+}
+
+const relatorio = { check: "homolog-front", rodou: false, achados: [], resumo: [], telas: [] };
+const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+try {
+  for (const [papel, p] of Object.entries(todo.papeis)) {
+    const usuario = process.env[p.user_env], senha = process.env[p.pass_env];
+    if (!usuario || !senha) throw new Error(`credencial do papel ${papel} ausente (${p.user_env}/${p.pass_env})`);
+    const ctx = await browser.createBrowserContext();
+    const page = await ctx.newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    // Allowlist: nada sai do alvo (CDN, analytics, outro host) durante a homologação.
+    await page.setRequestInterception(true);
+    page.on("request", (r) => {
+      const u = r.url();
+      if (u.startsWith("data:") || u.startsWith("blob:") || u.startsWith("about:") || new URL(u).origin === origemPermitida) r.continue();
+      else r.abort("blockedbyclient");
+    });
+    await entrar(page, usuario, senha);
+    const flow = await startFlow(page, {
+      config: { extends: "lighthouse:default", settings: { onlyCategories: ["accessibility", "best-practices"], formFactor: "desktop", screenEmulation: { disabled: true } } },
+    });
+    for (const item of cfg.telas[papel] || []) {
+      const nome = typeof item === "string" ? item : item.nome;
+      const linha = { papel, tela: nome };
+      const aberta = typeof item === "string" ? await abrirAba(page, nome) : await abrirRota(page, item.rota);
+      if (!aberta) {
+        linha.ausente = true;
+        relatorio.telas.push(linha);
+        relatorio.resumo.push(`${papel} / ${nome}: tela ausente para o papel`);
+        continue;
+      }
+      const axe = await new AxePuppeteer(page).analyze();
+      linha.axe = axe.violations.map((v) => ({ id: v.id, impacto: v.impact, nos: v.nodes.length }));
+      await flow.snapshot({ name: `${papel}/${nome}` });
+      relatorio.telas.push(linha);
+    }
+    const lhr = (await flow.createFlowResult()).steps;
+    for (const passo of lhr) {
+      const [papel, tela] = passo.name.split("/");
+      const linha = relatorio.telas.find((t) => t.papel === papel && t.tela === tela);
+      const nota = (c) => Math.round((passo.lhr.categories[c]?.score ?? NaN) * 100);
+      linha.acessibilidade = nota("accessibility");
+      linha.boas_praticas = nota("best-practices");
+    }
+    await ctx.close();
+  }
+  const min = cfg.minimos || {};
+  for (const t of relatorio.telas.filter((x) => !x.ausente)) {
+    const graves = t.axe.filter((v) => v.impacto === "critical" || v.impacto === "serious");
+    relatorio.resumo.push(`${t.papel} / ${t.tela}: lighthouse acessibilidade ${t.acessibilidade}, boas práticas ${t.boas_praticas}; axe ${t.axe.length} violação(ões) (${graves.length} grave/crítica): ${t.axe.map((v) => `${v.id}[${v.impacto}]x${v.nos}`).join(", ") || "nenhuma"}`);
+    for (const v of graves) relatorio.achados.push(`axe ${v.impacto}: ${t.papel} / ${t.tela}: ${v.id} em ${v.nos} nó(s)`);
+    if (Number.isNaN(t.acessibilidade) || Number.isNaN(t.boas_praticas)) throw new Error(`Lighthouse sem nota em ${t.papel}/${t.tela}`);
+    if (min.acessibilidade && t.acessibilidade < min.acessibilidade) relatorio.achados.push(`lighthouse acessibilidade ${t.acessibilidade} < ${min.acessibilidade}: ${t.papel} / ${t.tela}`);
+    if (min.boas_praticas && t.boas_praticas < min.boas_praticas) relatorio.achados.push(`lighthouse boas práticas ${t.boas_praticas} < ${min.boas_praticas}: ${t.papel} / ${t.tela}`);
+  }
+  if (!relatorio.telas.some((t) => !t.ausente)) throw new Error("nenhuma tela foi aberta");
+  relatorio.rodou = true;
+} catch (e) {
+  relatorio.motivo = String(e.message || e).slice(0, 200);
+  console.log("ERRO:", relatorio.motivo);
+} finally {
+  await browser.close();
+  fs.writeFileSync(outPath, JSON.stringify(relatorio));
+}

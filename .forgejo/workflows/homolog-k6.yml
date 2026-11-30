@@ -1,0 +1,94 @@
+# NOTA DO PRODUTO: a IA da demo fica DESLIGADA durante o run (passo inicial) e é religada no passo final com if: always(); o log traz o estado antes e depois, sem token. E-mail da demo já é inerte.
+# Template canônico — carga baixa com k6 (F4 onda 2). Copie para .forgejo/workflows/ do produto, junto com
+# scripts/ci/esteira_homolog.py, scripts/ci/esteira_homolog_k6.js, .esteira/homolog.json e as METAS do produto
+# em .esteira/k6-metas.json (templates/scripts e templates/homolog).
+#
+# SÓ de madrugada, carga baixa (decisão do dono, 30/11/2026): agenda diária 03:00 em Brasília = 06:00 UTC
+# (cron do Forgejo é UTC), uma hora depois do ZAP (02:00) para não somar carga nas demos. VUs baixos
+# (homolog.json: 2 VUs, 3 min, só GET). Nada de carga em produção: o único alvo é ZAP_BASE_URL (a demo).
+#
+# META = linha de base medida + 20%. O arquivo .esteira/k6-metas.json guarda `p95_ms` por endpoint. Enquanto
+# `p95_ms` for null, o run só MEDE e a issue/log traz a meta proposta (base × 1,2) para o humano gravar no
+# arquivo (a CI não faz commit). Com metas gravadas, p95 acima da meta ou falha > erro_max é achado.
+# k6 0.55.2 (binário estático com sha256 pinado). ESTEIRA_MODO = aviso (padrão, 14 dias) | bloqueio.
+# Medição incompleta (k6 não terminou, endpoint sem amostra) = scanner que não rodou = FALHA em qualquer modo.
+name: homolog-k6
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: homolog-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  ESTEIRA_MODO: ${{ vars.ESTEIRA_MODO || 'aviso' }}
+
+jobs:
+  k6:
+    runs-on: quality
+    timeout-minutes: 30
+    container:
+      image: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a # 0.56.2 (Alpine; só serve de base)
+      volumes:
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    steps:
+      - name: Checkout manual (imagem sem Node.js)
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          apk add --no-cache git python3 curl >/dev/null
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin "https://x-access-token:${FORGEJO_TOKEN}@forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - name: Alvo (allowlist ZAP_BASE_URL)
+        env:
+          ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
+          ESTEIRA_ALVO_IP: ${{ vars.ESTEIRA_ALVO_IP }}
+        run: python3 -I scripts/ci/esteira_homolog.py alvo
+      - name: Desligar a IA da demo (janela)
+        env:
+          ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
+          ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
+          ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
+        run: python3 -I scripts/ci/esteira_homolog_ia.py desligar .esteira/homolog.json .ia-estado.json
+      - name: Instalar k6 0.55.2 (sha256 pinado — falha fechado)
+        run: |
+          set -eu
+          curl -fsSL --max-time 120 -o /tmp/k6.tgz https://github.com/grafana/k6/releases/download/v0.55.2/k6-v0.55.2-linux-amd64.tar.gz
+          echo "d9a91fcee7eb70193324a53c9cc142a359c63b63eeb6b8a050f13d9fa442c5ee  /tmp/k6.tgz" | sha256sum -c -
+          tar xzf /tmp/k6.tgz -C /tmp && install -m 755 /tmp/k6-v0.55.2-linux-amd64/k6 /usr/local/bin/k6
+          k6 version
+      - name: k6 (carga baixa, só leitura)
+        env:
+          ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
+          ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
+          ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
+          ZAP_USER_USER: ${{ secrets.ZAP_USER_USER }}
+          ZAP_USER_PASS: ${{ secrets.ZAP_USER_PASS }}
+        run: |
+          set -eu
+          k6 run --no-usage-report --quiet -e CONFIG="$GITHUB_WORKSPACE/.esteira/homolog.json" \
+            -e METAS="$GITHUB_WORKSPACE/.esteira/k6-metas.json" -e SAIDA="$GITHUB_WORKSPACE/.homolog-rel.json" \
+            scripts/ci/esteira_homolog_k6.js
+      - name: Relatório e veredito (ESTEIRA_MODO)
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ESTEIRA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 -I scripts/ci/esteira_homolog.py relatorio .homolog-rel.json
+      - name: Religar a IA da demo (sempre, mesmo se o scan falhar)
+        if: always()
+        env:
+          ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
+          ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
+          ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
+        run: python3 -I scripts/ci/esteira_homolog_ia.py religar .esteira/homolog.json .ia-estado.json

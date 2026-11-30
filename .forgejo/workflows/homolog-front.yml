@@ -1,0 +1,80 @@
+# Template canônico — homologação de front (F4 onda 2): Lighthouse + axe-core, por papel e por tela.
+# Copie para .forgejo/workflows/ do produto, junto com scripts/ci/esteira_homolog.py,
+# scripts/ci/esteira_homolog_front.mjs e .esteira/homolog.json (templates/scripts e templates/homolog).
+# Roda SÓ na demo declarada em ZAP_BASE_URL (secret do repositório) — nunca em produção. Papéis e
+# credenciais são os secrets ZAP_ADMIN_USER/PASS e ZAP_USER_USER/PASS ("1 tenant × 2 papéis").
+#
+# Chromium FIXO: o do image do Playwright pinado por digest (1.49.1-noble). Lighthouse 12.3.0 em modo
+# snapshot (nota de acessibilidade e boas práticas da tela aberta) e axe-core por tela. A aplicação do
+# PreSales é de uma página só: "tela" = aba do menu superior; as abas por papel ficam em homolog.json.
+# O Chromium só fala com a origem de ZAP_BASE_URL (qualquer outra é abortada): é a allowlist do alvo.
+#
+# ESTEIRA_MODO = aviso (padrão, 14 dias) | bloqueio. Em aviso o achado vira ::warning:: e uma issue com o
+# rótulo `esteira-aviso`; em bloqueio reprova. Scanner que não rodou reprova em QUALQUER modo.
+# Disparo: manual (workflow_dispatch). Não há agenda: não é ZAP nem k6, e roda leve (dois logins).
+name: homolog-front
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: homolog-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  ESTEIRA_MODO: ${{ vars.ESTEIRA_MODO || 'aviso' }}
+
+jobs:
+  front:
+    runs-on: quality
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright@sha256:70e367e0cbf60340a5b5fd562f6247a34eb3196efab9f88a3dd56482d9fe09d2 # v1.49.1-noble
+      volumes:
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    steps:
+      - name: Checkout manual
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          command -v python3 >/dev/null && command -v git >/dev/null || { apt-get update -qq && apt-get install -y -qq python3 git >/dev/null; }
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin "https://x-access-token:${FORGEJO_TOKEN}@forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - name: Alvo (allowlist ZAP_BASE_URL) e dependências com versão fixa
+        env:
+          ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
+          ESTEIRA_ALVO_IP: ${{ vars.ESTEIRA_ALVO_IP }}
+        run: |
+          set -eu
+          python3 -I scripts/ci/esteira_homolog.py alvo
+          d=$(mktemp -d)
+          echo "$d" > .homolog-dir
+          cd "$d"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --silent puppeteer-core@23.11.1 lighthouse@12.3.0 @axe-core/puppeteer@4.10.1
+          cp "$GITHUB_WORKSPACE/scripts/ci/esteira_homolog_front.mjs" .
+          /ms-playwright/chromium-*/chrome-linux/chrome --version
+      - name: Lighthouse + axe por papel e por tela
+        env:
+          ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
+          ZAP_ADMIN_USER: ${{ secrets.ZAP_ADMIN_USER }}
+          ZAP_ADMIN_PASS: ${{ secrets.ZAP_ADMIN_PASS }}
+          ZAP_USER_USER: ${{ secrets.ZAP_USER_USER }}
+          ZAP_USER_PASS: ${{ secrets.ZAP_USER_PASS }}
+        run: |
+          set -eu
+          d=$(cat .homolog-dir)
+          cd "$d" && timeout 1500 node esteira_homolog_front.mjs "$GITHUB_WORKSPACE/.esteira/homolog.json" "$GITHUB_WORKSPACE/.homolog-rel.json"
+      - name: Relatório e veredito (ESTEIRA_MODO)
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ESTEIRA_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 -I scripts/ci/esteira_homolog.py relatorio .homolog-rel.json
