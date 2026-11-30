@@ -164,7 +164,7 @@ services:
   # Roda as migrations do GlitchTip e sai (`restart: "no"`) -- `web`/`worker` dependem
   # de conclusão bem-sucedida antes de subir.
   glitchtip-migrate:
-    image: glitchtip/glitchtip:v4.2.3
+    image: glitchtip/glitchtip:v4.2.10
     container_name: cmcrm-observability-glitchtip-migrate
     restart: "no"
     command: ["./manage.py", "migrate"]
@@ -185,7 +185,7 @@ services:
       - cmcrm_observability
 
   glitchtip:
-    image: glitchtip/glitchtip:v4.2.3
+    image: glitchtip/glitchtip:v4.2.10
     container_name: cmcrm-observability-glitchtip
     restart: unless-stopped
     environment: *glitchtip-env
@@ -205,7 +205,7 @@ services:
       - cmcrm_observability
 
   glitchtip-worker:
-    image: glitchtip/glitchtip:v4.2.3
+    image: glitchtip/glitchtip:v4.2.10
     container_name: cmcrm-observability-glitchtip-worker
     restart: unless-stopped
     command: ["./bin/run-celery-with-beat.sh"]
