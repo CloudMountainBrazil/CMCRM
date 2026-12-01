@@ -49,7 +49,7 @@ groups:
         for: 0s
         annotations:
           description: "Query direta no Postgres do GlitchTip (datasource já provisionado, item 6): first_seen >= now() - 10m."
-          runbook_url: https://github.com/ASFKM/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-d---glitchtip---novo-erro-fingerprint-novo-capturado
+          runbook_url: https://github.com/CloudMountainBrazil/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-d---glitchtip---novo-erro-fingerprint-novo-capturado
           summary: "Pelo menos 1 issue nova (fingerprint novo) capturada pelo GlitchTip nos últimos 10 minutos."
         labels:
           componente: glitchtip
@@ -99,7 +99,7 @@ groups:
         for: 0s
         annotations:
           description: 'Query: sum(increase(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m])) > 0'
-          runbook_url: https://github.com/ASFKM/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-a---api---taxa-de-erro-http-5xx-acima-do-limiar
+          runbook_url: https://github.com/CloudMountainBrazil/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-a---api---taxa-de-erro-http-5xx-acima-do-limiar
           summary: "Pelo menos 1 requisição HTTP 5xx em apps/api nos últimos 5 minutos."
         labels:
           componente: apps-api
@@ -144,7 +144,7 @@ groups:
         for: 30s
         annotations:
           description: 'Query: probe_success{instance="https://192.168.3.197:3000/api/health"} < 1. noData também dispara (ausência de sonda = tão grave quanto sonda falhando).'
-          runbook_url: https://github.com/ASFKM/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-b---api---endpoint-apihealth-indisponivel
+          runbook_url: https://github.com/CloudMountainBrazil/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-b---api---endpoint-apihealth-indisponivel
           summary: "Sonda HTTP (blackbox_exporter) não recebeu 200 de https://192.168.3.197:3000/api/health."
         labels:
           componente: apps-api
@@ -211,7 +211,7 @@ groups:
         for: 0s
         annotations:
           description: 'Query: sum(count_over_time({exporter="OTLP"} |= "activity falhou" [5m])) > 2 -- baseado no log estruturado do activity-logging-interceptor.ts (item 1/6 da fase). Reduce (last) intermediário exigido pelo Grafana Alerting para query instant do Loki.'
-          runbook_url: https://github.com/ASFKM/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-c---worker-temporal---activity-falhando-repetidamente
+          runbook_url: https://github.com/CloudMountainBrazil/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-c---worker-temporal---activity-falhando-repetidamente
           summary: 'Mais de 2 falhas de activity do worker Temporal (log "activity falhou") nos últimos 5 minutos.'
         labels:
           componente: worker-temporal
