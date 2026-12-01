@@ -46,7 +46,7 @@ jobs:
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
-          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git remote add origin https://forge-01.cloudmountain.internal/${{ github.repository }}.git
           git fetch --quiet --depth 1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
 

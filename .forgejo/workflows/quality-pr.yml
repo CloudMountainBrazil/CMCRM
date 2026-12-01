@@ -127,7 +127,7 @@ jobs:
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
-          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git remote add origin https://forge-01.cloudmountain.internal/${{ github.repository }}.git
           # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
           [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
             || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
@@ -176,7 +176,7 @@ jobs:
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
-          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git remote add origin https://forge-01.cloudmountain.internal/${{ github.repository }}.git
           # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
           [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
             || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
@@ -238,7 +238,7 @@ jobs:
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
-          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git remote add origin https://forge-01.cloudmountain.internal/${{ github.repository }}.git
           # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
           [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
             || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
@@ -330,7 +330,7 @@ jobs:
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
-          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git remote add origin https://forge-01.cloudmountain.internal/${{ github.repository }}.git
           # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
           [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
             || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
