@@ -1,0 +1,101 @@
+# Promoção de um digest JÁ ASSINADO para uma tag, sem reconstruir (F4, BS1).
+# Confere: (1) cosign verify do digest com cosign/cosign.pub; (2) o commit da imagem (label
+# org.opencontainers.image.revision) está com os checks verdes (status combinado = success); (3) a tag passa a
+# apontar para o MESMO digest (fail closed) e a assinatura vale pela tag.
+# `producao` / `producao-anterior` só com `autorizacao_dono` preenchida (data + o que o dono decidiu): produção é ordem do dono.
+# Qualquer outra tag tem de casar com ^prova-[a-z0-9.-]+$ (modo de prova).
+name: promover
+
+on:
+  workflow_dispatch:
+    inputs:
+      artefato:
+        description: "api | web | worker"
+        required: true
+      digest:
+        description: "sha256:... do digest assinado a promover"
+        required: true
+      tag:
+        description: "tag de destino (prova-<algo>, ou producao com autorizacao_dono)"
+        required: true
+      autorizacao_dono:
+        description: "obrigatório para producao: data e decisão do dono"
+        default: ""
+
+env:
+  REGISTRY: forge-01.cloudmountain.internal
+  COSIGN_IMAGE: ghcr.io/sigstore/cosign/cosign@sha256:f1946d0f30fc8e3777b02f2201e02efdba9fe38f4918162f937052fac98e083f # v2.5.3
+
+jobs:
+  promover:
+    runs-on: quality
+    container:
+      image: docker:28-cli@sha256:625d9431a9f54c5a2bc90f24f0e1c3d55b1349fd857dd85035f98c2c9acbdd4d # 28.5.2
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+    steps:
+      - name: Validar entradas
+        env:
+          ARTEFATO: ${{ github.event.inputs.artefato }}
+          DIGEST: ${{ github.event.inputs.digest }}
+          TAG: ${{ github.event.inputs.tag }}
+          AUT: ${{ github.event.inputs.autorizacao_dono }}
+        run: |
+          case "$ARTEFATO" in api|web|worker) ;; *) echo "FAIL CLOSED: artefato invalido"; exit 1;; esac
+          echo "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "FAIL CLOSED: digest invalido"; exit 1; }
+          case "$TAG" in
+            producao|producao-anterior) [ -n "$AUT" ] || { echo "FAIL CLOSED: tag $TAG exige autorizacao_dono"; exit 1; } ;;
+            *) echo "$TAG" | grep -Eq '^prova-[a-z0-9.-]+$' || { echo "FAIL CLOSED: tag invalida (so prova-* sem autorizacao)"; exit 1; } ;;
+          esac
+      - name: Checkout (git do próprio docker:28-cli)
+        env:
+          GIT_TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$GIT_TOKEN"; }; f' \
+            fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Cosign
+        run: |
+          cid=$(docker create "$COSIGN_IMAGE")
+          docker cp "$cid:/ko-app/cosign" /usr/local/bin/cosign
+          docker rm "$cid" >/dev/null
+      - name: Login no registro
+        env:
+          REG_USER: ${{ secrets.FORGE_PACKAGES_USER }}
+          REG_TOKEN: ${{ secrets.FORGE_PACKAGES_TOKEN }}
+        run: |
+          [ -n "$REG_USER" ] && [ -n "$REG_TOKEN" ] || { echo "FAIL CLOSED: FORGE_PACKAGES_USER/FORGE_PACKAGES_TOKEN ausentes"; exit 1; }
+          printf '%s' "$REG_TOKEN" | docker login "$REGISTRY" -u "$REG_USER" --password-stdin
+      - name: Conferir assinatura, checks do commit e promover o mesmo digest
+        env:
+          GIT_TOKEN: ${{ github.token }}
+          ARTEFATO: ${{ github.event.inputs.artefato }}
+          NOVO: ${{ github.event.inputs.digest }}
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          img="${REGISTRY}/cloudmountain/cmcrm-${ARTEFATO}"
+          cosign verify --key cosign/cosign.pub --insecure-ignore-tlog=true "$img@$NOVO" >/dev/null
+          echo "assinatura: OK $img@$NOVO"
+          cosign verify-attestation --type cyclonedx --key cosign/cosign.pub --insecure-ignore-tlog=true "$img@$NOVO" >/dev/null
+          echo "atestado SBOM: OK"
+          docker pull -q "$img@$NOVO" >/dev/null
+          rev=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$img@$NOVO")
+          echo "$rev" | grep -Eq '^[0-9a-f]{40}$' || { echo "FAIL CLOSED: imagem sem label de revisao valida"; exit 1; }
+          echo "commit da imagem: $rev"
+          st=$(wget -q -O - --header "Authorization: token $GIT_TOKEN" "${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}/commits/$rev/status" \
+            | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' | head -n1)
+          echo "status combinado dos checks do commit: ${st:-<vazio>}"
+          [ "$st" = "success" ] || { echo "FAIL CLOSED: checks do commit nao estao verdes"; exit 1; }
+          resolve() {
+            docker buildx imagetools inspect --raw "$1" > manifesto.raw 2>/dev/null || { rm -f manifesto.raw; return 0; }
+            printf 'sha256:%s\n' "$(sha256sum manifesto.raw | cut -d' ' -f1)"; rm -f manifesto.raw
+          }
+          docker tag "$img@$NOVO" "$img:$TAG"; docker push -q "$img:$TAG" >/dev/null
+          [ "$(resolve "$img:$TAG")" = "$NOVO" ] || { echo "FAIL CLOSED: $TAG nao aponta para $NOVO"; exit 1; }
+          cosign verify --key cosign/cosign.pub --insecure-ignore-tlog=true "$img:$TAG" >/dev/null
+          echo "RESULTADO=ok  $TAG = $(resolve "$img:$TAG")  (mesmo digest assinado)"
+      - name: Logout
+        if: always()
+        run: docker logout "$REGISTRY"
