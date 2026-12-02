@@ -7,6 +7,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 Último commit de código na data desta edição: `dccc65af` (30/11/2026).
 
 ### Corrigido
+- Dependências: cross-spawn sobe de 7.0.6 para 7.1.2 por override no lock (CVE-2026-137199, crítica). Só ferramental de lint, build e teste; não entra no runtime nem nas imagens. A versão tem menos de 7 dias, então entra por exceção de idade só para esse pacote, por ordem do dono (02/12/2026); remover a exceção após 06/12/2026.
 - API: `GET /session` não esgota mais o pool de conexões. A leitura do modo de integração (`cmiamAdminUrl`) abria uma segunda conexão com a primeira transação ainda aberta; com 10 sessões simultâneas o pool travava e a API inteira pendurava (demo, 02/12/2026, 10 conexões `idle in transaction` por 2h03). Agora roda depois que a transação fecha. O pool também ganhou teto: quem espera conexão desiste em 15 s com erro, e o Postgres derruba conexão `idle in transaction` há mais de 120 s.
 - Instalação: o proxy nginx do compose de instalação resolve `api` e `web` a cada 10 segundos (DNS do Docker). Antes, recriar um contêiner deixava o proxy no IP antigo e os pedidos `/api/*` ficavam pendentes.
 - IA: o CMCRM deixa de escolher o modelo e envia só o tipo de tarefa. Quem escolhe é o CMSaaS.

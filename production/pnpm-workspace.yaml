@@ -30,6 +30,8 @@ allowBuilds:
 ignoredBuiltDependencies:
   - '@scarf/scarf'
 minimumReleaseAgeExclude:
+  # remover apos 06/12/2026 (ordem do dono de antecipar)
+  - cross-spawn@7.1.2
   - '@types/pg@8.20.4'
   - '@typescript-eslint/eslint-plugin@8.67.0'
   - '@typescript-eslint/parser@8.67.0'
@@ -52,6 +54,9 @@ minimumReleaseAgeExclude:
 # pedirem internamente. @fastify/static nao e importado em lugar nenhum do codigo
 # (so puxado pelo NestJS) - bump de major (8.x -> 10.x) e seguro aqui.
 overrides:
+  # remover apos 06/12/2026 (ordem do dono de antecipar): CVE-2026-137199 / GHSA-ghv9-86vm-4v8m
+  # (CRITICAL, cross-spawn 7.0.6, so devDependency). 7.1.2 tem menos de 7 dias; ver minimumReleaseAgeExclude.
+  "cross-spawn": ">=7.1.2"
   # Fase 5 do Quality Server (03/09/2026): CVE-2026-75899/75931/75975/76172 (SSRF/host
   # confusion) em fast-uri, achado real no primeiro Trivy fs do PR piloto — puxado por
   # ajv/ajv-formats (validacao de schema, transitivo de @nestjs/swagger e afins). Instalado
