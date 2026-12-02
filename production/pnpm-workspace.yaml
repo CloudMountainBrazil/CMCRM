@@ -199,7 +199,7 @@ overrides:
   "source-map-js": ">=1.2.2"
 
 # Tres salvaguardas de cadeia de suprimentos (semgrep, `package_managers.pnpm.*`). O pnpm deste
-# repositorio e 11.17.0, acima do minimo de cada uma (10.16 / 10.21 / 10.26) — conferido em
+# repositorio e 12.25.1, acima do minimo de cada uma (10.16 / 10.21 / 10.26) — conferido em
 # `packageManager`, nao presumido.
 #
 # `minimumReleaseAge` e o par exato do `cooldown` do Dependabot: nenhuma versao publicada ha menos

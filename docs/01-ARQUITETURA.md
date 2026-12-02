@@ -4,7 +4,7 @@ Medido no host `cmcrm-dev-01` (192.168.3.110), checkout `/home/sakae/projects/cm
 
 ## 1. Stack
 
-**Raiz do monorepo** (`production/package.json`): Node.js ≥ 24 (linha 6), pnpm 11.17.0 (linha 7), TypeScript 6.0.3 (devDependencies), workspace pnpm com `apps/api`, `apps/web`, `packages/db`, `packages/integrations-security`.
+**Raiz do monorepo** (`production/package.json`): Node.js ≥ 24 (linha 6), pnpm 12.25.1 (linha 7), TypeScript 6.0.3 (devDependencies), workspace pnpm com `apps/api`, `apps/web`, `packages/db`, `packages/integrations-security`.
 
 **`apps/api`** (`apps/api/package.json`): NestJS 11.1.6 sobre Fastify 5.2.1 (`@nestjs/platform-fastify`), Kysely 0.29.4 como query builder (não é ORM — sem migração automática de schema por decoração de classe), validação com `class-validator`/`class-transformer`, testes com Vitest 4.1.10, OpenTelemetry (`@opentelemetry/sdk-node` 0.221.0), Sentry (`@sentry/node` 10.70.0, self-hosted via GlitchTip — ver §7), logging com Pino, cliente Temporal (`@temporalio/client` 1.21.1).
 
