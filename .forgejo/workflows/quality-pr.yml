@@ -304,8 +304,12 @@ jobs:
           grep -q '"bomFormat": *"CycloneDX"' "$SBOM" || { echo "FALHA: nao e CycloneDX JSON"; exit 1; }
           [ "$(git rev-parse HEAD)" = "$EXPECTED_SHA" ] || { echo "FALHA: HEAD diverge do SHA do evento"; exit 1; }
           echo "SBOM: $SBOM ($(wc -c < "$SBOM") bytes, CycloneDX, vinculado ao SHA $EXPECTED_SHA no nome)"
-      - name: Trivy fs (Caminho A, gate obrigatorio)
-        run: trivy fs --cache-dir "$TRIVY_JOB_CACHE" --include-dev-deps --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
+      - name: Trivy fs (gate obrigatório; exceções em .esteira/excecoes.json)
+        run: |
+          set -eu
+          trivy fs --cache-dir "$TRIVY_JOB_CACHE" --include-dev-deps --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 0 --ignorefile .trivyignore.yaml --format json --output .trivy-gate.json .
+          apk add --no-cache nodejs >/dev/null
+          node scripts/ci/esteira_excecoes.mjs trivy .trivy-gate.json
 
   sonar-scan:
     needs: [build-and-test]
@@ -402,7 +406,8 @@ jobs:
           // Bloqueia CRITICAL e HIGH COM correção disponível; o resto vira aviso listado.
           // Falha de rede, JSON ilegível ou erro de execução = falha do job (nunca verde).
           import { execFileSync } from "node:child_process";
-          import { readdirSync, existsSync } from "node:fs";
+          import { readdirSync, existsSync, readFileSync } from "node:fs";
+          import { pathToFileURL } from "node:url";
           import { join } from "node:path";
           
           const SKIP = new Set(["node_modules", ".git"]);
@@ -418,6 +423,25 @@ jobs:
           const bloqueio = [];
           const aviso = [];
           const rodou = [];
+          // Exceções registradas (.esteira/excecoes.json); script ausente ou JSON ilegível = job vermelho.
+          const EX = await import(pathToFileURL(join(process.cwd(), "scripts/ci/esteira_excecoes.mjs")).href);
+          const exc = EX.carregar();
+          const cobertos = [];
+          const vencidos = [];
+          function classificar(item, ids, pacotes, caminhos) {
+            const r = EX.procurar(exc, { ferramenta: "npm-audit", ids, pacotes, caminhos });
+            if (r.estado === "valida") { cobertos.push(`${EX.linhaExcecao(r.ex)} — [${String(item.sev).toUpperCase()}] ${item.pkg} ${item.ref} (${item.lock})`); return true; }
+            if (r.estado === "vencida") vencidos.push(EX.linhaVencida(r.ex));
+            return false;
+          }
+          function versoesNpm(dir, pkg) {
+            const v = [];
+            for (const f of ["package-lock.json", "npm-shrinkwrap.json"]) {
+              if (!existsSync(join(dir, f))) continue;
+              try { for (const [k, x] of Object.entries(JSON.parse(readFileSync(join(dir, f), "utf8")).packages || {})) if (k === `node_modules/${pkg}` || k.endsWith(`/node_modules/${pkg}`)) v.push(`${pkg}@${x.version}`); } catch { /* sem versão: a exceção não casa */ }
+            }
+            return v;
+          }
           
           function run(cmd, args, cwd) {
             try {
@@ -441,7 +465,11 @@ jobs:
               for (const a of Object.values(j.advisories)) {
                 const comFix = !!a.patched_versions && a.patched_versions !== "<0.0.0";
                 const item = { lock: id, pkg: a.module_name, sev: a.severity, fix: comFix ? a.patched_versions : "sem correção", titulo: a.title, ref: a.github_advisory_id || a.url };
-                (OK_SEV.includes(a.severity) && comFix ? bloqueio : aviso).push(item);
+                if (OK_SEV.includes(a.severity) && comFix) {
+                  const ids = [a.github_advisory_id, ...(a.cves || [])].filter(Boolean);
+                  const vers = (a.findings || []).map((f) => `${a.module_name}@${f.version}`);
+                  if (!classificar(item, ids, vers, [id, id.replace(/^\.\//, "")])) bloqueio.push(item);
+                } else aviso.push(item);
               }
               continue;
             }
@@ -454,7 +482,10 @@ jobs:
               const comFix = v.fixAvailable !== false;
               const fixTxt = !comFix ? "sem correção" : typeof v.fixAvailable === "object" ? `${v.fixAvailable.name}@${v.fixAvailable.version}${v.fixAvailable.isSemVerMajor ? " (major)" : ""}` : "disponível";
               const item = { lock: id, pkg, sev: v.severity, fix: fixTxt, titulo: via.map((x) => x.title).filter(Boolean)[0] || "(efeito de dependência vulnerável)", ref: via.map((x) => x.url).filter(Boolean)[0] || "" };
-              (OK_SEV.includes(v.severity) && comFix ? bloqueio : aviso).push(item);
+              if (OK_SEV.includes(v.severity) && comFix) {
+                const ids = (via.map((x) => x.url).join(" ").match(/GHSA-[a-z0-9-]+/gi)) || [];
+                if (!classificar(item, ids, versoesNpm(dir, pkg), [id, id.replace(/^\.\//, "")])) bloqueio.push(item);
+              } else aviso.push(item);
             }
           }
           
@@ -466,6 +497,10 @@ jobs:
           console.log(`\nBLOQUEIO — CRITICAL/HIGH com correção disponível (${bloqueio.length})`);
           bloqueio.forEach((i) => console.log(fmt(i)));
           if (falhas.length) { console.log(`\nFALHA DE EXECUÇÃO (${falhas.length}):`); falhas.forEach((f) => console.log("  " + f)); }
+          const extras = [...EX.avisos(exc), ...cobertos, ...vencidos];
+          console.log(`\nEXCEÇÕES REGISTRADAS (${cobertos.length} cobrindo achado)`);
+          extras.forEach((l) => console.log(l));
+          EX.resumo(extras.map((l) => `npm-audit: ${l}`));
           if (falhas.length || bloqueio.length) {
             console.log(`\nGate reprovado: ${bloqueio.length} bloqueio(s), ${falhas.length} falha(s) de execução.`);
             process.exit(1);
