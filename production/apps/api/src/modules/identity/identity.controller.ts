@@ -40,7 +40,7 @@ export class IdentityController {
     @TenantCtx() tenantContext: TenantContext,
     @AuthClaims() claims: CmcrmTokenClaims,
   ) {
-    return withTenant(this.db, tenantContext, async (trx) => {
+    const session = await withTenant(this.db, tenantContext, async (trx) => {
       // `email_signature_template` (migration 0034) exposto aqui, não só em `GET
       // /organizations/me`: é a assinatura de e-mail padrão da organização, precisa estar
       // disponível assim que a sessão carrega para o compose montar o rodapé, sem round
@@ -108,13 +108,6 @@ export class IdentityController {
       // com o contexto de tenant já setado por withTenant().
       const selectOne = await sql<{ ok: number }>`select 1 as ok`.execute(trx);
 
-      // F5 do CMIaM — caminho do administrador até a administração do CMIaM. SÓ em `managed` (mesmo
-      // predicado do `ManagedModeBlockGuard`: `readIntegrationMode`) e SÓ para `org_admin`; fora disso
-      // `null`, e o menu não existe. A URL vem do `CMIAM_ISSUER` (F3), nunca chumbada. Falha ao ler o
-      // modo ou a configuração = sem item (nunca um link para um endereço adivinhado).
-      const cmiamAdminUrl =
-        user?.role === "org_admin" ? await this.cmiamAdminUrl(tenantContext.organizationId) : null;
-
       return {
         tokenClaims: { sub: claims.sub, org_id: claims.org_id, email, iss: claims.iss },
         tenantContext,
@@ -131,10 +124,26 @@ export class IdentityController {
               capabilities,
             }
           : null,
-        cmiamAdminUrl,
         rlsProbe: { selectOne: selectOne.rows[0]?.ok ?? null },
       };
     });
+
+    // F5 do CMIaM — caminho do administrador até a administração do CMIaM. SÓ em `managed` (mesmo
+    // predicado do `ManagedModeBlockGuard`: `readIntegrationMode`) e SÓ para `org_admin`; fora disso
+    // `null`, e o menu não existe. A URL vem do `CMIAM_ISSUER` (F3), nunca chumbada. Falha ao ler o
+    // modo ou a configuração = sem item (nunca um link para um endereço adivinhado).
+    //
+    // FORA da transação de propósito (CRM2, 02/12/2026): `readIntegrationMode` abre a PRÓPRIA
+    // transação em `this.db`, isto é, pede uma SEGUNDA conexão do pool. Chamada de dentro do
+    // `withTenant` acima, cada requisição segurava uma conexão (`idle in transaction` logo após o
+    // `select 1 as ok`) esperando outra. Com `pool.max` requisições simultâneas todas seguravam uma
+    // e nenhuma conseguia a segunda: o pool esgotava para sempre (demo, 02/12/2026, 10 conexões
+    // presas por 2h03, toda a API pendurada).
+    const cmiamAdminUrl =
+      session.user?.role === "org_admin"
+        ? await this.cmiamAdminUrl(tenantContext.organizationId)
+        : null;
+    return { ...session, cmiamAdminUrl };
   }
 
   private async cmiamAdminUrl(organizationId: string): Promise<string | null> {

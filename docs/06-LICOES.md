@@ -821,3 +821,11 @@ Duas lacunas do pacote dedicado, achadas instalando a demo na VM nova. (1) O `we
 ## Proxy nginx fixa o IP do contêiner (01/12/2026)
 
 O `proxy_pass http://api:3000` literal faz o nginx resolver o nome só na subida. Recriar `api` ou `web` deixa o proxy no IP antigo e `/api/*` fica pendente (499). Correção em `docker-compose.install.yml`: `resolver 127.0.0.11 valid=10s` e `proxy_pass` por variável, sem parte de URI. Vale para toda instalação que use esse compose (demo, instalador, clientes dedicados).
+
+## Pool esgotado: transação aberta esperando uma segunda conexão — 02/12/2026 (CRM2)
+
+- **O que quebrava**: na demo, 10 conexões do pool ficaram `idle in transaction` (última query `select 1 as ok`) por 2h03 e toda a API pendurou. A "sonda" era a prova de RLS do `GET /session`, não o `/health` (que não toca o banco; `/health/readiness` usa `select 1` sem transação).
+- **Causa**: `IdentityController.getSession` chamava `readIntegrationMode(this.db)` dentro do `withTenant`. Essa função abre a própria transação, ou seja, pede outra conexão enquanto a primeira fica presa. Com `pool.max` (10) sessões simultâneas, todas seguram uma e esperam outra: deadlock.
+- **Correção**: o `cmiamAdminUrl` é calculado depois do `withTenant`. `createPool` (`packages/db`) passou a ter `connectionTimeoutMillis` de 15 s e `idle_in_transaction_session_timeout` de 120 s, para que um vazamento futuro tenha teto em vez de pendurar por horas.
+- **Regra**: dentro de `withTenant(db, ...)` use sempre o `trx`; nunca chame, de dentro do callback, método que abra transação em `this.db`.
+- **Teste que pega**: `session-pool-leak.spec.ts` (pool de 3, 12 sessões concorrentes, clientes que cancelam, `/health` concorrente; exige 0 `idle in transaction`). Sem a correção, estoura o tempo.
