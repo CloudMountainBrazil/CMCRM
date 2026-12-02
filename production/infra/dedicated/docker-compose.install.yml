@@ -264,6 +264,15 @@ services:
         server {
             listen 80;
 
+            # DFR2 (01/12/2026): o nginx resolvia `api` e `web` UMA vez, na subida, e ficava no IP
+            # antigo quando um contêiner era recriado (pedidos /api/* pendentes, 499). Resolver pelo
+            # DNS embutido do Docker (127.0.0.11) a cada 10s e usar variável no proxy_pass faz o
+            # nginx reencontrar o contêiner novo sem recarregar. `proxy_pass $$var` sem parte de URI
+            # repassa o pedido original (caminho e query) igual ao literal anterior.
+            resolver 127.0.0.11 valid=10s;
+            set $$api_up http://api:3000;
+            set $$web_up http://web:4173;
+
             location /api/ {
                 # Achado 23/09/2026, instalação real: PDF de 4,1MB recusado com 413 ANTES de
                 # chegar na API. Causa: nginx sem client_max_body_size cai no padrão de 1MB, bem
@@ -288,7 +297,7 @@ services:
                 proxy_send_timeout 120s;
                 client_body_timeout 120s;
 
-                proxy_pass http://api:3000;
+                proxy_pass $$api_up;
                 proxy_set_header Host $$host;
                 proxy_set_header X-Real-IP $$remote_addr;
                 proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
@@ -300,7 +309,7 @@ services:
             # original, query incluída, ao `web` — só o LOG deixa de guardá-la.
             location = /auth/cmiam/retorno {
                 access_log /dev/stdout cmcrm_sem_query;
-                proxy_pass http://web:4173;
+                proxy_pass $$web_up;
                 proxy_set_header Host $$host;
                 proxy_set_header X-Real-IP $$remote_addr;
                 proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
@@ -308,7 +317,7 @@ services:
             }
 
             location / {
-                proxy_pass http://web:4173;
+                proxy_pass $$web_up;
                 proxy_set_header Host $$host;
                 proxy_set_header X-Real-IP $$remote_addr;
                 proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;

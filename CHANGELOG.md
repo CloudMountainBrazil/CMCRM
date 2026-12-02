@@ -7,6 +7,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 Último commit de código na data desta edição: `dccc65af` (30/11/2026).
 
 ### Corrigido
+- Instalação: o proxy nginx do compose de instalação resolve `api` e `web` a cada 10 segundos (DNS do Docker). Antes, recriar um contêiner deixava o proxy no IP antigo e os pedidos `/api/*` ficavam pendentes.
 - IA: o CMCRM deixa de escolher o modelo e envia só o tipo de tarefa. Quem escolhe é o CMSaaS.
 
 ## 20 a 29/11/2026
