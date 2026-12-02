@@ -46,6 +46,9 @@ env:
   # Variável do repositório: glob git (pathspec :(glob)) das migrações SQL. `**` casa zero ou mais
   # diretórios. ADAPTAR por repo, ex.: packages/db/migrations/*.sql
   ESTEIRA_MIGRACOES: ${{ vars.ESTEIRA_MIGRACOES || 'production/packages/db/migrations/**/*.sql' }}
+  # Migrações em TypeScript (Kysely): glob git dos .ts; vazio = desligado (repos que já têm .sql não mudam).
+  # O gerador (scripts/ci/esteira_migracoes_sql.mjs) vira o SQL que o squawk lê. Só os .ts do diff entram.
+  ESTEIRA_MIGRACOES_TS: ${{ vars.ESTEIRA_MIGRACOES_TS || 'production/packages/db/migrations/*.ts' }}
   ESTEIRA_POLITICA_LICENCAS: ${{ vars.ESTEIRA_POLITICA_LICENCAS || 'policies/licencas-proibidas.txt' }}
 
 jobs:
@@ -99,6 +102,21 @@ jobs:
             base=$(git merge-base "origin/${BASE_REF}" HEAD)
             git diff --name-only --diff-filter=ACMR "$base" HEAD -- ":(glob)${ESTEIRA_MIGRACOES}" > .migracoes.txt
             echo "migrações alteradas: $(wc -l < .migracoes.txt)"
+            if [ -n "${ESTEIRA_MIGRACOES_TS:-}" ]; then
+              git diff --name-only --diff-filter=ACMR "$base" HEAD -- ":(glob)${ESTEIRA_MIGRACOES_TS}" > .migracoes-ts.txt
+              echo "$(wc -l < .migracoes-ts.txt) migrações novas ou alteradas (TypeScript)"
+              if [ -s .migracoes-ts.txt ]; then
+                # Falha de geração = falha do passo (set -eu). Só os .ts do diff, nunca as antigas.
+                apk add --no-cache nodejs npm >/dev/null
+                g=$(mktemp -d)
+                npm install --silent --no-audit --no-fund --ignore-scripts --prefix "$g" kysely@0.29.4 tsx@4.23.5
+                mkdir "$g/mig" "$g/sql"
+                while IFS= read -r f; do cp "$f" "$g/mig/"; done < .migracoes-ts.txt
+                cp scripts/ci/esteira_migracoes_sql.mjs "$g/"
+                (cd "$g" && node_modules/.bin/tsx esteira_migracoes_sql.mjs "$g/sql" mig/*.ts)
+                ls "$g"/sql/*.sql >> .migracoes.txt
+              fi
+            fi
             if [ -s .migracoes.txt ]; then
               # exit 1 do squawk = achado; o relatório JSON é a fonte, validada pelo passo seguinte.
               # Qualquer outra coisa que não JSON vira falha lá. `|| true` aqui NÃO é silêncio:
