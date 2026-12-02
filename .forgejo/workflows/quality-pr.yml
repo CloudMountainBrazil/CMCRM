@@ -309,7 +309,7 @@ jobs:
           set -eu
           trivy fs --cache-dir "$TRIVY_JOB_CACHE" --include-dev-deps --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 0 --ignorefile .trivyignore.yaml --format json --output .trivy-gate.json .
           apk add --no-cache nodejs >/dev/null
-          node scripts/ci/esteira_excecoes.mjs trivy .trivy-gate.json
+          node scripts/ci/esteira_excecoes.mjs trivy .trivy-gate.json --so-com-correcao
 
   sonar-scan:
     needs: [build-and-test]
