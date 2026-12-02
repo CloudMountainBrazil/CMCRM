@@ -154,22 +154,27 @@ def relatorio():
         falha(f"{check}: o scanner NÃO rodou até o fim ({limpa(rel.get('motivo', 'sem motivo'), 200)}); não procurar não é não achar")
     for r in resumo:
         print(f"  {r}")
-    print(f"{check}: {len(achados)} achado(s), modo {modo}")
-    if not achados:
+    avisos = [limpa(a) for a in rel.get("avisos", [])]
+    print(f"{check}: {len(achados)} achado(s), {len(avisos)} aviso(s), modo {modo}")
+    if not achados and not avisos:
         return 0
-    for a in achados[:MAX_ACHADOS]:
+    for a in (achados + avisos)[:MAX_ACHADOS]:
         print(f"  {a}")
-    if modo == "bloqueio":
+    bloqueia = modo == "bloqueio" and bool(achados)
+    if bloqueia:
         print(f"BLOQUEIO: {len(achados)} achado(s) de {check}")
-        return 1
-    for a in achados[:MAX_ACHADOS]:
+    # avisos (ex.: Medium/Low do ZAP) nunca bloqueiam; em modo aviso os achados também viram aviso
+    avisar = avisos if modo == "bloqueio" else achados + avisos
+    if not avisar:
+        return 1 if bloqueia else 0
+    for a in avisar[:MAX_ACHADOS]:
         print(f"::warning title={check}::{a}")
     run_url = os.environ.get("ESTEIRA_RUN_URL", "")
     corpo = "\n".join([
-        f"A esteira acusou **{len(achados)}** achado(s) de {check} em modo **aviso** (não bloqueia).", "",
+        f"A esteira acusou **{len(avisar)}** aviso(s) de {check} (não bloqueia).", "",
         f"Último run: {limpa(run_url)}", "", "Contexto:", "```", *resumo, "```", "", "Achados:", "```",
-        *achados[:MAX_ACHADOS], "```", "",
-        f"Mais {len(achados) - MAX_ACHADOS} omitidos." if len(achados) > MAX_ACHADOS else "",
+        *avisar[:MAX_ACHADOS], "```", "",
+        f"Mais {len(avisar) - MAX_ACHADOS} omitidos." if len(avisar) > MAX_ACHADOS else "",
         "Esta issue é atualizada a cada run enquanto o achado existir. Em `ESTEIRA_MODO=bloqueio` o achado reprova o check."])
     api = Forgejo()
     try:
@@ -180,7 +185,7 @@ def relatorio():
     print(f"aviso registrado: {res}")
     if not rotulado:
         falha(f"o rótulo `{ROTULO}` não existe e o token do job não pode criá-lo (HTTP 403)")
-    return 0
+    return 1 if bloqueia else 0
 
 
 if __name__ == "__main__":

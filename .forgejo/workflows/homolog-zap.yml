@@ -10,7 +10,7 @@
 # Nada de pentest nem carga em produção: o único alvo é ZAP_BASE_URL (secret do repositório) = a demo.
 #
 # zaproxy/zap-stable 2.16.1 pinado por digest, em container irmão no DinD do runner (docker.sock do
-# DinD isolado, nunca o do host), limitado a 1,5 CPU e 2 GB. O driver (esteira_homolog_zap.py) faz um
+# DinD isolado, nunca o do host), limitado a 1,5 CPU e 2 GB, com heap fixado em -Xmx1536m (zap.sh não lê o cgroup v2: sem isso assume 1/4 da RAM do host, ~3,2 GB, e o OOM mata o ZAP). O driver (esteira_homolog_zap.py) faz um
 # scan POR PAPEL (os 2 usuários do secret): login por API, token como cabeçalho Authorization,
 # contexto só com a origem do alvo, modo `protect`, sementes GET do homolog.json, spider + scan ativo
 # (2 threads, 200 ms de atraso, teto de minutos). A cobertura autenticada é PROVADA no log: status de
@@ -82,7 +82,7 @@ jobs:
           ZAP_PORT=$((30000 + GITHUB_RUN_ID % 20000))
           docker run -d --name "zap-${GITHUB_RUN_ID}" --network host --cpus 1.5 --memory 2g $(python3 -I scripts/ci/esteira_homolog.py addhost) \
             zaproxy/zap-stable@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab \
-            zap.sh -daemon -host 127.0.0.1 -port "$ZAP_PORT" -config "api.key=$(cat .zapkey)" \
+            zap.sh -daemon -Xmx1536m -host 127.0.0.1 -port "$ZAP_PORT" -config "api.key=$(cat .zapkey)" \
             -config 'api.addrs.addr.name=.*' -config api.addrs.addr.regex=true >/dev/null
           for i in $(seq 1 60); do
             curl -fsS "http://127.0.0.1:${ZAP_PORT}/JSON/core/view/version/?apikey=$(cat .zapkey)" && break

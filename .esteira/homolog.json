@@ -134,10 +134,8 @@
   "atraso_ms": 200,
   "max_min": 15,
   "max_filhos": 50,
-  "risco_achado": [
-   "High",
-   "Medium"
-  ]
+  "risco_achado": ["High"],
+    "risco_aviso": ["Medium", "Low"]
  },
  "k6": {
   "vus": 2,

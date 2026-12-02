@@ -128,8 +128,13 @@ def por_papel(papel, p):
     cont = {}
     for (risco, nome), paths in sorted(agreg.items(), key=lambda kv: -nivel.get(kv[0][0], 0)):
         cont[risco] = cont.get(risco, 0) + 1
-        if risco in zcfg.get("risco_achado", ["High", "Medium"]):
-            rel["achados"].append(f"{risco}: {nome} em {len(paths)} URL(s) (papel {papel}), ex. {sorted(paths)[0]}")
+        linha = f"{risco}: {nome} em {len(paths)} URL(s) (papel {papel}), ex. {sorted(paths)[0]}"
+        # Decisão do dono: achado ALTO ou CRÍTICO impede a ida para produção; Medium e Low só avisam.
+        # (o ZAP não tem nível Critical; High é o teto.)
+        if risco in zcfg.get("risco_achado", ["High"]):
+            rel["achados"].append(linha)
+        elif risco in zcfg.get("risco_aviso", ["Medium", "Low"]):
+            rel.setdefault("avisos", []).append(linha)
     rel["resumo"].append(f"{papel}: alertas distintos por risco {json.dumps(cont, ensure_ascii=False)}; {len(urls)} URL(s) no total")
     zap("replacer/action/removeRule", description=f"esteira-{papel}")
 
