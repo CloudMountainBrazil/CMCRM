@@ -200,27 +200,12 @@ jobs:
         #      com acesso ao repositorio, e e a fonte que o painel Infra Ops le;
         #   2. esse mesmo eco permitia FORJAR a linha `::infraops-findings::` a partir de um
         #      arquivo do repositorio, publicando achado falso no painel.
+        # Exceções registradas em .esteira/excecoes.json (ferramenta semgrep); o mesmo script do trivy-fs e do npm-audit.
+        # Imprime regra e arquivo:linha, nunca o trecho. Script ausente ou JSON ilegível = job vermelho.
         run: |
-          python3 - <<'PY'
-          import json, sys
-          try:
-              d = json.load(open(".semgrep.json"))
-          except Exception as e:
-              print(f"nao foi possivel ler .semgrep.json: {e}")
-              sys.exit(1)
-          erros = [r for r in (d.get("errors") or []) if r.get("level") == "error"]
-          achados = d.get("results") or []
-          # TODOS os achados, sem corte: o corte em 50 impedia a triagem completa.
-          for a in achados:
-              print(f"{a.get('check_id')}  {a.get('path')}:{(a.get('start') or {}).get('line')}")
-          if erros:
-              print(f"semgrep reportou {len(erros)} erro(s) de execucao")
-              sys.exit(1)
-          if achados:
-              print(f"{len(achados)} achado(s) de semgrep — gate reprovado")
-              sys.exit(1)
-          print("semgrep sem achados")
-          PY
+          set -eu
+          apk add --no-cache nodejs >/dev/null
+          node scripts/ci/esteira_excecoes.mjs semgrep .semgrep.json
 
   trivy-fs:
     runs-on: quality
