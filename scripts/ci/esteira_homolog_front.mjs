@@ -64,7 +64,7 @@ const estrangeiras = new Set();
 let paginaAtual = null;
 const anota = (t) => { if (trilha.length < 25) trilha.push(t.slice(0, 200)); };
 
-const relatorio = { check: "homolog-front", rodou: false, achados: [], resumo: [], telas: [] };
+const relatorio = { check: "homolog-front", rodou: false, achados: [], avisos: [], resumo: [], telas: [] };
 // Allowlist do alvo SEM interceptação CDP (que travava o axe com "Network.enable timed out"): o Chromium só
 // resolve o host de ZAP_BASE_URL (o /etc/hosts do job entra pela exceção); o resto vira ~NOTFOUND.
 const hostPermitido = new URL(base).hostname;
@@ -119,9 +119,12 @@ try {
   }
   const min = cfg.minimos || {};
   for (const t of relatorio.telas.filter((x) => !x.ausente)) {
-    const graves = t.axe.filter((v) => v.impacto === "critical" || v.impacto === "serious");
-    relatorio.resumo.push(`${t.papel} / ${t.tela}: lighthouse acessibilidade ${t.acessibilidade}, boas práticas ${t.boas_praticas}; axe ${t.axe.length} violação(ões) (${graves.length} grave/crítica): ${t.axe.map((v) => `${v.id}[${v.impacto}]x${v.nos}`).join(", ") || "nenhuma"}`);
+    // Regra do dono: só acessibilidade CRÍTICA bloqueia; serious, moderate e minor viram aviso (issue esteira-aviso).
+    const graves = t.axe.filter((v) => v.impacto === "critical");
+    const brandas = t.axe.filter((v) => v.impacto !== "critical");
+    relatorio.resumo.push(`${t.papel} / ${t.tela}: lighthouse acessibilidade ${t.acessibilidade}, boas práticas ${t.boas_praticas}; axe ${t.axe.length} violação(ões) (${graves.length} crítica(s), ${brandas.length} aviso(s)): ${t.axe.map((v) => `${v.id}[${v.impacto}]x${v.nos}`).join(", ") || "nenhuma"}`);
     for (const v of graves) relatorio.achados.push(`axe ${v.impacto}: ${t.papel} / ${t.tela}: ${v.id} em ${v.nos} nó(s)`);
+    for (const v of brandas) relatorio.avisos.push(`axe ${v.impacto}: ${t.papel} / ${t.tela}: ${v.id} em ${v.nos} nó(s)`);
     if (Number.isNaN(t.acessibilidade) || Number.isNaN(t.boas_praticas)) throw new Error(`Lighthouse sem nota em ${t.papel}/${t.tela}`);
     if (min.acessibilidade && t.acessibilidade < min.acessibilidade) relatorio.achados.push(`lighthouse acessibilidade ${t.acessibilidade} < ${min.acessibilidade}: ${t.papel} / ${t.tela}`);
     if (min.boas_praticas && t.boas_praticas < min.boas_praticas) relatorio.achados.push(`lighthouse boas práticas ${t.boas_praticas} < ${min.boas_praticas}: ${t.papel} / ${t.tela}`);

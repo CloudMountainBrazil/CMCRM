@@ -17,7 +17,10 @@ const LOGIN = Object.assign({ caminho: "/api/auth/login", campo_usuario: "email"
 
 // Um thresholds sempre-verdadeiro por endpoint força o k6 a calcular o submétrico no resumo.
 const thresholds = { http_req_failed: ["rate<=1"] };
-for (const n of nomes) thresholds[`http_req_duration{endpoint:${n}}`] = ["p(95)>=0"];
+for (const n of nomes) {
+  thresholds[`http_req_duration{endpoint:${n}}`] = ["p(95)>=0"];
+  thresholds[`http_req_failed{endpoint:${n}}`] = ["rate>=0"];
+}
 
 export const options = {
   scenarios: { leitura: { executor: "constant-vus", vus: cfg.vus, duration: cfg.duracao } },
@@ -68,6 +71,14 @@ export function handleSummary(data) {
       JSON.stringify({ p95_ms: meta, erro_max: 0.01 }));
     if (falhas > 0.01) rel.achados.push(`k6: taxa de falha ${(falhas * 100).toFixed(2)}% > 1% (endpoint com status fora de 2xx/3xx; confira os caminhos em homolog.json)`);
   } else {
+    const emax = metas.erro_max ?? 0.01;
+    rel.resumo.push(`metas carregadas de .esteira/k6-metas.json: p95_ms ${JSON.stringify(pm)}, erro_max ${emax}`);
+    for (const n of nomes) {
+      const mf = data.metrics[`http_req_failed{endpoint:${n}}`];
+      const ef = mf && mf.values.rate !== undefined ? mf.values.rate : NaN;
+      const ok = pm[n] !== undefined && p95[n] <= pm[n] && ef <= emax;
+      rel.resumo.push(`${n}: p95 ${p95[n]} ms x meta ${pm[n] === undefined ? "ausente" : pm[n] + " ms"}; erro ${(ef * 100).toFixed(2)}% x erro_max ${(emax * 100).toFixed(2)}% -> ${ok ? "OK" : "ESTOUROU"}`);
+    }
     for (const n of nomes) {
       if (pm[n] === undefined) rel.achados.push(`k6: endpoint ${n} sem meta em k6-metas.json`);
       else if (p95[n] > pm[n]) rel.achados.push(`k6: p95 de ${n} = ${p95[n]} ms > meta ${pm[n]} ms`);

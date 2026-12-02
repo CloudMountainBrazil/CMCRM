@@ -74,6 +74,40 @@ def mapeia_lan(base):
     print("alvo resolvido pela LAN (ESTEIRA_ALVO_IP)")
 
 
+def versao():
+    """Registra no log a versão servida pela demo (só o campo commit/versão do corpo de /api/ready ou
+    equivalente). Usa o mesmo alvo (ZAP_BASE_URL) e a mesma resolução do passo `alvo`; nunca imprime a URL."""
+    base = base_valida().rstrip("/")
+    o = urllib.parse.urlsplit(base)
+    raiz = f"{o.scheme}://{o.netloc}"
+    chaves = ("commit", "sha", "git_sha", "revision", "version", "versao", "build")
+    caminhos = ["/api/ready", "/ready", "/api/health/readiness", "/health/readiness", "/api/health", "/health", "/api/version", "/version"]
+    vistos = []
+    ctx = ssl.create_default_context()
+    for prefixo in dict.fromkeys((raiz, base)):
+        for c in caminhos:
+            try:
+                # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- prefixo e derivado de base_valida() (http/https, alvo unico ZAP_BASE_URL)
+                with urllib.request.urlopen(urllib.request.Request(prefixo + c, method="GET"), timeout=15, context=ctx) as r:
+                    corpo = json.loads(r.read(65536).decode("utf-8", "replace"))
+            except urllib.error.HTTPError as e:
+                try:
+                    corpo = json.loads(e.read(65536).decode("utf-8", "replace"))
+                except ValueError:
+                    continue
+            except (urllib.error.URLError, OSError, ValueError):
+                continue
+            if not isinstance(corpo, dict) or (prefixo + c) in vistos:
+                continue
+            vistos.append(prefixo + c)
+            achou = {k: corpo[k] for k in chaves if isinstance(corpo.get(k), (str, int)) and not isinstance(corpo.get(k), bool)}
+            if achou:
+                print(f"versão servida pela demo (GET {c}): " + ", ".join(f"{k}={limpa(v, 60)}" for k, v in achou.items()))
+                return 0
+    print("versão servida pela demo: o alvo não expõe campo commit/versão em /api/ready nem em rotas equivalentes (informativo, não bloqueia)")
+    return 0
+
+
 def alvo():
     base = base_valida()
     mapeia_lan(base)
@@ -192,6 +226,8 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "alvo":
         sys.exit(alvo())
+    if cmd == "versao":
+        sys.exit(versao())
     if cmd == "addhost":
         sys.exit(addhost())
     if cmd == "relatorio":
