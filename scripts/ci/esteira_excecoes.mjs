@@ -6,7 +6,8 @@
 // Exceção vencida, sem validade ou inválida NÃO cobre nada: o achado volta a bloquear.
 // Sem .trivyignore solto e sem nosemgrep: o registro é este arquivo.
 //
-// Uso na linha de comando (gate do trivy):  node esteira_excecoes.mjs trivy <trivy.json>
+// Uso na linha de comando (gate do trivy):  node esteira_excecoes.mjs trivy <trivy.json> [--so-com-correcao]
+//   --so-com-correcao (trivy image): bloqueia só CRITICAL/HIGH com correção; sem correção = tabela de aviso.
 // Uso como módulo (gate do npm-audit): import { carregar, procurar, ... }
 import { readFileSync, existsSync, appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -75,13 +76,17 @@ export function resumo(linhas) {
   if (f && linhas.length) { try { appendFileSync(f, linhas.map((x) => `- ${x}`).join("\n") + "\n"); } catch { /* resumo é cortesia; o log já tem a linha */ } }
 }
 
-function gateTrivy(arquivoJson) {
+// soComCorrecao (imagem, TIM1): bloqueia só CRITICAL/HIGH COM versão corrigida; os sem correção saem numa
+// tabela de AVISO (log e resumo do job), com a contagem. Nada é suprimido da listagem. Sem a opção
+// (trivy fs) o gate segue bloqueando todo CRITICAL/HIGH, como antes.
+function gateTrivy(arquivoJson, soComCorrecao = false) {
   const exc = carregar();
   const j = JSON.parse(readFileSync(arquivoJson, "utf8"));
-  const bloqueios = [], cobertos = [], vencidos = [];
+  const bloqueios = [], cobertos = [], vencidos = [], avisos_sc = [];
   for (const r of j.Results || []) {
     for (const v of r.Vulnerabilities || []) {
       if (!["CRITICAL", "HIGH"].includes(v.Severity)) continue;
+      if (soComCorrecao && !v.FixedVersion) { avisos_sc.push({ sev: v.Severity, id: v.VulnerabilityID, pkg: `${v.PkgName}@${v.InstalledVersion}`, status: v.Status || "-", alvo: r.Target }); continue; }
       const ids = [v.VulnerabilityID, ...(v.VendorIDs || [])].filter(Boolean);
       const a = procurar(exc, { ferramenta: "trivy", ids, pacotes: [`${v.PkgName}@${v.InstalledVersion}`], caminhos: [r.Target, v.PkgPath].filter(Boolean) });
       const base = `[${v.Severity}] ${v.VulnerabilityID} ${v.PkgName}@${v.InstalledVersion} correção: ${v.FixedVersion || "sem correção"} (${r.Target})`;
@@ -92,13 +97,21 @@ function gateTrivy(arquivoJson) {
   const linhas = [...avisos(exc), ...cobertos, ...vencidos];
   linhas.forEach((l) => console.log(l));
   resumo(linhas.map((l) => `trivy-fs: ${l}`));
-  if (bloqueios.length) { bloqueios.forEach((b) => console.log("BLOQUEIO " + b)); console.log(`Gate reprovado: ${bloqueios.length} achado(s) CRITICAL/HIGH sem exceção válida.`); process.exit(1); }
-  console.log(`Gate aprovado: ${cobertos.length} achado(s) coberto(s) por exceção válida, nenhum bloqueio.`);
+  if (soComCorrecao) {
+    const tab = [`AVISO — ${avisos_sc.length} achado(s) CRITICAL/HIGH SEM correção publicada (não bloqueiam; a regra bloqueia só o que tem correção)`,
+      "| severidade | CVE | pacote | status | alvo |", "|---|---|---|---|---|",
+      ...avisos_sc.map((a) => `| ${a.sev} | ${a.id} | ${a.pkg} | ${a.status} | ${a.alvo} |`)];
+    tab.forEach((l) => console.log(l));
+    const f = process.env.FORGEJO_STEP_SUMMARY || process.env.GITHUB_STEP_SUMMARY;
+    if (f) { try { appendFileSync(f, tab.join("\n") + "\n"); } catch { /* o log já tem a tabela */ } }
+  }
+  if (bloqueios.length) { bloqueios.forEach((b) => console.log("BLOQUEIO " + b)); console.log(`Gate reprovado: ${bloqueios.length} achado(s) CRITICAL/HIGH${soComCorrecao ? " com correção publicada" : ""} sem exceção válida.`); process.exit(1); }
+  console.log(`Gate aprovado: ${cobertos.length} achado(s) coberto(s) por exceção válida, nenhum bloqueio${soComCorrecao ? `; ${avisos_sc.length} sem correção só em aviso` : ""}.`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   try {
-    if (process.argv[2] === "trivy" && process.argv[3]) gateTrivy(process.argv[3]);
-    else { console.error("uso: esteira_excecoes.mjs trivy <trivy.json>"); process.exit(2); }
+    if (process.argv[2] === "trivy" && process.argv[3]) gateTrivy(process.argv[3], process.argv.includes("--so-com-correcao"));
+    else { console.error("uso: esteira_excecoes.mjs trivy <trivy.json> [--so-com-correcao]"); process.exit(2); }
   } catch (e) { console.error(`FAIL CLOSED (exceções): ${e.message}`); process.exit(1); }
 }
