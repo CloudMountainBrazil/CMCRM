@@ -1,21 +1,3 @@
 {
-  "excecoes": [
-    {
-      "id": "EXC-CMCRM-001",
-      "ferramenta": [
-        "trivy",
-        "npm-audit"
-      ],
-      "identificador": [
-        "CVE-2026-137199",
-        "GHSA-ghv9-86vm-4v8m"
-      ],
-      "alvo": "cross-spawn@7.0.6",
-      "motivo": "A correção (cross-spawn 7.1.0 de 28/11/2026; 7.1.2 de 29/11/2026) só cumpre a idade mínima de 7 dias da política de versões em 05 e 06/12/2026.",
-      "evidencia": "Só dev: 17 caminhos pelas devDependencies de cmcrm-production; pnpm audit --prod limpo. Relatório: /srv/agents/_shared/esteira-qualidade/relatorios/CRM1.md",
-      "aprovado_por": "agent-master",
-      "data": "2026-12-02",
-      "validade": "2026-12-07"
-    }
-  ]
+  "excecoes": []
 }
