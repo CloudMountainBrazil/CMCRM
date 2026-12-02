@@ -105,7 +105,7 @@ jobs:
       - name: SBOM CycloneDX (trivy, da imagem enviada)
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-db-cache:/root/.cache/trivy \
-            "$TRIVY_IMAGE" image --skip-db-update --quiet --format cyclonedx --output /dev/stdout \
+            "$TRIVY_IMAGE" image --skip-db-update --timeout 20m --quiet --format cyclonedx --output /dev/stdout \
             "${{ steps.nome.outputs.image }}:${GITHUB_SHA}" > sbom.cdx.json
           test -s sbom.cdx.json
           echo "sbom.cdx.json: $(wc -c < sbom.cdx.json) bytes"
