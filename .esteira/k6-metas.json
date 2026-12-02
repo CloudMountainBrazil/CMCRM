@@ -1,1 +1,10 @@
-{ "p95_ms": null, "erro_max": 0.01 }
+{
+  "p95_ms": {
+    "health": 18,
+    "usuarios": 88,
+    "empresas": 125,
+    "oportunidades": 92,
+    "tarefas": 90
+  },
+  "erro_max": 0.01
+}
