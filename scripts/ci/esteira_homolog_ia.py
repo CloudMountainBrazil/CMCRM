@@ -17,9 +17,11 @@ CONFIG.ia.tipo:
 (o desligar nem chegou a ler) não há o que religar: sai 0. Falha em religar sai 1, alto: a demo ficou sem IA.
 Imprime o estado antes e depois (booleanos), nunca token, senha nem a URL do alvo.
 """
+import email.utils
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -42,17 +44,49 @@ LOGIN = {"caminho": "/api/auth/login", "campo_usuario": "email", "campo_senha": 
 PREFIXO = ia.get("prefixo", "")
 
 
-def http(metodo, caminho, corpo=None, token=None, extra=None):
+def espera(cab, n):
+    """Segundos a esperar: Retry-After (segundos ou data HTTP), senão RateLimit-Reset, senão backoff exponencial."""
+    v = ((cab.get("Retry-After") or cab.get("RateLimit-Reset") or "") if cab else "").strip()
+    if v.isdigit():
+        s = int(v)
+    elif v:
+        try:
+            s = int(email.utils.parsedate_to_datetime(v).timestamp() - time.time())
+        except (TypeError, ValueError):
+            s = 10 * 2 ** (n - 1)
+    else:
+        s = 10 * 2 ** (n - 1)
+    return max(1, min(s, 960)) + 1
+
+
+def http(metodo, caminho, corpo=None, token=None, extra=None, repete=(429, 502, 503, 504), tentativas=6, limite_s=1500):
+    """Uma chamada com retry e backoff (429 respeita Retry-After; queda de conexão e 502/503/504 também). Esgotado o
+    retry devolve o último status (0 = sem resposta) e quem chamou decide: nunca assume sucesso."""
     h = {"Content-Type": "application/json"}
     if token:
         h["Authorization"] = f"Bearer {token}"
     h.update(extra or {})
-    r = urllib.request.Request(BASE + caminho, data=json.dumps(corpo).encode() if corpo is not None else None, method=metodo, headers=h)
-    try:
-        with urllib.request.urlopen(r, timeout=30) as resp:
-            return resp.status, json.loads(resp.read() or b"null")
-    except urllib.error.HTTPError as e:
-        return e.code, None
+    fim = time.time() + limite_s
+    for n in range(1, tentativas + 1):
+        r = urllib.request.Request(BASE + caminho, data=json.dumps(corpo).encode() if corpo is not None else None, method=metodo, headers=h)
+        cab = None
+        try:
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                return resp.status, json.loads(resp.read() or b"null")
+        except urllib.error.HTTPError as e:
+            st, cab = e.code, e.headers
+            if st not in repete:
+                return st, None
+        except (urllib.error.URLError, OSError, ValueError):
+            st = 0
+            if 0 not in repete and 429 not in repete:
+                return st, None
+        w = espera(cab, n)
+        if n == tentativas or time.time() + w > fim:
+            return st, None
+        print(f"{metodo} {caminho.split('?')[0]}: HTTP {st}; tentativa {n}/{tentativas}; aguardo {w}s", flush=True)
+        time.sleep(w)
+    return st, None
 
 
 def entrar():
@@ -96,13 +130,18 @@ def cmsaas_ler(token):
 
 
 def cmsaas_mudar(token, senha, provedor, ligado):
-    st, corpo = http("POST", PREFIXO + "/auth/verify-password", {"password": senha, "context": f"ai_credential:{provedor}"}, token=token)
-    exige(st, f"step-up de {provedor}")
-    bilhete = (corpo or {}).get("confirm_token")
-    if not bilhete:
-        falha(f"step-up de {provedor} sem bilhete")
-    st, _ = http("PUT", f"{PREFIXO}/ai-settings/credentials/{urllib.parse.quote(provedor)}", {"enabled": ligado},
-                 token=token, extra={"X-Confirm-Token": bilhete})
+    for n in range(1, 4):  # step-up + PUT é uma unidade: o bilhete é de uso único, então 5xx refaz os dois
+        st, corpo = http("POST", PREFIXO + "/auth/verify-password", {"password": senha, "context": f"ai_credential:{provedor}"}, token=token)
+        exige(st, f"step-up de {provedor}")
+        bilhete = (corpo or {}).get("confirm_token")
+        if not bilhete:
+            falha(f"step-up de {provedor} sem bilhete")
+        st, _ = http("PUT", f"{PREFIXO}/ai-settings/credentials/{urllib.parse.quote(provedor)}", {"enabled": ligado},
+                     token=token, extra={"X-Confirm-Token": bilhete}, repete=(429,))
+        if st < 500 or n == 3:
+            break
+        print(f"PUT de {provedor}: HTTP {st}; refaço step-up e PUT ({n}/3)", flush=True)
+        time.sleep(10 * n)
     exige(st, f"PUT de {provedor}")
 
 
@@ -117,19 +156,28 @@ def mostra(rotulo, estado):
 
 
 def aplicar(token, senha, alvo, ligado):
-    """Muda cada chave que está em `alvo` (as que estavam ligadas antes) e confere o resultado."""
+    """Muda cada chave que está em `alvo` (as que estavam ligadas antes) e só termina quando a LEITURA confirma o estado
+    esperado (relê com espera, até 5 vezes). Não confirmado = falha explícita, nunca sucesso presumido."""
     for chave in sorted(alvo):
         mudar(token, senha, chave, ligado)
-    depois = ler(token)
+    esperado = {**antes_global, **{k: ligado for k in alvo}}
+    depois = {}
+    for n in range(1, 6):
+        depois = ler(token)
+        if depois == esperado:
+            break
+        print(f"leitura {n}/5 ainda não bate com o esperado; aguardo {5 * n}s", flush=True)
+        time.sleep(5 * n)
     mostra("depois", depois)
-    erradas = [k for k in alvo if depois.get(k) is not ligado]
-    if erradas:
-        falha(f"{len(erradas)} interruptor(es) não ficaram {'ligados' if ligado else 'desligados'}: {', '.join(erradas)}")
+    if depois != esperado:
+        dif = sorted(k for k in set(esperado) | set(depois) if esperado.get(k) is not depois.get(k))
+        falha(f"estado da IA NÃO confirmado após as tentativas ({len(dif)} interruptor(es) divergem do esperado: {', '.join(dif)})")
 
 
 if ACAO == "desligar":
     token, senha = entrar()
     antes = ler(token)
+    antes_global = antes
     mostra("antes", antes)
     json.dump({"antes": antes}, open(ESTADO, "w", encoding="utf-8"))  # primeiro o registro, depois a mudança
     aplicar(token, senha, [k for k, v in antes.items() if v], False)
@@ -138,7 +186,9 @@ else:
         print("IA da demo: sem estado gravado (o desligamento não chegou a ler); nada a religar")
         sys.exit(0)
     antes = json.load(open(ESTADO, encoding="utf-8"))["antes"]
+    antes_global = antes
     token, senha = entrar()
     mostra("antes de religar", ler(token))
     aplicar(token, senha, [k for k, v in antes.items() if v], True)
     mostra("estado original", antes)
+    print("IA da demo: estado confirmado IGUAL ao original (leitura após religar)")

@@ -10,7 +10,7 @@
 # Nada de pentest nem carga em produção: o único alvo é ZAP_BASE_URL (secret do repositório) = a demo.
 #
 # zaproxy/zap-stable 2.16.1 pinado por digest, em container irmão no DinD do runner (docker.sock do
-# DinD isolado, nunca o do host), limitado a 1,5 CPU e 2 GB, com heap fixado em -Xmx1536m (zap.sh não lê o cgroup v2: sem isso assume 1/4 da RAM do host, ~3,2 GB, e o OOM mata o ZAP). O driver (esteira_homolog_zap.py) faz um
+# DinD isolado, nunca o do host), limitado a 1,5 CPU e 3 GB, com heap fixado em -Xmx2g (zap.sh não lê o cgroup v2: sem isso assume 1/4 da RAM do host, ~3,2 GB, e o OOM mata o ZAP; 3 GB/2 GB e a conta da quality-01: 3 ZAP + Sonar + servicos = ~70% dos 19 GB, Z3). O driver (esteira_homolog_zap.py) faz um
 # scan POR PAPEL (os 2 usuários do secret): login por API, token como cabeçalho Authorization,
 # contexto só com a origem do alvo, modo `protect`, sementes GET do homolog.json, spider + scan ativo
 # (2 threads, 200 ms de atraso, teto de minutos). A cobertura autenticada é PROVADA no log: status de
@@ -80,9 +80,9 @@ jobs:
           # com esse id dentro dele, entao `docker network connect` falha ("No such container"). O ZAP tambem usa a rede
           # do host do DinD, preso a 127.0.0.1, em porta e nome por run (capacity 2 + 3 repos as 05:00 UTC).
           ZAP_PORT=$((30000 + GITHUB_RUN_ID % 20000))
-          docker run -d --name "zap-${GITHUB_RUN_ID}" --network host --cpus 1.5 --memory 2g $(python3 -I scripts/ci/esteira_homolog.py addhost) \
+          docker run -d --name "zap-${GITHUB_RUN_ID}" --network host --cpus 1.5 --memory 3g $(python3 -I scripts/ci/esteira_homolog.py addhost) \
             zaproxy/zap-stable@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab \
-            zap.sh -daemon -Xmx1536m -host 127.0.0.1 -port "$ZAP_PORT" -config "api.key=$(cat .zapkey)" \
+            zap.sh -daemon -Xmx2g -host 127.0.0.1 -port "$ZAP_PORT" -config "api.key=$(cat .zapkey)" \
             -config 'api.addrs.addr.name=.*' -config api.addrs.addr.regex=true >/dev/null
           for i in $(seq 1 60); do
             curl -fsS "http://127.0.0.1:${ZAP_PORT}/JSON/core/view/version/?apikey=$(cat .zapkey)" && break
@@ -107,7 +107,7 @@ jobs:
       - name: Derrubar o ZAP
         if: always()
         run: |
-          docker exec "zap-${GITHUB_RUN_ID}" sh -c 'echo "ZAP memoria: pico=$(cat /sys/fs/cgroup/memory.peak) bytes, limite=$(cat /sys/fs/cgroup/memory.max), oom_kill=$(grep oom_kill /sys/fs/cgroup/memory.events)"' 2>&1 || true
+          docker exec "zap-${GITHUB_RUN_ID}" sh -c 'echo "ZAP memoria: pico=$(cat /sys/fs/cgroup/memory.peak) bytes, limite=$(cat /sys/fs/cgroup/memory.max), oom_kill=$(grep oom_kill /sys/fs/cgroup/memory.events)"; echo "ZAP cgroup (bytes): $(grep -E "^(anon|file|kernel|slab|sock|shmem) " /sys/fs/cgroup/memory.stat | tr "\n" " ")"; P=$(pgrep java | head -1); echo "ZAP java: $(grep -E "^(VmHWM|RssAnon|RssFile)" /proc/$P/status | tr -s " \t" " " | tr "\n" " ")"; JC=$(dirname $(readlink -f $(which java)))/jcmd; $JC $P GC.heap_info 2>&1 | head -6' 2>&1 || true
           docker rm -f "zap-${GITHUB_RUN_ID}" >/dev/null 2>&1 || true
           rm -f .zapkey
       - name: Religar a IA da demo (sempre, mesmo se o scan falhar)

@@ -13,6 +13,7 @@ contexto) e qualquer semente de outra origem aborta o run.
 Cobertura: para cada semente o driver mede o status com o token (prova de que a sessão autentica)
 e lista as URLs que o ZAP viu. Papel sem NENHUMA URL autenticada além de /login = não rodou.
 """
+import email.utils
 import json
 import os
 import re
@@ -42,26 +43,98 @@ def zap(caminho, **params):
         return json.load(r)
 
 
-def http(metodo, url, corpo=None, token=None):
+def espera_429(cab, n):
+    """Segundos a esperar após um 429: Retry-After (segundos ou data HTTP), senão RateLimit-Reset, senão backoff."""
+    v = (cab.get("Retry-After") or cab.get("RateLimit-Reset") or "").strip()
+    if v.isdigit():
+        s = int(v)
+    elif v:
+        try:
+            s = int(email.utils.parsedate_to_datetime(v).timestamp() - time.time())
+        except (TypeError, ValueError):
+            s = 15 * 2 ** (n - 1)
+    else:
+        s = 15 * 2 ** (n - 1)
+    return max(1, min(s, 960)) + 1
+
+
+N429 = {"driver": 0, "vencido": 0}
+CAB = {}
+
+
+def http(metodo, url, corpo=None, token=None, tentativas=5):
     h = {"Content-Type": "application/json"}
     if token:
         h["Authorization"] = f"Bearer {token}"
-    r = urllib.request.Request(url, data=json.dumps(corpo).encode() if corpo else None, method=metodo, headers=h)
-    try:
-        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL = ZAP_BASE_URL (esquema http/https validado no inicio) + semente do homolog.json versionado
-        with urllib.request.urlopen(r, timeout=30) as resp:
-            return resp.status, resp.read()
-    except urllib.error.HTTPError as e:
-        return e.code, b""
+    for n in range(1, tentativas + 1):
+        r = urllib.request.Request(url, data=json.dumps(corpo).encode() if corpo else None, method=metodo, headers=h)
+        try:
+            # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL = ZAP_BASE_URL (esquema http/https validado no inicio) + semente do homolog.json versionado
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                CAB.update({k.lower(): v for k, v in resp.headers.items()})
+                return resp.status, resp.read()
+        except urllib.error.HTTPError as e:
+            CAB.update({k.lower(): v for k, v in e.headers.items()})
+            if e.code != 429:
+                return e.code, b""
+            N429["driver"] += 1
+            if n == tentativas:
+                N429["vencido"] += 1
+                return 429, b""
+            w = espera_429(e.headers, n)
+            print(f"alvo respondeu 429 (tentativa {n}/{tentativas}); aguardo {w}s (Retry-After)", flush=True)
+            time.sleep(w)
+    return 429, b""
 
 
-def esperar(estado, espera_max_s, rotulo):
+ORC = None  # orçamento do alvo: {"req_s": ..., "limite": ..., "janela_s": ...}; None = sem governo de ritmo
+
+
+def limite_do_alvo():
+    """Limite de taxa medido pelo cabeçalho da última resposta 2xx (RateLimit-Policy "N;w=S" ou RateLimit-Limit);
+    sem cabeçalho cai para zap.limite_req/janela_s do homolog.json. Só vale com zap.ritmo_pelo_limite = true."""
+    if not zcfg.get("ritmo_pelo_limite"):
+        return None
+    lim, jan, fonte = None, None, ""
+    m = re.match(r"\s*(\d+)\s*;\s*w=(\d+)", CAB.get("ratelimit-policy", ""))
+    if m:
+        lim, jan, fonte = int(m[1]), int(m[2]), "cabeçalho RateLimit-Policy"
+    elif CAB.get("ratelimit-limit", "").isdigit():
+        lim, jan, fonte = int(CAB["ratelimit-limit"]), int(zcfg.get("janela_s", 900)), "cabeçalho RateLimit-Limit (janela do homolog.json)"
+    elif zcfg.get("limite_req"):
+        lim, jan, fonte = int(zcfg["limite_req"]), int(zcfg.get("janela_s", 900)), "homolog.json (alvo sem cabeçalho de limite)"
+    if not lim:
+        rel["resumo"].append("limite de taxa do alvo: não informado; ritmo do homolog.json mantido")
+        return None
+    frac = float(zcfg.get("fracao_do_limite", 0.7))
+    req_s = lim * frac / jan
+    rel["resumo"].append(f"limite de taxa do alvo: {lim} req / {jan} s ({fonte}), restante {CAB.get('ratelimit-remaining', '?')}; "
+                         f"ritmo do ZAP {req_s:.2f} req/s ({int(frac * 100)}% do limite), 1 thread")
+    print(rel["resumo"][-1], flush=True)
+    return {"req_s": req_s, "limite": lim, "janela_s": jan}
+
+
+def esperar(estado, espera_max_s, rotulo, pausa=None, retoma=None):
+    """Espera o scan acabar. Com ORC, governa o ritmo: se o ZAP enviou mais do que o orçamento permite, pausa o scan até o
+    orçamento alcançar o consumo e retoma (o ZAP não lê Retry-After nem limite de taxa)."""
     ini = time.time()
+    base = int(zap("core/view/numberOfMessages")["numberOfMessages"])
+    pausas = 0
     while time.time() - ini < espera_max_s:
         p = int(estado())
         if p >= 100:
+            if pausas:
+                print(f"{rotulo}: {pausas} pausa(s) para respeitar o limite do alvo", flush=True)
             return
-        time.sleep(10)
+        if ORC and pausa:
+            usado = int(zap("core/view/numberOfMessages")["numberOfMessages"]) - base
+            permitido = max(10, ORC["req_s"] * 30) + ORC["req_s"] * (time.time() - ini)
+            if usado > permitido:
+                pausa()
+                pausas += 1
+                time.sleep(min(120, (usado - permitido) / ORC["req_s"]))
+                retoma()
+        time.sleep(2 if ORC else 10)
     raise RuntimeError(f"{rotulo} passou de {espera_max_s}s")
 
 
@@ -93,17 +166,25 @@ def por_papel(papel, p):
             raise RuntimeError("semente fora da allowlist")
         medidas[s] = http("GET", url, token=token)[0]
         zap("core/action/accessUrl", url=url, followRedirects="true")
+    global ORC
+    if N429["vencido"]:
+        raise RuntimeError(f"alvo seguiu respondendo 429 após esperar o Retry-After ({N429['vencido']} semente(s)); cobertura do papel {papel} não provada")
+    ORC = limite_do_alvo()
+    if ORC:
+        zap("spider/action/setOptionThreadCount", Integer="1")
     sid = zap("spider/action/scan", url=(ORIG if zcfg.get("spider_na_origem") else BASE) + "/", contextName=ctx, recurse="true", maxChildren=str(zcfg.get("max_filhos", 50)))["scan"]
-    esperar(lambda: zap("spider/view/status", scanId=sid)["status"], 600, "spider")
+    esperar(lambda: zap("spider/view/status", scanId=sid)["status"], 600, "spider",
+            lambda: zap("spider/action/pause", scanId=sid), lambda: zap("spider/action/resume", scanId=sid))
     for s in sementes:  # o spider zera o estado de atividade; semente de novo garante o nó na árvore
         zap("core/action/accessUrl", url=BASE + s, followRedirects="true")
 
-    zap("ascan/action/setOptionThreadPerHost", Integer=str(zcfg.get("threads", 2)))
+    zap("ascan/action/setOptionThreadPerHost", Integer=str(1 if ORC else zcfg.get("threads", 2)))
     zap("ascan/action/setOptionDelayInMs", Integer=str(zcfg.get("atraso_ms", 200)))
     zap("ascan/action/setOptionMaxScanDurationInMins", Integer=str(zcfg.get("max_min", 15)))
     ctx_id = zap("context/view/context", contextName=ctx)["context"]["id"]
     aid = zap("ascan/action/scan", contextId=str(ctx_id), recurse="true")["scan"]
-    esperar(lambda: zap("ascan/view/status", scanId=aid)["status"], (zcfg.get("max_min", 15) + 5) * 60, "ascan")
+    esperar(lambda: zap("ascan/view/status", scanId=aid)["status"], (zcfg.get("max_min", 15) + 5) * 60, "ascan",
+            lambda: zap("ascan/action/pause", scanId=aid), lambda: zap("ascan/action/resume", scanId=aid))
     zap("pscan/action/enableAllScanners")
     esperar(lambda: 100 if int(zap("pscan/view/recordsToScan")["recordsToScan"]) == 0 else 0, 300, "pscan")
 
@@ -119,6 +200,13 @@ def por_papel(papel, p):
     if not autenticadas or not alem_login:
         raise RuntimeError(f"cobertura autenticada NÃO provada para o papel {papel}")
 
+    n429 = len(zap("search/view/messagesByResponseRegex", regex=r"(?m)^HTTP/[0-9.]+ 429", baseurl=ORIG, start="0", count="500")["messagesByResponseRegex"])
+    total = int(zap("core/view/numberOfMessages")["numberOfMessages"])
+    rel["resumo"].append(f"{papel}: respostas 429 do alvo: {n429} vistas pelo ZAP de {total} mensagens; {N429['driver']} nas chamadas do driver (acumulado), {N429['vencido']} com retry vencido")
+    if n429:
+        rel.setdefault("avisos", []).append(f"{papel}: ZAP recebeu {n429} resposta(s) 429 do alvo (cobertura pode ter faltado nesses pedidos)")
+    if n429 * 10 > max(total, 1):
+        raise RuntimeError(f"ZAP recebeu {n429} resposta(s) 429 em {total}: cobertura do papel {papel} degradada pelo limite de taxa do alvo")
     alertas = zap("core/view/alerts", baseurl=ORIG, start="0", count="5000")["alerts"]
     nivel = {"High": 3, "Medium": 2, "Low": 1, "Informational": 0}
     agreg = {}
