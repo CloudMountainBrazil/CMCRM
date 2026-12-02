@@ -109,9 +109,32 @@ function gateTrivy(arquivoJson, soComCorrecao = false) {
   console.log(`Gate aprovado: ${cobertos.length} achado(s) coberto(s) por exceção válida, nenhum bloqueio${soComCorrecao ? `; ${avisos_sc.length} sem correção só em aviso` : ""}.`);
 }
 
+// Gate do semgrep (SEM3, 02/12/2026): lê o JSON do relatório; imprime regra e arquivo:linha, NUNCA o trecho de código.
+// Erro de execução do semgrep, JSON ilegível ou achado sem exceção válida = job vermelho.
+function gateSemgrep(arquivoJson) {
+  const exc = carregar();
+  const j = JSON.parse(readFileSync(arquivoJson, "utf8"));
+  const erros = (j.errors || []).filter((e) => e.level === "error");
+  const bloqueios = [], cobertos = [], vencidos = [];
+  for (const r of j.results || []) {
+    const linha = (r.start || {}).line;
+    const base = `${r.check_id}  ${r.path}:${linha}`;
+    const a = procurar(exc, { ferramenta: "semgrep", ids: [r.check_id], pacotes: [], caminhos: [r.path, `${r.path}:${linha}`] });
+    if (a.estado === "valida") cobertos.push(`${linhaExcecao(a.ex)} — ${base}`);
+    else { if (a.estado === "vencida") vencidos.push(linhaVencida(a.ex)); bloqueios.push(base); }
+  }
+  const linhas = [...avisos(exc), ...cobertos, ...vencidos];
+  linhas.forEach((l) => console.log(l));
+  resumo(linhas.map((l) => `semgrep: ${l}`));
+  if (erros.length) { console.log(`semgrep reportou ${erros.length} erro(s) de execucao`); process.exit(1); }
+  if (bloqueios.length) { bloqueios.forEach((b) => console.log("BLOQUEIO " + b)); console.log(`${bloqueios.length} achado(s) de semgrep sem exceção válida — gate reprovado`); process.exit(1); }
+  console.log(`semgrep: ${cobertos.length} achado(s) coberto(s) por exceção válida, nenhum bloqueio.`);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   try {
     if (process.argv[2] === "trivy" && process.argv[3]) gateTrivy(process.argv[3], process.argv.includes("--so-com-correcao"));
-    else { console.error("uso: esteira_excecoes.mjs trivy <trivy.json> [--so-com-correcao]"); process.exit(2); }
+    else if (process.argv[2] === "semgrep" && process.argv[3]) gateSemgrep(process.argv[3]);
+    else { console.error("uso: esteira_excecoes.mjs trivy <trivy.json> [--so-com-correcao] | semgrep <.semgrep.json>"); process.exit(2); }
   } catch (e) { console.error(`FAIL CLOSED (exceções): ${e.message}`); process.exit(1); }
 }
