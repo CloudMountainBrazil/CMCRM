@@ -37,7 +37,7 @@ rel = {"check": "homolog-zap", "rodou": False, "achados": [], "resumo": []}
 def zap(caminho, **params):
     params["apikey"] = KEY
     url = f"{API}/JSON/{caminho}/?{urllib.parse.urlencode(params)}"
-    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL = ZAP_API, constante http://zap:8080 do workflow homolog-zap.yml (rede interna do job)
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL = ZAP_API, constante http://127.0.0.1:PORTA do workflow homolog-zap.yml (loopback do DinD)
     with urllib.request.urlopen(url, timeout=120) as r:
         return json.load(r)
 

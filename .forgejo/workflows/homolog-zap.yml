@@ -76,17 +76,19 @@ jobs:
           set -eu
           umask 077
           head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n' > .zapkey
-          docker network create zapnet >/dev/null
-          docker network connect zapnet "$(cat /etc/hostname)"
-          docker run -d --name zap --network zapnet --cpus 1.5 --memory 2g $(python3 -I scripts/ci/esteira_homolog.py addhost) \
+          # O job roda com network=host no DinD (config-leve.yaml): /etc/hostname do job = hostname do DinD, nao ha container
+          # com esse id dentro dele, entao `docker network connect` falha ("No such container"). O ZAP tambem usa a rede
+          # do host do DinD, preso a 127.0.0.1, em porta e nome por run (capacity 2 + 3 repos as 05:00 UTC).
+          ZAP_PORT=$((30000 + GITHUB_RUN_ID % 20000))
+          docker run -d --name "zap-${GITHUB_RUN_ID}" --network host --cpus 1.5 --memory 2g $(python3 -I scripts/ci/esteira_homolog.py addhost) \
             zaproxy/zap-stable@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab \
-            zap.sh -daemon -host 0.0.0.0 -port 8080 -config "api.key=$(cat .zapkey)" \
+            zap.sh -daemon -host 127.0.0.1 -port "$ZAP_PORT" -config "api.key=$(cat .zapkey)" \
             -config 'api.addrs.addr.name=.*' -config api.addrs.addr.regex=true >/dev/null
           for i in $(seq 1 60); do
-            curl -fsS "http://zap:8080/JSON/core/view/version/?apikey=$(cat .zapkey)" && break
+            curl -fsS "http://127.0.0.1:${ZAP_PORT}/JSON/core/view/version/?apikey=$(cat .zapkey)" && break
             sleep 5
           done
-          curl -fsS "http://zap:8080/JSON/core/view/version/?apikey=$(cat .zapkey)" >/dev/null || { echo "FALHA DE VERIFICAÇÃO: ZAP não subiu"; docker logs zap | tail -20; exit 1; }
+          curl -fsS "http://127.0.0.1:${ZAP_PORT}/JSON/core/view/version/?apikey=$(cat .zapkey)" >/dev/null || { echo "FALHA DE VERIFICAÇÃO: ZAP não subiu"; docker logs "zap-${GITHUB_RUN_ID}" | tail -20; exit 1; }
       - name: Scan autenticado por papel
         env:
           ZAP_BASE_URL: ${{ secrets.ZAP_BASE_URL }}
@@ -96,7 +98,7 @@ jobs:
           ZAP_USER_PASS: ${{ secrets.ZAP_USER_PASS }}
         run: |
           set -eu
-          ZAP_API=http://zap:8080 ZAP_KEY="$(cat .zapkey)" python3 -I scripts/ci/esteira_homolog_zap.py .esteira/homolog.json .homolog-rel.json
+          ZAP_API="http://127.0.0.1:$((30000 + GITHUB_RUN_ID % 20000))" ZAP_KEY="$(cat .zapkey)" python3 -I scripts/ci/esteira_homolog_zap.py .esteira/homolog.json .homolog-rel.json
       - name: Relatório e veredito (ESTEIRA_MODO)
         env:
           FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -105,9 +107,7 @@ jobs:
       - name: Derrubar o ZAP
         if: always()
         run: |
-          docker rm -f zap >/dev/null 2>&1 || true
-          docker network disconnect zapnet "$(cat /etc/hostname)" >/dev/null 2>&1 || true
-          docker network rm zapnet >/dev/null 2>&1 || true
+          docker rm -f "zap-${GITHUB_RUN_ID}" >/dev/null 2>&1 || true
           rm -f .zapkey
       - name: Religar a IA da demo (sempre, mesmo se o scan falhar)
         if: always()
