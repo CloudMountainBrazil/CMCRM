@@ -107,6 +107,7 @@ jobs:
       - name: Derrubar o ZAP
         if: always()
         run: |
+          docker exec "zap-${GITHUB_RUN_ID}" sh -c 'echo "ZAP memoria: pico=$(cat /sys/fs/cgroup/memory.peak) bytes, limite=$(cat /sys/fs/cgroup/memory.max), oom_kill=$(grep oom_kill /sys/fs/cgroup/memory.events)"' 2>&1 || true
           docker rm -f "zap-${GITHUB_RUN_ID}" >/dev/null 2>&1 || true
           rm -f .zapkey
       - name: Religar a IA da demo (sempre, mesmo se o scan falhar)
