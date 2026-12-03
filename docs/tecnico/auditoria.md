@@ -32,6 +32,8 @@ Desde o AUD6 o evento `platform.*` é gravado **antes** da ação e é obrigató
 
 **Coberta por trigger (migration 0138)**: `organizations` (INSERT e UPDATE; contadores de uso de IA e enriquecimento saem da fotografia e mudança só deles não grava), `password_policies`, `pipelines`, `stages`, `custom_field_definitions`, `custom_field_options`, `automation_rules` (sem `action_payload.secretEncrypted`), `integration_custom_email_connections` (sem `password_encrypted`), `integration_calendar_connections` (sem tokens nem `oauth_state`), `company_products`, `opportunity_products`, `opportunity_stakeholders`.
 
+Efeito na purga do titular (LGPD, `purgeSubjectAuditTrail`): criar uma organização grava `insert` em `organizations` com `entity_id` = id da organização. Não é dado do titular (casa por `entity_id`, `changes.local_user_id` ou `changes.external_id`), então a purga não o apaga e os testes que contam o `audit_log` de uma organização nova devem descontá-lo.
+
 **Coberta por evento explícito**: `user_sessions` (login, refresh, logout, reuso), `password_history` (`auth.local.password_set`), `platform_cmsaas_credential`, `platform_update_state`, `platform_update_history`, `platform_commands` (rotas de `/platform-operations`), exportação do tenant.
 
 **Excluída, com motivo**:

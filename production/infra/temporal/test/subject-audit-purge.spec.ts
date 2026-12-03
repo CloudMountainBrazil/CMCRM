@@ -107,6 +107,9 @@ describe("purgeSubjectAuditTrail (SEC-2 achado 5)", () => {
         .selectFrom("audit_log")
         .select("id")
         .where("organization_id", "=", orgId)
+        // AUD5 (migration 0138): criar a organização grava a própria auditoria (`organizations`,
+        // `entity_id` = id da org). Não é dado do titular e a purga não a toca — fora da contagem.
+        .where("entity_table", "<>", "organizations")
         .execute()
     ).map((x) => x.id);
     expect(restam.sort()).toEqual([r19.id, alheia.id].sort());

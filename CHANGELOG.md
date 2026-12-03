@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Auditoria: teste da purga do titular (AUD7, 03/12/2026)
+- `subject-audit-purge.spec.ts` (SEC-2 achado 5) contava a auditoria de INSERT da própria organização de teste, que o trigger da `0138` passou a gravar. A purga do titular (LGPD) não muda: a linha de `organizations` leva `entity_id` = id da organização e campos dela, nenhum dado do titular, e fica. O teste agora exclui `entity_table = organizations` da conferência.
+
 ### Auditoria: correções da revisão de segurança (AUD6, 03/12/2026)
 - Log HTTP do proxy: formato sem query (`cmcrm_sem_query`) em todo o server, não só no retorno do login. O `?code=` e o `state` do callback OAuth de integrações deixam de ir para o `access.log` (90 dias).
 - `/var/log/cmcrm` passa a nascer `750 root:adm` (arquivos `640`); `INSTALACAO.md` e `PUBLICACAO-DEMO.md` trazem o comando.
