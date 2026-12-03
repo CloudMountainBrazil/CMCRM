@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Auditoria: dado pessoal fora do ledger e purga do titular completa (AUD9, 03/12/2026)
+- Migration `0139` (reversível): os triggers de `company_products` e `opportunity_products` (`notes`) e de `integration_calendar_connections` (`account_email`) e `integration_custom_email_connections` (`username`) gravam `"[omitido]"` no lugar do valor, em `old` e `new`. Quem, quando, operação e id continuam. A migration também troca o valor já gravado nas linhas antigas do `audit_log`, sem apagar linha (na reversão o valor não volta).
+- `purgeSubjectAuditTrail` passa a achar também por `user_id` e `person_id` dentro de `changes.old`/`changes.new` (além de `entity_id`, `local_user_id` e `external_id`). Teste novo `aud9-audit-personal-data.spec.ts` com o titular fictício do AUD8: depois da purga, 0 ocorrência do e-mail no `audit_log`.
 ### Imagem do web: sem o cache do corepack (CRC1, 03/12/2026)
 - `Dockerfile.web` passa a ter dois estágios: o de build instala, compila e apaga `/workspace/.corepack-cache`; a imagem final copia só o workspace e sobe o `vite preview` pelo binário (`./node_modules/.bin/vite`), sem `pnpm`. O comportamento do app não muda. Motivo: o scan do Trivy no `build-sign-web` caiu por tempo (5 min) varrendo o cache. Imagem: 3,37 GB para 1,99 GB.
 ### Auditoria: teste da purga do titular (AUD7, 03/12/2026)

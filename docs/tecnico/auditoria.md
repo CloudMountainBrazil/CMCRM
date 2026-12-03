@@ -30,6 +30,8 @@ Desde o AUD6 o evento `platform.*` é gravado **antes** da ação e é obrigató
 
 ## Decisão tabela → coberta ou excluída (demo, 03/12/2026: 92 tabelas)
 
+**Dado pessoal no ledger (AUD9, migration 0139)**: `company_products.notes`, `opportunity_products.notes`, `integration_calendar_connections.account_email` e `integration_custom_email_connections.username` entram em `old`/`new` como `"[omitido]"` (função `audit_omitir_pessoais`); o histórico foi regravado do mesmo jeito. `purgeSubjectAuditTrail` casa também `changes.old|new.person_id` e `user_id` com os ids do titular (`entityIds` + `localUserIds`). `opportunity_stakeholders` segue gravando `person_id` (pseudônimo): o purge o apaga junto com o titular.
+
 **Coberta por trigger (migration 0138)**: `organizations` (INSERT e UPDATE; contadores de uso de IA e enriquecimento saem da fotografia e mudança só deles não grava), `password_policies`, `pipelines`, `stages`, `custom_field_definitions`, `custom_field_options`, `automation_rules` (sem `action_payload.secretEncrypted`), `integration_custom_email_connections` (sem `password_encrypted`), `integration_calendar_connections` (sem tokens nem `oauth_state`), `company_products`, `opportunity_products`, `opportunity_stakeholders`.
 
 Efeito na purga do titular (LGPD, `purgeSubjectAuditTrail`): criar uma organização grava `insert` em `organizations` com `entity_id` = id da organização. Não é dado do titular (casa por `entity_id`, `changes.local_user_id` ou `changes.external_id`), então a purga não o apaga e os testes que contam o `audit_log` de uma organização nova devem descontá-lo.

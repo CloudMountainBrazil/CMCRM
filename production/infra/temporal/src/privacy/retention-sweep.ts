@@ -387,6 +387,7 @@ export async function purgeSubjectAuditTrail(params: {
   const localUserIds = params.localUserIds ?? [];
   const externalIds = params.externalIds ?? [];
   const keepActions = params.keepActions ?? [];
+  const subjectIds = [...new Set([...entityIds, ...localUserIds])];
   if (entityIds.length + localUserIds.length + externalIds.length === 0) {
     return { auditEntriesDeleted: 0 };
   }
@@ -402,6 +403,17 @@ export async function purgeSubjectAuditTrail(params: {
             : []),
           ...(externalIds.length > 0
             ? [eb(sql<string>`changes->>'external_id'`, "in", externalIds)]
+            : []),
+          // AUD9: os triggers gravam a linha em `changes.old`/`changes.new`; a pessoa/o usuário
+          // aparece ali como `person_id`/`user_id` (stakeholders, conexões de integração). Os ids
+          // do titular (`entityIds` + `localUserIds`) são UUIDs: não colidem entre tipos.
+          ...(subjectIds.length > 0
+            ? [
+                eb(sql<string>`changes->'old'->>'person_id'`, "in", subjectIds),
+                eb(sql<string>`changes->'new'->>'person_id'`, "in", subjectIds),
+                eb(sql<string>`changes->'old'->>'user_id'`, "in", subjectIds),
+                eb(sql<string>`changes->'new'->>'user_id'`, "in", subjectIds),
+              ]
             : []),
         ]),
       )
