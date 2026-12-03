@@ -114,6 +114,14 @@
    "boas_praticas": 80
   }
  },
+ "foto": {
+  "rotas": [
+   {"nome": "ia-organizacao", "path": "/ai/org-settings", "campos": ["aiEnabled", "monthlyBudgetUsd"]},
+   {"nome": "ia-agentes", "path": "/ai/agents", "campos": ["key", "agentKey", "enabled", "autonomyLevel", "hasOverride"]},
+   {"nome": "perfis-de-permissao", "path": "/permission-profiles"},
+   {"nome": "usuarios-e-papeis", "path": "/users", "campos": ["id", "role", "roleId", "permissionProfileId", "isActive", "status"]}
+  ]
+ },
  "zap": {
   "sementes": [
    "/health",
@@ -130,6 +138,7 @@
    "/ai/org-settings"
   ],
   "spider_na_origem": true,
+  "excluir_ascan": ["/ai", "/ai-knowledge", "/permission-profiles", "/approval-tiers", "/users", "/teams", "/organizations", "/integrations", "/password-policy", "/platform-operations", "/custom-field-definitions"],
   "threads": 2,
   "atraso_ms": 200,
   "max_min": 15,

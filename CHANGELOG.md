@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Esteira de homologação: ataque ativo do ZAP fora das rotas de configuração; foto da configuração antes e depois
+- O `homolog-zap` não ataca mais as rotas de escrita de configuração da demo (lista em `.esteira/homolog.json`, `zap.excluir_ascan`); o spider e o scan passivo continuam. O `homolog-zap` e o `homolog-k6` tiram uma foto só de leitura das tabelas de configuração antes e depois (IA da organização e agentes, perfis de permissão, usuários e papéis) e falham se algo mudou; o interruptor da IA, desligado na janela, tem de voltar ao estado original.
+
 Último commit de código na data desta edição: `dccc65af` (30/11/2026).
 
 ### Corrigido

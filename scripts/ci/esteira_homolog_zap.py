@@ -181,6 +181,20 @@ def por_papel(papel, p):
     zap("ascan/action/setOptionThreadPerHost", Integer=str(1 if ORC else zcfg.get("threads", 2)))
     zap("ascan/action/setOptionDelayInMs", Integer=str(zcfg.get("atraso_ms", 200)))
     zap("ascan/action/setOptionMaxScanDurationInMins", Integer=str(zcfg.get("max_min", 15)))
+    # ZCF1 (03/12/2026): o ataque ativo nao toca as rotas de ESCRITA DE CONFIGURACAO da demo (lista por produto em
+    # homolog.json zap.excluir_ascan, prefixo de caminho relativo a ZAP_BASE_URL). Spider e scan passivo seguem normais.
+    excl = zcfg.get("excluir_ascan")
+    if not excl:
+        raise RuntimeError("homolog.json sem zap.excluir_ascan: sem a lista de exclusões o ataque ativo não roda")
+    zap("ascan/action/clearExcludedFromScan")
+    for pref in excl:
+        zap("ascan/action/excludeFromScan", regex=re.escape(BASE) + re.escape(pref) + r"(/.*|\?.*)?")
+    ativas = zap("ascan/view/excludedFromScan")["excludedFromScan"]
+    if len(ativas) < len(excl):
+        raise RuntimeError(f"ZAP aceitou {len(ativas)} de {len(excl)} exclusões do ataque ativo")
+    linha = f"{papel}: ataque ativo EXCLUI {len(excl)} rota(s) de configuração: {', '.join(excl)}"
+    rel["resumo"].append(linha)
+    print(linha, flush=True)
     ctx_id = zap("context/view/context", contextName=ctx)["context"]["id"]
     aid = zap("ascan/action/scan", contextId=str(ctx_id), recurse="true")["scan"]
     esperar(lambda: zap("ascan/view/status", scanId=aid)["status"], (zcfg.get("max_min", 15) + 5) * 60, "ascan",
