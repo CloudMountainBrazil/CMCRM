@@ -72,7 +72,12 @@ fi
 COMMIT_FULL="$(git -C "$SRC_REPO" rev-parse "${REF}^{commit}")"
 
 # --- 2. clona para diretório temporário limpo (nunca copia a pasta de trabalho) -------------
-TMPDIR="$(mktemp -d "/tmp/cmcrm-build.XXXXXX")"
+# AUD11: o clone mora no HOME (ou em CMCRM_BUILD_DIR), nunca em /tmp. Desde 03/12/2026 o /tmp do host
+# é isolado por sessão ssh e some quando a sessão fecha: um build disparado em segundo plano
+# (nohup/&) perdia o clone no meio. Clone e build seguem na MESMA execução do script.
+BUILD_BASE="${CMCRM_BUILD_DIR:-$HOME/.cache/cmcrm-build}"
+mkdir -p "$BUILD_BASE"
+TMPDIR="$(mktemp -d "$BUILD_BASE/clone.XXXXXX")"
 if ! git clone --quiet "$SRC_REPO" "$TMPDIR"; then
   falhar "clone" "git clone de '$SRC_REPO' para '$TMPDIR' falhou" 2
 fi

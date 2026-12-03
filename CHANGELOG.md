@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Auditoria: purga do titular anonimiza o negócio em vez de apagar (AUD11, 03/12/2026)
+- Regressão do AUD9: `purgeSubjectAuditTrail` apagava toda linha do `audit_log` com `user_id`/`person_id` do titular, em qualquer tabela. Quando o usuário era dono, responsável ou criador de um registro de negócio (oportunidade, tarefa, atividade, meta), a eliminação apagava a trilha desse negócio.
+- Agora a purga APAGA só nas tabelas em que a linha é dado do titular (`AUDIT_TABLES_SUBJECT_OWNED`: conexões de agenda e e-mail, preferência do digest, conversas do copiloto, vínculos de pessoa, stakeholders e comunicações). Nas demais, a linha fica e o id do titular, em qualquer chave de `old`/`new` (`owner_user_id`, `assignee_user_id`, `user_id`...), vira um uuid de eliminação novo por purga, sem tabela de correspondência. O retorno ganha `auditEntriesAnonymized`.
+- Migration `0140` (reversível): `cmcrm_retention` ganha `UPDATE (changes)` em `audit_log` e uma policy de UPDATE por organização. Nenhuma outra coluna do ledger é alterável.
+- `build.sh` da imagem: o clone temporário sai do `/tmp` (isolado por sessão ssh desde 03/12/2026) para `$HOME/.cache/cmcrm-build`.
 ### Auditoria: dado pessoal fora do ledger e purga do titular completa (AUD9, 03/12/2026)
 - Migration `0139` (reversível): os triggers de `company_products` e `opportunity_products` (`notes`) e de `integration_calendar_connections` (`account_email`) e `integration_custom_email_connections` (`username`) gravam `"[omitido]"` no lugar do valor, em `old` e `new`. Quem, quando, operação e id continuam. A migration também troca o valor já gravado nas linhas antigas do `audit_log`, sem apagar linha (na reversão o valor não volta).
 - `purgeSubjectAuditTrail` passa a achar também por `user_id` e `person_id` dentro de `changes.old`/`changes.new` (além de `entity_id`, `local_user_id` e `external_id`). Teste novo `aud9-audit-personal-data.spec.ts` com o titular fictício do AUD8: depois da purga, 0 ocorrência do e-mail no `audit_log`.

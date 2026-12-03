@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { RETENTION_DATA_TYPES, withScheduler, withTenant, type Database } from "db";
 import { deleteObject } from "../storage/filesystem-storage.js";
@@ -369,6 +370,30 @@ async function recordPurgeInAudit(
  * prova a operação passa a ser `data_subject_requests` — que registra quem pediu, quem
  * executou, quando e o que foi afetado, sem guardar o dado pessoal em si.
  */
+/**
+ * AUD11: tabelas em que a linha de `audit_log` É dado do titular (a conexão, a preferência, a conversa
+ * ou o vínculo dele). Aqui `user_id`/`person_id` do titular em `changes.old`/`changes.new` APAGA a
+ * linha. Em QUALQUER outra tabela (oportunidades, tarefas, atividades, metas, automações...) a
+ * linha é trilha de um registro de negócio da organização: ela fica, e o id do titular vira um
+ * pseudônimo de eliminação (ver `purgeSubjectAuditTrail`).
+ *
+ * - integration_calendar_connections / integration_custom_email_connections: conexão de agenda e de
+ *   e-mail do próprio usuário (o `user_id` é o dono da credencial).
+ * - today_digest_preferences / copilot_conversations: preferência e conversa pessoais do usuário.
+ * - company_people / economic_group_key_people / opportunity_stakeholders / communications: o
+ *   `person_id` é a própria pessoa (vínculo, stakeholder, interlocutor), dado do titular.
+ */
+export const AUDIT_TABLES_SUBJECT_OWNED = [
+  "integration_calendar_connections",
+  "integration_custom_email_connections",
+  "today_digest_preferences",
+  "copilot_conversations",
+  "company_people",
+  "economic_group_key_people",
+  "opportunity_stakeholders",
+  "communications",
+] as const;
+
 export async function purgeSubjectAuditTrail(params: {
   retentionDb: Kysely<Database>;
   organizationId: string;
@@ -382,14 +407,14 @@ export async function purgeSubjectAuditTrail(params: {
   externalIds?: string[];
   /** Ações que ficam mesmo casando (a auditoria do próprio R19 prova a eliminação e só leva ids). */
   keepActions?: string[];
-}): Promise<{ auditEntriesDeleted: number }> {
+}): Promise<{ auditEntriesDeleted: number; auditEntriesAnonymized: number }> {
   const { retentionDb, organizationId, entityIds } = params;
   const localUserIds = params.localUserIds ?? [];
   const externalIds = params.externalIds ?? [];
   const keepActions = params.keepActions ?? [];
   const subjectIds = [...new Set([...entityIds, ...localUserIds])];
   if (entityIds.length + localUserIds.length + externalIds.length === 0) {
-    return { auditEntriesDeleted: 0 };
+    return { auditEntriesDeleted: 0, auditEntriesAnonymized: 0 };
   }
 
   return withTenant(retentionDb, { organizationId }, async (trx) => {
@@ -404,21 +429,61 @@ export async function purgeSubjectAuditTrail(params: {
           ...(externalIds.length > 0
             ? [eb(sql<string>`changes->>'external_id'`, "in", externalIds)]
             : []),
-          // AUD9: os triggers gravam a linha em `changes.old`/`changes.new`; a pessoa/o usuário
-          // aparece ali como `person_id`/`user_id` (stakeholders, conexões de integração). Os ids
-          // do titular (`entityIds` + `localUserIds`) são UUIDs: não colidem entre tipos.
+          // AUD9/AUD11: só nas tabelas em que a linha é dado do titular (lista explícita acima).
           ...(subjectIds.length > 0
             ? [
-                eb(sql<string>`changes->'old'->>'person_id'`, "in", subjectIds),
-                eb(sql<string>`changes->'new'->>'person_id'`, "in", subjectIds),
-                eb(sql<string>`changes->'old'->>'user_id'`, "in", subjectIds),
-                eb(sql<string>`changes->'new'->>'user_id'`, "in", subjectIds),
+                eb.and([
+                  eb("entity_table", "in", [...AUDIT_TABLES_SUBJECT_OWNED]),
+                  eb.or([
+                    eb(sql<string>`changes->'old'->>'person_id'`, "in", subjectIds),
+                    eb(sql<string>`changes->'new'->>'person_id'`, "in", subjectIds),
+                    eb(sql<string>`changes->'old'->>'user_id'`, "in", subjectIds),
+                    eb(sql<string>`changes->'new'->>'user_id'`, "in", subjectIds),
+                  ]),
+                ]),
               ]
             : []),
         ]),
       )
       .$if(keepActions.length > 0, (q) => q.where("action", "not in", keepActions))
       .executeTakeFirst();
-    return { auditEntriesDeleted: Number(deleted.numDeletedRows) };
+
+    // AUD11: o que sobrou e ainda cita o titular (dono, responsável, criador, vendedor...) é trilha de
+    // registro de negócio: a linha fica, o id do titular vira um pseudônimo de eliminação. Vale
+    // para qualquer chave de primeiro nível de `old`/`new` (owner_user_id, assignee_user_id,
+    // created_by_user_id, user_id, person_id...). O pseudônimo é um uuid novo por purga, sem
+    // tabela de correspondência: não há como voltar ao titular.
+    let anonymized = 0;
+    if (subjectIds.length > 0) {
+      const pseudonym = randomUUID();
+      const ids = sql.join(subjectIds);
+      const lado = (nome: "old" | "new") => {
+        const l = sql.lit(nome);
+        return sql`
+        case when jsonb_typeof(changes->${l}) = 'object' then (
+          select jsonb_object_agg(e.key,
+            case when jsonb_typeof(e.value) = 'string' and (e.value #>> '{}') in (${ids})
+                 then to_jsonb(${pseudonym}::text) else e.value end)
+          from jsonb_each(changes->${l}) e
+        ) else changes->${l} end`;
+      };
+      const temTitular = (nome: "old" | "new") => {
+        const l = sql.lit(nome);
+        return sql`exists (
+        select 1 from jsonb_each(case when jsonb_typeof(changes->${l}) = 'object' then changes->${l} else '{}'::jsonb end) e
+        where jsonb_typeof(e.value) = 'string' and (e.value #>> '{}') in (${ids}))`;
+      };
+      const res = await sql`
+        update audit_log
+        set changes = changes || jsonb_build_object('old', ${lado("old")}, 'new', ${lado("new")})
+        where (${temTitular("old")} or ${temTitular("new")})
+          ${keepActions.length > 0 ? sql`and action not in (${sql.join(keepActions)})` : sql``}
+      `.execute(trx);
+      anonymized = Number(res.numAffectedRows ?? 0);
+    }
+    return {
+      auditEntriesDeleted: Number(deleted.numDeletedRows),
+      auditEntriesAnonymized: anonymized,
+    };
   });
 }

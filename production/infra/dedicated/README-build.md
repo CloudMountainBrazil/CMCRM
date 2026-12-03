@@ -39,6 +39,10 @@ removido ao fim, inclusive em caso de erro (`trap ... EXIT`).
 | `VITE_API_BASE_URL` | base da API embutida no bundle estático do `web` | `http://localhost:3200/api` (mesmo default do `docker-compose.yml` desta pasta) |
 | `CMSAAS_LICENSE_PUBLIC_KEY` | chave pública Ed25519 do CMSaaS que o `cmcrm-worker` desta build vai aceitar como assinante da licença | chave de produção (`saasmanager-01`) |
 
+## Onde o `build.sh` grava o clone
+
+O clone temporário fica em `$HOME/.cache/cmcrm-build/clone.XXXXXX` (ou em `$CMCRM_BUILD_DIR`) e o próprio script o apaga ao sair. Antes ele usava `/tmp`; desde 03/12/2026 o `/tmp` do host é isolado por sessão ssh e some quando a sessão fecha. Se o build roda em segundo plano (`nohup`, `&`) e a sessão que o iniciou fecha, o `/tmp` levava o clone junto. Regra de uso: rode o script inteiro dentro de UMA chamada ssh (ou em segundo plano com o log também fora de `/tmp`, por exemplo `$HOME/build-<commit>.log`).
+
 ## Por que o builder precisa ser `docker-container`
 
 O laudo da auditoria comercial registrava que "o host de desenvolvimento é um LXC e não
