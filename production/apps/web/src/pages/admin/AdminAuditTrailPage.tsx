@@ -20,6 +20,20 @@ export const ACTION_LABEL: Record<string, string> = {
   insert: "Criação",
   update: "Edição",
   delete: "Exclusão",
+  // AUD5 (03/12/2026): eventos explícitos, sem mudança de linha auditada por trigger.
+  "auth.local.login": "Entrada com senha",
+  "auth.local.login_failed": "Tentativa de entrada recusada",
+  "auth.local.refresh": "Sessão renovada",
+  "auth.local.refresh_reuse_detected": "Reuso de sessão detectado",
+  "auth.local.logout": "Saída",
+  "auth.local.password_set": "Senha definida ou trocada",
+  "privacy.export": "Exportação dos dados da organização",
+  "platform.credential.updated": "Chave do CMSaaS alterada",
+  "platform.connection.tested": "Conexão com o CMSaaS testada",
+  "platform.heartbeat.forced": "Verificação com o CMSaaS forçada",
+  "platform.update.apply_now": "Atualização solicitada",
+  "platform.update.scheduled": "Atualização agendada",
+  "platform.update.schedule_cancelled": "Agendamento de atualização cancelado",
 };
 const PAGE_SIZE = 50;
 
@@ -84,6 +98,23 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "sales_targets", label: "Meta de vendas" },
   { value: "taxonomy_terms", label: "Termo de taxonomia" },
   { value: "today_digest_preferences", label: "Preferência do resumo diário" },
+  // AUD5 (migration 0138 e eventos explícitos)
+  { value: "organizations", label: "Dados da organização" },
+  { value: "password_policies", label: "Política de senha" },
+  { value: "pipelines", label: "Funil de vendas" },
+  { value: "stages", label: "Etapa do funil" },
+  { value: "custom_field_definitions", label: "Campo personalizado" },
+  { value: "custom_field_options", label: "Opção de campo personalizado" },
+  { value: "automation_rules", label: "Regra de automação" },
+  { value: "company_products", label: "Produto da empresa" },
+  { value: "opportunity_products", label: "Produto da oportunidade" },
+  { value: "opportunity_stakeholders", label: "Envolvido na oportunidade" },
+  { value: "integration_custom_email_connections", label: "E-mail próprio (IMAP/SMTP)" },
+  { value: "integration_calendar_connections", label: "Conexão de agenda" },
+  { value: "platform_cmsaas_credential", label: "Chave do CMSaaS" },
+  { value: "platform_commands", label: "Comando da plataforma" },
+  { value: "platform_update_state", label: "Atualização da plataforma" },
+  { value: "platform_update_history", label: "Histórico de atualização da plataforma" },
 ];
 
 export const ENTITY_TABLE_LABEL: Record<string, string> = Object.fromEntries(

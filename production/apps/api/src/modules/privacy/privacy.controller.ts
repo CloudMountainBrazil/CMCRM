@@ -5,6 +5,7 @@ import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
+import { AuditEventService } from "../audit/audit-event.service.js";
 import { DataExportService } from "./data-export.service.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
@@ -31,6 +32,7 @@ export class PrivacyController {
     private readonly temporal: PrivacyTemporalClientService,
     // Fase 3 (A10): cota de rota pesada, consumida por usuário depois da autenticação.
     @Inject(HeavyQuotaService) private readonly heavyQuota: HeavyQuotaService,
+    @Inject(AuditEventService) private readonly auditoria: AuditEventService,
   ) {}
 
   @Get("retention-policies")
@@ -146,6 +148,23 @@ export class PrivacyController {
   ) {
     // Antes de gastar memória: a cota é por usuário, e estoura com 429 + `retryAfterSeconds`.
     await this.heavyQuota.consume(viewerEmail, "tenant-export");
+    // AUD5: é a rota de maior vazamento possível (o tenant inteiro) e era só leitura, sem rastro.
+    // Grava ANTES de entregar e é obrigatória: se o registro falhar, o arquivo não sai.
+    await this.auditoria.registrar(
+      {
+        organizationId: tenantContext.organizationId,
+        actorUserId: tenantContext.actorUserId,
+        requestId: tenantContext.requestId,
+        traceId: tenantContext.traceId,
+      },
+      {
+        action: "privacy.export",
+        entityTable: "organizations",
+        entityId: tenantContext.organizationId,
+        detalhes: { rota: "GET /privacy/export" },
+      },
+      { obrigatorio: true },
+    );
     const file = await this.dataExport.exportTenant(tenantContext);
     const filename = `cmcrm-export-${tenantContext.organizationId}-${file.manifest.generatedAt.slice(0, 10)}.json`;
     // `Content-Disposition: attachment` para o navegador salvar em vez de renderizar um JSON

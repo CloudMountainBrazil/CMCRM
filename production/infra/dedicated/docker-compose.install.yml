@@ -264,6 +264,17 @@ services:
         server {
             listen 80;
 
+            # AUD5 (03/12/2026): o log HTTP só existia no `json-file` do contêiner e se perdia a
+            # cada recriação (AUD3, seção 4: logs de 01/12 não existiam mais). Passa a ir TAMBÉM para
+            # arquivo no host (`${CMCRM_LOG_DIR:-/var/log/cmcrm}`, volume abaixo), girado pelo
+            # `logrotate-cmcrm-proxy` (diário, 90 dias, comprimido). A saída para o contêiner continua.
+            # `access_log` num `location` substitui a lista do servidor — por isso o retorno do login
+            # único repete o arquivo, com o formato SEM query.
+            access_log /dev/stdout main;
+            access_log /var/log/cmcrm/access.log main;
+            error_log /dev/stderr warn;
+            error_log /var/log/cmcrm/error.log warn;
+
             # DFR2 (01/12/2026): o nginx resolvia `api` e `web` UMA vez, na subida, e ficava no IP
             # antigo quando um contêiner era recriado (pedidos /api/* pendentes, 499). Resolver pelo
             # DNS embutido do Docker (127.0.0.11) a cada 10s e usar variável no proxy_pass faz o
@@ -309,6 +320,7 @@ services:
             # original, query incluída, ao `web` — só o LOG deixa de guardá-la.
             location = /auth/cmiam/retorno {
                 access_log /dev/stdout cmcrm_sem_query;
+                access_log /var/log/cmcrm/access.log cmcrm_sem_query;
                 proxy_pass $$web_up;
                 proxy_set_header Host $$host;
                 proxy_set_header X-Real-IP $$remote_addr;
@@ -334,6 +346,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    # AUD5: log HTTP fora do contêiner (sobrevive a recriação). Pasta do host, 90 dias de retenção
+    # por `logrotate-cmcrm-proxy` (INSTALACAO.md). O nginx abre o arquivo como root na subida.
+    volumes:
+      - ${CMCRM_LOG_DIR:-/var/log/cmcrm}:/var/log/cmcrm
     # Único ponto de entrada do cliente final — bind configurável (padrão 0.0.0.0, todas as
     # interfaces) e porta PADRÃO de HTTP (80): build.sh já constrói `web` com
     # VITE_API_BASE_URL apontando para o caminho `/api` NESSA porta padrão, então a mesma

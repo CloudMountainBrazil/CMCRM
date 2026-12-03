@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Auditoria: configuração, credenciais, exportação, login local e log HTTP (AUD5, 03/12/2026)
+- Migration `0138` (reversível): trigger de auditoria em `organizations` (INSERT e UPDATE; contadores de uso de IA ficam de fora), `password_policies`, `pipelines`, `stages`, `custom_field_definitions`, `custom_field_options`, `automation_rules`, `integration_custom_email_connections`, `integration_calendar_connections`, `company_products`, `opportunity_products` e `opportunity_stakeholders`. Senha de e-mail, tokens de agenda e o segredo do webhook de automação não vão para o registro.
+- Registro explícito (`AuditEventService`) de `GET /privacy/export` (gravado antes do arquivo sair; sem registro, não exporta), da troca de chave do CMSaaS, do teste de conexão, do heartbeat forçado e das rotas de atualização (`platform.*`), e do login local: entrada, entrada recusada, renovação, reuso de renovação, saída e troca de senha (`auth.local.*`). Nunca senha, token, chave nem corpo.
+- A tela de Auditoria ganha rótulo para as novas tabelas e ações.
+- Log HTTP do proxy: também em `${CMCRM_LOG_DIR:-/var/log/cmcrm}` no host, fora do contêiner, girado por `logrotate-cmcrm-proxy` com 90 dias de retenção. Mapa, volume e a tabela de tabelas cobertas e excluídas em `docs/tecnico/auditoria.md`.
+
 ### Esteira de homologação: ataque ativo do ZAP fora das rotas de configuração; foto da configuração antes e depois
 - O `homolog-zap` não ataca mais as rotas de escrita de configuração da demo (lista em `.esteira/homolog.json`, `zap.excluir_ascan`); o spider e o scan passivo continuam. O `homolog-zap` e o `homolog-k6` tiram uma foto só de leitura das tabelas de configuração antes e depois (IA da organização e agentes, perfis de permissão, usuários e papéis) e falham se algo mudou; o interruptor da IA, desligado na janela, tem de voltar ao estado original.
 

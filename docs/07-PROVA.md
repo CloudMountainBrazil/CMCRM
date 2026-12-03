@@ -1044,3 +1044,7 @@ Testes novos/ajustados: `apps/api/test/unit/billing-ai-proxy-test-sem-modelo.spe
 service entrega ao Temporal só `taskType`+`prompt`), `infra/temporal/test/cmsaas-ai-proxy-sem-modelo.spec.ts` (corpo do
 teste = `task_type`+`prompt`) e `infra/temporal/test/agent-runtime.spec.ts` (mesmo com override gravado, o corpo do agente
 não leva `provider`/`model`; substitui a regressão de 20/10/2026).
+
+## AUD5 — auditoria de configuração, credenciais, export e login local; log HTTP (03/12/2026) — base master 3f83575e
+Banco de teste isolado (porta 5547, só desta tarefa). Migration `0138`: `up`, `down` e `up` de novo, sem erro. API inteira em 3 fatias (`--shard`, 186 arquivos): 1708 passed, 2 skipped, 0 failed. Novos: `audit-coverage-aud5.spec.ts` (9: trigger em todas as tabelas da lista; ator/tenant/ação/alvo em pipelines, stages e política de senha; senha IMAP, tokens da agenda e segredo do webhook fora do registro; contador de IA não grava; `AuditEventService` e `sanitizarDetalhes`), `audit-auth-local-aud5.spec.ts` (3: login, recusa, renovação, troca de senha, saída, reuso; nenhuma senha nem token no registro), `audit-export-credential-aud5.spec.ts` (2: `privacy.export` e `platform.credential.updated`, sem a chave). Web: `AdminAuditTrailPage.test.tsx` 10/10 (varre as migrations e exige rótulo das tabelas novas). `tsc --noEmit` da API limpo.
+

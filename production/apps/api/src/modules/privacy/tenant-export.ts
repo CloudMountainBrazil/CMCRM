@@ -561,6 +561,10 @@ export const AUDIT_LOG_SENSITIVE_KEYS = [
   "access_token_encrypted",
   "refresh_token_encrypted",
   "client_state_encrypted",
+  // AUD5 (migration 0138): os triggers novos já tiram estas colunas na origem; aqui é a defesa em
+  // profundidade do export.
+  "password_encrypted",
+  "oauth_state",
 ] as const;
 
 const AUDIT_LOG_EXPORT_REDACTED_MARKER = "[redigido na exportação]";

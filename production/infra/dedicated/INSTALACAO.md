@@ -272,6 +272,11 @@ minutos de folga antes de considerar falha — `docker compose logs -f clamav` m
 progresso se quiser acompanhar). Reinícios seguintes são rápidos: o volume
 `cmcrm_dedicated_clamav_db` guarda a base entre subidas, só a instalação paga esse tempo.
 
+**Log HTTP fora do contêiner (AUD5).** O proxy grava `access.log` e `error.log` em `CMCRM_LOG_DIR` (padrão
+`/var/log/cmcrm`, pasta do host, sobrevive a recriação). Antes da primeira subida: `sudo mkdir -p /var/log/cmcrm`
+e `sudo cp logrotate-cmcrm-proxy /etc/logrotate.d/cmcrm-proxy` (gira todo dia e guarda 90 dias, comprimido).
+Confira com `sudo logrotate -d /etc/logrotate.d/cmcrm-proxy`.
+
 ## 5. Como aplicar as migrations
 
 Mesma sequência de `packages/db/package.json` (script `test:setup`): bootstrap de roles roda

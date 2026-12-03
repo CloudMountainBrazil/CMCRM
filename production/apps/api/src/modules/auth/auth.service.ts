@@ -11,6 +11,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { withAuth, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { AuditEventService } from "../audit/audit-event.service.js";
 import { lerEstadoDeContaGerida } from "../cmiam-integration/managed-account.js";
 import {
   AUTH_METHOD_CONTINGENCY,
@@ -120,7 +121,25 @@ export class AuthService {
     @Inject(PasswordPolicyService) private readonly politicas: PasswordPolicyService,
     @Inject(SessionRevocationCache) private readonly revocationCache: SessionRevocationCache,
     @Inject(CmiamContingencyService) private readonly contingencia: CmiamContingencyService,
+    @Inject(AuditEventService) private readonly auditoria: AuditEventService,
   ) {}
+
+  /**
+   * AUD5 — trilha explícita do login LOCAL (o SSO já grava `auth.cmiam.*`). Só identificadores e
+   * códigos: nunca senha, token, hash nem corpo. Falha de gravação vai ao log e não derruba o login.
+   */
+  private auditar(
+    organizationId: string,
+    action: string,
+    usuarioId: string,
+    detalhes: Record<string, string | number | boolean | null | undefined>,
+    ator: string | null = usuarioId,
+  ): Promise<void> {
+    return this.auditoria.registrar(
+      { organizationId, actorUserId: ator },
+      { action, entityTable: "users", entityId: usuarioId, detalhes },
+    );
+  }
 
   // ---------------------------------------------------------------------------------------
   // Login
@@ -154,7 +173,20 @@ export class AuthService {
 
     // Os QUATRO casos chegam aqui iguais — e-mail inexistente, conta com `password_hash` nulo,
     // conta gerida pelo CMIaM e senha errada: mesmo status, mesma frase, mesmo custo.
-    if (conferidos.length === 0) throw new UnauthorizedException("e-mail ou senha inválidos");
+    if (conferidos.length === 0) {
+      // Só há linha quando o e-mail existe (o tenant é conhecido); e-mail desconhecido não tem
+      // organização onde gravar — fica no limitador de tentativas e no log, não no ledger.
+      for (const c of candidatos) {
+        await this.auditar(
+          c.organization_id,
+          "auth.local.login_failed",
+          c.id,
+          { motivo: "credencial_invalida", ip: meta.ip ?? null },
+          null,
+        );
+      }
+      throw new UnauthorizedException("e-mail ou senha inválidos");
+    }
     if (conferidos.length > 1) {
       this.logger.error(
         `login ambíguo: ${conferidos.length} contas com o mesmo e-mail e a mesma senha em organizações diferentes (${conferidos.map((c) => c.organization_id).join(", ")})`,
@@ -166,22 +198,39 @@ export class AuthService {
     const contingencia = porContingencia.get(usuario.id);
     if (contingencia) {
       // `conferir` já exigiu conta ativa; a sessão nasce limitada e marcada (doc 02 §11).
-      return this.abrirSessao(usuario, meta, null, contingencia.sessaoAte, {
+      const sessao = await this.abrirSessao(usuario, meta, null, contingencia.sessaoAte, {
         authMethod: contingencia.metodo === "grant" ? AUTH_METHOD_GRANT : AUTH_METHOD_CONTINGENCY,
         contingencyEventId: contingencia.eventId,
       });
+      await this.auditar(usuario.organization_id, "auth.local.login", usuario.id, {
+        metodo: contingencia.metodo === "grant" ? "liberacao" : "contingencia",
+        ip: meta.ip ?? null,
+      });
+      return sessao;
     }
     if (STATUS_BLOQUEADOS.has(usuario.status)) {
       // Só chega aqui quem ACERTOU a senha, então dizer o motivo não conta nada a um estranho —
       // e dizer "senha inválida" a quem digitou a senha certa manda a pessoa procurar o problema
       // no lugar errado.
+      await this.auditar(
+        usuario.organization_id,
+        "auth.local.login_failed",
+        usuario.id,
+        { motivo: "conta_desativada", ip: meta.ip ?? null },
+        null,
+      );
       throw new UnauthorizedException("acesso desativado — procure o administrador da organização");
     }
 
     // CMIaM (M3-1): o mestre que entra pela janela de emergência vale só até o fim dela.
     const estado = await lerEstadoDeContaGerida(this.db, usuario.organization_id, usuario.id);
     const fimDaJanela = estado.gerida && estado.janelaDeEmergenciaAberta ? estado.janelaAte : null;
-    return this.abrirSessao(usuario, meta, null, fimDaJanela);
+    const sessao = await this.abrirSessao(usuario, meta, null, fimDaJanela);
+    await this.auditar(usuario.organization_id, "auth.local.login", usuario.id, {
+      metodo: "senha",
+      ip: meta.ip ?? null,
+    });
+    return sessao;
   }
 
   /** Candidatos cuja senha local confere. Sem candidato, paga o scrypt do mesmo jeito. */
@@ -483,6 +532,13 @@ export class AuthService {
           `refresh token já rotacionado reapresentado (sessão ${linha.id}) — revogando todas as sessões do usuário`,
         );
         await this.revogarSessoesDoUsuario(linha.user_id, MOTIVOS_DE_REVOGACAO.reusoDetectado);
+        await this.auditar(
+          linha.organization_id,
+          "auth.local.refresh_reuse_detected",
+          linha.user_id,
+          { sessao: linha.id },
+          null,
+        );
       }
       throw new UnauthorizedException("sessão encerrada");
     }
@@ -533,7 +589,13 @@ export class AuthService {
     // ela emitiu continuaria "válido" no cache do guard por até `TTL_VALIDO_MS`.
     this.revocationCache.marcarRevogado(linha.id);
 
-    return this.emitirResposta(usuario, nova.id, novoRefresh);
+    const emitida = await this.emitirResposta(usuario, nova.id, novoRefresh);
+    await this.auditar(usuario.organization_id, "auth.local.refresh", usuario.id, {
+      sessao: nova.id,
+      sso: linha.cmiam_sid !== null,
+      ip: meta.ip ?? null,
+    });
+    return emitida;
   }
 
   /**
@@ -639,11 +701,16 @@ export class AuthService {
       .set({ revoked_at: agora, revoked_reason: MOTIVOS_DE_REVOGACAO.logout })
       .where("refresh_token_hash", "=", hashDoRefresh(refreshToken))
       .where("revoked_at", "is", null)
-      .returning("id")
+      .returning(["id", "organization_id", "user_id"])
       .execute();
     // CMCRM-040: invalida AGORA, não só no banco — é o que faz o access token desta sessão
     // parar de ser aceito no mesmo instante do logout, em vez de só quando o cache expirar.
-    for (const sessao of revogadas) this.revocationCache.marcarRevogado(sessao.id);
+    for (const sessao of revogadas) {
+      this.revocationCache.marcarRevogado(sessao.id);
+      await this.auditar(sessao.organization_id, "auth.local.logout", sessao.user_id, {
+        sessao: sessao.id,
+      });
+    }
   }
 
   /**
@@ -923,6 +990,20 @@ export class AuthService {
           .execute();
         await this.registrarNoHistorico(trx, usuario, hash, politica.historico_de_reuso);
       },
+    );
+
+    // AUD5: troca/definição de senha deixa rastro próprio — `users` já audita o UPDATE, mas
+    // `password_history` e as sessões revogadas abaixo não têm trigger. Sem hash, sem senha.
+    await this.auditar(
+      tenantContext.organizationId,
+      "auth.local.password_set",
+      usuario.id,
+      {
+        exigirTrocaDepois: opcoes.exigirTrocaDepois,
+        porOutraPessoa:
+          tenantContext.actorUserId !== undefined && tenantContext.actorUserId !== usuario.id,
+      },
+      tenantContext.actorUserId ?? null,
     );
 
     /**

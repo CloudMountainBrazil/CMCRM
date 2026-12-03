@@ -8,6 +8,7 @@ import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { PlatformOperatorGuard } from "../permissions/platform-operator.guard.js";
 import { AuthClaims } from "../identity/infrastructure/auth-claims.decorator.js";
 import type { CmcrmTokenClaims } from "../auth/token-claims.js";
+import { AuditEventService } from "../audit/audit-event.service.js";
 import { PlatformOperationsService } from "./platform-operations.service.js";
 import { SubscriptionService } from "./subscription.service.js";
 import { UpdateCmsaasApiKeyDto } from "./dto/update-cmsaas-api-key.dto.js";
@@ -43,7 +44,32 @@ export class PlatformOperationsController {
     private readonly subscription: SubscriptionService,
     @Inject(UpdatesService)
     private readonly updates: UpdatesService,
+    @Inject(AuditEventService) private readonly auditoria: AuditEventService,
   ) {}
+
+  /**
+   * AUD5 — as tabelas `platform_*` não têm `organization_id`, então o trigger não as alcança: a
+   * trilha é este evento, gravado depois do sucesso, no tenant de quem agiu. `entity_id` é a
+   * organização (a coluna é `uuid` e as linhas de `platform_*` são singletons de texto). Nunca a
+   * chave, nem o corpo do pedido: só o código da ação.
+   */
+  private auditar(
+    tenantContext: TenantContext,
+    action: string,
+    entityTable: string,
+    detalhes: Record<string, string | number | boolean | null> = {},
+  ): Promise<void> {
+    return this.auditoria.registrar(
+      {
+        organizationId: tenantContext.organizationId,
+        actorUserId: tenantContext.actorUserId,
+        requestId: tenantContext.requestId,
+        traceId: tenantContext.traceId,
+      },
+      { action, entityTable, entityId: tenantContext.organizationId, detalhes },
+      { obrigatorio: true },
+    );
+  }
 
   @Get("status")
   @UseGuards(JwtAuthGuard)
@@ -133,8 +159,13 @@ export class PlatformOperationsController {
     summary:
       "Grava a chave da API do CMSaaS cifrada no banco (write-only). Passa a valer nos dois processos sem reiniciar nada.",
   })
-  updateCredential(@TenantCtx() tenantContext: TenantContext, @Body() body: UpdateCmsaasApiKeyDto) {
-    return this.subscription.updateApiKey(tenantContext, body.apiKey);
+  async updateCredential(
+    @TenantCtx() tenantContext: TenantContext,
+    @Body() body: UpdateCmsaasApiKeyDto,
+  ) {
+    const resultado = await this.subscription.updateApiKey(tenantContext, body.apiKey);
+    await this.auditar(tenantContext, "platform.credential.updated", "platform_cmsaas_credential");
+    return resultado;
   }
 
   @Post("test-connection")
@@ -144,8 +175,10 @@ export class PlatformOperationsController {
     summary:
       "Testa a conexão com o CMSaaS a partir do processo da API (poll leve, sem heartbeat completo)",
   })
-  testConnection() {
-    return this.subscription.testConnection();
+  async testConnection(@TenantCtx() tenantContext: TenantContext) {
+    const resultado = await this.subscription.testConnection();
+    await this.auditar(tenantContext, "platform.connection.tested", "platform_commands");
+    return resultado;
   }
 
   @Post("force-heartbeat")
@@ -154,8 +187,10 @@ export class PlatformOperationsController {
   @ApiOperation({
     summary: "Dispara o heartbeat real agora, no worker Temporal, sem esperar os 1800s do Schedule",
   })
-  forceHeartbeat() {
-    return this.subscription.forceHeartbeat();
+  async forceHeartbeat(@TenantCtx() tenantContext: TenantContext) {
+    const resultado = await this.subscription.forceHeartbeat();
+    await this.auditar(tenantContext, "platform.heartbeat.forced", "platform_commands");
+    return resultado;
   }
 
   // -------------------------------------------------------------------------------------------
@@ -197,30 +232,48 @@ export class PlatformOperationsController {
     summary:
       "Solicita a atualização agora. Força um heartbeat antes de decidir, para não agir sobre um dado de até 30 minutos atrás.",
   })
-  applyUpdateNow(
+  async applyUpdateNow(
     @AuthClaims() claims: CmcrmTokenClaims,
     @TenantCtx() tenantContext: TenantContext,
   ) {
-    return this.updates.aplicarAgora(claims, tenantContext);
+    const resultado = await this.updates.aplicarAgora(claims, tenantContext);
+    await this.auditar(tenantContext, "platform.update.apply_now", "platform_update_history", {
+      registroId: resultado.registroId,
+      desfecho: resultado.desfecho,
+    });
+    return resultado;
   }
 
   @Post("updates/schedule")
   @UseGuards(JwtAuthGuard, OrgAdminGuard, PlatformOperatorGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Planeja a atualização para uma data e hora futuras" })
-  scheduleUpdate(
+  async scheduleUpdate(
     @AuthClaims() claims: CmcrmTokenClaims,
     @TenantCtx() tenantContext: TenantContext,
     @Body() body: ScheduleUpdateDto,
   ) {
-    return this.updates.agendar(claims, tenantContext, body.paraQuando);
+    const resultado = await this.updates.agendar(claims, tenantContext, body.paraQuando);
+    await this.auditar(tenantContext, "platform.update.scheduled", "platform_update_state", {
+      paraQuando: body.paraQuando,
+    });
+    return resultado;
   }
 
   @Delete("updates/schedule")
   @UseGuards(JwtAuthGuard, OrgAdminGuard, PlatformOperatorGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Cancela o agendamento existente" })
-  cancelScheduledUpdate() {
-    return this.updates.cancelarAgendamento();
+  async cancelScheduledUpdate(@TenantCtx() tenantContext: TenantContext) {
+    const resultado = await this.updates.cancelarAgendamento();
+    await this.auditar(
+      tenantContext,
+      "platform.update.schedule_cancelled",
+      "platform_update_state",
+      {
+        cancelado: resultado.cancelado,
+      },
+    );
+    return resultado;
   }
 }

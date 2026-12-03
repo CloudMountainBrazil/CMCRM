@@ -4577,3 +4577,6 @@ de aceitar `modelOverrides`. Coluna e migration 0039 ficam (sem uso). Detalhe e 
 `ConfigModule` (`assertBootstrapFlagSafe`). Antes só `check-release-env.sh` e o checklist do doc 11 protegiam. Em
 desenvolvimento e teste a flag continua valendo. A linha saiu de `apps/api/.env` do dev: e2e que cria várias
 organizações contra uma API local precisa exportar a flag no ambiente ao subir a API.
+
+## AUD5 — fechar a auditoria do CMCRM (03/12/2026, decisão do dono, opção "(b)")
+Fecha a seção 5 do AUD1: trigger nas tabelas de configuração e credencial que não deixavam rastro, registro explícito do export do tenant, do login local e das ações da plataforma, e log HTTP guardado fora do contêiner. Escolhas: (1) tabelas de volume técnico ou conteúdo de mensagem ficam de fora (lista com motivo em `docs/tecnico/auditoria.md`); (2) `platform_*` não tem `organization_id`, então a trilha é evento explícito no tenant de quem agiu; (3) exportação do tenant só sai depois de o registro gravar; login e refresh nunca caem por falha de auditoria; (4) retenção do log HTTP de 90 dias, porque o repositório não tinha regra. Limite: login com e-mail inexistente não tem organização onde gravar.

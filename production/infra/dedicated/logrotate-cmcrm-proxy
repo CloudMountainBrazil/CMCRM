@@ -1,0 +1,18 @@
+# AUD5 (03/12/2026) — retenção do log HTTP do proxy do CMCRM: 90 dias (não havia regra no
+# repositório; prazo fixado pelo contrato AUD5). Instalar em /etc/logrotate.d/cmcrm-proxy.
+# O nginx reabre os arquivos com USR1 depois de girar (sem derrubar o contêiner).
+/var/log/cmcrm/*.log {
+    daily
+    rotate 90
+    maxage 90
+    missingok
+    notifempty
+    compress
+    delaycompress
+    dateext
+    create 0640 root adm
+    sharedscripts
+    postrotate
+        docker kill --signal=USR1 cmcrm-dedicated-proxy >/dev/null 2>&1 || true
+    endscript
+}
