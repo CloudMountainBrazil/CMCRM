@@ -214,6 +214,12 @@ ENVEOF
 
 ./check-release-env.sh .env api.env worker.env      # tem que sair "OK"
 
+# AUD6: log HTTP do proxy fora do contêiner. Diretório 750 root:adm (nunca `mkdir -p`, que cria 755);
+# os arquivos nascem 640 pelo logrotate (`create 0640 root adm`). Só o caminho vai ao log, sem query.
+sudo install -d -m 750 -o root -g adm /var/log/cmcrm
+sudo install -m 644 logrotate-cmcrm-proxy /etc/logrotate.d/cmcrm-proxy
+for f in access error; do [ -e /var/log/cmcrm/$f.log ] || sudo install -m 640 -o root -g adm /dev/null /var/log/cmcrm/$f.log; done   # nginx criaria 644
+
 docker compose -f docker-compose.install.yml -f docker-compose.cmsaas-peer.yml up -d --wait
 docker compose -f docker-compose.install.yml -f docker-compose.cmsaas-peer.yml ps
 ```

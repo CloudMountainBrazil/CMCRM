@@ -22,9 +22,9 @@ Fechamento da seção 5 do AUD1 (03/12/2026, decisão do dono "(b) Auditoria CMC
 | `privacy.export` | `GET /privacy/export`, **antes** de entregar o arquivo | quem exportou | `organizations` / organização | rota |
 | `platform.credential.updated` | `PUT /platform-operations/credential` | quem agiu | `platform_cmsaas_credential` / organização | — (nunca a chave) |
 | `platform.connection.tested`, `platform.heartbeat.forced` | `POST /test-connection`, `/force-heartbeat` | quem agiu | `platform_commands` / organização | — |
-| `platform.update.apply_now`, `.scheduled`, `.schedule_cancelled` | rotas de atualização | quem agiu | `platform_update_history` ou `_state` / organização | id do registro, desfecho, data agendada |
+| `platform.update.apply_now`, `.scheduled`, `.schedule_cancelled` | rotas de atualização | quem agiu | `platform_update_history` ou `_state` / organização | data agendada (o desfecho fica em `platform_update_history`) |
 
-`entity_id` das ações `platform.*` é a organização de quem agiu: as tabelas `platform_*` são singletons de texto, sem `organization_id`, e a coluna do ledger é `uuid`.
+Desde o AUD6 o evento `platform.*` é gravado **antes** da ação e é obrigatório: se a gravação falhar, a ação não roda (como no export). Ele registra o pedido, não o desfecho. `entity_id` das ações `platform.*` é a organização de quem agiu: as tabelas `platform_*` são singletons de texto, sem `organization_id`, e a coluna do ledger é `uuid`.
 
 **Limite conhecido**: login com e-mail que não existe não tem organização onde gravar; fica no limitador de tentativas e no log, não no ledger.
 
@@ -59,4 +59,8 @@ Demo em 03/12/2026: 99 linhas, 200 kB. Cada trigger novo é um INSERT de 0,5 a 2
 
 ## Log HTTP do proxy
 
-O nginx do `docker-compose.install.yml` grava o acesso e o erro também em `${CMCRM_LOG_DIR:-/var/log/cmcrm}` no host (`access.log`, `error.log`), além do contêiner. O `logrotate-cmcrm-proxy` (instalar em `/etc/logrotate.d/cmcrm-proxy`) gira todo dia e guarda **90 dias**, comprimido (o repositório não tinha regra de retenção de log HTTP; 90 dias é o prazo do contrato AUD5). O retorno do login único segue sem query no log (`cmcrm_sem_query`).
+O nginx do `docker-compose.install.yml` grava o acesso e o erro também em `${CMCRM_LOG_DIR:-/var/log/cmcrm}` no host (`access.log`, `error.log`), além do contêiner. O `logrotate-cmcrm-proxy` (instalar em `/etc/logrotate.d/cmcrm-proxy`) gira todo dia e guarda **90 dias**, comprimido (o repositório não tinha regra de retenção de log HTTP; 90 dias é o prazo do contrato AUD5). Desde o AUD6 **todo** o server usa o formato `cmcrm_sem_query` (`$uri`, sem `?args`, sem referer): o `?code=` e o `state` do callback OAuth de integrações e do login único não ficam no `access.log`. O `error_log` não tem formato configurável e, em erro de upstream, o nginx cita a requisição com a query; por isso ele fica em nível `warn` e não deve ser tratado como livre de parâmetros.
+
+**Permissões do diretório (AUD6).** O diretório nasce `750 root:adm` e os arquivos `640 root:adm`: `sudo install -d -m 750 -o root -g adm /var/log/cmcrm`. O `logrotate-cmcrm-proxy` recria os arquivos com `create 0640 root adm`.
+
+**Teto do audit de autenticação (AUD6).** `POST /auth/login` (10 por minuto por e-mail, 20 por IP) e `POST /auth/refresh` (`RefreshRateLimitGuard`: 5 por minuto por token, 30 por IP) têm limite; um anônimo não enche o `audit_log` de um tenant com `auth.local.login_failed` nem com `auth.local.refresh_reuse_detected`.

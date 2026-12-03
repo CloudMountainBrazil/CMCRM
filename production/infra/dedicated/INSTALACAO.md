@@ -273,9 +273,9 @@ progresso se quiser acompanhar). Reinícios seguintes são rápidos: o volume
 `cmcrm_dedicated_clamav_db` guarda a base entre subidas, só a instalação paga esse tempo.
 
 **Log HTTP fora do contêiner (AUD5).** O proxy grava `access.log` e `error.log` em `CMCRM_LOG_DIR` (padrão
-`/var/log/cmcrm`, pasta do host, sobrevive a recriação). Antes da primeira subida: `sudo mkdir -p /var/log/cmcrm`
-e `sudo cp logrotate-cmcrm-proxy /etc/logrotate.d/cmcrm-proxy` (gira todo dia e guarda 90 dias, comprimido).
-Confira com `sudo logrotate -d /etc/logrotate.d/cmcrm-proxy`.
+`/var/log/cmcrm`, pasta do host, sobrevive a recriação). Antes da primeira subida: `sudo install -d -m 750 -o root -g adm /var/log/cmcrm`
+(diretório `750`, arquivos `640`; nunca `mkdir -p`, que cria `755`) e `sudo cp logrotate-cmcrm-proxy /etc/logrotate.d/cmcrm-proxy` (gira todo dia e guarda 90 dias, comprimido).
+Confira com `sudo logrotate -d /etc/logrotate.d/cmcrm-proxy`. O log grava só o caminho (`cmcrm_sem_query`): `?code=` e `state` do OAuth não ficam nele.
 
 ## 5. Como aplicar as migrations
 

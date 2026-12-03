@@ -255,8 +255,10 @@ services:
         # F3 do CMIaM (19/11/2026): o login único devolve a pessoa ao CMCRM em
         # `/auth/cmiam/retorno?code=...&state=...&iss=...`. O formato padrão do nginx grava
         # `$$request` INTEIRO, query incluída, no log de acesso — `code` e `state` ficariam em texto
-        # claro no log do contêiner. Este formato grava só o caminho (`$$uri`, sem `?args`) e fica
-        # restrito à rota do retorno (location abaixo); as demais rotas seguem no formato padrão.
+        # claro no log do contêiner. Este formato grava só o caminho (`$$uri`, sem `?args`).
+        # AUD6 (03/12/2026): vale para o server INTEIRO, não só para o retorno do login — o callback
+        # OAuth de integrações (`?code=`/`state` em integrations-oauth.controller.ts) também cai em
+        # /api e ficava 90 dias em access.log. Sem referer (`"-"`): ele carregaria a query da página.
         log_format cmcrm_sem_query '$$remote_addr - $$remote_user [$$time_local] '
                                    '"$$request_method $$uri $$server_protocol" $$status '
                                    '$$body_bytes_sent "-" "$$http_user_agent"';
@@ -268,10 +270,10 @@ services:
             # cada recriação (AUD3, seção 4: logs de 01/12 não existiam mais). Passa a ir TAMBÉM para
             # arquivo no host (`${CMCRM_LOG_DIR:-/var/log/cmcrm}`, volume abaixo), girado pelo
             # `logrotate-cmcrm-proxy` (diário, 90 dias, comprimido). A saída para o contêiner continua.
-            # `access_log` num `location` substitui a lista do servidor — por isso o retorno do login
-            # único repete o arquivo, com o formato SEM query.
-            access_log /dev/stdout main;
-            access_log /var/log/cmcrm/access.log main;
+            # Nenhum `location` redefine `access_log` (isso substituiria a lista do servidor e
+            # reabriria a query no log).
+            access_log /dev/stdout cmcrm_sem_query;
+            access_log /var/log/cmcrm/access.log cmcrm_sem_query;
             error_log /dev/stderr warn;
             error_log /var/log/cmcrm/error.log warn;
 
@@ -309,19 +311,6 @@ services:
                 client_body_timeout 120s;
 
                 proxy_pass $$api_up;
-                proxy_set_header Host $$host;
-                proxy_set_header X-Real-IP $$remote_addr;
-                proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $$scheme;
-            }
-
-            # Retorno do login único: mesma entrega que `location /`, mas SEM a query no log de acesso
-            # (ver `log_format cmcrm_sem_query` acima). `proxy_pass` sem URI repassa o pedido
-            # original, query incluída, ao `web` — só o LOG deixa de guardá-la.
-            location = /auth/cmiam/retorno {
-                access_log /dev/stdout cmcrm_sem_query;
-                access_log /var/log/cmcrm/access.log cmcrm_sem_query;
-                proxy_pass $$web_up;
                 proxy_set_header Host $$host;
                 proxy_set_header X-Real-IP $$remote_addr;
                 proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;

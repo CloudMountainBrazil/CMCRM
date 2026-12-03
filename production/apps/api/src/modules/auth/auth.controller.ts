@@ -6,6 +6,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { PasswordPolicyService } from "../password-policy/password-policy.service.js";
 import { AuthService } from "./auth.service.js";
 import { LoginRateLimitGuard } from "./login-rate-limit.guard.js";
+import { RefreshRateLimitGuard } from "./refresh-rate-limit.guard.js";
 import { SessaoPendenteGuard } from "./sessao-pendente.guard.js";
 import { ChangePasswordDto, LoginDto, RefreshDto } from "./dto/auth.dto.js";
 
@@ -52,6 +53,7 @@ export class AuthController {
    */
   @Post("refresh")
   @HttpCode(200)
+  @UseGuards(RefreshRateLimitGuard)
   @ApiOperation({
     summary:
       "Renova a sessão e ROTACIONA o refresh token. Reapresentar um token já rotacionado derruba todas as sessões daquele usuário.",

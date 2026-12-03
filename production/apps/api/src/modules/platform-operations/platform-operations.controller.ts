@@ -49,7 +49,9 @@ export class PlatformOperationsController {
 
   /**
    * AUD5 — as tabelas `platform_*` não têm `organization_id`, então o trigger não as alcança: a
-   * trilha é este evento, gravado depois do sucesso, no tenant de quem agiu. `entity_id` é a
+   * trilha é este evento, no tenant de quem agiu. AUD6: gravado ANTES da ação e obrigatório
+   * (fail-closed, como o export): se o registro falhar, a ação não acontece. Por isso o evento diz
+   * o que foi PEDIDO, não o desfecho (o desfecho da atualização fica em `platform_update_history`). `entity_id` é a
    * organização (a coluna é `uuid` e as linhas de `platform_*` são singletons de texto). Nunca a
    * chave, nem o corpo do pedido: só o código da ação.
    */
@@ -163,9 +165,8 @@ export class PlatformOperationsController {
     @TenantCtx() tenantContext: TenantContext,
     @Body() body: UpdateCmsaasApiKeyDto,
   ) {
-    const resultado = await this.subscription.updateApiKey(tenantContext, body.apiKey);
     await this.auditar(tenantContext, "platform.credential.updated", "platform_cmsaas_credential");
-    return resultado;
+    return this.subscription.updateApiKey(tenantContext, body.apiKey);
   }
 
   @Post("test-connection")
@@ -176,9 +177,8 @@ export class PlatformOperationsController {
       "Testa a conexão com o CMSaaS a partir do processo da API (poll leve, sem heartbeat completo)",
   })
   async testConnection(@TenantCtx() tenantContext: TenantContext) {
-    const resultado = await this.subscription.testConnection();
     await this.auditar(tenantContext, "platform.connection.tested", "platform_commands");
-    return resultado;
+    return this.subscription.testConnection();
   }
 
   @Post("force-heartbeat")
@@ -188,9 +188,8 @@ export class PlatformOperationsController {
     summary: "Dispara o heartbeat real agora, no worker Temporal, sem esperar os 1800s do Schedule",
   })
   async forceHeartbeat(@TenantCtx() tenantContext: TenantContext) {
-    const resultado = await this.subscription.forceHeartbeat();
     await this.auditar(tenantContext, "platform.heartbeat.forced", "platform_commands");
-    return resultado;
+    return this.subscription.forceHeartbeat();
   }
 
   // -------------------------------------------------------------------------------------------
@@ -236,12 +235,8 @@ export class PlatformOperationsController {
     @AuthClaims() claims: CmcrmTokenClaims,
     @TenantCtx() tenantContext: TenantContext,
   ) {
-    const resultado = await this.updates.aplicarAgora(claims, tenantContext);
-    await this.auditar(tenantContext, "platform.update.apply_now", "platform_update_history", {
-      registroId: resultado.registroId,
-      desfecho: resultado.desfecho,
-    });
-    return resultado;
+    await this.auditar(tenantContext, "platform.update.apply_now", "platform_update_history");
+    return this.updates.aplicarAgora(claims, tenantContext);
   }
 
   @Post("updates/schedule")
@@ -253,11 +248,10 @@ export class PlatformOperationsController {
     @TenantCtx() tenantContext: TenantContext,
     @Body() body: ScheduleUpdateDto,
   ) {
-    const resultado = await this.updates.agendar(claims, tenantContext, body.paraQuando);
     await this.auditar(tenantContext, "platform.update.scheduled", "platform_update_state", {
       paraQuando: body.paraQuando,
     });
-    return resultado;
+    return this.updates.agendar(claims, tenantContext, body.paraQuando);
   }
 
   @Delete("updates/schedule")
@@ -265,15 +259,11 @@ export class PlatformOperationsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: "Cancela o agendamento existente" })
   async cancelScheduledUpdate(@TenantCtx() tenantContext: TenantContext) {
-    const resultado = await this.updates.cancelarAgendamento();
     await this.auditar(
       tenantContext,
       "platform.update.schedule_cancelled",
       "platform_update_state",
-      {
-        cancelado: resultado.cancelado,
-      },
     );
-    return resultado;
+    return this.updates.cancelarAgendamento();
   }
 }

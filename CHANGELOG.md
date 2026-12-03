@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Auditoria: correções da revisão de segurança (AUD6, 03/12/2026)
+- Log HTTP do proxy: formato sem query (`cmcrm_sem_query`) em todo o server, não só no retorno do login. O `?code=` e o `state` do callback OAuth de integrações deixam de ir para o `access.log` (90 dias).
+- `/var/log/cmcrm` passa a nascer `750 root:adm` (arquivos `640`); `INSTALACAO.md` e `PUBLICACAO-DEMO.md` trazem o comando.
+- `platform-operations`: o evento de auditoria é gravado antes da ação e é obrigatório; sem registro, a ação não acontece.
+- `POST /auth/refresh` ganha teto (`RefreshRateLimitGuard`), como o login já tinha: o reuso repetido de token antigo não enche o `audit_log` do tenant.
+
 ### Auditoria: configuração, credenciais, exportação, login local e log HTTP (AUD5, 03/12/2026)
 - Migration `0138` (reversível): trigger de auditoria em `organizations` (INSERT e UPDATE; contadores de uso de IA ficam de fora), `password_policies`, `pipelines`, `stages`, `custom_field_definitions`, `custom_field_options`, `automation_rules`, `integration_custom_email_connections`, `integration_calendar_connections`, `company_products`, `opportunity_products` e `opportunity_stakeholders`. Senha de e-mail, tokens de agenda e o segredo do webhook de automação não vão para o registro.
 - Registro explícito (`AuditEventService`) de `GET /privacy/export` (gravado antes do arquivo sair; sem registro, não exporta), da troca de chave do CMSaaS, do teste de conexão, do heartbeat forçado e das rotas de atualização (`platform.*`), e do login local: entrada, entrada recusada, renovação, reuso de renovação, saída e troca de senha (`auth.local.*`). Nunca senha, token, chave nem corpo.

@@ -5,6 +5,7 @@ import { PasswordPolicyCoreModule } from "../password-policy/password-policy-cor
 import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
 import { LoginRateLimitGuard } from "./login-rate-limit.guard.js";
+import { RefreshRateLimitGuard } from "./refresh-rate-limit.guard.js";
 import { SessaoPendenteGuard } from "./sessao-pendente.guard.js";
 import { SessionRevocationCache } from "./session-revocation-cache.service.js";
 import { SessionTokenService } from "./session-token.service.js";
@@ -39,6 +40,7 @@ import { SessionTokenService } from "./session-token.service.js";
     SessionRevocationCache,
     SessaoPendenteGuard,
     LoginRateLimitGuard,
+    RefreshRateLimitGuard,
   ],
   exports: [AuthService, SessionTokenService, SessionRevocationCache],
 })
