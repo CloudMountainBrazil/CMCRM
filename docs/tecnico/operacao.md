@@ -10,6 +10,8 @@
 
 Antes de publicar, atualize README, `docs/` e o CHANGELOG.
 
+A imagem do web tem dois estágios (`Dockerfile.web`): o cache do corepack fica só no estágio de build e a imagem final sobe o `vite preview` direto, sem `pnpm`. Quem precisar de `pnpm exec` dentro do contêiner do web não o encontra pronto; rode o comando no estágio de build ou no repositório.
+
 ## Integração contínua
 
 Os workflows ficam em `.forgejo/workflows`: `ci.yml` (testes, tipos e lint), `quality-pr.yml`, `pr-extra.yml`, `trivy-image.yml` (varredura de imagens), `build-sign-api.yml`, `build-sign-web.yml` e `build-sign-worker.yml` (build e assinatura), `staging-health.yml`, e as homologações `homolog-zap.yml`, `homolog-k6.yml` e `homolog-front.yml` (em modo aviso). O CI roda no Forgejo. O GitHub é só espelho e não executa Actions.

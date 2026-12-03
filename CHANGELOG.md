@@ -4,6 +4,8 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Imagem do web: sem o cache do corepack (CRC1, 03/12/2026)
+- `Dockerfile.web` passa a ter dois estágios: o de build instala, compila e apaga `/workspace/.corepack-cache`; a imagem final copia só o workspace e sobe o `vite preview` pelo binário (`./node_modules/.bin/vite`), sem `pnpm`. O comportamento do app não muda. Motivo: o scan do Trivy no `build-sign-web` caiu por tempo (5 min) varrendo o cache. Imagem: 3,37 GB para 1,99 GB.
 ### Auditoria: teste da purga do titular (AUD7, 03/12/2026)
 - `subject-audit-purge.spec.ts` (SEC-2 achado 5) contava a auditoria de INSERT da própria organização de teste, que o trigger da `0138` passou a gravar. A purga do titular (LGPD) não muda: a linha de `organizations` leva `entity_id` = id da organização e campos dela, nenhum dado do titular, e fica. O teste agora exclui `entity_table = organizations` da conferência.
 
