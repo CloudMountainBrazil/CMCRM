@@ -163,6 +163,62 @@ jobs:
           code=$(cat /tmp/gitleaks.exit 2>/dev/null || echo 1)
           [ "$code" = "0" ] || { echo "gitleaks terminou com $code -- ha segredo commitado"; exit "$code"; }
 
+  gitleaks-novo:
+    # AVISO, nunca bloqueio (SEG2, 03/12/2026; recomendação da SEGINFO aceita pelo dono): só no scan
+    # AGENDADO ou disparado à mão, roda TAMBÉM a versão mais nova do gitleaks (imagem :latest, de
+    # propósito sem fixar) sobre o histórico completo. A versão fixada do job `gitleaks` acima continua
+    # sendo o gate (PR e agendado). Achado da versão nova vira UMA issue `esteira-aviso`, atualizada a
+    # cada run. A issue lista regra, arquivo:linha e commit — nunca o trecho (--redact + só esses campos).
+    # continue-on-error e fora do `needs` do relatório: esta verificação não muda o veredito do gate.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: quality
+    continue-on-error: true
+    container:
+      image: zricethezav/gitleaks:latest
+      volumes:
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    steps:
+      - name: Checkout manual
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin "https://x-access-token:${FORGEJO_TOKEN}@forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - name: Gitleaks (versão mais nova) — aviso, issue esteira-aviso
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          apk add --no-cache curl jq >/dev/null
+          echo "gitleaks (versão mais nova, só aviso): $(gitleaks version)"
+          set +e
+          gitleaks git --redact --verbose --report-format json --report-path /tmp/novo.json .
+          code=$?
+          set -e
+          if [ "$code" = "0" ]; then echo "versão mais nova: nenhum achado"; exit 0; fi
+          if [ "$code" != "1" ] || [ ! -s /tmp/novo.json ]; then echo "AVISO: gitleaks (versão mais nova) terminou com $code sem relatório — nada a abrir"; exit 0; fi
+          n=$(jq 'length' /tmp/novo.json)
+          lista=$(jq -r '.[] | "- `\(.RuleID)` \(.File):\(.StartLine) (commit \(.Commit[0:8]))"' /tmp/novo.json | sort -u | head -100)
+          versao=$(gitleaks version)
+          titulo="gitleaks (versão mais nova) encontrou achado(s) no histórico"
+          corpo=$(printf 'AVISO da esteira (não bloqueia): o gitleaks %s, versão mais nova que a fixada no gate, encontrou %s achado(s) neste repositório. O gate com a versão fixada segue valendo.\n\nRegra, arquivo:linha e commit (o trecho não é impresso):\n\n%s\n\nRun: %s/%s/actions/runs/%s\n' "$versao" "$n" "$lista" "${GITHUB_SERVER_URL:-https://forge-01.cloudmountain.internal}" "$GITHUB_REPOSITORY" "${GITHUB_RUN_NUMBER:-?}")
+          export CURL_CA_BUNDLE=/tmp/forge-ca.crt
+          base="https://forge-01.cloudmountain.internal/api/v1/repos/${GITHUB_REPOSITORY}"
+          api() { curl -fsS -H "Authorization: token ${FORGEJO_TOKEN}" -H 'Content-Type: application/json' "$@"; }
+          lid=$(api "$base/labels?limit=50" | jq -r '.[] | select(.name=="esteira-aviso") | .id' | head -1)
+          num=$(api "$base/issues?state=open&type=issues&limit=50&q=gitleaks%20(vers%C3%A3o%20mais%20nova)" | jq -r --arg t "$titulo" '.[] | select(.title==$t) | .number' | head -1)
+          dados=$(jq -n --arg t "$titulo" --arg b "$corpo" --argjson l "${lid:-null}" '{title:$t, body:$b} + (if $l then {labels:[$l]} else {} end)')
+          if [ -n "$num" ]; then
+            api -X PATCH "$base/issues/$num" -d "$(jq -n --arg b "$corpo" '{body:$b}')" >/dev/null
+            echo "issue #$num atualizada ($n achado(s) da versão mais nova)"
+          else
+            num=$(api -X POST "$base/issues" -d "$dados" | jq -r '.number')
+            echo "issue #$num aberta ($n achado(s) da versão mais nova)"
+          fi
+
   semgrep:
     runs-on: quality
     container:
