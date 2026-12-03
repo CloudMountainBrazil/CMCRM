@@ -17,7 +17,9 @@ describe("assertBootstrapFlagSafe — recusa na subida", () => {
   });
 
   it("true + NODE_ENV ausente ou test: sobe", () => {
-    expect(() => assertBootstrapFlagSafe({ ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE: "true" })).not.toThrow();
+    expect(() =>
+      assertBootstrapFlagSafe({ ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE: "true" }),
+    ).not.toThrow();
     expect(() =>
       assertBootstrapFlagSafe({ NODE_ENV: "test", ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE: "true" }),
     ).not.toThrow();
@@ -30,7 +32,10 @@ describe("assertBootstrapFlagSafe — recusa na subida", () => {
   it("flag false (ou outro valor) + production: sobe, o single-shot segue valendo", () => {
     for (const v of ["false", "", "1", "TRUE"]) {
       expect(() =>
-        assertBootstrapFlagSafe({ NODE_ENV: "production", ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE: v }),
+        assertBootstrapFlagSafe({
+          NODE_ENV: "production",
+          ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE: v,
+        }),
       ).not.toThrow();
     }
   });
