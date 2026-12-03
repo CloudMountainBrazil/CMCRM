@@ -4571,3 +4571,9 @@ fixo do teste de IA do Billing (`POST /billing/ai-proxy-test`, agora só `prompt
 `analise-ia`) e o repasse de `organizations.ai_model_overrides` pelo agent-runtime; `PATCH /ai/org-settings` deixa
 de aceitar `modelOverrides`. Coluna e migration 0039 ficam (sem uso). Detalhe e risco de rótulo divergente em
 `08-PENDENCIAS.md`.
+
+## FLG2 — a API recusa subir com a flag de bootstrap múltiplo em produção (03/12/2026, decisão do dono)
+`ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE=true` com `NODE_ENV=production` derruba a API na partida, na validação do
+`ConfigModule` (`assertBootstrapFlagSafe`). Antes só `check-release-env.sh` e o checklist do doc 11 protegiam. Em
+desenvolvimento e teste a flag continua valendo. A linha saiu de `apps/api/.env` do dev: e2e que cria várias
+organizações contra uma API local precisa exportar a flag no ambiente ao subir a API.

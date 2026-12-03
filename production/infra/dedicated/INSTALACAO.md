@@ -195,7 +195,8 @@ install -m 600 /dev/null worker.env
 
 Precisa devolver `OK: nenhuma chave de desenvolvimento presente`. Se acusar
 `ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE`, remova a linha — com ela presente, a segunda chamada
-de bootstrap (passo 6) cria organização duplicada em vez de recusar.
+de bootstrap (passo 6) cria organização duplicada em vez de recusar. Desde 03/12/2026 a própria API
+recusa subir com essa chave `true` e `NODE_ENV=production` (erro na partida, mensagem nomeia a chave).
 
 ### 3.5 IP do cliente e integração com o CMIaM (opcional enquanto `integration_mode='local'`)
 

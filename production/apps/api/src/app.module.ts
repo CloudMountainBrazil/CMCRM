@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
+import { assertBootstrapFlagSafe } from "./config/assert-bootstrap-flag.js";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { GlobalRateLimitGuard } from "./modules/shared/global-rate-limit.guard.js";
@@ -69,7 +70,7 @@ import { ReportProblemModule } from "./modules/report-problem/report-problem.mod
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: assertBootstrapFlagSafe }),
     // Fase 10 (doc 10 §6): barramento de evento real, único jeito de `ApprovalsService`
     // (categoria 'ia') notificar `ai-agents` do efeito de uma decisão sem import circular
     // (`approvals` nunca importa `ai-agents` de volta) — ver nota de arquitetura em
