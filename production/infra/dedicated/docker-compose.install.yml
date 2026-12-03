@@ -203,6 +203,9 @@ services:
     # arquivo que a `api` acabou de gravar (achado 23/09/2026, ver comentário em `api`).
     volumes:
       - cmcrm_dedicated_data:/workspace/data
+      # AUD12: livro-razão das eliminações, FORA do Postgres e SÓ no worker (papel de retenção). Volume
+      # próprio: não entra no restore do dump nem é visto pela `api`. Backup: backup-erasure-ledger.sh.
+      - cmcrm_dedicated_erasure_ledger:/var/lib/cmcrm/erasure-ledger
     networks:
       - cmcrm_dedicated
 
@@ -364,3 +367,6 @@ volumes:
   # container (atualização, `--force-recreate`) repete o download da PRIMEIRA subida (minutos).
   cmcrm_dedicated_clamav_db:
     name: cmcrm_dedicated_clamav_db
+  # AUD12: livro-razão das eliminações (só ids, encadeado por hash). Só o worker monta.
+  cmcrm_dedicated_erasure_ledger:
+    name: cmcrm_dedicated_erasure_ledger

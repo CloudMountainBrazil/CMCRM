@@ -98,7 +98,10 @@ ENV NODE_ENV=production
 # achado do Dockerfile.api, reproduzido ao vivo): FILESYSTEM_STORAGE_ROOT=/workspace/data/
 # documents-storage (worker.env) também é usado pelo worker Temporal (documents/meetings) —
 # mesma correção de chown de /workspace/data.
-RUN mkdir -p /workspace/data && chown -R node:node /workspace/production/infra/temporal /workspace/.corepack-cache /workspace/data
+# AUD12: diretório do livro-razão das eliminações (volume próprio do worker); 0700, dono node.
+RUN mkdir -p /workspace/data /var/lib/cmcrm/erasure-ledger \
+ && chown -R node:node /workspace/production/infra/temporal /workspace/.corepack-cache /workspace/data /var/lib/cmcrm \
+ && chmod 700 /var/lib/cmcrm/erasure-ledger
 USER node
 
 # Sem HEALTHCHECK (achado LOW, DS-0026): confirmado em src/worker.ts que este worker não

@@ -35,6 +35,11 @@ const { finalizeDigestForUserActivity } = proxyActivities<typeof activities>({
   retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
 });
 
+const { recordErasureActivity, readErasureLedgerActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "1 minute",
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
 const { purgeSubjectAuditActivity } = proxyActivities<typeof activities>({
   startToCloseTimeout: "2 minutes",
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
@@ -236,6 +241,20 @@ export async function purgeSubjectAuditWorkflow(
   input: activities.PurgeSubjectAuditInput,
 ): Promise<{ auditEntriesDeleted: number }> {
   return purgeSubjectAuditActivity(input);
+}
+
+/** AUD12 — grava a eliminação no livro-razão fora do banco (só ids). */
+export async function recordErasureLedgerWorkflow(
+  input: activities.RecordErasureInput,
+): Promise<{ seq: number; appended: boolean }> {
+  return recordErasureActivity(input);
+}
+
+/** AUD12 — eliminações registradas depois de `since`, para o comando de reaplicação pós-restore. */
+export async function readErasureLedgerWorkflow(input: {
+  since: string;
+}): Promise<Awaited<ReturnType<typeof activities.readErasureLedgerActivity>>> {
+  return readErasureLedgerActivity(input);
 }
 
 // =============================================================================================

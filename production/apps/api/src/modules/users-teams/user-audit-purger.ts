@@ -35,11 +35,14 @@ export class TemporalUserAuditPurger implements UserAuditPurger {
     @Inject(PrivacyTemporalClientService) private readonly temporal: PrivacyTemporalClientService,
   ) {}
 
-  purge(
+  async purge(
     organizationId: string,
     localUserId: string,
     scope: UserAuditPurgeScope = {},
   ): Promise<{ auditEntriesDeleted: number }> {
+    // AUD12, item 2: toda eliminação de conta (tela e R19) passa por aqui; o livro fora do banco
+    // recebe só ids e é idempotente (a repetição da eliminação não duplica a linha).
+    await this.temporal.recordErasure({ organizationId, kind: "usuario", subjectId: localUserId });
     return this.temporal.purgeSubjectAudit(
       organizationId,
       scope.accountLinkId ? [localUserId, scope.accountLinkId] : [localUserId],

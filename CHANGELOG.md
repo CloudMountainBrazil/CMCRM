@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Eliminação do titular: varredura do texto livre e registro fora do banco (AUD12, 03/12/2026)
+- A eliminação de pessoa, lead e usuário troca por `[removido]` o e-mail, o telefone e o nome COMPLETO do titular (só os dele) no texto livre da organização: `company_products.notes`, `opportunity_products.notes`, `account_objections.text` e `calendar_events.description`. O que não é varrido está listado em `docs/tecnico/auditoria.md`.
+- Cada eliminação grava uma linha, só com ids, num livro-razão fora do Postgres (volume `cmcrm_dedicated_erasure_ledger`, só do worker): append-only, hash encadeado com HMAC, rotação por tamanho, retenção de 5 anos e backup próprio (`backup-erasure-ledger.sh`).
+- Comando novo `scripts/reapply-erasures.ts --desde <data-do-dump>`: depois de um restore, reaplica as eliminações posteriores ao dump; idempotente, registra o que reaplicou. Sem migration.
 ### Auditoria: purga do titular anonimiza o negócio em vez de apagar (AUD11, 03/12/2026)
 - Regressão do AUD9: `purgeSubjectAuditTrail` apagava toda linha do `audit_log` com `user_id`/`person_id` do titular, em qualquer tabela. Quando o usuário era dono, responsável ou criador de um registro de negócio (oportunidade, tarefa, atividade, meta), a eliminação apagava a trilha desse negócio.
 - Agora a purga APAGA só nas tabelas em que a linha é dado do titular (`AUDIT_TABLES_SUBJECT_OWNED`: conexões de agenda e e-mail, preferência do digest, conversas do copiloto, vínculos de pessoa, stakeholders e comunicações). Nas demais, a linha fica e o id do titular, em qualquer chave de `old`/`new` (`owner_user_id`, `assignee_user_id`, `user_id`...), vira um uuid de eliminação novo por purga, sem tabela de correspondência. O retorno ganha `auditEntriesAnonymized`.

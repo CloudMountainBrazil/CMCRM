@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Transaction } from "kysely";
-import type { Database } from "db";
+import { scrubSubjectFreeText, type Database } from "db";
 import { invalidarAcessoDeContingencia } from "../cmiam-contingency/contingency-access.js";
 
 /**
@@ -48,6 +48,21 @@ export async function eraseUserAccount(
     .set({ manager_user_id: input.replacementManagerId, updated_at: now })
     .where("manager_user_id", "=", userId)
     .execute();
+
+  // AUD12, item 1: identificadores do titular lidos ANTES de saírem da linha; o texto livre da
+  // organização que os cita é varrido na mesma transação (só os dele; ver `erasure-text-scrub.ts`).
+  const titular = await trx
+    .selectFrom("users")
+    .select(["name", "email", "phone"])
+    .where("id", "=", userId)
+    .executeTakeFirst();
+  if (titular) {
+    await scrubSubjectFreeText(trx, organizationId, {
+      emails: [titular.email],
+      phones: [titular.phone],
+      names: [titular.name],
+    });
+  }
 
   const row = await trx
     .updateTable("users")

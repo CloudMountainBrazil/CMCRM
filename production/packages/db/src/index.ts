@@ -77,3 +77,24 @@ export type {
   UserSessionsTable,
   PlatformOperatorsTable,
 } from "./types.js";
+export {
+  buildSubjectPatterns,
+  scrubSubjectFreeText,
+  FREE_TEXT_TARGETS,
+  REMOVED_MARK,
+} from "./erasure-text-scrub.js";
+export type { SubjectIdentifiers, ScrubReport } from "./erasure-text-scrub.js";
+export {
+  appendErasure,
+  readErasuresSince,
+  verifyErasureLedger,
+  erasureLedgerConfigFromEnv,
+  GENESIS as ERASURE_LEDGER_GENESIS,
+} from "./erasure-ledger.js";
+export type {
+  ErasureKind,
+  ErasureOrigin,
+  ErasureLedgerEntry,
+  ErasureLedgerConfig,
+  LedgerVerification,
+} from "./erasure-ledger.js";

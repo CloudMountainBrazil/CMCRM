@@ -74,6 +74,45 @@ export class PrivacyTemporalClientService implements OnModuleDestroy {
     });
   }
 
+  /**
+   * AUD12, item 2 — grava a eliminação no livro-razão FORA do banco (volume do worker). Só ids.
+   * Idempotente: repetir a eliminação não duplica. Falhar aqui falha a chamada: a eliminação só
+   * conta como registrada quando o livro tem a linha.
+   */
+  async recordErasure(input: {
+    organizationId: string;
+    kind: "pessoa" | "lead" | "usuario";
+    subjectId: string;
+    requestId?: string | null;
+    origin?: "eliminacao" | "reaplicacao";
+  }): Promise<{ seq: number; appended: boolean }> {
+    const client = await this.getClient();
+    return client.execute("recordErasureLedgerWorkflow", {
+      taskQueue: TASK_QUEUE,
+      workflowId: `record-erasure-${randomUUID()}`,
+      args: [input],
+    });
+  }
+
+  /** AUD12 — eliminações registradas depois de `since` (cadeia verificada pelo worker). Só ids. */
+  async readErasureLedger(since: Date): Promise<
+    Array<{
+      seq: number;
+      ts: string;
+      org: string;
+      tipo: "pessoa" | "lead" | "usuario";
+      id: string;
+      pedido: string | null;
+    }>
+  > {
+    const client = await this.getClient();
+    return client.execute("readErasureLedgerWorkflow", {
+      taskQueue: TASK_QUEUE,
+      workflowId: `read-erasure-ledger-${randomUUID()}`,
+      args: [{ since: since.toISOString() }],
+    });
+  }
+
   async onModuleDestroy() {
     await this.connection?.close();
   }

@@ -18,6 +18,7 @@ import {
 } from "./platform/heartbeat-payload.js";
 import { addBudgetUsage, createDb, createPool, currentBudgetUsage, reconcileBudgetWithHeartbeat, whereOpportunityNotDeleted, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
 import { aplicarChaveDaLicenca } from "db";
+import { appendErasure, erasureLedgerConfigFromEnv, readErasuresSince, type ErasureKind, type ErasureLedgerEntry, type ErasureOrigin } from "db";
 import {
   entregarDemanda,
   reconciliarDemanda,
@@ -486,6 +487,38 @@ export async function purgeSubjectAuditActivity(
     ...(input.externalIds ? { externalIds: input.externalIds } : {}),
     ...(input.keepActions ? { keepActions: input.keepActions } : {}),
   });
+}
+
+export interface RecordErasureInput {
+  organizationId: string;
+  kind: ErasureKind;
+  subjectId: string;
+  requestId?: string | null;
+  origin?: ErasureOrigin;
+}
+
+/**
+ * AUD12, item 2 — grava a eliminação no livro-razão FORA do banco (volume do worker, papel de
+ * retenção). Só ids. Idempotente para `origin = eliminacao`. Ver `packages/db/src/erasure-ledger.ts`.
+ */
+export async function recordErasureActivity(
+  input: RecordErasureInput,
+): Promise<{ seq: number; appended: boolean }> {
+  const { entry, appended } = await appendErasure(erasureLedgerConfigFromEnv(), {
+    org: input.organizationId,
+    tipo: input.kind,
+    id: input.subjectId,
+    origem: input.origin ?? "eliminacao",
+    pedido: input.requestId ?? null,
+  });
+  return { seq: entry.seq, appended };
+}
+
+/** AUD12: eliminações registradas depois de `since` (ISO), já com a cadeia verificada. Só ids. */
+export async function readErasureLedgerActivity(input: {
+  since: string;
+}): Promise<ErasureLedgerEntry[]> {
+  return readErasuresSince(erasureLedgerConfigFromEnv(), new Date(input.since));
 }
 
 export interface SlaSweepResult {

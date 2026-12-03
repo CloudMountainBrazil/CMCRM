@@ -3,6 +3,7 @@ import type { Kysely, Transaction } from "kysely";
 import {
   findRetentionDataType,
   RETENTION_DATA_TYPES,
+  scrubSubjectFreeText,
   withTenant,
   type Database,
   type TenantContext,
@@ -207,8 +208,8 @@ export class PrivacyService {
           ? await this.anonymizePerson(trx, request.subject_id)
           : await this.anonymizeLead(trx, request.subject_id);
 
-      return { result, requestId };
-    }).then(async ({ result }) => {
+      return { result, requestId, request };
+    }).then(async ({ result, request }) => {
       // Fora da transação de propósito: as linhas de `audit_log` só existem depois que o
       // trigger commitou. Sem este passo, a versão ORIGINAL do dado pessoal (nome, e-mails,
       // telefones, preview das mensagens) continuaria no ledger e o pedido estaria marcado
@@ -218,6 +219,13 @@ export class PrivacyService {
         tenantContext.organizationId,
         result.auditEntityIds ?? [],
       );
+      // AUD12, item 2: registro fora do banco (só ids) — sobrevive a um restore de dump.
+      await this.temporal.recordErasure({
+        organizationId: tenantContext.organizationId,
+        kind: request.subject_type === "pessoa" ? "pessoa" : "lead",
+        subjectId: request.subject_id as string,
+        requestId,
+      });
       const fullResult = { ...result, auditEntriesDeleted: trail.auditEntriesDeleted };
 
       return withTenant(this.db, tenantContext, (trx) =>
@@ -307,6 +315,11 @@ export class PrivacyService {
         tenantContext.organizationId,
         outcome.auditEntityIds ?? [],
       );
+      await this.temporal.recordErasure({
+        organizationId: tenantContext.organizationId,
+        kind: subjectType,
+        subjectId,
+      });
       return { ...outcome, auditEntriesDeleted: trail.auditEntriesDeleted };
     });
   }
@@ -353,10 +366,10 @@ export class PrivacyService {
    * `stance`, `decision_level`, `preferred_channel`, `language` e `timezone` **ficam**, pelo
    * mesmo critério de cargo/departamento: sozinhos não identificam e sustentam o histórico.
    */
-  private async anonymizePerson(trx: Transaction<Database>, personId: string) {
+  async anonymizePerson(trx: Transaction<Database>, personId: string) {
     const person = await trx
       .selectFrom("people")
-      .select(["id", "anonymized_at", "emails", "phones"])
+      .select(["id", "organization_id", "name", "anonymized_at", "emails", "phones"])
       .where("id", "=", personId)
       .executeTakeFirst();
     if (!person) throw new NotFoundException("pessoa não encontrada");
@@ -364,6 +377,14 @@ export class PrivacyService {
 
     const emails = person.emails ?? [];
     const phones = person.phones ?? [];
+
+    // AUD12, item 1: o texto livre da organização que cita o titular (e-mail, telefone, nome
+    // completo) é varrido AQUI, enquanto os identificadores ainda estão na linha.
+    const scrubbed = await scrubSubjectFreeText(trx, person.organization_id, {
+      emails,
+      phones,
+      names: [person.name],
+    });
 
     // Apagar só por `person_id` não basta: `communications` guarda `contact_email`/
     // `contact_phone` próprios e uma thread pode ter chegado sem nunca ter sido vinculada ao
@@ -414,16 +435,17 @@ export class PrivacyService {
       anonymized: "pessoa",
       communicationsDeleted: communications.length,
       matchedByContact: emails.length + phones.length > 0,
+      freeTextScrubbed: scrubbed,
       // Entidades cujas linhas de `audit_log` guardam a versão ORIGINAL do dado pessoal
       // (`to_jsonb(old)`): a própria pessoa e cada thread apagada.
       auditEntityIds: [personId, ...communications.map((c) => c.id)],
     };
   }
 
-  private async anonymizeLead(trx: Transaction<Database>, leadId: string) {
+  async anonymizeLead(trx: Transaction<Database>, leadId: string) {
     const lead = await trx
       .selectFrom("leads")
-      .select(["id", "anonymized_at", "channel_handle"])
+      .select(["id", "organization_id", "anonymized_at", "channel_handle", "contact_name"])
       .where("id", "=", leadId)
       .executeTakeFirst();
     if (!lead) throw new NotFoundException("lead não encontrado");
@@ -435,6 +457,12 @@ export class PrivacyService {
     // então limpar só `leads.channel_handle` deixava o mesmo telefone/e-mail, o preview da
     // última mensagem e todas as mensagens acessíveis em Comunicações.
     const handle = lead.channel_handle;
+    // AUD12, item 1: o handle é e-mail ou telefone; o nome do contato só vale se for completo.
+    const scrubbed = await scrubSubjectFreeText(trx, lead.organization_id, {
+      emails: [handle],
+      phones: [handle],
+      names: [lead.contact_name],
+    });
     const communications = await trx
       .selectFrom("communications")
       .select("id")
@@ -465,6 +493,7 @@ export class PrivacyService {
     return {
       anonymized: "lead",
       communicationsDeleted: communications.length,
+      freeTextScrubbed: scrubbed,
       auditEntityIds: [leadId, ...communications.map((c) => c.id)],
     };
   }
