@@ -386,6 +386,8 @@ export type ExportedTable = (typeof EXPORTED_TABLES)[number];
  *   `organization_id`).
  */
 export const EXCLUDED_TABLES_REASON: Record<string, string> = {
+  erasure_value_trail_scrub:
+    "fila transitória da eliminação do titular (AUD14): texto já trocado à espera do worker; esvazia sozinha",
   integration_connections: "contém credencial cifrada de integração",
   integration_watches: "contém estado de credencial de integração",
   integration_custom_email_connections: "contém credencial cifrada de e-mail",
