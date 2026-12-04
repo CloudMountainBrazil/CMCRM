@@ -9,7 +9,7 @@ import { reapplyErasures, temporalPorts } from "../src/modules/privacy/erasure-r
  * data POSTERIOR ao dump restaurado. Ver `docs/tecnico/auditoria.md` ("Depois de um restore").
  *
  * Uso (no contêiner da API, com o worker de pé):
- *   pnpm exec tsx scripts/reapply-erasures.ts --desde <data-ISO-do-dump> [--simular]
+ *   ./node_modules/.bin/tsx scripts/reapply-erasures.ts --desde <data-ISO-do-dump> [--simular]
  *
  * `--desde` é o instante em que o dump foi tirado (o nome do arquivo de `backup.sh` traz a data;
  * `pg_restore -l` mostra "Archive created at"). Use um instante ANTERIOR ao dump se estiver em dúvida:
