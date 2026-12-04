@@ -4,6 +4,8 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Segurança: dompurify 3.4.17 → 3.5.0 (AUD13b, 03/12/2026)
+- Corrige o aviso HIGH GHSA-hrxw-jjj6-2g2j (gate `npm-audit`). Só o pacote muda no `pnpm-lock.yaml`; `sanitizeHtml`, a assinatura de e-mail e o editor de comunicações seguem com a mesma API e os testes do app web passam.
 ### Auditoria: integridade do ledger depois da purga (AUD13, 03/12/2026)
 - Cada purga do titular grava uma linha `privacy.subject_purge` no `audit_log`: id da purga e contagem de linhas apagadas e anonimizadas por tabela, sem o id do titular.
 - Migration `0141` (reversível): trigger `audit_log_guard_update` (BEFORE UPDATE). Só `cmcrm_retention` altera linha do `audit_log`, e só a coluna `changes`; qualquer outra role ou coluna falha, mesmo superusuário. O `ON DELETE SET NULL` do ator, ao apagar usuário, continua passando.
