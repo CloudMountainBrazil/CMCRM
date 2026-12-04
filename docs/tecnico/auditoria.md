@@ -59,6 +59,15 @@ Efeito na purga do titular (LGPD, `purgeSubjectAuditTrail`): criar uma organiza�
 | `iam_*` | trilha própria (`auth.cmiam.*`, `contingency.*`) por INSERT explícito |
 | `hardware_samples*`, `job_runs`, `kysely_migration*` | telemetria e controle de migration |
 
+## Integridade do ledger depois da purga (AUD13)
+
+A purga do titular (AUD11) deu `UPDATE (changes)` a `cmcrm_retention`. Três travas compensam a imutabilidade que isso afrouxou:
+
+- **Só uma credencial.** `RETENTION_DATABASE_URL` mora no `worker.env` e é lida só por `getRetentionDb()` no worker (activities de purga e de varredura). A API não a usa: ela não fica no `api.env` do runtime. `cmcrm_app` segue com SELECT e INSERT no `audit_log` (`has_table_privilege` de UPDATE e DELETE dá falso); `cmcrm_retention` tem SELECT, DELETE e `UPDATE (changes)`, sem INSERT.
+- **Cada purga se registra.** Uma linha `action = 'privacy.subject_purge'`, `entity_table = 'privacy_subject_purge'`, `entity_id` = id da purga (uuid novo, sem relação com o titular). `changes.new` traz `purgeId`, `deleted` e `anonymized` (contagem por tabela de origem das linhas) e os dois totais. Não leva id, tipo nem pedido do titular. Gravada pela role da aplicação depois da purga (a de retenção não ganha INSERT); se a gravação falhar a activity falha e o worker loga as contagens. A linha da purga não casa com purga posterior.
+- **Trigger `audit_log_guard_update` (migration `0141`, BEFORE UPDATE, vale para superusuário também).** Recusa UPDATE de qualquer role que não seja `cmcrm_retention` e, para ela, recusa mudar qualquer coluna além de `changes` (ator, data, entidade, ação, organização, id, correlação). Única exceção: o `ON DELETE SET NULL` de `actor_user_id` quando um usuário é apagado (UPDATE interno do Postgres que só zera o ator).
+- **Não validado:** que a mudança em `changes` só trocou ids por uuid. O pseudônimo é um uuid comum e não existe tabela de correspondência, então o banco não distingue; a garantia aqui é de quem pode mexer e em qual coluna.
+
 ## Dumps, backups e restauração (AUD10)
 
 A eliminação do titular (LGPD) apaga o dado do banco vivo e do `audit_log`. Os arquivos de backup guardam o estado de **antes** dela; o purge não alcança arquivo.

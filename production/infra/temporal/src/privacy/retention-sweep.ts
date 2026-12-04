@@ -394,6 +394,82 @@ export const AUDIT_TABLES_SUBJECT_OWNED = [
   "communications",
 ] as const;
 
+/** AUD13: resultado de uma purga, com as contagens por tabela (sem o id do titular). */
+export interface SubjectPurgeResult {
+  /** Id próprio da purga (vai para a linha `privacy.subject_purge`); não tem relação com o titular. */
+  purgeId: string;
+  auditEntriesDeleted: number;
+  auditEntriesAnonymized: number;
+  deletedByTable: Record<string, number>;
+  anonymizedByTable: Record<string, number>;
+}
+
+function emptyPurgeResult(): SubjectPurgeResult {
+  return {
+    purgeId: randomUUID(),
+    auditEntriesDeleted: 0,
+    auditEntriesAnonymized: 0,
+    deletedByTable: {},
+    anonymizedByTable: {},
+  };
+}
+
+function countByTable(tables: string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const t of tables) out[t] = (out[t] ?? 0) + 1;
+  return out;
+}
+
+function sumCounts(counts: Record<string, number>): number {
+  return Object.values(counts).reduce((a, b) => a + b, 0);
+}
+
+export const SUBJECT_PURGE_ACTION = "privacy.subject_purge";
+
+/**
+ * AUD13: a purga altera o ledger (apaga e anonimiza), então ela própria deixa UMA linha no ledger:
+ * o id da purga, as contagens por tabela e nada que identifique o titular (nem o id, nem o tipo
+ * dele, nem o pedido). Gravada pela role da aplicação (só INSERT), depois da purga: a role de
+ * retenção não ganha INSERT. Se a gravação falhar a activity falha e o Temporal repete; a repetição
+ * acha 0 linhas e grava uma linha com zeros, por isso o erro leva as contagens ao log do worker.
+ */
+export async function recordSubjectPurgeAudit(
+  db: Kysely<Database>,
+  organizationId: string,
+  result: SubjectPurgeResult,
+): Promise<void> {
+  try {
+    await withTenant(db, { organizationId }, async (trx: Transaction<Database>) => {
+      await trx
+        .insertInto("audit_log")
+        .values({
+          organization_id: organizationId,
+          actor_user_id: null,
+          action: SUBJECT_PURGE_ACTION,
+          entity_table: "privacy_subject_purge",
+          entity_id: result.purgeId,
+          changes: JSON.stringify({
+            old: null,
+            new: {
+              purgeId: result.purgeId,
+              deleted: result.deletedByTable,
+              anonymized: result.anonymizedByTable,
+              deletedTotal: result.auditEntriesDeleted,
+              anonymizedTotal: result.auditEntriesAnonymized,
+            },
+          }),
+        })
+        .execute();
+    });
+  } catch (error) {
+    console.error(
+      `[AUD13] purga ${result.purgeId} feita, linha de auditoria NAO gravada: ` +
+        `apagadas=${JSON.stringify(result.deletedByTable)} anonimizadas=${JSON.stringify(result.anonymizedByTable)}`,
+    );
+    throw error;
+  }
+}
+
 export async function purgeSubjectAuditTrail(params: {
   retentionDb: Kysely<Database>;
   organizationId: string;
@@ -407,14 +483,14 @@ export async function purgeSubjectAuditTrail(params: {
   externalIds?: string[];
   /** Ações que ficam mesmo casando (a auditoria do próprio R19 prova a eliminação e só leva ids). */
   keepActions?: string[];
-}): Promise<{ auditEntriesDeleted: number; auditEntriesAnonymized: number }> {
+}): Promise<SubjectPurgeResult> {
   const { retentionDb, organizationId, entityIds } = params;
   const localUserIds = params.localUserIds ?? [];
   const externalIds = params.externalIds ?? [];
   const keepActions = params.keepActions ?? [];
   const subjectIds = [...new Set([...entityIds, ...localUserIds])];
   if (entityIds.length + localUserIds.length + externalIds.length === 0) {
-    return { auditEntriesDeleted: 0, auditEntriesAnonymized: 0 };
+    return emptyPurgeResult();
   }
 
   return withTenant(retentionDb, { organizationId }, async (trx) => {
@@ -446,14 +522,16 @@ export async function purgeSubjectAuditTrail(params: {
         ]),
       )
       .$if(keepActions.length > 0, (q) => q.where("action", "not in", keepActions))
-      .executeTakeFirst();
+      .returning("entity_table")
+      .execute();
+    const deletedByTable = countByTable(deleted.map((r) => r.entity_table));
 
     // AUD11: o que sobrou e ainda cita o titular (dono, responsável, criador, vendedor...) é trilha de
     // registro de negócio: a linha fica, o id do titular vira um pseudônimo de eliminação. Vale
     // para qualquer chave de primeiro nível de `old`/`new` (owner_user_id, assignee_user_id,
     // created_by_user_id, user_id, person_id...). O pseudônimo é um uuid novo por purga, sem
     // tabela de correspondência: não há como voltar ao titular.
-    let anonymized = 0;
+    let anonymizedByTable: Record<string, number> = {};
     if (subjectIds.length > 0) {
       const pseudonym = randomUUID();
       const ids = sql.join(subjectIds);
@@ -473,17 +551,21 @@ export async function purgeSubjectAuditTrail(params: {
         select 1 from jsonb_each(case when jsonb_typeof(changes->${l}) = 'object' then changes->${l} else '{}'::jsonb end) e
         where jsonb_typeof(e.value) = 'string' and (e.value #>> '{}') in (${ids}))`;
       };
-      const res = await sql`
+      const res = await sql<{ entity_table: string }>`
         update audit_log
         set changes = changes || jsonb_build_object('old', ${lado("old")}, 'new', ${lado("new")})
         where (${temTitular("old")} or ${temTitular("new")})
           ${keepActions.length > 0 ? sql`and action not in (${sql.join(keepActions)})` : sql``}
+        returning entity_table
       `.execute(trx);
-      anonymized = Number(res.numAffectedRows ?? 0);
+      anonymizedByTable = countByTable(res.rows.map((r) => r.entity_table));
     }
     return {
-      auditEntriesDeleted: Number(deleted.numDeletedRows),
-      auditEntriesAnonymized: anonymized,
+      purgeId: randomUUID(),
+      auditEntriesDeleted: deleted.length,
+      auditEntriesAnonymized: sumCounts(anonymizedByTable),
+      deletedByTable,
+      anonymizedByTable,
     };
   });
 }

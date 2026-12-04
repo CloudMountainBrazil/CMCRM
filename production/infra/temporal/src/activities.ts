@@ -43,7 +43,7 @@ import { chaveDaTentativa } from "./ai/chave-da-tentativa.js";
 import { transcreverViaGateway, gerarEmbeddingsViaGateway, chaveDoPasso, GatewayConflitoDeIdempotenciaError, type GatewayOptions, type NaturezaDaChamada, type Atribuicao } from "ai-gateway";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeConfirmedContingencyEvents } from "./privacy/contingency-event-retention.js";
-import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
+import { purgeSubjectAuditTrail, recordSubjectPurgeAudit, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
 import { capturePipelineHealthSnapshots } from "./health/pipeline-health-snapshot.js";
 import {
   captureAccountHealthSnapshots,
@@ -479,7 +479,7 @@ export interface PurgeSubjectAuditInput {
 export async function purgeSubjectAuditActivity(
   input: PurgeSubjectAuditInput,
 ): Promise<{ auditEntriesDeleted: number }> {
-  return purgeSubjectAuditTrail({
+  const result = await purgeSubjectAuditTrail({
     retentionDb: getRetentionDb(),
     organizationId: input.organizationId,
     entityIds: input.entityIds,
@@ -487,6 +487,10 @@ export async function purgeSubjectAuditActivity(
     ...(input.externalIds ? { externalIds: input.externalIds } : {}),
     ...(input.keepActions ? { keepActions: input.keepActions } : {}),
   });
+  if (input.entityIds.length + (input.localUserIds?.length ?? 0) + (input.externalIds?.length ?? 0) > 0) {
+    await recordSubjectPurgeAudit(getDb(), input.organizationId, result);
+  }
+  return { auditEntriesDeleted: result.auditEntriesDeleted };
 }
 
 export interface RecordErasureInput {

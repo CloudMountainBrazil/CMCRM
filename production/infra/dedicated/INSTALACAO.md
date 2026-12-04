@@ -135,6 +135,8 @@ MIGRATOR_DATABASE_URL=postgres://<POSTGRES_ADMIN_USER do .env>:<POSTGRES_ADMIN_P
 # Achado desta instalação: o api.env de desenvolvimento nunca precisou desta chave porque o
 # bootstrap de roles daquele ambiente já rodou uma vez, há muito tempo. scripts/bootstrap-
 # roles.ts (passo 5) EXIGE as quatro URLs de uma vez — sem esta, ele recusa de cara.
+# AUD13: esta credencial só roda no WORKER (purga do titular e varredura de retenção). Escreva-a
+# aqui apenas para o passo 5 e APAGUE do api.env depois dele; ela precisa estar no worker.env (3.3).
 RETENTION_DATABASE_URL=postgres://cmcrm_retention:<SENHA NOVA>@postgres:5432/cmcrm
 FILESYSTEM_STORAGE_ROOT=/workspace/data/documents-storage
 # OBRIGATÓRIA, mínimo de 32 caracteres — sem ela `session-token.service.ts` recusa iniciar
@@ -166,6 +168,8 @@ documento sai de "processando". O serviço `clamav` deste compose (novo, ver
 raro de renomear aquele serviço.
 
 ### 3.3 `worker.env`
+
+> **AUD13:** o `worker.env` leva `RETENTION_DATABASE_URL` (mesma senha do passo 5). Sem ela a purga do titular falha com "RETENTION_DATABASE_URL ausente". A API não usa essa credencial: não a deixe no `api.env` do runtime.
 
 Mesmo tratamento: copie os NOMES de chave do `worker.env` de desenvolvimento
 (`APP_DATABASE_URL`, `TEMPORAL_ADDRESS=temporal:7233`, `TEMPORAL_NAMESPACE=default`,

@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Auditoria: integridade do ledger depois da purga (AUD13, 03/12/2026)
+- Cada purga do titular grava uma linha `privacy.subject_purge` no `audit_log`: id da purga e contagem de linhas apagadas e anonimizadas por tabela, sem o id do titular.
+- Migration `0141` (reversível): trigger `audit_log_guard_update` (BEFORE UPDATE). Só `cmcrm_retention` altera linha do `audit_log`, e só a coluna `changes`; qualquer outra role ou coluna falha, mesmo superusuário. O `ON DELETE SET NULL` do ator, ao apagar usuário, continua passando.
+- `RETENTION_DATABASE_URL` fica só no `worker.env` (a API não a usa). Na demo ela estava só no `api.env` e o worker não a tinha; corrigido.
 ### Eliminação do titular: varredura do texto livre e registro fora do banco (AUD12, 03/12/2026)
 - A eliminação de pessoa, lead e usuário troca por `[removido]` o e-mail, o telefone e o nome COMPLETO do titular (só os dele) no texto livre da organização: `company_products.notes`, `opportunity_products.notes`, `account_objections.text` e `calendar_events.description`. O que não é varrido está listado em `docs/tecnico/auditoria.md`.
 - Cada eliminação grava uma linha, só com ids, num livro-razão fora do Postgres (volume `cmcrm_dedicated_erasure_ledger`, só do worker): append-only, hash encadeado com HMAC, rotação por tamanho, retenção de 5 anos e backup próprio (`backup-erasure-ledger.sh`).
