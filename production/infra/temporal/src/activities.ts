@@ -18,7 +18,7 @@ import {
 } from "./platform/heartbeat-payload.js";
 import { addBudgetUsage, createDb, createPool, currentBudgetUsage, reconcileBudgetWithHeartbeat, whereOpportunityNotDeleted, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
 import { aplicarChaveDaLicenca } from "db";
-import { appendErasure, erasureLedgerConfigFromEnv, readErasuresSince, type ErasureKind, type ErasureLedgerEntry, type ErasureOrigin } from "db";
+import { applyValueTrailScrub, appendErasure, erasureLedgerConfigFromEnv, readErasuresSince, type ErasureKind, type ErasureLedgerEntry, type ErasureOrigin } from "db";
 import {
   entregarDemanda,
   reconciliarDemanda,
@@ -478,7 +478,14 @@ export interface PurgeSubjectAuditInput {
  */
 export async function purgeSubjectAuditActivity(
   input: PurgeSubjectAuditInput,
-): Promise<{ auditEntriesDeleted: number }> {
+): Promise<{ auditEntriesDeleted: number; valueTrailScrubbed: number }> {
+  // AUD14: antes da purga (se falhar, o Temporal repete só isto, sem gravar a linha de purga em
+  // dobro). Aplica a fila de `opportunity_value_trail.note` que a eliminação deixou no banco.
+  const valueTrailScrubbed = await withTenant(
+    getRetentionDb(),
+    { organizationId: input.organizationId },
+    (trx) => applyValueTrailScrub(trx, input.organizationId),
+  );
   const result = await purgeSubjectAuditTrail({
     retentionDb: getRetentionDb(),
     organizationId: input.organizationId,
@@ -490,7 +497,7 @@ export async function purgeSubjectAuditActivity(
   if (input.entityIds.length + (input.localUserIds?.length ?? 0) + (input.externalIds?.length ?? 0) > 0) {
     await recordSubjectPurgeAudit(getDb(), input.organizationId, result);
   }
-  return { auditEntriesDeleted: result.auditEntriesDeleted };
+  return { auditEntriesDeleted: result.auditEntriesDeleted, valueTrailScrubbed };
 }
 
 export interface RecordErasureInput {

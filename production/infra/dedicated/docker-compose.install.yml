@@ -198,6 +198,11 @@ services:
         condition: service_healthy
     env_file:
       - ./worker.env
+    environment:
+      # AUD14: a chave do HMAC do livro das eliminações é um ARQUIVO montado só aqui (abaixo), não
+      # uma variável do worker.env. Sem `CMCRM_ERASURE_KEY_FILE` no .env monta /dev/null (sem chave,
+      # SHA-256 puro: só dev/teste).
+      ERASURE_LEDGER_HMAC_KEY_FILE: /run/secrets/erasure_ledger_hmac_key
     # Mesmo volume do `api` acima, MESMO caminho — é o que faz `scanDocumentActivity`/
     # `extractAndChunkDocumentActivity`/etc. (infra/temporal/src/activities.ts) enxergarem o
     # arquivo que a `api` acabou de gravar (achado 23/09/2026, ver comentário em `api`).
@@ -206,6 +211,10 @@ services:
       # AUD12: livro-razão das eliminações, FORA do Postgres e SÓ no worker (papel de retenção). Volume
       # próprio: não entra no restore do dump nem é visto pela `api`. Backup: backup-erasure-ledger.sh.
       - cmcrm_dedicated_erasure_ledger:/var/lib/cmcrm/erasure-ledger
+      # AUD14: segredo da chave do HMAC do livro. No host: arquivo 0400, dono o uid do worker (node,
+      # 1000), em diretório 0700 do root, FORA do worker.env, do volume do livro e de qualquer backup do
+      # Postgres ou do livro. Só o worker o monta; a `api` não.
+      - ${CMCRM_ERASURE_KEY_FILE:-/dev/null}:/run/secrets/erasure_ledger_hmac_key:ro
     networks:
       - cmcrm_dedicated
 

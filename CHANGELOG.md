@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Eliminação do titular: texto livre restante, pedido sem o nome e chave fora do banco (AUD14, 03/12/2026)
+- A eliminação varre também `activities.notes`, `tasks.description`, `opportunities.description`, `economic_groups.notes`, `economic_group_key_people.note`, `people.notes`, `companies.last_interaction_summary` e `opportunity_value_trail.note`: só e-mail, telefone e nome completo DO titular viram `[removido]`; o resto do texto fica.
+- Migration `0142` (reversível): a auditoria passa a gravar `[omitido]` no valor dessas colunas (função `audit_log_capture_omit`), inclusive no histórico já gravado, e em `data_subject_requests.subject_label`/`notes`. Fila `erasure_value_trail_scrub` e `UPDATE (note)` só para `cmcrm_retention` em `opportunity_value_trail` (só-inserção para a aplicação); o worker aplica a fila na activity de purga.
+- O pedido concluído deixa de guardar o nome do titular: `subject_label` vira `[removido]` (os já concluídos foram limpos na migration).
+- A chave do HMAC do livro passa a vir de arquivo montado só no worker (`ERASURE_LEDGER_HMAC_KEY_FILE`, 0400), fora do `worker.env` e de qualquer backup do registro.
 ### Segurança: dompurify 3.4.17 → 3.5.0 (AUD13b, 03/12/2026)
 - Corrige o aviso HIGH GHSA-hrxw-jjj6-2g2j (gate `npm-audit`). Só o pacote muda no `pnpm-lock.yaml`; `sanitizeHtml`, a assinatura de e-mail e o editor de comunicações seguem com a mesma API e os testes do app web passam.
 ### Auditoria: integridade do ledger depois da purga (AUD13, 03/12/2026)

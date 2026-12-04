@@ -51,6 +51,8 @@ A integração com o PreSales é ligada no CMSaaS. Aqui você só vê o estado.
 
 Em **Privacidade e Retenção**: registre pedidos de titulares e configure os prazos de retenção. **Nenhuma política nasce ligada.** Enquanto você não definir o prazo e ativar, nada é apagado. O expurgo roda uma vez por dia por um agendador, que a equipe de operação precisa ter criado na instalação.
 
+Quando um pedido de esquecimento termina, o nome do titular sai do próprio pedido: a lista passa a mostrar `[removido]` e guarda só o identificador. Pedidos ainda pendentes mostram o nome até serem concluídos. A eliminação também limpa o e-mail, o telefone e o nome completo do titular das anotações de atividades, tarefas, oportunidades, grupos econômicos, pessoas, empresas e do histórico de valor da oportunidade. O que for de outra pessoa no mesmo texto fica como estava.
+
 ## Licença e atualizações
 
 **Subscrição e Licença** mostra o estado da licença enviada pelo CMSaaS. Com a licença suspensa, o produto bloqueia o uso. Atualizações aparecem na mesma área.

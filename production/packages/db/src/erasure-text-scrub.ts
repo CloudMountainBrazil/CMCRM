@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Transaction } from "kysely";
+import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 import type { Database } from "./types.js";
 
 /**
@@ -24,7 +24,13 @@ import type { Database } from "./types.js";
  * - Acento conta (sem `unaccent`): "José" não casa "Jose".
  *
  * Colunas varridas (todas têm `organization_id` e RLS; a transação é a do tenant do titular):
- * ver `FREE_TEXT_TARGETS`. `opportunity_value_trail.note` NÃO entra: a tabela é só-inserção por desenho (a role da aplicação não tem UPDATE). Texto livre que existe mas NÃO é varrido está em docs/tecnico/auditoria.md.
+ * ver `FREE_TEXT_TARGETS`. Dois casos especiais (AUD14):
+ * - `economic_group_key_people.note`: a role da aplicação não tem UPDATE (só select/insert/delete,
+ *   migration 0016). A linha é relida, apagada e reinserida com o MESMO id e o texto trocado.
+ * - `opportunity_value_trail.note`: só-inserção por desenho. O texto novo é calculado aqui e
+ *   ENFILEIRADO em `erasure_value_trail_scrub`; o worker (role `cmcrm_retention`, única com
+ *   `UPDATE (note)`) aplica por `applyValueTrailScrub`. O texto nunca passa pelo Temporal.
+ * Texto livre que existe mas NÃO é varrido está em docs/tecnico/auditoria.md.
  */
 export const REMOVED_MARK = "[removido]";
 
@@ -35,12 +41,19 @@ export interface SubjectIdentifiers {
   names?: readonly (string | null | undefined)[];
 }
 
-/** Colunas de texto livre varridas. Só as que a auditoria NÃO guarda com o valor (ver 0139/AUD12). */
+/** Colunas de texto livre varridas por UPDATE. A auditoria não guarda o valor delas (0139 e 0142). */
 export const FREE_TEXT_TARGETS: ReadonlyArray<{ table: string; column: string }> = [
   { table: "company_products", column: "notes" },
   { table: "opportunity_products", column: "notes" },
   { table: "account_objections", column: "text" },
   { table: "calendar_events", column: "description" },
+  // AUD14 (migration 0142): a auditoria passou a omitir o valor destas colunas.
+  { table: "activities", column: "notes" },
+  { table: "tasks", column: "description" },
+  { table: "opportunities", column: "description" },
+  { table: "economic_groups", column: "notes" },
+  { table: "people", column: "notes" },
+  { table: "companies", column: "last_interaction_summary" },
 ];
 
 /** Escapa tudo que não é letra/dígito: em ARE, `\` + caractere não alfanumérico é literal. */
@@ -96,5 +109,100 @@ export async function scrubSubjectFreeText(
     `.execute(trx);
     report[`${table}.${column}`] = Number(res.numAffectedRows ?? 0);
   }
+  report["economic_group_key_people.note"] = await scrubKeyPeopleNotes(
+    trx,
+    organizationId,
+    patterns,
+  );
+  report["opportunity_value_trail.note"] = await queueValueTrailScrub(
+    trx,
+    organizationId,
+    patterns,
+  );
   return report;
+}
+
+const replaceAll = (expr: RawBuilder<unknown>, patterns: string[]) =>
+  patterns.reduce((acc, p) => sql`regexp_replace(${acc}, ${p}, ${REMOVED_MARK}, 'gi')`, expr);
+const matchAny = (expr: RawBuilder<unknown>, patterns: string[]) =>
+  sql.join(
+    patterns.map((p) => sql`${expr} ~* ${p}`),
+    sql` or `,
+  );
+
+/** `economic_group_key_people` não tem UPDATE para a aplicação: relê, apaga e reinsere com o mesmo id. */
+async function scrubKeyPeopleNotes(
+  trx: Transaction<Database> | Kysely<Database>,
+  organizationId: string,
+  patterns: string[],
+): Promise<number> {
+  const note = sql`note`;
+  const rows = await sql<{
+    id: string;
+    economic_group_id: string;
+    person_id: string;
+    created_at: string;
+    nova: string;
+  }>`
+    select id, economic_group_id, person_id, created_at, ${replaceAll(note, patterns)} as nova
+    from economic_group_key_people
+    where organization_id = ${organizationId} and note is not null and (${matchAny(note, patterns)})
+  `.execute(trx);
+  for (const r of rows.rows) {
+    await sql`delete from economic_group_key_people where id = ${r.id} and organization_id = ${organizationId}`.execute(
+      trx,
+    );
+    await sql`
+      insert into economic_group_key_people (id, organization_id, economic_group_id, person_id, note, created_at)
+      values (${r.id}, ${organizationId}, ${r.economic_group_id}, ${r.person_id}, ${r.nova}, ${r.created_at})
+    `.execute(trx);
+  }
+  return rows.rows.length;
+}
+
+/**
+ * Enfileira o texto novo de `opportunity_value_trail.note` (a aplicação só INSERE). Parte do último
+ * texto pendente da mesma linha, se houver, para duas eliminações seguidas sem o worker no meio
+ * não desfazerem a primeira. Devolve quantas linhas foram enfileiradas.
+ */
+async function queueValueTrailScrub(
+  trx: Transaction<Database> | Kysely<Database>,
+  organizationId: string,
+  patterns: string[],
+): Promise<number> {
+  const atual = sql`coalesce(
+    (select q.new_note from erasure_value_trail_scrub q where q.trail_id = t.id
+      order by q.created_at desc, q.id desc limit 1), t.note)`;
+  const res = await sql`
+    insert into erasure_value_trail_scrub (organization_id, trail_id, new_note)
+    select t.organization_id, t.id, ${replaceAll(atual, patterns)}
+    from opportunity_value_trail t
+    where t.organization_id = ${organizationId} and ${atual} is not null and (${matchAny(atual, patterns)})
+  `.execute(trx);
+  return Number(res.numAffectedRows ?? 0);
+}
+
+/**
+ * Worker, role `cmcrm_retention`: aplica a fila (último texto por linha) em
+ * `opportunity_value_trail.note` e esvazia a fila da organização. Idempotente: fila vazia não faz
+ * nada. Chamada a cada eliminação (pessoa, lead, usuário) e na reaplicação pós-restore.
+ */
+export async function applyValueTrailScrub(
+  retentionTrx: Transaction<Database> | Kysely<Database>,
+  organizationId: string,
+): Promise<number> {
+  const res = await sql<{ n: string }>`
+    with ultima as (
+      select distinct on (trail_id) trail_id, new_note from erasure_value_trail_scrub
+      where organization_id = ${organizationId}
+      order by trail_id, created_at desc, id desc),
+    aplicada as (
+      update opportunity_value_trail t set note = u.new_note
+      from ultima u where t.id = u.trail_id and t.organization_id = ${organizationId}
+      returning t.id),
+    apagada as (
+      delete from erasure_value_trail_scrub where organization_id = ${organizationId} returning id)
+    select (select count(*) from aplicada)::text as n
+  `.execute(retentionTrx);
+  return Number(res.rows[0]?.n ?? 0);
 }

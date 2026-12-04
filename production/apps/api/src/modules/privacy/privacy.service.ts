@@ -14,6 +14,8 @@ import type { UpsertRetentionPolicyDto } from "./dto/upsert-retention-policy.dto
 import { PrivacyTemporalClientService } from "./privacy-temporal-client.service.js";
 
 /** Marcador único usado no lugar do dado pessoal, para a anonimização ser reconhecível. */
+/** AUD14: no lugar do nome do titular em pedido concluído (a linha guarda só o `subject_id`). */
+export const ERASED_SUBJECT_LABEL = "[removido]";
 const ANONYMIZED_LABEL = "Titular anonimizado (LGPD)";
 
 /**
@@ -228,11 +230,19 @@ export class PrivacyService {
       });
       const fullResult = { ...result, auditEntriesDeleted: trail.auditEntriesDeleted };
 
-      return withTenant(this.db, tenantContext, (trx) =>
-        trx
+      return withTenant(this.db, tenantContext, async (trx) => {
+        // AUD14: outros pedidos do mesmo titular (ex.: acesso, ainda pendente) também perdem o nome.
+        await trx
+          .updateTable("data_subject_requests")
+          .set({ subject_label: ERASED_SUBJECT_LABEL })
+          .where("subject_id", "=", request.subject_id as string)
+          .execute();
+        return trx
           .updateTable("data_subject_requests")
           .set({
             status: "concluido",
+            // AUD14: o pedido concluído não guarda o nome do titular eliminado, só o id.
+            subject_label: ERASED_SUBJECT_LABEL,
             executed_at: new Date().toISOString(),
             executed_by_user_id: tenantContext.actorUserId ?? null,
             result: JSON.stringify(fullResult),
@@ -245,8 +255,8 @@ export class PrivacyService {
             "result",
             "subject_label as subjectLabel",
           ])
-          .executeTakeFirstOrThrow(),
-      );
+          .executeTakeFirstOrThrow();
+      });
     });
   }
 
@@ -292,6 +302,12 @@ export class PrivacyService {
           ? await this.anonymizePerson(trx, subjectId)
           : await this.anonymizeLead(trx, subjectId);
 
+      // AUD14: pedidos anteriores do mesmo titular (ainda pendentes) também perdem o nome.
+      await trx
+        .updateTable("data_subject_requests")
+        .set({ subject_label: ERASED_SUBJECT_LABEL })
+        .where("subject_id", "=", subjectId)
+        .execute();
       await trx
         .insertInto("data_subject_requests")
         .values({
@@ -299,7 +315,7 @@ export class PrivacyService {
           kind: "esquecimento",
           subject_type: subjectType,
           subject_id: subjectId,
-          subject_label: subjectLabel,
+          subject_label: ERASED_SUBJECT_LABEL, // AUD14: concluído nasce sem o nome do titular
           status: "concluido",
           requested_by_user_id: tenantContext.actorUserId ?? null,
           executed_by_user_id: tenantContext.actorUserId ?? null,

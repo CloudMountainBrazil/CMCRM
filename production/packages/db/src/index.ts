@@ -80,6 +80,7 @@ export type {
 export {
   buildSubjectPatterns,
   scrubSubjectFreeText,
+  applyValueTrailScrub,
   FREE_TEXT_TARGETS,
   REMOVED_MARK,
 } from "./erasure-text-scrub.js";

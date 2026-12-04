@@ -1,5 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
-import { promises as fs } from "node:fs";
+import { readFileSync, promises as fs } from "node:fs";
 import path from "node:path";
 
 /**
@@ -209,11 +209,29 @@ export async function readErasuresSince(
   return v.entries.filter((e) => e.origem === "eliminacao" && new Date(e.ts) > since);
 }
 
+/**
+ * Config do livro a partir do ambiente do worker. A chave do HMAC (AUD14, item 4) vem de ARQUIVO:
+ * `ERASURE_LEDGER_HMAC_KEY_FILE` aponta para um segredo montado só no worker (0400, dono o uid do
+ * worker), fora do `worker.env` e de qualquer backup do registro. `ERASURE_LEDGER_HMAC_KEY` (valor
+ * direto no ambiente) segue aceita para dev e teste, mas o arquivo tem precedência. Arquivo
+ * indicado e ilegível é erro (não cai em SHA-256 puro em silêncio); arquivo vazio (`/dev/null`) =
+ * sem chave, como antes. Nunca loga a chave.
+ */
 export function erasureLedgerConfigFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): ErasureLedgerConfig {
-  return {
-    dir: env.ERASURE_LEDGER_DIR ?? "/var/lib/cmcrm/erasure-ledger",
-    ...(env.ERASURE_LEDGER_HMAC_KEY ? { hmacKey: env.ERASURE_LEDGER_HMAC_KEY } : {}),
-  };
+  const dir = env.ERASURE_LEDGER_DIR ?? "/var/lib/cmcrm/erasure-ledger";
+  const file = env.ERASURE_LEDGER_HMAC_KEY_FILE;
+  let key = env.ERASURE_LEDGER_HMAC_KEY ?? "";
+  if (file) {
+    try {
+      key = readFileSync(file, "utf8").replace(/\r?\n$/, "");
+    } catch (e) {
+      throw new Error(
+        `ERASURE_LEDGER_HMAC_KEY_FILE ilegível (${(e as NodeJS.ErrnoException).code ?? "erro"}): ${file}`,
+        { cause: e },
+      );
+    }
+  }
+  return { dir, ...(key ? { hmacKey: key } : {}) };
 }

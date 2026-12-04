@@ -44,6 +44,10 @@ Restaure sempre num banco novo, compare as tabelas e só então promova, com o p
 
 Exportação e importação de uma organização inteira: `GET /privacy/export` e `scripts/import-tenant-export.ts`.
 
+## Chave do livro das eliminações
+
+O HMAC do livro-razão das eliminações (AUD12) usa uma chave em arquivo montado só no worker: `CMCRM_ERASURE_KEY_FILE` no `.env` do compose aponta o arquivo do host (0400, dono o uid do `node`, 1000, em diretório 0700 do root). Não a ponha no `worker.env`, no volume do livro nem junto de backup do Postgres ou do livro. Trocar a chave invalida a cadeia existente: só com a cópia de recuperação. Detalhe em [auditoria](auditoria.md).
+
 ## Segurança operacional
 
 - Nenhuma chave de desenvolvimento em instalação real: `check-release-env.sh` barra.
