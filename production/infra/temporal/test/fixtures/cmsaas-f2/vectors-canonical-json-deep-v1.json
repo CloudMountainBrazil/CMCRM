@@ -1,0 +1,61 @@
+{
+  "_doc": "Vetores de ouro do canonicalJsonDeep (CMSaaS server/utils/licenseSigning.ts). CMPCP, CMCRM e CMSRM devem reproduzir cada canonico e a assinatura. A seed e de TESTE, publica, sem valor.",
+  "vetores": [
+    {
+      "nome": "chaves fora de ordem, aninhadas e dentro de array",
+      "entrada": {
+        "b": 1,
+        "a": {
+          "d": 2,
+          "c": [
+            {
+              "z": 1,
+              "y": 2
+            }
+          ]
+        }
+      },
+      "canonico": "{\"a\":{\"c\":[{\"y\":2,\"z\":1}],\"d\":2},\"b\":1}"
+    },
+    {
+      "nome": "unicode: ordem por unidade UTF-16 e saida sem escape",
+      "entrada": {
+        "😀": 1,
+        "é": "ação",
+        "a": "日本"
+      },
+      "canonico": "{\"a\":\"日本\",\"é\":\"ação\",\"😀\":1}"
+    },
+    {
+      "nome": "null, booleano, inteiro e string vazia preservados",
+      "entrada": {
+        "z": null,
+        "y": false,
+        "x": 0,
+        "w": ""
+      },
+      "canonico": "{\"w\":\"\",\"x\":0,\"y\":false,\"z\":null}"
+    },
+    {
+      "nome": "array mantem a ordem dos elementos",
+      "entrada": {
+        "l": [3, 1, 2]
+      },
+      "canonico": "{\"l\":[3,1,2]}"
+    },
+    {
+      "nome": "aspas, barra invertida e controle escapados como JSON",
+      "entrada": {
+        "k": "a\"b\\c\n"
+      },
+      "canonico": "{\"k\":\"a\\\"b\\\\c\\n\"}"
+    }
+  ],
+  "assinatura": {
+    "seed_hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+    "public_spki_b64": "MCowBQYDK2VwAyEAebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ=",
+    "texto": "{\"license_public_keys\":[{\"accept_until\":null,\"kid\":\"kid-teste\",\"not_before\":\"2026-12-05T00:00:00.000Z\",\"public_key_spki_b64\":\"AAAA\",\"status\":\"active\"}],\"root_kid\":\"raiz-teste\",\"schema_version\":1,\"type\":\"cmsaas.license_keyset\",\"version\":1}",
+    "signature_b64": "AxLQKOMASE13QsEFmcr7VApFJE0Ln+zE7wil8lvfgoHRFyLD/u1ZDcqRZHWd0D8ngBIgwV3SAUamyubWqh97CA==",
+    "sha256": "9eb9a526c186d035373088d8fa1b73733d128ce36e72e259a8c44b1ecc7d660f"
+  }
+}

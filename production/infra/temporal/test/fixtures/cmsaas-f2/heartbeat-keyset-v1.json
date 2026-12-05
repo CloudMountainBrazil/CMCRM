@@ -1,0 +1,55 @@
+{
+  "_doc": "Resposta de heartbeat com keyset, assinada por chaves de TESTE (seeds publicas, sem valor). license e commands levam o kid dentro dos bytes assinados; license_keyset e license_keyset_signature sao irmaos de license. Verificar: keyset com a publica da raiz; license/commands com a publica do kid listado no keyset; commands sobre {commands, latest_release, kid: signing_kid}.",
+  "root": {
+    "kid": "kid-raiz-teste",
+    "seed_hex": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "public_spki_b64": "MCowBQYDK2VwAyEAvHy8tWNjdfodgkNNRmck2SN39TuYBpXdSdJtDOEiBaU="
+  },
+  "daily": {
+    "kid": "kid-diaria-teste",
+    "seed_hex": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "public_spki_b64": "MCowBQYDK2VwAyEAVRVPQgZepaG+oFRjgmviaE65LfksEAAnqrquV8pVQgc="
+  },
+  "request": {
+    "applied_keyset_version": 0
+  },
+  "response": {
+    "success": true,
+    "license": {
+      "installation_id": "inst_fixture",
+      "customer_name": "Cliente Fixture",
+      "status": "active",
+      "modules": ["core"],
+      "issued_at": "2026-12-05T12:00:00.000Z",
+      "kid": "kid-diaria-teste"
+    },
+    "signature": "w1vvbV/RitJj5yS2tcJgwGYvxy1aLx90oLiMf0D4lX8Yfpz70dU9lxPxHF4rQWay73oQ0MnugJOCtSjYrQDkAw==",
+    "commands": [
+      {
+        "id": "cmd1",
+        "type": "noop",
+        "payload": {}
+      }
+    ],
+    "latest_release": null,
+    "commands_signature_v2": "adr5iw094r+sVDO1dVmC2Z59tuYPDBh3mUjhStwOQKjlN/xlDsAM/1qQZ1FPHMVMOFKXEiRYNJktesVtMmpyAw==",
+    "signing_kid": "kid-diaria-teste",
+    "license_keyset": {
+      "type": "cmsaas.license_keyset",
+      "schema_version": 1,
+      "version": 1,
+      "issued_at": "2026-12-05T12:00:00.000Z",
+      "root_kid": "kid-raiz-teste",
+      "license_public_keys": [
+        {
+          "kid": "kid-diaria-teste",
+          "public_key_spki_b64": "MCowBQYDK2VwAyEAVRVPQgZepaG+oFRjgmviaE65LfksEAAnqrquV8pVQgc=",
+          "status": "active",
+          "not_before": "2026-12-05T12:00:00.000Z",
+          "accept_until": null
+        }
+      ]
+    },
+    "license_keyset_signature": "z0lad9tcH8aOoGYMXd5MxJ2GVqjA0fpvmq0ImMjqtZybQzkpZCxnZb3j9S31gNlkQqrUL5VtBz+j6DU6AvkuCg=="
+  }
+}

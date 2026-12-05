@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Conformidade com as fixtures oficiais do CMSaaS Fase 2 (05/12/2026)
+- Teste `infra/temporal/test/conformidade-cmsaas-f2.spec.ts` contra as fixtures oficiais (forge/main 544736e), copiadas em `infra/temporal/test/fixtures/cmsaas-f2/`: vetores do `canonicalJsonDeep`, keyset com raiz de teste, licença e comandos por `kid`, envelope offline (válido, revogado, versão antiga, vencido, adulterado) e `X-Usage-Signature` do lote. Passou sem mudar o produto.
+
 ### Chave de licença em keyset e IAcache alinhado ao CMSaaS (D18, obra CMSaaS Fase 2, 05/12/2026)
 - O heartbeat passa a trazer o `license_keyset` (as chaves públicas de licença, cada uma com `kid`, status `active`/`accepted`/`revoked` e prazo) e a assinatura dele. A instalação só aceita keyset assinado pela raiz ou pela raiz de reserva, ambas literais do build (argumentos `CMSAAS_KEYSET_ROOT_PUBLIC_KEY` e `CMSAAS_KEYSET_RESERVE_PUBLIC_KEY` do `Dockerfile.worker`, trocadas por `sed`, sem variável de ambiente). As públicas reais só existem depois da cerimônia da Fase 3: até lá os literais ficam vazios e nenhum keyset é aceito, e a licença segue pela chave atual.
 - Licença, comandos, mensagens e envelope offline verificam pela chave que o `kid` de dentro do payload indica. Sem downgrade de versão, `revoked` vale na hora, `accepted` vale até `accept_until`, relógio com tolerância de 5 minutos. Com keyset aplicado, payload sem `kid` é recusado. Keyset guardado que deixa de verificar contra as raízes do build bloqueia a licença em vez de voltar à chave antiga.
