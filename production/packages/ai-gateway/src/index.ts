@@ -22,3 +22,17 @@ export type {
   TranscricaoResultado,
   EmbeddingResultado,
 } from "./gateway.js";
+export {
+  chamarProvedorDireto,
+  custoFaturadoEstimado,
+  baseUrlDoProvedor,
+  ErroDoProvedorDireto,
+} from "./offline.js";
+export type {
+  OfflineFallback,
+  OfflineAtivo,
+  UsoOffline,
+  PedidoDireto,
+  RespostaDireta,
+  PrecosPor1M,
+} from "./offline.js";

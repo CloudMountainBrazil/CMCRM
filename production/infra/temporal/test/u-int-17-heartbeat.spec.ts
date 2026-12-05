@@ -70,7 +70,21 @@ let db: Kysely<Database>;
 // limpeza dessa tabela precisa do papel do migrator.
 let migratorDb: Kysely<Database>;
 
-beforeAll(() => {
+// Os specs que apagam/escrevem a linha singleton de `platform_installation_status` rodam em
+// paralelo entre arquivos e se atropelam; este lock de sessão (mesma chave nos dois) os serializa.
+const LOCK_INSTALACAO = 7144001;
+let conexaoDoLock: Awaited<ReturnType<ReturnType<typeof createPool>["connect"]>> | undefined;
+async function travarInstalacao(url: string) {
+  conexaoDoLock = await createPool(url, 1).connect();
+  await conexaoDoLock.query("select pg_advisory_lock($1)", [LOCK_INSTALACAO]);
+}
+async function soltarInstalacao() {
+  await conexaoDoLock?.query("select pg_advisory_unlock($1)", [LOCK_INSTALACAO]);
+  conexaoDoLock?.release();
+}
+
+beforeAll(async () => {
+  await travarInstalacao(process.env.MIGRATOR_DATABASE_URL!);
   db = createDb(createPool(process.env.APP_DATABASE_URL!, 2));
   migratorDb = createDb(createPool(process.env.MIGRATOR_DATABASE_URL!, 2));
 });
@@ -83,6 +97,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  await soltarInstalacao();
   await db.destroy();
   await migratorDb.destroy();
 });

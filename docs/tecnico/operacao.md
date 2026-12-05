@@ -26,7 +26,7 @@ Os workflows ficam em `.forgejo/workflows`: `ci.yml` (testes, tipos e lint), `qu
 
 Na interface, **Administração → Auditoria e Diagnóstico** mostra a saúde do sistema. O rodapé de jobs mostra o andamento das tarefas em segundo plano.
 
-Os agendadores do Temporal são parte da saúde. Se o heartbeat para, o CMSaaS deixa de ver a instalação viva. Se a retenção para, o expurgo da LGPD não acontece. Confira a lista de agendadores na UI do Temporal depois de toda instalação.
+Os agendadores do Temporal são parte da saúde. Se o heartbeat para, o CMSaaS deixa de ver a instalação viva. Se a retenção para, o expurgo da LGPD não acontece. Confira a lista de agendadores na UI do Temporal depois de toda instalação. O agendador `cmcrm-iacache-usage-batch` envia ao CMSaaS o uso feito direto no provedor (IAcache); ele só envia depois de um heartbeat bem-sucedido. Linhas `state = 'dead'` em `ai_offline_outbox` são itens que o CMSaaS recusou, com o motivo em `dead_reason`.
 
 ## Logs
 

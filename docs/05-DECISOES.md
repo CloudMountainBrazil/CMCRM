@@ -2,6 +2,8 @@
 
 Fonte: os 15 ADRs em `docs/adr/0001-*.md` a `docs/adr/0015-*.md` deste repositório — lidos integralmente para este documento. Datas conforme registradas em cada ADR.
 
+**D17 (dono, 05/12/2026) — IAcache.** Substitui a D16 de 19/10/2026 ("nenhum cai na chave própria") só no fallback offline: com o ai-proxy fora do ar, o CMCRM chama o provedor direto com a chave própria da instalação, entregue em envelope cifrado de 72 h, com outbox e relay ao CMSaaS. Proíbe: usar a chave própria com resposta 4xx do proxy; usar envelope vencido, revogado ou sem saldo do teto; guardar a privada X25519 no `.env`.
+
 | ADR | Decisão | Data | Razão declarada | O que proíbe daqui para frente |
 |---|---|---|---|---|
 | [0001](../docs/adr/0001-tabela-de-dados-densos.md) | Permanecer com TanStack Table (headless); não adotar AG Grid Community | 04/08/2026 | No volume-alvo (milhares de linha paginada) a performance empata; AG Grid pesa 11× mais no bundle; conflito de cascata CSS com Tailwind v4 | Nenhuma migração de tabela de dado; lacunas (resize, pin, reorder, export CSV) resolvidas via API headless do `@tanstack/react-table`, não por nova dependência |

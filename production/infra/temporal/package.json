@@ -11,6 +11,7 @@
     "ensure-schedule": "tsx scripts/ensure-schedule.ts",
     "trigger-sweep-now": "tsx scripts/trigger-sweep-now.ts",
     "ensure-heartbeat-schedule": "tsx scripts/ensure-heartbeat-schedule.ts",
+    "ensure-usage-batch-schedule": "tsx scripts/ensure-usage-batch-schedule.ts",
     "ensure-hardware-sample-schedule": "tsx scripts/ensure-hardware-sample-schedule.ts",
     "ensure-hardware-rollup-schedule": "tsx scripts/ensure-hardware-rollup-schedule.ts",
     "trigger-heartbeat-now": "tsx scripts/trigger-heartbeat-now.ts",

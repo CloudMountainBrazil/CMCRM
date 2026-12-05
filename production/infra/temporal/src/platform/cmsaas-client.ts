@@ -93,6 +93,9 @@ export interface HeartbeatResponse {
   ai_task_config_descartadas?: Array<{ task_type: string; motivo: string }>;
   /** O que o CMSaaS fez com o `ai_task_catalog` declarado neste heartbeat (Fase 4, item 1). */
   ai_task_catalog_adotado?: { acrescentadas: string[]; removidas: string[]; atualizadas: string[] } | null;
+  /** IAcache (D17): envelope cifrado e assinado (chave DIÁRIA do kid) — ver `abrirEnvelopeOffline`. Campo irmão, aditivo. */
+  offline_config?: Record<string, unknown> | null;
+  offline_config_signature?: string;
   message?: string;
 }
 
@@ -174,6 +177,15 @@ function canonicalizeDeep(value: unknown): unknown {
 /** Precisa bater byte a byte com `canonicalJsonDeep` do CMSaaS (`server/utils/licenseSigning.ts`). */
 export function canonicalJsonDeep(value: unknown): string {
   return JSON.stringify(canonicalizeDeep(value));
+}
+
+/**
+ * IAcache (D17): a chave pública que verifica o `kid` do envelope offline. Hoje (antes do keyset,
+ * contrato C1) a chave de assinatura do CMSaaS é a mesma do literal acima, qualquer que seja o
+ * `kid`; quando o keyset chegar, ESTA função passa a consultá-lo (só a chave DIÁRIA, nunca a raiz).
+ */
+export function chavePublicaDoKid(_kid: string): string | null {
+  return CMSAAS_LICENSE_PUBLIC_KEY;
 }
 
 function verifyEnvelope(envelope: unknown, signatureBase64: string | undefined): boolean {
@@ -296,6 +308,13 @@ export interface HeartbeatRequest {
     detail?: string;
   }[];
   config_snapshot?: Record<string, unknown>;
+  /**
+   * IAcache (D17): pública X25519 desta instalação (SPKI DER, base64), coberta pelo `X-Signature`.
+   * O CMSaaS fixa a 1ª que vê; os envelopes `offline_config` só abrem com a privada correspondente.
+   */
+  iacache_public_key?: string;
+  /** IAcache (D17): versão do `offline_config` APLICADO (0 = nenhuma) — o CMSaaS reemite quando é menor que a última emitida. */
+  applied_offline_config_version?: number;
   /**
    * Fase 4 (ADR 0013 §2.6, D11 item 1) — o CATÁLOGO de tarefas de IA que este produto executa,
    * declarado por ele mesmo. Substitui a cópia de 6 entradas (duas com o nome errado) que o

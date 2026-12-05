@@ -48,6 +48,23 @@ Os agendadores não nascem sozinhos. Cada um é criado por um script `ensure-*-s
 
 Regra da casa para integração entre sistemas: por Tailscale, com nome MagicDNS completo, nunca por IP de LAN.
 
+## IAcache: IA direta no provedor (D17)
+
+Quando o ai-proxy do CMSaaS não responde (status 0 ou 5xx, nunca 4xx), `chamar` em `packages/ai-gateway/src/gateway.ts` tenta o provedor direto, com a chave própria da instalação. O cabeçalho do arquivo registra que a D17 (05/12/2026) substitui a D16 só nesse fallback.
+
+| Peça | Onde |
+|---|---|
+| Criptografia do envelope, par X25519, `X-Usage-Signature` | `packages/integrations-security/src/iacache.ts` |
+| Adaptadores OpenAI/compatível e Anthropic (só `fetch`) | `packages/ai-gateway/src/offline.ts` |
+| Estado: par, envelope, saldo, outbox, lote | `packages/db/src/iacache.ts` (tabelas `platform_iacache`, `ai_offline_outbox`, migration 0144) |
+| Recepção no heartbeat, `opcoesDoGateway`, envio do lote | `infra/temporal/src/activities.ts` (`runCmsaasHeartbeat`, `runIacacheUsageBatch`) e `workflows.ts` (`iacacheUsageBatchWorkflow`) |
+
+Regras: a assinatura Ed25519 do `kid` é verificada antes de decifrar; `version` é monotônica; o relógio local não pode estar mais de 5 minutos antes do maior `issued_at` visto; `expires_at` é conferido em `opcoesDoGateway` e de novo na chamada. O saldo é `orçamento faturado − faturado na emissão − estimado offline ainda não declarado`. Cada chamada grava o outbox antes de entregar a resposta; se a gravação falha, a resposta é descartada. `ai_runs.origin = 'offline'` e `pricing_source = 'offline'` marcam essas execuções.
+
+**Pontos que o desenho fixado deixa abertos e que o código assume** (confirmar com o CMSaaS): `epk` e a pública da instalação em SPKI DER base64; `nonce` em 12 bytes base64; `ciphertext` = base64 de texto cifrado + tag GCM de 16 bytes; `recipient_fpr` = SHA-256 hex da SPKI; `task_models` = lista de `{task_type, model, provider?}`. Até o keyset (contrato C1) existir, `chavePublicaDoKid` em `cmsaas-client.ts` devolve a chave pública já fixada para qualquer `kid`; o keyset a substitui.
+
+Cobertura: chamadas síncronas da API (explicação de pontuação, ficha do edital) ainda não usam o fallback e continuam falhando fechado como na D16.
+
 ## Autenticação
 
 Autenticação própria do produto (JWT assinado com `AUTH_JWT_SECRET`, sessões no banco, política de senha configurável por organização). O Keycloak foi aposentado em 09/09/2026. Com o CMIaM ligado, o login único prova a identidade e o CMCRM continua emitindo a própria sessão; em falha do CMIaM existe contingência pelo formulário local.

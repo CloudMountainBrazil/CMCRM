@@ -55,6 +55,8 @@ Quando um pedido de esquecimento termina, o nome do titular sai do próprio pedi
 
 ## Licença e atualizações
 
+**IA com o CMSaaS fora do ar.** Se a plataforma ficar inacessível, o CMCRM pode continuar respondendo com a chave de IA da própria instalação, por até 72 horas e dentro do teto mensal. Tarefas que dependem de transcrição, embeddings ou arquivos anexos esperam o CMSaaS voltar. O consumo feito assim é enviado à plataforma quando ela volta e aparece no consumo de IA depois disso.
+
 **Subscrição e Licença** mostra o estado da licença enviada pelo CMSaaS. Com a licença suspensa, o produto bloqueia o uso. Atualizações aparecem na mesma área.
 
 ## Auditoria e diagnóstico

@@ -4,6 +4,14 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### IAcache: IA direta no provedor quando o CMSaaS não responde (D17, obra CMSaaS Fase 2, 05/12/2026)
+- Decisão do dono, 05/12/2026: com o ai-proxy fora do ar (rede ou HTTP 5xx, nunca 4xx), o CMCRM chama o provedor com a chave própria da instalação. A D17 substitui a D16 ("nenhum cai na chave própria") só nesse fallback; o resto da D16 vale como antes.
+- A chave chega cifrada no envelope `offline_config` (válido 72 h, assinado pelo CMSaaS). A instalação gera um par X25519; a pública vai no heartbeat (`iacache_public_key`) e a privada fica cifrada no banco, nunca no `.env`. A assinatura é verificada antes de decifrar; versão antiga, relógio voltado, envelope vencido e revogado são recusados.
+- Fora da validade, sem saldo do teto mensal ou sem equivalente offline (embeddings, transcrição, tarefa com arquivo), a chamada falha fechada com `offline_capability_unsupported` ou `offline_budget_exhausted`. A resposta do provedor não vai ao CMSaaS e a chave não entra em log.
+- Cada chamada direta grava uma linha no outbox (`off:`+uuid) e um Schedule novo (`cmcrm-iacache-usage-batch`) a envia em lote ao CMSaaS (`usage-batch`, com `X-Usage-Signature`) depois de um heartbeat bem-sucedido. Aceito e duplicado saem do outbox; recusado fica morto com o motivo, sem reenvio em laço.
+- Migration `0144` (reversível): `platform_iacache`, `ai_offline_outbox` e `ai_runs.origin`. Na tela de consumo, o gasto offline ainda não enviado soma ao total; o já aceito já está no faturado e não conta duas vezes. A conciliação do heartbeat passa a somar o pendente ao faturado.
+- Schedule novo: `pnpm run ensure-usage-batch-schedule` (passo 7 da instalação).
+
 ### Eliminação do titular: texto livre restante, pedido sem o nome e chave fora do banco (AUD14, 03/12/2026)
 - A eliminação varre também `activities.notes`, `tasks.description`, `opportunities.description`, `economic_groups.notes`, `economic_group_key_people.note`, `people.notes`, `companies.last_interaction_summary` e `opportunity_value_trail.note`: só e-mail, telefone e nome completo DO titular viram `[removido]`; o resto do texto fica.
 - Migration `0142` (reversível): a auditoria passa a gravar `[omitido]` no valor dessas colunas (função `audit_log_capture_omit`), inclusive no histórico já gravado, e em `data_subject_requests.subject_label`/`notes`. Fila `erasure_value_trail_scrub` e `UPDATE (note)` só para `cmcrm_retention` em `opportunity_value_trail` (só-inserção para a aplicação); o worker aplica a fila na activity de purga.

@@ -49,4 +49,18 @@ describe("consolidarCustos", () => {
     expect(r.ownKeyEstimated.runCount).toBe(1);
     expect(r.totalCostUsd).toBeCloseTo(0.2, 6);
   });
+
+  it("IAcache (D17): offline não é chave própria nem entra duas vezes — só o pendente de envio soma ao total", () => {
+    const r = consolidarCustos(
+      [
+        { pricingSource: "proxy", isSystem: false, runCount: 2, costUsd: 1 },
+        { pricingSource: "offline", isSystem: false, runCount: 3, costUsd: 0.6 },
+      ],
+      1,
+      0.25, // 0,25 ainda no outbox; os outros 0,35 já aceitos e portanto já dentro do faturado (1)
+    );
+    expect(r.ownKeyEstimated.totalCostUsd).toBe(0);
+    expect(r.viaOffline).toEqual({ runCount: 3, costUsd: 0.6, pendenteDeEnvioUsd: 0.25 });
+    expect(r.totalCostUsd).toBeCloseTo(1.25, 6);
+  });
 });

@@ -5,6 +5,34 @@ export type { TenantContext } from "./tenant-context.js";
 export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog.js";
 export { resolveCmsaasApiKey, maskedHintOf } from "./cmsaas-credential.js";
 export {
+  garantirParIacache,
+  receberOfflineConfig,
+  revogarConfigOffline,
+  versaoOfflineAplicada,
+  lerConfigOfflineAtiva,
+  registrarUsoOffline,
+  construirOfflineFallback,
+  somaPendenteDoOutbox,
+  proximoLote,
+  montarCorpoDoLote,
+  cabeNoLimite,
+  decidirDesfechoDoLote,
+  aplicarDesfechoDoLote,
+  tentativasDoLote,
+  USAGE_BATCH_MAX_ITENS,
+  USAGE_BATCH_MAX_BYTES,
+} from "./iacache.js";
+export type {
+  ParDaInstalacao,
+  ResultadoDaRecepcao,
+  EntradaDaRecepcao,
+  ConfigOfflineEmUso,
+  UsoParaOutbox,
+  LinhaDoOutbox,
+  LoteCongelado,
+  DesfechoDoLote,
+} from "./iacache.js";
+export {
   resolveBudgetPeriod,
   reconcileWithBilled,
   readBudgetPeriod,
