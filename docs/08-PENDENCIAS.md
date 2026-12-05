@@ -1301,10 +1301,10 @@ a duplicação dos `pages/*/ui.tsx` e do `FileDropzone`, `getStorageRoot`, `form
 `MyDayTasksDto`, que perderam o único consumidor; restos de "Keycloak" em outros comentários (`InviteUserDialog`,
 `PasswordPolicyPanel`, `LoginPage`, `users-teams.service`, `packages/db`, `e2e`, `contracts/generated`).
 
-## IAcache (D17, 05/12/2026) — o que a entrega do CMCRM deixa em aberto
+## IAcache (D17) e keyset (D18, 05/12/2026) — o que a entrega do CMCRM deixa em aberto
 
-- **Contrato com o CMSaaS por confirmar** (formatos que o desenho não fixa): codificação de `epk`, `nonce`, `ciphertext` (tag junto?), `recipient_fpr` e forma de `task_models`. Suposições em `docs/tecnico/arquitetura.md` § IAcache; o teste usa uma fixture com essas suposições, não o servidor real.
-- **Keyset (C1)**: `chavePublicaDoKid` devolve a chave já fixada para qualquer `kid`. Quando o keyset entrar, ela passa a consultá-lo (só a chave diária).
-- **Chamadas síncronas da API** (`leads.service`, `presales.service`, extrator de CNPJ) não montam `offline`: falham fechado como na D16. Ligar exige gravar `origin`/`pricing_source` nas linhas de `ai_runs` delas.
-- **Tela dos itens mortos**: `ai_offline_outbox.state = 'dead'` fica visível só por consulta ao banco; falta a tela de Administração.
-- **Interruptor por instalação e impressão da pública (SEGINFO R3/L5)** são do lado do CMSaaS; o CMCRM não mostra a impressão da pública na tela.
+- **Raízes reais (F3)**: `CMSAAS_KEYSET_ROOT_PUBLIC_KEY` e `CMSAAS_KEYSET_RESERVE_PUBLIC_KEY` estão vazias no código; a cerimônia da Fase 3 informa as duas como `--build-arg` do `Dockerfile.worker`. Enquanto vazias, o worker não aceita keyset algum e segue pela chave de licença atual.
+- **Nome do campo do `kid` em comandos e mensagens**: o heartbeat entrega `commands`/`messages` fora do envelope assinado. O CMCRM assume um campo `kid` na raiz da resposta e o inclui no envelope que verifica (`{commands, latest_release, kid}` e `{messages, kid}`). O CMSaaS S1 precisa fixar esse nome; se for outro, é uma linha em `heartbeat-inbox.ts`.
+- **Antes do primeiro keyset**, payload com ou sem `kid` verifica pela chave atual do build (um CMSaaS que já mande `kid` não pode derrubar a licença). Depois do primeiro keyset, payload sem `kid` é recusado: o CMSaaS precisa assinar com `kid` antes de entregar o keyset v1.
+- **Ordem de migration**: a `0143` foi criada depois da `0144` na mesma branch. Banco que já aplicou a `0144` não sobe a `0143` pelo migrator (ordem alfabética); em desenvolvimento, desfazer a `0144` e subir as duas. Nenhum banco publicado tem a `0144`.
+- **Interruptor por instalação (SEGINFO R3/L5)** é do lado do CMSaaS: o admin confere a impressão mostrada em Subscrição e Licença e liga o IAcache lá.

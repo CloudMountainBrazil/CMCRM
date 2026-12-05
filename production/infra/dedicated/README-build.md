@@ -38,6 +38,8 @@ removido ao fim, inclusive em caso de erro (`trap ... EXIT`).
 | `BUILDER_NAME`  | builder buildx a usar/criar (ver seção abaixo)    | `cmcrm-dedicated-buildx`           |
 | `VITE_API_BASE_URL` | base da API embutida no bundle estático do `web` | `http://localhost:3200/api` (mesmo default do `docker-compose.yml` desta pasta) |
 | `CMSAAS_LICENSE_PUBLIC_KEY` | chave pública Ed25519 do CMSaaS que o `cmcrm-worker` desta build vai aceitar como assinante da licença | chave de produção (`saasmanager-01`) |
+| `CMSAAS_KEYSET_ROOT_PUBLIC_KEY` | chave pública Ed25519 (SPKI base64) da RAIZ do keyset de licença (D18); só assina keyset | vazio (raiz ainda não gerada; a cerimônia da Fase 3 informa) |
+| `CMSAAS_KEYSET_RESERVE_PUBLIC_KEY` | idem, da raiz de reserva | vazio |
 
 ## Onde o `build.sh` grava o clone
 

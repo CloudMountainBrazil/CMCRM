@@ -143,6 +143,17 @@ export class PlatformOperationsController {
     return this.subscription.listCommands(limit ? Number(limit) : undefined);
   }
 
+  @Get("iacache")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "IAcache (D17), só leitura: impressão SHA-256 da pública X25519 da instalação, estado do envelope e itens do outbox recusados pelo CMSaaS, com o motivo",
+  })
+  getIacache() {
+    return this.subscription.getIacache();
+  }
+
   @Get("credential")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()

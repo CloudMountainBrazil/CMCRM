@@ -1,0 +1,59 @@
+{
+  "_": "Vetores de ouro da canonicalização (canonicalJsonDeep do CMSaaS, licenseSigning.ts:180-198). 'esperado' escrito à mão e 'sha256' calculado com sha256sum (independente do código). O CMSaaS e o CMPCP devem reproduzir os mesmos bytes.",
+  "vetores": [
+    {
+      "nome": "aninhado, chave fora de ordem, objeto dentro de array",
+      "entrada": {
+        "b": 1,
+        "a": {
+          "d": 2,
+          "c": [
+            {
+              "z": 1,
+              "y": 2
+            }
+          ]
+        }
+      },
+      "esperado": "{\"a\":{\"c\":[{\"y\":2,\"z\":1}],\"d\":2},\"b\":1}",
+      "sha256": "307d8e14a9e7874ffa012ea745f8ce834130d32a941cac9e1d0fe83f54c06ad0"
+    },
+    {
+      "nome": "unicode: não escapa, ordena por unidade UTF-16",
+      "entrada": {
+        "é": 1,
+        "z": 2,
+        "a": "ação ☃ 😀"
+      },
+      "esperado": "{\"a\":\"ação ☃ 😀\",\"z\":2,\"é\":1}",
+      "sha256": "ed68f50710a8a5e014f3cef6d8621a858da91dbebf4888218a6f17911f606f1d"
+    },
+    {
+      "nome": "par substituto (astral) ordena ANTES de U+FF5E (UTF-16, não ponto de código)",
+      "entrada": {
+        "～": 2,
+        "😀": 1
+      },
+      "esperado": "{\"😀\":1,\"～\":2}",
+      "sha256": "5848fd4854a6ce2c6f23359368eef2f1a8d667176e91a9b74a92b7086fa7b207"
+    },
+    {
+      "nome": "escapes, null, booleanos, vazios, ordem de array preservada",
+      "entrada": {
+        "e": [],
+        "d": {},
+        "c": [
+          3,
+          {
+            "y": true,
+            "x": false
+          }
+        ],
+        "b": "\"\\\n\u0001",
+        "a": null
+      },
+      "esperado": "{\"a\":null,\"b\":\"\\\"\\\\\\n\\u0001\",\"c\":[3,{\"x\":false,\"y\":true}],\"d\":{},\"e\":[]}",
+      "sha256": "3d59fd5ae100531d563fbc6561a714c6f7cef7b42f3b3257f25f06dd6a100b85"
+    }
+  ]
+}

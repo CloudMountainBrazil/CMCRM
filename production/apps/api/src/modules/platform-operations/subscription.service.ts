@@ -11,7 +11,7 @@ import {
   type Database,
   type TenantContext,
 } from "db";
-import { encryptSecret } from "integrations-security";
+import { encryptSecret, impressaoDaPublica } from "integrations-security";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { requireEnv } from "../../config/require-env.js";
 
@@ -101,6 +101,32 @@ export interface ForcedHeartbeatDto {
     scanDoCache: boolean;
     reenviadoPorComando: boolean;
   };
+}
+
+/** IAcache (D17): um item do outbox que o CMSaaS recusou. `actor_ref` (nome legível) NÃO sai daqui. */
+export interface IacacheItemMortoDto {
+  itemId: string;
+  occurredAt: string;
+  deadAt: string | null;
+  taskType: string;
+  provider: string;
+  model: string;
+  estimatedBilledUsd: string;
+  /** Código do motivo devolvido pelo CMSaaS (`unpriceable`, `too_late`, `clock_skew`, ...). */
+  reason: string | null;
+}
+
+/** IAcache (D17), só leitura: o que o admin do CMSaaS confere antes de ligar o IAcache e o que ficou sem prestar contas. */
+export interface IacacheStatusDto {
+  /** SHA-256 (hex minúsculo, 64) da SPKI da pública X25519 desta instalação; null até o 1º heartbeat gerar o par. */
+  fingerprintSha256: string | null;
+  configStatus: "none" | "active" | "revoked";
+  configVersion: number;
+  configExpiresAt: string | null;
+  pendentes: number;
+  mortosTotal: number;
+  /** Os mais recentes (até 50). */
+  mortos: IacacheItemMortoDto[];
 }
 
 @Injectable()
@@ -200,6 +226,66 @@ export class SubscriptionService {
       // Fail-closed: erro na checagem nunca vira "é admin" (mesma disciplina do guard).
       return false;
     }
+  }
+
+  /**
+   * IAcache (D17): impressão da pública X25519 (SEGINFO R3 — o admin do CMSaaS a confere antes de
+   * ligar o IAcache) e os itens `dead` do outbox com o motivo. Só leitura. Nunca a privada, a
+   * chave do provedor, o envelope ou o `actor_ref`.
+   */
+  async getIacache(): Promise<IacacheStatusDto> {
+    const estado = await this.db
+      .selectFrom("platform_iacache")
+      .select(["public_key_spki", "config_status", "config_version", "config_expires_at"])
+      .where("id", "=", "singleton")
+      .executeTakeFirst();
+    const [mortos, contagem] = await Promise.all([
+      this.db
+        .selectFrom("ai_offline_outbox")
+        .select([
+          "item_id",
+          "occurred_at",
+          "dead_at",
+          "task_type",
+          "provider",
+          "model",
+          "estimated_billed_usd",
+          "dead_reason",
+        ])
+        .where("state", "=", "dead")
+        .orderBy("dead_at", "desc")
+        .limit(50)
+        .execute(),
+      this.db
+        .selectFrom("ai_offline_outbox")
+        .select(["state", (eb) => eb.fn.countAll<string>().as("total")])
+        .groupBy("state")
+        .execute(),
+    ]);
+    const total = (estadoDoItem: string) =>
+      Number(contagem.find((c) => c.state === estadoDoItem)?.total ?? 0);
+    return {
+      fingerprintSha256: estado?.public_key_spki
+        ? impressaoDaPublica(estado.public_key_spki)
+        : null,
+      configStatus: (estado?.config_status ?? "none") as IacacheStatusDto["configStatus"],
+      configVersion: estado?.config_version ?? 0,
+      configExpiresAt: estado?.config_expires_at
+        ? new Date(estado.config_expires_at).toISOString()
+        : null,
+      pendentes: total("pending"),
+      mortosTotal: total("dead"),
+      mortos: mortos.map((m) => ({
+        itemId: m.item_id,
+        occurredAt: new Date(m.occurred_at).toISOString(),
+        deadAt: m.dead_at ? new Date(m.dead_at).toISOString() : null,
+        taskType: m.task_type,
+        provider: m.provider,
+        model: m.model,
+        estimatedBilledUsd: String(m.estimated_billed_usd),
+        reason: m.dead_reason,
+      })),
+    };
   }
 
   async listCommands(limit = 20): Promise<PlatformCommandDto[]> {

@@ -127,3 +127,6 @@ export type {
   ErasureLedgerConfig,
   LedgerVerification,
 } from "./erasure-ledger.js";
+
+// D18 — keyset da chave de licença aplicado (migration 0143).
+export { lerKeysetGuardado, gravarKeysetGuardado, type KeysetGuardado } from "./license-keyset.js";

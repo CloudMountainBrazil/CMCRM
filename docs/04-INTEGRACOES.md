@@ -33,6 +33,7 @@ Medido no código (`apps/api/src/modules/integrations/`, `production/infra/tempo
   - Heartbeat leva `iacache_public_key` (SPKI X25519, base64) e `applied_offline_config_version`; a resposta traz `offline_config` + `offline_config_signature`. 403 do heartbeat revoga o envelope na hora.
   - `POST /api/ai-proxy/usage-batch` (Bearer + `X-Usage-Signature` = HMAC-SHA256 do corpo com chave derivada da API key): até 500 itens e 1 MB por lote; o reenvio usa o mesmo `batch_id` e os mesmos itens.
   - O que cai sem o CMSaaS e sem envelope válido: toda IA (comportamento D16). O que não tem equivalente offline: embeddings, transcrição, tarefas com arquivo.
+- **Keyset da chave de licença (D18, 05/12/2026)**: o heartbeat leva `applied_keyset_version` e a resposta pode trazer `license_keyset` + `license_keyset_signature` (Ed25519 da raiz ou da reserva sobre o JSON canônico profundo). Licença, comandos, mensagens e envelope offline levam `kid` dentro do payload assinado. Detalhe em `docs/tecnico/arquitetura.md` § Keyset.
 
 ## Produto PreSales (via porta `external/presales/v1`)
 

@@ -94,8 +94,8 @@ export interface InboxDeps {
   ) => Promise<{ status?: number; ok: boolean; message?: string }>;
   /** Ausente = nenhum comando executa, e todos caem em `registrado_sem_executor`. */
   executores?: ExecutoresDeComando;
-  verifyCommands?: (commands: HeartbeatCommand[], latestRelease: HeartbeatLatestRelease | null, signature: string | undefined) => boolean;
-  verifyMessages?: (messages: HeartbeatMessage[], signature: string | undefined) => boolean;
+  verifyCommands?: (commands: HeartbeatCommand[], latestRelease: HeartbeatLatestRelease | null, signature: string | undefined, kid?: string) => boolean;
+  verifyMessages?: (messages: HeartbeatMessage[], signature: string | undefined, kid?: string) => boolean;
   novoId?: () => string;
 }
 
@@ -205,8 +205,8 @@ export async function processarEntradaDoHeartbeat(
   const mensagens = data.messages ?? [];
 
   const resultado: InboxResult = {
-    commandsSignatureOk: verifyCmds(comandos, data.latest_release ?? null, data.commands_signature_v2),
-    messagesSignatureOk: verifyMsgs(mensagens, data.messages_signature),
+    commandsSignatureOk: verifyCmds(comandos, data.latest_release ?? null, data.commands_signature_v2, data.kid),
+    messagesSignatureOk: verifyMsgs(mensagens, data.messages_signature, data.kid),
     comandosRecebidos: comandos.length,
     comandosRegistrados: 0,
     comandosConfirmados: 0,

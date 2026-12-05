@@ -1953,6 +1953,13 @@ export interface PlatformInstallationStatusTable {
   vuln_scan_json: ColumnType<unknown, string | null, string | null> | null;
   /** Quando o laudo acima foi produzido. Zerado por `force_vulnerability_scan` para invalidar o cache. */
   vuln_scan_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  /** D18 (migration 0143) — keyset de chaves de licença aplicado (só públicas), jsonb; null = nenhum. */
+  license_keyset: ColumnType<unknown, string | null, string | null> | null;
+  /** D18 — assinatura Ed25519 da RAIZ sobre `canonicalJsonDeep(license_keyset)`; reverificada ao subir. */
+  license_keyset_signature: string | null;
+  /** D18 — versão aplicada (0 = nenhum); vai no heartbeat como `applied_keyset_version`. */
+  license_keyset_version: Generated<number>;
+  license_keyset_applied_at: ColumnType<Date, string | undefined | null, string | null> | null;
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 

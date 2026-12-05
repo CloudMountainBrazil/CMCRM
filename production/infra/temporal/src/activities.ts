@@ -3,7 +3,7 @@ import { ApplicationFailure } from "@temporalio/common";
 import { Connection, WorkflowClient } from "@temporalio/client";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { licencaEhReplay } from "./platform/license-replay.js";
-import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand, fetchReleaseNotes, chavePublicaDoKid } from "./platform/cmsaas-client.js";
+import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand, fetchReleaseNotes, chavePublicaDoKid, avaliarKeyset, definirEstadoDoKeyset, estadoAtualDoKeyset, raizesDeKeyset, restaurarEstadoDoKeyset, versaoDoKeysetAplicado } from "./platform/cmsaas-client.js";
 import { assinarUsageBatch } from "integrations-security";
 import { processarEntradaDoHeartbeat, registrarDesfechoDoForcamento } from "./platform/heartbeat-inbox.js";
 import { dispararAgendamentoVencido, executarApplyUpdate, registrarReleaseOferecida } from "./platform/update-state.js";
@@ -18,7 +18,7 @@ import {
   recuarCursorDeLogs,
 } from "./platform/heartbeat-payload.js";
 import { addBudgetUsage, aplicarDesfechoDoLote, construirOfflineFallback, createDb, createPool, currentBudgetUsage, decidirDesfechoDoLote, garantirParIacache, montarCorpoDoLote, proximoLote, receberOfflineConfig, revogarConfigOffline, somaPendenteDoOutbox, tentativasDoLote, versaoOfflineAplicada, reconcileBudgetWithHeartbeat, whereOpportunityNotDeleted, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
-import { aplicarChaveDaLicenca } from "db";
+import { aplicarChaveDaLicenca, gravarKeysetGuardado, lerKeysetGuardado } from "db";
 import { applyValueTrailScrub, appendErasure, erasureLedgerConfigFromEnv, readErasuresSince, type ErasureKind, type ErasureLedgerEntry, type ErasureOrigin } from "db";
 import {
   entregarDemanda,
@@ -2667,6 +2667,39 @@ export interface CmsaasHeartbeatResult {
   catalogoDeTarefasAdotado?: { acrescentadas: string[]; removidas: string[]; atualizadas: string[] } | null;
 }
 
+/** D18: reconstrói o estado do keyset a partir do banco, reverificando contra as raízes do build. */
+async function carregarEstadoDoKeyset(db: Kysely<Database>): Promise<void> {
+  const g = await lerKeysetGuardado(db);
+  const estado = restaurarEstadoDoKeyset(g ? { keyset: g.keyset, signatureB64: g.signatureB64 } : null);
+  if (estado.tipo === "invalido") {
+    logger.warn("keyset: o keyset guardado não verifica contra as raízes deste build — licença e envelopes recusados até um keyset válido");
+  }
+  definirEstadoDoKeyset(estado);
+}
+
+/** D18: avalia (raiz, forma, relógio, sem downgrade), grava e só então passa a valer. Só o veredito vai a log. */
+async function aplicarKeysetRecebido(db: Kysely<Database>, keyset: unknown, signatureB64: string | undefined): Promise<void> {
+  const atual = estadoAtualDoKeyset();
+  const d = avaliarKeyset({
+    keyset,
+    signatureB64,
+    raizes: raizesDeKeyset(),
+    atual: atual.tipo === "aplicado" ? { version: atual.keyset.version, hash: atual.hash } : null,
+  });
+  if (!d.aplicar) {
+    if (d.motivo !== "ja_aplicado") logger.warn({ motivo: d.motivo }, "keyset: license_keyset recusado");
+    return;
+  }
+  const gravou = await gravarKeysetGuardado(db, { keyset: d.keyset, signatureB64: d.signatureB64, version: d.keyset.version, substituirInvalido: atual.tipo === "invalido" });
+  if (!gravou) {
+    // Outro processo gravou versão igual ou maior primeiro: relê em vez de aplicar por cima.
+    await carregarEstadoDoKeyset(db);
+    return;
+  }
+  definirEstadoDoKeyset({ tipo: "aplicado", keyset: d.keyset, hash: d.hash });
+  logger.info({ version: d.keyset.version }, "keyset: license_keyset aplicado");
+}
+
 /**
  * Sem GUC de tenant/scheduler (`withTenant`/`withScheduler`) — `platform_installation_status`
  * (migration 0014) não tem `organization_id` nem RLS, dado da instalação inteira, não de um
@@ -2705,6 +2738,12 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // falha (ver o cabeçalho daquele arquivo).
   const payload = await montarPayloadDoHeartbeat(db);
 
+  // D18: o keyset aplicado é relido do banco A CADA execução (mesma razão da API key: processo
+  // longo, estado que outro processo pode ter mudado) e REVERIFICADO contra as raízes do build. A
+  // versão aplicada vai no pedido; o CMSaaS reenvia o keyset quando a dele é maior.
+  await carregarEstadoDoKeyset(db);
+  payload.body.applied_keyset_version = versaoDoKeysetAplicado();
+
   // IAcache (D17): a pública X25519 e a versão do envelope aplicado vão no corpo (cobertos pelo
   // X-Signature). Falha aqui NUNCA derruba o heartbeat — sem ele a instalação perde a licença.
   try {
@@ -2720,6 +2759,16 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
 
 
   const httpOk = result.status === 200 && result.data.success === true;
+  // D18: o keyset desta resposta é aplicado ANTES de verificar qualquer coisa assinada nela — a
+  // licença, os comandos e o envelope offline do MESMO heartbeat já podem ser da chave nova.
+  // Nunca derruba o heartbeat: sem ele a instalação perde a licença.
+  if (httpOk && result.data.license_keyset) {
+    try {
+      await aplicarKeysetRecebido(db, result.data.license_keyset, result.data.license_keyset_signature);
+    } catch (erro) {
+      logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "keyset: falha ao aplicar o license_keyset");
+    }
+  }
   let licenseVerified = false;
   let replaySuspeito = false;
   if (httpOk && result.data.license && result.data.signature) {

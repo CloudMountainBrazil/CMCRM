@@ -4,6 +4,15 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Chave de licença em keyset e IAcache alinhado ao CMSaaS (D18, obra CMSaaS Fase 2, 05/12/2026)
+- O heartbeat passa a trazer o `license_keyset` (as chaves públicas de licença, cada uma com `kid`, status `active`/`accepted`/`revoked` e prazo) e a assinatura dele. A instalação só aceita keyset assinado pela raiz ou pela raiz de reserva, ambas literais do build (argumentos `CMSAAS_KEYSET_ROOT_PUBLIC_KEY` e `CMSAAS_KEYSET_RESERVE_PUBLIC_KEY` do `Dockerfile.worker`, trocadas por `sed`, sem variável de ambiente). As públicas reais só existem depois da cerimônia da Fase 3: até lá os literais ficam vazios e nenhum keyset é aceito, e a licença segue pela chave atual.
+- Licença, comandos, mensagens e envelope offline verificam pela chave que o `kid` de dentro do payload indica. Sem downgrade de versão, `revoked` vale na hora, `accepted` vale até `accept_until`, relógio com tolerância de 5 minutos. Com keyset aplicado, payload sem `kid` é recusado. Keyset guardado que deixa de verificar contra as raízes do build bloqueia a licença em vez de voltar à chave antiga.
+- A canonicalização da licença passa a ser a profunda (a mesma do CMSaaS), com vetores de ouro em `infra/temporal/test/fixtures/canonical-json-golden.json` (chave fora de ordem, unicode, par substituto).
+- Migration `0143` (reversível): colunas `license_keyset*` em `platform_installation_status`. O heartbeat informa `applied_keyset_version`.
+- Envelope offline aceito só no formato fixado: `epk` em SPKI DER base64, `recipient_fpr` em hex minúsculo (antes aceitava também a chave crua e o base64).
+- As chamadas síncronas da API (explicação de pontuação do lead, ficha do PreSales, CNPJ por imagem) passam a usar o fallback do IAcache, com as mesmas regras do worker; a linha em `ai_runs` nasce com `origin = offline` quando isso acontece.
+- Subscrição e Licença ganha o cartão "IA direta no provedor": impressão SHA-256 da chave pública X25519 da instalação (para o administrador do CMSaaS conferir antes de ligar o IAcache) e os usos que o CMSaaS recusou, com o motivo. Só leitura.
+
 ### IAcache: IA direta no provedor quando o CMSaaS não responde (D17, obra CMSaaS Fase 2, 05/12/2026)
 - Decisão do dono, 05/12/2026: com o ai-proxy fora do ar (rede ou HTTP 5xx, nunca 4xx), o CMCRM chama o provedor com a chave própria da instalação. A D17 substitui a D16 ("nenhum cai na chave própria") só nesse fallback; o resto da D16 vale como antes.
 - A chave chega cifrada no envelope `offline_config` (válido 72 h, assinado pelo CMSaaS). A instalação gera um par X25519; a pública vai no heartbeat (`iacache_public_key`) e a privada fica cifrada no banco, nunca no `.env`. A assinatura é verificada antes de decifrar; versão antiga, relógio voltado, envelope vencido e revogado são recusados.

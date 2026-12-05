@@ -120,6 +120,33 @@ describe("canonicalJsonDeep (vetor de ouro: chave fora de ordem, aninhado e unic
 });
 
 describe("abrirEnvelopeOffline", () => {
+  it("formato FIXADO: epk cru (32 bytes), fpr em maiúsculas ou em base64 são recusados", () => {
+    const par = gerarParX25519();
+    const spki = Buffer.from(par.publicSpkiB64, "base64");
+    const hex = createHash("sha256").update(spki).digest("hex");
+    const cru = (e: { envelope: Record<string, unknown> }) =>
+      Buffer.from(e.envelope.epk as string, "base64")
+        .subarray(12)
+        .toString("base64");
+    const base = emitir(par.publicSpkiB64);
+    const comEpkCru = emitir(par.publicSpkiB64, { epk: cru(base as never) });
+    expect(abrirEnvelopeOffline(entrada(par, comEpkCru))).toMatchObject({
+      ok: false,
+      motivo: "envelope_invalido",
+    });
+    const maiusculo = emitir(par.publicSpkiB64, { recipient_fpr: hex.toUpperCase() });
+    expect(abrirEnvelopeOffline(entrada(par, maiusculo))).toMatchObject({
+      ok: false,
+      motivo: "destinatario_divergente",
+    });
+    const emBase64 = emitir(par.publicSpkiB64, {
+      recipient_fpr: Buffer.from(hex, "hex").toString("base64"),
+    });
+    expect(abrirEnvelopeOffline(entrada(par, emBase64))).toMatchObject({
+      ok: false,
+      motivo: "destinatario_divergente",
+    });
+  });
   it("abre envelope válido e devolve o claro", () => {
     const par = gerarParX25519();
     const r = abrirEnvelopeOffline(entrada(par, emitir(par.publicSpkiB64)));

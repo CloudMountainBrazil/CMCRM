@@ -19,12 +19,12 @@ import {
  * Este arquivo é puro (sem banco, sem rede): recebe bytes e devolve veredito. A persistência
  * (versão monotônica, relógio protegido, privada cifrada) é de `packages/db/src/iacache.ts`.
  *
- * Pontos de contrato que o desenho deixa abertos e que este código ASSUME (a confirmar com o
- * CMSaaS; ver docs/tecnico):
- *  - `epk` e a pública da instalação: SPKI DER em base64 (aceita também os 32 bytes crus);
- *  - `nonce`: 12 bytes em base64; `ciphertext`: base64 de ciphertext‖tag (tag GCM de 16 bytes);
- *  - `recipient_fpr`: SHA-256 da SPKI da instalação, em hex minúsculo (aceita base64 também);
- *  - `task_models`: lista de `{ task_type, model, provider? }`.
+ * Formato FIXADO (decisão do dono, 05/12/2026, contrato C1 §2a) — aceito SÓ assim, sem variante:
+ *  - `epk` e a pública da instalação: SPKI DER em base64 (os 32 bytes crus NÃO são aceitos);
+ *  - `nonce`: 12 bytes em base64; `ciphertext`: base64 de ciphertext‖tag (tag GCM de 16 bytes anexada ao fim);
+ *  - `recipient_fpr`: SHA-256 da SPKI da instalação, em hex MINÚSCULO (nem maiúsculo, nem base64);
+ *  - `task_models`: lista de `{ task_type, model, provider? }`; `provider` diferente de
+ *    openai/anthropic = compatível com OpenAI (ver `ai-gateway/src/offline.ts`).
  */
 
 export const OFFLINE_MAX_VALIDITY_MS = 72 * 3600 * 1000;
@@ -176,7 +176,6 @@ function lerEnvelope(bruto: unknown): EnvelopeOffline | null {
 
 function bytesDaPublica(b64: string): Buffer | null {
   const b = Buffer.from(b64, "base64");
-  if (b.length === 32) return b;
   if (b.length === 44 && b.subarray(0, 12).equals(X25519_SPKI_PREFIX)) return b.subarray(12);
   return null;
 }
@@ -261,8 +260,7 @@ export function abrirEnvelopeOffline(entrada: EntradaDoEnvelope): ResultadoDoEnv
 
   // Destinatário: o envelope foi cifrado para a pública que ESTA instalação mandou.
   const fprHex = impressaoDaPublica(entrada.publicSpkiB64);
-  const fprB64 = Buffer.from(fprHex, "hex").toString("base64");
-  if (!iguais(env.recipient_fpr.toLowerCase(), fprHex) && !iguais(env.recipient_fpr, fprB64)) {
+  if (!iguais(env.recipient_fpr, fprHex)) {
     return { ok: false, motivo: "destinatario_divergente" };
   }
 
