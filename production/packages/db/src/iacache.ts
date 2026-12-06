@@ -345,13 +345,25 @@ export async function reservarTetoOffline(db: Kysely<Database>, usd: number): Pr
   return (r.rows?.length ?? 0) > 0;
 }
 
-/** Devolve uma reserva que não virou uso. Nunca deixa o acumulado negativo. */
-export async function liberarTetoOffline(db: Kysely<Database>, usd: number): Promise<void> {
-  await sql`
+/**
+ * Devolve uma reserva que não virou uso. Nunca deixa o acumulado negativo. `version` é a versão da
+ * config SOB A QUAL a reserva foi feita: só libera se ela ainda for a vigente. Um envelope novo
+ * reinicia o acumulado (`offline_usage_usd` = pendente do outbox); devolver então a reserva de uma
+ * config antiga abateria o teto da config nova. Versão antiga = não faz nada (devolve false).
+ */
+export async function liberarTetoOffline(
+  db: Kysely<Database>,
+  usd: number,
+  version: number,
+): Promise<boolean> {
+  const r = await sql<{ id: string }>`
     update platform_iacache
        set offline_usage_usd = greatest(0, offline_usage_usd - ${usd.toFixed(8)}::numeric)
      where id = ${SINGLETON}
+       and config_version = ${version}
+    returning id
   `.execute(db);
+  return (r.rows?.length ?? 0) > 0;
 }
 
 /**
@@ -413,7 +425,10 @@ export async function construirOfflineFallback(db: Kysely<Database>, agora: Date
       prices: c.prices_billed_per_1m,
     },
     reservarTeto: (usd: number) => reservarTetoOffline(db, usd),
-    liberarTeto: (usd: number) => liberarTetoOffline(db, usd),
+    // a versão é a da config que originou as reservas deste fallback (`em.version`), não a vigente ao liberar
+    liberarTeto: async (usd: number) => {
+      await liberarTetoOffline(db, usd, em.version);
+    },
     registrarUso: (uso: UsoParaOutbox, reservadoUsd: number) =>
       registrarUsoOffline(db, uso, reservadoUsd),
     resolverHost: resolvePublicHost,

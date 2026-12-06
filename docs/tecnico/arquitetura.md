@@ -65,6 +65,8 @@ Regras de segurança do fallback (revisão da SEGINFO, 05/12/2026):
 - Provedor customizado: o host é resolvido uma vez, IP interno é recusado e a conexão vai só ao IP verificado (`criarFetchFixado`); redirect nunca é seguido.
 - O teto é reservado de forma atômica antes da chamada (`reservarTetoOffline`) e a reserva vira o custo real em `registrarUsoOffline`.
 - Só o 403 do heartbeat com licença `suspended` assinada pelo CMSaaS apaga a configuração offline.
+- A devolução de reserva (`liberarTetoOffline(db, usd, version)`) só age se `version` for a `config_version` vigente: um envelope novo reinicia o acumulado, e a reserva de uma config antiga não pode abater o teto da config nova. O fallback monta a função com a versão da config que originou a reserva.
+- **Risco aceito pela SEGINFO (05/12/2026):** suspensão legítima recebida com keyset inválido NÃO revoga a configuração offline, porque a assinatura da licença `suspended` não verifica sem keyset válido. Nesse caso o modo offline continua até o fim do envelope e corta pelas 72 h (`expires_at`). Não é defeito a corrigir: é decisão registrada.
 
 Regras: a assinatura Ed25519 do `kid` é verificada antes de decifrar; `version` é monotônica; o relógio local não pode estar mais de 5 minutos antes do maior `issued_at` visto; `expires_at` é conferido em `opcoesDoGateway` e de novo na chamada. O saldo é `orçamento faturado − faturado na emissão − estimado offline ainda não declarado`. Cada chamada grava o outbox antes de entregar a resposta; se a gravação falha, a resposta é descartada. `ai_runs.origin = 'offline'` e `pricing_source = 'offline'` marcam essas execuções.
 
