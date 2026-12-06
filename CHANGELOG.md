@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### IAcache: LOW da SEGINFO (05/12/2026)
+- **Devolução de teto confere a versão.** `liberarTetoOffline` recebe a `config_version` sob a qual a reserva foi feita e só devolve se ela ainda for a vigente; config antiga não mexe no teto de config nova. Teste em `packages/db/test/iacache.spec.ts`.
+- **Risco aceito registrado.** Suspensão legítima com keyset inválido não revoga a configuração offline (corta pelas 72 h); nota em `docs/tecnico/arquitetura.md`, seção IAcache.
+
 ### Defeitos da revisão da SEGINFO no IAcache e no keyset (05/12/2026)
 - **Envelope offline só com keyset aplicado.** Antes do primeiro keyset o envelope era aceito com a chave de licença legada, que está replicada no treino e nos backups. Agora, sem keyset aplicado (nenhum ou inválido), nenhum `kid` abre o envelope e a instalação segue sem modo offline. Licença e comandos continuam pela chave legada na transição.
 - **Provedor customizado com IP fixado.** O host do `base_url` é resolvido uma vez, IP interno ou reservado é recusado e a conexão vai só ao IP verificado, com `servername` igual ao nome do host. Redirect nunca é seguido (a chave do provedor iria a outro host). Sem resolvedor injetado, o provedor customizado é recusado.

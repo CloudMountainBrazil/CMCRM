@@ -304,10 +304,23 @@ describe("outbox e teto", () => {
     expect(r.filter(Boolean)).toHaveLength(2);
     expect((await lerConfigOfflineAtiva(db))?.saldoUsd).toBeCloseTo(6 - 5, 6);
     // devolver a reserva libera o saldo; nunca fica negativo
-    await liberarTetoOffline(db, 2.5);
+    await liberarTetoOffline(db, 2.5, 1);
     expect((await lerConfigOfflineAtiva(db))?.saldoUsd).toBeCloseTo(6 - 2.5, 6);
-    await liberarTetoOffline(db, 100);
+    await liberarTetoOffline(db, 100, 1);
     expect((await lerConfigOfflineAtiva(db))?.saldoUsd).toBeCloseTo(6, 6);
+  });
+  it("liberarTeto só vale para a config vigente: versão vigente libera, antiga não (config velha não zera teto novo)", async () => {
+    const par = await garantirParIacache(db);
+    await receberOfflineConfig(db, { ...emitir(par.publicSpkiB64, 1), chavePublicaDoKid });
+    expect(await reservarTetoOffline(db, 2)).toBe(true); // reserva sob a v1
+    // chega a v2: o acumulado recomeça do pendente do outbox (0) e o teto é o da config nova
+    await receberOfflineConfig(db, { ...emitir(par.publicSpkiB64, 2), chavePublicaDoKid });
+    expect(await reservarTetoOffline(db, 1.5)).toBe(true); // reserva sob a v2
+    const antes = (await lerConfigOfflineAtiva(db))!.saldoUsd;
+    expect(await liberarTetoOffline(db, 2, 1)).toBe(false); // v1 já não é a vigente
+    expect((await lerConfigOfflineAtiva(db))!.saldoUsd).toBeCloseTo(antes, 6);
+    expect(await liberarTetoOffline(db, 1.5, 2)).toBe(true); // v2 é a vigente
+    expect((await lerConfigOfflineAtiva(db))!.saldoUsd).toBeCloseTo(antes + 1.5, 6);
   });
   it("registrarUso troca a reserva pelo custo real na mesma transação", async () => {
     const par = await garantirParIacache(db);
