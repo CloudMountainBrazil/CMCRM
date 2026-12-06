@@ -162,6 +162,7 @@ jobs:
           pnpm --filter db run bootstrap:test:roles
           pnpm --filter db run migrate:test:up
           pnpm --filter db run bootstrap:test:roles
+      - run: pnpm --filter integrations-security run build  # iacache.spec importa o dist de integrations-security
       - run: pnpm --filter db run test
 
   test-temporal:
