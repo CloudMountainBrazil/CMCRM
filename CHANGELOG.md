@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Migração nunca troca senha de role (06/12/2026)
+- **Causa raiz do 28P01 no dev.** O único ponto que redefinia senha era `packages/db/scripts/bootstrap-roles.ts` (`ALTER ROLE … PASSWORD` incondicional), chamado depois do `migrate up` na sequência de instalação e de upgrade. Rodar com um `.env` de senha diferente derrubava `cmcrm_app` para a API e o worker. As migrations e o `migrate.ts` não tocam em senha.
+- **Conserto.** O bootstrap só cria role ausente (`cmcrm_app`), define a senha inicial de role que a migration criou sem senha (`cmcrm_bootstrap`, `cmcrm_retention`, `cmcrm_iam_admin`) e reaplica GRANTs idempotentes. Role que já tem senha é mantida. A instalação de ambiente novo segue igual.
+- **Troca de senha só por comando explícito:** `pnpm --filter db run roles:set-passwords` (`bootstrap-roles.ts --set-passwords`).
+- Teste novo `packages/db/test/bootstrap-roles-senha.spec.ts`: role com senha X e `.env` com senha Y, rodado duas vezes, segue autenticando com X.
+
 ### CI test-db verde (06/12/2026)
 - **Specs do db em série.** `packages/db/vitest.config.ts` ganha `fileParallelism: false`: `migrations-roundtrip` faz down-all/up no mesmo banco e derrubava as colunas 0143/0144 sob `license-keyset` e `iacache`.
 - **Job test-db builda `integrations-security`** antes dos testes (o `iacache.spec` importa o dist).
