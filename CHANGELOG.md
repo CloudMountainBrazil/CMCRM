@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Build sem chave de licença padrão (06/12/2026, F3-1b6)
+- **Defeito escondido.** `Dockerfile.worker` e `build.sh` tinham um padrão (o literal de `cmsaas-client.ts`): uma imagem construída sem informar a chave saía com a pública de OUTRO ambiente, `healthy` e com `license_verified=false`.
+- **Conserto.** O ARG `CMSAAS_LICENSE_PUBLIC_KEY` não tem mais padrão e o `Dockerfile.worker` aborta o build (antes do `pnpm install`) se ele faltar ou não for uma SPKI Ed25519. `build.sh` sai 6 sem a variável; só `CMCRM_BUILD_DEV=1` (host `cmcrm-dev-01`, nunca na demo) usa a pública de dev. `build-sign-worker.yml` e `trivy-image.yml` passam `vars.CMSAAS_LICENSE_PUBLIC_KEY`; o build-sign confere por sha256 a chave embutida.
+- Teste novo `production/infra/dedicated/test-build-key.sh`. Demo: sempre `CMSAAS_LICENSE_PUBLIC_KEY=<pública da demo>` (`PUBLICACAO-DEMO.md`).
+
 ### Log quando a verificação de licença falha (06/12/2026)
 - **Defeito escondido.** Ao falhar a assinatura da licença, o heartbeat gravava `license_verified=false` sem nenhuma linha de log; o motivo ficava invisível (na demo 341 durou 3 dias).
 - **Conserto.** Nova `verificarLicencaComLog` (`infra/temporal/src/platform/cmsaas-client.ts`), usada em `activities.ts`: falha gera um `warn` com `motivo` (`sem_assinatura`, `payload_invalido`, `keyset_invalido`, `kid_ausente`, `kid_nao_listado`, `kid_fora_de_vigencia`, `assinatura_nao_confere`), `kid_esperado` e `kid_assinatura`. Só ids, nunca chave, assinatura nem payload. Sucesso não loga. O valor gravado em `license_verified` não mudou.

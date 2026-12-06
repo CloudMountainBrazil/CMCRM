@@ -38,13 +38,15 @@ BUILDER_NAME="${BUILDER_NAME:-cmcrm-dedicated-buildx}"
 # cliente.
 VITE_API_BASE_URL_DEFAULT="/api"
 
-# Prontidão comercial (19/09/2026): chave pública Ed25519 do CMSaaS que este build vai assinar
-# como confiável (ver ARG em Dockerfile.worker e comentário em cmsaas-client.ts). Padrão é a
-# chave de PRODUÇÃO (`saasmanager-01`) — a mesma que já estava hardcoded antes desta mudança —
-# para o build de sempre continuar saindo idêntico sem precisar de nada novo. Sobrescrevível
-# por CMSAAS_LICENSE_PUBLIC_KEY para quem quiser uma imagem apontando a um CMSaaS diferente
-# (o demo, por exemplo).
-CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT="MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs="
+# F3-1b6 (06/12/2026): NÃO há chave de licença padrão. Cada imagem do worker embute a pública do
+# CMSaaS do PRÓPRIO ambiente (ver ARG em Dockerfile.worker e README-build.md):
+#   - CI / cliente / produção: CMSAAS_LICENSE_PUBLIC_KEY=<pública de produção (Miami)>;
+#   - demo: SEMPRE CMSAAS_LICENSE_PUBLIC_KEY=<pública da demo>, nunca CMCRM_BUILD_DEV;
+#   - dev (só no host cmcrm-dev-01): CMCRM_BUILD_DEV=1, que usa a pública de dev (.102) lida do
+#     literal de cmsaas-client.ts DO COMMIT construído (modo explícito, não um padrão escondido).
+# Sem uma das duas formas o script falha antes de clonar. CMCRM_BUILD_KEY_ONLY=1 resolve e valida a
+# chave, imprime o sha256 dela e sai 0 sem construir nada (usado por test-build-key.sh).
+CHAVE_LICENCA_RE='^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$'
 
 # Repositório de origem do clone: por padrão, o próprio repositório onde este script vive
 # (resolvido pela raiz do git, não pelo diretório atual — o script pode ser chamado de
@@ -70,6 +72,33 @@ if ! git -C "$SRC_REPO" rev-parse --verify --quiet "${REF}^{commit}" >/dev/null;
   falhar "resolver-ref" "commit/ref inexistente no repositório de origem ($SRC_REPO): '$REF'" 1
 fi
 COMMIT_FULL="$(git -C "$SRC_REPO" rev-parse "${REF}^{commit}")"
+
+# --- 1b. resolve a pública do CMSaaS do ambiente de destino (sem padrão; falha cedo) --------
+if [ "${CMCRM_BUILD_DEV:-}" = "1" ]; then
+  if [ -n "${CMSAAS_LICENSE_PUBLIC_KEY:-}" ]; then
+    falhar "chave-licenca" "CMCRM_BUILD_DEV=1 e CMSAAS_LICENSE_PUBLIC_KEY definidas juntas: escolha uma só" 6
+  fi
+  if [ "$(hostname)" != "cmcrm-dev-01" ]; then
+    falhar "chave-licenca" "CMCRM_BUILD_DEV=1 só vale no host cmcrm-dev-01 (este é '$(hostname)'); demo/cliente/produção usam CMSAAS_LICENSE_PUBLIC_KEY" 6
+  fi
+  CHAVE_LICENCA="$(git -C "$SRC_REPO" show "$COMMIT_FULL:production/infra/temporal/src/platform/cmsaas-client.ts" \
+    | sed -n 's/^const CMSAAS_LICENSE_PUBLIC_KEY = "\(.*\)";$/\1/p')"
+  CHAVE_ORIGEM="dev(.102) via CMCRM_BUILD_DEV=1"
+else
+  CHAVE_LICENCA="${CMSAAS_LICENSE_PUBLIC_KEY:-}"
+  CHAVE_ORIGEM="variável CMSAAS_LICENSE_PUBLIC_KEY"
+  if [ -z "$CHAVE_LICENCA" ]; then
+    falhar "chave-licenca" "CMSAAS_LICENSE_PUBLIC_KEY ausente. Não existe chave padrão: informe a pública do CMSaaS do ambiente de destino (demo, cliente ou produção) ou, só no cmcrm-dev-01, use CMCRM_BUILD_DEV=1" 6
+  fi
+fi
+if ! printf '%s' "$CHAVE_LICENCA" | grep -Eq "$CHAVE_LICENCA_RE"; then
+  falhar "chave-licenca" "a chave de licença ($CHAVE_ORIGEM) não é uma pública Ed25519 SPKI base64" 6
+fi
+CHAVE_LICENCA_SHA="$(printf "%s" "$CHAVE_LICENCA" | base64 -d | sha256sum | cut -d' ' -f1)"
+echo "Chave de licença do CMSaaS: sha256=$CHAVE_LICENCA_SHA ($CHAVE_ORIGEM)"
+if [ "${CMCRM_BUILD_KEY_ONLY:-}" = "1" ]; then
+  exit 0
+fi
 
 # --- 2. clona para diretório temporário limpo (nunca copia a pasta de trabalho) -------------
 # AUD11: o clone mora no HOME (ou em CMCRM_BUILD_DIR), nunca em /tmp. Desde 03/12/2026 o /tmp do host
@@ -125,7 +154,7 @@ construir() {
 }
 
 construir cmcrm-api Dockerfile.api
-construir cmcrm-worker Dockerfile.worker --build-arg "CMSAAS_LICENSE_PUBLIC_KEY=${CMSAAS_LICENSE_PUBLIC_KEY:-$CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT}"
+construir cmcrm-worker Dockerfile.worker --build-arg "CMSAAS_LICENSE_PUBLIC_KEY=$CHAVE_LICENCA"
 construir cmcrm-web Dockerfile.web \
   --build-arg "VITE_API_BASE_URL=${VITE_API_BASE_URL:-$VITE_API_BASE_URL_DEFAULT}" \
   --build-arg "VITE_GIT_COMMIT_SHA=$COMMIT_FULL"

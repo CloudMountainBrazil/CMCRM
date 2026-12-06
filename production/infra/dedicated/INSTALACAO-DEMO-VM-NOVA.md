@@ -33,8 +33,9 @@ export CMSAAS_LICENSE_PUBLIC_KEY='<chave pública Ed25519 base64 do CMSaaS demo 
 ./build.sh 3c8330f6     # as camadas de api/web/pnpm install saem do cache; refaz só o fim do worker
 ```
 
-Sem a variável o build usa a chave de produção e a demo sobe `healthy` com `license_verified=f`
-(falha silenciosa — lição de 12/11/2026). Prova: PUBLICACAO-DEMO.md §2.9 item 7.
+Desde 06/12/2026 não há chave padrão: sem a variável o build FALHA (antes subia `healthy` com `license_verified=f`,
+falha silenciosa — lição de 12/11/2026). Demo SEMPRE com `CMSAAS_LICENSE_PUBLIC_KEY=<pública da demo>`;
+`CMCRM_BUILD_DEV` nunca na demo. Prova: PUBLICACAO-DEMO.md §2.9 item 7.
 
 ## Tamanho
 

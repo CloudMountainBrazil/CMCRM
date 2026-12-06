@@ -68,7 +68,16 @@ jobs:
         # Contexto = raiz do repositorio (nao production/), igual ao docker-compose.yml real
         # de producao (production/infra/dedicated/docker-compose.yml, context: ../../..) —
         # apps/web depende de design-system fora de production/ em alguns commits.
-        run: docker build -t cmcrm-${{ matrix.name }}:${GITHUB_SHA} -f ${{ matrix.dockerfile }} .
+        # F3-1b6: o worker não tem chave de licença padrão; recebe a pública de produção da variável do repo.
+        env:
+          CMSAAS_LICENSE_PUBLIC_KEY: ${{ vars.CMSAAS_LICENSE_PUBLIC_KEY }}
+        run: |
+          extra=""
+          if [ "${{ matrix.name }}" = worker ]; then
+            [ -n "$CMSAAS_LICENSE_PUBLIC_KEY" ] || { echo "FAIL CLOSED: variavel CMSAAS_LICENSE_PUBLIC_KEY ausente no repositorio"; exit 1; }
+            extra="--build-arg CMSAAS_LICENSE_PUBLIC_KEY=$CMSAAS_LICENSE_PUBLIC_KEY"
+          fi
+          docker build $extra -t cmcrm-${{ matrix.name }}:${GITHUB_SHA} -f ${{ matrix.dockerfile }} .
       - name: Trivy image (gate) — usa .trivyignore.yaml do repo (mesmas supressoes do fs scan) — TIM1, bloqueia só HIGH/CRITICAL com correção
         # Achado real da Fase 5: os 3 Dockerfiles sao single-stage (CMCRM-P5-005, ja
         # documentado em .trivyignore.yaml) — a imagem final carrega a arvore de build

@@ -42,9 +42,20 @@ ENV APP_VERSION_OVERRIDE=${IMAGE_REVISION}
 #
 # A correção fixa o valor no único lugar que sobrevive a qualquer configuração de deploy: o
 # ARQUIVO FONTE, trocado AQUI, durante o build, pelo `RUN` mais abaixo (depois do `COPY . .`,
-# quando o arquivo já existe na imagem) — sem `--build-arg`, o ARG assume o próprio literal de
-# produção como padrão, e a substituição troca o valor por ele mesmo, saindo idêntica a hoje.
-ARG CMSAAS_LICENSE_PUBLIC_KEY=MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs=
+# quando o arquivo já existe na imagem).
+#
+# F3-1b6 (06/12/2026): o ARG NÃO TEM PADRÃO. Cada imagem embute a pública do CMSaaS do PRÓPRIO
+# ambiente (CI/cliente/produção = Miami; demo = a da demo; dev .110 = .102) e um padrão escondido
+# fazia a imagem de um ambiente sair com a chave de outro, em silêncio (`license_verified=false`
+# com tudo `healthy`). Sem `--build-arg CMSAAS_LICENSE_PUBLIC_KEY=<SPKI base64>` o build falha
+# no RUN logo abaixo, com mensagem clara.
+ARG CMSAAS_LICENSE_PUBLIC_KEY
+
+# F3-1b6: falha RÁPIDA (antes do pnpm install) e com mensagem clara se o ARG vier vazio ou malformado.
+RUN if ! printf '%s' "${CMSAAS_LICENSE_PUBLIC_KEY}" | grep -Eq '^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$'; then \
+      echo "ERRO: --build-arg CMSAAS_LICENSE_PUBLIC_KEY ausente ou não é uma chave pública Ed25519 (SPKI base64). Esta imagem não tem chave padrão: informe a pública do CMSaaS do ambiente de destino (ver README-build.md) — build abortado" >&2; \
+      exit 1; \
+    fi
 
 # D18 (05/12/2026, obra CMSaaS Fase 2, C1): as DUAS raízes do keyset da chave de licença (principal
 # e de reserva), no mesmo padrão do literal acima — trocadas por `sed` no arquivo fonte, nunca por

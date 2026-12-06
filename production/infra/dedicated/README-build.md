@@ -37,7 +37,9 @@ removido ao fim, inclusive em caso de erro (`trap ... EXIT`).
 | `SRC_REPO`      | repositório de onde clonar                        | raiz do git onde `build.sh` está   |
 | `BUILDER_NAME`  | builder buildx a usar/criar (ver seção abaixo)    | `cmcrm-dedicated-buildx`           |
 | `VITE_API_BASE_URL` | base da API embutida no bundle estático do `web` | `http://localhost:3200/api` (mesmo default do `docker-compose.yml` desta pasta) |
-| `CMSAAS_LICENSE_PUBLIC_KEY` | chave pública Ed25519 do CMSaaS que o `cmcrm-worker` desta build vai aceitar como assinante da licença | chave de produção (`saasmanager-01`) |
+| `CMSAAS_LICENSE_PUBLIC_KEY` | chave pública Ed25519 do CMSaaS que o `cmcrm-worker` desta build vai aceitar como assinante da licença | **sem padrão** (obrigatória; o build falha sem ela, salvo `CMCRM_BUILD_DEV=1` no cmcrm-dev-01) |
+| `CMCRM_BUILD_DEV` | `1` = usa a pública de dev (.102), lida do literal de `cmsaas-client.ts` do commit; só no host `cmcrm-dev-01`, nunca junto de `CMSAAS_LICENSE_PUBLIC_KEY`, **nunca na demo** | vazio |
+| `CMCRM_BUILD_KEY_ONLY` | `1` = resolve/valida a chave, imprime o sha256 e sai sem construir (`test-build-key.sh`) | vazio |
 | `CMSAAS_KEYSET_ROOT_PUBLIC_KEY` | chave pública Ed25519 (SPKI base64) da RAIZ do keyset de licença (D18); só assina keyset | vazio (raiz ainda não gerada; a cerimônia da Fase 3 informa) |
 | `CMSAAS_KEYSET_RESERVE_PUBLIC_KEY` | idem, da raiz de reserva | vazio |
 
@@ -114,12 +116,21 @@ processo/variável de ambiente nenhum capaz de mudar o valor sem reconstruir. Ca
 continua confiando numa ÚNICA chave, escolhida no momento do build; o que muda é que agora
 existe imagem separada por ambiente, em vez de uma chave só para todos.
 
-`build.sh` já passa o valor de produção por padrão (`CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT`, o
-mesmo literal que estava hardcoded antes desta mudança) — rodar `./build.sh` sem nada de novo
-produz a MESMA imagem de sempre. Para construir uma imagem para outro CMSaaS (o demo, por
-exemplo):
+**Sem chave de licença padrão (F3-1b6, 06/12/2026).** Cada imagem embute a pública do CMSaaS do
+PRÓPRIO ambiente, e nenhum `build.sh`/`Dockerfile.worker` escolhe uma por você: sem a chave o build
+falha (`build.sh` sai 6 antes de clonar; o `Dockerfile.worker` aborta antes do `pnpm install`).
+
+| Ambiente | Como construir |
+|---|---|
+| CI / cliente / produção | `CMSAAS_LICENSE_PUBLIC_KEY=<pública de produção (Miami)>` (no CI, a variável do Forgejo do mesmo nome) |
+| **Demo** | **SEMPRE** `CMSAAS_LICENSE_PUBLIC_KEY=<pública da demo>` (`key_vfuifq88l`) em toda publicação; `CMCRM_BUILD_DEV` **nunca** |
+| dev (`cmcrm-dev-01`) | `CMCRM_BUILD_DEV=1 ./build.sh` (pública de dev, .102) |
 
     CMSAAS_LICENSE_PUBLIC_KEY="<chave pública base64 do CMSaaS de destino>" ./build.sh
+
+Prova do mecanismo: `./test-build-key.sh` (sem variável → sai ≠ 0; com variável → o sha256 resolvido é o da
+variável). Prova na imagem: o sha256 do literal em `cmsaas-client.ts` dentro dela (o `build-sign-worker.yml`
+confere isso contra a variável a cada build).
 
 ## O filtro de build tem que seguir as dependências do serviço, não as de outro pacote
 
