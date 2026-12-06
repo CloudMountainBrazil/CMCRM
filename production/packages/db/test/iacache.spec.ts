@@ -25,6 +25,8 @@ import {
   proximoLote,
   receberOfflineConfig,
   registrarUsoOffline,
+  reservarTetoOffline,
+  liberarTetoOffline,
   revogarConfigOffline,
   somaPendenteDoOutbox,
   versaoOfflineAplicada,
@@ -294,6 +296,29 @@ describe("outbox e teto", () => {
     await admin.deleteFrom("ai_offline_outbox").where("item_id", "=", a.itemId).execute();
     await receberOfflineConfig(db, { ...emitir(par.publicSpkiB64, 2), chavePublicaDoKid });
     expect((await lerConfigOfflineAtiva(db))?.saldoUsd).toBeCloseTo(6 - 2, 6);
+  });
+  it("reserva ATÔMICA: concorrentes não passam juntos pelo mesmo saldo (saldo 6, reservas de 2,5 → só 2)", async () => {
+    const par = await garantirParIacache(db);
+    await receberOfflineConfig(db, { ...emitir(par.publicSpkiB64, 1), chavePublicaDoKid });
+    const r = await Promise.all([1, 2, 3, 4, 5].map(() => reservarTetoOffline(db, 2.5)));
+    expect(r.filter(Boolean)).toHaveLength(2);
+    expect((await lerConfigOfflineAtiva(db))?.saldoUsd).toBeCloseTo(6 - 5, 6);
+    // devolver a reserva libera o saldo; nunca fica negativo
+    await liberarTetoOffline(db, 2.5);
+    expect((await lerConfigOfflineAtiva(db))?.saldoUsd).toBeCloseTo(6 - 2.5, 6);
+    await liberarTetoOffline(db, 100);
+    expect((await lerConfigOfflineAtiva(db))?.saldoUsd).toBeCloseTo(6, 6);
+  });
+  it("registrarUso troca a reserva pelo custo real na mesma transação", async () => {
+    const par = await garantirParIacache(db);
+    await receberOfflineConfig(db, { ...emitir(par.publicSpkiB64, 1), chavePublicaDoKid });
+    expect(await reservarTetoOffline(db, 3)).toBe(true);
+    await registrarUsoOffline(db, uso(1, 1.25), 3);
+    expect((await lerConfigOfflineAtiva(db))?.saldoUsd).toBeCloseTo(6 - 1.25, 6);
+  });
+  it("sem config ativa não há o que reservar", async () => {
+    await garantirParIacache(db);
+    expect(await reservarTetoOffline(db, 0.01)).toBe(false);
   });
   it("item_id fora do formato off: é recusado pelo banco", async () => {
     await garantirParIacache(db);

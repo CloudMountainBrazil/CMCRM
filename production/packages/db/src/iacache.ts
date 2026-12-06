@@ -8,6 +8,7 @@ import {
   impressaoDaPublica,
   OFFLINE_CLOCK_SKEW_MS,
   rejectLiteralUnsafeHost,
+  resolvePublicHost,
   type ConfigOfflineClara,
   type MotivoDeRecusa,
 } from "integrations-security";
@@ -323,8 +324,46 @@ export interface UsoParaOutbox {
   estimatedBilledUsd: number;
 }
 
-/** Outbox + acumulado do teto na MESMA transação: o gasto não existe sem estar declarado. */
-export async function registrarUsoOffline(db: Kysely<Database>, uso: UsoParaOutbox): Promise<void> {
+/**
+ * RESERVA ATÔMICA do teto: soma `usd` ao acumulado numa única instrução, SÓ se (acumulado + usd) ainda
+ * couber no limite (orçamento − faturado na emissão) da versão ativa. Sem leitura-depois-escrita:
+ * chamadas concorrentes não passam juntas pelo mesmo saldo. false = não coube / config trocada.
+ */
+export async function reservarTetoOffline(db: Kysely<Database>, usd: number): Promise<boolean> {
+  const em = await lerConfigOfflineAtiva(db);
+  if (!em) return false;
+  const limite = em.config.monthly_budget_billed_usd - em.config.cycle_billed_at_issue_usd;
+  const r = await sql<{ id: string }>`
+    update platform_iacache
+       set offline_usage_usd = offline_usage_usd + ${usd.toFixed(8)}::numeric
+     where id = ${SINGLETON}
+       and config_status = 'active'
+       and config_version = ${em.version}
+       and offline_usage_usd + ${usd.toFixed(8)}::numeric <= ${limite.toFixed(8)}::numeric
+    returning id
+  `.execute(db);
+  return (r.rows?.length ?? 0) > 0;
+}
+
+/** Devolve uma reserva que não virou uso. Nunca deixa o acumulado negativo. */
+export async function liberarTetoOffline(db: Kysely<Database>, usd: number): Promise<void> {
+  await sql`
+    update platform_iacache
+       set offline_usage_usd = greatest(0, offline_usage_usd - ${usd.toFixed(8)}::numeric)
+     where id = ${SINGLETON}
+  `.execute(db);
+}
+
+/**
+ * Outbox + acumulado do teto na MESMA transação: o gasto não existe sem estar declarado. `reservadoUsd`
+ * é a reserva já somada por `reservarTetoOffline`: sai e entra o custo real (sem reserva = 0, o caminho
+ * antigo de soma direta).
+ */
+export async function registrarUsoOffline(
+  db: Kysely<Database>,
+  uso: UsoParaOutbox,
+  reservadoUsd = 0,
+): Promise<void> {
   await db.transaction().execute(async (trx) => {
     await trx
       .insertInto("ai_offline_outbox")
@@ -350,7 +389,7 @@ export async function registrarUsoOffline(db: Kysely<Database>, uso: UsoParaOutb
     await trx
       .updateTable("platform_iacache")
       .set({
-        offline_usage_usd: sql`offline_usage_usd + ${uso.estimatedBilledUsd.toFixed(8)}::numeric`,
+        offline_usage_usd: sql`greatest(0, offline_usage_usd - ${reservadoUsd.toFixed(8)}::numeric + ${uso.estimatedBilledUsd.toFixed(8)}::numeric)`,
       })
       .where("id", "=", SINGLETON)
       .execute();
@@ -373,8 +412,11 @@ export async function construirOfflineFallback(db: Kysely<Database>, agora: Date
       taskModels: c.task_models,
       prices: c.prices_billed_per_1m,
     },
-    saldoUsd: async () => (await lerConfigOfflineAtiva(db))?.saldoUsd ?? 0,
-    registrarUso: (uso: UsoParaOutbox) => registrarUsoOffline(db, uso),
+    reservarTeto: (usd: number) => reservarTetoOffline(db, usd),
+    liberarTeto: (usd: number) => liberarTetoOffline(db, usd),
+    registrarUso: (uso: UsoParaOutbox, reservadoUsd: number) =>
+      registrarUsoOffline(db, uso, reservadoUsd),
+    resolverHost: resolvePublicHost,
   };
 }
 

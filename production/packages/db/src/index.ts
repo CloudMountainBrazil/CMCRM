@@ -11,6 +11,8 @@ export {
   versaoOfflineAplicada,
   lerConfigOfflineAtiva,
   registrarUsoOffline,
+  reservarTetoOffline,
+  liberarTetoOffline,
   construirOfflineFallback,
   somaPendenteDoOutbox,
   proximoLote,

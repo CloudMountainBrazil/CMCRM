@@ -71,7 +71,7 @@ describe("keyset guardado em platform_installation_status", () => {
     await gravarKeysetGuardado(db, { keyset: ks(2), signatureB64: "outra", version: 2 });
     expect((await lerKeysetGuardado(db))?.signatureB64).toBe("sig2");
   });
-  it("versão maior substitui; `substituirInvalido` troca até com versão menor", async () => {
+  it("versão maior substitui; `substituirInvalido` troca com versão igual ou maior, NUNCA menor", async () => {
     expect(
       await gravarKeysetGuardado(db, { keyset: ks(5), signatureB64: "sig5", version: 5 }),
     ).toBe(true);
@@ -83,11 +83,36 @@ describe("keyset guardado em platform_installation_status", () => {
         version: 3,
         substituirInvalido: true,
       }),
+    ).toBe(false); // rebaixamento: o guardado (v5) segue
+    expect((await lerKeysetGuardado(db))?.version).toBe(5);
+    expect(
+      await gravarKeysetGuardado(db, {
+        keyset: ks(5),
+        signatureB64: "sig5b",
+        version: 5,
+        substituirInvalido: true,
+      }),
+    ).toBe(true); // mesma versão, guardado inválido neste build: substitui
+    expect((await lerKeysetGuardado(db))?.signatureB64).toBe("sig5b");
+    expect(
+      await gravarKeysetGuardado(db, {
+        keyset: ks(6),
+        signatureB64: "sig6",
+        version: 6,
+        substituirInvalido: true,
+      }),
     ).toBe(true);
+  });
+  it("keyset NULL com versão > 0 é devolvido (o chamador o trata como inválido); versão 0 e NULL = nada", async () => {
+    await sql`update platform_installation_status set license_keyset = null, license_keyset_version = 4`.execute(
+      admin,
+    );
     expect(await lerKeysetGuardado(db)).toEqual({
-      keyset: ks(3),
-      signatureB64: "sig3",
-      version: 3,
+      keyset: null,
+      signatureB64: expect.anything(),
+      version: 4,
     });
+    await zerar();
+    expect(await lerKeysetGuardado(db)).toBeNull();
   });
 });

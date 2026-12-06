@@ -6,7 +6,12 @@ import {
   GatewayIndisponivelError,
   type GatewayOptions,
 } from "../src/gateway.js";
-import type { OfflineFallback, UsoOffline } from "../src/offline.js";
+import {
+  criarFetchFixado,
+  custoMaximoEstimado,
+  type OfflineFallback,
+  type UsoOffline,
+} from "../src/offline.js";
 
 /**
  * D17 (IAcache): o fallback offline só nasce de status 0 ou 5xx do proxy — nunca de 4xx — e
@@ -31,7 +36,8 @@ function montar(over: Partial<OfflineFallback> = {}, cfg: Partial<OfflineFallbac
       prices: { input: 2, output: 8, cache_read: 1, cache_write: 3 },
       ...cfg,
     },
-    saldoUsd: async () => 5,
+    reservarTeto: async () => true,
+    liberarTeto: async () => undefined,
     registrarUso: async (u) => void usos.push(u),
     agora: () => AGORA,
     fetchImpl: provedor as unknown as typeof fetch,
@@ -145,7 +151,7 @@ describe("D17 — falha fechado", () => {
     expect(provedor).not.toHaveBeenCalled();
   });
   it("sem saldo do teto", async () => {
-    const { opts, provedor } = montar({ saldoUsd: async () => 0 });
+    const { opts, provedor } = montar({ reservarTeto: async () => false });
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => resposta(503, {})),
@@ -174,7 +180,7 @@ describe("D17 — falha fechado", () => {
     expect(provedor).not.toHaveBeenCalled();
   });
   it("assíncrono: a falha fechada propaga como exceção", async () => {
-    const { opts } = montar({ saldoUsd: async () => 0 });
+    const { opts } = montar({ reservarTeto: async () => false });
     opts.natureza = "assincrono";
     vi.stubGlobal(
       "fetch",
@@ -287,7 +293,10 @@ describe("D17 — dialetos", () => {
     });
   });
   it("customizado OpenAI-compatível usa o base_url do envelope; HTTP puro é recusado", async () => {
-    const a = montar({}, { provider: "meuprov", baseUrl: "https://llm.cliente.example/" });
+    const a = montar(
+      { resolverHost: async () => "203.0.113.9" },
+      { provider: "meuprov", baseUrl: "https://llm.cliente.example/" },
+    );
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => resposta(503, {})),
@@ -304,5 +313,174 @@ describe("D17 — dialetos", () => {
       codigo: "offline_base_url_invalida",
     });
     expect(b.provedor).not.toHaveBeenCalled();
+  });
+});
+
+describe("D17 — teto: reserva atômica", () => {
+  it("reserva antes de chamar, troca pelo custo real e libera quando o provedor falha", async () => {
+    const reservas: number[] = [];
+    const liberadas: number[] = [];
+    const reservadoNoUso: number[] = [];
+    const { opts, provedor } = montar({
+      reservarTeto: async (u) => (reservas.push(u), true),
+      liberarTeto: async (u) => void liberadas.push(u),
+      registrarUso: async (_u, r) => void reservadoNoUso.push(r),
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => resposta(503, {})),
+    );
+    provedor.mockResolvedValueOnce(resposta(200, openaiOk));
+    expect(await gerarTextoViaGateway(opts, { taskType: "t", prompt: "p" })).toMatchObject({
+      ok: true,
+    });
+    expect(reservas).toHaveLength(1);
+    expect(reservas[0]).toBeGreaterThan(0);
+    expect(reservadoNoUso).toEqual(reservas);
+    expect(liberadas).toEqual([]);
+    provedor.mockResolvedValueOnce(resposta(500, {}));
+    expect(await gerarTextoViaGateway(opts, { taskType: "t", prompt: "p" })).toMatchObject({
+      ok: false,
+    });
+    expect(liberadas).toEqual([reservas[1]]);
+  });
+  it("chamadas concorrentes: só as que cabem na reserva atômica chegam ao provedor", async () => {
+    let livre = 2;
+    const { opts, provedor } = montar({
+      reservarTeto: async () => (livre > 0 ? (livre--, true) : false),
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => resposta(503, {})),
+    );
+    provedor.mockImplementation(async () => resposta(200, openaiOk));
+    const rs = await Promise.all(
+      [1, 2, 3, 4].map(() => gerarTextoViaGateway(opts, { taskType: "t", prompt: "p" })),
+    );
+    expect(rs.filter((r) => r.ok)).toHaveLength(2);
+    expect(provedor).toHaveBeenCalledTimes(2);
+  });
+  it("a estimativa cresce com o pedido e usa o limite de saída", () => {
+    const p = { input: 2, output: 8, cache_read: 1, cache_write: 3 };
+    expect(custoMaximoEstimado(p, "anthropic", 3000)).toBeGreaterThan(
+      custoMaximoEstimado(p, "anthropic", 30),
+    );
+    expect(custoMaximoEstimado(p, "openai", 0)).toBeCloseTo((16384 * 8) / 1e6, 6);
+  });
+  it("redirect nunca é seguido (a chave iria a outro host)", async () => {
+    const { opts, provedor } = montar();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => resposta(503, {})),
+    );
+    provedor.mockResolvedValue(resposta(200, openaiOk));
+    await gerarTextoViaGateway(opts, { taskType: "t", prompt: "p" });
+    expect(provedor.mock.calls[0]?.[1]).toMatchObject({ redirect: "error" });
+  });
+});
+
+describe("D17 — provedor customizado: IP fixado (SEGINFO M2)", () => {
+  const custom = { provider: "azure", baseUrl: "https://llm.cliente.example/" };
+  it("recusa quando o host resolve para rede interna, sem chamar o provedor", async () => {
+    const { opts, provedor } = montar(
+      {
+        resolverHost: async () => {
+          throw new Error("interno");
+        },
+      },
+      custom,
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => resposta(503, {})),
+    );
+    const r = await gerarTextoViaGateway(opts, { taskType: "t", prompt: "p" });
+    expect(r).toMatchObject({ ok: false, codigo: "offline_host_inseguro" });
+    expect(provedor).not.toHaveBeenCalled();
+  });
+  it("sem resolvedor injetado: recusa (falha fechado)", async () => {
+    const { opts, provedor } = montar({}, custom);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => resposta(503, {})),
+    );
+    expect(await gerarTextoViaGateway(opts, { taskType: "t", prompt: "p" })).toMatchObject({
+      codigo: "offline_host_inseguro",
+    });
+    expect(provedor).not.toHaveBeenCalled();
+  });
+  it("resolve UMA vez e o fetch conecta só no IP verificado (servername = hostname), sem seguir redirect", async () => {
+    const chamadas: Array<Record<string, unknown>> = [];
+    const req = ((o: Record<string, unknown>, cb: (res: unknown) => void) => {
+      chamadas.push(o);
+      const res = {
+        statusCode: 200,
+        headers: { "content-type": "application/json" },
+        on: (ev: string, fn: (c?: Buffer) => void) => {
+          if (ev === "data") queueMicrotask(() => fn(Buffer.from(JSON.stringify(openaiOk))));
+          if (ev === "end") setTimeout(() => fn(), 0);
+        },
+        resume: () => undefined,
+        destroy: () => undefined,
+      };
+      return { on: () => undefined, write: () => undefined, end: () => cb(res) };
+    }) as never;
+    const resolver = vi.fn(async () => "203.0.113.9");
+    const { opts } = montar(
+      { resolverHost: resolver, requestImpl: req, fetchImpl: undefined },
+      custom,
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => resposta(503, {})),
+    );
+    const r = await gerarTextoViaGateway(opts, { taskType: "t", prompt: "p" });
+    expect(r).toMatchObject({ ok: true });
+    expect(resolver).toHaveBeenCalledTimes(1);
+    expect(resolver).toHaveBeenCalledWith("llm.cliente.example");
+    expect(chamadas[0]).toMatchObject({
+      host: "203.0.113.9",
+      servername: "llm.cliente.example",
+      path: "/v1/chat/completions",
+    });
+  });
+  it("criarFetchFixado: 3xx vira erro e destino fora do host é recusado", async () => {
+    const req = ((_o: unknown, cb: (res: unknown) => void) => ({
+      on: () => undefined,
+      write: () => undefined,
+      end: () =>
+        cb({
+          statusCode: 302,
+          headers: { location: "https://interno.local/" },
+          resume: () => undefined,
+          on: () => undefined,
+        }),
+    })) as never;
+    const f = criarFetchFixado("203.0.113.9", "llm.cliente.example", req);
+    await expect(
+      f("https://llm.cliente.example/x", { method: "POST", body: "{}" }),
+    ).rejects.toThrow("redirect");
+    await expect(f("https://outro.example/x", { method: "POST" })).rejects.toThrow(
+      "host verificado",
+    );
+  });
+});
+
+describe("D17 — a api_key do provedor nunca sai da fronteira do gateway", () => {
+  it("nem no resultado, nem no uso do outbox/ai_runs, nem nas mensagens de erro (mesmo se o provedor a ecoar)", async () => {
+    const { opts, usos, provedor } = montar();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => resposta(503, {})),
+    );
+    provedor.mockResolvedValueOnce(resposta(200, openaiOk));
+    const ok = await gerarTextoViaGateway(opts, { taskType: "t", prompt: "p" });
+    provedor.mockResolvedValueOnce(resposta(401, { error: `chave ${CHAVE} inválida` }));
+    const falha = await gerarTextoViaGateway(opts, { taskType: "t", prompt: "p" });
+    provedor.mockRejectedValueOnce(new Error(`ECONNRESET ${CHAVE}`));
+    const rede = await gerarTextoViaGateway(opts, { taskType: "t", prompt: "p" });
+    for (const v of [ok, falha, rede, usos]) expect(JSON.stringify(v)).not.toContain(CHAVE);
+    expect(usos).toHaveLength(1);
+    expect(Object.keys(usos[0]!)).not.toContain("apiKey");
   });
 });

@@ -4,6 +4,14 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Defeitos da revisão da SEGINFO no IAcache e no keyset (05/12/2026)
+- **Envelope offline só com keyset aplicado.** Antes do primeiro keyset o envelope era aceito com a chave de licença legada, que está replicada no treino e nos backups. Agora, sem keyset aplicado (nenhum ou inválido), nenhum `kid` abre o envelope e a instalação segue sem modo offline. Licença e comandos continuam pela chave legada na transição.
+- **Provedor customizado com IP fixado.** O host do `base_url` é resolvido uma vez, IP interno ou reservado é recusado e a conexão vai só ao IP verificado, com `servername` igual ao nome do host. Redirect nunca é seguido (a chave do provedor iria a outro host). Sem resolvedor injetado, o provedor customizado é recusado.
+- **Teto com reserva atômica.** O gateway reserva o custo máximo estimado numa única instrução SQL antes de chamar o provedor e troca a reserva pelo custo real na mesma transação do outbox; falha do provedor ou do outbox devolve a reserva. Chamadas concorrentes não passam mais juntas pelo mesmo saldo.
+- **Keyset sem rebaixamento.** `substituirInvalido` compara com `license_keyset_version` e nunca grava versão menor que a guardada. Keyset NULL com versão maior que zero é inválido, e não "nunca houve".
+- **403 do heartbeat.** Só o 403 que traz a licença `suspended` assinada pelo CMSaaS apaga a configuração offline. 403 de proxy ou WAF só gera aviso.
+- A migration `0144` sobe e desce limpa, e a `api_key` do provedor não chega ao resultado, ao uso do outbox nem às mensagens de erro (teste).
+
 ### Conformidade com as fixtures oficiais do CMSaaS Fase 2 (05/12/2026)
 - Teste `infra/temporal/test/conformidade-cmsaas-f2.spec.ts` contra as fixtures oficiais (forge/main 544736e), copiadas em `infra/temporal/test/fixtures/cmsaas-f2/`: vetores do `canonicalJsonDeep`, keyset com raiz de teste, licença e comandos por `kid`, envelope offline (válido, revogado, versão antiga, vencido, adulterado) e `X-Usage-Signature` do lote. Passou sem mudar o produto.
 

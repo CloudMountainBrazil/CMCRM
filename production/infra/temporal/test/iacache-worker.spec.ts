@@ -35,6 +35,8 @@ vi.mock("../src/platform/cmsaas-client.js", async (importOriginal) => {
     ...original,
     submitHeartbeat: (...a: unknown[]) => submitHeartbeatMock(...a),
     chavePublicaDoKid: (kid: string) => (kid === "k1" ? diariaSpki : null),
+    // Só a licença `suspended` com esta assinatura é "do CMSaaS" (a verificação real é provada em license-keyset.spec).
+    verifyLicenseSignature: (_p: unknown, sig: string) => sig === "ASSINATURA-DO-CMSAAS",
   };
 });
 const { runCmsaasHeartbeat, runIacacheUsageBatch } = await import("../src/activities.js");
@@ -127,10 +129,29 @@ describe("heartbeat: iacache_public_key e offline_config", () => {
     submitHeartbeatMock.mockImplementationOnce(async (_o: unknown, body: Record<string, unknown>) => {
       expect(body.applied_offline_config_version).toBe(1);
       expect(body.iacache_public_key).toBe(publica);
-      return { status: 403, data: { success: false, message: "instalação suspensa" } };
+      return { status: 403, data: { success: false, license: { status: "suspended" }, signature: "ASSINATURA-DO-CMSAAS" } };
     });
     await runCmsaasHeartbeat();
     expect(await lerConfigOfflineAtiva(db)).toBeNull();
+  });
+  it("403 de proxy/WAF (sem licença suspensa assinada pelo CMSaaS) NÃO apaga a config offline", async () => {
+    await admin.insertInto("platform_installation_status").values({ ...base, id: "singleton" } as never).execute();
+    let publica = "";
+    submitHeartbeatMock.mockImplementationOnce(async (_o: unknown, body: Record<string, unknown>) => {
+      publica = String(body.iacache_public_key);
+      return { status: 200, data: { success: true, ...emitir(publica, 1) } };
+    });
+    await runCmsaasHeartbeat();
+    expect((await lerConfigOfflineAtiva(db))?.version).toBe(1);
+    for (const data of [
+      { success: false, message: "Forbidden by WAF" },
+      { success: false, license: { status: "suspended" }, signature: "assinatura-forjada" },
+      { success: false, license: { status: "active" }, signature: "ASSINATURA-DO-CMSAAS" },
+    ]) {
+      submitHeartbeatMock.mockImplementationOnce(async () => ({ status: 403, data }));
+      await runCmsaasHeartbeat();
+      expect((await lerConfigOfflineAtiva(db))?.version).toBe(1);
+    }
   });
   it("envelope inválido não derruba o heartbeat nem ativa nada", async () => {
     await admin.insertInto("platform_installation_status").values({ ...base, id: "singleton" } as never).execute();

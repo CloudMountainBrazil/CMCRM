@@ -180,6 +180,8 @@ export interface KeysetDeLicenca {
 export interface KeysetPersistido {
   keyset: unknown;
   signatureB64: string | null;
+  /** `license_keyset_version` guardada (0 = nunca houve). Versão > 0 com keyset NULL = inválido. */
+  version?: number;
 }
 
 /** Confiança vigente: `nenhum` = nada aplicado (vale a chave legada); `invalido` = o guardado não verifica mais (falha fechado). */
@@ -339,7 +341,12 @@ export function restaurarEstadoDoKeyset(
   persistido: KeysetPersistido | null | undefined,
   raizes: string[] = raizesDeKeyset(),
 ): EstadoDoKeyset {
-  if (!persistido || persistido.keyset === null || persistido.keyset === undefined) return { tipo: "nenhum" };
+  if (!persistido) return { tipo: "nenhum" };
+  if (persistido.keyset === null || persistido.keyset === undefined) {
+    // Versão > 0 com keyset NULL: já houve keyset e ele sumiu/foi apagado — não é "nunca houve" (isso
+    // devolveria a confiança à chave legada). Falha fechado.
+    return (persistido.version ?? 0) > 0 ? { tipo: "invalido" } : { tipo: "nenhum" };
+  }
   const d = avaliarKeyset({
     keyset: persistido.keyset,
     signatureB64: persistido.signatureB64 ?? undefined,
@@ -451,11 +458,15 @@ export function canonicalJsonDeep(value: unknown): string {
 
 /**
  * IAcache (D17)/keyset (D18): a chave pública que verifica o `kid` do envelope offline — SÓ a
- * chave DIÁRIA listada no keyset, nunca a raiz (o keyset recusa listar uma raiz). Antes do 1º
- * keyset, a legada; com keyset inválido, ninguém.
+ * chave DIÁRIA listada no keyset, nunca a raiz (o keyset recusa listar uma raiz). Sem keyset
+ * APLICADO (nenhum ou inválido), ninguém: o envelope offline nunca abre com a chave legada.
  */
-export function chavePublicaDoKid(kid: string): string | null {
-  return escolherChavePublica(kid);
+export function chavePublicaDoKid(kid: string, estado: EstadoDoKeyset = estadoDoKeyset, agora: Date = new Date()): string | null {
+  // M1 (SEGINFO): a chave LEGADA está replicada no treino e nos backups — não pode abrir o envelope
+  // que carrega a chave do provedor. Sem keyset APLICADO (nenhum ou inválido) não há envelope: falha
+  // fechado. Licença e comandos seguem pela legada na transição (`escolherChavePublica`).
+  if (estado.tipo !== "aplicado") return null;
+  return escolherChavePublica(kid, estado, agora);
 }
 
 function verifyEnvelope(envelope: unknown, signatureBase64: string | undefined, ctx?: ContextoDeVerificacao): boolean {

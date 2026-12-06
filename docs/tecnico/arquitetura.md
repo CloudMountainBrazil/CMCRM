@@ -60,6 +60,12 @@ Quando o ai-proxy do CMSaaS não responde (status 0 ou 5xx, nunca 4xx), `chamar`
 | Estado: par, envelope, saldo, outbox, lote | `packages/db/src/iacache.ts` (tabelas `platform_iacache`, `ai_offline_outbox`, migration 0144) |
 | Recepção no heartbeat, `opcoesDoGateway`, envio do lote | `infra/temporal/src/activities.ts` (`runCmsaasHeartbeat`, `runIacacheUsageBatch`) e `workflows.ts` (`iacacheUsageBatchWorkflow`) |
 
+Regras de segurança do fallback (revisão da SEGINFO, 05/12/2026):
+- O envelope offline só abre com keyset de licença aplicado; antes disso (ou com keyset inválido) não há modo offline.
+- Provedor customizado: o host é resolvido uma vez, IP interno é recusado e a conexão vai só ao IP verificado (`criarFetchFixado`); redirect nunca é seguido.
+- O teto é reservado de forma atômica antes da chamada (`reservarTetoOffline`) e a reserva vira o custo real em `registrarUsoOffline`.
+- Só o 403 do heartbeat com licença `suspended` assinada pelo CMSaaS apaga a configuração offline.
+
 Regras: a assinatura Ed25519 do `kid` é verificada antes de decifrar; `version` é monotônica; o relógio local não pode estar mais de 5 minutos antes do maior `issued_at` visto; `expires_at` é conferido em `opcoesDoGateway` e de novo na chamada. O saldo é `orçamento faturado − faturado na emissão − estimado offline ainda não declarado`. Cada chamada grava o outbox antes de entregar a resposta; se a gravação falha, a resposta é descartada. `ai_runs.origin = 'offline'` e `pricing_source = 'offline'` marcam essas execuções.
 
 **Formato fixado (05/12/2026)**: `epk` e a pública da instalação em SPKI DER base64 (a chave crua é recusada); `nonce` em 12 bytes base64; `ciphertext` = base64 de texto cifrado + tag GCM de 16 bytes no fim; `recipient_fpr` = SHA-256 da SPKI da instalação em hex minúsculo (maiúsculo e base64 são recusados); `task_models` = lista de `{task_type, model, provider?}`, e `provider` diferente de `openai`/`anthropic` é compatível com OpenAI. O teste `packages/integrations-security/test/iacache.spec.ts` prova o formato e as recusas.

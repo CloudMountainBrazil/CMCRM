@@ -2670,7 +2670,7 @@ export interface CmsaasHeartbeatResult {
 /** D18: reconstrói o estado do keyset a partir do banco, reverificando contra as raízes do build. */
 async function carregarEstadoDoKeyset(db: Kysely<Database>): Promise<void> {
   const g = await lerKeysetGuardado(db);
-  const estado = restaurarEstadoDoKeyset(g ? { keyset: g.keyset, signatureB64: g.signatureB64 } : null);
+  const estado = restaurarEstadoDoKeyset(g ? { keyset: g.keyset, signatureB64: g.signatureB64, version: g.version } : null);
   if (estado.tipo === "invalido") {
     logger.warn("keyset: o keyset guardado não verifica contra as raízes deste build — licença e envelopes recusados até um keyset válido");
   }
@@ -2850,8 +2850,19 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // propósito e sem nunca propagar: o heartbeat é a licença; o modo offline é um acessório dele.
   try {
     if (result.status === 403) {
-      // 403 de suspensão tem o mesmo efeito de um envelope "revoked": para na hora (§1 do desenho).
-      await revogarConfigOffline(db, "heartbeat_403");
+      // 403 de suspensão tem o mesmo efeito de um envelope "revoked": para na hora (§1 do desenho) —
+      // MAS só o 403 do PRÓPRIO CMSaaS. Um proxy/WAF/captive portal no caminho também devolve 403, e
+      // apagar a config offline por isso derrubaria a continuidade que ela existe para dar. A prova é a
+      // assinatura: o corpo traz a licença `suspended` assinada (chave do keyset/legada da transição).
+      const d = result.data;
+      const doCmsaas =
+        d?.success === false &&
+        !!d.license &&
+        d.license.status === "suspended" &&
+        !!d.signature &&
+        verifyLicenseSignature(d.license, d.signature);
+      if (doCmsaas) await revogarConfigOffline(db, "heartbeat_403");
+      else logger.warn({ status: 403 }, "iacache: 403 sem licença suspensa assinada pelo CMSaaS — config offline mantida");
     } else if (httpOk && result.data.offline_config) {
       const r = await receberOfflineConfig(db, {
         envelope: result.data.offline_config,

@@ -9,6 +9,7 @@ import {
   avaliarKeyset,
   canonicalJsonDeep,
   chaveDoKeyset,
+  chavePublicaDoKid,
   hashDoKeyset,
   raizesDeKeyset,
   restaurarEstadoDoKeyset,
@@ -263,6 +264,24 @@ describe("kid: a chave é escolhida pelo kid DENTRO do payload", () => {
   });
 });
 
+describe("envelope offline: só com keyset APLICADO (SEGINFO M1)", () => {
+  const ks = keyset();
+  it("sem keyset (nenhum) ou inválido: nenhum kid abre o envelope — nem o da legada, que está nos backups", () => {
+    expect(chavePublicaDoKid("kd-1", { tipo: "nenhum" }, AGORA)).toBeNull();
+    expect(chavePublicaDoKid("kd-1", { tipo: "invalido" }, AGORA)).toBeNull();
+    expect(chavePublicaDoKid("", { tipo: "nenhum" }, AGORA)).toBeNull();
+  });
+  it("com keyset aplicado: só a chave DIÁRIA listada, ativa; kid desconhecido não", () => {
+    const estado = estadoAplicado(ks);
+    expect(chavePublicaDoKid("kd-1", estado, AGORA)).toBe(diaria.spki);
+    expect(chavePublicaDoKid("kd-nao-existe", estado, AGORA)).toBeNull();
+  });
+  it("a licença segue pela legada na transição (só o envelope fecha)", () => {
+    const p = { ...licencaBase };
+    expect(verifyLicenseSignature(p, assinar(legada, p), { estado: { tipo: "nenhum" }, agora: AGORA, legada: legada.spki })).toBe(true);
+  });
+});
+
 describe("keyset persistido: reverificado ao subir", () => {
   const ks = keyset({ version: 7 });
   it("nada guardado → nenhum; guardado e assinado pela raiz → aplicado, com a versão", () => {
@@ -278,6 +297,11 @@ describe("keyset persistido: reverificado ao subir", () => {
     expect(restaurarEstadoDoKeyset({ keyset: { ...ks, version: 8 }, signatureB64: sig }, RAIZES)).toEqual({ tipo: "invalido" });
     expect(restaurarEstadoDoKeyset({ keyset: ks, signatureB64: sig }, [par().spki])).toEqual({ tipo: "invalido" });
     expect(restaurarEstadoDoKeyset({ keyset: ks, signatureB64: null }, RAIZES)).toEqual({ tipo: "invalido" });
+  });
+  it("keyset NULL com versão > 0 = inválido (já houve keyset; não volta à legada); versão 0/ausente = nenhum", () => {
+    expect(restaurarEstadoDoKeyset({ keyset: null, signatureB64: null, version: 3 }, RAIZES)).toEqual({ tipo: "invalido" });
+    expect(restaurarEstadoDoKeyset({ keyset: null, signatureB64: null, version: 0 }, RAIZES)).toEqual({ tipo: "nenhum" });
+    expect(restaurarEstadoDoKeyset({ keyset: null, signatureB64: null }, RAIZES)).toEqual({ tipo: "nenhum" });
   });
 });
 

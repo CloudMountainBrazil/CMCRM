@@ -4,6 +4,9 @@
 // nem criptografia: recebe a configuração já aberta e validada (`OfflineAtivo`) e um registrador
 // de uso. Quem decide SE entra aqui é `chamar` em gateway.ts (status 0 ou 5xx, nunca 4xx).
 
+import { request as httpsRequest, type RequestOptions } from "node:https";
+import type { ClientRequest, IncomingMessage } from "node:http";
+
 export interface UsoOffline {
   /** "off:"+uuid — gerado AQUI, nunca reaproveita a Idempotency-Key da tentativa ao proxy. */
   itemId: string;
@@ -45,12 +48,27 @@ export interface OfflineAtivo {
 
 export interface OfflineFallback {
   config: OfflineAtivo;
-  /** Saldo do teto em valor FATURADO: orçamento − faturado na emissão − estimado offline já feito. Lido a cada chamada. */
-  saldoUsd: () => Promise<number>;
-  /** Grava o uso no outbox (e no acumulador do teto) ANTES de a resposta ser entregue. */
-  registrarUso: (uso: UsoOffline) => Promise<void>;
+  /**
+   * RESERVA ATÔMICA do teto (valor FATURADO: orçamento − faturado na emissão − estimado offline já
+   * feito − reservas em voo): soma `usd` ao acumulado SE couber, numa única instrução. false = não
+   * cabe (teto atingido). Substitui o "lê o saldo e depois grava", que deixava N chamadas
+   * concorrentes passarem juntas pelo mesmo saldo.
+   */
+  reservarTeto: (usd: number) => Promise<boolean>;
+  /** Devolve uma reserva que não virou uso (provedor falhou, outbox falhou). */
+  liberarTeto: (usd: number) => Promise<void>;
+  /** Grava o uso no outbox ANTES de a resposta ser entregue e troca a reserva (`reservadoUsd`) pelo custo real, na MESMA transação. */
+  registrarUso: (uso: UsoOffline, reservadoUsd: number) => Promise<void>;
   agora?: () => Date;
   fetchImpl?: typeof fetch;
+  /**
+   * Resolve o host do provedor CUSTOMIZADO UMA vez e devolve o IP público verificado (recusa rede
+   * interna/reservada; lança se não resolver). Ausente = provedor customizado recusado (falha fechado).
+   * Quem monta o fallback injeta `resolvePublicHost` de `integrations-security`.
+   */
+  resolverHost?: (hostname: string) => Promise<string>;
+  /** Só testes: o `https.request` usado pelo fetch de IP fixado. */
+  requestImpl?: typeof httpsRequest;
   /** Teto de tempo do provedor, ms (padrão 120 s). */
   timeoutMs?: number;
 }
@@ -162,6 +180,8 @@ async function postarJson(
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(corpo),
+      // Nunca segue redirect: a chave do provedor vai no cabeçalho, e um 3xx a levaria a outro host.
+      redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
@@ -409,11 +429,127 @@ export async function chamarProvedorDireto(
 ): Promise<RespostaDireta> {
   const { provider, model } = modeloParaTarefa(off.config, pedido.taskType);
   const base = baseUrlDoProvedor(provider, off.config.baseUrl);
-  const f = off.fetchImpl ?? fetch;
+  let f = off.fetchImpl ?? fetch;
+  if (!(provider in URL_OFICIAL)) {
+    // Provedor CUSTOMIZADO: o host vem do envelope, então a rede interna é alcançável por ele (SSRF) e
+    // o DNS pode mudar entre a checagem e a conexão (rebinding). Resolve UMA vez, recusa IP interno e
+    // conecta SÓ no IP verificado (servername = hostname, para o TLS validar o certificado do nome).
+    const u = new URL(base);
+    if (u.username || u.password)
+      throw new ErroDoProvedorDireto(
+        "offline_host_inseguro",
+        503,
+        null,
+        null,
+        "base_url do provedor traz credenciais",
+      );
+    if (!off.resolverHost)
+      throw new ErroDoProvedorDireto(
+        "offline_host_inseguro",
+        503,
+        null,
+        null,
+        "host do provedor não pôde ser verificado",
+      );
+    let ip: string;
+    try {
+      ip = await off.resolverHost(u.hostname);
+    } catch {
+      throw new ErroDoProvedorDireto(
+        "offline_host_inseguro",
+        503,
+        null,
+        null,
+        "host do provedor recusado (rede interna ou não resolvido)",
+      );
+    }
+    if (!off.fetchImpl) f = criarFetchFixado(ip, u.hostname, off.requestImpl ?? httpsRequest);
+  }
   const timeoutMs = off.timeoutMs ?? 120_000;
   const r =
     provider === "anthropic"
       ? await chamarAnthropic(off.config, base, model, pedido, f, timeoutMs)
       : await chamarOpenAi(off.config, base, model, pedido, f, timeoutMs);
   return { ...r, provider, model };
+}
+
+const MAX_RESPOSTA_BYTES = 32 * 1024 * 1024;
+
+/**
+ * `fetch` que conecta SÓ em `ip` (já verificado), com `servername`/`Host` = `hostname`. Redirect nunca
+ * é seguido: 3xx vira erro (o mesmo efeito de `redirect: "error"`). Não segue proxy do ambiente.
+ */
+export function criarFetchFixado(
+  ip: string,
+  hostname: string,
+  req: typeof httpsRequest = httpsRequest,
+): typeof fetch {
+  return (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const u = new URL(typeof input === "string" || input instanceof URL ? input : input.url);
+    if (u.protocol !== "https:" || u.hostname !== hostname)
+      throw new TypeError("destino fora do host verificado");
+    const headers: Record<string, string> = {};
+    new Headers(init?.headers).forEach((v, k) => {
+      if (k !== "host") headers[k] = v;
+    });
+    const corpo = typeof init?.body === "string" ? init.body : undefined;
+    if (corpo !== undefined) headers["content-length"] = String(Buffer.byteLength(corpo));
+    const opcoes: RequestOptions = {
+      host: ip,
+      port: u.port ? Number(u.port) : 443,
+      path: `${u.pathname}${u.search}`,
+      method: init?.method ?? "GET",
+      headers: { ...headers, host: u.host },
+      servername: hostname,
+      signal: init?.signal ?? undefined,
+    };
+    return new Promise<Response>((resolve, reject) => {
+      const r: ClientRequest = req(opcoes, (res: IncomingMessage) => {
+        const status = res.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          res.resume();
+          reject(new TypeError("redirect recusado"));
+          return;
+        }
+        const partes: Buffer[] = [];
+        let total = 0;
+        res.on("data", (c: Buffer) => {
+          total += c.length;
+          if (total > MAX_RESPOSTA_BYTES) {
+            res.destroy(new Error("resposta grande demais"));
+            return;
+          }
+          partes.push(c);
+        });
+        res.on("error", reject);
+        res.on("end", () => {
+          const h = new Headers();
+          for (const [k, v] of Object.entries(res.headers)) if (typeof v === "string") h.set(k, v);
+          const semCorpo = status === 204 || status === 205;
+          resolve(new Response(semCorpo ? null : Buffer.concat(partes), { status, headers: h }));
+        });
+      });
+      r.on("error", reject);
+      if (corpo !== undefined) r.write(corpo);
+      r.end();
+    });
+  }) as typeof fetch;
+}
+
+const MAX_TOKENS_OPENAI_ESTIMADO = 16_384;
+
+/**
+ * Custo FATURADO máximo plausível de uma chamada, para a reserva do teto ANTES de chamar o provedor:
+ * entrada ≈ 1 token a cada 3 caracteres (conservador) ao maior preço de entrada + saída no limite de
+ * tokens. Conservador de propósito: a reserva é trocada pelo custo real em `registrarUso`.
+ */
+export function custoMaximoEstimado(
+  p: PrecosPor1M,
+  provider: string,
+  caracteresDoPedido: number,
+): number {
+  const entrada = Math.ceil(caracteresDoPedido / 3);
+  const saida = provider === "anthropic" ? MAX_TOKENS_ANTHROPIC : MAX_TOKENS_OPENAI_ESTIMADO;
+  const usd = (entrada * Math.max(p.input, p.cache_write) + saida * p.output) / 1_000_000;
+  return Math.round(usd * 1e8) / 1e8;
 }

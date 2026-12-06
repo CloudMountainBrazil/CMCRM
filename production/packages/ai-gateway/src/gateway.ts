@@ -59,6 +59,7 @@ import {
   ErroDoProvedorDireto,
   chamarProvedorDireto,
   custoFaturadoEstimado,
+  custoMaximoEstimado,
   modeloParaTarefa,
   type OfflineFallback,
   type PedidoDireto,
@@ -390,6 +391,14 @@ const SEM_EQUIVALENTE = (taskType: string, motivo: string) => ({
  *  - capacidade sem equivalente offline: `offline_capability_unsupported`;
  *  - saldo do teto insuficiente: `offline_budget_exhausted`.
  */
+async function liberarSemFalhar(off: OfflineFallback, usd: number): Promise<void> {
+  try {
+    await off.liberarTeto(usd);
+  } catch {
+    // Reserva presa só encurta o teto (conservador) e some quando o próximo envelope é aplicado.
+  }
+}
+
 async function tentarOffline<T>(
   opts: GatewayOptions,
   direto?: DiretoDaChamada<T>,
@@ -406,7 +415,15 @@ async function tentarOffline<T>(
       `A IA está indisponível e esta tarefa não tem equivalente no modo offline (${pedido.motivo}). Tente novamente em instantes.`,
     );
   }
-  if ((await off.saldoUsd()) <= 0) {
+  // Reserva ATÔMICA do teto antes de chamar o provedor (não "lê o saldo, chama, grava").
+  const { provider, model } = modeloParaTarefa(off.config, pedido.taskType);
+  const reserva = custoMaximoEstimado(
+    off.config.prices,
+    provider,
+    JSON.stringify(pedido.tipo === "texto" ? pedido.prompt : [pedido.messages, pedido.tools])
+      .length,
+  );
+  if (!(await off.reservarTeto(reserva))) {
     return falhaOffline(
       "offline_budget_exhausted",
       503,
@@ -418,6 +435,7 @@ async function tentarOffline<T>(
   try {
     r = await chamarProvedorDireto(off, pedido);
   } catch (erro) {
+    await liberarSemFalhar(off, reserva);
     if (erro instanceof ErroDoProvedorDireto)
       return falhaOffline(
         erro.codigo,
@@ -428,7 +446,6 @@ async function tentarOffline<T>(
       );
     return falhaOffline("offline_error", 503, "A IA está indisponível e o modo offline falhou.");
   }
-  const { provider, model } = modeloParaTarefa(off.config, pedido.taskType);
   const itemId = `off:${randomUUID()}`;
   const custo = custoFaturadoEstimado(off.config.prices, {
     input: r.inputTokens,
@@ -438,25 +455,29 @@ async function tentarOffline<T>(
   });
   // Registro ANTES de entregar: se não gravar, o uso não pode ser entregue (não se gasta sem prestar contas).
   try {
-    await off.registrarUso({
-      itemId,
-      occurredAt: new Date(inicio).toISOString(),
-      offlineConfigVersion: off.config.version,
-      taskType: pedido.taskType,
-      provider,
-      model,
-      inputTokens: r.inputTokens,
-      outputTokens: r.outputTokens,
-      cacheReadTokens: r.cacheReadTokens,
-      cacheWriteTokens: r.cacheWriteTokens,
-      durationMs: Date.now() - inicio,
-      status: "ok",
-      actorRef: direto.atribuicao?.actorRef ?? null,
-      agentKey: direto.atribuicao?.agentKey ?? null,
-      triggerType: direto.atribuicao?.triggerType ?? null,
-      estimatedBilledUsd: custo,
-    });
+    await off.registrarUso(
+      {
+        itemId,
+        occurredAt: new Date(inicio).toISOString(),
+        offlineConfigVersion: off.config.version,
+        taskType: pedido.taskType,
+        provider,
+        model,
+        inputTokens: r.inputTokens,
+        outputTokens: r.outputTokens,
+        cacheReadTokens: r.cacheReadTokens,
+        cacheWriteTokens: r.cacheWriteTokens,
+        durationMs: Date.now() - inicio,
+        status: "ok",
+        actorRef: direto.atribuicao?.actorRef ?? null,
+        agentKey: direto.atribuicao?.agentKey ?? null,
+        triggerType: direto.atribuicao?.triggerType ?? null,
+        estimatedBilledUsd: custo,
+      },
+      reserva,
+    );
   } catch {
+    await liberarSemFalhar(off, reserva);
     return falhaOffline(
       "offline_outbox_failed",
       503,

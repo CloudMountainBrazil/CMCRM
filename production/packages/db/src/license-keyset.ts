@@ -22,7 +22,14 @@ export async function lerKeysetGuardado(db: Kysely<Database>): Promise<KeysetGua
     .select(["license_keyset", "license_keyset_signature", "license_keyset_version"])
     .where("id", "=", SINGLETON)
     .executeTakeFirst();
-  if (!r || r.license_keyset === null || r.license_keyset === undefined) return null;
+  if (!r) return null;
+  // Keyset NULL com versão > 0: já houve keyset e ele sumiu — devolve assim mesmo, para o chamador
+  // tratar como INVÁLIDO (falha fechado), não como "nunca houve" (que devolveria a confiança à legada).
+  if (
+    (r.license_keyset === null || r.license_keyset === undefined) &&
+    r.license_keyset_version <= 0
+  )
+    return null;
   return {
     keyset: r.license_keyset,
     signatureB64: r.license_keyset_signature,
@@ -33,7 +40,8 @@ export async function lerKeysetGuardado(db: Kysely<Database>): Promise<KeysetGua
 /**
  * Grava o keyset aplicado. Devolve false quando a versão guardada já é ≥ (nunca recua) — exceto
  * `substituirInvalido`: o guardado NÃO verifica mais contra as raízes deste build (build novo com
- * raízes novas), então ele não vale nada e o recém-verificado o substitui, qualquer que seja a versão.
+ * raízes novas) ou está NULL com versão > 0: o recém-verificado o substitui, mas NUNCA com versão
+ * MENOR que a guardada (`license_keyset_version`) — sem rebaixamento nem no caso inválido.
  */
 export async function gravarKeysetGuardado(
   db: Kysely<Database>,
@@ -56,7 +64,8 @@ export async function gravarKeysetGuardado(
           license_keyset_signature = excluded.license_keyset_signature,
           license_keyset_version = excluded.license_keyset_version,
           license_keyset_applied_at = excluded.license_keyset_applied_at
-      where platform_installation_status.license_keyset_version < excluded.license_keyset_version or ${entrada.substituirInvalido === true}
+      where platform_installation_status.license_keyset_version < excluded.license_keyset_version
+         or (${entrada.substituirInvalido === true} and platform_installation_status.license_keyset_version <= excluded.license_keyset_version)
   `.execute(db);
   const r = await db
     .selectFrom("platform_installation_status")
