@@ -5,7 +5,7 @@
 1. **Build rastreável**: `production/infra/dedicated/build.sh [commit]` clona o repositório num diretório temporário, faz checkout do commit e constrói as três imagens a partir dele. Cada imagem sai com tag do commit curto e `latest`, e com o commit completo no label `org.opencontainers.image.revision`. Detalhes em [README-build.md](../../production/infra/dedicated/README-build.md).
 2. **Versão em execução**: prove-a pelo label `org.opencontainers.image.revision` do container, não pelo `git log`.
 3. **Levar ao host**: imagens carregadas e `docker compose -f docker-compose.install.yml up -d`. Para trocar só `api` e `web`, recrie esses serviços e recarregue o nginx do `proxy`, que guarda em cache o IP antigo dos containers.
-4. **Migrações**: `bootstrap-roles.ts`, `migrate.ts up`, `bootstrap-roles.ts`, como na instalação.
+4. **Migrações**: `bootstrap-roles.ts`, `migrate.ts up`, `bootstrap-roles.ts`, como na instalação. Em upgrade o bootstrap não troca senha de role existente; troca de senha é `pnpm --filter db run roles:set-passwords`.
 5. **Demonstração**: o roteiro está em [PUBLICACAO-DEMO.md](../../production/infra/dedicated/PUBLICACAO-DEMO.md) e [INSTALACAO-DEMO-VM-NOVA.md](../../production/infra/dedicated/INSTALACAO-DEMO-VM-NOVA.md).
 
 Antes de publicar, atualize README, `docs/` e o CHANGELOG.
