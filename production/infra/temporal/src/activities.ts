@@ -3,7 +3,7 @@ import { ApplicationFailure } from "@temporalio/common";
 import { Connection, WorkflowClient } from "@temporalio/client";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { licencaEhReplay } from "./platform/license-replay.js";
-import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand, fetchReleaseNotes, chavePublicaDoKid, avaliarKeyset, definirEstadoDoKeyset, estadoAtualDoKeyset, raizesDeKeyset, restaurarEstadoDoKeyset, versaoDoKeysetAplicado } from "./platform/cmsaas-client.js";
+import { submitHeartbeat, verifyLicenseSignature, verificarLicencaComLog, callAiProxyGenerateText, ackCommand, fetchReleaseNotes, chavePublicaDoKid, avaliarKeyset, definirEstadoDoKeyset, estadoAtualDoKeyset, raizesDeKeyset, restaurarEstadoDoKeyset, versaoDoKeysetAplicado } from "./platform/cmsaas-client.js";
 import { assinarUsageBatch } from "integrations-security";
 import { processarEntradaDoHeartbeat, registrarDesfechoDoForcamento } from "./platform/heartbeat-inbox.js";
 import { dispararAgendamentoVencido, executarApplyUpdate, registrarReleaseOferecida } from "./platform/update-state.js";
@@ -2772,7 +2772,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   let licenseVerified = false;
   let replaySuspeito = false;
   if (httpOk && result.data.license && result.data.signature) {
-    licenseVerified = verifyLicenseSignature(result.data.license, result.data.signature);
+    licenseVerified = verificarLicencaComLog(result.data.license, result.data.signature, logger);
     if (licenseVerified) {
       // A assinatura prova a ORIGEM, não a atualidade: uma resposta antiga, autêntica, reaplicada
       // por quem controla a rede/CMSaaS_BASE_URL reviveria módulos e `valid_until` já revogados.

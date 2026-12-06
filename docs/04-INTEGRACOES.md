@@ -34,6 +34,7 @@ Medido no código (`apps/api/src/modules/integrations/`, `production/infra/tempo
   - `POST /api/ai-proxy/usage-batch` (Bearer + `X-Usage-Signature` = HMAC-SHA256 do corpo com chave derivada da API key): até 500 itens e 1 MB por lote; o reenvio usa o mesmo `batch_id` e os mesmos itens.
   - O que cai sem o CMSaaS e sem envelope válido: toda IA (comportamento D16). O que não tem equivalente offline: embeddings, transcrição, tarefas com arquivo.
 - **Keyset da chave de licença (D18, 05/12/2026)**: o heartbeat leva `applied_keyset_version` e a resposta pode trazer `license_keyset` + `license_keyset_signature` (Ed25519 da raiz ou da reserva sobre o JSON canônico profundo). Licença, comandos, mensagens e envelope offline levam `kid` dentro do payload assinado. Detalhe em `docs/tecnico/arquitetura.md` § Keyset.
+- **Falha de verificação da licença (06/12/2026)**: quando a assinatura da licença do heartbeat não verifica, `verificarLicencaComLog` registra um `warn` com `motivo`, `kid_esperado` e `kid_assinatura` (só ids; nunca chave, assinatura ou payload). `license_verified=false` continua sendo o único valor gravado; heartbeat, tela de assinatura e guard de bloqueio leem esse valor e não mudaram.
 
 ## Produto PreSales (via porta `external/presales/v1`)
 

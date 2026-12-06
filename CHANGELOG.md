@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Log quando a verificação de licença falha (06/12/2026)
+- **Defeito escondido.** Ao falhar a assinatura da licença, o heartbeat gravava `license_verified=false` sem nenhuma linha de log; o motivo ficava invisível (na demo 341 durou 3 dias).
+- **Conserto.** Nova `verificarLicencaComLog` (`infra/temporal/src/platform/cmsaas-client.ts`), usada em `activities.ts`: falha gera um `warn` com `motivo` (`sem_assinatura`, `payload_invalido`, `keyset_invalido`, `kid_ausente`, `kid_nao_listado`, `kid_fora_de_vigencia`, `assinatura_nao_confere`), `kid_esperado` e `kid_assinatura`. Só ids, nunca chave, assinatura nem payload. Sucesso não loga. O valor gravado em `license_verified` não mudou.
+- Teste novo `infra/temporal/test/license-verify-log.spec.ts`.
+
 ### Migração nunca troca senha de role (06/12/2026)
 - **Causa raiz do 28P01 no dev.** O único ponto que redefinia senha era `packages/db/scripts/bootstrap-roles.ts` (`ALTER ROLE … PASSWORD` incondicional), chamado depois do `migrate up` na sequência de instalação e de upgrade. Rodar com um `.env` de senha diferente derrubava `cmcrm_app` para a API e o worker. As migrations e o `migrate.ts` não tocam em senha.
 - **Conserto.** O bootstrap só cria role ausente (`cmcrm_app`), define a senha inicial de role que a migration criou sem senha (`cmcrm_bootstrap`, `cmcrm_retention`, `cmcrm_iam_admin`) e reaplica GRANTs idempotentes. Role que já tem senha é mantida. A instalação de ambiente novo segue igual.
