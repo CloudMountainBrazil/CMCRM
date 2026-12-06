@@ -12,5 +12,8 @@ export default defineConfig({
     include: ["test/**/*.spec.ts"],
     testTimeout: 60000,
     hookTimeout: 120000,
+    // Os specs compartilham UM banco e migrations-roundtrip faz down-all/up nele: em paralelo,
+    // license-keyset/iacache liam colunas (0143/0144) enquanto estavam desfeitas. Mesmo padrao de apps/api.
+    fileParallelism: false,
   },
 });

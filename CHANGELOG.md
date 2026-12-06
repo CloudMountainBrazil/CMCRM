@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### CI test-db verde (06/12/2026)
+- **Specs do db em série.** `packages/db/vitest.config.ts` ganha `fileParallelism: false`: `migrations-roundtrip` faz down-all/up no mesmo banco e derrubava as colunas 0143/0144 sob `license-keyset` e `iacache`.
+- **Job test-db builda `integrations-security`** antes dos testes (o `iacache.spec` importa o dist).
+
 ### IAcache: LOW da SEGINFO (05/12/2026)
 - **Devolução de teto confere a versão.** `liberarTetoOffline` recebe a `config_version` sob a qual a reserva foi feita e só devolve se ela ainda for a vigente; config antiga não mexe no teto de config nova. Teste em `packages/db/test/iacache.spec.ts`.
 - **Risco aceito registrado.** Suspensão legítima com keyset inválido não revoga a configuração offline (corta pelas 72 h); nota em `docs/tecnico/arquitetura.md`, seção IAcache.
