@@ -4,6 +4,9 @@ import type { ColumnType, Generated } from "kysely";
 type ColumnNumeric = string | number;
 
 /** Item real de `cnaes_secundarios` (BrasilAPI) — mesmo shape em `organizations.cnae_secondary`/`companies.cnae_secondary` (migration 0022, doc 12 Fase 15). */
+/** Valor numérico aceito na escrita (o driver devolve `string`); `null` quando a coluna admite. */
+type NumericOuNulo = string | number | null;
+
 export interface CnaeSecondaryEntry {
   code: string;
   description: string;
@@ -1828,6 +1831,8 @@ export interface AiRunsTable {
   related_approval_id: string | null;
   error_message: string | null;
   created_by_user_id: string | null;
+  /** Migration 0144 (IAcache, D17) — "proxy" (CMSaaS) ou "offline" (provedor direto, com a chave própria da instalação). */
+  origin: ColumnType<string, string | undefined, string>;
   started_at: ColumnType<Date, string | undefined, never>;
   finished_at: ColumnType<Date, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
@@ -1948,6 +1953,13 @@ export interface PlatformInstallationStatusTable {
   vuln_scan_json: ColumnType<unknown, string | null, string | null> | null;
   /** Quando o laudo acima foi produzido. Zerado por `force_vulnerability_scan` para invalidar o cache. */
   vuln_scan_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  /** D18 (migration 0143) — keyset de chaves de licença aplicado (só públicas), jsonb; null = nenhum. */
+  license_keyset: ColumnType<unknown, string | null, string | null> | null;
+  /** D18 — assinatura Ed25519 da RAIZ sobre `canonicalJsonDeep(license_keyset)`; reverificada ao subir. */
+  license_keyset_signature: string | null;
+  /** D18 — versão aplicada (0 = nenhum); vai no heartbeat como `applied_keyset_version`. */
+  license_keyset_version: Generated<number>;
+  license_keyset_applied_at: ColumnType<Date, string | undefined | null, string | null> | null;
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 
@@ -2207,7 +2219,7 @@ export interface PresalesProposalProvenanceTable {
   >;
   document_filename: string | null;
   document_mime_type: string | null;
-  document_size_bytes: ColumnType<string | null, string | number | null, string | number | null>;
+  document_size_bytes: ColumnType<string | null, NumericOuNulo, NumericOuNulo>;
   document_sha256: string | null;
   /** Null com `document_sha256` preenchido = declarado e ainda não subiu. */
   document_storage_key: string | null;
@@ -2274,6 +2286,63 @@ export interface PlatformCmsaasCredentialTable {
   masked_hint: string | null;
   updated_at: ColumnType<Date, string | undefined, string>;
   updated_by_user_id: string | null;
+}
+
+/**
+ * Migration 0144 (IAcache, D17) — estado da instalação para o modo offline. Linha única, sem RLS.
+ * `private_key_encrypted` e `config_encrypted` são SEMPRE `encryptSecret` (integrations-security).
+ */
+export interface PlatformIacacheTable {
+  id: Generated<string>;
+  public_key_spki: string | null;
+  private_key_encrypted: string | null;
+  key_created_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  config_version: ColumnType<number, number | undefined, number>;
+  max_issued_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  config_status: ColumnType<string, string | undefined, string>;
+  config_kid: string | null;
+  config_issued_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  config_expires_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  config_encrypted: string | null;
+  offline_usage_usd: ColumnType<string, string | number | undefined, string | number>;
+  usage_batch_sequence: ColumnType<string, string | number | undefined, string | number>;
+  last_refusal: string | null;
+  last_refusal_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** Migration 0144 (IAcache, D17) — outbox de uso offline, esvaziado quando o CMSaaS aceita/duplica. */
+export interface AiOfflineOutboxTable {
+  id: Generated<string>;
+  item_id: string;
+  occurred_at: ColumnType<Date, string, string>;
+  offline_config_version: number;
+  task_type: string;
+  provider: string;
+  model: string;
+  input_tokens: ColumnType<number, number | undefined, number>;
+  output_tokens: ColumnType<number, number | undefined, number>;
+  cache_read_tokens: ColumnType<number, number | undefined, number>;
+  cache_write_tokens: ColumnType<number, number | undefined, number>;
+  duration_ms: ColumnType<number, number | undefined, number>;
+  status: ColumnType<string, string | undefined, string>;
+  actor_ref: string | null;
+  agent_key: string | null;
+  trigger_type: string | null;
+  estimated_billed_usd: ColumnType<string, string | number, string | number>;
+  state: ColumnType<string, string | undefined, string>;
+  batch_id: string | null;
+  batch_sequence: ColumnType<
+    string | null,
+    string | number | undefined | null,
+    string | number | null
+  >;
+  attempts: ColumnType<number, number | undefined, number>;
+  last_attempt_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  last_error: string | null;
+  dead_reason: string | null;
+  dead_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
 }
 
 /**
@@ -3025,6 +3094,8 @@ export interface Database {
   platform_messages: PlatformMessagesTable;
   platform_commands: PlatformCommandsTable;
   platform_cmsaas_credential: PlatformCmsaasCredentialTable;
+  platform_iacache: PlatformIacacheTable;
+  ai_offline_outbox: AiOfflineOutboxTable;
   platform_presales_pair: PlatformPresalesPairTable;
   presales_demands: PresalesDemandsTable;
   presales_demand_cancellations: PresalesDemandCancellationsTable;

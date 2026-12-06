@@ -1,4 +1,4 @@
-import { createHmac, createPublicKey, verify as cryptoVerify } from "node:crypto";
+import { createHash, createHmac, createPublicKey, verify as cryptoVerify } from "node:crypto";
 
 /**
  * Fase 12 (doc 10 §3): cliente real do hook de governança do CMSaaS (ADR 0011 §6) — reaproveita
@@ -11,6 +11,8 @@ import { createHmac, createPublicKey, verify as cryptoVerify } from "node:crypto
  */
 
 export interface LicenseStatusPayload {
+  /** D18: id da chave DIÁRIA que assinou (resolvido pelo keyset). Ausente só em CMSaaS anterior ao keyset. */
+  kid?: string;
   installation_id: string;
   customer_name: string;
   customer_city: string | null;
@@ -93,6 +95,17 @@ export interface HeartbeatResponse {
   ai_task_config_descartadas?: Array<{ task_type: string; motivo: string }>;
   /** O que o CMSaaS fez com o `ai_task_catalog` declarado neste heartbeat (Fase 4, item 1). */
   ai_task_catalog_adotado?: { acrescentadas: string[]; removidas: string[]; atualizadas: string[] } | null;
+  /** IAcache (D17): envelope cifrado e assinado (chave DIÁRIA do kid) — ver `abrirEnvelopeOffline`. Campo irmão, aditivo. */
+  offline_config?: Record<string, unknown> | null;
+  offline_config_signature?: string;
+  /** D18: keyset das chaves de licença, assinado pela RAIZ (ou pela reserva) — ver `avaliarKeyset`. Campo irmão, aditivo. */
+  license_keyset?: Record<string, unknown> | null;
+  license_keyset_signature?: string;
+  /**
+   * D18: `kid` da chave DIÁRIA que assinou `commands`/`messages` (entra no envelope assinado como
+   * `kid`). Nome do campo ASSUMIDO até o CMSaaS S1 fixá-lo — ver docs/08-PENDENCIAS.md.
+   */
+  kid?: string;
   message?: string;
 }
 
@@ -123,19 +136,286 @@ export interface HeartbeatResponse {
 // saindo idêntica a hoje.
 const CMSAAS_LICENSE_PUBLIC_KEY = "MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs=";
 
-/** Canonical JSON (chaves ordenadas) — precisa bater byte a byte com `canonicalJson` do lado CMSaaS (`server/utils/licenseSigning.ts`) para a assinatura verificar. */
-function canonicalJson(payload: unknown): string {
-  return JSON.stringify(payload, Object.keys(payload as Record<string, unknown>).sort());
+// ---------------------------------------------------------------------------------------------
+// D18 (obra CMSaaS Fase 2, contrato C1) — keyset da chave de licença.
+//
+// Dois papéis, nunca misturados (desenho §4, decisões do dono 05/12/2026, §8):
+//  - RAIZ (e a RAIZ DE RESERVA): privada FORA de qualquer servidor, assina SÓ o keyset. As
+//    públicas são LITERAIS de build, no mesmo padrão do literal acima — trocadas por `sed` no
+//    `Dockerfile.worker` (ARG `CMSAAS_KEYSET_ROOT_PUBLIC_KEY`/`CMSAAS_KEYSET_RESERVE_PUBLIC_KEY`),
+//    sem `process.env`. A pública do literal acima NÃO é raiz: é a chave de licença LEGADA, e só
+//    vale enquanto nenhum keyset foi aplicado.
+//  - DIÁRIA: listada no keyset; assina licença, comandos, mensagens e envelopes. Nunca keyset.
+//
+// As públicas reais só existem depois da cerimônia da Fase 3 (runbook). Até lá os dois literais
+// são "" = não configurado: NENHUM keyset é aceito (falha fechado) e a instalação segue pela chave
+// legada, exatamente como antes. Inserir as públicas reais é item da F3, não código.
+// ---------------------------------------------------------------------------------------------
+const CMSAAS_KEYSET_ROOT_PUBLIC_KEY = "";
+const CMSAAS_KEYSET_RESERVE_PUBLIC_KEY = "";
+
+/** Tolerância de relógio (D18): ±5 min nas datas do keyset e das chaves. */
+export const KEYSET_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+export type StatusDeChaveDoKeyset = "active" | "accepted" | "revoked";
+
+export interface ChaveDoKeyset {
+  kid: string;
+  public_key_spki_b64: string;
+  status: StatusDeChaveDoKeyset;
+  not_before: string;
+  accept_until: string | null;
 }
 
-export function verifyLicenseSignature(payload: LicenseStatusPayload, signatureBase64: string): boolean {
+export interface KeysetDeLicenca {
+  type: "cmsaas.license_keyset";
+  schema_version: 1;
+  version: number;
+  issued_at: string;
+  root_kid: string;
+  license_public_keys: ChaveDoKeyset[];
+}
+
+/** O que a instalação PERSISTE do keyset aplicado (colunas `license_keyset*` de `platform_installation_status`). */
+export interface KeysetPersistido {
+  keyset: unknown;
+  signatureB64: string | null;
+  /** `license_keyset_version` guardada (0 = nunca houve). Versão > 0 com keyset NULL = inválido. */
+  version?: number;
+}
+
+/** Confiança vigente: `nenhum` = nada aplicado (vale a chave legada); `invalido` = o guardado não verifica mais (falha fechado). */
+export type EstadoDoKeyset =
+  | { tipo: "nenhum" }
+  | { tipo: "aplicado"; keyset: KeysetDeLicenca; hash: string }
+  | { tipo: "invalido" };
+
+export type MotivoDeRecusaDoKeyset =
+  | "sem_raiz_configurada"
+  | "sem_assinatura"
+  | "assinatura_invalida"
+  | "formato_invalido"
+  | "raiz_como_chave_de_licenca"
+  | "relogio_futuro"
+  | "downgrade"
+  | "conteudo_divergente";
+
+export type DecisaoDoKeyset =
+  | { aplicar: true; keyset: KeysetDeLicenca; hash: string; signatureB64: string }
+  | { aplicar: false; motivo: MotivoDeRecusaDoKeyset | "ja_aplicado" };
+
+const SPKI_ED25519_B64 = /^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$/;
+
+function ed25519PublicaValida(spkiB64: string): boolean {
   try {
-    const publicKey = createPublicKey({ key: Buffer.from(CMSAAS_LICENSE_PUBLIC_KEY, "base64"), format: "der", type: "spki" });
-    const data = Buffer.from(canonicalJson(payload), "utf8");
-    return cryptoVerify(null, data, publicKey, Buffer.from(signatureBase64, "base64"));
+    const k = createPublicKey({ key: Buffer.from(spkiB64, "base64"), format: "der", type: "spki" });
+    return k.asymmetricKeyType === "ed25519";
   } catch {
     return false;
   }
+}
+
+function verificarEd25519(spkiB64: string, dados: string, signatureB64: string | undefined): boolean {
+  if (!signatureB64) return false;
+  try {
+    const publicKey = createPublicKey({ key: Buffer.from(spkiB64, "base64"), format: "der", type: "spki" });
+    if (publicKey.asymmetricKeyType !== "ed25519") return false;
+    return cryptoVerify(null, Buffer.from(dados, "utf8"), publicKey, Buffer.from(signatureB64, "base64"));
+  } catch {
+    return false;
+  }
+}
+
+/** As raízes configuradas no build (principal + reserva), sem as não configuradas. */
+export function raizesDeKeyset(): string[] {
+  return [CMSAAS_KEYSET_ROOT_PUBLIC_KEY, CMSAAS_KEYSET_RESERVE_PUBLIC_KEY].filter((r) => r.length > 0);
+}
+
+/** SHA-256 hex dos bytes canônicos — identifica o conteúdo do keyset (mesma versão, mesmo hash). */
+export function hashDoKeyset(keyset: unknown): string {
+  return createHash("sha256").update(canonicalJsonDeep(keyset), "utf8").digest("hex");
+}
+
+function dataValida(v: unknown): number | null {
+  if (typeof v !== "string") return null;
+  const ms = Date.parse(v);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/** Forma de UMA chave do keyset; devolve o `kid` ou null. */
+function formaDaChaveDoKeyset(c: unknown): string | null {
+  if (c === null || typeof c !== "object" || Array.isArray(c)) return null;
+  const ch = c as Record<string, unknown>;
+  if (typeof ch.kid !== "string" || ch.kid.length === 0) return null;
+  if (typeof ch.public_key_spki_b64 !== "string" || !SPKI_ED25519_B64.test(ch.public_key_spki_b64)) return null;
+  if (!ed25519PublicaValida(ch.public_key_spki_b64)) return null;
+  if (ch.status !== "active" && ch.status !== "accepted" && ch.status !== "revoked") return null;
+  if (dataValida(ch.not_before) === null) return null;
+  if (ch.accept_until !== null && dataValida(ch.accept_until) === null) return null;
+  return ch.kid;
+}
+
+/** Valida a FORMA (só string/inteiro/booleano/null, campos exatos) — nunca confia no que o fio entregou. */
+export function validarFormaDoKeyset(entrada: unknown): KeysetDeLicenca | null {
+  if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada)) return null;
+  const k = entrada as Record<string, unknown>;
+  if (k.type !== "cmsaas.license_keyset" || k.schema_version !== 1) return null;
+  if (typeof k.version !== "number" || !Number.isSafeInteger(k.version) || k.version < 1) return null;
+  if (dataValida(k.issued_at) === null) return null;
+  if (typeof k.root_kid !== "string" || k.root_kid.length === 0) return null;
+  if (!Array.isArray(k.license_public_keys) || k.license_public_keys.length === 0) return null;
+  const vistos = new Set<string>();
+  for (const c of k.license_public_keys as unknown[]) {
+    const kid = formaDaChaveDoKeyset(c);
+    if (kid === null || vistos.has(kid)) return null;
+    vistos.add(kid);
+  }
+  return entrada as KeysetDeLicenca;
+}
+
+/**
+ * Decide se um keyset recebido pode ser APLICADO. Ordem fixa e falha fechado em cada passo:
+ * raiz configurada → assinatura da raiz/reserva sobre `canonicalJsonDeep` → forma → nenhuma chave
+ * de licença igual a uma raiz (papéis separados) → relógio → versão (sem downgrade; igual exige o
+ * mesmo hash). Pura: `raizes`, `atual` e `agora` entram por parâmetro (os testes usam chaves de teste).
+ */
+export function avaliarKeyset(entrada: {
+  keyset: unknown;
+  signatureB64: string | undefined;
+  raizes: string[];
+  atual: { version: number; hash: string } | null;
+  agora?: Date;
+}): DecisaoDoKeyset {
+  const agoraMs = (entrada.agora ?? new Date()).getTime();
+  if (entrada.raizes.length === 0) return { aplicar: false, motivo: "sem_raiz_configurada" };
+  if (!entrada.signatureB64) return { aplicar: false, motivo: "sem_assinatura" };
+  let bytes: string;
+  try {
+    bytes = canonicalJsonDeep(entrada.keyset);
+  } catch {
+    return { aplicar: false, motivo: "formato_invalido" };
+  }
+  if (!entrada.raizes.some((r) => verificarEd25519(r, bytes, entrada.signatureB64))) {
+    return { aplicar: false, motivo: "assinatura_invalida" };
+  }
+  const keyset = validarFormaDoKeyset(entrada.keyset);
+  if (!keyset) return { aplicar: false, motivo: "formato_invalido" };
+  if (keyset.license_public_keys.some((c) => entrada.raizes.includes(c.public_key_spki_b64))) {
+    return { aplicar: false, motivo: "raiz_como_chave_de_licenca" };
+  }
+  if (Date.parse(keyset.issued_at) > agoraMs + KEYSET_CLOCK_SKEW_MS) return { aplicar: false, motivo: "relogio_futuro" };
+  const hash = hashDoKeyset(keyset);
+  if (entrada.atual) {
+    if (keyset.version < entrada.atual.version) return { aplicar: false, motivo: "downgrade" };
+    if (keyset.version === entrada.atual.version) {
+      return { aplicar: false, motivo: hash === entrada.atual.hash ? "ja_aplicado" : "conteudo_divergente" };
+    }
+  }
+  return { aplicar: true, keyset, hash, signatureB64: entrada.signatureB64 };
+}
+
+/**
+ * A chave pública (SPKI) que um `kid` pode usar AGORA, ou null. `revoked` nunca; `accepted` só até
+ * `accept_until`; `active` só a partir de `not_before`; ±5 min de relógio nas duas bordas.
+ */
+export function chaveDoKeyset(keyset: KeysetDeLicenca, kid: string, agora: Date = new Date()): string | null {
+  const agoraMs = agora.getTime();
+  const c = keyset.license_public_keys.find((x) => x.kid === kid);
+  if (!c || c.status === "revoked") return null;
+  if (agoraMs < Date.parse(c.not_before) - KEYSET_CLOCK_SKEW_MS) return null;
+  if (c.status === "accepted") {
+    if (c.accept_until === null) return null; // `accepted` sem prazo não existe: falha fechado
+    if (agoraMs > Date.parse(c.accept_until) + KEYSET_CLOCK_SKEW_MS) return null;
+  } else if (c.accept_until !== null && agoraMs > Date.parse(c.accept_until) + KEYSET_CLOCK_SKEW_MS) {
+    return null;
+  }
+  return c.public_key_spki_b64;
+}
+
+/**
+ * Reconstrói o estado a partir do que foi persistido. Reverifica a assinatura contra as raízes
+ * deste build: um keyset adulterado no banco (ou assinado por raiz que este build não conhece) vira
+ * `invalido` — falha FECHADO, e NÃO volta à chave legada (isso reabriria o que o keyset fechou).
+ */
+export function restaurarEstadoDoKeyset(
+  persistido: KeysetPersistido | null | undefined,
+  raizes: string[] = raizesDeKeyset(),
+): EstadoDoKeyset {
+  if (!persistido) return { tipo: "nenhum" };
+  if (persistido.keyset === null || persistido.keyset === undefined) {
+    // Versão > 0 com keyset NULL: já houve keyset e ele sumiu/foi apagado — não é "nunca houve" (isso
+    // devolveria a confiança à chave legada). Falha fechado.
+    return (persistido.version ?? 0) > 0 ? { tipo: "invalido" } : { tipo: "nenhum" };
+  }
+  const d = avaliarKeyset({
+    keyset: persistido.keyset,
+    signatureB64: persistido.signatureB64 ?? undefined,
+    raizes,
+    atual: null,
+    // O `issued_at` já foi conferido contra o relógio quando foi aplicado; aqui não se reavalia.
+    agora: new Date(8.64e15),
+  });
+  return d.aplicar ? { tipo: "aplicado", keyset: d.keyset, hash: d.hash } : { tipo: "invalido" };
+}
+
+let estadoDoKeyset: EstadoDoKeyset = { tipo: "nenhum" };
+
+export function definirEstadoDoKeyset(estado: EstadoDoKeyset): void {
+  estadoDoKeyset = estado;
+}
+
+export function estadoAtualDoKeyset(): EstadoDoKeyset {
+  return estadoDoKeyset;
+}
+
+/** `applied_keyset_version` do pedido do heartbeat: 0 quando nada (válido) está aplicado. */
+export function versaoDoKeysetAplicado(estado: EstadoDoKeyset = estadoDoKeyset): number {
+  return estado.tipo === "aplicado" ? estado.keyset.version : 0;
+}
+
+/** Chave que verifica um dado assinado cujo `kid` (dentro do payload) é `kid`; ver `escolherChavePublica`. */
+export function escolherChavePublica(
+  kid: unknown,
+  estado: EstadoDoKeyset = estadoDoKeyset,
+  agora: Date = new Date(),
+  legada: string = CMSAAS_LICENSE_PUBLIC_KEY,
+): string | null {
+  if (estado.tipo === "invalido") return null;
+  // Antes do 1º keyset só a chave legada existe — com ou sem `kid` (um CMSaaS já com kid, ainda sem
+  // keyset entregue, não pode derrubar a licença: a confiança é a mesma de hoje).
+  if (estado.tipo === "nenhum") return legada;
+  // Com keyset: payload sem kid é recusado; com kid, só a chave que o keyset lista e permite agora.
+  if (typeof kid !== "string" || kid.length === 0) return null;
+  return chaveDoKeyset(estado.keyset, kid, agora);
+}
+
+/** Contexto injetável (testes): estado do keyset e relógio. Em produção, o estado do módulo e `new Date()`. */
+export interface ContextoDeVerificacao {
+  estado?: EstadoDoKeyset;
+  agora?: Date;
+  /** Só testes: a chave legada de teste no lugar do literal do build (a privada real nunca está aqui). */
+  legada?: string;
+}
+
+function verificarComKid(dados: unknown, signatureBase64: string | undefined, ctx?: ContextoDeVerificacao): boolean {
+  if (!signatureBase64 || dados === null || typeof dados !== "object") return false;
+  try {
+    const kid = (dados as Record<string, unknown>).kid;
+    const spki = escolherChavePublica(kid, ctx?.estado, ctx?.agora, ctx?.legada);
+    if (!spki) return false;
+    return verificarEd25519(spki, canonicalJsonDeep(dados), signatureBase64);
+  } catch {
+    return false;
+  }
+}
+
+/** Licença: o `kid` vem DENTRO do payload assinado; canonicalização profunda (a mesma do CMSaaS). */
+export function verifyLicenseSignature(
+  payload: LicenseStatusPayload,
+  signatureBase64: string,
+  ctx?: ContextoDeVerificacao,
+): boolean {
+  return verificarComKid(payload, signatureBase64, ctx);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -176,15 +456,21 @@ export function canonicalJsonDeep(value: unknown): string {
   return JSON.stringify(canonicalizeDeep(value));
 }
 
-function verifyEnvelope(envelope: unknown, signatureBase64: string | undefined): boolean {
-  if (!signatureBase64) return false;
-  try {
-    const publicKey = createPublicKey({ key: Buffer.from(CMSAAS_LICENSE_PUBLIC_KEY, "base64"), format: "der", type: "spki" });
-    const data = Buffer.from(canonicalJsonDeep(envelope), "utf8");
-    return cryptoVerify(null, data, publicKey, Buffer.from(signatureBase64, "base64"));
-  } catch {
-    return false;
-  }
+/**
+ * IAcache (D17)/keyset (D18): a chave pública que verifica o `kid` do envelope offline — SÓ a
+ * chave DIÁRIA listada no keyset, nunca a raiz (o keyset recusa listar uma raiz). Sem keyset
+ * APLICADO (nenhum ou inválido), ninguém: o envelope offline nunca abre com a chave legada.
+ */
+export function chavePublicaDoKid(kid: string, estado: EstadoDoKeyset = estadoDoKeyset, agora: Date = new Date()): string | null {
+  // M1 (SEGINFO): a chave LEGADA está replicada no treino e nos backups — não pode abrir o envelope
+  // que carrega a chave do provedor. Sem keyset APLICADO (nenhum ou inválido) não há envelope: falha
+  // fechado. Licença e comandos seguem pela legada na transição (`escolherChavePublica`).
+  if (estado.tipo !== "aplicado") return null;
+  return escolherChavePublica(kid, estado, agora);
+}
+
+function verifyEnvelope(envelope: unknown, signatureBase64: string | undefined, ctx?: ContextoDeVerificacao): boolean {
+  return verificarComKid(envelope, signatureBase64, ctx);
 }
 
 /**
@@ -206,8 +492,11 @@ export function verifyCommandsSignature(
   commands: HeartbeatCommand[],
   latestRelease: HeartbeatLatestRelease | null,
   signatureBase64: string | undefined,
+  kid?: string,
+  ctx?: ContextoDeVerificacao,
 ): boolean {
-  return verifyEnvelope({ commands, latest_release: latestRelease }, signatureBase64);
+  // D18: o `kid` entra no envelope assinado (dentro do payload), só quando o CMSaaS o mandou.
+  return verifyEnvelope(kid ? { commands, latest_release: latestRelease, kid } : { commands, latest_release: latestRelease }, signatureBase64, ctx);
 }
 
 /**
@@ -220,8 +509,13 @@ export function verifyCommandsSignature(
  * qualquer jeito e usa o resultado para decidir se ela pode ser MOSTRADA — verificada vira aviso
  * no shell; não verificada fica só no histórico da Subscrição, marcada, para o administrador.
  */
-export function verifyMessagesSignature(messages: HeartbeatMessage[], signatureBase64: string | undefined): boolean {
-  return verifyEnvelope({ messages }, signatureBase64);
+export function verifyMessagesSignature(
+  messages: HeartbeatMessage[],
+  signatureBase64: string | undefined,
+  kid?: string,
+  ctx?: ContextoDeVerificacao,
+): boolean {
+  return verifyEnvelope(kid ? { messages, kid } : { messages }, signatureBase64, ctx);
 }
 
 export interface CmsaasClientOptions {
@@ -296,6 +590,15 @@ export interface HeartbeatRequest {
     detail?: string;
   }[];
   config_snapshot?: Record<string, unknown>;
+  /**
+   * IAcache (D17): pública X25519 desta instalação (SPKI DER, base64), coberta pelo `X-Signature`.
+   * O CMSaaS fixa a 1ª que vê; os envelopes `offline_config` só abrem com a privada correspondente.
+   */
+  iacache_public_key?: string;
+  /** IAcache (D17): versão do `offline_config` APLICADO (0 = nenhuma) — o CMSaaS reemite quando é menor que a última emitida. */
+  applied_offline_config_version?: number;
+  /** D18: versão do keyset de licença APLICADO (0 = nenhum) — o CMSaaS reenvia o keyset quando é menor que a corrente. */
+  applied_keyset_version?: number;
   /**
    * Fase 4 (ADR 0013 §2.6, D11 item 1) — o CATÁLOGO de tarefas de IA que este produto executa,
    * declarado por ele mesmo. Substitui a cópia de 6 entradas (duas com o nome errado) que o

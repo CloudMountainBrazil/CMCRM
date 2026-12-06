@@ -255,11 +255,20 @@ export async function reconcileBudgetWithHeartbeat(
   rawCycle: unknown,
   sentAt: Date,
   now: Date = new Date(),
+  /**
+   * IAcache (D17): gasto feito direto no provedor (`ai_runs.origin = 'offline'`) que o CMSaaS
+   * AINDA NÃO conhece (pendente no outbox). Não está no faturado do heartbeat, e sem somá-lo aqui
+   * a reconciliação "para baixo" apagaria justamente o consumo que mais precisa aparecer.
+   */
+  offlineNaoEnviadoUsd: number = 0,
 ): Promise<HeartbeatReconcileResult> {
   const cycle = asCycle(rawCycle);
-  const billed =
+  const billedCru =
     cycle?.cycle_billed_cost_usd == null ? Number.NaN : Number(cycle.cycle_billed_cost_usd);
-  if (!Number.isFinite(billed)) return { applied: false, reason: "sem-faturado" };
+  if (!Number.isFinite(billedCru)) return { applied: false, reason: "sem-faturado" };
+  const billed =
+    billedCru +
+    (Number.isFinite(offlineNaoEnviadoUsd) && offlineNaoEnviadoUsd > 0 ? offlineNaoEnviadoUsd : 0);
   const heartbeatStart = parseInstant(cycle?.cycle_start);
   const period = resolveBudgetPeriod(cycle, now);
   if (

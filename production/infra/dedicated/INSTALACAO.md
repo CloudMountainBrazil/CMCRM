@@ -333,13 +333,14 @@ Espera-se `200` com `accessToken`/`refreshToken` no corpo.
 
 **Sem este passo o produto sobe e a tela carrega normalmente — e nenhuma das ausências abaixo
 aparece em tela.** Sem o heartbeat não há licença (o CMSaaS nunca vê o produto vivo); sem a
-retenção não há conformidade com a LGPD. Os 11 agendadores vivem em `infra/temporal/`, expostos
+retenção não há conformidade com a LGPD. Os 12 agendadores vivem em `infra/temporal/`, expostos
 como scripts no `package.json` daquele pacote, e o worker já os carrega (mesma imagem,
 `WORKDIR` naquela pasta) — rode um a um:
 
 ```bash
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-schedule
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-heartbeat-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-usage-batch-schedule
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-retention-schedule
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-hardware-sample-schedule
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-hardware-rollup-schedule

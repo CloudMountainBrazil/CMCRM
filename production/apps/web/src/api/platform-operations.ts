@@ -140,6 +140,32 @@ export function getPlatformCommands(limit?: number): Promise<PlatformCommandDto[
   return apiGet(comLimite("/platform-operations/commands", limit));
 }
 
+export interface IacacheItemMortoDto {
+  itemId: string;
+  occurredAt: string;
+  deadAt: string | null;
+  taskType: string;
+  provider: string;
+  model: string;
+  estimatedBilledUsd: string;
+  reason: string | null;
+}
+
+export interface IacacheStatusDto {
+  fingerprintSha256: string | null;
+  configStatus: "none" | "active" | "revoked";
+  configVersion: number;
+  configExpiresAt: string | null;
+  pendentes: number;
+  mortosTotal: number;
+  mortos: IacacheItemMortoDto[];
+}
+
+/** IAcache (D17), só leitura: impressão da pública X25519 e itens recusados pelo CMSaaS. */
+export function getIacacheStatus(): Promise<IacacheStatusDto> {
+  return apiGet("/platform-operations/iacache");
+}
+
 export function getCmsaasCredential(): Promise<CmsaasCredentialDto> {
   return apiGet("/platform-operations/credential");
 }

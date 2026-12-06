@@ -4,6 +4,34 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Defeitos da revisão da SEGINFO no IAcache e no keyset (05/12/2026)
+- **Envelope offline só com keyset aplicado.** Antes do primeiro keyset o envelope era aceito com a chave de licença legada, que está replicada no treino e nos backups. Agora, sem keyset aplicado (nenhum ou inválido), nenhum `kid` abre o envelope e a instalação segue sem modo offline. Licença e comandos continuam pela chave legada na transição.
+- **Provedor customizado com IP fixado.** O host do `base_url` é resolvido uma vez, IP interno ou reservado é recusado e a conexão vai só ao IP verificado, com `servername` igual ao nome do host. Redirect nunca é seguido (a chave do provedor iria a outro host). Sem resolvedor injetado, o provedor customizado é recusado.
+- **Teto com reserva atômica.** O gateway reserva o custo máximo estimado numa única instrução SQL antes de chamar o provedor e troca a reserva pelo custo real na mesma transação do outbox; falha do provedor ou do outbox devolve a reserva. Chamadas concorrentes não passam mais juntas pelo mesmo saldo.
+- **Keyset sem rebaixamento.** `substituirInvalido` compara com `license_keyset_version` e nunca grava versão menor que a guardada. Keyset NULL com versão maior que zero é inválido, e não "nunca houve".
+- **403 do heartbeat.** Só o 403 que traz a licença `suspended` assinada pelo CMSaaS apaga a configuração offline. 403 de proxy ou WAF só gera aviso.
+- A migration `0144` sobe e desce limpa, e a `api_key` do provedor não chega ao resultado, ao uso do outbox nem às mensagens de erro (teste).
+
+### Conformidade com as fixtures oficiais do CMSaaS Fase 2 (05/12/2026)
+- Teste `infra/temporal/test/conformidade-cmsaas-f2.spec.ts` contra as fixtures oficiais (forge/main 544736e), copiadas em `infra/temporal/test/fixtures/cmsaas-f2/`: vetores do `canonicalJsonDeep`, keyset com raiz de teste, licença e comandos por `kid`, envelope offline (válido, revogado, versão antiga, vencido, adulterado) e `X-Usage-Signature` do lote. Passou sem mudar o produto.
+
+### Chave de licença em keyset e IAcache alinhado ao CMSaaS (D18, obra CMSaaS Fase 2, 05/12/2026)
+- O heartbeat passa a trazer o `license_keyset` (as chaves públicas de licença, cada uma com `kid`, status `active`/`accepted`/`revoked` e prazo) e a assinatura dele. A instalação só aceita keyset assinado pela raiz ou pela raiz de reserva, ambas literais do build (argumentos `CMSAAS_KEYSET_ROOT_PUBLIC_KEY` e `CMSAAS_KEYSET_RESERVE_PUBLIC_KEY` do `Dockerfile.worker`, trocadas por `sed`, sem variável de ambiente). As públicas reais só existem depois da cerimônia da Fase 3: até lá os literais ficam vazios e nenhum keyset é aceito, e a licença segue pela chave atual.
+- Licença, comandos, mensagens e envelope offline verificam pela chave que o `kid` de dentro do payload indica. Sem downgrade de versão, `revoked` vale na hora, `accepted` vale até `accept_until`, relógio com tolerância de 5 minutos. Com keyset aplicado, payload sem `kid` é recusado. Keyset guardado que deixa de verificar contra as raízes do build bloqueia a licença em vez de voltar à chave antiga.
+- A canonicalização da licença passa a ser a profunda (a mesma do CMSaaS), com vetores de ouro em `infra/temporal/test/fixtures/canonical-json-golden.json` (chave fora de ordem, unicode, par substituto).
+- Migration `0143` (reversível): colunas `license_keyset*` em `platform_installation_status`. O heartbeat informa `applied_keyset_version`.
+- Envelope offline aceito só no formato fixado: `epk` em SPKI DER base64, `recipient_fpr` em hex minúsculo (antes aceitava também a chave crua e o base64).
+- As chamadas síncronas da API (explicação de pontuação do lead, ficha do PreSales, CNPJ por imagem) passam a usar o fallback do IAcache, com as mesmas regras do worker; a linha em `ai_runs` nasce com `origin = offline` quando isso acontece.
+- Subscrição e Licença ganha o cartão "IA direta no provedor": impressão SHA-256 da chave pública X25519 da instalação (para o administrador do CMSaaS conferir antes de ligar o IAcache) e os usos que o CMSaaS recusou, com o motivo. Só leitura.
+
+### IAcache: IA direta no provedor quando o CMSaaS não responde (D17, obra CMSaaS Fase 2, 05/12/2026)
+- Decisão do dono, 05/12/2026: com o ai-proxy fora do ar (rede ou HTTP 5xx, nunca 4xx), o CMCRM chama o provedor com a chave própria da instalação. A D17 substitui a D16 ("nenhum cai na chave própria") só nesse fallback; o resto da D16 vale como antes.
+- A chave chega cifrada no envelope `offline_config` (válido 72 h, assinado pelo CMSaaS). A instalação gera um par X25519; a pública vai no heartbeat (`iacache_public_key`) e a privada fica cifrada no banco, nunca no `.env`. A assinatura é verificada antes de decifrar; versão antiga, relógio voltado, envelope vencido e revogado são recusados.
+- Fora da validade, sem saldo do teto mensal ou sem equivalente offline (embeddings, transcrição, tarefa com arquivo), a chamada falha fechada com `offline_capability_unsupported` ou `offline_budget_exhausted`. A resposta do provedor não vai ao CMSaaS e a chave não entra em log.
+- Cada chamada direta grava uma linha no outbox (`off:`+uuid) e um Schedule novo (`cmcrm-iacache-usage-batch`) a envia em lote ao CMSaaS (`usage-batch`, com `X-Usage-Signature`) depois de um heartbeat bem-sucedido. Aceito e duplicado saem do outbox; recusado fica morto com o motivo, sem reenvio em laço.
+- Migration `0144` (reversível): `platform_iacache`, `ai_offline_outbox` e `ai_runs.origin`. Na tela de consumo, o gasto offline ainda não enviado soma ao total; o já aceito já está no faturado e não conta duas vezes. A conciliação do heartbeat passa a somar o pendente ao faturado.
+- Schedule novo: `pnpm run ensure-usage-batch-schedule` (passo 7 da instalação).
+
 ### Eliminação do titular: texto livre restante, pedido sem o nome e chave fora do banco (AUD14, 03/12/2026)
 - A eliminação varre também `activities.notes`, `tasks.description`, `opportunities.description`, `economic_groups.notes`, `economic_group_key_people.note`, `people.notes`, `companies.last_interaction_summary` e `opportunity_value_trail.note`: só e-mail, telefone e nome completo DO titular viram `[removido]`; o resto do texto fica.
 - Migration `0142` (reversível): a auditoria passa a gravar `[omitido]` no valor dessas colunas (função `audit_log_capture_omit`), inclusive no histórico já gravado, e em `data_subject_requests.subject_label`/`notes`. Fila `erasure_value_trail_scrub` e `UPDATE (note)` só para `cmcrm_retention` em `opportunity_value_trail` (só-inserção para a aplicação); o worker aplica a fila na activity de purga.

@@ -1,7 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
-import { resolveBudgetPeriod, withTenant, type Database, type TenantContext } from "db";
+import {
+  resolveBudgetPeriod,
+  somaPendenteDoOutbox,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { relativeDeltaPct, trendOf, type TrendDirection } from "../../common/trend-window.js";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { PlatformOperationsService } from "../platform-operations/platform-operations.service.js";
@@ -208,10 +214,21 @@ interface LinhaDeCusto {
  * plataforma (já em `platformBilledUsd`); o resto = credencial própria, estimado localmente.
  * Exportada para o teste unitário exercitar as duas origens sem subir banco.
  */
-export function consolidarCustos(linhas: LinhaDeCusto[], platformBilledUsd: number | null) {
+export function consolidarCustos(
+  linhas: LinhaDeCusto[],
+  platformBilledUsd: number | null,
+  offlinePendenteUsd = 0,
+) {
   const soma = (xs: LinhaDeCusto[]) => xs.reduce((acc, r) => acc + r.costUsd, 0);
   const viaProxy = linhas.filter((r) => r.pricingSource === "proxy");
-  const proprias = linhas.filter((r) => r.pricingSource !== "proxy");
+  // IAcache (D17): `pricing_source = 'offline'` é gasto direto no provedor. NÃO é "chave própria
+  // estimada" nem está (ainda) no faturado: entra no total só pelo que o CMSaaS ainda não
+  // conhece (outbox pendente). O já aceito já está em `platformBilled` — somar a linha de
+  // `ai_runs` de novo seria a contagem dupla do INT-008.
+  const viaOffline = linhas.filter((r) => r.pricingSource === "offline");
+  const proprias = linhas.filter(
+    (r) => r.pricingSource !== "proxy" && r.pricingSource !== "offline",
+  );
   const agentCostUsd = soma(proprias.filter((r) => !r.isSystem));
   const systemCostUsd = soma(proprias.filter((r) => r.isSystem));
   const ownTotal = agentCostUsd + systemCostUsd;
@@ -227,7 +244,12 @@ export function consolidarCustos(linhas: LinhaDeCusto[], platformBilledUsd: numb
       runCount: viaProxy.reduce((acc, r) => acc + r.runCount, 0),
       costUsd: soma(viaProxy),
     },
-    totalCostUsd: ownTotal + (platformBilledUsd ?? 0),
+    viaOffline: {
+      runCount: viaOffline.reduce((acc, r) => acc + r.runCount, 0),
+      costUsd: soma(viaOffline),
+      pendenteDeEnvioUsd: offlinePendenteUsd,
+    },
+    totalCostUsd: ownTotal + (platformBilledUsd ?? 0) + offlinePendenteUsd,
     /** Tudo o que `ai_runs` registrou no mês, das duas origens — base do delta contra o mês anterior. */
     allRunsCostUsd: soma(linhas),
   };
@@ -324,6 +346,7 @@ export class AiBillingCardService {
       const { ownKeyEstimated, viaPlatformProxy, totalCostUsd, allRunsCostUsd } = consolidarCustos(
         rows,
         platformBilledUsd,
+        await somaPendenteDoOutbox(trx),
       );
       const monthlyBudgetUsd = Number(org.monthlyBudgetUsd);
       // O consumo contra o teto é o total sem contagem dupla — não o acumulador do worker, que

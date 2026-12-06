@@ -46,6 +46,14 @@ ENV APP_VERSION_OVERRIDE=${IMAGE_REVISION}
 # produção como padrão, e a substituição troca o valor por ele mesmo, saindo idêntica a hoje.
 ARG CMSAAS_LICENSE_PUBLIC_KEY=MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs=
 
+# D18 (05/12/2026, obra CMSaaS Fase 2, C1): as DUAS raízes do keyset da chave de licença (principal
+# e de reserva), no mesmo padrão do literal acima — trocadas por `sed` no arquivo fonte, nunca por
+# `ENV`. Vazio = raiz ainda não configurada (as públicas reais só existem depois da cerimônia da
+# Fase 3): o worker não aceita keyset nenhum e segue pela chave de licença legada. Quando
+# informadas, precisam ser SPKI Ed25519 em base64 (o RUN abaixo recusa qualquer outra coisa).
+ARG CMSAAS_KEYSET_ROOT_PUBLIC_KEY=
+ARG CMSAAS_KEYSET_RESERVE_PUBLIC_KEY=
+
 # Achado real (não no Trivy — pego testando o boot da imagem após o fix de USER non-root
 # abaixo): sem isto, `corepack prepare` (rodado como root) grava o cache em /root/.cache/
 # node/corepack, mas o processo em runtime roda como "node" ($HOME=/home/node) — o container
@@ -78,7 +86,21 @@ RUN ARQUIVO_CHAVE=/workspace/production/infra/temporal/src/platform/cmsaas-clien
       echo "ERRO: alvo de substituição da chave pública não encontrado em $ARQUIVO_CHAVE (esperado 1 ocorrência, achei $ACHADOS) — build abortado para não gerar imagem com a chave errada" >&2; \
       exit 1; \
     fi && \
-    sed -i "s|$ALVO|const CMSAAS_LICENSE_PUBLIC_KEY = \"${CMSAAS_LICENSE_PUBLIC_KEY}\";|" "$ARQUIVO_CHAVE"
+    sed -i "s|$ALVO|const CMSAAS_LICENSE_PUBLIC_KEY = \"${CMSAAS_LICENSE_PUBLIC_KEY}\";|" "$ARQUIVO_CHAVE" && \
+    for NOME in CMSAAS_KEYSET_ROOT_PUBLIC_KEY CMSAAS_KEYSET_RESERVE_PUBLIC_KEY; do \
+      if [ "$NOME" = "CMSAAS_KEYSET_ROOT_PUBLIC_KEY" ]; then VALOR="${CMSAAS_KEYSET_ROOT_PUBLIC_KEY}"; else VALOR="${CMSAAS_KEYSET_RESERVE_PUBLIC_KEY}"; fi; \
+      if [ -n "$VALOR" ] && ! printf '%s' "$VALOR" | grep -Eq '^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$'; then \
+        echo "ERRO: $NOME não é uma chave pública Ed25519 (SPKI base64) — build abortado" >&2; \
+        exit 1; \
+      fi; \
+      ALVO_RAIZ="const $NOME = \"\";"; \
+      ACHADOS=$(grep -F "$ALVO_RAIZ" "$ARQUIVO_CHAVE" | wc -l); \
+      if [ "$ACHADOS" -ne 1 ]; then \
+        echo "ERRO: alvo de substituição de $NOME não encontrado em $ARQUIVO_CHAVE (esperado 1 ocorrência, achei $ACHADOS) — build abortado" >&2; \
+        exit 1; \
+      fi; \
+      sed -i "s|$ALVO_RAIZ|const $NOME = \"$VALOR\";|" "$ARQUIVO_CHAVE"; \
+    done
 # Tentativa 1 (K2, 18/09/2026) ERRADA, achada em crash-loop numa instalação real
 # (host limpo, 18/09/2026): `--filter db... build` builda `db` MAIS as dependências DE `db`
 # (`integrations-security`) — mas o worker é o pacote `infra-temporal`, e ele tem QUATRO

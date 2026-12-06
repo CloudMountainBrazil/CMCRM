@@ -968,7 +968,7 @@ interface ChatMessage {
  * `computeCostUsd`) deixaria de corresponder ao modelo real que atendeu — e o acumulado mensal
  * (`addMonthlyUsage`) precisa do custo REAL, não de uma estimativa sobre o modelo errado.
  */
-type ModelCallResult = { message: ChatMessage; usage: TokenUsage; costUsd: number };
+type ModelCallResult = { message: ChatMessage; usage: TokenUsage; costUsd: number; /** D17: esta chamada saiu pelo provedor direto (IAcache), não pelo proxy. */ offline?: boolean };
 
 /**
  * Fase 2 (doc 14 §2 item 1) — erro de chamada de modelo classificado. O que decide se vale a
@@ -1124,6 +1124,7 @@ async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messag
       message,
       usage: { inputTokens: dados.inputTokens, outputTokens: dados.outputTokens, cachedInputTokens: 0, cacheWriteTokens: 0 },
       costUsd: resultado.custoCobradoUsd,
+      ...(resultado.origem === "offline" ? { offline: true } : {}),
     };
   } catch (err) {
     // 409 = chave já vista (em andamento ou concluída): definitivo, NUNCA retentável — repetir
@@ -2156,7 +2157,9 @@ export interface RunAiAgentOutcome {
   provider: AiProvider;
   model: string;
   /** ETAPA 3C — `"proxy"`: `costUsd` é o `billed_cost_usd` que o CMSaaS de fato bilhetou, não uma estimativa por tabela de preço local. */
-  pricingSource: "catalog" | "fallback" | "proxy";
+  pricingSource: "catalog" | "fallback" | "proxy" | "offline";
+  /** IAcache (D17, migration 0144): "offline" quando ALGUMA chamada do laço saiu direto ao provedor. */
+  origin?: "proxy" | "offline";
   costUsd: number;
   approvalCreated?: { approvalId: string; itemId: string };
   errorMessage?: string;
@@ -2374,6 +2377,7 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
 
   const usageTotal: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 };
   let costTotal = 0;
+  let algumaOffline = false;
   const toolTrace: Array<{ tool: string; args: Record<string, unknown> }> = [];
   const retryTrace: Array<{ step: number; attempt: number; delayMs: number; error: string }> = [];
   /**
@@ -2394,7 +2398,8 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
     tokensCacheWrite: usageTotal.cacheWriteTokens ?? 0,
     provider,
     model: spec.model,
-    pricingSource: "proxy",
+    pricingSource: algumaOffline ? "offline" : "proxy",
+    origin: algumaOffline ? "offline" : "proxy",
     costUsd: costTotal,
     toolTrace,
   });
@@ -2425,6 +2430,7 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
     usageTotal.cachedInputTokens = (usageTotal.cachedInputTokens ?? 0) + (result.usage.cachedInputTokens ?? 0);
     usageTotal.cacheWriteTokens = (usageTotal.cacheWriteTokens ?? 0) + (result.usage.cacheWriteTokens ?? 0);
     costTotal += result.costUsd;
+    if (result.offline) algumaOffline = true;
 
     const toolCalls = result.message.tool_calls ?? [];
     if (toolCalls.length === 0) {

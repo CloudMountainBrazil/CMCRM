@@ -15,12 +15,14 @@ import { formatEventTimestamp } from "../../shared/datetime.js";
 import {
   forceHeartbeat,
   getCmsaasCredential,
+  getIacacheStatus,
   getPlatformCommands,
   getPlatformMessages,
   getPlatformOperationsStatus,
   testCmsaasConnection,
   updateCmsaasCredential,
   type CmsaasCredentialDto,
+  type IacacheStatusDto,
   type PlatformCommandDto,
   type PlatformInstallationStatusDto,
   type PlatformMessageDto,
@@ -63,16 +65,19 @@ interface DadosDaSubscricao {
   credential: CmsaasCredentialDto;
   messages: PlatformMessageDto[];
   commands: PlatformCommandDto[];
+  /** null = a leitura falhou: o cartão some, a tela da subscrição segue. */
+  iacache: IacacheStatusDto | null;
 }
 
 async function buscarDados(): Promise<DadosDaSubscricao> {
-  const [platform, credential, messages, commands] = await Promise.all([
+  const [platform, credential, messages, commands, iacache] = await Promise.all([
     getPlatformOperationsStatus(),
     getCmsaasCredential(),
     getPlatformMessages(50),
     getPlatformCommands(20),
+    getIacacheStatus().catch(() => null),
   ]);
-  return { platform, credential, messages, commands };
+  return { platform, credential, messages, commands, iacache };
 }
 
 function formatDateTimeBR(iso: string | null): string {
@@ -310,6 +315,85 @@ function ItemDeComando({ comando }: { comando: PlatformCommandDto }) {
       ) : null}
       {comando.ackError ? <InlineError message={comando.ackError} /> : null}
     </li>
+  );
+}
+
+/** Motivo que o CMSaaS devolveu para recusar o item, em palavras de quem administra. Código desconhecido aparece cru. */
+function explicarMotivoDoItemMorto(codigo: string | null): string {
+  switch (codigo) {
+    case "unpriceable":
+      return "O CMSaaS não tem preço cadastrado para este modelo, então não pôde cobrar o uso.";
+    case "too_late":
+      return "O uso chegou depois da janela em que o CMSaaS ainda aceita prestação de contas (ciclo aberto e o anterior).";
+    case "clock_skew":
+      return "A data do uso está adiantada em relação ao relógio do CMSaaS. Confira a hora desta instalação.";
+    case "batch_conflict":
+      return "O CMSaaS já tinha um lote com este número e conteúdo diferente.";
+    case null:
+      return "O CMSaaS recusou o item sem informar o motivo.";
+    default:
+      return `Motivo informado pelo CMSaaS: ${codigo}.`;
+  }
+}
+
+function descreverEnvelopeOffline(iacache: IacacheStatusDto): string {
+  if (iacache.configStatus === "revoked") return "Configuração offline revogada";
+  if (iacache.configStatus !== "active") return "Nenhuma configuração offline recebida";
+  const base = `Configuração offline ativa (versão ${iacache.configVersion})`;
+  if (!iacache.configExpiresAt) return base;
+  return `${base}, válida até ${formatDateTimeBR(iacache.configExpiresAt)}`;
+}
+
+function CartaoIacache({ iacache }: { iacache: IacacheStatusDto }) {
+  const estado = descreverEnvelopeOffline(iacache);
+  return (
+    <SectionCard bodyClassName="flex flex-col gap-3">
+      <h4 className="type-card-title text-text">IA direta no provedor (IAcache)</h4>
+      <p className="type-aux text-text-muted">
+        Só leitura. Quando o CMSaaS fica fora do ar, a instalação pode chamar o provedor de IA com a
+        chave própria e prestar contas depois. Antes de ligar, o administrador do CMSaaS confere a
+        impressão abaixo com a que o CMSaaS fixou para esta instalação.
+      </p>
+      <div className="[overflow-wrap:anywhere]">
+        <DataPanelGrid count={1}>
+          <DataPanel
+            label="Impressão SHA-256 da chave pública"
+            value={
+              iacache.fingerprintSha256 ?? "Ainda não gerada (aparece depois do primeiro heartbeat)"
+            }
+            testId="iacache-fingerprint"
+          />
+        </DataPanelGrid>
+      </div>
+      <DataPanelGrid count={3}>
+        <DataPanel label="Situação" value={estado} />
+        <DataPanel label="Usos aguardando envio" value={String(iacache.pendentes)} />
+        <DataPanel
+          label="Usos recusados pelo CMSaaS"
+          value={String(iacache.mortosTotal)}
+          tone={iacache.mortosTotal > 0 ? "alerta" : "neutro"}
+        />
+      </DataPanelGrid>
+      {iacache.mortos.length > 0 ? (
+        <>
+          <h5 className="type-aux font-semibold text-text">Usos recusados e o motivo</h5>
+          <ul className="flex flex-col gap-2" data-testid="iacache-mortos">
+            {iacache.mortos.map((m) => (
+              <li key={m.itemId} className="rounded-lg border border-border bg-surface p-3">
+                <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                  <span className="type-badge text-accent">{m.taskType}</span>
+                  <span className="type-aux text-text-muted">
+                    {m.provider} · {m.model} · US$ {m.estimatedBilledUsd} · em{" "}
+                    {formatDateTimeBR(m.occurredAt)}
+                  </span>
+                </div>
+                <p className="type-aux text-text-soft">{explicarMotivoDoItemMorto(m.reason)}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </SectionCard>
   );
 }
 
@@ -631,6 +715,8 @@ export function AdminSubscriptionPage() {
           setDados((atual) => (atual ? { ...atual, credential: atualizada } : atual))
         }
       />
+
+      {dados?.iacache ? <CartaoIacache iacache={dados.iacache} /> : null}
 
       <SectionCard bodyClassName="flex flex-col gap-3">
         <h4 className="type-card-title text-text">Mensagens recebidas do CMSaaS</h4>

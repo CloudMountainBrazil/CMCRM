@@ -1300,3 +1300,13 @@ a duplicação dos `pages/*/ui.tsx` e do `FileDropzone`, `getStorageRoot`, `form
 (`api/report-definitions.ts`, sem chamador, mas fora da lista do contrato); os tipos `AiAnalysisRunDto` e
 `MyDayTasksDto`, que perderam o único consumidor; restos de "Keycloak" em outros comentários (`InviteUserDialog`,
 `PasswordPolicyPanel`, `LoginPage`, `users-teams.service`, `packages/db`, `e2e`, `contracts/generated`).
+
+## IAcache (D17) e keyset (D18, 05/12/2026) — o que a entrega do CMCRM deixa em aberto
+
+- **Raízes reais (F3)**: `CMSAAS_KEYSET_ROOT_PUBLIC_KEY` e `CMSAAS_KEYSET_RESERVE_PUBLIC_KEY` estão vazias no código; a cerimônia da Fase 3 informa as duas como `--build-arg` do `Dockerfile.worker`. Enquanto vazias, o worker não aceita keyset algum e segue pela chave de licença atual.
+- **Nome do campo do `kid` em comandos e mensagens**: o heartbeat entrega `commands`/`messages` fora do envelope assinado. O CMCRM assume um campo `kid` na raiz da resposta e o inclui no envelope que verifica (`{commands, latest_release, kid}` e `{messages, kid}`). O CMSaaS S1 precisa fixar esse nome; se for outro, é uma linha em `heartbeat-inbox.ts`.
+- **Antes do primeiro keyset**, payload com ou sem `kid` verifica pela chave atual do build (um CMSaaS que já mande `kid` não pode derrubar a licença). Depois do primeiro keyset, payload sem `kid` é recusado: o CMSaaS precisa assinar com `kid` antes de entregar o keyset v1.
+- **Ordem de migration**: a `0143` foi criada depois da `0144` na mesma branch. Banco que já aplicou a `0144` não sobe a `0143` pelo migrator (ordem alfabética); em desenvolvimento, desfazer a `0144` e subir as duas. Nenhum banco publicado tem a `0144`.
+- **Forma do 403 de suspensão (decisão do CMSaaS)**: o CMCRM só apaga a configuração offline num 403 cujo corpo traga `license.status = "suspended"` com `signature` válida. Se o CMSaaS devolver o 403 sem licença assinada, a suspensão só cortaria o modo offline pelo envelope `revoked` ou pelo vencimento de 72 h. Confirmar a forma real do 403.
+- **Reserva do teto**: a estimativa usa 1 token a cada 3 caracteres na entrada e o limite de saída (8192 na Anthropic, 16384 nos demais); é conservadora e pode recusar uma chamada pequena quando o saldo restante é menor que a estimativa. Reserva presa por queda do processo some quando o próximo envelope é aplicado.
+- **Interruptor por instalação (SEGINFO R3/L5)** é do lado do CMSaaS: o admin confere a impressão mostrada em Subscrição e Licença e liga o IAcache lá.

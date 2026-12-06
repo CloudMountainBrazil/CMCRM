@@ -727,6 +727,17 @@ export async function cmsaasHeartbeatWorkflow(): Promise<activities.CmsaasHeartb
   return runCmsaasHeartbeat();
 }
 
+// IAcache (D17, C3): envio do outbox de uso offline ao lado do heartbeat. Mesmo desenho: alvo de
+// Schedule (`ensure-usage-batch-schedule.ts`), retry real de rede via `proxyActivities`.
+const { runIacacheUsageBatch } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
+export async function iacacheUsageBatchWorkflow(): Promise<activities.IacacheUsageBatchResult> {
+  return runIacacheUsageBatch();
+}
+
 // =============================================================================================
 // F11 (01/09/2026) - amostragem e rollup do historico de hardware/servicos. Mesmo desenho de
 // `cmsaasHeartbeatWorkflow` acima: alvo de Schedule, nao loop com `sleep()`.

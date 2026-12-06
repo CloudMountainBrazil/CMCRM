@@ -12,6 +12,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { Observable, fromEvent, merge, interval } from "rxjs";
 import { filter, map } from "rxjs/operators";
+import { opcoesOfflineDaApi } from "../../common/iacache-fallback.js";
 import { gerarTextoViaGateway } from "ai-gateway";
 import {
   addBudgetUsage,
@@ -287,6 +288,8 @@ export class PresalesService {
         // D16: há um vendedor parado na tela esperando a ficha. Falha vira mensagem legível, não
         // exceção crua, e nunca uma retentativa silenciosa que o deixe olhando para um spinner.
         natureza: "sincrono",
+        // D17: com o ai-proxy fora (status 0/5xx), o IAcache chama o provedor direto.
+        ...(await opcoesOfflineDaApi(this.db)),
       },
       {
         taskType: "sistema:ficha-presales",
@@ -332,7 +335,10 @@ export class PresalesService {
           status: "concluido",
           output: JSON.stringify({ caracteresLidos, custoUsd: resultado.custoCobradoUsd }),
           cost_usd: String(resultado.custoCobradoUsd),
-          pricing_source: "proxy",
+          // D17: com o proxy fora, a chamada saiu pelo provedor direto — custo ESTIMADO, ainda não
+          // bilhetado pelo CMSaaS (o outbox leva o uso). A linha nasce `offline`, como no worker.
+          pricing_source: resultado.origem === "offline" ? "offline" : "proxy",
+          origin: resultado.origem === "offline" ? "offline" : "proxy",
           finished_at: new Date().toISOString(),
         })
         .execute();

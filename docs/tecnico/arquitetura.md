@@ -38,7 +38,8 @@ Os agendadores não nascem sozinhos. Cada um é criado por um script `ensure-*-s
 | Integração | Direção | Observação |
 |---|---|---|
 | CMSaaS | CMCRM chama e é chamado | Heartbeat periódico, licença, governança de custo de IA, proxy de IA e proxy de dados de CNPJ. O produto instalado não fala direto com fornecedor externo |
-| PreSales | PreSales chama o CMCRM | Porta `/api/external/presales/v1`, autenticada por chave de par (`x-pair-key`). Catálogo de 29 eventos |
+| PreSales | PreSales chama o CMCRM | Porta `/api/external/presales/v1`, autenticada tar: production/infra/temporal/README-build.md: Cannot stat: No such file or directory
+por chave de par (`x-pair-key`). Catálogo de 29 eventos |
 | CMIaM | Ambos | Login único (OIDC) e porta de máquina `/api/external/cmiam`. Modo `local` por padrão; nada muda até alguém ligar o modo gerido |
 | Google Workspace | Ambos | OAuth2, Calendar e Gmail, webhook Pub/Sub |
 | Microsoft 365 | Ambos | OAuth2 (MSAL), Graph e subscriptions |
@@ -48,10 +49,44 @@ Os agendadores não nascem sozinhos. Cada um é criado por um script `ensure-*-s
 
 Regra da casa para integração entre sistemas: por Tailscale, com nome MagicDNS completo, nunca por IP de LAN.
 
+## IAcache: IA direta no provedor (D17)
+
+Quando o ai-proxy do CMSaaS não responde (status 0 ou 5xx, nunca 4xx), `chamar` em `packages/ai-gateway/src/gateway.ts` tenta o provedor direto, com a chave própria da instalação. O cabeçalho do arquivo registra que a D17 (05/12/2026) substitui a D16 só nesse fallback.
+
+| Peça | Onde |
+|---|---|
+| Criptografia do envelope, par X25519, `X-Usage-Signature` | `packages/integrations-security/src/iacache.ts` |
+| Adaptadores OpenAI/compatível e Anthropic (só `fetch`) | `packages/ai-gateway/src/offline.ts` |
+| Estado: par, envelope, saldo, outbox, lote | `packages/db/src/iacache.ts` (tabelas `platform_iacache`, `ai_offline_outbox`, migration 0144) |
+| Recepção no heartbeat, `opcoesDoGateway`, envio do lote | `infra/temporal/src/activities.ts` (`runCmsaasHeartbeat`, `runIacacheUsageBatch`) e `workflows.ts` (`iacacheUsageBatchWorkflow`) |
+
+Regras de segurança do fallback (revisão da SEGINFO, 05/12/2026):
+- O envelope offline só abre com keyset de licença aplicado; antes disso (ou com keyset inválido) não há modo offline.
+- Provedor customizado: o host é resolvido uma vez, IP interno é recusado e a conexão vai só ao IP verificado (`criarFetchFixado`); redirect nunca é seguido.
+- O teto é reservado de forma atômica antes da chamada (`reservarTetoOffline`) e a reserva vira o custo real em `registrarUsoOffline`.
+- Só o 403 do heartbeat com licença `suspended` assinada pelo CMSaaS apaga a configuração offline.
+
+Regras: a assinatura Ed25519 do `kid` é verificada antes de decifrar; `version` é monotônica; o relógio local não pode estar mais de 5 minutos antes do maior `issued_at` visto; `expires_at` é conferido em `opcoesDoGateway` e de novo na chamada. O saldo é `orçamento faturado − faturado na emissão − estimado offline ainda não declarado`. Cada chamada grava o outbox antes de entregar a resposta; se a gravação falha, a resposta é descartada. `ai_runs.origin = 'offline'` e `pricing_source = 'offline'` marcam essas execuções.
+
+**Formato fixado (05/12/2026)**: `epk` e a pública da instalação em SPKI DER base64 (a chave crua é recusada); `nonce` em 12 bytes base64; `ciphertext` = base64 de texto cifrado + tag GCM de 16 bytes no fim; `recipient_fpr` = SHA-256 da SPKI da instalação em hex minúsculo (maiúsculo e base64 são recusados); `task_models` = lista de `{task_type, model, provider?}`, e `provider` diferente de `openai`/`anthropic` é compatível com OpenAI. O teste `packages/integrations-security/test/iacache.spec.ts` prova o formato e as recusas.
+
+Cobertura: as chamadas síncronas da API (`leads.service`, `presales.service` e o extrator de CNPJ) montam o `offline` por `opcoesOfflineDaApi` (`apps/api/src/common/iacache-fallback.ts`), com as mesmas regras do worker, e gravam `ai_runs.origin = 'offline'` quando o fallback responde. A tela Administração → Subscrição e Licença mostra a impressão SHA-256 da pública X25519 e os itens `dead` do outbox com o motivo (`GET /platform-operations/iacache`, só leitura, sem `actor_ref`).
+
+## Keyset da chave de licença (D18)
+
+| Peça | Onde |
+|---|---|
+| Raízes literais, avaliação do keyset, escolha da chave por `kid`, canonicalização profunda | `infra/temporal/src/platform/cmsaas-client.ts` (`avaliarKeyset`, `chaveDoKeyset`, `escolherChavePublica`) |
+| Persistência (sem recuo de versão) | `packages/db/src/license-keyset.ts`, colunas `license_keyset*` de `platform_installation_status` (migration 0143) |
+| Carga a cada heartbeat, aplicação antes de verificar a resposta | `infra/temporal/src/activities.ts` (`carregarEstadoDoKeyset`, `aplicarKeysetRecebido`) |
+| Troca dos literais no build | `infra/dedicated/Dockerfile.worker` (`CMSAAS_KEYSET_ROOT_PUBLIC_KEY`, `CMSAAS_KEYSET_RESERVE_PUBLIC_KEY`) |
+
+Regras: o keyset só vale se a raiz ou a reserva do build o assinou sobre `canonicalJsonDeep`; versão menor é recusada, igual exige o mesmo hash; `issued_at` até 5 minutos no futuro; chave `revoked` nunca verifica, `accepted` vale até `accept_until`, `active` a partir de `not_before` (tolerância de 5 minutos); keyset que lista uma raiz como chave de licença é recusado. Antes do primeiro keyset vale só a chave atual do build; depois, só o que o keyset lista, e payload sem `kid` é recusado. Keyset guardado que não verifica mais vira estado inválido e bloqueia licença e envelopes até chegar um keyset válido. `chavePublicaDoKid` (usada pelo envelope offline) resolve pelo keyset e nunca devolve uma raiz. Testes: `infra/temporal/test/license-keyset.spec.ts` e `packages/db/test/license-keyset.spec.ts`.
+
 ## Autenticação
 
 Autenticação própria do produto (JWT assinado com `AUTH_JWT_SECRET`, sessões no banco, política de senha configurável por organização). O Keycloak foi aposentado em 09/09/2026. Com o CMIaM ligado, o login único prova a identidade e o CMCRM continua emitindo a própria sessão; em falha do CMIaM existe contingência pelo formulário local.
 
 ## Observabilidade
 
-Logs em JSON (Pino), traços OpenTelemetry, erros no GlitchTip (compatível com Sentry), e a pilha opcional de Grafana, Tempo, Loki e Prometheus em `production/infra/observability`. Ver [operação](operacao.md).
+Logs em JSON (Pino), traços OpenTelemetry, erros no GlitchTip (compatível com Sentry), e a pilha opcional de Grafana, Tempo,

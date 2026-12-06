@@ -417,6 +417,20 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
   platform_presales_pair:
     "contém a chave do par com o PreSales, cifrada; é da instalação, não do tenant",
   /**
+   * IAcache (D17, migration 0144): a privada X25519 da instalação e a chave do provedor recebida
+   * no envelope offline, ambas cifradas. Material de credencial, da INSTALAÇÃO (sem
+   * `organization_id`) — o mesmo motivo de `platform_presales_pair`.
+   */
+  platform_iacache:
+    "contém a privada X25519 e a chave do provedor do modo offline, cifradas; é da instalação, não do tenant",
+  /**
+   * IAcache (D17, migration 0144): outbox de uso offline a declarar ao CMSaaS. Dado da INSTALAÇÃO
+   * (sem `organization_id`), transitório (apagado quando o CMSaaS aceita) e com `actor_ref`
+   * (nome legível) que não pode circular num arquivo de tenant.
+   */
+  ai_offline_outbox:
+    "fila transitória de prestação de contas ao CMSaaS, da instalação, não do tenant",
+  /**
    * F3 do doc 16 (migration 0075): a memória de quais mensagens da porta já foram processadas.
    * Tem `organization_id` — a exclusão é pela NATUREZA do dado, não por falta de escopo: uma
    * chave de idempotência restaurada faria o CRM recusar como "repetida" uma mensagem que o

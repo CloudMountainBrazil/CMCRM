@@ -3,7 +3,8 @@ import { ApplicationFailure } from "@temporalio/common";
 import { Connection, WorkflowClient } from "@temporalio/client";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { licencaEhReplay } from "./platform/license-replay.js";
-import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand, fetchReleaseNotes } from "./platform/cmsaas-client.js";
+import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand, fetchReleaseNotes, chavePublicaDoKid, avaliarKeyset, definirEstadoDoKeyset, estadoAtualDoKeyset, raizesDeKeyset, restaurarEstadoDoKeyset, versaoDoKeysetAplicado } from "./platform/cmsaas-client.js";
+import { assinarUsageBatch } from "integrations-security";
 import { processarEntradaDoHeartbeat, registrarDesfechoDoForcamento } from "./platform/heartbeat-inbox.js";
 import { dispararAgendamentoVencido, executarApplyUpdate, registrarReleaseOferecida } from "./platform/update-state.js";
 import { getAppVersion } from "./platform/appVersion.js";
@@ -16,8 +17,8 @@ import {
   montarPayloadDoHeartbeat,
   recuarCursorDeLogs,
 } from "./platform/heartbeat-payload.js";
-import { addBudgetUsage, createDb, createPool, currentBudgetUsage, reconcileBudgetWithHeartbeat, whereOpportunityNotDeleted, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
-import { aplicarChaveDaLicenca } from "db";
+import { addBudgetUsage, aplicarDesfechoDoLote, construirOfflineFallback, createDb, createPool, currentBudgetUsage, decidirDesfechoDoLote, garantirParIacache, montarCorpoDoLote, proximoLote, receberOfflineConfig, revogarConfigOffline, somaPendenteDoOutbox, tentativasDoLote, versaoOfflineAplicada, reconcileBudgetWithHeartbeat, whereOpportunityNotDeleted, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
+import { aplicarChaveDaLicenca, gravarKeysetGuardado, lerKeysetGuardado } from "db";
 import { applyValueTrailScrub, appendErasure, erasureLedgerConfigFromEnv, readErasuresSince, type ErasureKind, type ErasureLedgerEntry, type ErasureOrigin } from "db";
 import {
   entregarDemanda,
@@ -958,7 +959,17 @@ async function opcoesDoGateway(natureza: NaturezaDaChamada, idempotencyKey?: str
         "Um administrador precisa cadastrá-la em Administração → Subscrição."
     );
   }
-  return { baseUrl, apiKey, natureza, ...(idempotencyKey ? { idempotencyKey } : {}) };
+  // IAcache (D17): o fallback direto só existe com envelope ativo, não revogado, dentro de
+  // `expires_at` e com o relógio íntegro — `construirOfflineFallback` confere tudo isso a CADA
+  // chamada (sem cache de processo, mesma disciplina da chave). Qualquer falha aqui vira "sem
+  // offline" (D16 puro): o modo offline nunca pode derrubar a chamada normal.
+  let offline: Awaited<ReturnType<typeof construirOfflineFallback>>;
+  try {
+    offline = await construirOfflineFallback(getDb());
+  } catch (erro) {
+    logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "iacache: falha ao ler a configuração offline; seguindo sem fallback");
+  }
+  return { baseUrl, apiKey, natureza, ...(idempotencyKey ? { idempotencyKey } : {}), ...(offline ? { offline } : {}) };
 }
 
 /** 409 do proxy (chave já vista) é definitivo: vira falha NÃO retentável em vez de gastar as tentativas do Temporal. */
@@ -1343,6 +1354,7 @@ export async function proposeOpportunityEnrichmentActivity(
     tokensInput: usage.inputTokens,
     tokensOutput: usage.outputTokens,
     costUsd: usage.costUsd,
+    offline: usage.offline,
     summary: { fields: linhas.map(([campo]) => campo) },
   });
 
@@ -1519,6 +1531,7 @@ export async function generateMeetingBriefingActivity(input: GenerateBriefingInp
     tokensInput: usage.inputTokens,
     tokensOutput: usage.outputTokens,
     costUsd: usage.costUsd,
+    offline: usage.offline,
     summary: { actionItems: briefing.actionItems.length, summaryChars: briefing.summary.length },
   });
 
@@ -1854,6 +1867,7 @@ interface FinishRunPatch {
   provider?: string | null;
   model?: string | null;
   pricingSource?: string;
+  origin?: "proxy" | "offline";
   costUsd?: number;
   relatedApprovalId?: string;
   errorMessage?: string;
@@ -1885,7 +1899,8 @@ async function reconciliarOrcamentoComHeartbeat(db: Kysely<Database>, ciclo: unk
     const organizacoes = await withScheduler(db, (trx) => trx.selectFrom("organizations").select(["id"]).execute());
     if (organizacoes.length !== 1) return;
     const organizationId = organizacoes[0]!.id;
-    await withTenant(db, { organizationId }, (trx) => reconcileBudgetWithHeartbeat(trx, organizationId, ciclo, enviadoEm));
+    const offlineNaoEnviado = await somaPendenteDoOutbox(db);
+    await withTenant(db, { organizationId }, (trx) => reconcileBudgetWithHeartbeat(trx, organizationId, ciclo, enviadoEm, new Date(), offlineNaoEnviado));
   } catch (erro) {
     logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "r6f: falha ao conciliar o acumulador de orçamento com o heartbeat");
   }
@@ -1979,6 +1994,7 @@ async function recordSystemAiRun(
     tokensOutput?: number;
     tokensCachedInput?: number;
     costUsd: number;
+    offline?: boolean;
     summary: Record<string, unknown>;
   },
 ): Promise<string> {
@@ -2009,6 +2025,7 @@ async function finishAiRun(db: Kysely<Database>, organizationId: string, runId: 
         ...(patch.provider !== undefined ? { provider: patch.provider } : {}),
         ...(patch.model !== undefined ? { model: patch.model } : {}),
         ...(patch.pricingSource !== undefined ? { pricing_source: patch.pricingSource } : {}),
+        ...(patch.origin !== undefined ? { origin: patch.origin } : {}),
         ...(patch.costUsd !== undefined ? { cost_usd: String(patch.costUsd) } : {}),
         ...(patch.relatedApprovalId !== undefined ? { related_approval_id: patch.relatedApprovalId } : {}),
         ...(patch.errorMessage !== undefined ? { error_message: patch.errorMessage } : {}),
@@ -2354,6 +2371,7 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     provider: null,
     model: null,
     pricingSource: outcome.pricingSource,
+    origin: outcome.origin,
     costUsd: outcome.costUsd,
   };
   // O trace de retentativas entra no output da execução — é a evidência visível de que o
@@ -2649,6 +2667,39 @@ export interface CmsaasHeartbeatResult {
   catalogoDeTarefasAdotado?: { acrescentadas: string[]; removidas: string[]; atualizadas: string[] } | null;
 }
 
+/** D18: reconstrói o estado do keyset a partir do banco, reverificando contra as raízes do build. */
+async function carregarEstadoDoKeyset(db: Kysely<Database>): Promise<void> {
+  const g = await lerKeysetGuardado(db);
+  const estado = restaurarEstadoDoKeyset(g ? { keyset: g.keyset, signatureB64: g.signatureB64, version: g.version } : null);
+  if (estado.tipo === "invalido") {
+    logger.warn("keyset: o keyset guardado não verifica contra as raízes deste build — licença e envelopes recusados até um keyset válido");
+  }
+  definirEstadoDoKeyset(estado);
+}
+
+/** D18: avalia (raiz, forma, relógio, sem downgrade), grava e só então passa a valer. Só o veredito vai a log. */
+async function aplicarKeysetRecebido(db: Kysely<Database>, keyset: unknown, signatureB64: string | undefined): Promise<void> {
+  const atual = estadoAtualDoKeyset();
+  const d = avaliarKeyset({
+    keyset,
+    signatureB64,
+    raizes: raizesDeKeyset(),
+    atual: atual.tipo === "aplicado" ? { version: atual.keyset.version, hash: atual.hash } : null,
+  });
+  if (!d.aplicar) {
+    if (d.motivo !== "ja_aplicado") logger.warn({ motivo: d.motivo }, "keyset: license_keyset recusado");
+    return;
+  }
+  const gravou = await gravarKeysetGuardado(db, { keyset: d.keyset, signatureB64: d.signatureB64, version: d.keyset.version, substituirInvalido: atual.tipo === "invalido" });
+  if (!gravou) {
+    // Outro processo gravou versão igual ou maior primeiro: relê em vez de aplicar por cima.
+    await carregarEstadoDoKeyset(db);
+    return;
+  }
+  definirEstadoDoKeyset({ tipo: "aplicado", keyset: d.keyset, hash: d.hash });
+  logger.info({ version: d.keyset.version }, "keyset: license_keyset aplicado");
+}
+
 /**
  * Sem GUC de tenant/scheduler (`withTenant`/`withScheduler`) — `platform_installation_status`
  * (migration 0014) não tem `organization_id` nem RLS, dado da instalação inteira, não de um
@@ -2687,11 +2738,37 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // falha (ver o cabeçalho daquele arquivo).
   const payload = await montarPayloadDoHeartbeat(db);
 
+  // D18: o keyset aplicado é relido do banco A CADA execução (mesma razão da API key: processo
+  // longo, estado que outro processo pode ter mudado) e REVERIFICADO contra as raízes do build. A
+  // versão aplicada vai no pedido; o CMSaaS reenvia o keyset quando a dele é maior.
+  await carregarEstadoDoKeyset(db);
+  payload.body.applied_keyset_version = versaoDoKeysetAplicado();
+
+  // IAcache (D17): a pública X25519 e a versão do envelope aplicado vão no corpo (cobertos pelo
+  // X-Signature). Falha aqui NUNCA derruba o heartbeat — sem ele a instalação perde a licença.
+  try {
+    const par = await garantirParIacache(db);
+    payload.body.iacache_public_key = par.publicSpkiB64;
+    payload.body.applied_offline_config_version = await versaoOfflineAplicada(db);
+  } catch (erro) {
+    logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "iacache: par X25519 indisponível; heartbeat segue sem iacache_public_key");
+  }
+
   const enviadoEm = new Date();
   const result = await submitHeartbeat({ baseUrl, apiKey }, payload.body);
 
 
   const httpOk = result.status === 200 && result.data.success === true;
+  // D18: o keyset desta resposta é aplicado ANTES de verificar qualquer coisa assinada nela — a
+  // licença, os comandos e o envelope offline do MESMO heartbeat já podem ser da chave nova.
+  // Nunca derruba o heartbeat: sem ele a instalação perde a licença.
+  if (httpOk && result.data.license_keyset) {
+    try {
+      await aplicarKeysetRecebido(db, result.data.license_keyset, result.data.license_keyset_signature);
+    } catch (erro) {
+      logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "keyset: falha ao aplicar o license_keyset");
+    }
+  }
   let licenseVerified = false;
   let replaySuspeito = false;
   if (httpOk && result.data.license && result.data.signature) {
@@ -2768,6 +2845,37 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   });
 
   if (httpOk && result.data.ia_kb_billing) await reconciliarOrcamentoComHeartbeat(db, result.data.ia_kb_billing, enviadoEm);
+
+  // IAcache (D17): envelope offline (campo irmão) e suspensão. Fora do `upsert` de status de
+  // propósito e sem nunca propagar: o heartbeat é a licença; o modo offline é um acessório dele.
+  try {
+    if (result.status === 403) {
+      // 403 de suspensão tem o mesmo efeito de um envelope "revoked": para na hora (§1 do desenho) —
+      // MAS só o 403 do PRÓPRIO CMSaaS. Um proxy/WAF/captive portal no caminho também devolve 403, e
+      // apagar a config offline por isso derrubaria a continuidade que ela existe para dar. A prova é a
+      // assinatura: o corpo traz a licença `suspended` assinada (chave do keyset/legada da transição).
+      const d = result.data;
+      const doCmsaas =
+        d?.success === false &&
+        !!d.license &&
+        d.license.status === "suspended" &&
+        !!d.signature &&
+        verifyLicenseSignature(d.license, d.signature);
+      if (doCmsaas) await revogarConfigOffline(db, "heartbeat_403");
+      else logger.warn({ status: 403 }, "iacache: 403 sem licença suspensa assinada pelo CMSaaS — config offline mantida");
+    } else if (httpOk && result.data.offline_config) {
+      const r = await receberOfflineConfig(db, {
+        envelope: result.data.offline_config,
+        signatureB64: result.data.offline_config_signature,
+        chavePublicaDoKid,
+      });
+      // Só o veredito vai a log — nunca o envelope, o claro nem a chave.
+      if (r.aplicada) logger.info({ version: r.version, revogada: r.revogada }, "iacache: offline_config aplicado");
+      else logger.warn({ motivo: r.motivo }, "iacache: offline_config recusado");
+    }
+  } catch (erro) {
+    logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "iacache: falha ao processar o offline_config");
+  }
 
   // Fase 2, itens 1-3: comandos e mensagens. Só quando a resposta é boa — uma resposta de erro não
   // carrega envelope assinado nenhum, e tentar processá-la só produziria ruído de "assinatura
@@ -3651,4 +3759,72 @@ export type { AutomationSweepResult };
 
 export async function runAutomationSweepActivity(): Promise<AutomationSweepResult> {
   return runAutomationSweep(getDb());
+}
+
+
+// =============================================================================================
+// IAcache (D17, C3) — envio do outbox de uso offline ao CMSaaS (`POST /api/ai-proxy/usage-batch`).
+// Schedule do Temporal ao lado do heartbeat; só envia depois de um heartbeat BEM-SUCEDIDO (o
+// CMSaaS está de fato no ar e a credencial vale). Protocolo: desenho-iacache-keyset.md §3.
+// =============================================================================================
+
+export interface IacacheUsageBatchResult {
+  enviados: number;
+  lotes: number;
+  apagados: number;
+  mortos: number;
+  parou?: "sem_heartbeat_ok" | "sem_chave" | "sem_instalacao" | "falha_de_envio" | "vazio";
+}
+
+const IACACHE_MAX_LOTES_POR_RODADA = 20;
+
+/** Um POST do `usage-batch`. Falha de rede vira status 0: o lote segue congelado e volta igual no ciclo seguinte. */
+async function enviarUsageBatch(baseUrl: string, apiKey: string, installationId: string, corpo: string): Promise<{ status: number; dados: unknown }> {
+  try {
+    const resp = await fetch(`${baseUrl}/api/ai-proxy/usage-batch`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+        "X-Usage-Signature": assinarUsageBatch(apiKey, installationId, corpo),
+      },
+      body: corpo,
+      signal: AbortSignal.timeout(30_000),
+    });
+    return { status: resp.status, dados: await resp.json().catch(() => null) };
+  } catch {
+    return { status: 0, dados: null };
+  }
+}
+
+export async function runIacacheUsageBatch(): Promise<IacacheUsageBatchResult> {
+  const db = getDb();
+  const resultado: IacacheUsageBatchResult = { enviados: 0, lotes: 0, apagados: 0, mortos: 0 };
+  const status = await db.selectFrom("platform_installation_status").select(["last_heartbeat_ok", "installation_id"]).where("id", "=", "singleton").executeTakeFirst();
+  if (!status?.last_heartbeat_ok) return { ...resultado, parou: "sem_heartbeat_ok" };
+  if (!status.installation_id) return { ...resultado, parou: "sem_instalacao" };
+  const { apiKey } = await resolveCmsaasApiKey(db);
+  if (!apiKey) return { ...resultado, parou: "sem_chave" };
+  const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
+
+  for (let i = 0; i < IACACHE_MAX_LOTES_POR_RODADA; i += 1) {
+    const lote = await proximoLote(db);
+    if (!lote) return { ...resultado, parou: resultado.lotes === 0 ? "vazio" : undefined };
+    // `sent_at` muda no reenvio; `batch_id` e o conteúdo dos itens, não.
+    const corpo = montarCorpoDoLote(lote, status.installation_id, new Date());
+    const { status: httpStatus, dados } = await enviarUsageBatch(baseUrl, apiKey, status.installation_id, corpo);
+    const desfecho = decidirDesfechoDoLote(httpStatus, dados, lote.linhas.map((l) => l.item_id), await tentativasDoLote(db, lote));
+    await aplicarDesfechoDoLote(db, lote, desfecho);
+    resultado.lotes += 1;
+    if (desfecho.tipo === "concluido") {
+      resultado.enviados += lote.linhas.length;
+      resultado.apagados += desfecho.apagar.length;
+      resultado.mortos += desfecho.mortos.length;
+      if (desfecho.mortos.length) logger.warn({ batch: lote.batchId, recusados: desfecho.mortos.map((m) => ({ item: m.itemId, motivo: m.motivo })) }, "iacache: itens recusados pelo CMSaaS ficam mortos no outbox");
+    } else if (desfecho.tipo === "tentar_depois") {
+      logger.warn({ batch: lote.batchId, erro: desfecho.erro }, "iacache: usage-batch não foi aceito; tenta no próximo ciclo");
+      return { ...resultado, parou: "falha_de_envio" };
+    }
+  }
+  return resultado;
 }

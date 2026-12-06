@@ -20,6 +20,8 @@ export interface SystemAiRunRowParams {
   tokensOutput?: number;
   tokensCachedInput?: number;
   costUsd: number;
+  /** IAcache (D17): a chamada saiu pelo provedor direto — a linha nasce `origin = offline`, `pricing_source = offline` (custo estimado, ainda não bilhetado). */
+  offline?: boolean;
   summary: Record<string, unknown>;
 }
 
@@ -40,7 +42,8 @@ export function buildSystemAiRunRow(organizationId: string, params: SystemAiRunR
     cost_usd: String(params.costUsd),
     provider: params.provider,
     model: params.model,
-    pricing_source: PRICING_SOURCE_PROXY,
+    pricing_source: params.offline ? "offline" : PRICING_SOURCE_PROXY,
+    origin: params.offline ? "offline" : "proxy",
     finished_at: finishedAt,
   };
 }

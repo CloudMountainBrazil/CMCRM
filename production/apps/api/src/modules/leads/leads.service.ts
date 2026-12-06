@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { ConfigService } from "@nestjs/config";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
+import { opcoesOfflineDaApi } from "../../common/iacache-fallback.js";
 import { gerarTextoViaGateway } from "ai-gateway";
 import {
   addBudgetUsage,
@@ -574,6 +575,8 @@ export class LeadsService {
         apiKey,
         // D16: há uma pessoa parada na ficha esperando o clique responder.
         natureza: "sincrono",
+        // D17: com o ai-proxy fora (status 0/5xx), o IAcache chama o provedor direto.
+        ...(await opcoesOfflineDaApi(this.db)),
       },
       {
         taskType: SCORE_EXPLANATION_TASK_TYPE,
@@ -608,7 +611,10 @@ export class LeadsService {
           status: "concluido",
           output: JSON.stringify({ explanation }),
           cost_usd: String(resultado.custoCobradoUsd),
-          pricing_source: "proxy",
+          // D17: com o proxy fora, a chamada saiu pelo provedor direto — custo ESTIMADO, ainda não
+          // bilhetado pelo CMSaaS (o outbox leva o uso). A linha nasce `offline`, como no worker.
+          pricing_source: resultado.origem === "offline" ? "offline" : "proxy",
+          origin: resultado.origem === "offline" ? "offline" : "proxy",
           finished_at: generatedAt.toISOString(),
         })
         .execute();
