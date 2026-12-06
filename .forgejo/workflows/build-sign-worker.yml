@@ -73,10 +73,26 @@ jobs:
           [ -n "$REG_USER" ] && [ -n "$REG_TOKEN" ] || { echo "FAIL CLOSED: FORGE_PACKAGES_USER/FORGE_PACKAGES_TOKEN ausentes (secret da organizacao ou do dono)"; exit 1; }
           printf '%s' "$REG_TOKEN" | docker login "$REGISTRY" -u "$REG_USER" --password-stdin
       - name: Build (uma vez)
+        # F3-1b6 (06/12/2026): sem chave de licença padrão. A pública do CMSaaS de produção (Miami) vem da
+        # variável do repositório; sem ela o job falha cedo (o Dockerfile também falha sem o ARG).
+        env:
+          CMSAAS_LICENSE_PUBLIC_KEY: ${{ vars.CMSAAS_LICENSE_PUBLIC_KEY }}
         run: |
+          [ -n "$CMSAAS_LICENSE_PUBLIC_KEY" ] || { echo "FAIL CLOSED: variavel CMSAAS_LICENSE_PUBLIC_KEY ausente no repositorio (publica do CMSaaS de producao)"; exit 1; }
           docker build --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             --build-arg "IMAGE_REVISION=${GITHUB_SHA}" --build-arg "IMAGE_SOURCE=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --build-arg "CMSAAS_LICENSE_PUBLIC_KEY=${CMSAAS_LICENSE_PUBLIC_KEY}" \
             -t "${{ steps.nome.outputs.image }}:${GITHUB_SHA}" -f "$DOCKERFILE" "$CONTEXT"
+      - name: Conferir a pública embutida (sha256 contra a variável) — FAIL CLOSED se diferir
+        env:
+          CMSAAS_LICENSE_PUBLIC_KEY: ${{ vars.CMSAAS_LICENSE_PUBLIC_KEY }}
+        run: |
+          emb=$(docker run --rm --entrypoint sh "${{ steps.nome.outputs.image }}:${GITHUB_SHA}" -c 'sed -n "s/^const CMSAAS_LICENSE_PUBLIC_KEY = \"\(.*\)\";\$/\1/p" /workspace/production/infra/temporal/src/platform/cmsaas-client.ts')
+          got=$(printf '%s' "$emb" | base64 -d | sha256sum | cut -d' ' -f1)
+          want=$(printf '%s' "$CMSAAS_LICENSE_PUBLIC_KEY" | base64 -d | sha256sum | cut -d' ' -f1)
+          echo "sha256 (DER) da publica embutida na imagem: $got"
+          echo "sha256 (DER) da variavel CMSAAS_LICENSE_PUBLIC_KEY: $want"
+          [ -n "$emb" ] && [ "$got" = "$want" ] || { echo "FAIL CLOSED: a publica embutida nao e a da variavel"; exit 1; }
       - name: Push e digest
         id: push
         run: |

@@ -130,10 +130,9 @@ export interface HeartbeatResponse {
 // FONTE durante o build (`sed`, com `grep -c` conferindo exatamente 1 ocorrência ANTES de
 // trocar — falha o build se não achar, em vez de gerar imagem com a chave errada em silêncio;
 // ver README-build.md). Sem variável de ambiente nenhuma na jogada, depois do build não existe
-// forma de mudar este valor sem reconstruir a imagem com outro `--build-arg`. Sem o ARG (build
-// local, `pnpm worker`, instalação de cliente, suíte de teste), o `Dockerfile.worker` tem o
-// próprio literal de produção como padrão do ARG — a substituição troca o valor por ele mesmo,
-// saindo idêntica a hoje.
+// forma de mudar este valor sem reconstruir a imagem com outro `--build-arg`. F3-1b6 (06/12/2026): o literal abaixo é a pública de DEV (.102), usada só por `pnpm worker` local e
+// pela suíte de teste. Nenhuma imagem a herda por padrão: o `Dockerfile.worker` não tem padrão para o
+// ARG e falha sem ele; `build.sh` só a usa com `CMCRM_BUILD_DEV=1` (host cmcrm-dev-01).
 const CMSAAS_LICENSE_PUBLIC_KEY = "MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs=";
 
 // ---------------------------------------------------------------------------------------------

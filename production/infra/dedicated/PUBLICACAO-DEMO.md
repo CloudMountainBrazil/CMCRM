@@ -62,9 +62,7 @@ para quem publicar depois.
 
 **PASSO OBRIGATÓRIO — chave de licença do CMSaaS de DESTINO (lição de 12/11/2026).** A chave
 pública que verifica a licença é embutida na imagem do **worker** por build-arg
-(`CMSAAS_LICENSE_PUBLIC_KEY`, `Dockerfile.worker`). Sem a variável, `build.sh` usa a chave
-padrão (`CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT`), que **não é a da demo**. Publicada a demo
-assim, a licença deixa de verificar **em silêncio** (`license_verified=f`; o "Licensed to"
+(`CMSAAS_LICENSE_PUBLIC_KEY`, `Dockerfile.worker`). Desde 06/12/2026 **não existe chave padrão**: sem a variável, `build.sh` e o `Dockerfile.worker` FALHAM. Na demo use SEMPRE `CMSAAS_LICENSE_PUBLIC_KEY=<pública da demo>` (`key_vfuifq88l`) em toda publicação; `CMCRM_BUILD_DEV=1` é só do cmcrm-dev-01 e NUNCA vale na demo. Publicada a demo com a chave errada, a licença deixa de verificar **em silêncio** (`license_verified=f`; o "Licensed to"
 perde a logo) e todos os containers continuam `healthy`. Para a demo, exporte a chave do
 CMSaaS da demo (`cmsaas-demo-01`) **antes** do build:
 

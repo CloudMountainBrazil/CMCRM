@@ -149,6 +149,9 @@ services:
     build:
       context: ../../..
       dockerfile: production/infra/dedicated/Dockerfile.worker
+      args:
+        # F3-1b6: sem padrão; vazio => o Dockerfile.worker aborta o build com mensagem clara.
+        CMSAAS_LICENSE_PUBLIC_KEY: ${CMSAAS_LICENSE_PUBLIC_KEY:-}
     container_name: cmcrm-dedicated-worker
     restart: unless-stopped
     depends_on:
