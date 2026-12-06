@@ -418,6 +418,75 @@ export function verifyLicenseSignature(
   return verificarComKid(payload, signatureBase64, ctx);
 }
 
+export type MotivoDeFalhaDaLicenca =
+  | "sem_assinatura"
+  | "payload_invalido"
+  | "keyset_invalido"
+  | "kid_ausente"
+  | "kid_nao_listado"
+  | "kid_fora_de_vigencia"
+  | "assinatura_nao_confere";
+
+export interface FalhaDaLicenca {
+  motivo: MotivoDeFalhaDaLicenca;
+  /** `kid` declarado no payload assinado (só o id; nunca chave nem payload). */
+  kid_assinatura: string | null;
+  /** `kid`s que a instalação aceitaria agora (só ids): do keyset, ou "legada" sem keyset. */
+  kid_esperado: string;
+}
+
+/**
+ * Diagnóstico de uma licença que NÃO verificou: o porquê, sem expor chave nem payload. Só deve ser
+ * chamada depois de `verifyLicenseSignature` devolver false; replica a escolha da chave de
+ * `verificarComKid` para separar as causas que o booleano esconde.
+ */
+export function diagnosticarFalhaDaLicenca(
+  payload: unknown,
+  signatureBase64: string | undefined,
+  ctx?: ContextoDeVerificacao,
+): FalhaDaLicenca {
+  const estado = ctx?.estado ?? estadoDoKeyset;
+  const agora = ctx?.agora ?? new Date();
+  const kidBruto = payload !== null && typeof payload === "object" ? (payload as Record<string, unknown>).kid : undefined;
+  const kid_assinatura = typeof kidBruto === "string" && kidBruto.length > 0 ? kidBruto : null;
+  const vigentes = estado.tipo === "aplicado"
+    ? estado.keyset.license_public_keys.filter((c) => chaveDoKeyset(estado.keyset, c.kid, agora) !== null).map((c) => c.kid)
+    : [];
+  const kid_esperado = estado.tipo === "nenhum" ? "legada" : estado.tipo === "invalido" ? "(keyset invalido)" : vigentes.join(",") || "(nenhum vigente)";
+  const falha = (motivo: MotivoDeFalhaDaLicenca): FalhaDaLicenca => ({ motivo, kid_assinatura, kid_esperado });
+  if (!signatureBase64) return falha("sem_assinatura");
+  if (payload === null || typeof payload !== "object") return falha("payload_invalido");
+  if (estado.tipo === "invalido") return falha("keyset_invalido");
+  if (estado.tipo === "aplicado") {
+    if (!kid_assinatura) return falha("kid_ausente");
+    if (!estado.keyset.license_public_keys.some((c) => c.kid === kid_assinatura)) return falha("kid_nao_listado");
+    if (!vigentes.includes(kid_assinatura)) return falha("kid_fora_de_vigencia");
+  }
+  return falha("assinatura_nao_confere");
+}
+
+/**
+ * `verifyLicenseSignature` + um `warn` quando falha (uma linha: motivo e ids de kid). O valor
+ * devolvido é o mesmo do booleano; sucesso não loga nada. Sem isso a falha era silenciosa e
+ * `license_verified=false` não dizia por quê.
+ */
+export function verificarLicencaComLog(
+  payload: LicenseStatusPayload,
+  signatureBase64: string,
+  log: { warn: (obj: Record<string, unknown>, msg: string) => void },
+  ctx?: ContextoDeVerificacao,
+): boolean {
+  const ok = verifyLicenseSignature(payload, signatureBase64, ctx);
+  if (!ok) {
+    const f = diagnosticarFalhaDaLicenca(payload, signatureBase64, ctx);
+    log.warn(
+      { motivo: f.motivo, kid_esperado: f.kid_esperado, kid_assinatura: f.kid_assinatura },
+      `licença: verificação falhou (${f.motivo}) — license_verified=false`,
+    );
+  }
+  return ok;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Fase 2 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md`, item 1 (ADR 0013 §2.2).
 //
