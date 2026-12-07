@@ -12,7 +12,7 @@ Ressalva do CRM-G3: ao reabrir, o motivo da perda sumia. Decisão do dono (06/12
 
 ### Funis, metas e agenda por papel (07/12/2026, CRM-V)
 Decisão do dono (07/12/2026, "Cada um no seu papel").
-- **Metas.** Gestor e Administrador veem todas as metas de liderança; o Executivo (e o Visualizador) só a própria. Meta de liderança alheia em PATCH/DELETE responde 404, e cadastrar meta de liderança para outro alvo responde 403 a quem só vê o próprio. Corrige de passagem o PATCH de meta sem período no corpo, que recusava com 400 metas de janeiro a dezembro.
+- **Metas.** Gestor, Diretor e Administrador veem TODAS as metas da organização (liderança e pessoais, de qualquer alvo); o Executivo, o Visualizador e o Pré-vendas só a própria. Meta pessoal alheia não é alterada nem por quem a lê (403). Meta de liderança alheia em PATCH/DELETE responde 404, e cadastrar meta de liderança para outro alvo responde 403 a quem só vê o próprio. Corrige de passagem o PATCH de meta sem período no corpo, que recusava com 400 metas de janeiro a dezembro.
 - **Agenda.** Só o dono do evento e os participantes veem, inclusive o Administrador. Migration `0147_calendar_event_attendees` (coluna `attendee_user_ids`); o dono convida por `attendeeUserIds` no POST/PATCH. Só o dono altera ou apaga (participante recebe 403, quem não vê recebe 404).
 - **Funis.** Sem mudança: todos leem, só o Administrador altera (já era assim; agora com matriz de teste).
 - **Item extra.** `ai-knowledge`, `ai-memory` e automações: análise registrada em `docs/05-DECISOES.md`, sem recorte por dono.
