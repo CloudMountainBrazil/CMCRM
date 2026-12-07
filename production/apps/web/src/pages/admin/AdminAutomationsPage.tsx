@@ -244,6 +244,9 @@ function CriarTarefaFields({ form, setForm }: { form: FormState; setForm: SetFor
           ]}
         />
       </Field>
+      <p className="type-aux text-text-muted">
+        A tarefa vai ao dono do registro que disparou a automação.
+      </p>
     </>
   );
 }

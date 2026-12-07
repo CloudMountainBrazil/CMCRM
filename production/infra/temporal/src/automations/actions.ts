@@ -32,7 +32,84 @@ export interface CriarTarefaPayload {
   title: string;
   description: string | null;
   priority: "alta" | "media" | "baixa";
-  assigneeUserId: string | null;
+  /**
+   * CRM-AU (dono, 07/12/2026): LEGADO, ignorado. A tarefa vai SEMPRE ao dono do registro que
+   * disparou a automação (`resolveTaskAssignee`); regra antiga que ainda carrega o campo continua
+   * valendo, sem migration destrutiva.
+   */
+  assigneeUserId?: string | null;
+}
+
+/** Tabela e coluna de dono de cada entidade que dispara automação (`CUSTOM_FIELD_ENTITY_TYPES`). */
+const ENTITY_OWNER: Record<string, { table: "companies" | "people" | "leads" | "opportunities" }> = {
+  company: { table: "companies" },
+  person: { table: "people" },
+  lead: { table: "leads" },
+  opportunity: { table: "opportunities" },
+};
+
+/**
+ * CRM-AU. Quem recebe a tarefa de automação: 1) o DONO (`owner_user_id`) da entidade que disparou,
+ * se ativo; 2) sem dono (ou dono desligado), a regra do CRM-B3: o CRIADOR do registro (ator do
+ * `insert` mais antigo em `audit_log`), se ativo na organização; 3) senão o `org_admin` ativo mais
+ * antigo (`created_at`, desempate por `id`); 4) nenhum: `null` (tarefa sem responsável, nada inventado).
+ */
+export async function resolveTaskAssignee(
+  trx: Transaction<Database>,
+  organizationId: string,
+  entityType: string,
+  entityId: string,
+): Promise<string | null> {
+  const entity = ENTITY_OWNER[entityType];
+  if (entity) {
+    const row = await trx
+      .selectFrom(entity.table)
+      .select("owner_user_id as ownerUserId")
+      .where("id", "=", entityId)
+      .executeTakeFirst();
+    if (row?.ownerUserId) {
+      const owner = await trx
+        .selectFrom("users")
+        .select("id")
+        .where("id", "=", row.ownerUserId)
+        .where("organization_id", "=", organizationId)
+        .where("status", "=", "ativo")
+        .executeTakeFirst();
+      if (owner) return owner.id;
+    }
+    const insert = await trx
+      .selectFrom("audit_log")
+      .select("actor_user_id as actorUserId")
+      .where("entity_table", "=", entity.table)
+      .where("entity_id", "=", entityId)
+      .where("action", "=", "insert")
+      .where("actor_user_id", "is not", null)
+      .orderBy("created_at", "asc")
+      .orderBy("id", "asc")
+      .limit(1)
+      .executeTakeFirst();
+    if (insert?.actorUserId) {
+      const creator = await trx
+        .selectFrom("users")
+        .select("id")
+        .where("id", "=", insert.actorUserId)
+        .where("organization_id", "=", organizationId)
+        .where("status", "=", "ativo")
+        .executeTakeFirst();
+      if (creator) return creator.id;
+    }
+  }
+  const admin = await trx
+    .selectFrom("users")
+    .select("id")
+    .where("organization_id", "=", organizationId)
+    .where("role", "=", "org_admin")
+    .where("status", "=", "ativo")
+    .orderBy("created_at", "asc")
+    .orderBy("id", "asc")
+    .limit(1)
+    .executeTakeFirst();
+  return admin?.id ?? null;
 }
 
 export interface NotificarPayload {
@@ -85,13 +162,14 @@ export async function executeCriarTarefa(
           ? { person_id: entityId }
           : {};
 
+  const assigneeUserId = await resolveTaskAssignee(trx, organizationId, entityType, entityId);
   const task = await trx
     .insertInto("tasks")
     .values({
       organization_id: organizationId,
       title: payload.title,
       description: payload.description,
-      assignee_user_id: payload.assigneeUserId,
+      assignee_user_id: assigneeUserId,
       priority: payload.priority,
       origin: "automacao",
       ...linkColumn,

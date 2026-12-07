@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Tarefa de automação vai ao dono do registro (07/12/2026, CRM-AU)
+A ação "criar tarefa" das automações atribui sempre ao dono do registro que disparou (empresa, pessoa, lead ou oportunidade). Sem dono, vai ao criador, se ativo; senão ao administrador ativo mais antigo. O responsável fixo das regras antigas passa a ser ignorado; as regras continuam funcionando, sem migration. O editor avisa na própria ação.
+
 ### Reabertura guarda o desfecho anterior (07/12/2026, CRM-G3b)
 Ressalva do CRM-G3: ao reabrir, o motivo da perda sumia. Decisão do dono (06/12/2026): voltar a aberta limpa o desfecho **e registra no histórico**.
 - Migration `0148_opportunity_reopen_outcome`: duas colunas nulas em `opportunity_stage_history` (`reopened_from_status`, `reopened_from_outcome_reason`), gravadas na reabertura junto de quem reabriu e quando. Sem backfill.
