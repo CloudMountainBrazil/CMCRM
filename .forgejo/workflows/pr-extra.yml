@@ -1,7 +1,7 @@
 # Template canônico — verificações extras de PR da esteira de qualidade (F4 onda 1).
 # Copie para .forgejo/workflows/ do produto, junto com scripts/ci/esteira_pr_extra.py (cópia de
 # templates/scripts/) e a política policies/licencas-proibidas.txt. Resolva os pontos "# ADAPTAR:".
-# runs-on: quality sempre — nunca scan/semgrep/trivy/pilot* (runner de deploy pré-existente).
+# runs-on: quality-scan sempre — nunca scan/semgrep/trivy/pilot* (runner de deploy pré-existente).
 #
 # Duas verificações, as duas em MODO AVISO por 14 dias (decisão do dono, 30/11/2026):
 #   squawk   — migrações SQL alteradas no PR (migração perigosa: DROP COLUMN, índice sem
@@ -53,7 +53,7 @@ env:
 
 jobs:
   squawk:
-    runs-on: quality
+    runs-on: quality-scan
     container:
       # Mesma imagem do trivy do toolchain.lock.md (Alpine, tem apk). Só serve de base: o squawk
       # é o binário musl pinado por sha256 abaixo, baixado no passo.
@@ -134,7 +134,7 @@ jobs:
         run: python3 scripts/ci/esteira_pr_extra.py squawk .squawk.json
 
   licencas:
-    runs-on: quality
+    runs-on: quality-scan
     container:
       image: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a # 0.56.2
       volumes:

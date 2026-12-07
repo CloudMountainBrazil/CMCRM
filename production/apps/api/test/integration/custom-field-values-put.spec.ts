@@ -69,14 +69,12 @@ describe("PUT /custom-field-values (A-C-05)", () => {
 
   it("grava 7 em campo number (200), lê de volta, limpa com null e recusa 'abc' (400 do serviço)", async () => {
     const companyId = await createSyntheticCompany(org, "Empresa campo PUT (CRM-G1)");
-    const def = await http()
-      .post("/custom-field-definitions")
-      .send({
-        entityType: "company",
-        key: "faturamento_g1",
-        label: "Faturamento",
-        fieldType: "number",
-      });
+    const def = await http().post("/custom-field-definitions").send({
+      entityType: "company",
+      key: "faturamento_hml",
+      label: "Faturamento",
+      fieldType: "number",
+    });
     expect(def.status).toBe(201);
     const url = `/custom-field-values/company/${companyId}/${def.body.id}`;
     const valorLido = async () =>

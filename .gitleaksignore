@@ -47,3 +47,5 @@ c1f3f2a4cce93ca0aa27502fd712cb08d5f19ee2:production/packages/ai-gateway/test/gat
 f80a186fdf222dd983787348d8ddc97da3b130c0:production/apps/api/test/unit/report-problem-redact-secrets.spec.ts:generic-api-key:54
 # Idem: JWT sintetico (payload so com sub/org) para o caso "JWT" do redator.
 f80a186fdf222dd983787348d8ddc97da3b130c0:production/apps/api/test/unit/report-problem-redact-secrets.spec.ts:jwt:30
+# CRM-W2: falso positivo (key de definicao de campo personalizado em teste, nao segredo). Historico permanente: o commit ad7377c1 nao e reescrito (regra EXC3 da esteira).
+ad7377c1094bc2e56bfc8efb1d17bfffb64e4ba7:production/apps/api/test/integration/custom-field-values-put.spec.ts:generic-api-key:76

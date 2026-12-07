@@ -186,8 +186,9 @@ jobs:
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
-          git remote add origin "https://x-access-token:${FORGEJO_TOKEN}@forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF"
+          git remote add origin "https://forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' \
+            fetch --quiet origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
       - name: Gitleaks (versão mais nova) — aviso, issue esteira-aviso
         env:
@@ -437,10 +438,11 @@ jobs:
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
-          git remote add origin "https://x-access-token:${FORGEJO_TOKEN}@forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
+          git remote add origin "https://forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
           [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
             || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
-          git fetch --quiet --depth 1 origin "$EXPECTED_SHA"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' \
+            fetch --quiet --depth 1 origin "$EXPECTED_SHA"
           git checkout -q --detach "$EXPECTED_SHA"
           [ "$(git rev-parse HEAD)" = "$EXPECTED_SHA" ] || { echo "FALHA: HEAD diverge do SHA do evento"; exit 1; }
       - name: Audit por lockfile — gate CRITICAL/HIGH com correção
