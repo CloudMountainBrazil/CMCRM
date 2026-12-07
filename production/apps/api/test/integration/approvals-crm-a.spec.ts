@@ -265,4 +265,41 @@ describe("CRM-A: rejeição com alçada, rascunho quando tudo é rejeitado e avi
     expect(avisos[0]!.title).toMatch(/rejeitada/);
     expect(avisos[0]!.read_at).toBeNull();
   });
+
+  it("N-CRM-B04: decisão PARCIAL (item pendente) não avisa; só o último item avisa, uma vez", async () => {
+    const { approvalId, itemIds } = await submeter([40, 25], "aviso-parcial");
+    const avisosDecisao = async () =>
+      (await notificacoes(solicitante.id, approvalId)).filter(
+        (n) => n.kind === "aprovacao_decidida",
+      );
+    await decidir(appDecisor, approvalId, itemIds[0]!, "rejeitado").expect(200);
+    expect(await avisosDecisao()).toHaveLength(0);
+    await decidir(appDecisor, approvalId, itemIds[1]!, "aprovado").expect(200);
+    expect(await avisosDecisao()).toHaveLength(1);
+  });
+
+  async function marcarProposta(proposalId: string, status: string) {
+    await getMigratorDb()
+      .updateTable("proposals")
+      .set({ status })
+      .where("id", "=", proposalId)
+      .execute();
+  }
+
+  it("SEGINFO: sem alçada, proposta JÁ ACEITA => 403 (não 409), aprovando ou rejeitando", async () => {
+    // Oportunidade na equipe do outro gestor: ele enxerga, mas não é o gestor direto do vendedor.
+    const { proposal, approvalId, itemIds } = await submeter([40], "sem-alcada-aceita", colega.id);
+    await marcarProposta(proposal.id, "aceita");
+    expect((await decidir(appOutro, approvalId, itemIds[0]!, "rejeitado")).status).toBe(403);
+    expect((await decidir(appOutro, approvalId, itemIds[0]!, "aprovado")).status).toBe(403);
+    // Quem tem alçada e acesso continua recebendo o 409 do estado.
+    expect((await decidir(appDecisor, approvalId, itemIds[0]!, "aprovado")).status).toBe(409);
+  });
+
+  it("SEGINFO: fora do escopo, proposta em estado inválido => 404 (não 409 nem 403)", async () => {
+    const { proposal, approvalId, itemIds } = await submeter([40], "fora-escopo-aceita");
+    await marcarProposta(proposal.id, "aceita");
+    expect((await decidir(appOutro, approvalId, itemIds[0]!, "aprovado")).status).toBe(404);
+    expect((await decidir(appOutro, approvalId, itemIds[0]!, "rejeitado")).status).toBe(404);
+  });
 });

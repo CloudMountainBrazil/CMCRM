@@ -25,7 +25,7 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | Tarefas e agenda | `/api/tasks`, `/api/calendar-events`, `/api/meetings` | Atividades do dia a dia |
 | Meu Dia | `/api/today` | Painel pessoal |
 | Comunicação | `/api/communications` | E-mail |
-| Aprovações | `/api/approvals` | Fila de decisões por alçada. Aprovar e rejeitar: gestor direto do vendedor ou administrador; decisão sobre proposta fora de `aguardando_aprovacao` é 409 |
+| Aprovações | `/api/approvals` | Fila de decisões por alçada. Aprovar e rejeitar: gestor direto do vendedor ou administrador; a ordem das respostas é escopo (404), alçada (403), estado (409): quem não vê a aprovação recebe 404, quem não tem alçada recebe 403 em qualquer estado, e o 409 (proposta fora de `aguardando_aprovacao`) só chega a quem tem acesso e alçada |
 | Usuários e equipes | `/api/users`, `/api/teams`, `/api/permission-profiles` | Convites, perfis e equipes |
 | IA | `/api/ai-analysis`, `/api/ai-agents`, `/api/ai-runs` | Análises, agentes e execuções |
 | Integrações | `/api/integrations` | Google, Microsoft, e-mail próprio, Read.ai |

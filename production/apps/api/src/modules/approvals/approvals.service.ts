@@ -512,7 +512,9 @@ export class ApprovalsService {
     const approval = await this.findById(tenantContext, viewerEmail, approvalId);
     const item = approval.items.find((candidate) => candidate.id === itemId);
     if (!item) throw new NotFoundException("item de aprovação não encontrado");
-    if (item.status !== "pendente") throw new BadRequestException("item já decidido");
+    // "item já decidido" revela estado: em comerciais só depois da alçada (CRM-A, SEGINFO).
+    if (approval.category !== "comerciais" && item.status !== "pendente")
+      throw new BadRequestException("item já decidido");
 
     /**
      * U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — D-AUTOAPROVACAO (dono, 08/11/2026): quem
@@ -544,23 +546,17 @@ export class ApprovalsService {
       if (!approval.relatedProposalId || !item.proposalItemId)
         throw new BadRequestException("aprovação sem proposta associada");
 
-      /**
-       * N-CRM-B01 — pré-condição ANTES de gravar qualquer coisa: a proposta precisa seguir
-       * 'aguardando_aprovacao'. Se já foi aceita/recusada/enviada (dado antigo ou corrida), a
-       * decisão não commita e a API responde 409, em vez de gravar o item e só depois falhar
-       * com 400 no `submitForSending`.
-       */
       const proposal = await this.proposals.findById(
         tenantContext,
         viewerEmail,
         approval.relatedProposalId,
       );
-      if (proposal.status !== "aguardando_aprovacao") {
-        throw new ConflictException(
-          `a proposta está '${proposal.status}' e não aguarda mais aprovação — esta decisão não pode ser registrada`,
-        );
-      }
 
+      /**
+       * CRM-A (SEGINFO, 07/12/2026) — ordem: ESCOPO (404, em `findById`) -> ALÇADA (403) ->
+       * ESTADO (409/400). Quem não tem alçada recebe 403 seja qual for o estado da proposta;
+       * o 409 só aparece para quem tem acesso e alçada, senão viraria oráculo de estado.
+       */
       if (dto.decision === "rejeitado") {
         // S-CRM-03 (dono, 06/12/2026): rejeitar exige ser o gestor direto do vendedor ou
         // administrador, como aprovar. Antes de qualquer escrita (`capItemDiscount` abaixo).
@@ -568,6 +564,31 @@ export class ApprovalsService {
           tenantContext,
           viewerEmail,
           proposal.createdByUserId,
+        );
+      } else {
+        const proposalItem = proposal.items.find(
+          (candidate) => candidate.id === item.proposalItemId,
+        );
+        if (!proposalItem) throw new NotFoundException("item da proposta não encontrado");
+        await this.approvalTiers.assertCanDecideDiscount(
+          tenantContext,
+          viewerEmail,
+          Number(proposalItem.discountPercent),
+          proposal.createdByUserId,
+        );
+      }
+
+      if (item.status !== "pendente") throw new BadRequestException("item já decidido");
+
+      /**
+       * N-CRM-B01 — pré-condição ANTES de gravar qualquer coisa: a proposta precisa seguir
+       * aguardando_aprovacao. Se já foi aceita/recusada/enviada (dado antigo ou corrida), a
+       * decisão não commita e a API responde 409, em vez de gravar o item e só depois falhar
+       * com 400 no `submitForSending`.
+       */
+      if (proposal.status !== "aguardando_aprovacao") {
+        throw new ConflictException(
+          `a proposta está '${proposal.status}' e não aguarda mais aprovação — esta decisão não pode ser registrada`,
         );
       }
 
@@ -631,7 +652,8 @@ export class ApprovalsService {
           await this.resolveApprovalNotifications(trx, approvalId, overallStatus);
         }
         // N-CRM-B04: ao decidir o ÚLTIMO item, o solicitante é avisado do resultado.
-        if (overallStatus !== "pendente") {
+        // Só quando NENHUM item está pendente: a decisão parcial não avisa (CHANGELOG).
+        if (!rows.some((row) => row.status === "pendente")) {
           await this.notifyRequesterOfDecision(trx, approval, overallStatus, actor.userId);
         }
         return rows.map((row) => row.status);
