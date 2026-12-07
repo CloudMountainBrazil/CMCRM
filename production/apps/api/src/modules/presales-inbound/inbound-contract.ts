@@ -943,6 +943,11 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
   }
 }
 
+/** Aviso aos administradores quando o PreSales cria a oportunidade aqui (CRM-F3N). */
+export function tituloDaOportunidadeVindaDoPresales(oportunidade: string): string {
+  return `Nova oportunidade vinda do PreSales: ${oportunidade} — atribua um responsável`;
+}
+
 /**
  * O título do aviso quando uma versão da proposta CHEGA (PUT da proposta). Não é o "pronta" do
  * marco `proposal_ready` (esse é o evento do PreSales): chegar é receber a versão, e a versão vai

@@ -12,6 +12,7 @@ import {
   MARCOS_FORTES,
   STATUS_NO_CRM,
   tituloDaNovaVersaoDaProposta,
+  tituloDaOportunidadeVindaDoPresales,
   tituloDoMarco,
   TRANSICAO,
   validarEstadoDoProjeto,
@@ -578,25 +579,62 @@ export class PresalesInboundService {
       source_id: demanda.id,
     };
 
-    if (demanda.sentByUserId) {
+    // Quem recebe: 1) quem enviou, quando o CRM sabe; 2) sem remetente (demanda espelho do F3),
+    // o DONO ATUAL da oportunidade, lido agora, na hora do evento (CRM-F3N / item 3: depois do
+    // "Atribuir" o marco acende o sino de quem responde pela oportunidade, e não o de todo admin);
+    // 3) só se ela ainda está sem dono, os administradores ativos da organização.
+    const destino = demanda.sentByUserId ?? (await this.donoAtivoDaOportunidade(trx, demanda));
+    if (destino) {
       const existe = await trx
         .selectFrom("users")
         .select("id")
-        .where("id", "=", demanda.sentByUserId)
+        .where("id", "=", destino)
         .executeTakeFirst();
       if (existe) {
         await trx
           .insertInto("notifications")
-          .values({ ...base, user_id: demanda.sentByUserId })
+          .values({ ...base, user_id: destino })
           .execute();
         return;
       }
     }
 
+    await this.avisarAdmins(trx, base);
+  }
+
+  /** O dono atual da oportunidade, se existir e estiver ativo; senão `null`. */
+  private async donoAtivoDaOportunidade(
+    trx: Transaction<Database>,
+    demanda: DemandaResolvida,
+  ): Promise<string | null> {
+    const linha = await trx
+      .selectFrom("opportunities")
+      .innerJoin("users", "users.id", "opportunities.owner_user_id")
+      .select("users.id as id")
+      .where("opportunities.id", "=", demanda.opportunityId)
+      .where("users.status", "=", "ativo")
+      .executeTakeFirst();
+    return linha?.id ?? null;
+  }
+
+  /** Um aviso para cada administrador ATIVO da organização (o SELECT roda sob RLS do tenant). */
+  private async avisarAdmins(
+    trx: Transaction<Database>,
+    base: {
+      organization_id: string;
+      kind: string;
+      title: string;
+      body: string | null;
+      route: string;
+      source_table: string;
+      source_id: string;
+    },
+  ): Promise<void> {
     const admins = await trx
       .selectFrom("users")
       .select("id")
       .where("role", "=", "org_admin")
+      .where("status", "=", "ativo")
       .execute();
     if (admins.length === 0) return;
     await trx
@@ -2099,7 +2137,7 @@ export class PresalesInboundService {
           created_at: new Date().toISOString(),
         };
 
-        await trx
+        const demandaEspelho = await trx
           .insertInto("presales_demands")
           .values({
             organization_id: org.organizationId,
@@ -2131,7 +2169,24 @@ export class PresalesInboundService {
             sent_by_user_id: null,
             sent_at: new Date().toISOString(),
           })
-          .execute();
+          .returning(["id"])
+          .executeTakeFirstOrThrow();
+
+        // CRM-F3N (decisão do dono, 07/12/2026): o CMPCP criou uma oportunidade aqui, e os
+        // administradores da organização são avisados no sino. Um aviso por oportunidade criada:
+        // a gravação está na MESMA transação da criação, e a repetição da chamada (mesma chave)
+        // é respondida pela reserva de idempotência antes de chegar aqui.
+        await this.avisarAdmins(trx, {
+          organization_id: org.organizationId,
+          kind: "presales_demand",
+          title: tituloDaOportunidadeVindaDoPresales(pedido.name),
+          body: null,
+          route: donoDaOportunidade
+            ? `/opportunities/${oportunidade.id}`
+            : "/opportunities/sem-dono",
+          source_table: "presales_demands",
+          source_id: demandaEspelho.id,
+        });
 
         return {
           status: 201,

@@ -195,6 +195,10 @@ export class IntegrationCatalogService {
         } satisfies IntegrationStatusDto;
       });
 
+      // CRM-F3N (ordem do dono, 07/12/2026: "só não mostrar"): a Econodata continua no catálogo do
+      // código, mas nenhuma tela a cita enquanto a organização não a configurou.
+      const visiveis = integrations.filter((e) => e.key !== "econodata" || e.configured);
+
       const unlockedBy = (feature: NonNullable<IntegrationDef["unlocks"]>) =>
         integrations.some((entry) => entry.unlocks === feature && entry.enabled);
 
@@ -206,7 +210,7 @@ export class IntegrationCatalogService {
       const proposalsUnlocked = unlockedBy("proposals");
 
       return {
-        integrations,
+        integrations: visiveis,
         unlocked: {
           messages: proposalsUnlocked,
           proposals: proposalsUnlocked,

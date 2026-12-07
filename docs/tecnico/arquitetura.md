@@ -51,6 +51,10 @@ por chave de par (`x-pair-key`). Catálogo de 29 eventos |
 | SMTP/IMAP | CMCRM chama | E-mail próprio por organização |
 | Meta/WhatsApp | CMCRM chama | Variáveis `META_*`. Estado em produção: a confirmar |
 
+Avisos do PreSales no sino (`notifications`, `kind = presales_demand`, `source_table = presales_demands`). Quem recebe: quem enviou a demanda, quando o CRM sabe; sem remetente (demanda espelho criada por `POST /external/presales/v1/opportunities`), o dono atual da oportunidade (ativo), lido na hora do evento; só sem dono, os administradores ativos da organização (`avisarNoCrm` e `avisarAdmins`, `presales-inbound.service.ts`). A própria criação da oportunidade grava, na mesma transação, um aviso a cada administrador ativo ("Nova oportunidade vinda do PreSales: <nome> — atribua um responsável", rota da oportunidade ou `/opportunities/sem-dono`); a repetição da chamada é respondida pela reserva de idempotência antes de chegar a esse trecho, então não duplica. O resumo por e-mail não lê `notifications`. Testes: `crm-f3n-aviso-oportunidade-presales.spec.ts`.
+
+Econodata: o cliente, o serviço e a configuração ficam no código, mas só aparecem quando a organização configurou a chave (`quota.econodataConfigured`). Sem ela, `enrichCompany` considera só a fonte pública (data-proxy do CMSaaS: OpenCNPJ, minhaReceita, BrasilAPI): a rodada termina `concluido`, sem problema registrado; `parcial` é só para falha real de fonte configurada. O catálogo de integrações (`IntegrationCatalogService.getCatalog`) omite a entrada `econodata` enquanto `configured` for falso. Testes: `crm-f3n-econodata-escondida.spec.ts`.
+
 Regra da casa para integração entre sistemas: por Tailscale, com nome MagicDNS completo, nunca por IP de LAN.
 
 ## IAcache: IA direta no provedor (D17)

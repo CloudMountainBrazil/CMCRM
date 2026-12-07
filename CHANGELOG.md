@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Aviso da oportunidade vinda do PreSales, dono nos marcos e Econodata escondida (07/12/2026, CRM-F3N)
+- **Oportunidade criada pelo PreSales avisa os administradores.** `POST /external/presales/v1/opportunities` (`criarOportunidade`, `presales-inbound.service.ts`) grava, na mesma transação da criação, um aviso no sino para cada administrador ativo da organização: "Nova oportunidade vinda do PreSales: <nome> — atribua um responsável". O clique leva à oportunidade, ou à fila `/opportunities/sem-dono` quando ela nasceu sem dono. Reenviar a mesma chamada (mesma chave) devolve a resposta guardada e não cria aviso novo; não-administradores e administradores de outra organização não recebem.
+- **Marcos do PreSales vão ao dono da oportunidade.** Quando a demanda não tem remetente (a demanda espelho do F3), o aviso do marco vai ao dono atual da oportunidade, lido na hora do evento. Só se ela continua sem dono (ou o dono não está ativo) o aviso vai aos administradores, e agora só aos ativos.
+- **Econodata só aparece quando está configurada.** A integração continua no código. Sem ela, a consulta pública completa termina "Concluído" (antes: "Parcial" com "Econodata não configurada…"; "Parcial" fica para falha real de uma fonte configurada), o catálogo de Administração › Integrações não devolve a entrada, e a ficha da empresa não a cita: o estado vazio diz que consulta os dados públicos da Receita Federal e a linha de cota diz só "Fonte: dados públicos da Receita Federal.". Rodadas antigas gravadas com a frase da Econodata são exibidas sem ela.
+- Testes: `crm-f3n-aviso-oportunidade-presales.spec.ts` (a–e), `crm-f3n-econodata-escondida.spec.ts`, `CompanyEnrichmentCard.econodata.test.tsx`; `integration-catalog-technical-pair.spec.ts` deixou de exigir a Econodata no catálogo.
+
 ### Troca de senha obrigatória chega ao front (07/12/2026, CRM-F3)
 - **Quem precisa trocar a senha volta a ser levado à tela de troca.** O `AllExceptionsFilter` descartava o `code` `PASSWORD_CHANGE_REQUIRED` do 403 do `JwtAuthGuard`, e o cliente (`client.ts`) só redireciona para `/senha` por ele: a pessoa via "erro ao carregar". O filtro agora devolve esse `code` (valor exato, além dos `LICENSE_*`); `statusCode`, `message` e o corpo da porta do PreSales não mudam.
 

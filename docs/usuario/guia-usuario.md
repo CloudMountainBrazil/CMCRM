@@ -56,6 +56,8 @@ Quem decide, aprova ou rejeita, é o gestor direto do vendedor que criou a propo
 
 Quando a instalação está pareada com o PreSales, a oportunidade ganha o botão "Enviar para pré-vendas" e a aba PreSales, com a ficha do projeto, o andamento e a proposta que volta. O pareamento é feito no CMSaaS, não no CMCRM. Cada versão da proposta que chega avisa uma vez no sino ("Chegou a versão N da proposta"); o aviso "A proposta está pronta" vem quando o pré-vendas a conclui. Pedir cancelamento de uma demanda que o pré-vendas já devolveu ou concluiu é recusado, pois não há mais o que cancelar. O passo a passo completo, com telas, está no [manual da integração](../manual/MANUAL_DO_USUARIO.md).
 
+Quando o pré-vendas cria uma oportunidade aqui (projeto que nasceu lá, sem oportunidade no CMCRM), os administradores recebem no sino o aviso "Nova oportunidade vinda do PreSales: … — atribua um responsável"; o clique abre a oportunidade ou a fila **Sem dono**. Depois que a oportunidade tem responsável, os avisos do andamento (proposta enviada, recusada e os demais marcos) vão a ele, e não mais aos administradores.
+
 ## IA
 
 A análise de documentos e as sugestões de IA aparecem nas oportunidades e em **Análise de IA**. Há um limite de 300 páginas por documento enviado à IA. A IA propõe; as ações que alteram dados passam pelas regras de aprovação da organização. O copiloto fica no widget do canto da tela.

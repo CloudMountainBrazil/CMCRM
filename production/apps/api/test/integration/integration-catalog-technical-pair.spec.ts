@@ -44,9 +44,11 @@ describe("IntegrationCatalogService.getCatalog — technicalPair (CMCRM-035)", (
 
   it("entradas que não são 'presales' continuam com technicalPair null (conceito exclusivo do par PreSales)", async () => {
     const catalog = await service.getCatalog(tenantOf(org));
-    const econodata = catalog.integrations.find((entry) => entry.key === "econodata");
+    const googleEmail = catalog.integrations.find((entry) => entry.key === "google_email");
 
-    expect(econodata).toBeDefined();
-    expect(econodata?.technicalPair).toBeNull();
+    expect(googleEmail).toBeDefined();
+    expect(googleEmail?.technicalPair).toBeNull();
+    // CRM-F3N: a Econodata não configurada não é devolvida (ver crm-f3n-econodata-escondida).
+    expect(catalog.integrations.find((entry) => entry.key === "econodata")).toBeUndefined();
   });
 });
