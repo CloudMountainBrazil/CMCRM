@@ -4,6 +4,14 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Registros antigos sem dono ganham dono (07/12/2026, CRM-B3)
+Decisão do dono (07/12/2026): "Atribuir ao criador". Com o recorte do CRM-B, registro sem dono não aparecia para nenhum executivo.
+- **Migration única `0146_owner_backfill_sem_dono`.** Empresas, pessoas, leads, oportunidades, grupos econômicos, propostas, tarefas e comunicações com a coluna de dono vazia vão ao **criador**, se ele é conhecido e está `ativo` na organização; senão, ao **administrador** (o `org_admin` ativo mais antigo). Sem criador e sem administrador ativo, o registro continua vazio e é contado como `sem_destino`.
+- **Só preenche vazio, não apaga nada, não mexe em `updated_at`.** Rodar de novo não muda nada. Reunião, documento e atividade não têm coluna de dono (o recorte usa a autoria, que é fato histórico): não são alterados, só contados.
+- **Relatório e desfazer.** A tabela `owner_backfill_log` guarda um registro por linha alterada (ids e destino, sem dado pessoal); cada organização ganha uma linha `owner_backfill` na trilha de auditoria. `migrate:down` devolve a vazio só o que ainda tem o dono gravado.
+- **Efeito visível.** A fila "Contas sem dono" do Meu Dia esvazia uma vez; o que nascer sem dono depois (importação CSV, por exemplo) segue indo para a fila.
+- Teste novo: `apps/api/test/migrations/owner-backfill-0146.spec.ts`. Roteiro de backup e rollback em `docs/tecnico/operacao.md`.
+
 ### Usuários e perfis (07/12/2026, CRM-E)
 - **Administrador não rebaixa a si mesmo (A-NEW-02).** `POST /users/:id/role` com `member` sobre o próprio usuário responde 400, mesmo com outros administradores na organização; antes respondia 201 e o administrador perdia o acesso. Rebaixar outro administrador segue permitido; o último administrador e o e-mail mestre continuam protegidos. Chamadas internas sem ator (testes, CMIaM) não mudam.
 - **Cinco perfis de sistema (S-CRM-12).** Comentários que ainda diziam "4 perfis" foram corrigidos para 5 (executivo, gestor, diretor, pré-vendas, visualizador). Os comentários de migration 0003/0036 ficam como estão: descrevem o catálogo daquela data. Teste novo fixa os cinco slugs do seed.

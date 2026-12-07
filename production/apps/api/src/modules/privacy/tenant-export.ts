@@ -386,6 +386,8 @@ export type ExportedTable = (typeof EXPORTED_TABLES)[number];
  *   `organization_id`).
  */
 export const EXCLUDED_TABLES_REASON: Record<string, string> = {
+  owner_backfill_log:
+    "registro da correção única de donos (CRM-B3, migration 0146): ids para desfazer, sem dado do cliente; não se restaura",
   erasure_value_trail_scrub:
     "fila transitória da eliminação do titular (AUD14): texto já trocado à espera do worker; esvazia sozinha",
   integration_connections: "contém credencial cifrada de integração",

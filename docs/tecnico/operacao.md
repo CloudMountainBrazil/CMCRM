@@ -45,6 +45,15 @@ Restaure sempre num banco novo, compare as tabelas e só então promova, com o p
 
 Exportação e importação de uma organização inteira: `GET /privacy/export` e `scripts/import-tenant-export.ts`.
 
+## Publicar a migration 0146 (donos dos registros antigos)
+
+A `0146_owner_backfill_sem_dono` preenche o dono de registros que não têm. Não apaga nada, mas muda dado de negócio: tire o backup antes.
+
+1. **Backup antes de aplicar:** `pg_dump -Fc` do banco `cmcrm` para um arquivo `pre-0146-<data>.dump` e `pg_restore --list` nele para conferir. Apague o dump quando a migration estiver validada.
+2. **Aplicar:** `migrate up`, como as demais. O dono da conexão precisa ser superusuário ou ter `BYPASSRLS` (a migration recusa e para, sem alterar nada, se não for).
+3. **Relatório:** `select organization_id, entity_table, destination, count(*) from owner_backfill_log group by 1, 2, 3 order by 1, 2, 3;` mostra quantos registros foram por entidade e por destino (`criador` ou `admin`). O que ficou sem destino e o que não tem autor aparecem na linha `action = 'owner_backfill'` do `audit_log` de cada organização (`changes`).
+4. **Rollback:** `migrate down` (um passo) devolve a vazio só os registros cujo dono ainda é o gravado em `owner_backfill_log` (quem foi reatribuído por uma pessoa depois fica como está) e remove a tabela. Para desfazer parcialmente, use o log antes do `down`: `entity_table`, `entity_id`, `owner_column` e `new_owner_user_id` trazem tudo. Para voltar ao estado exato de antes, restaure o dump do passo 1.
+
 ## Chave do livro das eliminações
 
 O HMAC do livro-razão das eliminações (AUD12) usa uma chave em arquivo montado só no worker: `CMCRM_ERASURE_KEY_FILE` no `.env` do compose aponta o arquivo do host (0400, dono o uid do `node`, 1000, em diretório 0700 do root). Não a ponha no `worker.env`, no volume do livro nem junto de backup do Postgres ou do livro. Trocar a chave invalida a cadeia existente: só com a cópia de recuperação. Detalhe em [auditoria](auditoria.md).
