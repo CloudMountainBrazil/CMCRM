@@ -10,6 +10,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { ComEscrita } from "../../shared/ComEscrita.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import {
   DndContext,
   PointerSensor,
@@ -276,6 +278,8 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
   },
   ref,
 ) {
+  // CRM-AUD2: criar/editar/arrastar/remover evento exige `business.write` (BusinessWriteGuard).
+  const podeEscrever = usePodeEscrever();
   const [events, setEvents] = useState<CalendarEvent[]>(initialEvents);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<CalendarViewMode>(defaultView);
@@ -805,7 +809,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
         }
         className="max-w-[420px] max-h-[85vh] overflow-y-auto"
       >
-        <div className="space-y-4">
+        <fieldset disabled={!podeEscrever} className="m-0 min-w-0 space-y-4 border-0 p-0">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="event-title">Título</Label>
             <Input
@@ -898,7 +902,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
               })}
             </div>
           </div>
-        </div>
+        </fieldset>
 
         {confirmingDelete && selectedEvent ? (
           <div className="mt-5 flex flex-col gap-3">
@@ -920,23 +924,27 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
             {createError ? <InlineError message={createError} className="break-words" /> : null}
             <div className="flex justify-end gap-2">
               {!isCreating && selectedEvent && (
-                <Button
-                  variant="danger"
-                  onClick={() => setConfirmingDelete(true)}
-                  className="mr-auto"
-                >
-                  Remover
-                </Button>
+                <ComEscrita>
+                  <Button
+                    variant="danger"
+                    onClick={() => setConfirmingDelete(true)}
+                    className="mr-auto"
+                  >
+                    Remover
+                  </Button>
+                </ComEscrita>
               )}
               <Button variant="secondary" onClick={() => closeDialog(false)}>
-                Cancelar
+                <ComEscrita fallback="Fechar">Cancelar</ComEscrita>
               </Button>
-              <Button
-                onClick={isCreating ? () => void handleCreateEvent() : handleUpdateEvent}
-                disabled={creating}
-              >
-                {saveButtonLabel}
-              </Button>
+              <ComEscrita>
+                <Button
+                  onClick={isCreating ? () => void handleCreateEvent() : handleUpdateEvent}
+                  disabled={creating}
+                >
+                  {saveButtonLabel}
+                </Button>
+              </ComEscrita>
             </div>
           </div>
         )}
@@ -1006,8 +1014,10 @@ interface EventChipProps {
 
 function EventChip({ event, onEventClick, getColor, variant = "default" }: EventChipProps) {
   const color = getColor(event.color);
+  const podeEscrever = usePodeEscrever();
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: event.id,
+    disabled: !podeEscrever,
   });
 
   function handleKeyDown(keyboardEvent: KeyboardEvent<HTMLDivElement>) {

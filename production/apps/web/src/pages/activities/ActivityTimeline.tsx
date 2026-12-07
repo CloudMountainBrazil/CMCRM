@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useState, type ButtonHTMLAttributes } from "react";
 import { ApiError } from "../../api/client.js";
 import {
@@ -83,6 +84,8 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
   const loading = activitiesQuery.loading;
   const archiveAction = useArchiveAction(updateActivity);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
+  // CRM-AUD2: registrar e arquivar atividade exige `business.write` (BusinessWriteGuard).
+  const podeEscrever = usePodeEscrever();
 
   async function handleAdd() {
     if (!subject.trim()) return;
@@ -101,30 +104,32 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-end gap-2">
-        <select
-          aria-label="Tipo de atividade"
-          value={kind}
-          onChange={(event) => setKind(event.target.value as ActivityKind)}
-          className="h-[34px] w-36 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-        >
-          {KIND_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <input
-          aria-label="Assunto da atividade"
-          placeholder="Ex.: Ligação de alinhamento"
-          value={subject}
-          onChange={(event) => setSubject(event.target.value)}
-          className="h-[34px] flex-1 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text outline-none focus:border-accent"
-        />
-        <Button onClick={handleAdd} disabled={submitting || !subject.trim()}>
-          {submitting ? "Registrando…" : "Registrar"}
-        </Button>
-      </div>
+      {podeEscrever ? (
+        <div className="flex items-end gap-2">
+          <select
+            aria-label="Tipo de atividade"
+            value={kind}
+            onChange={(event) => setKind(event.target.value as ActivityKind)}
+            className="h-[34px] w-36 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+          >
+            {KIND_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="Assunto da atividade"
+            placeholder="Ex.: Ligação de alinhamento"
+            value={subject}
+            onChange={(event) => setSubject(event.target.value)}
+            className="h-[34px] flex-1 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text outline-none focus:border-accent"
+          />
+          <Button onClick={handleAdd} disabled={submitting || !subject.trim()}>
+            {submitting ? "Registrando…" : "Registrar"}
+          </Button>
+        </div>
+      ) : null}
       <ArchiveFilterToggle
         checked={showArchived}
         onChange={setShowArchived}
@@ -161,7 +166,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
                       Desarquivar
                     </button>
                   ) : null
-                ) : (
+                ) : !podeEscrever ? null : (
                   <button
                     type="button"
                     onClick={() => archiveAction.request(activity.id, activity.subject, "archive")}

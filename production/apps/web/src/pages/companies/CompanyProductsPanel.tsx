@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Dialog as RadixDialog, Select as RadixSelect } from "radix-ui";
 import { X } from "lucide-react";
@@ -248,6 +249,8 @@ export interface CompanyProductsPanelProps {
  * tem botão de promoção nem estado "promovido".
  */
 export function CompanyProductsPanel({ companyId }: CompanyProductsPanelProps) {
+  // CRM-AUD2: vincular/editar/remover produto da empresa exige `business.write`.
+  const podeEscrever = usePodeEscrever();
   const [items, setItems] = useState<CompanyProductDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -281,15 +284,17 @@ export function CompanyProductsPanel({ companyId }: CompanyProductsPanelProps) {
         <h3 className="font-sans text-xs font-semibold text-text-soft">
           Produtos vinculados ({items.length})
         </h3>
-        <ItemDialog
-          companyId={companyId}
-          trigger={
-            <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
-              + Produto
-            </Button>
-          }
-          onSaved={load}
-        />
+        {podeEscrever ? (
+          <ItemDialog
+            companyId={companyId}
+            trigger={
+              <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
+                + Produto
+              </Button>
+            }
+            onSaved={load}
+          />
+        ) : null}
       </div>
 
       {items.length === 0 ? (
@@ -317,6 +322,7 @@ function ItemRow({
   companyId: string;
   onChanged: () => void;
 }) {
+  const podeEscrever = usePodeEscrever();
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -348,27 +354,29 @@ function ItemRow({
             {item.notes ? ` · ${item.notes}` : ""}
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <ItemDialog
-            companyId={companyId}
-            item={item}
-            trigger={
-              <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
-                Editar
-              </Button>
-            }
-            onSaved={onChanged}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            className="px-2.5 py-1 type-button-sm"
-            disabled={removing}
-            onClick={() => void onRemove()}
-          >
-            Remover
-          </Button>
-        </div>
+        {podeEscrever ? (
+          <div className="flex items-center gap-2">
+            <ItemDialog
+              companyId={companyId}
+              item={item}
+              trigger={
+                <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
+                  Editar
+                </Button>
+              }
+              onSaved={onChanged}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              className="px-2.5 py-1 type-button-sm"
+              disabled={removing}
+              onClick={() => void onRemove()}
+            >
+              Remover
+            </Button>
+          </div>
+        ) : null}
       </div>
       {error ? <InlineError message={error} className="type-aux" /> : null}
     </div>

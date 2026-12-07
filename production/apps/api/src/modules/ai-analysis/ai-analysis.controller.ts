@@ -213,7 +213,7 @@ export class AiAnalysisController {
   }
 
   @Post("saved")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Salva com nome uma análise real já concluída, para reabrir depois" })
   save(
@@ -241,7 +241,7 @@ export class AiAnalysisController {
   }
 
   @Delete("saved/:id")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:

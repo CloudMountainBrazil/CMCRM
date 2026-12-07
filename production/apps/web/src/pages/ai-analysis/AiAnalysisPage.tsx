@@ -1,4 +1,5 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { RestrictedMarkdown } from "../../shared/RestrictedMarkdown.js";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -156,6 +157,8 @@ function ResultView({
 
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc21 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function AiAnalysisPage() {
+  // CRM-AUD2: pedir/refinar análise, salvar, agendar e remover exigem `business.write`.
+  const podeEscrever = usePodeEscrever();
   const [gallery, setGallery] = useState<GalleryAnalysisDto[]>([]);
   const [suggestions, setSuggestions] = useState<AnalysisSuggestionDto[]>([]);
   const [threads, setThreads] = useState<
@@ -327,12 +330,14 @@ export function AiAnalysisPage() {
               <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface px-4 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="type-card-title text-text">{openedSaved.name}</h2>
-                  <Button
-                    variant="secondary"
-                    onClick={() => submit(openedSaved.prompt, { title: openedSaved.name })}
-                  >
-                    Rodar de novo
-                  </Button>
+                  {podeEscrever ? (
+                    <Button
+                      variant="secondary"
+                      onClick={() => submit(openedSaved.prompt, { title: openedSaved.name })}
+                    >
+                      Rodar de novo
+                    </Button>
+                  ) : null}
                 </div>
                 <p className="font-sans type-aux text-text-muted">Pedido: {openedSaved.prompt}</p>
                 <ResultView summary={openedSaved.summary} blocks={openedSaved.blocks} />
@@ -375,7 +380,7 @@ export function AiAnalysisPage() {
               </div>
             )}
 
-            {lastAssistantTurn?.aiRunId && !running ? (
+            {podeEscrever && lastAssistantTurn?.aiRunId && !running ? (
               <div className="flex flex-col gap-3 border-t border-border pt-3">
                 <div className="flex flex-wrap items-end gap-2">
                   <Field htmlFor="save-name" label="Salvar esta análise como">
@@ -428,45 +433,47 @@ export function AiAnalysisPage() {
           </div>
 
           {/* ───────────────── campo ancorado: é onde o refinamento acontece ─────────────── */}
-          <section
-            data-testid="ai-analysis-composer"
-            className="flex shrink-0 flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-4"
-          >
-            <Field
-              className="max-w-none"
-              htmlFor="analysis-prompt"
-              label={thread ? "Refinar esta análise" : "O que você quer analisar?"}
+          {podeEscrever ? (
+            <section
+              data-testid="ai-analysis-composer"
+              className="flex shrink-0 flex-col gap-2 rounded-lg border border-border bg-surface px-4 py-4"
             >
-              <Textarea
-                id="analysis-prompt"
-                className="min-h-24"
-                rows={4}
-                value={prompt}
-                onChange={(event) => setPrompt(event.target.value)}
-                placeholder={
-                  thread
-                    ? "Ex.: agora só do último trimestre, separando por vendedor"
-                    : "Ex.: compare o win rate deste ano com o do ano passado, por trimestre"
-                }
-              />
-            </Field>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => submit(prompt, { threadId: thread?.id })} disabled={running}>
-                {running ? "Analisando…" : thread ? "Refinar" : "Analisar"}
-              </Button>
-              {thread ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setThread(null);
-                    setPrompt("");
-                  }}
-                >
-                  Nova análise
+              <Field
+                className="max-w-none"
+                htmlFor="analysis-prompt"
+                label={thread ? "Refinar esta análise" : "O que você quer analisar?"}
+              >
+                <Textarea
+                  id="analysis-prompt"
+                  className="min-h-24"
+                  rows={4}
+                  value={prompt}
+                  onChange={(event) => setPrompt(event.target.value)}
+                  placeholder={
+                    thread
+                      ? "Ex.: agora só do último trimestre, separando por vendedor"
+                      : "Ex.: compare o win rate deste ano com o do ano passado, por trimestre"
+                  }
+                />
+              </Field>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={() => submit(prompt, { threadId: thread?.id })} disabled={running}>
+                  {running ? "Analisando…" : thread ? "Refinar" : "Analisar"}
                 </Button>
-              ) : null}
-            </div>
-          </section>
+                {thread ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setThread(null);
+                      setPrompt("");
+                    }}
+                  >
+                    Nova análise
+                  </Button>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
         </div>
 
         {/* ───────────────────────── lateral: por onde começar ──────────────────────────── */}
@@ -474,61 +481,65 @@ export function AiAnalysisPage() {
           data-testid="ai-analysis-aside"
           className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1"
         >
-          <SideCard title="Sugestões do seu dado" hint="Variação detectada no banco, sem IA.">
-            {suggestions.length === 0 ? (
-              <p className="font-sans type-aux text-text-muted">
-                Nenhuma variação relevante entre este mês e o anterior.
-              </p>
-            ) : (
+          {podeEscrever ? (
+            <SideCard title="Sugestões do seu dado" hint="Variação detectada no banco, sem IA.">
+              {suggestions.length === 0 ? (
+                <p className="font-sans type-aux text-text-muted">
+                  Nenhuma variação relevante entre este mês e o anterior.
+                </p>
+              ) : (
+                <ul
+                  data-testid="ai-analysis-suggestions"
+                  className="flex max-h-44 flex-col gap-2 overflow-y-auto pr-0.5 lg:max-h-64"
+                >
+                  {suggestions.map((suggestion) => (
+                    <li key={suggestion.key}>
+                      <button
+                        type="button"
+                        onClick={() => submit(suggestion.prompt, { title: suggestion.title })}
+                        className="flex w-full flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2 text-left transition-colors hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Badge variant={suggestion.direction === "alta" ? "success" : "danger"}>
+                            {suggestion.direction === "alta" ? "↑" : "↓"}{" "}
+                            {Math.abs(suggestion.changePct)}%
+                          </Badge>
+                          <span className="font-sans text-xs font-medium text-text">
+                            {suggestion.title}
+                          </span>
+                        </span>
+                        <span className="font-sans type-aux text-text-muted">
+                          {suggestion.detail}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SideCard>
+          ) : null}
+
+          {podeEscrever ? (
+            <SideCard title="Análises prontas">
               <ul
-                data-testid="ai-analysis-suggestions"
-                className="flex max-h-44 flex-col gap-2 overflow-y-auto pr-0.5 lg:max-h-64"
+                data-testid="ai-analysis-gallery"
+                className="flex max-h-52 flex-col gap-1.5 overflow-y-auto pr-0.5 lg:max-h-72"
               >
-                {suggestions.map((suggestion) => (
-                  <li key={suggestion.key}>
+                {gallery.map((item) => (
+                  <li key={item.key}>
                     <button
                       type="button"
-                      onClick={() => submit(suggestion.prompt, { title: suggestion.title })}
-                      className="flex w-full flex-col gap-1 rounded-lg border border-border bg-page-bg px-3 py-2 text-left transition-colors hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      onClick={() => submit(item.prompt, { title: item.title })}
+                      className="flex w-full flex-col rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
-                      <span className="flex items-center gap-2">
-                        <Badge variant={suggestion.direction === "alta" ? "success" : "danger"}>
-                          {suggestion.direction === "alta" ? "↑" : "↓"}{" "}
-                          {Math.abs(suggestion.changePct)}%
-                        </Badge>
-                        <span className="font-sans text-xs font-medium text-text">
-                          {suggestion.title}
-                        </span>
-                      </span>
-                      <span className="font-sans type-aux text-text-muted">
-                        {suggestion.detail}
-                      </span>
+                      <span className="font-sans text-xs font-medium text-text">{item.title}</span>
+                      <span className="font-sans type-aux text-text-muted">{item.description}</span>
                     </button>
                   </li>
                 ))}
               </ul>
-            )}
-          </SideCard>
-
-          <SideCard title="Análises prontas">
-            <ul
-              data-testid="ai-analysis-gallery"
-              className="flex max-h-52 flex-col gap-1.5 overflow-y-auto pr-0.5 lg:max-h-72"
-            >
-              {gallery.map((item) => (
-                <li key={item.key}>
-                  <button
-                    type="button"
-                    onClick={() => submit(item.prompt, { title: item.title })}
-                    className="flex w-full flex-col rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  >
-                    <span className="font-sans text-xs font-medium text-text">{item.title}</span>
-                    <span className="font-sans type-aux text-text-muted">{item.description}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </SideCard>
+            </SideCard>
+          ) : null}
 
           <SideCard title="Suas conversas">
             {threads.length === 0 ? (
@@ -567,16 +578,18 @@ export function AiAnalysisPage() {
                     >
                       {item.name}
                     </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await deleteSavedAiAnalysis(item.id).catch(() => undefined);
-                        await refreshSidebar();
-                      }}
-                      className="font-sans type-aux text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                    >
-                      remover
-                    </button>
+                    {podeEscrever ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteSavedAiAnalysis(item.id).catch(() => undefined);
+                          await refreshSidebar();
+                        }}
+                        className="font-sans type-aux text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        remover
+                      </button>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -607,30 +620,32 @@ export function AiAnalysisPage() {
                         ? ` · última: ${SCHEDULE_STATUS[schedule.lastRunStatus] ?? schedule.lastRunStatus}`
                         : ""}
                     </span>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await toggleAnalysisSchedule(schedule.id, !schedule.enabled).catch(
-                            () => undefined,
-                          );
-                          await refreshSidebar();
-                        }}
-                        className="font-sans type-aux text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                      >
-                        {schedule.enabled ? "desativar" : "ativar"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await deleteAnalysisSchedule(schedule.id).catch(() => undefined);
-                          await refreshSidebar();
-                        }}
-                        className="font-sans type-aux text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                      >
-                        remover
-                      </button>
-                    </div>
+                    {podeEscrever ? (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await toggleAnalysisSchedule(schedule.id, !schedule.enabled).catch(
+                              () => undefined,
+                            );
+                            await refreshSidebar();
+                          }}
+                          className="font-sans type-aux text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        >
+                          {schedule.enabled ? "desativar" : "ativar"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteAnalysisSchedule(schedule.id).catch(() => undefined);
+                            await refreshSidebar();
+                          }}
+                          className="font-sans type-aux text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        >
+                          remover
+                        </button>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>

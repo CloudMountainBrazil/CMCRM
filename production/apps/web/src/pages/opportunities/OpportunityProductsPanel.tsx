@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { X } from "lucide-react";
@@ -123,6 +124,8 @@ export function OpportunityProductsPanel({
   onPromoted,
   refreshKey = 0,
 }: OpportunityProductsPanelProps) {
+  // CRM-AUD2: adicionar/editar/remover produto e promover a Proposta exigem `business.write`.
+  const podeEscrever = usePodeEscrever();
   const [items, setItems] = useState<OpportunityProductDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -207,27 +210,29 @@ export function OpportunityProductsPanel({
         <h3 className="font-sans text-xs font-semibold text-text-soft">
           Rascunho ({draftItems.length})
         </h3>
-        <div className="flex items-center gap-2">
-          <ItemDialog
-            opportunityId={opportunityId}
-            trigger={
-              <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
-                + Produto
-              </Button>
-            }
-            onSaved={load}
-          />
-          <Button
-            type="button"
-            variant="primary"
-            className="px-2.5 py-1 type-button-sm"
-            disabled={draftItems.length === 0 || promoting}
-            onClick={() => void onPromote()}
-            data-testid="opportunity-products-promote"
-          >
-            {promoting ? "Promovendo…" : "Promover a Proposta"}
-          </Button>
-        </div>
+        {podeEscrever ? (
+          <div className="flex items-center gap-2">
+            <ItemDialog
+              opportunityId={opportunityId}
+              trigger={
+                <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
+                  + Produto
+                </Button>
+              }
+              onSaved={load}
+            />
+            <Button
+              type="button"
+              variant="primary"
+              className="px-2.5 py-1 type-button-sm"
+              disabled={draftItems.length === 0 || promoting}
+              onClick={() => void onPromote()}
+              data-testid="opportunity-products-promote"
+            >
+              {promoting ? "Promovendo…" : "Promover a Proposta"}
+            </Button>
+          </div>
+        ) : null}
       </div>
       {promoteError ? <InlineError message={promoteError} /> : null}
 
@@ -306,6 +311,7 @@ function ItemRow({
   onChanged: () => void;
   approvedProposalId: string | null;
 }) {
+  const podeEscrever = usePodeEscrever();
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const badge = statusBadge(item, approvedProposalId);
@@ -347,7 +353,7 @@ function ItemRow({
         </div>
         <div className="flex items-center gap-2">
           <Badge variant={badge.variant}>{badge.label}</Badge>
-          {!promoted ? (
+          {!promoted && podeEscrever ? (
             <>
               <ItemDialog
                 opportunityId={opportunityId}

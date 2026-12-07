@@ -1,4 +1,5 @@
-import { afterEach } from "vitest";
+import { afterEach, beforeEach } from "vitest";
+import { definirUsuarioDaSessao } from "../shared/permissao.js";
 import { cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
@@ -7,4 +8,10 @@ import "@testing-library/jest-dom/vitest";
 // manualmente para não vazar DOM entre testes do mesmo arquivo.
 afterEach(() => {
   cleanup();
+});
+
+// CRM-AUD2: por padrão a sessão dos testes é a de quem opera o CRM (`business.write`); o teste
+// de permissão troca por `definirUsuarioDaSessao(...)` — o mesmo estado que a casca alimenta.
+beforeEach(() => {
+  definirUsuarioDaSessao({ role: "member", capabilities: ["business.write", "reports.view"] });
 });

@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -447,6 +448,8 @@ export function CompanyDetailPage() {
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — selo + desarquivar na ficha aberta por link direto. */
   const archiveAction = useArchiveAction(updateCompany);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
+  // CRM-AUD2: editar a empresa exige `business.write`.
+  const podeEscrever = usePodeEscrever();
 
   const companyId = params.companyId;
 
@@ -566,16 +569,18 @@ export function CompanyDetailPage() {
             isOrgAdmin={isOrgAdmin}
             onRequest={() => archiveAction.request(company.id, company.name, "unarchive")}
           />
-          <EditCompanyDialog
-            company={company}
-            onUpdated={setCompany}
-            open={editandoEmpresa}
-            onOpenChange={(next) => {
-              setEditandoEmpresa(next);
-              if (!next) setEditCompanyFocus(undefined);
-            }}
-            initialFocus={editCompanyFocus}
-          />
+          {podeEscrever ? (
+            <EditCompanyDialog
+              company={company}
+              onUpdated={setCompany}
+              open={editandoEmpresa}
+              onOpenChange={(next) => {
+                setEditandoEmpresa(next);
+                if (!next) setEditCompanyFocus(undefined);
+              }}
+              initialFocus={editCompanyFocus}
+            />
+          ) : null}
         </div>
       </header>
 

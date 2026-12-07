@@ -16,6 +16,7 @@ import {
   type Theme,
 } from "../shell/theme.js";
 import { useShellData } from "../shell/useSession.js";
+import { definirUsuarioDaSessao } from "../shared/permissao.js";
 import { EmptyState } from "../shell/ui.js";
 import { TEXTO_DO_BLOQUEIO, TITULO_ACESSO_SUSPENSO, useModoDeBloqueio } from "../shared/licenca.js";
 
@@ -194,6 +195,10 @@ export function AppShellLayout() {
   const bloqueioTotal =
     useModoDeBloqueio() === "full_lockout" && !pathname.startsWith("/app/admin/subscription");
   const { user, navCounts, presalesConfigured } = useShellData();
+  // CRM-AUD2: a permissão da sessão alimenta todas as telas (`usePodeEscrever`) sem novo GET.
+  useEffect(() => {
+    definirUsuarioDaSessao(user);
+  }, [user]);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);

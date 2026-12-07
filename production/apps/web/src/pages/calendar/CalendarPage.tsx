@@ -1,4 +1,5 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EventManager, type CalendarEvent, type EventManagerHandle } from "./EventManager.js";
@@ -104,12 +105,14 @@ export function CalendarPage() {
    * `useMemo` abaixo evita recriar o elemento (e republicar no chrome) a cada render do
    * componente — a referência só muda quando `loading` muda de verdade.
    */
+  // CRM-AUD2: "Novo evento" (e editar/arrastar/remover, dentro do `EventManager`) exige `business.write`.
+  const podeEscrever = usePodeEscrever();
   const actions = useMemo(
     () =>
-      loading ? undefined : (
+      loading || !podeEscrever ? undefined : (
         <NovoEventoButton onClick={() => eventManagerRef.current?.openCreateDialog()} />
       ),
-    [loading],
+    [loading, podeEscrever],
   );
 
   /**

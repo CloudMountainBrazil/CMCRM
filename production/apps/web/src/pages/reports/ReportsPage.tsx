@@ -1,4 +1,5 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { useCapacidadeDaSessao } from "../../shared/permissao.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -163,7 +164,7 @@ const TARGET_STATUS_VARIANT: Record<ForecastDto["status"], BadgeVariant> = {
  * `Task` fictício em `useState` como no protótipo.
  */
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc40 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
-export function ReportsPage() {
+function ReportsPageConteudo() {
   const navigate = useNavigate();
   /*
    * CRM-AUD: cada ação de escrita desta tela segue a permissão que o servidor exige para ela —
@@ -173,6 +174,11 @@ export function ReportsPage() {
   const { user: usuarioDaSessao } = useUsuarioDaSessao();
   const podeEscrever = temCapacidade(usuarioDaSessao, "business.write");
   const podeGerirMetas = temCapacidade(usuarioDaSessao, "sales_targets.write");
+  /** CRM-AUD2: meta pessoal só o dono remove (servidor: 403/404 para os demais, Gestor e Diretor inclusive). */
+  const podeRemoverMeta = (meta: ForecastDto) =>
+    meta.source === "lider"
+      ? podeGerirMetas
+      : podeEscrever && !!usuarioDaSessao && meta.ownerUserId === usuarioDaSessao.id;
   /**
    * Doc 14 Fase 5 escopo 5 (D23) — **a correção do "não tem nada"**.
    *
@@ -1108,7 +1114,7 @@ export function ReportsPage() {
       header: "",
       accessorFn: () => "",
       cell: ({ row }) =>
-        (row.original.source === "lider" ? podeGerirMetas : podeEscrever) ? (
+        podeRemoverMeta(row.original) ? (
           <Button
             type="button"
             variant="secondary"
@@ -1374,4 +1380,25 @@ export function ReportsPage() {
       />
     </div>
   );
+}
+
+/**
+ * CRM-AUD2: todos os `GET /analytics/*` e `/report-definitions` desta tela exigem `reports.view`.
+ * Sem a capacidade a tela diz isso em vez de pedir e levar 403; enquanto a sessão não chegou
+ * não decide.
+ */
+export function ReportsPage() {
+  const podeVerRelatorios = useCapacidadeDaSessao("reports.view");
+  if (podeVerRelatorios === null) return null;
+  if (!podeVerRelatorios) {
+    return (
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
+        <EmptyState
+          title="Seu perfil de acesso não inclui os Relatórios"
+          description="Os relatórios da organização exigem a permissão de relatórios. Peça ao administrador."
+        />
+      </div>
+    );
+  }
+  return <ReportsPageConteudo />;
 }

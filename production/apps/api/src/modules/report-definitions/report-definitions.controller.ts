@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { ReportsViewGuard } from "../permissions/reports-view.guard.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { CreateReportDefinitionDto } from "./dto/create-report-definition.dto.js";
@@ -26,8 +27,9 @@ export class ReportDefinitionsController {
     return this.reportDefinitions.list(tenantContext);
   }
 
+  /** Gravar exige `business.write` (Visualizador é só leitura); `reports.view` continua o piso de leitura. */
   @Post()
-  @UseGuards(JwtAuthGuard, ReportsViewGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -72,7 +74,7 @@ export class ReportDefinitionsController {
   }
 
   @Delete(":id")
-  @UseGuards(JwtAuthGuard, ReportsViewGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:

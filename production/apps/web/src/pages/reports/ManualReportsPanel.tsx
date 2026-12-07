@@ -1,4 +1,5 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -89,6 +90,8 @@ function renderReportData(data: ReportDataDto) {
 }
 
 export function ManualReportsPanel() {
+  // CRM-AUD2: salvar e remover relatório exigem `business.write` (visualizar/abrir seguem em `reports.view`).
+  const podeEscrever = usePodeEscrever();
   const [definitions, setDefinitions] = useState<ReportDefinitionDto[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
@@ -284,14 +287,16 @@ export function ManualReportsPanel() {
                   >
                     Abrir
                   </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="px-2.5 py-1 type-button-sm"
-                    onClick={() => void handleDelete(def.id)}
-                  >
-                    Remover
-                  </Button>
+                  {podeEscrever ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="px-2.5 py-1 type-button-sm"
+                      onClick={() => void handleDelete(def.id)}
+                    >
+                      Remover
+                    </Button>
+                  ) : null}
                 </div>
               </div>
               {renderOpenedReportBody(def.id)}
@@ -390,9 +395,11 @@ export function ManualReportsPanel() {
           >
             {previewLoading ? "Carregando…" : "Visualizar"}
           </Button>
-          <Button type="button" onClick={() => void handleSave()} disabled={saving}>
-            {saving ? "Salvando…" : "Salvar relatório"}
-          </Button>
+          {podeEscrever ? (
+            <Button type="button" onClick={() => void handleSave()} disabled={saving}>
+              {saving ? "Salvando…" : "Salvar relatório"}
+            </Button>
+          ) : null}
         </div>
         {previewData ? <div className="mt-2">{renderReportData(previewData)}</div> : null}
       </SectionCard>

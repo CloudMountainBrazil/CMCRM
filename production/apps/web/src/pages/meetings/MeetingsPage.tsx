@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -52,6 +53,8 @@ export function MeetingsPage() {
   const loading = meetingsQuery.loading;
   const archiveAction = useArchiveAction(updateMeeting);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
+  // CRM-AUD2: arquivar exige `business.write` (BusinessWriteGuard).
+  const podeEscrever = usePodeEscrever();
 
   function handleCreated(meeting: MeetingDto) {
     meetingsQuery.refetch();
@@ -118,6 +121,7 @@ export function MeetingsPage() {
             </button>
           );
         }
+        if (!podeEscrever) return <span className="text-text-muted">—</span>;
         return (
           <button
             type="button"

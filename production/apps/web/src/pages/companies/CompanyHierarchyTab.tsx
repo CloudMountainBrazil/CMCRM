@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
 import { Select as RadixSelect } from "radix-ui";
@@ -267,6 +268,8 @@ function NodeRow({
   const influence = influenceBadge(node.influence);
   const stance = stanceBadge(node.stance);
   const busy = busyId === node.id;
+  // CRM-AUD2: definir/remover "reporta a" (`PATCH /people/:id`) exige `business.write`.
+  const podeEscrever = usePodeEscrever();
 
   return (
     <>
@@ -290,7 +293,7 @@ function NodeRow({
         {influence ? <Badge variant={influence.variant}>{influence.label}</Badge> : null}
         {stance ? <Badge variant={stance.variant}>{stance.label}</Badge> : null}
 
-        {node.reportsToPersonId ? (
+        {!podeEscrever ? null : node.reportsToPersonId ? (
           <Button
             type="button"
             variant="ghost"

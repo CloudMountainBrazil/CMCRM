@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useNavigate } from "@tanstack/react-router";
 import { Popover as RadixPopover } from "radix-ui";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
@@ -147,6 +148,8 @@ export function LeadsPage() {
   const [showArchived, setShowArchived] = useState(false);
   const archiveAction = useArchiveAction(updateLead);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
+  // CRM-AUD2: arquivar exige `business.write` (BusinessWriteGuard).
+  const podeEscrever = usePodeEscrever();
   /** U-CRMB-22-LISTA (dono 09/11/2026) — coluna/filtro de lista por campo personalizado. */
   const customFieldDefinitions = useCustomFieldDefinitions("lead");
   const [customFieldFilterId, setCustomFieldFilterId] = useState("");
@@ -333,6 +336,7 @@ export function LeadsPage() {
             </button>
           );
         }
+        if (!podeEscrever) return <span className="text-text-muted">—</span>;
         return (
           <button
             type="button"

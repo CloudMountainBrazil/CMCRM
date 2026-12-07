@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -62,6 +63,7 @@ export interface CreateLeadDialogProps {
  * wrapper intercepta o clique que fecharia o diálogo ao clicar fora.
  */
 export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateLeadDialogProps) {
+  const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,6 +112,9 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
   }
 
   const escrita = useEscritaBloqueada();
+
+  // CRM-AUD2: criar/editar exige `business.write` (BusinessWriteGuard no servidor).
+  if (!podeEscrever) return null;
 
   return (
     <RadixDialog.Root open={open} onOpenChange={handleOpenChange}>

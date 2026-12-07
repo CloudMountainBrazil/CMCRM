@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
@@ -301,29 +302,31 @@ export function EconomicGroupDetailPage() {
       <AccountCard
         title={`Empresas do grupo (${group.companies.length})`}
         action={
-          <div className="flex items-center gap-2">
-            <select
-              aria-label="Selecionar empresa para vincular"
-              value={linkCompanyId ?? ""}
-              onChange={(event) => setLinkCompanyId(event.target.value || undefined)}
-              className="h-[34px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-            >
-              <option value="">Vincular empresa…</option>
-              {linkableCompanies.map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={!linkCompanyId}
-              onClick={() => void handleLinkCompany()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              Vincular
-            </button>
-          </div>
+          <ComEscrita>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Selecionar empresa para vincular"
+                value={linkCompanyId ?? ""}
+                onChange={(event) => setLinkCompanyId(event.target.value || undefined)}
+                className="h-[34px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+              >
+                <option value="">Vincular empresa…</option>
+                {linkableCompanies.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={!linkCompanyId}
+                onClick={() => void handleLinkCompany()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                Vincular
+              </button>
+            </div>
+          </ComEscrita>
         }
       >
         {group.companies.length === 0 ? (
@@ -342,13 +345,15 @@ export function EconomicGroupDetailPage() {
               <span>
                 {company.openPipelineValue > 0 ? formatCurrencyBRL(company.openPipelineValue) : "—"}
               </span>
-              <button
-                type="button"
-                className="-my-1 inline-flex min-h-6 items-center py-1 text-xs text-danger hover:underline"
-                onClick={() => void handleUnlinkCompany(company.id)}
-              >
-                Remover
-              </button>
+              <ComEscrita>
+                <button
+                  type="button"
+                  className="-my-1 inline-flex min-h-6 items-center py-1 text-xs text-danger hover:underline"
+                  onClick={() => void handleUnlinkCompany(company.id)}
+                >
+                  Remover
+                </button>
+              </ComEscrita>
             </div>
           ))
         )}
@@ -357,29 +362,31 @@ export function EconomicGroupDetailPage() {
       <AccountCard
         title={`Pessoas estratégicas (${group.keyPeople.length})`}
         action={
-          <div className="flex items-center gap-2">
-            <select
-              aria-label="Selecionar pessoa estratégica"
-              value={keyPersonId ?? ""}
-              onChange={(event) => setKeyPersonId(event.target.value || undefined)}
-              className="h-[34px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-            >
-              <option value="">Adicionar pessoa…</option>
-              {linkablePeople.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={!keyPersonId}
-              onClick={() => void handleAddKeyPerson()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              Adicionar
-            </button>
-          </div>
+          <ComEscrita>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Selecionar pessoa estratégica"
+                value={keyPersonId ?? ""}
+                onChange={(event) => setKeyPersonId(event.target.value || undefined)}
+                className="h-[34px] w-48 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
+              >
+                <option value="">Adicionar pessoa…</option>
+                {linkablePeople.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={!keyPersonId}
+                onClick={() => void handleAddKeyPerson()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                Adicionar
+              </button>
+            </div>
+          </ComEscrita>
         }
       >
         {group.keyPeople.length === 0 ? (

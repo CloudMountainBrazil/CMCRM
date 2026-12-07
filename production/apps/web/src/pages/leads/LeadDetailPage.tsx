@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -155,6 +156,8 @@ export function LeadDetailPage() {
   const archiveAction = useArchiveAction(updateLead);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
   const escrita = useEscritaBloqueada();
+  // CRM-AUD2: análise por IA e explicação da pontuação (POST) exigem `business.write`.
+  const podeEscrever = usePodeEscrever();
 
   function handleConverted(result: ConvertLeadResult) {
     setLead(result);
@@ -319,16 +322,18 @@ export function LeadDetailPage() {
               Desarquivar
             </button>
           ) : null}
-          <button
-            type="button"
-            id="analyze-with-ai-button"
-            disabled={aiRunning || escrita.desabilitado}
-            title={escrita.dica}
-            onClick={() => void handleAnalyzeWithAi()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {aiRunning ? "Analisando…" : "Analisar com IA"}
-          </button>
+          {podeEscrever ? (
+            <button
+              type="button"
+              id="analyze-with-ai-button"
+              disabled={aiRunning || escrita.desabilitado}
+              title={escrita.dica}
+              onClick={() => void handleAnalyzeWithAi()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {aiRunning ? "Analisando…" : "Analisar com IA"}
+            </button>
+          ) : null}
           {!isConverted ? <ConvertLeadDialog lead={lead} onConverted={handleConverted} /> : null}
         </div>
       </div>
@@ -374,20 +379,22 @@ export function LeadDetailPage() {
           </div>
         </div>
         <div className="flex flex-col gap-1">
-          <button
-            type="button"
-            id="score-explanation-button"
-            disabled={scoreExplanationLoading || scoreExplanationUnavailable}
-            title={
-              scoreExplanationUnavailable
-                ? (scoreExplanationError ?? undefined)
-                : "Chama a IA configurada no CMSaaS desta instalação; a resposta fica cacheada depois da primeira vez"
-            }
-            onClick={() => void handleScoreExplanation()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {scoreExplanationLoading ? "Explicando…" : "Por que esta pontuação? (usa IA)"}
-          </button>
+          {podeEscrever ? (
+            <button
+              type="button"
+              id="score-explanation-button"
+              disabled={scoreExplanationLoading || scoreExplanationUnavailable}
+              title={
+                scoreExplanationUnavailable
+                  ? (scoreExplanationError ?? undefined)
+                  : "Chama a IA configurada no CMSaaS desta instalação; a resposta fica cacheada depois da primeira vez"
+              }
+              onClick={() => void handleScoreExplanation()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {scoreExplanationLoading ? "Explicando…" : "Por que esta pontuação? (usa IA)"}
+            </button>
+          ) : null}
         </div>
         {scoreExplanationError ? (
           <p id="score-explanation-unavailable" className="font-sans type-aux text-text-muted">

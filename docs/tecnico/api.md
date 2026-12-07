@@ -34,7 +34,7 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | IA | `/api/ai-analysis`, `/api/ai-agents`, `/api/ai-runs` | Análises, agentes e execuções |
 | Integrações | `/api/integrations` | Google, Microsoft, e-mail próprio, Read.ai |
 | Privacidade | `/api/privacy` | Pedidos de titulares, retenção, exportação |
-| Pesquisa e relatórios | `/api/search`, `/api/analytics` | Busca global e indicadores |
+| Pesquisa e relatórios | `/api/search`, `/api/analytics`, `/api/report-definitions` | Busca global e indicadores. Leitura exige `reports.view`; gravar ou remover relatório manual (`POST`/`DELETE /report-definitions`) e salvar/apagar análise de IA exigem também `business.write` (o Visualizador só lê; CRM-AUD2). `GET /analytics/forecast` traz `ownerUserId` da meta pessoal |
 | Operação | `/api/platform-operations`, `/api/system-health` | Licença, atualização e saúde |
 
 ## Portas de máquina

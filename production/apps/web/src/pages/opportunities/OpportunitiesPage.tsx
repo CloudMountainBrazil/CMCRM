@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { usePodeEscrever, useTemCapacidade } from "../../shared/permissao.js";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   flexRender,
@@ -289,12 +290,16 @@ function KanbanCardView({
   onMove: (card: OpportunityKanbanCard, offset: number) => void;
   children: ReactNode;
 }) {
+  // CRM-AUD2: mover de etapa exige `business.write` — quem só lê não arrasta nem usa as setas.
+  const podeEscrever = usePodeEscrever();
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: card.id,
+    disabled: !podeEscrever,
   });
   const label = `${card.opportunity.name}, ${card.opportunity.companyName}, ${formatCurrencyBRL(opportunityValueNumber(card.opportunity))}`;
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (!podeEscrever) return;
     if (event.key === "ArrowRight") {
       event.preventDefault();
       onMove(card, 1);
@@ -324,6 +329,9 @@ function KanbanCardView({
 
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc34 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function OpportunitiesPage() {
+  const podeEscrever = usePodeEscrever();
+  /** `GET /analytics/pipeline-risk` exige `reports.view`: sem ela a faixa nem pede (sem 403 no console). */
+  const podeVerRelatorios = useTemCapacidade("reports.view");
   const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
   const [pipelinesLoaded, setPipelinesLoaded] = useState(false);
   const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
@@ -346,6 +354,7 @@ export function OpportunitiesPage() {
   const [emRiscoServidor, setEmRiscoServidor] = useState(0);
 
   useEffect(() => {
+    if (!podeVerRelatorios) return undefined;
     let cancelled = false;
     getPipelineRisk().then(
       (data) => {
@@ -358,7 +367,7 @@ export function OpportunitiesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [podeVerRelatorios]);
 
   useEffect(() => {
     listPipelines().then(
@@ -489,6 +498,7 @@ export function OpportunitiesPage() {
   }
 
   function handleCardMove(opportunityId: string, toStageId: string) {
+    if (!podeEscrever) return;
     const opportunity = opportunities.find((candidate) => candidate.id === opportunityId);
     const stage = stageById(toStageId);
     if (!opportunity || !stage || opportunity.stageId === toStageId) return;

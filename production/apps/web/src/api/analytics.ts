@@ -408,6 +408,8 @@ export interface ForecastDto {
   unit: string;
   direction: "maior_melhor" | "menor_melhor";
   source: "lider" | "pessoal";
+  /** Dono da meta pessoal (só ele a remove); `null` em meta de liderança ou servidor antigo. */
+  ownerUserId?: string | null;
   parentTargetId: string | null;
   periodStart: string;
   periodEnd: string;

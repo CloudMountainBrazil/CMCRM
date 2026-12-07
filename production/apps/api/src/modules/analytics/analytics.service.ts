@@ -899,6 +899,12 @@ export class AnalyticsService {
         unit: target.unit,
         direction: target.direction,
         source: target.source,
+        /**
+         * CRM-AUD2: dono da meta PESSOAL (só ele a remove — `requireWritable`). A tela esconde
+         * "Remover" de quem não é o dono em vez de deixá-lo levar 403. Meta de liderança não
+         * tem dono nesse sentido (quem gerencia é decidido por `sales_targets.write`): `null`.
+         */
+        ownerUserId: target.source === "pessoal" ? target.userId : null,
         parentTargetId: target.parentTargetId,
         periodStart: target.periodStart,
         periodEnd: target.periodEnd,

@@ -1,4 +1,5 @@
 import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { usePodeEscrever } from "./permissao.js";
 import { ApiError } from "../api/client.js";
 import {
   listCustomFieldDefinitions,
@@ -270,6 +271,8 @@ export function CustomFieldsDetailSection({
   entityId: string;
 }) {
   const definitions = useCustomFieldDefinitions(entityType);
+  // CRM-AUD2: `PUT /custom-field-values` exige `business.write` — quem só lê vê o valor, sem editar.
+  const podeEscrever = usePodeEscrever();
   const [valuesByDefinitionId, setValuesByDefinitionId] = useState<
     Record<string, CustomFieldScalarValue>
   >({});
@@ -325,7 +328,7 @@ export function CustomFieldsDetailSection({
           definition={definition}
           value={valuesByDefinitionId[definition.id] ?? null}
           onChange={(value) => void handleChange(definition.id, value)}
-          disabled={savingId === definition.id}
+          disabled={!podeEscrever || savingId === definition.id}
           error={errorByDefinitionId[definition.id] || undefined}
         />
       ))}

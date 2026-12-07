@@ -9,6 +9,7 @@ import { render, screen, waitFor } from "@testing-library/react";
  */
 let mockTab = "pipeline-risco";
 const sessao: { user: unknown } = { user: null };
+const metasExtras: unknown[] = [];
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
@@ -154,7 +155,7 @@ vi.mock("../../api/analytics.js", () => ({
       winRateByOrigin: [],
       lossReasons: [],
     }),
-  getForecast: () => Promise.resolve([forecastLider]),
+  getForecast: () => Promise.resolve([forecastLider, ...metasExtras]),
   getSellerActivity: () => Promise.resolve([]),
   getLeadOriginPerformance: () => Promise.resolve([]),
   getHealthTrend: () => Promise.resolve({ available: false, points: [], note: null }),
@@ -163,6 +164,16 @@ vi.mock("../../api/analytics.js", () => ({
 }));
 
 const { ReportsPage } = await import("./ReportsPage.js");
+
+const metaPessoal = (id: string, rotulo: string, dono: string) => ({
+  ...forecastLider,
+  id,
+  label: rotulo,
+  source: "pessoal",
+  targetType: "vendedor",
+  targetName: rotulo,
+  ownerUserId: dono,
+});
 
 function perfil(capabilities: string[], role: "org_admin" | "member" = "member") {
   return { id: "u1", name: "U", email: "u@x", role, phone: null, jobTitle: null, capabilities };
@@ -230,5 +241,24 @@ describe("ReportsPage — escrita só com a permissão que o servidor exige (CRM
     expect(await screen.findByRole("button", { name: "Remover" })).toBeTruthy();
     (await screen.findByRole("button", { name: "+ Meta" })).click();
     await waitFor(() => expect(screen.getByText("Nova meta", { exact: true })).toBeTruthy());
+  });
+
+  it("(c) Gestor: sem 'Remover' em meta pessoal ALHEIA; com 'Remover' na PRÓPRIA (CRM-AUD2)", async () => {
+    mockTab = "metas-forecast";
+    metasExtras.length = 0;
+    metasExtras.push(
+      metaPessoal("p-alheia", "Meta da Ana", "u9"),
+      metaPessoal("p-propria", "Minha meta", "u1"),
+    );
+    sessao.user = perfil(["reports.view", "business.write"]);
+    render(<ReportsPage />);
+    await screen.findByText("Meta da Ana");
+    await screen.findByText("Minha meta");
+    // Só a pessoal própria tem "Remover": a de liderança (sem sales_targets.write) e a alheia, não.
+    const botoes = screen.getAllByRole("button", { name: "Remover" });
+    expect(botoes).toHaveLength(1);
+    const linhaPropria = screen.getByText("Minha meta").closest("tr");
+    expect(linhaPropria?.contains(botoes[0] ?? null)).toBe(true);
+    metasExtras.length = 0;
   });
 });

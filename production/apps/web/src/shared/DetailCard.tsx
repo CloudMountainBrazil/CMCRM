@@ -1,3 +1,4 @@
+import { ComEscrita } from "./ComEscrita.js";
 import type { ReactNode } from "react";
 
 /**
@@ -67,13 +68,15 @@ export function ListRow({
       <span className="flex-1 font-semibold text-text">{name}</span>
       {meta ? <span className="type-aux text-text-muted">{meta}</span> : null}
       {onRemove ? (
-        <button
-          type="button"
-          className="-my-1 inline-flex min-h-6 items-center py-1 text-xs text-danger hover:underline"
-          onClick={onRemove}
-        >
-          Remover
-        </button>
+        <ComEscrita>
+          <button
+            type="button"
+            className="-my-1 inline-flex min-h-6 items-center py-1 text-xs text-danger hover:underline"
+            onClick={onRemove}
+          >
+            Remover
+          </button>
+        </ComEscrita>
       ) : null}
     </div>
   );

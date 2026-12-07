@@ -1,5 +1,6 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import {
@@ -428,6 +429,8 @@ export function ProposalsPanel({
   refreshKey = 0,
 }: ProposalsPanelProps) {
   const escrita = useEscritaBloqueada();
+  // CRM-AUD2: enviar/aceitar/recusar proposta exige `business.write` (BusinessWriteGuard).
+  const podeEscrever = usePodeEscrever();
   const [info, setInfo] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -701,7 +704,8 @@ export function ProposalsPanel({
                   reaprova. Uma mudança de preço ou de escopo vira uma versão nova lá, que chega
                   aqui como registro novo.
                 </p>
-              ) : proposal.status === "rascunho" || proposal.status === "enviada" ? (
+              ) : podeEscrever &&
+                (proposal.status === "rascunho" || proposal.status === "enviada") ? (
                 <div className="flex justify-end gap-2 pt-1">
                   {proposal.status === "rascunho" ? (
                     <Button

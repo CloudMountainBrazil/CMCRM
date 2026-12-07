@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { Pencil } from "lucide-react";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 
@@ -138,6 +139,9 @@ export function SectionCard({
  */
 export function CardEditButton({ label, onClick }: { label: string; onClick: () => void }) {
   const escrita = useEscritaBloqueada();
+  // CRM-AUD2: editar exige `business.write`; sem ela o lápis nem aparece.
+  const podeEscrever = usePodeEscrever();
+  if (!podeEscrever) return null;
   return (
     <button
       type="button"

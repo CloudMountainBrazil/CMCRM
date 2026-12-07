@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useNavigate } from "@tanstack/react-router";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
@@ -72,6 +73,8 @@ export function EconomicGroupsPage() {
   const [showArchived, setShowArchived] = useState(false);
   const archiveAction = useArchiveAction(updateEconomicGroup);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
+  // CRM-AUD2: arquivar exige `business.write` (BusinessWriteGuard).
+  const podeEscrever = usePodeEscrever();
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — mesmo motivo
@@ -174,6 +177,7 @@ export function EconomicGroupsPage() {
             </button>
           );
         }
+        if (!podeEscrever) return <span className="text-text-muted">—</span>;
         return (
           <button
             type="button"

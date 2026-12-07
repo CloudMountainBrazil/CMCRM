@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEffect, useState } from "react";
 import { useShellData } from "../../shell/useSession.js";
 import { formatFileSize } from "../../shared/number.js";
@@ -97,6 +98,8 @@ export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: Doc
   const [showArchived, setShowArchived] = useState(false);
   const archiveAction = useArchiveAction(updateDocument);
   const isOrgAdmin = user?.role === "org_admin";
+  // CRM-AUD2: enviar e arquivar documento exige `business.write` (BusinessWriteGuard).
+  const podeEscrever = usePodeEscrever();
 
   useEffect(() => {
     let cancelled = false;
@@ -146,17 +149,19 @@ export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: Doc
         individual. A allowlist é a MESMA do backend (`multipart-upload.ts`, perfil `documento`) —
         aqui ela evita gastar rede com um arquivo que seria recusado, lá ela é a barreira de verdade.
       */}
-      <FileDropzone
-        data-testid="documents-dropzone"
-        accept={DOCUMENT_EXTENSIONS}
-        maxBytes={uploadMaxBytes}
-        label="Arraste documentos aqui ou clique para escolher"
-        hint="O arquivo passa por verificação antivírus e extração de texto antes de ficar disponível. Limite de 300 páginas por documento."
-        upload={(file, onProgress) =>
-          uploadDocumentWithProgress(file, { companyId, opportunityId }, onProgress)
-        }
-        onQueueSettled={() => setGeneration((g) => g + 1)}
-      />
+      {podeEscrever ? (
+        <FileDropzone
+          data-testid="documents-dropzone"
+          accept={DOCUMENT_EXTENSIONS}
+          maxBytes={uploadMaxBytes}
+          label="Arraste documentos aqui ou clique para escolher"
+          hint="O arquivo passa por verificação antivírus e extração de texto antes de ficar disponível. Limite de 300 páginas por documento."
+          upload={(file, onProgress) =>
+            uploadDocumentWithProgress(file, { companyId, opportunityId }, onProgress)
+          }
+          onQueueSettled={() => setGeneration((g) => g + 1)}
+        />
+      ) : null}
       <ArchiveFilterToggle
         checked={showArchived}
         onChange={setShowArchived}
@@ -234,7 +239,7 @@ export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: Doc
                         Desarquivar
                       </button>
                     ) : null
-                  ) : (
+                  ) : !podeEscrever ? null : (
                     <button
                       type="button"
                       onClick={() =>

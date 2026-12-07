@@ -88,6 +88,7 @@ import {
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 import { useShellData } from "../../shell/useSession.js";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 
 /** Variante do selo local — equivalente ao `BadgeVariant` do pacote compartilhado, sem importar de lá. */
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -717,65 +718,67 @@ function OpportunityHeader({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/*
+          <ComEscrita>
+            {/*
             Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
             migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
             humana explícita que move, e só aparece quando há de fato outro destino.
           */}
-          {!isClosed && wrongPipeline ? (
+            {!isClosed && wrongPipeline ? (
+              <Button
+                variant="secondary"
+                onClick={onReroute}
+                disabled={rerouting || escrita.desabilitado}
+                title={escrita.dica}
+              >
+                {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
+              </Button>
+            ) : null}
             <Button
               variant="secondary"
-              onClick={onReroute}
-              disabled={rerouting || escrita.desabilitado}
+              onClick={onEdit}
+              disabled={escrita.desabilitado}
               title={escrita.dica}
             >
-              {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
+              Editar
             </Button>
-          ) : null}
-          <Button
-            variant="secondary"
-            onClick={onEdit}
-            disabled={escrita.desabilitado}
-            title={escrita.dica}
-          >
-            Editar
-          </Button>
-          {/*
+            {/*
             CMCRM-026: ganhar/perder só existiam arrastando o cartão no Kanban — o detalhe só
             tinha "Avançar", que nunca sai de uma etapa `aberta`. Mesmos destinos (filtrados
             pelo pipeline da própria oportunidade, `findOutcomeStage`), mesmo diálogo de
             confirmação que "Avançar" já usa.
           */}
-          {!isClosed && loseStage ? (
-            <Button
-              variant="danger"
-              onClick={onLose}
-              disabled={escrita.desabilitado}
-              title={escrita.dica}
-            >
-              Perder
-            </Button>
-          ) : null}
-          {!isClosed && winStage ? (
-            <Button
-              variant="secondary"
-              onClick={onWin}
-              disabled={escrita.desabilitado}
-              title={escrita.dica}
-            >
-              Ganhar
-            </Button>
-          ) : null}
-          {!isClosed && nextStage ? (
-            <Button
-              variant="primary"
-              onClick={onAdvance}
-              disabled={escrita.desabilitado}
-              title={escrita.dica}
-            >
-              Avançar
-            </Button>
-          ) : null}
+            {!isClosed && loseStage ? (
+              <Button
+                variant="danger"
+                onClick={onLose}
+                disabled={escrita.desabilitado}
+                title={escrita.dica}
+              >
+                Perder
+              </Button>
+            ) : null}
+            {!isClosed && winStage ? (
+              <Button
+                variant="secondary"
+                onClick={onWin}
+                disabled={escrita.desabilitado}
+                title={escrita.dica}
+              >
+                Ganhar
+              </Button>
+            ) : null}
+            {!isClosed && nextStage ? (
+              <Button
+                variant="primary"
+                onClick={onAdvance}
+                disabled={escrita.desabilitado}
+                title={escrita.dica}
+              >
+                Avançar
+              </Button>
+            ) : null}
+          </ComEscrita>
           {!isClosed && podeExcluir ? (
             <Button
               variant="danger"
@@ -954,56 +957,58 @@ function MeetingsTab({
   return (
     <div className="flex flex-col gap-3">
       {/* Fase 7 do doc 14 — nota de voz vira reunião real, mesmo pipeline de gravação. */}
-      <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3">
-        <h4 className="type-eyebrow text-text-muted">Nota de voz</h4>
-        <div className="flex flex-wrap items-center gap-2">
-          {canRecordAudio ? (
-            <Button
-              variant={voiceNoteRecording ? "danger" : "secondary"}
-              className="px-2.5 py-1 type-button-sm"
-              disabled={voiceNoteBusy}
-              onClick={() => (voiceNoteRecording ? onStopRecording() : onStartRecording())}
-            >
-              {voiceNoteRecording
-                ? "Parar gravação"
-                : voiceNoteBusy
-                  ? "Enviando…"
-                  : "Gravar nota de voz"}
-            </Button>
-          ) : null}
-          <span className="font-sans type-aux text-text-muted">
-            {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um arquivo de
-            áudio:
-          </span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="audio/*"
-            disabled={voiceNoteBusy || voiceNoteRecording}
-            onChange={onFileChange}
-            className="font-sans text-xs text-text"
-          />
-        </div>
-        {voiceNoteRecording ? (
-          <p className="font-sans type-aux text-warning">
-            Gravando… clique em "Parar gravação" quando terminar.
-          </p>
-        ) : null}
-        {voiceNoteError ? <InlineError message={voiceNoteError} className="type-aux" /> : null}
-        {voiceNoteResult ? (
-          <div className="flex items-center gap-2">
-            <span className="font-sans type-aux text-text-muted">{voiceNoteResult.title}:</span>
-            <Badge variant={MEETING_STATUS_VARIANT[voiceNoteResult.status]}>
-              {MEETING_STATUS_LABEL[voiceNoteResult.status]}
-            </Badge>
-            {voiceNoteResult.status === "processando" ? (
-              <span className="font-sans type-aux text-text-muted">
-                processando de verdade no Temporal — esta aba pode ser fechada.
-              </span>
+      <ComEscrita>
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3">
+          <h4 className="type-eyebrow text-text-muted">Nota de voz</h4>
+          <div className="flex flex-wrap items-center gap-2">
+            {canRecordAudio ? (
+              <Button
+                variant={voiceNoteRecording ? "danger" : "secondary"}
+                className="px-2.5 py-1 type-button-sm"
+                disabled={voiceNoteBusy}
+                onClick={() => (voiceNoteRecording ? onStopRecording() : onStartRecording())}
+              >
+                {voiceNoteRecording
+                  ? "Parar gravação"
+                  : voiceNoteBusy
+                    ? "Enviando…"
+                    : "Gravar nota de voz"}
+              </Button>
             ) : null}
+            <span className="font-sans type-aux text-text-muted">
+              {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um arquivo
+              de áudio:
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="audio/*"
+              disabled={voiceNoteBusy || voiceNoteRecording}
+              onChange={onFileChange}
+              className="font-sans text-xs text-text"
+            />
           </div>
-        ) : null}
-      </div>
+          {voiceNoteRecording ? (
+            <p className="font-sans type-aux text-warning">
+              Gravando… clique em "Parar gravação" quando terminar.
+            </p>
+          ) : null}
+          {voiceNoteError ? <InlineError message={voiceNoteError} className="type-aux" /> : null}
+          {voiceNoteResult ? (
+            <div className="flex items-center gap-2">
+              <span className="font-sans type-aux text-text-muted">{voiceNoteResult.title}:</span>
+              <Badge variant={MEETING_STATUS_VARIANT[voiceNoteResult.status]}>
+                {MEETING_STATUS_LABEL[voiceNoteResult.status]}
+              </Badge>
+              {voiceNoteResult.status === "processando" ? (
+                <span className="font-sans type-aux text-text-muted">
+                  processando de verdade no Temporal — esta aba pode ser fechada.
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </ComEscrita>
 
       {meetings.length === 0 ? (
         <EmptyState

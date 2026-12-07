@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -36,6 +37,7 @@ export interface EditEconomicGroupDialogProps {
  * `CreateEconomicGroupDialog.tsx` nesta mesma pasta.
  */
 export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupDialogProps) {
+  const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +90,9 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
       setSubmitting(false);
     }
   }
+
+  // CRM-AUD2: criar/editar exige `business.write` (BusinessWriteGuard no servidor).
+  if (!podeEscrever) return null;
 
   return (
     <RadixDialog.Root open={open} onOpenChange={handleOpenChange}>

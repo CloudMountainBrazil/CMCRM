@@ -13,6 +13,7 @@ import {
 } from "./ui.js";
 import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/proposals.js";
 import { AccountCard } from "../../shared/DetailCard.js";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePresalesLiveUpdates } from "./usePresalesLiveUpdates.js";
 import { PresalesTimelineAnimada } from "./PresalesTimelineAnimada.js";
@@ -256,51 +257,55 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
     <div className="flex flex-col gap-4">
       {erro ? <InlineError message={erro} variant="banner" /> : null}
 
-      {devolvidaAgora && !formularioAberto ? (
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/40 bg-warning/5 p-3"
-          data-testid="presales-devolvida-banner"
-        >
-          <p className="font-sans type-aux text-warning">
-            O pré-vendas devolveu a demanda #{devolvidaAgora.sequence}
-            {devolvidaAgora.remoteReturnedReason ? `: ${devolvidaAgora.remoteReturnedReason}` : "."}
-          </p>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setDemandaParaReabrir(devolvidaAgora);
-              setFormularioAberto(true);
-            }}
+      <ComEscrita>
+        {devolvidaAgora && !formularioAberto ? (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/40 bg-warning/5 p-3"
+            data-testid="presales-devolvida-banner"
           >
-            Revisar e reenviar
-          </Button>
-        </div>
-      ) : null}
+            <p className="font-sans type-aux text-warning">
+              O pré-vendas devolveu a demanda #{devolvidaAgora.sequence}
+              {devolvidaAgora.remoteReturnedReason
+                ? `: ${devolvidaAgora.remoteReturnedReason}`
+                : "."}
+            </p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setDemandaParaReabrir(devolvidaAgora);
+                setFormularioAberto(true);
+              }}
+            >
+              Revisar e reenviar
+            </Button>
+          </div>
+        ) : null}
 
-      <BotaoEnviarParaPreVendas
-        status={status}
-        onAbrirFormulario={() => {
-          setDemandaParaReabrir(null);
-          setFormularioAberto(true);
-        }}
-      />
-
-      {formularioAberto ? (
-        <FormularioDeEnvio
-          opportunityId={opportunityId}
-          demandaParaReeditar={demandaParaReabrir}
-          demandasAnteriores={demandas}
-          onFechar={() => {
-            setFormularioAberto(false);
+        <BotaoEnviarParaPreVendas
+          status={status}
+          onAbrirFormulario={() => {
             setDemandaParaReabrir(null);
-          }}
-          onEnviado={() => {
-            setFormularioAberto(false);
-            setDemandaParaReabrir(null);
-            void recarregar();
+            setFormularioAberto(true);
           }}
         />
-      ) : null}
+
+        {formularioAberto ? (
+          <FormularioDeEnvio
+            opportunityId={opportunityId}
+            demandaParaReeditar={demandaParaReabrir}
+            demandasAnteriores={demandas}
+            onFechar={() => {
+              setFormularioAberto(false);
+              setDemandaParaReabrir(null);
+            }}
+            onEnviado={() => {
+              setFormularioAberto(false);
+              setDemandaParaReabrir(null);
+              void recarregar();
+            }}
+          />
+        ) : null}
+      </ComEscrita>
 
       <ResumoDaProposta propostas={propostas} />
 
@@ -417,31 +422,33 @@ function CartaoDaDemanda({
               {ROTULO_DO_ESTADO_REMOTO[demanda.remoteStatus] ?? demanda.remoteStatus}
             </Badge>
           ) : null}
-          {demanda.deliveryStatus === "falhou" || demanda.deliveryStatus === "pendente" ? (
-            <Button
-              variant="secondary"
-              disabled={ocupado}
-              onClick={() => void agir(() => retryPresalesDemand(demanda.id))}
-            >
-              Reenviar
-            </Button>
-          ) : null}
-          {demanda.deliveryStatus === "entregue" ? (
-            <Button
-              variant="secondary"
-              disabled={ocupado}
-              onClick={() => void agir(() => reconcilePresalesDemand(demanda.id))}
-            >
-              Atualizar estado
-            </Button>
-          ) : null}
-          {/* F7 (D18): pedir o cancelamento. O botão some quando já há pedido aberto e quando a
+          <ComEscrita>
+            {demanda.deliveryStatus === "falhou" || demanda.deliveryStatus === "pendente" ? (
+              <Button
+                variant="secondary"
+                disabled={ocupado}
+                onClick={() => void agir(() => retryPresalesDemand(demanda.id))}
+              >
+                Reenviar
+              </Button>
+            ) : null}
+            {demanda.deliveryStatus === "entregue" ? (
+              <Button
+                variant="secondary"
+                disabled={ocupado}
+                onClick={() => void agir(() => reconcilePresalesDemand(demanda.id))}
+              >
+                Atualizar estado
+              </Button>
+            ) : null}
+            {/* F7 (D18): pedir o cancelamento. O botão some quando já há pedido aberto e quando a
               demanda acabou do outro lado — não há o que cancelar em nenhum dos dois casos. */}
-          {podePedirCancelamento ? (
-            <Button variant="secondary" disabled={ocupado} onClick={() => setPedindo((v) => !v)}>
-              Cancelar demanda
-            </Button>
-          ) : null}
+            {podePedirCancelamento ? (
+              <Button variant="secondary" disabled={ocupado} onClick={() => setPedindo((v) => !v)}>
+                Cancelar demanda
+              </Button>
+            ) : null}
+          </ComEscrita>
         </div>
       }
     >
@@ -623,23 +630,25 @@ function CancelamentoDaDemanda({
             {pendente.approverKind === "org_admin" ? " (administrador da organização)" : ""}.
           </p>
           <p className="font-sans text-xs text-text">{pendente.justification}</p>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              disabled={ocupado}
-              data-testid="presales-cancelamento-recusar"
-              onClick={() => void agir(() => decidePresalesCancellation(pendente.id, false))}
-            >
-              Recusar
-            </Button>
-            <Button
-              disabled={ocupado}
-              data-testid="presales-cancelamento-aprovar"
-              onClick={() => void agir(() => decidePresalesCancellation(pendente.id, true))}
-            >
-              Aprovar cancelamento
-            </Button>
-          </div>
+          <ComEscrita>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                disabled={ocupado}
+                data-testid="presales-cancelamento-recusar"
+                onClick={() => void agir(() => decidePresalesCancellation(pendente.id, false))}
+              >
+                Recusar
+              </Button>
+              <Button
+                disabled={ocupado}
+                data-testid="presales-cancelamento-aprovar"
+                onClick={() => void agir(() => decidePresalesCancellation(pendente.id, true))}
+              >
+                Aprovar cancelamento
+              </Button>
+            </div>
+          </ComEscrita>
         </div>
       ) : null}
 

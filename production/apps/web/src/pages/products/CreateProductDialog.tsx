@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -32,6 +33,7 @@ export interface CreateProductDialogProps {
  * a ser os locais de `./ui.js`, classes Tailwind inline (doc VOCABULARIO-DE-CLASSES.md).
  */
 export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
+  const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +90,9 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
   }
 
   const escrita = useEscritaBloqueada();
+
+  // CRM-AUD2: criar/editar exige `business.write` (BusinessWriteGuard no servidor).
+  if (!podeEscrever) return null;
 
   return (
     <Dialog

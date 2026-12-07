@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Badge, Button, EmptyState, SkeletonStack } from "./ui.js";
@@ -89,6 +90,8 @@ function ThreadList({
 
 /** Cabeçalho da thread selecionada (nome/status/assumir) — extraído de `CommunicationsQueueView`. */
 function ThreadHeader({ selected, onClaim }: { selected: CommunicationDto; onClaim: () => void }) {
+  // CRM-AUD2: assumir a conversa exige `business.write`.
+  const podeEscrever = usePodeEscrever();
   return (
     <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
       <div className="flex flex-col">
@@ -99,7 +102,7 @@ function ThreadHeader({ selected, onClaim }: { selected: CommunicationDto; onCla
       </div>
       <div className="flex items-center gap-2">
         <Badge variant={STATUS_VARIANT[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
-        {!selected.assigneeUserId ? (
+        {podeEscrever && !selected.assigneeUserId ? (
           <Button variant="secondary" className="px-2.5 py-1 type-button-sm" onClick={onClaim}>
             Assumir
           </Button>
@@ -283,6 +286,8 @@ export function CommunicationsQueueView({
   emptyDescription,
   channelFilter,
 }: CommunicationsQueueViewProps) {
+  // CRM-AUD2: responder e anotar exigem `business.write` (BusinessWriteGuard).
+  const podeEscrever = usePodeEscrever();
   const queue = useCommunicationsQueue();
   // Fase 21 (doc 12 §3, Tema 8 Parte B) — deep link real do sino de notificações
   // ("comunicação inbound nova"): `?communicationId=` abre a thread certa direto, sem
@@ -406,14 +411,16 @@ export function CommunicationsQueueView({
                  * `AppShellLayout`. `pb-[76px]` reserva espaço real acima dessa zona — única
                  * tela do produto com um composer fixo colado ao rodapé da viewport inteira.
                  */}
-                <Composer
-                  composerMode={composerMode}
-                  draft={draft}
-                  sending={sending}
-                  onComposerModeChange={setComposerMode}
-                  onDraftChange={setDraft}
-                  onSend={handleSend}
-                />
+                {podeEscrever ? (
+                  <Composer
+                    composerMode={composerMode}
+                    draft={draft}
+                    sending={sending}
+                    onComposerModeChange={setComposerMode}
+                    onDraftChange={setDraft}
+                    onSend={handleSend}
+                  />
+                ) : null}
               </>
             ) : (
               <div className="flex flex-1 items-center justify-center type-aux text-text-muted">
