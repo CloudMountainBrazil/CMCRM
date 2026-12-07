@@ -52,7 +52,7 @@ Decisões que passam do limite do seu perfil vão para a fila de quem tem alçad
 
 ## Trabalhar com o PreSales
 
-Quando a instalação está pareada com o PreSales, a oportunidade ganha o botão "Enviar para pré-vendas" e a aba PreSales, com a ficha do projeto, o andamento e a proposta que volta. O pareamento é feito no CMSaaS, não no CMCRM. O passo a passo completo, com telas, está no [manual da integração](../manual/MANUAL_DO_USUARIO.md).
+Quando a instalação está pareada com o PreSales, a oportunidade ganha o botão "Enviar para pré-vendas" e a aba PreSales, com a ficha do projeto, o andamento e a proposta que volta. O pareamento é feito no CMSaaS, não no CMCRM. Cada versão da proposta que chega avisa uma vez no sino ("Chegou a versão N da proposta"); o aviso "A proposta está pronta" vem quando o pré-vendas a conclui. Pedir cancelamento de uma demanda que o pré-vendas já devolveu ou concluiu é recusado, pois não há mais o que cancelar. O passo a passo completo, com telas, está no [manual da integração](../manual/MANUAL_DO_USUARIO.md).
 
 ## IA
 

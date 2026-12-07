@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   BadGatewayException,
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   Logger,
@@ -998,17 +999,21 @@ export class PresalesService {
         .executeTakeFirst();
       if (!demanda) throw new NotFoundException("demanda não encontrada");
       if (demanda.deliveryStatus !== "entregue") {
-        throw new BadRequestException(
-          `esta demanda está em '${demanda.deliveryStatus}' e não chegou ao PreSales: não há o que cancelar lá`,
-        );
+        throw new ConflictException({
+          statusCode: 409,
+          error: "demand_not_delivered",
+          message: `esta demanda está em '${demanda.deliveryStatus}' e não chegou ao PreSales: não há o que cancelar lá`,
+        });
       }
       if (
         demanda.remoteStatus &&
         ["returned", "cancelled", "completed"].includes(demanda.remoteStatus)
       ) {
-        throw new BadRequestException(
-          `esta demanda já está em '${demanda.remoteStatus}' no PreSales: não há mais o que cancelar`,
-        );
+        throw new ConflictException({
+          statusCode: 409,
+          error: "demand_closed",
+          message: `esta demanda já está em '${demanda.remoteStatus}' no PreSales: não há mais o que cancelar`,
+        });
       }
 
       const solicitante = await trx
