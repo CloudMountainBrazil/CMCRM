@@ -59,7 +59,98 @@ São 2 edições de cada um dos 2 manuais (Manual de Operação não tem modo): 
 alguns parágrafos (login, "Usuários e Acessos"), nunca a numeração dos guias por tarefa.
 
 ## 2. Mapa tela × documentação
-(pendente)
+
+Legenda: GU = `docs/usuario/guia-usuario.md`; GA = `docs/usuario/guia-administrador.md`; FAQ = `docs/usuario/faq.md`; MP = `docs/manual/MANUAL_DO_USUARIO.md`.
+Rotas de `production/apps/web/src/routes` e `router.ts`; rótulos de `shell/nav.ts` e `pages/admin/grupos.ts`. "ok" = confere com o código;
+"desatualizado" = existe mas falta o que as ondas 1–3 mudaram; "ausente" = tela sem texto (ou texto que diz "a confirmar"); "FALSO" = o texto diz o contrário do código.
+Os números de linha da documentação são desta base (48fcc4f5). As colunas "Estado" são contadas no fim.
+
+### 2.1 Entrada e instalação
+
+| Tela / fluxo (rota) | O que a documentação diz | Estado |
+|---|---|---|
+| Entrar (`/login`, botão do CMIaM) | GU:7-14 (e-mail, senha, botão do login único) | ok |
+| Login de contingência local, retorno `/auth/cmiam/retorno` | só técnico: `03-FLUXOS.md:103` (1d), `:94` (1c). Nenhuma frase para o usuário | ausente |
+| Troca de senha (`/senha`) e requisitos | GU:12; política: GA:27 diz "a confirmar" | ok (usuário) |
+| Limite de falhas de login (CRM-D) | FAQ:6-7 | ok |
+| Assistente de primeira instalação (`/setup/welcome`, `/setup/organization`) | GA:7-11 fala em "criada na instalação" e não cita o assistente nem os passos | desatualizado |
+
+### 2.2 Telas de negócio (menu lateral)
+
+| Tela (rota) | O que a documentação diz | Estado |
+|---|---|---|
+| Meu Dia (`/app/today`) | GU:16-18; não diz que as metas mostradas dependem do perfil (V/AU) | desatualizado |
+| Calendário (`/app/calendar`) | GU:42; regra V (dono e participantes veem, só o dono escreve) não existe em lugar nenhum | desatualizado |
+| E-mail (`/app/communications`) | GU:47 | ok |
+| Mensagens (`/app/messages`, só integrado) | GU:47 (uma frase) | ok, rasa |
+| Tarefas (`/app/tasks`) | GU:41 | ok, rasa |
+| Reuniões (`/app/meetings`, detalhe) | GU:43; detalhe da reunião sem texto | ok, rasa |
+| Aprovações (`/app/approvals`) | GU:51-53 (alçada, faixa de exceção, contador) | ok |
+| Grupos econômicos (`/app/groups`, detalhe) | GU:25 | ok, rasa |
+| Empresas (`/app/companies`, detalhe, consulta de CNPJ) | GU:22-24 | ok |
+| Painel "Inteligência da conta" e enriquecimento na empresa | nenhuma | ausente |
+| Pessoas (`/app/people`, detalhe) | GU:24 | ok |
+| Leads (`/app/leads`, detalhe, converter em oportunidade) | GU:31 só cita "Leads"; conversão sem passo | ausente |
+| Oportunidades (lista e detalhe, 10 abas) | GU:30-34, MP:31-33 | ok |
+| Reabertura de oportunidade ganha/perdida (G3, G3b) | GU:34 (a frase inclui "Reaberturas") | ok |
+| Cancelamento de oportunidade (409, aviso único de proposta — I) | MP:143-160 (seção 3.6), sem a regra 409 | desatualizado |
+| Sem dono (`/app/opportunities/sem-dono`) | GU:37-38, FAQ:21; perfis certos em GA:60 | ok |
+| Pipeline (`/app/pipeline`) | GU:34 e MP:34 dizem que mostra as abertas por etapa e que se move a oportunidade por ele. O código a descreve como visão gerencial (previsão, conversão, gargalo, comparação) e diz que arrastar é de Oportunidades (`shell/nav.ts`, comentário do item Pipeline) | FALSO |
+| Funis visíveis a todos, edição só do administrador (V) | nenhuma | ausente |
+| Metas (Meu Dia/Relatórios; regra V/AU) | nenhuma | ausente |
+| Produtos (`/app/products`, catálogo) | GA lista "Produtos" em "Comercial e cadastros" (GA:31-38); no código é item do menu **Vendas**, fora de Administração (`nav.ts`, grupo Vendas) | FALSO (lugar) |
+| Propostas (`/app/proposals`, só integrado) | GU:57, MP:128-141 | ok |
+| Relatórios, "Pipeline em risco", "Qualidade dos dados" | GU:65 | ok |
+| Relatórios salvos/manuais e remoção só do criador ou do Administrador/Executivo | nenhuma | ausente |
+| Análise de IA (`/app/intelligence/ai-analysis`) | GU:61 | ok, rasa |
+| Padrões (`/app/patterns`) | nenhuma (rota existe, sem item de menu em `nav.ts`) | ausente |
+| Minha conta (`/app/my-account`) | GU:69 termina em "a confirmar" | ausente |
+| Busca global (Ctrl+K, `shell/CommandMenu.tsx`) | GU:27 (uma frase) | ok, rasa |
+| Botão "reportar problema" na barra | GU:73: "a confirmar" | ausente |
+| Avisos de licença no topo (`shell/ShellNotices.tsx`) | GA:62-66 | ok |
+| Rodapé de execuções em segundo plano (`shell/JobsFooter.tsx`) | nenhuma | ausente |
+| Duplicatas e fila do Read.ai só para o Administrador (CRM-F) | GA:60 diz quem NÃO vê a Administração, mas não lista Duplicatas/Read.ai | desatualizado |
+
+### 2.3 Administração (23 seções, `pages/admin/grupos.ts` + `acesso.ts`)
+
+| Seção (rota `/app/admin/...`) | Quem abre | O que a documentação diz | Estado |
+|---|---|---|---|
+| Visão Geral: Organização (`organization`) | Administrador | GA:27 "a confirmar" para a política de senha; resto da página sem texto | ausente |
+| Saúde do sistema (`system-health`) | Administrador | GA:70 (uma frase) | ok, rasa |
+| Subscrição e Licença (`subscription`) | Administrador | GA:62-68 | ok |
+| Atualizações (`updates`) | Administrador | GA:68 | ok, rasa |
+| Usuários (`users`) | Administrador | GA:13-25 | ok |
+| Equipes (`teams`) | Administrador | GA:23 | ok |
+| Perfis de acesso (diálogos em Usuários) | Administrador | GA:25 (cinco perfis de fábrica) | ok |
+| Integrações (`integrations`: Google, Microsoft, e-mail próprio, PreSales, CMIaM) | Administrador | GA:40-44; MP:45-68 para PreSales | ok |
+| Fila do Read.ai (`integrations/read-ai/unmatched`) | Administrador | nenhuma | ausente |
+| Regras comerciais e alçadas (`commercial-rules`) | Administrador | GA:34 | ok, rasa |
+| Pipelines (`pipelines`) | Administrador | GA:33 | ok, rasa |
+| Campos personalizados (`custom-fields`) | Administrador | GA:35 | ok, rasa |
+| Automações (`automations`) | Administrador | GA:36 (inclui dono da tarefa, AU) | ok |
+| Duplicatas (`duplicates`) | Administrador | GA:37 | ok |
+| IA: Skills (`ai/skills`) | "Governar a IA" | GA:48 | ok, rasa |
+| IA: Conhecimento (`ai/knowledge`) | Administrador | GA:48 | ok, rasa |
+| IA: Autonomia (`ai/autonomy`) | "Governar a IA" | GA:48 | ok, rasa |
+| IA: Consumo (`ai/usage`) | "Governar a IA" | GA:49 | ok |
+| IA: Execuções e Ações (`ai/runs`, `ai/actions`) | "Governar a IA" | nenhuma | ausente |
+| IA: Credenciais (`ai/credentials`) e teste do agente de comunicação (`ai/agents/communication/test`) | — | nenhuma | ausente |
+| Privacidade (`privacy`) | "Governar a IA" | GA:52-56 | ok |
+| Retenção (`data-retention`) | Administrador | GA:54 | ok |
+| Auditoria da IA (`audit`) e trilha geral (`audit-trail`) | IA / Administrador | GA:70 | ok, rasa |
+| Quem vê a Administração | — | GA:3 diz "visível só para o administrador"; GA:58-60 e `acesso.ts:41-60` dizem que o Gestor vê as páginas de IA. As duas frases se contradizem na mesma página | FALSO (GA:3) |
+| Mesma regra no FAQ | — | FAQ:13 "Os itens de Administração só aparecem para administradores" | FALSO |
+
+### 2.4 Outros textos conferidos
+
+- `GU:5`: diz que Executivo Comercial e Visualizador veem só os próprios registros. Não diz nada de Pré-vendas, nem que Visualizador SÓ lê. Conferir `data_scope` por perfil na fase 2: **desatualizado**.
+- `MP:34`: "Novo Lead e as seguintes até o fechamento" como nomes de etapa; as etapas vêm do pipeline configurado: **desatualizado** (inclui no FALSO do Pipeline).
+- `02-DOMINIO.md`: seções numeradas repetidas (`5-E` em :118 e :127; `5-F` em :134, :159, :165). É documento técnico, fora dos manuais; só registro.
+- `03-FLUXOS.md:132` ("O que não foi traçado") continua a ser a lista de fluxos sem texto. `04-INTEGRACOES.md` não tem Read.ai fila nem CMIaM modo gerido para quem administra. Servem de fonte para o operador, não para os manuais.
+
+### 2.5 Contagem
+
+61 linhas mapeadas: **38 ok** (15 delas "rasas", com uma frase só e sem passo a passo), **5 desatualizado**, **14 ausente**, **4 FALSO** (Pipeline em GU:34 e MP:34; Produtos em "Comercial e cadastros", GA:38; "só o administrador" em GA:3; FAQ:13). Os 4 FALSOS e os 5 desatualizados são correção obrigatória da fase 2, antes de qualquer captura.
 
 ## 3. Defeitos de tela (só leitura de código)
 (pendente)
