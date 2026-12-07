@@ -70,11 +70,11 @@ jobs:
           apk add --no-cache git python3 >/dev/null
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
-          git remote add origin "https://x-access-token:${FORGEJO_TOKEN}@forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF"
+          git remote add origin "https://forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' fetch --quiet origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
           # Histórico completo da base: o merge-base precisa dele.
-          [ -z "$BASE_REF" ] || git fetch --quiet origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          [ -z "$BASE_REF" ] || git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' fetch --quiet origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
       - name: Instalar squawk 2.74.0 (binário musl, sha256 pinado — falha fechado)
         run: |
           set -eu
@@ -149,8 +149,8 @@ jobs:
           apk add --no-cache git python3 >/dev/null
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
-          git remote add origin "https://x-access-token:${FORGEJO_TOKEN}@forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git remote add origin "https://forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' fetch --quiet --depth 1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
       - name: Preparar dependências (o Trivy lê licença de node_modules, não do lockfile)
         # Sem node_modules o Trivy avisa "npm install needs to be performed" e devolve ZERO achado —
