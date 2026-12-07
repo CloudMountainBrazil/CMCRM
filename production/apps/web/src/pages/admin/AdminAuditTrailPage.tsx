@@ -10,6 +10,8 @@ import {
   formatEventDateTimeLong,
   formatEventTimestamp,
 } from "../../shared/datetime.js";
+import { formatCurrencyExactBRL } from "../../shared/currency.js";
+import { formatCount, formatPercentFromPoints } from "../../shared/number.js";
 import { PROPOSAL_STATUS_LABEL } from "../proposals/format.js";
 import { OPPORTUNITY_STATUS_LABEL } from "../opportunities/format.js";
 import { STATUS_LABEL as TASK_STATUS_LABEL } from "../tasks/format.js";
@@ -446,8 +448,10 @@ export function summarizeChanges(
         summary: "Sem alteração de campo visível",
         title: "Sem alteração de campo visível",
       };
+    const moedaAntes = moedaDaLinha(before, after);
+    const moedaDepois = moedaDaLinha(after, before);
     const frase = (key: string) =>
-      `${FIELD_LABEL[key] ?? GENERIC_FIELD_LABEL}: ${formatFieldValue(key, before[key])} → ${formatFieldValue(key, after[key])}`;
+      `${FIELD_LABEL[key] ?? GENERIC_FIELD_LABEL}: ${formatFieldValue(key, before[key], moedaAntes)} → ${formatFieldValue(key, after[key], moedaDepois)}`;
     const preview = keys.slice(0, 3).map(frase).join("; ");
     return {
       summary: `${keys.length} campo(s) alterado(s) — ${preview}${keys.length > 3 ? "…" : ""}`,
@@ -519,10 +523,76 @@ function formatStringValue(key: string, value: string): string {
   return value.slice(0, 40);
 }
 
-export function formatFieldValue(key: string, value: unknown): string {
+/**
+ * K-CRM-D2: colunas monetárias e percentuais do diff (`packages/db/src/types.ts`). O valor gravado
+ * na auditoria é o cru do banco (`18000.5`); a tela o mostra com o MESMO formatador da trilha de
+ * valor da oportunidade (`formatCurrencyExactBRL`) e os de `shared/number.ts`, nunca com ponto decimal.
+ */
+const MONEY_FIELDS = new Set([
+  "value",
+  "amount",
+  "estimated_price",
+  "reference_price",
+  "total_value",
+  "unit_price",
+  "line_total",
+  "target_value",
+  "previous_value",
+  "new_value",
+]);
+const PERCENT_FIELDS = new Set([
+  "probability",
+  "suggested_probability",
+  "discount_percent",
+  "min_percent",
+  "max_percent",
+  "approval_max_discount_percent",
+  "sow_percent",
+]);
+const NUMERIC_TEXT = /^-?\d+(?:\.\d+)?$/;
+
+/** Número do diff (número JSON ou texto numérico do `numeric` do banco); `null` se não for. */
+function asNumber(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && NUMERIC_TEXT.test(value)) return Number(value);
+  return null;
+}
+
+function formatMoney(value: number, moeda: string): string {
+  if (moeda === "BRL") return formatCurrencyExactBRL(value);
+  try {
+    return value.toLocaleString("pt-BR", { style: "currency", currency: moeda });
+  } catch {
+    return formatCurrencyExactBRL(value);
+  }
+}
+
+/** Moeda da MESMA linha do diff (`currency`); sem ela, a moeda do sistema (BRL). */
+function moedaDaLinha(...linhas: (Record<string, unknown> | null)[]): string {
+  for (const linha of linhas) {
+    const moeda = linha?.currency;
+    if (typeof moeda === "string" && /^[A-Za-z]{3}$/.test(moeda)) return moeda.toUpperCase();
+  }
+  return "BRL";
+}
+
+/** Dinheiro, percentual ou número do diff em pt-BR; `null` se o valor não for numérico. */
+function formatNumericValue(key: string, value: unknown, moeda: string): string | null {
+  const numero = asNumber(value);
+  if (numero === null) return null;
+  if (MONEY_FIELDS.has(key)) return formatMoney(numero, moeda);
+  if (PERCENT_FIELDS.has(key))
+    return formatPercentFromPoints(numero, Number.isInteger(numero) ? 0 : 2);
+  if (typeof value !== "number") return null;
+  return Number.isInteger(numero) ? formatCount(numero) : numero.toLocaleString("pt-BR");
+}
+
+export function formatFieldValue(key: string, value: unknown, moeda = "BRL"): string {
   if (OPAQUE_VALUE_FIELDS.has(key)) return "(alterado)";
   if (value === null || value === undefined) return "—";
   if (typeof value === "boolean") return value ? "Sim" : "Não";
+  const numerico = formatNumericValue(key, value, moeda);
+  if (numerico !== null) return numerico;
   if (typeof value === "string") return formatStringValue(key, value);
   if (typeof value === "object") return "(alterado)";
   return String(value).slice(0, 40);
