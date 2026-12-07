@@ -3,7 +3,7 @@
 Base: master 48fcc4f5 (ondas 1, 2 e 3 das correções). Só análise: nenhum manual escrito, nenhum diff de produto.
 Branch: k-crm-a1. Fontes lidas só no código; nada rodado contra demo ou dev publicado.
 
-Status: ESQUELETO. Seções são gravadas uma a uma.
+Status: completo (seções 1 a 5).
 
 ## 1. Públicos e manuais
 
@@ -179,7 +179,83 @@ D-1 a D-4 são o mesmo padrão ("ID no lugar de nome") e só aparecem a quem abr
 Itens lidos só no contexto do `grep` (D-4, D-6, D-7): confirmar na captura antes de abrir correção.
 
 ## 4. Plano dos manuais e da captura
-(pendente)
+
+### 4.1 Manual do Usuário (sumário)
+
+**Parte A — Como faço para…** (passo numerado, rótulo exato em **negrito**, captura com marcações):
+1. Entrar e trocar a senha (formulário local; botão do CMIaM no modo integrado).
+2. Começar o dia em **Meu Dia** e ver as metas do meu perfil.
+3. Cadastrar uma empresa pelo CNPJ e vincular pessoas.
+4. Registrar um lead e convertê-lo em oportunidade.
+5. Criar e conduzir uma oportunidade (abas, stakeholders, produtos, documentos).
+6. Ganhar, perder e reabrir uma oportunidade.
+7. Cancelar uma oportunidade e acompanhar a aprovação.
+8. Atribuir uma oportunidade da fila **Sem dono** (Administrador, Executivo, Gestor).
+9. Agendar tarefa, reunião e evento no **Calendário** (e o que o dono e os participantes veem).
+10. Pedir e decidir uma aprovação.
+11. Ler e enviar e-mail; ver **Mensagens** (integrado).
+12. Gerar um relatório e salvar; abrir "Pipeline em risco" e "Qualidade dos dados".
+13. Pedir uma **Análise de IA** e entender o que a IA propõe.
+14. Ver o **Pipeline** (visão gerencial) e a diferença para arrastar em Oportunidades.
+15. Mudar meus dados em **Minha conta**; reportar um problema.
+16. (integrado) Enviar para o pré-vendas, acompanhar a aba PreSales, receber proposta e valor. Vem do MP, reescrito e com capturas novas.
+
+**Parte B — Referência tela por tela:** Meu Dia, Calendário, E-mail, Mensagens, Tarefas, Reuniões, Aprovações, Grupos econômicos, Empresas, Pessoas, Leads, Oportunidades (10 abas), Sem dono, Pipeline, Produtos, Propostas, Relatórios, Análise de IA, Minha conta, barra superior e busca, avisos de licença, rodapé de execuções.
+**Parte C — Perfis:** quadro "o que cada perfil vê e escreve" (funis, metas, agenda, Sem dono, Duplicatas) e Perguntas frequentes (o FAQ atual, corrigido).
+
+### 4.2 Manual de Administração (sumário)
+
+**Parte A — Como faço para…:** 1 primeira entrada e segundo administrador; 2 convidar, redefinir senha, desligar e promover usuário; 3 criar equipe; 4 criar e editar perfil de acesso; 5 ajustar a política de senha; 6 configurar pipelines, regras e alçadas, campos, automações; 7 tratar duplicatas e a fila do Read.ai; 8 conectar Google, Microsoft, e-mail próprio e Read.ai; 9 configurar a IA (skills, conhecimento, autonomia) e acompanhar consumo, execuções e ações; 10 registrar pedido LGPD e ativar retenção; 11 ler a licença, os avisos e as atualizações; 12 consultar auditoria e saúde; 13 recuperar acesso. **Integrado:** 14 login único e modo gerido do **CMIaM** (usuários gerenciados fora, contingência, saída global); 15 **PreSales** (pareamento no CMSaaS, estado em Integrações, cancelamento com aprovação por líder).
+**Parte B — Referência:** as 23 seções de Administração na ordem de `grupos.ts`, com "quem abre" por seção (tabela da seção 2.3).
+**Parte C — Quem vê a Administração** (Administrador vê tudo; "Governar a IA" vê só IA e auditoria da IA) e Perguntas frequentes do administrador.
+
+### 4.3 Manual de Operação
+Índice e resumo do que já existe: instalação (`INSTALACAO.md`, `INSTALACAO-DEMO-VM-NOVA.md`), publicação na demo (`PUBLICACAO-DEMO.md`), backup (`README-backup.md`),
+build (`README-build.md`), `docs/tecnico/instalacao-e-configuracao.md`, `operacao.md`. Sem captura de tela; sem modo.
+
+### 4.4 Lista de capturas (fictícias, uma conta por perfil)
+
+Empresa fictícia **Montanha Azul Ltda** (CNPJ de teste), 6 usuários fictícios com e-mail `@exemplo.test`, um por perfil. Tudo refeito do zero a cada execução.
+
+| Faixa | Capturas | Perfil | Dado fictício |
+|---|---|---|---|
+| Entrada | login; login com botão do CMIaM (integrado); troca de senha; assistente /setup (2 passos) | sem sessão / admin | organização vazia |
+| Meu Dia | 1 por perfil que muda (Executivo, Gestor, Diretor, Visualizador) = 4 | cada um | metas e tarefas de exemplo |
+| Relacionamento | lista e detalhe de empresa; consulta CNPJ; pessoas; grupo econômico = 5 | Executivo | 8 empresas, 12 pessoas |
+| Vendas | leads (lista, converter); oportunidades (lista, detalhe com abas, produtos, documentos, stakeholders); reabrir; cancelar; Sem dono; Pipeline; Produtos = 12 | Executivo / Gestor | 10 oportunidades em 4 etapas |
+| Trabalho | tarefas; calendário (dono e participante = 2); reuniões; aprovações (pedir e decidir = 2) = 7 | Executivo / Gestor | |
+| Comunicação | e-mail; mensagens (integrado) = 2 | Executivo | caixa fictícia |
+| Inteligência | relatórios; pipeline em risco; qualidade dos dados; análise de IA = 4 | Gestor | |
+| Conta e barra | minha conta; busca global; relatar problema; aviso de licença = 4 | Executivo / admin | |
+| Perfis | tela Sem acesso (Visualizador abre /app/admin) ; Sem dono sem permissão = 2 | Visualizador, Diretor | |
+| PreSales (integrado) | botão enviar; formulário; aba não pareada; aba pareada; proposta; cancelamento (2) = 7 (refaz as 6 atuais) | Executivo / Gestor | PreSales simulado |
+| Administração | usuários (lista, convite, desligar = 3); equipes; perfis (2); organização/política de senha; pipelines; regras; campos; automações; duplicatas; Read.ai; integrações (3 modos); IA (skills, conhecimento, autonomia, consumo, execuções, ações = 6); privacidade; retenção; subscrição; atualizações; saúde; auditoria (2) ≈ 32 | Administrador | |
+| CMIaM (integrado) | integrações com CMIaM; Usuários e Acessos (CMIaM) em modo gerido; aviso de contingência = 3 | Administrador | CMIaM simulado |
+
+**Total estimado: cerca de 80 capturas** (cerca de 55 no modo sem integração e 25 só do integrado). Cada captura tem marcações numeradas feitas pelo script, não à mão.
+
+### 4.5 O que falta para a captura automatizada
+
+1. **Cenário fictício refazível:** um script de semente novo (dados acima, um usuário por perfil, senhas só em variável de ambiente), que parte do `seed-dev-tenant.ts` e das migrações; hoje só existe a semente de um tenant e um usuário. Não existe `docs/manuais/`, `build-manual.mjs` nem `scripts/capture-manuals.*`.
+2. **Contas por perfil:** 6 contas criadas pela API de convite; o login local já funciona; a primeira senha obrigatória (`PASSWORD_CHANGE_REQUIRED`) precisa ser tratada pelo script.
+3. **Captura que clica pelo rótulo visível e falha alto:** usar o Playwright já presente no repositório (`production/e2e/` tem sete conjuntos de capturas antigos e `fixtures`); estes não servem como modelo de manual (nome por fase), mas confirmam o runner e o executável de navegador no .110 (verificar na fase 2).
+4. **App de teste isolada e descartável no .110:** projeto de compose próprio (`-p cmcrm-k1-<aleatório>`), banco, volumes e portas só dele, derrubado com `down -v` no fim, tudo como `ssh agent-cmcrm@192.168.3.110 'sudo -n -u sakae …'`. Sem tocar o dev publicado nem os contêineres `buildx_buildkit`. Imagens: construir a partir do commit 48fcc4f5 (ou o da fase 2); não usar o checkout principal.
+5. **Modo integrado sem tocar as demos:** dois dublês dentro do mesmo projeto: um **CMIaM falso** (descoberta + JWKS + autorizar/token, para o botão de login único e o `/auth/cmiam/retorno`; já há `docker-compose.cmiam-dev.yml` no repositório como ponto de partida) e um **CMSaaS/PreSales falso** (a porta `external/presales/v1` e o webhook; já há `docker-compose.cmsaas-peer.yml`). O modo sem integração é o mesmo app com os dois desligados. Nomes por Tailscale/MagicDNS não se aplicam: o isolado fala só pela rede interna do projeto.
+6. **Cuidados que os modelos já pagaram** (a conferir quando alguém com leitura enviar o CMIaM): CSP (JS externo no HTML gerado), relógio fixo para datas estáveis, marcações por seletor do rótulo e não por coordenada, uma sessão por perfil reaproveitada.
+
+### 4.6 Ordem de execução sugerida (por dependência, sem prazo)
+(a) corrigir os 4 FALSOS e os 5 desatualizados nos guias atuais; (b) consertar D-5 e D-1 a D-3 na exibição, pois aparecem nas capturas; (c) semente + app isolada + captura vazia; (d) escrever os guias por tarefa a partir das capturas; (e) HTML, impressão, CHANGELOG e checklist de publicação.
 
 ## 5. Perguntas ao dono
-(pendente)
+
+Decididas no contrato e **não repetidas**: guias por tarefa primeiro, referência depois, passo numerado, marcações, dois modos, CMIaM e PreSales na Administração, fonte em `docs/manuais/*.md`, captura automatizada.
+
+**P1 — O Manual de Operação existe como terceiro manual?**
+- (recomendada) **Sim, curto:** um índice e resumo dos documentos de instalação, publicação e backup que já existem, sem captura. Mantém um só lugar para o operador.
+- Não: vira um capítulo no Manual de Administração (o operador e o administrador ficam no mesmo livro).
+
+**P2 — A rota `/app/patterns` ("Padrões") não tem item de menu. Entra no manual?**
+- (recomendada) **Não documentar** e tratar como tela escondida: nenhum usuário chega a ela.
+- Documentar e pedir um item de menu à equipe de produto.
+
+Não é pergunta ao dono, é pendência para o `agent-master`: **acesso de leitura aos modelos** (CMPCP e CMIaM `main` 95afdca5) para esta identidade, ou os arquivos `README.md` e `build-manual.mjs` do CMIaM colados na tarefa da fase 2.
