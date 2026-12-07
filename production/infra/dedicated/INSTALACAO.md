@@ -352,6 +352,7 @@ docker compose -f docker-compose.install.yml exec worker pnpm run ensure-health-
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-account-health-schedule
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-analysis-schedule-sweep
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-digest-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-approval-deadline-sweep
 ```
 
 Cada um é idempotente (reexecutar não duplica o Schedule) e espera-se, em cada linha,

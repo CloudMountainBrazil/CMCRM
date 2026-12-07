@@ -16,7 +16,7 @@ Dois caminhos: **instalação por imagem** (cliente, sem o repositório no host)
 3. Subir: `docker compose -f docker-compose.install.yml up -d --wait`. A primeira subida leva minutos porque o ClamAV baixa a base de vírus.
 4. Aplicar roles e migrações (`bootstrap-roles.ts`, `migrate.ts up`, `bootstrap-roles.ts`). Na primeira chamada, `cmcrm_app` é criada. Na segunda (depois do `migrate up`), as roles que a migration criou sem senha recebem a senha inicial do `.env`. **Em reexecução (upgrade), o script nunca troca a senha de role que já tem senha**: rodar com `.env` errado não derruba a API. Para trocar a senha de propósito, use o comando separado `pnpm --filter db run roles:set-passwords` e reinicie api e worker com a senha nova.
 5. Criar a primeira organização: `POST /api/organizations/bootstrap`, rota única e de uso único.
-6. Criar os agendadores do Temporal (scripts `ensure-*-schedule`).
+6. Criar os agendadores do Temporal (scripts `ensure-*-schedule`). Inclui `ensure-approval-deadline-sweep` (escalonamento das aprovações vencidas, a cada 15 min).
 7. Conferir: `/api/health` e `/api/health/readiness`, login pelo navegador e `check-release-env.sh`.
 8. Recomendado: TLS na frente e um segundo administrador logo após o bootstrap.
 

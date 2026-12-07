@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable } from "@nestjs/common";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { CAPABILITY_KEYS, type CapabilityKey } from "./capability.js";
@@ -195,22 +195,7 @@ export class ApprovalTiersService {
         .where("users.email", "=", viewerEmail)
         .executeTakeFirst();
 
-      let resolvedManagerId: string | null = null;
-      if (proposalCreatedByUserId) {
-        const creator = await trx
-          .selectFrom("users")
-          .select("team_id")
-          .where("id", "=", proposalCreatedByUserId)
-          .executeTakeFirst();
-        if (creator?.team_id) {
-          const team = await trx
-            .selectFrom("teams")
-            .select("manager_user_id")
-            .where("id", "=", creator.team_id)
-            .executeTakeFirst();
-          resolvedManagerId = team?.manager_user_id ?? null;
-        }
-      }
+      const resolvedManagerId = await this.resolveDirectManagerId(trx, proposalCreatedByUserId);
       return { viewer: viewerRow, managerUserId: resolvedManagerId };
     });
 
@@ -247,6 +232,63 @@ export class ApprovalTiersService {
     }
 
     return tier;
+  }
+
+  /**
+   * Gestor direto do vendedor (`teams.manager_user_id` da equipe dele). `null` quando não há
+   * vendedor, equipe ou gestor configurado. Fonte única para decidir, rejeitar e notificar.
+   */
+  async resolveDirectManagerId(
+    trx: Transaction<Database>,
+    createdByUserId: string | null,
+  ): Promise<string | null> {
+    if (!createdByUserId) return null;
+    const creator = await trx
+      .selectFrom("users")
+      .select("team_id")
+      .where("id", "=", createdByUserId)
+      .executeTakeFirst();
+    if (!creator?.team_id) return null;
+    const team = await trx
+      .selectFrom("teams")
+      .select("manager_user_id")
+      .where("id", "=", creator.team_id)
+      .executeTakeFirst();
+    return team?.manager_user_id ?? null;
+  }
+
+  /**
+   * S-CRM-03 (dono, 06/12/2026): REJEITAR item de desconto exige a mesma identidade de quem
+   * aprova — o gestor direto do vendedor que criou a proposta, ou o Administrador da
+   * Organização. Não olha a faixa nem a capacidade da faixa: rejeitar capa o desconto e não
+   * depende da alçada que o valor exigiria.
+   */
+  async assertIsDeciderFor(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    proposalCreatedByUserId: string | null,
+  ): Promise<void> {
+    const { viewer, managerUserId } = await withTenant(this.db, tenantContext, async (trx) => {
+      const viewerRow = await trx
+        .selectFrom("users")
+        .select(["id", "role", "status"])
+        .where("email", "=", viewerEmail)
+        .executeTakeFirst();
+      return {
+        viewer: viewerRow,
+        managerUserId: await this.resolveDirectManagerId(trx, proposalCreatedByUserId),
+      };
+    });
+    if (!viewer || viewer.status === "inativo" || viewer.status === "removido") {
+      throw new ForbiddenException("usuário autenticado não encontrado ou desativado");
+    }
+    if (viewer.role === "org_admin") return;
+    if (!managerUserId || viewer.id !== managerUserId) {
+      throw new ForbiddenException(
+        "só o gestor direto do vendedor que criou a proposta pode decidir este item " +
+          "(ou o Administrador da Organização).",
+      );
+    }
   }
 
   /**

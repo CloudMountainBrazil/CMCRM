@@ -50,6 +50,7 @@ import {
   captureAccountHealthSnapshots,
   type AccountHealthSnapshotResult,
 } from "./health/account-health-snapshot.js";
+import { runApprovalDeadlineSweep, type ApprovalDeadlineSweepResult } from "./approvals/approval-deadline-sweep.js";
 import {
   runAnalysisScheduleSweep,
   type AnalysisScheduleSweepResult,
@@ -71,7 +72,7 @@ export { DAILY_BRIEFING_PROMPT };
 import { sendDigestEmail } from "./integrations/digest-email.js";
 
 // Reexportados para os workflows tiparem o retorno das activities (mesmo padrão das demais).
-export type { AccountHealthSnapshotResult, AnalysisScheduleSweepResult };
+export type { AccountHealthSnapshotResult, AnalysisScheduleSweepResult, ApprovalDeadlineSweepResult };
 export type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snapshot.js";
 import type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snapshot.js";
 
@@ -226,6 +227,32 @@ export async function sweepDailyDigestActivity(): Promise<DailyDigestSweepResult
     const result = await runDailyDigestSweep(db);
     const errorsSuffix = result.errors.length > 0 ? `, ${result.errors.length} erro(s)` : "";
     const detail = `${result.due} devido(s), ${result.needsGeneration.length} gerando, ${result.readyToSend.length} pronto(s) p/ enviar, ${result.skipped.length} pulado(s)${errorsSuffix}`;
+    await advanceJobRun(db, jobRunId, detail);
+    await finishJobRun(db, jobRunId, result.errors.length > 0 ? "falhou" : "concluido", detail);
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await finishJobRun(db, jobRunId, "falhou", message);
+    throw error;
+  }
+}
+
+/**
+ * S-CRM-04: varredura do prazo das aprovações de desconto (escala ao administrador, sem expirar).
+ * Lógica em `approvals/approval-deadline-sweep.ts`.
+ */
+export async function sweepApprovalDeadlinesActivity(): Promise<ApprovalDeadlineSweepResult> {
+  const db = getDb();
+  const jobRunId = await startJobRun(db, "prazo_aprovacoes", 1);
+  try {
+    const organizations = await withScheduler(db, (trx) =>
+      trx.selectFrom("organizations").select(["id"]).execute(),
+    );
+    const result = await runApprovalDeadlineSweep(
+      db,
+      organizations.map((organization) => organization.id),
+    );
+    const detail = `${result.escalated} escalada(s), ${result.notifications} aviso(s)${result.errors.length > 0 ? `, ${result.errors.length} erro(s)` : ""}`;
     await advanceJobRun(db, jobRunId, detail);
     await finishJobRun(db, jobRunId, result.errors.length > 0 ? "falhou" : "concluido", detail);
     return result;

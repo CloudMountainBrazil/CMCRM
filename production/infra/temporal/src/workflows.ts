@@ -18,6 +18,7 @@ const { runRetentionSweepActivity,
   capturePipelineHealthActivity,
   captureAccountHealthActivity,
   sweepAnalysisSchedulesActivity,
+  sweepApprovalDeadlinesActivity,
   sweepDailyDigestActivity,
   expireStuckAiRunsActivity,
 } = proxyActivities<typeof activities>({
@@ -136,6 +137,11 @@ export async function expireStuckAiRunsWorkflow(): Promise<activities.ExpireStuc
  * a guarda de orçamento; este workflow apenas dispara os agentes das execuções que ela criou —
  * cada um como child workflow, para uma análise que falha não derrubar as outras do ciclo.
  */
+/** S-CRM-04: aprovações de desconto vencidas escalam ao administrador (sem expirar). */
+export async function approvalDeadlineSweepWorkflow(): Promise<activities.ApprovalDeadlineSweepResult> {
+  return sweepApprovalDeadlinesActivity();
+}
+
 export async function analysisScheduleSweepWorkflow(): Promise<{
   due: number;
   triggered: number;

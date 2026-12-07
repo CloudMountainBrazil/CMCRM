@@ -24,6 +24,7 @@
     "ensure-ai-run-expiration-schedule": "tsx scripts/ensure-ai-run-expiration-schedule.ts",
     "ensure-account-health-schedule": "tsx scripts/ensure-account-health-schedule.ts",
     "trigger-account-health-now": "tsx scripts/trigger-account-health-now.ts",
+    "ensure-approval-deadline-sweep": "tsx scripts/ensure-approval-deadline-sweep.ts",
     "ensure-analysis-schedule-sweep": "tsx scripts/ensure-analysis-schedule-sweep.ts",
     "ensure-digest-schedule": "tsx scripts/ensure-digest-schedule.ts",
     "trigger-analysis-schedules-now": "tsx scripts/trigger-analysis-schedules-now.ts",

@@ -3,6 +3,8 @@ import { apiGet, apiPatch } from "./client.js";
 /** Fase 21 (doc 12 §3, Tema 8 Parte B) — sino real do Topbar, substitui `NOTIFICATIONS` hardcoded. */
 export type NotificationKind =
   | "aprovacao_pendente"
+  | "aprovacao_decidida"
+  | "aprovacao_escalada"
   | "sla"
   | "alerta_sla"
   | "comunicacao_inbound"

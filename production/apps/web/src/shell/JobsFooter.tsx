@@ -13,6 +13,7 @@ const BATCH_JOB_LABEL: Record<string, string> = {
   snapshot_saude_pipeline: "Saúde do pipeline",
   digest_proativo: "Digest proativo",
   analises_agendadas: "Análises agendadas",
+  prazo_aprovacoes: "Prazo das aprovações",
 };
 
 const AI_AGENT_LABEL: Record<string, string> = {

@@ -307,6 +307,8 @@ export class ApprovalsService {
           tenantContext.organizationId,
           `Desconto acima do limite — Proposta v${result.proposal.version}`,
           insertedApproval.id,
+          // N-CRM-B04: o gestor direto do vendedor é quem decide a faixa intermediária (D30).
+          await this.approvalTiers.resolveDirectManagerId(trx, result.proposal.createdByUserId),
         );
 
         return insertedApproval.id;
@@ -340,27 +342,30 @@ export class ApprovalsService {
    * `NotificationsModule` aqui: `approvals` não precisa de leitura/regra de negócio do módulo
    * de notificações, só grava uma linha própria — importar o módulo inteiro para isso seria
    * acoplamento desnecessário (mesmo raciocínio de "3 linhas simples > abstração prematura"
-   * já registrado em outras fases). Fallback para `org_admin` porque não existe hoje um
-   * "aprovador" designado por aprovação (decisão registrada na migration 0031).
+   * já registrado em outras fases). Destinatários: todo `org_admin` (sempre decide) e o gestor direto
+   * do vendedor (`teams.manager_user_id`, D30 — N-CRM-B04).
    */
   private async notifyOrgAdminsOfApproval(
     trx: Transaction<Database>,
     organizationId: string,
     subject: string,
     approvalId: string,
+    directManagerUserId: string | null = null,
   ): Promise<void> {
     const admins = await trx
       .selectFrom("users")
       .select("id")
       .where("role", "=", "org_admin")
       .execute();
-    if (admins.length === 0) return;
+    const recipients = new Set(admins.map((admin) => admin.id));
+    if (directManagerUserId) recipients.add(directManagerUserId);
+    if (recipients.size === 0) return;
     await trx
       .insertInto("notifications")
       .values(
-        admins.map((admin) => ({
+        [...recipients].map((userId) => ({
           organization_id: organizationId,
-          user_id: admin.id,
+          user_id: userId,
           kind: "aprovacao_pendente",
           title: `Aprovação pendente: ${subject}`,
           route: "/app/approvals",
@@ -408,6 +413,42 @@ export class ApprovalsService {
         .where("id", "=", notification.id)
         .execute();
     }
+  }
+
+  /**
+   * N-CRM-B04 — aviso ao solicitante quando a aprovação sai da fila (nenhum item pendente).
+   * Não avisa quem decidiu a própria aprovação (exceção de autoaprovação): já sabe.
+   */
+  private async notifyRequesterOfDecision(
+    trx: Transaction<Database>,
+    approval: { id: string; subject: string; requestedByUserId: string | null; category: string },
+    overallStatus: string,
+    deciderUserId: string,
+  ): Promise<void> {
+    if (approval.category !== "comerciais") return;
+    if (!approval.requestedByUserId || approval.requestedByUserId === deciderUserId) return;
+    const RESULTADOS: Record<string, string> = {
+      aprovada: "aprovada",
+      rejeitada: "rejeitada — a proposta voltou a rascunho",
+    };
+    const resultado = RESULTADOS[overallStatus] ?? "decidida parcialmente";
+    const orgRow = await trx
+      .selectFrom("approvals")
+      .select("organization_id")
+      .where("id", "=", approval.id)
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto("notifications")
+      .values({
+        organization_id: orgRow.organization_id,
+        user_id: approval.requestedByUserId,
+        kind: "aprovacao_decidida",
+        title: `Sua aprovação foi ${resultado}: ${approval.subject}`,
+        route: "/app/approvals",
+        source_table: "approvals_decision",
+        source_id: approval.id,
+      })
+      .execute();
   }
 
   /**
@@ -462,6 +503,33 @@ export class ApprovalsService {
     if (approval.category === "comerciais") {
       if (!approval.relatedProposalId || !item.proposalItemId)
         throw new BadRequestException("aprovação sem proposta associada");
+
+      /**
+       * N-CRM-B01 — pré-condição ANTES de gravar qualquer coisa: a proposta precisa seguir
+       * 'aguardando_aprovacao'. Se já foi aceita/recusada/enviada (dado antigo ou corrida), a
+       * decisão não commita e a API responde 409, em vez de gravar o item e só depois falhar
+       * com 400 no `submitForSending`.
+       */
+      const proposal = await this.proposals.findById(
+        tenantContext,
+        viewerEmail,
+        approval.relatedProposalId,
+      );
+      if (proposal.status !== "aguardando_aprovacao") {
+        throw new ConflictException(
+          `a proposta está '${proposal.status}' e não aguarda mais aprovação — esta decisão não pode ser registrada`,
+        );
+      }
+
+      if (dto.decision === "rejeitado") {
+        // S-CRM-03 (dono, 06/12/2026): rejeitar exige ser o gestor direto do vendedor ou
+        // administrador, como aprovar. Antes de qualquer escrita (`capItemDiscount` abaixo).
+        await this.approvalTiers.assertIsDeciderFor(
+          tenantContext,
+          viewerEmail,
+          proposal.createdByUserId,
+        );
+      }
 
       if (dto.decision === "aprovado") {
         await this.proposals.markItemDiscountApproved(
@@ -522,16 +590,30 @@ export class ApprovalsService {
         if (overallStatus === "aprovada" || overallStatus === "rejeitada") {
           await this.resolveApprovalNotifications(trx, approvalId, overallStatus);
         }
+        // N-CRM-B04: ao decidir o ÚLTIMO item, o solicitante é avisado do resultado.
+        if (overallStatus !== "pendente") {
+          await this.notifyRequesterOfDecision(trx, approval, overallStatus, actor.userId);
+        }
         return rows.map((row) => row.status);
       });
 
       const stillPending = siblingStatuses.some((status) => status === "pendente");
       if (!stillPending) {
-        await this.proposals.submitForSending(
-          tenantContext,
-          viewerEmail,
-          approval.relatedProposalId,
-        );
+        if (this.deriveOverallStatus(siblingStatuses) === "rejeitada") {
+          // Decisão do dono (06/12/2026, S-CRM-03): tudo rejeitado → a proposta volta a
+          // rascunho para o vendedor; não vai ao cliente.
+          await this.proposals.returnToDraft(
+            tenantContext,
+            viewerEmail,
+            approval.relatedProposalId,
+          );
+        } else {
+          await this.proposals.submitForSending(
+            tenantContext,
+            viewerEmail,
+            approval.relatedProposalId,
+          );
+        }
       }
 
       return this.findById(tenantContext, viewerEmail, approvalId);

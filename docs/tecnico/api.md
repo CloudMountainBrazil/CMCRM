@@ -21,11 +21,11 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | Grupos econômicos | `/api/economic-groups` | Agrupa empresas relacionadas |
 | Oportunidades | `/api/opportunities` | Lista, detalhe, atribuição de responsável, fila sem dono |
 | Funil | `/api/pipelines` | Etapas e pipeline |
-| Produtos e propostas | `/api/products`, `/api/proposals` | Catálogo e propostas |
+| Produtos e propostas | `/api/products`, `/api/proposals` | Catálogo e propostas. `PATCH` só move `enviada → aceita|recusada` para  ou ; outra mudança de status é 409 |
 | Tarefas e agenda | `/api/tasks`, `/api/calendar-events`, `/api/meetings` | Atividades do dia a dia |
 | Meu Dia | `/api/today` | Painel pessoal |
 | Comunicação | `/api/communications` | E-mail |
-| Aprovações | `/api/approvals` | Fila de decisões por alçada |
+| Aprovações | `/api/approvals` | Fila de decisões por alçada. Aprovar e rejeitar: gestor direto do vendedor ou administrador; decisão sobre proposta fora de `aguardando_aprovacao` é 409 |
 | Usuários e equipes | `/api/users`, `/api/teams`, `/api/permission-profiles` | Convites, perfis e equipes |
 | IA | `/api/ai-analysis`, `/api/ai-agents`, `/api/ai-runs` | Análises, agentes e execuções |
 | Integrações | `/api/integrations` | Google, Microsoft, e-mail próprio, Read.ai |

@@ -50,6 +50,8 @@ A busca global procura em todos os cadastros. Se o produto avisar de um possíve
 
 Decisões que passam do limite do seu perfil vão para a fila de quem tem alçada. Em **Aprovações** você vê o que espera a sua decisão e o que você pediu. O número ao lado do item mostra quantas decisões estão pendentes.
 
+Quem decide, aprova ou rejeita, é o gestor direto do vendedor que criou a proposta ou o administrador. Se todos os itens forem rejeitados, a proposta volta a rascunho para o vendedor ajustar; ela não vai ao cliente. O gestor direto e os administradores são avisados quando a aprovação chega, e quem pediu é avisado da decisão. Aprovação que passa do prazo da faixa não expira: o administrador recebe um aviso de escalonamento. Uma proposta só vira aceita ou recusada depois de enviada.
+
 ## Trabalhar com o PreSales
 
 Quando a instalação está pareada com o PreSales, a oportunidade ganha o botão "Enviar para pré-vendas" e a aba PreSales, com a ficha do projeto, o andamento e a proposta que volta. O pareamento é feito no CMSaaS, não no CMCRM. Cada versão da proposta que chega avisa uma vez no sino ("Chegou a versão N da proposta"); o aviso "A proposta está pronta" vem quando o pré-vendas a conclui. Pedir cancelamento de uma demanda que o pré-vendas já devolveu ou concluiu é recusado, pois não há mais o que cancelar. O passo a passo completo, com telas, está no [manual da integração](../manual/MANUAL_DO_USUARIO.md).

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -570,6 +571,26 @@ export class ProposalsService {
     const existing = await this.findById(tenantContext, viewerEmail, id);
     this.assertNaoEhDoPresales(existing, "é editada");
 
+    /**
+     * S-CRM-01 (SEGINFO, dono 06/12/2026) — máquina de estados NO SERVIÇO, valendo para qualquer
+     * caminho que chegue aqui (não só a rota). Única mudança de status permitida por PATCH:
+     * `enviada -> aceita|recusada` (o cliente respondeu). Todo o resto é recusado com 409:
+     * `aguardando_aprovacao -> *` deixaria a aprovação pendente órfã; `rascunho -> aceita|recusada`
+     * pularia o envio e a alçada; `* -> rascunho` reabriria proposta já enviada/decidida. Reenviar
+     * é sempre `submitForSending`. Mesmo status que o atual é no-op e passa.
+     */
+    if (dto.status !== undefined && dto.status !== existing.status) {
+      const permitida =
+        existing.status === "enviada" && (dto.status === "aceita" || dto.status === "recusada");
+      if (!permitida) {
+        throw new ConflictException(
+          `a proposta está '${existing.status}' e não pode ir para '${dto.status}' por edição: ` +
+            `só uma proposta enviada pode ser marcada como aceita ou recusada; o envio e a ` +
+            `aprovação de desconto seguem o fluxo de aprovações.`,
+        );
+      }
+    }
+
     await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.responsibleUserId) await this.assertUserInOrg(trx, dto.responsibleUserId);
 
@@ -715,6 +736,30 @@ export class ProposalsService {
       })),
       threshold,
     };
+  }
+
+  /**
+   * Decisão do dono (06/12/2026, S-CRM-03): quando TODOS os itens em aprovação são rejeitados a
+   * proposta NÃO vai ao cliente — volta a 'rascunho' (com os descontos já capados) para o
+   * vendedor decidir o que fazer. Chamado só por `ApprovalsService.decideItem`.
+   */
+  async returnToDraft(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    const existing = await this.findById(tenantContext, viewerEmail, id);
+    if (existing.status !== "aguardando_aprovacao") {
+      throw new ConflictException("só uma proposta aguardando aprovação volta a rascunho");
+    }
+    await withTenant(this.db, tenantContext, (trx) =>
+      trx.updateTable("proposals").set({ status: "rascunho" }).where("id", "=", id).execute(),
+    );
+    await this.opportunities.update(tenantContext, viewerEmail, existing.opportunityId, {
+      latestProposalSummary: this.buildLatestProposalSummary(
+        existing.version,
+        "rascunho",
+        existing.currency,
+        Number(existing.totalValue),
+      ),
+    });
+    return this.findById(tenantContext, viewerEmail, id);
   }
 
   /**

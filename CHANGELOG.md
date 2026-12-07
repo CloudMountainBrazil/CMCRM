@@ -4,6 +4,15 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Aprovação e proposta: alçada no serviço, rascunho e prazo (07/12/2026, CRM-A)
+- **PATCH da proposta tem máquina de estados (S-CRM-01).** O serviço só aceita `enviada → aceita|recusada` por edição; qualquer outra mudança de status responde 409 com a mensagem do porquê (`aguardando_aprovacao → aceita|recusada|rascunho` deixava a aprovação pendente órfã). A regra vale para qualquer caminho que chame o serviço, não só a rota.
+- **Decidir item com a proposta fora de `aguardando_aprovacao` responde 409 sem gravar nada (N-CRM-B01).** Antes a decisão commitava e o envio falhava com 400 depois.
+- **Rejeitar item exige ser o gestor direto do vendedor ou administrador (S-CRM-03).** Mesma identidade de quem aprova; a faixa não entra, porque rejeitar só capa o desconto.
+- **Todos os itens rejeitados: a proposta volta a rascunho (S-CRM-03).** Não vai mais ao cliente com o desconto capado. Decisão parcial (algum item aprovado) segue para `enviada`, como antes.
+- **Prazo da aprovação escala ao administrador (S-CRM-04).** Nova varredura do worker, a cada 15 min (`pnpm run ensure-approval-deadline-sweep` cria o agendador): aprovação pendente ou parcial com `deadline_at` vencido grava `escalated_at` e avisa os administradores no sino (`aprovacao_escalada`). Não expira sozinha e não repete o aviso. No máximo 50 por organização por ciclo.
+- **Avisos (N-CRM-B04).** A aprovação pendente avisa também o gestor direto do vendedor; ao decidir o último item, o solicitante recebe `aprovacao_decidida` (não recebe quando decidiu a própria).
+- Testes novos: `proposals-status-transition.spec.ts`, `approvals-crm-a.spec.ts` (api) e `approval-deadline-sweep.spec.ts` (temporal).
+
 ### Integração com o PreSales: cancelamento, proposta e origem nova (07/12/2026, CRM-I)
 - **Cancelar demanda encerrada responde 409 (ACH-E-05).** Demanda `returned`, `cancelled` ou `completed` no PreSales devolve 409 `demand_closed` (era 400); demanda que não chegou ao PreSales devolve 409 `demand_not_delivered`. Nenhum pedido é gravado.
 - **Aviso da proposta, um por demanda e versão (ACH-E-06).** A chegada de uma versão passa a avisar "Chegou a versão N da proposta de X", uma vez. O "A proposta de X está pronta" e o e-mail de marco forte saem só do evento `proposal_ready`. Antes eram 2 a 3 avisos por proposta.
