@@ -41,15 +41,24 @@ async function esperaRecusa(
   throw new Error("inalcançável");
 }
 
-/** `db` que delega ao real e, ligado `quebrado`, falha na consulta como um banco fora do ar. */
-function dbQuebravel(): { db: Kysely<Database>; quebrar: (v: boolean) => void } {
+type Quebra = false | "infra" | "consulta";
+
+/**
+ * `db` que delega ao real e, ligado `quebrado`, falha na consulta. `"infra"` = banco fora do ar
+ * (ECONNREFUSED, o que o `pg` entrega); `"consulta"` = o banco respondeu com erro que NÃO é de
+ * infraestrutura (SQL recusado, bug) — SEGINFO condição 1.
+ */
+function dbQuebravel(): { db: Kysely<Database>; quebrar: (v: boolean | Quebra) => void } {
   const real = getAppDb();
-  let quebrado = false;
+  let quebrado: Quebra = false;
   const db = new Proxy(real, {
     get(alvo, prop) {
       if (prop === "selectFrom" && quebrado) {
+        const tipo = quebrado;
         return () => {
-          throw new Error("banco indisponível (simulado)");
+          throw tipo === "infra"
+            ? Object.assign(new Error("connect ECONNREFUSED (simulado)"), { code: "ECONNREFUSED" })
+            : Object.assign(new Error("coluna inexistente (simulado)"), { code: "42703" });
         };
       }
       // `this` = o Kysely real: ele usa campos privados, que o Proxy não tem.
@@ -57,7 +66,7 @@ function dbQuebravel(): { db: Kysely<Database>; quebrar: (v: boolean) => void } 
       return typeof valor === "function" ? (valor as () => unknown).bind(alvo) : valor;
     },
   });
-  return { db, quebrar: (v) => (quebrado = v) };
+  return { db, quebrar: (v) => (quebrado = v === true ? "infra" : v) };
 }
 
 async function limparSingleton(): Promise<void> {
@@ -277,4 +286,83 @@ describe("LicenseEnforcementGuard: block_mode da licença passa a ser aplicado (
       agora.mockRestore();
     }
   });
+
+  it("SEGINFO (1): erro que NÃO é de infra nega na hora, sem usar o último modo bom (nem na espera do retry)", async () => {
+    await seedBlockMode("read_only");
+    const { db, quebrar } = dbQuebravel();
+    const guard = new LicenseEnforcementGuard(db);
+    const agora = vi.spyOn(Date, "now");
+    const em = (iso: string) => agora.mockReturnValue(new Date(iso).getTime());
+    try {
+      em("2026-12-07T12:00:00Z");
+      await expect(guard.canActivate(ctx("GET", "/api/companies"))).resolves.toBe(true);
+
+      quebrar("consulta");
+      em("2026-12-07T12:01:00Z"); // cache de 30 s vencido; modo bom de 1 min (dentro da janela de 5)
+      await esperaRecusa(
+        guard.canActivate(ctx("GET", "/api/companies")),
+        "LICENSE_CHECK_UNAVAILABLE",
+        503,
+      );
+      em("2026-12-07T12:01:02Z"); // dentro de FAILED_RETRY_MS: não volta ao banco, e continua negando
+      await esperaRecusa(
+        guard.canActivate(ctx("GET", "/api/companies")),
+        "LICENSE_CHECK_UNAVAILABLE",
+        503,
+      );
+
+      // a mesma janela com falha de INFRA segue valendo (contraste): o modo bom read_only nega a escrita
+      quebrar("infra");
+      em("2026-12-07T12:01:10Z");
+      await esperaRecusa(guard.canActivate(ctx("POST", "/api/companies")), "LICENSE_READ_ONLY");
+    } finally {
+      agora.mockRestore();
+    }
+  });
+
+  it("SEGINFO (1): licença inválida/revogada/vencida/kid desconhecido (o banco RESPONDE verified=false ou vencida) obedece a resposta, não o último modo bom", async () => {
+    const { db } = dbQuebravel();
+    const guard = new LicenseEnforcementGuard(db);
+    const agora = vi.spyOn(Date, "now");
+    const em = (iso: string) => agora.mockReturnValue(new Date(iso).getTime());
+    try {
+      await seedBlockMode("full_lockout");
+      em("2026-12-07T12:00:00Z");
+      await esperaRecusa(guard.canActivate(ctx("GET", "/api/companies")), "LICENSE_FULL_LOCKOUT");
+
+      // o worker reescreve verified=false (assinatura inválida, revogada, kid desconhecido)
+      await seedBlockMode("full_lockout", { verified: false });
+      em("2026-12-07T12:01:00Z"); // passou o cache de 30 s, valor bom de 1 min ainda "fresco"
+      await expect(guard.canActivate(ctx("GET", "/api/companies"))).resolves.toBe(true);
+
+      // licença vencida: idem
+      await seedBlockMode("full_lockout", { validUntil: new Date("2026-12-01T00:00:00Z") });
+      em("2026-12-07T12:02:00Z");
+      await expect(guard.canActivate(ctx("GET", "/api/companies"))).resolves.toBe(true);
+    } finally {
+      agora.mockRestore();
+    }
+  });
+
+  it("SEGINFO (3): o último modo bom é só da instância (memória do processo): guard novo com o banco fora começa negando", async () => {
+    await seedBlockMode(null); // o banco diz "sem bloqueio"; e há um modo bom em outra instância
+    const { db, quebrar } = dbQuebravel();
+    const antigo = new LicenseEnforcementGuard(db);
+    await expect(antigo.canActivate(ctx("GET", "/api/companies"))).resolves.toBe(true);
+
+    quebrar(true); // "processo que sobe com o banco fora"
+    const novo = new LicenseEnforcementGuard(db);
+    await esperaRecusa(
+      novo.canActivate(ctx("GET", "/api/companies")),
+      "LICENSE_CHECK_UNAVAILABLE",
+      503,
+    );
+    // health/login seguem (ALWAYS_ALLOWED), como com qualquer 503 de licença
+    await expect(novo.canActivate(ctx("GET", "/api/health"))).resolves.toBe(true);
+    await expect(novo.canActivate(ctx("POST", "/api/auth/login"))).resolves.toBe(true);
+    // e o banco voltando, a MESMA instância volta sozinha (sem reiniciar)
+    quebrar(false);
+    await new Promise((r) => setTimeout(r, 5_100)); // passa de FAILED_RETRY_MS
+    await expect(novo.canActivate(ctx("GET", "/api/companies"))).resolves.toBe(true);
+  }, 20_000);
 });

@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Licença: API viva com o banco fora (07/12/2026, CRM-Cb)
+- **A API não morre mais quando o Postgres para.** O `pg.Pool` re-emite o erro de conexão ociosa e, sem listener, o Node derrubava o processo em segundos; a janela de 5 min do último modo bom só valia com o processo vivo. `createPool` (`packages/db`, o único lugar que cria Pool: API, worker e Temporal passam por ele) agora registra o erro, só o código, no máximo uma linha a cada 10 s, e o pool reconecta no próximo uso. Erro de consulta continua chegando ao chamador.
+- **Só falha de infraestrutura usa o último modo bom.** Erro de consulta que não seja de conexão (SQL recusado, bug) nega na hora com 503. O modo bom fica só na memória da instância: processo que sobe com o banco fora começa negando.
+- Testes novos: `pool-error.spec.ts` (db) e três casos em `license-enforcement.spec.ts`.
+
 ### Licença e porta do CMPCP (07/12/2026, CRM-C)
 - **Guard de licença fail-closed (S-CRM-08).** Erro ao ler o bloqueio deixou de significar "livre": o erro não entra no cache, o último modo bom vale por até 5 min e, sem ele, a API responde 503 `LICENSE_CHECK_UNAVAILABLE` fora do `ALWAYS_ALLOWED`.
 - **Somente leitura sem configuração da IA.** Ficam negados `PATCH /api/ai/org-settings`, `PATCH /api/ai/agents/:agentKey/settings` e `POST /api/ai/autonomy/promotions/*`; a execução da IA e o par com o PreSales seguem.

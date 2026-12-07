@@ -1,4 +1,4 @@
-export { createDb, createPool } from "./db.js";
+export { createDb, createPool, registrarErroDoPool } from "./db.js";
 export { whereOpportunityNotDeleted } from "./query-scopes.js";
 export { withTenant, withScheduler, withAuth } from "./tenant-context.js";
 export type { TenantContext } from "./tenant-context.js";

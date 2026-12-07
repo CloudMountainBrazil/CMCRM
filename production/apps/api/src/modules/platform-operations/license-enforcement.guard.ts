@@ -23,6 +23,52 @@ const FAILED_RETRY_MS = 5_000;
 /** `Retry-After` (s) das recusas 503 da porta de máquina do PreSales. */
 const MACHINE_RETRY_AFTER_S = 60;
 
+/**
+ * SEGINFO (07/12/2026, condição 1): só falha de INFRAESTRUTURA, o banco inalcançável, pode
+ * reaproveitar o último modo bom. Qualquer outro erro (consulta recusada, dado inesperado,
+ * bug) nega na hora, sem janela. Licença inválida/revogada/vencida/`kid` desconhecido nem
+ * passa por aqui: o banco RESPONDE `license_verified=false`/vencida e o guard obedece a
+ * resposta, nunca o cache de um modo bom antigo.
+ *
+ * Reconhece: classe 08 (conexão), 53 (recurso), 57P01/57P02/57P03 (desligando/caiu/subindo) do
+ * Postgres, códigos de rede do Node e as mensagens do próprio `pg` para conexão perdida ou
+ * pool sem conexão. Em dúvida, NÃO é infra (fail-closed).
+ */
+const INFRA_NODE_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "EPIPE",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
+const INFRA_PG_MESSAGES = [
+  "timeout exceeded when trying to connect",
+  "connection terminated",
+  "client has encountered a connection error",
+  "the database system is starting up",
+  "the database system is shutting down",
+  "cannot use a pool after calling end",
+];
+
+export function isDbInfraError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: unknown; message?: unknown; errors?: unknown };
+  if (typeof e.code === "string") {
+    if (INFRA_NODE_CODES.has(e.code)) return true;
+    if (/^(08|53)/.test(e.code) || ["57P01", "57P02", "57P03"].includes(e.code)) return true;
+  }
+  if (typeof e.message === "string") {
+    const m = e.message.toLowerCase();
+    if (INFRA_PG_MESSAGES.some((t) => m.includes(t))) return true;
+  }
+  // `AggregateError` do Node (ECONNREFUSED em IPv4+IPv6): infra só se TODOS os filhos forem infra.
+  if (Array.isArray(e.errors) && e.errors.length > 0) return e.errors.every(isDbInfraError);
+  return false;
+}
+
 const PRESALES_INBOUND = "/api/external/presales/v1";
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -135,12 +181,18 @@ export class LicenseEnforcementGuard implements CanActivate {
   /** Último `block_mode` lido COM SUCESSO. Nunca guarda o resultado de uma falha. */
   private cached: { mode: BlockMode | null; fetchedAt: number } | null = null;
   private failedUntil = 0;
+  /** A última falha foi de infra? Vale também durante a espera de `FAILED_RETRY_MS`. */
+  private failedInfra = false;
 
   /**
    * FAIL-CLOSED (S-CRM-08, SEGINFO). Erro de leitura NÃO é "licença livre": o `null` nunca vai
-   * para o cache. Com um valor bom de até `STALE_GOOD_MS` atrás, ele segue valendo (um banco
-   * oscilando não derruba a API por completo); sem ele, devolve `"unavailable"` e o guard nega
-   * com 503. Depois de uma falha, só volta ao banco após `FAILED_RETRY_MS`.
+   * para o cache. Com um valor bom de até `STALE_GOOD_MS` atrás E erro de INFRA (`isDbInfraError`),
+   * ele segue valendo (um banco oscilando não derruba a API por completo); sem ele, ou com erro
+   * que não seja de infra, devolve `"unavailable"` e o guard nega com 503. Depois de uma falha,
+   * só volta ao banco após `FAILED_RETRY_MS`.
+   *
+   * `cached` vive SÓ nesta instância, na memória do processo: nunca em arquivo, cache
+   * compartilhado ou cookie. Processo que sobe com o banco fora não tem nada e começa negando.
    */
   private async getEffectiveBlockMode(): Promise<BlockMode | null | "unavailable"> {
     const now = Date.now();
@@ -151,12 +203,14 @@ export class LicenseEnforcementGuard implements CanActivate {
         const mode = await queryEffectiveBlockMode(this.db);
         this.cached = { mode, fetchedAt: now };
         return mode;
-      } catch {
+      } catch (err) {
         this.failedUntil = now + FAILED_RETRY_MS;
+        this.failedInfra = isDbInfraError(err);
       }
     }
 
-    if (this.cached && now - this.cached.fetchedAt < STALE_GOOD_MS) return this.cached.mode;
+    if (this.failedInfra && this.cached && now - this.cached.fetchedAt < STALE_GOOD_MS)
+      return this.cached.mode;
     return "unavailable";
   }
 

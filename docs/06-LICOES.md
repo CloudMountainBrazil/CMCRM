@@ -837,3 +837,10 @@ O `proxy_pass http://api:3000` literal faz o nginx resolver o nome só na subida
 - **Conserto**: `license-enforcement.guard.ts` (fail-closed com último modo bom por 5 min, 503 `LICENSE_CHECK_UNAVAILABLE`, porta do PreSales fora do `ALWAYS_ALLOWED`, `AI_CONFIG_ROUTES`), `all-exceptions.filter.ts` (corpo `{error, message}` e `Retry-After` na porta do PreSales; 503 de licença vai a `warn`, não ao Sentry), `inbound-contract.ts` (`sempre`).
 - **Efeito aceito**: banco fora por mais de 5 min derruba a API fora do `ALWAYS_ALLOWED` (é o que a SEGINFO pede); durante o `full_lockout` os eventos do CMPCP ficam na fila dele. O front trata o 503 como erro genérico.
 - **Testes que pegam**: `test/integration/license-enforcement.spec.ts` (S-INT-02, S-CRM-08 x3), `test/unit/all-exceptions-presales-license.spec.ts`, `test/unit/presales-inbound-catalogo-eventos.spec.ts` e `test/integration/presales-inbound-catalogo-eventos.spec.ts` (S-INT-05).
+
+## CRM-Cb (07/12/2026): API morria com o banco parado
+- **Sintoma (QUALITY, HML21)**: com o Postgres parado a API caía em segundos; a janela de 5 min do último modo bom só valia com o processo vivo.
+- **Causa**: `pg.Pool` é um EventEmitter e re-emite o `error` de cliente ocioso (`57P01` no desligamento). Sem `pool.on("error")` o Node o trata como exceção não tratada e encerra o processo. Reproduzido na base: API viva, `docker stop` do banco, processo morto.
+- **Conserto**: handler em `createPool`, única fábrica de Pool do produto. Lição: todo `new Pool` precisa de listener de `error`; pool criado fora de `createPool` repete o defeito.
+- **Prova**: `packages/db/test/pool-error.spec.ts` (derruba as conexões ociosas com `pg_terminate_backend`; na base: 3 exceções não tratadas) e a sonda ponta a ponta (API viva, banco parado/religado).
+- **Armadilha do banco de teste**: o volume é tmpfs; `docker start` depois de `stop` volta VAZIO (sem roles nem migrations). Religar exige `bootstrap:test:roles` + `migrate:test:up` + `bootstrap:test:roles`.
