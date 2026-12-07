@@ -39,6 +39,18 @@ async function autentica(role: string, senha: string): Promise<boolean> {
   }
 }
 
+/**
+ * Verificador independente do pg_hba: o hash SCRAM guardado em pg_authid. Com `trust` no pg_hba a
+ * autenticação aceita qualquer senha, então só o hash prova se a senha mudou. O teste roda como superusuário.
+ */
+async function hashDe(role: string): Promise<string | null> {
+  const r = await admin.query<{ h: string | null }>(
+    "select rolpassword as h from pg_authid where rolname = $1",
+    [role],
+  );
+  return r.rows[0]?.h ?? null;
+}
+
 const spec = (name: string, password: string, createIfMissing = true): RoleSpec => ({
   name,
   password,
@@ -65,13 +77,16 @@ describe("bootstrap-roles: nunca troca senha de role existente", () => {
   it("role ausente: é criada com a senha do .env (instalador de ambiente novo)", async () => {
     expect(await syncRole(admin, spec("f3t_app", SENHA_X), false)).toBe("created");
     expect(await autentica("f3t_app", SENHA_X)).toBe(true);
+    expect(await hashDe("f3t_app")).toMatch(/^SCRAM-SHA-256\$/);
   });
 
   it("role existente com senha X + .env com senha Y, duas rodadas: segue autenticando com X", async () => {
+    const antes = await hashDe("f3t_app");
+    expect(antes).not.toBeNull();
     expect(await syncRole(admin, spec("f3t_app", SENHA_Y), false)).toBe("kept");
     expect(await syncRole(admin, spec("f3t_app", SENHA_Y), false)).toBe("kept");
+    expect(await hashDe("f3t_app")).toBe(antes);
     expect(await autentica("f3t_app", SENHA_X)).toBe(true);
-    expect(await autentica("f3t_app", SENHA_Y)).toBe(false);
   });
 
   it("role criada por migration sem senha (password null): recebe a senha inicial uma única vez", async () => {
@@ -80,7 +95,10 @@ describe("bootstrap-roles: nunca troca senha de role existente", () => {
       "password-initial",
     );
     expect(await autentica("f3t_sem_senha", SENHA_X)).toBe(true);
+    const inicial = await hashDe("f3t_sem_senha");
+    expect(inicial).not.toBeNull();
     expect(await syncRole(admin, spec("f3t_sem_senha", SENHA_Y, false), false)).toBe("kept");
+    expect(await hashDe("f3t_sem_senha")).toBe(inicial);
     expect(await autentica("f3t_sem_senha", SENHA_X)).toBe(true);
   });
 
@@ -89,8 +107,11 @@ describe("bootstrap-roles: nunca troca senha de role existente", () => {
   });
 
   it("comando explícito (force): é o ÚNICO caminho que troca a senha", async () => {
+    const antes = await hashDe("f3t_app");
     expect(await syncRole(admin, spec("f3t_app", SENHA_Y), true)).toBe("password-forced");
+    const depois = await hashDe("f3t_app");
+    expect(depois).not.toBeNull();
+    expect(depois).not.toBe(antes);
     expect(await autentica("f3t_app", SENHA_Y)).toBe(true);
-    expect(await autentica("f3t_app", SENHA_X)).toBe(false);
   });
 });
