@@ -32,6 +32,7 @@ import { resolveEmailSignatureTemplate } from "../../shared/emailSignature.js";
 import { useShellData } from "../../shell/useSession.js";
 import { RichTextEditor } from "../communications/RichTextEditor.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { OrganizationNameCard } from "./OrganizationNameCard.js";
 import { formatUsd } from "../../shared/currency.js";
 
 const SIGNATURE_PLACEHOLDERS = [
@@ -123,7 +124,7 @@ export function AdminOrganizationPage() {
     cargo: shellUser?.jobTitle ?? "(preencha o cargo em Minha conta)",
     telefone: shellUser?.phone ?? "(preencha o telefone em Minha conta)",
     email: shellUser?.email ?? "seu@email.com",
-    empresa: shellOrganization?.name ?? organization?.name ?? "",
+    empresa: organization?.name ?? shellOrganization?.name ?? "",
   });
 
   async function handleTestAiProxy() {
@@ -213,6 +214,14 @@ export function AdminOrganizationPage() {
           />
         ) : null}
       </SectionCard>
+
+      {organization ? (
+        <OrganizationNameCard
+          name={organization.name}
+          canEdit={shellUser?.role === "org_admin"}
+          onSaved={(name) => setOrganization((atual) => (atual ? { ...atual, name } : atual))}
+        />
+      ) : null}
 
       {governance ? (
         <SectionCard bodyClassName="flex flex-col gap-3">

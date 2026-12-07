@@ -7,6 +7,7 @@ import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
 import { UpdateApprovalSettingsDto } from "./dto/update-approval-settings.dto.js";
 import { UpdateEmailSignatureTemplateDto } from "./dto/update-email-signature-template.dto.js";
+import { UpdateOrganizationNameDto } from "./dto/update-organization-name.dto.js";
 import { UpdateOperationalSettingsDto } from "./dto/update-operational-settings.dto.js";
 import { OrganizationsService } from "./organizations.service.js";
 
@@ -59,6 +60,17 @@ export class OrganizationsController {
     @Body() dto: UpdateOperationalSettingsDto,
   ) {
     return this.organizations.updateOperationalSettings(tenantContext, dto);
+  }
+
+  @Patch("me/name")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Renomeia a organizacao (so o nome de exibicao; o slug nao muda). Obrigatorio, sem espacos nas pontas, ate 120 caracteres. A mudanca (nome antigo e novo) fica na trilha de auditoria pelo gatilho de `organizations`. So o Administrador da Organizacao edita.",
+  })
+  updateName(@TenantCtx() tenantContext: TenantContext, @Body() dto: UpdateOrganizationNameDto) {
+    return this.organizations.updateName(tenantContext, dto);
   }
 
   @Patch("me/approval-settings")
