@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Acertos antes do master (07/12/2026, CRM-FIX)
+- **Guarda do `withScheduler()`.** `infra/temporal/src/automations/discard-backlog.ts` (descarte do acúmulo de automações, CRM-J) entrou na allowlist com a justificativa no próprio teste: lê só `organizations.id`, policy que já existia, escrita dentro de `withTenant()`. Nenhum outro arquivo foi liberado. A suíte inteira da API voltou a fechar.
+- **Metas, escrita de quem lê todas.** Testes fixam que o Diretor recebe 403 em meta pessoal alheia (PATCH e DELETE) e que o que o perfil dele permite segue valendo; o Gestor lê todas e recebe 403 ao escrever (perfil sem `sales_targets.write`).
+- **Documentação.** `docs/05-DECISOES.md` diz que a migration 0147 não preenche participantes: eventos anteriores ficam com `{}` e o dono os vê por `owner_user_id`.
+
 ### Telas de administração por permissão (07/12/2026, CRM-F)
 - **Menu e rotas (G-01/G-02).** "Administração" e as telas `/app/admin/*` só existem para quem tem a capacidade da seção (Administrador: tudo; `ai.governance`: só IA). Rota direta sem permissão mostra "Sem acesso a esta área" e a página nem monta, sem erro de console por 403. A fila "Sem dono" some para quem o servidor recusa (Diretor, Visualizador). `/api/session` devolve `user.profileSlug`.
 - **Subscrição (G-03).** Leitura que falha mostra só o aviso de erro; não diz mais "Nenhum heartbeat" nem "chave não configurada".

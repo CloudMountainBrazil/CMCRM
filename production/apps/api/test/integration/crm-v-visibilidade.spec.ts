@@ -253,6 +253,68 @@ describe("CRM-V: visibilidade de funis, metas e agenda (matriz por perfil)", () 
     });
   });
 
+  describe("metas: escrita de quem lê todas (CRM-FIX) — a mesma regra da leitura, sem escrita mais larga", () => {
+    const meta: Record<string, string> = {};
+
+    beforeAll(async () => {
+      const mk = async (key: string, body: Record<string, unknown>, u = admin) => {
+        const res = await as(u).post("/sales-targets").send(body);
+        expect(res.status, key).toBe(201);
+        meta[key] = (res.body as { id: string }).id;
+      };
+      await mk("liderA", { ...PERIOD, userId: execA.id, metricKey: "ticket_medio" });
+      await mk("pessoalB", { ...PERIOD, source: "pessoal", metricKey: "ticket_medio" }, execB);
+    });
+
+    it("Diretor: meta PESSOAL alheia que ele lê = 403 (PATCH e DELETE); a meta continua intacta", async () => {
+      expect(
+        (await as(diretor).patch(`/sales-targets/${meta.pessoalB}`).send({ targetValue: 5 })).status,
+      ).toBe(403);
+      expect((await as(diretor).del(`/sales-targets/${meta.pessoalB}`)).status).toBe(403);
+      const dono = (await as(execB).get("/sales-targets")).body as Array<{
+        id: string;
+        targetValue: number;
+      }>;
+      expect(dono.find((t) => t.id === meta.pessoalB)?.targetValue).toBe(PERIOD.targetValue);
+    });
+
+    it("Diretor: o que o perfil permite (sales_targets.write) segue valendo — meta de liderança de outro = 200", async () => {
+      expect(
+        (await as(diretor).patch(`/sales-targets/${meta.liderA}`).send({ targetValue: 7000 }))
+          .status,
+      ).toBe(200);
+    });
+
+    it("Gestor: lê todas, mas escreve nada — o perfil não tem sales_targets.write (decisão do dono fala de VER)", async () => {
+      const all = ((await as(gestor).get("/sales-targets")).body as Array<{ id: string }>).map(
+        (t) => t.id,
+      );
+      expect(all).toEqual(expect.arrayContaining([meta.liderA, meta.pessoalB]));
+      // liderança de outro: 403 (e não 404 — ele a lê)
+      expect(
+        (await as(gestor).patch(`/sales-targets/${meta.liderA}`).send({ targetValue: 5 })).status,
+      ).toBe(403);
+      expect((await as(gestor).del(`/sales-targets/${meta.liderA}`)).status).toBe(403);
+      // pessoal alheia: 403
+      expect(
+        (await as(gestor).patch(`/sales-targets/${meta.pessoalB}`).send({ targetValue: 5 })).status,
+      ).toBe(403);
+      expect((await as(gestor).del(`/sales-targets/${meta.pessoalB}`)).status).toBe(403);
+      // cadastrar meta de liderança ou da organização: 403
+      expect(
+        (
+          await as(gestor)
+            .post("/sales-targets")
+            .send({ ...PERIOD, userId: execA.id, metricKey: "novos_leads" })
+        ).status,
+      ).toBe(403);
+      expect(
+        (await as(gestor).post("/sales-targets").send({ ...PERIOD, metricKey: "novos_leads" }))
+          .status,
+      ).toBe(403);
+    });
+  });
+
   describe("agenda: só o dono e os participantes", () => {
     let evA: string; // dono execA, participante execB
     let evB: string; // dono execB, sem participantes
