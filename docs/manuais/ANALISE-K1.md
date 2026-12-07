@@ -153,7 +153,30 @@ Os números de linha da documentação são desta base (48fcc4f5). As colunas "E
 61 linhas mapeadas: **38 ok** (15 delas "rasas", com uma frase só e sem passo a passo), **5 desatualizado**, **14 ausente**, **4 FALSO** (Pipeline em GU:34 e MP:34; Produtos em "Comercial e cadastros", GA:38; "só o administrador" em GA:3; FAQ:13). Os 4 FALSOS e os 5 desatualizados são correção obrigatória da fase 2, antes de qualquer captura.
 
 ## 3. Defeitos de tela (só leitura de código)
-(pendente)
+
+Caminhos relativos a `production/apps/web/src/`. Varredura por padrão (enum cru, ID na célula, JSON na tela, inglês, rótulo ambíguo) em `pages/` e `shell/`.
+O código está limpo em inglês e em enum cru nas listas principais: a varredura de textos em inglês só achou "Status" e "Pipeline" (empréstimos aceitos no português
+de negócio). Os defeitos abaixo são os que a leitura sustenta; **as capturas da fase 2 vão achar mais** (valor vindo da API que o código só repassa). Nada foi consertado.
+
+| # | Onde | Defeito | Correção na EXIBIÇÃO (nunca no valor gravado) |
+|---|---|---|---|
+| D-1 | `pages/admin/AdminAuditPage.tsx:82` | coluna do agente mostra `run.agentKey` cru (ex.: `gestor-comercial`, `qualidade-crm`); o rodapé já tem o mapa `AI_AGENT_LABEL` (`shell/JobsFooter.tsx:19-27`) | reusar o mapa de rótulos dos agentes |
+| D-2 | `pages/admin/AdminAuditPage.tsx:84` | alvo da execução aparece como `targetType:primeiros-8-do-ID` em fonte monoespaçada: tipo cru e ID no lugar do nome do registro | rótulo do tipo + nome do registro (ou "registro removido"), ID só no `title` |
+| D-3 | `pages/admin/AdminAuditTrailPage.tsx:609` | coluna do registro mostra `entityId.slice(0, 8)…`: ID no lugar de nome (a tabela já tem rótulo em português da entidade, `:606`) | nome do registro quando existir, ID no `title` |
+| D-4 | `pages/admin/AdminAiRunsPage.tsx:344` | cabeçalho da execução mostra `selected.id.slice(0, 8)` | número/ordem ou data-hora da execução |
+| D-5 | `shell/JobsFooter.tsx:30-33` e `:240` | rodapé mostra "Nome · Membro" para todo usuário que não é administrador: esconde o perfil de acesso (Gestor, Executivo, Visualizador...) e "Membro" não existe como perfil em nenhuma outra tela | mostrar o nome do perfil de acesso |
+| D-6 | `pages/companies/AccountIntelligencePanel.tsx:749` | mensagem de erro com `status "${run.status}"` cru | mapa de status em português |
+| D-7 | `pages/companies/CompanyEnrichmentCard.tsx:366` | valor sem tipo conhecido cai em `JSON.stringify(value)` e vai para a tela | formatar por tipo ou ocultar o campo |
+| D-8 | `pages/admin/AdminAuditTrailPage.tsx:418,428` | o `title` (dica) mostra JSON das alterações; o texto visível é o resumo correto, só a dica vaza o formato | dica em frase |
+| D-9 | `pages/admin/AdminAutomationsPage.tsx:781` | a condição da automação é editada como JSON cru num campo de texto: o administrador precisa conhecer o formato interno | mostrar como regra em frase (e manter o editor como "avançado") |
+| D-10 | `pages/pipeline/PipelinePage.tsx:634` e `shell/JobsFooter.tsx:24` | "Gestor Comercial" é ao mesmo tempo o nome de um perfil de acesso e de um agente de IA; o manual vai precisar explicar a diferença em toda frase | renomear o agente na exibição ("Agente Gestor Comercial") |
+| D-11 | `shell/nav.ts` (itens "E-mail" e "Mensagens") | os dois usam o mesmo ícone (`CommunicationsIcon`) e o mesmo agrupamento: na captura e na barra parecem duplicados | ícones distintos |
+| D-12 | `shell/nav.ts` (item "Sem dono") | usa o ícone de Oportunidades; some para Diretor, Pré-vendas e Visualizador sem aviso (só o administrador, Executivo e Gestor atribuem) | ok o ocultar; falta a explicação na tela quando se chega por link (a página já tem o texto em `UnassignedOpportunitiesPage.tsx:519`) |
+| D-13 | `shell/nav.ts` (itens "Pipeline em risco" e "Qualidade dos dados") | dois itens de menu levam à mesma página (`/app/reports`, abas diferentes): o rótulo promete tela própria | aceitável; descrever no manual como "abas de Relatórios" |
+| D-14 | cabeçalho "Status" em `pages/admin/AdminUsersPage.tsx:343`, `AdminDataRetentionPage.tsx:316`, `AdminAutomationsPage.tsx:493,708`, `pages/communications/EmailQueueView.tsx:151` | termo em inglês; o resto das colunas usa "Situação" ou equivalente? Não conferi o uso. Baixa prioridade | padronizar um só termo |
+
+D-1 a D-4 são o mesmo padrão ("ID no lugar de nome") e só aparecem a quem abre auditoria; D-5 aparece em TODA tela para todo usuário e é o que mais pesa na captura.
+Itens lidos só no contexto do `grep` (D-4, D-6, D-7): confirmar na captura antes de abrir correção.
 
 ## 4. Plano dos manuais e da captura
 (pendente)
