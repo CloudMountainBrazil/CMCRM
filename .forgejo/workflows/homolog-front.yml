@@ -45,8 +45,8 @@ jobs:
           command -v python3 >/dev/null && command -v git >/dev/null || { apt-get update -qq && apt-get install -y -qq python3 git >/dev/null; }
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
-          git remote add origin "https://x-access-token:${FORGEJO_TOKEN}@forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git remote add origin "https://forge-01.cloudmountain.internal/${GITHUB_REPOSITORY}.git"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' fetch --quiet --depth 1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
       - name: Alvo (allowlist ZAP_BASE_URL) e dependências com versão fixa
         env:
