@@ -13,7 +13,8 @@
     "format": "prettier --write .",
     "test": "NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt vitest run",
     "test:watch": "NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt vitest",
-    "test:cov": "NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt vitest run --coverage"
+    "test:cov": "NODE_EXTRA_CA_CERTS=../../infra/temporal/internal-ca.crt vitest run --coverage",
+    "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
     "@azure/msal-node": "7.1.0",

@@ -70,3 +70,7 @@ O HMAC do livro-razão das eliminações (AUD12) usa uma chave em arquivo montad
 - Nenhuma chave de desenvolvimento em instalação real: `check-release-env.sh` barra.
 - A UI do Temporal em `infra/temporal` não tem autenticação e expõe dados de todas as organizações. Não a publique fora do loopback.
 - O Swagger (`/api/docs`) fica desligado quando `NODE_ENV=production`.
+
+## Semente de demonstração
+
+Cenário fictício para vídeo e capturas, idempotente: [semente-de-demonstracao.md](semente-de-demonstracao.md).

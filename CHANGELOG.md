@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Semente fictícia de demonstração (07/12/2026, K-CRM-SEED)
+- **Comando `seed:demo` (`apps/api/scripts/seed-demo.ts`).** Cria, pelos serviços do produto, a organização fictícia "CloudMountain Demonstração" (integradora Serra Alta): 7 contas (um perfil cada), 2 funis, 14 empresas e 28 pessoas, 28 oportunidades (ganhas, perdidas com motivo, uma reaberta), 9 propostas com desconto em cada alçada, metas do mês em cascata, agenda da semana, tarefas e 60 dias de histórico. Idempotente; as senhas vão para arquivo 0600 e nunca para a saída. A APVS e a oportunidade do CIO ficam prontas para enviar ao PreSales, sem proposta nem demanda.
+- Sobe os limites de SLA da organização (30/60 dias) e o prazo das alçadas pendentes, para a demo não reatribuir donos nem escalar alçada sozinha. Detalhes, isolamento das contas de teste e requisitos do pareamento em `docs/tecnico/semente-de-demonstracao.md`.
+- Teste: `seed-demo.spec.ts` (banco temporário próprio, duas execuções, zero nome real).
+
 ### Troca de senha obrigatória chega ao front (07/12/2026, CRM-F3)
 - **Quem precisa trocar a senha volta a ser levado à tela de troca.** O `AllExceptionsFilter` descartava o `code` `PASSWORD_CHANGE_REQUIRED` do 403 do `JwtAuthGuard`, e o cliente (`client.ts`) só redireciona para `/senha` por ele: a pessoa via "erro ao carregar". O filtro agora devolve esse `code` (valor exato, além dos `LICENSE_*`); `statusCode`, `message` e o corpo da porta do PreSales não mudam.
 

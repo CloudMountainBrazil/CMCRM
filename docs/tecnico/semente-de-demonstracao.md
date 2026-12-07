@@ -1,0 +1,87 @@
+# Semente de demonstração (K-CRM-SEED)
+
+Cenário **fictício** para a demonstração e as capturas do manual: uma integradora inventada, a **Serra Alta** (organização de exibição "CloudMountain Demonstração"), com equipe, funis, clientes, oportunidades, propostas com desconto em cada alçada, metas, agenda, tarefas e 60 dias de histórico. Nada aqui é dado real: e-mails só em `@exemplo.invalid`, CNPJ com dígito verificador válido na raiz `99.9xx.xxx` (fora da numeração emitida) e a tag `demo-ficticio` em toda empresa, telefones no bloco `5550-01xx`.
+
+## Como rodar
+
+```
+pnpm --filter api exec tsx scripts/seed-demo.ts --arquivo-de-senhas=<caminho>
+```
+
+Em instalação dedicada (a mesma forma de `f4-senha-do-master.ts`, ver `production/infra/dedicated/INSTALACAO.md`):
+
+```
+docker compose -f docker-compose.install.yml exec -T api pnpm exec tsx scripts/seed-demo.ts --arquivo-de-senhas=/workspace/data/seed-demo-senhas.txt
+```
+
+Depois, como `sakae`, tire o arquivo do container e apague a cópia de lá:
+
+```
+umask 077
+docker compose -f docker-compose.install.yml cp api:/workspace/data/seed-demo-senhas.txt ~/seed-demo-senhas.txt
+docker compose -f docker-compose.install.yml exec -T api rm /workspace/data/seed-demo-senhas.txt
+```
+
+O comando imprime só e-mail e perfil de cada conta e a contagem por entidade. **A senha nunca é impressa nem vai em argumento**: cada conta recebe uma senha sorteada (24 caracteres, política padrão), gravada em `--arquivo-de-senhas` (modo 0600, só as contas criadas naquela execução). Sem a flag, o arquivo é `~/cmcrm-seed-demo-senhas.txt`. As contas entram direto, sem troca obrigatória de senha.
+
+Precisa do ambiente da API (`APP_DATABASE_URL`, `BOOTSTRAP_DATABASE_URL`, `AUTH_JWT_SECRET`, `FILESYSTEM_STORAGE_ROOT`) e, para retrodatar o histórico, de `MIGRATOR_DATABASE_URL` (a instalação já a tem para migrar). Sem ela o cenário sai igual, mas carimbado "agora", e o relatório avisa.
+
+## Idempotência
+
+Cada entidade tem chave natural (e-mail, nome, título) e só é criada se não existir; a retrodatação só roda sobre o que a própria execução criou. Rodar de novo não cria nem duplica nada (provado por `apps/api/test/integration/seed-demo.spec.ts`). Perdida a primeira execução, as senhas não se recuperam: redefina pela tela de Usuários.
+
+## O que cria
+
+Uma **organização nova** (slug `serra-alta-demo`), pelos mesmos serviços do produto, no contexto de cada pessoa (RLS, escopo por perfil, alçada, auditoria e automações valem). SQL direto existe só em dois pontos, ambos declarados no código: ativar a conta convidada (o produto ativa no primeiro acesso) e **retrodatar** carimbos, porque os serviços carimbam "agora".
+
+| Entidade | Quantidade |
+| --- | --- |
+| Contas | 7: Administrador da organização (Henrique Tavares), Diretor Comercial (Helena Duarte), Gestor Comercial (Mariana Costa), 2 Executivos Comerciais (Thiago Nogueira, Camila Brandão — equipe da Mariana), Pré-vendas (Rafael Albuquerque), Visualizador (Patrícia Moreira) |
+| Equipes | 2 (Comercial Corporativo e Governo; Engenharia de Pré-venda) |
+| Funis | 2: "Vendas Diretas" (7 etapas) e "Renovações e Contratos Recorrentes" (5) |
+| Catálogo | 13 produtos (CFTV, controle de acesso, rede, energia, climatização, serviços) |
+| Empresas / pessoas | 14 / 28 |
+| Oportunidades | 28: 19 abertas nas etapas, 6 ganhas, 3 perdidas com motivo, 1 reaberta, 1 vinda de lead convertido |
+| Propostas | 9: ≤15% enviadas direto; 15–30% pendente do gestor; 30–50% pendente da diretoria; 1 aprovada (18%, decidida pela gestora); 2 aceitas; 1 recusada |
+| Leads | 7 (novo, em qualificação, qualificado, descartado, convertido) |
+| Metas do mês | 9: receita (organização, equipe, 3 pessoas, em cascata), negócios ganhos, reuniões |
+| Agenda / tarefas | 10 eventos da semana com participantes / 35 tarefas (8 concluídas, 27 abertas, 3 vencidas) |
+| Atividades | 103, espalhadas por ~9 semanas |
+| Documentos | 4 PDFs fictícios gerados na hora |
+| Automações | 2 (criar tarefa ao criar oportunidade, ligada; avisar mudança de etapa, desligada), criadas por último |
+
+**Para o vídeo:** a APVS (Autoridade Portuária de Vila Serena) e a oportunidade do CIO (R$ 4.850.000, Diagnóstico, Pré-vendas definido) ficam prontas, **sem proposta, sem documento e sem demanda ao PreSales**. Nada do Instituto Municipal de Gestão Urbana de Serra Lunar existe no CRM: é o caso do projeto que chega ao pré-vendas sem cliente nem oportunidade. Rafael, Mariana e Helena só existem como equipe vendedora, nunca como contato de cliente.
+
+## Quem lê o que a semente grava
+
+- **Varredor de SLA** (`runSlaSweep`): alerta oportunidade aberta sem contato há 7 dias e **reatribui ao gestor da equipe aos 14**. A semente sobe os limites da organização para 30 e 60 dias e deixa o último contato das abertas nos últimos 6 dias; passado esse tempo, gravar o vídeo sem semear de novo ainda é seguro.
+- **Prazo de alçada** (`sweepApprovalDeadlines`): alçada pendente sobe de nível no prazo (24 h/48 h). A semente move o prazo das pendentes para 21 dias.
+- **Relatórios e painéis** leem `opportunity_stage_history.changed_at` (data de ganho e perda), `activities.occurred_at`, `tasks.completed_at` e as metas do mês corrente; é por isso que a retrodatação existe.
+- **Automações**: a regra "nova oportunidade" cria uma tarefa para o dono ao vivo, no cadastro do vídeo.
+- **Documentos**: o envio do PDF dispara o processamento no Temporal (varredura e leitura). Sem worker o PDF e a linha existem, mas o status fica "processando".
+- Nada é enviado para fora: o enriquecimento por CNPJ é desligado dentro da semente (os CNPJs não existem); o enriquecimento do vídeo é feito ao vivo.
+
+## Uma organização só ou várias?
+
+A instalação aceita **várias organizações no modelo de dados** (RLS por organização; a suíte e2e cria dezenas). O que é singleton é o **bootstrap por HTTP** (`POST /organizations/bootstrap`, recusado com 409 quando já há organização; a flag `ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE` é proibida em produção). A semente não passa por ele: monta a organização com os mesmos blocos (`insertSystemProfiles`, `insertAdminUser`, `insertTeams`, `seedDefaultPipeline`, alçadas e taxonomias) dentro de uma transação do papel `cmcrm_bootstrap`. **A licença e o par com o PreSales são da instalação** (`platform_installation_status` e `platform_presales_pair` são linhas únicas, sem `organization_id`), não da organização.
+
+### Isolar o cenário do vídeo das contas de teste [T0612]
+
+1. **Organização nova na mesma instalação (recomendada; é o que a semente faz).** O login é pelo e-mail, único na instalação, e as contas do vídeo só enxergam a própria organização (RLS). As contas [T0612] e os dados do HML46 ficam intactos na organização antiga. Custo: as duas organizações compartilham a licença, o par com o PreSales e o orçamento de IA; os varredores passam pelas duas.
+2. **Instalação separada** (outro banco/VM). Isolamento total, inclusive de par e licença; custa uma instalação a mais, outra chave de par e outro ciclo de publicação. Só se o dono quiser a demonstração fora do ambiente do HML46.
+3. **Usar a organização existente.** Mistura a semente com as contas de teste, mostra empresas e usuários de teste no vídeo e arrisca o HML46; não recomendada.
+
+## Pareamento com o PreSales (342)
+
+O pareamento **não é da organização**: a chave do par chega na licença da instalação (`platform_presales_pair`, verificada por assinatura) e o PreSales identifica o lado do CRM pelo `installation_id` da chave. A organização nova usa o par que a instalação já tem; nada é gravado nela para isso, e a semente não pareia. Para o operador conferir antes de gravar:
+
+- A instalação tem a chave do par ativa (`GET /presales/status` com `integrado: true`) e o `crossEnvironment` coerente (demo ↔ demo).
+- `PRESALES_BASE_URL` aponta para o nome Tailscale completo da 342, e `CRM_PUBLIC_BASE_URL` (ou a primeira origem de `WEB_ORIGIN`) é uma URL única e válida, usada como endereço de retorno.
+- No CMSaaS, o par da instalação aponta para o tenant "CloudMountain Demonstração" da 342. **Se o par atual da instalação apontar para outro tenant, repontar muda o destino do HML46.**
+- Quem envia precisa de `business.write` e ser dono (ou ter escopo sobre) a oportunidade: Thiago Nogueira, dono do CIO, atende. A ficha do projeto exige os campos obrigatórios (`faltamNaFicha`) e documentos com hash e texto.
+- O modo `managed` do CMIaM (`iam_integration`) é **por organização** e não é pré-requisito do par. A organização da semente fica sem integração com o CMIaM (login local), que é o que permite as senhas do arquivo.
+- Não verificado do lado do PreSales por esta entrega: se o tenant da 342 espera que o solicitante exista lá pelo mesmo e-mail.
+
+## Prova
+
+`apps/api/test/integration/seed-demo.spec.ts` sobe um banco temporário próprio, migra do zero, roda a semente **duas vezes** e confere: contas e perfis, contagens, alçadas, histórico espalhado, segunda execução sem nenhum registro novo (contagem de 22 tabelas igual antes e depois), ausência de nome real (lista de proibidos), todos os e-mails em `@exemplo.invalid`, todos os CNPJs válidos e fictícios, e a senha só no arquivo 0600.
