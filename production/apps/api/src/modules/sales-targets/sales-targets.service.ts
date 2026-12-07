@@ -149,11 +149,7 @@ export class SalesTargetsService {
         .leftJoin("users as target_user", "target_user.id", "sales_targets.user_id")
         .leftJoin("teams as target_team", "target_team.id", "sales_targets.team_id")
         .select(DETAIL_COLUMNS)
-        .$if(!sees, (qb) =>
-          qb.where(
-            sql<boolean>`sales_targets.user_id = ${viewer.userId}`,
-          ),
-        )
+        .$if(!sees, (qb) => qb.where(sql<boolean>`sales_targets.user_id = ${viewer.userId}`))
         .orderBy("sales_targets.period_start", "desc")
         .orderBy("sales_targets.metric_key", "asc")
         .execute();
