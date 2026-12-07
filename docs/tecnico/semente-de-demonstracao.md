@@ -1,30 +1,47 @@
 # Semente de demonstração (K-CRM-SEED)
 
-Cenário **fictício** para a demonstração e as capturas do manual: uma integradora inventada, a **Serra Alta** (organização de exibição "CloudMountain Demonstração"), com equipe, funis, clientes, oportunidades, propostas com desconto em cada alçada, metas, agenda, tarefas e 60 dias de histórico. Nada aqui é dado real: e-mails só em `@exemplo.invalid`, CNPJ com dígito verificador válido na raiz `99.9xx.xxx` (fora da numeração emitida) e a tag `demo-ficticio` em toda empresa, telefones no bloco `5550-01xx`.
+Cenário **fictício** para a demonstração e as capturas do manual: uma integradora inventada, a **Serra Alta** (organização de exibição "Serra Alta"), com equipe, funis, clientes, oportunidades, propostas com desconto em cada alçada, metas, agenda, tarefas e 60 dias de histórico. Nada aqui é dado real: e-mails só em `@exemplo.invalid`, CNPJ com dígito verificador válido na raiz `99.9xx.xxx` (fora da numeração emitida) e a tag `demo-ficticio` em toda empresa, telefones no bloco `5550-01xx`.
 
 ## Como rodar
 
-```
-pnpm --filter api exec tsx scripts/seed-demo.ts --arquivo-de-senhas=<caminho>
-```
-
-Em instalação dedicada (a mesma forma de `f4-senha-do-master.ts`, ver `production/infra/dedicated/INSTALACAO.md`):
+Há três formas. A padrão é a do ambiente real da demo: a organização **já existe** (a pareada com o PreSales) e as pessoas **já existem no IdP (CMIaM)**.
 
 ```
-docker compose -f docker-compose.install.yml exec -T api pnpm exec tsx scripts/seed-demo.ts --arquivo-de-senhas=/workspace/data/seed-demo-senhas.txt
+# 1) padrão — usuários do IdP, dentro da organização existente
+pnpm --filter api exec tsx scripts/seed-demo.ts --org <id-da-organização>
+
+# 2) passo separado e opcional — deixa a organização limpa para gravar
+pnpm --filter api exec tsx scripts/seed-demo.ts --org <id-da-organização> --preparar-video
+
+# 3) modo antigo (não é o padrão) — organização NOVA com contas locais e senhas
+pnpm --filter api exec tsx scripts/seed-demo.ts --criar-org-local [--arquivo-de-senhas=<caminho>]
 ```
 
-Depois, como `sakae`, tire o arquivo do container e apague a cópia de lá:
+Em instalação dedicada, a mesma forma de `f4-senha-do-master.ts` (ver `production/infra/dedicated/INSTALACAO.md`): `docker compose -f docker-compose.install.yml exec -T api pnpm exec tsx scripts/seed-demo.ts --org <id>`.
 
-```
-umask 077
-docker compose -f docker-compose.install.yml cp api:/workspace/data/seed-demo-senhas.txt ~/seed-demo-senhas.txt
-docker compose -f docker-compose.install.yml exec -T api rm /workspace/data/seed-demo-senhas.txt
-```
+### Modo "usuários do IdP" (`--org`)
 
-O comando imprime só e-mail e perfil de cada conta e a contagem por entidade. **A senha nunca é impressa nem vai em argumento**: cada conta recebe uma senha sorteada (24 caracteres, política padrão), gravada em `--arquivo-de-senhas` (modo 0600, só as contas criadas naquela execução). Sem a flag, o arquivo é `~/cmcrm-seed-demo-senhas.txt`. As contas entram direto, sem troca obrigatória de senha.
+- **Não cria conta nem senha** e não grava arquivo de senhas. Cada personagem é resolvido pelo **e-mail**, dentro da organização; só conta **ativa** vale.
+- O administrador da organização (Marcos Teixeira Lima) é obrigatório: sem ele o comando para com erro claro. Os demais podem faltar.
+- **Quem falta é dito**: o comando imprime "FALTAM" com e-mail, perfil e motivo, e quanto de cada entidade ficou adiado. Hoje faltam Helena Duarte e Mariana Costa até o conserto CRM-SCOPE. Tudo o que tem como dono (ou como organizadora, participante, aprovadora, cadastradora de metas) um personagem faltante **não é criado pela metade**: espera a rodada seguinte.
+- **2ª rodada** (depois que os usuários existirem): rode o mesmo comando. Cria só o que faltou, atribui aos donos certos, define a gestora da equipe e não duplica nada (chave natural por entidade; a 3ª rodada grava zero, provado em `seed-demo-idp.spec.ts`).
+- A equipe é do CRM, não do IdP: o comando cria as duas equipes se faltarem e põe na equipe quem ainda não tem uma (`updateUserAssignment`); se o produto recusar, vira aviso, não erro.
+- Sobe os limites de SLA da organização para 30/60 dias a cada rodada (mesma razão do modo local).
+- **Nome de exibição "Serra Alta":** o produto **não oferece caminho** para trocar o nome da organização depois de criada (o campo só é gravado no bootstrap; `updateOperationalSettings` e as rotas de organização não o aceitam). A semente não força por SQL. No modo local a organização nasce com o nome "Serra Alta". Para a org existente é decisão de produto/operador.
 
-Precisa do ambiente da API (`APP_DATABASE_URL`, `BOOTSTRAP_DATABASE_URL`, `AUTH_JWT_SECRET`, `FILESYSTEM_STORAGE_ROOT`) e, para retrodatar o histórico, de `MIGRATOR_DATABASE_URL` (a instalação já a tem para migrar). Sem ela o cenário sai igual, mas carimbado "agora", e o relatório avisa.
+### Passo `--preparar-video`
+
+Separado da semente, nunca roda sozinho e exige `--org`. Usa só caminhos que o produto já tem, no contexto do administrador:
+- **arquiva** (`archived`) empresas, pessoas, leads, tarefas, atividades e documentos cujo nome/título/assunto/arquivo começa com `[T0612]` ou `[HML`, e as propostas das oportunidades assim prefixadas;
+- **exclui logicamente** (`deleted_at`, único caminho do produto) as oportunidades **abertas** prefixadas; ganha/perdida não se desfazem e saem na lista de recusados;
+- **desativa** (`deactivateUser`, que encerra as sessões e mantém o histórico) os usuários cujo e-mail começa com `t0612-` ou `hml`.
+Nunca há DELETE, e `audit_log`, `approval_items`, eventos de demanda e histórico de etapas não são tocados pela rotina (a trilha só ganha as linhas que o próprio produto escreve). Lista o que arquivou e o que o produto recusou. Idempotente.
+
+### Modo local (`--criar-org-local`)
+
+Cria a organização nova e as contas, com o comportamento do K-CRM-SEED original. O comando imprime só e-mail e perfil de cada conta e a contagem por entidade. **A senha nunca é impressa nem vai em argumento**: cada conta recebe uma senha sorteada (24 caracteres, política padrão), gravada em `--arquivo-de-senhas` (modo 0600).
+
+Precisa do ambiente da API (`APP_DATABASE_URL`, `BOOTSTRAP_DATABASE_URL`, `AUTH_JWT_SECRET`, `FILESYSTEM_STORAGE_ROOT`) e, para retrodatar o histórico, de `MIGRATOR_DATABASE_URL` (a instalação já a tem para migrar). Sem ela o cenário sai igual, com tudo carimbado "agora" (aviso no relatório).
 
 ## Idempotência
 
@@ -32,11 +49,11 @@ Cada entidade tem chave natural (e-mail, nome, título) e só é criada se não 
 
 ## O que cria
 
-Uma **organização nova** (slug `serra-alta-demo`), pelos mesmos serviços do produto, no contexto de cada pessoa (RLS, escopo por perfil, alçada, auditoria e automações valem). SQL direto existe só em dois pontos, ambos declarados no código: ativar a conta convidada (o produto ativa no primeiro acesso) e **retrodatar** carimbos, porque os serviços carimbam "agora".
+No modo padrão, dentro da organização **existente** (`--org`); no modo local, uma **organização nova** (slug `serra-alta-demo`). Pelos mesmos serviços do produto, no contexto de cada pessoa (RLS, escopo por perfil, alçada, auditoria e automações valem). SQL direto existe só em dois pontos, ambos declarados no código: ativar a conta convidada (o produto ativa no primeiro acesso) e **retrodatar** carimbos, porque os serviços carimbam "agora".
 
 | Entidade | Quantidade |
 | --- | --- |
-| Contas | 7: Administrador da organização (Henrique Tavares), Diretor Comercial (Helena Duarte), Gestor Comercial (Mariana Costa), 2 Executivos Comerciais (Thiago Nogueira, Camila Brandão — equipe da Mariana), Pré-vendas (Rafael Albuquerque), Visualizador (Patrícia Moreira) |
+| Contas | 7: Administrador da organização (Marcos Teixeira Lima), Diretor Comercial (Helena Duarte), Gestor Comercial (Mariana Costa), 2 Executivos Comerciais (Diego Matos Pereira, Camila Rocha Andrade — equipe da Mariana), Pré-vendas (Rafael Albuquerque), Visualizador (Patrícia Moreira) |
 | Equipes | 2 (Comercial Corporativo e Governo; Engenharia de Pré-venda) |
 | Funis | 2: "Vendas Diretas" (7 etapas) e "Renovações e Contratos Recorrentes" (5) |
 | Catálogo | 13 produtos (CFTV, controle de acesso, rede, energia, climatização, serviços) |
@@ -67,6 +84,8 @@ A instalação aceita **várias organizações no modelo de dados** (RLS por org
 
 ### Isolar o cenário do vídeo das contas de teste [T0612]
 
+> **Decisão do dono (07/12/2026):** o vídeo usa a organização **existente** da demo (a pareada com a 342, em modo gerenciado), com as pessoas do CMIaM. O isolamento passa a ser feito pelo `--preparar-video` (arquiva os registros de teste e desativa as contas de teste), e o item 3 abaixo deixa de valer; os itens 1 e 2 ficam como histórico.
+
 1. **Organização nova na mesma instalação (recomendada; é o que a semente faz).** O login é pelo e-mail, único na instalação, e as contas do vídeo só enxergam a própria organização (RLS). As contas [T0612] e os dados do HML46 ficam intactos na organização antiga. Custo: as duas organizações compartilham a licença, o par com o PreSales e o orçamento de IA; os varredores passam pelas duas.
 2. **Instalação separada** (outro banco/VM). Isolamento total, inclusive de par e licença; custa uma instalação a mais, outra chave de par e outro ciclo de publicação. Só se o dono quiser a demonstração fora do ambiente do HML46.
 3. **Usar a organização existente.** Mistura a semente com as contas de teste, mostra empresas e usuários de teste no vídeo e arrisca o HML46; não recomendada.
@@ -78,7 +97,7 @@ O pareamento **não é da organização**: a chave do par chega na licença da i
 - A instalação tem a chave do par ativa (`GET /presales/status` com `integrado: true`) e o `crossEnvironment` coerente (demo ↔ demo).
 - `PRESALES_BASE_URL` aponta para o nome Tailscale completo da 342, e `CRM_PUBLIC_BASE_URL` (ou a primeira origem de `WEB_ORIGIN`) é uma URL única e válida, usada como endereço de retorno.
 - No CMSaaS, o par da instalação aponta para o tenant "CloudMountain Demonstração" da 342. **Se o par atual da instalação apontar para outro tenant, repontar muda o destino do HML46.**
-- Quem envia precisa de `business.write` e ser dono (ou ter escopo sobre) a oportunidade: Thiago Nogueira, dono do CIO, atende. A ficha do projeto exige os campos obrigatórios (`faltamNaFicha`) e documentos com hash e texto.
+- Quem envia precisa de `business.write` e ser dono (ou ter escopo sobre) a oportunidade: Diego Matos Pereira, dono do CIO, atende. A ficha do projeto exige os campos obrigatórios (`faltamNaFicha`) e documentos com hash e texto.
 - O modo `managed` do CMIaM (`iam_integration`) é **por organização** e não é pré-requisito do par. A organização da semente fica sem integração com o CMIaM (login local), que é o que permite as senhas do arquivo.
 - Não verificado do lado do PreSales por esta entrega: se o tenant da 342 espera que o solicitante exista lá pelo mesmo e-mail.
 

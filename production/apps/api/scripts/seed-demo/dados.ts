@@ -19,7 +19,7 @@ export const SLUG_DA_ORGANIZACAO = "serra-alta-demo";
 export const DOMINIO_DE_EMAIL = "exemplo.invalid";
 
 export const ORGANIZACAO = {
-  nomeExibicao: "CloudMountain Demonstração",
+  nomeExibicao: "Serra Alta",
   razaoSocial: "Serra Alta Integração de Sistemas Ltda",
   /** Fictício, DV válido. */
   cnpjRaiz: "99900001",
@@ -48,8 +48,8 @@ const email = (local: string) => `${local}@${DOMINIO_DE_EMAIL}`;
 export const USUARIOS: UsuarioDeDemo[] = [
   {
     chave: "admin",
-    nome: "Henrique Tavares",
-    email: email("henrique.tavares"),
+    nome: "Marcos Teixeira Lima",
+    email: email("marcos.lima"),
     perfil: null,
     equipe: null,
     rotuloDoPerfil: "Administrador da organização",
@@ -72,16 +72,16 @@ export const USUARIOS: UsuarioDeDemo[] = [
   },
   {
     chave: "exec1",
-    nome: "Thiago Nogueira",
-    email: email("thiago.nogueira"),
+    nome: "Diego Matos Pereira",
+    email: email("diego.pereira"),
     perfil: "executivo-comercial",
     equipe: EQUIPES[0],
     rotuloDoPerfil: "Executivo Comercial",
   },
   {
     chave: "exec2",
-    nome: "Camila Brandão",
-    email: email("camila.brandao"),
+    nome: "Camila Rocha Andrade",
+    email: email("camila.andrade"),
     perfil: "executivo-comercial",
     equipe: EQUIPES[0],
     rotuloDoPerfil: "Executivo Comercial",
@@ -96,8 +96,8 @@ export const USUARIOS: UsuarioDeDemo[] = [
   },
   {
     chave: "visualizador",
-    nome: "Patrícia Moreira",
-    email: email("patricia.moreira"),
+    nome: "Patrícia Nunes Siqueira",
+    email: email("patricia.siqueira"),
     perfil: "visualizador",
     equipe: null,
     rotuloDoPerfil: "Visualizador",

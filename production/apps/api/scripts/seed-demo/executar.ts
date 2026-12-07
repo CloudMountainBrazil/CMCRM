@@ -85,8 +85,14 @@ const DIA_MS = 86_400_000;
 const TZ_SP_OFFSET_H = 3;
 
 export interface OpcoesDaSemente {
-  /** Arquivo 0600 onde ficam as senhas das contas CRIADAS nesta execução. */
-  arquivoDeSenhas: string;
+  /**
+   * Organização EXISTENTE (a pareada com o PreSales). Com ela, a semente roda em modo "usuários do
+   * IdP": não cria conta nem senha, resolve cada personagem pelo e-mail e semeia dentro da
+   * organização. Sem ela, é o modo local (organização nova + contas locais com senha).
+   */
+  organizacaoId?: string;
+  /** Modo local: arquivo 0600 onde ficam as senhas das contas CRIADAS nesta execução. */
+  arquivoDeSenhas?: string;
   /** "Hoje". Padrão: agora. */
   agora?: Date;
   log?: (linha: string) => void;
@@ -100,7 +106,12 @@ export interface ContagemPorEntidade {
 export interface RelatorioDaSemente {
   organizacaoId: string;
   organizacaoCriada: boolean;
+  modo: "idp" | "local";
   contas: Array<{ email: string; perfil: string }>;
+  /** Modo IdP: personagens sem usuário (ativo) na organização; seus registros ficam para a próxima rodada. */
+  faltantes: Array<{ email: string; nome: string; perfil: string; motivo: string }>;
+  /** Modo IdP: quantos registros de cada entidade esperam por um personagem faltante. */
+  adiados: Record<string, number>;
   contagens: Record<string, ContagemPorEntidade>;
   avisos: string[];
 }
@@ -231,7 +242,10 @@ export async function semearDemo(
   const relatorio: RelatorioDaSemente = {
     organizacaoId: "",
     organizacaoCriada: false,
+    modo: opcoes.organizacaoId ? "idp" : "local",
     contas: [],
+    faltantes: [],
+    adiados: {},
     contagens: {},
     avisos: [],
   };
@@ -241,14 +255,27 @@ export async function semearDemo(
     else c.existentes++;
   };
 
+  const modoIdp = relatorio.modo === "idp";
+  const adiar = (entidade: string): void => {
+    relatorio.adiados[entidade] = (relatorio.adiados[entidade] ?? 0) + 1;
+  };
+
   // ------------------------------------------------------------------ organização
   const existente = await withScheduler(db, (trx) =>
-    trx
-      .selectFrom("organizations")
-      .select("id")
-      .where("slug", "=", SLUG_DA_ORGANIZACAO)
-      .executeTakeFirst(),
+    modoIdp
+      ? trx
+          .selectFrom("organizations")
+          .select("id")
+          .where("id", "=", opcoes.organizacaoId!)
+          .executeTakeFirst()
+      : trx
+          .selectFrom("organizations")
+          .select("id")
+          .where("slug", "=", SLUG_DA_ORGANIZACAO)
+          .executeTakeFirst(),
   );
+  if (modoIdp && !existente)
+    throw new Error(`organização ${opcoes.organizacaoId} não existe nesta instalação`);
   const senhasNovas: Array<{ email: string; perfil: string; senha: string }> = [];
   let orgId: string;
   if (existente) {
@@ -303,18 +330,57 @@ export async function semearDemo(
 
   const contas = new Map<ChaveDeUsuario, Conta>();
   const adminDef = USUARIOS.find((u) => u.chave === "admin")!;
-  const adminConta = (await lerConta(adminDef.email))!;
-  contas.set("admin", adminConta);
-  const ctxAdmin = contexto(adminConta);
+  const lerContaAtiva = (email: string) =>
+    withTenant(db, { organizationId: orgId }, (trx) =>
+      trx
+        .selectFrom("users")
+        .select(["id", "email", "status", "team_id as teamId"])
+        .where("email", "=", email)
+        .executeTakeFirst(),
+    );
+  const equipesDosUsuarios = new Map<ChaveDeUsuario, string | null>();
 
-  if (relatorio.organizacaoCriada) {
-    const senha = sortearSenha();
-    await auth.definirSenha(ctxAdmin, { id: adminConta.id, organization_id: orgId }, senha, {
-      exigirTrocaDepois: false,
-    });
-    senhasNovas.push({ email: adminDef.email, perfil: adminDef.rotuloDoPerfil, senha });
+  if (modoIdp) {
+    // Usuários do IdP: as contas já existem (criadas no CMIaM). Nada de conta nem senha aqui.
+    for (const def of USUARIOS) {
+      const achada = await lerContaAtiva(def.email);
+      if (achada && achada.status === "ativo") {
+        contas.set(def.chave, { id: achada.id, email: achada.email });
+        equipesDosUsuarios.set(def.chave, achada.teamId ?? null);
+        contar("usuarios", false);
+      } else {
+        relatorio.faltantes.push({
+          email: def.email,
+          nome: def.nome,
+          perfil: def.rotuloDoPerfil,
+          motivo: achada
+            ? `usuário na organização com status "${achada.status}"`
+            : "usuário inexistente",
+        });
+      }
+    }
+    if (!contas.has("admin"))
+      throw new Error(
+        `o administrador da organização (${adminDef.email}) não existe ativo na organização ${orgId}: sem ele a semente não roda`,
+      );
+  } else {
+    const adminConta = (await lerConta(adminDef.email))!;
+    contas.set("admin", adminConta);
   }
-  if (relatorio.organizacaoCriada) {
+  const ctxAdmin = contexto(contas.get("admin"));
+
+  if (!modoIdp) {
+    const adminConta = contas.get("admin")!;
+    if (relatorio.organizacaoCriada) {
+      const senha = sortearSenha();
+      await auth.definirSenha(ctxAdmin, { id: adminConta.id, organization_id: orgId }, senha, {
+        exigirTrocaDepois: false,
+      });
+      senhasNovas.push({ email: adminDef.email, perfil: adminDef.rotuloDoPerfil, senha });
+    }
+    contar("usuarios", relatorio.organizacaoCriada);
+  }
+  if (modoIdp || relatorio.organizacaoCriada) {
     // A demo fica de pé por semanas: sem isto, o varredor de SLA (alerta aos 7 dias, reatribuição
     // aos 14) passaria a mexer nos donos e a notificar sobre oportunidades que a semente mantém abertas.
     await get(OrganizationsService).updateOperationalSettings(ctxAdmin, {
@@ -322,11 +388,33 @@ export async function semearDemo(
       slaReassignThresholdDays: 60,
     } as never);
   }
-  contar("usuarios", relatorio.organizacaoCriada);
 
-  const equipes = await usersTeams.listTeams(ctxAdmin);
+  let equipes = await usersTeams.listTeams(ctxAdmin);
+  if (modoIdp) {
+    // A equipe é do CRM, não do IdP: cria as que faltam e põe na equipe quem ainda não tem uma.
+    for (const nome of EQUIPES) {
+      if (!equipes.some((e) => e.name === nome))
+        await usersTeams.createTeam(ctxAdmin, { name: nome });
+    }
+    equipes = await usersTeams.listTeams(ctxAdmin);
+  }
   const equipePorNome = new Map(equipes.map((e) => [e.name, e.id as string]));
-  for (const def of USUARIOS.filter((u) => u.chave !== "admin")) {
+  if (modoIdp) {
+    for (const def of USUARIOS) {
+      const c = contas.get(def.chave);
+      if (!c || !def.equipe || equipesDosUsuarios.get(def.chave)) continue;
+      try {
+        await usersTeams.updateUserAssignment(ctxAdmin, c.id, {
+          teamId: equipePorNome.get(def.equipe)!,
+        });
+      } catch (erro) {
+        relatorio.avisos.push(
+          `equipe de ${def.email} não atribuída: ${(erro as Error).message.slice(0, 100)}`,
+        );
+      }
+    }
+  }
+  for (const def of modoIdp ? [] : USUARIOS.filter((u) => u.chave !== "admin")) {
     const ja = await lerConta(def.email);
     if (ja) {
       contas.set(def.chave, ja);
@@ -351,20 +439,24 @@ export async function semearDemo(
     contar("usuarios", true);
   }
   for (const def of USUARIOS)
-    relatorio.contas.push({ email: def.email, perfil: def.rotuloDoPerfil });
+    if (contas.has(def.chave))
+      relatorio.contas.push({ email: def.email, perfil: def.rotuloDoPerfil });
 
-  // As senhas só existem aqui e no arquivo 0600; nunca na saída.
+  // As senhas só existem aqui e no arquivo 0600; nunca na saída (só no modo local).
   if (senhasNovas.length > 0) {
-    mkdirSync(dirname(opcoes.arquivoDeSenhas), { recursive: true, mode: 0o700 });
+    const destino = opcoes.arquivoDeSenhas;
+    if (!destino) throw new Error("modo local exige arquivoDeSenhas");
+    mkdirSync(dirname(destino), { recursive: true, mode: 0o700 });
     const linhas = senhasNovas.map((s) => `${s.email}\t${s.perfil}\t${s.senha}\n`).join("");
-    appendFileSync(opcoes.arquivoDeSenhas, linhas, { mode: 0o600 });
-    chmodSync(opcoes.arquivoDeSenhas, 0o600);
-  } else {
+    appendFileSync(destino, linhas, { mode: 0o600 });
+    chmodSync(destino, 0o600);
+  } else if (!modoIdp) {
     relatorio.avisos.push(
       "nenhuma conta nova: as senhas criadas na primeira execução não são recuperáveis; redefina pela tela de Usuários se precisar",
     );
   }
 
+  const tem = (...chaves: ChaveDeUsuario[]): boolean => chaves.every((c) => contas.has(c));
   const conta = (chave: ChaveDeUsuario): Conta => contas.get(chave)!;
   const ctx = (chave: ChaveDeUsuario): TenantContext => contexto(conta(chave));
   const mail = (chave: ChaveDeUsuario): string => conta(chave).email;
@@ -372,7 +464,7 @@ export async function semearDemo(
   // Gestor das equipes
   for (const equipe of equipes) {
     const gestor = GESTOR_DA_EQUIPE[equipe.name as (typeof EQUIPES)[number]];
-    if (gestor && !equipe.managerUserId) {
+    if (gestor && tem(gestor) && !equipe.managerUserId) {
       await usersTeams.updateTeam(ctxAdmin, equipe.id as string, {
         managerUserId: conta(gestor).id,
       });
@@ -448,6 +540,10 @@ export async function semearDemo(
   const pessoaId = new Map<string, string>();
   for (const [indice, e] of EMPRESAS.entries()) {
     const dono = e.dono;
+    if (!tem(dono)) {
+      adiar("empresas");
+      continue;
+    }
     const ja = await withTenant(db, ctxAdmin, (trx) =>
       trx.selectFrom("companies").select("id").where("name", "=", e.nome).executeTakeFirst(),
     );
@@ -515,6 +611,10 @@ export async function semearDemo(
   const donoDaOportunidade = new Map<string, ChaveDeUsuario>();
   for (const o of OPORTUNIDADES) {
     donoDaOportunidade.set(o.nome, o.dono);
+    if (!tem(o.dono) || (o.presales && !tem("presales")) || !empresaId.has(o.empresa)) {
+      adiar("oportunidades");
+      continue;
+    }
     const ja = await withTenant(db, ctxAdmin, (trx) =>
       trx
         .selectFrom("opportunities")
@@ -617,7 +717,16 @@ export async function semearDemo(
   // ------------------------------------------------------------------ propostas e alçadas
   for (const p of PROPOSTAS) {
     const oppId = oportunidadeId.get(p.oportunidade);
-    if (!oppId) throw new Error(`proposta aponta para oportunidade inexistente: ${p.oportunidade}`);
+    if (!oppId) {
+      if (!modoIdp)
+        throw new Error(`proposta aponta para oportunidade inexistente: ${p.oportunidade}`);
+      adiar("propostas");
+      continue;
+    }
+    if (p.desfecho === "aprovada-e-enviada" && !tem("gestora")) {
+      adiar("propostas"); // quem decide a alçada é a gestora
+      continue;
+    }
     const jaTem = await withTenant(db, ctxAdmin, (trx) =>
       trx
         .selectFrom("proposals")
@@ -713,6 +822,13 @@ export async function semearDemo(
 
   // ------------------------------------------------------------------ leads
   for (const [i, l] of LEADS.entries()) {
+    if (
+      !tem(l.dono) ||
+      (l.status === "convertido" && !empresaId.has(OPORTUNIDADE_DO_LEAD_CONVERTIDO.empresa))
+    ) {
+      adiar("leads");
+      continue;
+    }
     const ja = await withTenant(db, ctxAdmin, (trx) =>
       trx.selectFrom("leads").select("id").where("channel_handle", "=", l.canal).executeTakeFirst(),
     );
@@ -757,7 +873,11 @@ export async function semearDemo(
   // ------------------------------------------------------------------ atividades (histórico)
   const KINDS = ["ligacao", "reuniao", "email", "reuniao", "nota"] as const;
   for (const o of OPORTUNIDADES) {
-    const oppId = oportunidadeId.get(o.nome)!;
+    const oppId = oportunidadeId.get(o.nome);
+    if (!oppId) {
+      adiar("atividades");
+      continue;
+    }
     const marcos = [
       { etapa: "Abertura", dias: o.criadaHa },
       ...o.movimentos.map((m) => ({ etapa: m.etapa as string, dias: m.diasAtras })),
@@ -793,7 +913,9 @@ export async function semearDemo(
     }
   }
   // O contexto do CIO, em linguagem de vendedor.
-  {
+  if (!oportunidadeId.has(NOME_DO_CIO) || !tem("exec1")) {
+    adiar("atividades");
+  } else {
     const assunto = "Contexto do Pregão Eletrônico nº 014/2026";
     const oppId = oportunidadeId.get(NOME_DO_CIO)!;
     const ja = await withTenant(db, ctxAdmin, (trx) =>
@@ -834,6 +956,17 @@ export async function semearDemo(
     })),
   ];
   for (const t of todasAsTarefas) {
+    const optDono = t.oportunidade
+      ? OPORTUNIDADES.find((o) => o.nome === t.oportunidade)?.dono
+      : undefined;
+    if (
+      !tem(t.responsavel) ||
+      (optDono && !tem(optDono)) ||
+      (t.oportunidade && !oportunidadeId.has(t.oportunidade))
+    ) {
+      adiar("tarefas");
+      continue;
+    }
     const ja = await withTenant(db, ctxAdmin, (trx) =>
       trx
         .selectFrom("tasks")
@@ -888,6 +1021,10 @@ export async function semearDemo(
     spAgora.getUTCDate() - (diaSp - 1),
   );
   for (const ev of EVENTOS) {
+    if (!tem(ev.organizador, ...ev.participantes)) {
+      adiar("eventos"); // o evento nasce completo, com todos os participantes
+      continue;
+    }
     const ja = await withTenant(db, ctxAdmin, (trx) =>
       trx
         .selectFrom("calendar_events")
@@ -970,50 +1107,62 @@ export async function semearDemo(
       throw erro;
     }
   };
-  const equipeComercial = equipePorNome.get(EQUIPES[0])!;
-  const metaOrg = await garantirMeta(
-    "receita_ganha",
-    METAS_DO_MES.organizacao.receita,
-    {},
-    undefined,
-    "Receita do mês — organização",
-  );
-  const metaEquipe = await garantirMeta(
-    "receita_ganha",
-    METAS_DO_MES.equipe.receita,
-    { teamId: equipeComercial },
-    metaOrg,
-    "Receita do mês — equipe comercial",
-  );
-  await garantirMeta(
-    "negocios_ganhos",
-    METAS_DO_MES.organizacao.negocios,
-    {},
-    undefined,
-    "Negócios ganhos — organização",
-  );
-  for (const pessoa of METAS_DO_MES.pessoas) {
-    await garantirMeta(
+  if (!tem("diretora")) {
+    adiar("metas"); // a diretora comercial é quem cadastra as metas
+  } else {
+    const equipeComercial = equipePorNome.get(EQUIPES[0])!;
+    const metaOrg = await garantirMeta(
       "receita_ganha",
-      pessoa.receita,
-      { userId: conta(pessoa.chave).id },
-      metaEquipe,
-      "Receita do mês",
+      METAS_DO_MES.organizacao.receita,
+      {},
+      undefined,
+      "Receita do mês — organização",
+    );
+    const metaEquipe = await garantirMeta(
+      "receita_ganha",
+      METAS_DO_MES.equipe.receita,
+      { teamId: equipeComercial },
+      metaOrg,
+      "Receita do mês — equipe comercial",
     );
     await garantirMeta(
-      "reunioes_realizadas",
-      pessoa.reunioes,
-      { userId: conta(pessoa.chave).id },
+      "negocios_ganhos",
+      METAS_DO_MES.organizacao.negocios,
+      {},
       undefined,
-      "Reuniões do mês",
+      "Negócios ganhos — organização",
     );
+    for (const pessoa of METAS_DO_MES.pessoas) {
+      if (!tem(pessoa.chave)) {
+        adiar("metas");
+        continue;
+      }
+      await garantirMeta(
+        "receita_ganha",
+        pessoa.receita,
+        { userId: conta(pessoa.chave).id },
+        metaEquipe,
+        "Receita do mês",
+      );
+      await garantirMeta(
+        "reunioes_realizadas",
+        pessoa.reunioes,
+        { userId: conta(pessoa.chave).id },
+        undefined,
+        "Reuniões do mês",
+      );
+    }
   }
 
   // ------------------------------------------------------------------ documentos fictícios
   for (const d of DOCUMENTOS) {
     const oppId = oportunidadeId.get(d.oportunidade);
-    if (!oppId)
-      throw new Error(`documento aponta para oportunidade inexistente: ${d.oportunidade}`);
+    if (!oppId) {
+      if (!modoIdp)
+        throw new Error(`documento aponta para oportunidade inexistente: ${d.oportunidade}`);
+      adiar("documentos");
+      continue;
+    }
     const ja = await withTenant(db, ctxAdmin, (trx) =>
       trx
         .selectFrom("documents")

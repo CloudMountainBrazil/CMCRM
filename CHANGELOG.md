@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Semente de demonstração no ambiente real da demo (07/12/2026, K-CRM-SEED2)
+- **`seed:demo --org <id>`** semeia dentro de uma organização EXISTENTE com os usuários do IdP: não cria conta nem senha, resolve cada personagem pelo e-mail, lista quem falta (Helena e Mariana até o CRM-SCOPE) e semeia o resto; a 2ª rodada atribui os registros deles sem duplicar. O modo antigo (organização nova, contas locais) virou `--criar-org-local`. Elenco trocado (Marcos Teixeira Lima, Diego Matos Pereira, Camila Rocha Andrade, Patrícia Nunes Siqueira).
+- **`--preparar-video`** (passo separado): arquiva os registros `[T0612]`/`[HML…]` e desativa as contas de teste pelos caminhos do produto, sem DELETE e sem tocar a trilha. Nome da organização: o produto não tem caminho para trocá-lo depois de criada (ver `docs/tecnico/semente-de-demonstracao.md`).
+- Teste: `seed-demo-idp.spec.ts` (banco temporário próprio, organização existente, usuários pré-criados).
+
 ### Semente fictícia de demonstração (07/12/2026, K-CRM-SEED)
 - **Comando `seed:demo` (`apps/api/scripts/seed-demo.ts`).** Cria, pelos serviços do produto, a organização fictícia "CloudMountain Demonstração" (integradora Serra Alta): 7 contas (um perfil cada), 2 funis, 14 empresas e 28 pessoas, 28 oportunidades (ganhas, perdidas com motivo, uma reaberta), 9 propostas com desconto em cada alçada, metas do mês em cascata, agenda da semana, tarefas e 60 dias de histórico. Idempotente; as senhas vão para arquivo 0600 e nunca para a saída. A APVS e a oportunidade do CIO ficam prontas para enviar ao PreSales, sem proposta nem demanda.
 - Sobe os limites de SLA da organização (30/60 dias) e o prazo das alçadas pendentes, para a demo não reatribuir donos nem escalar alçada sozinha. Detalhes, isolamento das contas de teste e requisitos do pareamento em `docs/tecnico/semente-de-demonstracao.md`.

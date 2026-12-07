@@ -16,6 +16,7 @@ import { isValidCnpj } from "../../src/modules/cnpj-enrichment/cnpj.util.js";
 import { DocumentsTemporalClientService } from "../../src/modules/documents/documents-temporal-client.service.js";
 import { semearDemo, type RelatorioDaSemente } from "../../scripts/seed-demo/executar.js";
 import { EMPRESAS, SLUG_DA_ORGANIZACAO, USUARIOS } from "../../scripts/seed-demo/dados.js";
+import { NOMES_REAIS_PROIBIDOS } from "./seed-demo-nomes-reais.js";
 
 /**
  * K-CRM-SEED — a semente fictícia de demonstração, de ponta a ponta, num banco TEMPORÁRIO próprio
@@ -47,65 +48,6 @@ async function dropTempDatabase(migratorUrl: string): Promise<void> {
     await admin.end();
   }
 }
-
-/** Nomes reais que NÃO podem aparecer em nenhum texto da semente. */
-const NOMES_REAIS_PROIBIDOS = [
-  "petrobras",
-  "vale s.a",
-  "itaú",
-  "itau unibanco",
-  "bradesco",
-  "banco do brasil",
-  "caixa econômica",
-  "santander",
-  "magazine luiza",
-  "ambev",
-  "jbs",
-  "brf",
-  "marfrig",
-  "embraer",
-  "gerdau",
-  "usiminas",
-  "sabesp",
-  "copasa",
-  "copel",
-  "cemig",
-  "eletrobras",
-  "receita federal",
-  "antaq",
-  "anvisa",
-  "fiocruz",
-  "einstein",
-  "sírio-libanês",
-  "hikvision",
-  "intelbras",
-  "dahua",
-  "cisco",
-  "huawei",
-  "microsoft",
-  "google",
-  "amazon",
-  "oracle",
-  "florianópolis",
-  "joinville",
-  "blumenau",
-  "itajaí",
-  "balneário camboriú",
-  "chapecó",
-  "criciúma",
-  "lages",
-  "jaraguá",
-  "brusque",
-  "tubarão",
-  "são josé",
-  "palhoça",
-  "navegantes",
-  "paranaguá",
-  "santos",
-  "porto alegre",
-  "são paulo",
-  "rio de janeiro",
-];
 
 const CONTAGEM_DE_TABELAS = [
   "users",
