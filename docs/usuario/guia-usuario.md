@@ -2,7 +2,7 @@
 
 Para quem vende, acompanha contas ou faz pré-vendas no CMCRM. Os nomes de menu abaixo são os que aparecem na barra lateral. Quem administra a organização lê também o [guia do administrador](guia-administrador.md).
 
-O que cada pessoa vê depende do perfil de acesso: Executivo Comercial, Gestor Comercial, Diretor Comercial, Pré-vendas ou Visualizador (os cinco perfis de fábrica; o administrador pode ajustá-los). Se um item não aparece para você, o perfil não o inclui. Fale com o administrador.
+O que cada pessoa vê depende do perfil de acesso: Executivo Comercial, Gestor Comercial, Diretor Comercial, Pré-vendas ou Visualizador (os cinco perfis de fábrica; o administrador pode ajustá-los). Executivo Comercial e Visualizador veem e editam só os próprios registros (oportunidades, leads, tarefas, reuniões, propostas, documentos, empresas e pessoas); o que é de outra pessoa não aparece nem abre. Se um item não aparece para você, o perfil não o inclui. Fale com o administrador.
 
 ## Entrar
 

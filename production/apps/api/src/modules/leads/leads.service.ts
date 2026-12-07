@@ -47,6 +47,7 @@ import {
   setManyCustomFieldsOnCreate,
 } from "../custom-fields/custom-field-write.js";
 import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
+import { isOwnRowsProfile } from "../permissions/row-scope.js";
 
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
@@ -167,11 +168,9 @@ export class LeadsService {
 
   /** Mesmo recorte de `OpportunitiesService`: Gestor (equipe)/Pré-vendas (vinculados) — ver doc 01 §13.3/§13.5. */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (
-      viewer.role === "org_admin" ||
-      viewer.profileSlug === "executivo-comercial" ||
-      viewer.profileSlug === "visualizador"
-    ) {
+    // CRM-B (dono, 06/12/2026): Executivo e Visualizador NÃO veem mais a organização — caem no
+    // predicado de dono do fim da função (`isOwnRowsProfile`).
+    if (viewer.role === "org_admin") {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
@@ -189,7 +188,7 @@ export class LeadsService {
     }
     // `data_scope` legacy (perfil de antes da migration 0122) mantém a visão da organização;
     // `own`, e usuário sem perfil, só enxergam o que é seu (decisão do dono, 18/11/2026).
-    if (viewer.dataScope === "legacy") return null;
+    if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
     return sql<boolean>`leads.owner_user_id = ${viewer.userId}`;
   }
 
@@ -339,9 +338,12 @@ export class LeadsService {
     if (!row) throw new BadRequestException("usuário inválido");
   }
 
-  async create(tenantContext: TenantContext, dto: CreateLeadDto) {
+  async create(tenantContext: TenantContext, dto: CreateLeadDto, viewerEmail?: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
+      // CRM-B: quem só enxerga o próprio registro não cria um lead que some da sua lista.
+      const creator = viewerEmail ? await this.resolveViewer(trx, viewerEmail) : null;
+      const defaultOwnerUserId = creator && isOwnRowsProfile(creator) ? creator.userId : null;
       const inserted = await trx
         .insertInto("leads")
         .values({
@@ -350,7 +352,7 @@ export class LeadsService {
           origin: dto.origin,
           channel_handle: dto.channelHandle,
           message: dto.message ?? null,
-          owner_user_id: dto.ownerUserId ?? null,
+          owner_user_id: dto.ownerUserId ?? defaultOwnerUserId,
         })
         .returning(["id"])
         .executeTakeFirstOrThrow();

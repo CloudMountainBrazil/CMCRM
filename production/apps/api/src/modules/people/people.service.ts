@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import type { Kysely, Transaction } from "kysely";
+import type { Kysely, RawBuilder, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { TREND_WINDOW_DAYS } from "../../common/trend-window.js";
@@ -43,6 +43,11 @@ import {
   setManyCustomFieldsOnCreate,
 } from "../custom-fields/custom-field-write.js";
 import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
+import {
+  isOwnRowsProfile,
+  resolveOwnerRowCondition,
+  resolveOwnRowsViewer,
+} from "../permissions/row-scope.js";
 
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
@@ -200,8 +205,13 @@ export class PeopleService {
     /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
     customFieldId?: string,
     customFieldValue?: string,
+    /** CRM-B (dono, 06/12/2026): quem só enxerga os próprios registros recebe só as próprias pessoas. */
+    viewerEmail?: string,
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const ownerScope = viewerEmail
+        ? await resolveOwnerRowCondition(trx, viewerEmail, "people")
+        : null;
       let customFieldIds: string[] | null = null;
       if (customFieldId) {
         if (!customFieldValue) {
@@ -246,6 +256,7 @@ export class PeopleService {
             limit 1
           )`.as("companyName"),
         ])
+        .$if(ownerScope !== null, (qb) => qb.where(ownerScope!))
         .$if(!includeArchived, (qb) => qb.where("people.archived_at", "is", null))
         .$if(Boolean(companyId), (qb) =>
           qb.where((eb) =>
@@ -269,7 +280,7 @@ export class PeopleService {
         // Mesmo padrão de FTS real + pg_trgm de `CompaniesService.list` (ADR 0002 §3.7).
         builder = builder
           .where(
-            sql<boolean>`(people.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(people.name) % f_unaccent(${trimmed}))`,
+            sql<boolean>`((people.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(people.name) % f_unaccent(${trimmed})))`,
           )
           .orderBy(
             sql`ts_rank(people.search_vector, websearch_to_tsquery('portuguese', ${trimmed}))`,
@@ -303,8 +314,11 @@ export class PeopleService {
    * preenchidos quando não são nulos NEM vazios; e-mail conta pela cardinalidade do array,
    * que é o que `person.emails.length > 0` media em memória.
    */
-  async countRegistry(tenantContext: TenantContext) {
+  async countRegistry(tenantContext: TenantContext, viewerEmail?: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const ownerScope = viewerEmail
+        ? await resolveOwnerRowCondition(trx, viewerEmail, "people")
+        : null;
       const result = await sql<{
         total: string;
         with_role: string;
@@ -317,6 +331,7 @@ export class PeopleService {
           count(*) filter (where stance is not null and stance <> '') as with_stance,
           count(*) filter (where emails is not null and cardinality(emails) > 0) as with_email
         from people
+        ${ownerScope ? sql`where ${ownerScope}` : sql``}
       `.execute(trx);
       const row = result.rows[0];
       return {
@@ -347,7 +362,7 @@ export class PeopleService {
     generatedAt: string;
   }> {
     const [atual, serie] = await Promise.all([
-      this.countRegistry(tenantContext),
+      this.countRegistry(tenantContext, viewerEmail),
       this.healthSeries.read(tenantContext, viewerEmail, TREND_WINDOW_DAYS, {
         somenteAteOntem: true,
       }),
@@ -383,9 +398,12 @@ export class PeopleService {
     };
   }
 
-  async findById(tenantContext: TenantContext, id: string) {
-    const person = await withTenant(this.db, tenantContext, (trx) =>
-      trx
+  async findById(tenantContext: TenantContext, id: string, viewerEmail?: string) {
+    const person = await withTenant(this.db, tenantContext, async (trx) => {
+      const ownerScope = viewerEmail
+        ? await resolveOwnerRowCondition(trx, viewerEmail, "people")
+        : null;
+      return trx
         .selectFrom("people")
         .leftJoin("users", "users.id", "people.owner_user_id")
         .select([
@@ -408,8 +426,9 @@ export class PeopleService {
           ...PERSON_DETAIL_COLUMNS,
         ])
         .where("people.id", "=", id)
-        .executeTakeFirst(),
-    );
+        .$if(ownerScope !== null, (qb) => qb.where(ownerScope!))
+        .executeTakeFirst();
+    });
     if (!person) throw new NotFoundException("pessoa não encontrada");
 
     const companyLinks = await withTenant(this.db, tenantContext, (trx) =>
@@ -476,8 +495,11 @@ export class PeopleService {
     await this.assertTaxonomyTerm(trx, "contact_influence", dto.influence);
   }
 
-  async create(tenantContext: TenantContext, dto: CreatePersonDto) {
+  async create(tenantContext: TenantContext, dto: CreatePersonDto, viewerEmail?: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      // CRM-B: quem só enxerga o próprio registro não cria uma pessoa que some da sua lista.
+      const creator = viewerEmail ? await resolveOwnRowsViewer(trx, viewerEmail) : null;
+      const defaultOwnerUserId = creator && isOwnRowsProfile(creator) ? creator.userId : null;
       await this.assertPersonTaxonomies(trx, dto);
       if (dto.companyId) await assertNotArchived(trx, "companies", dto.companyId, "a empresa");
       // D7 (17/11/2026): o responsável da pessoa segue a regra das contas — usuário ativo do tenant.
@@ -493,7 +515,7 @@ export class PeopleService {
           phones: dto.phones ?? [],
           influence: dto.influence ?? null,
           decision_role: dto.decisionRole ?? null,
-          owner_user_id: dto.ownerUserId ?? null,
+          owner_user_id: dto.ownerUserId ?? defaultOwnerUserId,
           last_interaction_at: dto.lastInteractionAt ?? null,
           status: dto.status ?? "ativo",
           ...this.enrichedColumnsFromDto(dto),
@@ -592,6 +614,11 @@ export class PeopleService {
         .selectFrom("people")
         .select(["id", "archived_at as archivedAt", "owner_user_id as ownerUserId"])
         .where("id", "=", id);
+      // CRM-B (A-NEW-03): escrever só na pessoa que é sua; outro dono = 404, como o inexistente.
+      const ownerScope = viewerEmail
+        ? await resolveOwnerRowCondition(trx, viewerEmail, "people")
+        : null;
+      if (ownerScope) existingBuilder = existingBuilder.where(ownerScope);
       if (dto.archived !== undefined) existingBuilder = existingBuilder.forUpdate();
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("pessoa não encontrada");
@@ -673,11 +700,16 @@ export class PeopleService {
    * um oráculo de existência cross-tenant e uma referência pendurada no organograma. Mesmo
    * achado e mesmo remédio de `CompaniesService.assertEconomicGroupInTenant` (doc 12 Fase 1).
    */
-  private async assertPersonInTenant(trx: Transaction<Database>, personId: string): Promise<void> {
+  private async assertPersonInTenant(
+    trx: Transaction<Database>,
+    personId: string,
+    ownerScope: RawBuilder<boolean> | null = null,
+  ): Promise<void> {
     const person = await trx
       .selectFrom("people")
       .select(["id"])
       .where("id", "=", personId)
+      .$if(ownerScope !== null, (qb) => qb.where(ownerScope!))
       .executeTakeFirst();
     if (!person) throw new NotFoundException("pessoa não encontrada");
   }
@@ -724,11 +756,19 @@ export class PeopleService {
    * exatamente a classe de falha registrada em
    * `feedback_precedencia_dado_nao_confiavel_criacao_execucao`.
    */
-  async setReportsTo(tenantContext: TenantContext, personId: string, managerId: string | null) {
+  async setReportsTo(
+    tenantContext: TenantContext,
+    personId: string,
+    managerId: string | null,
+    viewerEmail?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      await this.assertPersonInTenant(trx, personId);
+      const ownerScope = viewerEmail
+        ? await resolveOwnerRowCondition(trx, viewerEmail, "people")
+        : null;
+      await this.assertPersonInTenant(trx, personId, ownerScope);
       if (managerId) {
-        await this.assertPersonInTenant(trx, managerId);
+        await this.assertPersonInTenant(trx, managerId, ownerScope);
         /**
          * **Médio M2 da revisão de segurança da Fase 4.** Estar na mesma transação NÃO basta em
          * READ COMMITTED: `setReportsTo(A,B)` e `setReportsTo(B,A)` concorrentes leem cada um o
@@ -769,8 +809,11 @@ export class PeopleService {
    *
    * **Nada é gravado.** D12 é explícito: manual + sugestão automática que o usuário confirma.
    */
-  async getCompanyHierarchy(tenantContext: TenantContext, companyId: string) {
+  async getCompanyHierarchy(tenantContext: TenantContext, companyId: string, viewerEmail?: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const ownerScope = viewerEmail
+        ? await resolveOwnerRowCondition(trx, viewerEmail, "people")
+        : null;
       const rows = await trx
         .selectFrom("people")
         .innerJoin("company_people", "company_people.person_id", "people.id")
@@ -787,6 +830,7 @@ export class PeopleService {
           "people.reports_to_person_id as reportsToPersonId",
         ])
         .where("company_people.company_id", "=", companyId)
+        .$if(ownerScope !== null, (qb) => qb.where(ownerScope!))
         .orderBy("people.name")
         /**
          * Teto (Médio M3 da revisão de segurança da Fase 4). O organograma completo importa até
@@ -1156,18 +1200,31 @@ export class PeopleService {
    * arquivadas. Vínculo antigo que já existe não é reescrito por isso (mesma regra das
    * outras referências novas — ver `permissions/archive.ts`).
    */
-  async linkCompany(tenantContext: TenantContext, personId: string, dto: LinkCompanyDto) {
+  async linkCompany(
+    tenantContext: TenantContext,
+    personId: string,
+    dto: LinkCompanyDto,
+    viewerEmail?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const personScope = viewerEmail
+        ? await resolveOwnerRowCondition(trx, viewerEmail, "people")
+        : null;
+      const companyScope = viewerEmail
+        ? await resolveOwnerRowCondition(trx, viewerEmail, "companies")
+        : null;
       const person = await trx
         .selectFrom("people")
         .select(["id"])
         .where("id", "=", personId)
+        .$if(personScope !== null, (qb) => qb.where(personScope!))
         .executeTakeFirst();
       if (!person) throw new NotFoundException("pessoa não encontrada");
       const company = await trx
         .selectFrom("companies")
         .select(["id"])
         .where("id", "=", dto.companyId)
+        .$if(companyScope !== null, (qb) => qb.where(companyScope!))
         .executeTakeFirst();
       if (!company) throw new NotFoundException("empresa não encontrada");
       await assertNotArchived(trx, "people", personId, "a pessoa");

@@ -175,7 +175,7 @@ export class AnalyticsService {
     const [allOpportunities, allTasks, allCompanies, allPipelines, allUsers] = await Promise.all([
       this.opportunities.list(tenantContext, viewerEmail),
       this.tasks.list(tenantContext, viewerEmail, {}),
-      this.companies.list(tenantContext),
+      this.companies.list(tenantContext, undefined, undefined, viewerEmail),
       this.pipelines.list(tenantContext),
       this.usersTeams.listUsers(tenantContext),
     ]);
@@ -407,9 +407,17 @@ export class AnalyticsService {
   async dataQuality(tenantContext: TenantContext, viewerEmail: string, kind?: string) {
     const [allOpportunities, allPeople, allLeads, allCompanies] = await Promise.all([
       this.opportunities.list(tenantContext, viewerEmail),
-      this.people.list(tenantContext),
+      this.people.list(
+        tenantContext,
+        undefined,
+        undefined,
+        false,
+        undefined,
+        undefined,
+        viewerEmail,
+      ),
       this.leads.list(tenantContext, viewerEmail),
-      this.companies.list(tenantContext),
+      this.companies.list(tenantContext, undefined, undefined, viewerEmail),
     ]);
 
     interface QualityItem {
@@ -1171,8 +1179,8 @@ export class AnalyticsService {
      * valor total do pipeline aberto da organização.
      *
      * A correção **não** é escopar o snapshot (isso destruiria a série): é não servi-lo a quem
-     * tem recorte. Quem já vê todas as oportunidades — `org_admin`, `executivo-comercial`,
-     * `visualizador` — continua vendo; para os demais a resposta diz que a série não está
+     * tem recorte. Quem vê todas as oportunidades — `org_admin` e perfis `legacy` — continua vendo
+     * (CRM-B: `executivo-comercial` e `visualizador` agora só a própria carteira, sem a série); para os demais a resposta diz que a série não está
      * disponível para o perfil, em vez de devolver número que eles não deveriam somar.
      */
     // doc 21 Fase 2: a checagem de recorte e a leitura dos snapshots passaram a viver em

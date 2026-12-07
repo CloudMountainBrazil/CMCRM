@@ -117,7 +117,14 @@ describe("opportunity-messaging: mensageria real Comercial↔PreSales, anexo e i
   async function novaOportunidade(name: string): Promise<string> {
     const pipelineStage = await createSyntheticPipelineStage(org);
     const companyId = await createSyntheticCompany(org, `Empresa ${name}`);
-    return createSyntheticOpportunity(org, companyId, pipelineStage, name);
+    const id = await createSyntheticOpportunity(org, companyId, pipelineStage, name);
+    // CRM-B: o executivo (perfil padrão do membro sintético) só enxerga o que é dele.
+    await getMigratorDb()
+      .updateTable("opportunities")
+      .set({ owner_user_id: comercial.id })
+      .where("id", "=", id)
+      .execute();
+    return id;
   }
 
   // ─── getMessages (GET, HTTP real) ──────────────────────────────────────────────────────────

@@ -15,6 +15,7 @@ import {
   createSyntheticOrg,
   createSyntheticPipelineStage,
   createSyntheticUser,
+  getMigratorDb,
   deleteSyntheticOrg,
   getMigratorDb,
   tenantOf,
@@ -102,6 +103,12 @@ describe("OpportunityEnrichmentSuggestionsService — decisão (Fase 2, tarefa C
 
   it("list(): canDecide reflete a capacidade real do usuário logado (decisão C2-2)", async () => {
     const opportunityId = await criarOportunidade("Capacidade");
+    // CRM-B: o visualizador só enxerga o que é dele — a oportunidade é dele para a leitura abrir.
+    await getMigratorDb()
+      .updateTable("opportunities")
+      .set({ owner_user_id: semPermissao.id })
+      .where("id", "=", opportunityId)
+      .execute();
     const comoAdmin = await service.list(tenantOf(org, admin), admin.email, opportunityId);
     expect(comoAdmin.canDecide).toBe(true);
     const comoSemPermissao = await service.list(

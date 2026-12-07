@@ -51,15 +51,16 @@ export class CompanyProductsService {
   private async assertCompanyExists(
     tenantContext: TenantContext,
     companyId: string | undefined,
+    viewerEmail?: string,
   ): Promise<void> {
     if (!companyId) throw new BadRequestException("companyId é obrigatório");
     // `CompaniesService.findById` já lança `NotFoundException` (404 honesto) para empresa
     // inexistente ou fora do tenant — nada a converter aqui, diferente de `OpportunitiesService`.
-    await this.companies.findById(tenantContext, companyId);
+    await this.companies.findById(tenantContext, companyId, viewerEmail);
   }
 
-  async list(tenantContext: TenantContext, companyId?: string) {
-    await this.assertCompanyExists(tenantContext, companyId);
+  async list(tenantContext: TenantContext, companyId?: string, viewerEmail?: string) {
+    await this.assertCompanyExists(tenantContext, companyId, viewerEmail);
     return withTenant(this.db, tenantContext, (trx) =>
       selectItems(trx)
         .where("company_products.company_id", "=", companyId!)
@@ -73,8 +74,9 @@ export class CompanyProductsService {
     companyId: string | undefined,
     createdByUserId: string | null,
     dto: CreateCompanyProductDto,
+    viewerEmail?: string,
   ) {
-    await this.assertCompanyExists(tenantContext, companyId);
+    await this.assertCompanyExists(tenantContext, companyId, viewerEmail);
     let product;
     try {
       product = await this.products.findById(tenantContext, dto.productId);
@@ -109,8 +111,9 @@ export class CompanyProductsService {
     companyId: string | undefined,
     id: string,
     dto: UpdateCompanyProductDto,
+    viewerEmail?: string,
   ) {
-    await this.assertCompanyExists(tenantContext, companyId);
+    await this.assertCompanyExists(tenantContext, companyId, viewerEmail);
     return withTenant(this.db, tenantContext, async (trx) => {
       const existing = await trx
         .selectFrom("company_products")
@@ -144,8 +147,9 @@ export class CompanyProductsService {
     tenantContext: TenantContext,
     companyId: string | undefined,
     id: string,
+    viewerEmail?: string,
   ): Promise<{ removed: true }> {
-    await this.assertCompanyExists(tenantContext, companyId);
+    await this.assertCompanyExists(tenantContext, companyId, viewerEmail);
     return withTenant(this.db, tenantContext, async (trx) => {
       const existing = await trx
         .selectFrom("company_products")

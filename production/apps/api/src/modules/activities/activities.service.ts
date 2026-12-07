@@ -15,6 +15,7 @@ import { PeopleService } from "../people/people.service.js";
 import type { CreateActivityDto } from "./dto/create-activity.dto.js";
 import type { UpdateActivityDto } from "./dto/update-activity.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
+import { isOwnRowsProfile } from "../permissions/row-scope.js";
 
 interface ViewerScope {
   userId: string;
@@ -92,11 +93,9 @@ export class ActivitiesService {
    * que o doc não descreve para este módulo.
    */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (
-      viewer.role === "org_admin" ||
-      viewer.profileSlug === "executivo-comercial" ||
-      viewer.profileSlug === "visualizador"
-    ) {
+    // CRM-B (dono, 06/12/2026): Executivo e Visualizador NÃO veem mais a organização — caem no
+    // predicado de dono do fim da função (`isOwnRowsProfile`).
+    if (viewer.role === "org_admin") {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
@@ -120,7 +119,7 @@ export class ActivitiesService {
     }
     // `data_scope` legacy (perfil de antes da migration 0122) mantém a visão da organização;
     // `own`, e usuário sem perfil, só enxergam o que é seu (decisão do dono, 18/11/2026).
-    if (viewer.dataScope === "legacy") return null;
+    if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
     return sql<boolean>`activities.created_by_user_id = ${viewer.userId}`;
   }
 

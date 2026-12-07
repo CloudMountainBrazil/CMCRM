@@ -43,9 +43,17 @@ async function resolveCopilotViewer(trx: Transaction<Database>, actorUserId: str
   return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, dataScope: user.dataScope ?? "own", teamId: user.teamId };
 }
 
+/**
+ * CRM-B (dono, 06/12/2026): Executivo Comercial e Visualizador só enxergam os PRÓPRIOS registros —
+ * mesma regra de `apps/api/src/modules/permissions/row-scope.ts` (MANTENHA EM SINCRONIA).
+ */
+function isOwnRowsProfile(viewer: CopilotViewerScope): boolean {
+  return viewer.role !== "org_admin" && (viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador");
+}
+
 /** Retorna a condição SQL de escopo a aplicar num `.where()` contra `opportunities`, ou `null` se o perfil vê tudo — mesma semântica de `OpportunitiesService.resolveScopeCondition`. */
 async function resolveOpportunityScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
-  if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+  if (viewer.role === "org_admin") {
     return null;
   }
   if (viewer.profileSlug === "gestor-comercial") {
@@ -58,7 +66,7 @@ async function resolveOpportunityScopeCondition(trx: Transaction<Database>, view
     return sql<boolean>`(opportunities.owner_user_id = ${viewer.userId} or opportunities.presales_user_id = ${viewer.userId})`;
   }
   // `data_scope` legacy mantém a organização; `own` e usuário sem perfil só enxergam o que é seu (CMIaM F1).
-  if (viewer.dataScope === "legacy") return null;
+  if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
   return sql<boolean>`opportunities.owner_user_id = ${viewer.userId}`;
 }
 
@@ -66,14 +74,14 @@ async function resolveOpportunityScopeCondition(trx: Transaction<Database>, view
  * Escopo de vendedores para ranking de desempenho (`copilot_seller_performance`) — regra
  * PRÓPRIA do copiloto (não existe precedente real para "quais vendedores um perfil pode ver
  * no ranking" antes desta fase, diferente do recorte de oportunidades acima que já é real em
- * produção): org_admin/executivo-comercial/visualizador veem a organização inteira (`null`);
+ * produção): org_admin vê a organização inteira (`null`) — CRM-B: executivo-comercial/visualizador agora só a si mesmos;
  * gestor-comercial vê só membros reais das equipes que ele gerencia (`teams.manager_user_id`);
  * qualquer outro perfil (vendedor comum, pré-vendas, ou sem perfil) vê só a si mesmo — nunca
  * cai no fallback org-wide usado por `resolveOpportunityScopeCondition` acima, de propósito
  * (ranking de desempenho é mais sensível que visibilidade de uma oportunidade específica).
  */
 async function resolveSellerScopeUserIds(trx: Transaction<Database>, viewer: CopilotViewerScope): Promise<string[] | null> {
-  if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+  if (viewer.role === "org_admin") {
     return null;
   }
   if (viewer.profileSlug === "gestor-comercial") {
@@ -99,7 +107,7 @@ async function resolveSellerScopeUserIds(trx: Transaction<Database>, viewer: Cop
  * comportamento já real hoje, não inventado aqui).
  */
 async function resolveTaskScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
-  if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") return null;
+  if (viewer.role === "org_admin") return null;
   if (viewer.profileSlug === "gestor-comercial") {
     const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
     const teamIds = managedTeams.map((t) => t.id);
@@ -110,13 +118,13 @@ async function resolveTaskScopeCondition(trx: Transaction<Database>, viewer: Cop
     return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
   }
   // `data_scope` legacy mantém a organização; `own` e usuário sem perfil só enxergam o que é seu (CMIaM F1).
-  if (viewer.dataScope === "legacy") return null;
+  if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
   return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
 }
 
 /** Mesmo princípio de `resolveTaskScopeCondition`, réplica exata de `MeetingsService.resolveScopeCondition` (posse direta via `created_by_user_id`, sem `assignee` em `meetings`). */
 async function resolveMeetingScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
-  if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") return null;
+  if (viewer.role === "org_admin") return null;
   if (viewer.profileSlug === "gestor-comercial") {
     const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
     const teamIds = managedTeams.map((t) => t.id);
@@ -127,13 +135,13 @@ async function resolveMeetingScopeCondition(trx: Transaction<Database>, viewer: 
     return sql<boolean>`meetings.created_by_user_id = ${viewer.userId}`;
   }
   // `data_scope` legacy mantém a organização; `own` e usuário sem perfil só enxergam o que é seu (CMIaM F1).
-  if (viewer.dataScope === "legacy") return null;
+  if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
   return sql<boolean>`meetings.created_by_user_id = ${viewer.userId}`;
 }
 
 /** Mesmo princípio, réplica exata de `CommunicationsService.resolveScopeCondition`. */
 async function resolveCommunicationScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
-  if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") return null;
+  if (viewer.role === "org_admin") return null;
   if (viewer.profileSlug === "gestor-comercial") {
     const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
     const teamIds = managedTeams.map((t) => t.id);
@@ -144,7 +152,7 @@ async function resolveCommunicationScopeCondition(trx: Transaction<Database>, vi
     return sql<boolean>`(communications.assignee_user_id = ${viewer.userId} or communications.created_by_user_id = ${viewer.userId})`;
   }
   // `data_scope` legacy mantém a organização; `own` e usuário sem perfil só enxergam o que é seu (CMIaM F1).
-  if (viewer.dataScope === "legacy") return null;
+  if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
   return sql<boolean>`(communications.assignee_user_id = ${viewer.userId} or communications.created_by_user_id = ${viewer.userId})`;
 }
 

@@ -333,8 +333,8 @@ export class TodayOverviewService {
      * `gestor-comercial`, `diretor-comercial`, `executivo-comercial`, `pre-vendas`,
      * `visualizador`. O admin da organização caía como vendedor e não via o bloco de equipe.
      *
-     * ⚠ `executivo-comercial` NÃO entra: no CMCRM ele é o vendedor com visão ampla, não quem
-     * gerencia gente.
+     * ⚠ `executivo-comercial` NÃO entra: no CMCRM ele é o vendedor (só a PRÓPRIA carteira desde o CRM-B,
+     * dono 06/12/2026), não quem gerencia gente.
      */
     const isManager =
       viewer.role === "org_admin" ||

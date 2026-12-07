@@ -10,6 +10,11 @@ import {
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { assertOwnerAssignable } from "./owner-assignable.js";
+import {
+  isOwnRowsProfile,
+  resolveOwnerRowCondition,
+  resolveOwnRowsViewer,
+} from "../permissions/row-scope.js";
 import { withTenant, type Database, type TenantContext } from "db";
 import { TREND_WINDOW_DAYS } from "../../common/trend-window.js";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -297,6 +302,14 @@ export class CompaniesService {
           "account_intelligence_snapshots.model as aiModel",
         ]);
 
+      // CRM-B (dono, 06/12/2026): Executivo/Visualizador só as próprias contas. A fila "sem
+      // responsável" (`semDono`) é o caminho de adoção e fica de fora do recorte por desenho.
+      const ownerScope =
+        viewerEmail && !filters?.semDono
+          ? await resolveOwnerRowCondition(trx, viewerEmail, "companies")
+          : null;
+      if (ownerScope) builder = builder.where(ownerScope);
+
       if (!filters?.includeArchived || filters?.semDono) {
         builder = builder.where("companies.archived_at", "is", null);
       }
@@ -378,7 +391,7 @@ export class CompaniesService {
         // `f_unaccent(name) % termo` (pg_trgm) cobre erro de digitação/busca parcial que FTS
         // sozinho não pega — mesmo padrão comprovado no Spike 2.
         builder = builder.where(
-          sql<boolean>`(companies.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(companies.name) % f_unaccent(${trimmed}))`,
+          sql<boolean>`((companies.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(companies.name) % f_unaccent(${trimmed})))`,
         );
       }
 
@@ -440,8 +453,12 @@ export class CompaniesService {
    * aplicava em memória (`Boolean(taxId)` = não nulo e não vazio), para que o valor de hoje e
    * o ponto de ontem sejam o mesmo número medido de dois lugares.
    */
-  async countPortfolio(tenantContext: TenantContext) {
+  async countPortfolio(tenantContext: TenantContext, viewerEmail?: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      // CRM-B: quem só enxerga as próprias contas recebe a contagem delas, igual à lista.
+      const ownerScope = viewerEmail
+        ? await resolveOwnerRowCondition(trx, viewerEmail, "companies")
+        : null;
       const result = await sql<{
         total: string;
         with_cnpj: string;
@@ -454,6 +471,7 @@ export class CompaniesService {
           count(*) filter (where owner_user_id is not null) as with_owner,
           count(*) filter (where enriched_at is not null) as enriched
         from companies
+        ${ownerScope ? sql`where ${ownerScope}` : sql``}
       `.execute(trx);
       const row = result.rows[0];
       return {
@@ -490,7 +508,7 @@ export class CompaniesService {
     generatedAt: string;
   }> {
     const [atual, serie] = await Promise.all([
-      this.countPortfolio(tenantContext),
+      this.countPortfolio(tenantContext, viewerEmail),
       this.healthSeries.read(tenantContext, viewerEmail, TREND_WINDOW_DAYS, {
         somenteAteOntem: true,
       }),
@@ -611,10 +629,19 @@ export class CompaniesService {
       .where("companies.id", "=", id);
   }
 
-  async findById(tenantContext: TenantContext, id: string) {
-    const company = await withTenant(this.db, tenantContext, (trx) =>
-      this.selectDetail(trx, id).executeTakeFirst(),
-    );
+  /**
+   * `viewerEmail` opcional (chamadores internos sem sessão não passam): com ele, quem só enxerga
+   * as próprias contas (CRM-B) recebe 404 — igual ao inexistente — para conta de outro dono.
+   */
+  async findById(tenantContext: TenantContext, id: string, viewerEmail?: string) {
+    const company = await withTenant(this.db, tenantContext, async (trx) => {
+      let builder = this.selectDetail(trx, id);
+      const ownerScope = viewerEmail
+        ? await resolveOwnerRowCondition(trx, viewerEmail, "companies")
+        : null;
+      if (ownerScope) builder = builder.where(ownerScope);
+      return builder.executeTakeFirst();
+    });
     if (!company) throw new NotFoundException("empresa não encontrada");
     return company;
   }
@@ -655,6 +682,11 @@ export class CompaniesService {
     const created = await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
       if (dto.ownerUserId) await assertOwnerAssignable(trx, dto.ownerUserId);
+      // CRM-B: quem só enxerga o próprio registro não pode criar uma conta que some da sua
+      // própria lista — sem responsável informado, o responsável é quem criou.
+      const creatorScope = await resolveOwnRowsViewer(trx, viewerEmail);
+      const defaultOwnerUserId =
+        creatorScope && isOwnRowsProfile(creatorScope) ? creatorScope.userId : null;
 
       /**
        * U-CRMA-21 (QA F2, 08/11/2026, CMCRM-023): tax_id normalizado contra o que já existe
@@ -698,7 +730,7 @@ export class CompaniesService {
           sector: dto.sector ?? "",
           segment: dto.segment ?? null,
           type: dto.type ?? "prospect",
-          owner_user_id: dto.ownerUserId ?? null,
+          owner_user_id: dto.ownerUserId ?? defaultOwnerUserId,
           relationship_status: dto.relationshipStatus ?? "",
           potential: dto.potential ?? null,
           last_interaction_at: dto.lastInteractionAt ?? null,
@@ -799,6 +831,12 @@ export class CompaniesService {
           "owner_user_id as ownerUserId",
         ])
         .where("id", "=", id);
+      // CRM-B (A-NEW-03): escrever só na conta que é sua. A adoção da fila sem dono
+      // (`onlyIfUnowned`) é o único caminho que atravessa o recorte, e só enxerga conta sem dono.
+      if (viewerEmail && !options?.onlyIfUnowned) {
+        const ownerScope = await resolveOwnerRowCondition(trx, viewerEmail, "companies");
+        if (ownerScope) existingBuilder = existingBuilder.where(ownerScope);
+      }
       /**
        * Trocar o dono também trava a linha: a decisão "tem dono / não tem" e a escrita precisam
        * enxergar o MESMO dono — sem o `FOR UPDATE`, dois pedidos simultâneos leriam "sem dono"
@@ -1096,7 +1134,7 @@ export class CompaniesService {
   async importCsv(
     tenantContext: TenantContext,
     csvContent: string,
-    options: { dryRun?: boolean } = {},
+    options: { dryRun?: boolean; viewerEmail?: string } = {},
   ): Promise<ImportResult> {
     const lines = csvContent.split(/\r?\n/).filter((line) => line.trim().length > 0);
     if (lines.length === 0) throw new BadRequestException("arquivo CSV vazio");
@@ -1228,6 +1266,11 @@ export class CompaniesService {
 
     const customFieldWarnings: { row: number; key: string; reason: string }[] = [];
     await withTenant(this.db, tenantContext, async (trx) => {
+      // CRM-B: quem só enxerga o próprio registro importa contas que continuam visíveis a ele.
+      const importer = options.viewerEmail
+        ? await resolveOwnRowsViewer(trx, options.viewerEmail)
+        : null;
+      const importOwnerUserId = importer && isOwnRowsProfile(importer) ? importer.userId : null;
       /**
        * `.returning(["id"])` preserva a ordem de `finalRows.map(...)`: um único `INSERT ...
        * VALUES` sem `ON CONFLICT` devolve as linhas na mesma ordem dos valores enviados
@@ -1247,6 +1290,7 @@ export class CompaniesService {
             type: "prospect",
             relationship_status: "Importado",
             origin: "import-csv",
+            owner_user_id: importOwnerUserId,
           })),
         )
         .returning(["id"])

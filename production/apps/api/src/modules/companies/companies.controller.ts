@@ -140,8 +140,12 @@ export class CompaniesController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Empresa real por id" })
-  findById(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
-    return this.companies.findById(tenantContext, id);
+  findById(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.companies.findById(tenantContext, id, viewerEmail);
   }
 
   @Post()
@@ -213,7 +217,7 @@ export class CompaniesController {
     @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
   ) {
-    await this.companies.findById(tenantContext, id);
+    await this.companies.findById(tenantContext, id, viewerEmail);
     return this.accountIntelligence.getPanel(tenantContext, viewerEmail, id);
   }
 
@@ -231,7 +235,7 @@ export class CompaniesController {
     @Param("id") id: string,
   ) {
     await this.heavyQuota.consume(viewerEmail, "account-intelligence-generate");
-    const company = await this.companies.findById(tenantContext, id);
+    const company = await this.companies.findById(tenantContext, id, viewerEmail);
     return this.accountIntelligence.enrich(
       tenantContext,
       viewerEmail,
@@ -260,7 +264,7 @@ export class CompaniesController {
      * execuções pagas por minuto. A cota pesada é por USUÁRIO e já existe no produto.
      */
     await this.heavyQuota.consume(viewerEmail, "account-intelligence-ask");
-    const company = await this.companies.findById(tenantContext, id);
+    const company = await this.companies.findById(tenantContext, id, viewerEmail);
     return this.accountIntelligence.ask(
       tenantContext,
       viewerEmail,
@@ -282,10 +286,11 @@ export class CompaniesController {
   })
   async getIntelligenceRun(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id", ParseUUIDPipe) id: string,
     @Param("runId", ParseUUIDPipe) runId: string,
   ) {
-    await this.companies.findById(tenantContext, id);
+    await this.companies.findById(tenantContext, id, viewerEmail);
     const result = await this.accountIntelligence.consolidateRun(tenantContext, id, runId);
     const run = result.run;
     if (!run) return null;
@@ -333,6 +338,7 @@ export class CompaniesController {
   })
   async importCsv(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Req() request: FastifyRequest,
     @Query("dryRun") dryRun?: string,
   ) {
@@ -344,6 +350,7 @@ export class CompaniesController {
     const buffer = file.data;
     return this.companies.importCsv(tenantContext, buffer.toString("utf-8"), {
       dryRun: dryRun === "true",
+      viewerEmail,
     });
   }
   /** doc 14 Fase 7 — candidatos a duplicata (heurística determinística: CNPJ igual ou nome muito similar via pg_trgm). */
@@ -354,8 +361,8 @@ export class CompaniesController {
     summary:
       "Pares de empresas candidatas a duplicata (CNPJ normalizado igual ou nome muito similar) — heurística determinística, sem IA",
   })
-  dedupCandidates(@TenantCtx() tenantContext: TenantContext) {
-    return this.dedup.companyDedupCandidates(tenantContext);
+  dedupCandidates(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.dedup.companyDedupCandidates(tenantContext, viewerEmail);
   }
 
   /** doc 14 Fase 7 — preview obrigatório antes de qualquer merge: nunca executa nada. */
@@ -368,10 +375,11 @@ export class CompaniesController {
   })
   mergePreview(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("winnerId") winnerId: string,
     @Query("loserId") loserId: string,
   ) {
-    return this.dedup.mergePreview(tenantContext, "companies", winnerId, loserId);
+    return this.dedup.mergePreview(tenantContext, "companies", winnerId, loserId, viewerEmail);
   }
 
   /** doc 14 Fase 7 — merge real e destrutivo, mas reversível via `POST /entity-merges/:id/undo`. */

@@ -67,8 +67,12 @@ export class LeadsController {
     summary:
       "Cria lead real (origem manual ou de canal — webhook real de WhatsApp/formulário chega na Fase 5)",
   })
-  create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreateLeadDto) {
-    return this.leads.create(tenantContext, dto);
+  create(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateLeadDto,
+  ) {
+    return this.leads.create(tenantContext, dto, viewerEmail);
   }
 
   @Patch(":id")

@@ -95,6 +95,13 @@ describe("D-ARQUIVAR — U-CRMB-04-RESSALVAS", () => {
       } as never);
 
       const membro = await createSyntheticUser(org, "membro@qa-f3.test", "member");
+      // CRM-B: o membro (executivo) só enxerga o que é dele — a oportunidade é dele, para o 403 do
+      // desarquivamento (e não o 404 do escopo) ser o que a regra testa.
+      await getMigratorDb()
+        .updateTable("opportunities")
+        .set({ owner_user_id: membro.id })
+        .where("id", "=", opportunityId)
+        .execute();
       let erro: unknown;
       try {
         await proposals.update(tenantOf(org), membro.email, proposal.id, {

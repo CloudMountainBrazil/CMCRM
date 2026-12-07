@@ -149,13 +149,24 @@ export class ApprovalsService {
       relatedLeadId: string | null;
       relatedOpportunityId: string | null;
       relatedCompanyId: string | null;
+      requestedByUserId?: string | null;
     },
   ): Promise<boolean> {
     if (row.relatedProposalId) {
-      return this.proposals
+      const viaOpportunity = await this.proposals
         .findById(tenantContext, viewerEmail, row.relatedProposalId)
         .then(() => true)
         .catch(() => false);
+      if (viaOpportunity) return true;
+      // CRM-B / N-CRM-B03: o gestor DIRETO do solicitante decide a faixa 2 (D30) mesmo quando a
+      // oportunidade não tem dono (ou o dono está fora da equipe dele) — a visibilidade da
+      // aprovação segue o SOLICITANTE, não só o dono da oportunidade.
+      return this.isDirectManagerOfRequester(
+        tenantContext,
+        viewerEmail,
+        row.relatedProposalId,
+        row.requestedByUserId ?? null,
+      );
     }
     if (row.relatedLeadId) {
       return this.leads
@@ -174,11 +185,40 @@ export class ApprovalsService {
     // resto do módulo `companies`); só confirma que a empresa é real e do mesmo tenant.
     if (row.relatedCompanyId) {
       return this.companies
-        .findById(tenantContext, row.relatedCompanyId)
+        .findById(tenantContext, row.relatedCompanyId, viewerEmail)
         .then(() => true)
         .catch(() => false);
     }
     return false;
+  }
+
+  /** `true` se o viewer é o gestor direto de quem solicitou a aprovação ou criou a proposta. */
+  private async isDirectManagerOfRequester(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    proposalId: string,
+    requestedByUserId: string | null,
+  ): Promise<boolean> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await trx
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", viewerEmail)
+        .executeTakeFirst();
+      if (!viewer) return false;
+      const proposal = await trx
+        .selectFrom("proposals")
+        .select("created_by_user_id as createdByUserId")
+        .where("id", "=", proposalId)
+        .executeTakeFirst();
+      const requesters = [requestedByUserId, proposal?.createdByUserId ?? null];
+      for (const requester of requesters) {
+        if (!requester) continue;
+        const managerId = await this.approvalTiers.resolveDirectManagerId(trx, requester);
+        if (managerId === viewer.id) return true;
+      }
+      return false;
+    });
   }
 
   private scopeKey(row: {

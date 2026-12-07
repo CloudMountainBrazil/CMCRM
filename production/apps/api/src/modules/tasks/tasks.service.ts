@@ -17,6 +17,7 @@ import type { CreateTaskDto } from "./dto/create-task.dto.js";
 import type { UpdateTaskDto } from "./dto/update-task.dto.js";
 import type { BulkTaskActionDto } from "./dto/bulk-task-action.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
+import { isOwnRowsProfile } from "../permissions/row-scope.js";
 
 /**
  * Fase 7 do doc 14 — quando o chamador SABE que a criação está ligada a uma execução real de
@@ -130,13 +131,9 @@ export class TasksService {
    * rótulo da UI e o filtro real divergirem com o tempo.
    */
   private classifyScopeKind(viewer: ViewerScope): "organizacao" | "equipe" | "carteira" {
-    if (
-      viewer.role === "org_admin" ||
-      viewer.profileSlug === "executivo-comercial" ||
-      viewer.profileSlug === "visualizador"
-    ) {
-      return "organizacao";
-    }
+    if (viewer.role === "org_admin") return "organizacao";
+    // CRM-B (dono, 06/12/2026): Executivo e Visualizador só a própria carteira (responsável OU criador).
+    if (isOwnRowsProfile(viewer)) return "carteira";
     if (viewer.profileSlug === "gestor-comercial") return "equipe";
     if (viewer.profileSlug === "pre-vendas") return "carteira";
     // `data_scope` legacy mantém a organização; `own` e usuário sem perfil: só a carteira

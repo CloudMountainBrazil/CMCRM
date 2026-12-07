@@ -20,7 +20,7 @@ Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercia
 
 **Equipes**: crie equipes e coloque nelas os usuários. Na integração com o PreSales, o líder direto aprova os pedidos de cancelamento da pessoa; sem equipe, aprova um administrador.
 
-**Perfis de acesso**: cinco perfis de fábrica (Executivo Comercial, Gestor Comercial, Diretor Comercial, Pré-vendas e Visualizador). Você pode renomeá-los e editar as capacidades, mas não excluí-los. Pode criar perfis novos. As capacidades incluem, por exemplo, ver relatórios, definir metas, decidir aprovações, tratar a fila de contas sem dono e reatribuir contas.
+**Perfis de acesso**: cinco perfis de fábrica (Executivo Comercial, Gestor Comercial, Diretor Comercial, Pré-vendas e Visualizador). Você pode renomeá-los e editar as capacidades, mas não excluí-los. Pode criar perfis novos. As capacidades incluem, por exemplo, ver relatórios, definir metas, decidir aprovações, tratar a fila de contas sem dono e reatribuir contas. Executivo Comercial e Visualizador enxergam e editam só os próprios registros, empresas e pessoas inclusive, qualquer que seja o escopo configurado: para o executivo ver a conta de um colega, reatribua a conta ou a oportunidade a ele. Empresa, pessoa, lead e oportunidade criados sem responsável ficam com quem os criou.
 
 **Política de senha**: o administrador a ajusta na tela da organização. O caminho exato no menu: a confirmar.
 

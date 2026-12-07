@@ -18,6 +18,7 @@ import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { CompanyProductsService } from "./company-products.service.js";
 import { CreateCompanyProductDto } from "./dto/create-company-product.dto.js";
 import { UpdateCompanyProductDto } from "./dto/update-company-product.dto.js";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 
 /** doc 10 §6 item 1: @Inject() explícito em todo construtor Nest. */
 @ApiTags("company-products")
@@ -34,8 +35,12 @@ export class CompanyProductsController {
     summary:
       "Produtos vinculados diretamente a uma empresa (?companyId= obrigatório) — puro registro/histórico, nunca vira proposta",
   })
-  list(@TenantCtx() tenantContext: TenantContext, @Query("companyId") companyId?: string) {
-    return this.companyProducts.list(tenantContext, companyId);
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("companyId") companyId?: string,
+  ) {
+    return this.companyProducts.list(tenantContext, companyId, viewerEmail);
   }
 
   @Post()
@@ -46,6 +51,7 @@ export class CompanyProductsController {
   })
   create(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Query("companyId") companyId: string | undefined,
     @Body() dto: CreateCompanyProductDto,
   ) {
@@ -54,6 +60,7 @@ export class CompanyProductsController {
       companyId,
       tenantContext.actorUserId ?? null,
       dto,
+      viewerEmail,
     );
   }
 
@@ -63,11 +70,12 @@ export class CompanyProductsController {
   @ApiOperation({ summary: "Edita quantidade/preço estimado/observações de um vínculo" })
   update(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Query("companyId") companyId: string | undefined,
     @Param("id") id: string,
     @Body() dto: UpdateCompanyProductDto,
   ) {
-    return this.companyProducts.update(tenantContext, companyId, id, dto);
+    return this.companyProducts.update(tenantContext, companyId, id, dto, viewerEmail);
   }
 
   @Delete(":id")
@@ -76,9 +84,10 @@ export class CompanyProductsController {
   @ApiOperation({ summary: "Remove o vínculo produto↔empresa" })
   remove(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Query("companyId") companyId: string | undefined,
     @Param("id") id: string,
   ) {
-    return this.companyProducts.remove(tenantContext, companyId, id);
+    return this.companyProducts.remove(tenantContext, companyId, id, viewerEmail);
   }
 }

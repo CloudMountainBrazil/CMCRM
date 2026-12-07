@@ -41,6 +41,7 @@ export class PeopleController {
   })
   list(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Query("q") q?: string,
     @Query("companyId") companyId?: string,
     /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde pessoa arquivada. */
@@ -56,6 +57,7 @@ export class PeopleController {
       includeArchived === "true",
       customFieldId?.trim() || undefined,
       customFieldValue?.trim() || undefined,
+      viewerEmail,
     );
   }
 
@@ -74,8 +76,12 @@ export class PeopleController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Pessoa real por id, com empresas vinculadas" })
-  findById(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
-    return this.people.findById(tenantContext, id);
+  findById(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.people.findById(tenantContext, id, viewerEmail);
   }
 
   @Post()
@@ -85,8 +91,12 @@ export class PeopleController {
     summary:
       "Cria pessoa real, opcionalmente já vinculada a uma empresa (companyId). Restrito a perfis com permissão de escrita.",
   })
-  create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreatePersonDto) {
-    return this.people.create(tenantContext, dto);
+  create(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreatePersonDto,
+  ) {
+    return this.people.create(tenantContext, dto, viewerEmail);
   }
 
   @Patch(":id")
@@ -114,8 +124,12 @@ export class PeopleController {
     summary:
       "Organograma real da empresa: quem reporta a quem, mais sugestão automática por nível de decisão (não gravada — o usuário confirma).",
   })
-  hierarchy(@TenantCtx() tenantContext: TenantContext, @Param("companyId") companyId: string) {
-    return this.people.getCompanyHierarchy(tenantContext, companyId);
+  hierarchy(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("companyId") companyId: string,
+  ) {
+    return this.people.getCompanyHierarchy(tenantContext, companyId, viewerEmail);
   }
 
   /**
@@ -132,10 +146,11 @@ export class PeopleController {
   })
   setReportsTo(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Body() dto: SetReportsToDto,
   ) {
-    return this.people.setReportsTo(tenantContext, id, dto.managerId ?? null);
+    return this.people.setReportsTo(tenantContext, id, dto.managerId ?? null, viewerEmail);
   }
 
   @Post(":id/companies")
@@ -147,10 +162,11 @@ export class PeopleController {
   })
   linkCompany(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Body() dto: LinkCompanyDto,
   ) {
-    return this.people.linkCompany(tenantContext, id, dto);
+    return this.people.linkCompany(tenantContext, id, dto, viewerEmail);
   }
   /** doc 14 Fase 7 — candidatos a duplicata: e-mail igual OU nome muito similar dentro da MESMA empresa (nunca entre empresas diferentes). */
   @Get("dedup-candidates")
@@ -160,8 +176,8 @@ export class PeopleController {
     summary:
       "Pares de pessoas candidatas a duplicata (e-mail igual ou nome muito similar na mesma empresa) — heurística determinística, sem IA",
   })
-  dedupCandidates(@TenantCtx() tenantContext: TenantContext) {
-    return this.dedup.personDedupCandidates(tenantContext);
+  dedupCandidates(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.dedup.personDedupCandidates(tenantContext, viewerEmail);
   }
 
   /** doc 14 Fase 7 — preview obrigatório antes de qualquer merge: nunca executa nada. */
@@ -174,10 +190,11 @@ export class PeopleController {
   })
   mergePreview(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("winnerId") winnerId: string,
     @Query("loserId") loserId: string,
   ) {
-    return this.dedup.mergePreview(tenantContext, "people", winnerId, loserId);
+    return this.dedup.mergePreview(tenantContext, "people", winnerId, loserId, viewerEmail);
   }
 
   /** doc 14 Fase 7 — merge real e destrutivo, mas reversível via `POST /entity-merges/:id/undo`. */

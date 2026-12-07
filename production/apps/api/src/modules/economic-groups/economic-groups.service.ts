@@ -103,7 +103,7 @@ export class EconomicGroupsService {
         }
         return builder.limit(500).execute();
       }),
-      this.companies.list(tenantContext),
+      this.companies.list(tenantContext, undefined, undefined, viewerEmail),
       this.opportunities.list(tenantContext, viewerEmail),
       this.usersTeams.listUsers(tenantContext),
     ]);
@@ -136,7 +136,7 @@ export class EconomicGroupsService {
 
     const [allCompanies, keyPeopleLinks, allOpportunities, allActivities, allDocuments, users] =
       await Promise.all([
-        this.companies.list(tenantContext),
+        this.companies.list(tenantContext, undefined, undefined, viewerEmail),
         withTenant(this.db, tenantContext, (trx) =>
           trx
             .selectFrom("economic_group_key_people")
@@ -381,21 +381,36 @@ export class EconomicGroupsService {
   }
 
   /** Vincula empresa ao grupo — escrita real em `companies` só via `CompaniesService` (dono da tabela). */
-  async linkCompany(tenantContext: TenantContext, groupId: string, companyId: string) {
+  async linkCompany(
+    tenantContext: TenantContext,
+    groupId: string,
+    companyId: string,
+    viewerEmail?: string,
+  ) {
     const group = await withTenant(this.db, tenantContext, (trx) =>
       trx.selectFrom("economic_groups").select(["id"]).where("id", "=", groupId).executeTakeFirst(),
     );
     if (!group) throw new NotFoundException("grupo econômico não encontrado");
-    await this.companies.findById(tenantContext, companyId); // 404 real se a empresa não existir/for de outro tenant
-    return this.companies.update(tenantContext, companyId, { economicGroupId: groupId });
+    await this.companies.findById(tenantContext, companyId, viewerEmail); // 404 real se a empresa não existir/for de outro tenant (ou de outro dono, CRM-B)
+    return this.companies.update(
+      tenantContext,
+      companyId,
+      { economicGroupId: groupId },
+      viewerEmail,
+    );
   }
 
   /** Remove a empresa do grupo (não apaga a empresa) — mesma regra de escrita via `CompaniesService`. */
-  async unlinkCompany(tenantContext: TenantContext, groupId: string, companyId: string) {
-    const company = await this.companies.findById(tenantContext, companyId);
+  async unlinkCompany(
+    tenantContext: TenantContext,
+    groupId: string,
+    companyId: string,
+    viewerEmail?: string,
+  ) {
+    const company = await this.companies.findById(tenantContext, companyId, viewerEmail);
     if (company.economicGroupId !== groupId)
       throw new NotFoundException("empresa não pertence a este grupo econômico");
-    return this.companies.update(tenantContext, companyId, { economicGroupId: null });
+    return this.companies.update(tenantContext, companyId, { economicGroupId: null }, viewerEmail);
   }
 
   async addKeyPerson(tenantContext: TenantContext, groupId: string, dto: LinkKeyPersonDto) {

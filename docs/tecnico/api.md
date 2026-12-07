@@ -16,8 +16,8 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | Saúde | `GET /api/health`, `GET /api/health/readiness` | Liveness e readiness |
 | Instalação | `POST /api/organizations/bootstrap` | Cria a primeira organização. Uso único, sem sessão |
 | Autenticação | `/api/auth/*` | Login, renovação, troca de senha, saída |
-| Empresas | `/api/companies` | Cadastro, lista, dono da conta, importação |
-| Pessoas | `/api/people` | Contatos das empresas |
+| Empresas | `/api/companies` | Cadastro, lista, dono da conta, importação. Executivo e Visualizador: só as próprias (404 nas de outro dono; CRM-B) |
+| Pessoas | `/api/people` | Contatos das empresas. Executivo e Visualizador: só as próprias (404 nas de outro dono; CRM-B) |
 | Grupos econômicos | `/api/economic-groups` | Agrupa empresas relacionadas |
 | Oportunidades | `/api/opportunities` | Lista, detalhe, atribuição de responsável, fila sem dono |
 | Funil | `/api/pipelines` | Etapas e pipeline |

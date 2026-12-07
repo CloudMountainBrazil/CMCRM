@@ -4,6 +4,17 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Escopo de linhas: executivo e visualizador só veem e editam o próprio (07/12/2026, CRM-B)
+Decisão do dono (06/12/2026): o **Executivo Comercial** e o **Visualizador** veem e editam só os **próprios** registros, inclusive empresas e pessoas.
+- **Recorte no servidor, em toda rota de leitura e escrita (S-CRM-02, A-NEW-03).** Oportunidades, leads, tarefas, reuniões, propostas, documentos, comunicações, atividades, empresas e pessoas: lista, detalhe, PATCH, anexos, busca global, deduplicação, produtos da empresa e grupo econômico. Registro de outro dono responde 404, igual ao inexistente. A escrita usa o mesmo predicado da leitura, então executivo não altera mais oportunidade nem tarefa de colega.
+- **Empresas e pessoas ganham dono no predicado.** `companies.owner_user_id` e `people.owner_user_id` passam a filtrar para esses dois perfis (`permissions/row-scope.ts`, fonte única dos slugs). Quem cria empresa, pessoa, lead ou importa CSV sem informar responsável vira o dono, para o registro não sumir da própria lista. A fila "contas sem responsável" e a adoção de oportunidade sem dono continuam permitidas ao executivo.
+- **Oportunidade sem responsável nasce com o criador como dono (A-NEW-01).** O responsável informado vence. Oportunidades antigas sem dono continuam na fila (sem migration).
+- **Gestor direto enxerga a aprovação da equipe mesmo com oportunidade sem dono (N-CRM-B03).** A visibilidade da aprovação de proposta também segue o solicitante: o gestor direto de quem pediu ou criou a proposta a vê.
+- **Efeitos para esses dois perfis:** Meu Dia, Kanban, relatórios, contagens de carteira e o copiloto passam a mostrar só a própria carteira; a série diária da organização (saúde do pipeline) fica indisponível para eles, como já era para o gestor. Não mudam: org_admin, diretor, gestor (equipe), pré-vendas.
+- **Defeito achado no caminho:** a busca por texto de `GET /companies?q=` e `GET /people?q=` juntava o filtro com `OR` sem parênteses, e o `OR` anulava todo filtro anterior (arquivadas e, agora, dono). Os dois predicados ganharam parênteses.
+- Testes ajustados à regra nova: `companies-owner-b2`, `opportunity-messaging`, `opportunity-enrichment-suggestions`, `archive-d-arquivar` e `archive-d-arquivar-ressalvas` (o membro padrão é executivo e agora só enxerga o que é dele).
+- Teste novo: `apps/api/test/integration/executive-row-scope.spec.ts`.
+
 ### Aprovação e proposta: alçada no serviço, rascunho e prazo (07/12/2026, CRM-A)
 - **PATCH da proposta tem máquina de estados (S-CRM-01).** O serviço só aceita `enviada → aceita|recusada` por edição; qualquer outra mudança de status responde 409 com a mensagem do porquê (`aguardando_aprovacao → aceita|recusada|rascunho` deixava a aprovação pendente órfã). A regra vale para qualquer caminho que chame o serviço, não só a rota.
 - **Decidir item com a proposta fora de `aguardando_aprovacao` responde 409 sem gravar nada (N-CRM-B01).** Antes a decisão commitava e o envio falhava com 400 depois.

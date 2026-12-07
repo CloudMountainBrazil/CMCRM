@@ -205,7 +205,7 @@ describe("Dono da conta — backend (B2)", () => {
       },
     );
 
-    it("dono ativo do mesmo tenant → 201 com o dono gravado; sem dono → 201 com dono nulo", async () => {
+    it("dono ativo do mesmo tenant → 201 com o dono gravado; sem dono → 201 com dono nulo (executivo: o criador, CRM-B)", async () => {
       const comDono = await http()
         .post("/companies")
         .set(as(executivo))
@@ -217,7 +217,15 @@ describe("Dono da conta — backend (B2)", () => {
         .set(as(executivo))
         .send({ name: "Conta sem dono" });
       expect(semDono.status).toBe(201);
-      expect(semDono.body.ownerUserId).toBeNull();
+      // CRM-B: quem só enxerga o próprio registro vira o dono da conta que criou, senão ela
+      // sumiria da lista dele. Perfil com visão ampla (admin) segue criando sem dono.
+      expect(semDono.body.ownerUserId).toBe(executivo.id);
+      const semDonoAdmin = await http()
+        .post("/companies")
+        .set(as(admin))
+        .send({ name: "Conta sem dono do admin" });
+      expect(semDonoAdmin.status).toBe(201);
+      expect(semDonoAdmin.body.ownerUserId).toBeNull();
     });
 
     it("visualizador continua sem poder criar (403 do guard de escrita)", async () => {
@@ -246,7 +254,7 @@ describe("Dono da conta — backend (B2)", () => {
       expect(holding).toHaveLength(0);
     });
 
-    it("dono válido: a empresa recebe o dono; a holding (criada sem dono) nasce sem dono", async () => {
+    it("dono válido: a empresa recebe o dono; a holding criada pelo executivo nasce dele (CRM-B)", async () => {
       const out = await groups.createCompanyWithHoldingGroup(
         tenantOf(orgA, executivo),
         executivo.email,
@@ -258,7 +266,7 @@ describe("Dono da conta — backend (B2)", () => {
         },
       );
       expect(await donoDe(out.company.id)).toBe(donoAtivo.id);
-      expect(await donoDe(out.holdingCompanyId)).toBeNull();
+      expect(await donoDe(out.holdingCompanyId)).toBe(executivo.id);
     });
   });
 
@@ -291,13 +299,26 @@ describe("Dono da conta — backend (B2)", () => {
     });
 
     it("com `reassign` (executivo) troca o dono → 200; org_admin sempre passa", async () => {
-      const id = await criarConta(orgA, "Conta com dono 3", donoAtivo.id);
+      // CRM-B: o executivo só edita conta que é dele; a conta de outro dono é 404.
+      const alheia = await criarConta(orgA, "Conta com dono 3 alheia", donoAtivo.id);
+      const negado = await http()
+        .patch(`/companies/${alheia}`)
+        .set(as(executivo))
+        .send({ ownerUserId: executivo.id });
+      expect(negado.status).toBe(404);
+      expect(await donoDe(alheia)).toBe(donoAtivo.id);
+      const id = await criarConta(orgA, "Conta com dono 3", executivo.id);
       const r1 = await http()
         .patch(`/companies/${id}`)
         .set(as(executivo))
-        .send({ ownerUserId: executivo.id });
+        .send({ ownerUserId: donoAtivo.id });
       expect(r1.status).toBe(200);
-      expect(await donoDe(id)).toBe(executivo.id);
+      expect(await donoDe(id)).toBe(donoAtivo.id);
+      await getMigratorDb()
+        .updateTable("companies")
+        .set({ owner_user_id: donoAtivo.id })
+        .where("id", "=", id)
+        .execute();
       const r2 = await http()
         .patch(`/companies/${id}`)
         .set(as(admin))
@@ -317,7 +338,7 @@ describe("Dono da conta — backend (B2)", () => {
     });
 
     it("novo dono de outro tenant / inativo → 422 (também no PATCH de hoje, regressão do AN1)", async () => {
-      const id = await criarConta(orgA, "Conta sem dono 2", null);
+      const id = await criarConta(orgA, "Conta sem dono 2", executivo.id);
       const fora = await http()
         .patch(`/companies/${id}`)
         .set(as(executivo))
@@ -329,7 +350,7 @@ describe("Dono da conta — backend (B2)", () => {
         .set(as(executivo))
         .send({ ownerUserId: inativo.id });
       expect(r.status).toBe(422);
-      expect(await donoDe(id)).toBeNull();
+      expect(await donoDe(id)).toBe(executivo.id);
     });
 
     it("editar OUTRO campo de conta cujo dono é inativo → 200 (não revalida); reenviar o mesmo dono também", async () => {

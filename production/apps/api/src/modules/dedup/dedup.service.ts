@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
+import { isOwnRowsProfile, resolveOwnRowsViewer } from "../permissions/row-scope.js";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 
@@ -154,10 +155,24 @@ function isEmptyValue(value: unknown): boolean {
  *
  * `companies`/`people` são org-wide (mesmo escopo de `CompaniesService`/`PeopleService` —
  * nenhum recorte por perfil além de RLS), então nenhum `resolveScopeCondition` aqui.
+ *
+ * CRM-B (dono, 06/12/2026): quem só enxerga os próprios registros (Executivo, Visualizador) só
+ * recebe candidatos, preview e merge entre registros DELE; outro dono = 404, como o inexistente.
  */
 @Injectable()
 export class DedupService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+
+  /** `users.id` do viewer quando ele só enxerga os próprios registros (CRM-B); senão `null`. */
+  private async ownRowsUserId(
+    trx: Transaction<Database>,
+    viewerEmail?: string,
+  ): Promise<string | null> {
+    if (!viewerEmail) return null;
+    const viewer = await resolveOwnRowsViewer(trx, viewerEmail);
+    if (!viewer) return "00000000-0000-0000-0000-000000000000";
+    return isOwnRowsProfile(viewer) ? viewer.userId : null;
+  }
 
   private async resolveActorUserId(
     trx: Transaction<Database>,
@@ -180,8 +195,15 @@ export class DedupService {
    * propósito (nunca filtra `archived_at`): o objetivo é não deixar recriar o que já foi
    * arquivado, ao contrário de `list()`, que esconde.
    */
-  async companyDedupCandidates(tenantContext: TenantContext): Promise<DedupCandidateDto[]> {
+  async companyDedupCandidates(
+    tenantContext: TenantContext,
+    viewerEmail?: string,
+  ): Promise<DedupCandidateDto[]> {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const ownerOnly = await this.ownRowsUserId(trx, viewerEmail);
+      const ownerFilter = ownerOnly
+        ? sql`and a.owner_user_id = ${ownerOnly} and b.owner_user_id = ${ownerOnly}`
+        : sql``;
       const pairs = await sql<{ aId: string; bId: string; reason: string; score: number | null }>`
         select a.id as "aId", b.id as "bId",
           case
@@ -200,11 +222,12 @@ export class DedupService {
           end as score
         from companies a
         join companies b on b.id > a.id
-        where (
+        where ((
           a.tax_id is not null and b.tax_id is not null
           and regexp_replace(a.tax_id, '\\D', '', 'g') <> ''
           and regexp_replace(a.tax_id, '\\D', '', 'g') = regexp_replace(b.tax_id, '\\D', '', 'g')
-        ) or similarity(f_unaccent(a.name), f_unaccent(b.name)) > 0.6
+        ) or similarity(f_unaccent(a.name), f_unaccent(b.name)) > 0.6)
+        ${ownerFilter}
         order by score desc nulls first
         limit 50
       `.execute(trx);
@@ -229,8 +252,15 @@ export class DedupService {
   }
 
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — mesma regra de `companyDedupCandidates`: INCLUI pessoa arquivada. */
-  async personDedupCandidates(tenantContext: TenantContext): Promise<DedupCandidateDto[]> {
+  async personDedupCandidates(
+    tenantContext: TenantContext,
+    viewerEmail?: string,
+  ): Promise<DedupCandidateDto[]> {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const ownerOnly = await this.ownRowsUserId(trx, viewerEmail);
+      const ownerFilter = ownerOnly
+        ? sql`and a.owner_user_id = ${ownerOnly} and b.owner_user_id = ${ownerOnly}`
+        : sql``;
       const pairs = await sql<{ aId: string; bId: string; reason: string; score: number | null }>`
         select a.id as "aId", b.id as "bId",
           case
@@ -249,7 +279,7 @@ export class DedupService {
           end as score
         from people a
         join people b on b.id > a.id
-        where exists (
+        where (exists (
           select 1 from unnest(a.emails) ea, unnest(b.emails) eb
           where lower(ea) = lower(eb)
         ) or (
@@ -260,7 +290,8 @@ export class DedupService {
             where cpa.person_id = a.id and cpb.person_id = b.id
               and cpa.company_id = cpb.company_id
           )
-        )
+        ))
+        ${ownerFilter}
         order by score desc nulls first
         limit 50
       `.execute(trx);
@@ -310,16 +341,16 @@ export class DedupService {
     trx: Transaction<Database>,
     entityTable: MergeEntityTable,
     id: string,
+    ownerOnly: string | null = null,
   ): Promise<Record<string, unknown> | undefined> {
     if (entityTable === "companies") {
-      return (await trx
-        .selectFrom("companies")
-        .selectAll()
-        .where("id", "=", id)
-        .executeTakeFirst()) as Record<string, unknown> | undefined;
+      let builder = trx.selectFrom("companies").selectAll().where("id", "=", id);
+      if (ownerOnly) builder = builder.where("owner_user_id", "=", ownerOnly);
+      return (await builder.executeTakeFirst()) as Record<string, unknown> | undefined;
     }
-    return (await trx.selectFrom("people").selectAll().where("id", "=", id).executeTakeFirst()) as
-      Record<string, unknown> | undefined;
+    let builder = trx.selectFrom("people").selectAll().where("id", "=", id);
+    if (ownerOnly) builder = builder.where("owner_user_id", "=", ownerOnly);
+    return (await builder.executeTakeFirst()) as Record<string, unknown> | undefined;
   }
 
   private computeFieldChanges(
@@ -389,14 +420,16 @@ export class DedupService {
     entityTable: MergeEntityTable,
     winnerId: string,
     loserId: string,
+    viewerEmail?: string,
   ): Promise<MergePreviewDto> {
     if (winnerId === loserId) {
       throw new BadRequestException("vencedor e perdedor não podem ser o mesmo registro");
     }
     return withTenant(this.db, tenantContext, async (trx) => {
+      const ownerOnly = await this.ownRowsUserId(trx, viewerEmail);
       const [winnerRow, loserRow] = await Promise.all([
-        this.fetchRow(trx, entityTable, winnerId),
-        this.fetchRow(trx, entityTable, loserId),
+        this.fetchRow(trx, entityTable, winnerId, ownerOnly),
+        this.fetchRow(trx, entityTable, loserId, ownerOnly),
       ]);
       if (!winnerRow) throw new NotFoundException("registro vencedor não encontrado");
       if (!loserRow) throw new NotFoundException("registro perdedor não encontrado");
@@ -598,9 +631,10 @@ export class DedupService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const actorUserId = await this.resolveActorUserId(trx, viewerEmail);
 
+      const ownerOnly = await this.ownRowsUserId(trx, viewerEmail);
       const [winnerRow, loserRow] = await Promise.all([
-        this.fetchRow(trx, entityTable, winnerId),
-        this.fetchRow(trx, entityTable, loserId),
+        this.fetchRow(trx, entityTable, winnerId, ownerOnly),
+        this.fetchRow(trx, entityTable, loserId, ownerOnly),
       ]);
       if (!winnerRow) throw new NotFoundException("registro vencedor não encontrado");
       if (!loserRow) throw new NotFoundException("registro perdedor não encontrado");

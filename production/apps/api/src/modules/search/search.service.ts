@@ -1,8 +1,9 @@
 import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
-import type { Kysely, Transaction } from "kysely";
+import type { Kysely, RawBuilder, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { isOwnRowsProfile, resolveOwnerRowCondition } from "../permissions/row-scope.js";
 
 interface ViewerScope {
   userId: string;
@@ -74,11 +75,9 @@ export class SearchService {
 
   /** Cópia exata de `OpportunitiesService.resolveScopeCondition` (private na classe dona). */
   private async resolveOpportunityScope(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (
-      viewer.role === "org_admin" ||
-      viewer.profileSlug === "executivo-comercial" ||
-      viewer.profileSlug === "visualizador"
-    ) {
+    // CRM-B (dono, 06/12/2026): Executivo e Visualizador NÃO veem mais a organização — caem no
+    // predicado de dono do fim da função (`isOwnRowsProfile`).
+    if (viewer.role === "org_admin") {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
@@ -96,17 +95,15 @@ export class SearchService {
     }
     // `data_scope` legacy (perfil de antes da migration 0122) mantém a visão da organização;
     // `own`, e usuário sem perfil, só enxergam o que é seu (decisão do dono, 18/11/2026).
-    if (viewer.dataScope === "legacy") return null;
+    if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
     return sql<boolean>`opportunities.owner_user_id = ${viewer.userId}`;
   }
 
   /** Cópia exata de `LeadsService.resolveScopeCondition` (private na classe dona). */
   private async resolveLeadScope(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (
-      viewer.role === "org_admin" ||
-      viewer.profileSlug === "executivo-comercial" ||
-      viewer.profileSlug === "visualizador"
-    ) {
+    // CRM-B (dono, 06/12/2026): Executivo e Visualizador NÃO veem mais a organização — caem no
+    // predicado de dono do fim da função (`isOwnRowsProfile`).
+    if (viewer.role === "org_admin") {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
@@ -124,7 +121,7 @@ export class SearchService {
     }
     // `data_scope` legacy (perfil de antes da migration 0122) mantém a visão da organização;
     // `own`, e usuário sem perfil, só enxergam o que é seu (decisão do dono, 18/11/2026).
-    if (viewer.dataScope === "legacy") return null;
+    if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
     return sql<boolean>`leads.owner_user_id = ${viewer.userId}`;
   }
 
@@ -132,10 +129,12 @@ export class SearchService {
     trx: Transaction<Database>,
     q: string,
     limit: number,
+    ownerScope: RawBuilder<boolean> | null,
   ): Promise<SearchResultDto[]> {
     const rows = await trx
       .selectFrom("companies")
       .select(["id", "name", "domain", "sector"])
+      .$if(ownerScope !== null, (qb) => qb.where(ownerScope!))
       .where(
         sql<boolean>`((companies.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(companies.name) % f_unaccent(${q})))`,
       )
@@ -160,6 +159,7 @@ export class SearchService {
     trx: Transaction<Database>,
     q: string,
     limit: number,
+    ownerScope: RawBuilder<boolean> | null,
   ): Promise<SearchResultDto[]> {
     const rows = await trx
       .selectFrom("people")
@@ -180,6 +180,7 @@ export class SearchService {
       )
       // D-ARQUIVAR (decisão do dono, 09/11/2026): pessoa arquivada some da busca global.
       .where("people.archived_at", "is", null)
+      .$if(ownerScope !== null, (qb) => qb.where(ownerScope!))
       .orderBy(sql`ts_rank(people.search_vector, websearch_to_tsquery('portuguese', ${q}))`, "desc")
       .limit(limit)
       .execute();
@@ -282,9 +283,12 @@ export class SearchService {
 
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
+      // CRM-B: empresas e pessoas também têm dono; quem só vê o próprio recebe só as próprias.
+      const companyScope = await resolveOwnerRowCondition(trx, viewerEmail, "companies");
+      const personScope = await resolveOwnerRowCondition(trx, viewerEmail, "people");
       const [companies, people, opportunities, leads] = await Promise.all([
-        this.searchCompanies(trx, trimmed, limit),
-        this.searchPeople(trx, trimmed, limit),
+        this.searchCompanies(trx, trimmed, limit, companyScope),
+        this.searchPeople(trx, trimmed, limit, personScope),
         this.searchOpportunities(trx, viewer, trimmed, limit),
         this.searchLeads(trx, viewer, trimmed, limit),
       ]);

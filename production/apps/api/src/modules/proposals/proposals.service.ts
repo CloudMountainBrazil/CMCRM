@@ -21,6 +21,7 @@ import type { CreateProposalDto } from "./dto/create-proposal.dto.js";
 import type { UpdateProposalDto } from "./dto/update-proposal.dto.js";
 import { assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { buildLatestProposalSummary } from "./proposal-summary.js";
+import { isOwnRowsProfile } from "../permissions/row-scope.js";
 
 function getStorageRoot(): string {
   const root = process.env.FILESYSTEM_STORAGE_ROOT;
@@ -224,11 +225,9 @@ export class ProposalsService {
    * vazamento de dado comercial entre usuários da mesma organização.
    */
   private async resolveOpportunityScope(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (
-      viewer.role === "org_admin" ||
-      viewer.profileSlug === "executivo-comercial" ||
-      viewer.profileSlug === "visualizador"
-    ) {
+    // CRM-B (dono, 06/12/2026): Executivo e Visualizador NÃO veem mais a organização — caem no
+    // predicado de dono do fim da função (`isOwnRowsProfile`).
+    if (viewer.role === "org_admin") {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
@@ -246,7 +245,7 @@ export class ProposalsService {
     }
     // `data_scope` legacy (perfil de antes da migration 0122) mantém a visão da organização;
     // `own`, e usuário sem perfil, só enxergam o que é seu (decisão do dono, 18/11/2026).
-    if (viewer.dataScope === "legacy") return null;
+    if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
     return sql<boolean>`opportunities.owner_user_id = ${viewer.userId}`;
   }
 

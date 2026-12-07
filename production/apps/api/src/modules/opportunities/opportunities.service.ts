@@ -32,6 +32,7 @@ import {
   setManyCustomFieldsOnCreate,
 } from "../custom-fields/custom-field-write.js";
 import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
+import { isOwnRowsProfile } from "../permissions/row-scope.js";
 
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
@@ -146,11 +147,9 @@ export class OpportunitiesService {
 
   /** Retorna a condição SQL de escopo a aplicar num `.where()`, ou `null` se o perfil vê tudo. */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (
-      viewer.role === "org_admin" ||
-      viewer.profileSlug === "executivo-comercial" ||
-      viewer.profileSlug === "visualizador"
-    ) {
+    // CRM-B (dono, 06/12/2026): Executivo e Visualizador NÃO veem mais a organização — caem no
+    // predicado de dono do fim da função (`isOwnRowsProfile`).
+    if (viewer.role === "org_admin") {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
@@ -173,7 +172,7 @@ export class OpportunitiesService {
     }
     // `data_scope` legacy (perfil de antes da migration 0122) mantém a visão da organização;
     // `own`, e usuário sem perfil, só enxergam o que é seu (decisão do dono, 18/11/2026).
-    if (viewer.dataScope === "legacy") return null;
+    if (viewer.dataScope === "legacy" && !isOwnRowsProfile(viewer)) return null;
     return sql<boolean>`opportunities.owner_user_id = ${viewer.userId}`;
   }
 
@@ -593,7 +592,10 @@ export class OpportunitiesService {
           company_id: dto.companyId,
           pipeline_id: pipelineId,
           stage_id: stageId,
-          owner_user_id: dto.ownerUserId ?? null,
+          // CRM-B / A-NEW-01 (dono, 06/12/2026): sem responsável informado, o dono é QUEM CRIOU
+          // (mesmo precedente de `LeadsService.convert`) — a oportunidade nunca nasce invisível
+          // para o próprio criador nem cai na fila sem-dono por omissão de tela.
+          owner_user_id: dto.ownerUserId ?? actor.userId,
           presales_user_id: dto.presalesUserId ?? null,
           origin: dto.origin ?? null,
           value: dto.value ?? 0,

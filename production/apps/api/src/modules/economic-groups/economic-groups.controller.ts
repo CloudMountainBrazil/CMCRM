@@ -116,10 +116,11 @@ export class EconomicGroupsController {
   })
   linkCompany(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Body() dto: LinkCompanyDto,
   ) {
-    return this.economicGroups.linkCompany(tenantContext, id, dto.companyId);
+    return this.economicGroups.linkCompany(tenantContext, id, dto.companyId, viewerEmail);
   }
 
   @Delete(":id/companies/:companyId")
@@ -128,10 +129,11 @@ export class EconomicGroupsController {
   @ApiOperation({ summary: "Remove uma empresa do grupo (não apaga a empresa)" })
   unlinkCompany(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Param("companyId") companyId: string,
   ) {
-    return this.economicGroups.unlinkCompany(tenantContext, id, companyId);
+    return this.economicGroups.unlinkCompany(tenantContext, id, companyId, viewerEmail);
   }
 
   @Post(":id/key-people")

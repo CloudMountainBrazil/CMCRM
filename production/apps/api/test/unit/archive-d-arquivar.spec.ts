@@ -173,6 +173,13 @@ describe("D-ARQUIVAR — U-CRMB-04 (CMCRM-059)", () => {
       await companies.update(tenantOf(org), companyId, { archived: true } as never);
 
       const membro = await createSyntheticUser(org, "membro@qa-f3.test", "member");
+      // CRM-B: o membro (executivo) só edita conta que é dele — assim o 403 do desarquivamento é
+      // o que a regra testa, e não o 404 do escopo.
+      await getMigratorDb()
+        .updateTable("companies")
+        .set({ owner_user_id: membro.id })
+        .where("id", "=", companyId)
+        .execute();
       let erro: unknown;
       try {
         await companies.update(
