@@ -105,6 +105,9 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
     const lastExecuted = [...before].reverse().find((m) => m.executedAt);
     expect(lastExecuted).toBeDefined();
 
+    // CRM-ENT2 (0151): para cima, os campos opcionais da proposta entregue existem.
+    expect(await columnExists(ctx.db, "proposal_items", "part_number")).toBe(true);
+    expect(await columnExists(ctx.db, "presales_proposal_provenance", "bom_source")).toBe(true);
     // CRM-G3b (0148): para cima, as colunas do desfecho desfeito existem.
     expect(
       await columnExists(ctx.db, "opportunity_stage_history", "reopened_from_outcome_reason"),
@@ -114,11 +117,14 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
     expect(down.error).toBeUndefined();
     expect(down.results?.[0]?.status).toBe("Success");
     expect(down.results?.[0]?.migrationName).toBe(lastExecuted!.name);
-    // ...e para baixo (a 0148 é a última), somem.
-    if (lastExecuted!.name.startsWith("0148_")) {
-      expect(await columnExists(ctx.db, "opportunity_stage_history", "reopened_from_status")).toBe(
+    // ...e para baixo (a 0151 é a última), somem.
+    if (lastExecuted!.name.startsWith("0151_")) {
+      expect(await columnExists(ctx.db, "proposal_items", "part_number")).toBe(false);
+      expect(await columnExists(ctx.db, "proposal_items", "taxes")).toBe(false);
+      expect(await columnExists(ctx.db, "presales_proposal_provenance", "tax_included")).toBe(
         false,
       );
+      expect(await columnExists(ctx.db, "presales_proposal_provenance", "bom_source")).toBe(false);
     }
 
     const reapply = await ctx.migrator.migrateToLatest();

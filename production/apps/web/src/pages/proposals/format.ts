@@ -53,3 +53,34 @@ export function resumoDaProposta(resumo: string): string {
     `$1 • ${ROTULO_DE_ENTREGUE_PELO_PRESALES} • $2`,
   );
 }
+
+/** Percentual como o número que é: "27,65%", "18%" — duas casas no máximo, sem zeros de sobra. */
+export function formatarPercentual(valor: string | number): string {
+  const n = Number(valor);
+  return Number.isFinite(n)
+    ? `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`
+    : String(valor);
+}
+
+/**
+ * CRM-ENT2: o detalhe dos impostos de um item ("ICMS 18% · IPI 5% · PIS/COFINS 9,25% · ISS 2% ·
+ * com ST"). Só o que veio: imposto ausente não vira "0%", porque zero é um imposto de verdade.
+ * Devolve null quando não há detalhe nenhum.
+ */
+export function detalheDeImpostos(
+  taxes:
+    | { icms?: number; ipi?: number; pis_cofins?: number; iss?: number; st?: boolean }
+    | null
+    | undefined,
+): string | null {
+  if (!taxes) return null;
+  const partes: string[] = [];
+  if (taxes.icms !== undefined) partes.push(`ICMS ${formatarPercentual(taxes.icms)}`);
+  if (taxes.ipi !== undefined) partes.push(`IPI ${formatarPercentual(taxes.ipi)}`);
+  if (taxes.pis_cofins !== undefined) {
+    partes.push(`PIS/COFINS ${formatarPercentual(taxes.pis_cofins)}`);
+  }
+  if (taxes.iss !== undefined) partes.push(`ISS ${formatarPercentual(taxes.iss)}`);
+  if (taxes.st !== undefined) partes.push(taxes.st ? "com substituição tributária" : "sem ST");
+  return partes.length > 0 ? partes.join(" · ") : null;
+}

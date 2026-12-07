@@ -1718,6 +1718,21 @@ export interface ProposalItemsTable {
    * Null nas propostas nascidas no CRM, onde o item já aponta para o produto.
    */
   external_code: string | null;
+  /**
+   * CRM-ENT2 (migration 0151): campos OPCIONAIS do item que o CMPCP entrega. Todos nulos quando o
+   * envelope não os traz (nunca zero). Margem, custo e markup não têm coluna: nunca vêm.
+   */
+  part_number: string | null;
+  manufacturer: string | null;
+  unit: string | null;
+  category: string | null;
+  specification: string | null;
+  /** 0–1. Indicador interno do time comercial; a tela não o mostra ao cliente final. */
+  confidence: ColumnType<string | null, ColumnNumeric | null | undefined, ColumnNumeric | null>;
+  /** Imposto total em %, 2 casas. */
+  tax_percent: ColumnType<string | null, ColumnNumeric | null | undefined, ColumnNumeric | null>;
+  /** {icms, ipi, pis_cofins, iss, st} — % e o booleano da substituição tributária. */
+  taxes: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -2229,6 +2244,13 @@ export interface PresalesProposalProvenanceTable {
   /** Null com `document_sha256` preenchido = declarado e ainda não subiu. */
   document_storage_key: string | null;
   document_uploaded_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  /** CRM-ENT2 (migration 0151): opcionais do envelope; nulos quando ausentes. `true` = preços já incluem imposto. */
+  tax_included: boolean | null;
+  delivery_days: number | null;
+  commercial_assumptions: string | null;
+  exclusions: string | null;
+  /** 'pricing_sheet' | 'manual_table'. */
+  bom_source: string | null;
   items_matched: Generated<number>;
   items_unmatched: Generated<number>;
   received_at: ColumnType<Date, string | undefined, string>;

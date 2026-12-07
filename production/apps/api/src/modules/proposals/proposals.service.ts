@@ -107,6 +107,16 @@ const ITEM_COLUMNS = [
   // catálogo — `productId` nulo com `externalCode` presente é exatamente "veio com código e não
   // achamos o produto", que é diferente de "veio sem código".
   "proposal_items.external_code as externalCode",
+  // CRM-ENT2 (migration 0151): opcionais do item entregue pelo CMPCP; nulos quando não vieram.
+  // `confidence` e `tax_percent` seguem como string (numeric do Postgres), como os outros números.
+  "proposal_items.part_number as partNumber",
+  "proposal_items.manufacturer",
+  "proposal_items.unit",
+  "proposal_items.category",
+  "proposal_items.specification",
+  "proposal_items.confidence",
+  "proposal_items.tax_percent as taxPercent",
+  "proposal_items.taxes",
 ] as const;
 
 /**
@@ -376,6 +386,12 @@ export class ProposalsService {
           "presales_proposal_provenance.items_matched as itemsMatched",
           "presales_proposal_provenance.items_unmatched as itemsUnmatched",
           "presales_proposal_provenance.received_at as receivedAt",
+          // CRM-ENT2 (migration 0151): opcionais da raiz; nulos quando não vieram.
+          "presales_proposal_provenance.tax_included as taxIncluded",
+          "presales_proposal_provenance.delivery_days as deliveryDays",
+          "presales_proposal_provenance.commercial_assumptions as commercialAssumptions",
+          "presales_proposal_provenance.exclusions",
+          "presales_proposal_provenance.bom_source as bomSource",
           "presales_demands.demand_ref as demandRef",
         ])
         .where("presales_proposal_provenance.proposal_id", "=", proposalId)

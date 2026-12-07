@@ -1031,7 +1031,30 @@ export interface ItemDeProposta {
   unit_price: number;
   discount_percent: number;
   line_total: number;
+  /**
+   * CRM-ENT2: opcionais do item. AUSENTES quando o envelope não os traz (nunca zero). Margem, custo
+   * e markup não estão aqui de propósito: o contrato diz que nunca vêm, e se vierem são ignorados.
+   */
+  part_number?: string;
+  manufacturer?: string;
+  unit?: string;
+  category?: string;
+  specification?: string;
+  confidence?: number;
+  tax_percent?: number;
+  taxes?: ImpostosDoItem;
 }
+
+export interface ImpostosDoItem {
+  icms?: number;
+  ipi?: number;
+  pis_cofins?: number;
+  iss?: number;
+  st?: boolean;
+}
+
+export const FONTES_DO_BOM = ["pricing_sheet", "manual_table"] as const;
+export type FonteDoBom = (typeof FONTES_DO_BOM)[number];
 
 export interface DocumentoDeProposta {
   filename: string;
@@ -1058,6 +1081,12 @@ export interface PropostaValidada {
   };
   document?: DocumentoDeProposta;
   link?: string;
+  /** CRM-ENT2: opcionais da raiz. `tax_included` true = preço unitário e total de linha já incluem imposto. */
+  tax_included?: boolean;
+  delivery_days?: number;
+  commercial_assumptions?: string;
+  exclusions?: string;
+  bom_source?: FonteDoBom;
 }
 
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -1096,6 +1125,67 @@ function dataCivil(v: unknown, campo: string, erros: string[]): string | undefin
   return texto;
 }
 
+/** Tetos de tamanho dos textos opcionais (CRM-ENT2): cortam o absurdo, não o conteúdo de verdade. */
+const MAX_CAMPO_CURTO = 200;
+const MAX_ESPECIFICACAO = 4000;
+const MAX_TEXTO_COMERCIAL = 4000;
+
+/** Texto opcional com tipo estrito (recusa número/objeto) e teto de tamanho (corta, não recusa). */
+function textoComTeto(
+  v: unknown,
+  campo: string,
+  teto: number,
+  erros: string[],
+): string | undefined {
+  return textoOpcional(v, campo, erros)?.slice(0, teto);
+}
+
+/** Número opcional dentro de [min, max], arredondado a `casas` casas decimais. */
+function numeroNaFaixa(
+  v: unknown,
+  campo: string,
+  min: number,
+  max: number,
+  casas: number,
+  erros: string[],
+): number | undefined {
+  if (v === undefined || v === null) return undefined;
+  const n = numero(v, campo, erros);
+  if (n === null) return undefined;
+  if (n < min || n > max) {
+    erros.push(`${campo} deve estar entre ${min} e ${max}`);
+    return undefined;
+  }
+  const f = 10 ** casas;
+  return Math.round(n * f) / f;
+}
+
+function booleanoOpcional(v: unknown, campo: string, erros: string[]): boolean | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== "boolean") {
+    erros.push(`${campo} deve ser verdadeiro ou falso`);
+    return undefined;
+  }
+  return v;
+}
+
+function impostosDoItem(v: unknown, campo: string, erros: string[]): ImpostosDoItem | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!ehObjeto(v)) {
+    erros.push(`${campo} deve ser objeto`);
+    return undefined;
+  }
+  // Só as chaves conhecidas: o que mais vier é descartado, como todo o resto do envelope.
+  const out: ImpostosDoItem = {};
+  for (const chave of ["icms", "ipi", "pis_cofins", "iss"] as const) {
+    const n = numeroNaFaixa(v[chave], `${campo}.${chave}`, 0, 100, 2, erros);
+    if (n !== undefined) out[chave] = n;
+  }
+  const st = booleanoOpcional(v.st, `${campo}.st`, erros);
+  if (st !== undefined) out.st = st;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function itemDeProposta(v: unknown, campo: string, erros: string[]): ItemDeProposta | null {
   if (!ehObjeto(v)) {
     erros.push(`${campo} deve ser objeto`);
@@ -1126,6 +1216,19 @@ function itemDeProposta(v: unknown, campo: string, erros: string[]): ItemDePropo
     unit_price: unitPrice,
     discount_percent: desconto,
     line_total: lineTotal,
+    part_number: textoComTeto(v.part_number, `${campo}.part_number`, MAX_CAMPO_CURTO, erros),
+    manufacturer: textoComTeto(v.manufacturer, `${campo}.manufacturer`, MAX_CAMPO_CURTO, erros),
+    unit: textoComTeto(v.unit, `${campo}.unit`, 40, erros),
+    category: textoComTeto(v.category, `${campo}.category`, MAX_CAMPO_CURTO, erros),
+    specification: textoComTeto(
+      v.specification,
+      `${campo}.specification`,
+      MAX_ESPECIFICACAO,
+      erros,
+    ),
+    confidence: numeroNaFaixa(v.confidence, `${campo}.confidence`, 0, 1, 4, erros),
+    tax_percent: numeroNaFaixa(v.tax_percent, `${campo}.tax_percent`, 0, 100, 2, erros),
+    taxes: impostosDoItem(v.taxes, `${campo}.taxes`, erros),
   };
 }
 
@@ -1232,6 +1335,23 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
   const pagamento = textoOpcional(corpo.payment_terms, "payment_terms", erros);
   const entrega = textoOpcional(corpo.delivery_terms, "delivery_terms", erros);
   const link = textoOpcional(corpo.link, "link", erros);
+  // CRM-ENT2: opcionais da raiz, lidos AQUI pelo mesmo motivo dos de cima (acumulam erro).
+  const impostoIncluso = booleanoOpcional(corpo.tax_included, "tax_included", erros);
+  const prazoEmDias = inteiroOpcional(corpo.delivery_days, "delivery_days", erros);
+  if (prazoEmDias !== undefined && (prazoEmDias < 0 || prazoEmDias > 3650)) {
+    erros.push("delivery_days deve estar entre 0 e 3650");
+  }
+  const premissas = textoComTeto(
+    corpo.commercial_assumptions,
+    "commercial_assumptions",
+    MAX_TEXTO_COMERCIAL,
+    erros,
+  );
+  const exclusoes = textoComTeto(corpo.exclusions, "exclusions", MAX_TEXTO_COMERCIAL, erros);
+  const origemDoBom = textoOpcional(corpo.bom_source, "bom_source", erros);
+  if (origemDoBom !== undefined && !(FONTES_DO_BOM as readonly string[]).includes(origemDoBom)) {
+    erros.push(`bom_source deve ser um de: ${FONTES_DO_BOM.join(", ")}`);
+  }
 
   if (erros.length > 0 || !presalesId || versao === undefined || total === null) {
     return {
@@ -1260,6 +1380,11 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
       approval: aprovacao,
       document: documento,
       link,
+      tax_included: impostoIncluso,
+      delivery_days: prazoEmDias,
+      commercial_assumptions: premissas,
+      exclusions: exclusoes,
+      bom_source: origemDoBom as FonteDoBom | undefined,
     },
   };
 }

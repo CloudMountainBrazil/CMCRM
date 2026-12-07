@@ -641,6 +641,7 @@ function ApprovedBomSection({
             currency={proposal.currency}
             totalValue={proposal.totalValue}
             legenda={`Itens da proposta v${proposal.version}`}
+            impostoIncluso={proposal.presales?.taxIncluded}
           />
         </div>
       ) : null}

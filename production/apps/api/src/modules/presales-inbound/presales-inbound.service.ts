@@ -30,6 +30,7 @@ import {
   type ErroDoContrato,
   type EstadoRemoto,
   type NomeDeEvento,
+  type ImpostosDoItem,
   type ItemDeProposta,
   type PropostaValidada,
   type StatusDeProposta,
@@ -159,6 +160,73 @@ function montarCondicoes(p: PropostaValidada): string | null {
   if (p.payment_terms) partes.push(`Pagamento: ${p.payment_terms}`);
   if (p.delivery_terms) partes.push(`Entrega: ${p.delivery_terms}`);
   return partes.length > 0 ? partes.join("\n\n") : null;
+}
+
+/**
+ * CRM-ENT2: os opcionais do item como colunas de `proposal_items`. Ausente vira NULL — nunca zero,
+ * porque zero é um imposto de verdade. `taxes` sai em ordem fixa de chaves, para que a comparação
+ * da reentrega (texto contra texto) não dependa da ordem em que o JSON chegou. Margem, custo e
+ * markup não passam por aqui: `itemDeProposta` nem os lê.
+ */
+function camposOpcionaisDoItem(
+  item: Pick<
+    ItemDeProposta,
+    | "part_number"
+    | "manufacturer"
+    | "unit"
+    | "category"
+    | "specification"
+    | "confidence"
+    | "tax_percent"
+    | "taxes"
+  >,
+): {
+  part_number: string | null;
+  manufacturer: string | null;
+  unit: string | null;
+  category: string | null;
+  specification: string | null;
+  confidence: number | null;
+  tax_percent: number | null;
+  taxes: string | null;
+} {
+  const t: ImpostosDoItem | undefined = item.taxes;
+  const ordenado = t
+    ? {
+        ...(t.icms !== undefined ? { icms: t.icms } : {}),
+        ...(t.ipi !== undefined ? { ipi: t.ipi } : {}),
+        ...(t.pis_cofins !== undefined ? { pis_cofins: t.pis_cofins } : {}),
+        ...(t.iss !== undefined ? { iss: t.iss } : {}),
+        ...(t.st !== undefined ? { st: t.st } : {}),
+      }
+    : undefined;
+  return {
+    part_number: item.part_number ?? null,
+    manufacturer: item.manufacturer ?? null,
+    unit: item.unit ?? null,
+    category: item.category ?? null,
+    specification: item.specification ?? null,
+    confidence: item.confidence ?? null,
+    tax_percent: item.tax_percent ?? null,
+    taxes: ordenado && Object.keys(ordenado).length > 0 ? JSON.stringify(ordenado) : null,
+  };
+}
+
+/** CRM-ENT2: os opcionais da raiz como colunas de `presales_proposal_provenance` (ausente = NULL). */
+function camposOpcionaisDaRaiz(p: PropostaValidada): {
+  tax_included: boolean | null;
+  delivery_days: number | null;
+  commercial_assumptions: string | null;
+  exclusions: string | null;
+  bom_source: string | null;
+} {
+  return {
+    tax_included: p.tax_included ?? null,
+    delivery_days: p.delivery_days ?? null,
+    commercial_assumptions: p.commercial_assumptions ?? null,
+    exclusions: p.exclusions ?? null,
+    bom_source: p.bom_source ?? null,
+  };
 }
 
 function erro(status: number, corpo: ErroDoContrato): RespostaDaPorta {
@@ -1182,6 +1250,8 @@ export class PresalesInboundService {
             document_sha256: proposta.document?.sha256 ?? null,
             items_matched: casados,
             items_unmatched: soltos,
+            // CRM-ENT2: opcionais da raiz; ausente = NULL (nunca zero).
+            ...camposOpcionaisDaRaiz(proposta),
           } as never)
           .execute();
 
@@ -1465,6 +1535,8 @@ export class PresalesInboundService {
         // é sobre a alçada daqui, e mentir aqui faria a tela dizer que o comitê do CRM aprovou.
         discount_approved: false,
         external_code: item.code ?? null,
+        // CRM-ENT2: opcionais do item; ausente = NULL (nunca zero).
+        ...camposOpcionaisDoItem(item),
       };
     });
 
@@ -1497,7 +1569,17 @@ export class PresalesInboundService {
       .executeTakeFirstOrThrow();
     const origem = await trx
       .selectFrom("presales_proposal_provenance")
-      .select(["payment_terms", "delivery_terms", "link", "proposal_type"])
+      .select([
+        "payment_terms",
+        "delivery_terms",
+        "link",
+        "proposal_type",
+        "tax_included",
+        "delivery_days",
+        "commercial_assumptions",
+        "exclusions",
+        "bom_source",
+      ])
       .where("id", "=", provenanceId)
       .executeTakeFirstOrThrow();
 
@@ -1516,6 +1598,11 @@ export class PresalesInboundService {
     if ((origem.proposal_type ?? null) !== (proposta.proposal_type ?? null)) {
       mudou.push("proposal_type");
     }
+    // CRM-ENT2: os opcionais da raiz também atualizam na mesma versão.
+    const novosDaRaiz = camposOpcionaisDaRaiz(proposta);
+    for (const campo of Object.keys(novosDaRaiz) as Array<keyof typeof novosDaRaiz>) {
+      if ((origem[campo] ?? null) !== novosDaRaiz[campo]) mudou.push(campo);
+    }
 
     // O desconto por item: casa cada item recebido com o gravado pela mesma impressão que
     // `mesmaProposta` usa (descrição, quantidade, preço, total, código).
@@ -1529,6 +1616,14 @@ export class PresalesInboundService {
         "line_total",
         "external_code",
         "discount_percent",
+        "part_number",
+        "manufacturer",
+        "unit",
+        "category",
+        "specification",
+        "confidence",
+        "tax_percent",
+        "taxes",
       ])
       .where("proposal_id", "=", proposalId)
       .orderBy("created_at")
@@ -1547,12 +1642,33 @@ export class PresalesInboundService {
       porChave.set(k, [...(porChave.get(k) ?? []), g]);
     }
     let descontoMudou = false;
+    let detalheMudou = false;
     for (const item of proposta.items) {
       const fila = porChave.get(
         chave(item.description, item.quantity, item.unit_price, item.line_total, item.code ?? null),
       );
       const alvo = fila?.shift();
       if (!alvo) continue;
+      // CRM-ENT2: part number, fabricante, unidade, disciplina, especificação, confiança e impostos.
+      const novos = camposOpcionaisDoItem(item);
+      const atuais = camposOpcionaisDoItem({
+        part_number: alvo.part_number ?? undefined,
+        manufacturer: alvo.manufacturer ?? undefined,
+        unit: alvo.unit ?? undefined,
+        category: alvo.category ?? undefined,
+        specification: alvo.specification ?? undefined,
+        confidence: alvo.confidence === null ? undefined : Number(alvo.confidence),
+        tax_percent: alvo.tax_percent === null ? undefined : Number(alvo.tax_percent),
+        taxes: (alvo.taxes as ImpostosDoItem | null) ?? undefined,
+      });
+      if (JSON.stringify(novos) !== JSON.stringify(atuais)) {
+        detalheMudou = true;
+        await trx
+          .updateTable("proposal_items")
+          .set(novos as never)
+          .where("id", "=", alvo.id)
+          .execute();
+      }
       if (
         Math.round(Number(alvo.discount_percent) * 100) !== Math.round(item.discount_percent * 100)
       ) {
@@ -1565,6 +1681,7 @@ export class PresalesInboundService {
       }
     }
     if (descontoMudou) mudou.push("item_discount");
+    if (detalheMudou) mudou.push("item_details");
 
     if (mudou.length === 0) return mudou;
 
@@ -1584,6 +1701,7 @@ export class PresalesInboundService {
         delivery_terms: proposta.delivery_terms ?? null,
         link: proposta.link ?? null,
         proposal_type: proposta.proposal_type ?? null,
+        ...novosDaRaiz,
       } as never)
       .where("id", "=", provenanceId)
       .execute();

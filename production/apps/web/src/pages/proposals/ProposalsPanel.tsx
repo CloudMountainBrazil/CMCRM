@@ -336,6 +336,27 @@ function OrigemPresales({ origem }: { origem: ProposalPresalesOriginDto }) {
       ) : null}
       {origem.paymentTerms ? <Linha>Pagamento: {origem.paymentTerms}</Linha> : null}
       {origem.deliveryTerms ? <Linha>Entrega: {origem.deliveryTerms}</Linha> : null}
+      {origem.deliveryDays != null ? (
+        <Linha>
+          Prazo de entrega: {origem.deliveryDays} {origem.deliveryDays === 1 ? "dia" : "dias"}
+        </Linha>
+      ) : null}
+      {origem.commercialAssumptions ? (
+        <span
+          data-testid="proposta-premissas"
+          className="whitespace-pre-line font-sans type-aux text-text-muted"
+        >
+          Premissas: {origem.commercialAssumptions}
+        </span>
+      ) : null}
+      {origem.exclusions ? (
+        <span
+          data-testid="proposta-exclusoes"
+          className="whitespace-pre-line font-sans type-aux text-text-muted"
+        >
+          Exclusões: {origem.exclusions}
+        </span>
+      ) : null}
       {etapas.length > 0 ? (
         <ul data-testid="proposta-etapas-aprovadas" className="flex flex-col gap-0.5">
           {etapas.map((frase) => (
@@ -641,6 +662,9 @@ export function ProposalsPanel({
                             currency={proposal.currency}
                             totalValue={proposal.totalValue}
                             legenda={`Itens da proposta v${proposal.version}`}
+                            impostoIncluso={
+                              detailById[chaveDoDetalhe(proposal.id)]!.presales?.taxIncluded
+                            }
                           />
                           {detailById[chaveDoDetalhe(proposal.id)]!.items.length > 1 ? (
                             <DistributionPieChart
