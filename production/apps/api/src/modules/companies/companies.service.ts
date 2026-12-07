@@ -666,6 +666,37 @@ export class CompaniesService {
   }
 
   /**
+   * A-C-01: um CNPJ (normalizado) só existe uma vez por organização. Usado por `create` e por
+   * `update` — antes só `create` checava, e o PATCH gravava o CNPJ de outra empresa sem aviso.
+   * `exceptId` exclui a própria empresa (gravar de volta o próprio CNPJ não é conflito).
+   * Sem índice único (decisão do dono, 06/12/2026): a validação da API resolve.
+   */
+  private async assertTaxIdFree(
+    trx: Transaction<Database>,
+    taxId: string | null | undefined,
+    exceptId?: string,
+  ) {
+    const taxIdNormalizado = taxId ? normalizeCnpj(taxId) : "";
+    if (taxIdNormalizado.length === 0) return;
+    const duplicada = await sql<{ id: string; name: string }>`
+      select id, name
+      from companies
+      where tax_id is not null
+        and regexp_replace(tax_id, '\\D', '', 'g') <> ''
+        and regexp_replace(tax_id, '\\D', '', 'g') = ${taxIdNormalizado}
+        ${exceptId ? sql`and id <> ${exceptId}` : sql``}
+      limit 1
+    `.execute(trx);
+    const existente = duplicada.rows[0];
+    if (existente) {
+      throw new ConflictException({
+        message: `já existe uma empresa com este CNPJ cadastrada nesta organização: ${existente.name}`,
+        existingCompanyId: existente.id,
+      });
+    }
+  }
+
+  /**
    * Fase 15 (doc 12 §3): enriquecimento real por CNPJ ANTES do insert (não numa segunda
    * escrita) — mesma disciplina "melhor esforço" do bootstrap de organização (`tryEnrich`
    * nunca lança, uma falha na fonte externa nunca bloqueia a criação da empresa).
@@ -697,24 +728,7 @@ export class CompaniesService {
        * para achar "cnpj_igual" — comparar com índice/normalização diferente teria achado um
        * par aqui e outro par ali.
        */
-      const taxIdNormalizado = dto.taxId ? normalizeCnpj(dto.taxId) : "";
-      if (taxIdNormalizado.length > 0) {
-        const duplicada = await sql<{ id: string; name: string }>`
-          select id, name
-          from companies
-          where tax_id is not null
-            and regexp_replace(tax_id, '\\D', '', 'g') <> ''
-            and regexp_replace(tax_id, '\\D', '', 'g') = ${taxIdNormalizado}
-          limit 1
-        `.execute(trx);
-        const existente = duplicada.rows[0];
-        if (existente) {
-          throw new ConflictException({
-            message: `já existe uma empresa com este CNPJ cadastrada nesta organização: ${existente.name}`,
-            existingCompanyId: existente.id,
-          });
-        }
-      }
+      await this.assertTaxIdFree(trx, dto.taxId);
 
       const inserted = await trx
         .insertInto("companies")
@@ -866,6 +880,8 @@ export class CompaniesService {
       }
       const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
+      // A-C-01: mesmo CNPJ de outra empresa da organização é 409 (a própria empresa fica de fora).
+      if (dto.taxId) await this.assertTaxIdFree(trx, dto.taxId, id);
 
       /**
        * D-ARQUIVAR (decisão do dono, 09/11/2026): arquivar empresa com oportunidade ABERTA é

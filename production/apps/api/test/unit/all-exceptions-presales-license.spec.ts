@@ -69,3 +69,36 @@ describe("AllExceptionsFilter: recusa de licença na porta do PreSales", () => {
     expect(enviado.corpo).toEqual({ statusCode: 503, message: "instalação em bloqueio total" });
   });
 });
+
+describe("AllExceptionsFilter: campos extras do objeto lançado (A-C-01)", () => {
+  it("409 com existingCompanyId (string) devolve o campo; o resto do objeto segue descartado", () => {
+    const { enviado, host, filtro } = montar("/api/companies/x");
+    filtro.catch(
+      new HttpException(
+        { message: "duplicada", existingCompanyId: "abc", openOpportunities: [1] },
+        409,
+      ),
+      host,
+    );
+    expect(enviado.corpo).toEqual({
+      statusCode: 409,
+      message: "duplicada",
+      existingCompanyId: "abc",
+    });
+  });
+
+  it("409 de arquivamento (openOpportunities) mantém o corpo de antes", () => {
+    const { enviado, host, filtro } = montar("/api/companies/x");
+    filtro.catch(
+      new HttpException({ message: "aberta", openOpportunities: [{ id: "1" }] }, 409),
+      host,
+    );
+    expect(enviado.corpo).toEqual({ statusCode: 409, message: "aberta" });
+  });
+
+  it("existingCompanyId em status que não é 409 não vaza", () => {
+    const { enviado, host, filtro } = montar("/api/companies/x");
+    filtro.catch(new HttpException({ message: "ruim", existingCompanyId: "abc" }, 400), host);
+    expect(enviado.corpo).toEqual({ statusCode: 400, message: "ruim" });
+  });
+});

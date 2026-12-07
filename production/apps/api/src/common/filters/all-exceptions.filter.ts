@@ -125,9 +125,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
 
+    // A-C-01: o 409 de CNPJ duplicado diz QUAL empresa já tem o CNPJ. Allowlist de um campo: o
+    // restante do objeto lançado continua descartado (o corpo dos demais erros não muda).
+    const existingCompanyId = (exceptionResponse as { existingCompanyId?: unknown } | undefined)
+      ?.existingCompanyId;
     void response.status(status).send({
       statusCode: status,
       message,
+      ...(status === HttpStatus.CONFLICT && typeof existingCompanyId === "string"
+        ? { existingCompanyId }
+        : {}),
     });
   }
 }

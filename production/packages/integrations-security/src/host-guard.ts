@@ -47,24 +47,53 @@ function isPrivateIpv4(ip: string): boolean {
   });
 }
 
-function isPrivateIpv6(ip: string): boolean {
-  const normalized = ip.toLowerCase();
-  if (normalized === "::1" || normalized === "::") return true; // loopback / unspecified (equivalente ao 0.0.0.0 do IPv4)
-  if (normalized.startsWith("::ffff:")) {
-    // IPv4-mapped IPv6 — reaplica a checagem v4 sobre o sufixo.
-    const v4 = normalized.slice("::ffff:".length);
-    if (isIP(v4) === 4) return isPrivateIpv4(v4);
+/**
+ * A-C-04: `URL.hostname` devolve IPv6 entre colchetes (`[::1]`); `isIP` só reconhece o literal
+ * sem eles. Tira UM par de colchetes das pontas (nada mais: `[[::1]]` segue inválido).
+ */
+function semColchetes(host: string): string {
+  return host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
+}
+
+/**
+ * Expande um IPv6 válido (já aprovado por `isIP`) em 8 grupos de 16 bits. Aceita `::` e o
+ * sufixo IPv4 pontuado (`::ffff:127.0.0.1`). Sem ZoneId (`%eth0` é removido antes).
+ */
+function ipv6ToGroups(ip: string): number[] {
+  let text = ip.toLowerCase().split("%")[0] ?? "";
+  const lastColon = text.lastIndexOf(":");
+  const tail = text.slice(lastColon + 1);
+  if (isIP(tail) === 4) {
+    const [a, b, c, d] = tail.split(".").map(Number) as [number, number, number, number];
+    text = `${text.slice(0, lastColon + 1)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
   }
-  const firstGroup = normalized.split(":")[0] ?? "";
-  const firstGroupValue = parseInt(firstGroup || "0", 16);
-  if (
-    normalized.startsWith("fe8") ||
-    normalized.startsWith("fe9") ||
-    normalized.startsWith("fea") ||
-    normalized.startsWith("feb")
-  )
-    return true; // fe80::/10
-  if (firstGroupValue >= 0xfc00 && firstGroupValue <= 0xfdff) return true; // fc00::/7 (ULA)
+  const [head = "", rest] = text.split("::");
+  const headGroups = head === "" ? [] : head.split(":");
+  const restGroups = rest === undefined || rest === "" ? [] : rest.split(":");
+  const zeros = rest === undefined ? 0 : 8 - headGroups.length - restGroups.length;
+  return [...headGroups, ...Array<string>(zeros).fill("0"), ...restGroups].map((g) =>
+    parseInt(g, 16),
+  );
+}
+
+function isPrivateIpv6(ip: string): boolean {
+  const g = ipv6ToGroups(ip);
+  if (g.length !== 8) return true; // forma inesperada: nunca público por omissão.
+  const [g0 = 0, g1 = 0, g2 = 0, g3 = 0, g4 = 0, g5 = 0, g6 = 0, g7 = 0] = g;
+  const high = g0 | g1 | g2 | g3 | g4; // 80 bits de zeros nos prefixos "::" / "::1" / mapeado / compatível
+  const v4 = `${g6 >> 8}.${g6 & 0xff}.${g7 >> 8}.${g7 & 0xff}`;
+  if (high === 0) {
+    if (g5 === 0 && g6 === 0 && (g7 === 0 || g7 === 1)) return true; // :: e ::1
+    // ::ffff:a.b.c.d (mapeado, inclusive a forma hex ::ffff:7f00:1 que `URL` produz) e
+    // ::a.b.c.d (compatível, obsoleto): reaplica a checagem v4 sobre os 32 bits finais.
+    if (g5 === 0xffff || g5 === 0) return isPrivateIpv4(v4);
+  }
+  // 64:ff9b::/96 (NAT64): o IPv4 embutido é o destino real.
+  if (g0 === 0x64 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0)
+    return isPrivateIpv4(v4);
+  if ((g0 & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if ((g0 & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
+  if ((g0 & 0xffc0) === 0xfec0) return true; // fec0::/10 site-local (obsoleto)
   return false;
 }
 
@@ -86,7 +115,8 @@ function isPrivateIp(ip: string): boolean {
  * A revalidação real continua inteira em `resolvePublicHost`, a cada execução.
  */
 export function rejectLiteralUnsafeHost(hostname: string): void {
-  if (isIP(hostname) !== 0 && isPrivateIp(hostname)) {
+  const host = semColchetes(hostname);
+  if (isIP(host) !== 0 && isPrivateIp(host)) {
     throw new UnsafeHostError("host não permitido (endereço de rede interna ou reservado).");
   }
 }
@@ -95,7 +125,8 @@ export function rejectLiteralUnsafeHost(hostname: string): void {
  * Resolve `hostname` e devolve o primeiro endereço PÚBLICO real, ou lança `UnsafeHostError`.
  * Se `hostname` já for um literal de IP, valida direto (sem consulta DNS).
  */
-export async function resolvePublicHost(hostname: string): Promise<string> {
+export async function resolvePublicHost(rawHostname: string): Promise<string> {
+  const hostname = semColchetes(rawHostname);
   const literalVersion = isIP(hostname);
   if (literalVersion !== 0) {
     if (isPrivateIp(hostname))

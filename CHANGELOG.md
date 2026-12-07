@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Webhook e CNPJ (07/12/2026, CRM-G2)
+- **CNPJ duplicado no PATCH (A-C-01).** `PATCH /companies/:id` com o CNPJ de outra empresa da mesma organização responde 409; gravar de volta o próprio CNPJ segue 200. A checagem é a mesma do `POST`, extraída para um método único. Sem índice único no banco (decisão do dono, 06/12/2026): a validação da API resolve, e as duplicatas que já existem continuam, visíveis na tela Duplicatas.
+- **409 com `existingCompanyId`.** O filtro global de exceções descartava o campo; agora o devolve (só em 409 e só esse campo). O corpo dos demais erros não muda.
+- **Webhook com IPv6 literal (A-C-04).** O guarda de SSRF passa a tirar os colchetes de `[::1]` e a tratar IPv4 mapeado em IPv6 também na forma hexadecimal (`::ffff:7f00:1`, a que o `URL` produz), além de NAT64 e do compatível obsoleto. Recusados no cadastro e na execução: loopback, não especificado, link-local, ULA, site-local e privados em IPv4, IPv6 e mapeados. Um IPv6 público literal agora é aceito (antes falhava por DNS).
+- Testes novos: `apps/api/test/integration/companies-taxid-conflict.spec.ts`, bloco "literais IPv6 entre colchetes e mapeados em hex (A-C-04)" em `packages/integrations-security/test/host-guard.spec.ts` e bloco "campos extras do objeto lançado" em `apps/api/test/unit/all-exceptions-presales-license.spec.ts`.
+
 ### Funil, pontuação do lead e documento infectado (07/12/2026, CRM-G3)
 - **Reabrir oportunidade (S-CRM-07).** Ganha ou perdida pode voltar a uma etapa aberta: o desfecho é limpo e o histórico de etapas registra a volta. Mover para a mesma etapa passa a responder 400 (antes gravava histórico, disparava automação e avisava o PreSales à toa).
 - **Documento infectado (A-C-07).** `GET /documents/:id/download-url` responde 403 para documento infectado ou com falha de scan. Documento em processamento continua baixando.
