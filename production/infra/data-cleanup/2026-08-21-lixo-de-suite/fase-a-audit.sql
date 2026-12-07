@@ -1,3 +1,7 @@
+-- ENCERRADO (CRM-AUDG, 07/12/2026): executado em 21/08/2026; NAO reexecutar. A migration 0149 barra
+-- DELETE no audit_log e a trilha do tenant de teste FICA, por decisao do dono.
+\echo ENCERRADO: nao reexecutar (CRM-AUDG)
+\quit
 -- =====================================================================================
 -- FASE A — a trilha de auditoria das organizações efêmeras.
 --
