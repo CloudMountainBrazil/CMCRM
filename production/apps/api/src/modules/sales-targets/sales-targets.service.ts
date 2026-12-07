@@ -55,13 +55,13 @@ const DETAIL_COLUMNS = [
  * 1. **Meta de liderança** (`source = 'lider'`): só `org_admin`/`executivo-comercial` criam,
  *    editam e apagam (capacidade `sales_targets.write`). É o forecast oficial.
  * 2. **Meta pessoal** (`source = 'pessoal'`): **qualquer** usuário cria para si mesmo, e só ele
- *    a enxerga — nem o gestor, nem o admin. Por isso o filtro de leitura não é o mesmo do item
- *    1: uma meta pessoal nunca entra no escopo "vejo as metas do meu time".
+ *    a altera. Leem-na também Gestor, Diretor e Administrador (CRM-V: veem TODAS as metas);
+ *    Executivo, Visualizador e Pré-vendas só a própria.
  * 3. **Alvo organização** (`user_id` e `team_id` nulos): topo da cascata, criado pela liderança.
  *
  * ⚠ A meta pessoal força `user_id = viewer` no servidor. Aceitar `userId` do corpo deixaria
  * qualquer vendedor criar "meta pessoal" no nome de outro — e, como meta pessoal só é visível
- * ao dono, o alvo nunca saberia.
+ * ao dono e à liderança, o alvo nunca saberia.
  */
 @Injectable()
 export class SalesTargetsService {
@@ -125,35 +125,34 @@ export class SalesTargetsService {
   }
 
   /**
-   * CRM-V (dono, 07/12/2026, "Cada um no seu papel"): Gestor e Administrador veem TODAS as metas
-   * de liderança da organização (`null` = sem recorte); todo outro perfil (Executivo, Visualizador
-   * e, sem decisão nova, Diretor e Pré-vendas) vê só a meta de liderança do PRÓPRIO usuário.
+   * CRM-V (dono, 07/12/2026, "Cada um no seu papel": "gestor e admin veem TODAS"; interpretação da
+   * GERENTE: o Diretor também, acima do Gestor). Gestor, Diretor e Administrador leem TODAS as metas
+   * da organização, de qualquer tipo (liderança ou pessoal) e alvo (organização, equipe, vendedor);
+   * todo outro perfil (Executivo, Visualizador, Pré-vendas) lê só a própria.
    */
-  private resolveScopeCondition(viewer: ViewerScope) {
-    if (viewer.role === "org_admin" || viewer.profileSlug === "gestor-comercial") return null;
-    return sql<boolean>`sales_targets.user_id = ${viewer.userId}`;
+  private seesAllTargets(viewer: ViewerScope): boolean {
+    return (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "gestor-comercial" ||
+      viewer.profileSlug === "diretor-comercial"
+    );
   }
 
-  /**
-   * Metas de liderança visíveis pelo escopo do perfil **mais** as metas pessoais do próprio
-   * viewer. A separação é explícita na query: meta pessoal de outra pessoa nunca aparece, nem
-   * para o `org_admin`.
-   */
+  /** Gestor, Diretor e Administrador: todas. Os demais: só as metas do próprio usuário (liderança e pessoais). */
   async list(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      const scopeCondition = this.resolveScopeCondition(viewer);
-      const leaderScope = scopeCondition
-        ? sql<boolean>`sales_targets.source = 'lider' and (${scopeCondition})`
-        : sql<boolean>`sales_targets.source = 'lider'`;
+      const sees = this.seesAllTargets(viewer);
 
       return trx
         .selectFrom("sales_targets")
         .leftJoin("users as target_user", "target_user.id", "sales_targets.user_id")
         .leftJoin("teams as target_team", "target_team.id", "sales_targets.team_id")
         .select(DETAIL_COLUMNS)
-        .where(
-          sql<boolean>`(${leaderScope}) or (sales_targets.source = 'pessoal' and sales_targets.user_id = ${viewer.userId})`,
+        .$if(!sees, (qb) =>
+          qb.where(
+            sql<boolean>`sales_targets.user_id = ${viewer.userId}`,
+          ),
         )
         .orderBy("sales_targets.period_start", "desc")
         .orderBy("sales_targets.metric_key", "asc")
@@ -396,7 +395,12 @@ export class SalesTargetsService {
       .executeTakeFirst();
     if (!existing) throw new NotFoundException("meta não encontrada");
     if (existing.source === "pessoal") {
-      if (existing.userId !== viewer.userId) throw new NotFoundException("meta não encontrada");
+      if (existing.userId !== viewer.userId) {
+        // Quem lê todas as metas já sabe que ela existe: 403. Os demais: 404 (nem enumerável).
+        if (this.seesAllTargets(viewer))
+          throw new ForbiddenException("meta pessoal só o dono altera");
+        throw new NotFoundException("meta não encontrada");
+      }
       return existing;
     }
     // CRM-V: meta de liderança fora do escopo de leitura = 404, igual à inexistente.

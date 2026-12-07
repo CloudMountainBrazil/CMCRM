@@ -161,7 +161,7 @@ describe("CRM-V: visibilidade de funis, metas e agenda (matriz por perfil)", () 
     });
   });
 
-  describe("metas: Executivo vê a PRÓPRIA; Gestor e Administrador veem TODAS", () => {
+  describe("metas: Executivo vê a PRÓPRIA; Gestor, Diretor e Administrador veem TODAS", () => {
     const ids: Record<string, string> = {};
     const listIds = async (u: SyntheticUser) =>
       ((await as(u).get("/sales-targets")).body as Array<{ id: string }>).map((t) => t.id);
@@ -190,14 +190,15 @@ describe("CRM-V: visibilidade de funis, metas e agenda (matriz por perfil)", () 
       expect(b).toContain(ids.pessoalB);
       expect(b).not.toContain(ids.liderA);
 
-      for (const u of [gestor, admin]) {
+      // Gestor, Diretor e Administrador: TODAS (liderança, organização e pessoal de B)
+      for (const u of [gestor, diretor, admin]) {
         const all = await listIds(u);
-        expect(all, u.email).toEqual(expect.arrayContaining([ids.liderA, ids.liderB, ids.org]));
-        expect(all, `${u.email}: meta pessoal de B nunca`).not.toContain(ids.pessoalB);
+        expect(all, u.email).toEqual(
+          expect.arrayContaining([ids.liderA, ids.liderB, ids.org, ids.pessoalB]),
+        );
       }
-      // Visualizador: recorte do CRM-B (só o próprio) -> não tem meta própria. Diretor e
-      // Pré-vendas: sem decisão nova, ficam como estavam (só o próprio).
-      for (const u of [vis, diretor, pre]) {
+      // Visualizador e Pré-vendas: só o próprio -> não têm meta própria.
+      for (const u of [vis, pre]) {
         const mine = await listIds(u);
         expect(mine, u.email).toEqual([]);
       }
@@ -241,6 +242,10 @@ describe("CRM-V: visibilidade de funis, metas e agenda (matriz por perfil)", () 
       expect(
         (await as(execA).patch(`/sales-targets/${ids.liderA}`).send({ targetValue: 2000 })).status,
       ).toBe(200);
+      // Quem lê todas não altera meta PESSOAL alheia: 403 (sabe que existe); Diretor altera a de liderança
+      expect(
+        (await as(gestor).patch(`/sales-targets/${ids.pessoalB}`).send({ targetValue: 5 })).status,
+      ).toBe(403);
       // Administrador altera e apaga a de B
       expect(
         (await as(admin).patch(`/sales-targets/${ids.liderB}`).send({ targetValue: 3000 })).status,
