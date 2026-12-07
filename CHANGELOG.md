@@ -4,6 +4,16 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Defeitos de tela corrigidos antes do vídeo de demonstração (07/12/2026, K-CRM-D)
+- **O rodapé e o selo da administração mostram o perfil de acesso**, não "Membro" (Gestor Comercial, Diretor Comercial, Visualizador etc.; "Sem perfil" quando não há). O texto sai do `profileSlug` que a sessão já devolve: a API e o valor gravado não mudaram.
+- **Auditoria sem ID nem chave crua.** A Auditoria de IA mostra o agente por nome e o alvo como "Empresa: Acme" ("registro removido" quando já não existe); a Trilha de auditoria mostra o nome do registro e deixa o ID só na dica; o trace da execução traz agente e data, não os 8 primeiros caracteres do ID. A dica do resumo das alterações é frase, não JSON.
+- **Texto em português onde havia código.** Situação da geração de análise (erro de status), modo e tipo de alvo das execuções, origem da conta sem dono, situação da pessoa, tipo de tarefa de IA e motivo de uso recusado no CMSaaS. O agente "Gestor Comercial" aparece como "Agente Gestor Comercial", para não se confundir com o perfil.
+- **Condição da automação em frase.** O editor em JSON continua (avançado); abaixo dele, a regra aparece lida em português.
+- **Números em pt-BR.** Tamanho de arquivo e variação percentual com vírgula decimal ("1,5 MB"); valor ausente em reais vira "—", não "R$ NaN".
+- **Sem janela nativa do navegador.** Excluir campo personalizado e regra de automação, inserir link no e-mail e erro de download de anexo/proposta usam a janela e o aviso do próprio sistema.
+- **Menu:** E-mail ganhou ícone próprio (envelope) e "Sem dono" deixou de repetir o de Oportunidades.
+- Enriquecimento e Duplicatas não mostram mais JSON nem "true/false" cru.
+
 ### Troca de senha obrigatória chega ao front (07/12/2026, CRM-F3)
 - **Quem precisa trocar a senha volta a ser levado à tela de troca.** O `AllExceptionsFilter` descartava o `code` `PASSWORD_CHANGE_REQUIRED` do 403 do `JwtAuthGuard`, e o cliente (`client.ts`) só redireciona para `/senha` por ele: a pessoa via "erro ao carregar". O filtro agora devolve esse `code` (valor exato, além dos `LICENSE_*`); `statusCode`, `message` e o corpo da porta do PreSales não mudam.
 

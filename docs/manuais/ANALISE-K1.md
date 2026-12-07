@@ -178,6 +178,39 @@ de negócio). Os defeitos abaixo são os que a leitura sustenta; **as capturas d
 D-1 a D-4 são o mesmo padrão ("ID no lugar de nome") e só aparecem a quem abre auditoria; D-5 aparece em TODA tela para todo usuário e é o que mais pesa na captura.
 Itens lidos só no contexto do `grep` (D-4, D-6, D-7): confirmar na captura antes de abrir correção.
 
+### 3.1 Situação das correções (K-CRM-D, 07/12/2026, branch `k-crm-d`)
+
+Regra aplicada: conserta-se na EXIBIÇÃO; o valor gravado e o contrato da API não mudaram.
+
+| # | Situação | O que foi feito |
+|---|---|---|
+| D-1 | corrigido (commit `b5ea9075`) | `AdminAuditPage` usa `AGENTE_LABEL` (`shared/rotulos.ts`, mapa único; o rodapé passou a usá-lo) |
+| D-2 | corrigido | alvo = tipo em português + nome do registro (`shared/nomeDoAlvo.ts`, lê lead/oportunidade/empresa; "registro removido" se não existe); ID só no `title` |
+| D-3 | corrigido | coluna "Registro" mostra o nome vindo do diff (`name`/`title`/...); sem nome, "Registro sem nome"; ID só no `title` |
+| D-4 | **confirmado** e corrigido | cabeçalho do trace = agente + data/hora; modo e tipo de alvo da lista também traduzidos |
+| D-5 | corrigido | `shell/perfil.ts` traduz o `profileSlug` da sessão; vale para o rodapé e para o selo do `AdminLayout` |
+| D-6 | **confirmado** e corrigido | `mensagemGeracaoNaoConcluida` (dois pontos em `AccountIntelligencePanel`) |
+| D-7 | **confirmado** e corrigido | `formatValue` não devolve mais JSON: mostra valores simples ou "—"; booleano vira Sim/Não |
+| D-8 | corrigido | `summarizeChanges` devolve a dica em frase (todas as alterações), nunca JSON |
+| D-9 | corrigido | frase da regra sob o editor (`shared/condicao.ts`); o JSON segue como edição avançada |
+| D-10 | corrigido | agente exibido como "Agente Gestor Comercial" (mapa único; o texto do `PipelinePage` já dizia "o agente") |
+| D-11 | corrigido | `EmailIcon` (envelope) para "E-mail" |
+| D-12 | corrigido (ícone) | "Sem dono" com o ícone de Pessoas; a explicação ao chegar por link já existe em `UnassignedOpportunitiesPage` ("Sem acesso a esta fila") |
+| D-13 | não é defeito | os dois itens abrem abas de Relatórios; descrever no manual |
+| D-14 | não é defeito | "Status" é palavra dicionarizada em português e é o termo usado em 10+ telas; nenhuma coluna usa "Situação" no lugar, exceto Produtos e a cadastral da Receita (nomes distintos de propósito) |
+
+#### Varredura por classe (todo o `apps/web/src`, fora de testes)
+
+| Classe | Achados | Corrigido |
+|---|---|---|
+| (a) ID cru | `AdminAuditPage.tsx` (alvo), `AdminAuditTrailPage.tsx` (registro), `AdminAiRunsPage.tsx` (trace), `AdminDuplicatesPage.tsx` (nome caía em `record.id`), `OpportunityDetailPage.tsx` (etapa desconhecida caía no ID) | todos; guarda estática em `shared/classes-de-defeito.test.ts` |
+| (b) código em inglês/enum | agente, modo e tipo de alvo (`AdminAiRunsPage`), kind de job no rodapé, `PendingOwnerList` (origem), `PersonDetailPage` (situação), `AdminSubscriptionPage` (tipo de tarefa de IA, tipo de comando, motivo recusado), objeto do diff da trilha | todos, via `shared/rotulos.ts` (`rotuloDe`/`textoLegivel`) |
+| (c) data/hora | todos os pontos usam `pt-BR` (24 h); nenhum formato en-US visível (`tasks/format.ts` usa en-US só para calcular fuso, sem texto na tela) | nada a corrigir |
+| (d) moeda/decimal | `toFixed` com ponto em tamanho de arquivo (6 cópias) e variação percentual (`ValueTrailPanel`), `US$ {string}` em `AdminSubscriptionPage`, `formatCurrencyBRL` com `NaN`/ausente | `formatDecimalBR`, `formatUsd`, `formatCurrencyBRL(null)` = "—" |
+| (e) janela nativa | `window.confirm` em `AdminCustomFieldsPage` e `AdminAutomationsPage`; `window.prompt` em `RichTextEditor`; `window.alert` em `OpportunityMessagingPanel`, `communications-shared`, `ProposalsPanel` | trocados por `Dialog`/`InlineError` do projeto |
+| (f) inglês visível | só empréstimos aceitos ("Status", "Pipeline", "E-mail"); "dry-run" no seletor de modo de `AdminAiRunsPage` segue como termo técnico escolhido pelo administrador | nada a corrigir |
+| (g) "Desconhecido"/undefined/null | só rótulos legítimos (`StakeholdersPanel`, `people/format.ts`); nenhum `undefined`/`null` literal na tela | nada a corrigir |
+
 ## 4. Plano dos manuais e da captura
 
 ### 4.1 Manual do Usuário (sumário)
