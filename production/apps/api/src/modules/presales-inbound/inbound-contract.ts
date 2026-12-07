@@ -468,7 +468,7 @@ export const DETALHES_DO_EVENTO: Record<NomeDeEvento, Readonly<Record<string, Re
   },
   project_canceled: { previous_status: slug(true) },
   requirements_review_reopened: {
-    origin: enumerado(["edit", "section_reanalysis", "analysis"], true),
+    origin: enumerado(["edit", "section_reanalysis", "analysis", "unmarked"], true),
     conformity_pct: pct,
     review_points: inteiro(0, 5000),
   },
@@ -941,6 +941,15 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
     default:
       return `Novidade na demanda de ${oportunidade}`;
   }
+}
+
+/**
+ * O título do aviso quando uma versão da proposta CHEGA (PUT da proposta). Não é o "pronta" do
+ * marco `proposal_ready` (esse é o evento do PreSales): chegar é receber a versão, e a versão vai
+ * no título para o aviso ser único por demanda e versão.
+ */
+export function tituloDaNovaVersaoDaProposta(oportunidade: string, versao: number): string {
+  return `Chegou a versão ${versao} da proposta de ${oportunidade}`;
 }
 
 // ─── F4: a proposta (D22, D23, D24) ────────────────────────────────────────────────────────────

@@ -11,6 +11,7 @@ import {
   deveAvisarNoSino,
   MARCOS_FORTES,
   STATUS_NO_CRM,
+  tituloDaNovaVersaoDaProposta,
   tituloDoMarco,
   TRANSICAO,
   validarEstadoDoProjeto,
@@ -564,8 +565,9 @@ export class PresalesInboundService {
     demanda: DemandaResolvida,
     evento: string,
     detalhe: string | null,
+    tituloProprio?: string,
   ): Promise<void> {
-    const titulo = tituloDoMarco(evento as never, demanda.opportunityName);
+    const titulo = tituloProprio ?? tituloDoMarco(evento as never, demanda.opportunityName);
     const base = {
       organization_id: demanda.organizationId,
       kind: "presales_demand",
@@ -1054,15 +1056,29 @@ export class PresalesInboundService {
           .where("id", "=", demanda.opportunityId)
           .execute();
 
-        // Uma proposta que chega é notícia para quem enviou a demanda: `proposal_ready` é marco
-        // forte no §2.8, e o evento correspondente pode nem ter chegado ainda (a fila do outro
-        // lado é por demanda, e nada garante a ordem entre um evento e uma proposta).
-        await this.avisarNoCrm(
-          trx,
-          demanda,
-          "proposal_ready",
-          `Versão ${proposta.version}, ${proposta.currency} ${proposta.total_value.toFixed(2)}`,
+        // Uma proposta que chega é notícia para quem enviou a demanda, mas NÃO é o "pronta": esse
+        // é o marco `proposal_ready`, que o PreSales envia como evento. Aqui o aviso tem título
+        // próprio (com a versão) e sai UMA vez por demanda e versão (CRM-I / ACH-E-06).
+        const tituloChegada = tituloDaNovaVersaoDaProposta(
+          demanda.opportunityName,
+          proposta.version,
         );
+        const jaAvisada = await trx
+          .selectFrom("notifications")
+          .select("id")
+          .where("source_table", "=", "presales_demands")
+          .where("source_id", "=", demanda.id)
+          .where("title", "=", tituloChegada)
+          .executeTakeFirst();
+        if (!jaAvisada) {
+          await this.avisarNoCrm(
+            trx,
+            demanda,
+            "proposal_generated",
+            `Versão ${proposta.version}, ${proposta.currency} ${proposta.total_value.toFixed(2)}`,
+            tituloChegada,
+          );
+        }
 
         const corpoResposta: Record<string, unknown> = {
           crm_proposal_id: criada.id,
@@ -1093,24 +1109,7 @@ export class PresalesInboundService {
 
     if (resposta.status === 201) {
       this.notificarMudancaDaDemanda(demanda, "proposal");
-      void this.email
-        .avisarMarcoForte({
-          organizationId: demanda.organizationId,
-          demandId: demanda.id,
-          opportunityId: demanda.opportunityId,
-          opportunityName: demanda.opportunityName,
-          sentByUserId: demanda.sentByUserId,
-          evento: "proposal_ready",
-          motivo: `Versão ${proposta.version}, ${proposta.currency} ${proposta.total_value.toFixed(2)}`,
-          quem: proposta.approval?.approved_by?.name ?? null,
-        })
-        .catch((err) =>
-          this.logger.warn(
-            `cdc16 F4: falha ao enviar o e-mail da proposta da demanda ${demanda.demandRef}: ${
-              err instanceof Error ? err.message : String(err)
-            }`,
-          ),
-        );
+      // O e-mail de "proposta pronta" é do evento `proposal_ready` (marco forte), não da chegada.
     }
 
     return resposta;

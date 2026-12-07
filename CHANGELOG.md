@@ -4,6 +4,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Integração com o PreSales: cancelamento, proposta e origem nova (07/12/2026, CRM-I)
+- **Cancelar demanda encerrada responde 409 (ACH-E-05).** Demanda `returned`, `cancelled` ou `completed` no PreSales devolve 409 `demand_closed` (era 400); demanda que não chegou ao PreSales devolve 409 `demand_not_delivered`. Nenhum pedido é gravado.
+- **Aviso da proposta, um por demanda e versão (ACH-E-06).** A chegada de uma versão passa a avisar "Chegou a versão N da proposta de X", uma vez. O "A proposta de X está pronta" e o e-mail de marco forte saem só do evento `proposal_ready`. Antes eram 2 a 3 avisos por proposta.
+- **`requirements_review_reopened` aceita `origin: unmarked` (ACH-E-01).** Publicar o CMCRM antes de o CMPCP emitir essa origem; a timeline mostra "Revisão desmarcada".
+- **Ficha incompleta (ACH-E-02): sem mudança.** Segue 400 do validador; a tela já bloqueia o envio e mostra o que falta (`calcularPendencias`).
+- Teste novo: `apps/api/test/integration/crm-i-integracao.spec.ts`.
+
 ### Regras isoladas: campo personalizado, meta duplicada e telefone na eliminação (07/12/2026, CRM-G1)
 - **Campo personalizado volta a salvar (A-C-05).** `PUT /custom-field-values/...` devolvia 400 "property value should not exist": o `value` do DTO não tinha decorator e o `ValidationPipe` o tratava como propriedade inexistente. Entrou `@Allow()`; o tipo continua sendo decidido pelo serviço ('abc' em campo numérico segue 400, `null` limpa).
 - **Meta duplicada devolve 409 (A-C-06).** `POST /sales-targets` e o `PATCH` que move o período para cima de outra meta batiam no índice único e saíam 500. Agora o 23505 vira 409 "já existe uma meta para este escopo e período".

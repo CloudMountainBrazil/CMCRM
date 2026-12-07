@@ -372,6 +372,7 @@ const ORIGEM_DA_EDICAO: Record<string, string> = {
   edit: "Edição manual",
   section_reanalysis: "Reanálise de seção",
   analysis: "Nova análise completa",
+  unmarked: "Revisão desmarcada",
 };
 
 const MODO_DE_ATRIBUICAO: Record<string, string> = {

@@ -41,6 +41,8 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | `/api/external/cmiam/*` | CMIaM | Token de máquina do contrato do CMIaM. Erros no envelope `{contract_version, request_jti, error}` |
 | `/api/integrations/webhooks/*` | Google, Microsoft, Read.ai | Token de push ou segredo de webhook por provedor |
 
+Cancelar demanda do PreSales: o pedido de cancelamento de demanda já `returned`, `cancelled` ou `completed` no PreSales responde **409** `{error:"demand_closed"}` (antes 400); demanda que não chegou ao PreSales responde **409** `{error:"demand_not_delivered"}`. Nenhum pedido é gravado. Ficha incompleta no envio ao PreSales segue **400** do validador (a tela só habilita "Enviar" com a ficha completa e mostra o que falta; o 422 `faltamNaFicha` só vale para valor malformado que passa do validador).
+
 O contrato do PreSales é versionado (`cmcrm-inbound.v1`). Caminho fora do contrato responde 404 mesmo com chave válida.
 
 ## Limites
