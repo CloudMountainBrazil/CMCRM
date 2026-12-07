@@ -16,7 +16,8 @@ vi.mock("./AdminLayout.js", () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-const { ENTITY_TABLE_LABEL } = await import("./AdminAuditTrailPage.js");
+const { ENTITY_TABLE_LABEL, ACTION_LABEL, ACAO_GENERICA, rotuloDaAcao } =
+  await import("./AdminAuditTrailPage.js");
 const { AdminAuditTrailPage } = await import("./AdminAuditTrailPage.js");
 
 /** Lido em build-time pelo Vite (`?raw`), não em runtime do Node — por isso não precisa de
@@ -397,5 +398,90 @@ describe('Trilha de auditoria — coluna "O que mudou" sem identificador técnic
     ]);
     expect(findRawIdentifiers("chave topConcentration no gráfico")).toEqual(["topConcentration"]);
     expect(findRawIdentifiers("Etapa: Novo → Qualificado")).toEqual([]);
+  });
+});
+
+/**
+ * CRM-F (G-04) — o teste-guarda por TABELA não pegava AÇÃO: `privacy.subject_purge` e `cmiam.*`
+ * saíam crus na coluna "Ação". Esta varredura lê o código que EMITE ação (API e worker) e falha
+ * citando a ação sem rótulo.
+ */
+const fontesDeAcao = import.meta.glob<string>(
+  [
+    "../../../../api/src/**/*.ts",
+    "!../../../../api/src/**/*.test.ts",
+    "!../../../../api/src/**/*.spec.ts",
+    "../../../../../infra/temporal/src/**/*.ts",
+    "!../../../../../infra/temporal/src/**/*.test.ts",
+  ],
+  { eager: true, import: "default", query: "?raw" },
+);
+
+const ACAO_EXPLICITA =
+  /["'`]((?:auth|cmiam|privacy|platform|contingency)\.[a-z_]+(?:\.[a-z_]+)*)["'`]/g;
+
+function acoesEmitidasNoCodigo(): Set<string> {
+  const achadas = new Set<string>();
+  for (const codigo of Object.values(fontesDeAcao))
+    for (const m of codigo.matchAll(ACAO_EXPLICITA)) achadas.add(m[1]!);
+  return achadas;
+}
+
+describe("ACTION_LABEL x ações explícitas emitidas (CRM-F, G-04)", () => {
+  it("toda ação emitida no código tem rótulo pt-BR", () => {
+    const emitidas = acoesEmitidasNoCodigo();
+    // A varredura precisa achar as ações conhecidas — se cair a zero a regex parou de casar.
+    expect(emitidas.size).toBeGreaterThan(20);
+    expect(emitidas.has("privacy.subject_purge")).toBe(true);
+    const semRotulo = [...emitidas].filter((acao) => !(acao in ACTION_LABEL));
+    expect(semRotulo, `ação(ões) sem rótulo: ${JSON.stringify(semRotulo)}`).toEqual([]);
+  });
+
+  it("ação desconhecida cai em 'Evento do sistema'; sufixo variável tem rótulo por prefixo", () => {
+    expect(rotuloDaAcao("uma.acao.nova")).toBe(ACAO_GENERICA);
+    expect(rotuloDaAcao("cmiam.refused.rate_limited")).toBe("Pedido do CMIaM recusado");
+    expect(rotuloDaAcao("insert")).toBe("Criação");
+  });
+});
+
+describe("Trilha de auditoria — eliminação de titular (CRM-F, G-04)", () => {
+  it("privacy.subject_purge: rótulo em português e resumo sem JSON cru", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [
+        {
+          id: "11111111-1111-1111-1111-111111111111",
+          actorUserId: null,
+          actorUserName: null,
+          action: "privacy.subject_purge",
+          entityTable: "privacy_subject_purge",
+          entityId: "33333333-3333-3333-3333-333333333333",
+          changes: {
+            old: null,
+            new: {
+              purgeId: "33333333-3333-3333-3333-333333333333",
+              deleted: { audit_log: 4 },
+              anonymized: { audit_log: 2 },
+              deletedTotal: 4,
+              anonymizedTotal: 2,
+            },
+          },
+          createdAt: "2026-12-07T10:00:00.000Z",
+        },
+      ],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    });
+    render(<AdminAuditTrailPage />);
+    await waitFor(() =>
+      expect(screen.getAllByText("Eliminação de titular (LGPD)").length).toBeGreaterThan(0),
+    );
+    const texto = collectRenderedText(document.body);
+    expect(
+      screen.getByText(/4 registro\(s\) de auditoria eliminado\(s\) e 2 anonimizado\(s\)/),
+    ).toBeInTheDocument();
+    expect(texto).not.toContain("{");
+    expect(texto).not.toContain("privacy.subject_purge");
+    expect(texto).not.toContain("purgeId");
   });
 });

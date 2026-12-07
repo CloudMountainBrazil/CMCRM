@@ -15,7 +15,8 @@ export interface NavDrawerProps {
   navTop: NavItem[];
   /** Cru: cada item ainda passa por `isNavItemVisible` aqui dentro, igual à barra larga. */
   navGroups: NavGroup[];
-  navAdmin: NavItem;
+  /** `null`: o usuário não abre nenhuma página de Administração (CRM-F, G-01). */
+  navAdmin: NavItem | null;
   isNavItemVisible: (item: NavItem) => boolean;
   isActive: (item: NavItem) => boolean;
   /** Mesma regra do botão "Administração" na barra larga (`AppBar.tsx`): `startsWith`, não
@@ -148,9 +149,11 @@ export function NavDrawer({
             </div>
           ))}
 
-          <div className="mt-2 border-t border-border pt-2">
-            <DrawerLink item={navAdmin} isActiveItem={navAdminIsActive} onNavigated={fechar} />
-          </div>
+          {navAdmin ? (
+            <div className="mt-2 border-t border-border pt-2">
+              <DrawerLink item={navAdmin} isActiveItem={navAdminIsActive} onNavigated={fechar} />
+            </div>
+          ) : null}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

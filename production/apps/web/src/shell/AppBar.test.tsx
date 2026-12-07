@@ -9,7 +9,7 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import { AppBar } from "./AppBar.js";
-import type { NavCounts } from "./useSession.js";
+import type { NavCounts, ShellUser } from "./useSession.js";
 
 /**
  * `AppBar` chama `listNotifications()` ao montar (sino de notificações) — mesmo padrão de
@@ -34,7 +34,17 @@ globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserv
 const NAV_COUNTS_ZERADO: NavCounts = { communications: 0, approvals: 0, leads: 0, messages: 0 };
 
 /** Mesma topologia mínima que `TopNav.test.tsx` usava (aposentado na Fase 4, 12/10/2026): uma rota-raiz que renderiza o componente sob teste. */
-function renderAppBar() {
+const USUARIO_ADMIN: ShellUser = {
+  id: "user-1",
+  name: "Ana Souza",
+  email: "ana.souza@empresa.com",
+  role: "org_admin",
+  phone: null,
+  jobTitle: null,
+  capabilities: [],
+};
+
+function renderAppBar(user: ShellUser = USUARIO_ADMIN) {
   function Chrome() {
     return (
       <AppBar
@@ -46,15 +56,7 @@ function renderAppBar() {
         onOpenCopilot={() => {}}
         copilotOpen={false}
         copilotPending={false}
-        user={{
-          id: "user-1",
-          name: "Ana Souza",
-          email: "ana.souza@empresa.com",
-          role: "org_admin",
-          phone: null,
-          jobTitle: null,
-          capabilities: [],
-        }}
+        user={user}
       />
     );
   }
@@ -182,5 +184,42 @@ describe("AppBar", () => {
     // Radix (mora noutro componente), então sem `onCloseAutoFocus` (`NavDrawer.tsx`) o foco
     // ficava solto depois do Esc.
     expect(botaoAbrir).toHaveFocus();
+  });
+
+  /**
+   * CRM-F (G-01/G-02) — o que cada perfil VÊ no menu. Falha na base (o item "Administração" e
+   * "Sem dono" apareciam para todos) e passa com a guarda por capacidade.
+   */
+  describe("menu por perfil (CRM-F)", () => {
+    const membro = (extra: Partial<ShellUser>): ShellUser => ({
+      ...USUARIO_ADMIN,
+      id: "user-2",
+      role: "member",
+      ...extra,
+    });
+
+    it("Visualizador e Executivo não veem o item Administração", async () => {
+      for (const usuario of [
+        membro({ profileSlug: "visualizador", capabilities: ["reports.view"] }),
+        membro({ profileSlug: "executivo-comercial", capabilities: ["business.write"] }),
+      ]) {
+        const { unmount } = renderAppBar(usuario);
+        await screen.findByRole("link", { name: "Meu Dia" });
+        expect(screen.queryByRole("link", { name: "Administração" })).toBeNull();
+        unmount();
+      }
+    });
+
+    it("Gestor com ai.governance vê Administração, que abre a primeira página de IA", async () => {
+      renderAppBar(membro({ profileSlug: "gestor-comercial", capabilities: ["ai.governance"] }));
+      const link = await screen.findByRole("link", { name: "Administração" });
+      expect(link.getAttribute("href")).toBe("/app/admin/ai/skills");
+    });
+
+    it("org_admin vê Administração, que abre a Saúde do Sistema", async () => {
+      renderAppBar();
+      const link = await screen.findByRole("link", { name: "Administração" });
+      expect(link.getAttribute("href")).toBe("/app/admin/system-health");
+    });
   });
 });

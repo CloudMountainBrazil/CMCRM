@@ -32,8 +32,42 @@ export function lerModoDeBloqueio(): ModoDeBloqueio | null {
   return modoAtual;
 }
 
-/** Corpo de erro do `LicenseEnforcementGuard`: 403 + `code`. */
+/**
+ * CRM-F (acréscimo de 07/12, efeito do CRM-C): quando o servidor NÃO consegue verificar a licença
+ * (CMSaaS e cache indisponíveis) ele recusa tudo com 503 `LICENSE_CHECK_UNAVAILABLE` — fail-closed.
+ * Não é suspensão (403, `ModoDeBloqueio`) e passa sozinho: por isso é um estado à parte, que a
+ * primeira resposta boa limpa — sem ele, a faixa "não foi possível verificar" ficaria na tela
+ * depois de a verificação ter voltado.
+ */
+let verificacaoIndisponivel = false;
+
+function definirVerificacaoIndisponivel(valor: boolean): void {
+  if (valor === verificacaoIndisponivel) return;
+  verificacaoIndisponivel = valor;
+  ouvintes.forEach((ouvinte) => ouvinte());
+}
+
+export function lerVerificacaoIndisponivel(): boolean {
+  return verificacaoIndisponivel;
+}
+
+/** Uma resposta que NÃO é a recusa de verificação: a licença voltou a ser verificável. */
+export function sinalizarLicencaVerificada(): void {
+  definirVerificacaoIndisponivel(false);
+}
+
+/** O erro é o 503 de verificação de licença indisponível (fail-closed)? */
+export function verificacaoDeLicencaIndisponivelDoErro(erro: unknown): boolean {
+  const detalhes = (erro as { status?: unknown; details?: { code?: unknown } } | null) ?? null;
+  return detalhes?.status === 503 && detalhes.details?.code === "LICENSE_CHECK_UNAVAILABLE";
+}
+
+/** Corpo de erro do `LicenseEnforcementGuard`: 403 + `code`; 503 + `LICENSE_CHECK_UNAVAILABLE`. */
 export function sinalizarBloqueioDeLicenca(status: number, corpo: { code?: unknown }): void {
+  if (status === 503 && corpo.code === "LICENSE_CHECK_UNAVAILABLE") {
+    definirVerificacaoIndisponivel(true);
+    return;
+  }
   if (status !== 403) return;
   if (corpo.code === "LICENSE_READ_ONLY") definirModoDeBloqueio("read_only");
   else if (corpo.code === "LICENSE_FULL_LOCKOUT") definirModoDeBloqueio("full_lockout");
@@ -58,6 +92,14 @@ function assinar(ouvinte: () => void): () => void {
 export function useModoDeBloqueio(): ModoDeBloqueio | null {
   return useSyncExternalStore(assinar, lerModoDeBloqueio, lerModoDeBloqueio);
 }
+
+export function useVerificacaoDeLicencaIndisponivel(): boolean {
+  return useSyncExternalStore(assinar, lerVerificacaoIndisponivel, lerVerificacaoIndisponivel);
+}
+
+/** Faixa do 503: o que aconteceu e o que fazer (a verificação volta sozinha, nada se perdeu). */
+export const TEXTO_VERIFICACAO_INDISPONIVEL =
+  "Não foi possível verificar a licença desta instalação agora. Por segurança, o sistema recusa as operações até a verificação voltar — tente de novo em instantes. Nada foi perdido; se persistir, avise o administrador.";
 
 export const DICA_SOMENTE_LEITURA = "Instalação em somente leitura";
 

@@ -4,6 +4,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Telas de administração por permissão (07/12/2026, CRM-F)
+- **Menu e rotas (G-01/G-02).** "Administração" e as telas `/app/admin/*` só existem para quem tem a capacidade da seção (Administrador: tudo; `ai.governance`: só IA). Rota direta sem permissão mostra "Sem acesso a esta área" e a página nem monta, sem erro de console por 403. A fila "Sem dono" some para quem o servidor recusa (Diretor, Visualizador). `/api/session` devolve `user.profileSlug`.
+- **Subscrição (G-03).** Leitura que falha mostra só o aviso de erro; não diz mais "Nenhum heartbeat" nem "chave não configurada".
+- **Trilha de auditoria (G-04).** Rótulo em português para `privacy.subject_purge`, `auth.cmiam.*`, `cmiam.*` e `contingency.*`; resumo legível da eliminação de titular; filtro de ação com as ações explícitas; "Evento do sistema" para ação desconhecida. O teste varre o código atrás de ação sem rótulo.
+- **Licença (acréscimo do CRM-C).** O 503 "não foi possível verificar a licença" tem aviso próprio ("Tentar de novo"), distinto de somente leitura e bloqueio total, e some quando a verificação volta.
+- Testes: `acesso.test.ts`, `GuardaAdmin.test.tsx`, `UnassignedOpportunitiesPage.guarda.test.tsx`, `AdminSubscriptionPage.test.tsx`, `ShellNotices.test.tsx`; ampliados `AppBar.test.tsx`, `AdminAuditTrailPage.test.tsx`, `licenca.test.ts`.
+
 ### Tarefa de automação vai ao dono do registro (07/12/2026, CRM-AU)
 A ação "criar tarefa" das automações atribui sempre ao dono do registro que disparou (empresa, pessoa, lead ou oportunidade). Sem dono, vai ao criador, se ativo; senão ao administrador ativo mais antigo. O responsável fixo das regras antigas passa a ser ignorado; as regras continuam funcionando, sem migration. O editor avisa na própria ação.
 

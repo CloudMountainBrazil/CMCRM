@@ -21,7 +21,8 @@ import {
   SunIcon,
 } from "./icons";
 import type { Theme } from "./theme";
-import type { NavCounts, ShellUser } from "./useSession.js";
+import { podeAtribuirSemDono, type NavCounts, type ShellUser } from "./useSession.js";
+import { primeiraRotaDeAdministracao } from "../pages/admin/acesso.js";
 import logo from "../assets/logo-lockup-dark.png";
 import logoIcon from "../assets/logo-icon.png";
 import { NavDrawer } from "./NavDrawer.js";
@@ -235,7 +236,14 @@ export function AppBar({
     void navigate({ to: notification.route });
   }
 
-  const isNavItemVisible = (item: NavItem) => !item.requiresPresales || presalesConfigured;
+  const isNavItemVisible = (item: NavItem) =>
+    (!item.requiresPresales || presalesConfigured) &&
+    (!item.requiresAtribuirSemDono || podeAtribuirSemDono(user));
+
+  // CRM-F (G-01): "Administração" só existe para quem abre alguma página dela, e leva à primeira
+  // que ABRE (o destino fixo `system-health` é do administrador).
+  const destinoDaAdministracao = primeiraRotaDeAdministracao(user);
+  const navAdmin = destinoDaAdministracao ? { ...NAV_ADMIN, path: destinoDaAdministracao } : null;
 
   const visibleNavTop = useMemo(
     () => NAV_TOP.filter(isNavItemVisible),
@@ -378,11 +386,13 @@ export function AppBar({
           </NavigationMenu.List>
         </div>
 
-        <NavigationMenu.List className="flex flex-shrink-0 items-center border-l border-nav-border pl-2">
-          <NavigationMenu.Item>
-            <NavMenuLink item={NAV_ADMIN} isActive={pathname.startsWith("/app/admin")} emBarra />
-          </NavigationMenu.Item>
-        </NavigationMenu.List>
+        {navAdmin ? (
+          <NavigationMenu.List className="flex flex-shrink-0 items-center border-l border-nav-border pl-2">
+            <NavigationMenu.Item>
+              <NavMenuLink item={navAdmin} isActive={pathname.startsWith("/app/admin")} emBarra />
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+        ) : null}
 
         <NavigationMenu.Viewport
           className="absolute top-full z-50"
@@ -670,7 +680,7 @@ export function AppBar({
         triggerRef={abrirMenuButtonRef}
         navTop={visibleNavTop}
         navGroups={NAV_GROUPS}
-        navAdmin={NAV_ADMIN}
+        navAdmin={navAdmin}
         isNavItemVisible={isNavItemVisible}
         isActive={isActive}
         navAdminIsActive={pathname.startsWith("/app/admin")}

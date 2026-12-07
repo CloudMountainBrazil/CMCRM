@@ -694,58 +694,67 @@ export function AdminSubscriptionPage() {
     >
       {erroDeCarregamento ? <InlineError message={erroDeCarregamento} variant="banner" /> : null}
 
-      {platform ? (
+      {/*
+        CRM-F (G-03): com a leitura falhada NÃO se sabe se houve heartbeat nem qual é a chave — o
+        banner acima é a única afirmação possível. Estado vazio ("nenhum heartbeat"), cartão da
+        chave ("Não configurada") e as ações (forçar heartbeat) só valem com dado lido.
+      */}
+      {erroDeCarregamento ? null : (
         <>
-          <CartaoContrato platform={platform} />
-          <CartaoCliente platform={platform} />
+          {platform ? (
+            <>
+              <CartaoContrato platform={platform} />
+              <CartaoCliente platform={platform} />
+            </>
+          ) : (
+            <div className="rounded-lg border border-border bg-surface p-4 font-sans type-aux text-text-muted">
+              Nenhum heartbeat real chegou ainda do CMSaaS (o processo em segundo plano ainda não
+              rodou o ciclo, ou a instalação não está registrada) — sem dado fabricado aqui. Use
+              "Forçar heartbeat agora", abaixo.
+            </div>
+          )}
+
+          <CartaoConexao platform={platform} onRecarregar={recarregar} />
+
+          <CartaoChave
+            credential={dados?.credential ?? null}
+            onTrocada={(atualizada) =>
+              setDados((atual) => (atual ? { ...atual, credential: atualizada } : atual))
+            }
+          />
+
+          {dados?.iacache ? <CartaoIacache iacache={dados.iacache} /> : null}
+
+          <SectionCard bodyClassName="flex flex-col gap-3">
+            <h4 className="type-card-title text-text">Mensagens recebidas do CMSaaS</h4>
+            {!dados || dados.messages.length === 0 ? (
+              <p className="type-aux text-text-muted">
+                Nenhuma mensagem recebida até agora. Mensagens são entregues uma única vez pelo
+                CMSaaS, no heartbeat, e ficam guardadas aqui a partir do momento em que chegam.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {dados.messages.map((mensagem) => (
+                  <ItemDeMensagem key={mensagem.id} mensagem={mensagem} />
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+
+          <SectionCard bodyClassName="flex flex-col gap-3">
+            <h4 className="type-card-title text-text">Comandos recebidos do CMSaaS</h4>
+            {!dados || dados.commands.length === 0 ? (
+              <p className="type-aux text-text-muted">Nenhum comando recebido até agora.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {dados.commands.map((comando) => (
+                  <ItemDeComando key={comando.id} comando={comando} />
+                ))}
+              </ul>
+            )}
+          </SectionCard>
         </>
-      ) : (
-        <div className="rounded-lg border border-border bg-surface p-4 font-sans type-aux text-text-muted">
-          Nenhum heartbeat real chegou ainda do CMSaaS (o processo em segundo plano ainda não rodou
-          o ciclo, ou a instalação não está registrada) — sem dado fabricado aqui. Use "Forçar
-          heartbeat agora", abaixo.
-        </div>
       )}
-
-      <CartaoConexao platform={platform} onRecarregar={recarregar} />
-
-      <CartaoChave
-        credential={dados?.credential ?? null}
-        onTrocada={(atualizada) =>
-          setDados((atual) => (atual ? { ...atual, credential: atualizada } : atual))
-        }
-      />
-
-      {dados?.iacache ? <CartaoIacache iacache={dados.iacache} /> : null}
-
-      <SectionCard bodyClassName="flex flex-col gap-3">
-        <h4 className="type-card-title text-text">Mensagens recebidas do CMSaaS</h4>
-        {!dados || dados.messages.length === 0 ? (
-          <p className="type-aux text-text-muted">
-            Nenhuma mensagem recebida até agora. Mensagens são entregues uma única vez pelo CMSaaS,
-            no heartbeat, e ficam guardadas aqui a partir do momento em que chegam.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {dados.messages.map((mensagem) => (
-              <ItemDeMensagem key={mensagem.id} mensagem={mensagem} />
-            ))}
-          </ul>
-        )}
-      </SectionCard>
-
-      <SectionCard bodyClassName="flex flex-col gap-3">
-        <h4 className="type-card-title text-text">Comandos recebidos do CMSaaS</h4>
-        {!dados || dados.commands.length === 0 ? (
-          <p className="type-aux text-text-muted">Nenhum comando recebido até agora.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {dados.commands.map((comando) => (
-              <ItemDeComando key={comando.id} comando={comando} />
-            ))}
-          </ul>
-        )}
-      </SectionCard>
     </AdminLayout>
   );
 }
