@@ -9,9 +9,11 @@ import {
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
+import { toDateOnly } from "../../common/date-only.js";
 import { KYSELY_DB } from "../../db/db.module.js";
 import type { CreateSalesTargetDto } from "./dto/create-sales-target.dto.js";
 import type { UpdateSalesTargetDto } from "./dto/update-sales-target.dto.js";
+import { isOwnRowsProfile } from "../permissions/row-scope.js";
 import { findMetric } from "./metric-catalog.js";
 
 interface ViewerScope {
@@ -117,38 +119,18 @@ export class SalesTargetsService {
     return viewer.role === "org_admin" || viewer.capabilities.includes("business.write");
   }
 
-  /** `null` = vê todas as metas de liderança; senão, a condição de escopo a aplicar. */
-  private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (
-      viewer.role === "org_admin" ||
-      viewer.profileSlug === "executivo-comercial" ||
-      viewer.profileSlug === "visualizador"
-    ) {
-      return null;
-    }
-    if (viewer.profileSlug === "gestor-comercial") {
-      const managedTeams = await trx
-        .selectFrom("teams")
-        .select("id")
-        .where("manager_user_id", "=", viewer.userId)
-        .execute();
-      const teamIds = managedTeams.map((t) => t.id);
-      const memberIds = teamIds.length
-        ? (
-            await trx.selectFrom("users").select("id").where("team_id", "in", teamIds).execute()
-          ).map((u) => u.id)
-        : [];
-      if (teamIds.length === 0 && memberIds.length === 0) return sql<boolean>`false`;
-      const teamCond = teamIds.length
-        ? sql<boolean>`sales_targets.team_id in (${sql.join(teamIds)})`
-        : sql<boolean>`false`;
-      const userCond = memberIds.length
-        ? sql<boolean>`sales_targets.user_id in (${sql.join(memberIds)})`
-        : sql<boolean>`false`;
-      // A meta da organização inteira é o topo da cascata do time dele — sem ela, o gestor vê
-      // as filhas e não vê de onde vieram.
-      return sql<boolean>`(${teamCond}) or (${userCond}) or (sales_targets.user_id is null and sales_targets.team_id is null)`;
-    }
+  /** Executivo e Visualizador (CRM-B): além de ler só a própria meta, não escrevem a de outro alvo. */
+  private seesOnlyOwn(viewer: ViewerScope): boolean {
+    return isOwnRowsProfile({ role: viewer.role, profileSlug: viewer.profileSlug });
+  }
+
+  /**
+   * CRM-V (dono, 07/12/2026, "Cada um no seu papel"): Gestor e Administrador veem TODAS as metas
+   * de liderança da organização (`null` = sem recorte); todo outro perfil (Executivo, Visualizador
+   * e, sem decisão nova, Diretor e Pré-vendas) vê só a meta de liderança do PRÓPRIO usuário.
+   */
+  private resolveScopeCondition(viewer: ViewerScope) {
+    if (viewer.role === "org_admin" || viewer.profileSlug === "gestor-comercial") return null;
     return sql<boolean>`sales_targets.user_id = ${viewer.userId}`;
   }
 
@@ -160,7 +142,7 @@ export class SalesTargetsService {
   async list(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      const scopeCondition = this.resolveScopeCondition(viewer);
       const leaderScope = scopeCondition
         ? sql<boolean>`sales_targets.source = 'lider' and (${scopeCondition})`
         : sql<boolean>`sales_targets.source = 'lider'`;
@@ -259,6 +241,10 @@ export class SalesTargetsService {
       const source = dto.source ?? "lider";
       if (source === "lider" && !this.canManage(viewer))
         throw new ForbiddenException("perfil sem permissão para cadastrar metas da organização");
+      // CRM-V: quem só enxerga a própria meta não cadastra meta de liderança de outro alvo
+      // (vendedor alheio, equipe ou organização): não poderia nem vê-la depois.
+      if (source === "lider" && this.seesOnlyOwn(viewer) && (dto.userId ?? null) !== viewer.userId)
+        throw new ForbiddenException("perfil só cadastra meta de liderança do próprio usuário");
       /**
        * Achado M2 da revisão de segurança da Fase 5. Meta pessoal é escrita de qualquer usuário
        * — mas "qualquer usuário" nunca quis dizer "inclusive quem é somente leitura". Antes da
@@ -353,8 +339,8 @@ export class SalesTargetsService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       const existing = await this.requireWritable(trx, viewer, id);
 
-      const periodStart = dto.periodStart ?? String(existing.periodStart);
-      const periodEnd = dto.periodEnd ?? String(existing.periodEnd);
+      const periodStart = dto.periodStart ?? toDateOnly(existing.periodStart);
+      const periodEnd = dto.periodEnd ?? toDateOnly(existing.periodEnd);
       if (periodEnd < periodStart)
         throw new BadRequestException("período inválido: data final anterior à inicial");
       if (dto.parentTargetId) {
@@ -390,7 +376,8 @@ export class SalesTargetsService {
   }
 
   /**
-   * Meta pessoal: só o dono escreve. Meta de liderança: só quem gerencia. O 404 para meta
+   * Meta pessoal: só o dono escreve. Meta de liderança: só quem gerencia, e só dentro do
+   * escopo de leitura (CRM-V). O 404 para meta
    * pessoal de outra pessoa é deliberado — 403 confirmaria que ela existe, e meta pessoal
    * não deve ser nem enumerável.
    */
@@ -412,6 +399,9 @@ export class SalesTargetsService {
       if (existing.userId !== viewer.userId) throw new NotFoundException("meta não encontrada");
       return existing;
     }
+    // CRM-V: meta de liderança fora do escopo de leitura = 404, igual à inexistente.
+    if (this.seesOnlyOwn(viewer) && existing.userId !== viewer.userId)
+      throw new NotFoundException("meta não encontrada");
     if (!this.canManage(viewer))
       throw new ForbiddenException("perfil sem permissão para alterar metas da organização");
     return existing;

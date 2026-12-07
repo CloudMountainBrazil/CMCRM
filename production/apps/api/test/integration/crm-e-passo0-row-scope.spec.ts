@@ -44,8 +44,9 @@ import {
  * (a)/(a2) Rotas por id que não passavam pelo recorte de linhas: `/companies/:id/enrichment*`
  *     (empresa), `/value-trail/opportunities/:id` e as rotas de PreSales por oportunidade/demanda.
  *     Fora do escopo = 404, nos dois sentidos (A→B e B→A), por HTTP (o defeito estava no controller).
- * (b) Leituras que o dono ainda NÃO decidiu (agenda, metas, funis): o teste só DOCUMENTA o que o
- *     Executivo A vê de B hoje. Se a decisão mudar o comportamento, estes testes devem mudar junto.
+ * (b) Agenda, metas e funis: decididos pelo dono em 07/12/2026 (CRM-V, "Cada um no seu papel").
+ *     Aqui ficam as afirmações curtas do Executivo A; a matriz perfil x entidade x operação está
+ *     em `crm-v-visibilidade.spec.ts`.
  * (c) Lacunas do B2: stakeholder de pessoa alheia e evento de agenda com oportunidade alheia.
  */
 function authByHeader(org: SyntheticOrg) {
@@ -317,15 +318,15 @@ describe("CRM-E passo 0: recorte do CRM-B nas rotas por id", () => {
     });
   });
 
-  describe("(b) agenda, metas e funis — DECISÃO DO DONO PENDENTE: documenta o comportamento de hoje", () => {
-    it("agenda: cada usuário só vê a PRÓPRIA agenda (Executivo A não vê o evento de B; admin vê)", async () => {
+  describe("(b) agenda, metas e funis — decisão do dono, 07/12/2026 (CRM-V)", () => {
+    it("agenda: só o DONO e os participantes veem (Executivo A não vê o evento de B; nem o administrador, que não é dono nem participante)", async () => {
       const mine = rows.get(execA.id)!.event;
       const theirs = rows.get(execB.id)!.event;
       const seenByA = await calendar.list(tenantOf(org, execA), execA.email, {});
       const idsA = seenByA.map((e) => e.id);
       expect(idsA).toContain(mine);
       expect(idsA).not.toContain(theirs);
-      // pedir a agenda de outro dono não amplia: o filtro `ownerUserId` é ignorado fora do org_admin
+      // pedir a agenda de outro dono não amplia: o filtro só estreita o que já é visível
       const forced = await calendar.list(tenantOf(org, execA), execA.email, {
         ownerUserId: execB.id,
       });
@@ -336,10 +337,11 @@ describe("CRM-E passo 0: recorte do CRM-B nas rotas por id", () => {
       const seenByAdmin = (await calendar.list(tenantOf(org, admin), admin.email, {})).map(
         (e) => e.id,
       );
-      expect(seenByAdmin).toEqual(expect.arrayContaining([mine, theirs]));
+      expect(seenByAdmin).not.toContain(mine);
+      expect(seenByAdmin).not.toContain(theirs);
     });
 
-    it("metas: o Executivo A VÊ as metas de liderança de B (e da equipe/organização), nunca a meta pessoal de B", async () => {
+    it("metas: o Executivo A NÃO vê a meta de liderança de B (só a própria), nunca a meta pessoal de B; o administrador vê a de liderança", async () => {
       const period = { periodStart: "2026-01-01", periodEnd: "2026-12-31", targetValue: 1000 };
       const lider = (await salesTargets.create(tenantOf(org, admin), admin.email, {
         ...period,
@@ -352,10 +354,15 @@ describe("CRM-E passo 0: recorte do CRM-B nas rotas por id", () => {
         metricKey: "receita_ganha",
       } as never)) as { id: string };
       const idsA = (await salesTargets.list(tenantOf(org, execA), execA.email)).map((t) => t.id);
-      expect(idsA, "meta de liderança do vendedor B: visível hoje ao Executivo A").toContain(
+      expect(idsA, "meta de liderança do vendedor B: invisível ao Executivo A").not.toContain(
         lider.id,
       );
       expect(idsA, "meta pessoal de B nunca aparece a outro").not.toContain(pessoal.id);
+      const idsAdmin = (await salesTargets.list(tenantOf(org, admin), admin.email)).map(
+        (t) => t.id,
+      );
+      expect(idsAdmin).toContain(lider.id);
+      expect(idsAdmin).not.toContain(pessoal.id);
     });
 
     it("funis: todos os pipelines e etapas da organização são visíveis ao Executivo A (configuração, não linha de dono)", async () => {

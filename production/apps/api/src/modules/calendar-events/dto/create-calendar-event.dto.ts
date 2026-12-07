@@ -1,6 +1,8 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsISO8601,
@@ -78,4 +80,12 @@ export class CreateCalendarEventDto {
   @ValidateNested()
   @Type(() => CalendarEventTargetDto)
   target?: CalendarEventTargetDto;
+
+  /** CRM-V: usuários da organização que também veem o evento (o dono sempre vê). */
+  @ApiProperty({ required: false, type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID("all", { each: true })
+  attendeeUserIds?: string[];
 }

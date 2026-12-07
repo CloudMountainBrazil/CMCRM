@@ -4,6 +4,14 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Funis, metas e agenda por papel (07/12/2026, CRM-V)
+Decisão do dono (07/12/2026, "Cada um no seu papel").
+- **Metas.** Gestor e Administrador veem todas as metas de liderança; o Executivo (e o Visualizador) só a própria. Meta de liderança alheia em PATCH/DELETE responde 404, e cadastrar meta de liderança para outro alvo responde 403 a quem só vê o próprio. Corrige de passagem o PATCH de meta sem período no corpo, que recusava com 400 metas de janeiro a dezembro.
+- **Agenda.** Só o dono do evento e os participantes veem, inclusive o Administrador. Migration `0147_calendar_event_attendees` (coluna `attendee_user_ids`); o dono convida por `attendeeUserIds` no POST/PATCH. Só o dono altera ou apaga (participante recebe 403, quem não vê recebe 404).
+- **Funis.** Sem mudança: todos leem, só o Administrador altera (já era assim; agora com matriz de teste).
+- **Item extra.** `ai-knowledge`, `ai-memory` e automações: análise registrada em `docs/05-DECISOES.md`, sem recorte por dono.
+- Testes: `apps/api/test/integration/crm-v-visibilidade.spec.ts`; ajustados `crm-e-passo0-row-scope.spec.ts` e `calendar-events-idor.spec.ts`.
+
 ### Infra e documentação (07/12/2026, CRM-J)
 - **Agendador de automações (A-C-03).** `ensure-automation-sweep-schedule` entra no `package.json` do `infra/temporal` e, com `ensure-ai-run-expiration-schedule`, no roteiro de INSTALACAO.md §7 (agora 15 agendadores; os documentos de publicação da demo e de VM nova corrigidos). Novo `discard-automation-backlog` (decisão do dono, 06/12/2026): descarta, sem executar, o acúmulo antigo de `automation_runs` antes de ligar o agendador.
 - **Dumps manuais, 7 dias (EXT-CRM-03).** `sweep-manual-dumps.sh` + passo em PUBLICACAO-DEMO.md; nunca apaga o rollback vigente.

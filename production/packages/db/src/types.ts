@@ -1593,6 +1593,8 @@ export interface CalendarEventsTable {
    */
   company_id: string | null;
   opportunity_id: string | null;
+  /** Migration 0147 (CRM-V) — participantes; veem o evento junto com `owner_user_id`. */
+  attendee_user_ids: ColumnType<string[], string[] | undefined, string[]>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
