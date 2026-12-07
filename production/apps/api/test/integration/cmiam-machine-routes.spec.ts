@@ -462,6 +462,31 @@ function expectError(
   expect(r.json.error.details).toEqual(expect.any(Object));
 }
 
+/**
+ * Adultera um MAC trocando UM caractere por outro garantidamente DIFERENTE (nunca por valor fixo,
+ * que coincide quando o MAC já tem aquele valor). Troca o PRIMEIRO caractere: no base64url de 32
+ * bytes o último só carrega 4 bits úteis e dois podem decodificar igual, então não é seguro.
+ */
+function adulterarMac(mac: string): string {
+  return (mac[0] === "A" ? "B" : "A") + mac.slice(1);
+}
+
+describe("adulterarMac", () => {
+  it("sempre devolve um MAC diferente e do mesmo tamanho, inclusive se o MAC já começa ou termina em AA", () => {
+    for (const mac of [
+      "AAAA",
+      `xyz${"A".repeat(40)}`,
+      `A${"B".repeat(41)}AA`,
+      "BBBBAA",
+      "q-_9AA",
+    ]) {
+      const out = adulterarMac(mac);
+      expect(out).not.toBe(mac);
+      expect(out).toHaveLength(mac.length);
+    }
+  });
+});
+
 async function auditRows(organizationId: string, actionLike: string) {
   return migrator
     .selectFrom("audit_log")
@@ -697,7 +722,7 @@ describe("/api/external/cmiam: R01 e R08", () => {
     const good = await page("?limit=1");
     const cursor: string = good.json.result.next_cursor;
     const [payload, mac] = cursor.split(".");
-    expectError(await page(`?cursor=${payload}.${mac!.slice(0, -2)}AA`), "VALIDATION_FAILED");
+    expectError(await page(`?cursor=${payload}.${adulterarMac(mac!)}`), "VALIDATION_FAILED");
     const forged = Buffer.from(JSON.stringify({ o: randomUUID(), a: ctx.admin.id })).toString(
       "base64url",
     );
