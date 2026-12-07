@@ -185,6 +185,21 @@ export class OpportunitiesController {
     return this.opportunities.remove(tenantContext, id);
   }
 
+  @Get(":id/reopenings")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Reaberturas (ganha/perdida -> aberta) com o desfecho anterior, o motivo da perda, quem reabriu e quando (CRM-G3b)",
+  })
+  listReopenings(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.opportunities.listReopenings(tenantContext, viewerEmail, id);
+  }
+
   @Get(":id/sla-events")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

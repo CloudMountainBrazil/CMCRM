@@ -16,6 +16,10 @@ Visão de conjunto. O detalhe medido, com arquivo e linha, está em [01-ARQUITET
 
 Os pacotes compartilhados ficam em `production/packages`: `db` (esquema, migrações, isolamento por organização), `ai-gateway`, `contracts` (tipos gerados do OpenAPI), `integrations-security`, `password-policy` e `update-plan`.
 
+## Guarda de rota da Administração (CRM-F)
+
+`apps/web/src/pages/admin/acesso.ts` é a fonte única de "quem vê cada seção": `EXIGENCIA_POR_SECAO` espelha o guard da API de cada página (`org_admin` ou `ai.governance`). `GuardaAdmin` é o pai pathless (`id: admin-guarda`) de todas as rotas `/app/admin/*`: decide com `GET /session` (`useUsuarioDaSessao`) antes de montar a página, para que quem não pode não dispare chamadas que levam 403. `AppBar`, `NavDrawer` e o ⌘K escondem "Administração" quando `primeiraRotaDeAdministracao` é nula, e "Sem dono" quando `podeAtribuirSemDono` é falso (a fila é por slug de perfil no servidor; `/session` passa a devolver `user.profileSlug`). A API continua sendo a autoridade. O 503 `LICENSE_CHECK_UNAVAILABLE` (fail-closed) liga um estado próprio em `shared/licenca.ts`, limpo pela primeira resposta bem-sucedida. O `AllExceptionsFilter` devolve o `code` no corpo só para `LICENSE_*` e `PASSWORD_CHANGE_REQUIRED` (`{statusCode, message, code}`); é por ele que o front distingue 503 de verificação, somente leitura e bloqueio total, e leva quem precisa trocar a senha para `/senha` (`client.ts`). O `PageViewport` mantém a mesma árvore com ou sem `fills` (só o `className` muda): trocar a forma remontava o `<Outlet/>` e a `GuardaAdmin`, e a guarda busca `/session` a cada montagem.
+
 ## Camadas da API
 
 Cada módulo em `apps/api/src/modules/<modulo>` segue a mesma ordem: controller (rota e guard), service (regra de negócio) e DTOs de validação. Não há camada de repositório: o service chama o Kysely dentro de `withTenant`, que grava a organização corrente na sessão do Postgres antes de cada consulta. O módulo `presales-inbound` é a exceção na entrada: autentica por chave de par, sem sessão de usuário.

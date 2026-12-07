@@ -42,12 +42,14 @@ import {
 } from "../../api/meetings.js";
 import {
   deleteOpportunity,
+  listOpportunityReopenings,
   getOpportunity,
   moveOpportunityStage,
   opportunityOriginLabel,
   OPPORTUNITY_ORIGIN_LABEL,
   OPPORTUNITY_ORIGINS,
   type OpportunityListItemDto,
+  type OpportunityReopeningDto,
   rerouteOpportunity,
   updateOpportunity,
 } from "../../api/opportunities.js";
@@ -1047,8 +1049,67 @@ function withResolvedStageNames(
   return { old: resolve(changes.old), new: resolve(changes.new) };
 }
 
-/** Aba "Histórico" — extraída de `OpportunityDetailPage`. */
+/**
+ * CRM-G3b: reaberturas visíveis a quem vê a oportunidade (não dependem da trilha de auditoria,
+ * restrita ao administrador) — o desfecho desfeito e o motivo da perda não se perdem.
+ */
+function ReopeningsCard({
+  reopenings,
+  stageNameById,
+}: {
+  reopenings: OpportunityReopeningDto[];
+  stageNameById: Map<string, string>;
+}) {
+  if (reopenings.length === 0) return null;
+  return (
+    <AccountCard title="Reaberturas">
+      {reopenings.map((r) => (
+        <div
+          key={r.id}
+          className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
+          data-testid="reopening-row"
+        >
+          <div className="flex items-center gap-2 font-sans type-aux text-text-muted">
+            <span>{formatEventTimestamp(r.changedAt)}</span>
+            <span>·</span>
+            <span>{r.changedByName ?? "Automático (sistema)"}</span>
+          </div>
+          <span className="font-sans type-body text-text">
+            {`Reaberta (era ${r.previousStatus === "ganha" ? "ganha" : "perdida"}`}
+            {r.fromStageId ? ` em ${stageNameById.get(r.fromStageId) ?? "etapa removida"}` : ""}
+            {`) para ${stageNameById.get(r.toStageId) ?? "etapa removida"}`}
+            {r.previousStatus === "perdida" && r.previousOutcomeReason
+              ? `. Motivo da perda: ${r.previousOutcomeReason}`
+              : ""}
+          </span>
+        </div>
+      ))}
+    </AccountCard>
+  );
+}
+
+/** Aba "Histórico" — reaberturas (G3b) + trilha de auditoria. */
 function HistoryTab({
+  auditForbidden,
+  auditEntries,
+  stages,
+  reopenings,
+}: {
+  auditForbidden: boolean;
+  auditEntries: AuditLogEntryDto[];
+  stages: PipelineStageDto[];
+  reopenings: OpportunityReopeningDto[];
+}) {
+  const stageNameById = new Map(stages.map((stage) => [stage.id, stage.name]));
+  return (
+    <div className="flex flex-col gap-3">
+      <ReopeningsCard reopenings={reopenings} stageNameById={stageNameById} />
+      <AuditHistory auditForbidden={auditForbidden} auditEntries={auditEntries} stages={stages} />
+    </div>
+  );
+}
+
+function AuditHistory({
   auditForbidden,
   auditEntries,
   stages,
@@ -1199,6 +1260,7 @@ export function OpportunityDetailPage() {
   const [communications, setCommunications] = useState<CommunicationDto[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntryDto[]>([]);
   const [auditForbidden, setAuditForbidden] = useState(false);
+  const [reopenings, setReopenings] = useState<OpportunityReopeningDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [pendingAdvance, setPendingAdvance] = useState<PendingAdvance | null>(null);
@@ -1331,6 +1393,12 @@ export function OpportunityDetailPage() {
       },
     );
     void loadAuditTrail(opportunityId, isCancelled, setAuditEntries, () => setAuditForbidden(true));
+    // CRM-G3b: falha de leitura das reaberturas não derruba a aba (a trilha segue).
+    listOpportunityReopenings(opportunityId)
+      .then((items) => {
+        if (!isCancelled()) setReopenings(items);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -1395,6 +1463,10 @@ export function OpportunityDetailPage() {
       const updated = await moveOpportunityStage(opportunity.id, { stageId, ...extra });
       setOpportunity(updated);
       setAdvanceError(null);
+      // CRM-G3b: uma reabertura acabou de gravar a linha no histórico.
+      listOpportunityReopenings(opportunity.id)
+        .then(setReopenings)
+        .catch(() => undefined);
       return true;
     } catch (err) {
       setAdvanceError(
@@ -1725,6 +1797,7 @@ export function OpportunityDetailPage() {
                 auditForbidden={auditForbidden}
                 auditEntries={auditEntries}
                 stages={stages}
+                reopenings={reopenings}
               />
             ),
           },

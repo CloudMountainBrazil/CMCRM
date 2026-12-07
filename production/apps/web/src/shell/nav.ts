@@ -26,8 +26,6 @@ export interface NavItem {
   path: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   countKey?: "communications" | "approvals" | "leads" | "messages";
-  /** Item requer `session.permissions.canManageTeam` (decisão 17 do doc 08). */
-  requiresManageTeam?: boolean;
   /**
    * Fase 3 do doc 14 (escopo 4, decisão D21): item só aparece com a integração Pre-Sales
    * habilitada em Administração > Integrações — mesmo mecanismo de gate condicional de
@@ -37,6 +35,12 @@ export interface NavItem {
    * (Comercial↔Oportunidade), também por "Mensagens" — que antes usava `requiresWhatsapp`.
    */
   requiresPresales?: boolean;
+  /**
+   * CRM-F (G-02) — item só para quem o servidor deixa atribuir a fila sem dono (administrador,
+   * Executivo Comercial, Gestor Comercial — `podeAtribuirSemDono`). Para os demais, a rota
+   * devolve 403; esconder o item evita o clique e o erro no console.
+   */
+  requiresAtribuirSemDono?: boolean;
   /**
    * Aba de destino dentro da página (doc 14 Fase 5, escopo 5). "Pipeline em risco" e
    * "Qualidade dos dados" são itens de menu que apontam para a MESMA página de Relatórios em
@@ -114,7 +118,12 @@ export const NAV_GROUPS: NavGroup[] = [
       // como aba de Oportunidades, porque quem a trabalha não é quem trabalha o funil — é quem
       // ATRIBUI, e a API recusa os outros perfis. Sem `requiresPresales`: toda oportunidade aberta
       // sem responsável entra nela, tenha vindo do Pre-Sales ou não.
-      { label: "Sem dono", path: "/app/opportunities/sem-dono", icon: OpportunitiesIcon },
+      {
+        label: "Sem dono",
+        path: "/app/opportunities/sem-dono",
+        icon: OpportunitiesIcon,
+        requiresAtribuirSemDono: true,
+      },
       // Doc 14 Fase 5 escopo 1 (D18): Pipeline deixou de ser um segundo item para a MESMA tela.
       // Agora é a visão gerencial (previsão, conversão, gargalo, comparação); arrastar card
       // continua sendo assunto de Oportunidades.
@@ -156,7 +165,8 @@ export const NAV_ADMIN: NavItem = {
   label: "Administração",
   path: "/app/admin/system-health",
   icon: AdminIcon,
-  requiresManageTeam: true,
+  // Visível só a quem abre ao menos uma página de Administração (CRM-F, G-01): ver `acesso.ts`
+  // (`primeiraRotaDeAdministracao`) — o destino do item também sai de lá, por perfil.
 };
 
 /** Todos os itens de navegação (para verificação de "um item ativo por vez"). */

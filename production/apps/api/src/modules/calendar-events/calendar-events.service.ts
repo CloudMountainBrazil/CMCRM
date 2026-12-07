@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { isOwnRowsProfile, resolveOwnRowsViewer } from "../permissions/row-scope.js";
@@ -36,9 +36,33 @@ import { decryptSecret } from "integrations-security";
 import type { CreateCalendarEventDto } from "./dto/create-calendar-event.dto.js";
 import type { UpdateCalendarEventDto } from "./dto/update-calendar-event.dto.js";
 
+/** CRM-V: o evento é visível ao dono e aos participantes, e só a eles. */
+function visibleToViewer(userId: string) {
+  return sql<boolean>`(owner_user_id = ${userId} or attendee_user_ids @> array[${userId}]::uuid[])`;
+}
+
+function canSee(
+  row: { ownerUserId: string; attendeeUserIds: string[] | null },
+  userId: string,
+): boolean {
+  return row.ownerUserId === userId || (row.attendeeUserIds ?? []).includes(userId);
+}
+
+/** Fora do escopo = 404 (igual ao inexistente); participante tenta escrever = 403. */
+function assertOwnerWrite(
+  row: { ownerUserId: string; attendeeUserIds: string[] | null },
+  userId: string,
+): void {
+  if (!canSee(row, userId)) throw new NotFoundException("evento de calendário não encontrado");
+  if (row.ownerUserId !== userId)
+    throw new ForbiddenException("só o dono do evento pode alterá-lo ou excluí-lo");
+}
+
 interface CalendarEventSummary {
   id: string;
   ownerUserId: string;
+  /** CRM-V: usuários convidados, que veem o evento junto com o dono. */
+  attendeeUserIds: string[];
   source: string;
   title: string;
   description: string | null;
@@ -82,6 +106,7 @@ const ROW_COLUMNS = [
   "calendar_connection_id as calendarConnectionId",
   "company_id as companyId",
   "opportunity_id as opportunityId",
+  "attendee_user_ids as attendeeUserIds",
   "created_at as createdAt",
   "updated_at as updatedAt",
 ] as const;
@@ -135,6 +160,19 @@ export class CalendarEventsService {
     return { userId: user.id, role: user.role };
   }
 
+  /** Participantes precisam ser usuários da organização (o RLS já restringe a consulta). */
+  private async resolveAttendees(
+    trx: Transaction<Database>,
+    ids: string[] | undefined,
+  ): Promise<string[]> {
+    const unique = [...new Set(ids ?? [])];
+    if (unique.length === 0) return [];
+    const found = await trx.selectFrom("users").select("id").where("id", "in", unique).execute();
+    if (found.length !== unique.length)
+      throw new BadRequestException("participante informado não pertence à organização.");
+    return unique;
+  }
+
   private async resolveOrgTimezone(
     trx: Transaction<Database>,
     organizationId: string,
@@ -151,6 +189,7 @@ export class CalendarEventsService {
     return {
       id: row.id as string,
       ownerUserId: row.ownerUserId as string,
+      attendeeUserIds: (row.attendeeUserIds as string[] | null) ?? [],
       source: row.source as string,
       title: row.title as string,
       description: (row.description as string | null) ?? null,
@@ -185,10 +224,10 @@ export class CalendarEventsService {
         .where("starts_at", "<", to)
         .where("ends_at", ">", from)
         .where("status", "=", "confirmado");
-      // CMCRM-P3-001 (Fase 3): agenda PESSOAL, não registro de negócio compartilhado — quem
-      // não é org_admin só pode listar a própria agenda, mesmo pedindo outro `ownerUserId`.
-      const ownerUserId = viewer.role === "org_admin" ? filter.ownerUserId : viewer.userId;
-      if (ownerUserId) builder = builder.where("owner_user_id", "=", ownerUserId);
+      // CRM-V (dono, 07/12/2026): agenda só do DONO e dos PARTICIPANTES, para todo perfil
+      // (inclusive o administrador). `ownerUserId` do filtro só estreita o que já é visível.
+      builder = builder.where(visibleToViewer(viewer.userId));
+      if (filter.ownerUserId) builder = builder.where("owner_user_id", "=", filter.ownerUserId);
       const rows = await builder.orderBy("starts_at", "asc").limit(500).execute();
       return rows.map((r) => this.toSummary(r as unknown as Record<string, unknown>));
     });
@@ -207,9 +246,9 @@ export class CalendarEventsService {
         .where("id", "=", id)
         .executeTakeFirst();
       if (!row) throw new NotFoundException("evento de calendário não encontrado");
-      // CMCRM-P3-001 (Fase 3): 404 (não 403) para não vazar a existência do evento de
-      // outro usuário — mesmo padrão de não vazar existência já usado em documents/meetings.
-      if (viewer.role !== "org_admin" && row.ownerUserId !== viewer.userId)
+      // 404 (não 403) para não vazar a existência do evento de outro usuário. CRM-V: só o dono
+      // e os participantes enxergam.
+      if (!canSee(row, viewer.userId))
         throw new NotFoundException("evento de calendário não encontrado");
       return this.toSummary(row as unknown as Record<string, unknown>);
     });
@@ -375,7 +414,7 @@ export class CalendarEventsService {
     if (endsAt.getTime() <= startsAt.getTime())
       throw new BadRequestException("a data de término precisa ser depois da data de início.");
 
-    const { viewerId, timezone, pushTarget } = await withTenant(
+    const { viewerId, timezone, pushTarget, attendeeUserIds } = await withTenant(
       this.db,
       tenantContext,
       async (trx) => {
@@ -385,7 +424,8 @@ export class CalendarEventsService {
         const pushTarget = dto.target
           ? await this.resolvePushTarget(trx, dto.target, { requireOwnerUserId: viewerId })
           : null;
-        return { viewerId, timezone, pushTarget };
+        const attendeeUserIds = await this.resolveAttendees(trx, dto.attendeeUserIds);
+        return { viewerId, timezone, pushTarget, attendeeUserIds };
       },
     );
 
@@ -440,6 +480,7 @@ export class CalendarEventsService {
           ends_at: endsAt.toISOString(),
           all_day: dto.allDay ?? false,
           timezone,
+          attendee_user_ids: attendeeUserIds.filter((u) => u !== ownerUserId),
         })
         .execute();
       const row = await trx
@@ -464,6 +505,7 @@ export class CalendarEventsService {
         .select([
           "id",
           "owner_user_id as ownerUserId",
+          "attendee_user_ids as attendeeUserIds",
           "source",
           "external_id as externalId",
           "integration_connection_id as integrationConnectionId",
@@ -479,10 +521,9 @@ export class CalendarEventsService {
         .where("id", "=", id)
         .executeTakeFirst();
       if (!row) throw new NotFoundException("evento de calendário não encontrado");
-      // CMCRM-P3-001 (Fase 3): sem isto, qualquer usuário da organização reescrevia — e
-      // reescrevia de volta no Google/Outlook PESSOAL do dono — o evento de outro usuário.
-      if (viewer.role !== "org_admin" && row.ownerUserId !== viewer.userId)
-        throw new NotFoundException("evento de calendário não encontrado");
+      // CMCRM-P3-001 + CRM-V: reescrever o evento reescreve o Google/Outlook PESSOAL do dono,
+      // então só o dono escreve (nem o administrador). Quem não vê = 404; participante = 403.
+      assertOwnerWrite(row, viewer.userId);
       let pushTarget: PushTarget | null = null;
       if (row.source !== "manual") {
         const kind = row.integrationConnectionId
@@ -520,7 +561,11 @@ export class CalendarEventsService {
           opportunityLink = { opportunityId: opportunity.id, companyId: opportunity.companyId };
         }
       }
-      return { row, pushTarget, opportunityLink };
+      const attendeeUserIds =
+        dto.attendeeUserIds === undefined
+          ? undefined
+          : await this.resolveAttendees(trx, dto.attendeeUserIds);
+      return { row, pushTarget, opportunityLink, attendeeUserIds };
     });
 
     const merged = {
@@ -560,6 +605,13 @@ export class CalendarEventsService {
           all_day: merged.allDay,
           timezone: merged.timezone,
           ...(externalUpdatedAt ? { external_updated_at: externalUpdatedAt } : {}),
+          ...(existing.attendeeUserIds !== undefined
+            ? {
+                attendee_user_ids: existing.attendeeUserIds.filter(
+                  (u) => u !== existing.row.ownerUserId,
+                ),
+              }
+            : {}),
           ...(existing.opportunityLink !== undefined
             ? {
                 opportunity_id: existing.opportunityLink.opportunityId,
@@ -590,6 +642,7 @@ export class CalendarEventsService {
         .select([
           "id",
           "owner_user_id as ownerUserId",
+          "attendee_user_ids as attendeeUserIds",
           "source",
           "external_id as externalId",
           "integration_connection_id as integrationConnectionId",
@@ -598,10 +651,8 @@ export class CalendarEventsService {
         .where("id", "=", id)
         .executeTakeFirst();
       if (!row) throw new NotFoundException("evento de calendário não encontrado");
-      // CMCRM-P3-001 (Fase 3): sem isto, qualquer usuário da organização apagava — e
-      // apagava de verdade no Google/Outlook PESSOAL do dono — o evento de outro usuário.
-      if (viewer.role !== "org_admin" && row.ownerUserId !== viewer.userId)
-        throw new NotFoundException("evento de calendário não encontrado");
+      // CMCRM-P3-001 + CRM-V: só o dono apaga (apaga de verdade no Google/Outlook dele).
+      assertOwnerWrite(row, viewer.userId);
       let pushTarget: PushTarget | null = null;
       if (row.source !== "manual") {
         const kind = row.integrationConnectionId

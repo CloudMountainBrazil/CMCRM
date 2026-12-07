@@ -1,5 +1,13 @@
 import { ApiError, SEM_RESPOSTA_DO_SERVIDOR } from "../api/client.js";
-import { bloqueioDeLicencaDoErro, TITULO_ACESSO_SUSPENSO } from "./licenca.js";
+import {
+  bloqueioDeLicencaDoErro,
+  TITULO_ACESSO_SUSPENSO,
+  verificacaoDeLicencaIndisponivelDoErro,
+} from "./licenca.js";
+
+/** 503 de verificação de licença (fail-closed): não é falha da tela nem falta de permissão. */
+const FRASE_LICENCA_INDISPONIVEL =
+  "Não foi possível verificar a licença da instalação agora. Tente de novo em instantes.";
 
 /**
  * **A voz do produto, em código** (Fase 8 do doc 19).
@@ -65,6 +73,7 @@ export function mensagemDeCarregamento(erro: unknown, objeto: string): string {
     // QA F4 B-F4-005: o 403 do Bloqueio Total NÃO é falta de permissão — é a instalação
     // suspensa pelo CMSaaS. Dizer "você não tem acesso" faz a pessoa pedir perfil ao admin.
     if (bloqueioDeLicencaDoErro(erro) === "full_lockout") return `${TITULO_ACESSO_SUSPENSO}.`;
+    if (verificacaoDeLicencaIndisponivelDoErro(erro)) return FRASE_LICENCA_INDISPONIVEL;
     if (erro.status === 403) return `Você não tem acesso ${comPreposicaoA(objeto)}.`;
     if (erro.status === SEM_RESPOSTA_DO_SERVIDOR) {
       return `Não foi possível falar com o servidor para carregar ${objeto}. Verifique a conexão e tente de novo.`;
@@ -94,6 +103,7 @@ export function mensagemDeAcao(erro: unknown, acao: string): string {
     if (bloqueio === "read_only")
       return `Instalação em somente leitura pelo CMSaaS — não é possível ${acao}.`;
     if (bloqueio === "full_lockout") return `${TITULO_ACESSO_SUSPENSO}.`;
+    if (verificacaoDeLicencaIndisponivelDoErro(erro)) return FRASE_LICENCA_INDISPONIVEL;
     if (erro.status === 403) return `Você não tem permissão para ${acao}.`;
     if (erro.status === SEM_RESPOSTA_DO_SERVIDOR) {
       return `Não foi possível falar com o servidor. Verifique a conexão e tente de novo.`;

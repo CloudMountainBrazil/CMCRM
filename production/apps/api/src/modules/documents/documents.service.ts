@@ -340,16 +340,26 @@ export class DocumentsService {
     // findById aplica o escopo de visibilidade real (404 se fora do escopo do perfil) antes
     // de gerar a URL assinada — resultado descartado de propósito, só a checagem importa aqui.
     await this.findById(tenantContext, viewerEmail, id);
-    const storageKey = await withTenant(this.db, tenantContext, (trx) =>
+    const doc = await withTenant(this.db, tenantContext, (trx) =>
       trx
         .selectFrom("documents")
-        .select("storage_key as storageKey")
+        .select(["storage_key as storageKey", "status", "scan_verdict as scanVerdict"])
         .where("id", "=", id)
         .executeTakeFirstOrThrow(),
     );
+    // A-C-07 (SEGINFO; dono 06/12/2026): arquivo reprovado no scan nunca gera URL. Só baixa quem
+    // está limpo ou ainda em processamento (não trava o vendedor durante a extração). `falha`
+    // também ocorre quando o PRÓPRIO scan falha — o arquivo nunca foi dado como limpo, então
+    // bloqueia, a menos que o veredito seja `clean`.
+    if (doc.status === "infectado" || doc.scanVerdict === "infected")
+      throw new ForbiddenException("download bloqueado — o arquivo foi reprovado no scan de vírus");
+    if (doc.status === "falha" && doc.scanVerdict !== "clean")
+      throw new ForbiddenException(
+        "download bloqueado — o arquivo não passou pelo scan de vírus (falha no processamento)",
+      );
     return getSignedUrl(getStorageRoot(), getHmacSecret(), {
       organizationId: tenantContext.organizationId,
-      key: storageKey.storageKey,
+      key: doc.storageKey,
       expiresInSeconds: 300,
     });
   }

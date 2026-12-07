@@ -17,7 +17,7 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import { PeopleService } from "../people/people.service.js";
 import { CustomEmailIntegrationService } from "../integrations/custom-email/custom-email-integration.service.js";
 import { describeError } from "../integrations/custom-email/custom-email-client.js";
-import { resolvePublicHost } from "integrations-security";
+import { resolvePublicHost, sendMail } from "integrations-security";
 // Reaproveitado do módulo `documents` (Fase 6 do Gate F) — utilitário de storage sem estado,
 // não é acesso a tabela de outro módulo (a regra absoluta doc 10 §2 item 3 é sobre SELECT em
 // tabela alheia, não sobre compartilhar uma função pura de ler/gravar bytes em disco).
@@ -780,7 +780,7 @@ export class CommunicationsService {
         tls: connection.smtpUseTls ? { servername: connection.smtpHost } : undefined,
         auth: { user: connection.username, pass: connection.password },
       });
-      const info = await transport.sendMail({
+      const info = await sendMail(transport, {
         from: connection.username,
         to: dto.to,
         cc: dto.cc && dto.cc.length > 0 ? dto.cc : undefined,
@@ -981,7 +981,7 @@ export class CommunicationsService {
           tls: connection.smtpUseTls ? { servername: connection.smtpHost } : undefined,
           auth: { user: connection.username, pass: connection.password },
         });
-        const info = await transport.sendMail({
+        const info = await sendMail(transport, {
           from: connection.username,
           to: effectiveTo,
           cc: dto.cc && dto.cc.length > 0 ? dto.cc : undefined,

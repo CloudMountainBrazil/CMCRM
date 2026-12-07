@@ -5,7 +5,13 @@ import {
   getShellNotices,
   type PlatformMessageDto,
 } from "../api/platform-operations.js";
-import { definirModoDeBloqueio, TEXTO_DO_BLOQUEIO, useModoDeBloqueio } from "../shared/licenca.js";
+import {
+  definirModoDeBloqueio,
+  TEXTO_DO_BLOQUEIO,
+  TEXTO_VERIFICACAO_INDISPONIVEL,
+  useModoDeBloqueio,
+  useVerificacaoDeLicencaIndisponivel,
+} from "../shared/licenca.js";
 
 const CHAVE_DISPENSADAS = "cmcrm.avisos-cmsaas.dispensados";
 
@@ -38,6 +44,7 @@ export function ShellNotices() {
   // Estado compartilhado (`shared/licenca.ts`): a faixa, os botões de escrita e a tela de
   // Bloqueio Total leem o MESMO modo, e um 403 de licença também o atualiza.
   const blockMode = useModoDeBloqueio();
+  const licencaNaoVerificada = useVerificacaoDeLicencaIndisponivel();
   const [dispensados, setDispensados] = useState<string[]>(() => {
     try {
       const bruto = window.localStorage.getItem(CHAVE_DISPENSADAS);
@@ -81,10 +88,26 @@ export function ShellNotices() {
   }
 
   const visiveis = avisos.filter((aviso) => !dispensados.includes(aviso.id));
-  if (visiveis.length === 0 && !blockMode) return null;
+  if (visiveis.length === 0 && !blockMode && !licencaNaoVerificada) return null;
 
   return (
     <div className="flex flex-col" data-testid="avisos-cmsaas">
+      {licencaNaoVerificada && (
+        <div
+          role="alert"
+          data-testid="faixa-licenca-nao-verificada"
+          className="flex items-center gap-3 border-b border-warning bg-warning/15 px-4 py-2 lg:px-6"
+        >
+          <p className="flex-1 font-sans type-aux text-text">{TEXTO_VERIFICACAO_INDISPONIVEL}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="flex-shrink-0 rounded-md px-2 py-1 font-sans text-xs text-text-soft transition-colors hover:bg-neutral-100 hover:text-text"
+          >
+            Tentar de novo
+          </button>
+        </div>
+      )}
       {blockMode && (
         <div
           role="alert"

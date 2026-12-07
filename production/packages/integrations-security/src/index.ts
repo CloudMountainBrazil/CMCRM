@@ -1,4 +1,12 @@
 export { rejectLiteralUnsafeHost, resolvePublicHost, UnsafeHostError } from "./host-guard.js";
+export {
+  sendMail,
+  type MailSendResult,
+  assertRecipientsAllowed,
+  parseMailAllowlist,
+  MailRecipientBlockedError,
+  MAIL_ALLOWLIST_ENV,
+} from "./mail-guard.js";
 export { encryptSecret, decryptSecret } from "./token-crypto.js";
 export {
   canonicalJsonDeep,

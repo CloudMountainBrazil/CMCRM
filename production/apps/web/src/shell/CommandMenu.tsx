@@ -6,6 +6,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { searchGlobal, type SearchResultDto, type SearchResultType } from "../api/search.js";
 import { CreateTaskDialog } from "../pages/tasks/CreateTaskDialog.js";
 import { ALL_NAV_ITEMS, type NavItem } from "./nav";
+import { podeAtribuirSemDono, type ShellUser } from "./useSession.js";
+import { primeiraRotaDeAdministracao } from "../pages/admin/acesso.js";
 import {
   CompaniesIcon,
   LeadsIcon,
@@ -18,6 +20,8 @@ import {
 export interface CommandMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Quem busca — filtra os destinos que o menu principal esconde (CRM-F). */
+  user?: ShellUser | null;
 }
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -53,7 +57,7 @@ type MenuEntry =
  * "Criar tarefa" que reaproveita `CreateTaskDialog` (mesmo formulário da tela de Tarefas, só
  * pré-preenchido), não um formulário duplicado.
  */
-export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
+export function CommandMenu({ open, onOpenChange, user = null }: CommandMenuProps) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -63,11 +67,18 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
   const navMatches = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    const unique = Array.from(new Map(ALL_NAV_ITEMS.map((item) => [item.path, item])).values());
+    // CRM-F (G-01/G-02): a busca não oferece o que o menu esconde — "Administração" só a quem abre
+    // alguma página dela, "Sem dono" só a quem o servidor deixa atribuir.
+    const visiveis = ALL_NAV_ITEMS.filter((item) =>
+      item.path.startsWith("/app/admin")
+        ? primeiraRotaDeAdministracao(user) !== null
+        : !item.requiresAtribuirSemDono || podeAtribuirSemDono(user),
+    );
+    const unique = Array.from(new Map(visiveis.map((item) => [item.path, item])).values());
     return normalized
       ? unique.filter((item) => item.label.toLowerCase().includes(normalized))
       : unique;
-  }, [query]);
+  }, [query, user]);
 
   const trimmedQuery = query.trim();
 

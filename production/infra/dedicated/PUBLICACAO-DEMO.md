@@ -136,6 +136,14 @@ O segundo comando é o que falta hoje: backup do bind mount de documentos (fora 
 `backup.sh`, que só cobre o Postgres) e dos quatro arquivos de configuração/ .bak que ninguém
 sabe reconstruir. Sem isso, um passo errado adiante é irreversível.
 
+**Prazo do `pre-publicacao-*` (EXT-CRM-03, decisão do dono, 06/12/2026): no máximo 7 dias depois
+da publicação.** Ele guarda dado pessoal. O `sweep-manual-dumps.sh` apaga os dumps manuais
+(`pre-*`, `aud*-bkp*`, `*.dump`, `*.sql(.gz)`, `*.tar.gz`) com mais de 7 dias, e nunca o `pre-*` mais
+novo (o rollback vigente). Rode `./sweep-manual-dumps.sh /home/sakae/backups-cmcrm` para ver o que
+sairia e, no fim da publicação validada, `./sweep-manual-dumps.sh --apply /home/sakae/backups-cmcrm`;
+o `--apply` também fecha o diretório em 0700. Agende no host (cron diário):
+`17 3 * * * /caminho/sweep-manual-dumps.sh --apply`. Prova: `./test-sweep-manual-dumps.sh`.
+
 ### 2.4 Carregar as imagens novas
 
 ```bash
@@ -247,9 +255,15 @@ docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/d
 docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/db && pnpm exec tsx scripts/bootstrap-roles.ts"
 ```
 
-Idempotente — não recria organização nem usuário existente. Os 11 agendadores (INSTALACAO.md
+Idempotente — não recria organização nem usuário existente. Os 15 agendadores (INSTALACAO.md
 §7) só precisam ser reprovisionados se a imagem nova mudou algum deles; rodar de novo não
 duplica (`ensure-*` é idempotente).
+
+**Agendador de automações (A-C-03).** Se `temporal schedule list` não mostrar
+`cmcrm-automation-sweep`, a demo foi instalada pelo roteiro antigo: rode, nesta ordem,
+`discard-automation-backlog` (só conta), `discard-automation-backlog -- --apply` (marca o acúmulo
+como expirado) e `ensure-automation-sweep-schedule` (INSTALACAO.md §7). Ligar sem descartar dispara
+de uma vez webhooks e tarefas retroativos. Faça o mesmo com `ensure-ai-run-expiration-schedule`.
 
 ### 2.9 Verificar que deu certo
 

@@ -131,6 +131,16 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // toda escrita acontecem dentro de `withTenant()`, um tenant por vez, com a RLS da própria
   // organização ativa — nenhuma delas é lida ou escrita cross-tenant.
   "infra/temporal/src/automations/sweep.ts",
+  // A-C-03 (CRM-J, dono 06/12/2026): o descarte do acúmulo de `automation_runs` pendentes roda UMA
+  // vez, antes de ligar o schedule do sweep acima, e precisa listar as organizações para entrar em
+  // cada uma — a mesma pergunta do sweep, sem helper compartilhado hoje. Revisado sob o critério do
+  // CMCRM-P3-005: o único `withScheduler()` deste arquivo lê **uma coluna** (`organizations.id`,
+  // policy `organizations_select_scheduler`, existente desde a migration 0005) — nenhuma policy
+  // cross-tenant nova. A contagem e o UPDATE (`pendente` -> `falhou`) acontecem dentro de
+  // `withTenant()`, um tenant por vez, com a RLS da própria organização. Entrou por justificativa
+  // aqui e não por reescrita: o arquivo só existe para esta leitura de uma coluna; apontá-lo ao
+  // sweep criaria dependência circular de módulo sem reduzir a superfície.
+  "infra/temporal/src/automations/discard-backlog.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);

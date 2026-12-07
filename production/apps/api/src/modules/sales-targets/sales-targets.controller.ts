@@ -40,7 +40,7 @@ export class SalesTargetsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Lista metas de vendas reais visíveis ao perfil do usuário (Gestor: só o próprio time; vendedor: só a própria)",
+      "Lista metas de vendas reais visíveis ao perfil do usuário (Gestor e Administrador: todas; demais perfis: só a própria)",
   })
   list(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.salesTargets.list(tenantContext, viewerEmail);

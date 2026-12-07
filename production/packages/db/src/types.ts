@@ -999,6 +999,9 @@ export interface OpportunityStageHistoryTable {
   to_stage_id: string;
   changed_by_user_id: string | null;
   changed_at: ColumnType<Date, string | undefined, never>;
+  /** CRM-G3b (0148): desfecho desfeito numa reabertura; nulo em movimentação comum. */
+  reopened_from_status: "ganha" | "perdida" | null;
+  reopened_from_outcome_reason: string | null;
 }
 
 /** Dono: módulo `leads` (doc 10 §2 item 3). */
@@ -1593,6 +1596,8 @@ export interface CalendarEventsTable {
    */
   company_id: string | null;
   opportunity_id: string | null;
+  /** Migration 0147 (CRM-V) — participantes; veem o evento junto com `owner_user_id`. */
+  attendee_user_ids: ColumnType<string[], string[] | undefined, string[]>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }

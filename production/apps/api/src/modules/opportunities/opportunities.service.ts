@@ -835,6 +835,9 @@ export class OpportunitiesService {
     id: string,
     dto: MoveStageDto,
   ) {
+    // S-CRM-07 (dono, 06/12/2026): ganha/perdida PODE voltar a aberta; sai do desfecho e o aviso ao
+    // PreSales diz que foi reabertura.
+    let reaberta = false;
     return withTenant(this.db, tenantContext, async (trx) => {
       const actor = await this.resolveViewer(trx, viewerEmail);
       // Achado real de revisão de segurança (Fase 3, doc 10 §6, severidade alta) — mesmo
@@ -846,9 +849,11 @@ export class OpportunitiesService {
           "id",
           "pipeline_id as pipelineId",
           "stage_id as stageId",
+          "status",
           "next_action as nextAction",
           "expected_close_date as expectedCloseDate",
           "value",
+          "outcome_reason as outcomeReason",
         ])
         .where("id", "=", id)
         .where("deleted_at", "is", null);
@@ -856,6 +861,10 @@ export class OpportunitiesService {
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("oportunidade não encontrada");
+      // S-CRM-07: mover para a MESMA etapa é recusado — não grava histórico, não enfileira
+      // automação `mudanca_etapa` e não avisa o PreSales (antes: 200 e tudo isso disparava).
+      if (existing.stageId === dto.stageId)
+        throw new BadRequestException("a oportunidade já está nesta etapa");
 
       const targetStage = await trx
         .selectFrom("stages")
@@ -947,6 +956,9 @@ export class OpportunitiesService {
       }
 
       const status = targetStage.type === "aberta" ? "aberta" : targetStage.type;
+      // S-CRM-07: voltar de ganha/perdida para aberta limpa o desfecho (`outcome_reason`); o
+      // evento fica em `opportunity_stage_history` (from = etapa terminal, to = etapa aberta).
+      reaberta = status === "aberta" && existing.status !== "aberta";
 
       await trx
         .updateTable("opportunities")
@@ -955,7 +967,7 @@ export class OpportunitiesService {
           status,
           next_action: nextAction ?? null,
           expected_close_date: expectedCloseDate ?? null,
-          outcome_reason: dto.outcomeReason ?? null,
+          outcome_reason: status === "aberta" ? null : (dto.outcomeReason ?? null),
           last_contact_at: new Date().toISOString(),
         })
         .where("id", "=", id)
@@ -969,6 +981,10 @@ export class OpportunitiesService {
           from_stage_id: existing.stageId,
           to_stage_id: dto.stageId,
           changed_by_user_id: actor.userId,
+          // CRM-G3b: a reabertura guarda o desfecho que está sendo desfeito (a coluna da
+          // oportunidade é limpa acima); movimentação comum deixa as duas nulas.
+          reopened_from_status: reaberta ? (existing.status as "ganha" | "perdida") : null,
+          reopened_from_outcome_reason: reaberta ? (existing.outcomeReason ?? null) : null,
         })
         .execute();
 
@@ -1012,7 +1028,11 @@ export class OpportunitiesService {
         tenantContext,
         viewerEmail,
         id,
-        perdida ? avisoDaPerda : "A oportunidade mudou de etapa no CRM.",
+        perdida
+          ? avisoDaPerda
+          : reaberta
+            ? "A oportunidade foi REABERTA no CRM (voltou de ganha/perdida para uma etapa aberta)."
+            : "A oportunidade mudou de etapa no CRM.",
       );
       return detalhe;
     });
@@ -1056,6 +1076,43 @@ export class OpportunitiesService {
         ])
         .where("opportunity_id", "=", opportunityId)
         .orderBy("created_at", "desc")
+        .execute();
+    });
+  }
+
+  /**
+   * CRM-G3b — reaberturas da oportunidade (ganha/perdida -> aberta): o desfecho anterior, o
+   * motivo da perda, quem reabriu e quando. Mesmo recorte de visibilidade de `findById`.
+   */
+  async listReopenings(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existsBuilder = trx
+        .selectFrom("opportunities")
+        .select("id")
+        .where("id", "=", opportunityId)
+        .where("deleted_at", "is", null);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existsBuilder = existsBuilder.where(scopeCondition);
+      if (!(await existsBuilder.executeTakeFirst())) {
+        throw new NotFoundException("oportunidade não encontrada");
+      }
+      return trx
+        .selectFrom("opportunity_stage_history as osh")
+        .leftJoin("users as actor", "actor.id", "osh.changed_by_user_id")
+        .select([
+          "osh.id",
+          "osh.reopened_from_status as previousStatus",
+          "osh.reopened_from_outcome_reason as previousOutcomeReason",
+          "osh.from_stage_id as fromStageId",
+          "osh.to_stage_id as toStageId",
+          "osh.changed_by_user_id as changedByUserId",
+          "actor.name as changedByName",
+          "osh.changed_at as changedAt",
+        ])
+        .where("osh.opportunity_id", "=", opportunityId)
+        .where("osh.reopened_from_status", "is not", null)
+        .orderBy("osh.changed_at", "desc")
         .execute();
     });
   }

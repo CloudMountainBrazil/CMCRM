@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import nodemailer from "nodemailer";
 import type { Kysely } from "kysely";
 import { withTenant, type Database } from "db";
-import { decryptSecret, resolvePublicHost } from "integrations-security";
+import { decryptSecret, resolvePublicHost, sendMail } from "integrations-security";
 import { KYSELY_DB } from "../../db/db.module.js";
 
 /**
@@ -121,7 +121,7 @@ export class PresalesInboundEmailService {
       },
     });
     try {
-      await transporte.sendMail({
+      await sendMail(transporte, {
         from: alvo.conexao.username,
         to: alvo.destinatario.email,
         subject: assunto,

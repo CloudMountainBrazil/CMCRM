@@ -69,6 +69,7 @@ export class IdentityController {
               "users.phone",
               "users.job_title as jobTitle",
               "permission_profiles.capabilities as profileCapabilities",
+              "permission_profiles.slug as profileSlug",
             ])
             .where("users.email", "=", email)
             .executeTakeFirst()
@@ -122,6 +123,10 @@ export class IdentityController {
               phone: user.phone,
               jobTitle: user.jobTitle,
               capabilities,
+              // CRM-F (G-02): a fila de oportunidades sem dono é decidida por SLUG de perfil no
+              // servidor (perfilPodeAtribuir), não por capacidade — o front precisa do mesmo
+              // dado para não chamar o que o servidor vai recusar com 403. null sem perfil.
+              profileSlug: user.profileSlug ?? null,
             }
           : null,
         rlsProbe: { selectOne: selectOne.rows[0]?.ok ?? null },

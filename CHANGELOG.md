@@ -4,6 +4,63 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Troca de senha obrigatória chega ao front (07/12/2026, CRM-F3)
+- **Quem precisa trocar a senha volta a ser levado à tela de troca.** O `AllExceptionsFilter` descartava o `code` `PASSWORD_CHANGE_REQUIRED` do 403 do `JwtAuthGuard`, e o cliente (`client.ts`) só redireciona para `/senha` por ele: a pessoa via "erro ao carregar". O filtro agora devolve esse `code` (valor exato, além dos `LICENSE_*`); `statusCode`, `message` e o corpo da porta do PreSales não mudam.
+
+### Correções do CRM-F achadas no navegador (07/12/2026, CRM-F2)
+- **Administração não fica mais no esqueleto.** Para o Administrador, toda rota `/app/admin/*` remontava sem parar (186 chamadas a `/session` em 6 s). A causa era o `PageViewport` (`AppShellLayout.tsx`) trocar a forma da árvore quando a página publica `fills: true`, o que remontava o `<Outlet/>` e a guarda. A árvore agora é sempre a mesma; só o `className` muda. Teste novo conta as chamadas a `/session` (uma só).
+- **Aviso de licença 503 aparece de verdade.** O `AllExceptionsFilter` descartava o `code` do corpo, e o front só mostra a faixa e o "Tentar de novo" por ele. Os códigos `LICENSE_*` agora vão no corpo (`{statusCode, message, code}`); os `code` dos outros erros seguem descartados. Isso também liga o aviso de somente leitura e de bloqueio total, que liam o mesmo campo.
+
+### Acertos antes do master (07/12/2026, CRM-FIX)
+- **Guarda do `withScheduler()`.** `infra/temporal/src/automations/discard-backlog.ts` (descarte do acúmulo de automações, CRM-J) entrou na allowlist com a justificativa no próprio teste: lê só `organizations.id`, policy que já existia, escrita dentro de `withTenant()`. Nenhum outro arquivo foi liberado. A suíte inteira da API voltou a fechar.
+- **Metas, escrita de quem lê todas.** Testes fixam que o Diretor recebe 403 em meta pessoal alheia (PATCH e DELETE) e que o que o perfil dele permite segue valendo; o Gestor lê todas e recebe 403 ao escrever (perfil sem `sales_targets.write`).
+- **Documentação.** `docs/05-DECISOES.md` diz que a migration 0147 não preenche participantes: eventos anteriores ficam com `{}` e o dono os vê por `owner_user_id`.
+
+### Telas de administração por permissão (07/12/2026, CRM-F)
+- **Menu e rotas (G-01/G-02).** "Administração" e as telas `/app/admin/*` só existem para quem tem a capacidade da seção (Administrador: tudo; `ai.governance`: só IA). Rota direta sem permissão mostra "Sem acesso a esta área" e a página nem monta, sem erro de console por 403. A fila "Sem dono" some para quem o servidor recusa (Diretor, Visualizador). `/api/session` devolve `user.profileSlug`.
+- **Subscrição (G-03).** Leitura que falha mostra só o aviso de erro; não diz mais "Nenhum heartbeat" nem "chave não configurada".
+- **Trilha de auditoria (G-04).** Rótulo em português para `privacy.subject_purge`, `auth.cmiam.*`, `cmiam.*` e `contingency.*`; resumo legível da eliminação de titular; filtro de ação com as ações explícitas; "Evento do sistema" para ação desconhecida. O teste varre o código atrás de ação sem rótulo.
+- **Licença (acréscimo do CRM-C).** O 503 "não foi possível verificar a licença" tem aviso próprio ("Tentar de novo"), distinto de somente leitura e bloqueio total, e some quando a verificação volta.
+- Testes: `acesso.test.ts`, `GuardaAdmin.test.tsx`, `UnassignedOpportunitiesPage.guarda.test.tsx`, `AdminSubscriptionPage.test.tsx`, `ShellNotices.test.tsx`; ampliados `AppBar.test.tsx`, `AdminAuditTrailPage.test.tsx`, `licenca.test.ts`.
+
+### Tarefa de automação vai ao dono do registro (07/12/2026, CRM-AU)
+A ação "criar tarefa" das automações atribui sempre ao dono do registro que disparou (empresa, pessoa, lead ou oportunidade). Sem dono, vai ao criador, se ativo; senão ao administrador ativo mais antigo. O responsável fixo das regras antigas passa a ser ignorado; as regras continuam funcionando, sem migration. O editor avisa na própria ação. Sem dono, sem criador ativo e sem administrador ativo, a tarefa fica sem responsável, sem erro, e aparece na lista de Tarefas para o administrador (decisão mantida, documentada em `docs/05-DECISOES.md`).
+
+### Reabertura guarda o desfecho anterior (07/12/2026, CRM-G3b)
+Ressalva do CRM-G3: ao reabrir, o motivo da perda sumia. Decisão do dono (06/12/2026): voltar a aberta limpa o desfecho **e registra no histórico**.
+- Migration `0148_opportunity_reopen_outcome`: duas colunas nulas em `opportunity_stage_history` (`reopened_from_status`, `reopened_from_outcome_reason`), gravadas na reabertura junto de quem reabriu e quando. Sem backfill.
+- `GET /api/opportunities/:id/reopenings` lista as reaberturas; a aba **Histórico** da oportunidade mostra o bloco "Reaberturas" (desfecho anterior, motivo da perda, quem e quando), também para quem não vê a trilha de auditoria.
+- Testes: `opportunity-reopen-g3.spec.ts` (3 casos novos), `OpportunityDetailPage.test.tsx` e a ida e volta da migration em `migrations-roundtrip.spec.ts`.
+
+### Funis, metas e agenda por papel (07/12/2026, CRM-V)
+Decisão do dono (07/12/2026, "Cada um no seu papel").
+- **Metas.** Gestor, Diretor e Administrador veem TODAS as metas da organização (liderança e pessoais, de qualquer alvo); o Executivo, o Visualizador e o Pré-vendas só a própria. Meta pessoal alheia não é alterada nem por quem a lê (403). Meta de liderança alheia em PATCH/DELETE responde 404, e cadastrar meta de liderança para outro alvo responde 403 a quem só vê o próprio. Corrige de passagem o PATCH de meta sem período no corpo, que recusava com 400 metas de janeiro a dezembro.
+- **Agenda.** Só o dono do evento e os participantes veem, inclusive o Administrador. Migration `0147_calendar_event_attendees` (coluna `attendee_user_ids`); o dono convida por `attendeeUserIds` no POST/PATCH. Só o dono altera ou apaga (participante recebe 403, quem não vê recebe 404).
+- **Funis.** Sem mudança: todos leem, só o Administrador altera (já era assim; agora com matriz de teste).
+- **Item extra.** `ai-knowledge`, `ai-memory` e automações: análise registrada em `docs/05-DECISOES.md`, sem recorte por dono.
+- Testes: `apps/api/test/integration/crm-v-visibilidade.spec.ts`; ajustados `crm-e-passo0-row-scope.spec.ts` e `calendar-events-idor.spec.ts`.
+
+### Infra e documentação (07/12/2026, CRM-J)
+- **Agendador de automações (A-C-03).** `ensure-automation-sweep-schedule` entra no `package.json` do `infra/temporal` e, com `ensure-ai-run-expiration-schedule`, no roteiro de INSTALACAO.md §7 (agora 15 agendadores; os documentos de publicação da demo e de VM nova corrigidos). Novo `discard-automation-backlog` (decisão do dono, 06/12/2026): descarta, sem executar, o acúmulo antigo de `automation_runs` antes de ligar o agendador.
+- **Dumps manuais, 7 dias (EXT-CRM-03).** `sweep-manual-dumps.sh` + passo em PUBLICACAO-DEMO.md; nunca apaga o rollback vigente.
+- **Trava de e-mail por domínio (S-INV-02).** Helper `sendMail` em `integrations-security`, usado nos cinco pontos de envio; `CMCRM_MAIL_ALLOWED_RECIPIENT_DOMAINS` vazia = comportamento de sempre. Documentado que relay interno por IP privado segue barrado por `resolvePublicHost`.
+- **Chave do livro das eliminações (EXT-CRM-01).** Documentação e compose passam a `root:root` 0444 em diretório 0700; `check-release-env.sh` reprova dono não-root ou modo mais aberto; novo comando `verify-erasure-ledger`.
+- **Auditoria (EXT-CRM-08).** Residual (`custom_field_values` sem trigger) aceito pelo dono e documentado. EXT-CRM-09 já estava corrigido (f5a7884b).
+- **Restart (C-CRM-OPS-02).** Teste que confere a política de restart de todo serviço dos compose do repositório.
+- Testes novos: `infra/temporal/test/{schedule-ensure-drift,automation-backlog-discard,erasure-ledger-cli,compose-restart-policy}.spec.ts`, `packages/integrations-security/test/mail-guard.spec.ts`, `infra/dedicated/test-sweep-manual-dumps.sh`, `test-check-release-env.sh`.
+
+### Webhook e CNPJ (07/12/2026, CRM-G2)
+- **CNPJ duplicado no PATCH (A-C-01).** `PATCH /companies/:id` com o CNPJ de outra empresa da mesma organização responde 409; gravar de volta o próprio CNPJ segue 200. A checagem é a mesma do `POST`, extraída para um método único. Sem índice único no banco (decisão do dono, 06/12/2026): a validação da API resolve, e as duplicatas que já existem continuam, visíveis na tela Duplicatas.
+- **409 com `existingCompanyId`.** O filtro global de exceções descartava o campo; agora o devolve (só em 409 e só esse campo). O corpo dos demais erros não muda.
+- **Webhook com IPv6 literal (A-C-04).** O guarda de SSRF passa a tirar os colchetes de `[::1]` e a tratar IPv4 mapeado em IPv6 também na forma hexadecimal (`::ffff:7f00:1`, a que o `URL` produz), além de NAT64 e do compatível obsoleto. Recusados no cadastro e na execução: loopback, não especificado, link-local, ULA, site-local e privados em IPv4, IPv6 e mapeados. Um IPv6 público literal agora é aceito (antes falhava por DNS).
+- Testes novos: `apps/api/test/integration/companies-taxid-conflict.spec.ts`, bloco "literais IPv6 entre colchetes e mapeados em hex (A-C-04)" em `packages/integrations-security/test/host-guard.spec.ts` e bloco "campos extras do objeto lançado" em `apps/api/test/unit/all-exceptions-presales-license.spec.ts`.
+
+### Funil, pontuação do lead e documento infectado (07/12/2026, CRM-G3)
+- **Reabrir oportunidade (S-CRM-07).** Ganha ou perdida pode voltar a uma etapa aberta: o desfecho é limpo e o histórico de etapas registra a volta. Mover para a mesma etapa passa a responder 400 (antes gravava histórico, disparava automação e avisava o PreSales à toa).
+- **Documento infectado (A-C-07).** `GET /documents/:id/download-url` responde 403 para documento infectado ou com falha de scan. Documento em processamento continua baixando.
+- **Pontuação do lead (S-CRM-06).** Sem mudança de código: "quente" segue inalcançável por desenho (só a origem pesa; máximo 55), e o comportamento está documentado.
+- Testes novos: `apps/api/test/integration/opportunity-reopen-g3.spec.ts` e `documents-download-scan-g3.spec.ts`.
+
 ### Registros antigos sem dono ganham dono (07/12/2026, CRM-B3)
 Decisão do dono (07/12/2026): "Atribuir ao criador". Com o recorte do CRM-B, registro sem dono não aparecia para nenhum executivo.
 - **Migration única `0146_owner_backfill_sem_dono`.** Empresas, pessoas, leads, oportunidades, grupos econômicos, propostas, tarefas e comunicações com a coluna de dono vazia vão ao **criador**, se ele é conhecido e está `ativo` na organização; senão, ao **administrador** (o `org_admin` ativo mais antigo). Sem criador e sem administrador ativo, o registro continua vazio e é contado como `sem_destino`.

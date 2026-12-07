@@ -158,13 +158,19 @@ export function PageViewport({ pageTitle, children }: { pageTitle: string; child
       }
     >
       <PageHeader pageTitle={pageTitle} />
-      {fills ? (
-        <div data-testid="page-viewport-content" className="flex min-h-0 flex-1 flex-col">
-          {children}
-        </div>
-      ) : (
-        children
-      )}
+      {/*
+        A forma da árvore NÃO muda com `fills`: só o className. Trocar `children` solto por um
+        `<div>` quando a página publica `fills: true` remontava o `<Outlet/>` — e, com ele, a
+        guarda de rota (`GuardaAdmin`), que ao remontar mostra o esqueleto, desmonta a página,
+        volta o chrome ao vazio e remonta de novo: laço de `/session` (CRM-F2, HML54). Sem
+        `fills` o div é `contents` (não gera caixa, o layout é o de sempre).
+      */}
+      <div
+        data-testid={fills ? "page-viewport-content" : undefined}
+        className={fills ? "flex min-h-0 flex-1 flex-col" : "contents"}
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -255,7 +261,7 @@ export function AppShellLayout() {
         </main>
         {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
         <JobsFooter user={user} reportIssueSlot={<ReportProblemButton />} />
-        <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
+        <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} user={user} />
         <CopilotWidget
           user={user}
           open={copilotOpen}

@@ -1,5 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger";
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsISO8601,
   IsOptional,
@@ -70,4 +72,12 @@ export class UpdateCalendarEventDto {
   @ValidateIf((_, value) => value !== null)
   @IsUUID()
   opportunityId?: string | null;
+
+  /** CRM-V: substitui a lista de participantes (só o dono). */
+  @ApiProperty({ required: false, type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsUUID("all", { each: true })
+  attendeeUserIds?: string[];
 }

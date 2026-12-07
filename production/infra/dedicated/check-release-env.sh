@@ -20,6 +20,13 @@
 #   ./check-release-env.sh                    # verifica infra/dedicated/*.env
 #   ./check-release-env.sh /caminho/api.env   # verifica arquivos específicos
 #
+# EXT-CRM-01 (07/12/2026): se algum arquivo definir CMCRM_ERASURE_KEY_FILE (chave HMAC do livro das
+# eliminações, montada só no worker), o ARQUIVO da chave precisa ser de root e com modo no máximo
+# 0444, dentro de diretório de root sem acesso a grupo/outros (0700). O container (uid 1000) lê o
+# arquivo montado; um usuário de login do host (na demo, `sakae` é o uid 1000) não atravessa o
+# diretório. O script nunca lê o CONTEÚDO da chave, só dono e modo. Rode como root: sem poder
+# atravessar o diretório não há como provar o dono, e a conferência reprova (falha fechada).
+#
 # Sai com 0 se está tudo certo, 1 se encontrou algo que não pode ir para produção.
 set -uo pipefail
 
@@ -61,6 +68,30 @@ for arq in "${ARQUIVOS[@]}"; do
       problemas=$((problemas + 1))
     fi
   done
+  # Chave do livro das eliminações: só dono e modo, nunca o conteúdo.
+  chave_arq="$(sed -n 's/^[[:space:]]*CMCRM_ERASURE_KEY_FILE=//p' "$arq" | tail -n 1 | tr -d '"'"'"' \r')"
+  if [ -n "$chave_arq" ] && [ "$chave_arq" != "/dev/null" ]; then
+    if ! info="$(stat -c '%u %a' -- "$chave_arq" 2>/dev/null)"; then
+      echo "  ✗ $(basename "$arq"): não consegui conferir o arquivo da chave do livro (CMCRM_ERASURE_KEY_FILE); rode como root" >&2
+      problemas=$((problemas + 1))
+    else
+      dono="${info% *}"; modo="${info#* }"
+      if [ "$dono" != "0" ]; then
+        echo "  ✗ $(basename "$arq"): arquivo da chave do livro tem dono uid ${dono}; deve ser root:root (0444)" >&2
+        problemas=$((problemas + 1))
+      fi
+      if [ $(( 8#$modo & ~8#444 )) -ne 0 ]; then
+        echo "  ✗ $(basename "$arq"): arquivo da chave do livro com modo ${modo}, mais aberto que 0444" >&2
+        problemas=$((problemas + 1))
+      fi
+      if dinfo="$(stat -c '%u %a' -- "$(dirname "$chave_arq")" 2>/dev/null)"; then
+        if [ "${dinfo% *}" != "0" ] || [ $(( 8#${dinfo#* } & 8#077 )) -ne 0 ]; then
+          echo "  ✗ $(basename "$arq"): diretório da chave do livro deve ser de root e 0700 (hoje uid ${dinfo% *}, modo ${dinfo#* })" >&2
+          problemas=$((problemas + 1))
+        fi
+      fi
+    fi
+  fi
   echo "  · $(basename "$arq") verificado"
 done
 

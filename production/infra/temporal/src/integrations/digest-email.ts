@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { decryptSecret, resolvePublicHost } from "integrations-security";
+import { decryptSecret, resolvePublicHost, sendMail } from "integrations-security";
 
 /**
  * Fase 7 do doc 14 — digest proativo por e-mail. Duplicado deliberadamente do ramo de envio
@@ -57,7 +57,7 @@ export async function sendDigestEmail(input: SendDigestEmailInput): Promise<{ me
   });
   const { text, html } = buildDigestBody(input.toName, input.lines);
   try {
-    const info = await transport.sendMail({
+    const info = await sendMail(transport, {
       from: input.connection.username,
       to: input.to,
       subject: "Seu resumo do dia — CMCRM",

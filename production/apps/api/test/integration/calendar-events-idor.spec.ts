@@ -165,26 +165,31 @@ describe("calendar-events: recorte de posse (CMCRM-P3-001)", () => {
     expect(row).toBeDefined();
   });
 
-  it("org_admin continua enxergando e editando o evento de qualquer usuário (não é regressão de RBAC)", async () => {
+  it("org_admin NÃO é exceção (CRM-V, decisão do dono 07/12/2026): sem ser dono nem participante, 404; como participante, vê e não edita (403)", async () => {
     const eventId = await createSyntheticCalendarEvent(org, {
       ownerUserId: owner.id,
-      title: "Visível para admin",
+      title: "Invisível para admin",
     });
+    const asAdmin = (r: request.Test) =>
+      r.set("x-test-viewer-id", admin.id).set("x-test-viewer-email", admin.email);
 
-    const asAdminGet = await request(app.getHttpServer())
-      .get(`/calendar-events/${eventId}`)
-      .set("x-test-viewer-id", admin.id)
-      .set("x-test-viewer-email", admin.email)
-      .expect(200);
-    expect(asAdminGet.body.id).toBe(eventId);
-
-    const asAdminPatch = await request(app.getHttpServer())
-      .patch(`/calendar-events/${eventId}`)
-      .set("x-test-viewer-id", admin.id)
-      .set("x-test-viewer-email", admin.email)
+    await asAdmin(request(app.getHttpServer()).get(`/calendar-events/${eventId}`)).expect(404);
+    await asAdmin(request(app.getHttpServer()).patch(`/calendar-events/${eventId}`))
       .send({ title: "Editado pelo admin" })
-      .expect(200);
-    expect(asAdminPatch.body.title).toBe("Editado pelo admin");
+      .expect(404);
+
+    const invited = await createSyntheticCalendarEvent(org, {
+      ownerUserId: owner.id,
+      title: "Admin convidado",
+      attendeeUserIds: [admin.id],
+    });
+    const seen = await asAdmin(
+      request(app.getHttpServer()).get(`/calendar-events/${invited}`),
+    ).expect(200);
+    expect(seen.body.id).toBe(invited);
+    await asAdmin(request(app.getHttpServer()).patch(`/calendar-events/${invited}`))
+      .send({ title: "Editado pelo admin" })
+      .expect(403);
   });
 
   it("dono continua conseguindo editar e excluir o próprio evento (não é regressão funcional)", async () => {

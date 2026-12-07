@@ -69,6 +69,7 @@ const {
   listMeetingsMock,
   listCommunicationsMock,
   listAuditLogMock,
+  listOpportunityReopeningsMock,
 } = vi.hoisted(() => ({
   getOpportunityMock: vi.fn(),
   moveOpportunityStageMock: vi.fn(),
@@ -78,6 +79,7 @@ const {
   listMeetingsMock: vi.fn(),
   listCommunicationsMock: vi.fn(),
   listAuditLogMock: vi.fn(),
+  listOpportunityReopeningsMock: vi.fn(),
 }));
 
 vi.mock("../../api/opportunities.js", async (importOriginal) => {
@@ -88,6 +90,7 @@ vi.mock("../../api/opportunities.js", async (importOriginal) => {
     moveOpportunityStage: moveOpportunityStageMock,
     rerouteOpportunity: rerouteOpportunityMock,
     updateOpportunity: updateOpportunityMock,
+    listOpportunityReopenings: listOpportunityReopeningsMock,
   };
 });
 
@@ -271,6 +274,7 @@ describe("OpportunityDetailPage", () => {
     definirModoDeBloqueio(null);
     mockSearchTab = undefined;
     getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity());
+    listOpportunityReopeningsMock.mockReset().mockResolvedValue([]);
     listPipelinesMock.mockReset().mockResolvedValue([buildPipeline()]);
     listMeetingsMock.mockReset().mockResolvedValue([buildMeeting()]);
     listCommunicationsMock.mockReset().mockResolvedValue([buildCommunication()]);
@@ -731,6 +735,29 @@ describe("OpportunityDetailPage", () => {
     expect(entrada.textContent).not.toContain("stage_id");
     expect(entrada.textContent).not.toContain("stage-1");
     expect(entrada.textContent).not.toContain("stage-2");
+  });
+
+  it("aba Histórico mostra a reabertura com o desfecho anterior e o motivo da perda (CRM-G3b)", async () => {
+    const user = userEvent.setup();
+    listOpportunityReopeningsMock.mockReset().mockResolvedValue([
+      {
+        id: "r1",
+        previousStatus: "perdida",
+        previousOutcomeReason: "Perdeu para concorrente",
+        fromStageId: "stage-2",
+        toStageId: "stage-1",
+        changedByUserId: "u1",
+        changedByName: "Ana Gestora",
+        changedAt: "2026-12-07T12:00:00.000Z",
+      },
+    ]);
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+    const linha = await screen.findByTestId("reopening-row");
+    expect(linha.textContent).toContain("Ana Gestora");
+    expect(linha.textContent).toContain("era perdida");
+    expect(linha.textContent).toContain("Motivo da perda: Perdeu para concorrente");
   });
 
   it("aba Histórico restrita mostra estado de acesso negado quando 403", async () => {

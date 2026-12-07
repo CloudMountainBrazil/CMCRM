@@ -76,3 +76,50 @@ describe("rejectLiteralUnsafeHost — mesma allowlist, sem DNS (CMCRM-F4-009)", 
     expect(() => rejectLiteralUnsafeHost("exemplo.com")).not.toThrow();
   });
 });
+
+/**
+ * A-C-04 (CRM-G2): `URL.hostname` devolve IPv6 entre colchetes; sem tirá-los o literal passava
+ * no cadastro e falhava (por DNS) na execução. Ao tirar os colchetes, a forma hexadecimal do
+ * mapeado (`::ffff:7f00:1`, que o `URL` produz para `[::ffff:127.0.0.1]`) tem de ser recusada.
+ */
+describe("literais IPv6 entre colchetes e mapeados em hex (A-C-04)", () => {
+  const recusados = [
+    "[::1]",
+    "[::]",
+    "[::ffff:127.0.0.1]",
+    "[::ffff:7f00:1]",
+    "[::ffff:a00:1]", // 10.0.0.1
+    "[::ffff:a9fe:a9fe]", // 169.254.169.254
+    "[::ffff:c0a8:101]", // 192.168.1.1
+    "[::127.0.0.1]", // compatível com IPv4 (obsoleto)
+    "[64:ff9b::7f00:1]", // NAT64 -> 127.0.0.1
+    "[fe80::1]",
+    "[fd00::1]",
+    "[fec0::1]",
+    "::ffff:7f00:1",
+    "::ffff:a00:1",
+  ];
+  const URL_COMO_O_CHAMADOR = (h: string) => new URL(`http://${h}/hook`).hostname;
+
+  it.each(recusados)("%s: recusado no cadastro e na execução", async (host) => {
+    expect(() => rejectLiteralUnsafeHost(host)).toThrow(UnsafeHostError);
+    await expect(resolvePublicHost(host)).rejects.toThrow(UnsafeHostError);
+  });
+
+  it("a forma que o URL devolve para [::ffff:127.0.0.1] também é recusada", async () => {
+    const h = URL_COMO_O_CHAMADOR("[::ffff:127.0.0.1]");
+    expect(() => rejectLiteralUnsafeHost(h)).toThrow(UnsafeHostError);
+    await expect(resolvePublicHost(h)).rejects.toThrow(UnsafeHostError);
+  });
+
+  it("IPv4 privados continuam recusados no cadastro (10.0.0.1, 169.254.169.254)", () => {
+    expect(() => rejectLiteralUnsafeHost("10.0.0.1")).toThrow(UnsafeHostError);
+    expect(() => rejectLiteralUnsafeHost("169.254.169.254")).toThrow(UnsafeHostError);
+  });
+
+  it("IPv6 público entre colchetes: aceito e devolvido sem colchetes", async () => {
+    expect(() => rejectLiteralUnsafeHost("[2001:4860:4860::8888]")).not.toThrow();
+    await expect(resolvePublicHost("[2001:4860:4860::8888]")).resolves.toBe("2001:4860:4860::8888");
+    await expect(resolvePublicHost("[::ffff:808:808]")).resolves.toBe("::ffff:808:808"); // 8.8.8.8 mapeado
+  });
+});

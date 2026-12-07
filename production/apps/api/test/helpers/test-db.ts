@@ -502,6 +502,8 @@ export interface SyntheticCalendarEventSpec {
   /** Fase 10 (doc 14, D34) -- vinculo direto com o CRM, mesmo par que `CalendarEventsService.update()` grava via `opportunityId`. */
   companyId?: string;
   opportunityId?: string;
+  /** CRM-V — participantes (usuários) que veem o evento junto com o dono. */
+  attendeeUserIds?: string[];
 }
 
 /** Evento de calendário sintético, inserido direto (bypass de `CalendarEventsService.create`) — sempre `source: "manual"` para não exigir conexão OAuth real em teste (regressão de CMCRM-P3-001, Fase 3). */
@@ -524,6 +526,7 @@ export async function createSyntheticCalendarEvent(
       ...(spec.externalId !== undefined ? { external_id: spec.externalId } : {}),
       ...(spec.companyId !== undefined ? { company_id: spec.companyId } : {}),
       ...(spec.opportunityId !== undefined ? { opportunity_id: spec.opportunityId } : {}),
+      ...(spec.attendeeUserIds !== undefined ? { attendee_user_ids: spec.attendeeUserIds } : {}),
     })
     .returning(["id"])
     .executeTakeFirstOrThrow();

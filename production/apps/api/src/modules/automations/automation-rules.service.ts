@@ -167,10 +167,8 @@ export class AutomationRulesService {
     return rawUrl;
   }
 
-  private async validateCriarTarefaPayload(
-    trx: Transaction<Database>,
-    payload: Record<string, unknown>,
-  ): Promise<Record<string, unknown>> {
+  /** CRM-AU: sem `assigneeUserId`; a tarefa vai ao dono do registro que disparou (worker, `resolveTaskAssignee`). */
+  private validateCriarTarefaPayload(payload: Record<string, unknown>): Record<string, unknown> {
     const title = payload.title;
     if (typeof title !== "string" || title.trim().length === 0) {
       throw new BadRequestException("Título é obrigatório para criar uma tarefa.");
@@ -179,21 +177,10 @@ export class AutomationRulesService {
     if (priority !== undefined && !["alta", "media", "baixa"].includes(String(priority))) {
       throw new BadRequestException("Prioridade inválida.");
     }
-    const assigneeUserId = payload.assigneeUserId;
-    if (assigneeUserId !== undefined && assigneeUserId !== null) {
-      const user = await trx
-        .selectFrom("users")
-        .select(["id"])
-        .where("id", "=", String(assigneeUserId))
-        .executeTakeFirst();
-      if (!user)
-        throw new BadRequestException("O responsável escolhido não pertence a esta organização.");
-    }
     return {
       title,
       description: typeof payload.description === "string" ? payload.description : null,
       priority: priority ?? "media",
-      assigneeUserId: assigneeUserId ?? null,
     };
   }
 
@@ -358,7 +345,7 @@ export class AutomationRulesService {
   ): Promise<Record<string, unknown>> {
     switch (actionType) {
       case "criar_tarefa":
-        return this.validateCriarTarefaPayload(trx, payload);
+        return this.validateCriarTarefaPayload(payload);
       case "notificar":
         return this.validateNotificarPayload(trx, payload);
       case "preencher_campo":

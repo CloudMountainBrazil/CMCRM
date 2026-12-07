@@ -58,6 +58,15 @@ async function tableExists(db: ReturnType<typeof createDb>, tableName: string): 
  * `readdirSync` (síncrono), mesmo motivo do `migrate-lifecycle.spec.ts`: o nome do `it` abaixo
  * precisa do número já no momento em que o módulo carrega.
  */
+async function columnExists(
+  db: ReturnType<typeof createDb>,
+  tableName: string,
+  columnName: string,
+): Promise<boolean> {
+  const tables = await db.introspection.getTables();
+  return !!tables.find((t) => t.name === tableName)?.columns.some((c) => c.name === columnName);
+}
+
 const TOTAL_DE_MIGRATIONS = readdirSync(path.join(here, "..", "migrations")).filter((name) =>
   /^\d+_.*\.ts$/.test(name),
 ).length;
@@ -96,10 +105,21 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
     const lastExecuted = [...before].reverse().find((m) => m.executedAt);
     expect(lastExecuted).toBeDefined();
 
+    // CRM-G3b (0148): para cima, as colunas do desfecho desfeito existem.
+    expect(
+      await columnExists(ctx.db, "opportunity_stage_history", "reopened_from_outcome_reason"),
+    ).toBe(true);
+
     const down = await ctx.migrator.migrateDown();
     expect(down.error).toBeUndefined();
     expect(down.results?.[0]?.status).toBe("Success");
     expect(down.results?.[0]?.migrationName).toBe(lastExecuted!.name);
+    // ...e para baixo (a 0148 é a última), somem.
+    if (lastExecuted!.name.startsWith("0148_")) {
+      expect(await columnExists(ctx.db, "opportunity_stage_history", "reopened_from_status")).toBe(
+        false,
+      );
+    }
 
     const reapply = await ctx.migrator.migrateToLatest();
     expect(reapply.error).toBeUndefined();

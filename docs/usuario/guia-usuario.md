@@ -31,7 +31,7 @@ A busca global procura em todos os cadastros. Se o produto avisar de um possíve
 1. Em **Vendas → Oportunidades**, crie a oportunidade com empresa, valor, moeda, probabilidade e prazo. Leads novos ficam em **Leads**.
 2. Abra a oportunidade. As abas são: Visão geral, Stakeholders, Atividades, Comunicações, Reuniões, Produtos, Propostas, Documentos, PreSales e Histórico.
 3. Registre quem decide e quem influencia em **Stakeholders**, os itens vendidos em **Produtos** e os arquivos em **Documentos**. Cada arquivo passa por varredura antivírus antes de ser aceito.
-4. Mova a oportunidade de etapa pelo **Pipeline**, que mostra as abertas por etapa.
+4. Mova a oportunidade de etapa pelo **Pipeline**, que mostra as abertas por etapa. Uma oportunidade ganha ou perdida pode voltar a uma etapa aberta: o desfecho é limpo da oportunidade, e a aba **Histórico** passa a mostrar, em "Reaberturas", como ela estava (ganha ou perdida, com o motivo da perda), quem reabriu e quando. Mover para a etapa em que ela já está não é aceito.
 5. Acompanhe o valor em **Visão geral**: a Trilha de valor registra quem mudou, quando e de quanto.
 
 **Sem dono** lista oportunidades sem responsável. Quem tem permissão escolhe o responsável na lista e clica em "Atribuir". A linha sai da fila na hora.

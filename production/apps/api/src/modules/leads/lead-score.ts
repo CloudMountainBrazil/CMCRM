@@ -153,6 +153,9 @@ export function computeLeadScore(input: LeadScoreInput): {
     0,
     Math.min(100, LEAD_SCORE_WEIGHTS.base + factors.reduce((sum, f) => sum + f.weight, 0)),
   );
+  // S-CRM-06 (dono, 06/12/2026): "quente" (>= 65) é inalcançável hoje POR DESENHO — só a origem
+  // pesa (±5), então o máximo é 55. Corte e pesos ficam como estão; o selo "parcial" da tela
+  // já avisa que a nota é parcial. Ver docs/05-DECISOES.md ("CRM-G3").
   const severity: LeadScoreSeverity = score >= 65 ? "quente" : score >= 35 ? "neutro" : "frio";
 
   return { score, severity, factors };
