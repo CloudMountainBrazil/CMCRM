@@ -43,11 +43,14 @@ jobs:
           update-ca-certificates
 
       - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 não funciona aqui)
+        env:
+          GIT_TOKEN: ${{ github.token }}
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
           git init -q .
           git remote add origin https://forge-01.cloudmountain.internal/${{ github.repository }}.git
-          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$GIT_TOKEN"; }; f' \
+            fetch --quiet --depth 1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
 
       - name: Health check (FAIL CLOSED se indisponível/timeout/status fora de 2xx-3xx)

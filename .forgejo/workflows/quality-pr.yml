@@ -123,6 +123,7 @@ jobs:
     steps:
       - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
         env:
+          GIT_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
@@ -131,7 +132,8 @@ jobs:
           # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
           [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
             || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
-          git fetch --quiet origin "$EXPECTED_SHA"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$GIT_TOKEN"; }; f' \
+            fetch --quiet origin "$EXPECTED_SHA"
           git checkout -q --detach "$EXPECTED_SHA"
           HEAD_SHA=$(git rev-parse HEAD)
           echo "SHA esperado: $EXPECTED_SHA"
@@ -228,6 +230,7 @@ jobs:
     steps:
       - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
         env:
+          GIT_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
@@ -236,7 +239,8 @@ jobs:
           # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
           [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
             || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
-          git fetch --quiet --depth 1 origin "$EXPECTED_SHA"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$GIT_TOKEN"; }; f' \
+            fetch --quiet --depth 1 origin "$EXPECTED_SHA"
           git checkout -q --detach "$EXPECTED_SHA"
           HEAD_SHA=$(git rev-parse HEAD)
           echo "SHA esperado: $EXPECTED_SHA"
@@ -275,6 +279,7 @@ jobs:
     steps:
       - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
         env:
+          GIT_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
@@ -283,7 +288,8 @@ jobs:
           # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
           [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
             || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
-          git fetch --quiet --depth 1 origin "$EXPECTED_SHA"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$GIT_TOKEN"; }; f' \
+            fetch --quiet --depth 1 origin "$EXPECTED_SHA"
           git checkout -q --detach "$EXPECTED_SHA"
           HEAD_SHA=$(git rev-parse HEAD)
           echo "SHA esperado: $EXPECTED_SHA"
@@ -370,6 +376,7 @@ jobs:
       # so o metodo de download por API respeita. Checkout manual como nos outros 3 jobs.
       - name: Checkout manual (git nao respeita NODE_EXTRA_CA_CERTS)
         env:
+          GIT_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           git config --global http.sslCAInfo /tmp/forge-ca.crt
@@ -378,7 +385,8 @@ jobs:
           # SHA do EVENTO resolvido UMA vez; nunca o tip movel da ref (AUD-PROC-001).
           [ -n "$EXPECTED_SHA" ] && printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$' \
             || { echo "FALHA: sem SHA de evento valido ('$EXPECTED_SHA')"; exit 1; }
-          git fetch --quiet origin "$EXPECTED_SHA"
+          git -c credential.helper='!f(){ echo username=x-access-token; echo "password=$GIT_TOKEN"; }; f' \
+            fetch --quiet origin "$EXPECTED_SHA"
           git checkout -q --detach "$EXPECTED_SHA"
           HEAD_SHA=$(git rev-parse HEAD)
           echo "SHA esperado: $EXPECTED_SHA"
