@@ -50,7 +50,9 @@ function fakeTemporal() {
       const r = await withTenant(retention, { organizationId }, async (trx) => {
         const n = await applyValueTrailScrub(trx, organizationId);
         const d =
-          await sql`delete from audit_log where entity_id = any(${entityIds}::uuid[])`.execute(trx);
+          await sql`select audit_log_subject_purge(${entityIds}::uuid[], '{}', '{}', '{}', '{}', '{}')`.execute(
+            trx,
+          );
         return { n, d: Number(d.numAffectedRows ?? 0) };
       });
       return { auditEntriesDeleted: r.d, valueTrailScrubbed: r.n };

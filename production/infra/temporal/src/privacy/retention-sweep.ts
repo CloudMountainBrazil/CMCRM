@@ -495,36 +495,15 @@ export async function purgeSubjectAuditTrail(params: {
   }
 
   return withTenant(retentionDb, { organizationId }, async (trx) => {
-    const deleted = await trx
-      .deleteFrom("audit_log")
-      .where((eb) =>
-        eb.or([
-          ...(entityIds.length > 0 ? [eb("entity_id", "in", entityIds)] : []),
-          ...(localUserIds.length > 0
-            ? [eb(sql<string>`changes->>'local_user_id'`, "in", localUserIds)]
-            : []),
-          ...(externalIds.length > 0
-            ? [eb(sql<string>`changes->>'external_id'`, "in", externalIds)]
-            : []),
-          // AUD9/AUD11: só nas tabelas em que a linha é dado do titular (lista explícita acima).
-          ...(subjectIds.length > 0
-            ? [
-                eb.and([
-                  eb("entity_table", "in", [...AUDIT_TABLES_SUBJECT_OWNED]),
-                  eb.or([
-                    eb(sql<string>`changes->'old'->>'person_id'`, "in", subjectIds),
-                    eb(sql<string>`changes->'new'->>'person_id'`, "in", subjectIds),
-                    eb(sql<string>`changes->'old'->>'user_id'`, "in", subjectIds),
-                    eb(sql<string>`changes->'new'->>'user_id'`, "in", subjectIds),
-                  ]),
-                ]),
-              ]
-            : []),
-        ]),
-      )
-      .$if(keepActions.length > 0, (q) => q.where("action", "not in", keepActions))
-      .returning("entity_table")
-      .execute();
+    // CRM-AUDG (migration 0149): a role de retenção não tem mais DELETE direto; a eliminação do
+    // titular passa pela função SECURITY DEFINER, presa ao tenant corrente e aos mesmos critérios.
+    const res = await sql<{ entity_table: string }>`
+      select audit_log_subject_purge(
+        ${entityIds}::uuid[], ${localUserIds}::text[], ${externalIds}::text[],
+        ${subjectIds}::text[], ${[...AUDIT_TABLES_SUBJECT_OWNED]}::text[], ${keepActions}::text[]
+      ) as entity_table
+    `.execute(trx);
+    const deleted = res.rows;
     const deletedByTable = countByTable(deleted.map((r) => r.entity_table));
 
     // AUD11: o que sobrou e ainda cita o titular (dono, responsável, criador, vendedor...) é trilha de

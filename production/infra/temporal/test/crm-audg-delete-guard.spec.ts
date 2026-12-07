@@ -136,6 +136,54 @@ describe("CRM-AUDG — DELETE e TRUNCATE do audit_log", () => {
     expect(await existe(nova)).toBe(1);
   });
 
+  it("(f) cmcrm_retention não apaga por DELETE direto (nem do próprio tenant)", async () => {
+    const orgId = await novaOrg();
+    const id = await linha(orgId, "400 days");
+    await expect(
+      withTenant(retention, { organizationId: orgId }, (trx) =>
+        sql`delete from audit_log where id = ${id}`.execute(trx),
+      ),
+    ).rejects.toThrow(/permission denied/);
+    expect(await existe(id)).toBe(1);
+  });
+
+  it("(g) a eliminação LGPD pela função apaga só o titular e só o tenant", async () => {
+    const orgId = await novaOrg();
+    const outra = await novaOrg();
+    const titular = randomUUID();
+    const comTitular = async (org: string, entity: string, action = "insert") =>
+      (
+        await sql<{ id: string }>`
+          insert into audit_log (organization_id, action, entity_table, entity_id, changes)
+          values (${org}, ${action}, 'opportunities', ${entity}, '{"old":null,"new":{"a":1}}'::jsonb)
+          returning id`.execute(migrator)
+      ).rows[0]!.id;
+    const alvo = await comTitular(orgId, titular);
+    const mantida = await comTitular(orgId, titular, "privacy.subject_purge");
+    const outroTenantIgual = await comTitular(outra, titular);
+    const outroTitular = await comTitular(orgId, randomUUID());
+    const apagadas = await withTenant(retention, { organizationId: orgId }, async (trx) =>
+      (
+        await sql<{
+          entity_table: string;
+        }>`select audit_log_subject_purge(${[titular]}::uuid[], '{}', '{}', ${[titular]}::text[], '{}', ${["privacy.subject_purge"]}::text[]) as entity_table`.execute(
+          trx,
+        )
+      ).rows,
+    );
+    expect(apagadas).toHaveLength(1);
+    expect(await existe(alvo)).toBe(0);
+    expect(await existe(mantida)).toBe(1);
+    expect(await existe(outroTitular)).toBe(1);
+    expect(await existe(outroTenantIgual)).toBe(1);
+    // sem titular nenhum a função recusa (não é um "apague tudo")
+    await expect(
+      withTenant(retention, { organizationId: orgId }, (trx) =>
+        sql`select audit_log_subject_purge('{}', '{}', '{}', '{}', '{}', '{}')`.execute(trx),
+      ),
+    ).rejects.toThrow(/sem titular/);
+  });
+
   it("(e) UPDATE continua recusado", async () => {
     const orgId = await novaOrg();
     const id = await linha(orgId, "1 day");

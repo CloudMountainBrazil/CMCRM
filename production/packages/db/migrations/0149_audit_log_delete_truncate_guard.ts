@@ -7,11 +7,12 @@ import { Kysely, sql } from "kysely";
  * Quem apaga o `audit_log` hoje, de forma legítima, é só a role `cmcrm_retention` (0038): a retenção
  * por idade (`retention-sweep.ts`) e a purga LGPD do titular (`purgeSubjectAuditTrail`). Isso fica:
  *
- * 1. BEFORE DELETE (por linha) recusa, EXCETO quando (a) a exclusão vem de `audit_log_retention_purge`
- *    (a função marca a transação com o GUC `cmcrm.audit_retention = on`, valor local e zerado antes
- *    de sair) ou (b) `current_user = cmcrm_retention` (a purga LGPD, que apaga por titular e não por
- *    idade; mesma confiança que a 0141 dá a essa role para o UPDATE). `cmcrm_app` não tem DELETE e
- *    continua sem; dono, migrator e superusuário passam a ser barrados.
+ * 1. BEFORE DELETE (por linha) recusa, EXCETO quando a exclusão vem de uma das duas funções
+ *    SECURITY DEFINER: `audit_log_retention_purge` (por idade) e `audit_log_subject_purge` (eliminação
+ *    LGPD, presa ao titular e ao tenant, com os critérios de `purgeSubjectAuditTrail`). Cada uma marca
+ *    a transação com o GUC `cmcrm.audit_retention = on`, valor local e zerado antes de sair. O DELETE
+ *    direto foi REVOGADO de `cmcrm_retention`: a credencial do worker só apaga pelas funções (só ela
+ *    tem EXECUTE). `cmcrm_app` não tem DELETE e continua sem; dono, migrator e superusuário são barrados.
  * 2. BEFORE TRUNCATE (statement) recusa sempre, inclusive TRUNCATE ... CASCADE vindo de `users`.
  *    TRUNCATE é revogado das roles de aplicação (`cmcrm_app`, `cmcrm_retention`, `cmcrm_bootstrap`,
  *    `cmcrm_iam_admin`); nenhuma o tinha, o REVOKE é cinto e suspensório.
@@ -38,11 +39,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     set search_path = pg_catalog, public
     as $$
     begin
-      if coalesce(current_setting('cmcrm.audit_retention', true), 'off') = 'on'
-         or current_user = 'cmcrm_retention' then
+      if coalesce(current_setting('cmcrm.audit_retention', true), 'off') = 'on' then
         return old;
       end if;
-      raise exception 'audit_log e imutavel: DELETE so pela retencao (audit_log_retention_purge) ou pela role cmcrm_retention (role atual: %)', current_user
+      raise exception 'audit_log e imutavel: DELETE so por audit_log_retention_purge ou audit_log_subject_purge (role atual: %)', current_user
         using errcode = '42501';
     end
     $$
@@ -96,7 +96,46 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     end
     $$
   `.execute(db);
+  await sql`
+    create or replace function audit_log_subject_purge(
+      p_entity_ids uuid[], p_local_user_ids text[], p_external_ids text[],
+      p_subject_ids text[], p_owned_tables text[], p_keep_actions text[]
+    ) returns setof text
+    language plpgsql
+    security definer
+    set search_path = pg_catalog, public
+    as $$
+    begin
+      if coalesce(cardinality(p_entity_ids), 0) + coalesce(cardinality(p_local_user_ids), 0)
+         + coalesce(cardinality(p_external_ids), 0) = 0 then
+        raise exception 'audit_log_subject_purge: sem titular' using errcode = '22023';
+      end if;
+      perform set_config('cmcrm.audit_retention', 'on', true);
+      return query
+        delete from audit_log a
+        where a.organization_id = current_org_id()
+          and (a.entity_id = any(coalesce(p_entity_ids, '{}'))
+               or a.changes->>'local_user_id' = any(coalesce(p_local_user_ids, '{}'))
+               or a.changes->>'external_id' = any(coalesce(p_external_ids, '{}'))
+               or (a.entity_table = any(coalesce(p_owned_tables, '{}'))
+                   and (a.changes->'old'->>'person_id' = any(coalesce(p_subject_ids, '{}'))
+                        or a.changes->'new'->>'person_id' = any(coalesce(p_subject_ids, '{}'))
+                        or a.changes->'old'->>'user_id' = any(coalesce(p_subject_ids, '{}'))
+                        or a.changes->'new'->>'user_id' = any(coalesce(p_subject_ids, '{}')))))
+          and a.action <> all(coalesce(p_keep_actions, '{}'))
+        returning a.entity_table;
+      perform set_config('cmcrm.audit_retention', 'off', true);
+    end
+    $$
+  `.execute(db);
   await sql`revoke all on function audit_log_retention_purge(timestamptz) from public`.execute(db);
+  await sql`
+    revoke all on function audit_log_subject_purge(uuid[], text[], text[], text[], text[], text[]) from public
+  `.execute(db);
+  await sql`
+    grant execute on function audit_log_subject_purge(uuid[], text[], text[], text[], text[], text[]) to cmcrm_retention
+  `.execute(db);
+  await sql`revoke delete on audit_log from cmcrm_retention`.execute(db);
   await sql`grant execute on function audit_log_retention_purge(timestamptz) to cmcrm_retention`.execute(
     db,
   );
@@ -111,6 +150,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`drop policy if exists audit_log_owner_retention_delete on audit_log`.execute(db);
+  await sql`grant delete on audit_log to cmcrm_retention`.execute(db);
+  await sql`drop function if exists audit_log_subject_purge(uuid[], text[], text[], text[], text[], text[])`.execute(
+    db,
+  );
   await sql`drop function if exists audit_log_retention_purge(timestamptz)`.execute(db);
   await sql`drop trigger if exists audit_log_guard_truncate on audit_log`.execute(db);
   await sql`drop function if exists audit_log_guard_truncate()`.execute(db);

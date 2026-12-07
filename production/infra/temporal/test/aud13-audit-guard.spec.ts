@@ -180,14 +180,14 @@ describe("AUD13 — trigger BEFORE UPDATE do audit_log", () => {
 });
 
 describe("AUD13 — privilégios do audit_log", () => {
-  it("cmcrm_app só SELECT/INSERT; cmcrm_retention SELECT/DELETE e UPDATE só em changes", async () => {
+  it("cmcrm_app só SELECT/INSERT; cmcrm_retention SELECT (sem DELETE direto, CRM-AUDG) e UPDATE só em changes", async () => {
     const priv = async (role: string, p: string) =>
       (
         await sql<{ ok: boolean }>`select has_table_privilege(${role}, 'audit_log', ${p}) as ok`.execute(migrator)
       ).rows[0]!.ok;
     expect([await priv("cmcrm_app", "SELECT"), await priv("cmcrm_app", "INSERT")]).toEqual([true, true]);
     expect([await priv("cmcrm_app", "UPDATE"), await priv("cmcrm_app", "DELETE")]).toEqual([false, false]);
-    expect([await priv("cmcrm_retention", "SELECT"), await priv("cmcrm_retention", "DELETE")]).toEqual([true, true]);
+    expect([await priv("cmcrm_retention", "SELECT"), await priv("cmcrm_retention", "DELETE")]).toEqual([true, false]);
     expect([await priv("cmcrm_retention", "INSERT"), await priv("cmcrm_retention", "UPDATE")]).toEqual([false, false]);
     const col = async (c: string) =>
       (
