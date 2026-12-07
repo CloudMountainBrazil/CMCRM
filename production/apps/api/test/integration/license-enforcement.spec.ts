@@ -1,5 +1,7 @@
 import { HttpException, type ExecutionContext } from "@nestjs/common";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import type { Kysely } from "kysely";
+import type { Database } from "db";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { LicenseEnforcementGuard } from "../../src/modules/platform-operations/license-enforcement.guard.js";
 import { closeTestDbConnections, getAppDb, getMigratorDb } from "../helpers/test-db.js";
 
@@ -22,18 +24,40 @@ function ctx(method: string, url: string): ExecutionContext {
 
 async function esperaRecusa(
   promise: Promise<boolean>,
-  codigoEsperado: "LICENSE_READ_ONLY" | "LICENSE_FULL_LOCKOUT",
-): Promise<void> {
+  codigoEsperado: "LICENSE_READ_ONLY" | "LICENSE_FULL_LOCKOUT" | "LICENSE_CHECK_UNAVAILABLE",
+  statusEsperado = 403,
+): Promise<HttpException> {
   try {
     await promise;
     expect.unreachable("deveria ter recusado com HttpException");
   } catch (err) {
     expect(err).toBeInstanceOf(HttpException);
     const http = err as HttpException;
-    expect(http.getStatus()).toBe(403);
+    expect(http.getStatus()).toBe(statusEsperado);
     const body = http.getResponse() as { code?: string };
     expect(body.code).toBe(codigoEsperado);
+    return http;
   }
+  throw new Error("inalcançável");
+}
+
+/** `db` que delega ao real e, ligado `quebrado`, falha na consulta como um banco fora do ar. */
+function dbQuebravel(): { db: Kysely<Database>; quebrar: (v: boolean) => void } {
+  const real = getAppDb();
+  let quebrado = false;
+  const db = new Proxy(real, {
+    get(alvo, prop) {
+      if (prop === "selectFrom" && quebrado) {
+        return () => {
+          throw new Error("banco indisponível (simulado)");
+        };
+      }
+      // `this` = o Kysely real: ele usa campos privados, que o Proxy não tem.
+      const valor = Reflect.get(alvo, prop) as unknown;
+      return typeof valor === "function" ? (valor as () => unknown).bind(alvo) : valor;
+    },
+  });
+  return { db, quebrar: (v) => (quebrado = v) };
 }
 
 async function limparSingleton(): Promise<void> {
@@ -158,12 +182,99 @@ describe("LicenseEnforcementGuard: block_mode da licença passa a ser aplicado (
     await expect(guard.canActivate(ctx("GET", "/api/companies"))).resolves.toBe(true);
   });
 
-  it("a rota interna do PreSales (external/presales/v1) nunca passa por este guard — contrato de máquina preservado", async () => {
+  it("S-INT-02: full_lockout derruba a porta do PreSales com 503 (não 403, o CMPCP só repete 5xx) e corpo do contrato", async () => {
     await seedBlockMode("full_lockout");
+    const guard = new LicenseEnforcementGuard(getAppDb());
+
+    for (const [m, u] of [
+      ["POST", "/api/external/presales/v1/demandas"],
+      ["GET", "/api/external/presales/v1/pair/verify"],
+    ] as const) {
+      const http = await esperaRecusa(guard.canActivate(ctx(m, u)), "LICENSE_FULL_LOCKOUT", 503);
+      const body = http.getResponse() as { error?: string; retryAfterSeconds?: number };
+      expect(body.error).toBe("license_full_lockout");
+      expect(body.retryAfterSeconds).toBeGreaterThan(0);
+    }
+  });
+
+  it("S-INT-02: read_only mantém a porta do PreSales (decisão do dono, 08/11) — POST passa", async () => {
+    await seedBlockMode("read_only");
     const guard = new LicenseEnforcementGuard(getAppDb());
 
     await expect(
       guard.canActivate(ctx("POST", "/api/external/presales/v1/demandas")),
     ).resolves.toBe(true);
+  });
+
+  it("S-CRM-08: em read_only, a CONFIGURAÇÃO da IA é negada (org-settings, agente, promoção); a execução e o GET seguem", async () => {
+    await seedBlockMode("read_only");
+    const guard = new LicenseEnforcementGuard(getAppDb());
+
+    await esperaRecusa(
+      guard.canActivate(ctx("PATCH", "/api/ai/org-settings")),
+      "LICENSE_READ_ONLY",
+    );
+    await esperaRecusa(
+      guard.canActivate(ctx("PATCH", "/api/ai/agents/sdr/settings")),
+      "LICENSE_READ_ONLY",
+    );
+    await esperaRecusa(
+      guard.canActivate(ctx("POST", "/api/ai/autonomy/promotions/send_email?x=1")),
+      "LICENSE_READ_ONLY",
+    );
+    await expect(guard.canActivate(ctx("GET", "/api/ai/org-settings"))).resolves.toBe(true);
+    await expect(guard.canActivate(ctx("POST", "/api/ai/agents/sdr/run"))).resolves.toBe(true);
+    await expect(
+      guard.canActivate(ctx("POST", "/api/copilot/conversations/abc/messages")),
+    ).resolves.toBe(true);
+  });
+
+  it("S-CRM-08: erro na consulta é FAIL-CLOSED — 503 LICENSE_CHECK_UNAVAILABLE fora do ALWAYS_ALLOWED, e o erro não vira cache", async () => {
+    await seedBlockMode(null);
+    const { db, quebrar } = dbQuebravel();
+    quebrar(true);
+    const guard = new LicenseEnforcementGuard(db);
+
+    await esperaRecusa(
+      guard.canActivate(ctx("GET", "/api/companies")),
+      "LICENSE_CHECK_UNAVAILABLE",
+      503,
+    );
+    await esperaRecusa(
+      guard.canActivate(ctx("POST", "/api/external/presales/v1/demandas")),
+      "LICENSE_CHECK_UNAVAILABLE",
+      503,
+    );
+    await expect(guard.canActivate(ctx("POST", "/api/auth/login"))).resolves.toBe(true);
+    await expect(guard.canActivate(ctx("GET", "/api/health"))).resolves.toBe(true);
+  });
+
+  it("S-CRM-08: com banco fora, reutiliza o último modo bom por até 5 min; depois nega", async () => {
+    await seedBlockMode("full_lockout");
+    const { db, quebrar } = dbQuebravel();
+    const guard = new LicenseEnforcementGuard(db);
+    const agora = vi.spyOn(Date, "now");
+    const em = (iso: string) => agora.mockReturnValue(new Date(iso).getTime());
+    try {
+      em("2026-12-07T12:00:00Z");
+      await esperaRecusa(guard.canActivate(ctx("GET", "/api/companies")), "LICENSE_FULL_LOCKOUT");
+
+      quebrar(true);
+      em("2026-12-07T12:02:00Z"); // cache de 30 s vencido, valor bom de 2 min
+      await esperaRecusa(guard.canActivate(ctx("GET", "/api/companies")), "LICENSE_FULL_LOCKOUT");
+
+      em("2026-12-07T12:06:00Z"); // valor bom de 6 min: velho demais
+      await esperaRecusa(
+        guard.canActivate(ctx("GET", "/api/companies")),
+        "LICENSE_CHECK_UNAVAILABLE",
+        503,
+      );
+
+      quebrar(false);
+      em("2026-12-07T12:06:10Z"); // banco volta, passa de FAILED_RETRY_MS
+      await esperaRecusa(guard.canActivate(ctx("GET", "/api/companies")), "LICENSE_FULL_LOCKOUT");
+    } finally {
+      agora.mockRestore();
+    }
   });
 });

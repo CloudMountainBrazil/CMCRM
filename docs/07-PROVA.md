@@ -779,7 +779,7 @@ Medido no `master` integrado (1A `3be5868b` + 1B `98176634` sobre `d95bb9e6`, ma
 | 1B — funil | `presalesFunil.test.ts` + `PresalesFunilStepper.test.tsx` | ×N, sem registro, terminal vermelho e cinza, POC perdida |
 | I2C — A6 (29º evento) | os dois specs do catálogo, agora com 29 nomes; `details_keys.requirements_review_reopened`; `origin` obrigatória; 202 depois de demanda encerrada, sem aviso | |
 | I2C — A7 (funil) | `presalesFunil.test.ts`, bloco "requisitos revisados e editados depois" | 5 testes: só revisado (e ×2), sem nenhum revisado, revisado e depois reopened (passo âmbar logo depois), reopened e depois revisado de novo (passo some, ×N soma), reopened sem revisado antes |
-| I2C — A8 (sino) | unidade: `se_marco` nos dez; integração: `proposal_sent`/`proposal_rejected` avisam com `is_milestone=true` e não avisam sem | 2 testes novos |
+| I2C — A8 (sino; `se_marco` nos dez valeu até 07/12/2026, ver CRM-C) | unidade: `se_marco` nos dez; integração: `proposal_sent`/`proposal_rejected` avisam com `is_milestone=true` e não avisam sem | 2 testes novos |
 | I2C — D7 (dono de pessoa) | `test/integration/people-owner-d7.spec.ts`, banco real, 2 organizações | 17 testes: `create` e `update` (ativo, inativo, convite pendente, outro tenant, UUID inexistente, mesmo dono já inativo, limpar), `reassignPortfolio` para pessoas (3), contato aprovado sem dono, fusão mantém o dono do vencedor |
 
 **Suíte inteira, uma vez cada, no `master` integrado**

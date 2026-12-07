@@ -16,6 +16,14 @@ import {
 } from "./license-block-mode.js";
 
 const CACHE_TTL_MS = 30_000;
+/** Por quanto tempo o último `block_mode` lido com sucesso vale quando o banco falha (S-CRM-08). */
+const STALE_GOOD_MS = 5 * 60_000;
+/** Depois de uma falha de leitura, quanto esperar antes de bater no banco de novo. */
+const FAILED_RETRY_MS = 5_000;
+/** `Retry-After` (s) das recusas 503 da porta de máquina do PreSales. */
+const MACHINE_RETRY_AFTER_S = 60;
+
+const PRESALES_INBOUND = "/api/external/presales/v1";
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -28,11 +36,11 @@ function matchesAny(path: string, prefixes: readonly string[]): boolean {
  * gatilho de heartbeat (é o que o CMSaaS precisa para que uma reversão chegue ao CMCRM) e o
  * health check (orquestração depende dele, não de licença).
  *
- * `/api/external/presales/v1`: webhook de MÁQUINA do PreSales. Já responde sem `JwtAuthGuard` e
- * sem o `AllExceptionsFilter` global, com corpo de erro do CONTRATO (`{error, message,
- * details}`) — ver o cabeçalho de `PresalesInboundController`. Um 403 no formato deste guard
- * quebraria esse contrato; por isso a rota fica inteiramente fora do enforcement aqui, pelo
- * mesmo motivo arquitetural que já a tira de todo guard global.
+ * `/api/external/presales/v1` NÃO está aqui (S-INT-02, 07/12/2026): o par cai junto no
+ * `full_lockout` (D-INT-SUSPENSAO) e segue em `read_only`. A recusa é 503 + `Retry-After`, nunca
+ * 403: o CMPCP descarta 4xx e só repete 5xx (`crmOutbox.ts`), então um 403 perderia os eventos
+ * do bloqueio e um 503 os mantém na fila até a licença voltar. O corpo é o do contrato
+ * (`{error, message}`), escrito pelo `AllExceptionsFilter` para esse prefixo.
  *
  * F3 do CMIaM (19/11/2026): `/api/external/cmiam` é a porta de MÁQUINA do CMIaM (corpo de erro
  * do contrato, mesmo raciocínio acima; a lista de rotas permitidas com a licença suspensa é
@@ -49,7 +57,6 @@ const ALWAYS_ALLOWED: readonly string[] = [
   "/api/platform-operations/status",
   "/api/platform-operations/marca-publica",
   "/api/platform-operations/force-heartbeat",
-  "/api/external/presales/v1",
   "/api/external/cmiam",
   "/api/auth/cmiam",
 ];
@@ -69,6 +76,20 @@ const READ_ONLY_EXEMPT: readonly string[] = [
   "/api/ai-analysis",
   "/api/copilot",
   "/api/presales",
+];
+
+/**
+ * Dentro de `/api/ai` (que `READ_ONLY_EXEMPT` libera): a CONFIGURAÇÃO da IA (decisão do dono,
+ * 06/12/2026, S-CRM-08). Em `read_only` fica só a execução da IA e o par com o PreSales; mudar
+ * liga/desliga, orçamento, chave própria, configuração de agente e promoção de autonomia é
+ * administração do produto e é negado como qualquer outra escrita de negócio. Só a escrita: o
+ * GET segue passando. Nenhum destes caminhos é chamado pelo worker (`ai/autonomy/internal/*`
+ * é outra rota e usa `WorkerSecretGuard`).
+ */
+const AI_CONFIG_ROUTES: readonly RegExp[] = [
+  /^\/api\/ai\/org-settings(\/|$)/,
+  /^\/api\/ai\/agents\/[^/]+\/settings(\/|$)/,
+  /^\/api\/ai\/autonomy\/promotions(\/|$)/,
 ];
 
 /**
@@ -111,20 +132,32 @@ const AUTOMATIC_EXECUTION_ROUTES: readonly string[] = [
 export class LicenseEnforcementGuard implements CanActivate {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
+  /** Último `block_mode` lido COM SUCESSO. Nunca guarda o resultado de uma falha. */
   private cached: { mode: BlockMode | null; fetchedAt: number } | null = null;
+  private failedUntil = 0;
 
-  private async getEffectiveBlockMode(): Promise<BlockMode | null> {
+  /**
+   * FAIL-CLOSED (S-CRM-08, SEGINFO). Erro de leitura NÃO é "licença livre": o `null` nunca vai
+   * para o cache. Com um valor bom de até `STALE_GOOD_MS` atrás, ele segue valendo (um banco
+   * oscilando não derruba a API por completo); sem ele, devolve `"unavailable"` e o guard nega
+   * com 503. Depois de uma falha, só volta ao banco após `FAILED_RETRY_MS`.
+   */
+  private async getEffectiveBlockMode(): Promise<BlockMode | null | "unavailable"> {
     const now = Date.now();
     if (this.cached && now - this.cached.fetchedAt < CACHE_TTL_MS) return this.cached.mode;
 
-    // Falha ao ler o bloqueio não derruba a API nem abre a porta de propósito para tudo: fica
-    // sem enforcement até a próxima leitura (TTL abaixo) — mesma troca que `GlobalRateLimitGuard`
-    // já faz para `platform_settings`. Um banco oscilando não pode virar indisponibilidade total
-    // do produto.
-    const mode = await queryEffectiveBlockMode(this.db).catch(() => null);
+    if (now >= this.failedUntil) {
+      try {
+        const mode = await queryEffectiveBlockMode(this.db);
+        this.cached = { mode, fetchedAt: now };
+        return mode;
+      } catch {
+        this.failedUntil = now + FAILED_RETRY_MS;
+      }
+    }
 
-    this.cached = { mode, fetchedAt: now };
-    return mode;
+    if (this.cached && now - this.cached.fetchedAt < STALE_GOOD_MS) return this.cached.mode;
+    return "unavailable";
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -134,7 +167,34 @@ export class LicenseEnforcementGuard implements CanActivate {
     if (matchesAny(path, ALWAYS_ALLOWED)) return true;
 
     const mode = await this.getEffectiveBlockMode();
+    const machine = matchesAny(path, [PRESALES_INBOUND]);
+
+    if (mode === "unavailable") {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+          code: "LICENSE_CHECK_UNAVAILABLE",
+          error: "license_check_unavailable",
+          message: "não foi possível verificar a licença — tente novamente em instantes",
+          retryAfterSeconds: FAILED_RETRY_MS / 1000,
+        },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
     if (!mode) return true;
+
+    if (mode === "full_lockout" && machine) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+          code: "LICENSE_FULL_LOCKOUT",
+          error: "license_full_lockout",
+          message: "instalação em bloqueio total pelo CMSaaS — o evento fica na fila do remetente",
+          retryAfterSeconds: MACHINE_RETRY_AFTER_S,
+        },
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
 
     if (mode === "full_lockout") {
       throw new HttpException(
@@ -150,6 +210,16 @@ export class LicenseEnforcementGuard implements CanActivate {
     // read_only: só a escrita é negada.
     if (!WRITE_METHODS.has(request.method ?? "GET")) return true;
 
+    if (AI_CONFIG_ROUTES.some((re) => re.test(path))) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.FORBIDDEN,
+          code: "LICENSE_READ_ONLY",
+          message: "instalação em somente leitura pelo CMSaaS — configuração da IA negada",
+        },
+        HttpStatus.FORBIDDEN,
+      );
+    }
     if (matchesAny(path, AUTOMATIC_EXECUTION_ROUTES)) {
       throw new HttpException(
         {
@@ -160,7 +230,7 @@ export class LicenseEnforcementGuard implements CanActivate {
         HttpStatus.FORBIDDEN,
       );
     }
-    if (matchesAny(path, READ_ONLY_EXEMPT)) return true;
+    if (machine || matchesAny(path, READ_ONLY_EXEMPT)) return true;
 
     throw new HttpException(
       {

@@ -130,8 +130,9 @@ export type AvisoDoEvento = "sempre" | "se_marco" | "nunca";
  * Quando o evento acende o sino do vendedor (catálogo, coluna "Sino").
  *
  * `is_milestone` passa a significar só "selo de marco na timeline e gatilho do sino quando o
- * evento é `se_marco`". Os dez que já avisavam (os oito do A1 mais `proposal_sent` e
- * `proposal_rejected`, A8) continuam `se_marco` — o comportamento deles não muda. `sempre` é o resultado do CLIENTE ou da POC, que o vendedor precisa saber mesmo que o
+ * evento é `se_marco`". Os oito do A1 continuam `se_marco`. `proposal_sent` e `proposal_rejected`
+ * (A8) passaram a `sempre` em S-INT-05 (07/12/2026): o CMPCP não envia `is_milestone` nesses dois
+ * eventos, então `se_marco` os deixava sem sino. `sempre` é o resultado do CLIENTE ou da POC, que o vendedor precisa saber mesmo que o
  * PreSales não marque como marco; `nunca` é atividade que só povoa a timeline.
  */
 export const AVISO_DO_EVENTO: Record<NomeDeEvento, AvisoDoEvento> = {
@@ -143,10 +144,11 @@ export const AVISO_DO_EVENTO: Record<NomeDeEvento, AvisoDoEvento> = {
   completed: "se_marco",
   sla_breached: "se_marco",
   proposal_ready: "se_marco",
-  // A8 (17/11/2026): estes dois já avisavam quando chegavam com `is_milestone: true`; o dono quer o
-  // sino "com os eventos de hoje", então continuam `se_marco`. `nunca` absoluto é só de nome novo.
-  proposal_rejected: "se_marco",
-  proposal_sent: "se_marco",
+  // A8 (17/11/2026): o dono quer o sino nestes dois eventos. S-INT-05 (07/12/2026): `se_marco`
+  // pressupunha que quem manda declara o marco, mas o CMPCP não envia `is_milestone` aqui
+  // (crmEventosDaProposta.ts) e o sino nunca acendia. `sempre` não depende de quem chama.
+  proposal_rejected: "sempre",
+  proposal_sent: "sempre",
   proposal_accepted: "sempre",
   proposal_declined: "sempre",
   poc_started: "nunca",

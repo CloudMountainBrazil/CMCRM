@@ -4,6 +4,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Licença e porta do CMPCP (07/12/2026, CRM-C)
+- **Guard de licença fail-closed (S-CRM-08).** Erro ao ler o bloqueio deixou de significar "livre": o erro não entra no cache, o último modo bom vale por até 5 min e, sem ele, a API responde 503 `LICENSE_CHECK_UNAVAILABLE` fora do `ALWAYS_ALLOWED`.
+- **Somente leitura sem configuração da IA.** Ficam negados `PATCH /api/ai/org-settings`, `PATCH /api/ai/agents/:agentKey/settings` e `POST /api/ai/autonomy/promotions/*`; a execução da IA e o par com o PreSales seguem.
+- **Porta do PreSales cai no bloqueio total (S-INT-02).** `/api/external/presales/v1` responde 503 com `Retry-After` e corpo `{error, message}` (o CMPCP repete 5xx e descarta 4xx). Em somente leitura continua aberta.
+- **Sino (S-INT-05).** `proposal_sent` e `proposal_rejected` acendem o sino do dono da oportunidade sem depender de `is_milestone`.
+- Testes novos em `license-enforcement.spec.ts`, `all-exceptions-presales-license.spec.ts` e nos dois `presales-inbound-catalogo-eventos.spec.ts`.
+
 ### Build sem chave de licença padrão (06/12/2026, F3-1b6)
 - **Defeito escondido.** `Dockerfile.worker` e `build.sh` tinham um padrão (o literal de `cmsaas-client.ts`): uma imagem construída sem informar a chave saía com a pública de OUTRO ambiente, `healthy` e com `license_verified=false`.
 - **Conserto.** O ARG `CMSAAS_LICENSE_PUBLIC_KEY` não tem mais padrão e o `Dockerfile.worker` aborta o build (antes do `pnpm install`) se ele faltar ou não for uma SPKI Ed25519. `build.sh` sai 6 sem a variável; só `CMCRM_BUILD_DEV=1` (host `cmcrm-dev-01`, nunca na demo) usa a pública de dev. `build-sign-worker.yml` e `trivy-image.yml` passam `vars.CMSAAS_LICENSE_PUBLIC_KEY`; o build-sign confere por sha256 a chave embutida.

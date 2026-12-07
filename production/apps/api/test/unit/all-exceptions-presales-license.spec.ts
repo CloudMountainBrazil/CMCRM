@@ -1,0 +1,71 @@
+import { HttpException, type ArgumentsHost } from "@nestjs/common";
+import { describe, expect, it, vi } from "vitest";
+import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.filter.js";
+
+/**
+ * S-INT-02: o guard de licença recusa a porta de máquina do PreSales com 503; o corpo que o CMPCP
+ * lê é o do CONTRATO (`{error, message}`) e o `Retry-After` acompanha. Fora dessa porta o filtro
+ * segue com o corpo de sempre.
+ */
+function montar(url: string) {
+  const enviado: { status?: number; corpo?: unknown; cabecalhos: Record<string, string> } = {
+    cabecalhos: {},
+  };
+  const reply = {
+    header(k: string, v: string) {
+      enviado.cabecalhos[k] = v;
+      return reply;
+    },
+    type: () => reply,
+    status(n: number) {
+      enviado.status = n;
+      return reply;
+    },
+    send(c: unknown) {
+      enviado.corpo = c;
+      return reply;
+    },
+  };
+  const host = {
+    switchToHttp: () => ({
+      getResponse: () => reply,
+      getRequest: () => ({ id: "r1", url, method: "POST", routeOptions: { url } }),
+    }),
+  } as unknown as ArgumentsHost;
+  const logger = { setContext: vi.fn(), error: vi.fn(), warn: vi.fn() };
+  const filtro = new AllExceptionsFilter(logger as never);
+  return { enviado, host, filtro, logger };
+}
+
+const bloqueio = () =>
+  new HttpException(
+    {
+      statusCode: 503,
+      code: "LICENSE_FULL_LOCKOUT",
+      error: "license_full_lockout",
+      message: "instalação em bloqueio total",
+      retryAfterSeconds: 60,
+    },
+    503,
+  );
+
+describe("AllExceptionsFilter: recusa de licença na porta do PreSales", () => {
+  it("503 com corpo {error, message} do contrato e Retry-After; sem erro no Sentry/log de erro", () => {
+    const { enviado, host, filtro, logger } = montar("/api/external/presales/v1/demandas");
+    filtro.catch(bloqueio(), host);
+    expect(enviado.status).toBe(503);
+    expect(enviado.corpo).toEqual({
+      error: "license_full_lockout",
+      message: "instalação em bloqueio total",
+    });
+    expect(enviado.cabecalhos["Retry-After"]).toBe("60");
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it("fora da porta do PreSales o corpo continua {statusCode, message}", () => {
+    const { enviado, host, filtro } = montar("/api/companies");
+    filtro.catch(bloqueio(), host);
+    expect(enviado.status).toBe(503);
+    expect(enviado.corpo).toEqual({ statusCode: 503, message: "instalação em bloqueio total" });
+  });
+});

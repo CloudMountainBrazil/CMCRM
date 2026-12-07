@@ -289,7 +289,7 @@ describe("obra 2 / 1A — registrarEvento com o catálogo de 29 eventos", () => 
     expect(gravados.map((g) => g.is_milestone)).toEqual([true, false]);
   });
 
-  it("sino: `sempre` avisa sem is_milestone; `nunca` não avisa nem com is_milestone true; os dez seguem is_milestone", async () => {
+  it("sino: `sempre` avisa sem is_milestone; `nunca` não avisa nem com is_milestone true; os oito do A1 seguem is_milestone", async () => {
     const ref = await novaDemanda();
     const antes = (await notificacoes(ref)).length;
     expect(antes).toBe(0);
@@ -326,18 +326,10 @@ describe("obra 2 / 1A — registrarEvento com o catálogo de 29 eventos", () => 
     expect(await notificacoes(ref)).toHaveLength(3);
   });
 
-  it("A8: proposal_sent e proposal_rejected avisam com is_milestone=true e NÃO avisam sem ele", async () => {
+  it("S-INT-05: proposal_sent e proposal_rejected acendem o sino sem is_milestone (como o CMPCP envia)", async () => {
     const ref = await novaDemanda();
     await service.registrarEvento(par, ref, chave(), ev("proposal_sent"));
     await service.registrarEvento(par, ref, chave(), ev("proposal_rejected"));
-    expect(await notificacoes(ref)).toHaveLength(0);
-    await service.registrarEvento(par, ref, chave(), ev("proposal_sent", { is_milestone: true }));
-    await service.registrarEvento(
-      par,
-      ref,
-      chave(),
-      ev("proposal_rejected", { is_milestone: true }),
-    );
     expect(await notificacoes(ref)).toEqual([
       "A proposta de Oportunidade 1A foi enviada ao cliente",
       "A proposta de Oportunidade 1A foi recusada",

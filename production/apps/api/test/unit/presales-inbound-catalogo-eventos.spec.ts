@@ -163,7 +163,7 @@ describe("obra 2 — o catálogo tem 29 nomes e todas as tabelas são exaustivas
 });
 
 describe("obra 2 — o sino: avisa = sempre || (se_marco && is_milestone)", () => {
-  it("os dez que já avisavam continuam se_marco (A8); o resto segue a coluna Sino", () => {
+  it("os oito do A1 continuam se_marco; proposal_sent/proposal_rejected são sempre (S-INT-05); o resto segue a coluna Sino", () => {
     const seMarco = [
       "assigned",
       "reassigned",
@@ -173,10 +173,15 @@ describe("obra 2 — o sino: avisa = sempre || (se_marco && is_milestone)", () =
       "completed",
       "proposal_ready",
       "sla_breached",
+    ];
+    const sempre = [
       "proposal_sent",
       "proposal_rejected",
+      "proposal_accepted",
+      "proposal_declined",
+      "poc_accepted",
+      "poc_lost",
     ];
-    const sempre = ["proposal_accepted", "proposal_declined", "poc_accepted", "poc_lost"];
     for (const e of EVENTOS) {
       const esperado =
         seMarco.includes(e) || e === "analysis_completed"
@@ -188,17 +193,17 @@ describe("obra 2 — o sino: avisa = sempre || (se_marco && is_milestone)", () =
     }
   });
 
-  it("avisa nos dez quando é marco, e não avisa quando não é (A8: proposal_sent e proposal_rejected voltam a se_marco)", () => {
-    for (const e of [
-      "assigned",
-      "completed",
-      "proposal_ready",
-      "sla_breached",
-      "proposal_sent",
-      "proposal_rejected",
-    ] as const) {
+  it("avisa nos oito do A1 quando é marco, e não avisa quando não é", () => {
+    for (const e of ["assigned", "completed", "proposal_ready", "sla_breached"] as const) {
       expect(deveAvisarNoSino(e, true)).toBe(true);
       expect(deveAvisarNoSino(e, false)).toBe(false);
+    }
+  });
+
+  it("S-INT-05: proposal_sent e proposal_rejected avisam mesmo sem is_milestone (o CMPCP não o envia)", () => {
+    for (const e of ["proposal_sent", "proposal_rejected"] as const) {
+      expect(deveAvisarNoSino(e, false)).toBe(true);
+      expect(deveAvisarNoSino(e, true)).toBe(true);
     }
   });
 

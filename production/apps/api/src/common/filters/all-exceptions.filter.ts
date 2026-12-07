@@ -14,6 +14,13 @@ import {
   sendCmiamEnvelope,
 } from "../../modules/cmiam-integration/cmiam-error-envelope.js";
 
+const PRESALES_INBOUND_PREFIX = "/api/external/presales/v1";
+
+function isPresalesInboundPath(url: string | undefined): boolean {
+  const path = (url ?? "").split("?")[0] ?? "";
+  return path === PRESALES_INBOUND_PREFIX || path.startsWith(`${PRESALES_INBOUND_PREFIX}/`);
+}
+
 /**
  * Fase 6 (doc 10 §3): filtro global de exceção — hoje uma exceção não tratada em produção
  * só é visível via acesso manual ao host/console (achado do prompt desta fase). Este
@@ -56,6 +63,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
         : ((exceptionResponse as { message?: string | string[] } | undefined)?.message ??
           "Erro interno do servidor");
 
+    // 503 de licença (bloqueio total na porta do PreSales, verificação indisponível) é estado
+    // esperado e se repete a cada tentativa do remetente: vai a `warn`, não ao Sentry.
+    const codigo = (exceptionResponse as { code?: unknown } | undefined)?.code;
+    const recusaDeLicenca =
+      status === HttpStatus.SERVICE_UNAVAILABLE &&
+      typeof codigo === "string" &&
+      codigo.startsWith("LICENSE_");
+
     // Nunca o corpo da requisição/exceção completa — só metadado allowlisted (mesmo
     // princípio do logger.module.ts). Erro 5xx vira `error()` (aciona alerta/GlitchTip);
     // 4xx fica em `warn()` (esperado do fluxo normal de validação/autorização).
@@ -65,7 +80,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       method: request.method,
       status_code: status,
     };
-    if (isServerError) {
+    if (isServerError && !recusaDeLicenca) {
       this.logger.error(
         logFields,
         exception instanceof Error ? exception.stack : String(exception),
@@ -94,8 +109,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // 429 que sabe quando liberar (limite de contingência, cota pesada) diz isso no cabeçalho também.
     const espera = (exceptionResponse as { retryAfterSeconds?: unknown } | undefined)
       ?.retryAfterSeconds;
-    if (status === HttpStatus.TOO_MANY_REQUESTS && typeof espera === "number" && espera > 0) {
+    const comEspera = status === HttpStatus.TOO_MANY_REQUESTS || recusaDeLicenca;
+    if (comEspera && typeof espera === "number" && espera > 0) {
       void response.header("Retry-After", String(Math.ceil(espera)));
+    }
+
+    // S-INT-02: a porta de máquina do PreSales fala o corpo do CONTRATO (`{error, message}`), também
+    // quando quem recusa é o guard de licença, antes de o controller existir.
+    const erroDoContrato = (exceptionResponse as { error?: unknown } | undefined)?.error;
+    if (isPresalesInboundPath(request.url) && typeof erroDoContrato === "string") {
+      void response
+        .status(status)
+        .type("application/json")
+        .send({ error: erroDoContrato, message });
+      return;
     }
 
     void response.status(status).send({
