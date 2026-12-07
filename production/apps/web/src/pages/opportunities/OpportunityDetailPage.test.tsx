@@ -118,6 +118,13 @@ vi.mock("../../api/audit.js", () => ({
   listAuditLog: listAuditLogMock,
 }));
 
+/** CRM-AUD: a trilha de auditoria depende do papel da sessão; o padrão dos testes é o Administrador. */
+const sessao: { role: "org_admin" | "member" } = { role: "org_admin" };
+vi.mock("../../shell/useSession.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shell/useSession.js")>();
+  return { ...actual, useShellData: () => ({ user: { role: sessao.role, capabilities: [] } }) };
+});
+
 const { OpportunityDetailPage } = await import("./OpportunityDetailPage.js");
 
 function buildOpportunity(overrides: Partial<OpportunityListItemDto> = {}): OpportunityListItemDto {
@@ -271,6 +278,7 @@ function buildAuditEntry(overrides: Partial<AuditLogEntryDto> = {}): AuditLogEnt
 describe("OpportunityDetailPage", () => {
   beforeEach(() => {
     navigateMock.mockReset();
+    sessao.role = "org_admin";
     definirModoDeBloqueio(null);
     mockSearchTab = undefined;
     getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity());
@@ -758,6 +766,28 @@ describe("OpportunityDetailPage", () => {
     expect(linha.textContent).toContain("Ana Gestora");
     expect(linha.textContent).toContain("era perdida");
     expect(linha.textContent).toContain("Motivo da perda: Perdeu para concorrente");
+  });
+
+  it("CRM-AUD: perfil sem a permissão não chama /audit-log e a aba Histórico mostra só as reaberturas", async () => {
+    sessao.role = "member";
+    const user = userEvent.setup();
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+
+    expect(listAuditLogMock).not.toHaveBeenCalled();
+    expect(screen.queryByText("Histórico de alterações")).not.toBeInTheDocument();
+    expect(screen.queryByText("Restrito ao Administrador da Organização")).not.toBeInTheDocument();
+  });
+
+  it("CRM-AUD: Administrador pede a trilha da oportunidade", async () => {
+    render(<OpportunityDetailPage />);
+    await waitFor(() =>
+      expect(listAuditLogMock).toHaveBeenCalledWith({
+        entityTable: "opportunities",
+        entityId: "opp-1",
+      }),
+    );
   });
 
   it("aba Histórico restrita mostra estado de acesso negado quando 403", async () => {

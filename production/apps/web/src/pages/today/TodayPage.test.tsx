@@ -20,6 +20,27 @@ const { getTodayOverviewMock, decideApprovalItemMock, saveMyDayPreferencesMock }
   }),
 );
 
+/** CRM-AUD: o Meu Dia lê a sessão (permissões) — aqui, um perfil que escreve. */
+vi.mock("../../shell/useSession.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shell/useSession.js")>();
+  return {
+    ...actual,
+    useUsuarioDaSessao: () => ({
+      user: {
+        id: "u1",
+        name: "U",
+        email: "u@x",
+        role: "member",
+        phone: null,
+        jobTitle: null,
+        capabilities: ["business.write", "reports.view"],
+      },
+      loading: false,
+      erro: null,
+    }),
+  };
+});
+
 vi.mock("../../api/today.js", () => ({
   getTodayOverview: getTodayOverviewMock,
   getDigestPreferences: vi.fn().mockResolvedValue({

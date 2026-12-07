@@ -1094,7 +1094,9 @@ function HistoryTab({
   auditEntries,
   stages,
   reopenings,
+  podeVerTrilha,
 }: {
+  podeVerTrilha: boolean;
   auditForbidden: boolean;
   auditEntries: AuditLogEntryDto[];
   stages: PipelineStageDto[];
@@ -1104,7 +1106,9 @@ function HistoryTab({
   return (
     <div className="flex flex-col gap-3">
       <ReopeningsCard reopenings={reopenings} stageNameById={stageNameById} />
-      <AuditHistory auditForbidden={auditForbidden} auditEntries={auditEntries} stages={stages} />
+      {podeVerTrilha ? (
+        <AuditHistory auditForbidden={auditForbidden} auditEntries={auditEntries} stages={stages} />
+      ) : null}
     </div>
   );
 }
@@ -1221,6 +1225,8 @@ export function OpportunityDetailPage() {
   // CMCRM-026 (QA F4, 10/11/2026) — D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): só
   // Administrador da Organização, igual ao `OrgAdminGuard` do servidor.
   const podeExcluir = useShellData().user?.role === "org_admin";
+  /** A trilha de auditoria geral tem o mesmo corte (`OrgAdminGuard` em `GET /audit-log`). */
+  const podeVerTrilha = podeExcluir;
   const searchTab = useSearch({
     from: "/app/opportunities/$opportunityId",
     select: (search) => search.tab,
@@ -1392,7 +1398,6 @@ export function OpportunityDetailPage() {
         setLoading(false);
       },
     );
-    void loadAuditTrail(opportunityId, isCancelled, setAuditEntries, () => setAuditForbidden(true));
     // CRM-G3b: falha de leitura das reaberturas não derruba a aba (a trilha segue).
     listOpportunityReopenings(opportunityId)
       .then((items) => {
@@ -1403,6 +1408,25 @@ export function OpportunityDetailPage() {
       cancelled = true;
     };
   }, [opportunityId]);
+
+  /*
+   * CRM-AUD: `GET /audit-log` é do Administrador da Organização. A trilha só é pedida a quem pode
+   * lê-la; os demais perfis ficam com as reaberturas (que o servidor entrega a quem vê a
+   * oportunidade) e nenhuma chamada que volte 403.
+   */
+  useEffect(() => {
+    if (!opportunityId || !podeVerTrilha) return;
+    let cancelled = false;
+    void loadAuditTrail(
+      opportunityId,
+      () => cancelled,
+      setAuditEntries,
+      () => setAuditForbidden(true),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [opportunityId, podeVerTrilha]);
 
   if (loading) {
     return (
@@ -1794,6 +1818,7 @@ export function OpportunityDetailPage() {
             icon: <History />,
             content: (
               <HistoryTab
+                podeVerTrilha={podeVerTrilha}
                 auditForbidden={auditForbidden}
                 auditEntries={auditEntries}
                 stages={stages}

@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### A tela não pede nem oferece o que o perfil não pode (07/12/2026, CRM-AUD)
+- **Ficha de empresa e de oportunidade não chamam mais `GET /audit-log` sem permissão.** A trilha é do Administrador (`OrgAdminGuard`, que não mudou); o Executivo levava 403 a cada carga, um erro de console por ficha. Agora só o Administrador pede a trilha: na empresa, a aba **Histórico** só existe para ele; na oportunidade, a aba continua com as **Reaberturas** (que o servidor entrega a quem vê a oportunidade) e a trilha só aparece ao Administrador. Pessoa, lead e proposta nunca pediram a trilha.
+- **Relatórios e Meu Dia.** "Criar ação ao vendedor", a ação em lote (e as caixas de seleção) da Qualidade dos dados, "Gerar briefing" e a meta pessoal exigem `business.write`, a permissão que o servidor cobra; o Visualizador (só `reports.view`) deixa de vê-los. "Remover" da meta de liderança exige `sales_targets.write`.
+- **Gestor e "Nova meta".** O diálogo de meta (`CreateSalesTargetDialog`) vira o de **meta pessoal** para quem não tem `sales_targets.write` (Gestor, Diretor) e some para quem também não tem `business.write`. A meta de liderança segue com o Administrador e o Executivo.
+- Testes: `CompanyDetailPage.auditoria.test.tsx`, casos novos em `OpportunityDetailPage.test.tsx`, `ReportsPage.escrita.test.tsx`, `TodayPage.escrita.test.tsx`.
+
 ### Aviso da oportunidade vinda do PreSales, dono nos marcos e Econodata escondida (07/12/2026, CRM-F3N)
 - **Oportunidade criada pelo PreSales avisa os administradores.** `POST /external/presales/v1/opportunities` (`criarOportunidade`, `presales-inbound.service.ts`) grava, na mesma transação da criação, um aviso no sino para cada administrador ativo da organização: "Nova oportunidade vinda do PreSales: <nome> — atribua um responsável". O clique leva à oportunidade, ou à fila `/opportunities/sem-dono` quando ela nasceu sem dono. Reenviar a mesma chamada (mesma chave) devolve a resposta guardada e não cria aviso novo; não-administradores e administradores de outra organização não recebem.
 - **Marcos do PreSales vão ao dono da oportunidade.** Quando a demanda não tem remetente (a demanda espelho do F3), o aviso do marco vai ao dono atual da oportunidade, lido na hora do evento. Só se ela continua sem dono (ou o dono não está ativo) o aviso vai aos administradores, e agora só aos ativos.

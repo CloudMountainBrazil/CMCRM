@@ -341,6 +341,80 @@ function DesarquivarCompanyButton({
   );
 }
 
+/** Aba "Histórico" da empresa — só montada para quem pode ler a trilha (CRM-AUD). */
+function HistoricoDaEmpresa({
+  auditForbidden,
+  auditEntries,
+}: {
+  auditForbidden: boolean;
+  auditEntries: AuditLogEntryDto[];
+}) {
+  if (auditForbidden) {
+    return (
+      <EmptyState
+        title="Restrito ao Administrador da Organização"
+        description="A trilha de auditoria geral (doc 10 §3 Fase 11) é visível só para org_admin — mesma regra de /app/admin/audit-trail."
+      />
+    );
+  }
+  if (auditEntries.length === 0) {
+    return (
+      <EmptyState
+        title="Nenhuma alteração registrada"
+        description="O histórico de criação/edição desta empresa aparecerá aqui."
+      />
+    );
+  }
+  return (
+    <AccountCard title="Histórico de alterações">
+      {auditEntries.map((entry) => {
+        const { summary, title } = summarizeChanges(entry.changes);
+        return (
+          <div
+            key={entry.id}
+            className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
+            title={title}
+          >
+            <div className="flex items-center gap-2 font-sans type-aux text-text-muted">
+              <span>{formatEventTimestamp(entry.createdAt)}</span>
+              <span>·</span>
+              <span>{entry.actorUserName ?? "Sistema"}</span>
+              <span>·</span>
+              <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
+            </div>
+            <span className="font-sans type-aux text-text">{summary}</span>
+          </div>
+        );
+      })}
+    </AccountCard>
+  );
+}
+
+/**
+ * CRM-AUD: `GET /audit-log` é restrito a `org_admin` (Fase 11 do Gate F). A tela não pede o que o
+ * perfil não pode ver — antes pedia sempre e o Executivo levava 403 (um erro de console por
+ * carga). Buscado à parte do resto da página; sem a permissão, a aba "Histórico" nem existe.
+ */
+function useTrilhaDaEmpresa(companyId: string | undefined, generation: number, podeVer: boolean) {
+  const [auditEntries, setAuditEntries] = useState<AuditLogEntryDto[]>([]);
+  const [auditForbidden, setAuditForbidden] = useState(false);
+  useEffect(() => {
+    if (!companyId || !podeVer) return;
+    let cancelled = false;
+    listAuditLog({ entityTable: "companies", entityId: companyId })
+      .then((page) => {
+        if (!cancelled) setAuditEntries(page.items);
+      })
+      .catch((err) => {
+        if (!cancelled && err instanceof ApiError && err.status === 403) setAuditForbidden(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId, generation, podeVer]);
+  return { auditEntries, auditForbidden };
+}
+
 export function CompanyDetailPage() {
   const params = useParams({ strict: false }) as { companyId?: string };
   const navigate = useNavigate();
@@ -352,8 +426,6 @@ export function CompanyDetailPage() {
   const [people, setPeople] = useState<PersonListItemDto[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
   const [communications, setCommunications] = useState<CommunicationDto[]>([]);
-  const [auditEntries, setAuditEntries] = useState<AuditLogEntryDto[]>([]);
-  const [auditForbidden, setAuditForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   /** Fase 8 do doc 19: falhar ao ler não é o mesmo que não existir. */
@@ -428,20 +500,12 @@ export function CompanyDetailPage() {
         else setErroDeCarregamento(mensagemDeCarregamento(erro, "esta empresa"));
         setLoading(false);
       });
-    // `GET /audit-log` é restrito a `org_admin` (Fase 11 do Gate F, decisão original) —
-    // buscado à parte para um 403 real (perfil sem a permissão) não derrubar o resto da
-    // página, só a aba "Histórico".
-    listAuditLog({ entityTable: "companies", entityId: companyId })
-      .then((page) => {
-        if (!cancelled) setAuditEntries(page.items);
-      })
-      .catch((err) => {
-        if (!cancelled && err instanceof ApiError && err.status === 403) setAuditForbidden(true);
-      });
     return () => {
       cancelled = true;
     };
   }, [companyId, generation]);
+
+  const { auditEntries, auditForbidden } = useTrilhaDaEmpresa(companyId, generation, isOrgAdmin);
 
   if (loading) {
     return (
@@ -796,44 +860,22 @@ export function CompanyDetailPage() {
             icon: <Sparkles />,
             content: <AccountIntelligencePanel company={company} />,
           },
-          {
-            value: "historico",
-            label: "Histórico",
-            icon: <History />,
-            content: auditForbidden ? (
-              <EmptyState
-                title="Restrito ao Administrador da Organização"
-                description="A trilha de auditoria geral (doc 10 §3 Fase 11) é visível só para org_admin — mesma regra de /app/admin/audit-trail."
-              />
-            ) : auditEntries.length === 0 ? (
-              <EmptyState
-                title="Nenhuma alteração registrada"
-                description="O histórico de criação/edição desta empresa aparecerá aqui."
-              />
-            ) : (
-              <AccountCard title="Histórico de alterações">
-                {auditEntries.map((entry) => {
-                  const { summary, title } = summarizeChanges(entry.changes);
-                  return (
-                    <div
-                      key={entry.id}
-                      className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
-                      title={title}
-                    >
-                      <div className="flex items-center gap-2 font-sans type-aux text-text-muted">
-                        <span>{formatEventTimestamp(entry.createdAt)}</span>
-                        <span>·</span>
-                        <span>{entry.actorUserName ?? "Sistema"}</span>
-                        <span>·</span>
-                        <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
-                      </div>
-                      <span className="font-sans type-aux text-text">{summary}</span>
-                    </div>
-                  );
-                })}
-              </AccountCard>
-            ),
-          },
+          // CRM-AUD: a trilha geral é do Administrador — sem a permissão, a aba não existe.
+          ...(isOrgAdmin
+            ? [
+                {
+                  value: "historico",
+                  label: "Histórico",
+                  icon: <History />,
+                  content: (
+                    <HistoricoDaEmpresa
+                      auditForbidden={auditForbidden}
+                      auditEntries={auditEntries}
+                    />
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
       <ArchiveConfirmDialog

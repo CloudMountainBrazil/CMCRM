@@ -53,6 +53,7 @@ import {
   type TodayOverviewDto,
 } from "../../api/today.js";
 import { ApiError } from "../../api/client.js";
+import { temCapacidade, useUsuarioDaSessao } from "../../shell/useSession.js";
 import { CreateSalesTargetDialog } from "../../shared/CreateSalesTargetDialog.js";
 import { formatEventDateShort, formatEventTime } from "../../shared/datetime.js";
 import {
@@ -810,18 +811,39 @@ function briefingFailureMessage(briefing: TodayOverviewDto["briefing"]): string 
   return `A geração do briefing falhou: ${briefing.errorMessage}`;
 }
 
+/** CRM-AUD: `POST /today/briefing` exige `business.write` — quem só lê não vê o botão. */
+function GerarBriefing({
+  podeGerar,
+  generating,
+  onGenerate,
+}: {
+  podeGerar: boolean;
+  generating: boolean;
+  onGenerate: () => void;
+}) {
+  if (!podeGerar) return null;
+  return (
+    <Button onClick={onGenerate} disabled={generating}>
+      {generating ? "Gerando…" : "Gerar briefing"}
+    </Button>
+  );
+}
+
 /** BLOCO 3 — briefing do dia. */
 function BriefingSection({
   briefing,
   briefingBusy,
   blockErrors,
   onGenerate,
+  podeGerar,
   className,
 }: {
   briefing: TodayOverviewDto["briefing"];
   briefingBusy: boolean;
   blockErrors: TodayOverviewDto["blockErrors"];
   onGenerate: () => void;
+  /** CRM-AUD: `POST /today/briefing` exige `business.write` — quem só lê não vê o botão. */
+  podeGerar: boolean;
   className: string;
 }) {
   const generating = briefingBusy || briefing.status === "em_execucao";
@@ -840,9 +862,7 @@ function BriefingSection({
       bodyClassName="flex flex-1 flex-col gap-2"
       actions={
         briefing.status === "concluido" || briefing.lines.length === 0 ? null : (
-          <Button onClick={onGenerate} disabled={generating}>
-            {generating ? "Gerando…" : "Gerar briefing"}
-          </Button>
+          <GerarBriefing podeGerar={podeGerar} generating={generating} onGenerate={onGenerate} />
         )
       }
     >
@@ -863,9 +883,7 @@ function BriefingSection({
           title={generating ? "Gerando o briefing de hoje…" : "Nenhum briefing gerado hoje"}
           description="O briefing lê as suas pendências, a sua agenda e o seu pipeline e devolve o que muda o seu dia."
           action={
-            <Button onClick={onGenerate} disabled={generating}>
-              {generating ? "Gerando…" : "Gerar briefing"}
-            </Button>
+            <GerarBriefing podeGerar={podeGerar} generating={generating} onGenerate={onGenerate} />
           }
         />
       )}
@@ -1461,6 +1479,7 @@ export function TodayPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [customizing, setCustomizing] = useState(false);
+  const { user: usuarioDaSessao } = useUsuarioDaSessao();
   const [briefingBusy, setBriefingBusy] = useState(false);
   const [digestPrefs, setDigestPrefs] = useState<DigestPreferencesDto | null>(null);
   const [digestBusy, setDigestBusy] = useState(false);
@@ -1733,6 +1752,7 @@ export function TodayPage() {
           briefingBusy={briefingBusy}
           blockErrors={blockErrors}
           onGenerate={handleBriefing}
+          podeGerar={temCapacidade(usuarioDaSessao, "business.write")}
           className={gridSpans.briefingClassName}
         />
       ) : null}
