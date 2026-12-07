@@ -30,7 +30,7 @@ import {
   type RelatorioDaSemente,
 } from "../../scripts/seed-demo/executar.js";
 import { prepararVideo } from "../../scripts/seed-demo/preparar-video.js";
-import { NOMES_REAIS_PROIBIDOS } from "./seed-demo-nomes-reais.js";
+import { NOMES_REAIS_PROIBIDOS, TERMOS_RETIRADOS } from "./seed-demo-nomes-reais.js";
 
 /**
  * K-CRM-SEED2 — a semente no modo "usuários do IdP", dentro de uma organização EXISTENTE com os
@@ -190,7 +190,7 @@ describe("seed-demo: modo usuários do IdP e preparo do vídeo", () => {
           id: orgId,
           name: "Organização existente do IdP",
           slug: "org-existente-idp",
-          legal_name: "Serra Alta Integração de Sistemas Ltda",
+          legal_name: "CloudMountain Demonstração Ltda",
           tax_id: cnpjFicticio("99900001"),
           country: "BR",
           timezone: "America/Sao_Paulo",
@@ -333,6 +333,20 @@ describe("seed-demo: modo usuários do IdP e preparo do vídeo", () => {
       origin: "teste",
       tags: ["demo-ficticio"],
     })) as unknown as { id: string };
+    // Empresa de teste SEM negócio: essa o produto arquiva.
+    await companies.create(ctxAdmin, emailAdmin, {
+      name: "[T0612] Empresa sem negócio",
+      legalName: "[T0612] Empresa sem negócio",
+      taxId: cnpjFicticio("99900778"),
+      sector: base.setor,
+      segment: base.segmento,
+      type: "prospect",
+      ownerUserId: donoId,
+      relationshipStatus: "em prospecção",
+      potential: "baixo",
+      origin: "teste",
+      tags: ["demo-ficticio"],
+    });
     await opps.create(ctxAdmin, emailAdmin, {
       name: "[HML59] Oportunidade de teste",
       companyId: empresa.id,
@@ -393,25 +407,35 @@ describe("seed-demo: modo usuários do IdP e preparo do vídeo", () => {
 
     const r = await prepararVideo(app, { organizacaoId: orgId });
 
-    expect(r.arquivados.empresas).toEqual(["[T0612] Empresa de teste"]);
-    expect(r.arquivados.oportunidades).toEqual(["[HML59] Oportunidade de teste"]);
+    expect(r.arquivados.empresas).toEqual(["[T0612] Empresa sem negócio"]);
+    // Oportunidade não é arquivada nem excluída: fica listada para renomear pela tela.
+    expect(r.arquivados.oportunidades).toBeUndefined();
+    const oppDeTeste = await unico(
+      sql<{ id: string }>`select id from opportunities where name like '[HML59]%'`,
+    );
+    expect(r.renomearPelaTela).toEqual([
+      { id: oppDeTeste.id, titulo: "[HML59] Oportunidade de teste" },
+    ]);
     expect(r.arquivados.tarefas).toEqual(["[T0612] Tarefa de teste"]);
     expect(r.arquivados.leads).toEqual(["[HML59] Lead de teste"]);
     expect(r.desativados.sort()).toEqual([
       "hml59-conta@exemplo.invalid",
       "t0612-conta@exemplo.invalid",
     ]);
-    expect(r.recusados).toEqual([]);
+    // A empresa com oportunidade aberta (a de teste, que fica à mostra) o produto não arquiva.
+    expect(r.recusados).toHaveLength(1);
+    expect(r.recusados[0]).toContain('empresas "[T0612] Empresa de teste"');
+    expect(r.recusados[0]).toContain("oportunidade aberta");
 
     // Nada foi apagado: as mesmas linhas continuam lá, só marcadas.
     expect(await contar()).toEqual(totaisAntes);
     const marcas = await unico(sql<{ e: string; o: string; t: string; l: string; u: string }>`
       select (select count(*) from companies where name like '[T0612]%' and archived_at is not null)::text as e,
-             (select count(*) from opportunities where name like '[HML59]%' and deleted_at is not null)::text as o,
+             (select count(*) from opportunities where deleted_at is not null)::text as o,
              (select count(*) from tasks where title like '[T0612]%' and archived_at is not null)::text as t,
              (select count(*) from leads where contact_name like '[HML59]%' and archived_at is not null)::text as l,
              (select count(*) from users where status = 'inativo')::text as u`);
-    expect(marcas).toEqual({ e: "1", o: "1", t: "1", l: "1", u: "2" });
+    expect(marcas).toEqual({ e: "1", o: "0", t: "1", l: "1", u: "2" });
     // O elenco e a semente continuam ativos e visíveis.
     const intactos = await unico(sql<{ n: string; a: string }>`
       select count(*) filter (where archived_at is null)::text as n, count(*) filter (where archived_at is not null)::text as a
@@ -434,6 +458,7 @@ describe("seed-demo: modo usuários do IdP e preparo do vídeo", () => {
     const outra = await prepararVideo(app, { organizacaoId: orgId });
     expect(outra.arquivados).toEqual({});
     expect(outra.desativados).toEqual([]);
+    expect(outra.renomearPelaTela).toEqual(r.renomearPelaTela);
   });
 
   it("(e) nenhum nome real nem e-mail fora de @exemplo.invalid na organização semeada", async () => {
@@ -448,6 +473,7 @@ describe("seed-demo: modo usuários do IdP e preparo do vídeo", () => {
         union all select lower(concat_ws(' ', subject, notes)) from activities
         union all select lower(concat_ws(' ', title, description, location)) from calendar_events
         union all select lower(concat_ws(' ', code, name, description, category)) from products
+        union all select lower(concat_ws(' ', name, legal_name, slug)) from organizations
         union all select lower(file_name) from documents
         union all select lower(conditions) from proposals`.execute(migratorDb)
     ).rows
@@ -455,6 +481,8 @@ describe("seed-demo: modo usuários do IdP e preparo do vídeo", () => {
       .join("\n");
     for (const nome of NOMES_REAIS_PROIBIDOS)
       expect(texto, `nome real: ${nome}`).not.toContain(nome);
+    for (const termo of TERMOS_RETIRADOS)
+      expect(texto, `termo retirado: ${termo}`).not.toContain(termo);
     for (const antigo of ["henrique", "thiago", "brandão", "patrícia moreira"])
       expect(texto, `elenco antigo: ${antigo}`).not.toContain(antigo);
     const emails = texto

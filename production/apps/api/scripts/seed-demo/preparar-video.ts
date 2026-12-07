@@ -6,7 +6,6 @@ import { ActivitiesService } from "../../src/modules/activities/activities.servi
 import { CompaniesService } from "../../src/modules/companies/companies.service.js";
 import { DocumentsService } from "../../src/modules/documents/documents.service.js";
 import { LeadsService } from "../../src/modules/leads/leads.service.js";
-import { OpportunitiesService } from "../../src/modules/opportunities/opportunities.service.js";
 import { PeopleService } from "../../src/modules/people/people.service.js";
 import { ProposalsService } from "../../src/modules/proposals/proposals.service.js";
 import { TasksService } from "../../src/modules/tasks/tasks.service.js";
@@ -19,8 +18,9 @@ import { USUARIOS } from "./dados.js";
  *
  * Só usa caminhos que o produto já oferece, sempre no contexto do Administrador da organização:
  *   - empresas, pessoas, leads, tarefas, atividades, documentos e propostas: ARQUIVAR (`archived`);
- *   - oportunidades abertas: exclusão LÓGICA (`deleted_at`, o único caminho do produto);
- *     ganha/perdida não se desfazem e ficam na lista de "não arquivadas";
+ *   - oportunidades: o produto NÃO as arquiva (só exclui logicamente) e os nomes de teste ficam à
+ *     mostra por decisão do dono, então esta rotina NÃO as toca: lista id e título atual das de
+ *     teste em `renomearPelaTela`, para renomear pela interface;
  *   - usuários: DESATIVAR (`deactivateUser`, que encerra as sessões e deixa o histórico).
  * Nunca há DELETE, e `audit_log`, `approval_decisions`, eventos de demanda e histórico de etapas
  * não são tocados por esta rotina (a trilha só ganha as linhas que o próprio produto grava).
@@ -33,9 +33,11 @@ export const PREFIXOS_DE_USUARIO_DE_TESTE = ["t0612-", "hml"] as const;
 
 export interface RelatorioDePreparo {
   organizacaoId: string;
-  /** Por entidade: rótulos do que foi arquivado (oportunidades: excluídas logicamente). */
+  /** Por entidade: rótulos do que foi arquivado. */
   arquivados: Record<string, string[]>;
   desativados: string[];
+  /** Oportunidades de teste (id e título atual) a renomear pela tela; nada é alterado. */
+  renomearPelaTela: Array<{ id: string; titulo: string }>;
   /** O que o produto recusou arquivar/desativar, com o motivo dele; nada é forçado. */
   recusados: string[];
 }
@@ -74,6 +76,7 @@ export async function prepararVideo(
     organizacaoId: orgId,
     arquivados: {},
     desativados: [],
+    renomearPelaTela: [],
     recusados: [],
   };
   const casa = (coluna: string) =>
@@ -118,7 +121,6 @@ export async function prepararVideo(
   };
 
   const archived = { archived: true } as never;
-  const oportunidades = get(OpportunitiesService);
 
   // Propostas das oportunidades de teste (a proposta não tem nome próprio).
   const propostas = await withTenant(
@@ -144,19 +146,11 @@ export async function prepararVideo(
     get(TasksService).update(ctx, email, id, archived),
   );
 
-  // Oportunidades: só as abertas têm caminho no produto; as fechadas são listadas como recusadas.
-  const abertas = await achar(
-    "opportunities",
-    "name",
-    sql`deleted_at is null and status = 'aberta'`,
-  );
-  await arquivar("oportunidades", abertas, (id) => oportunidades.remove(ctx, id));
-  for (const f of await achar(
-    "opportunities",
-    "name",
-    sql`deleted_at is null and status <> 'aberta'`,
-  ))
-    recusar("oportunidades", f.rotulo, "ganha/perdida não se desfazem: o produto não as exclui");
+  // Oportunidades: sem arquivar nem excluir. Só lista o que renomear pela tela (id e título atual).
+  for (const o of await achar("opportunities", "name", sql`deleted_at is null`)) {
+    relatorio.renomearPelaTela.push({ id: o.id, titulo: o.rotulo });
+    log(`renomear pela tela (oportunidades): ${o.id} — ${o.rotulo}`);
+  }
 
   await arquivar("leads", await achar("leads", "contact_name"), (id) =>
     get(LeadsService).update(ctx, email, id, archived),

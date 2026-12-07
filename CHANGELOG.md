@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Semente alinhada às decisões do dono (07/12/2026, K-CRM-SEED3)
+- **A empresa usuária é a CloudMountain.** "Serra Alta" saiu de todo texto da semente (nome, razão social, slug `cloudmountain-demo`, sala de reunião). A semente continua sem renomear a organização existente: isso é pela tela (CRM-ORGNAME, outro lote).
+- **A Petrobras é a cliente das cenas do negócio, e nasce ao vivo.** Saíram a APVS, a oportunidade do CIO/Terminal Multiuso, o Pregão 014/2026, as três tarefas, a nota e o evento dela, e os nomes Vila Serena e Serra Lunar dos demais clientes (fictícios, CNPJ raiz 999). Contagens: 13 empresas (eram 14), 26 pessoas (28), 27 oportunidades (28), 32 tarefas (35).
+- **`--preparar-video` não exclui mais oportunidades.** Arquiva o que o produto arquiva e desativa usuários de teste; as oportunidades `[T0612]`/`[HML…]` saem listadas (id e título atual) para renomear pela tela. Empresa de teste com oportunidade aberta fica de fora porque o produto recusa arquivá-la, e isso aparece em "recusado pelo produto".
+
 ### Semente de demonstração no ambiente real da demo (07/12/2026, K-CRM-SEED2)
 - **`seed:demo --org <id>`** semeia dentro de uma organização EXISTENTE com os usuários do IdP: não cria conta nem senha, resolve cada personagem pelo e-mail, lista quem falta (Helena e Mariana até o CRM-SCOPE) e semeia o resto; a 2ª rodada atribui os registros deles sem duplicar. O modo antigo (organização nova, contas locais) virou `--criar-org-local`. Elenco trocado (Marcos Teixeira Lima, Diego Matos Pereira, Camila Rocha Andrade, Patrícia Nunes Siqueira).
 - **`--preparar-video`** (passo separado): arquiva os registros `[T0612]`/`[HML…]` e desativa as contas de teste pelos caminhos do produto, sem DELETE e sem tocar a trilha. Nome da organização: o produto não tem caminho para trocá-lo depois de criada (ver `docs/tecnico/semente-de-demonstracao.md`).

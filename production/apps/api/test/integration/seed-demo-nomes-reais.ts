@@ -56,3 +56,16 @@ export const NOMES_REAIS_PROIBIDOS = [
   "são paulo",
   "rio de janeiro",
 ];
+
+/** Termos retirados da semente por decisão do dono (07/12/2026): não podem voltar a nenhum texto. */
+export const TERMOS_RETIRADOS = [
+  "apvs",
+  "serra alta",
+  "serra lunar",
+  "vila serena",
+  "terminal multiuso",
+  "centro integrado de operações",
+  "pregão eletrônico",
+  "instituto municipal",
+  "gestão urbana",
+];

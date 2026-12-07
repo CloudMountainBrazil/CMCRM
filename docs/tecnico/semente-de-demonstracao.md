@@ -1,6 +1,6 @@
 # Semente de demonstração (K-CRM-SEED)
 
-Cenário **fictício** para a demonstração e as capturas do manual: uma integradora inventada, a **Serra Alta** (organização de exibição "Serra Alta"), com equipe, funis, clientes, oportunidades, propostas com desconto em cada alçada, metas, agenda, tarefas e 60 dias de histórico. Nada aqui é dado real: e-mails só em `@exemplo.invalid`, CNPJ com dígito verificador válido na raiz `99.9xx.xxx` (fora da numeração emitida) e a tag `demo-ficticio` em toda empresa, telefones no bloco `5550-01xx`.
+Cenário **fictício** para a demonstração e as capturas do manual: uma integradora inventada, a **CloudMountain** (a empresa usuária do CRM na demonstração), com equipe, funis, clientes, oportunidades, propostas com desconto em cada alçada, metas, agenda, tarefas e 60 dias de histórico. Nada aqui é dado real: e-mails só em `@exemplo.invalid`, CNPJ com dígito verificador válido na raiz `99.9xx.xxx` (fora da numeração emitida) e a tag `demo-ficticio` em toda empresa, telefones no bloco `5550-01xx`.
 
 ## Como rodar
 
@@ -27,13 +27,13 @@ Em instalação dedicada, a mesma forma de `f4-senha-do-master.ts` (ver `product
 - **2ª rodada** (depois que os usuários existirem): rode o mesmo comando. Cria só o que faltou, atribui aos donos certos, define a gestora da equipe e não duplica nada (chave natural por entidade; a 3ª rodada grava zero, provado em `seed-demo-idp.spec.ts`).
 - A equipe é do CRM, não do IdP: o comando cria as duas equipes se faltarem e põe na equipe quem ainda não tem uma (`updateUserAssignment`); se o produto recusar, vira aviso, não erro.
 - Sobe os limites de SLA da organização para 30/60 dias a cada rodada (mesma razão do modo local).
-- **Nome de exibição "Serra Alta":** o produto **não oferece caminho** para trocar o nome da organização depois de criada (o campo só é gravado no bootstrap; `updateOperationalSettings` e as rotas de organização não o aceitam). A semente não força por SQL. No modo local a organização nasce com o nome "Serra Alta". Para a org existente é decisão de produto/operador.
+- **Nome de exibição:** a semente não renomeia a organização existente; o nome de exibição da demo será ajustado pela tela (função CRM-ORGNAME, em outro lote). O produto **não oferece caminho** para trocar o nome da organização depois de criada (o campo só é gravado no bootstrap; `updateOperationalSettings` e as rotas de organização não o aceitam). A semente não força por SQL. No modo local a organização nasce como "CloudMountain".
 
 ### Passo `--preparar-video`
 
 Separado da semente, nunca roda sozinho e exige `--org`. Usa só caminhos que o produto já tem, no contexto do administrador:
 - **arquiva** (`archived`) empresas, pessoas, leads, tarefas, atividades e documentos cujo nome/título/assunto/arquivo começa com `[T0612]` ou `[HML`, e as propostas das oportunidades assim prefixadas;
-- **exclui logicamente** (`deleted_at`, único caminho do produto) as oportunidades **abertas** prefixadas; ganha/perdida não se desfazem e saem na lista de recusados;
+- **não toca nas oportunidades**: o produto só as exclui logicamente e o dono decidiu deixar à mostra os nomes amigáveis de teste. O comando lista **id e título atual** de cada oportunidade prefixada (`oportunidades a renomear pela tela`), para renomear pela interface; sem `deleted_at`;
 - **desativa** (`deactivateUser`, que encerra as sessões e mantém o histórico) os usuários cujo e-mail começa com `t0612-` ou `hml`.
 Nunca há DELETE, e `audit_log`, `approval_items`, eventos de demanda e histórico de etapas não são tocados pela rotina (a trilha só ganha as linhas que o próprio produto escreve). Lista o que arquivou e o que o produto recusou. Idempotente.
 
@@ -49,7 +49,7 @@ Cada entidade tem chave natural (e-mail, nome, título) e só é criada se não 
 
 ## O que cria
 
-No modo padrão, dentro da organização **existente** (`--org`); no modo local, uma **organização nova** (slug `serra-alta-demo`). Pelos mesmos serviços do produto, no contexto de cada pessoa (RLS, escopo por perfil, alçada, auditoria e automações valem). SQL direto existe só em dois pontos, ambos declarados no código: ativar a conta convidada (o produto ativa no primeiro acesso) e **retrodatar** carimbos, porque os serviços carimbam "agora".
+No modo padrão, dentro da organização **existente** (`--org`); no modo local, uma **organização nova** (slug `cloudmountain-demo`). Pelos mesmos serviços do produto, no contexto de cada pessoa (RLS, escopo por perfil, alçada, auditoria e automações valem). SQL direto existe só em dois pontos, ambos declarados no código: ativar a conta convidada (o produto ativa no primeiro acesso) e **retrodatar** carimbos, porque os serviços carimbam "agora".
 
 | Entidade | Quantidade |
 | --- | --- |
@@ -57,17 +57,17 @@ No modo padrão, dentro da organização **existente** (`--org`); no modo local,
 | Equipes | 2 (Comercial Corporativo e Governo; Engenharia de Pré-venda) |
 | Funis | 2: "Vendas Diretas" (7 etapas) e "Renovações e Contratos Recorrentes" (5) |
 | Catálogo | 13 produtos (CFTV, controle de acesso, rede, energia, climatização, serviços) |
-| Empresas / pessoas | 14 / 28 |
-| Oportunidades | 28: 19 abertas nas etapas, 6 ganhas, 3 perdidas com motivo, 1 reaberta, 1 vinda de lead convertido |
+| Empresas / pessoas | 13 / 26 (todas fictícias; a Petrobras não está aqui) |
+| Oportunidades | 27: 18 abertas nas etapas, 6 ganhas, 3 perdidas com motivo, 1 reaberta, 1 vinda de lead convertido |
 | Propostas | 9: ≤15% enviadas direto; 15–30% pendente do gestor; 30–50% pendente da diretoria; 1 aprovada (18%, decidida pela gestora); 2 aceitas; 1 recusada |
 | Leads | 7 (novo, em qualificação, qualificado, descartado, convertido) |
 | Metas do mês | 9: receita (organização, equipe, 3 pessoas, em cascata), negócios ganhos, reuniões |
-| Agenda / tarefas | 10 eventos da semana com participantes / 35 tarefas (8 concluídas, 27 abertas, 3 vencidas) |
-| Atividades | 103, espalhadas por ~9 semanas |
+| Agenda / tarefas | 10 eventos da semana com participantes / 32 tarefas (8 concluídas, 24 abertas, 2 vencidas) |
+| Atividades | 98, espalhadas por ~9 semanas |
 | Documentos | 4 PDFs fictícios gerados na hora |
 | Automações | 2 (criar tarefa ao criar oportunidade, ligada; avisar mudança de etapa, desligada), criadas por último |
 
-**Para o vídeo:** a APVS (Autoridade Portuária de Vila Serena) e a oportunidade do CIO (R$ 4.850.000, Diagnóstico, Pré-vendas definido) ficam prontas, **sem proposta, sem documento e sem demanda ao PreSales**. Nada do Instituto Municipal de Gestão Urbana de Serra Lunar existe no CRM: é o caso do projeto que chega ao pré-vendas sem cliente nem oportunidade. Rafael, Mariana e Helena só existem como equipe vendedora, nunca como contato de cliente.
+**Para o vídeo:** a cliente das cenas do negócio é a **Petrobras** (Petróleo Brasileiro S.A.), e a semente **não cria** nem a empresa nem a oportunidade dela: as duas nascem ao vivo, pelo "+ Empresa" com o enriquecimento da cadeia real e pela criação da oportunidade. O restante do elenco de clientes é só pano de fundo para relatórios, funil, metas e histórico (CNPJ na raiz `999`, tag `demo-ficticio`, sem nome de empresa real). Rafael, Mariana e Helena só existem como equipe vendedora, nunca como contato de cliente.
 
 ## Quem lê o que a semente grava
 
@@ -97,7 +97,7 @@ O pareamento **não é da organização**: a chave do par chega na licença da i
 - A instalação tem a chave do par ativa (`GET /presales/status` com `integrado: true`) e o `crossEnvironment` coerente (demo ↔ demo).
 - `PRESALES_BASE_URL` aponta para o nome Tailscale completo da 342, e `CRM_PUBLIC_BASE_URL` (ou a primeira origem de `WEB_ORIGIN`) é uma URL única e válida, usada como endereço de retorno.
 - No CMSaaS, o par da instalação aponta para o tenant "CloudMountain Demonstração" da 342. **Se o par atual da instalação apontar para outro tenant, repontar muda o destino do HML46.**
-- Quem envia precisa de `business.write` e ser dono (ou ter escopo sobre) a oportunidade: Diego Matos Pereira, dono do CIO, atende. A ficha do projeto exige os campos obrigatórios (`faltamNaFicha`) e documentos com hash e texto.
+- Quem envia precisa de `business.write` e ser dono (ou ter escopo sobre) a oportunidade: Diego Matos Pereira, executivo comercial da equipe da Mariana, atende para a oportunidade que ele criar ao vivo. A ficha do projeto exige os campos obrigatórios (`faltamNaFicha`) e documentos com hash e texto.
 - O modo `managed` do CMIaM (`iam_integration`) é **por organização** e não é pré-requisito do par. A organização da semente fica sem integração com o CMIaM (login local), que é o que permite as senhas do arquivo.
 - Não verificado do lado do PreSales por esta entrega: se o tenant da 342 espera que o solicitante exista lá pelo mesmo e-mail.
 

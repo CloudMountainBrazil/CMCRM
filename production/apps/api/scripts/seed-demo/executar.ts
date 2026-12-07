@@ -51,7 +51,6 @@ import {
   GESTOR_DA_EQUIPE,
   LEADS,
   METAS_DO_MES,
-  NOME_DO_CIO,
   OPORTUNIDADES,
   OPORTUNIDADE_DO_LEAD_CONVERTIDO,
   ORGANIZACAO,
@@ -912,41 +911,11 @@ export async function semearDemo(
       contar("atividades", true);
     }
   }
-  // O contexto do CIO, em linguagem de vendedor.
-  if (!oportunidadeId.has(NOME_DO_CIO) || !tem("exec1")) {
-    adiar("atividades");
-  } else {
-    const assunto = "Contexto do Pregão Eletrônico nº 014/2026";
-    const oppId = oportunidadeId.get(NOME_DO_CIO)!;
-    const ja = await withTenant(db, ctxAdmin, (trx) =>
-      trx
-        .selectFrom("activities")
-        .select("id")
-        .where("opportunity_id", "=", oppId)
-        .where("subject", "=", assunto)
-        .executeTakeFirst(),
-    );
-    if (ja) {
-      contar("atividades", false);
-    } else {
-      await activities.create(ctx("exec1"), mail("exec1"), {
-        kind: "nota",
-        subject: assunto,
-        notes:
-          "Pregão Eletrônico nº 014/2026, processo 2026/0387-APVS. Escopo: CFTV com 348 câmeras, controle de acesso, rede, energia e climatização do Centro Integrado de Operações e do Terminal Multiuso. Ordem de grandeza: milhões de reais. Edital ainda não enviado ao Pré-vendas.",
-        occurredAt: dataRelativa(agora, 2, "cio-nota").toISOString(),
-        companyId: empresaId.get("apvs")!,
-        opportunityId: oppId,
-        personId: pessoaId.get("apvs:0"),
-      });
-      contar("atividades", true);
-    }
-  }
 
   // ------------------------------------------------------------------ tarefas
   const todasAsTarefas = [
     ...TAREFAS_FIXAS,
-    ...OPORTUNIDADES.filter((o) => o.proximaAcao && o.nome !== NOME_DO_CIO).map((o, i) => ({
+    ...OPORTUNIDADES.filter((o) => o.proximaAcao).map((o, i) => ({
       titulo: `Próximo passo: ${o.proximaAcao}`.slice(0, 120),
       responsavel: o.dono,
       venceEmDias: 2 + (i % 9),

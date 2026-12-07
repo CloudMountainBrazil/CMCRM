@@ -9,18 +9,19 @@
  *  - telefones no bloco `5550-01xx`, que não é atribuído a assinante;
  *  - as três pessoas da equipe vendedora que aparecem no vídeo (Rafael Albuquerque, Mariana Costa,
  *    Helena Duarte) nunca figuram como contato de cliente;
- *  - o Instituto Municipal de Gestão Urbana de Serra Lunar NÃO existe aqui: é o caso "projeto que
- *    chega ao pré-vendas sem cliente nem oportunidade no CRM", feito ao vivo no vídeo.
+ *  - nenhuma empresa real existe aqui: a cliente das cenas do negócio no vídeo (a Petrobras) é
+ *    cadastrada AO VIVO, pelo "+ Empresa" com o enriquecimento, e a oportunidade dela também;
+ *  - a organização da demo é a CloudMountain; o nome de exibição é trocado pela tela, não pela semente.
  *
  * Todo prazo é relativo a "hoje": `diasAtras: 12` é doze dias antes do dia em que o comando roda.
  */
 
-export const SLUG_DA_ORGANIZACAO = "serra-alta-demo";
+export const SLUG_DA_ORGANIZACAO = "cloudmountain-demo";
 export const DOMINIO_DE_EMAIL = "exemplo.invalid";
 
 export const ORGANIZACAO = {
-  nomeExibicao: "Serra Alta",
-  razaoSocial: "Serra Alta Integração de Sistemas Ltda",
+  nomeExibicao: "CloudMountain",
+  razaoSocial: "CloudMountain Demonstração Ltda",
   /** Fictício, DV válido. */
   cnpjRaiz: "99900001",
   pais: "BR",
@@ -257,19 +258,6 @@ export interface EmpresaDeDemo {
 
 export const EMPRESAS: EmpresaDeDemo[] = [
   {
-    chave: "apvs",
-    nome: "Autoridade Portuária de Vila Serena (APVS)",
-    cidade: "Vila Serena/SC",
-    tipo: "orgao-publico",
-    setor: "Administração pública",
-    segmento: "Autarquia municipal — porto",
-    potencial: "alto",
-    dono: "exec1",
-    raiz: "99910001",
-    cargos: ["Diretor de Operações Portuárias", "Gerente de Tecnologia e Infraestrutura"],
-    estrategica: true,
-  },
-  {
     chave: "pedra-alva",
     nome: "Prefeitura Municipal de Pedra Alva",
     cidade: "Pedra Alva/SC",
@@ -282,9 +270,9 @@ export const EMPRESAS: EmpresaDeDemo[] = [
     cargos: ["Secretário Municipal de Administração", "Coordenadora de Tecnologia da Informação"],
   },
   {
-    chave: "sanelunar",
-    nome: "Companhia de Saneamento de Serra Lunar (Sanelunar)",
-    cidade: "Serra Lunar/SC",
+    chave: "saneparal",
+    nome: "Companhia de Saneamento de Rio Pardal (Saneparal)",
+    cidade: "Rio Pardal/SC",
     tipo: "cliente",
     setor: "Saneamento",
     segmento: "Empresa pública de água e esgoto",
@@ -294,9 +282,9 @@ export const EMPRESAS: EmpresaDeDemo[] = [
     cargos: ["Diretor de Operações", "Gerente de Suprimentos"],
   },
   {
-    chave: "baia-serena",
-    nome: "Terminal Logístico Baía Serena S.A.",
-    cidade: "Vila Serena/SC",
+    chave: "baia-azul",
+    nome: "Terminal Logístico Baía Azul S.A.",
+    cidade: "Monte Claro/SC",
     tipo: "cliente",
     setor: "Logística",
     segmento: "Terminal de contêineres",
@@ -307,8 +295,8 @@ export const EMPRESAS: EmpresaDeDemo[] = [
   },
   {
     chave: "santa-clara",
-    nome: "Hospital Santa Clara de Vila Serena",
-    cidade: "Vila Serena/SC",
+    nome: "Hospital Santa Clara de Monte Claro",
+    cidade: "Monte Claro/SC",
     tipo: "cliente",
     setor: "Saúde",
     segmento: "Hospital privado",
@@ -342,9 +330,9 @@ export const EMPRESAS: EmpresaDeDemo[] = [
     cargos: ["Diretor Executivo", "Gerente de Qualidade e Segurança"],
   },
   {
-    chave: "uniserra",
-    nome: "Centro Universitário Serra Lunar (UniSerra)",
-    cidade: "Serra Lunar/SC",
+    chave: "unipardal",
+    nome: "Centro Universitário Rio Pardal (UniPardal)",
+    cidade: "Rio Pardal/SC",
     tipo: "prospect",
     setor: "Educação",
     segmento: "Ensino superior privado",
@@ -392,7 +380,7 @@ export const EMPRESAS: EmpresaDeDemo[] = [
   {
     chave: "porto-aguas",
     nome: "Condomínio Empresarial Porto das Águas",
-    cidade: "Vila Serena/SC",
+    cidade: "Monte Claro/SC",
     tipo: "cliente",
     setor: "Imobiliário",
     segmento: "Condomínio corporativo",
@@ -404,7 +392,7 @@ export const EMPRESAS: EmpresaDeDemo[] = [
   {
     chave: "atlas",
     nome: "Distribuidora Atlas Tecnologia Ltda",
-    cidade: "Serra Lunar/SC",
+    cidade: "Rio Pardal/SC",
     tipo: "distribuidor",
     setor: "Tecnologia",
     segmento: "Distribuição de equipamentos de segurança",
@@ -502,28 +490,7 @@ const M = (
   motivoDaPerda?: string,
 ): MovimentoDeDemo => ({ etapa, diasAtras, motivoDaPerda });
 
-export const NOME_DO_CIO =
-  "Centro Integrado de Operações (CIO) e modernização tecnológica do Terminal Multiuso";
-
 export const OPORTUNIDADES: OportunidadeDeDemo[] = [
-  {
-    nome: NOME_DO_CIO,
-    empresa: "apvs",
-    dono: "exec1",
-    presales: true,
-    valor: 4850000,
-    origem: "indicacao",
-    tipo: "nova_venda",
-    criadaHa: 21,
-    movimentos: [M("Qualificação", 18), M("Diagnóstico", 9)],
-    fechaEmDias: 75,
-    proximaAcao:
-      "Reunir o edital do Pregão Eletrônico nº 014/2026 (processo 2026/0387-APVS) e enviar ao Pré-vendas para análise e dimensionamento",
-    riscos: [
-      "Prazo de proposta curto (pregão eletrônico)",
-      "Exigência de equivalência técnica para as 348 câmeras",
-    ],
-  },
   {
     nome: "Videomonitoramento urbano e rede óptica",
     empresa: "pedra-alva",
@@ -556,7 +523,7 @@ export const OPORTUNIDADES: OportunidadeDeDemo[] = [
   },
   {
     nome: "Telemetria e automação das estações de tratamento",
-    empresa: "sanelunar",
+    empresa: "saneparal",
     dono: "exec1",
     presales: true,
     valor: 3150000,
@@ -569,7 +536,7 @@ export const OPORTUNIDADES: OportunidadeDeDemo[] = [
   },
   {
     nome: "Wi-Fi e rede do pátio de contêineres",
-    empresa: "baia-serena",
+    empresa: "baia-azul",
     dono: "exec2",
     presales: true,
     valor: 1780000,
@@ -615,7 +582,7 @@ export const OPORTUNIDADES: OportunidadeDeDemo[] = [
   },
   {
     nome: "Rede do campus e videomonitoramento",
-    empresa: "uniserra",
+    empresa: "unipardal",
     dono: "gestora",
     valor: 1450000,
     origem: "evento",
@@ -708,7 +675,7 @@ export const OPORTUNIDADES: OportunidadeDeDemo[] = [
   },
   {
     nome: "Expansão do controle de acesso do terminal",
-    empresa: "baia-serena",
+    empresa: "baia-azul",
     dono: "exec1",
     valor: 840000,
     origem: "indicacao",
@@ -785,7 +752,7 @@ export const OPORTUNIDADES: OportunidadeDeDemo[] = [
   },
   {
     nome: "Cabeamento estruturado do novo bloco",
-    empresa: "uniserra",
+    empresa: "unipardal",
     dono: "exec2",
     valor: 580000,
     origem: "indicacao",
@@ -801,7 +768,7 @@ export const OPORTUNIDADES: OportunidadeDeDemo[] = [
   },
   {
     nome: "Monitoramento da rede de adutoras",
-    empresa: "sanelunar",
+    empresa: "saneparal",
     dono: "gestora",
     presales: true,
     valor: 2640000,
@@ -869,7 +836,7 @@ export const OPORTUNIDADES: OportunidadeDeDemo[] = [
   },
   {
     nome: "Renovação do suporte da rede do terminal",
-    empresa: "baia-serena",
+    empresa: "baia-azul",
     dono: "exec2",
     valor: 540000,
     origem: "manual",
@@ -1122,7 +1089,7 @@ export interface EventoDeDemo {
 export const EVENTOS: EventoDeDemo[] = [
   {
     titulo: "Reunião semanal de pipeline",
-    local: "Sala Serra Alta",
+    local: "Sala de Reuniões 1",
     diaDaSemana: 1,
     hora: 9,
     minuto: 0,
@@ -1131,7 +1098,7 @@ export const EVENTOS: EventoDeDemo[] = [
     participantes: ["exec1", "exec2", "presales", "diretora"],
   },
   {
-    titulo: "Alinhamento de pré-venda — CIO da APVS",
+    titulo: "Alinhamento semanal de pré-venda",
     local: "Videoconferência",
     diaDaSemana: 1,
     hora: 14,
@@ -1141,8 +1108,8 @@ export const EVENTOS: EventoDeDemo[] = [
     participantes: ["presales", "gestora"],
   },
   {
-    titulo: "Visita técnica — Terminal Logístico Baía Serena",
-    local: "Vila Serena/SC",
+    titulo: "Visita técnica — Terminal Logístico Baía Azul",
+    local: "Monte Claro/SC",
     diaDaSemana: 2,
     hora: 10,
     minuto: 0,
@@ -1152,7 +1119,7 @@ export const EVENTOS: EventoDeDemo[] = [
   },
   {
     titulo: "Demonstração do gerenciador de vídeo — Hospital Santa Clara",
-    local: "Vila Serena/SC",
+    local: "Monte Claro/SC",
     diaDaSemana: 2,
     hora: 15,
     minuto: 30,
@@ -1162,7 +1129,7 @@ export const EVENTOS: EventoDeDemo[] = [
   },
   {
     titulo: "Revisão das alçadas de desconto",
-    local: "Sala Serra Alta",
+    local: "Sala de Reuniões 1",
     diaDaSemana: 3,
     hora: 9,
     minuto: 30,
@@ -1192,7 +1159,7 @@ export const EVENTOS: EventoDeDemo[] = [
   },
   {
     titulo: "Checkpoint das metas do mês",
-    local: "Sala Serra Alta",
+    local: "Sala de Reuniões 1",
     diaDaSemana: 4,
     hora: 16,
     minuto: 0,
@@ -1202,7 +1169,7 @@ export const EVENTOS: EventoDeDemo[] = [
   },
   {
     titulo: "Treinamento interno: envio de oportunidades ao Pré-vendas",
-    local: "Sala Serra Alta",
+    local: "Sala de Reuniões 1",
     diaDaSemana: 5,
     hora: 9,
     minuto: 0,
@@ -1212,7 +1179,7 @@ export const EVENTOS: EventoDeDemo[] = [
   },
   {
     titulo: "Retrospectiva comercial da semana",
-    local: "Sala Serra Alta",
+    local: "Sala de Reuniões 1",
     diaDaSemana: 5,
     hora: 11,
     minuto: 0,
@@ -1236,27 +1203,6 @@ export interface TarefaDeDemo {
 }
 
 export const TAREFAS_FIXAS: TarefaDeDemo[] = [
-  {
-    titulo: "Reunir o edital e os anexos do Pregão 014/2026 para o Pré-vendas",
-    responsavel: "exec1",
-    venceEmDias: 2,
-    prioridade: "alta",
-    oportunidade: NOME_DO_CIO,
-  },
-  {
-    titulo: "Agendar visita técnica ao Terminal Multiuso",
-    responsavel: "presales",
-    venceEmDias: 5,
-    prioridade: "media",
-    oportunidade: NOME_DO_CIO,
-  },
-  {
-    titulo: "Confirmar a janela de entrega de propostas com a comissão da APVS",
-    responsavel: "exec1",
-    venceEmDias: -2,
-    prioridade: "alta",
-    oportunidade: NOME_DO_CIO,
-  },
   {
     titulo: "Revisar o desconto do pátio de contêineres com a gestão",
     responsavel: "exec2",

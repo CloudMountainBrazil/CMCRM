@@ -7,7 +7,7 @@ import { semearDemo } from "./seed-demo/executar.js";
 import { prepararVideo } from "./seed-demo/preparar-video.js";
 
 /**
- * K-CRM-SEED — semente fictícia de demonstração (integradora fictícia Serra Alta). Idempotente:
+ * K-CRM-SEED — semente fictícia de demonstração (integradora fictícia CloudMountain). Idempotente:
  * pode ser rodada de novo sem duplicar nada.
  *
  *     # padrão: usuários do IdP, dentro de uma organização EXISTENTE (sem criar conta nem senha)
@@ -43,6 +43,8 @@ async function main() {
       console.log(`organização ${r.organizacaoId}: preparo do vídeo (nada foi apagado)`);
       for (const [entidade, itens] of Object.entries(r.arquivados))
         console.log(`  ${entidade}: ${itens.length} arquivado(s)`);
+      console.log(`  oportunidades a renomear pela tela: ${r.renomearPelaTela.length}`);
+      for (const o of r.renomearPelaTela) console.log(`    ${o.id} — ${o.titulo}`);
       console.log(`  usuários desativados: ${r.desativados.length}`);
       for (const e of r.desativados) console.log(`    ${e}`);
       for (const x of r.recusados) console.log(`recusado pelo produto: ${x}`);

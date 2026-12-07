@@ -16,7 +16,7 @@ import { isValidCnpj } from "../../src/modules/cnpj-enrichment/cnpj.util.js";
 import { DocumentsTemporalClientService } from "../../src/modules/documents/documents-temporal-client.service.js";
 import { semearDemo, type RelatorioDaSemente } from "../../scripts/seed-demo/executar.js";
 import { EMPRESAS, SLUG_DA_ORGANIZACAO, USUARIOS } from "../../scripts/seed-demo/dados.js";
-import { NOMES_REAIS_PROIBIDOS } from "./seed-demo-nomes-reais.js";
+import { NOMES_REAIS_PROIBIDOS, TERMOS_RETIRADOS } from "./seed-demo-nomes-reais.js";
 
 /**
  * K-CRM-SEED — a semente fictícia de demonstração, de ponta a ponta, num banco TEMPORÁRIO próprio
@@ -249,7 +249,7 @@ describe("seed-demo: semente fictícia de demonstração", () => {
     for (const f of funis.rows) expect(Number(f.n)).toBeGreaterThanOrEqual(5);
   });
 
-  it("cobre cada alçada de desconto e deixa a APVS com a oportunidade do CIO pronta, não enviada", async () => {
+  it("cobre cada alçada de desconto e não cria a cliente nem a oportunidade das cenas do vídeo", async () => {
     const aprov = await sql<{ status: string; tier: number | null; n: string }>`
       select status, required_tier_level as tier, count(*)::text as n from approvals group by 1, 2`.execute(
       migratorDb,
@@ -263,28 +263,19 @@ describe("seed-demo: semente fictícia de demonstração", () => {
       select count(*)::text as n from proposals p where p.status in ('enviada','aceita','recusada')
       and not exists (select 1 from proposal_items i where i.proposal_id = p.id and i.discount_percent > 15)`);
     expect(Number(auto.n)).toBeGreaterThanOrEqual(1); // ≤15%, direto
-    const cio = await unico(sql<{
-      n: string;
-      empresa: string;
-      valor: string;
-      status: string;
-      propostas: string;
-      demandas: string;
-    }>`
-      select o.name as n, c.name as empresa, o.value::text as valor, o.status,
-             (select count(*)::text from proposals where opportunity_id = o.id) as propostas,
-             (select count(*)::text from presales_demands where opportunity_id = o.id) as demandas
-      from opportunities o join companies c on c.id = o.company_id where o.name like 'Centro Integrado de Operações (CIO)%'`);
-    expect(cio.empresa).toBe("Autoridade Portuária de Vila Serena (APVS)");
-    expect(Number(cio.valor)).toBeGreaterThan(1_000_000);
-    expect(cio.status).toBe("aberta");
-    expect(cio.demandas).toBe("0");
-    const serraLunar = await unico(sql<{ n: string }>`
-      select (
-        (select count(*) from companies where name ilike '%instituto municipal%' or name ilike '%gestão urbana%') +
-        (select count(*) from opportunities where name ilike '%0042/2026%' or name ilike '%instituto%')
-      )::text as n`);
-    expect(Number(serraLunar.n)).toBe(0);
+    // A Petrobras e a oportunidade dela nascem AO VIVO no vídeo: a semente não cria nenhuma das duas.
+    const aoVivo = await unico(sql<{ e: string; o: string }>`
+      select (select count(*) from companies where name ilike '%petrobras%' or name ilike '%apvs%')::text as e,
+             (select count(*) from opportunities where name ilike '%petrobras%' or name ilike '%centro integrado%'
+                or name ilike '%terminal multiuso%')::text as o`);
+    expect(aoVivo).toEqual({ e: "0", o: "0" });
+    // Nenhuma oportunidade da semente foi excluída logicamente.
+    const excluidas = await unico(
+      sql<{
+        n: string;
+      }>`select count(*)::text as n from opportunities where deleted_at is not null`,
+    );
+    expect(excluidas.n).toBe("0");
   });
 
   it("espalha o histórico por ~60 dias e deixa a agenda e as tarefas com os dois estados", async () => {
@@ -332,6 +323,7 @@ describe("seed-demo: semente fictícia de demonstração", () => {
         union all select lower(concat_ws(' ', subject, notes)) from activities
         union all select lower(concat_ws(' ', title, description, location)) from calendar_events
         union all select lower(concat_ws(' ', code, name, description, category)) from products
+        union all select lower(concat_ws(' ', name, legal_name, slug)) from organizations
         union all select lower(file_name) from documents
         union all select lower(concat_ws(' ', conditions)) from proposals`.execute(migratorDb)
     ).rows
@@ -339,6 +331,8 @@ describe("seed-demo: semente fictícia de demonstração", () => {
       .join("\n");
     for (const nome of NOMES_REAIS_PROIBIDOS)
       expect(texto, `nome real: ${nome}`).not.toContain(nome);
+    for (const termo of TERMOS_RETIRADOS)
+      expect(texto, `termo retirado: ${termo}`).not.toContain(termo);
 
     const emails = texto
       .replaceAll(/[{},"']/g, " ")
