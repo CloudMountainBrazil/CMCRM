@@ -157,4 +157,57 @@ describe("OpportunitiesService.moveStage — reabertura e mesma etapa (S-CRM-07)
     expect(row.outcome_reason).toBe("Motivo original");
     expect(await historico(id)).toHaveLength(1);
   });
+
+  // CRM-G3b (migration 0148): o desfecho desfeito fica no histórico (quem, quando, motivo).
+  it("G3b: reabrir uma PERDIDA com motivo -> o histórico guarda o desfecho e o motivo anteriores", async () => {
+    const id = await nova("G3b perdida");
+    const t = tenantOf(org, admin);
+    await service.moveStage(t, admin.email, id, {
+      stageId: perdida,
+      outcomeReason: "Perdeu para concorrente",
+    });
+    await service.moveStage(t, admin.email, id, { stageId: aberta });
+    const rs = await service.listReopenings(t, admin.email, id);
+    expect(rs).toHaveLength(1);
+    expect(rs[0]).toMatchObject({
+      previousStatus: "perdida",
+      previousOutcomeReason: "Perdeu para concorrente",
+      fromStageId: perdida,
+      toStageId: aberta,
+      changedByUserId: admin.id,
+    });
+    expect(rs[0]!.changedAt).toBeInstanceOf(Date);
+    // a oportunidade segue limpa (decisão do dono) e a linha de ida (perda) não é "reabertura"
+    const row = await getMigratorDb()
+      .selectFrom("opportunities")
+      .select("outcome_reason")
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    expect(row.outcome_reason).toBeNull();
+  });
+
+  it("G3b: reabrir uma GANHA -> o histórico guarda o desfecho anterior, sem motivo", async () => {
+    const id = await nova("G3b ganha");
+    const t = tenantOf(org, admin);
+    await service.moveStage(t, admin.email, id, {
+      stageId: ganha,
+      expectedCloseDate: "2026-12-01",
+    });
+    await service.moveStage(t, admin.email, id, { stageId: aberta });
+    const rs = await service.listReopenings(t, admin.email, id);
+    expect(rs).toHaveLength(1);
+    expect(rs[0]).toMatchObject({
+      previousStatus: "ganha",
+      previousOutcomeReason: null,
+      fromStageId: ganha,
+      toStageId: aberta,
+    });
+  });
+
+  it("G3b: movimentação comum não gera linha de reabertura", async () => {
+    const id = await nova("G3b comum");
+    const t = tenantOf(org, admin);
+    await service.moveStage(t, admin.email, id, { stageId: perdida, outcomeReason: "Sem verba" });
+    expect(await service.listReopenings(t, admin.email, id)).toHaveLength(0);
+  });
 });

@@ -853,6 +853,7 @@ export class OpportunitiesService {
           "next_action as nextAction",
           "expected_close_date as expectedCloseDate",
           "value",
+          "outcome_reason as outcomeReason",
         ])
         .where("id", "=", id)
         .where("deleted_at", "is", null);
@@ -980,6 +981,10 @@ export class OpportunitiesService {
           from_stage_id: existing.stageId,
           to_stage_id: dto.stageId,
           changed_by_user_id: actor.userId,
+          // CRM-G3b: a reabertura guarda o desfecho que está sendo desfeito (a coluna da
+          // oportunidade é limpa acima); movimentação comum deixa as duas nulas.
+          reopened_from_status: reaberta ? (existing.status as "ganha" | "perdida") : null,
+          reopened_from_outcome_reason: reaberta ? (existing.outcomeReason ?? null) : null,
         })
         .execute();
 
@@ -1071,6 +1076,43 @@ export class OpportunitiesService {
         ])
         .where("opportunity_id", "=", opportunityId)
         .orderBy("created_at", "desc")
+        .execute();
+    });
+  }
+
+  /**
+   * CRM-G3b — reaberturas da oportunidade (ganha/perdida -> aberta): o desfecho anterior, o
+   * motivo da perda, quem reabriu e quando. Mesmo recorte de visibilidade de `findById`.
+   */
+  async listReopenings(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existsBuilder = trx
+        .selectFrom("opportunities")
+        .select("id")
+        .where("id", "=", opportunityId)
+        .where("deleted_at", "is", null);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existsBuilder = existsBuilder.where(scopeCondition);
+      if (!(await existsBuilder.executeTakeFirst())) {
+        throw new NotFoundException("oportunidade não encontrada");
+      }
+      return trx
+        .selectFrom("opportunity_stage_history as osh")
+        .leftJoin("users as actor", "actor.id", "osh.changed_by_user_id")
+        .select([
+          "osh.id",
+          "osh.reopened_from_status as previousStatus",
+          "osh.reopened_from_outcome_reason as previousOutcomeReason",
+          "osh.from_stage_id as fromStageId",
+          "osh.to_stage_id as toStageId",
+          "osh.changed_by_user_id as changedByUserId",
+          "actor.name as changedByName",
+          "osh.changed_at as changedAt",
+        ])
+        .where("osh.opportunity_id", "=", opportunityId)
+        .where("osh.reopened_from_status", "is not", null)
+        .orderBy("osh.changed_at", "desc")
         .execute();
     });
   }

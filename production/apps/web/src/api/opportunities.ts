@@ -145,6 +145,22 @@ export function getOpportunity(id: string): Promise<OpportunityDetailDto> {
   return apiGet(`/opportunities/${id}`);
 }
 
+/** CRM-G3b: reabertura (ganha/perdida -> aberta) com o desfecho que foi desfeito. */
+export interface OpportunityReopeningDto {
+  id: string;
+  previousStatus: "ganha" | "perdida";
+  previousOutcomeReason: string | null;
+  fromStageId: string | null;
+  toStageId: string;
+  changedByUserId: string | null;
+  changedByName: string | null;
+  changedAt: string;
+}
+
+export function listOpportunityReopenings(id: string): Promise<OpportunityReopeningDto[]> {
+  return apiGet(`/opportunities/${id}/reopenings`);
+}
+
 export function createOpportunity(
   payload: CreateOpportunityPayload,
 ): Promise<OpportunityDetailDto> {

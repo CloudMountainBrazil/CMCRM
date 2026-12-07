@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Reabertura guarda o desfecho anterior (07/12/2026, CRM-G3b)
+Ressalva do CRM-G3: ao reabrir, o motivo da perda sumia. Decisão do dono (06/12/2026): voltar a aberta limpa o desfecho **e registra no histórico**.
+- Migration `0148_opportunity_reopen_outcome`: duas colunas nulas em `opportunity_stage_history` (`reopened_from_status`, `reopened_from_outcome_reason`), gravadas na reabertura junto de quem reabriu e quando. Sem backfill.
+- `GET /api/opportunities/:id/reopenings` lista as reaberturas; a aba **Histórico** da oportunidade mostra o bloco "Reaberturas" (desfecho anterior, motivo da perda, quem e quando), também para quem não vê a trilha de auditoria.
+- Testes: `opportunity-reopen-g3.spec.ts` (3 casos novos), `OpportunityDetailPage.test.tsx` e a ida e volta da migration em `migrations-roundtrip.spec.ts`.
+
 ### Funis, metas e agenda por papel (07/12/2026, CRM-V)
 Decisão do dono (07/12/2026, "Cada um no seu papel").
 - **Metas.** Gestor e Administrador veem todas as metas de liderança; o Executivo (e o Visualizador) só a própria. Meta de liderança alheia em PATCH/DELETE responde 404, e cadastrar meta de liderança para outro alvo responde 403 a quem só vê o próprio. Corrige de passagem o PATCH de meta sem período no corpo, que recusava com 400 metas de janeiro a dezembro.
