@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createDb, createPool, type Database } from "db";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CmiamCommandError } from "../../src/modules/cmiam-integration/cmiam-integration.commands.js";
 import { liberarLocalmente } from "../../src/modules/cmiam-contingency/cmiam-contingency.commands.js";
@@ -36,6 +36,8 @@ describe("F4 C7: cmiam-contingency grant (D-4)", () => {
   let alvo: SyntheticUser;
   let admin: SyntheticUser;
   let pepperDir: string;
+  // a trilha e imutavel (guarda 0149): em vez de apagar o audit_log, cada teste le so o que nasceu depois do inicio dele
+  let desde: Date;
   let peppers: ContingencyPeppers;
 
   async function estado(state: string): Promise<void> {
@@ -125,7 +127,7 @@ describe("F4 C7: cmiam-contingency grant (D-4)", () => {
     await m.deleteFrom("iam_contingency_event").where("organization_id", "=", org.id).execute();
     await m.deleteFrom("iam_refusal_ledger").where("organization_id", "=", org.id).execute();
     await m.deleteFrom("notifications").where("organization_id", "=", org.id).execute();
-    await m.deleteFrom("audit_log").where("organization_id", "=", org.id).execute();
+    desde = (await sql<{ t: Date }>`select clock_timestamp() as t`.execute(m)).rows[0]!.t;
     await m.updateTable("users").set({ status: "ativo" }).where("id", "=", alvo.id).execute();
   });
 
@@ -203,6 +205,7 @@ describe("F4 C7: cmiam-contingency grant (D-4)", () => {
       .select(["action", "actor_user_id", "actor_service", "changes"])
       .where("organization_id", "=", org.id)
       .where("action", "=", "cmiam.contingency.grant_issued_local")
+      .where("created_at", ">=", desde)
       .execute();
     expect(auditoria).toHaveLength(1);
     expect(auditoria[0]).toMatchObject({ actor_user_id: null, actor_service: "cmiam-cli" });

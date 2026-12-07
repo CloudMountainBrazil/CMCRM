@@ -307,11 +307,6 @@ describe("C-3: reconciliação P06 do retorno ao normal", () => {
     await m.deleteFrom("iam_link_state").where("organization_id", "=", org.id).execute();
     await m.deleteFrom("iam_availability_evidence").where("organization_id", "=", org.id).execute();
     await m.deleteFrom("notifications").where("organization_id", "=", org.id).execute();
-    await m
-      .deleteFrom("audit_log")
-      .where("organization_id", "=", org.id)
-      .where("action", "=", "contingency.reconciled")
-      .execute();
   });
 
   async function semear(estado: LinkState) {
