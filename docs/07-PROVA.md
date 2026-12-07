@@ -1050,3 +1050,6 @@ Banco de teste isolado (porta 5547, só desta tarefa). Migration `0138`: `up`, `
 
 ## Conformidade com o CMSaaS Fase 2 (05/12/2026)
 `cd production/infra/temporal && npx vitest run test/conformidade-cmsaas-f2.spec.ts` → 4 testes verdes contra as fixtures oficiais (forge/main 544736e): canonicalização, keyset/licença/comandos por kid, envelope offline e assinatura do lote. Nenhuma divergência.
+
+## CRM-G1 — campo personalizado, meta duplicada, telefone na eliminação (07/12/2026) — base master 549b5582
+Banco de teste isolado (porta 5599, só desta tarefa). Os três testes novos FALHAM na base (PUT 400 em vez de 200; POST/PATCH duplicado 500 em vez de 409; "fone ([removido]. Segue") e PASSAM no conserto. Suíte da API: 195 arquivos, 1742 passed, 3 skipped, 0 failed; pacote db: 47 passed; eslint sem erro.

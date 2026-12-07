@@ -1,6 +1,6 @@
 import { sql } from "kysely";
 import { afterAll, describe, expect, it } from "vitest";
-import { applyValueTrailScrub, createDb, createPool, withTenant } from "db";
+import { applyValueTrailScrub, createDb, createPool, scrubSubjectFreeText, withTenant } from "db";
 import { PrivacyService } from "../../src/modules/privacy/privacy.service.js";
 import {
   closeTestDbConnections,
@@ -233,5 +233,34 @@ describe("AUD14 — texto livre na eliminação do titular", () => {
       migrator,
     );
     expect(priv.rows[0]).toEqual({ app: false, ret: true, retId: false });
+  });
+
+  it("N-CRM-F01: telefone com DDD entre parênteses não deixa '(' nem ')' órfão", async () => {
+    const org = await createSyntheticOrg("aud14-ddd");
+    orgs.push(org.id);
+    const casos: Array<[string, string]> = [
+      ["fone (11) 98765-4321. Segue", "fone [removido]. Segue"],
+      ["fone (11 98765-4321) fim", "fone [removido] fim"],
+      ["fone 11 98765-4321 fim", "fone [removido] fim"],
+      ["fone +55 (11) 98765-4321 fim", "fone [removido] fim"],
+      ["fone +55 11 98765-4321 fim", "fone [removido] fim"],
+      ["(obs: ligar) fone (11) 98765-4321", "(obs: ligar) fone [removido]"],
+    ];
+    for (const [antes, esperado] of casos) {
+      await sql`update companies set last_interaction_summary = null where organization_id = ${org.id}`.execute(
+        migrator,
+      );
+      const companyId = await createSyntheticCompany(org, "Empresa DDD");
+      await sql`update companies set last_interaction_summary = ${antes} where id = ${companyId}`.execute(
+        migrator,
+      );
+      await scrubSubjectFreeText(migrator, org.id, { phones: ["+55 11 98765-4321"] });
+      const r = await sql<{
+        v: string;
+      }>`select last_interaction_summary v from companies where id = ${companyId}`.execute(
+        migrator,
+      );
+      expect(r.rows[0]!.v, antes).toBe(esperado);
+    }
   });
 });

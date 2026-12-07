@@ -70,9 +70,12 @@ export function buildSubjectPatterns(ids: SubjectIdentifiers): string[] {
     let d = (raw ?? "").replace(/\D/g, "");
     if (d.length < 8) continue;
     if (d.startsWith("55") && d.length >= 12) d = d.slice(2);
-    out.add(
-      `(?<![[:digit:]])(\\+?55[ .()-]{0,2})?${d.split("").join("[ .()-]{0,2}")}(?![[:digit:]])`,
-    );
+    const digits = d.split("").join("[ .()-]{0,2}");
+    // "(" antes do DDD (sem prefixo 55) entra no padrão; ")" final só é consumido quando o "("
+    // inicial foi (caso "(11 98765-4321)"), para não deixar "(" nem ")" órfão. O 2º padrão é o
+    // anterior, intacto: o conjunto mascarado nunca fica mais estreito.
+    out.add(`(?<![[:digit:]])\\(${digits}\\)(?![[:digit:]])`);
+    out.add(`(?<![[:digit:]])\\(?(\\+?55[ .()-]{0,2})?${digits}(?![[:digit:]])`);
   }
   for (const raw of ids.names ?? []) {
     const words = (raw ?? "").trim().split(/\s+/).filter(Boolean);

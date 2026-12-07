@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Regras isoladas: campo personalizado, meta duplicada e telefone na eliminação (07/12/2026, CRM-G1)
+- **Campo personalizado volta a salvar (A-C-05).** `PUT /custom-field-values/...` devolvia 400 "property value should not exist": o `value` do DTO não tinha decorator e o `ValidationPipe` o tratava como propriedade inexistente. Entrou `@Allow()`; o tipo continua sendo decidido pelo serviço ('abc' em campo numérico segue 400, `null` limpa).
+- **Meta duplicada devolve 409 (A-C-06).** `POST /sales-targets` e o `PATCH` que move o período para cima de outra meta batiam no índice único e saíam 500. Agora o 23505 vira 409 "já existe uma meta para este escopo e período".
+- **Eliminação não deixa "(" órfão (N-CRM-F01).** "fone (11) 98765-4321" virava "fone ([removido]". O padrão do telefone aceita o "(" antes do DDD e, quando o "(" abre antes e o ")" fecha depois do número, consome os dois. O conjunto mascarado não encolhe. Textos já eliminados antes continuam com o "(".
+- Testes novos: `custom-field-values-put.spec.ts`, `sales-targets-conflito.spec.ts` e um caso em `aud14-free-text.spec.ts`.
+
 ### Licença: API viva com o banco fora (07/12/2026, CRM-Cb)
 - **A API não morre mais quando o Postgres para.** O `pg.Pool` re-emite o erro de conexão ociosa e, sem listener, o Node derrubava o processo em segundos; a janela de 5 min do último modo bom só valia com o processo vivo. `createPool` (`packages/db`, o único lugar que cria Pool: API, worker e Temporal passam por ele) agora registra o erro, só o código, no máximo uma linha a cada 10 s, e o pool reconecta no próximo uso. Erro de consulta continua chegando ao chamador.
 - **Só falha de infraestrutura usa o último modo bom.** Erro de consulta que não seja de conexão (SQL recusado, bug) nega na hora com 503. O modo bom fica só na memória da instância: processo que sobe com o banco fora começa negando.

@@ -1,4 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
+import { Allow } from "class-validator";
 import type { CustomFieldScalarValue } from "../custom-fields.constants.js";
 
 /**
@@ -12,5 +13,6 @@ export class SetCustomFieldValueDto {
     description:
       "Valor conforme o tipo do campo: texto, número, booleano, data ISO (YYYY-MM-DD) ou label da opção (fieldType='select'). null limpa o valor.",
   })
+  @Allow()
   value!: CustomFieldScalarValue;
 }

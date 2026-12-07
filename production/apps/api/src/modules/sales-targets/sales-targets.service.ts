@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -225,7 +226,34 @@ export class SalesTargetsService {
     return parent;
   }
 
+  /**
+   * `sales_targets_unique_scope_idx` (migration 0052) barra meta repetida no mesmo escopo e
+   * período. O 23505 aborta a transação: por isso é traduzido FORA do `withTenant` (A-C-06).
+   */
+  private isUniqueScopeViolation(error: unknown): boolean {
+    return (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "23505"
+    );
+  }
+
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateSalesTargetDto) {
+    try {
+      return await this.createInTenant(tenantContext, viewerEmail, dto);
+    } catch (error) {
+      if (this.isUniqueScopeViolation(error))
+        throw new ConflictException("já existe uma meta para este escopo e período");
+      throw error;
+    }
+  }
+
+  private async createInTenant(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: CreateSalesTargetDto,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       const source = dto.source ?? "lider";
@@ -301,6 +329,21 @@ export class SalesTargetsService {
   }
 
   async update(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: UpdateSalesTargetDto,
+  ) {
+    try {
+      return await this.updateInTenant(tenantContext, viewerEmail, id, dto);
+    } catch (error) {
+      if (this.isUniqueScopeViolation(error))
+        throw new ConflictException("já existe uma meta para este escopo e período");
+      throw error;
+    }
+  }
+
+  private async updateInTenant(
     tenantContext: TenantContext,
     viewerEmail: string,
     id: string,
