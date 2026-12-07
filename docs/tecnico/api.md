@@ -43,6 +43,8 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 
 Cancelar demanda do PreSales: o pedido de cancelamento de demanda já `returned`, `cancelled` ou `completed` no PreSales responde **409** `{error:"demand_closed"}` (antes 400); demanda que não chegou ao PreSales responde **409** `{error:"demand_not_delivered"}`. Nenhum pedido é gravado. Ficha incompleta no envio ao PreSales segue **400** do validador (a tela só habilita "Enviar" com a ficha completa e mostra o que falta; o 422 `faltamNaFicha` só vale para valor malformado que passa do validador).
 
+Recorte de linhas nas rotas por id (CRM-E passo 0): `/api/companies/:id/enrichment*` (empresa), `/api/value-trail/opportunities/:id` e `/api/presales/opportunities/:id/*` e `/api/presales/demands/:id/*` (oportunidade ou demanda) respondem 404 ao Executivo e ao Visualizador quando o registro é de outro dono. A regra de oportunidade está em `permissions/opportunity-scope.ts`.
+
 O contrato do PreSales é versionado (`cmcrm-inbound.v1`). Caminho fora do contrato responde 404 mesmo com chave válida.
 
 ## Limites

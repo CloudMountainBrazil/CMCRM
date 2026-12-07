@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { assertOpportunityVisible } from "../permissions/opportunity-scope.js";
 
 /**
  * F4 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — a TRILHA DE VALOR (D21).
@@ -404,9 +405,15 @@ export class ValueTrailService {
     tenantContext: TenantContext,
     opportunityId: string,
     limite = 50,
+    /**
+     * CRM-E passo 0: quando vem de rota HTTP, a trilha só abre para quem enxerga a oportunidade
+     * (fora do recorte = 404). Chamadas internas (sem viewer) seguem como antes.
+     */
+    viewerEmail?: string,
   ): Promise<LinhaDaTrilha[]> {
-    const linhas = await withTenant(this.db, tenantContext, (trx) =>
-      trx
+    const linhas = await withTenant(this.db, tenantContext, async (trx) => {
+      if (viewerEmail) await assertOpportunityVisible(trx, viewerEmail, opportunityId);
+      return trx
         .selectFrom("opportunity_value_trail")
         .select([
           "id",
@@ -424,8 +431,8 @@ export class ValueTrailService {
         .where("opportunity_id", "=", opportunityId)
         .orderBy("occurred_at", "desc")
         .limit(Math.min(Math.max(limite, 1), 200))
-        .execute(),
-    );
+        .execute();
+    });
 
     return linhas.map((l) => ({
       id: l.id,

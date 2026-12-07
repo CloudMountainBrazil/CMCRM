@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { ValueTrailService } from "./value-trail.service.js";
 
 /** doc 10 §6 item 1: @Inject() explícito em todo construtor Nest. */
@@ -20,6 +21,7 @@ export class ValueTrailController {
   })
   listar(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("opportunityId") opportunityId: string,
     @Query("limit") limit?: string,
   ) {
@@ -28,6 +30,7 @@ export class ValueTrailController {
       tenantContext,
       opportunityId,
       Number.isFinite(limite) ? limite : 50,
+      viewerEmail,
     );
   }
 

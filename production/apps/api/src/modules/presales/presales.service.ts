@@ -27,6 +27,7 @@ import {
 } from "db";
 import { ConfigService } from "@nestjs/config";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { assertOpportunityVisible } from "../permissions/opportunity-scope.js";
 import { requireEnv } from "../../config/require-env.js";
 import { PresalesTemporalClientService } from "./presales-temporal-client.service.js";
 import {
@@ -354,6 +355,47 @@ export class PresalesService {
       custoUsd: resultado.custoCobradoUsd,
       aviso: null,
     };
+  }
+
+  /**
+   * CRM-E passo 0: as rotas de PreSales que chegam por id de oportunidade (ou de demanda) só abrem
+   * para quem enxerga a oportunidade — fora do recorte do Executivo/Visualizador é 404, como em
+   * `GET /opportunities/:id`. O recorte é o MESMO de `OpportunitiesService` (`opportunity-scope.ts`).
+   */
+  async assertOportunidadeVisivel(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+  ): Promise<void> {
+    await withTenant(this.db, tenantContext, (trx) =>
+      assertOpportunityVisible(trx, viewerEmail, opportunityId),
+    );
+  }
+
+  /** Idem, partindo do id da demanda: a visibilidade é a da oportunidade a que ela pertence. */
+  async assertDemandaVisivel(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    demandId: string,
+  ): Promise<void> {
+    await withTenant(this.db, tenantContext, async (trx) => {
+      const demanda = await trx
+        .selectFrom("presales_demands")
+        .select(["opportunity_id as opportunityId"])
+        .where("id", "=", demandId)
+        .executeTakeFirst();
+      if (!demanda) throw new NotFoundException("demanda não encontrada");
+      if (demanda.opportunityId) {
+        try {
+          await assertOpportunityVisible(trx, viewerEmail, demanda.opportunityId);
+        } catch (error) {
+          if (error instanceof NotFoundException) {
+            throw new NotFoundException("demanda não encontrada");
+          }
+          throw error;
+        }
+      }
+    });
   }
 
   /** O histórico de demandas da oportunidade (D26): várias, com ordem e estado de cada uma. */

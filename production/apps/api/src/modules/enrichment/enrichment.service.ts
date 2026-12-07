@@ -17,6 +17,7 @@ import {
   type TenantContext,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
 import { requireEnv } from "../../config/require-env.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
 import {
@@ -431,17 +432,33 @@ export class EnrichmentService {
     };
   }
 
+  /**
+   * CRM-E passo 0 (classe do bug do CRM-B): a empresa precisa estar no recorte do viewer. Sem
+   * `viewerEmail` (varredura automática, trabalho interno) não há recorte; com ele, o Executivo e o
+   * Visualizador só alcançam a empresa que é deles — a de outro dono é 404, como em
+   * `GET /companies/:id`.
+   */
+  private async assertCompanyInScope(
+    trx: Transaction<Database>,
+    companyId: string,
+    viewerEmail?: string,
+  ): Promise<void> {
+    let builder = trx.selectFrom("companies").select(["id"]).where("id", "=", companyId);
+    if (viewerEmail) {
+      const ownerScope = await resolveOwnerRowCondition(trx, viewerEmail, "companies");
+      if (ownerScope) builder = builder.where(ownerScope);
+    }
+    const company = await builder.executeTakeFirst();
+    if (!company) throw new NotFoundException("empresa não encontrada");
+  }
+
   async getCompanyEnrichment(
     tenantContext: TenantContext,
     companyId: string,
+    viewerEmail?: string,
   ): Promise<CompanyEnrichmentDto> {
     const { fields, latestRun } = await withTenant(this.db, tenantContext, async (trx) => {
-      const company = await trx
-        .selectFrom("companies")
-        .select(["id"])
-        .where("id", "=", companyId)
-        .executeTakeFirst();
-      if (!company) throw new NotFoundException("empresa não encontrada");
+      await this.assertCompanyInScope(trx, companyId, viewerEmail);
 
       const fieldRows = await trx
         .selectFrom("company_enrichment_fields")
@@ -467,8 +484,13 @@ export class EnrichmentService {
     return { companyId, fields, latestRun, quota: await this.getQuota(tenantContext) };
   }
 
-  async listRuns(tenantContext: TenantContext, companyId: string): Promise<EnrichmentRunDto[]> {
+  async listRuns(
+    tenantContext: TenantContext,
+    companyId: string,
+    viewerEmail?: string,
+  ): Promise<EnrichmentRunDto[]> {
     return withTenant(this.db, tenantContext, async (trx) => {
+      if (viewerEmail) await this.assertCompanyInScope(trx, companyId, viewerEmail);
       const rows = await trx
         .selectFrom("enrichment_runs")
         .selectAll()
@@ -496,14 +518,10 @@ export class EnrichmentService {
     companyId: string,
     fieldKey: string,
     value: unknown,
+    viewerEmail?: string,
   ): Promise<EnrichmentFieldDto> {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const company = await trx
-        .selectFrom("companies")
-        .select(["id"])
-        .where("id", "=", companyId)
-        .executeTakeFirst();
-      if (!company) throw new NotFoundException("empresa não encontrada");
+      await this.assertCompanyInScope(trx, companyId, viewerEmail);
 
       await this.writeManualField(trx, tenantContext.organizationId, companyId, fieldKey, value);
       const row = await trx
@@ -796,14 +814,20 @@ export class EnrichmentService {
       buckets?: readonly EconodataBucket[];
       /** Puxa o organograma completo paginado além do preview do bucket. Custa mais. */
       includeFullOrgChart?: boolean;
+      /** Rota HTTP: recorte de linhas do viewer (CRM-E passo 0). Ausente = trabalho interno. */
+      viewerEmail?: string;
     },
   ): Promise<EnrichmentRunDto> {
     const company = await withTenant(this.db, tenantContext, async (trx) => {
-      const row = await trx
+      let rowBuilder = trx
         .selectFrom("companies")
         .select(["id", "name", "tax_id as taxId", "domain"])
-        .where("id", "=", companyId)
-        .executeTakeFirst();
+        .where("id", "=", companyId);
+      if (options.viewerEmail) {
+        const ownerScope = await resolveOwnerRowCondition(trx, options.viewerEmail, "companies");
+        if (ownerScope) rowBuilder = rowBuilder.where(ownerScope);
+      }
+      const row = await rowBuilder.executeTakeFirst();
       if (!row) throw new NotFoundException("empresa não encontrada");
       return row as CompanyRow;
     });

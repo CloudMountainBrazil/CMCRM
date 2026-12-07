@@ -52,10 +52,12 @@ export class PresalesController {
     summary:
       "A IA do CRM lê o texto já extraído dos documentos e propõe a ficha (D09); o vendedor confere e confirma antes de enviar",
   })
-  rascunhar(
+  async rascunhar(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("opportunityId") opportunityId: string,
   ) {
+    await this.presales.assertOportunidadeVisivel(tenantContext, viewerEmail, opportunityId);
     return this.presales.rascunharFicha(tenantContext, opportunityId);
   }
 
@@ -65,7 +67,12 @@ export class PresalesController {
   @ApiOperation({
     summary: "Histórico de demandas desta oportunidade (D26), com o estado real de cada entrega",
   })
-  listar(@TenantCtx() tenantContext: TenantContext, @Param("opportunityId") opportunityId: string) {
+  async listar(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("opportunityId") opportunityId: string,
+  ) {
+    await this.presales.assertOportunidadeVisivel(tenantContext, viewerEmail, opportunityId);
     return this.presales.listarDemandas(tenantContext, opportunityId);
   }
 
@@ -82,10 +89,12 @@ export class PresalesController {
     summary:
       "Canal de push (SSE) da aba PreSales desta oportunidade: um sinal por mudança de demanda, mais heartbeat a cada 20s",
   })
-  stream(
+  async stream(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("opportunityId") opportunityId: string,
   ): Promise<Observable<{ data: unknown }>> {
+    await this.presales.assertOportunidadeVisivel(tenantContext, viewerEmail, opportunityId);
     return this.presales.streamOportunidade(tenantContext, opportunityId);
   }
 
@@ -115,12 +124,13 @@ export class PresalesController {
     summary:
       "Envia a oportunidade para a fila de pré-vendas — ficha incompleta é recusada aqui (D09), entrega em segundo plano (D10)",
   })
-  criar(
+  async criar(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
     @Param("opportunityId") opportunityId: string,
     @Body() dto: CriarDemandaDto,
   ) {
+    await this.presales.assertOportunidadeVisivel(tenantContext, viewerEmail, opportunityId);
     return this.presales.criarDemanda(tenantContext, viewerEmail, opportunityId, {
       sheet: dto.sheet,
       objective: dto.objective,
@@ -136,7 +146,12 @@ export class PresalesController {
     summary:
       "Reenvia a MESMA demanda: mesmo envelope, mesma Idempotency-Key — nunca abre uma segunda",
   })
-  reenviar(@TenantCtx() tenantContext: TenantContext, @Param("demandId") demandId: string) {
+  async reenviar(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("demandId") demandId: string,
+  ) {
+    await this.presales.assertDemandaVisivel(tenantContext, viewerEmail, demandId);
     return this.presales.reenviar(tenantContext, demandId);
   }
 
@@ -158,12 +173,13 @@ export class PresalesController {
     summary:
       "Pede o cancelamento da demanda (D18): nasce PENDENTE e nada sai daqui até o líder direto aprovar",
   })
-  pedirCancelamento(
+  async pedirCancelamento(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
     @Param("demandId") demandId: string,
     @Body() dto: PedirCancelamentoDto,
   ) {
+    await this.presales.assertDemandaVisivel(tenantContext, viewerEmail, demandId);
     return this.presales.pedirCancelamento(tenantContext, viewerEmail, demandId, dto.justification);
   }
 
@@ -193,7 +209,12 @@ export class PresalesController {
     summary:
       "Lê no PreSales o estado atual da demanda (reconciliação; a F3 troca isto por evento empurrado)",
   })
-  reconciliar(@TenantCtx() tenantContext: TenantContext, @Param("demandId") demandId: string) {
+  async reconciliar(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("demandId") demandId: string,
+  ) {
+    await this.presales.assertDemandaVisivel(tenantContext, viewerEmail, demandId);
     return this.presales.reconciliar(tenantContext, demandId);
   }
 }

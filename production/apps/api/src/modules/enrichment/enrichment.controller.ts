@@ -6,6 +6,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import {
@@ -65,16 +66,24 @@ export class EnrichmentController {
     summary:
       "Dados enriquecidos da empresa com proveniência POR CAMPO (fonte, detalhe da fonte, confiança e data em que a fonte observou), última execução e estado da cota.",
   })
-  get(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
-    return this.enrichment.getCompanyEnrichment(tenantContext, id);
+  get(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.enrichment.getCompanyEnrichment(tenantContext, id, viewerEmail);
   }
 
   @Get("companies/:id/enrichment/runs")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Histórico real de enriquecimentos desta empresa (escopo 3)." })
-  runs(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
-    return this.enrichment.listRuns(tenantContext, id);
+  runs(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.enrichment.listRuns(tenantContext, id, viewerEmail);
   }
 
   @Post("companies/:id/enrichment/run")
@@ -87,11 +96,13 @@ export class EnrichmentController {
   async run(
     @TenantCtx() tenantContext: TenantContext,
     @Req() request: FastifyRequest,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Body() dto: RunEnrichmentDto,
   ) {
     return this.enrichment.enrichCompany(tenantContext, id, {
       trigger: "manual",
+      viewerEmail,
       requestedByUserId: await this.resolveActorId(tenantContext, request),
       buckets: dto.buckets,
       includeFullOrgChart: dto.includeFullOrgChart ?? false,
@@ -107,10 +118,17 @@ export class EnrichmentController {
   })
   setField(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Body() dto: SetManualFieldDto,
   ) {
-    return this.enrichment.setManualField(tenantContext, id, dto.fieldKey, dto.value ?? null);
+    return this.enrichment.setManualField(
+      tenantContext,
+      id,
+      dto.fieldKey,
+      dto.value ?? null,
+      viewerEmail,
+    );
   }
 
   @Get("enrichment/quota")

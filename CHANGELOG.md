@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Recorte de linhas: rotas por id que ficaram de fora (07/12/2026, CRM-E, passo 0)
+- **Enriquecimento da empresa (furo da QUALITY, HML35).** `GET /companies/:id/enrichment`, `GET .../enrichment/runs`, `POST .../enrichment/run` e `PATCH .../enrichment/field` devolviam 200 ao Executivo A para a empresa de B (a rota de execução ainda gastava cota). Agora a empresa de outro dono responde 404, igual ao inexistente. Administrador, gestor, diretor e pré-vendas não mudam.
+- **Varredura da mesma classe (SEGINFO).** Mais rotas liam por id de oportunidade sem o recorte e foram fechadas: trilha de valor (`GET /value-trail/opportunities/:id`) e PreSales (ficha `sheet-draft`, lista e criação de demandas, canal SSE, reenviar, cancelar e reconciliar demanda). A regra de visibilidade da oportunidade saiu de `OpportunitiesService` para `permissions/opportunity-scope.ts`, fonte única usada pelos dois lados (os módulos de PreSales e de oportunidades se importam, então a regra não podia ficar no serviço).
+- **Agenda, metas e funis: sem mudança.** O recorte dessas três leituras é decisão do dono, ainda pendente; o comportamento de hoje está documentado em teste e em `05-DECISOES.md`.
+- Teste novo: `apps/api/test/integration/crm-e-passo0-row-scope.spec.ts`.
+
 ### Autenticação: limite de falhas de login e refresh no banco (07/12/2026, CRM-D)
 - **Senha errada (S-CRM-05, EXT-CRM-17).** 5 falhas por conta e 20 por IP em 15 min: a tentativa seguinte recebe 429 com `Retry-After`, inclusive com a senha certa, até a janela passar. Sem bloqueio permanente. Conta inexistente recebe a mesma resposta. Senha certa zera a conta. O `audit_log` recebe no máximo 5 `auth.local.login_failed` por conta na janela.
 - **Contadores compartilhados (S-DLT-01).** Login e refresh deixam de contar na memória do processo: a tabela `rate_limit_counters` (migration 0145) é atômica e vale entre réplicas. No refresh, o teto por IP sobe de 30 para 120 por minuto (NAT); por token segue 5.
