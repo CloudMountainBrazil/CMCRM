@@ -180,9 +180,13 @@ export class ActivitiesService {
    * tenant, OU fora do escopo do viewer, sem diferenciar (mesmo princípio de não vazar
    * existência já usado em `opportunities.service.ts`).
    */
-  private async assertCompanyRef(tenantContext: TenantContext, companyId: string) {
+  private async assertCompanyRef(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    companyId: string,
+  ) {
     try {
-      await this.companies.findById(tenantContext, companyId);
+      await this.companies.findById(tenantContext, companyId, viewerEmail);
     } catch {
       throw new BadRequestException("empresa inválida");
     }
@@ -203,9 +207,13 @@ export class ActivitiesService {
     }
   }
 
-  private async assertPersonRef(tenantContext: TenantContext, personId: string) {
+  private async assertPersonRef(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    personId: string,
+  ) {
     try {
-      await this.people.findById(tenantContext, personId);
+      await this.people.findById(tenantContext, personId, viewerEmail);
     } catch {
       throw new BadRequestException("pessoa inválida");
     }
@@ -218,10 +226,10 @@ export class ActivitiesService {
     const actorScope = await withTenant(this.db, tenantContext, (trx) =>
       this.resolveViewer(trx, viewerEmail),
     );
-    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, viewerEmail, dto.companyId);
     if (dto.opportunityId)
       await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
-    if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
+    if (dto.personId) await this.assertPersonRef(tenantContext, viewerEmail, dto.personId);
 
     return withTenant(this.db, tenantContext, async (trx) => {
       const inserted = await trx
@@ -249,10 +257,10 @@ export class ActivitiesService {
     id: string,
     dto: UpdateActivityDto,
   ) {
-    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, viewerEmail, dto.companyId);
     if (dto.opportunityId)
       await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
-    if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
+    if (dto.personId) await this.assertPersonRef(tenantContext, viewerEmail, dto.personId);
 
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);

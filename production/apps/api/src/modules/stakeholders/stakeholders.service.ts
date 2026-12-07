@@ -8,6 +8,7 @@ import {
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import type { ConfirmStakeholderDto } from "./dto/confirm-stakeholder.dto.js";
 import type { UpdateStakeholderDto } from "./dto/update-stakeholder.dto.js";
@@ -181,10 +182,13 @@ export class StakeholdersService {
        * mesma pessoa ao mesmo tempo (ressalva de segurança item 4, equivalente de pessoa do
        * lock de `CompaniesService.update`/`OpportunitiesService.assertCompanyInOrg`).
        */
+      // CRM-B2: Executivo/Visualizador só confirmam como stakeholder pessoa do próprio escopo.
+      const personScope = await resolveOwnerRowCondition(trx, viewerEmail, "people");
       const person = await trx
         .selectFrom("people")
         .select(["id", "archived_at as archivedAt"])
         .where("id", "=", dto.personId)
+        .$if(personScope !== null, (qb) => qb.where(personScope!))
         .forUpdate()
         .executeTakeFirst();
       if (!person) throw new BadRequestException("pessoa inválida");

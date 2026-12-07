@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Resíduos do escopo de linhas fechados (07/12/2026, CRM-B2)
+- **Apagar análise salva ou relatório de outro usuário.** Executivo e Visualizador recebem 404 (igual ao inexistente) e o registro fica intacto. Antes o Executivo apagava qualquer um. Administrador segue apagando; gestor e diretor seguem recusados com 403 quando não são o autor.
+- **Vínculo com registro de outro dono.** Tarefa, reunião, atividade, comunicação, documento, leitura de reunião (Read.ai), grupo econômico (pessoa-chave) e alvo de agente de IA só aceitam empresa ou pessoa do próprio escopo do Executivo e do Visualizador; a recusa é a mesma do registro inexistente (400, "empresa inválida"/"pessoa inválida"). Também no próprio escopo: stakeholder da oportunidade (pessoa), evento de agenda (oportunidade) e objeções da conta (lista e resolver: 404 em conta alheia). Gestor, diretor, pré-vendas e administrador não mudam.
+- **Continua como estava (decisão do dono pendente):** conta sem dono não abre antes de ser adotada.
+
 ### Escopo de linhas: executivo e visualizador só veem e editam o próprio (07/12/2026, CRM-B)
 Decisão do dono (06/12/2026): o **Executivo Comercial** e o **Visualizador** veem e editam só os **próprios** registros, inclusive empresas e pessoas.
 - **Recorte no servidor, em toda rota de leitura e escrita (S-CRM-02, A-NEW-03).** Oportunidades, leads, tarefas, reuniões, propostas, documentos, comunicações, atividades, empresas e pessoas: lista, detalhe, PATCH, anexos, busca global, deduplicação, produtos da empresa e grupo econômico. Registro de outro dono responde 404, igual ao inexistente. A escrita usa o mesmo predicado da leitura, então executivo não altera mais oportunidade nem tarefa de colega.

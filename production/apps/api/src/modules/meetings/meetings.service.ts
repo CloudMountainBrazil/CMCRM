@@ -246,9 +246,13 @@ export class MeetingsService {
     });
   }
 
-  private async assertCompanyRef(tenantContext: TenantContext, companyId: string) {
+  private async assertCompanyRef(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    companyId: string,
+  ) {
     try {
-      await this.companies.findById(tenantContext, companyId);
+      await this.companies.findById(tenantContext, companyId, viewerEmail);
     } catch {
       throw new BadRequestException("empresa inválida");
     }
@@ -270,7 +274,7 @@ export class MeetingsService {
   }
 
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateMeetingDto) {
-    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, viewerEmail, dto.companyId);
     if (dto.opportunityId)
       await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
 

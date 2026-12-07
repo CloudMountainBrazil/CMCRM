@@ -142,10 +142,11 @@ export class EconomicGroupsController {
   @ApiOperation({ summary: "Marca uma pessoa real como estratégica para o grupo (doc 01 §7.4)" })
   addKeyPerson(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Body() dto: LinkKeyPersonDto,
   ) {
-    return this.economicGroups.addKeyPerson(tenantContext, id, dto);
+    return this.economicGroups.addKeyPerson(tenantContext, viewerEmail, id, dto);
   }
 
   @Delete(":id/key-people/:personId")

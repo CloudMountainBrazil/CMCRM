@@ -177,9 +177,13 @@ export class DocumentsService {
     });
   }
 
-  private async assertCompanyRef(tenantContext: TenantContext, companyId: string) {
+  private async assertCompanyRef(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    companyId: string,
+  ) {
     try {
-      await this.companies.findById(tenantContext, companyId);
+      await this.companies.findById(tenantContext, companyId, viewerEmail);
     } catch {
       throw new BadRequestException("empresa inválida");
     }
@@ -264,7 +268,7 @@ export class DocumentsService {
     },
   ) {
     if (input.data.length === 0) throw new BadRequestException("arquivo vazio");
-    if (input.companyId) await this.assertCompanyRef(tenantContext, input.companyId);
+    if (input.companyId) await this.assertCompanyRef(tenantContext, viewerEmail, input.companyId);
     if (input.opportunityId)
       await this.assertOpportunityRef(tenantContext, viewerEmail, input.opportunityId);
 

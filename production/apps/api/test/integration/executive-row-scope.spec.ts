@@ -1,12 +1,18 @@
 import { ConfigModule } from "@nestjs/config";
 import { EventEmitterModule } from "@nestjs/event-emitter";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
-import { NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { ActivitiesModule } from "../../src/modules/activities/activities.module.js";
 import { ActivitiesService } from "../../src/modules/activities/activities.service.js";
+import { AccountObjectionsModule } from "../../src/modules/account-objections/account-objections.module.js";
+import { AccountObjectionsService } from "../../src/modules/account-objections/account-objections.service.js";
+import { AiAnalysisModule } from "../../src/modules/ai-analysis/ai-analysis.module.js";
+import { AiAnalysisService } from "../../src/modules/ai-analysis/ai-analysis.service.js";
+import { ReportDefinitionsModule } from "../../src/modules/report-definitions/report-definitions.module.js";
+import { ReportDefinitionsService } from "../../src/modules/report-definitions/report-definitions.service.js";
 import { ApprovalsModule } from "../../src/modules/approvals/approvals.module.js";
 import { ApprovalsService } from "../../src/modules/approvals/approvals.service.js";
 import { CommunicationsModule } from "../../src/modules/communications/communications.module.js";
@@ -102,6 +108,9 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
   let search: SearchService;
   let dedup: DedupService;
   let approvals: ApprovalsService;
+  let aiAnalysis: AiAnalysisService;
+  let reportDefinitions: ReportDefinitionsService;
+  let objections: AccountObjectionsService;
 
   async function member(email: string, slug: string): Promise<SyntheticUser> {
     const user = await createSyntheticUser(org, email, "member");
@@ -376,6 +385,9 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
         ProposalsModule,
         ApprovalsModule,
         SearchModule,
+        AiAnalysisModule,
+        ReportDefinitionsModule,
+        AccountObjectionsModule,
       ],
     }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
@@ -393,6 +405,9 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
     search = app.get(SearchService);
     dedup = app.get(DedupService);
     approvals = app.get(ApprovalsService);
+    aiAnalysis = app.get(AiAnalysisService);
+    reportDefinitions = app.get(ReportDefinitionsService);
+    objections = app.get(AccountObjectionsService);
   }, 90000);
 
   afterAll(async () => {
@@ -643,6 +658,193 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
       await expect(
         approvals.findById(tenantOf(org, execB), execB.email, approval.id),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  /**
+   * CRM-B2 — resíduos do CRM-B: exclusão de análise salva/relatório alheio e vínculo (tarefa,
+   * reunião, documento) com empresa/pessoa/oportunidade de outro dono.
+   */
+  describe("CRM-B2: exclusão alheia e vínculo fora do escopo", () => {
+    async function seedSaved(owner: SyntheticUser, tag: string) {
+      const db = getMigratorDb();
+      const analysis = await db
+        .insertInto("ai_saved_analyses")
+        .values({
+          organization_id: org.id,
+          created_by_user_id: owner.id,
+          name: `Análise ${tag}`,
+          prompt: "p",
+          summary: "s",
+          blocks: "[]",
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      const report = await db
+        .insertInto("report_definitions")
+        .values({
+          organization_id: org.id,
+          created_by_user_id: owner.id,
+          name: `Relatório ${tag}`,
+          metric: "receita",
+          chart_type: "bar",
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      return { analysis: analysis.id, report: report.id };
+    }
+
+    it("Executivo e Visualizador apagam análise e relatório alheios = 404, e o registro continua", async () => {
+      const db = getMigratorDb();
+      const alvo = await seedSaved(execB, "alvo-exec");
+      for (const viewer of [execA, visA]) {
+        const ctx = tenantOf(org, viewer);
+        expect(await is404(() => aiAnalysis.removeSaved(ctx, viewer.email, alvo.analysis))).toBe(
+          true,
+        );
+        expect(await is404(() => reportDefinitions.remove(ctx, viewer.email, alvo.report))).toBe(
+          true,
+        );
+      }
+      const ghost = "00000000-0000-4000-8000-000000000000";
+      expect(
+        await is404(() => aiAnalysis.removeSaved(tenantOf(org, execA), execA.email, ghost)),
+      ).toBe(true);
+      const still = await db
+        .selectFrom("ai_saved_analyses")
+        .select("id")
+        .where("id", "=", alvo.analysis)
+        .execute();
+      const stillReport = await db
+        .selectFrom("report_definitions")
+        .select("id")
+        .where("id", "=", alvo.report)
+        .execute();
+      expect(still.length + stillReport.length).toBe(2);
+    });
+
+    it("Executivo apaga a PRÓPRIA análise e o PRÓPRIO relatório", async () => {
+      const db = getMigratorDb();
+      const meu = await seedSaved(execA, "meu");
+      const ctx = tenantOf(org, execA);
+      await aiAnalysis.removeSaved(ctx, execA.email, meu.analysis);
+      await reportDefinitions.remove(ctx, execA.email, meu.report);
+      const left = await db
+        .selectFrom("ai_saved_analyses")
+        .select("id")
+        .where("id", "=", meu.analysis)
+        .execute();
+      expect(left).toHaveLength(0);
+    });
+
+    it("perfis que não mudam: admin apaga o alheio; gestor segue recusado (403) como antes", async () => {
+      const alvo = await seedSaved(execB, "alvo-perfis");
+      await expect(
+        aiAnalysis.removeSaved(tenantOf(org, gestor), gestor.email, alvo.analysis),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        reportDefinitions.remove(tenantOf(org, diretor), diretor.email, alvo.report),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await aiAnalysis.removeSaved(tenantOf(org, admin), admin.email, alvo.analysis);
+      await reportDefinitions.remove(tenantOf(org, admin), admin.email, alvo.report);
+    });
+
+    it("objeção de conta alheia: Executivo não lista nem resolve (404); a própria e o gestor seguem", async () => {
+      const db = getMigratorDb();
+      const alheia = rows.get(execB.id)!;
+      const propria = rows.get(execA.id)!;
+      const mk = async (company: string) =>
+        (
+          await db
+            .insertInto("account_objections")
+            .values({
+              organization_id: org.id,
+              company_id: company,
+              opportunity_id: null,
+              source_type: "manual",
+              text: "preço",
+              status: "aberta",
+            })
+            .returning("id")
+            .executeTakeFirstOrThrow()
+        ).id;
+      const objAlheia = await mk(alheia.company);
+      const objPropria = await mk(propria.company);
+      const ctx = tenantOf(org, execA);
+      expect(await objections.list(ctx, alheia.company, execA.email)).toHaveLength(0);
+      expect(
+        await is404(() => objections.updateStatus(ctx, objAlheia, "resolvida", execA.email)),
+      ).toBe(true);
+      expect(
+        (await objections.updateStatus(ctx, objPropria, "resolvida", execA.email)).status,
+      ).toBe("resolvida");
+      const gctx = tenantOf(org, gestor);
+      expect(await objections.list(gctx, alheia.company, gestor.email)).toHaveLength(1);
+      expect(
+        (await objections.updateStatus(gctx, objAlheia, "descartada", gestor.email)).status,
+      ).toBe("descartada");
+    });
+
+    it("tarefa e reunião com empresa/pessoa/oportunidade ALHEIA são recusadas; com a própria, ok", async () => {
+      const alheia = rows.get(execB.id)!;
+      const propria = rows.get(execA.id)!;
+      for (const viewer of [execA, visA]) {
+        const ctx = tenantOf(org, viewer);
+        const mine = rows.get(viewer.id)!;
+        await expect(
+          tasks.create(ctx, viewer.email, { title: "x", companyId: alheia.company }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        await expect(
+          tasks.create(ctx, viewer.email, { title: "x", personId: alheia.person }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        await expect(
+          tasks.create(ctx, viewer.email, { title: "x", opportunityId: alheia.opportunity }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        await expect(
+          tasks.update(ctx, viewer.email, mine.task, { companyId: alheia.company }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        await expect(
+          meetings.create(ctx, viewer.email, {
+            title: "x",
+            scheduledAt: new Date().toISOString(),
+            companyId: alheia.company,
+          }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        await expect(
+          documents.upload(ctx, viewer.email, {
+            fileName: "a.pdf",
+            declaredMimeType: "application/pdf",
+            data: Buffer.from("x"),
+            companyId: alheia.company,
+          }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      }
+      const ctx = tenantOf(org, execA);
+      const okTask = await tasks.create(ctx, execA.email, {
+        title: "própria",
+        companyId: propria.company,
+        personId: propria.person,
+        opportunityId: propria.opportunity,
+      });
+      expect(okTask.id).toBeTruthy();
+      const okMeeting = await meetings.create(ctx, execA.email, {
+        title: "própria",
+        scheduledAt: new Date().toISOString(),
+        companyId: propria.company,
+      });
+      expect(okMeeting.id).toBeTruthy();
+    });
+
+    it("perfis que não mudam: gestor, diretor, pré-vendas e admin vinculam empresa/pessoa de outro dono", async () => {
+      const alheia = rows.get(execB.id)!;
+      for (const viewer of [gestor, diretor, preVendas, admin]) {
+        const created = await tasks.create(tenantOf(org, viewer), viewer.email, {
+          title: `vínculo ${viewer.email}`,
+          companyId: alheia.company,
+          personId: alheia.person,
+        });
+        expect(created.id).toBeTruthy();
+      }
     });
   });
 });

@@ -9,6 +9,7 @@ import {
 import type { Kysely, Transaction } from "kysely";
 import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { isOwnRowsProfile, resolveOwnRowsViewer } from "../permissions/row-scope.js";
 import {
   deleteCalendarEvent,
   insertCalendarEvent,
@@ -503,10 +504,15 @@ export class CalendarEventsService {
         if (dto.opportunityId === null) {
           opportunityLink = { opportunityId: null, companyId: null };
         } else {
+          // CRM-B2: Executivo/Visualizador só vinculam oportunidade do próprio escopo.
+          const ownViewer = await resolveOwnRowsViewer(trx, viewerEmail);
           const opportunity = await trx
             .selectFrom("opportunities")
             .select(["id", "company_id as companyId"])
             .where("id", "=", dto.opportunityId)
+            .$if(ownViewer !== null && isOwnRowsProfile(ownViewer), (qb) =>
+              qb.where("owner_user_id", "=", ownViewer!.userId),
+            )
             .$call(whereOpportunityNotDeleted)
             .executeTakeFirst();
           if (!opportunity)

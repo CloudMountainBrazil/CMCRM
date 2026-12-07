@@ -256,9 +256,13 @@ export class TasksService {
    * Validação real de posse cross-módulo (doc 10 §2 item 3): chama o serviço DONO em vez de
    * consultar a tabela direto — mesmo padrão de `ActivitiesService`.
    */
-  private async assertCompanyRef(tenantContext: TenantContext, companyId: string) {
+  private async assertCompanyRef(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    companyId: string,
+  ) {
     try {
-      await this.companies.findById(tenantContext, companyId);
+      await this.companies.findById(tenantContext, companyId, viewerEmail);
     } catch {
       throw new BadRequestException("empresa inválida");
     }
@@ -279,9 +283,13 @@ export class TasksService {
     }
   }
 
-  private async assertPersonRef(tenantContext: TenantContext, personId: string) {
+  private async assertPersonRef(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    personId: string,
+  ) {
     try {
-      await this.people.findById(tenantContext, personId);
+      await this.people.findById(tenantContext, personId, viewerEmail);
     } catch {
       throw new BadRequestException("pessoa inválida");
     }
@@ -308,10 +316,10 @@ export class TasksService {
     const actorScope = await withTenant(this.db, tenantContext, (trx) =>
       this.resolveViewer(trx, viewerEmail),
     );
-    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, viewerEmail, dto.companyId);
     if (dto.opportunityId)
       await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
-    if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
+    if (dto.personId) await this.assertPersonRef(tenantContext, viewerEmail, dto.personId);
 
     const created = await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.assigneeUserId) await this.assertAssigneeInOrg(trx, dto.assigneeUserId);
@@ -362,10 +370,10 @@ export class TasksService {
   }
 
   async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateTaskDto) {
-    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, viewerEmail, dto.companyId);
     if (dto.opportunityId)
       await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
-    if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
+    if (dto.personId) await this.assertPersonRef(tenantContext, viewerEmail, dto.personId);
 
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);

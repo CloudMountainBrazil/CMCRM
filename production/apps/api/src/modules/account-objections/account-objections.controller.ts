@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Inject, Param, Patch, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
@@ -22,8 +23,12 @@ export class AccountObjectionsController {
     summary:
       "Objeções REAIS da conta (account_objections), mais recentes primeiro — distinto do texto solto dentro do JSON de análise de IA (sections.conversation.objections)",
   })
-  list(@TenantCtx() tenantContext: TenantContext, @Query("companyId") companyId: string) {
-    return this.accountObjections.list(tenantContext, companyId);
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("companyId") companyId: string,
+  ) {
+    return this.accountObjections.list(tenantContext, companyId, viewerEmail);
   }
 
   @Patch(":id")
@@ -32,9 +37,10 @@ export class AccountObjectionsController {
   @ApiOperation({ summary: "Marca a objeção como resolvida ou descartada (ação humana real)" })
   updateStatus(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Body() dto: UpdateAccountObjectionStatusDto,
   ) {
-    return this.accountObjections.updateStatus(tenantContext, id, dto.status);
+    return this.accountObjections.updateStatus(tenantContext, id, dto.status, viewerEmail);
   }
 }

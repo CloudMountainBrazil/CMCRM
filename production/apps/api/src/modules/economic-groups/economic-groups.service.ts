@@ -413,12 +413,17 @@ export class EconomicGroupsService {
     return this.companies.update(tenantContext, companyId, { economicGroupId: null }, viewerEmail);
   }
 
-  async addKeyPerson(tenantContext: TenantContext, groupId: string, dto: LinkKeyPersonDto) {
+  async addKeyPerson(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    groupId: string,
+    dto: LinkKeyPersonDto,
+  ) {
     const group = await withTenant(this.db, tenantContext, (trx) =>
       trx.selectFrom("economic_groups").select(["id"]).where("id", "=", groupId).executeTakeFirst(),
     );
     if (!group) throw new NotFoundException("grupo econômico não encontrado");
-    await this.people.findById(tenantContext, dto.personId); // 404 real se a pessoa não existir/for de outro tenant
+    await this.people.findById(tenantContext, dto.personId, viewerEmail); // 404 real se a pessoa não existir/for de outro tenant
 
     return withTenant(this.db, tenantContext, async (trx) => {
       const existingLink = await trx

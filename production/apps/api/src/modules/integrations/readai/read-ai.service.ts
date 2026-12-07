@@ -108,7 +108,7 @@ export class ReadAiService {
     // Validação real de posse cross-módulo — mesmo padrão de `assertCompanyRef`/
     // `assertOpportunityRef` (`tasks.service.ts`): chama o serviço DONO, nunca a tabela direto.
     try {
-      await this.companies.findById(tenantContext, dto.companyId);
+      await this.companies.findById(tenantContext, dto.companyId, viewerEmail);
     } catch {
       throw new BadRequestException("empresa inválida");
     }

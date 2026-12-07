@@ -1,7 +1,8 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
 
 export const ACCOUNT_OBJECTION_RESOLUTIONS = ["resolvida", "descartada"] as const;
 export type AccountObjectionResolution = (typeof ACCOUNT_OBJECTION_RESOLUTIONS)[number];
@@ -69,15 +70,29 @@ export class AccountObjectionsService {
     });
   }
 
-  async list(tenantContext: TenantContext, companyId: string) {
-    return withTenant(this.db, tenantContext, (trx) =>
-      trx
+  /**
+   * CRM-B2: objeção herda o dono da CONTA. Executivo/Visualizador só enxergam e alteram as
+   * objeções de conta própria (fora do escopo = vazio na lista, 404 na escrita).
+   */
+  private async companyScopedIds(trx: Transaction<Database>, viewerEmail: string | undefined) {
+    const scope = viewerEmail
+      ? await resolveOwnerRowCondition(trx, viewerEmail, "companies")
+      : null;
+    if (!scope) return null;
+    return trx.selectFrom("companies").select("companies.id").where(scope);
+  }
+
+  async list(tenantContext: TenantContext, companyId: string, viewerEmail?: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const ids = await this.companyScopedIds(trx, viewerEmail);
+      return trx
         .selectFrom("account_objections")
         .select(DETAIL_COLUMNS)
         .where("company_id", "=", companyId)
+        .$if(ids !== null, (qb) => qb.where("company_id", "in", ids!))
         .orderBy("created_at", "desc")
-        .execute(),
-    );
+        .execute();
+    });
   }
 
   /**
@@ -86,12 +101,19 @@ export class AccountObjectionsService {
    * `withTenant` (RLS); 404 honesto quando a objeção não existe ou é de outro tenant, nunca
    * confirma existência cross-tenant.
    */
-  async updateStatus(tenantContext: TenantContext, id: string, status: AccountObjectionResolution) {
+  async updateStatus(
+    tenantContext: TenantContext,
+    id: string,
+    status: AccountObjectionResolution,
+    viewerEmail?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const ids = await this.companyScopedIds(trx, viewerEmail);
       const existing = await trx
         .selectFrom("account_objections")
         .select(["id"])
         .where("id", "=", id)
+        .$if(ids !== null, (qb) => qb.where("company_id", "in", ids!))
         .executeTakeFirst();
       if (!existing) throw new NotFoundException("objeção não encontrada");
       await trx.updateTable("account_objections").set({ status }).where("id", "=", id).execute();

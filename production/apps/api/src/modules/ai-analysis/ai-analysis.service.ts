@@ -8,6 +8,7 @@ import {
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { isOwnRowsProfile } from "../permissions/row-scope.js";
 import { AiAgentsService } from "../ai-agents/ai-agents.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import type { SaveAiAnalysisDto } from "./dto/save-ai-analysis.dto.js";
@@ -212,6 +213,10 @@ export class AiAnalysisService {
         .where("users.email", "=", viewerEmail)
         .executeTakeFirst();
       const isOwner = actor?.id != null && saved.createdByUserId === actor.id;
+      // CRM-B2: Executivo e Visualizador só mexem no PRÓPRIO; o alheio responde 404, igual ao inexistente.
+      if (!isOwner && actor && isOwnRowsProfile(actor)) {
+        throw new NotFoundException("análise salva não encontrada");
+      }
       const isAdmin = actor?.role === "org_admin" || actor?.profileSlug === "executivo-comercial";
       if (!isOwner && !isAdmin) {
         throw new ForbiddenException(

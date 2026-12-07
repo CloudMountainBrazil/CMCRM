@@ -8,6 +8,7 @@ import {
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { isOwnRowsProfile } from "../permissions/row-scope.js";
 import { AnalyticsService, type WinRateBucketDto } from "../analytics/analytics.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import type { CreateReportDefinitionDto } from "./dto/create-report-definition.dto.js";
@@ -169,6 +170,10 @@ export class ReportDefinitionsService {
         .where("users.email", "=", viewerEmail)
         .executeTakeFirst();
       const isOwner = actor?.id != null && definition.createdByUserId === actor.id;
+      // CRM-B2: Executivo e Visualizador só mexem no PRÓPRIO; o alheio responde 404, igual ao inexistente.
+      if (!isOwner && actor && isOwnRowsProfile(actor)) {
+        throw new NotFoundException("relatório não encontrado");
+      }
       const isAdmin = actor?.role === "org_admin" || actor?.profileSlug === "executivo-comercial";
       if (!isOwner && !isAdmin) {
         throw new ForbiddenException(

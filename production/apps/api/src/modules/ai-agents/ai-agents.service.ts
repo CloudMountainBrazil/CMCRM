@@ -323,7 +323,8 @@ export class AiAgentsService {
       if (targetType === "lead") await this.leads.findById(tenantContext, viewerEmail, targetId);
       else if (targetType === "opportunity")
         await this.opportunities.findById(tenantContext, viewerEmail, targetId);
-      else if (targetType === "company") await this.companies.findById(tenantContext, targetId);
+      else if (targetType === "company")
+        await this.companies.findById(tenantContext, targetId, viewerEmail);
       else throw new BadRequestException("targetType inválido");
     } catch (err) {
       if (err instanceof NotFoundException) throw err;
