@@ -33,6 +33,11 @@ concurrency:
 jobs:
   build-and-test:
     runs-on: quality
+    # o postgres sobe com network=host na porta fixa 5546: dois build-and-test simultaneos (qualquer
+    # branch) derrubam o 2o. O grupo do workflow e por branch e nao serializa; este e global do repo.
+    concurrency:
+      group: quality-pr-build-${{ github.repository }}
+      cancel-in-progress: false
     container:
       image: node:24-bookworm-slim
       volumes:
