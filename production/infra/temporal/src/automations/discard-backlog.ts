@@ -30,7 +30,7 @@ export async function discardAutomationBacklog(
   db: Kysely<Database>,
   opts: { apply: boolean; before?: Date },
 ): Promise<DiscardBacklogResult> {
-  const before = (opts.before ?? new Date()).toISOString();
+  const before = opts.before ?? new Date();
   const organizations = await withScheduler(db, (trx) =>
     trx.selectFrom("organizations").select(["id"]).execute(),
   );

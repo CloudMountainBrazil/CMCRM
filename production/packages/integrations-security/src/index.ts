@@ -1,6 +1,7 @@
 export { rejectLiteralUnsafeHost, resolvePublicHost, UnsafeHostError } from "./host-guard.js";
 export {
   sendMail,
+  type MailSendResult,
   assertRecipientsAllowed,
   parseMailAllowlist,
   MailRecipientBlockedError,

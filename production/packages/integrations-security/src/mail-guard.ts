@@ -37,7 +37,11 @@ export function parseMailAllowlist(raw: string | undefined | null): string[] {
   if (!raw) return [];
   const out = new Set<string>();
   for (const item of raw.split(/[\s,;]+/)) {
-    const d = item.trim().toLowerCase().replace(/^\*?\.?/, "").replace(/^@/, "");
+    const d = item
+      .trim()
+      .toLowerCase()
+      .replace(/^\*?\.?/, "")
+      .replace(/^@/, "");
     if (d) out.add(d);
   }
   return [...out];
@@ -81,7 +85,11 @@ function domainOf(address: string | null): string | null {
   if (!address) return null;
   const at = address.lastIndexOf("@");
   if (at <= 0 || at === address.length - 1) return null;
-  const d = address.slice(at + 1).trim().toLowerCase().replace(/\.$/, "");
+  const d = address
+    .slice(at + 1)
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, "");
   return /^[a-z0-9.-]+$/.test(d) && !d.includes("..") ? d : null;
 }
 
@@ -109,23 +117,32 @@ export interface MailMessageLike {
   envelope?: { to?: RecipientField } | false;
 }
 
-export interface MailTransportLike<M extends MailMessageLike, R> {
-  sendMail(message: M): Promise<R>;
+/**
+ * Aceita qualquer transporte com `sendMail` (inclusive o `Mail` do nodemailer, que tem sobrecarga
+ * com callback); este pacote não depende do nodemailer. A chamada é sempre a de promessa.
+ */
+export interface MailTransportLike {
+  sendMail: (message: never, ...rest: never[]) => unknown;
+}
+
+export interface MailSendResult {
+  messageId?: string;
 }
 
 /**
  * Único caminho de envio do produto. `allowlist` explícita vale em teste; em produção vem do
  * ambiente. Recusa ANTES de tocar o transporte.
  */
-export async function sendMail<M extends MailMessageLike, R>(
-  transport: MailTransportLike<M, R>,
+export async function sendMail<M extends MailMessageLike>(
+  transport: MailTransportLike,
   message: M,
   opts: { allowlist?: readonly string[]; env?: NodeJS.ProcessEnv } = {},
-): Promise<R> {
-  const allowlist = opts.allowlist ?? parseMailAllowlist((opts.env ?? process.env)[MAIL_ALLOWLIST_ENV]);
+): Promise<MailSendResult> {
+  const allowlist =
+    opts.allowlist ?? parseMailAllowlist((opts.env ?? process.env)[MAIL_ALLOWLIST_ENV]);
   assertRecipientsAllowed(
     [message.to, message.cc, message.bcc, message.envelope ? message.envelope.to : undefined],
     allowlist,
   );
-  return transport.sendMail(message);
+  return (await (transport.sendMail as (m: M) => Promise<MailSendResult>)(message)) ?? {};
 }

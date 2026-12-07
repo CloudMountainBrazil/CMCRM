@@ -6,12 +6,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createDb, createPool, type Database } from "db";
 import type { Kysely } from "kysely";
 import { discardAutomationBacklog, BACKLOG_DISCARD_REASON } from "../src/automations/discard-backlog.js";
-import { runAutomationSweep } from "../src/automations/sweep.js";
 
 /**
  * A-C-03 (decisão do dono, 06/12/2026): ao ligar o agendador, o acúmulo antigo de automation_runs é
  * DESCARTADO (marcado expirado) antes, sem executar nenhuma ação. Mesmo template de
- * automation-sweep.spec.ts (Postgres de teste, duas conexões).
+ * automation-sweep.spec.ts (Postgres de teste, duas conexões). Os arquivos de teste rodam em
+ * paralelo no mesmo banco: por isso o descarte usa `before` = 1 dia atrás (só pega os runs de 30
+ * dias semeados aqui, nunca o run recém-criado de outro arquivo) e este teste não chama o sweep.
  */
 const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
@@ -79,13 +80,14 @@ async function seed(statuses: string[]) {
   return { orgId, ids };
 }
 
+const ONTEM = () => new Date(Date.now() - 86_400_000);
 const statusOf = async (id: string) =>
   (await migratorDb.selectFrom("automation_runs").select(["status", "error", "finished_at"]).where("id", "=", id).executeTakeFirstOrThrow());
 
 describe("discardAutomationBacklog", () => {
   it("ensaio conta por metadado e não altera nada", async () => {
     const { ids } = await seed(["pendente", "pendente"]);
-    const r = await discardAutomationBacklog(db, { apply: false });
+    const r = await discardAutomationBacklog(db, { apply: false, before: ONTEM() });
     expect(r.pending).toBeGreaterThanOrEqual(2);
     expect(r.discarded).toBe(0);
     expect((await statusOf(ids[0]!)).status).toBe("pendente");
@@ -93,7 +95,7 @@ describe("discardAutomationBacklog", () => {
 
   it("apply marca só os pendentes antigos como expirados, com motivo, sem criar tarefa", async () => {
     const { orgId, ids } = await seed(["pendente", "concluido", "falhou", "pendente"]);
-    const r = await discardAutomationBacklog(db, { apply: true });
+    const r = await discardAutomationBacklog(db, { apply: true, before: ONTEM() });
     expect(r.discarded).toBeGreaterThanOrEqual(2);
     for (const i of [0, 3]) {
       const s = await statusOf(ids[i]!);
@@ -104,8 +106,14 @@ describe("discardAutomationBacklog", () => {
     expect((await statusOf(ids[1]!)).status).toBe("concluido");
     expect((await statusOf(ids[2]!)).error).toBeNull();
 
-    // O sweep que liga depois não executa o acúmulo descartado: nenhuma tarefa nasce.
-    await runAutomationSweep(db);
+    // O sweep só lê `pendente`: nada do acúmulo descartado resta para ele, e nenhuma tarefa nasceu.
+    const restam = await migratorDb
+      .selectFrom("automation_runs")
+      .select(["id"])
+      .where("organization_id", "=", orgId)
+      .where("status", "=", "pendente")
+      .execute();
+    expect(restam).toHaveLength(0);
     const tasks = await migratorDb.selectFrom("tasks").select(["id"]).where("organization_id", "=", orgId).execute();
     expect(tasks).toHaveLength(0);
   });
