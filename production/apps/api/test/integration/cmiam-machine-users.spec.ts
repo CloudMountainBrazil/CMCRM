@@ -504,11 +504,19 @@ describe("/api/external/cmiam: R02 provisão em lote", () => {
     ).toHaveLength(0);
   });
 
-  it("assignment: perfil administrativo, perfil/equipe inválidos ou de outro tenant e equipe inativa", async () => {
+  it("assignment: perfil sensível sem chamador administrador, perfil/equipe inválidos ou de outro tenant e equipe inativa", async () => {
+    const semAdmin = await provision(
+      [
+        item("adm", `adm-${ctx.tag}@exemplo.invalid`, {
+          assignment: { permission_profile_id: adminProfileId, team_id: null },
+        }),
+      ],
+      { trigger: "directory_sync", human: null },
+    );
+    expect(results(semAdmin).map((x) => (x as { error: { code: string } }).error.code)).toEqual([
+      "ADMIN_SCOPE_REQUIRED",
+    ]);
     const r = await provision([
-      item("adm", `adm-${ctx.tag}@exemplo.invalid`, {
-        assignment: { permission_profile_id: adminProfileId, team_id: null },
-      }),
       item("nope", `nope-${ctx.tag}@exemplo.invalid`, {
         assignment: { permission_profile_id: randomUUID(), team_id: null },
       }),
@@ -524,7 +532,6 @@ describe("/api/external/cmiam: R02 provisão em lote", () => {
     ]);
     const codes = results(r).map((x) => (x as { error: { code: string } }).error.code);
     expect(codes).toEqual([
-      "ADMIN_SCOPE_REQUIRED",
       "ASSIGNMENT_INVALID",
       "ASSIGNMENT_INVALID",
       "ASSIGNMENT_INVALID",
@@ -535,7 +542,6 @@ describe("/api/external/cmiam: R02 provisão em lote", () => {
         .selectFrom("users")
         .select("id")
         .where("organization_id", "=", ctx.org.id)
-        .where("email", "like", "%-" + ctx.tag + "@exemplo.invalid")
         .where(
           "email",
           "in",
@@ -543,6 +549,55 @@ describe("/api/external/cmiam: R02 provisão em lote", () => {
         )
         .execute(),
     ).toHaveLength(0);
+  });
+
+  it("CRM-SCOPE: Gestor (ai.governance) e Diretor (approvals.decide.exception) por R02 com chamador administrador entram como member, nunca org_admin", async () => {
+    const diretorId = (
+      await migrator
+        .insertInto("permission_profiles")
+        .values({
+          organization_id: ctx.org.id,
+          slug: "diretor-c1",
+          name: "diretor-c1",
+          capabilities: JSON.stringify(["leads.read", "approvals.decide.exception"]) as never,
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow()
+    ).id;
+    const r = await provision([
+      item("gestor", `gestor-${ctx.tag}@exemplo.invalid`, {
+        assignment: { permission_profile_id: adminProfileId, team_id: null },
+      }),
+      item("diretor", `diretor-${ctx.tag}@exemplo.invalid`, {
+        assignment: { permission_profile_id: diretorId, team_id: null },
+      }),
+    ]);
+    expect(results(r).map((x) => (x as { outcome: string }).outcome)).toEqual([
+      "created",
+      "created",
+    ]);
+    const rows = await migrator
+      .selectFrom("users")
+      .select(["email", "role", "permission_profile_id"])
+      .where("organization_id", "=", ctx.org.id)
+      .where("email", "in", [
+        `gestor-${ctx.tag}@exemplo.invalid`,
+        `diretor-${ctx.tag}@exemplo.invalid`,
+      ])
+      .orderBy("email")
+      .execute();
+    expect(rows).toEqual([
+      {
+        email: `diretor-${ctx.tag}@exemplo.invalid`,
+        role: "member",
+        permission_profile_id: diretorId,
+      },
+      {
+        email: `gestor-${ctx.tag}@exemplo.invalid`,
+        role: "member",
+        permission_profile_id: adminProfileId,
+      },
+    ]);
   });
 
   it("erro de esquema recusa o lote inteiro, antes de qualquer efeito; chave read não chama R02 (escopo)", async () => {

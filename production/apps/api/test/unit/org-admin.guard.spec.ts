@@ -7,6 +7,7 @@ import {
   createSyntheticUser,
   deleteSyntheticOrg,
   getAppDb,
+  getMigratorDb,
   type SyntheticOrg,
   type SyntheticUser,
 } from "../helpers/test-db.js";
@@ -28,6 +29,8 @@ function fakeContext(request: unknown): ExecutionContext {
     }),
   } as unknown as ExecutionContext;
 }
+
+const migrator = getMigratorDb();
 
 describe("OrgAdminGuard", () => {
   let org: SyntheticOrg;
@@ -63,6 +66,33 @@ describe("OrgAdminGuard", () => {
         fakeContext({
           tenantContext: { organizationId: org.id },
           authClaims: { email: member.email },
+        }),
+      ),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("CRM-SCOPE (d): member com perfil de ai.governance (Gestor) continua 403 nas rotas de org_admin", async () => {
+    const profile = await migrator
+      .insertInto("permission_profiles")
+      .values({
+        organization_id: org.id,
+        slug: "gestor-scope",
+        name: "gestor-scope",
+        capabilities: JSON.stringify(["ai.governance"]) as never,
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const gestor = await createSyntheticUser(org, "gestor@rbac.test", "member");
+    await migrator
+      .updateTable("users")
+      .set({ permission_profile_id: profile.id })
+      .where("id", "=", gestor.id)
+      .execute();
+    await expect(
+      guard.canActivate(
+        fakeContext({
+          tenantContext: { organizationId: org.id },
+          authClaims: { email: gestor.email },
         }),
       ),
     ).rejects.toMatchObject({ status: 403 });

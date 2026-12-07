@@ -14,20 +14,24 @@ import {
 
 type Trx = Transaction<Database>;
 
-/** Capacidades administrativas do CMCRM (doc 03 §6): atribuí-las por R02 ou R04 dá `ADMIN_SCOPE_REQUIRED`. */
-export const ADMIN_CAPABILITIES: readonly string[] = [
+/**
+ * Capacidades sensíveis do CMCRM (doc 03 §6): atribuí-las por R02 ou R04 exige que o chamador seja um
+ * administrador do produto (`admin_action` com `actor_human` org_admin, o mesmo ator que R05 exige);
+ * sem ele é `ADMIN_SCOPE_REQUIRED`. Ter uma delas NÃO torna a conta org_admin: só R05 concede o papel.
+ */
+export const SENSITIVE_CAPABILITIES: readonly string[] = [
   "ai.governance",
   "approvals.decide.exception",
 ];
 
 /** Perfil com capacidade administrativa (doc 03 §6): só R05 o atribui; R11/R12 que o concedem exigem administrador. */
 export function isAdministrative(capabilities: readonly string[]): boolean {
-  return capabilities.some((c) => ADMIN_CAPABILITIES.includes(c));
+  return capabilities.some((c) => SENSITIVE_CAPABILITIES.includes(c));
 }
 
 /** As capacidades de `capabilities` que `before` não tinha e que são administrativas (a concessão de R12). */
 export function addedAdministrative(before: readonly string[], after: readonly string[]): string[] {
-  return after.filter((c) => ADMIN_CAPABILITIES.includes(c) && !before.includes(c));
+  return after.filter((c) => SENSITIVE_CAPABILITIES.includes(c) && !before.includes(c));
 }
 
 /** As capacidades como R10 as declara: `risk_class` é do produto e nenhuma é `full_view` (o `data_scope` é do perfil). */
@@ -36,7 +40,7 @@ export function declaredCapabilities(): CatalogCapability[] {
     key: c.key,
     label: c.label,
     category: c.category,
-    risk_class: ADMIN_CAPABILITIES.includes(c.key) ? "administrative" : "normal",
+    risk_class: SENSITIVE_CAPABILITIES.includes(c.key) ? "administrative" : "normal",
     available: true,
   }));
 }
