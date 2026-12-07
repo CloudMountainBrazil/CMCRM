@@ -26,6 +26,7 @@ import {
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { CreateProposalDialog } from "./CreateProposalDialog.js";
 import { PROPOSAL_STATUS_LABEL } from "./format.js";
+import { formatDecimalBR } from "../../shared/number.js";
 
 /*
  * Fase do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): `Badge`/`Button`/
@@ -248,8 +249,8 @@ const STATUS_NO_PRESALES: Record<string, string> = {
 function formatarBytes(bytes: number | null): string {
   if (bytes === null) return "";
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return `${formatDecimalBR(bytes / 1024, 0)} KB`;
+  return `${formatDecimalBR(bytes / (1024 * 1024), 1)} MB`;
 }
 
 /**
@@ -301,7 +302,7 @@ function fraseDoDocumento(origem: ProposalPresalesOriginDto): string {
  * armazenado e nunca oferecido para download). Mesmo padrão de
  * `handleDownloadAttachment`/`OpportunityMessagingPanel.tsx`.
  */
-async function handleDownloadProposalDocument(proposalId: string): Promise<void> {
+async function handleDownloadProposalDocument(proposalId: string): Promise<string | null> {
   try {
     const { blob, fileName } = await downloadProposalDocument(proposalId);
     const url = URL.createObjectURL(blob);
@@ -310,8 +311,9 @@ async function handleDownloadProposalDocument(proposalId: string): Promise<void>
     link.download = fileName;
     link.click();
     URL.revokeObjectURL(url);
+    return null;
   } catch (err) {
-    window.alert(err instanceof ApiError ? err.message : "Não foi possível baixar o documento.");
+    return err instanceof ApiError ? err.message : "Não foi possível baixar o documento.";
   }
 }
 
@@ -322,6 +324,7 @@ function OrigemPresales({
   proposalId: string;
   origem: ProposalPresalesOriginDto;
 }) {
+  const [erroDeDownload, setErroDeDownload] = useState<string | null>(null);
   const demanda = origem.demandRef ? ` · demanda ${origem.demandRef}` : "";
   return (
     <div
@@ -342,12 +345,13 @@ function OrigemPresales({
         <button
           type="button"
           data-testid="baixar-documento-proposta"
-          onClick={() => void handleDownloadProposalDocument(proposalId)}
+          onClick={() => void handleDownloadProposalDocument(proposalId).then(setErroDeDownload)}
           className="self-start font-sans text-xs text-brand-600 underline underline-offset-2"
         >
           Baixar documento ({origem.documentFilename})
         </button>
       ) : null}
+      {erroDeDownload ? <InlineError message={erroDeDownload} /> : null}
       {origem.link ? (
         <a
           className="font-sans type-aux text-brand-600 underline underline-offset-2"

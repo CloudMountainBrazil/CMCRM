@@ -1,4 +1,5 @@
 import { ApiError } from "../../api/client.js";
+import { formatDecimalBR } from "../../shared/number.js";
 
 /**
  * Formatadores puros da aba PreSales, extraídos de `PresalesPanel.tsx` para que
@@ -8,8 +9,8 @@ import { ApiError } from "../../api/client.js";
 
 export function formatarTamanho(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return `${formatDecimalBR(bytes / 1024, 0)} KB`;
+  return `${formatDecimalBR(bytes / (1024 * 1024), 1)} MB`;
 }
 
 export function formatarData(iso: string | null): string {

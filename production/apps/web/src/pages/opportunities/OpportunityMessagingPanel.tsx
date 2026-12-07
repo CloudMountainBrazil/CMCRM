@@ -100,7 +100,7 @@ const ATTACHMENT_STATUS_LABEL: Record<OpportunityMessageAttachmentStatus, string
 async function handleDownloadAttachment(
   messageId: string,
   attachment: OpportunityMessageAttachmentDto,
-): Promise<void> {
+): Promise<string | null> {
   try {
     const { blob, fileName } = await downloadOpportunityMessageAttachment(messageId, attachment.id);
     const url = URL.createObjectURL(blob);
@@ -109,8 +109,9 @@ async function handleDownloadAttachment(
     link.download = fileName;
     link.click();
     URL.revokeObjectURL(url);
+    return null;
   } catch (err) {
-    window.alert(err instanceof ApiError ? err.message : "Não foi possível baixar o anexo.");
+    return err instanceof ApiError ? err.message : "Não foi possível baixar o anexo.";
   }
 }
 
@@ -121,9 +122,11 @@ function MessageAttachmentsList({
   messageId: string;
   attachments: OpportunityMessageAttachmentDto[];
 }) {
+  const [erroDeDownload, setErroDeDownload] = useState<string | null>(null);
   if (attachments.length === 0) return null;
   return (
     <div className="mt-2 flex flex-col gap-1 border-t border-black/10 pt-2">
+      {erroDeDownload ? <InlineError message={erroDeDownload} /> : null}
       {attachments.map((attachment) => {
         const downloadable = attachment.status === "limpo";
         return (
@@ -131,7 +134,9 @@ function MessageAttachmentsList({
             key={attachment.id}
             type="button"
             disabled={!downloadable}
-            onClick={() => void handleDownloadAttachment(messageId, attachment)}
+            onClick={() =>
+              void handleDownloadAttachment(messageId, attachment).then(setErroDeDownload)
+            }
             className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left font-sans text-xs ${
               downloadable ? "cursor-pointer hover:bg-black/5" : "cursor-not-allowed opacity-60"
             }`}

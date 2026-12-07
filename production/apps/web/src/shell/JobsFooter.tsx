@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { listActiveJobs, type ActiveBatchJobDto, type ActiveJobsDto } from "../api/jobs.js";
+import { AGENTE_LABEL, rotuloDe } from "../shared/rotulos.js";
+import { perfilDoUsuarioLabel } from "./perfil.js";
 import type { ShellUser } from "./useSession.js";
 
 const POLL_INTERVAL_MS = 4_000;
@@ -14,22 +16,6 @@ const BATCH_JOB_LABEL: Record<string, string> = {
   digest_proativo: "Digest proativo",
   analises_agendadas: "Análises agendadas",
   prazo_aprovacoes: "Prazo das aprovações",
-};
-
-const AI_AGENT_LABEL: Record<string, string> = {
-  copiloto: "Copiloto",
-  "qualidade-crm": "Qualidade do CRM",
-  comunicacao: "Comunicação",
-  reunioes: "Reuniões",
-  "gestor-comercial": "Gestor Comercial",
-  "inteligencia-oportunidade": "Inteligência de Oportunidade",
-  "analise-ia": "Análise de IA",
-};
-
-/** Tarefa B3 (rodapé permanente) — mesmo estilo dos mapas acima, agora para o papel da sessão. */
-const ROLE_LABEL: Record<ShellUser["role"], string> = {
-  org_admin: "Administrador",
-  member: "Membro",
 };
 
 /** Um tipo de execução, com as N execuções daquele tipo já somadas numa linha só. */
@@ -80,7 +66,7 @@ export function groupBatchJobs(jobs: ActiveBatchJobDto[]): BatchGroup[] {
     const status = failed > 0 ? "falhou" : running > 0 ? "em_execucao" : "concluido";
     return {
       kind,
-      label: BATCH_JOB_LABEL[kind] ?? kind,
+      label: rotuloDe(BATCH_JOB_LABEL, kind),
       runs: runs.length,
       status,
       failed,
@@ -225,7 +211,7 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
           <div key={group.agentKey} className="flex items-center gap-1.5">
             <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
             <span className="type-aux text-text-muted">
-              IA ({AI_AGENT_LABEL[group.agentKey] ?? group.agentKey}) rodando
+              IA ({rotuloDe(AGENTE_LABEL, group.agentKey)}) rodando
               {group.count > 1 ? ` · ${group.count} chamadas` : ""}…
             </span>
           </div>
@@ -237,7 +223,7 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
         {reportIssueSlot}
         {user ? (
           <span className="type-aux text-text-muted">
-            {user.name} · {ROLE_LABEL[user.role]}
+            {user.name} · {perfilDoUsuarioLabel(user)}
           </span>
         ) : null}
         {manualUrl ? (

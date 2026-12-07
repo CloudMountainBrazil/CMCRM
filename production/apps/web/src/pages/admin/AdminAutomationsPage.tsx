@@ -5,6 +5,8 @@ import { useAsyncData } from "../../shared/useAsyncData.js";
 import { ApiError } from "../../api/client.js";
 import { CUSTOM_FIELD_ENTITY_TYPES, type CustomFieldEntityType } from "../../api/custom-fields.js";
 import { useCustomFieldDefinitions } from "../../shared/CustomFieldsSection.js";
+import { textoDeCondicaoEmFrase } from "../../shared/condicao.js";
+import { FIELD_LABEL } from "./AdminAuditTrailPage.js";
 import {
   AUTOMATION_ACTION_TYPES,
   AUTOMATION_TRIGGER_TYPES,
@@ -561,6 +563,16 @@ function RuleFormDialog({
   onSave: () => void;
 }) {
   const editingSecretConfigured = Boolean(editing && editing.actionPayload.secretConfigured);
+  const definitions = useCustomFieldDefinitions(form.entityType);
+  const condicaoEmFrase = textoDeCondicaoEmFrase(form.conditionText, (campo) => {
+    if (campo.startsWith("custom:")) {
+      const id = campo.slice("custom:".length);
+      return (
+        definitions?.find((definition) => definition.id === id)?.label ?? "Campo personalizado"
+      );
+    }
+    return FIELD_LABEL[campo] ?? "Outro campo";
+  });
   return (
     <Dialog
       title={editing ? "Editar regra de automação" : "Nova regra de automação"}
@@ -634,6 +646,13 @@ function RuleFormDialog({
             onChange={(event) => setForm((f) => ({ ...f, conditionText: event.target.value }))}
           />
         </Field>
+        <p className="type-aux text-text-soft" data-testid="auto-condition-frase">
+          {condicaoEmFrase === null
+            ? "Sem condição: a regra dispara sempre."
+            : condicaoEmFrase === undefined
+              ? "O formato avançado ainda não pôde ser lido como regra."
+              : `A regra dispara quando ${condicaoEmFrase}.`}
+        </p>
 
         {!editing ? (
           <Field label="Ação" htmlFor="auto-action">
@@ -751,6 +770,7 @@ export function AdminAutomationsPage() {
   const rules: AutomationRuleDto[] = data ?? [];
   const loadError = error ? mensagemDeCarregamento(error, "as regras de automação") : null;
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [aExcluir, setAExcluir] = useState<AutomationRuleDto | null>(null);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<AutomationRuleDto | null>(null);
@@ -837,9 +857,7 @@ export function AdminAutomationsPage() {
   }
 
   async function handleRemove(rule: AutomationRuleDto) {
-    if (!window.confirm(`Excluir a regra "${rule.name}"? O histórico de execução é preservado.`)) {
-      return;
-    }
+    setAExcluir(null);
     setRemoveError(null);
     try {
       await removeAutomationRule(rule.id);
@@ -891,6 +909,32 @@ export function AdminAutomationsPage() {
 
         {loadError ? <InlineError message={loadError} /> : null}
         {removeError ? <InlineError message={removeError} /> : null}
+        <Dialog
+          title="Confirmar exclusão"
+          open={aExcluir !== null}
+          onOpenChange={(open) => {
+            if (!open) setAExcluir(null);
+          }}
+        >
+          <p className="type-aux text-text-soft">
+            {aExcluir
+              ? `Excluir a regra "${aExcluir.name}"? O histórico de execução é preservado.`
+              : ""}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setAExcluir(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (aExcluir) handleRemove(aExcluir);
+              }}
+            >
+              Excluir
+            </Button>
+          </div>
+        </Dialog>
 
         {loading ? (
           <SkeletonStack />
@@ -901,7 +945,7 @@ export function AdminAutomationsPage() {
             podeAdministrar={podeAdministrar}
             onHistory={openHistory}
             onEdit={openEdit}
-            onRemove={(rule) => void handleRemove(rule)}
+            onRemove={(rule) => setAExcluir(rule)}
           />
         )}
       </SectionCard>

@@ -87,8 +87,8 @@ describe("score com escala explícita", () => {
 describe("tamanho de arquivo", () => {
   it("escala de bytes a megabytes", () => {
     expect(formatFileSize(512)).toBe("512 B");
-    expect(formatFileSize(2_048)).toBe("2.0 KB");
-    expect(formatFileSize(2_411_724)).toBe("2.3 MB");
+    expect(formatFileSize(2_048)).toBe("2,0 KB");
+    expect(formatFileSize(2_411_724)).toBe("2,3 MB");
   });
 
   it("devolve travessão para ausente", () => {

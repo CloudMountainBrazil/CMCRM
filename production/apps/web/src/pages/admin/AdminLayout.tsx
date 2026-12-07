@@ -2,7 +2,7 @@ import { useContext, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { useShellData } from "../../shell/useSession.js";
-import type { ShellUser } from "../../shell/useSession.js";
+import { perfilDoUsuarioLabel } from "../../shell/perfil.js";
 import { CmiamAdminMenuItem } from "./CmiamAdminMenuItem.js";
 
 import { GRUPOS } from "./grupos.js";
@@ -58,12 +58,6 @@ export function resolveHeaderText(
     overline: isMultiPageGroup ? activeGroup!.label.toUpperCase() : "Administração do sistema",
   };
 }
-
-/** Mesmo rótulo de `shell/JobsFooter.tsx` (`ROLE_LABEL`) — não exportado de lá, repetido aqui. */
-const ROLE_LABEL: Record<ShellUser["role"], string> = {
-  org_admin: "Administrador",
-  member: "Membro",
-};
 
 export interface AdminLayoutProps {
   active: AdminSection;
@@ -171,7 +165,7 @@ export function AdminLayout({
               {actions}
               {user ? (
                 <span className="type-aux rounded-full bg-brand-action px-2.5 py-1 font-mono font-bold uppercase text-brand-action-contrast">
-                  {ROLE_LABEL[user.role]}
+                  {perfilDoUsuarioLabel(user)}
                 </span>
               ) : null}
             </div>

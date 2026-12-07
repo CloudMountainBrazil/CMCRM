@@ -324,7 +324,7 @@ function formatRange(range: RangeValue, asCurrency: boolean): string {
 
 /** Renderização por forma do valor: escalar, faixa, lista de objetos, endereço. */
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc22 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
-function formatValue(fieldKey: string, value: unknown): string {
+export function formatValue(fieldKey: string, value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (isRange(value)) {
     return formatRange(value, fieldKey.toLowerCase().includes("revenue"));
@@ -363,8 +363,14 @@ function formatValue(fieldKey: string, value: unknown): string {
         return `Excluído em ${formatDate(String(record.exclusionDate)) ?? "—"}`;
       return "Não optante";
     }
-    return JSON.stringify(value);
+    // Objeto sem forma conhecida: mostra só os valores simples (texto/número), nunca o JSON.
+    const simples = Object.values(record).filter(
+      (item): item is string | number =>
+        (typeof item === "string" && item.trim() !== "") || typeof item === "number",
+    );
+    return simples.length > 0 ? simples.join(" · ") : "—";
   }
+  if (typeof value === "boolean") return value ? "Sim" : "Não";
   if (typeof value === "number") {
     return fieldKey === "shareCapital" || fieldKey === "governmentReceipts"
       ? currencyFormat.format(value)

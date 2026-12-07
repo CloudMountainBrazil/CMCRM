@@ -153,6 +153,17 @@ export function formatGb(megabytes: number): string {
 export function formatFileSize(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return "—";
   if (bytes < 1024) return `${Math.round(bytes)} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return `${formatDecimalBR(bytes / 1024, 1)} KB`;
+  return `${formatDecimalBR(bytes / (1024 * 1024), 1)} MB`;
+}
+
+/**
+ * Decimal com casas FIXAS em pt-BR ("1,5", não "1.5"). Substitui `toFixed` em texto que o
+ * usuário lê (tamanho de arquivo, percentual): `toFixed` sempre escreve ponto decimal.
+ */
+export function formatDecimalBR(value: number, casas: number): string {
+  return value.toLocaleString("pt-BR", {
+    minimumFractionDigits: casas,
+    maximumFractionDigits: casas,
+  });
 }

@@ -33,6 +33,16 @@ export function CommunicationsIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** E-mail (D-11): envelope, distinto da bolha de "Mensagens" (`CommunicationsIcon`). */
+export function EmailIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M2 3.5h12v9H2z" />
+      <path d="M2.5 4l5.5 4.6L13.5 4" />
+    </Icon>
+  );
+}
+
 export function TasksIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>

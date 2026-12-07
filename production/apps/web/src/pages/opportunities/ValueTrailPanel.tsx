@@ -3,6 +3,7 @@ import { InlineError } from "../../shared/InlineError.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { listValueTrail, type ValueTrailEntryDto } from "../../api/value-trail.js";
 import { formatCurrencyExactBRL } from "../../shared/currency.js";
+import { formatDecimalBR } from "../../shared/number.js";
 
 /**
  * F4 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` (D21) — a trilha de valor da
@@ -29,7 +30,7 @@ function variacao(entrada: ValueTrailEntryDto): string {
   if (entrada.previousValue === 0) return delta >= 0 ? "saiu de zero" : "";
   const pct = (delta / entrada.previousValue) * 100;
   const sinal = delta >= 0 ? "+" : "−";
-  return `${sinal}${Math.abs(pct).toFixed(1)}%`;
+  return `${sinal}${formatDecimalBR(Math.abs(pct), 1)}%`;
 }
 
 export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {

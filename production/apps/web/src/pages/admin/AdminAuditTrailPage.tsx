@@ -201,7 +201,7 @@ const ACTION_OPTIONS = [
  * crua — é esse fallback, não a enumeração, que fecha o defeito de vez (diagnóstico do
  * contrato: rodada anterior rotulava só o que o teste tinha visto).
  */
-const FIELD_LABEL: Record<string, string> = {
+export const FIELD_LABEL: Record<string, string> = {
   id: "ID",
   organization_id: "Organização",
   created_at: "Criado em",
@@ -394,6 +394,33 @@ function resumoDaEliminacao(dados: Record<string, unknown> | null): string | nul
   return `${eliminados ?? 0} registro(s) de auditoria eliminado(s) e ${anonimizados ?? 0} anonimizado(s)`;
 }
 
+/** Lista os campos de um registro criado/excluído pelo rótulo (nunca pela chave de coluna). */
+function nomesDosCampos(dados: Record<string, unknown>): string {
+  const rotulos = Object.keys(dados)
+    .filter((key) => key !== "search_vector")
+    .map((key) => FIELD_LABEL[key] ?? GENERIC_FIELD_LABEL);
+  return [...new Set(rotulos)].join(", ");
+}
+
+/**
+ * Coluna "Registro" da trilha: o NOME do registro quando o diff o traz (o ID cru não diz nada ao
+ * usuário). O ID continua na dica da célula. Sem nome no diff, o texto diz isso em vez de
+ * mostrar um pedaço de uuid.
+ */
+const CHAVES_DE_NOME = ["name", "title", "contact_name", "legal_name", "subject"] as const;
+export const REGISTRO_SEM_NOME = "Registro sem nome";
+
+export function nomeDoRegistro(changes: AuditLogEntryDto["changes"]): string {
+  for (const dados of [changes.new, changes.old]) {
+    if (!dados) continue;
+    for (const chave of CHAVES_DE_NOME) {
+      const valor = dados[chave];
+      if (typeof valor === "string" && valor.trim() && !UUID_VALUE.test(valor)) return valor.trim();
+    }
+  }
+  return REGISTRO_SEM_NOME;
+}
+
 /**
  * Resumo legível de `{old, new}` sem despejar o JSON cru: lista os campos que mudaram entre
  * `old`/`new` (ou só as chaves presentes em criação/exclusão). Exportada (doc 12 Fase 4) para
@@ -415,28 +442,28 @@ export function summarizeChanges(
         key !== "search_vector" && JSON.stringify(after[key]) !== JSON.stringify(before[key]),
     );
     if (keys.length === 0)
-      return { summary: "Sem alteração de campo visível", title: JSON.stringify(changes) };
-    const preview = keys
-      .slice(0, 3)
-      .map(
-        (key) =>
-          `${FIELD_LABEL[key] ?? GENERIC_FIELD_LABEL}: ${formatFieldValue(key, before[key])} → ${formatFieldValue(key, after[key])}`,
-      )
-      .join("; ");
+      return {
+        summary: "Sem alteração de campo visível",
+        title: "Sem alteração de campo visível",
+      };
+    const frase = (key: string) =>
+      `${FIELD_LABEL[key] ?? GENERIC_FIELD_LABEL}: ${formatFieldValue(key, before[key])} → ${formatFieldValue(key, after[key])}`;
+    const preview = keys.slice(0, 3).map(frase).join("; ");
     return {
       summary: `${keys.length} campo(s) alterado(s) — ${preview}${keys.length > 3 ? "…" : ""}`,
-      title: JSON.stringify(changes, null, 2),
+      // A dica diz TODAS as alterações em frase (nunca o JSON do diff).
+      title: keys.map(frase).join("\n"),
     };
   }
   if (after)
     return {
       summary: `Registro criado (${Object.keys(after).length} campos)`,
-      title: JSON.stringify(changes, null, 2),
+      title: `Registro criado. Campos preenchidos: ${nomesDosCampos(after)}`,
     };
   if (before)
     return {
       summary: `Registro excluído (${Object.keys(before).length} campos)`,
-      title: JSON.stringify(changes, null, 2),
+      title: `Registro excluído. Campos que existiam: ${nomesDosCampos(before)}`,
     };
   return { summary: "—", title: "" };
 }
@@ -497,7 +524,7 @@ export function formatFieldValue(key: string, value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "boolean") return value ? "Sim" : "Não";
   if (typeof value === "string") return formatStringValue(key, value);
-  if (typeof value === "object") return JSON.stringify(value).slice(0, 40);
+  if (typeof value === "object") return "(alterado)";
   return String(value).slice(0, 40);
 }
 
@@ -605,8 +632,8 @@ export function AdminAuditTrailPage() {
                       <td className="px-3 py-2 text-text-soft" title={entry.entityTable}>
                         {ENTITY_TABLE_LABEL[entry.entityTable] ?? GENERIC_ENTITY_TABLE_LABEL}
                       </td>
-                      <td className="px-3 py-2 font-mono text-text-muted" title={entry.entityId}>
-                        {entry.entityId.slice(0, 8)}…
+                      <td className="px-3 py-2 text-text-soft" title={entry.entityId}>
+                        {nomeDoRegistro(entry.changes)}
                       </td>
                       <td className="max-w-md truncate px-3 py-2 text-text-soft" title={title}>
                         {summary}

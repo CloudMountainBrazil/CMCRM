@@ -26,6 +26,12 @@ import { AdminLayout } from "./AdminLayout.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
 import { formatUsd } from "../../shared/currency.js";
+import {
+  AGENTE_LABEL,
+  MODO_EXECUCAO_LABEL,
+  TIPO_ALVO_LABEL,
+  rotuloDe,
+} from "../../shared/rotulos.js";
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   em_execucao: { label: "Em execução", variant: "warning" },
@@ -341,7 +347,10 @@ export function AdminAiRunsPage() {
           <div className="flex items-center justify-between">
             <span className="type-card-title text-text">
               Trace da execução{" "}
-              <span className="type-aux text-text-muted">{selected.id.slice(0, 8)}</span>
+              <span className="type-aux text-text-muted">
+                {rotuloDe(AGENTE_LABEL, selected.agentKey)} ·{" "}
+                {formatEventTimestamp(selected.createdAt)}
+              </span>
             </span>
             <Badge variant={statusBadge(selected.status).variant}>
               {statusBadge(selected.status).label}
@@ -366,7 +375,7 @@ export function AdminAiRunsPage() {
           <p className="type-aux text-text-muted">
             Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo
             real: {formatUsd(selected.costUsd ? Number(selected.costUsd) : 0)} · Modo:{" "}
-            {selected.mode}
+            {rotuloDe(MODO_EXECUCAO_LABEL, selected.mode)}
           </p>
         </div>
       ) : null}
@@ -386,7 +395,10 @@ export function AdminAiRunsPage() {
               className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-left hover:bg-mist"
             >
               <span className="font-sans type-aux text-text">
-                {run.agentKey} · {run.mode} {run.targetType ? `· ${run.targetType}` : ""}
+                {rotuloDe(AGENTE_LABEL, run.agentKey)} · {rotuloDe(MODO_EXECUCAO_LABEL, run.mode)}{" "}
+                {run.targetType && run.targetType !== "none"
+                  ? `· ${rotuloDe(TIPO_ALVO_LABEL, run.targetType)}`
+                  : ""}
               </span>
               <span className="flex items-center gap-2">
                 <span className="type-aux text-text-muted">

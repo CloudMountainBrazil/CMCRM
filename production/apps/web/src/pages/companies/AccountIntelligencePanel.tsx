@@ -1,5 +1,6 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { formatCurrencyBRL } from "../../shared/currency.js";
+import { mensagemGeracaoNaoConcluida } from "../../shared/rotulos.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -746,7 +747,7 @@ export function useAccountIntelligencePanelData(companyId: string): AccountIntel
         if (panel.run?.status === "em_execucao") {
           pollRun(panel.run.id, async (run) => {
             if (run && run.status !== "concluido") {
-              setError(run.errorMessage ?? `A geração terminou com status "${run.status}".`);
+              setError(run.errorMessage ?? mensagemGeracaoNaoConcluida(run.status));
             }
             await load();
           });
@@ -782,7 +783,7 @@ export function useAccountIntelligencePanelData(companyId: string): AccountIntel
       pollRun(result.runId, async (run) => {
         setBusy(false);
         if (run && run.status !== "concluido") {
-          setError(run.errorMessage ?? `A geração terminou com status "${run?.status}".`);
+          setError(run.errorMessage ?? mensagemGeracaoNaoConcluida(run?.status));
         }
         await load();
       });

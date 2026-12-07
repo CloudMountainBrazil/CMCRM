@@ -133,6 +133,15 @@ describe("JobsFooter", () => {
     expect(screen.getByText("Ana Souza · Administrador")).toBeInTheDocument();
   });
 
+  it("D-5: usuário que não é administrador vê o NOME do perfil, nunca 'Membro'", () => {
+    render(
+      <JobsFooter user={{ ...USUARIO_TESTE, role: "member", profileSlug: "gestor-comercial" }} />,
+    );
+
+    expect(screen.getByText("Ana Souza · Gestor Comercial")).toBeInTheDocument();
+    expect(screen.queryByText(/Membro/)).not.toBeInTheDocument();
+  });
+
   /**
    * Tarefa B5 — sem conteúdo, sem link. `VITE_MANUAL_URL`/`VITE_PRIVACY_POLICY_URL` ausentes
    * (caso de hoje, o texto dos dois ainda não existe): nenhum dos dois entra no documento, e o

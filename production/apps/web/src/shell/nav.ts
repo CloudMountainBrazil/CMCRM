@@ -7,6 +7,7 @@ import {
   CommunicationsIcon,
   CompaniesIcon,
   DataQualityIcon,
+  EmailIcon,
   GroupsIcon,
   LeadsIcon,
   MeetingsIcon,
@@ -70,7 +71,7 @@ export const NAV_TOP: NavItem[] = [
   {
     label: "E-mail",
     path: "/app/communications",
-    icon: CommunicationsIcon,
+    icon: EmailIcon,
     countKey: "communications",
   },
   // Fase 11.4 Parte C (docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md), correção pós-fechamento
@@ -121,7 +122,7 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: "Sem dono",
         path: "/app/opportunities/sem-dono",
-        icon: OpportunitiesIcon,
+        icon: PeopleIcon,
         requiresAtribuirSemDono: true,
       },
       // Doc 14 Fase 5 escopo 1 (D18): Pipeline deixou de ser um segundo item para a MESMA tela.
