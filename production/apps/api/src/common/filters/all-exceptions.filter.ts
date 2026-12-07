@@ -129,9 +129,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // restante do objeto lançado continua descartado (o corpo dos demais erros não muda).
     const existingCompanyId = (exceptionResponse as { existingCompanyId?: unknown } | undefined)
       ?.existingCompanyId;
+    // CRM-F2: o `code` das recusas de licença (`LICENSE_*`) chega ao corpo — o front decide a faixa
+    // ("verificação indisponível", somente leitura, bloqueio total) por ele. Allowlist pelo prefixo:
+    // os `code` dos demais erros continuam descartados, e `statusCode`/`message` seguem como eram.
+    const codigoDeLicenca =
+      typeof codigo === "string" && codigo.startsWith("LICENSE_") ? codigo : undefined;
     void response.status(status).send({
       statusCode: status,
       message,
+      ...(codigoDeLicenca ? { code: codigoDeLicenca } : {}),
       ...(status === HttpStatus.CONFLICT && typeof existingCompanyId === "string"
         ? { existingCompanyId }
         : {}),

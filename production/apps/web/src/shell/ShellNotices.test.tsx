@@ -6,6 +6,7 @@ import {
   sinalizarLicencaVerificada,
 } from "../shared/licenca.js";
 
+vi.mock("../auth/sessao.js", () => ({ getActiveUser: vi.fn().mockResolvedValue(null) }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("../api/platform-operations.js", () => ({
   getShellNotices: vi.fn().mockResolvedValue([]),
@@ -13,8 +14,10 @@ vi.mock("../api/platform-operations.js", () => ({
 }));
 
 const { ShellNotices } = await import("./ShellNotices.js");
+const { apiGet } = await import("../api/client.js");
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   definirModoDeBloqueio(null);
   sinalizarLicencaVerificada();
 });
@@ -41,5 +44,30 @@ describe("ShellNotices — licença", () => {
     );
     act(() => definirModoDeBloqueio("full_lockout"));
     expect(await screen.findByTestId("faixa-bloqueio-licenca")).toHaveTextContent(/Bloqueio Total/);
+  });
+
+  it("com o corpo REAL do 503 da API (statusCode, message, code), a faixa e o Tentar de novo aparecem", async () => {
+    // O que o `AllExceptionsFilter` responde para o `LicenseEnforcementGuard` (ver
+    // `all-exceptions-presales-license.spec.ts` na API): o `code` vem no corpo.
+    const corpoDaApi = {
+      statusCode: 503,
+      message: "não foi possível verificar a licença — tente novamente em instantes",
+      code: "LICENSE_CHECK_UNAVAILABLE",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(corpoDaApi), {
+          status: 503,
+          headers: { "Content-Type": "application/json", "Retry-After": "30" },
+        }),
+      ),
+    );
+    render(<ShellNotices />);
+    expect(screen.queryByTestId("faixa-licenca-nao-verificada")).toBeNull();
+    await expect(apiGet("/companies")).rejects.toMatchObject({ status: 503 });
+    const faixa = await screen.findByTestId("faixa-licenca-nao-verificada");
+    expect(faixa).toHaveTextContent(/Não foi possível verificar a licença/);
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
   });
 });

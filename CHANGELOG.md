@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Correções do CRM-F achadas no navegador (07/12/2026, CRM-F2)
+- **Administração não fica mais no esqueleto.** Para o Administrador, toda rota `/app/admin/*` remontava sem parar (186 chamadas a `/session` em 6 s). A causa era o `PageViewport` (`AppShellLayout.tsx`) trocar a forma da árvore quando a página publica `fills: true`, o que remontava o `<Outlet/>` e a guarda. A árvore agora é sempre a mesma; só o `className` muda. Teste novo conta as chamadas a `/session` (uma só).
+- **Aviso de licença 503 aparece de verdade.** O `AllExceptionsFilter` descartava o `code` do corpo, e o front só mostra a faixa e o "Tentar de novo" por ele. Os códigos `LICENSE_*` agora vão no corpo (`{statusCode, message, code}`); os `code` dos outros erros seguem descartados. Isso também liga o aviso de somente leitura e de bloqueio total, que liam o mesmo campo.
+
 ### Acertos antes do master (07/12/2026, CRM-FIX)
 - **Guarda do `withScheduler()`.** `infra/temporal/src/automations/discard-backlog.ts` (descarte do acúmulo de automações, CRM-J) entrou na allowlist com a justificativa no próprio teste: lê só `organizations.id`, policy que já existia, escrita dentro de `withTenant()`. Nenhum outro arquivo foi liberado. A suíte inteira da API voltou a fechar.
 - **Metas, escrita de quem lê todas.** Testes fixam que o Diretor recebe 403 em meta pessoal alheia (PATCH e DELETE) e que o que o perfil dele permite segue valendo; o Gestor lê todas e recebe 403 ao escrever (perfil sem `sales_targets.write`).

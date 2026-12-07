@@ -62,11 +62,45 @@ describe("AllExceptionsFilter: recusa de licença na porta do PreSales", () => {
     expect(logger.error).not.toHaveBeenCalled();
   });
 
-  it("fora da porta do PreSales o corpo continua {statusCode, message}", () => {
+  it("fora da porta do PreSales o corpo é {statusCode, message} e leva o code da licença", () => {
     const { enviado, host, filtro } = montar("/api/companies");
     filtro.catch(bloqueio(), host);
     expect(enviado.status).toBe(503);
-    expect(enviado.corpo).toEqual({ statusCode: 503, message: "instalação em bloqueio total" });
+    expect(enviado.corpo).toEqual({
+      statusCode: 503,
+      message: "instalação em bloqueio total",
+      code: "LICENSE_FULL_LOCKOUT",
+    });
+  });
+
+  it("503 de verificação indisponível (corpo REAL do guard) devolve o code ao front", () => {
+    const { enviado, host, filtro } = montar("/api/companies");
+    filtro.catch(
+      new HttpException(
+        {
+          statusCode: 503,
+          code: "LICENSE_CHECK_UNAVAILABLE",
+          error: "license_check_unavailable",
+          message: "não foi possível verificar a licença — tente novamente em instantes",
+          retryAfterSeconds: 30,
+        },
+        503,
+      ),
+      host,
+    );
+    expect(enviado.status).toBe(503);
+    expect(enviado.corpo).toEqual({
+      statusCode: 503,
+      message: "não foi possível verificar a licença — tente novamente em instantes",
+      code: "LICENSE_CHECK_UNAVAILABLE",
+    });
+    expect(enviado.cabecalhos["Retry-After"]).toBe("30");
+  });
+
+  it("o code de erro que não é de licença continua descartado", () => {
+    const { enviado, host, filtro } = montar("/api/users");
+    filtro.catch(new HttpException({ message: "gerido", code: "MANAGED_BY_CMIAM" }, 409), host);
+    expect(enviado.corpo).toEqual({ statusCode: 409, message: "gerido" });
   });
 });
 
