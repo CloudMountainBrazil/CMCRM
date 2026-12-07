@@ -63,6 +63,24 @@ const LIST_COLUMNS = [
   sql<number>`(select count(*)::int from proposal_items where proposal_items.proposal_id = proposals.id)`.as(
     "itemCount",
   ),
+  // CRM-ENT: o PDF entregue pelo Pre-Sales aparece no cartão da proposta e na aba Documentos sem
+  // abrir o detalhe. Só existe quando o arquivo já foi RECEBIDO (`document_uploaded_at`); o nome é
+  // o declarado pelo PreSales e o download é sempre `GET /proposals/:id/document`.
+  sql<
+    string | null
+  >`(select ppp.document_filename from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id and ppp.document_uploaded_at is not null limit 1)`.as(
+    "documentFilename",
+  ),
+  sql<
+    string | null
+  >`(select ppp.document_size_bytes::text from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id and ppp.document_uploaded_at is not null limit 1)`.as(
+    "documentSizeBytes",
+  ),
+  sql<
+    string | null
+  >`(select ppp.document_uploaded_at from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id and ppp.document_uploaded_at is not null limit 1)`.as(
+    "documentReceivedAt",
+  ),
 ] as const;
 
 // Lista GLOBAL (decisão do dono, 11/10/2026: o menu "Propostas" virou lista real em vez de
@@ -339,6 +357,7 @@ export class ProposalsService {
           "presales_proposal_provenance.demand_id",
         )
         .select([
+          "presales_proposal_provenance.demand_id as demandId",
           "presales_proposal_provenance.presales_proposal_id as presalesProposalId",
           "presales_proposal_provenance.presales_version as presalesVersion",
           "presales_proposal_provenance.presales_status as presalesStatus",
@@ -363,8 +382,32 @@ export class ProposalsService {
         .executeTakeFirst(),
     );
     if (!linha) return null;
+    const { demandId, ...origem } = linha;
+    // CRM-ENT: a aprovação de TODAS as etapas do fluxo do Pre-Sales. Cada etapa concluída chega
+    // como o evento `proposal_step_approved` (etapa, total, quem, quando) — antes só o aprovador
+    // final aparecia na tela e as etapas anteriores só existiam na API da linha do tempo.
+    const eventos = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("presales_demand_events")
+        .select(["actor_name as approvedByName", "occurred_at as approvedAt", "details"])
+        .where("demand_id", "=", demandId)
+        .where("event", "=", "proposal_step_approved")
+        .orderBy("occurred_at", "asc")
+        .execute(),
+    );
+    const approvals = eventos
+      .filter((e) => Number(e.details?.proposal_version) === Number(linha.presalesVersion))
+      .map((e) => ({
+        step: e.details?.step === undefined ? null : Number(e.details.step),
+        stepsTotal: e.details?.steps_total === undefined ? null : Number(e.details.steps_total),
+        approvedByName: e.approvedByName,
+        approvedAt:
+          e.approvedAt instanceof Date ? e.approvedAt.toISOString() : String(e.approvedAt),
+      }))
+      .sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
     return {
-      ...linha,
+      ...origem,
+      approvals,
       approvalMaxDiscountPercent:
         linha.approvalMaxDiscountPercent === null ? null : Number(linha.approvalMaxDiscountPercent),
       documentSizeBytes: linha.documentSizeBytes === null ? null : Number(linha.documentSizeBytes),

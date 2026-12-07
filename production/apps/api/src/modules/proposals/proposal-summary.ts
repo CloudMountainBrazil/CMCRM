@@ -38,6 +38,12 @@ export function buildPresalesProposalSummary(
   currency: string,
   totalValue: number,
 ): string {
+  // CRM-ENT: o PreSales ENTREGA a proposta ao CRM, quem a envia ao cliente é o vendedor. O status
+  // `enviada` do CRM (que o funil e os relatórios leem) fica; o RÓTULO dela diz "Entregue".
+  if (status === "enviada") {
+    const total = totalValue.toLocaleString("pt-BR", { style: "currency", currency });
+    return `Proposta v${version} • Entregue pelo Pre-Sales • ${total}`;
+  }
   return `${buildLatestProposalSummary(version, status, currency, totalValue)} • Pre-Sales`;
 }
 

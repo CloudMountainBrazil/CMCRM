@@ -182,13 +182,10 @@ test("a proposta do Pre-Sales aparece na oportunidade, com origem, itens e a tri
   expect(corpoProposta.items_unmatched).toBe(1);
   expect(typeof corpoProposta.value_trail_entry_id).toBe("string");
 
-  const upload = await request.put(
-    `${portaBase}/demands/${demandRef}/proposals/1/document`,
-    {
-      headers: { "X-Pair-Key": chave, "Content-Type": "application/octet-stream" },
-      data: documento,
-    },
-  );
+  const upload = await request.put(`${portaBase}/demands/${demandRef}/proposals/1/document`, {
+    headers: { "X-Pair-Key": chave, "Content-Type": "application/octet-stream" },
+    data: documento,
+  });
   expect(upload.status(), await upload.text()).toBe(201);
 
   // ---- 4. A tela: a proposta, a origem e os itens ----------------------------------------------
@@ -206,10 +203,10 @@ test("a proposta do Pre-Sales aparece na oportunidade, com origem, itens e a tri
   await page.getByRole("button", { name: "Ver origem e composição" }).click();
   const origem = page.getByTestId("proposta-origem-presales");
   await expect(origem).toBeVisible({ timeout: 15_000 });
-  await expect(origem).toContainText("Veio do Pre-Sales");
-  await expect(origem).toContainText("enviada ao cliente");
+  await expect(origem).toContainText("Entregue pelo Pre-Sales");
+  await expect(origem).toContainText("entregue ao CRM");
   // O carimbo da aprovação de lá, e a frase que diz que a alçada daqui não a reabre.
-  await expect(origem).toContainText("Aprovada por Marina Alves");
+  await expect(origem).toContainText("Aprovação final por Marina Alves");
   await expect(origem).toContainText("A alçada de desconto do CRM não reabre esta decisão");
   // O casamento de itens dito em número, e o item solto dito como legítimo.
   await expect(origem).toContainText("1 item casou");
@@ -257,7 +254,10 @@ test("a proposta do Pre-Sales aparece na oportunidade, com origem, itens e a tri
   await page.getByRole("button", { name: "Ver origem e composição" }).click();
   await expect(page.getByTestId("proposta-origem-presales")).toBeVisible();
   await expect(page.locator("svg").getByText("80%")).toBeVisible({ timeout: 15_000 });
-  await page.screenshot({ path: "capturas-cdc16-f4/proposta-do-presales-1440.png", fullPage: true });
+  await page.screenshot({
+    path: "capturas-cdc16-f4/proposta-do-presales-1440.png",
+    fullPage: true,
+  });
 
   // ---- 6. O KPI que a trilha torna possível ----------------------------------------------------
   await page.goto("/app/reports?tab=estimativa-realidade");
@@ -273,7 +273,10 @@ test("a proposta do Pre-Sales aparece na oportunidade, com origem, itens e a tri
   // A tabela tem linha de verdade: um KPI que renderiza o cabeçalho e nenhuma linha teria passado
   // nas duas asserções acima sem medir nada.
   await expect(page.getByRole("table").first().locator("tbody tr").first()).toBeVisible();
-  await page.screenshot({ path: "capturas-cdc16-f4/kpi-estimativa-realidade-1440.png", fullPage: true });
+  await page.screenshot({
+    path: "capturas-cdc16-f4/kpi-estimativa-realidade-1440.png",
+    fullPage: true,
+  });
 
   // ---- 7. 390 com RELOAD ----------------------------------------------------------------------
   // O shell decide o layout na montagem: trocar o viewport sem recarregar captura a página larga

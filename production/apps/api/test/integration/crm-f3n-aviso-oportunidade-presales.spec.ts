@@ -172,10 +172,10 @@ describe("CRM-F3N — aviso da oportunidade criada pelo PreSales", () => {
       occurred_at: new Date().toISOString(),
     });
     expect(r.status).toBe(202);
-    const marco = `A proposta de ${nome} foi enviada ao cliente`;
+    const marco = `Proposta entregue pelo Pre-Sales: ${nome}`;
     const doDono = await avisos(dono.id, marco);
     expect(doDono).toHaveLength(1);
-    expect(doDono[0]?.route).toBe(`/opportunities/${criada.crm_opportunity_id}`);
+    expect(doDono[0]?.route).toBe(`/opportunities/${criada.crm_opportunity_id}?tab=propostas`);
     expect(await avisos(admin1.id, marco)).toHaveLength(0);
     expect(await avisos(admin2.id, marco)).toHaveLength(0);
   });
@@ -188,7 +188,7 @@ describe("CRM-F3N — aviso da oportunidade criada pelo PreSales", () => {
       occurred_at: new Date().toISOString(),
     });
     expect(r.status).toBe(202);
-    const marco = `A proposta de ${nome} foi enviada ao cliente`;
+    const marco = `Proposta entregue pelo Pre-Sales: ${nome}`;
     expect(await avisos(admin1.id, marco)).toHaveLength(1);
     expect(await avisos(admin2.id, marco)).toHaveLength(1);
     expect(await avisos(dono.id, marco)).toHaveLength(0);

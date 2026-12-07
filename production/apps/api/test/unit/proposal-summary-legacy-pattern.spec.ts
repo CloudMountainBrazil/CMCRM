@@ -55,11 +55,24 @@ describe("resumo da proposta do Pre-Sales", () => {
   });
 
   it("a integração grava pelo formatador do CRM + origem, e isso não casa mais com o cru", () => {
-    const novo = buildPresalesProposalSummary(1, "enviada", "BRL", 2400.8);
-    expect(novo).toBe(`${buildLatestProposalSummary(1, "enviada", "BRL", 2400.8)} • Pre-Sales`);
-    expect(novo).toBe(`Proposta v1 • Enviada • R$${NBSP}2.400,80 • Pre-Sales`);
+    const novo = buildPresalesProposalSummary(1, "rascunho", "BRL", 2400.8);
+    expect(novo).toBe(`${buildLatestProposalSummary(1, "rascunho", "BRL", 2400.8)} • Pre-Sales`);
+    expect(novo).toBe(`Proposta v1 • Rascunho • R$${NBSP}2.400,80 • Pre-Sales`);
     expect(PADRAO_RESUMO_CRU_DO_PRESALES.test(novo)).toBe(false);
     expect(PADRAO_RESUMO_MOEDA_DUPLICADA.test(novo)).toBe(false);
+  });
+
+  it("CRM-ENT: a proposta entregue (enviada) diz 'Entregue pelo Pre-Sales', na moeda certa", () => {
+    expect(buildPresalesProposalSummary(1, "enviada", "BRL", 2400.8)).toBe(
+      `Proposta v1 • Entregue pelo Pre-Sales • R$${NBSP}2.400,80`,
+    );
+    expect(buildPresalesProposalSummary(2, "enviada", "USD", 1000)).toBe(
+      `Proposta v2 • Entregue pelo Pre-Sales • US$${NBSP}1.000,00`,
+    );
+    // a proposta do CRM continua "Enviada": o rótulo novo é só do Pre-Sales
+    expect(buildLatestProposalSummary(1, "enviada", "BRL", 2400.8)).toBe(
+      `Proposta v1 • Enviada • R$${NBSP}2.400,80`,
+    );
   });
 
   it("o padrão cru não casa resumo de proposta do CRM", () => {

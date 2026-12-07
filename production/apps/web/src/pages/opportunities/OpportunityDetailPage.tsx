@@ -3,10 +3,13 @@ import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { OpportunityMessagingPanel } from "./OpportunityMessagingPanel.js";
 import { PresalesPanel } from "./PresalesPanel.js";
 import { ValueTrailPanel } from "./ValueTrailPanel.js";
+import { usePresalesLiveUpdates } from "./usePresalesLiveUpdates.js";
+import { resumoDaProposta } from "../proposals/format.js";
 import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -813,7 +816,9 @@ function OverviewTab({
   opportunity,
   riskLevel,
   isClosed,
+  refreshKey,
 }: {
+  refreshKey: number;
   opportunity: OpportunityListItemDto;
   riskLevel: ReturnType<typeof opportunityRiskLevel>;
   isClosed: boolean;
@@ -822,7 +827,9 @@ function OverviewTab({
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       <AccountCard title="Situação atual">
         {opportunity.latestProposalSummary ? (
-          <p className="font-sans type-body text-text">{opportunity.latestProposalSummary}</p>
+          <p className="font-sans type-body text-text">
+            {resumoDaProposta(opportunity.latestProposalSummary)}
+          </p>
         ) : (
           <CardEmpty>Sem resumo de situação registrado para esta oportunidade ainda.</CardEmpty>
         )}
@@ -854,7 +861,7 @@ function OverviewTab({
         trilha aqui, ele abriria a oportunidade e encontraria um número que não digitou, sem nada
         dizendo quem o mudou.
       */}
-      <ValueTrailPanel opportunityId={opportunity.id} />
+      <ValueTrailPanel key={refreshKey} opportunityId={opportunity.id} />
       <AccountCard title="Riscos">
         <div className="flex items-center justify-between">
           <span className="type-eyebrow text-text-muted">Nível</span>
@@ -1214,6 +1221,9 @@ const TAB_VALUES = [
   "presales",
   "mensagens",
   "historico",
+  // CRM-ENT: a aba existe nos `items` do `<Tabs>` desde a C2 e nunca esteve aqui — `?tab=enriquecimento`
+  // caía na primeira aba.
+  "enriquecimento",
 ];
 /** `TAB_VALUES[0]` sem o `| undefined` do `noUncheckedIndexedAccess` (tsconfig.base.json). */
 const FIRST_TAB: string = TAB_VALUES[0] ?? "visao";
@@ -1427,6 +1437,38 @@ export function OpportunityDetailPage() {
       cancelled = true;
     };
   }, [opportunityId, podeVerTrilha]);
+
+  /*
+   * CRM-ENT (item 6c): o canal ao vivo do PreSales (SSE) só alimentava a aba PreSales. Agora a
+   * própria página escuta: quando a proposta (ou um evento) chega, o cabeçalho, a Visão geral
+   * (valor e trilha), Produtos, Propostas e Documentos se atualizam sem recarregar a página.
+   * A primeira conexão não recarrega nada (a página acabou de carregar); as seguintes, sim — é o
+   * que fecha a janela de "o que chegou enquanto o canal estava caído".
+   */
+  const [entregaAoVivo, setEntregaAoVivo] = useState(0);
+  const jaConectou = useRef(false);
+  const adiamentoAoVivo = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recarregarAoVivo = useCallback(() => {
+    if (adiamentoAoVivo.current) clearTimeout(adiamentoAoVivo.current);
+    adiamentoAoVivo.current = setTimeout(() => {
+      if (!opportunityId) return;
+      getOpportunity(opportunityId)
+        .then(setOpportunity)
+        .catch(() => undefined);
+      setEntregaAoVivo((n) => n + 1);
+    }, 400);
+  }, [opportunityId]);
+  const aoConectarAoVivo = useCallback(() => {
+    if (jaConectou.current) recarregarAoVivo();
+    jaConectou.current = true;
+  }, [recarregarAoVivo]);
+  usePresalesLiveUpdates(opportunityId, aoConectarAoVivo, recarregarAoVivo);
+  useEffect(
+    () => () => {
+      if (adiamentoAoVivo.current) clearTimeout(adiamentoAoVivo.current);
+    },
+    [],
+  );
 
   if (loading) {
     return (
@@ -1669,7 +1711,12 @@ export function OpportunityDetailPage() {
             label: "Visão geral",
             icon: <LayoutDashboard />,
             content: (
-              <OverviewTab opportunity={opportunity} riskLevel={riskLevel} isClosed={isClosed} />
+              <OverviewTab
+                opportunity={opportunity}
+                riskLevel={riskLevel}
+                isClosed={isClosed}
+                refreshKey={entregaAoVivo}
+              />
             ),
           },
           {
@@ -1729,6 +1776,7 @@ export function OpportunityDetailPage() {
             content: (
               <OpportunityProductsPanel
                 opportunityId={opportunityId}
+                refreshKey={entregaAoVivo}
                 onPromoted={() => {
                   if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
                 }}
@@ -1752,6 +1800,7 @@ export function OpportunityDetailPage() {
             content: (
               <ProposalsPanel
                 opportunityId={opportunityId}
+                refreshKey={entregaAoVivo}
                 onSummaryChanged={() => {
                   if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
                 }}
@@ -1762,7 +1811,7 @@ export function OpportunityDetailPage() {
             value: "documentos",
             label: "Documentos",
             icon: <FileText />,
-            content: <DocumentsPanel opportunityId={opportunityId} />,
+            content: <DocumentsPanel opportunityId={opportunityId} refreshKey={entregaAoVivo} />,
           },
           {
             value: "presales",

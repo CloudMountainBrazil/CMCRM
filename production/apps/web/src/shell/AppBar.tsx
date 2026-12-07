@@ -233,7 +233,14 @@ export function AppBar({
       );
       markNotificationRead(notification.id).catch(() => undefined);
     }
-    void navigate({ to: notification.route });
+    // CRM-ENT: o aviso da proposta leva à aba (`?tab=propostas`); o roteador quer a query em
+    // `search`, não colada no caminho.
+    const [caminho = notification.route, consulta] = notification.route.split("?");
+    void navigate(
+      consulta
+        ? { to: caminho, search: Object.fromEntries(new URLSearchParams(consulta)) }
+        : { to: caminho },
+    );
   }
 
   const isNavItemVisible = (item: NavItem) =>

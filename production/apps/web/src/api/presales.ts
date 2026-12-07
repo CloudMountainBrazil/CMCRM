@@ -210,7 +210,7 @@ export const ROTULO_DO_EVENTO: Record<NomeDeEvento, string> = {
   sla_breached: "Prazo vencido",
   proposal_ready: "Proposta aprovada internamente",
   proposal_rejected: "Rejeitada na aprovação interna",
-  proposal_sent: "Enviada ao cliente",
+  proposal_sent: "Proposta entregue pelo Pre-Sales",
   proposal_accepted: "Aceita pelo cliente",
   proposal_declined: "Recusada pelo cliente",
   poc_started: "POC iniciada",
@@ -229,7 +229,7 @@ export const ROTULO_DO_EVENTO: Record<NomeDeEvento, string> = {
   poc_lost: "POC aprovada: perdida",
   requirements_reviewed: "Requisitos revisados",
   project_canceled: "Projeto cancelado no PreSales",
-  requirements_review_reopened: "Requisitos editados após revisão",
+  requirements_review_reopened: "Revisão de requisitos reaberta",
 };
 
 /** O que a tela escreve para um nome que o contrato não conhece — nunca a chave crua. */

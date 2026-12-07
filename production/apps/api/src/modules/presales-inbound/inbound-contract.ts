@@ -917,7 +917,7 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
     case "completed":
       return `O pré-vendas concluiu a demanda de ${oportunidade}`;
     case "proposal_ready":
-      return `A proposta de ${oportunidade} está pronta`;
+      return tituloDaPropostaEntregue(oportunidade);
     case "sla_breached":
       return `O prazo da demanda de ${oportunidade} venceu`;
     case "poc_started":
@@ -931,7 +931,8 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
     case "pricing_ready":
       return `A precificação de ${oportunidade} ficou pronta`;
     case "proposal_sent":
-      return `A proposta de ${oportunidade} foi enviada ao cliente`;
+      // CRM-ENT: o PreSales ENTREGA a proposta ao CRM; quem fala com o cliente é o vendedor.
+      return tituloDaPropostaEntregue(oportunidade);
     case "proposal_accepted":
       return `O cliente aceitou a proposta de ${oportunidade}`;
     case "proposal_rejected":
@@ -943,18 +944,46 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
   }
 }
 
-/** Aviso aos administradores quando o PreSales cria a oportunidade aqui (CRM-F3N). */
-export function tituloDaOportunidadeVindaDoPresales(oportunidade: string): string {
-  return `Nova oportunidade vinda do PreSales: ${oportunidade} — atribua um responsável`;
+/**
+ * Aviso aos administradores quando o PreSales cria a oportunidade aqui (CRM-F3N).
+ *
+ * CRM-ENT (interpretação da gerente, 07/12/2026): se a oportunidade JÁ nasce com responsável
+ * (empresa com dono), não há o que atribuir e o aviso diz só que ela chegou. Sem responsável,
+ * continua pedindo a atribuição.
+ */
+export function tituloDaOportunidadeVindaDoPresales(
+  oportunidade: string,
+  comResponsavel = false,
+): string {
+  const base = `Nova oportunidade vinda do PreSales: ${oportunidade}`;
+  return comResponsavel ? base : `${base} — atribua um responsável`;
+}
+
+/** O título do aviso quando o PreSales ENTREGA a proposta no CRM (CRM-ENT). */
+export function tituloDaPropostaEntregue(oportunidade: string): string {
+  return `Proposta entregue pelo Pre-Sales: ${oportunidade}`;
 }
 
 /**
- * O título do aviso quando uma versão da proposta CHEGA (PUT da proposta). Não é o "pronta" do
- * marco `proposal_ready` (esse é o evento do PreSales): chegar é receber a versão, e a versão vai
- * no título para o aviso ser único por demanda e versão.
+ * O corpo do aviso de entrega: "Versão N · R$ 1.234,56". Proposta sem valor (tipo técnico ou
+ * total 0) NÃO mostra "R$ 0,00": diz "Versão N · proposta técnica" ou só "Versão N".
  */
-export function tituloDaNovaVersaoDaProposta(oportunidade: string, versao: number): string {
-  return `Chegou a versão ${versao} da proposta de ${oportunidade}`;
+export function corpoDaPropostaEntregue(entrada: {
+  versao: number;
+  moeda: string;
+  total: number;
+  tipo?: string | null;
+}): string {
+  const versao = `Versão ${entrada.versao}`;
+  if (entrada.tipo === "technical") return `${versao} · proposta técnica`;
+  if (!Number.isFinite(entrada.total) || entrada.total <= 0) return versao;
+  let valor: string;
+  try {
+    valor = entrada.total.toLocaleString("pt-BR", { style: "currency", currency: entrada.moeda });
+  } catch {
+    valor = `${entrada.moeda} ${entrada.total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  return `${versao} · ${valor}`;
 }
 
 // ─── F4: a proposta (D22, D23, D24) ────────────────────────────────────────────────────────────

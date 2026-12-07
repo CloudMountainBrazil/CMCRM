@@ -331,7 +331,7 @@ describe("obra 2 / 1A — registrarEvento com o catálogo de 29 eventos", () => 
     await service.registrarEvento(par, ref, chave(), ev("proposal_sent"));
     await service.registrarEvento(par, ref, chave(), ev("proposal_rejected"));
     expect(await notificacoes(ref)).toEqual([
-      "A proposta de Oportunidade 1A foi enviada ao cliente",
+      "Proposta entregue pelo Pre-Sales: Oportunidade 1A",
       "A proposta de Oportunidade 1A foi recusada",
     ]);
   });

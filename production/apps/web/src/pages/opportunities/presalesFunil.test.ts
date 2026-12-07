@@ -429,7 +429,7 @@ describe("rótulos e nomes do contrato", () => {
   it("são 29 nomes, todos com rótulo", () => {
     expect(EVENTOS_DO_CONTRATO).toHaveLength(29);
     expect(new Set(EVENTOS_DO_CONTRATO).size).toBe(29);
-    expect(rotuloDoEvento("requirements_review_reopened")).toBe("Requisitos editados após revisão");
+    expect(rotuloDoEvento("requirements_review_reopened")).toBe("Revisão de requisitos reaberta");
     for (const nome of EVENTOS_DO_CONTRATO) expect(ROTULO_DO_EVENTO[nome]).toBeTruthy();
   });
 

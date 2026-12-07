@@ -1,7 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import {
   Cell,
   LabelList,
@@ -14,7 +14,6 @@ import { submitProposalForApproval } from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
-  downloadProposalDocument,
   getProposal,
   listProposalsByOpportunity,
   updateProposal,
@@ -23,9 +22,10 @@ import {
   type ProposalPresalesOriginDto,
   type ProposalStatus,
 } from "../../api/proposals.js";
-import { formatCurrencyBRL } from "../opportunities/format.js";
 import { CreateProposalDialog } from "./CreateProposalDialog.js";
-import { PROPOSAL_STATUS_LABEL } from "./format.js";
+import { formatarMoeda, rotuloDoStatusDaProposta } from "./format.js";
+import { handleDownloadProposalDocument } from "./downloadProposalDocument.js";
+import { ProposalItemsTable } from "./ProposalItemsTable.js";
 
 /*
  * Fase do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): `Badge`/`Button`/
@@ -238,7 +238,7 @@ const STATUS_NO_PRESALES: Record<string, string> = {
   draft: "rascunho no Pre-Sales",
   in_approval: "em aprovação no Pre-Sales",
   approved: "aprovada no Pre-Sales",
-  sent: "enviada ao cliente",
+  sent: "entregue ao CRM",
   revised: "em revisão no Pre-Sales",
   accepted: "aceita pelo cliente",
   rejected: "aprovação interna recusada no Pre-Sales",
@@ -268,15 +268,29 @@ function Linha({ children }: { children: ReactNode }) {
 /** O carimbo da aprovação já feita do outro lado — ou a ausência dele, dita em voz alta. */
 function frasesDaAprovacao(origem: ProposalPresalesOriginDto): string {
   if (!origem.approvedByName && !origem.approvedAt) {
-    return "Sem carimbo de aprovação — o Pre-Sales não declarou quem aprovou esta versão.";
+    return "Sem carimbo de aprovação final — o Pre-Sales não declarou quem aprovou esta versão.";
   }
-  const partes = ["Aprovada"];
+  const partes = ["Aprovação final"];
   if (origem.approvedByName) partes.push(`por ${origem.approvedByName}`);
   if (origem.approvedAt) partes.push(`em ${new Date(origem.approvedAt).toLocaleString("pt-BR")}`);
   if (origem.approvalMaxDiscountPercent !== null) {
     partes.push(`· teto de desconto de lá: ${origem.approvalMaxDiscountPercent}%`);
   }
   return `${partes.join(" ")}. A alçada de desconto do CRM não reabre esta decisão.`;
+}
+
+/** A aprovação de CADA etapa do fluxo do Pre-Sales ("etapa 1 de 2: Fulano, em ..."). */
+function frasesDasEtapas(origem: ProposalPresalesOriginDto): string[] {
+  return (origem.approvals ?? []).map((etapa) => {
+    const posicao =
+      etapa.step === null
+        ? "Etapa"
+        : etapa.stepsTotal === null
+          ? `Etapa ${etapa.step}`
+          : `Etapa ${etapa.step} de ${etapa.stepsTotal}`;
+    const quem = etapa.approvedByName ? ` aprovada por ${etapa.approvedByName}` : " aprovada";
+    return `${posicao}${quem} em ${new Date(etapa.approvedAt).toLocaleString("pt-BR")}.`;
+  });
 }
 
 /** Quantos itens casaram com o catálogo e quantos entraram soltos (D23) — solto não é erro. */
@@ -296,58 +310,44 @@ function fraseDoDocumento(origem: ProposalPresalesOriginDto): string {
   return `Documento "${origem.documentFilename}" recebido${tamanho}, sha256 conferido.`;
 }
 
-/**
- * Baixa o PDF real recebido do Pre-Sales (achado do dono, 23/09/2026 — o arquivo era
- * armazenado e nunca oferecido para download). Mesmo padrão de
- * `handleDownloadAttachment`/`OpportunityMessagingPanel.tsx`.
- */
-async function handleDownloadProposalDocument(proposalId: string): Promise<void> {
-  try {
-    const { blob, fileName } = await downloadProposalDocument(proposalId);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    link.click();
-    URL.revokeObjectURL(url);
-  } catch (err) {
-    window.alert(err instanceof ApiError ? err.message : "Não foi possível baixar o documento.");
-  }
-}
+const ROTULO_DO_TIPO: Record<string, string> = {
+  commercial: "comercial",
+  technical: "técnica",
+  technical_commercial: "técnico-comercial",
+};
 
-function OrigemPresales({
-  proposalId,
-  origem,
-}: {
-  proposalId: string;
-  origem: ProposalPresalesOriginDto;
-}) {
+function OrigemPresales({ origem }: { origem: ProposalPresalesOriginDto }) {
   const demanda = origem.demandRef ? ` · demanda ${origem.demandRef}` : "";
+  const etapas = frasesDasEtapas(origem);
   return (
     <div
       data-testid="proposta-origem-presales"
       className="flex flex-col gap-1 rounded-lg border border-border bg-neutral-50 px-3 py-2.5"
     >
       <span className="font-sans text-xs font-semibold text-text">
-        Veio do Pre-Sales · versão {origem.presalesVersion} ·{" "}
+        Entregue pelo Pre-Sales · versão {origem.presalesVersion} ·{" "}
         {STATUS_NO_PRESALES[origem.presalesStatus] ?? origem.presalesStatus}
         {demanda}
       </span>
-      <Linha>{frasesDaAprovacao(origem)}</Linha>
-      <Linha>{fraseDoCasamento(origem)}</Linha>
+      {origem.proposalType ? (
+        <Linha>
+          Tipo da proposta: {ROTULO_DO_TIPO[origem.proposalType] ?? origem.proposalType}
+        </Linha>
+      ) : null}
       {origem.paymentTerms ? <Linha>Pagamento: {origem.paymentTerms}</Linha> : null}
       {origem.deliveryTerms ? <Linha>Entrega: {origem.deliveryTerms}</Linha> : null}
-      <Linha>{fraseDoDocumento(origem)}</Linha>
-      {origem.documentUploadedAt ? (
-        <button
-          type="button"
-          data-testid="baixar-documento-proposta"
-          onClick={() => void handleDownloadProposalDocument(proposalId)}
-          className="self-start font-sans text-xs text-brand-600 underline underline-offset-2"
-        >
-          Baixar documento ({origem.documentFilename})
-        </button>
+      {etapas.length > 0 ? (
+        <ul data-testid="proposta-etapas-aprovadas" className="flex flex-col gap-0.5">
+          {etapas.map((frase) => (
+            <li key={frase}>
+              <Linha>{frase}</Linha>
+            </li>
+          ))}
+        </ul>
       ) : null}
+      <Linha>{frasesDaAprovacao(origem)}</Linha>
+      <Linha>{fraseDoCasamento(origem)}</Linha>
+      <Linha>{fraseDoDocumento(origem)}</Linha>
       {origem.link ? (
         <a
           className="font-sans type-aux text-brand-600 underline underline-offset-2"
@@ -385,6 +385,11 @@ export interface ProposalsPanelProps {
    * real de status.
    */
   onSummaryChanged?: () => void;
+  /**
+   * CRM-ENT: contador que a página da oportunidade incrementa quando o canal ao vivo avisa que algo
+   * chegou do Pre-Sales (proposta, evento). Mudou, recarrega a lista e descarta os detalhes lidos.
+   */
+  refreshKey?: number;
 }
 
 /**
@@ -396,7 +401,11 @@ export interface ProposalsPanelProps {
  * `OpportunitiesService.update`, nunca escrita direta), refletindo também na aba "Visão
  * geral" (card "Situação atual").
  */
-export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPanelProps) {
+export function ProposalsPanel({
+  opportunityId,
+  onSummaryChanged,
+  refreshKey = 0,
+}: ProposalsPanelProps) {
   const escrita = useEscritaBloqueada();
   const [info, setInfo] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -405,10 +414,14 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
   // design-system): lista de propostas (`ProposalListItemDto`) não carrega os itens, só
   // `itemCount`/`totalValue` — os itens (produto/lineTotal) só existem no detalhe
   // (`GET /proposals/:id`, já existente, sem endpoint novo), carregado sob demanda ao expandir.
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // CRM-ENT: a proposta do Pre-Sales abre já com a tabela de itens, as condições e a aprovação à
+  // vista (o dono não quer clicar para ver o que foi entregue); a do CRM continua sob demanda.
+  // `aberta[id]` guarda só a escolha explícita de quem clicou.
+  const [aberta, setAberta] = useState<Record<string, boolean>>({});
+  // A chave leva o `refreshKey`: uma entrega nova invalida o detalhe lido antes.
   const [detailById, setDetailById] = useState<Record<string, ProposalDetailDto>>({});
-  const [detailLoadingId, setDetailLoadingId] = useState<string | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const chaveDoDetalhe = (id: string) => `${id}@${refreshKey}`;
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
@@ -423,7 +436,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
     } catch (err) {
       throw new Error(mensagemDeCarregamento(err, "as propostas"), { cause: err });
     }
-  }, [opportunityId]);
+  }, [opportunityId, refreshKey]);
   const proposals = proposalsQuery.data ?? [];
   const loading = proposalsQuery.loading;
   const [error, setError] = useState<string | null>(null);
@@ -437,24 +450,49 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
     proposalsQuery.refetch();
   }
 
-  async function toggleComposition(proposal: ProposalListItemDto) {
-    if (expandedId === proposal.id) {
-      setExpandedId(null);
-      return;
-    }
-    setExpandedId(proposal.id);
-    if (detailById[proposal.id]) return;
+  const estaAberta = (proposal: ProposalListItemDto) =>
+    aberta[proposal.id] ?? proposal.origin === "presales";
+
+  async function carregarDetalhe(proposal: ProposalListItemDto) {
+    const chave = chaveDoDetalhe(proposal.id);
     setDetailError(null);
-    setDetailLoadingId(proposal.id);
     try {
       const detail = await getProposal(proposal.id);
-      setDetailById((current) => ({ ...current, [proposal.id]: detail }));
+      setDetailById((current) => ({ ...current, [chave]: detail }));
     } catch (err) {
       setDetailError(mensagemDeCarregamento(err, "a composição da proposta"));
-    } finally {
-      setDetailLoadingId(null);
     }
   }
+
+  async function toggleComposition(proposal: ProposalListItemDto) {
+    const abrir = !estaAberta(proposal);
+    setAberta((current) => ({ ...current, [proposal.id]: abrir }));
+    if (abrir && !detailById[chaveDoDetalhe(proposal.id)]) await carregarDetalhe(proposal);
+  }
+
+  // As propostas do Pre-Sales abrem sozinhas: busca o detalhe de quem ainda não tem.
+  const pendentesDeDetalhe = proposals
+    .filter((p) => p.origin === "presales" && estaAberta(p) && !detailById[chaveDoDetalhe(p.id)])
+    .map((p) => p.id)
+    .join(",");
+  useEffect(() => {
+    if (!pendentesDeDetalhe) return;
+    let cancelado = false;
+    const ids = pendentesDeDetalhe.split(",");
+    for (const id of ids) {
+      const chave = `${id}@${refreshKey}`;
+      getProposal(id)
+        .then((detail) => {
+          if (!cancelado) setDetailById((current) => ({ ...current, [chave]: detail }));
+        })
+        .catch((err: unknown) => {
+          if (!cancelado) setDetailError(mensagemDeCarregamento(err, "a composição da proposta"));
+        });
+    }
+    return () => {
+      cancelado = true;
+    };
+  }, [pendentesDeDetalhe, refreshKey]);
 
   async function advanceStatus(proposal: ProposalListItemDto, status: "aceita" | "recusada") {
     setBusyId(proposal.id);
@@ -535,14 +573,14 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-text">
                   Proposta <span className="type-eyebrow text-text-muted">v{proposal.version}</span>{" "}
-                  · {formatCurrencyBRL(proposalTotalValueNumber(proposal))}
+                  · {formatarMoeda(proposalTotalValueNumber(proposal), proposal.currency)}
                 </span>
                 <span className="flex items-center gap-1.5">
                   {proposal.origin === "presales" ? (
                     <Badge variant="inactive">Pre-Sales</Badge>
                   ) : null}
                   <Badge variant={STATUS_VARIANT[proposal.status]}>
-                    {PROPOSAL_STATUS_LABEL[proposal.status]}
+                    {rotuloDoStatusDaProposta(proposal)}
                   </Badge>
                 </span>
               </div>
@@ -553,7 +591,8 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   ? ` · responsável: ${proposal.responsibleUserName}`
                   : ""}
               </span>
-              {proposal.conditions ? (
+              {/* Proposta do Pre-Sales: pagamento e entrega aparecem UMA vez, no bloco de origem. */}
+              {proposal.conditions && proposal.origin !== "presales" ? (
                 <span className="font-sans type-aux text-text-muted">{proposal.conditions}</span>
               ) : null}
               {proposal.status === "aguardando_aprovacao" ? (
@@ -562,6 +601,19 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   Aprovações.
                 </p>
               ) : null}
+              {proposal.origin === "presales" && proposal.documentFilename ? (
+                <div className="pt-0.5">
+                  <Button
+                    variant="primary"
+                    className="px-2.5 py-1 type-button-sm"
+                    data-testid="baixar-proposta-pdf"
+                    title={proposal.documentFilename}
+                    onClick={() => void handleDownloadProposalDocument(proposal.id)}
+                  >
+                    Baixar proposta (PDF)
+                  </Button>
+                </div>
+              ) : null}
               {proposal.itemCount > 1 || proposal.origin === "presales" ? (
                 <div className="pt-1">
                   <Button
@@ -569,44 +621,52 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                     className="px-2.5 py-1 type-button-sm"
                     onClick={() => void toggleComposition(proposal)}
                   >
-                    {expandedId === proposal.id
+                    {estaAberta(proposal)
                       ? "Ocultar detalhe"
                       : proposal.origin === "presales"
                         ? "Ver origem e composição"
                         : "Ver composição de produtos"}
                   </Button>
-                  {expandedId === proposal.id ? (
+                  {estaAberta(proposal) ? (
                     <div className="mt-2 rounded-lg border border-border bg-neutral-50 px-3 py-3">
-                      {detailLoadingId === proposal.id ? (
-                        <p className="font-sans type-aux text-text-muted">Carregando…</p>
-                      ) : detailError ? (
-                        <InlineError message={detailError} />
-                      ) : detailById[proposal.id] ? (
+                      {detailById[chaveDoDetalhe(proposal.id)] ? (
                         <div className="flex flex-col gap-3">
-                          {detailById[proposal.id]!.presales ? (
+                          {detailById[chaveDoDetalhe(proposal.id)]!.presales ? (
                             <OrigemPresales
-                              proposalId={proposal.id}
-                              origem={detailById[proposal.id]!.presales!}
+                              origem={detailById[chaveDoDetalhe(proposal.id)]!.presales!}
                             />
                           ) : null}
-                          {detailById[proposal.id]!.items.length > 1 ? (
+                          <ProposalItemsTable
+                            items={detailById[chaveDoDetalhe(proposal.id)]!.items}
+                            currency={proposal.currency}
+                            totalValue={proposal.totalValue}
+                            legenda={`Itens da proposta v${proposal.version}`}
+                          />
+                          {detailById[chaveDoDetalhe(proposal.id)]!.items.length > 1 ? (
                             <DistributionPieChart
-                              slices={detailById[proposal.id]!.items.map((item) => ({
-                                key: item.id,
-                                // O rótulo mostra o código que o item TROUXE quando ele não casou
-                                // com produto nenhum — sem isso, o item solto vira só uma
-                                // descrição e a informação de que havia um código se perde na tela.
-                                label:
-                                  item.productName ??
-                                  (item.externalCode
-                                    ? `${item.externalCode} — ${item.description}`
-                                    : item.description),
-                                value: Number(item.lineTotal),
-                              }))}
+                              formatValue={(valor) => formatarMoeda(valor, proposal.currency)}
+                              slices={detailById[chaveDoDetalhe(proposal.id)]!.items.map(
+                                (item) => ({
+                                  key: item.id,
+                                  // O rótulo mostra o código que o item TROUXE quando ele não casou
+                                  // com produto nenhum — sem isso, o item solto vira só uma
+                                  // descrição e a informação de que havia um código se perde na tela.
+                                  label:
+                                    item.productName ??
+                                    (item.externalCode
+                                      ? `${item.externalCode} — ${item.description}`
+                                      : item.description),
+                                  value: Number(item.lineTotal),
+                                }),
+                              )}
                             />
                           ) : null}
                         </div>
-                      ) : null}
+                      ) : detailError ? (
+                        <InlineError message={detailError} />
+                      ) : (
+                        <p className="font-sans type-aux text-text-muted">Carregando…</p>
+                      )}
                     </div>
                   ) : null}
                 </div>

@@ -14,7 +14,7 @@ Cada cliente roda a própria instalação, com banco e fila próprios. Dentro de
 ## Para quem serve
 
 - **Equipes comerciais** que vendem para empresas: executivos, gestores e diretores comerciais.
-- **Pré-vendas**, que recebe demandas e devolve proposta e valor. Quando a instalação está pareada com o PreSales, cada oportunidade ganha uma aba própria.
+- **Pré-vendas**, que recebe demandas e devolve proposta e valor. Na versão integrada o PreSales ENTREGA a proposta no CMCRM, com aviso ao dono da oportunidade e o PDF dentro dela; nem o CMCRM nem o PreSales envia ao cliente. Quando a instalação está pareada com o PreSales, cada oportunidade ganha uma aba própria.
 - **Administradores da organização**, que cuidam de usuários, perfis de acesso, integrações, privacidade e licença.
 - **Equipe de operação**, que instala, atualiza e faz backup.
 

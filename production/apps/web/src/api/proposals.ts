@@ -43,6 +43,10 @@ export interface ProposalListItemDto {
   createdAt: string;
   updatedAt: string;
   itemCount: number;
+  /** CRM-ENT: o PDF entregue pelo Pre-Sales, quando já foi recebido (baixa por `GET /proposals/:id/document`). */
+  documentFilename?: string | null;
+  documentSizeBytes?: string | null;
+  documentReceivedAt?: string | null;
   /** F4 do doc 16: 'crm' | 'presales'. Proposta do Pre-Sales não é editada nem reaprovada aqui (D24). */
   origin: "crm" | "presales";
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
@@ -63,6 +67,13 @@ export interface ProposalPresalesOriginDto {
   approvedByName: string | null;
   approvedAt: string | null;
   approvalMaxDiscountPercent: number | null;
+  /** CRM-ENT: a aprovação de CADA etapa do fluxo do Pre-Sales (evento `proposal_step_approved`), em ordem. */
+  approvals?: Array<{
+    step: number | null;
+    stepsTotal: number | null;
+    approvedByName: string | null;
+    approvedAt: string;
+  }>;
   documentFilename: string | null;
   documentMimeType: string | null;
   documentSizeBytes: number | null;
