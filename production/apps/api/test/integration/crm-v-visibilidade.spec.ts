@@ -268,14 +268,17 @@ describe("CRM-V: visibilidade de funis, metas e agenda (matriz por perfil)", () 
 
     it("Diretor: meta PESSOAL alheia que ele lê = 403 (PATCH e DELETE); a meta continua intacta", async () => {
       expect(
-        (await as(diretor).patch(`/sales-targets/${meta.pessoalB}`).send({ targetValue: 5 })).status,
+        (await as(diretor).patch(`/sales-targets/${meta.pessoalB}`).send({ targetValue: 5 }))
+          .status,
       ).toBe(403);
       expect((await as(diretor).del(`/sales-targets/${meta.pessoalB}`)).status).toBe(403);
       const dono = (await as(execB).get("/sales-targets")).body as Array<{
         id: string;
         targetValue: number;
       }>;
-      expect(dono.find((t) => t.id === meta.pessoalB)?.targetValue).toBe(PERIOD.targetValue);
+      expect(Number(dono.find((t) => t.id === meta.pessoalB)?.targetValue)).toBe(
+        PERIOD.targetValue,
+      );
     });
 
     it("Diretor: o que o perfil permite (sales_targets.write) segue valendo — meta de liderança de outro = 200", async () => {
@@ -309,8 +312,11 @@ describe("CRM-V: visibilidade de funis, metas e agenda (matriz por perfil)", () 
         ).status,
       ).toBe(403);
       expect(
-        (await as(gestor).post("/sales-targets").send({ ...PERIOD, metricKey: "novos_leads" }))
-          .status,
+        (
+          await as(gestor)
+            .post("/sales-targets")
+            .send({ ...PERIOD, metricKey: "novos_leads" })
+        ).status,
       ).toBe(403);
     });
   });

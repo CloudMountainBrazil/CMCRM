@@ -341,7 +341,7 @@ describe("CRM-E passo 0: recorte do CRM-B nas rotas por id", () => {
       expect(seenByAdmin).not.toContain(theirs);
     });
 
-    it("metas: o Executivo A NÃO vê a meta de liderança de B (só a própria), nunca a meta pessoal de B; o administrador vê a de liderança", async () => {
+    it("metas: o Executivo A NÃO vê a meta de liderança de B (só a própria), nunca a meta pessoal de B; o administrador vê TODAS (CRM-V: liderança e pessoal)", async () => {
       const period = { periodStart: "2026-01-01", periodEnd: "2026-12-31", targetValue: 1000 };
       const lider = (await salesTargets.create(tenantOf(org, admin), admin.email, {
         ...period,
@@ -362,7 +362,9 @@ describe("CRM-E passo 0: recorte do CRM-B nas rotas por id", () => {
         (t) => t.id,
       );
       expect(idsAdmin).toContain(lider.id);
-      expect(idsAdmin).not.toContain(pessoal.id);
+      expect(idsAdmin, "CRM-V: o administrador lê todas, inclusive a pessoal de B").toContain(
+        pessoal.id,
+      );
     });
 
     it("funis: todos os pipelines e etapas da organização são visíveis ao Executivo A (configuração, não linha de dono)", async () => {
