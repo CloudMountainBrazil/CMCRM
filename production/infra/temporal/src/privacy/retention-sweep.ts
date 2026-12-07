@@ -139,11 +139,12 @@ async function purgePrivileged(
   policy: RetentionPolicyRow,
 ): Promise<number> {
   return withTenant(retentionDb, { organizationId }, async (trx) => {
-    const deleted = await trx
-      .deleteFrom("audit_log")
-      .where("created_at", "<", sql<Date>`${cutoff(policy.retentionDays)}::timestamptz`)
-      .executeTakeFirst();
-    return Number(deleted.numDeletedRows);
+    // CRM-AUDG (migration 0149): a retenção por idade passa pela função SECURITY DEFINER, a única
+    // porta que o gatilho BEFORE DELETE do `audit_log` reconhece (alem da purga LGPD abaixo).
+    const res = await sql<{ n: string }>`
+      select audit_log_retention_purge(${cutoff(policy.retentionDays)}::timestamptz)::text as n
+    `.execute(trx);
+    return Number(res.rows[0]?.n ?? 0);
   });
 }
 
