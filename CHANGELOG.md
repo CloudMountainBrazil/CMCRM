@@ -17,7 +17,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Testes: `acesso.test.ts`, `GuardaAdmin.test.tsx`, `UnassignedOpportunitiesPage.guarda.test.tsx`, `AdminSubscriptionPage.test.tsx`, `ShellNotices.test.tsx`; ampliados `AppBar.test.tsx`, `AdminAuditTrailPage.test.tsx`, `licenca.test.ts`.
 
 ### Tarefa de automação vai ao dono do registro (07/12/2026, CRM-AU)
-A ação "criar tarefa" das automações atribui sempre ao dono do registro que disparou (empresa, pessoa, lead ou oportunidade). Sem dono, vai ao criador, se ativo; senão ao administrador ativo mais antigo. O responsável fixo das regras antigas passa a ser ignorado; as regras continuam funcionando, sem migration. O editor avisa na própria ação.
+A ação "criar tarefa" das automações atribui sempre ao dono do registro que disparou (empresa, pessoa, lead ou oportunidade). Sem dono, vai ao criador, se ativo; senão ao administrador ativo mais antigo. O responsável fixo das regras antigas passa a ser ignorado; as regras continuam funcionando, sem migration. O editor avisa na própria ação. Sem dono, sem criador ativo e sem administrador ativo, a tarefa fica sem responsável, sem erro, e aparece na lista de Tarefas para o administrador (decisão mantida, documentada em `docs/05-DECISOES.md`).
 
 ### Reabertura guarda o desfecho anterior (07/12/2026, CRM-G3b)
 Ressalva do CRM-G3: ao reabrir, o motivo da perda sumia. Decisão do dono (06/12/2026): voltar a aberta limpa o desfecho **e registra no histórico**.

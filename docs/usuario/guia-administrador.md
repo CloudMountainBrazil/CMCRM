@@ -33,7 +33,7 @@ Com o CMIaM em modo gerido, o item "Usuários e Acessos (CMIaM)" abre o gerencia
 - **Pipelines e etapas**: defina o funil.
 - **Regras comerciais e alçadas**: quem aprova o quê.
 - **Campos personalizados**: acrescente campos às empresas, pessoas e oportunidades.
-- **Automações**: regras que disparam ações no funil. A ação "criar tarefa" entrega a tarefa ao dono do registro que disparou a regra (a empresa, a pessoa, o lead ou a oportunidade). Se o registro não tem dono, a tarefa vai a quem o criou, se ainda estiver ativo, ou ao administrador ativo mais antigo. Regras antigas com responsável fixo seguem funcionando, mas o responsável fixo deixou de valer.
+- **Automações**: regras que disparam ações no funil. A ação "criar tarefa" entrega a tarefa ao dono do registro que disparou a regra (a empresa, a pessoa, o lead ou a oportunidade). Se o registro não tem dono, a tarefa vai a quem o criou, se ainda estiver ativo, ou ao administrador ativo mais antigo. Se nem o criador nem um administrador estiverem ativos, a tarefa fica sem responsável: ela é criada normalmente, sem erro, e aparece na lista de Tarefas com "—" na coluna Responsável, visível ao administrador; não há fila separada para esse caso. Abra a tarefa e escolha um responsável. Regras antigas com responsável fixo seguem funcionando, mas o responsável fixo deixou de valer.
 - **Duplicados**: revise e funda cadastros repetidos.
 - **Produtos**: catálogo usado nas oportunidades.
 
