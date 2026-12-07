@@ -10,7 +10,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Rejeitar item exige ser o gestor direto do vendedor ou administrador (S-CRM-03).** Mesma identidade de quem aprova; a faixa não entra, porque rejeitar só capa o desconto.
 - **Todos os itens rejeitados: a proposta volta a rascunho (S-CRM-03).** Não vai mais ao cliente com o desconto capado. Decisão parcial (algum item aprovado) segue para `enviada`, como antes.
 - **Prazo da aprovação escala ao administrador (S-CRM-04).** Nova varredura do worker, a cada 15 min (`pnpm run ensure-approval-deadline-sweep` cria o agendador): aprovação pendente ou parcial com `deadline_at` vencido grava `escalated_at` e avisa os administradores no sino (`aprovacao_escalada`). Não expira sozinha e não repete o aviso. No máximo 50 por organização por ciclo.
-- **Avisos (N-CRM-B04).** A aprovação pendente avisa também o gestor direto do vendedor; ao decidir o último item, o solicitante recebe `aprovacao_decidida` (não recebe quando decidiu a própria).
+- **Avisos (N-CRM-B04).** A aprovação pendente avisa também o gestor direto do vendedor; ao decidir o último item, o solicitante recebe `aprovacao_decidida` uma única vez, só quando nenhum item está pendente (decisão parcial não avisa; não recebe quando decidiu a própria). Decidir item respeita a ordem escopo (404), alçada (403) e estado (409).
 - Testes novos: `proposals-status-transition.spec.ts`, `approvals-crm-a.spec.ts` (api) e `approval-deadline-sweep.spec.ts` (temporal).
 
 ### Integração com o PreSales: cancelamento, proposta e origem nova (07/12/2026, CRM-I)
