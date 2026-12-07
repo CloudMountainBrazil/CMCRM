@@ -97,7 +97,40 @@ describe("AllExceptionsFilter: recusa de licença na porta do PreSales", () => {
     expect(enviado.cabecalhos["Retry-After"]).toBe("30");
   });
 
-  it("o code de erro que não é de licença continua descartado", () => {
+  it("403 de troca de senha obrigatória (corpo REAL do JwtAuthGuard) devolve o code ao front", () => {
+    const { enviado, host, filtro } = montar("/api/companies");
+    filtro.catch(
+      new HttpException(
+        {
+          statusCode: 403,
+          code: "PASSWORD_CHANGE_REQUIRED",
+          message: "é preciso definir uma senha nova antes de continuar",
+        },
+        403,
+      ),
+      host,
+    );
+    expect(enviado.status).toBe(403);
+    expect(enviado.corpo).toEqual({
+      statusCode: 403,
+      message: "é preciso definir uma senha nova antes de continuar",
+      code: "PASSWORD_CHANGE_REQUIRED",
+    });
+  });
+
+  it("a porta do PreSales não ganha o code de senha: corpo do contrato inalterado", () => {
+    const { enviado, host, filtro } = montar("/api/external/presales/v1/demandas");
+    filtro.catch(
+      new HttpException(
+        { code: "PASSWORD_CHANGE_REQUIRED", error: "forbidden", message: "recusado" },
+        403,
+      ),
+      host,
+    );
+    expect(enviado.corpo).toEqual({ error: "forbidden", message: "recusado" });
+  });
+
+  it("o code de erro que não é de licença nem de senha continua descartado", () => {
     const { enviado, host, filtro } = montar("/api/users");
     filtro.catch(new HttpException({ message: "gerido", code: "MANAGED_BY_CMIAM" }, 409), host);
     expect(enviado.corpo).toEqual({ statusCode: 409, message: "gerido" });

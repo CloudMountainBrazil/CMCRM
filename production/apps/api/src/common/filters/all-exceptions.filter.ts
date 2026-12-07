@@ -14,6 +14,7 @@ import {
   sendCmiamEnvelope,
 } from "../../modules/cmiam-integration/cmiam-error-envelope.js";
 
+const CODIGO_TROCA_DE_SENHA = "PASSWORD_CHANGE_REQUIRED";
 const PRESALES_INBOUND_PREFIX = "/api/external/presales/v1";
 
 function isPresalesInboundPath(url: string | undefined): boolean {
@@ -132,8 +133,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // CRM-F2: o `code` das recusas de licença (`LICENSE_*`) chega ao corpo — o front decide a faixa
     // ("verificação indisponível", somente leitura, bloqueio total) por ele. Allowlist pelo prefixo:
     // os `code` dos demais erros continuam descartados, e `statusCode`/`message` seguem como eram.
+    // CRM-F3: idem para `PASSWORD_CHANGE_REQUIRED` (403 do `JwtAuthGuard`): é por ele que o cliente
+    // leva a pessoa à tela de troca de senha. Só esse valor exato; os demais `code` seguem descartados.
     const codigoDeLicenca =
-      typeof codigo === "string" && codigo.startsWith("LICENSE_") ? codigo : undefined;
+      typeof codigo === "string" &&
+      (codigo.startsWith("LICENSE_") || codigo === CODIGO_TROCA_DE_SENHA)
+        ? codigo
+        : undefined;
     void response.status(status).send({
       statusCode: status,
       message,

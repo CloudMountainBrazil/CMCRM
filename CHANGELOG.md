@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Troca de senha obrigatória chega ao front (07/12/2026, CRM-F3)
+- **Quem precisa trocar a senha volta a ser levado à tela de troca.** O `AllExceptionsFilter` descartava o `code` `PASSWORD_CHANGE_REQUIRED` do 403 do `JwtAuthGuard`, e o cliente (`client.ts`) só redireciona para `/senha` por ele: a pessoa via "erro ao carregar". O filtro agora devolve esse `code` (valor exato, além dos `LICENSE_*`); `statusCode`, `message` e o corpo da porta do PreSales não mudam.
+
 ### Correções do CRM-F achadas no navegador (07/12/2026, CRM-F2)
 - **Administração não fica mais no esqueleto.** Para o Administrador, toda rota `/app/admin/*` remontava sem parar (186 chamadas a `/session` em 6 s). A causa era o `PageViewport` (`AppShellLayout.tsx`) trocar a forma da árvore quando a página publica `fills: true`, o que remontava o `<Outlet/>` e a guarda. A árvore agora é sempre a mesma; só o `className` muda. Teste novo conta as chamadas a `/session` (uma só).
 - **Aviso de licença 503 aparece de verdade.** O `AllExceptionsFilter` descartava o `code` do corpo, e o front só mostra a faixa e o "Tentar de novo" por ele. Os códigos `LICENSE_*` agora vão no corpo (`{statusCode, message, code}`); os `code` dos outros erros seguem descartados. Isso também liga o aviso de somente leitura e de bloqueio total, que liam o mesmo campo.
