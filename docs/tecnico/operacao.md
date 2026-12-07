@@ -56,7 +56,14 @@ A `0146_owner_backfill_sem_dono` preenche o dono de registros que não têm. Nã
 
 ## Chave do livro das eliminações
 
-O HMAC do livro-razão das eliminações (AUD12) usa uma chave em arquivo montado só no worker: `CMCRM_ERASURE_KEY_FILE` no `.env` do compose aponta o arquivo do host (0400, dono o uid do `node`, 1000, em diretório 0700 do root). Não a ponha no `worker.env`, no volume do livro nem junto de backup do Postgres ou do livro. Trocar a chave invalida a cadeia existente: só com a cópia de recuperação. Detalhe em [auditoria](auditoria.md).
+O HMAC do livro-razão das eliminações (AUD12) usa uma chave em arquivo montado só no worker: `CMCRM_ERASURE_KEY_FILE` no `.env` do compose aponta o arquivo do host (**dono `root:root`, modo 0444**, em diretório 0700 do root, ex.: `/etc/cmcrm/secrets`: o contêiner, uid 1000, lê o arquivo montado; dono o uid 1000 seria o usuário de login do host na demo, e o isolamento por uid não existiria. `check-release-env.sh` reprova dono não-root ou modo mais aberto que 0444. Mudar dono/modo não muda o conteúdo, então a cadeia se preserva: recrie só o worker e confira com `docker compose -f docker-compose.install.yml exec worker pnpm run verify-erasure-ledger`; sem ler a chave o worker cairia em SHA-256 puro e a cadeia nova quebraria com a antiga). Não a ponha no `worker.env`, no volume do livro nem junto de backup do Postgres ou do livro. Trocar a chave invalida a cadeia existente: só com a cópia de recuperação. Detalhe em [auditoria](auditoria.md).
+
+## Dumps manuais e agendadores de automação (CRM-J)
+
+- **Dumps manuais, no máximo 7 dias (EXT-CRM-03).** `production/infra/dedicated/sweep-manual-dumps.sh [--apply] [diretório...]` (cron diário, `--apply`) apaga `pre-*`, `aud*-bkp*`, `*.dump`, `*.sql(.gz)` e `*.tar.gz` com mais de 7 dias (`CMCRM_MANUAL_DUMP_RETENCAO_DIAS`), nunca o `pre-*` mais novo de cada diretório (rollback vigente) e nada fora desses nomes. Sem `--apply` só lista. Diretórios em `CMCRM_MANUAL_DUMP_DIRS` (separados por `:`). O `--apply` fecha o diretório em 0700 (o `backups-cm2` estava 755). Prova: `test-sweep-manual-dumps.sh`.
+- **Agendador de automações (A-C-03).** São 15 agendadores (`pnpm run ensure-*` em `infra/temporal`). `cmcrm-automation-sweep` e `cmcrm-ai-run-expiration` faltavam no roteiro. Em instalação em uso, rode antes `discard-automation-backlog` (conta) e `discard-automation-backlog -- --apply` (marca o acúmulo de `automation_runs` pendentes como expirado, sem executar), depois `ensure-automation-sweep-schedule`. Roteiro em `INSTALACAO.md` §7.
+- **Verificar o livro das eliminações:** `pnpm run verify-erasure-ledger` no worker.
+- **Restart (C-CRM-OPS-02).** Todo serviço de longa duração dos compose do repositório declara `restart: unless-stopped` (teste `compose-restart-policy.spec.ts`), inclusive o `proxy`. Um contêiner parado à mão com `docker stop` não volta no reinício do host (é o desenho do `unless-stopped`): suba com `docker compose up -d`, não com `docker stop`/`docker start` avulsos.
 
 ## Segurança operacional
 

@@ -38,6 +38,7 @@ Só nomes. Nunca versionar valores. Fonte: os arquivos `.env.example` de cada pa
 | PreSales | `PRESALES_BASE_URL` |
 | Google | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_PUBSUB_TOPIC`, `GOOGLE_PUBSUB_PUSH_AUDIENCE`, `GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL` |
 | Microsoft | `MS_OAUTH_CLIENT_ID`, `MS_OAUTH_CLIENT_SECRET`, `MS_OAUTH_REDIRECT_URI`, `MS_GRAPH_NOTIFICATION_PUBLIC_URL` |
+| Trava de e-mail (S-INV-02) | `CMCRM_MAIL_ALLOWED_RECIPIENT_DOMAINS` (em `api.env` E `worker.env`; vazia = sem trava). Lista de domínios de destinatário permitidos, separados por vírgula (ex.: `cloudmountain.com.br`; vale o domínio e seus subdomínios). Com a lista preenchida, toda mensagem com `to`, `cc` ou `bcc` fora dela é recusada antes de sair, nos cinco pontos de envio (resposta de comunicação nas duas rotas, e-mail de marco do PreSales, resumo diário, ação `enviar_email` da automação). Recomendado preenchida na demo e no dev. **Limite:** ela restringe o destinatário, não o servidor SMTP; um relay interno por IP privado continua barrado por `resolvePublicHost`. |
 | Cifragem de tokens | `INTEGRATIONS_TOKEN_ENCRYPTION_KEY` |
 | Meta | `META_*` |
 | IA | `OPENAI_API_KEY` (em instalação gerenciada, o uso passa pelo proxy do CMSaaS) |

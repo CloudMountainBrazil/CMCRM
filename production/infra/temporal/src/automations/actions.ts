@@ -1,7 +1,7 @@
 import type { Transaction } from "kysely";
 import type { Database } from "db";
 import nodemailer from "nodemailer";
-import { decryptSecret, resolvePublicHost, UnsafeHostError } from "integrations-security";
+import { decryptSecret, resolvePublicHost, sendMail, UnsafeHostError } from "integrations-security";
 import { sendWebhook } from "./webhook-client.js";
 
 /**
@@ -231,7 +231,7 @@ export async function executeEnviarEmail(
     auth: { user: connection.username, pass: decryptSecret(connection.password_encrypted) },
   });
   try {
-    const info = await transport.sendMail({
+    const info = await sendMail(transport, {
       from: connection.username,
       to: payload.to,
       subject: payload.subject,

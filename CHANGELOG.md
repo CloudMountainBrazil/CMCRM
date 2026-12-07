@@ -4,6 +4,15 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Infra e documentação (07/12/2026, CRM-J)
+- **Agendador de automações (A-C-03).** `ensure-automation-sweep-schedule` entra no `package.json` do `infra/temporal` e, com `ensure-ai-run-expiration-schedule`, no roteiro de INSTALACAO.md §7 (agora 15 agendadores; os documentos de publicação da demo e de VM nova corrigidos). Novo `discard-automation-backlog` (decisão do dono, 06/12/2026): descarta, sem executar, o acúmulo antigo de `automation_runs` antes de ligar o agendador.
+- **Dumps manuais, 7 dias (EXT-CRM-03).** `sweep-manual-dumps.sh` + passo em PUBLICACAO-DEMO.md; nunca apaga o rollback vigente.
+- **Trava de e-mail por domínio (S-INV-02).** Helper `sendMail` em `integrations-security`, usado nos cinco pontos de envio; `CMCRM_MAIL_ALLOWED_RECIPIENT_DOMAINS` vazia = comportamento de sempre. Documentado que relay interno por IP privado segue barrado por `resolvePublicHost`.
+- **Chave do livro das eliminações (EXT-CRM-01).** Documentação e compose passam a `root:root` 0444 em diretório 0700; `check-release-env.sh` reprova dono não-root ou modo mais aberto; novo comando `verify-erasure-ledger`.
+- **Auditoria (EXT-CRM-08).** Residual (`custom_field_values` sem trigger) aceito pelo dono e documentado. EXT-CRM-09 já estava corrigido (f5a7884b).
+- **Restart (C-CRM-OPS-02).** Teste que confere a política de restart de todo serviço dos compose do repositório.
+- Testes novos: `infra/temporal/test/{schedule-ensure-drift,automation-backlog-discard,erasure-ledger-cli,compose-restart-policy}.spec.ts`, `packages/integrations-security/test/mail-guard.spec.ts`, `infra/dedicated/test-sweep-manual-dumps.sh`, `test-check-release-env.sh`.
+
 ### Webhook e CNPJ (07/12/2026, CRM-G2)
 - **CNPJ duplicado no PATCH (A-C-01).** `PATCH /companies/:id` com o CNPJ de outra empresa da mesma organização responde 409; gravar de volta o próprio CNPJ segue 200. A checagem é a mesma do `POST`, extraída para um método único. Sem índice único no banco (decisão do dono, 06/12/2026): a validação da API resolve, e as duplicatas que já existem continuam, visíveis na tela Duplicatas.
 - **409 com `existingCompanyId`.** O filtro global de exceções descartava o campo; agora o devolve (só em 409 e só esse campo). O corpo dos demais erros não muda.

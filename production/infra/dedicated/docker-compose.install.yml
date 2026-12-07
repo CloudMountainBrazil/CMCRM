@@ -211,9 +211,12 @@ services:
       # AUD12: livro-razão das eliminações, FORA do Postgres e SÓ no worker (papel de retenção). Volume
       # próprio: não entra no restore do dump nem é visto pela `api`. Backup: backup-erasure-ledger.sh.
       - cmcrm_dedicated_erasure_ledger:/var/lib/cmcrm/erasure-ledger
-      # AUD14: segredo da chave do HMAC do livro. No host: arquivo 0400, dono o uid do worker (node,
-      # 1000), em diretório 0700 do root, FORA do worker.env, do volume do livro e de qualquer backup do
-      # Postgres ou do livro. Só o worker o monta; a `api` não.
+      # AUD14: segredo da chave do HMAC do livro. No host (EXT-CRM-01): arquivo `root:root` modo 0444 em
+      # diretório 0700 do root (ex.: /etc/cmcrm/secrets), FORA do worker.env, do volume do livro e de
+      # qualquer backup do Postgres ou do livro. NÃO dê o arquivo ao uid 1000: no host da demo ele é um
+      # usuário de login. O contêiner (uid 1000) lê o arquivo montado; quem não atravessa o diretório não
+      # o vê. `check-release-env.sh` reprova dono não-root ou modo mais aberto que 0444. Trocar dono/modo
+      # preserva a cadeia; trocar o conteúdo a invalida. Só o worker o monta; a `api` não.
       - ${CMCRM_ERASURE_KEY_FILE:-/dev/null}:/run/secrets/erasure_ledger_hmac_key:ro
     networks:
       - cmcrm_dedicated
