@@ -430,6 +430,60 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
     });
   });
 
+  describe("busca ?q= de empresas e pessoas — termo que casa NOS DOIS LADOS do OR (SEGINFO)", () => {
+    // O OR é (texto completo OU trigrama). Caso 1: TOKEN, palavra inteira, casa nos dois lados.
+    // Caso 2: o nome do dono com UM erro de digitação, que o texto completo não casa (AND de
+    // palavras) e só o trigrama pega — o ramo mais largo do OR. Em ambos o filtro de dono vale.
+    const idsDe = (list: Array<{ id: string }>) => list.map((r) => r.id);
+    const buscar = async (viewer: SyntheticUser, empresa: string, pessoa: string) => ({
+      empresas: idsDe(
+        await companies.list(tenantOf(org, viewer), empresa, undefined, viewer.email),
+      ),
+      pessoas: idsDe(
+        await people.list(
+          tenantOf(org, viewer),
+          pessoa,
+          undefined,
+          false,
+          undefined,
+          undefined,
+          viewer.email,
+        ),
+      ),
+    });
+    const casos: Array<{
+      nome: string;
+      empresa: (t: string) => string;
+      pessoa: (t: string) => string;
+    }> = [
+      { nome: "palavra inteira (texto e trigrama)", empresa: () => TOKEN, pessoa: () => TOKEN },
+      {
+        nome: "nome com erro de digitação (só trigrama)",
+        empresa: (tag) => `Empresa ${tag} Qwertyuiap`,
+        pessoa: (tag) => `Pessoa ${tag} Qwertyuiap`,
+      },
+    ];
+
+    it.each(casos)("$nome: o Executivo B nunca vê o registro do Executivo A", async (caso) => {
+      const a = rows.get(execA.id)!;
+      const b = rows.get(execB.id)!;
+      const doA = await buscar(execA, caso.empresa("execA"), caso.pessoa("execA"));
+      const doB = await buscar(execB, caso.empresa("execA"), caso.pessoa("execA"));
+      expect(doA.empresas).toContain(a.company); // controle: o termo acha o registro do dono
+      expect(doA.pessoas).toContain(a.person);
+      expect(doB.empresas).not.toContain(a.company);
+      expect(doB.pessoas).not.toContain(a.person);
+
+      // Sentido inverso: o termo de B, buscado por A.
+      const bDoB = await buscar(execB, caso.empresa("execB"), caso.pessoa("execB"));
+      const bDoA = await buscar(execA, caso.empresa("execB"), caso.pessoa("execB"));
+      expect(bDoB.empresas).toContain(b.company);
+      expect(bDoB.pessoas).toContain(b.person);
+      expect(bDoA.empresas).not.toContain(b.company);
+      expect(bDoA.pessoas).not.toContain(b.person);
+    });
+  });
+
   describe("detalhe (findById) — fora do escopo é 404, nos dois sentidos", () => {
     it("Executivo A não abre nada do Executivo B", async () => {
       expect(await notFoundMap(execA, execB)).toEqual(ALL_404);
