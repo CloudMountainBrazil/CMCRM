@@ -35,6 +35,7 @@ import { CMIAM_JWKS_INVALIDATION } from "../../src/modules/cmiam-integration/cmi
 import { eraseUserAccount } from "../../src/modules/users-teams/erase-user.js";
 import {
   closeTestDbConnections,
+  limparContadoresDeLimite,
   createSyntheticOrg,
   createSyntheticUser,
   deleteSyntheticOrg,
@@ -386,6 +387,10 @@ let adminB: Conta;
 let adminC: Conta;
 
 describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => {
+  beforeEach(async () => {
+    await limparContadoresDeLimite();
+  });
+
   beforeAll(async () => {
     pepperDir = mkdtempSync(path.join(tmpdir(), "c6-pepper-"));
     const arquivo = path.join(pepperDir, "contingency-pepper");
@@ -1181,6 +1186,7 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
     ];
     for (const corpo of falhas) expect((await tentar(corpo)).statusCode).toBe(401);
     // A 5ª falha armou a espera: a próxima, do mesmo par, é recusada NA HORA com 429 e Retry-After de 1 s.
+    await limparContadoresDeLimite(); // CRM-D: aqui se mede a espera do verificador, não a da conta
     const barrada = await tentar({ senha: SENHA });
     expect(barrada.statusCode).toBe(429);
     // A recusa diz quanto falta ("tente novamente em Ns"): de 1 s (1ª espera) a 30 s (teto).

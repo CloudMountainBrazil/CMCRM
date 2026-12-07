@@ -42,6 +42,7 @@ import { CmiamIntegrationModule } from "../../src/modules/cmiam-integration/cmia
 import { CMIAM_JWKS_INVALIDATION } from "../../src/modules/cmiam-integration/cmiam-jwks-invalidation.js";
 import {
   closeTestDbConnections,
+  limparContadoresDeLimite,
   createSyntheticOrg,
   createSyntheticUser,
   deleteSyntheticOrg,
@@ -291,6 +292,10 @@ const login = (email: string, senha: string, ip = novoIp()) =>
   });
 
 describe("C-2a: R17 e o login de contingência", () => {
+  beforeEach(async () => {
+    await limparContadoresDeLimite();
+  });
+
   beforeAll(async () => {
     pepperDir = mkdtempSync(path.join(tmpdir(), "c2a-pepper-"));
     const arquivo = path.join(pepperDir, "contingency-pepper");
@@ -852,6 +857,8 @@ describe("C-2a: R17 e o login de contingência", () => {
         const ip = novoIp();
         // O global de 8 falhas rebaixaria o limiar para 3: zera, para medir o limiar normal (5).
         await migrator.deleteFrom("iam_contingency_limit").where("scope", "=", "global").execute();
+        // CRM-D: o limitador de falhas da conta (5 em 15 min) é outro; zera para medir o do verificador.
+        await limparContadoresDeLimite();
         const antes = new Set(await chavesDosPares());
         for (let i = 0; i < 5; i++) expect((await login(email, "errada", ip)).statusCode).toBe(401);
         // F2 (28/11/2026): o bloqueio de 1 s armado no 5º erro pode vencer entre a 5ª e a 6ª requisição
@@ -878,6 +885,7 @@ describe("C-2a: R17 e o login de contingência", () => {
           .where("blocked_until", "is not", null)
           .executeTakeFirst();
         expect(Number(estendido.numUpdatedRows), `${email}: UPDATE em exatamente 1 linha`).toBe(1);
+        await limparContadoresDeLimite(); // a 6ª deve ser recusada pela espera do VERIFICADOR
         const r = await login(email, "errada", ip);
         expect(r.statusCode, email).toBe(429);
         expect(Number(r.headers["retry-after"]), email).toBeGreaterThanOrEqual(1);
@@ -947,6 +955,7 @@ describe("C-2a: R17 e o login de contingência", () => {
     for (let i = 0; i < 5; i++) {
       expect((await login(user.email, "errada", atacante)).statusCode).toBe(401);
     }
+    await limparContadoresDeLimite(); // CRM-D: aqui se mede a espera do verificador, não a da conta
     const t0 = Date.now();
     const recusada = await login(user.email, SENHA, atacante);
     expect(Date.now() - t0).toBeLessThan(1000); // recusa rápida: não prendeu a requisição

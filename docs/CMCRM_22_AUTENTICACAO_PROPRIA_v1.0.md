@@ -198,11 +198,17 @@ mecanismo inteiro misturaria duas mudanças com riscos diferentes.
 Para quem for fazer: exige CSRF em toda escrita (o cookie viaja sozinho) e resolver os dois canais
 SSE, que hoje mandam `Authorization` à mão via `fetch` porque `EventSource` não aceita header.
 
-### 4.4 Rate-limit em memória
+### 4.4 Rate-limit de login e refresh no banco (CRM-D, 07/12/2026)
 
-`LoginRateLimitGuard` usa `RateLimitBucketStore`, em memória por processo — a mesma limitação já
-declarada nos outros três guards da casa. Réplica única é exata; múltiplas réplicas dividem o teto
-por réplica. Migrar para armazenamento compartilhado é pendência da casa, não desta fase.
+Os limites de `POST /auth/login` e `POST /auth/refresh` saíram da memória do processo e vivem na
+tabela `rate_limit_counters` (migration 0145), com `INSERT ... ON CONFLICT DO UPDATE` atômico,
+compartilhada entre réplicas. Decisão do dono (06/12/2026): 5 FALHAS por conta e 20 por IP em 15
+min; a tentativa seguinte recebe 429 com `Retry-After`, mesmo com a senha certa, até a janela
+vencer (sem bloqueio permanente). A conta é o hash do e-mail digitado, exista ou não: a resposta é
+a mesma, sem enumerar usuário. Senha certa zera a conta, não o IP. O teto por minuto em memória
+(20 por IP, 10 por e-mail) fica só como freio de rajada. No refresh: 5 por minuto por token e 120
+por IP (era 30). Código: `auth/rate-limit-counters.service.ts`, `login-rate-limit.guard.ts`,
+`refresh-rate-limit.guard.ts`.
 
 ### 4.5 A suíte de testes
 

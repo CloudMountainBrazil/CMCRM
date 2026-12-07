@@ -1,24 +1,18 @@
-import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
-import type { FastifyRequest } from "fastify";
+import { CanActivate, ExecutionContext, Inject, Injectable } from "@nestjs/common";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { RateLimitBucketStore } from "../shared/rate-limit-bucket-store.js";
+import { RateLimitCountersService, tooManyRequests } from "./rate-limit-counters.service.js";
 
 /**
- * F4 do doc 17 — o teto de tentativas de login.
+ * Teto de login em dois níveis.
  *
- * Sem isto, `POST /auth/login` é um oráculo de senha sem custo: a rota é pública por natureza (não
- * pode ter guard de sessão) e responde em ~100ms, o que dá ~600 tentativas por minuto por
- * conexão. Reusa o motor único de rate-limit da casa (`RateLimitBucketStore`, doc 18 §2 Fase 1
- * item 2) em vez de uma quarta cópia da mesma lógica.
- *
- * **Dois baldes, e os dois precisam existir.** Por IP, contra a força bruta clássica de uma
- * origem; por e-mail, contra o "password spraying" — uma senha comum tentada em muitas contas, de
- * muitos IPs, que passa por qualquer limite por IP sem encostar nele. O balde por e-mail é
- * consumido mesmo quando o e-mail não existe, senão ele mesmo vira o verificador de cadastro que
- * o hash de comparação falsa do `AuthService` existe para impedir.
- *
- * Em memória, por processo — a mesma limitação já declarada nos outros três guards: réplica única
- * é exata, múltiplas réplicas dividem o teto por réplica. Migrar para armazenamento compartilhado
- * é pendência registrada da casa, não desta fase.
+ * 1. **Limite de FALHAS (CRM-D, S-CRM-05; dono, 06/12/2026)**: 5 falhas por conta e 20 por IP em 15
+ *    min, contadas no banco (`RateLimitCountersService`) e compartilhadas entre réplicas. Consultado
+ *    ANTES da senha: estourado, a resposta é 429 com `Retry-After` mesmo com a senha certa, até a
+ *    janela passar. A chave da conta é o hash do e-mail digitado, exista ou não — mesma resposta,
+ *    sem enumerar usuário. Quem grava a falha (e zera no sucesso) é o `AuthService.login`.
+ * 2. **Teto de ruído por minuto (F4 do doc 17)**: 20/min por IP e 10/min por e-mail, contando
+ *    qualquer tentativa, em memória. Fica como freio de rajada; o limite que vale é o do item 1.
  */
 const JANELA_MS = 60_000;
 const MAX_POR_IP = 20;
@@ -28,8 +22,24 @@ const MAX_POR_EMAIL = 10;
 export class LoginRateLimitGuard implements CanActivate {
   private readonly store = new RateLimitBucketStore();
 
-  canActivate(context: ExecutionContext): boolean {
+  constructor(
+    @Inject(RateLimitCountersService) private readonly contadores: RateLimitCountersService,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<FastifyRequest & { body?: unknown }>();
+
+    const corpo = request.body;
+    const email =
+      corpo && typeof corpo === "object" && "email" in corpo && typeof corpo.email === "string"
+        ? corpo.email.trim().toLowerCase()
+        : null;
+
+    const espera = await this.contadores.esperaDeLogin(email, request.ip);
+    if (espera > 0) {
+      context.switchToHttp().getResponse<FastifyReply>()?.header?.("Retry-After", String(espera));
+      throw tooManyRequests("muitas tentativas de entrada com falha", espera);
+    }
 
     this.store.consume(
       `login-ip:${request.ip}`,
@@ -37,12 +47,6 @@ export class LoginRateLimitGuard implements CanActivate {
       MAX_POR_IP,
       "muitas tentativas de entrada",
     );
-
-    const corpo = request.body;
-    const email =
-      corpo && typeof corpo === "object" && "email" in corpo && typeof corpo.email === "string"
-        ? corpo.email.trim().toLowerCase()
-        : null;
     if (email) {
       this.store.consume(
         `login-email:${email}`,
@@ -51,7 +55,6 @@ export class LoginRateLimitGuard implements CanActivate {
         "muitas tentativas de entrada para esta conta",
       );
     }
-
     return true;
   }
 }

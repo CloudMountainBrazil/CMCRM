@@ -133,4 +133,4 @@ O nginx do `docker-compose.install.yml` grava o acesso e o erro também em `${CM
 
 **Permissões do diretório (AUD6).** O diretório nasce `750 root:adm` e os arquivos `640 root:adm`: `sudo install -d -m 750 -o root -g adm /var/log/cmcrm`. O `logrotate-cmcrm-proxy` recria os arquivos com `create 0640 root adm`.
 
-**Teto do audit de autenticação (AUD6).** `POST /auth/login` (10 por minuto por e-mail, 20 por IP) e `POST /auth/refresh` (`RefreshRateLimitGuard`: 5 por minuto por token, 30 por IP) têm limite; um anônimo não enche o `audit_log` de um tenant com `auth.local.login_failed` nem com `auth.local.refresh_reuse_detected`.
+**Teto do audit de autenticação (AUD6).** `POST /auth/login` (5 falhas por conta e 20 por IP em 15 min, contadas no banco, 429 com `Retry-After`; CRM-D) e `POST /auth/refresh` (`RefreshRateLimitGuard`: 5 por minuto por token, 120 por IP, também no banco) têm limite; um anônimo não enche o `audit_log` de um tenant com `auth.local.login_failed` nem com `auth.local.refresh_reuse_detected`.

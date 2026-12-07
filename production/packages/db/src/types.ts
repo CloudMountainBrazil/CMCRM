@@ -2312,6 +2312,13 @@ export interface PlatformIacacheTable {
 }
 
 /** Migration 0144 (IAcache, D17) — outbox de uso offline, esvaziado quando o CMSaaS aceita/duplica. */
+export interface RateLimitCountersTable {
+  scope: string;
+  key: string;
+  window_start: ColumnType<Date, string | undefined, string>;
+  count: ColumnType<number, number | undefined, number>;
+}
+
 export interface AiOfflineOutboxTable {
   id: Generated<string>;
   item_id: string;
@@ -3096,6 +3103,7 @@ export interface Database {
   platform_cmsaas_credential: PlatformCmsaasCredentialTable;
   platform_iacache: PlatformIacacheTable;
   ai_offline_outbox: AiOfflineOutboxTable;
+  rate_limit_counters: RateLimitCountersTable;
   platform_presales_pair: PlatformPresalesPairTable;
   presales_demands: PresalesDemandsTable;
   presales_demand_cancellations: PresalesDemandCancellationsTable;

@@ -2,13 +2,14 @@ import { ConfigModule } from "@nestjs/config";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { IdentityModule } from "../../src/modules/identity/identity.module.js";
 import { DbModule } from "../../src/db/db.module.js";
 import { hashPassword } from "../../src/modules/auth/password-hash.js";
 import {
   closeTestDbConnections,
+  limparContadoresDeLimite,
   createSyntheticOrg,
   createSyntheticUser,
   deleteSyntheticOrg,
@@ -36,6 +37,10 @@ describe("AUD5: trilha do login local em audit_log", () => {
       .where("organization_id", "=", org.id)
       .where("action", "=", action)
       .execute();
+
+  beforeEach(async () => {
+    await limparContadoresDeLimite();
+  });
 
   beforeAll(async () => {
     org = await createSyntheticOrg("aud5-auth-local");

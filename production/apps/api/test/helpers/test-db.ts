@@ -637,3 +637,12 @@ export async function createSyntheticProduct(
 }
 
 export { withTenant };
+
+/**
+ * CRM-D: o limitador de FALHAS de login (5 por conta, 20 por IP em 15 min) vive no banco e o
+ * supertest chega sempre do mesmo IP; specs que erram senha de propósito zeram o contador antes
+ * de cada teste, senão uma falha de um teste bloquearia o seguinte.
+ */
+export async function limparContadoresDeLimite(): Promise<void> {
+  await getMigratorDb().deleteFrom("rate_limit_counters").execute();
+}

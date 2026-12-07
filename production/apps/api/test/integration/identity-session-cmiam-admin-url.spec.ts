@@ -2,7 +2,7 @@ import { ConfigModule } from "@nestjs/config";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { IdentityModule } from "../../src/modules/identity/identity.module.js";
 import { UsersTeamsModule } from "../../src/modules/users-teams/users-teams.module.js";
@@ -10,6 +10,7 @@ import { DbModule } from "../../src/db/db.module.js";
 import { hashPassword } from "../../src/modules/auth/password-hash.js";
 import {
   closeTestDbConnections,
+  limparContadoresDeLimite,
   createSyntheticOrg,
   createSyntheticUser,
   deleteSyntheticOrg,
@@ -71,6 +72,10 @@ describe("GET /session: cmiamAdminUrl (F5 do CMIaM)", () => {
   let app: NestFastifyApplication;
   const senhaAdmin = "Senha-Admin-F5#2026";
   const senhaMembro = "Senha-Membro-F5#2026";
+
+  beforeEach(async () => {
+    await limparContadoresDeLimite();
+  });
 
   beforeAll(async () => {
     org = await createSyntheticOrg("f5-session-cmiam-admin-url");

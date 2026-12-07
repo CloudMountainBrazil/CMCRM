@@ -28,6 +28,7 @@ import {
   senhaExpirada,
   violacoesDaPolitica,
 } from "../password-policy/password-policy.core.js";
+import { RateLimitCountersService } from "./rate-limit-counters.service.js";
 import { comparePasswords, hashPassword } from "./password-hash.js";
 import { SessionRevocationCache } from "./session-revocation-cache.service.js";
 import { SessionTokenService } from "./session-token.service.js";
@@ -122,6 +123,7 @@ export class AuthService {
     @Inject(SessionRevocationCache) private readonly revocationCache: SessionRevocationCache,
     @Inject(CmiamContingencyService) private readonly contingencia: CmiamContingencyService,
     @Inject(AuditEventService) private readonly auditoria: AuditEventService,
+    @Inject(RateLimitCountersService) private readonly contadores: RateLimitCountersService,
   ) {}
 
   /**
@@ -174,6 +176,8 @@ export class AuthService {
     // Os QUATRO casos chegam aqui iguais — e-mail inexistente, conta com `password_hash` nulo,
     // conta gerida pelo CMIaM e senha errada: mesmo status, mesma frase, mesmo custo.
     if (conferidos.length === 0) {
+      // CRM-D (S-CRM-05): a falha conta na conta (hash do e-mail digitado, exista ou não) e no IP.
+      await this.contadores.registrarFalhaDeLogin(normalizado, meta.ip);
       // Só há linha quando o e-mail existe (o tenant é conhecido); e-mail desconhecido não tem
       // organização onde gravar — fica no limitador de tentativas e no log, não no ledger.
       for (const c of candidatos) {
@@ -188,6 +192,7 @@ export class AuthService {
       throw new UnauthorizedException("e-mail ou senha inválidos");
     }
     if (conferidos.length > 1) {
+      await this.contadores.registrarFalhaDeLogin(normalizado, meta.ip);
       this.logger.error(
         `login ambíguo: ${conferidos.length} contas com o mesmo e-mail e a mesma senha em organizações diferentes (${conferidos.map((c) => c.organization_id).join(", ")})`,
       );
@@ -195,6 +200,8 @@ export class AuthService {
     }
 
     const usuario = conferidos[0]!;
+    // Senha certa zera as falhas da CONTA (o IP segue contando as que já provocou).
+    await this.contadores.zerarContaDeLogin(normalizado);
     const contingencia = porContingencia.get(usuario.id);
     if (contingencia) {
       // `conferir` já exigiu conta ativa; a sessão nasce limitada e marcada (doc 02 §11).

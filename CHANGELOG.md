@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Autenticação: limite de falhas de login e refresh no banco (07/12/2026, CRM-D)
+- **Senha errada (S-CRM-05, EXT-CRM-17).** 5 falhas por conta e 20 por IP em 15 min: a tentativa seguinte recebe 429 com `Retry-After`, inclusive com a senha certa, até a janela passar. Sem bloqueio permanente. Conta inexistente recebe a mesma resposta. Senha certa zera a conta. O `audit_log` recebe no máximo 5 `auth.local.login_failed` por conta na janela.
+- **Contadores compartilhados (S-DLT-01).** Login e refresh deixam de contar na memória do processo: a tabela `rate_limit_counters` (migration 0145) é atômica e vale entre réplicas. No refresh, o teto por IP sobe de 30 para 120 por minuto (NAT); por token segue 5.
+- **Atenção a quem testa.** Specs que erram senha de propósito zeram o contador (`limparContadoresDeLimite`).
+
 ### Resíduos do escopo de linhas fechados (07/12/2026, CRM-B2)
 - **Apagar análise salva ou relatório de outro usuário.** Executivo e Visualizador recebem 404 (igual ao inexistente) e o registro fica intacto. Antes o Executivo apagava qualquer um. Administrador segue apagando; gestor e diretor seguem recusados com 403 quando não são o autor.
 - **Vínculo com registro de outro dono.** Tarefa, reunião, atividade, comunicação, documento, leitura de reunião (Read.ai), grupo econômico (pessoa-chave) e alvo de agente de IA só aceitam empresa ou pessoa do próprio escopo do Executivo e do Visualizador; a recusa é a mesma do registro inexistente (400, "empresa inválida"/"pessoa inválida"). Também no próprio escopo: stakeholder da oportunidade (pessoa), evento de agenda (oportunidade) e objeções da conta (lista e resolver: 404 em conta alheia). Gestor, diretor, pré-vendas e administrador não mudam.

@@ -4,7 +4,7 @@ import { Test } from "@nestjs/testing";
 import type { ExecutionContext } from "@nestjs/common";
 import request from "supertest";
 import { randomBytes } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { IdentityModule } from "../../src/modules/identity/identity.module.js";
 import { PlatformOperationsModule } from "../../src/modules/platform-operations/platform-operations.module.js";
@@ -14,6 +14,7 @@ import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth
 import { hashPassword } from "../../src/modules/auth/password-hash.js";
 import {
   closeTestDbConnections,
+  limparContadoresDeLimite,
   createSyntheticOrg,
   createSyntheticUser,
   deleteSyntheticOrg,
@@ -43,6 +44,10 @@ describe("AUD6: platform-operations fail-closed e teto do audit de auth", () => 
       .where("organization_id", "=", org.id)
       .where("action", "=", action)
       .execute();
+
+  beforeEach(async () => {
+    await limparContadoresDeLimite();
+  });
 
   beforeAll(async () => {
     org = await createSyntheticOrg("aud6");
@@ -152,7 +157,7 @@ describe("AUD6: platform-operations fail-closed e teto do audit de auth", () => 
       status.push(r.status);
     }
     expect(status).toContain(429);
-    // o balde do e-mail (10/min) já tem 1 login bom + 0..; teto absoluto de 10 na janela.
-    expect((await linhas("auth.local.login_failed")).length - antes).toBeLessThanOrEqual(10);
+    // CRM-D: o limitador de falhas (5 por conta em 15 min) é o teto do ledger.
+    expect((await linhas("auth.local.login_failed")).length - antes).toBeLessThanOrEqual(5);
   });
 });

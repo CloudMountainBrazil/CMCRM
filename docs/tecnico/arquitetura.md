@@ -57,6 +57,7 @@ Quando o ai-proxy do CMSaaS não responde (status 0 ou 5xx, nunca 4xx), `chamar`
 |---|---|
 | Criptografia do envelope, par X25519, `X-Usage-Signature` | `packages/integrations-security/src/iacache.ts` |
 | Adaptadores OpenAI/compatível e Anthropic (só `fetch`) | `packages/ai-gateway/src/offline.ts` |
+| Contadores de limite de login e refresh (compartilhados entre réplicas) | `packages/db/migrations/0145_rate_limit_counters.ts`, `apps/api/src/modules/auth/rate-limit-counters.service.ts` |
 | Estado: par, envelope, saldo, outbox, lote | `packages/db/src/iacache.ts` (tabelas `platform_iacache`, `ai_offline_outbox`, migration 0144) |
 | Recepção no heartbeat, `opcoesDoGateway`, envio do lote | `infra/temporal/src/activities.ts` (`runCmsaasHeartbeat`, `runIacacheUsageBatch`) e `workflows.ts` (`iacacheUsageBatchWorkflow`) |
 

@@ -3,6 +3,9 @@
 **Esqueci a senha. Como recupero?**
 Peça ao administrador. O produto não envia link de recuperação por e-mail.
 
+**Errei a senha e o produto diz "tente novamente em N s". O que faço?**
+Depois de 5 senhas erradas na mesma conta (ou 20 erradas vindas do mesmo computador ou rede) o acesso fica pausado por até 15 minutos, mesmo que você digite a senha certa. Espere o tempo indicado e entre de novo. Nada fica bloqueado para sempre; se precisar entrar antes, peça ao administrador.
+
 **O produto pediu para trocar a senha. Por quê?**
 É o comportamento depois do primeiro acesso ou de uma redefinição pelo administrador.
 
