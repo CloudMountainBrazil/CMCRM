@@ -835,6 +835,9 @@ export class OpportunitiesService {
     id: string,
     dto: MoveStageDto,
   ) {
+    // S-CRM-07 (dono, 06/12/2026): ganha/perdida PODE voltar a aberta; sai do desfecho e o aviso ao
+    // PreSales diz que foi reabertura.
+    let reaberta = false;
     return withTenant(this.db, tenantContext, async (trx) => {
       const actor = await this.resolveViewer(trx, viewerEmail);
       // Achado real de revisão de segurança (Fase 3, doc 10 §6, severidade alta) — mesmo
@@ -846,6 +849,7 @@ export class OpportunitiesService {
           "id",
           "pipeline_id as pipelineId",
           "stage_id as stageId",
+          "status",
           "next_action as nextAction",
           "expected_close_date as expectedCloseDate",
           "value",
@@ -856,6 +860,10 @@ export class OpportunitiesService {
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
       if (!existing) throw new NotFoundException("oportunidade não encontrada");
+      // S-CRM-07: mover para a MESMA etapa é recusado — não grava histórico, não enfileira
+      // automação `mudanca_etapa` e não avisa o PreSales (antes: 200 e tudo isso disparava).
+      if (existing.stageId === dto.stageId)
+        throw new BadRequestException("a oportunidade já está nesta etapa");
 
       const targetStage = await trx
         .selectFrom("stages")
@@ -947,6 +955,9 @@ export class OpportunitiesService {
       }
 
       const status = targetStage.type === "aberta" ? "aberta" : targetStage.type;
+      // S-CRM-07: voltar de ganha/perdida para aberta limpa o desfecho (`outcome_reason`); o
+      // evento fica em `opportunity_stage_history` (from = etapa terminal, to = etapa aberta).
+      reaberta = status === "aberta" && existing.status !== "aberta";
 
       await trx
         .updateTable("opportunities")
@@ -955,7 +966,7 @@ export class OpportunitiesService {
           status,
           next_action: nextAction ?? null,
           expected_close_date: expectedCloseDate ?? null,
-          outcome_reason: dto.outcomeReason ?? null,
+          outcome_reason: status === "aberta" ? null : (dto.outcomeReason ?? null),
           last_contact_at: new Date().toISOString(),
         })
         .where("id", "=", id)
@@ -1012,7 +1023,11 @@ export class OpportunitiesService {
         tenantContext,
         viewerEmail,
         id,
-        perdida ? avisoDaPerda : "A oportunidade mudou de etapa no CRM.",
+        perdida
+          ? avisoDaPerda
+          : reaberta
+            ? "A oportunidade foi REABERTA no CRM (voltou de ganha/perdida para uma etapa aberta)."
+            : "A oportunidade mudou de etapa no CRM.",
       );
       return detalhe;
     });

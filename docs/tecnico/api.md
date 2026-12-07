@@ -21,6 +21,8 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | Grupos econômicos | `/api/economic-groups` | Agrupa empresas relacionadas |
 | Oportunidades | `/api/opportunities` | Lista, detalhe, atribuição de responsável, fila sem dono |
 | Funil | `/api/pipelines` | Etapas e pipeline |
+| Mover etapa | `PATCH /api/opportunities/:id/stage` | Ganha/perdida volta a aberta (limpa o desfecho, grava histórico); mesma etapa responde 400 |
+| Download de documento | `GET /api/documents/:id/download-url` | 403 se infectado ou falha de scan; `processando` e `processado` geram URL (5 min) |
 | Produtos e propostas | `/api/products`, `/api/proposals` | Catálogo e propostas. `PATCH` só move `enviada` para `aceita` ou `recusada`; outra mudança de status é 409 |
 | Tarefas e agenda | `/api/tasks`, `/api/calendar-events`, `/api/meetings` | Atividades do dia a dia |
 | Meu Dia | `/api/today` | Painel pessoal |

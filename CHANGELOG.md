@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Funil, pontuação do lead e documento infectado (07/12/2026, CRM-G3)
+- **Reabrir oportunidade (S-CRM-07).** Ganha ou perdida pode voltar a uma etapa aberta: o desfecho é limpo e o histórico de etapas registra a volta. Mover para a mesma etapa passa a responder 400 (antes gravava histórico, disparava automação e avisava o PreSales à toa).
+- **Documento infectado (A-C-07).** `GET /documents/:id/download-url` responde 403 para documento infectado ou com falha de scan. Documento em processamento continua baixando.
+- **Pontuação do lead (S-CRM-06).** Sem mudança de código: "quente" segue inalcançável por desenho (só a origem pesa; máximo 55), e o comportamento está documentado.
+- Testes novos: `apps/api/test/integration/opportunity-reopen-g3.spec.ts` e `documents-download-scan-g3.spec.ts`.
+
 ### Registros antigos sem dono ganham dono (07/12/2026, CRM-B3)
 Decisão do dono (07/12/2026): "Atribuir ao criador". Com o recorte do CRM-B, registro sem dono não aparecia para nenhum executivo.
 - **Migration única `0146_owner_backfill_sem_dono`.** Empresas, pessoas, leads, oportunidades, grupos econômicos, propostas, tarefas e comunicações com a coluna de dono vazia vão ao **criador**, se ele é conhecido e está `ativo` na organização; senão, ao **administrador** (o `org_admin` ativo mais antigo). Sem criador e sem administrador ativo, o registro continua vazio e é contado como `sem_destino`.
