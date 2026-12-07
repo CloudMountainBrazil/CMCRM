@@ -63,6 +63,8 @@ import {
   CreateSalesTargetDialog,
   formatMetricValue,
 } from "../../shared/CreateSalesTargetDialog.js";
+import { opportunityOriginLabel } from "../../api/opportunities.js";
+import { comRotuloDeOrigem } from "./origem.js";
 import { deleteSalesTarget } from "../../api/sales-targets.js";
 import { formatCloseDate, formatCurrencyBRL } from "../opportunities/format.js";
 import { createTask } from "../../api/tasks.js";
@@ -956,7 +958,7 @@ export function ReportsPage() {
               <SectionCard title="Taxa de vitória por origem">
                 <DataTable
                   columns={winRateColumns}
-                  data={closing.winRateByOrigin}
+                  data={comRotuloDeOrigem(closing.winRateByOrigin)}
                   getRowId={(b) => b.key}
                   caption="Taxa de vitória por origem"
                 />
@@ -1242,7 +1244,7 @@ export function ReportsPage() {
   );
 
   const leadOriginColumns: ColumnDef<LeadOriginPerformanceDto>[] = [
-    { id: "origem", header: "Origem", accessorFn: (o) => o.origin },
+    { id: "origem", header: "Origem", accessorFn: (o) => opportunityOriginLabel(o.origin) },
     { id: "leads", header: "Leads", accessorFn: (o) => o.leadsCount, meta: { align: "right" } },
     {
       id: "convertidos",
@@ -1269,7 +1271,7 @@ export function ReportsPage() {
 
   const leadOriginDistribution = leadOrigin.map((o) => ({
     key: o.origin,
-    label: o.origin,
+    label: opportunityOriginLabel(o.origin),
     value: o.leadsCount,
   }));
 

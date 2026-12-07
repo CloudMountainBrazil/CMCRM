@@ -18,7 +18,11 @@ import {
 } from "lucide-react";
 import { CardEditButton } from "./ui.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
-import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
+import {
+  HISTORICO_RESTRITO_DESCRICAO,
+  HISTORICO_RESTRITO_TITULO,
+  entradaDoHistorico,
+} from "../../shared/historicoDeAuditoria.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { getCompany, updateCompany, type CompanyDetailDto } from "../../api/companies.js";
 import {
@@ -802,8 +806,8 @@ export function CompanyDetailPage() {
             icon: <History />,
             content: auditForbidden ? (
               <EmptyState
-                title="Restrito ao Administrador da Organização"
-                description="A trilha de auditoria geral (doc 10 §3 Fase 11) é visível só para org_admin — mesma regra de /app/admin/audit-trail."
+                title={HISTORICO_RESTRITO_TITULO}
+                description={HISTORICO_RESTRITO_DESCRICAO}
               />
             ) : auditEntries.length === 0 ? (
               <EmptyState
@@ -813,7 +817,7 @@ export function CompanyDetailPage() {
             ) : (
               <AccountCard title="Histórico de alterações">
                 {auditEntries.map((entry) => {
-                  const { summary, title } = summarizeChanges(entry.changes);
+                  const { acao, summary, title } = entradaDoHistorico(entry);
                   return (
                     <div
                       key={entry.id}
@@ -825,7 +829,7 @@ export function CompanyDetailPage() {
                         <span>·</span>
                         <span>{entry.actorUserName ?? "Sistema"}</span>
                         <span>·</span>
-                        <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
+                        <span>{acao}</span>
                       </div>
                       <span className="font-sans type-aux text-text">{summary}</span>
                     </div>

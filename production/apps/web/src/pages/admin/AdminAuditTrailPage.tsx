@@ -201,7 +201,7 @@ const ACTION_OPTIONS = [
  * crua — é esse fallback, não a enumeração, que fecha o defeito de vez (diagnóstico do
  * contrato: rodada anterior rotulava só o que o teste tinha visto).
  */
-const FIELD_LABEL: Record<string, string> = {
+export const FIELD_LABEL: Record<string, string> = {
   id: "ID",
   organization_id: "Organização",
   created_at: "Criado em",
@@ -341,7 +341,7 @@ const FIELD_LABEL: Record<string, string> = {
 };
 
 /** Fallback de campo do diff sem entrada em `FIELD_LABEL` — nunca a chave crua. */
-const GENERIC_FIELD_LABEL = "Outro campo";
+export const GENERIC_FIELD_LABEL = "Outro campo";
 
 /**
  * Colunas cujo VALOR nunca aparece no preview, mesmo com rótulo — conteúdo de IA ou segredo,

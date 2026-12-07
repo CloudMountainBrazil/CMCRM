@@ -11,6 +11,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
 import { AnalyticsService, type WinRateBucketDto } from "../analytics/analytics.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { opportunityOriginLabel } from "../opportunities/dto/opportunity-origins.js";
 import type { CreateReportDefinitionDto } from "./dto/create-report-definition.dto.js";
 import {
   isCustomFieldReportDimension,
@@ -398,7 +399,7 @@ export class ReportDefinitionsService {
       const rows = await this.analytics.leadOriginPerformance(tenantContext, viewerEmail);
       const slices: ReportSlice[] = rows.map((r) => ({
         key: r.origin,
-        label: r.origin,
+        label: opportunityOriginLabel(r.origin) ?? r.origin,
         value: round1(r.conversionRate * 100),
       }));
       return {
@@ -407,7 +408,7 @@ export class ReportDefinitionsService {
         table: {
           columns: ["Origem", "Leads", "Convertidos", "Taxa de conversão", "Receita ganha (R$)"],
           rows: rows.map((r) => [
-            r.origin,
+            opportunityOriginLabel(r.origin) ?? r.origin,
             r.leadsCount,
             r.convertedCount,
             `${round1(r.conversionRate * 100)}%`,
