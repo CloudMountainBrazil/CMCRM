@@ -184,6 +184,37 @@ describe("CRM-AUDG — DELETE e TRUNCATE do audit_log", () => {
     ).rejects.toThrow(/sem titular/);
   });
 
+  it("(h) nenhuma role de aplicação tem DELETE no audit_log", async () => {
+    for (const role of ["cmcrm_app", "cmcrm_retention", "cmcrm_bootstrap", "cmcrm_iam_admin"]) {
+      const r = await sql<{ ok: boolean }>`
+        select has_table_privilege(${role}, 'audit_log', 'DELETE') as ok`.execute(migrator);
+      expect([role, r.rows[0]!.ok]).toEqual([role, false]);
+    }
+  });
+
+  it("(i) SET LOCAL do GUC não abre a porta: nem para cmcrm_app, nem com GRANT DELETE por engano", async () => {
+    const orgId = await novaOrg();
+    const id = await linha(orgId, "1 day");
+    const tentar = () =>
+      withTenant(app, { organizationId: orgId }, async (trx) => {
+        await sql`set local cmcrm.audit_retention = 'on'`.execute(trx);
+        await sql`delete from audit_log where id = ${id}`.execute(trx);
+      });
+    await expect(tentar()).rejects.toThrow(/permission denied/);
+    // GRANT + policy de DELETE temporários (só neste teste): quem barra então é o gatilho
+    await sql`grant delete on audit_log to cmcrm_app`.execute(migrator);
+    await sql`create policy audg_tmp_delete on audit_log for delete to cmcrm_app using (true)`.execute(
+      migrator,
+    );
+    try {
+      await expect(tentar()).rejects.toThrow(/audit_log e imutavel/);
+    } finally {
+      await sql`drop policy audg_tmp_delete on audit_log`.execute(migrator);
+      await sql`revoke delete on audit_log from cmcrm_app`.execute(migrator);
+    }
+    expect(await existe(id)).toBe(1);
+  });
+
   it("(e) UPDATE continua recusado", async () => {
     const orgId = await novaOrg();
     const id = await linha(orgId, "1 day");

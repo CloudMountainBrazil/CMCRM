@@ -10,7 +10,8 @@ import { Kysely, sql } from "kysely";
  * 1. BEFORE DELETE (por linha) recusa, EXCETO quando a exclusão vem de uma das duas funções
  *    SECURITY DEFINER: `audit_log_retention_purge` (por idade) e `audit_log_subject_purge` (eliminação
  *    LGPD, presa ao titular e ao tenant, com os critérios de `purgeSubjectAuditTrail`). Cada uma marca
- *    a transação com o GUC `cmcrm.audit_retention = on`, valor local e zerado antes de sair. O DELETE
+ *    a transação com o GUC `cmcrm.audit_retention = on`, valor local e zerado antes de sair; e o gatilho
+ *    só aceita o GUC se o `current_user` for o DONO das duas funções (lido do catálogo). O DELETE
  *    direto foi REVOGADO de `cmcrm_retention`: a credencial do worker só apaga pelas funções (só ela
  *    tem EXECUTE). `cmcrm_app` não tem DELETE e continua sem; dono, migrator e superusuário são barrados.
  * 2. BEFORE TRUNCATE (statement) recusa sempre, inclusive TRUNCATE ... CASCADE vindo de `users`.
@@ -39,7 +40,16 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     set search_path = pg_catalog, public
     as $$
     begin
-      if coalesce(current_setting('cmcrm.audit_retention', true), 'off') = 'on' then
+      -- o GUC sozinho nao basta: dentro das funcoes SECURITY DEFINER o current_user e o DONO delas
+      -- (lido do catalogo). Um GRANT DELETE futuro dado por engano nao abre a porta.
+      if coalesce(current_setting('cmcrm.audit_retention', true), 'off') = 'on'
+         and current_user in (
+           select pg_get_userbyid(proowner) from pg_proc
+           where oid in (
+             to_regprocedure('audit_log_retention_purge(timestamptz)'),
+             to_regprocedure('audit_log_subject_purge(uuid[], text[], text[], text[], text[], text[])')
+           )
+         ) then
         return old;
       end if;
       raise exception 'audit_log e imutavel: DELETE so por audit_log_retention_purge ou audit_log_subject_purge (role atual: %)', current_user
