@@ -509,10 +509,13 @@ describe("OpportunityDetailPage", () => {
     await user.click(screen.getByRole("button", { name: "Ganhar" }));
     await waitFor(() => expect(screen.getByText("Data de fechamento")).toBeInTheDocument());
 
+    // CRM-NEG D1: o campo já abre com a data de hoje; sem data (apagada) não move.
+    const dateInput = screen.getByLabelText("Data de fechamento") as HTMLInputElement;
+    expect(dateInput.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await user.clear(dateInput);
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
     expect(moveOpportunityStageMock).not.toHaveBeenCalled();
 
-    const dateInput = screen.getByLabelText("Data de fechamento");
     await user.type(dateInput, "2026-12-01");
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
 

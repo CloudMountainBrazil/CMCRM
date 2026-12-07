@@ -126,6 +126,16 @@ export interface CalendarEvent {
   category?: string;
   attendees?: string[];
   tags?: string[];
+  /** CRM-V: dono e participantes (ids de usuário) — participantes são persistidos (`attendeeUserIds`). */
+  ownerUserId?: string;
+  attendeeUserIds?: string[];
+  /** CRM-NEG D3: o participante abre o evento só para leitura — só o dono escreve. */
+  readOnly?: boolean;
+}
+
+export interface ParticipantOption {
+  id: string;
+  name: string;
 }
 
 export interface EventColor {
@@ -148,6 +158,8 @@ export interface EventManagerProps {
   defaultView?: CalendarViewMode;
   className?: string;
   availableTags?: string[];
+  /** Usuários da organização que podem ser convidados como participantes (CRM-NEG D3). */
+  participantOptions?: ParticipantOption[];
 }
 
 /**
@@ -257,6 +269,116 @@ async function tentarCriarEvento(
   }
 }
 
+function isReadOnlyEvent(isCreating: boolean, event: CalendarEvent | null): boolean {
+  return !isCreating && event?.readOnly === true;
+}
+
+function toggleId(ids: string[] | undefined, id: string): string[] {
+  return ids?.includes(id) ? ids.filter((current) => current !== id) : [...(ids ?? []), id];
+}
+
+/**
+ * CRM-NEG D3: campo "Participantes" (usuários da organização) do diálogo do evento. Quem não é
+ * o dono (`readOnly`) vê as escolhas travadas e o aviso de que só o dono altera.
+ */
+function ParticipantsField({
+  options,
+  selectedIds,
+  ownerUserId,
+  readOnly,
+  onToggle,
+}: {
+  options: ParticipantOption[];
+  selectedIds: string[] | undefined;
+  ownerUserId: string | undefined;
+  readOnly: boolean;
+  onToggle: (userId: string) => void;
+}) {
+  return (
+    <>
+      {options.length > 0 || (selectedIds?.length ?? 0) > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <Label>Participantes</Label>
+          <div className="flex flex-wrap gap-1.5">
+            {options
+              .filter((person) => person.id !== ownerUserId)
+              .map((person) => {
+                const isSelected = selectedIds?.includes(person.id) ?? false;
+                return (
+                  <button
+                    key={person.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    disabled={readOnly}
+                    onClick={() => onToggle(person.id)}
+                    className={cx(
+                      "rounded-full border px-2.5 py-1 type-badge transition-colors disabled:cursor-not-allowed",
+                      isSelected
+                        ? "border-transparent bg-accent text-accent-contrast"
+                        : "border-border-strong bg-surface text-text-soft hover:bg-neutral-100",
+                    )}
+                  >
+                    {person.name}
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+      ) : null}
+      {readOnly ? (
+        <p className="font-sans type-aux text-text-soft">
+          Você é participante deste evento: só o dono pode alterá-lo ou excluí-lo.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Rodapé do diálogo do evento. CRM-NEG D3: para o participante (`readOnly`) não há Salvar nem
+ * Remover — só Fechar; quem escreve é o dono.
+ */
+function EventDialogActions({
+  createError,
+  canDelete,
+  readOnly,
+  saving,
+  saveLabel,
+  onDelete,
+  onClose,
+  onSave,
+}: {
+  createError: string | null;
+  canDelete: boolean;
+  readOnly: boolean;
+  saving: boolean;
+  saveLabel: string;
+  onDelete: () => void;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  return (
+    <div className="mt-5 flex flex-col gap-2">
+      {createError ? <InlineError message={createError} className="break-words" /> : null}
+      <div className="flex justify-end gap-2">
+        {canDelete && (
+          <Button variant="danger" onClick={onDelete} className="mr-auto">
+            Remover
+          </Button>
+        )}
+        <Button variant="secondary" onClick={onClose}>
+          {readOnly ? "Fechar" : "Cancelar"}
+        </Button>
+        {readOnly ? null : (
+          <Button onClick={onSave} disabled={saving}>
+            {saveLabel}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function saveButtonLabelFor(isCreating: boolean, creating: boolean): string {
   if (!isCreating) return "Salvar";
   return creating ? "Criando…" : "Criar";
@@ -273,6 +395,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
     defaultView = "month",
     className,
     availableTags = defaultTags,
+    participantOptions = [],
   },
   ref,
 ) {
@@ -413,6 +536,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
       color: newEvent.color || colors[0]?.value || defaultCalendarColors[0]!.value,
       category: newEvent.category,
       attendees: newEvent.attendees,
+      attendeeUserIds: newEvent.attendeeUserIds ?? [],
       tags: newEvent.tags || [],
     };
     setCreateError(null);
@@ -431,6 +555,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
       color: colors[0]?.value ?? defaultCalendarColors[0]!.value,
       category: categories[0],
       tags: [],
+      attendeeUserIds: [],
     });
   }, [newEvent, colors, categories, onEventCreate]);
 
@@ -541,11 +666,14 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
   };
 
   const draft = isCreating ? newEvent : selectedEvent;
+  const readOnly = isReadOnlyEvent(isCreating, selectedEvent);
   const saveButtonLabel = saveButtonLabelFor(isCreating, creating);
   const setDraft = (patch: Partial<CalendarEvent>) => {
     if (isCreating) setNewEvent((prev) => ({ ...prev, ...patch }));
     else setSelectedEvent((prev) => (prev ? { ...prev, ...patch } : null));
   };
+  const toggleAttendee = (userId: string) =>
+    setDraft({ attendeeUserIds: toggleId(draft?.attendeeUserIds, userId) });
 
   let heading = "Todos os eventos";
   if (view === "month") {
@@ -812,6 +940,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
               id="event-title"
               className="w-full"
               value={draft?.title ?? ""}
+              disabled={readOnly}
               onChange={(e) => setDraft({ title: e.target.value })}
               placeholder="Título do evento"
             />
@@ -823,6 +952,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
               id="event-description"
               className="w-full"
               value={draft?.description ?? ""}
+              disabled={readOnly}
               onChange={(e) => setDraft({ description: e.target.value })}
               placeholder="Descrição do evento"
               rows={3}
@@ -837,6 +967,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
                 type="datetime-local"
                 className="w-full"
                 value={draft?.startTime ? toLocalInputValue(draft.startTime) : ""}
+                disabled={readOnly}
                 onChange={(e) => setDraft({ startTime: new Date(e.target.value) })}
               />
             </div>
@@ -847,6 +978,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
                 type="datetime-local"
                 className="w-full"
                 value={draft?.endTime ? toLocalInputValue(draft.endTime) : ""}
+                disabled={readOnly}
                 onChange={(e) => setDraft({ endTime: new Date(e.target.value) })}
               />
             </div>
@@ -858,6 +990,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
               <Select
                 id="event-category"
                 value={draft?.category}
+                disabled={readOnly}
                 onValueChange={(value) => setDraft({ category: value })}
                 options={categories.map((category) => ({ value: category, label: category }))}
                 placeholder="Selecionar categoria"
@@ -868,6 +1001,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
               <Select
                 id="event-color"
                 value={draft?.color}
+                disabled={readOnly}
                 onValueChange={(value) => setDraft({ color: value })}
                 options={colors.map((color) => ({ value: color.value, label: color.name }))}
                 placeholder="Selecionar cor"
@@ -884,6 +1018,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
                   <button
                     key={tag}
                     type="button"
+                    disabled={readOnly}
                     onClick={() => toggleTag(tag, isCreating)}
                     className={cx(
                       "rounded-full border px-2.5 py-1 type-badge transition-colors",
@@ -898,6 +1033,14 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
               })}
             </div>
           </div>
+
+          <ParticipantsField
+            options={participantOptions}
+            selectedIds={draft?.attendeeUserIds}
+            ownerUserId={draft?.ownerUserId}
+            readOnly={readOnly}
+            onToggle={toggleAttendee}
+          />
         </div>
 
         {confirmingDelete && selectedEvent ? (
@@ -916,29 +1059,16 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
             </div>
           </div>
         ) : (
-          <div className="mt-5 flex flex-col gap-2">
-            {createError ? <InlineError message={createError} className="break-words" /> : null}
-            <div className="flex justify-end gap-2">
-              {!isCreating && selectedEvent && (
-                <Button
-                  variant="danger"
-                  onClick={() => setConfirmingDelete(true)}
-                  className="mr-auto"
-                >
-                  Remover
-                </Button>
-              )}
-              <Button variant="secondary" onClick={() => closeDialog(false)}>
-                Cancelar
-              </Button>
-              <Button
-                onClick={isCreating ? () => void handleCreateEvent() : handleUpdateEvent}
-                disabled={creating}
-              >
-                {saveButtonLabel}
-              </Button>
-            </div>
-          </div>
+          <EventDialogActions
+            createError={createError}
+            canDelete={!isCreating && selectedEvent !== null && !readOnly}
+            readOnly={readOnly}
+            saving={creating}
+            saveLabel={saveButtonLabel}
+            onDelete={() => setConfirmingDelete(true)}
+            onClose={() => closeDialog(false)}
+            onSave={isCreating ? () => void handleCreateEvent() : handleUpdateEvent}
+          />
         )}
       </Dialog>
     </div>

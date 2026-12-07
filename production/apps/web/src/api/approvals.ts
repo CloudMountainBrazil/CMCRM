@@ -51,6 +51,13 @@ export interface ApprovalItemDto {
   payload: ApprovalItemAiPayload | null;
   /** U-CRMB-14 (QA F2, 08/11/2026, CMCRM-033) — justificativa da decisão, null enquanto pendente. */
   decisionJustification: string | null;
+  /**
+   * CRM-NEG D2 — o servidor responde, por item pendente de desconto, se ESTE usuário pode
+   * aprovar/rejeitar (a mesma alçada do `PATCH`). `null`/ausente = não se aplica: a tela usa
+   * só a capacidade `approvals.decide`, como antes.
+   */
+  viewerCanApprove?: boolean | null;
+  viewerCanReject?: boolean | null;
 }
 
 export interface ApprovalDto {
@@ -67,6 +74,8 @@ export interface ApprovalDto {
   status: ApprovalStatus;
   createdAt: string;
   updatedAt: string;
+  /** CRM-NEG D2 — quem decide (gestor direto ou Administrador), só para leitura de quem não decide. */
+  deciderLabel?: string | null;
   items: ApprovalItemDto[];
 }
 

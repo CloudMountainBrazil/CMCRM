@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EventManager, type CalendarEvent, type EventManagerHandle } from "./EventManager.js";
 import { ApiError } from "../../api/client.js";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
+import { useUsuarioDaSessao } from "../../shell/useSession.js";
+import { listUsers } from "../../api/users-teams.js";
 import { Button } from "./ui.js";
 import { PlusIcon } from "./icons";
 import {
@@ -60,8 +62,13 @@ const SOURCE_LABEL: Record<CalendarEventSource, string> = {
   microsoft: "Microsoft Calendar",
 };
 
-function toCalendarEvent(dto: CalendarEventDto): CalendarEvent {
+function toCalendarEvent(dto: CalendarEventDto, viewerId: string | undefined): CalendarEvent {
   return {
+    ownerUserId: dto.ownerUserId,
+    attendeeUserIds: dto.attendeeUserIds ?? [],
+    // CRM-V (dono): dono e participantes veem, só o dono escreve — o participante abre o
+    // evento só para leitura (o servidor responderia 403 ao salvar/excluir).
+    readOnly: viewerId !== undefined && dto.ownerUserId !== viewerId,
     id: dto.id,
     title: dto.title,
     description: dto.description ?? undefined,
@@ -93,6 +100,9 @@ export function CalendarPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const { user, loading: sessionLoading } = useUsuarioDaSessao();
+  const viewerId = user?.id;
+  const [participantOptions, setParticipantOptions] = useState<{ id: string; name: string }[]>([]);
   const eventManagerRef = useRef<EventManagerHandle>(null);
 
   /**
@@ -122,8 +132,26 @@ export function CalendarPage() {
 
   const reload = useCallback(async () => {
     const rows = await listCalendarEvents();
-    setEvents(rows.map(toCalendarEvent));
-  }, []);
+    setEvents(rows.map((row) => toCalendarEvent(row, viewerId)));
+  }, [viewerId]);
+
+  /** Usuários ativos da organização, para o campo "Participantes" (falha na lista não derruba a agenda). */
+  useEffect(() => {
+    let cancelled = false;
+    listUsers({ assignable: true })
+      .then((rows) => {
+        if (cancelled) return;
+        setParticipantOptions(
+          rows.filter((row) => row.id !== viewerId).map((row) => ({ id: row.id, name: row.name })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setParticipantOptions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewerId]);
 
   /**
    * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — `reload` é
@@ -133,6 +161,8 @@ export function CalendarPage() {
    * de `refreshSidebar` em `AiAnalysisPage.tsx`).
    */
   useEffect(() => {
+    // Espera a sessão: sem o id de quem vê, não dá para saber quais eventos abrem só para leitura.
+    if (sessionLoading) return;
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: `reload` é reaproveitada (aguardada) fora deste efeito também.
     setLoading(true);
@@ -146,7 +176,7 @@ export function CalendarPage() {
     return () => {
       cancelled = true;
     };
-  }, [reload]);
+  }, [reload, sessionLoading]);
 
   /**
    * CMCRM-F4-004 (achado da F4): erro de validação (ex. fim antes do início) joga de volta
@@ -163,6 +193,7 @@ export function CalendarPage() {
         description: event.description,
         startsAt: event.startTime.toISOString(),
         endsAt: event.endTime.toISOString(),
+        attendeeUserIds: event.attendeeUserIds ?? [],
       });
     } catch (err) {
       throw new Error(errorMessage(err, "Não foi possível criar o evento."), { cause: err });
@@ -179,6 +210,7 @@ export function CalendarPage() {
         description: patch.description,
         startsAt: patch.startTime ? patch.startTime.toISOString() : undefined,
         endsAt: patch.endTime ? patch.endTime.toISOString() : undefined,
+        attendeeUserIds: patch.attendeeUserIds,
       });
     } catch (err) {
       setError(errorMessage(err, "Não foi possível atualizar o evento."));
@@ -214,6 +246,7 @@ export function CalendarPage() {
           ref={eventManagerRef}
           key={reloadKey}
           events={events}
+          participantOptions={participantOptions}
           onEventCreate={handleCreate}
           onEventUpdate={handleUpdate}
           onEventDelete={handleDelete}
