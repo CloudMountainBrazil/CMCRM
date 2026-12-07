@@ -486,7 +486,7 @@ export class OrganizationsService {
         })
         .execute();
 
-      // Fase 1 do doc 14: os 4 perfis de acesso deixaram de ser catálogo global e passaram a
+      // Fase 1 do doc 14: os perfis de acesso de sistema (hoje 5) deixaram de ser catálogo global e passaram a
       // ser dado da organização (migration 0036) — todo tenant novo precisa nascer com eles,
       // senão "Perfis de acesso" abre vazia e nenhum convite consegue atribuir perfil.
       // Antes do usuário admin de propósito: `insertAdminUser` não referencia perfil, mas a

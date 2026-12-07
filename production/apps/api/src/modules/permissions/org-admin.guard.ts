@@ -16,7 +16,7 @@ import type { CmcrmTokenClaims } from "../auth/token-claims.js";
  * "usuário sem permissão recebe 403 real do backend, não só esconder botão no frontend" —
  * doc 00 §5 regra 3). Escopo desta fase (doc 10 §6, decisão registrada): só a categoria
  * "Administração" tem enforcement binário aqui — `org_admin` (doc 01 §13.2) passa,
- * qualquer outro `role` (membro com um dos 4 perfis de negócio, §13.3-13.6) recebe 403.
+ * qualquer outro `role` (membro com um dos 5 perfis de negócio, §13.3-13.6) recebe 403.
  * O recorte fino de "Gestor Comercial: usuários e pipelines DA EQUIPE" (permissão
  * intermediária, não binária) fica para quando um módulo com dado de negócio real
  * dependente de equipe existir para testar contra (Fase 3+) — não fabricado aqui sem

@@ -230,7 +230,7 @@ export interface PermissionProfilesTable {
   name: string;
   job_role: string | null;
   capabilities: ColumnType<string[], string, string>;
-  /** Os 4 perfis criados junto com a organização: editáveis, nunca excluíveis. */
+  /** Os 5 perfis de sistema criados junto com a organização: editáveis, nunca excluíveis. */
   is_system: ColumnType<boolean, boolean | undefined, boolean>;
   /**
    * Migration 0122 — quais linhas o perfil enxerga: `legacy` (organização inteira, como antes) ou

@@ -8,7 +8,7 @@ import { assertCapability } from "./capability.js";
  * Guard NOVO da Fase 1 (doc 14 §2). `analytics` e `report-definitions` nunca tiveram
  * fronteira de permissão nenhuma além do JWT — qualquer usuário autenticado via todos os
  * relatórios da organização, embora o catálogo do doc 01 §13.3/§13.5 diga "Relatórios: sem
- * acesso" para dois dos quatro perfis.
+ * acesso" para dois dos quatro perfis do catálogo original (o Diretor veio depois; hoje são 5).
  *
  * A migration 0036 concedeu `reports.view` aos QUATRO perfis de sistema de propósito: ligar o
  * enforcement E restringir os perfis existentes no mesmo passo tiraria, sem aviso, acesso de

@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Usuários e perfis (07/12/2026, CRM-E)
+- **Administrador não rebaixa a si mesmo (A-NEW-02).** `POST /users/:id/role` com `member` sobre o próprio usuário responde 400, mesmo com outros administradores na organização; antes respondia 201 e o administrador perdia o acesso. Rebaixar outro administrador segue permitido; o último administrador e o e-mail mestre continuam protegidos. Chamadas internas sem ator (testes, CMIaM) não mudam.
+- **Cinco perfis de sistema (S-CRM-12).** Comentários que ainda diziam "4 perfis" foram corrigidos para 5 (executivo, gestor, diretor, pré-vendas, visualizador). Os comentários de migration 0003/0036 ficam como estão: descrevem o catálogo daquela data. Teste novo fixa os cinco slugs do seed.
+- **Documentado, sem mudança de código.** Faixa de exceção (30% a 50%): só administrador ou gestor direto com a capacidade (N-CRM-B02). Desativar usuário com token vivo responde "sessão encerrada" (A-NEW-04). Detalhe em `05-DECISOES.md`.
+
 ### Recorte de linhas: rotas por id que ficaram de fora (07/12/2026, CRM-E, passo 0)
 - **Enriquecimento da empresa (furo da QUALITY, HML35).** `GET /companies/:id/enrichment`, `GET .../enrichment/runs`, `POST .../enrichment/run` e `PATCH .../enrichment/field` devolviam 200 ao Executivo A para a empresa de B (a rota de execução ainda gastava cota). Agora a empresa de outro dono responde 404, igual ao inexistente. Administrador, gestor, diretor e pré-vendas não mudam.
 - **Varredura da mesma classe (SEGINFO).** Mais rotas liam por id de oportunidade sem o recorte e foram fechadas: trilha de valor (`GET /value-trail/opportunities/:id`) e PreSales (ficha `sheet-draft`, lista e criação de demandas, canal SSE, reenviar, cancelar e reconciliar demanda). A regra de visibilidade da oportunidade saiu de `OpportunitiesService` para `permissions/opportunity-scope.ts`, fonte única usada pelos dois lados (os módulos de PreSales e de oportunidades se importam, então a regra não podia ficar no serviço).

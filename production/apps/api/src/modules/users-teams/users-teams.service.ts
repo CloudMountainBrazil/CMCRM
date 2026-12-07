@@ -590,7 +590,8 @@ export class UsersTeamsService {
    *
    * Rebaixar reusa `assertNotLastOrgAdmin` — a mesma regra de `deactivateUser`/`removeUser`:
    * a organização nunca pode ficar sem nenhum `org_admin` ativo (`convite-pendente` não conta, F4 C2).
-   * Promover não tem restrição equivalente (não há "máximo de admins").
+   * Promover não tem restrição equivalente (não há "máximo de admins"). O administrador também não
+   * rebaixa a si mesmo (A-NEW-02), mesmo com outros administradores na organização.
    */
   async setUserRole(tenantContext: TenantContext, userId: string, dto: SetUserRoleDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -611,6 +612,15 @@ export class UsersTeamsService {
         return { id: target.id, role: target.role };
       }
       if (dto.role === "member") {
+        // A-NEW-02 (dono, 06/12/2026): o administrador não rebaixa a si mesmo, como não desativa
+        // nem remove a si mesmo (`assertNotSelf`). Quem quiser abdicar pede a outro administrador.
+        // Não usa `assertNotSelf` de propósito: aquele é fail-closed sem ator, e `setUserRole`
+        // também roda sem ator (testes, CMIaM); aqui a recusa só dispara com ator igual ao alvo.
+        if (tenantContext.actorUserId && tenantContext.actorUserId === target.id) {
+          throw new BadRequestException(
+            "não é possível rebaixar a si mesmo — peça a outro administrador da organização",
+          );
+        }
         // O CHECK de users_master_email_per_org (migration 0064) exige is_master_email=false
         // OU role='org_admin' — rebaixar o e-mail mestre sem desligar o flag estouraria essa
         // constraint como 500 genérico em vez de uma recusa legível.

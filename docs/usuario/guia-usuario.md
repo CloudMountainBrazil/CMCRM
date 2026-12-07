@@ -50,7 +50,7 @@ A busca global procura em todos os cadastros. Se o produto avisar de um possíve
 
 Decisões que passam do limite do seu perfil vão para a fila de quem tem alçada. Em **Aprovações** você vê o que espera a sua decisão e o que você pediu. O número ao lado do item mostra quantas decisões estão pendentes.
 
-Quem decide, aprova ou rejeita, é o gestor direto do vendedor que criou a proposta ou o administrador. Se todos os itens forem rejeitados, a proposta volta a rascunho para o vendedor ajustar; ela não vai ao cliente. O gestor direto e os administradores são avisados quando a aprovação chega, e quem pediu é avisado da decisão. Aprovação que passa do prazo da faixa não expira: o administrador recebe um aviso de escalonamento. Uma proposta só vira aceita ou recusada depois de enviada.
+Quem decide, aprova ou rejeita, é o gestor direto do vendedor que criou a proposta ou o administrador. Na faixa de exceção (desconto de 30% a 50%), a decisão é só do administrador ou do gestor direto que tenha a capacidade de decidir exceção: o Diretor Comercial decide essa faixa apenas quando for o gestor direto do vendedor, e fora disso recebe recusa (403). Se todos os itens forem rejeitados, a proposta volta a rascunho para o vendedor ajustar; ela não vai ao cliente. O gestor direto e os administradores são avisados quando a aprovação chega, e quem pediu é avisado da decisão. Aprovação que passa do prazo da faixa não expira: o administrador recebe um aviso de escalonamento. Uma proposta só vira aceita ou recusada depois de enviada.
 
 ## Trabalhar com o PreSales
 

@@ -15,7 +15,7 @@ import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
  *
  * Fase 1 do doc 14: até aqui não havia fronteira nenhuma além do JWT — qualquer usuário
  * autenticado via todos os números da organização, embora o catálogo de perfis (doc 01
- * §13.3/§13.5) diga "Relatórios: sem acesso" para dois dos quatro perfis. `ReportsViewGuard`
+ * §13.3/§13.5) diga "Relatórios: sem acesso" para dois dos quatro perfis do catálogo original (o Diretor veio depois; hoje são 5). `ReportsViewGuard`
  * torna isso configurável de verdade: a capacidade `reports.view` nasceu concedida aos 4
  * perfis de sistema (nenhuma organização existente perde acesso), e um perfil novo criado
  * sem ela recebe 403 real aqui.

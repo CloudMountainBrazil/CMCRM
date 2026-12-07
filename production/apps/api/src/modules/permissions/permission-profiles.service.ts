@@ -17,7 +17,7 @@ import type { UpdatePermissionProfileDto } from "./dto/update-permission-profile
  * 0003) e virou dado da organização, com RLS (migration 0036) — todo acesso passa a ir por
  * `withTenant()`, exatamente como qualquer outra tabela de negócio.
  *
- * Os 4 perfis de sistema (`is_system`) podem ser renomeados e ter suas capacidades editadas
+ * Os 5 perfis de sistema (`is_system`: executivo, gestor, diretor, pré-vendas e visualizador) podem ser renomeados e ter suas capacidades editadas
  * — é o ponto da fase — mas nunca excluídos, e o `slug` deles é imutável (é a chave que a
  * migration 0036 usou para religar usuários e que os testes/seed usam para se referir a eles
  * sem depender de UUID).
@@ -171,7 +171,7 @@ export class PermissionProfilesService {
   }
 
   /**
-   * Cria os 4 perfis da organização. Chamado dentro da transação de bootstrap
+   * Cria os 5 perfis de sistema da organização (`SYSTEM_PROFILE_SEEDS`). Chamado dentro da transação de bootstrap
    * (`POST /organizations/bootstrap`, pool `cmcrm_bootstrap`) — mesma disciplina de
    * `insertAdminUser`/`insertTeams`: quem abre a transação é o módulo `organizations`, o
    * formato das linhas é responsabilidade deste serviço.
