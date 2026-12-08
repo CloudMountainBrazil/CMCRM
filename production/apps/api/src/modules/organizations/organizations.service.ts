@@ -19,6 +19,10 @@ import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
 import type { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
 import type { UpdateOperationalSettingsDto } from "./dto/update-operational-settings.dto.js";
+import {
+  ORGANIZATION_NAME_MAX_LENGTH,
+  type UpdateOrganizationNameDto,
+} from "./dto/update-organization-name.dto.js";
 import { insertTaxonomySeeds } from "./taxonomy.seed.js";
 
 // U+0300-U+036F = marcas diacríticas combinantes (resultado de normalize("NFD") separar
@@ -209,6 +213,38 @@ export class OrganizationsService {
           "business_days_only as businessDaysOnly",
           "upload_max_bytes as uploadMaxBytes",
         ])
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Renomear a organização (decisão do dono, 07/12/2026). Só `name` muda: `slug` é identidade
+   * técnica e fica como nasceu. `OrgAdminGuard` no controller.
+   *
+   * Auditoria: o gatilho `audit_organizations` (migration 0138) já grava o UPDATE com o valor
+   * antes e depois (`changes.old.name`/`changes.new.name`) e o autor, então nada é gravado à mão
+   * aqui. Mandar o mesmo nome de volta não gera linha (o gatilho ignora UPDATE sem mudança).
+   */
+  async updateName(tenantContext: TenantContext, dto: UpdateOrganizationNameDto) {
+    const name = dto.name.trim();
+    if (name.length === 0) {
+      throw new BadRequestException("o nome da organização é obrigatório");
+    }
+    if (name.length > ORGANIZATION_NAME_MAX_LENGTH) {
+      throw new BadRequestException(
+        `o nome da organização pode ter no máximo ${ORGANIZATION_NAME_MAX_LENGTH} caracteres`,
+      );
+    }
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await trx
+        .updateTable("organizations")
+        .set({ name })
+        .where("id", "=", tenantContext.organizationId)
+        .execute();
+      return trx
+        .selectFrom("organizations")
+        .select(["id", "name", "slug"])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();
     });

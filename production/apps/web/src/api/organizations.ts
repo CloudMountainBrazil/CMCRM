@@ -73,6 +73,13 @@ export function updateApprovalSettings(payload: {
   return apiPatch("/organizations/me/approval-settings", payload);
 }
 
+/** Renomear a organização (07/12/2026): só `org_admin` (`OrgAdminGuard` no backend); o `slug` não muda. */
+export function updateOrganizationName(payload: {
+  name: string;
+}): Promise<{ id: string; name: string; slug: string }> {
+  return apiPatch("/organizations/me/name", payload);
+}
+
 /** Fase 12 ampliada (11/08/2026): modelo de assinatura de e-mail padrão — só `org_admin` (`OrgAdminGuard` no backend). */
 export function updateEmailSignatureTemplate(payload: {
   emailSignatureTemplate: string;
