@@ -37,6 +37,7 @@ import { isIrregularRegistration } from "../enrichment/enrichment-fields.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
 import { CustomFieldValuesService } from "../custom-fields/custom-field-values.service.js";
+import { moedaDe, somaNaMoedaBase, totaisPorMoeda, valorNaMoedaBase } from "../shared/moeda.js";
 
 /**
  * Mora em `common/date-only.ts` desde o doc 21 Fase 2 — `HealthSeriesService` precisa dela e
@@ -82,7 +83,7 @@ export function opportunityRiskLevel(opportunity: OpportunityLike): OpportunityR
  * (dado real ausente, ex. `origin` nunca preenchido), tudo cai no bucket `fallbackLabel`
  * (chave fixa `"__sem_dado__"`) em vez de virar uma fatia "null" sem rótulo.
  */
-function groupOpenValueBy<T extends { value: number | string }>(
+function groupOpenValueBy<T extends { value: number | string; currency?: string | null }>(
   openOpportunities: T[],
   keyOf: (o: T) => string | null,
   labelOf: (o: T) => string,
@@ -94,7 +95,8 @@ function groupOpenValueBy<T extends { value: number | string }>(
     const key = rawKey ?? "__sem_dado__";
     const label = rawKey !== null ? labelOf(opportunity) : fallbackLabel;
     const existing = buckets.get(key);
-    const value = Number(opportunity.value);
+    // CRM-FINAL4: o gráfico soma só a moeda de referência; outras moedas não entram na fatia.
+    const value = valorNaMoedaBase(opportunity);
     if (existing) {
       existing.value += value;
     } else {
@@ -185,10 +187,10 @@ export class AnalyticsService {
       : [];
 
     const openOpportunities = allOpportunities.filter((o) => o.status === "aberta");
-    const openPipelineValue = openOpportunities.reduce((total, o) => total + Number(o.value), 0);
-    const wonValue = allOpportunities
-      .filter((o) => o.stageType === "ganha")
-      .reduce((total, o) => total + Number(o.value), 0);
+    // CRM-FINAL4: nunca soma moedas diferentes; o total vem por moeda e o campo numérico é só BRL.
+    const openPipelineValue = somaNaMoedaBase(openOpportunities);
+    const wonOpportunities = allOpportunities.filter((o) => o.stageType === "ganha");
+    const wonValue = somaNaMoedaBase(wonOpportunities);
     const riskyOpportunitiesCount = openOpportunities.filter(
       (o) => opportunityRiskLevel({ risks: o.risks, nextAction: o.nextAction }) !== "baixo",
     ).length;
@@ -240,7 +242,9 @@ export class AnalyticsService {
 
     return {
       openPipelineValue,
+      openPipelineValueByCurrency: totaisPorMoeda(openOpportunities),
       wonValue,
+      wonValueByCurrency: totaisPorMoeda(wonOpportunities),
       riskyOpportunitiesCount,
       overdueTasksCount,
       companiesCount: allCompanies.length,
@@ -353,6 +357,7 @@ export class AnalyticsService {
           id: o.id,
           name: o.name,
           value: Number(o.value),
+          currency: moedaDe(o),
           companyId: o.companyId,
           companyName: o.companyName,
           stageName: o.stageName,
@@ -375,12 +380,13 @@ export class AnalyticsService {
     const valueAtRiskBySeverity: Record<string, number> = {};
     for (const item of items) {
       valueAtRiskBySeverity[item.severity] =
-        (valueAtRiskBySeverity[item.severity] ?? 0) + item.value;
+        (valueAtRiskBySeverity[item.severity] ?? 0) + valorNaMoedaBase(item);
     }
 
     return {
       items,
-      totalValueAtRisk: items.reduce((sum, o) => sum + o.value, 0),
+      totalValueAtRisk: somaNaMoedaBase(items),
+      totalValueAtRiskByCurrency: totaisPorMoeda(items),
       valueAtRiskBySeverity,
       countsBySeverity: items.reduce<Record<string, number>>((acc, o) => {
         acc[o.severity] = (acc[o.severity] ?? 0) + 1;
@@ -444,7 +450,7 @@ export class AnalyticsService {
         contextLabel: o.companyName,
         ownerUserId: o.ownerUserId,
         ownerName: o.ownerName,
-        financialImpact: Number(o.value),
+        financialImpact: valorNaMoedaBase(o),
       };
       if (!o.nextAction) push("oportunidade_sem_proxima_acao", base);
       if (!o.ownerUserId) push("oportunidade_sem_responsavel", base);
@@ -454,7 +460,7 @@ export class AnalyticsService {
     for (const c of allCompanies) {
       const openValue = openOpportunities
         .filter((o) => o.companyId === c.id)
-        .reduce((sum, o) => sum + Number(o.value), 0);
+        .reduce((sum, o) => sum + valorNaMoedaBase(o), 0);
       const base = {
         entityId: c.id,
         entityLabel: c.name,
@@ -727,7 +733,7 @@ export class AnalyticsService {
         const opportunity = opportunityById.get(lead.convertedOpportunityId);
         if (opportunity?.stageType === "ganha") {
           bucket.wonCount += 1;
-          bucket.wonValue += Number(opportunity.value);
+          bucket.wonValue += valorNaMoedaBase(opportunity);
         }
       }
       buckets.set(origin, bucket);
@@ -796,12 +802,14 @@ export class AnalyticsService {
         ownerUserId: o.ownerUserId,
         stageType: o.stageType,
         value: o.value,
+        currency: o.currency,
         closedAt: o.closedAt,
         createdAt: o.createdAt,
       })),
       open: allOpportunities.map((o) => ({
         ownerUserId: o.ownerUserId,
         value: o.value,
+        currency: o.currency,
         probability: o.probability,
         nextAction: o.nextAction,
         createdAt: o.createdAt,
@@ -877,9 +885,9 @@ export class AnalyticsService {
           o.status === "aberta" &&
           (ownerIds === null || (o.ownerUserId !== null && ownerIds.includes(o.ownerUserId))),
       );
-      const openPipelineValue = openInScope.reduce((sum, o) => sum + Number(o.value), 0);
+      const openPipelineValue = somaNaMoedaBase(openInScope);
       const weightedForecastValue = openInScope.reduce(
-        (sum, o) => sum + (Number(o.value) * (o.probability ?? 0)) / 100,
+        (sum, o) => sum + (valorNaMoedaBase(o) * (o.probability ?? 0)) / 100,
         0,
       );
 
@@ -988,14 +996,14 @@ export class AnalyticsService {
     for (const o of open) {
       const probability = o.probability ?? stageProbability.get(o.stageId) ?? null;
       if (probability === null) withoutProbability += 1;
-      const weightedValue = (Number(o.value) * (probability ?? 0)) / 100;
+      const weightedValue = (valorNaMoedaBase(o) * (probability ?? 0)) / 100;
       weighted += weightedValue;
       // `expected_close_date` é `date` e volta como `Date` — `String(date).slice(0, 7)` produzia
       // "Wed Sep" no eixo do gráfico (achado da crítica visual da Fase 5). Mesmo motivo de
       // `toDateOnly` existir.
       const month = o.expectedCloseDate ? toDateOnly(o.expectedCloseDate).slice(0, 7) : "sem-data";
       const bucket = byMonth.get(month) ?? { month, value: 0, weighted: 0, count: 0 };
-      bucket.value += Number(o.value);
+      bucket.value += valorNaMoedaBase(o);
       bucket.weighted += weightedValue;
       bucket.count += 1;
       byMonth.set(month, bucket);
@@ -1014,9 +1022,11 @@ export class AnalyticsService {
         dealType: pipeline.dealType,
         isDefault: pipeline.isDefault,
         openCount: openHere.length,
-        openValue: openHere.reduce((sum, o) => sum + Number(o.value), 0),
+        openValue: somaNaMoedaBase(openHere),
+        openValueByCurrency: totaisPorMoeda(openHere),
         wonCount: wonHere.length,
-        wonValue: wonHere.reduce((sum, o) => sum + Number(o.value), 0),
+        wonValue: somaNaMoedaBase(wonHere),
+        wonValueByCurrency: totaisPorMoeda(wonHere),
         winRate: closedCount > 0 ? wonHere.length / closedCount : null,
       };
     });
@@ -1030,6 +1040,7 @@ export class AnalyticsService {
         sellerName: string;
         openCount: number;
         openValue: number;
+        openValueByCurrency: Record<string, number>;
         weighted: number;
         stalled: number;
         wonCount: number;
@@ -1046,15 +1057,18 @@ export class AnalyticsService {
         sellerName: o.ownerUserId ? (nameById.get(o.ownerUserId) ?? "—") : "Sem responsável",
         openCount: 0,
         openValue: 0,
+        openValueByCurrency: {} as Record<string, number>,
         weighted: 0,
         stalled: 0,
         wonCount: 0,
       };
       if (o.status === "aberta") {
         bucket.openCount += 1;
-        bucket.openValue += Number(o.value);
+        bucket.openValue += valorNaMoedaBase(o);
+        bucket.openValueByCurrency[moedaDe(o)] =
+          (bucket.openValueByCurrency[moedaDe(o)] ?? 0) + Number(o.value);
         const probability = o.probability ?? stageProbability.get(o.stageId) ?? 0;
-        bucket.weighted += (Number(o.value) * probability) / 100;
+        bucket.weighted += (valorNaMoedaBase(o) * probability) / 100;
         const lastMove = lastTransitionByOpportunity.get(o.id);
         if (lastMove && (now.getTime() - lastMove.getTime()) / 86_400_000 >= 21)
           bucket.stalled += 1;
@@ -1075,6 +1089,7 @@ export class AnalyticsService {
           stageName: o.stageName,
           ownerName: o.ownerName,
           value: Number(o.value),
+          currency: moedaDe(o),
           daysInStage: daysInStage === null ? null : Math.floor(daysInStage),
         };
       })
@@ -1115,7 +1130,7 @@ export class AnalyticsService {
           somenteAteOntem: true,
         });
     const pts = serie.points;
-    const openValue = open.reduce((sum, o) => sum + Number(o.value), 0);
+    const openValue = somaNaMoedaBase(open);
     const trends = {
       openCount: countTrend(open.length, pts, (m) => m.opportunitiesOpen, "maior-e-melhor"),
       openValue: countTrend(openValue, pts, (m) => m.opportunitiesOpenValue, "maior-e-melhor"),
@@ -1154,7 +1169,12 @@ export class AnalyticsService {
       },
       openCount: open.length,
       openValue,
+      openValueByCurrency: totaisPorMoeda(open),
       weightedForecastValue: weighted,
+      weightedForecastValueByCurrency: totaisPorMoeda(open, (o) => {
+        const p = o.probability ?? stageProbability.get(o.stageId) ?? 0;
+        return p / 100;
+      }),
       opportunitiesWithoutProbability: withoutProbability,
       trends,
       forecastByMonth: [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)),

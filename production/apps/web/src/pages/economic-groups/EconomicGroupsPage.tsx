@@ -1,3 +1,4 @@
+import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useNavigate } from "@tanstack/react-router";
@@ -25,7 +26,7 @@ import {
   useArchiveAction,
 } from "../../shared/ArchiveAction.js";
 import { useShellData } from "../../shell/useSession.js";
-import { formatCurrencyBRL, POTENTIAL_LABEL, POTENTIAL_VARIANT, type BadgeTone } from "./format.js";
+import { POTENTIAL_LABEL, POTENTIAL_VARIANT, type BadgeTone } from "./format.js";
 
 const badgeToneClasses: Record<BadgeTone, string> = {
   success: "bg-success-bg text-success",
@@ -152,7 +153,14 @@ export function EconomicGroupsPage() {
       header: "Pipeline aberto",
       accessorFn: (row) => row.openPipelineValue,
       meta: { align: "right" },
-      cell: ({ getValue }) => <span>{formatCurrencyBRL(getValue<number>())}</span>,
+      cell: ({ row }) => (
+        <span>
+          {formatarTotaisPorMoeda(
+            row.original.openPipelineValueByCurrency,
+            row.original.openPipelineValue,
+          )}
+        </span>
+      ),
     },
     {
       /** D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */

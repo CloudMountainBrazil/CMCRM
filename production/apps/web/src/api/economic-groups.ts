@@ -21,6 +21,7 @@ export interface EconomicGroupListItemDto {
   updatedAt: string;
   companyCount: number;
   openPipelineValue: number;
+  openPipelineValueByCurrency?: Record<string, number>;
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivado some de listagens por padrão. */
   archivedAt?: string | null;
 }
@@ -33,6 +34,7 @@ export interface EconomicGroupCompanyDto {
   type: string;
   relationshipStatus: string;
   openPipelineValue: number;
+  openPipelineValueByCurrency?: Record<string, number>;
 }
 
 export interface EconomicGroupKeyPersonDto {
@@ -78,7 +80,9 @@ export interface EconomicGroupIntelligenceDto {
   companiesCount: number;
   keyPeopleCount: number;
   openPipelineValue: number;
+  openPipelineValueByCurrency?: Record<string, number>;
   wonPipelineValue: number;
+  wonPipelineValueByCurrency?: Record<string, number>;
   riskyOpportunitiesCount: number;
   lastActivityAt: string | null;
 }

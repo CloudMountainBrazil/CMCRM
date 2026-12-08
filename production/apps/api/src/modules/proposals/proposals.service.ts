@@ -21,6 +21,7 @@ import type { CreateProposalDto } from "./dto/create-proposal.dto.js";
 import type { UpdateProposalDto } from "./dto/update-proposal.dto.js";
 import { assertOrgAdminForUnarchive } from "../permissions/archive.js";
 import { buildLatestProposalSummary } from "./proposal-summary.js";
+import { ESTADO_DO_PRESALES_SQL } from "./presales-estado.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
 
 function getStorageRoot(): string {
@@ -75,17 +76,9 @@ const LIST_COLUMNS = [
   // CRM-FINAL2 D1: o estado que o Pre-Sales vive hoje. Enquanto o registro entregue está em estado
   // de elaboração (draft/in_approval/revised/rejected), os EVENTOS dizem mais que o último envelope:
   // `proposal_ready` da mesma versão = aprovada; `proposal_submitted` = em aprovação.
-  sql<string | null>`(select case
-      when ppp.presales_status in ('draft','in_approval','revised','rejected') and exists (
-        select 1 from presales_demand_events e where e.demand_id = ppp.demand_id
-          and e.event = 'proposal_ready' and (e.details->>'proposal_version') = ppp.presales_version::text
-      ) then 'approved'
-      when ppp.presales_status in ('draft','revised','rejected') and exists (
-        select 1 from presales_demand_events e where e.demand_id = ppp.demand_id
-          and e.event = 'proposal_submitted' and (e.details->>'proposal_version') = ppp.presales_version::text
-      ) then 'in_approval'
-      else ppp.presales_status end
-    from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id limit 1)`.as(
+  sql<
+    string | null
+  >`(select ${ESTADO_DO_PRESALES_SQL} from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id limit 1)`.as(
     "presalesEstado",
   ),
   // CRM-ENT: o PDF entregue pelo Pre-Sales aparece no cartão da proposta e na aba Documentos sem

@@ -37,6 +37,7 @@ import {
   resolveOpportunityViewer,
   type OpportunityViewerScope,
 } from "../permissions/opportunity-scope.js";
+import { ESTADO_DA_ULTIMA_PROPOSTA_DO_PRESALES_SQL } from "../proposals/presales-estado.js";
 
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
@@ -88,6 +89,8 @@ const DETAIL_COLUMNS = [
   "opportunities.next_action_date as nextActionDate",
   "opportunities.outcome_reason as outcomeReason",
   "opportunities.latest_proposal_summary as latestProposalSummary",
+  // CRM-FINAL4: o estado vivo da proposta do Pre-Sales (o resumo gravado só conhece o envelope).
+  ESTADO_DA_ULTIMA_PROPOSTA_DO_PRESALES_SQL.as("latestProposalPresalesEstado"),
   "opportunities.risks",
   "opportunities.last_contact_at as lastContactAt",
   "opportunities.created_at as createdAt",
@@ -233,6 +236,7 @@ export class OpportunitiesService {
           "stages.type as stageType",
           "opportunities.outcome_reason as outcomeReason",
           "opportunities.value",
+          "opportunities.currency",
           "opportunities.created_at as createdAt",
         ])
         .where("opportunities.status", "in", ["ganha", "perdida"]);
@@ -469,6 +473,7 @@ export class OpportunitiesService {
           "osh.changed_at as changedAt",
           "opportunities.status",
           "opportunities.value",
+          "opportunities.currency",
           "opportunities.owner_user_id as ownerUserId",
           "opportunities.deal_type as dealType",
         ])

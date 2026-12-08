@@ -23,7 +23,7 @@ import {
   type ProposalStatus,
 } from "../../api/proposals.js";
 import { proposalTotalValueNumber } from "./ProposalsPanel.js";
-import { PROPOSAL_STATUS_LABEL } from "./format.js";
+import { rotuloDoStatusDaProposta, versaoExibida } from "./format.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
   ArchiveConfirmDialog,
@@ -136,7 +136,7 @@ export function ProposalsPage() {
       header: "Versão",
       accessorFn: (proposal) => proposal.version,
       cell: ({ row }) => (
-        <span className="type-eyebrow text-text-muted">v{row.original.version}</span>
+        <span className="type-eyebrow text-text-muted">v{versaoExibida(row.original)}</span>
       ),
     },
     {
@@ -145,7 +145,7 @@ export function ProposalsPage() {
       accessorFn: (proposal) => proposal.status,
       cell: ({ row }) => (
         <Badge variant={STATUS_VARIANT[row.original.status]}>
-          {PROPOSAL_STATUS_LABEL[row.original.status]}
+          {rotuloDoStatusDaProposta(row.original)}
         </Badge>
       ),
     },

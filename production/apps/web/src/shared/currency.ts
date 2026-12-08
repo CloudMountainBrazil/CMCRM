@@ -84,3 +84,30 @@ export function formatUsd(value: number | null | undefined): string {
     maximumFractionDigits: CASAS_MAXIMAS_DE_FATURA,
   })}`;
 }
+
+/** CRM-FINAL4: um total por moeda ("R$ 50 mil · US$ 1.800,00"). Sem câmbio no produto, moedas nunca se somam. */
+export type TotaisPorMoeda = Record<string, number>;
+
+export function somarPorMoeda<T>(
+  linhas: readonly T[],
+  valorDe: (linha: T) => number,
+  moedaDe: (linha: T) => string | null | undefined,
+): TotaisPorMoeda {
+  const acc: TotaisPorMoeda = {};
+  for (const linha of linhas) {
+    const moeda = (moedaDe(linha) ?? "BRL").toUpperCase();
+    acc[moeda] = (acc[moeda] ?? 0) + valorDe(linha);
+  }
+  return acc;
+}
+
+export function formatarTotaisPorMoeda(
+  totais: TotaisPorMoeda | null | undefined,
+  /** Sem totais por moeda (resposta antiga), o número único é BRL. */
+  emBRL = 0,
+): string {
+  const entradas = Object.entries(totais ?? {}).filter(([, valor]) => valor !== 0);
+  if (entradas.length === 0) return formatCurrencyBRL(totais ? 0 : emBRL);
+  entradas.sort(([a], [b]) => (a === "BRL" ? -1 : b === "BRL" ? 1 : a.localeCompare(b)));
+  return entradas.map(([moeda, valor]) => formatCurrencyBRL(valor, moeda)).join(" · ");
+}

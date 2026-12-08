@@ -14,6 +14,7 @@ import type { CreateEconomicGroupDto } from "./dto/create-economic-group.dto.js"
 import type { LinkKeyPersonDto } from "./dto/link-key-person.dto.js";
 import type { UpdateEconomicGroupDto } from "./dto/update-economic-group.dto.js";
 import { assertNotArchived, assertOrgAdminForUnarchive } from "../permissions/archive.js";
+import { somaNaMoedaBase, totaisPorMoeda } from "../shared/moeda.js";
 
 const DETAIL_COLUMNS = [
   "economic_groups.id",
@@ -113,17 +114,17 @@ export class EconomicGroupsService {
         (company) => company.economicGroupId === group.id,
       );
       const memberCompanyIds = new Set(memberCompanies.map((company) => company.id));
-      const openPipelineValue = allOpportunities
-        .filter(
-          (opportunity) =>
-            opportunity.status === "aberta" && memberCompanyIds.has(opportunity.companyId),
-        )
-        .reduce((total, opportunity) => total + Number(opportunity.value), 0);
+      const openMembers = allOpportunities.filter(
+        (opportunity) =>
+          opportunity.status === "aberta" && memberCompanyIds.has(opportunity.companyId),
+      );
+      const openPipelineValue = somaNaMoedaBase(openMembers);
       return {
         ...group,
         responsibleName: users.find((user) => user.id === group.responsibleUserId)?.name ?? null,
         companyCount: memberCompanies.length,
         openPipelineValue,
+        openPipelineValueByCurrency: totaisPorMoeda(openMembers),
       };
     });
   }
@@ -183,13 +184,11 @@ export class EconomicGroupsService {
     const openOpportunities = groupOpportunities.filter(
       (opportunity) => opportunity.status === "aberta",
     );
-    const openPipelineValue = openOpportunities.reduce(
-      (total, opportunity) => total + Number(opportunity.value),
-      0,
+    const openPipelineValue = somaNaMoedaBase(openOpportunities);
+    const wonOpportunities = groupOpportunities.filter(
+      (opportunity) => opportunity.status === "ganha",
     );
-    const wonPipelineValue = groupOpportunities
-      .filter((opportunity) => opportunity.status === "ganha")
-      .reduce((total, opportunity) => total + Number(opportunity.value), 0);
+    const wonPipelineValue = somaNaMoedaBase(wonOpportunities);
     const riskyOpportunitiesCount = openOpportunities.filter(
       (opportunity) => (opportunity.risks?.length ?? 0) > 0 || !opportunity.nextAction,
     ).length;
@@ -205,9 +204,12 @@ export class EconomicGroupsService {
         sector: company.sector,
         type: company.type,
         relationshipStatus: company.relationshipStatus,
-        openPipelineValue: openOpportunities
-          .filter((opportunity) => opportunity.companyId === company.id)
-          .reduce((total, opportunity) => total + Number(opportunity.value), 0),
+        openPipelineValue: somaNaMoedaBase(
+          openOpportunities.filter((opportunity) => opportunity.companyId === company.id),
+        ),
+        openPipelineValueByCurrency: totaisPorMoeda(
+          openOpportunities.filter((opportunity) => opportunity.companyId === company.id),
+        ),
       })),
       keyPeople: keyPeopleLinks,
       opportunities: groupOpportunities,
@@ -217,7 +219,9 @@ export class EconomicGroupsService {
         companiesCount: memberCompanies.length,
         keyPeopleCount: keyPeopleLinks.length,
         openPipelineValue,
+        openPipelineValueByCurrency: totaisPorMoeda(openOpportunities),
         wonPipelineValue,
+        wonPipelineValueByCurrency: totaisPorMoeda(wonOpportunities),
         riskyOpportunitiesCount,
         lastActivityAt,
       },

@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Gaveta e totais por moeda (08/12/2026, CRM-FINAL4)
+- **A gaveta da oportunidade diz o mesmo que a aba Propostas.** Uma proposta aprovada no Pre-Sales aparece como "Aprovada no Pre-Sales", não "Rascunho". O resumo gravado na oportunidade só conhece o envelope; a lista de oportunidades traz agora `latestProposalPresalesEstado`, calculado pelo mesmo fragmento SQL que a lista de propostas (`ESTADO_DO_PRESALES_SQL`). Também usam o estado vivo a lista global de Propostas e o resumo da aba Pre-Sales (que mostra a versão do Pre-Sales).
+- **Nenhum total soma moedas diferentes.** O produto não tem câmbio, então "Valor aberto" e os demais totais saem por moeda ("R$ 50 mil · US$ 1.800,00"): Oportunidades (KPI e total de cada coluna do Kanban), Pipeline, Relatórios, Meu Dia, Grupos Econômicos. Os campos numéricos antigos da API (`openValue`, `openPipelineValue`, gráficos, metas, previsão) somam só BRL; o total por moeda vem em `…ByCurrency`.
+
 ### Valor da proposta do Pre-Sales atualizado (08/12/2026, CRM-FINAL3)
 - **A mesma versão aceita valor, moeda, itens e documento novos.** O Pre-Sales reenvia a versão a cada mudança de estado; enquanto a proposta não foi enviada ao cliente, o CRM atualiza cartão, resumo, BOM aprovado e documento (o anterior fica guardado em histórico). O envelope "aprovada" entra na trilha de valor. Depois de enviada, conteúdo diferente na mesma versão continua recusado (409); o mesmo envelope repetido não muda nada.
 - **Moeda de verdade.** Qualquer código ISO 4217 de 3 letras; US$ para dólar nas telas de proposta, oportunidade e trilha de valor. Sem `currency` no envelope, vale a moeda já gravada. Migration 0153.

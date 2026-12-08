@@ -1,8 +1,13 @@
+import { somaNaMoedaBase, totaisPorMoeda } from "../shared/moeda.js";
+
 export interface PipelineFunnelStageDto {
   key: string;
   label: string;
   count: number;
+  /** Só a moeda de referência (BRL): nunca soma moedas diferentes. */
   value: number;
+  /** CRM-FINAL4: o valor da etapa por moeda. */
+  valueByCurrency: Record<string, number>;
 }
 
 interface PipelineFunnelStageDef {
@@ -15,6 +20,7 @@ interface PipelineFunnelStageDef {
 interface PipelineFunnelOpportunityLike {
   stageKey: string;
   value: string | number;
+  currency?: string | null;
 }
 
 /**
@@ -44,7 +50,8 @@ export function buildPipelineFunnel(
       key: stage.key,
       label: stage.name,
       count: inStage.length,
-      value: inStage.reduce((sum, o) => sum + Number(o.value), 0),
+      value: somaNaMoedaBase(inStage),
+      valueByCurrency: totaisPorMoeda(inStage),
     };
   });
 }

@@ -54,3 +54,7 @@ O contrato do PreSales é versionado (`cmcrm-inbound.v1`). Caminho fora do contr
 ## Limites
 
 Limite global por IP na interface de 600 requisições por minuto. A porta do CMIaM tem baldes próprios (ver variáveis). A consulta de CNPJ sem sessão aceita 5 por minuto por IP e 30 por minuto no total. Com sessão, 20 por minuto por IP.
+
+### Totais por moeda e estado vivo da proposta (CRM-FINAL4)
+- Toda resposta com soma de valor traz o total por moeda ao lado do numérico: `openPipelineValueByCurrency`, `wonValueByCurrency`, `totalValueAtRiskByCurrency`, `openValueByCurrency`, `weightedForecastValueByCurrency`, `pipelineComparison[].openValueByCurrency`, `sellerComparison[].openValueByCurrency`, `funnel[].valueByCurrency`, `pipelineOwned.valueByCurrency`, `openPipelineValueByCurrency` (grupos econômicos, empresas e inteligência). O campo numérico soma só BRL.
+- `GET /opportunities` traz `latestProposalPresalesEstado` (`draft`, `in_approval`, `approved`, `revised`, `rejected`, `sent`, `accepted`, `expired` ou nulo), o mesmo `presalesEstado` da lista de propostas.

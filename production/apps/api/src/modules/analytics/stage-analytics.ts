@@ -22,6 +22,7 @@
  * outro campo.
  */
 
+import { valorNaMoedaBase } from "../shared/moeda.js";
 import { STALE_STAGE_DAYS } from "./risk-assessment.js";
 
 export interface StageTransitionLike {
@@ -35,6 +36,7 @@ export interface StageTransitionLike {
   changedAt: Date | string;
   status: string;
   value: number | string;
+  currency?: string | null;
   ownerUserId: string | null;
   dealType: string;
 }
@@ -184,7 +186,7 @@ export function computeStageAnalytics(
         }
       } else if (current.status === "aberta") {
         bucket.currentDays.push((now.getTime() - enteredAt) / 86_400_000);
-        bucket.currentValue += Number(current.value);
+        bucket.currentValue += valorNaMoedaBase(current);
       }
       if (endedLost && current.toStageType !== "perdida") bucket.lostCount += 1;
     }

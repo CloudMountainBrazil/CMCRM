@@ -1,3 +1,4 @@
+import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { useEffect, useState, type ReactNode } from "react";
@@ -265,11 +266,17 @@ export function EconomicGroupDetailPage() {
           <ListRow name="Pessoas estratégicas" meta={String(group.intelligence.keyPeopleCount)} />
           <ListRow
             name="Pipeline aberto"
-            meta={formatCurrencyBRL(group.intelligence.openPipelineValue)}
+            meta={formatarTotaisPorMoeda(
+              group.intelligence.openPipelineValueByCurrency,
+              group.intelligence.openPipelineValue,
+            )}
           />
           <ListRow
             name="Pipeline ganho"
-            meta={formatCurrencyBRL(group.intelligence.wonPipelineValue)}
+            meta={formatarTotaisPorMoeda(
+              group.intelligence.wonPipelineValueByCurrency,
+              group.intelligence.wonPipelineValue,
+            )}
           />
           <ListRow
             name="Oportunidades em risco"
@@ -343,7 +350,13 @@ export function EconomicGroupDetailPage() {
               </button>
               <span className="type-aux text-text-muted">{company.segment ?? company.sector}</span>
               <span>
-                {company.openPipelineValue > 0 ? formatCurrencyBRL(company.openPipelineValue) : "—"}
+                {Object.values(company.openPipelineValueByCurrency ?? {}).some((v) => v > 0) ||
+                company.openPipelineValue > 0
+                  ? formatarTotaisPorMoeda(
+                      company.openPipelineValueByCurrency,
+                      company.openPipelineValue,
+                    )
+                  : "—"}
               </span>
               <ComEscrita>
                 <button
@@ -422,7 +435,7 @@ export function EconomicGroupDetailPage() {
               >
                 {opportunity.stageName}
               </Badge>
-              <span>{formatCurrencyBRL(Number(opportunity.value))}</span>
+              <span>{formatCurrencyBRL(Number(opportunity.value), opportunity.currency)}</span>
             </div>
           ))
         )}

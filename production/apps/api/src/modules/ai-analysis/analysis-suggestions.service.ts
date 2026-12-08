@@ -50,10 +50,10 @@ export class AnalysisSuggestionsService {
           sql<number>`count(*) filter (where created_at >= ${previousStart.toISOString()} and created_at < ${currentStart.toISOString()})`.as(
             "createdPrevious",
           ),
-          sql<number>`coalesce(sum(value) filter (where status = 'ganha' and updated_at >= ${currentStart.toISOString()}), 0)`.as(
+          sql<number>`coalesce(sum(value) filter (where status = 'ganha' and currency = 'BRL' and updated_at >= ${currentStart.toISOString()}), 0)`.as(
             "wonValueCurrent",
           ),
-          sql<number>`coalesce(sum(value) filter (where status = 'ganha' and updated_at >= ${previousStart.toISOString()} and updated_at < ${currentStart.toISOString()}), 0)`.as(
+          sql<number>`coalesce(sum(value) filter (where status = 'ganha' and currency = 'BRL' and updated_at >= ${previousStart.toISOString()} and updated_at < ${currentStart.toISOString()}), 0)`.as(
             "wonValuePrevious",
           ),
           sql<number>`count(*) filter (where status = 'perdida' and updated_at >= ${currentStart.toISOString()})`.as(
