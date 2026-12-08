@@ -116,26 +116,17 @@ async function purgarPostgres(
   }
 
   const trilhaAntes = await contar(client, "audit_log", preserve);
+  const trilhaTotalAntes = await contarTudo(client);
 
   /**
-   * Fase A — a trilha das organizações que saem, ANTES de removê-las, seguida de
-   * `vacuum (full, analyze)`.
-   *
-   * Não é otimização prematura: `audit_log.actor_user_id` referencia `users` e não tem índice.
-   * Cada usuário removido em cascata força uma varredura sequencial da `audit_log` inteira, e
-   * as linhas continuam FISICAMENTE na tabela até um `vacuum` — apagá-las na mesma transação
-   * não adianta, e `vacuum` não roda dentro de transação. Medido em 21/08/2026: 17+ minutos
-   * sem terminar numa transação única, contra 2m45s com a separação.
+   * CRM-AUDG (07/12/2026): este script NÃO apaga mais `audit_log`. A migration 0149 barra DELETE e
+   * TRUNCATE da trilha para quem não é a retenção, e o dono decidiu que a trilha do tenant de teste
+   * FICA. As antigas fases A (apagar a trilha antes) e C (apagar a que a própria remoção gerou)
+   * saíram. `audit_log` não tem FK para `organizations`, então a Fase B remove as organizações sem
+   * tocar nela; só `actor_user_id` (FK para `users`, ON DELETE SET NULL) é zerado em cascata, e
+   * esse UPDATE a guarda da 0141 aceita. Custo conhecido: sem a Fase A, a varredura dessa FK sem
+   * índice percorre a tabela inteira por usuário removido (ver o histórico em data-cleanup/).
    */
-  await client.query("begin");
-  const faseA = await client.query(
-    "delete from audit_log where not (organization_id = any($1::uuid[]))",
-    [preserve],
-  );
-  await assertTrilhaIntacta(client, preserve, trilhaAntes, "fase A");
-  await client.query("commit");
-  console.log(`[postgres] fase A: ${faseA.rowCount} linha(s) de auditoria das removidas`);
-  await client.query("vacuum (full, analyze) audit_log");
 
   // Fase B — as organizações. As 67 tabelas com `organization_id` saem por `on delete cascade`.
   await client.query("begin");
@@ -158,22 +149,15 @@ async function purgarPostgres(
   await client.query("commit");
   console.log(`[postgres] fase B: ${faseB.rowCount} organização(ões) e tudo que pendia delas`);
 
-  /**
-   * Fase C — a auditoria que a PRÓPRIA remoção gerou. Os triggers `audit_log_capture` gravam
-   * cada `delete` em cascata; em 22/08 foram 16.507 linhas, todas apontando para organizações
-   * que deixaram de existir no mesmo instante. Auditoria de organização inexistente não audita
-   * nada, e o registro de que a purga aconteceu vive no log da execução, não nelas.
-   */
-  await client.query("begin");
-  const faseC = await client.query(
-    "delete from audit_log where not (organization_id = any($1::uuid[]))",
-    [preserve],
-  );
-  await assertTrilhaIntacta(client, preserve, trilhaAntes, "fase C");
-  await client.query("commit");
-  console.log(
-    `[postgres] fase C: ${faseC.rowCount} linha(s) de auditoria gerada pela própria remoção`,
-  );
+  // `audit_log` fica: a trilha gerada pela própria remoção também (CRM-AUDG). Só conferimos.
+  await assertTrilhaIntacta(client, preserve, trilhaAntes, "fase B");
+  const trilhaTotalDepois = await contarTudo(client);
+  if (trilhaTotalDepois < trilhaTotalAntes) {
+    throw new Error(
+      `ABORTADO: o audit_log perdeu linhas (${trilhaTotalAntes} -> ${trilhaTotalDepois}); isto nunca deveria acontecer.`,
+    );
+  }
+  console.log(`[postgres] audit_log intacto: ${trilhaTotalAntes} -> ${trilhaTotalDepois} linha(s)`);
 
   // `vacuum (analyze)` e nunca `vacuum full` no banco inteiro: o full exige lock exclusivo e
   // reescreve cada tabela — inaceitável num banco que pode estar servindo a aplicação.
@@ -187,6 +171,11 @@ async function contar(client: Client, tabela: "audit_log", preserve: string[]): 
     `select count(*)::text as n from ${tabela} where organization_id = any($1::uuid[])`,
     [preserve],
   );
+  return Number(rows[0]?.n ?? 0);
+}
+
+async function contarTudo(client: Client): Promise<number> {
+  const { rows } = await client.query<{ n: string }>("select count(*)::text as n from audit_log");
   return Number(rows[0]?.n ?? 0);
 }
 
