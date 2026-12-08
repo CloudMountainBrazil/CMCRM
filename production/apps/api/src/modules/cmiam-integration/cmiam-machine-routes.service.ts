@@ -69,7 +69,7 @@ import {
   type TeamEntryRow,
 } from "./cmiam-catalog-entry.js";
 import {
-  ADMIN_CAPABILITIES,
+  SENSITIVE_CAPABILITIES,
   addedAdministrative,
   isAdministrative,
   readCatalog,
@@ -1563,7 +1563,7 @@ export class CmiamMachineRoutesService {
           if (await this.auth.emailEmUsoNaInstalacao(trx, item.email)) {
             throw new MachineRequestError("EMAIL_CONFLICT");
           }
-          await this.assertAssignment(trx, item.permissionProfileId, item.teamId);
+          await this.assertAssignment(trx, req, item.permissionProfileId, item.teamId);
 
           let localUserId: string;
           try {
@@ -1641,9 +1641,13 @@ export class CmiamMachineRoutesService {
     }
   }
 
-  /** Perfil e equipe do `assignment`: existem NESTA organização, perfil sem capacidade administrativa, equipe ativa. */
+  /**
+   * Perfil e equipe do `assignment`: existem NESTA organização, equipe ativa; perfil com capacidade
+   * sensível só com chamador administrador do produto (a conta nasce `member` do mesmo jeito).
+   */
   private async assertAssignment(
     trx: Trx,
+    req: AuthenticatedMachineRequest,
     permissionProfileId: string | null,
     teamId: string | null,
   ): Promise<void> {
@@ -1657,7 +1661,7 @@ export class CmiamMachineRoutesService {
         : undefined;
       if (!profile) throw new MachineRequestError("ASSIGNMENT_INVALID");
       const caps = Array.isArray(profile.capabilities) ? profile.capabilities : [];
-      if (isAdministrative(caps)) {
+      if (isAdministrative(caps) && !(await this.findProductAdmin(trx, req))) {
         throw new MachineRequestError("ADMIN_SCOPE_REQUIRED");
       }
     }
@@ -1866,8 +1870,9 @@ export class CmiamMachineRoutesService {
    * para a equipe (o gestor faz parte da entrada da equipe). A versão vem de `cmiam-catalog-entry.ts`,
    * a mesma função de R10.
    *
-   * `ADMIN_SCOPE_REQUIRED`: perfil com capacidade administrativa (`ADMIN_CAPABILITIES`) que a conta
-   * ainda não tem, ou retirada de um que ela tem. O caminho é R05. Manter o mesmo perfil não é mudança.
+   * `ADMIN_SCOPE_REQUIRED`: perfil com capacidade sensível (`SENSITIVE_CAPABILITIES`) que a conta
+   * ainda não tem, ou retirada de um que ela tem, SEM `actor_human` administrador do produto. Com ele
+   * é aceito e o papel não muda (`member`); só R05 concede `org_admin`. Manter o mesmo perfil não é mudança.
    * A equipe que a conta já tem continua aceita mesmo inativa (reenviar o estado atual não é atribuir).
    * Sem `actor_human` obrigatório: nenhum item do CMCRM declara `full_view` (o perfil `legacy` não conta).
    */
@@ -1926,7 +1931,9 @@ export class CmiamMachineRoutesService {
               : await this.loadProfileEntry(trx, organizationId, user.permission_profile_id);
           const grants = profile !== null && isAdministrative(profile.capabilities);
           const revokes = current !== null && isAdministrative(current.capabilities);
-          if (grants || revokes) throw new MachineRequestError("ADMIN_SCOPE_REQUIRED");
+          if ((grants || revokes) && adminUserId === null) {
+            throw new MachineRequestError("ADMIN_SCOPE_REQUIRED");
+          }
         }
 
         const view = {
@@ -2237,7 +2244,7 @@ export class CmiamMachineRoutesService {
           if (administrative) {
             await alertarAdministradores(trx, organizationId, {
               title: "Perfil com capacidade administrativa criado pelo login único",
-              body: `O CMIaM criou o perfil ${row.id} com capacidade administrativa (${input.capabilities.filter((c) => ADMIN_CAPABILITIES.includes(c)).join(", ")}).`,
+              body: `O CMIaM criou o perfil ${row.id} com capacidade administrativa (${input.capabilities.filter((c) => SENSITIVE_CAPABILITIES.includes(c)).join(", ")}).`,
               sourceTable: "permission_profiles",
               sourceId: row.id,
             });

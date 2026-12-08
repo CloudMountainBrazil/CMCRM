@@ -385,15 +385,21 @@ describe("/api/external/cmiam: R04 perfil e equipe", () => {
     expect(same.json.result).toMatchObject({ outcome: "unchanged" });
   });
 
-  it("perfil administrativo, para conceder ou retirar, é ADMIN_SCOPE_REQUIRED (o caminho é R05); sync de diretório também passa", async () => {
+  it("perfil sensível, para conceder ou retirar, é ADMIN_SCOPE_REQUIRED sem chamador administrador; com ele a conta segue member (só R05 dá org_admin)", async () => {
     const t = await linkedUser(ctx, "r04e");
+    const semAdmin = { trigger: "directory_sync", human: null };
     const adminProfile = await makeProfile(ctx, "gestor", ["ai.governance", "leads.read"]);
     const plain = await makeProfile(ctx, "comum", ["leads.read"]);
     expectError(
-      await assign(ctx, t.external, {
-        expected_entry_version: profileVersion(adminProfile),
-        assignment: { permission_profile_id: adminProfile.id, team_id: null },
-      }),
+      await assign(
+        ctx,
+        t.external,
+        {
+          expected_entry_version: profileVersion(adminProfile),
+          assignment: { permission_profile_id: adminProfile.id, team_id: null },
+        },
+        semAdmin,
+      ),
       "ADMIN_SCOPE_REQUIRED",
     );
     expect((await userRow(t.user.id)).permission_profile_id).not.toBe(adminProfile.id);
@@ -405,16 +411,59 @@ describe("/api/external/cmiam: R04 perfil e equipe", () => {
       .where("id", "=", t.user.id)
       .execute();
     expectError(
-      await assign(ctx, t.external, {
-        expected_entry_version: profileVersion(plain),
-        assignment: { permission_profile_id: plain.id, team_id: null },
-      }),
+      await assign(
+        ctx,
+        t.external,
+        {
+          expected_entry_version: profileVersion(plain),
+          assignment: { permission_profile_id: plain.id, team_id: null },
+        },
+        semAdmin,
+      ),
       "ADMIN_SCOPE_REQUIRED",
     );
     expectError(
-      await assign(ctx, t.external, { assignment: { permission_profile_id: null, team_id: null } }),
+      await assign(
+        ctx,
+        t.external,
+        { assignment: { permission_profile_id: null, team_id: null } },
+        semAdmin,
+      ),
       "ADMIN_SCOPE_REQUIRED",
     );
+    // um member como `actor_human` também não vale: o chamador tem de ser org_admin ativo
+    const comum = await linkedUser(ctx, "r04m");
+    expectError(
+      await assign(
+        ctx,
+        t.external,
+        {
+          expected_entry_version: profileVersion(plain),
+          assignment: { permission_profile_id: plain.id, team_id: null },
+        },
+        { human: comum.external },
+      ),
+      "ADMIN_SCOPE_REQUIRED",
+    );
+    // chamador administrador: aceito, e o papel continua member
+    const viaAdmin = await assign(ctx, t.external, {
+      expected_entry_version: profileVersion(plain),
+      assignment: { permission_profile_id: plain.id, team_id: null },
+    });
+    expect(viaAdmin.res.statusCode).toBe(200);
+    expect(await userRow(t.user.id)).toMatchObject({
+      role: "member",
+      permission_profile_id: plain.id,
+    });
+    const g = await assign(ctx, t.external, {
+      expected_entry_version: profileVersion(adminProfile),
+      assignment: { permission_profile_id: adminProfile.id, team_id: null },
+    });
+    expect(g.res.statusCode).toBe(200);
+    expect(await userRow(t.user.id)).toMatchObject({
+      role: "member",
+      permission_profile_id: adminProfile.id,
+    });
 
     const s = await linkedUser(ctx, "r04f");
     const viaSync = await assign(
@@ -428,6 +477,47 @@ describe("/api/external/cmiam: R04 perfil e equipe", () => {
     );
     expect(viaSync.res.statusCode).toBe(200);
     expect((await userRow(s.user.id)).permission_profile_id).toBe(plain.id);
+  });
+
+  it("CRM-SCOPE (e): o actor_human do perfil sensível é conferido no banco do CMCRM: member, de outra org, org_admin inativo ou sem actor_human recusam", async () => {
+    const t = await linkedUser(ctx, "r04x");
+    const sens = await makeProfile(ctx, "gestor-x", ["ai.governance", "leads.read"]);
+    const body = {
+      expected_entry_version: profileVersion(sens),
+      assignment: { permission_profile_id: sens.id, team_id: null },
+    };
+    const recusado = async (human: string | null, trigger = "admin_action") => {
+      expectError(await assign(ctx, t.external, body, { human, trigger }), "ADMIN_SCOPE_REQUIRED");
+      expect((await userRow(t.user.id)).permission_profile_id).not.toBe(sens.id);
+    };
+    // member da mesma org
+    await recusado((await linkedUser(ctx, "r04xm")).external);
+    // org_admin ATIVO, mas de OUTRA organização (o vínculo não existe nesta)
+    const outra = await setupOrg("crm-scope-e");
+    try {
+      await recusado(outra.adminExternal);
+    } finally {
+      await deleteSyntheticOrg(outra.org.id);
+    }
+    // org_admin desta org, porém inativo
+    const inativo = await linkedUser(ctx, "r04xi", "org_admin");
+    await migrator
+      .updateTable("users")
+      .set({ status: "inativo" })
+      .where("id", "=", inativo.user.id)
+      .execute();
+    await recusado(inativo.external);
+    // external_id que não é de ninguém
+    await recusado(randomUUID());
+    // sem actor_human (directory_sync)
+    await recusado(null, "directory_sync");
+    // controle: o org_admin ativo desta org passa e a conta segue member
+    const ok = await assign(ctx, t.external, body);
+    expect(ok.res.statusCode).toBe(200);
+    expect(await userRow(t.user.id)).toMatchObject({
+      role: "member",
+      permission_profile_id: sens.id,
+    });
   });
 
   it("vínculo inexistente e conta removida", async () => {
