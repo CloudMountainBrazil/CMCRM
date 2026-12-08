@@ -102,7 +102,7 @@ describe("CRM-VIDEO3: empresa sem responsável acompanha o dono da oportunidade"
       .select(["action", "changes"])
       .where("entity_table", "=", "companies")
       .where("entity_id", "=", id)
-      .where("action", "=", "UPDATE")
+      .where("action", "=", "update")
       .execute();
   }
 
@@ -120,23 +120,26 @@ describe("CRM-VIDEO3: empresa sem responsável acompanha o dono da oportunidade"
   it("fila Sem dono: empresa que já tem dono mantém o dono", async () => {
     const c = await empresa("Empresa com dono (fila)", outra.id);
     const o = await oportunidade(c, "Op fila 2", null);
+    const antes = (await auditoriaDaEmpresa(c)).length;
     await opportunities.assignUnassigned(ctx(), admin.email, o, camila.id);
     expect(await donoDaEmpresa(c)).toBe(outra.id);
-    expect(await auditoriaDaEmpresa(c)).toHaveLength(0);
+    expect(await auditoriaDaEmpresa(c)).toHaveLength(antes);
   });
 
   it("editar o responsável (update, também o lote): empresa sem dono acompanha; com dono, mantém", async () => {
     const semDono = await empresa("Empresa sem dono (update)", null);
     const o1 = await oportunidade(semDono, "Op update 1", admin.id);
+    expect(await auditoriaDaEmpresa(semDono)).toHaveLength(0);
     await opportunities.update(ctx(), admin.email, o1, { ownerUserId: camila.id } as never);
     expect(await donoDaEmpresa(semDono)).toBe(camila.id);
     expect(await auditoriaDaEmpresa(semDono)).toHaveLength(1);
 
     const comDono = await empresa("Empresa com dono (update)", outra.id);
     const o2 = await oportunidade(comDono, "Op update 2", admin.id);
+    const antes = (await auditoriaDaEmpresa(comDono)).length;
     await opportunities.update(ctx(), admin.email, o2, { ownerUserId: camila.id } as never);
     expect(await donoDaEmpresa(comDono)).toBe(outra.id);
-    expect(await auditoriaDaEmpresa(comDono)).toHaveLength(0);
+    expect(await auditoriaDaEmpresa(comDono)).toHaveLength(antes);
   });
 
   it("editar sem mexer no dono não dá dono à empresa", async () => {

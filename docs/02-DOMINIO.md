@@ -72,6 +72,7 @@ Adendo datado: as seções 1–6 são a medição de 09/09/2026. Esta seção de
 | `companies.owner.queue` | ver e atender a fila "Contas sem dono" (contador e painel do Meu Dia, botão Atribuir) | executivo, gestor, diretor; pré-vendas, visualizador e perfis personalizados ficam sem |
 
   `org_admin` passa sempre nas duas. Atribuir conta SEM responsável exige só `business.write`. A `0120` é idempotente (`where not capabilities ? 'chave'`) e cria o índice parcial `companies_sem_dono_idx (organization_id, created_at desc) where owner_user_id is null and archived_at is null`.
+- **Empresa acompanha (CRM-VIDEO3, 08/12/2026):** atribuir dono a uma oportunidade cuja empresa está sem dono dá a ela o mesmo dono, em todo caminho que grava `opportunities.owner_user_id` (`empresaAcompanhaDono`); empresa com dono não muda. É mais um gravador de `companies.owner_user_id`, além dos abaixo.
 - **Quem grava `companies.owner_user_id`** (inventário fechado na I1): `CompaniesService.create`/`update` (com `assertOwnerAssignable`; `update` ainda exige `reassign` para trocar dono existente) e `UsersTeamsService.reassignPortfolio` (desativar/remover usuário com reatribuição: destino ATIVO e `reassign`). **Não gravam**: `importCsv` (o CSV não tem coluna de dono; a conta nasce sem dono), o enriquecimento por CNPJ, e o espelho do PreSales (`presales-inbound` insere com dono nulo DE PROPÓSITO, a conta entra na fila).
 
 ## 5-B. Escopo de dados do perfil — `permission_profiles.data_scope` (CMIaM F1, 18/11/2026)

@@ -34,7 +34,7 @@ A busca global procura em todos os cadastros. Se o produto avisar de um possíve
 4. Mova a oportunidade de etapa pelo **Pipeline**, que mostra as abertas por etapa. Uma oportunidade ganha ou perdida pode voltar a uma etapa aberta: o desfecho é limpo da oportunidade, e a aba **Histórico** passa a mostrar, em "Reaberturas", como ela estava (ganha ou perdida, com o motivo da perda), quem reabriu e quando. Mover para a etapa em que ela já está não é aceito.
 5. Acompanhe o valor em **Visão geral**: a Trilha de valor registra quem mudou, quando e de quanto.
 
-**Sem dono** lista oportunidades sem responsável. Quem tem permissão escolhe o responsável na lista e clica em "Atribuir". A linha sai da fila na hora.
+**Sem dono** lista oportunidades sem responsável. Quem tem permissão escolhe o responsável na lista e clica em "Atribuir". A linha sai da fila na hora. Se a empresa da oportunidade também está sem responsável, ela passa a ter o mesmo responsável (empresa com dono não muda).
 
 ## Tarefas, agenda e reuniões
 
