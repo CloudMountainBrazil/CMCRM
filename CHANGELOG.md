@@ -5,7 +5,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 ## Em andamento (a partir de 30/11/2026)
 
 ### Conserto do typecheck do web (08/12/2026, CRM-FINAL5)
-- **O tipo da oportunidade do grupo econômico passou a declarar a moeda.** A API já devolvia ; o tipo do web não, e o build da imagem web do CRM-FINAL4 caía. Sem mudança de comportamento.
+- **O tipo da oportunidade do grupo econômico passou a declarar a moeda.** A API já devolvia o campo de moeda; o tipo do web não, e o build da imagem web do CRM-FINAL4 caía. Sem mudança de comportamento.
 
 ### Gaveta e totais por moeda (08/12/2026, CRM-FINAL4)
 - **A gaveta da oportunidade diz o mesmo que a aba Propostas.** Uma proposta aprovada no Pre-Sales aparece como "Aprovada no Pre-Sales", não "Rascunho". O resumo gravado na oportunidade só conhece o envelope; a lista de oportunidades traz agora `latestProposalPresalesEstado`, calculado pelo mesmo fragmento SQL que a lista de propostas (`ESTADO_DO_PRESALES_SQL`). Também usam o estado vivo a lista global de Propostas e o resumo da aba Pre-Sales (que mostra a versão do Pre-Sales).
