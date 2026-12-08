@@ -136,7 +136,10 @@ describe("CRM-VIDEO2 D4 — quem assume no CMPCP vira Pré-vendas da oportunidad
 
   it("sem crm_user_id (só o id do CMPCP) nada é inventado: continua sem Pré-vendas", async () => {
     const c = await criar("VIDEO2-C");
-    await evento(c.demand_ref, "assigned", { name: "Rafael", presales_user_id: "u_0af1becac14331e4" });
+    await evento(c.demand_ref, "assigned", {
+      name: "Rafael",
+      presales_user_id: "u_0af1becac14331e4",
+    });
     expect(await presalesDe(c.crm_opportunity_id)).toBeNull();
   });
 

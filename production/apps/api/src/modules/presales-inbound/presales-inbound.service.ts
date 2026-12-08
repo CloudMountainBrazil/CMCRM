@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
-import { isUUID } from "class-validator";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { whereOpportunityNotDeleted, withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -980,7 +979,11 @@ export class PresalesInboundService {
         }
 
         // CRM-VIDEO2 (D4): o responsável do projeto, quando o CMPCP o identifica, é o Pré-vendas.
-        await vincularPreVendasDaOportunidade(trx, demanda.opportunityId, estado.owner?.crm_user_id);
+        await vincularPreVendasDaOportunidade(
+          trx,
+          demanda.opportunityId,
+          estado.owner?.crm_user_id,
+        );
 
         // O id do projeto no PreSales também vai para a demanda: é por ele que a F2 já mostrava
         // o vínculo, e mantê-lo em um lugar só faria a tela ter de juntar duas fontes.
