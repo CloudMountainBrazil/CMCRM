@@ -169,6 +169,9 @@ const TABLE_ORDER = [
   // com linha nelas era recusado na reimportação por "tabelas fora do contrato de exportação".
   "automation_rules",
   "automation_runs",
+  // CRM-FINAL3 (migration 0153) — cópia deliberada de `tenant-export.ts`, mesma posição final:
+  // o histórico do documento da proposta (metadados; depende de `presales_proposal_provenance`).
+  "presales_proposal_document_history",
 ] as const;
 
 /**

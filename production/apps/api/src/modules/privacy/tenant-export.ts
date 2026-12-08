@@ -366,6 +366,16 @@ export const EXPORTED_TABLES = [
    */
   "automation_rules",
   "automation_runs",
+  /**
+   * CRM-FINAL3 (migration 0153) — o histórico do documento da proposta do Pre-Sales: cada
+   * documento substituído na mesma versão, com nome, tipo, tamanho, sha256 e `storage_key` do
+   * arquivo anterior. É dado do cliente (prova de qual arquivo foi entregue antes), mesma classe de
+   * `presales_proposal_provenance`, de que depende por FK. Só metadados: o arquivo fica no disco,
+   * como em `documents` e `opportunity_message_attachments`.
+   *
+   * Por último, e com a mesma cópia na lista do importador (checksum serializado na ordem).
+   */
+  "presales_proposal_document_history",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
