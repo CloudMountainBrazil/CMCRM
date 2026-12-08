@@ -1,7 +1,6 @@
 import type { AuditLogEntryDto } from "../api/audit.js";
 import {
-  FIELD_LABEL,
-  GENERIC_FIELD_LABEL,
+  rotuloDoCampo,
   formatFieldValue,
   rotuloDaAcao,
   summarizeChanges,
@@ -17,6 +16,8 @@ export const HISTORICO_RESTRITO_TITULO = "Restrito ao Administrador da Organiza�
 export const HISTORICO_RESTRITO_DESCRICAO =
   "O histórico de alterações só aparece para o Administrador da Organização.";
 
+const SEM_LIMITE = Number.POSITIVE_INFINITY;
+
 /** Detalhe (dica ao passar o mouse): um campo por linha, com o nome e o valor em português. */
 function detalheDaAlteracao(changes: AuditLogEntryDto["changes"]): string {
   const { old: before, new: after } = changes;
@@ -26,10 +27,10 @@ function detalheDaAlteracao(changes: AuditLogEntryDto["changes"]): string {
       (key) => !before || !after || JSON.stringify(before[key]) !== JSON.stringify(after[key]),
     )
     .map((key) => {
-      const rotulo = FIELD_LABEL[key] ?? GENERIC_FIELD_LABEL;
+      const rotulo = rotuloDoCampo(key);
       if (before && after)
-        return `${rotulo}: ${formatFieldValue(key, before[key])} → ${formatFieldValue(key, after[key])}`;
-      return `${rotulo}: ${formatFieldValue(key, (after ?? before)![key])}`;
+        return `${rotulo}: ${formatFieldValue(key, before[key], "BRL", SEM_LIMITE)} → ${formatFieldValue(key, after[key], "BRL", SEM_LIMITE)}`;
+      return `${rotulo}: ${formatFieldValue(key, (after ?? before)![key], "BRL", SEM_LIMITE)}`;
     });
   return linhas.join("\n");
 }
@@ -38,6 +39,6 @@ export function entradaDoHistorico(
   entry: AuditLogEntryDto,
   changes: AuditLogEntryDto["changes"] = entry.changes,
 ): { acao: string; summary: string; title: string } {
-  const { summary } = summarizeChanges(changes, entry.action);
+  const { summary } = summarizeChanges(changes, entry.action, true);
   return { acao: rotuloDaAcao(entry.action), summary, title: detalheDaAlteracao(changes) };
 }

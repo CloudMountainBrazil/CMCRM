@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
@@ -356,7 +358,7 @@ function PainelDeVinculo({
  * checa cada campo antes de escrever: quem digitou "Petrobras da região Sul" no nome não
  * quer ver isso virar "PETROLEO BRASILEIRO S A PETROBRAS" por ter preenchido o CNPJ depois.
  */
-export function CreateCompanyDialog({
+function CreateCompanyDialogInterno({
   onCreated,
   triggerLabel = "+ Empresa",
 }: CreateCompanyDialogProps) {
@@ -595,5 +597,17 @@ export function CreateCompanyDialog({
         </button>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * CRM-FINAL1 D2: quem só lê (Visualizador) não vê o gatilho de criação em NENHUMA lista — a
+ * decisão mora aqui, uma vez, e não em cada tela que monta o diálogo.
+ */
+export function CreateCompanyDialog(props: ComponentProps<typeof CreateCompanyDialogInterno>) {
+  return (
+    <ComEscrita>
+      <CreateCompanyDialogInterno {...props} />
+    </ComEscrita>
   );
 }

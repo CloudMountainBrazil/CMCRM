@@ -65,7 +65,12 @@ function PendingItemDecisionActions({
   busy: boolean;
   onDecide: (decision: ApprovalItemDecision) => void;
 }) {
-  if (podeDecidir && !podeAprovar && !podeRejeitar) {
+  /**
+   * CRM-FINAL1 D1: quem não decide (o solicitante, o Executivo) vê o ESTADO e QUEM decide; a
+   * mensagem de perfil só aparece quando o servidor não informa o decisor (nada a mostrar).
+   * Quem decide continua com o formulário de sempre.
+   */
+  if ((podeDecidir && !podeAprovar && !podeRejeitar) || (!podeDecidir && deciderLabel)) {
     return (
       <span className="type-aux text-text-muted">
         Aguardando decisão de {deciderLabel ?? "quem tem alçada para decidir"}

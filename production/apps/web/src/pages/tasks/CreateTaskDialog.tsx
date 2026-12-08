@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
@@ -55,7 +57,7 @@ export interface CreateTaskDialogProps {
  * componente reaproveitável pela ação rápida "Criar tarefa" do ⌘K (`CommandMenu`), sem
  * duplicar o formulário — só o elemento que abre e os valores de partida mudam.
  */
-export function CreateTaskDialog({
+function CreateTaskDialogInterno({
   onCreated,
   trigger,
   initialCompanyId,
@@ -225,5 +227,17 @@ export function CreateTaskDialog({
         </Button>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * CRM-FINAL1 D2: quem só lê (Visualizador) não vê o gatilho de criação em NENHUMA lista — a
+ * decisão mora aqui, uma vez, e não em cada tela que monta o diálogo.
+ */
+export function CreateTaskDialog(props: ComponentProps<typeof CreateTaskDialogInterno>) {
+  return (
+    <ComEscrita>
+      <CreateTaskDialogInterno {...props} />
+    </ComEscrita>
   );
 }

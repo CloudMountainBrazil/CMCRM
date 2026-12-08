@@ -364,6 +364,7 @@ export type RegraDeChave =
   | { tipo: "date"; obrigatoria?: boolean }
   | { tipo: "ref"; obrigatoria?: boolean }
   | { tipo: "slug"; obrigatoria?: boolean }
+  | { tipo: "text"; max: number; obrigatoria?: boolean }
   | { tipo: "enum"; valores: readonly string[]; obrigatoria?: boolean };
 
 /** Tamanho máximo de `details` serializado, em bytes (A5). */
@@ -381,6 +382,12 @@ const booleano = (obrigatoria = false): RegraDeChave => ({ tipo: "bool", obrigat
 const data: RegraDeChave = { tipo: "date" };
 const ref = (obrigatoria = false): RegraDeChave => ({ tipo: "ref", obrigatoria });
 const slug = (obrigatoria = false): RegraDeChave => ({ tipo: "slug", obrigatoria });
+/** Texto livre curto (nome de exibição): 1 a `max` caracteres, sem caractere de controle. */
+const texto = (max: number, obrigatoria = false): RegraDeChave => ({
+  tipo: "text",
+  max,
+  obrigatoria,
+});
 const enumerado = (valores: readonly string[], obrigatoria = false): RegraDeChave => ({
   tipo: "enum",
   valores,
@@ -458,6 +465,9 @@ export const DETALHES_DO_EVENTO: Record<NomeDeEvento, Readonly<Record<string, Re
     proposal_version: VERSAO_OBRIGATORIA,
     step: inteiro(1, 20, true),
     steps_total: inteiro(1, 20, true),
+    // CRM-FINAL1 D3: OPCIONAL. Nome de exibição de quem aprovou ESTA etapa; sem ele o CRM
+    // mostra "Etapa N de M aprovada em …" sem nome.
+    approver_name: texto(120),
   },
   poc_created: { poc_id: ref(true), planned_start: data, planned_end: data },
   poc_pending_approval: { poc_id: ref(true), decision: enumerado(["won", "lost"], true) },
@@ -552,6 +562,16 @@ function problemaDoValor(valor: unknown, regra: RegraDeChave): ProblemaDeDetail 
       return typeof valor === "string" && SLUG.test(valor)
         ? null
         : { motivo: "type", mensagem: "deve ser um slug de até 40 caracteres [a-z_]." };
+    case "text": {
+      if (typeof valor !== "string") return { motivo: "type", mensagem: "deve ser um texto." };
+      // eslint-disable-next-line no-control-regex -- recusa justamente caractere de controle
+      if (valor.trim().length === 0 || /[\u0000-\u001f\u007f]/.test(valor)) {
+        return { motivo: "type", mensagem: "deve ser um texto sem quebra de linha nem controle." };
+      }
+      return valor.length > regra.max
+        ? { motivo: "range", mensagem: `deve ter no máximo ${regra.max} caracteres.` }
+        : null;
+    }
     case "enum":
       if (typeof valor !== "string") return { motivo: "type", mensagem: "deve ser um texto." };
       return regra.valores.includes(valor)

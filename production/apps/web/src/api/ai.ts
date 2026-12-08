@@ -66,6 +66,8 @@ export interface AiRunDto {
   mode: AgentRunMode;
   targetType: string | null;
   targetId: string | null;
+  /** Nome do alvo (oportunidade, empresa, lead) lido pelo servidor; `null` = removido ou fora do alcance. */
+  targetName?: string | null;
   status: string;
   inputSnapshot: unknown;
   output: Record<string, unknown> | null;

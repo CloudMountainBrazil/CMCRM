@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
@@ -235,7 +237,7 @@ export interface CreateProposalDialogProps {
  * o total mostrado aqui antes de submeter é só uma estimativa local com o mesmo preço de
  * referência, não o valor persistido.
  */
-export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposalDialogProps) {
+function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposalDialogProps) {
   const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -456,5 +458,17 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
         </Button>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * CRM-FINAL1 D2: quem só lê (Visualizador) não vê o gatilho de criação em NENHUMA lista — a
+ * decisão mora aqui, uma vez, e não em cada tela que monta o diálogo.
+ */
+export function CreateProposalDialog(props: ComponentProps<typeof CreateProposalDialogInterno>) {
+  return (
+    <ComEscrita>
+      <CreateProposalDialogInterno {...props} />
+    </ComEscrita>
   );
 }

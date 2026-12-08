@@ -280,7 +280,11 @@ describe('Trilha de auditoria — coluna "O que mudou" sem identificador técnic
 
     render(<AdminAuditTrailPage />);
 
-    await waitFor(() => expect(screen.getByText(/Outro campo/)).toBeInTheDocument());
+    // CRM-FINAL1 D5: campo sem rótulo cadastrado diz QUAL campo mudou (o nome da coluna em palavras), nunca "Outro campo".
+    await waitFor(() =>
+      expect(screen.getByText(/Um campo novo nunca mapeado: x → y/)).toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/Outro campo/)).not.toBeInTheDocument();
     expect(screen.queryByText(/um_campo_novo_nunca_mapeado/)).not.toBeInTheDocument();
   });
 
@@ -435,6 +439,37 @@ describe("ACTION_LABEL x ações explícitas emitidas (CRM-F, G-04)", () => {
     expect(emitidas.has("privacy.subject_purge")).toBe(true);
     const semRotulo = [...emitidas].filter((acao) => !(acao in ACTION_LABEL));
     expect(semRotulo, `ação(ões) sem rótulo: ${JSON.stringify(semRotulo)}`).toEqual([]);
+  });
+
+  it("CRM-FINAL1 D7: a entrada pelo CMIaM e os eventos de acesso/plataforma têm rótulo, não 'Evento do sistema'", () => {
+    expect(rotuloDaAcao("auth.cmiam.login")).toBe("Entrada pelo CMIaM");
+    expect(rotuloDaAcao("auth.cmiam.grant_rejected")).toBe("Entrada pelo CMIaM recusada");
+    expect(rotuloDaAcao("platform.heartbeat")).toBe("Evento da plataforma");
+    expect(rotuloDaAcao("auth.local.qualquer")).not.toBe(ACAO_GENERICA);
+  });
+
+  it("CRM-FINAL1 D7: evento de entrada no registro de usuário diz QUEM entrou, não 'Registro sem nome'", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [
+        {
+          id: "e1",
+          actorUserId: "u1",
+          actorUserName: "Marcos Lima",
+          action: "auth.cmiam.login",
+          entityTable: "users",
+          entityId: "u1",
+          changes: { result: "ok", method: "cmiam" } as never,
+          createdAt: "2026-12-08T00:17:15.000Z",
+        },
+      ],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    });
+    render(<AdminAuditTrailPage />);
+    expect(await screen.findByText("Entrada pelo CMIaM")).toBeInTheDocument();
+    expect(screen.queryByText("Registro sem nome")).not.toBeInTheDocument();
+    expect(screen.queryByText("Evento do sistema")).not.toBeInTheDocument();
   });
 
   it("ação desconhecida cai em 'Evento do sistema'; sufixo variável tem rótulo por prefixo", () => {

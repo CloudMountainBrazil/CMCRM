@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { ComEscrita } from "./ComEscrita.js";
 import { useEffect, useState } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -313,7 +315,7 @@ export interface CreateSalesTargetDialogProps {
   onCreated: () => void;
 }
 
-export function CreateSalesTargetDialog(props: CreateSalesTargetDialogProps) {
+function CreateSalesTargetDialogInterno(props: CreateSalesTargetDialogProps) {
   const { modoPessoal, podeAbrir } = useModoDaMeta(props.personalOnly ?? false);
   if (!podeAbrir) return null;
   return <CreateSalesTargetForm {...props} modoPessoal={modoPessoal} />;
@@ -555,3 +557,17 @@ const UNIT_LABEL: Record<MetricDefinitionDto["unit"], string> = {
   days: "dias",
   hours: "horas",
 };
+
+/**
+ * CRM-FINAL1 D2: quem só lê (Visualizador) não vê o gatilho de criação em NENHUMA lista — a
+ * decisão mora aqui, uma vez, e não em cada tela que monta o diálogo.
+ */
+export function CreateSalesTargetDialog(
+  props: ComponentProps<typeof CreateSalesTargetDialogInterno>,
+) {
+  return (
+    <ComEscrita>
+      <CreateSalesTargetDialogInterno {...props} />
+    </ComEscrita>
+  );
+}

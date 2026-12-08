@@ -223,3 +223,19 @@ describe("AppBar", () => {
     });
   });
 });
+
+/** CRM-FINAL1 D2: o menu "Criar" da barra é escrita — o Visualizador não o vê. */
+describe("AppBar — menu Criar (CRM-FINAL1 D2)", () => {
+  it("some para quem não tem business.write e aparece para quem tem", async () => {
+    const { unmount } = renderAppBar({
+      ...USUARIO_ADMIN,
+      role: "member",
+      capabilities: ["reports.view"],
+    });
+    await screen.findByLabelText("Buscar ou executar um comando");
+    expect(screen.queryByRole("button", { name: "Criar" })).toBeNull();
+    unmount();
+    renderAppBar({ ...USUARIO_ADMIN, role: "member", capabilities: ["business.write"] });
+    expect(await screen.findByRole("button", { name: "Criar" })).toBeTruthy();
+  });
+});

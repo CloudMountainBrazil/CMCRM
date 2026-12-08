@@ -21,7 +21,12 @@ import {
   SunIcon,
 } from "./icons";
 import type { Theme } from "./theme";
-import { podeAtribuirSemDono, type NavCounts, type ShellUser } from "./useSession.js";
+import {
+  podeAtribuirSemDono,
+  temCapacidade,
+  type NavCounts,
+  type ShellUser,
+} from "./useSession.js";
 import { primeiraRotaDeAdministracao } from "../pages/admin/acesso.js";
 import logo from "../assets/logo-lockup-dark.png";
 import logoIcon from "../assets/logo-icon.png";
@@ -408,35 +413,37 @@ export function AppBar({
       </NavigationMenu.Root>
 
       <div className="ml-auto flex flex-shrink-0 items-center gap-1 md:gap-2">
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
-            <button
-              type="button"
-              aria-label="Criar"
-              className="flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover md:px-3.5 min-[1520px]:max-[1699px]:px-2.5"
-            >
-              <PlusIcon style={{ stroke: "var(--brand-action-contrast)" }} />
-              {/* Faixa compacta 1520-1699 (Fase 5 item a): só ícone, como a lupa -- o texto
-               * volta a partir de 1700px, igual abaixo de 1520 (a gaveta cobre o espaço). */}
-              <span className="hidden md:inline min-[1520px]:max-[1699px]:hidden">Criar</span>
-            </button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              className="z-50 min-w-[180px] rounded-lg border border-border bg-surface p-1.5 shadow-sm"
-            >
-              {CREATE_ITEMS.map((label) => (
-                <DropdownMenu.Item
-                  key={label}
-                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-sm text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
-                >
-                  {label}
-                </DropdownMenu.Item>
-              ))}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+        {temCapacidade(user, "business.write") ? (
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button
+                type="button"
+                aria-label="Criar"
+                className="flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover md:px-3.5 min-[1520px]:max-[1699px]:px-2.5"
+              >
+                <PlusIcon style={{ stroke: "var(--brand-action-contrast)" }} />
+                {/* Faixa compacta 1520-1699 (Fase 5 item a): só ícone, como a lupa -- o texto
+                 * volta a partir de 1700px, igual abaixo de 1520 (a gaveta cobre o espaço). */}
+                <span className="hidden md:inline min-[1520px]:max-[1699px]:hidden">Criar</span>
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                className="z-50 min-w-[180px] rounded-lg border border-border bg-surface p-1.5 shadow-sm"
+              >
+                {CREATE_ITEMS.map((label) => (
+                  <DropdownMenu.Item
+                    key={label}
+                    className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-sm text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                  >
+                    {label}
+                  </DropdownMenu.Item>
+                ))}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        ) : null}
 
         {/*
          * Busca (decisão do dono, 11/10): o campo de 360px com texto e ⌘K vira só o ícone

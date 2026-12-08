@@ -1,4 +1,8 @@
-import type { DemandaEventoDto, DetalhesDoEvento } from "../../api/presales.js";
+import {
+  ROTULO_DO_EVENTO,
+  type DemandaEventoDto,
+  type DetalhesDoEvento,
+} from "../../api/presales.js";
 
 /**
  * Obra 2 (frente 1B) — o funil da aba PreSales: `passosDoFunil()` transforma os eventos que o
@@ -13,7 +17,7 @@ import type { DemandaEventoDto, DetalhesDoEvento } from "../../api/presales.js";
  *
  * Requisitos (decisão do dono D8, adendo A7 de 17/11/2026): `requirements_reviewed` acende o passo
  * opcional "Requisitos revisados". Se o evento MAIS RECENTE entre ele e `requirements_review_reopened`
- * for o segundo, entra logo depois um passo âmbar "Editados após revisão: revisão pendente"; uma
+ * for o segundo, entra logo depois um passo âmbar "Revisão de requisitos reaberta" (rótulo do catálogo); uma
  * nova revisão o faz sumir. Um `reopened` sem nenhum `reviewed` antes não aparece no funil.
  */
 
@@ -315,7 +319,8 @@ export function passosDoFunil(
     const i = passos.findIndex((p) => p.chave === "requisitos_revisados");
     passos.splice(i + 1, 0, {
       chave: "editados_apos_revisao",
-      rotulo: "Editados após revisão: revisão pendente",
+      // CRM-FINAL1 D9: o MESMO rótulo do catálogo que a faixa mostra — um texto só, nos dois lugares.
+      rotulo: ROTULO_DO_EVENTO.requirements_review_reopened,
       estado: "aceso",
       tom: "ambar",
       vezes: 1,

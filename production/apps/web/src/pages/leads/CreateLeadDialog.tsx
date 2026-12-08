@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
@@ -62,7 +64,7 @@ export interface CreateLeadDialogProps {
  * o achado real do antigo `Dialog` do pacote (doc 08 Fase 7): sem isso, a área transparente do
  * wrapper intercepta o clique que fecharia o diálogo ao clicar fora.
  */
-export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateLeadDialogProps) {
+function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateLeadDialogProps) {
   const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -223,5 +225,17 @@ export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateL
         </div>
       </RadixDialog.Portal>
     </RadixDialog.Root>
+  );
+}
+
+/**
+ * CRM-FINAL1 D2: quem só lê (Visualizador) não vê o gatilho de criação em NENHUMA lista — a
+ * decisão mora aqui, uma vez, e não em cada tela que monta o diálogo.
+ */
+export function CreateLeadDialog(props: ComponentProps<typeof CreateLeadDialogInterno>) {
+  return (
+    <ComEscrita>
+      <CreateLeadDialogInterno {...props} />
+    </ComEscrita>
   );
 }

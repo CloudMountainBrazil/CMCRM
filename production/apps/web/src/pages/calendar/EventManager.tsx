@@ -314,7 +314,7 @@ function ParticipantsField({
                     disabled={readOnly}
                     onClick={() => onToggle(person.id)}
                     className={cx(
-                      "rounded-full border px-2.5 py-1 type-badge transition-colors disabled:cursor-not-allowed",
+                      "rounded-full border px-2.5 py-1 type-button-sm transition-colors disabled:cursor-not-allowed",
                       isSelected
                         ? "border-transparent bg-accent text-accent-contrast"
                         : "border-border-strong bg-surface text-text-soft hover:bg-neutral-100",
@@ -937,7 +937,9 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
         description={
           isCreating
             ? "Adicionar um novo evento ao calendário"
-            : "Ver e editar os detalhes do evento"
+            : podeEscrever && !readOnly
+              ? "Ver e editar os detalhes do evento"
+              : "Ver os detalhes do evento"
         }
         className="max-w-[420px] max-h-[85vh] overflow-y-auto"
       >

@@ -324,7 +324,7 @@ describe("passosDoFunil", () => {
 
   describe("requisitos revisados e editados depois (A7, decisão D8)", () => {
     const REVISTO = "Requisitos revisados";
-    const EXTRA = "Editados após revisão: revisão pendente";
+    const EXTRA = "Revisão de requisitos reaberta"; // mesmo rótulo do catálogo (CRM-FINAL1 D9)
 
     it("só revisado: o passo opcional acende (×N com N≥2) e NÃO há passo extra", () => {
       const um = passosDoFunil(
