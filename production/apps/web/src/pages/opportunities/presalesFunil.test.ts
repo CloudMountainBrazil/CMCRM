@@ -426,9 +426,10 @@ describe("chipsDoEvento", () => {
 });
 
 describe("rótulos e nomes do contrato", () => {
-  it("são 29 nomes, todos com rótulo", () => {
-    expect(EVENTOS_DO_CONTRATO).toHaveLength(29);
-    expect(new Set(EVENTOS_DO_CONTRATO).size).toBe(29);
+  it("são 30 nomes, todos com rótulo", () => {
+    expect(EVENTOS_DO_CONTRATO).toHaveLength(30);
+    expect(new Set(EVENTOS_DO_CONTRATO).size).toBe(30);
+    expect(rotuloDoEvento("proposal_discarded")).toBe("Proposta descartada no Pre-Sales");
     expect(rotuloDoEvento("requirements_review_reopened")).toBe("Revisão de requisitos reaberta");
     for (const nome of EVENTOS_DO_CONTRATO) expect(ROTULO_DO_EVENTO[nome]).toBeTruthy();
   });

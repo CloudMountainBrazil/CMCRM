@@ -74,6 +74,8 @@ export interface ProposalListItemDto {
   origin: "crm" | "presales";
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
   archivedAt?: string | null;
+  /** CRM-DISC: instante em que o Pre-Sales descartou este rascunho (`proposal_discarded`). `null`/ausente = vigente. */
+  presalesDiscardedAt?: string | null;
 }
 
 /** F4 do doc 16 — de onde a proposta veio, quando veio do Pre-Sales. Null nas nascidas no CRM. */

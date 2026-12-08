@@ -603,6 +603,9 @@ export function ProposalsPanel({
                   {proposal.origin === "presales" ? (
                     <Badge variant="inactive">Pre-Sales</Badge>
                   ) : null}
+                  {proposal.presalesDiscardedAt ? (
+                    <Badge variant="inactive">Descartado no Pre-Sales</Badge>
+                  ) : null}
                   <Badge variant={STATUS_VARIANT[proposal.status]}>
                     {rotuloDoStatusDaProposta(proposal)}
                   </Badge>

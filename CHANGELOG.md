@@ -4,6 +4,14 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Descarte de rascunho de proposta vindo do Pre-Sales (07/12/2026, CRM-DISC)
+Decisão do dono (conversa CMPCP): "Avisar o CRM". Quando o Pre-Sales descarta um rascunho que já tinha entregue, o CRM deixa de tratá-lo como proposta vigente.
+- **Evento novo, 30º do catálogo.** `proposal_discarded` em `POST /demands/{ref}/events`, `details` `{presales_proposal_id, version}` (os dois obrigatórios; `version` é a do contrato, não a do CRM). Atividade (`TRANSICAO` nula), `is_milestone` falso, sino nunca; entra em `GET /event-catalog` (agora 30 nomes).
+- **Não apaga nada.** A proposta fica marcada em `proposals.presales_discarded_at` (migration 0152, coluna nula, `down` devolve) e a aba Propostas a mostra com a etiqueta "Descartado no Pre-Sales". Itens, proveniência, auditoria, eventos e trilha de valor continuam como estavam.
+- **Sai do vigente.** BOM aprovado (e o desempate pela trilha), resumo da oportunidade e inteligência de conta ignoram a versão marcada; o vigente volta a ser a versão anterior entregue. Se a descartada era quem decidia o valor, a oportunidade volta ao valor da anterior que valia, por uma linha NOVA na trilha (origem `proposal`). Rascunho que nunca decidiu valor não mexe nele. Sem versão anterior, o resumo some e o valor fica como está.
+- **Idempotente.** Versão inexistente ou já descartada: 202 sem efeito (`discarded: false` no corpo; o evento fica na timeline). Versão já enviada (`sent`, `accepted`, `expired`): 409 `proposal_already_sent`, com mensagem descritiva, sem gravar nada.
+- Testes: `crm-disc-descarte-de-proposta.spec.ts` (a, a2, b, c), catálogo de 30 (unidade e banco), `migrations-roundtrip`, etiqueta em `ProposalsPanel.entrega.test.tsx`.
+
 ### Visualizador só lê, de verdade: servidor e telas (07/12/2026, CRM-AUD2)
 Fecha as três lacunas que o CRM-AUD devolveu. Ordem do dono: "se não funciona é defeito" (a tela oferece, ou o backend aceita, o que o perfil não pode).
 - **Servidor.** `POST` e `DELETE /report-definitions` passam a exigir `business.write` além de `reports.view`; antes o Visualizador gravava relatório. Visualizar (`POST /report-definitions/preview`), listar e reabrir seguem em `reports.view`. Mesma classe: `POST /ai-analysis/saved` e `DELETE /ai-analysis/saved/:id` (salvar e apagar análise de IA) também exigem `business.write`. As demais rotas de escrita do sistema já tinham guarda.

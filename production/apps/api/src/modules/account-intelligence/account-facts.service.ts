@@ -748,6 +748,8 @@ export class AccountFactsService {
       .where("proposal_items.product_id", "is not", null)
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — proposta arquivada some do whitespace/benchmark.
       .where("proposals.archived_at", "is", null)
+      // CRM-DISC: rascunho descartado no Pre-Sales não é oferta.
+      .where("proposals.presales_discarded_at", "is", null)
       .execute();
 
     const purchased = new Map<string, string>();

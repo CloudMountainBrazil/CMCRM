@@ -25,7 +25,7 @@ import {
 import { detailsMinimo } from "../helpers/presales-catalogo.js";
 
 /**
- * Obra 2 / 1A + I2C — o caminho com banco do catálogo de 29 eventos: `PresalesInboundService.registrarEvento`
+ * Obra 2 / 1A + I2C — o caminho com banco do catálogo de 30 eventos: `PresalesInboundService.registrarEvento`
  * real, gravando em `presales_demand_events` (coluna `details`, migration 0121), com a reserva de
  * idempotência, o sino (`notifications`) e a leitura que o front faz (`PresalesService.listarDemandas`).
  *
@@ -53,7 +53,7 @@ const ev = (event: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-describe("obra 2 / 1A — registrarEvento com o catálogo de 29 eventos", () => {
+describe("obra 2 / 1A — registrarEvento com o catálogo de 30 eventos", () => {
   let org: SyntheticOrg;
   let user: SyntheticUser;
   let opportunityId: string;
@@ -161,7 +161,7 @@ describe("obra 2 / 1A — registrarEvento com o catálogo de 29 eventos", () => 
     expect(gravados.every((g) => g.details === null)).toBe(true);
   });
 
-  it("cada um dos 29 aceita details válido (202) e o grava em presales_demand_events.details", async () => {
+  it("cada um dos 30 aceita details válido (202) e o grava em presales_demand_events.details", async () => {
     const ref = await novaDemanda();
     for (const e of EVENTOS) {
       if (["returned", "completed", "cancellation_ack"].includes(e)) continue; // terminais: provados acima

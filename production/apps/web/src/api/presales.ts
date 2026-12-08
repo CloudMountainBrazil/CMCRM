@@ -162,8 +162,8 @@ export interface DemandaProjetoDto {
 }
 
 /**
- * Os 29 nomes de evento do contrato `cmcrm-inbound.v1` (catálogo da obra 2, 16/11/2026): os 15 que
- * já existiam mais os 14 novos (o 29º, `requirements_review_reopened`, é do adendo de 17/11). A lista é fechada de propósito — `Record<NomeDeEvento, …>` abaixo
+ * Os 30 nomes de evento do contrato `cmcrm-inbound.v1` (catálogo da obra 2, 16/11/2026): os 15 que
+ * já existiam mais os 15 novos (o 29º, `requirements_review_reopened`, é do adendo de 17/11; o 30º, `proposal_discarded`, é do CRM-DISC). A lista é fechada de propósito — `Record<NomeDeEvento, …>` abaixo
  * obriga todo mapa a cobrir o nome novo, e é por isso que o compilador, não a revisão, acusa o
  * esquecimento.
  */
@@ -197,6 +197,8 @@ export const EVENTOS_DO_CONTRATO = [
   "requirements_reviewed",
   "project_canceled",
   "requirements_review_reopened",
+  // CRM-DISC (07/12/2026): o Pre-Sales descartou um rascunho de proposta já entregue. 30º nome.
+  "proposal_discarded",
 ] as const;
 export type NomeDeEvento = (typeof EVENTOS_DO_CONTRATO)[number];
 
@@ -230,6 +232,7 @@ export const ROTULO_DO_EVENTO: Record<NomeDeEvento, string> = {
   requirements_reviewed: "Requisitos revisados",
   project_canceled: "Projeto cancelado no PreSales",
   requirements_review_reopened: "Revisão de requisitos reaberta",
+  proposal_discarded: "Proposta descartada no Pre-Sales",
 };
 
 /** O que a tela escreve para um nome que o contrato não conhece — nunca a chave crua. */

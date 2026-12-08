@@ -127,6 +127,8 @@ export class OpportunityProductsService {
         .where("opportunity_id", "=", opportunityId!)
         .where("origin", "=", "presales")
         .where("archived_at", "is", null)
+        // CRM-DISC: o que o PreSales descartou sai do BOM; o vigente volta a ser a versão anterior.
+        .where("presales_discarded_at", "is", null)
         .orderBy("created_at", "desc")
         .orderBy("version", "desc")
         .executeTakeFirst(),
@@ -134,7 +136,18 @@ export class OpportunityProductsService {
     let proposalId: string | null = entregue?.id ?? null;
     if (!proposalId) {
       const trilha = await this.valueTrail.listarDaOportunidade(tenantContext, opportunityId!, 200);
-      proposalId = escolherPropostaAprovada(trilha);
+      const descartadas = await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .selectFrom("proposals")
+          .select("id")
+          .where("opportunity_id", "=", opportunityId!)
+          .where("presales_discarded_at", "is not", null)
+          .execute(),
+      );
+      const fora = new Set(descartadas.map((d) => d.id));
+      proposalId = escolherPropostaAprovada(
+        trilha.filter((l) => !l.proposalId || !fora.has(l.proposalId)),
+      );
     }
     if (!proposalId) return { proposal: null };
     const proposal = await this.proposals.findById(tenantContext, viewerEmail, proposalId);

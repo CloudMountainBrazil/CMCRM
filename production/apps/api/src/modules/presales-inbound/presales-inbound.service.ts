@@ -37,6 +37,12 @@ import {
 } from "./inbound-contract.js";
 import { buildStorageKey, putObject } from "../documents/storage/filesystem-storage.js";
 import { buildPresalesProposalSummary } from "../proposals/proposal-summary.js";
+import {
+  descartarVersao,
+  localizarVersaoDescartavel,
+  STATUS_JA_ENVIADOS,
+  type VersaoDescartavel,
+} from "./proposal-discard.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
 import {
   resolverEtapaPorChave,
@@ -428,8 +434,16 @@ export class PresalesInboundService {
     const aplicaTransicao = veredito === "aplicar" && alvo !== null && !retroativo;
 
     let resposta: RespostaDaPorta;
+    let propostaDescartada = false;
     try {
       resposta = await withTenant(this.db, tenant, async (trx) => {
+        // CRM-DISC: descarte de versão já enviada é 409 e NÃO entra na timeline (nada aconteceu).
+        const descarte =
+          evento.event === "proposal_discarded"
+            ? await this.prepararDescarte(trx, demanda, evento.details, chave)
+            : null;
+        if (descarte?.conflito) return descarte.conflito;
+
         const inserido = await trx
           .insertInto("presales_demand_events")
           .values({
@@ -585,12 +599,25 @@ export class PresalesInboundService {
           }
         }
 
+        if (descarte?.alvo) {
+          await descartarVersao(trx, this.trilha, {
+            organizationId: demanda.organizationId,
+            demandId: demanda.id,
+            alvo: descarte.alvo,
+            valeComoValor: (status, tipo) =>
+              VALOR_VALE.has(status as StatusDeProposta) && tipoCarregaPreco(tipo),
+          });
+          propostaDescartada = true;
+        }
+
         const corpoResposta = {
           event_id: inserido.id,
           demand_ref: demanda.demandRef,
           applied: aplicaTransicao,
           remote_status:
             aplicaTransicao && alvo && evento.event !== "reassigned" ? alvo : demanda.remoteStatus,
+          // CRM-DISC: `false` = versão inexistente ou já descartada (aceito e ignorado, 2xx).
+          ...(descarte ? { discarded: propostaDescartada } : {}),
         };
         await concluirIdempotencia(
           trx,
@@ -612,6 +639,8 @@ export class PresalesInboundService {
     // F12: o sinal de push sai também fora da transação, pelo mesmo motivo do e-mail logo abaixo
     // — a demanda já está gravada, e um canal de notificação não pode reabrir essa decisão.
     this.notificarMudancaDaDemanda(demanda, "event");
+    // CRM-DISC: a aba Propostas, o BOM e o resumo mudaram; quem escuta recarrega pelo mesmo canal.
+    if (propostaDescartada) this.notificarMudancaDaDemanda(demanda, "proposal");
 
     // O e-mail sai FORA da transação e sem prender a resposta: a porta responde 202 ("evento
     // registrado"), e o registro é o que foi prometido. Um SMTP lento não pode virar timeout do
@@ -638,6 +667,39 @@ export class PresalesInboundService {
     }
 
     return resposta;
+  }
+
+  /**
+   * CRM-DISC: decide, DENTRO da transação do evento e antes de gravá-lo, o que `proposal_discarded`
+   * faz. Versão já enviada (`sent`/`accepted`/`expired`) → 409 concluído na idempotência; versão
+   * inexistente ou já descartada → segue sem efeito (`alvo` nulo); rascunho → `alvo` a descartar.
+   */
+  private async prepararDescarte(
+    trx: Transaction<Database>,
+    demanda: DemandaResolvida,
+    details: Record<string, unknown> | undefined,
+    chave: string,
+  ): Promise<{ conflito?: RespostaDaPorta; alvo: VersaoDescartavel | null }> {
+    const achada = await localizarVersaoDescartavel(
+      trx,
+      demanda.id,
+      details as Parameters<typeof localizarVersaoDescartavel>[2],
+    );
+    if (!achada || achada.jaDescartada) return { alvo: null };
+    if (!STATUS_JA_ENVIADOS.has(achada.presalesStatus)) return { alvo: achada };
+    const conflito = erro(409, {
+      error: "proposal_already_sent",
+      message: `A versão ${achada.version} da proposta ${achada.presalesProposalId} já foi enviada (${achada.presalesStatus}); o descarte vale só para rascunho.`,
+    });
+    await concluirIdempotencia(
+      trx,
+      demanda.organizationId,
+      ESCOPO_EVENTO,
+      chave,
+      conflito.status,
+      conflito.corpo,
+    );
+    return { conflito, alvo: null };
   }
 
   /**

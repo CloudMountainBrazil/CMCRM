@@ -1696,6 +1696,11 @@ export interface ProposalsTable {
   updated_at: ColumnType<Date, string | undefined, never>;
   /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
   archived_at: ColumnType<Date, string | undefined | null, string | null>;
+  /**
+   * CRM-DISC (migration 0152): o PreSales descartou este rascunho (`proposal_discarded`). Nulo é o
+   * estado normal. Nada é apagado; quem lê o "vigente" ignora a linha marcada.
+   */
+  presales_discarded_at: ColumnType<Date, string | undefined | null, string | null>;
 }
 
 /** Dono: módulo `proposals`. `product_id` usa `on delete set null` — cada item guarda sua própria cópia de `description`/`unit_price`. */

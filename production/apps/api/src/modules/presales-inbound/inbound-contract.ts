@@ -76,6 +76,9 @@ export const EVENTOS = [
   // Adendo A6 (17/11/2026, decisão D8 do dono): edição de requisitos já revisados volta o status a
   // "pendente" no PreSales e o avisa aqui. 29º nome do catálogo.
   "requirements_review_reopened",
+  // CRM-DISC (07/12/2026, decisão do dono "Avisar o CRM"): o PreSales DESCARTOU um rascunho de
+  // proposta que já tinha entregue aqui. 30º nome do catálogo. O CRM não apaga nada: marca.
+  "proposal_discarded",
 ] as const;
 export type NomeDeEvento = (typeof EVENTOS)[number];
 
@@ -122,6 +125,7 @@ export const MARCO_POR_PADRAO: Record<NomeDeEvento, boolean> = {
   requirements_reviewed: false,
   project_canceled: false,
   requirements_review_reopened: false,
+  proposal_discarded: false,
 };
 
 export type AvisoDoEvento = "sempre" | "se_marco" | "nunca";
@@ -170,6 +174,7 @@ export const AVISO_DO_EVENTO: Record<NomeDeEvento, AvisoDoEvento> = {
   requirements_reviewed: "nunca",
   project_canceled: "nunca",
   requirements_review_reopened: "nunca",
+  proposal_discarded: "nunca",
 };
 
 /** avisa = sempre || (se_marco && is_milestone). */
@@ -241,6 +246,7 @@ export const TRANSICAO: Record<NomeDeEvento, EstadoRemoto | null> = {
   requirements_reviewed: null,
   project_canceled: null,
   requirements_review_reopened: null,
+  proposal_discarded: null,
 };
 
 /** De onde cada transição pode partir. `null` do estado atual conta como `queued`. */
@@ -472,6 +478,8 @@ export const DETALHES_DO_EVENTO: Record<NomeDeEvento, Readonly<Record<string, Re
     conformity_pct: pct,
     review_points: inteiro(0, 5000),
   },
+  // CRM-DISC: qual proposta do PreSales (id) e qual versão do CONTRATO (não a do CRM) saiu de cena.
+  proposal_discarded: { presales_proposal_id: ref(true), version: VERSAO_OBRIGATORIA },
 };
 
 /** `details_keys` do `GET /event-catalog`: as chaves aceitas por evento, derivadas da tabela acima. */

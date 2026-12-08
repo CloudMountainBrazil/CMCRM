@@ -139,6 +139,16 @@ describe("CRM-ENT — a proposta entregue pelo Pre-Sales na aba Propostas", () =
     expect(screen.queryByText("Enviada")).not.toBeInTheDocument();
   });
 
+  it("CRM-DISC: versão descartada no Pre-Sales leva a etiqueta; a vigente não", async () => {
+    listMock.mockResolvedValue([
+      proposta({ id: "prop-2", version: 2, presalesDiscardedAt: "2026-12-07T13:00:00.000Z" }),
+      proposta({ id: "prop-1", version: 1 }),
+    ]);
+    render(<ProposalsPanel opportunityId="opp-1" />);
+    const etiquetas = await screen.findAllByText("Descartado no Pre-Sales");
+    expect(etiquetas).toHaveLength(1);
+  });
+
   it("(d) a tabela de itens (1 item) traz código, quantidade, preço unitário, desconto e total na moeda certa", async () => {
     render(<ProposalsPanel opportunityId="opp-1" />);
     const tabela = await screen.findByTestId("proposta-itens");

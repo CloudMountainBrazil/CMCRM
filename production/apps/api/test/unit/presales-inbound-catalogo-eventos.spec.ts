@@ -18,7 +18,7 @@ import { PresalesInboundController } from "../../src/modules/presales-inbound/pr
 import { detailsMinimo } from "../helpers/presales-catalogo.js";
 
 /**
- * Obra 2 / 1A + I2C — o catálogo de 29 eventos de `cmcrm-inbound.v1` (fonte:
+ * Obra 2 / 1A + I2C — o catálogo de 30 eventos de `cmcrm-inbound.v1` (fonte:
  * `CATALOGO-EVENTOS.md`, ajustes A1-A5 do master). O que só a unidade prova: as tabelas
  * exaustivas, a validação de `details` e o corpo do `event-catalog`. O caminho com banco
  * (202, idempotência, sino) está em `test/integration/presales-inbound-catalogo-eventos.spec.ts`.
@@ -57,6 +57,7 @@ const NOVOS: readonly NomeDeEvento[] = [
   "requirements_reviewed",
   "project_canceled",
   "requirements_review_reopened",
+  "proposal_discarded",
 ];
 
 const agora = new Date().toISOString();
@@ -67,10 +68,10 @@ const corpoDe = (evento: NomeDeEvento, extra: Record<string, unknown> = {}) => (
   ...extra,
 });
 
-describe("obra 2 — o catálogo tem 29 nomes e todas as tabelas são exaustivas", () => {
-  it("EVENTOS = 15 antigos + 14 novos, sem repetição", () => {
-    expect(EVENTOS).toHaveLength(29);
-    expect(new Set(EVENTOS).size).toBe(29);
+describe("obra 2 — o catálogo tem 30 nomes e todas as tabelas são exaustivas", () => {
+  it("EVENTOS = 15 antigos + 15 novos, sem repetição", () => {
+    expect(EVENTOS).toHaveLength(30);
+    expect(new Set(EVENTOS).size).toBe(30);
     expect([...EVENTOS].sort()).toEqual([...ANTIGOS, ...NOVOS].sort());
   });
 
@@ -253,7 +254,7 @@ describe("obra 2 — atividade depois de demanda encerrada nunca é 409", () => 
       "completed",
     ] as const;
     const atividades = EVENTOS.filter((e) => TRANSICAO[e] === null);
-    expect(atividades).toHaveLength(23); // 9 antigos + 14 novos
+    expect(atividades).toHaveLength(24); // 9 antigos + 15 novos
     for (const estado of estados) {
       for (const e of atividades) expect(avaliarOrdem(estado, e)).toBe("aplicar");
     }
@@ -461,13 +462,16 @@ describe("obra 2 — unknown_event (A3)", () => {
 });
 
 describe("obra 2 — GET /event-catalog (A2)", () => {
-  it("o corpo traz os 29 nomes e details_keys derivado da MESMA tabela da validação", () => {
+  it("o corpo traz os 30 nomes e details_keys derivado da MESMA tabela da validação", () => {
     const c = catalogoDeEventos();
     expect(c.contract).toBe("cmcrm-inbound.v1");
     expect(c.details).toBe(true);
     expect(c.events).toEqual([...EVENTOS]);
-    expect(c.events).toHaveLength(29);
+    expect(c.events).toHaveLength(30);
     expect(c.events).toContain("requirements_review_reopened");
+    // CRM-DISC (d): o descarte de proposta é anunciado, com as duas chaves do contrato.
+    expect(c.events).toContain("proposal_discarded");
+    expect(c.details_keys.proposal_discarded).toEqual(["presales_proposal_id", "version"]);
     expect(c.details_keys.requirements_review_reopened).toEqual([
       "origin",
       "conformity_pct",
