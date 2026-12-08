@@ -708,7 +708,10 @@ export class CompaniesService {
    * nunca lança, uma falha na fonte externa nunca bloqueia a criação da empresa).
    */
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateCompanyDto) {
-    const enrichment = await this.cnpjEnrichment.tryEnrich(dto.taxId ?? undefined, tenantContext.organizationId);
+    const enrichment = await this.cnpjEnrichment.tryEnrich(
+      dto.taxId ?? undefined,
+      tenantContext.organizationId,
+    );
     /**
      * Fase 4 do doc 19, entregável 4 — **razão social é o nome; fantasia é o apelido**. O
      * `dto.name` continua vencendo quando quem cadastra escreveu um nome: sobrescrever o que

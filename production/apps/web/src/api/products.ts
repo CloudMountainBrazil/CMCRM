@@ -31,7 +31,9 @@ export interface CreateProductPayload {
 }
 
 /** CRM-CNPJ — `null` apaga descrição/categoria (campos opcionais); omitido = não mexe. */
-export type UpdateProductPayload = Partial<Omit<CreateProductPayload, "description" | "category">> & {
+export type UpdateProductPayload = Partial<
+  Omit<CreateProductPayload, "description" | "category">
+> & {
   description?: string | null;
   category?: string | null;
 };

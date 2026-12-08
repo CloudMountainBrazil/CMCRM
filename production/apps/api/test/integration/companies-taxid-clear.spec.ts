@@ -114,7 +114,9 @@ describe("PATCH /companies/:id — apagar CNPJ (CRM-CNPJ)", () => {
     expect((await linha(id)).taxId).toBe("44.000.000/0001-00");
     expect((await http().patch(`/companies/${id}`).send({ taxId: null })).status).toBe(200);
     expect((await linha(id)).taxId).toBeNull();
-    const id2 = await createSyntheticCompany(org, "Apaga por espaços", { taxId: "55.000.000/0001-00" });
+    const id2 = await createSyntheticCompany(org, "Apaga por espaços", {
+      taxId: "55.000.000/0001-00",
+    });
     expect((await http().patch(`/companies/${id2}`).send({ taxId: "   " })).status).toBe(200);
     expect((await linha(id2)).taxId).toBeNull();
   });

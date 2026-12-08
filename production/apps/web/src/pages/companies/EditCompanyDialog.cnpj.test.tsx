@@ -37,7 +37,10 @@ function empresa(over: Partial<CompanyDetailDto> = {}): CompanyDetailDto {
   } as CompanyDetailDto;
 }
 
-async function abrirESalvar(company: CompanyDetailDto, editar?: (campo: HTMLElement) => Promise<void>) {
+async function abrirESalvar(
+  company: CompanyDetailDto,
+  editar?: (campo: HTMLElement) => Promise<void>,
+) {
   render(<EditCompanyDialog company={company} onUpdated={vi.fn()} />);
   await userEvent.click(screen.getByRole("button", { name: "Editar" }));
   const campo = await screen.findByLabelText("CNPJ (opcional)");

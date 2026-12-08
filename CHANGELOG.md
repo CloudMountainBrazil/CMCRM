@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Apagar um campo opcional na ficha apaga de verdade (08/12/2026, CRM-CNPJ)
+- **Esvaziar o CNPJ da empresa limpa o CNPJ.** A tela tirava o campo vazio do corpo do PATCH e a API respondia 200 sem mudar nada; o CNPJ ficava preso (e o 409 de CNPJ repetido barrava a empresa nova). Agora o vazio vai como `null`, a API grava `tax_id` e `cnpj_root` nulos (também para vazio ou só espaços) e a resposta já mostra o valor novo. A regra do 409 não mudou.
+- **Mesma correção nos outros campos opcionais de edição:** descrição e categoria do produto, classificação, potencial, resumo e notas do grupo econômico, fonte do conhecimento da IA e papel, influência, interesse, postura e "reporta a" do stakeholder.
+- **Campo obrigatório vazio é erro claro.** Nome da empresa e código, nome e unidade do produto, esvaziados, devolvem 400 com a mensagem (antes: `null` passava e virava 500).
+
 ### Conserto do typecheck do web (08/12/2026, CRM-FINAL5)
 - **O tipo da oportunidade do grupo econômico passou a declarar a moeda.** A API já devolvia o campo de moeda; o tipo do web não, e o build da imagem web do CRM-FINAL4 caía. Sem mudança de comportamento.
 

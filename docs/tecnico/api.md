@@ -58,3 +58,7 @@ Limite global por IP na interface de 600 requisições por minuto. A porta do CM
 ### Totais por moeda e estado vivo da proposta (CRM-FINAL4)
 - Toda resposta com soma de valor traz o total por moeda ao lado do numérico: `openPipelineValueByCurrency`, `wonValueByCurrency`, `totalValueAtRiskByCurrency`, `openValueByCurrency`, `weightedForecastValueByCurrency`, `pipelineComparison[].openValueByCurrency`, `sellerComparison[].openValueByCurrency`, `funnel[].valueByCurrency`, `pipelineOwned.valueByCurrency`, `openPipelineValueByCurrency` (grupos econômicos, empresas e inteligência). O campo numérico soma só BRL.
 - `GET /opportunities` traz `latestProposalPresalesEstado` (`draft`, `in_approval`, `approved`, `revised`, `rejected`, `sent`, `accepted`, `expired` ou nulo), o mesmo `presalesEstado` da lista de propostas.
+
+## Edição parcial: ausente, vazio e nulo (CRM-CNPJ)
+
+No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakeholder: campo **ausente** não muda nada; campo opcional **vazio ou `null`** apaga o valor (no CNPJ da empresa, `tax_id` e `cnpj_root` ficam nulos e a resposta já traz o valor novo); campo **obrigatório** (nome da empresa; código, nome e unidade do produto) vazio ou `null` responde 400 com a mensagem. O 409 de CNPJ repetido segue valendo para quem tenta reusar um CNPJ ainda gravado.
