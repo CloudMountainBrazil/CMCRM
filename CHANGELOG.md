@@ -14,6 +14,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Menu:** E-mail ganhou ícone próprio (envelope) e "Sem dono" deixou de repetir o de Oportunidades.
 - Enriquecimento e Duplicatas não mostram mais JSON nem "true/false" cru.
 
+### Teste intermitente do R08 (07/12/2026, CRM-FLAKE)
+- **O caso R08 de `cmiam-machine-routes.spec.ts` não falha mais por acaso.** Ele adulterava o cursor trocando os dois últimos caracteres do MAC por `AA`; em cerca de 1 de cada 1000 execuções o MAC já terminava em `AA`, o cursor seguia válido e o teste quebrava. Agora o auxiliar `adulterarMac` troca o primeiro caractere por outro garantidamente diferente, e um teste próprio cobre MAC que começa ou termina em `AA`. Só teste; o código do produto não mudou. Os demais specs (`+ "x"` no cursor, `"0".repeat(64)`) não têm esse risco e ficaram como estão.
+
 ### Troca de senha obrigatória chega ao front (07/12/2026, CRM-F3)
 - **Quem precisa trocar a senha volta a ser levado à tela de troca.** O `AllExceptionsFilter` descartava o `code` `PASSWORD_CHANGE_REQUIRED` do 403 do `JwtAuthGuard`, e o cliente (`client.ts`) só redireciona para `/senha` por ele: a pessoa via "erro ao carregar". O filtro agora devolve esse `code` (valor exato, além dos `LICENSE_*`); `statusCode`, `message` e o corpo da porta do PreSales não mudam.
 
