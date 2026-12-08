@@ -28,17 +28,20 @@ const REASON_LABEL: Record<DedupCandidateDto["reason"], string> = {
 };
 
 function displayName(record: Record<string, unknown>): string {
-  const name = record.name ?? record.title ?? record.id;
-  return typeof name === "string" ? name : String(name);
+  const name = record.name ?? record.title;
+  return typeof name === "string" && name.trim() ? name : "Registro sem nome";
 }
 
 function displayValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (Array.isArray(value)) return value.length === 0 ? "—" : value.join(", ");
   if (typeof value === "object") {
-    const keys = Object.keys(value as object);
-    return keys.length === 0 ? "—" : JSON.stringify(value);
+    const simples = Object.values(value as object).filter(
+      (item): item is string | number => typeof item === "string" || typeof item === "number",
+    );
+    return simples.length === 0 ? "—" : simples.join(", ");
   }
+  if (typeof value === "boolean") return value ? "Sim" : "Não";
   if (typeof value === "string" && value.trim().length === 0) return "—";
   return String(value);
 }

@@ -12,6 +12,9 @@ import {
 } from "../../shared/ArchiveAction.js";
 import { useShellData } from "../../shell/useSession.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
+import { rotuloDe } from "../../shared/rotulos.js";
+
+const STATUS_PESSOA_LABEL: Record<string, string> = { ativo: "Ativo", inativo: "Inativo" };
 
 /**
  * Detalhe real de pessoa (Fase 2, doc 10 §3, módulo `people`) — dado via `GET /people/:id`,
@@ -132,7 +135,9 @@ export function PersonDetailPage() {
           <p className="font-sans type-aux text-text">E-mail: {person.emails[0] ?? "—"}</p>
           <p className="font-sans type-aux text-text">Telefone: {person.phones[0] ?? "—"}</p>
           <p className="font-sans type-aux text-text">Responsável: {person.ownerName ?? "—"}</p>
-          <p className="font-sans type-aux text-text">Status: {person.status}</p>
+          <p className="font-sans type-aux text-text">
+            Situação: {rotuloDe(STATUS_PESSOA_LABEL, person.status)}
+          </p>
         </div>
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
           <h4 className="type-eyebrow text-text-muted">Empresas vinculadas</h4>

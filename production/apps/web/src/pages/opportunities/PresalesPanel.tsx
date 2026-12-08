@@ -52,6 +52,7 @@ import {
   type ProjectSheetDto,
   type RascunhoDaFichaDto,
 } from "../../api/presales.js";
+import { formatDecimalBR } from "../../shared/number.js";
 
 /**
  * F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — a aba PreSales da oportunidade.
@@ -824,7 +825,7 @@ function formatarDinheiro(valor: number, moeda: string): string {
     return new Intl.NumberFormat("pt-BR", { style: "currency", currency: moeda }).format(valor);
   } catch {
     // Moeda que o Intl não conhece não pode derrubar o painel inteiro.
-    return `${moeda} ${valor.toFixed(2)}`;
+    return `${moeda} ${formatDecimalBR(valor, 2)}`;
   }
 }
 

@@ -1,3 +1,5 @@
+import { formatUsd } from "../../shared/currency.js";
+import { textoLegivel } from "../../shared/rotulos.js";
 import { useEffect, useState } from "react";
 import {
   Badge,
@@ -304,7 +306,7 @@ function ItemDeComando({ comando }: { comando: PlatformCommandDto }) {
   return (
     <li className="rounded-lg border border-border bg-surface p-3">
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
-        <span className="type-badge text-accent">{comando.type}</span>
+        <span className="type-badge text-accent">{textoLegivel(comando.type)}</span>
         <Badge variant={ack.variant}>{ack.texto}</Badge>
         <span className="type-aux text-text-muted">
           recebido em {formatDateTimeBR(comando.receivedAt)}
@@ -332,7 +334,7 @@ function explicarMotivoDoItemMorto(codigo: string | null): string {
     case null:
       return "O CMSaaS recusou o item sem informar o motivo.";
     default:
-      return `Motivo informado pelo CMSaaS: ${codigo}.`;
+      return `Motivo informado pelo CMSaaS: ${textoLegivel(codigo)}.`;
   }
 }
 
@@ -381,9 +383,9 @@ function CartaoIacache({ iacache }: { iacache: IacacheStatusDto }) {
             {iacache.mortos.map((m) => (
               <li key={m.itemId} className="rounded-lg border border-border bg-surface p-3">
                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                  <span className="type-badge text-accent">{m.taskType}</span>
+                  <span className="type-badge text-accent">{textoLegivel(m.taskType)}</span>
                   <span className="type-aux text-text-muted">
-                    {m.provider} · {m.model} · US$ {m.estimatedBilledUsd} · em{" "}
+                    {m.provider} · {m.model} · {formatUsd(Number(m.estimatedBilledUsd))} · em{" "}
                     {formatDateTimeBR(m.occurredAt)}
                   </span>
                 </div>

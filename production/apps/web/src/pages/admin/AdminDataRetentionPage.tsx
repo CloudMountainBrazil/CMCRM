@@ -20,6 +20,7 @@ import {
 import { AdminLayout } from "./AdminLayout.js";
 import { RegisterDataSubjectRequestDialog } from "./DataSubjectRequestDialog.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
+import { formatDecimalBR } from "../../shared/number.js";
 
 const REQUEST_KIND_LABEL: Record<string, string> = {
   acesso: "Acesso aos dados",
@@ -130,7 +131,7 @@ export function AdminDataRetentionPage() {
       anchor.download = fileName;
       anchor.click();
       URL.revokeObjectURL(url);
-      setExportInfo(`Arquivo gerado: ${fileName} (${(blob.size / 1024).toFixed(0)} KB)`);
+      setExportInfo(`Arquivo gerado: ${fileName} (${formatDecimalBR(blob.size / 1024, 0)} KB)`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível exportar.");
     } finally {

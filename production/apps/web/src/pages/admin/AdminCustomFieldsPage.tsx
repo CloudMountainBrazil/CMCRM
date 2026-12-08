@@ -102,6 +102,7 @@ export function AdminCustomFieldsPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [aExcluir, setAExcluir] = useState<CustomFieldDefinitionDto | null>(null);
 
   function openCreate() {
     setEditing(null);
@@ -174,9 +175,7 @@ export function AdminCustomFieldsPage() {
   }
 
   async function handleRemove(def: CustomFieldDefinitionDto) {
-    if (!window.confirm(`Excluir o campo "${def.label}"? O valor já gravado é preservado.`)) {
-      return;
-    }
+    setAExcluir(null);
     setRemoveError(null);
     try {
       await removeCustomFieldDefinition(def.id);
@@ -218,6 +217,32 @@ export function AdminCustomFieldsPage() {
 
         {loadError ? <InlineError message={loadError} /> : null}
         {removeError ? <InlineError message={removeError} /> : null}
+        <Dialog
+          title="Confirmar exclusão"
+          open={aExcluir !== null}
+          onOpenChange={(open) => {
+            if (!open) setAExcluir(null);
+          }}
+        >
+          <p className="type-aux text-text-soft">
+            {aExcluir
+              ? `Excluir o campo "${aExcluir.label}"? O valor já gravado é preservado.`
+              : ""}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setAExcluir(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (aExcluir) handleRemove(aExcluir);
+              }}
+            >
+              Excluir
+            </Button>
+          </div>
+        </Dialog>
 
         {loading ? (
           <SkeletonStack />
@@ -271,7 +296,7 @@ export function AdminCustomFieldsPage() {
                           variant="danger"
                           disabled={!podeAdministrar}
                           title={podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN}
-                          onClick={() => void handleRemove(def)}
+                          onClick={() => setAExcluir(def)}
                         >
                           Excluir
                         </Button>

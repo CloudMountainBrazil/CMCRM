@@ -7,6 +7,8 @@ import { AdminLayout } from "./AdminLayout.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
 import { formatUsd } from "../../shared/currency.js";
+import { AGENTE_LABEL, TIPO_ALVO_LABEL, rotuloDe } from "../../shared/rotulos.js";
+import { chaveDoAlvo, resolverNomesDosAlvos } from "../../shared/nomeDoAlvo.js";
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   em_execucao: { label: "Em execução", variant: "warning" },
@@ -20,6 +22,13 @@ const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   orcamento_excedido: { label: "Orçamento excedido", variant: "danger" },
 };
 
+function rotuloDoAlvo(run: AiRunDto, nomes: Map<string, string>): string {
+  if (!run.targetType || run.targetType === "none") return "—";
+  const tipo = rotuloDe(TIPO_ALVO_LABEL, run.targetType);
+  const nome = run.targetId ? nomes.get(chaveDoAlvo(run.targetType, run.targetId)) : undefined;
+  return nome ? `${tipo}: ${nome}` : tipo;
+}
+
 /**
  * `/app/admin/audit` (Fase 10, doc 10 §3) — era `StubPage`. Escopo desta fase (doc 10
  * prompt): estritamente trilha de auditoria das execuções/sugestões de agente — cada linha é
@@ -30,10 +39,14 @@ export function AdminAuditPage() {
   const [runs, setRuns] = useState<AiRunDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [nomes, setNomes] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
     listAiRuns()
-      .then(setRuns)
+      .then((lista) => {
+        setRuns(lista);
+        void resolverNomesDosAlvos(lista).then(setNomes);
+      })
       .catch((err) => setError(mensagemDeCarregamento(err, "a auditoria")))
       .finally(() => setLoading(false));
   }, []);
@@ -79,9 +92,9 @@ export function AdminAuditPage() {
                   <td className="px-3 py-2 font-mono text-text-muted">
                     {formatEventTimestamp(run.createdAt)}
                   </td>
-                  <td className="px-3 py-2 text-text">{run.agentKey}</td>
-                  <td className="px-3 py-2 font-mono text-text-soft">
-                    {run.targetType ? `${run.targetType}:${run.targetId?.slice(0, 8)}` : "—"}
+                  <td className="px-3 py-2 text-text">{rotuloDe(AGENTE_LABEL, run.agentKey)}</td>
+                  <td className="px-3 py-2 text-text-soft" title={run.targetId ?? undefined}>
+                    {rotuloDoAlvo(run, nomes)}
                   </td>
                   <td
                     className="max-w-xs truncate px-3 py-2 text-text-soft"

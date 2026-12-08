@@ -485,3 +485,66 @@ describe("Trilha de auditoria — eliminação de titular (CRM-F, G-04)", () => 
     expect(texto).not.toContain("purgeId");
   });
 });
+
+/** K-CRM-D (D-3, D-8): a coluna "Registro" mostra o NOME; a dica diz as alterações em frase. */
+describe("Trilha de auditoria — registro por nome e dica em frase (K-CRM-D, D-3/D-8)", () => {
+  const ID = "9a8b7c6d-1111-2222-3333-444455556666";
+
+  function linha(changes: {
+    old: Record<string, unknown> | null;
+    new: Record<string, unknown> | null;
+  }) {
+    return {
+      id: "66666666-6666-6666-6666-666666666666",
+      actorUserId: null,
+      actorUserName: "Ana Souza",
+      action: "update",
+      entityTable: "companies",
+      entityId: ID,
+      changes,
+      createdAt: "2026-11-10T10:00:00.000Z",
+    };
+  }
+
+  it("D-3: a coluna Registro mostra o nome, e o ID só na dica", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [
+        linha({ old: { name: "Acme Ltda", city: "A" }, new: { name: "Acme Ltda", city: "B" } }),
+      ],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    });
+    render(<AdminAuditTrailPage />);
+    const celula = await screen.findByText("Acme Ltda");
+    expect(celula).toHaveAttribute("title", ID);
+    expect(screen.queryByText(/9a8b7c6d/)).not.toBeInTheDocument();
+  });
+
+  it("D-3: sem nome no diff, diz 'Registro sem nome' (nunca pedaço de uuid)", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [linha({ old: { city: "A" }, new: { city: "B" } })],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    });
+    render(<AdminAuditTrailPage />);
+    expect(await screen.findByText("Registro sem nome")).toBeInTheDocument();
+    expect(screen.queryByText(/9a8b7c6d/)).not.toBeInTheDocument();
+  });
+
+  it("D-8: a dica do resumo é frase, nunca o JSON do diff", async () => {
+    listAuditLogMock.mockResolvedValue({
+      items: [linha({ old: { name: "Acme", city: "A" }, new: { name: "Acme", city: "B" } })],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    });
+    const { container } = render(<AdminAuditTrailPage />);
+    await screen.findByText("Acme");
+    const dicas = [...container.querySelectorAll("[title]")].map(
+      (el) => el.getAttribute("title") ?? "",
+    );
+    expect(dicas.some((dica) => dica.includes("{") || dica.includes('"'))).toBe(false);
+  });
+});

@@ -1044,7 +1044,7 @@ function withResolvedStageNames(
     if (!row || !("stage_id" in row)) return row;
     const stageId = row.stage_id;
     if (typeof stageId !== "string") return row;
-    return { ...row, stage_id: stageNameById.get(stageId) ?? stageId };
+    return { ...row, stage_id: stageNameById.get(stageId) ?? "etapa removida" };
   }
   return { old: resolve(changes.old), new: resolve(changes.new) };
 }

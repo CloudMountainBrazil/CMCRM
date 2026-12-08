@@ -7,6 +7,8 @@ import { formatEventDateShort } from "../../shared/datetime.js";
 import { OwnerSelect } from "../../shared/OwnerSelect.js";
 import { useOwnerUsers } from "../../shared/useOwnerUsers.js";
 import { Button } from "./ui.js";
+import { OPPORTUNITY_ORIGIN_LABEL } from "../../api/opportunities.js";
+import { rotuloDe } from "../../shared/rotulos.js";
 
 /**
  * Painel do 8º contador da Central de pendências — "Contas sem dono" (Obra 1, 16/11/2026).
@@ -35,7 +37,7 @@ type OwnerlessBlock = NonNullable<TodayOverviewDto["pending"]["contasSemDono"]>;
 
 function rowDetail(item: OwnerlessBlock["itens"][number]): string {
   const criada = `criada em ${formatEventDateShort(item.createdAt)}`;
-  return item.origin ? `${criada} · ${item.origin}` : criada;
+  return item.origin ? `${criada} · ${rotuloDe(OPPORTUNITY_ORIGIN_LABEL, item.origin)}` : criada;
 }
 
 export function PendingOwnerList({

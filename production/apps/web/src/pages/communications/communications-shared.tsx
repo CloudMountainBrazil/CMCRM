@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
 import { SkeletonStack, type BadgeVariant } from "./ui.js";
 import { ApiError } from "../../api/client.js";
@@ -63,7 +64,7 @@ export const formatTimestamp = formatEventDateTime;
 export async function handleDownloadAttachment(
   messageId: string,
   attachment: CommunicationMessageAttachmentDto,
-): Promise<void> {
+): Promise<string | null> {
   try {
     const { blob, fileName } = await downloadCommunicationAttachment(messageId, attachment.id);
     const url = URL.createObjectURL(blob);
@@ -72,8 +73,9 @@ export async function handleDownloadAttachment(
     link.download = fileName;
     link.click();
     URL.revokeObjectURL(url);
+    return null;
   } catch (err) {
-    window.alert(err instanceof ApiError ? err.message : "Não foi possível baixar o anexo.");
+    return err instanceof ApiError ? err.message : "Não foi possível baixar o anexo.";
   }
 }
 
@@ -231,9 +233,11 @@ export function MessageAttachments({
   messageId: string;
   attachments: CommunicationMessageAttachmentDto[];
 }) {
+  const [erroDeDownload, setErroDeDownload] = useState<string | null>(null);
   if (attachments.length === 0) return null;
   return (
     <div className="mt-2 flex flex-col gap-1 border-t border-black/10 pt-2">
+      {erroDeDownload ? <InlineError message={erroDeDownload} /> : null}
       {attachments.map((attachment) => {
         const downloadable = attachment.scanStatus === "limpo";
         return (
@@ -241,7 +245,9 @@ export function MessageAttachments({
             key={attachment.id}
             type="button"
             disabled={!downloadable}
-            onClick={() => void handleDownloadAttachment(messageId, attachment)}
+            onClick={() =>
+              void handleDownloadAttachment(messageId, attachment).then(setErroDeDownload)
+            }
             className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left font-sans text-xs ${
               downloadable ? "cursor-pointer hover:bg-black/5" : "cursor-not-allowed opacity-60"
             }`}

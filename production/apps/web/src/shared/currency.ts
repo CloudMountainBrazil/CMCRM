@@ -15,7 +15,9 @@
  * com centavos) e a abreviação ganha 1 casa decimal + espaço antes de "mil", para quem
  * cruzar o novo limiar não perder a mesma granularidade.
  */
-export function formatCurrencyBRL(value: number): string {
+export function formatCurrencyBRL(value: number | null | undefined): string {
+  // Sem valor (ou número inválido, ex.: `Number(undefined)`) não é "R$ NaN" nem "R$ 0,00".
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   if (value >= 1_000_000) {
     return `R$ ${(value / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mi`;
   }

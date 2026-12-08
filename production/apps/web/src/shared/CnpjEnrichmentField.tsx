@@ -16,6 +16,7 @@ import {
 } from "../api/cnpj-enrichment.js";
 import { isIrregularRegistration } from "../api/enrichment.js";
 import { formatCnpj, isValidCnpjFormat, onlyDigits } from "./cnpj-format.js";
+import { formatDecimalBR } from "./number.js";
 
 /*
  * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
@@ -136,10 +137,10 @@ interface FileDropzoneProps {
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  if (bytes < 1024 * 1024) return `${formatDecimalBR(bytes / 1024, 0)} KB`;
   const mb = bytes / 1024 / 1024;
   // Sem decimal quando o número é redondo: "25 MB" e não "25.0 MB".
-  return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB`;
+  return `${Number.isInteger(mb) ? mb : formatDecimalBR(mb, 1)} MB`;
 }
 
 function extensionOf(name: string): string {

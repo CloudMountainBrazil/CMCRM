@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Button, Dialog, Input } from "../admin/ui.js";
 
 export interface RichTextEditorProps {
   onChangeHtml: (html: string) => void;
@@ -38,6 +39,9 @@ const ICON_PROPS = {
  */
 export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
+  const selecaoRef = useRef<Range | null>(null);
+  const [linkAberto, setLinkAberto] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
 
   useEffect(() => {
     if (initialHtml && editorRef.current) {
@@ -57,9 +61,25 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
     exec("formatBlock", event.target.value);
   }
 
+  /** O foco vai para a janela; a seleção do texto é guardada para o link cair onde estava. */
   function handleLink() {
-    const url = window.prompt("URL do link:");
+    const selecao = window.getSelection();
+    selecaoRef.current =
+      selecao && selecao.rangeCount > 0 ? selecao.getRangeAt(0).cloneRange() : null;
+    setLinkUrl("");
+    setLinkAberto(true);
+  }
+
+  function confirmarLink() {
+    const url = linkUrl.trim();
+    setLinkAberto(false);
     if (!url) return;
+    editorRef.current?.focus();
+    const selecao = window.getSelection();
+    if (selecao && selecaoRef.current) {
+      selecao.removeAllRanges();
+      selecao.addRange(selecaoRef.current);
+    }
     exec("createLink", url);
   }
 
@@ -181,6 +201,29 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
         className="min-h-[220px] w-full overflow-y-auto px-3 py-2 font-sans text-xs text-text outline-none [&_a]:text-accent [&_a]:underline [&_h1]:type-page-title [&_h2]:text-base [&_h2]:font-bold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
         suppressContentEditableWarning
       />
+      <Dialog title="Inserir link" open={linkAberto} onOpenChange={setLinkAberto}>
+        <label htmlFor="rte-link-url" className="type-aux text-text-soft">
+          Endereço do link (URL)
+        </label>
+        <Input
+          id="rte-link-url"
+          value={linkUrl}
+          placeholder="https://"
+          onChange={(event) => setLinkUrl(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              confirmarLink();
+            }
+          }}
+        />
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setLinkAberto(false)}>
+            Cancelar
+          </Button>
+          <Button onClick={confirmarLink}>Inserir</Button>
+        </div>
+      </Dialog>
     </div>
   );
 }
