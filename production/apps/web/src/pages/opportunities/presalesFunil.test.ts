@@ -281,6 +281,21 @@ describe("passosDoFunil", () => {
     expect(passos.every((p) => p.estado === "aceso")).toBe(true);
   });
 
+  it("CRM-VIDEO2 D5: proposal_ready sem proposal_sent acende 'Entregue pelo Pre-Sales' (mesma regra do sino)", () => {
+    const passos = passosDoFunil(
+      [
+        ev("assigned", dia(2)),
+        ev("analysis_completed", dia(3)),
+        ev("proposal_generated", dia(4)),
+        ev("proposal_ready", dia(5)),
+        ev("proposal_accepted", dia(6)),
+      ],
+      "proposal_accepted",
+    );
+    expect(por(passos, "enviada_ao_cliente").estado).toBe("aceso");
+    expect(por(passos, "enviada_ao_cliente").vezes).toBe(1);
+  });
+
   it("eventos sem details: ultimo.details é {} e não há chip nem 'undefined'", () => {
     const passos = passosDoFunil(
       [ev("assigned", dia(2)), ev("analysis_completed", dia(3)), ev("proposal_ready", dia(4))],

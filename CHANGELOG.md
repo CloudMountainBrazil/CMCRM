@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Achados da gravação do vídeo, bloco 2 (08/12/2026, CRM-VIDEO2)
+- **O aviso do sino leva à oportunidade.** O servidor gravava `/opportunities/<id>?tab=propostas`, rota que não existe no web (as páginas moram sob `/app`). Os avisos do PreSales, o de oportunidade sem dono e os da contingência do login passam a gravar `/app/...`, e o sino corrige na leitura os avisos que já estavam gravados sem o prefixo (sem migration). Um teste varre os módulos e reprova qualquer `route:` fora de `/app`.
+- **Quem assume o projeto no CMPCP passa a ver a oportunidade.** `assigned`, `reassigned` e o retrato do projeto gravam o Pré-vendas da oportunidade quando `crm_user_id` do ator/responsável é o usuário do CRM ou a conta do CMIaM (`iam_account_link`), também depois da criação. Id que não resolve não grava nada. O CMPCP hoje manda só `name` e `presales_user_id` (id próprio dele): precisa mandar `crm_user_id`.
+- **"Entregue pelo Pre-Sales" acende na aba PreSales.** O passo só acendia com `proposal_sent`; o sino e a aba Propostas já tratavam `proposal_ready` como entrega. Agora os dois eventos acendem o passo, contados por versão.
+
 ### Achados da gravação do vídeo (08/12/2026, CRM-VIDEO1)
 - **O Copiloto acha a oportunidade pelo nome dela e lê o edital anexado.** A ferramenta de oportunidades só filtrava pelo nome da empresa e o Copiloto não tinha nenhuma ferramenta de documento; a pergunta sobre o edital do "Centro Integrado de Operações" voltava "não encontrei". Agora há o filtro por nome da oportunidade e a ferramenta `copilot_search_opportunity_documents`, com o MESMO recorte de visibilidade (o Executivo só lê o edital das oportunidades que são dele; documento arquivado ou infectado nunca entra).
 - **Prazo de entrega da aba Enriquecimento em dd/mm/aaaa.** Saía `2027-01-19`; passou a `19/01/2027`, com o formatador das outras datas. Texto livre que não é data segue como veio.

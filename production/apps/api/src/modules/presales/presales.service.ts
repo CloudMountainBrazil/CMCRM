@@ -1290,7 +1290,7 @@ export class PresalesService {
         kind: "presales_demand",
         title: aviso.title,
         body: aviso.body,
-        route: `/opportunities/${aviso.opportunityId}`,
+        route: `/app/opportunities/${aviso.opportunityId}`,
         source_table: "presales_demand_cancellations",
         source_id: aviso.sourceId,
       })

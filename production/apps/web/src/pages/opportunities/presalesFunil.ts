@@ -148,9 +148,12 @@ const DEFINICOES: readonly DefinicaoDoPasso[] = [
   {
     chave: "enviada_ao_cliente",
     rotulo: "Entregue pelo Pre-Sales",
-    acendem: ["proposal_sent"],
+    // CRM-VIDEO2 (D5): a MESMA regra do sino e da aba Propostas — o servidor avisa a entrega em
+    // `proposal_ready` ou `proposal_sent`. Só `proposal_sent` deixava o passo "Sem registro".
+    acendem: ["proposal_ready", "proposal_sent"],
     opcional: false,
-    contagem: "eventos",
+    // `proposal_ready` e `proposal_sent` da MESMA versão são uma entrega só.
+    contagem: { distintos: "proposal_version" },
   },
   {
     chave: "decisao_do_cliente",
@@ -206,7 +209,7 @@ function contar(def: DefinicaoDoPasso, acesos: DemandaEventoDto[]): number {
   const ids = new Set<string>();
   for (const e of acesos) {
     const v = detalhesDe(e)[chave];
-    if (typeof v === "string" && v) ids.add(v);
+    if ((typeof v === "string" && v) || typeof v === "number") ids.add(String(v));
   }
   if (ids.size > 0) return ids.size;
   // Sem o id opaco (PreSales anterior ao 1A) não dá para distinguir uma POC de outra: conta as

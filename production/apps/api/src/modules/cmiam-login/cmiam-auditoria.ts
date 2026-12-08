@@ -43,7 +43,7 @@ export async function alertarAdministradores(
         kind: alerta.kind ?? KIND_ALERTA_CMIAM,
         title: alerta.title,
         body: alerta.body,
-        route: alerta.route ?? "/admin/users",
+        route: alerta.route ?? "/app/admin/users",
         source_table: alerta.sourceTable,
         source_id: alerta.sourceId,
       })),

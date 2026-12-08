@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog as RadixDialog, DropdownMenu, NavigationMenu } from "radix-ui";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { rotaDoAviso } from "./rotaDoAviso.js";
 import { ShineBorder } from "./ShineBorder.js";
 import { signOut } from "../auth/sessao.js";
 import {
@@ -240,7 +241,8 @@ export function AppBar({
     }
     // CRM-ENT: o aviso da proposta leva à aba (`?tab=propostas`); o roteador quer a query em
     // `search`, não colada no caminho.
-    const [caminho = notification.route, consulta] = notification.route.split("?");
+    const rota = rotaDoAviso(notification.route);
+    const [caminho = rota, consulta] = rota.split("?");
     void navigate(
       consulta
         ? { to: caminho, search: Object.fromEntries(new URLSearchParams(consulta)) }
