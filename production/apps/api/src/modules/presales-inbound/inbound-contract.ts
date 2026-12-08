@@ -468,6 +468,8 @@ export const DETALHES_DO_EVENTO: Record<NomeDeEvento, Readonly<Record<string, Re
     // CRM-FINAL1 D3: OPCIONAL. Nome de exibição de quem aprovou ESTA etapa; sem ele o CRM
     // mostra "Etapa N de M aprovada em …" sem nome.
     approver_name: texto(120),
+    // CRM-FINAL2 D3: OPCIONAL. Papel/cargo de quem aprovou ESTA etapa (1 a 120, sem controle).
+    approver_role: texto(120),
   },
   poc_created: { poc_id: ref(true), planned_start: data, planned_end: data },
   poc_pending_approval: { poc_id: ref(true), decision: enumerado(["won", "lost"], true) },

@@ -310,6 +310,26 @@ describe("obra 2 — validação de details (A4/A5)", () => {
     }
   });
 
+  it("CRM-FINAL2 D3: proposal_step_approved aceita approver_role OPCIONAL (1 a 120, sem controle)", () => {
+    const base = { proposal_version: 1, step: 2, steps_total: 2, approver_name: "Mariana Costa" };
+    const com = validarEvento(
+      corpoDe("proposal_step_approved", {
+        details: { ...base, approver_role: "Diretora Comercial" },
+      }),
+    );
+    expect(com.ok).toBe(true);
+    if (com.ok) expect(com.valor.details).toEqual({ ...base, approver_role: "Diretora Comercial" });
+    expect(validarEvento(corpoDe("proposal_step_approved", { details: base })).ok).toBe(true);
+    expect(catalogoDeEventos().details_keys.proposal_step_approved).toContain("approver_role");
+    for (const ruim of ["", "   ", "x".repeat(121), "a\nb", 7]) {
+      const r = validarEvento(
+        corpoDe("proposal_step_approved", { details: { ...base, approver_role: ruim } }),
+      );
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.erro.field).toBe("details.approver_role");
+    }
+  });
+
   it("chave desconhecida → 422 com field e reason unknown_key", () => {
     const r = validarEvento(corpoDe("assigned", { details: { documents_count: 3, banana: 1 } }));
     expect(r.ok).toBe(false);

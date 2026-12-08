@@ -495,17 +495,65 @@ function nomesDosCampos(dados: Record<string, unknown>): string {
 const CHAVES_DE_NOME = ["name", "title", "contact_name", "legal_name", "subject"] as const;
 export const REGISTRO_SEM_NOME = "Registro sem nome";
 
+function textoUtil(valor: unknown): string | null {
+  return typeof valor === "string" && valor.trim() && !UUID_VALUE.test(valor) ? valor.trim() : null;
+}
+
+function resumido(texto: string, limite = 80): string {
+  return texto.length > limite ? `${texto.slice(0, limite - 1)}…` : texto;
+}
+
+/**
+ * CRM-FINAL2 D2: tabelas auditadas cujo nome não está em `name`/`title`. Cada uma diz como o
+ * registro se chama para quem lê a trilha (o campo do diff que o identifica). `null` = o diff
+ * desta linha não traz o campo; vale o rótulo da tabela (`ENTITY_TABLE_LABEL`).
+ */
+const NOME_POR_TABELA: Record<string, (dados: Record<string, unknown>) => string | null> = {
+  documents: (d) => textoUtil(d.file_name),
+  proposals: (d) => (typeof d.version === "number" ? `Proposta v${d.version}` : null),
+  proposal_items: (d) => textoUtil(d.description),
+  approval_items: (d) => textoUtil(d.label),
+  ai_action_undo_log: (d) => textoUtil(d.action_type),
+  account_objections: (d) => {
+    const texto = textoUtil(d.text);
+    return texto ? resumido(texto) : null;
+  },
+  ai_agent_settings: (d) => textoUtil(d.agent_key),
+  ai_autonomy_promotions: (d) => textoUtil(d.action_type),
+  approval_tiers: (d) => (typeof d.level === "number" ? `Nível ${d.level}` : null),
+  company_enrichment_fields: (d) => {
+    const chave = textoUtil(d.field_key);
+    return chave ? rotuloDoCampo(chave) : null;
+  },
+  data_retention_policies: (d) => textoUtil(d.data_type),
+  data_subject_requests: (d) => textoUtil(d.subject_label),
+  sales_targets: (d) => textoUtil(d.label),
+  taxonomy_terms: (d) => textoUtil(d.label),
+  custom_field_definitions: (d) => textoUtil(d.label),
+  custom_field_options: (d) => textoUtil(d.label),
+  integration_settings: (d) => textoUtil(d.integration_key),
+  integration_connections: (d) => textoUtil(d.provider),
+  opportunity_stakeholders: (d) => textoUtil(d.role),
+  platform_commands: (d) => textoUtil(d.type),
+  platform_update_history: (d) => textoUtil(d.release_version),
+};
+
+function nomeNosDados(dados: Record<string, unknown>, entityTable?: string): string | null {
+  for (const chave of CHAVES_DE_NOME) {
+    const valor = textoUtil(dados[chave]);
+    if (valor) return valor;
+  }
+  return entityTable ? (NOME_POR_TABELA[entityTable]?.(dados) ?? null) : null;
+}
+
 export function nomeDoRegistro(
   changes: AuditLogEntryDto["changes"],
   /** Evento de acesso (`auth.*`) no registro de usuário: o registro é quem entrou (o ator). */
   entrada?: Pick<AuditLogEntryDto, "action" | "entityTable" | "actorUserName">,
 ): string {
   for (const dados of [changes.new, changes.old]) {
-    if (!dados) continue;
-    for (const chave of CHAVES_DE_NOME) {
-      const valor = dados[chave];
-      if (typeof valor === "string" && valor.trim() && !UUID_VALUE.test(valor)) return valor.trim();
-    }
+    const nome = dados ? nomeNosDados(dados, entrada?.entityTable) : null;
+    if (nome) return nome;
   }
   if (
     entrada?.entityTable === "users" &&
@@ -514,7 +562,9 @@ export function nomeDoRegistro(
   ) {
     return entrada.actorUserName;
   }
-  return REGISTRO_SEM_NOME;
+  // Tabela conhecida sem campo-nome nesta linha (ex.: mensagem, política): o tipo do registro diz
+  // o que é; "Registro sem nome" fica só para tabela que a tela nem conhece.
+  return (entrada && ENTITY_TABLE_LABEL[entrada.entityTable]) || REGISTRO_SEM_NOME;
 }
 
 /**

@@ -11,17 +11,46 @@ export const PROPOSAL_STATUS_LABEL: Record<ProposalStatus, string> = {
 /** Rótulo do status que o CRM mostra para a proposta que o Pre-Sales entregou (CRM-ENT). */
 export const ROTULO_DE_ENTREGUE_PELO_PRESALES = "Entregue pelo Pre-Sales";
 
+/** Número que a tela mostra: o da versão do Pre-Sales para a proposta entregue por ele (CRM-FINAL2). */
+export function versaoExibida(proposta: {
+  version: number;
+  origin?: "crm" | "presales";
+  presalesVersion?: number | null;
+}): number {
+  return proposta.origin === "presales" && proposta.presalesVersion
+    ? proposta.presalesVersion
+    : proposta.version;
+}
+
+const ROTULO_DO_ESTADO_NO_PRESALES: Record<string, string> = {
+  draft: "Rascunho",
+  in_approval: "Em aprovação no Pre-Sales",
+  approved: "Aprovada no Pre-Sales",
+  revised: "Em revisão no Pre-Sales",
+  rejected: "Reprovada no Pre-Sales",
+};
+
 /**
  * O rótulo de exibição. O valor do status (`enviada`) não muda — funil, relatórios e automações
  * leem esse valor —, mas uma proposta que veio do Pre-Sales NÃO foi enviada ao cliente por ninguém:
- * ela foi ENTREGUE ao CRM, e quem fala com o cliente é o vendedor.
+ * ela foi ENTREGUE ao CRM, e quem fala com o cliente é o vendedor. Enquanto não foi entregue, o
+ * rótulo é o estado que o Pre-Sales vive (CRM-FINAL2: `presalesEstado`, envelope + eventos).
  */
 export function rotuloDoStatusDaProposta(proposta: {
   status: ProposalStatus;
   origin?: "crm" | "presales";
+  presalesEstado?: string | null;
 }): string {
   if (proposta.origin === "presales" && proposta.status === "enviada") {
     return ROTULO_DE_ENTREGUE_PELO_PRESALES;
+  }
+  if (
+    proposta.origin === "presales" &&
+    (proposta.status === "rascunho" || proposta.status === "aguardando_aprovacao") &&
+    proposta.presalesEstado &&
+    ROTULO_DO_ESTADO_NO_PRESALES[proposta.presalesEstado]
+  ) {
+    return ROTULO_DO_ESTADO_NO_PRESALES[proposta.presalesEstado] as string;
   }
   return PROPOSAL_STATUS_LABEL[proposta.status];
 }

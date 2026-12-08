@@ -70,6 +70,10 @@ export interface ProposalListItemDto {
   documentFilename?: string | null;
   documentSizeBytes?: string | null;
   documentReceivedAt?: string | null;
+  /** CRM-FINAL2 D1: versão do Pre-Sales (proposta entregue); nulo/ausente = nasceu no CRM. */
+  presalesVersion?: number | null;
+  /** CRM-FINAL2 D1: estado vivo no Pre-Sales (envelope + eventos); nulo/ausente = nasceu no CRM. */
+  presalesEstado?: string | null;
   /** F4 do doc 16: 'crm' | 'presales'. Proposta do Pre-Sales não é editada nem reaprovada aqui (D24). */
   origin: "crm" | "presales";
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
@@ -97,6 +101,8 @@ export interface ProposalPresalesOriginDto {
     step: number | null;
     stepsTotal: number | null;
     approvedByName: string | null;
+    /** CRM-FINAL2 D3: papel de quem aprovou a etapa, quando o Pre-Sales declarou. */
+    approverRole?: string | null;
     approvedAt: string;
   }>;
   documentFilename: string | null;

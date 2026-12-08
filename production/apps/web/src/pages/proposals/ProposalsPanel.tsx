@@ -24,7 +24,7 @@ import {
   type ProposalStatus,
 } from "../../api/proposals.js";
 import { CreateProposalDialog } from "./CreateProposalDialog.js";
-import { formatarMoeda, rotuloDoStatusDaProposta } from "./format.js";
+import { formatarMoeda, rotuloDoStatusDaProposta, versaoExibida } from "./format.js";
 import { handleDownloadProposalDocument } from "./downloadProposalDocument.js";
 import { ProposalItemsTable } from "./ProposalItemsTable.js";
 import { formatDecimalBR } from "../../shared/number.js";
@@ -282,7 +282,7 @@ function frasesDaAprovacao(origem: ProposalPresalesOriginDto): string {
 }
 
 /** A aprovação de CADA etapa do fluxo do Pre-Sales ("etapa 1 de 2: Fulano, em ..."). */
-function frasesDasEtapas(origem: ProposalPresalesOriginDto): string[] {
+export function frasesDasEtapas(origem: ProposalPresalesOriginDto): string[] {
   return (origem.approvals ?? []).map((etapa) => {
     const posicao =
       etapa.step === null
@@ -290,7 +290,10 @@ function frasesDasEtapas(origem: ProposalPresalesOriginDto): string[] {
         : etapa.stepsTotal === null
           ? `Etapa ${etapa.step}`
           : `Etapa ${etapa.step} de ${etapa.stepsTotal}`;
-    const quem = etapa.approvedByName ? ` aprovada por ${etapa.approvedByName}` : " aprovada";
+    const papel = etapa.approverRole ? ` (${etapa.approverRole})` : "";
+    const quem = etapa.approvedByName
+      ? ` aprovada por ${etapa.approvedByName}${papel}`
+      : ` aprovada${papel}`;
     return `${posicao}${quem} em ${new Date(etapa.approvedAt).toLocaleString("pt-BR")}.`;
   });
 }
@@ -549,7 +552,7 @@ export function ProposalsPanel({
       onSummaryChanged?.();
       if (result.requiresApproval) {
         setInfo(
-          `"Proposta v${proposal.version}" tem desconto acima do limite da organização — aguardando aprovação em Aprovações.`,
+          `"Proposta v${versaoExibida(proposal)}" tem desconto acima do limite da organização — aguardando aprovação em Aprovações.`,
         );
       } else {
         setInfo(null);
@@ -597,8 +600,9 @@ export function ProposalsPanel({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-text">
-                  Proposta <span className="type-eyebrow text-text-muted">v{proposal.version}</span>{" "}
-                  · {formatarMoeda(proposalTotalValueNumber(proposal), proposal.currency)}
+                  Proposta{" "}
+                  <span className="type-eyebrow text-text-muted">v{versaoExibida(proposal)}</span> ·{" "}
+                  {formatarMoeda(proposalTotalValueNumber(proposal), proposal.currency)}
                 </span>
                 <span className="flex items-center gap-1.5">
                   {proposal.origin === "presales" ? (
@@ -623,7 +627,7 @@ export function ProposalsPanel({
               {proposal.conditions && proposal.origin !== "presales" ? (
                 <span className="font-sans type-aux text-text-muted">{proposal.conditions}</span>
               ) : null}
-              {proposal.status === "aguardando_aprovacao" ? (
+              {proposal.status === "aguardando_aprovacao" && proposal.origin !== "presales" ? (
                 <p className="font-sans type-aux text-text-muted">
                   Desconto acima do limite da organização — acompanhe a decisão real na fila de
                   Aprovações.
@@ -672,7 +676,7 @@ export function ProposalsPanel({
                             items={detailById[chaveDoDetalhe(proposal.id)]!.items}
                             currency={proposal.currency}
                             totalValue={proposal.totalValue}
-                            legenda={`Itens da proposta v${proposal.version}`}
+                            legenda={`Itens da proposta v${versaoExibida(proposal)}`}
                             impostoIncluso={
                               detailById[chaveDoDetalhe(proposal.id)]!.presales?.taxIncluded
                             }

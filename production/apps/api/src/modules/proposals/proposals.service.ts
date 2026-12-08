@@ -65,6 +65,29 @@ const LIST_COLUMNS = [
   sql<number>`(select count(*)::int from proposal_items where proposal_items.proposal_id = proposals.id)`.as(
     "itemCount",
   ),
+  // CRM-FINAL2 D1: a proposta do Pre-Sales é lida pela versão DO PRE-SALES (a do vendedor no CRM,
+  // `version`, é só o número de ordem na oportunidade e inclui as propostas dele). Nulo = nasceu no CRM.
+  sql<
+    number | null
+  >`(select ppp.presales_version from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id limit 1)`.as(
+    "presalesVersion",
+  ),
+  // CRM-FINAL2 D1: o estado que o Pre-Sales vive hoje. Enquanto o registro entregue está em estado
+  // de elaboração (draft/in_approval/revised/rejected), os EVENTOS dizem mais que o último envelope:
+  // `proposal_ready` da mesma versão = aprovada; `proposal_submitted` = em aprovação.
+  sql<string | null>`(select case
+      when ppp.presales_status in ('draft','in_approval','revised','rejected') and exists (
+        select 1 from presales_demand_events e where e.demand_id = ppp.demand_id
+          and e.event = 'proposal_ready' and (e.details->>'proposal_version') = ppp.presales_version::text
+      ) then 'approved'
+      when ppp.presales_status in ('draft','revised','rejected') and exists (
+        select 1 from presales_demand_events e where e.demand_id = ppp.demand_id
+          and e.event = 'proposal_submitted' and (e.details->>'proposal_version') = ppp.presales_version::text
+      ) then 'in_approval'
+      else ppp.presales_status end
+    from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id limit 1)`.as(
+    "presalesEstado",
+  ),
   // CRM-ENT: o PDF entregue pelo Pre-Sales aparece no cartão da proposta e na aba Documentos sem
   // abrir o detalhe. Só existe quando o arquivo já foi RECEBIDO (`document_uploaded_at`); o nome é
   // o declarado pelo PreSales e o download é sempre `GET /proposals/:id/document`.
@@ -148,6 +171,54 @@ export function nomeDeQuemAprovouAEtapa(
   const declarado = details?.approver_name;
   if (typeof declarado === "string" && declarado.trim()) return declarado.trim();
   return atorDoEvento?.trim() || null;
+}
+
+/** CRM-FINAL2 D3: papel de quem aprovou a etapa (`details.approver_role`, opcional); `null` se não veio. */
+export function papelDeQuemAprovouAEtapa(
+  details: Record<string, unknown> | null | undefined,
+): string | null {
+  const declarado = details?.approver_role;
+  return typeof declarado === "string" && declarado.trim() ? declarado.trim() : null;
+}
+
+/**
+ * CRM-FINAL2 D4: as etapas aprovadas de UMA versão, uma linha por etapa. O Pre-Sales manda
+ * `proposal_step_approved` em TODAS as etapas (a última inclusive) e depois `proposal_ready`;
+ * `proposal_ready` não é etapa e nunca entra aqui. Reenvio da mesma etapa vale o mais recente.
+ */
+export function etapasAprovadasDaVersao(
+  eventos: ReadonlyArray<{
+    approvedByName: string | null;
+    approvedAt: Date | string;
+    details: Record<string, unknown> | null;
+  }>,
+  versaoDoPresales: number,
+) {
+  const porEtapa = new Map<
+    number | null,
+    {
+      step: number | null;
+      stepsTotal: number | null;
+      approvedByName: string | null;
+      approverRole: string | null;
+      approvedAt: string;
+    }
+  >();
+  let semNumero = 0;
+  for (const e of eventos) {
+    if (Number(e.details?.proposal_version) !== Number(versaoDoPresales)) continue;
+    const step = e.details?.step === undefined ? null : Number(e.details.step);
+    const linha = {
+      step,
+      stepsTotal: e.details?.steps_total === undefined ? null : Number(e.details.steps_total),
+      approvedByName: nomeDeQuemAprovouAEtapa(e.details, e.approvedByName),
+      approverRole: papelDeQuemAprovouAEtapa(e.details),
+      approvedAt: e.approvedAt instanceof Date ? e.approvedAt.toISOString() : String(e.approvedAt),
+    };
+    // Sem número de etapa não há como dizer "mesma etapa": cada evento vira a sua linha.
+    porEtapa.set(step === null ? -++semNumero : step, linha);
+  }
+  return [...porEtapa.values()].sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
 }
 
 @Injectable()
@@ -427,18 +498,7 @@ export class ProposalsService {
         .orderBy("occurred_at", "asc")
         .execute(),
     );
-    const approvals = eventos
-      .filter((e) => Number(e.details?.proposal_version) === Number(linha.presalesVersion))
-      .map((e) => ({
-        step: e.details?.step === undefined ? null : Number(e.details.step),
-        stepsTotal: e.details?.steps_total === undefined ? null : Number(e.details.steps_total),
-        // CRM-FINAL1 D3: o nome de exibição que o Pre-Sales declara por etapa
-        // (`details.approver_name`) vale mais que o ator do evento, que costuma vir vazio.
-        approvedByName: nomeDeQuemAprovouAEtapa(e.details, e.approvedByName),
-        approvedAt:
-          e.approvedAt instanceof Date ? e.approvedAt.toISOString() : String(e.approvedAt),
-      }))
-      .sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
+    const approvals = etapasAprovadasDaVersao(eventos, Number(linha.presalesVersion));
     return {
       ...origem,
       approvals,

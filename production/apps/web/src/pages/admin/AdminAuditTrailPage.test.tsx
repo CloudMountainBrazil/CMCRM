@@ -152,7 +152,9 @@ describe("Trilha de auditoria — nenhuma chave aparece crua (CMCRM-009, reteste
 
     render(<AdminAuditTrailPage />);
 
-    await waitFor(() => expect(screen.getByText("Mensagem do assistente")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getAllByText("Mensagem do assistente")[0]).toBeInTheDocument(),
+    );
     expect(screen.queryByText("copilot_messages")).not.toBeInTheDocument();
   });
 });
@@ -558,7 +560,7 @@ describe("Trilha de auditoria — registro por nome e dica em frase (K-CRM-D, D-
 
   it("D-3: sem nome no diff, diz 'Registro sem nome' (nunca pedaço de uuid)", async () => {
     listAuditLogMock.mockResolvedValue({
-      items: [linha({ old: { city: "A" }, new: { city: "B" } })],
+      items: [{ ...linha({ old: { city: "A" }, new: { city: "B" } }), entityTable: "tabela_nova" }],
       page: 1,
       pageSize: 50,
       total: 1,
@@ -581,5 +583,30 @@ describe("Trilha de auditoria — registro por nome e dica em frase (K-CRM-D, D-
       (el) => el.getAttribute("title") ?? "",
     );
     expect(dicas.some((dica) => dica.includes("{") || dica.includes('"'))).toBe(false);
+  });
+});
+
+/** CRM-FINAL2 D2: todo tipo de registro da trilha tem rótulo e nome legível. */
+describe("nomeDoRegistro por classe de tabela", () => {
+  it("itens de proposta e de aprovação, e as demais tabelas sem name/title, dizem o nome", async () => {
+    const { nomeDoRegistro, ENTITY_TABLE_LABEL, REGISTRO_SEM_NOME } =
+      await import("./AdminAuditTrailPage.js");
+    const nome = (entityTable: string, novo: Record<string, unknown>) =>
+      nomeDoRegistro(
+        { old: null, new: novo },
+        { action: "insert", entityTable, actorUserName: null },
+      );
+    expect(nome("proposal_items", { description: "Switch 24p PoE" })).toBe("Switch 24p PoE");
+    expect(nome("approval_items", { label: "Desconto de 18%" })).toBe("Desconto de 18%");
+    expect(nome("proposals", { version: 3 })).toBe("Proposta v3");
+    expect(nome("documents", { file_name: "proposta.pdf" })).toBe("proposta.pdf");
+    expect(nome("sales_targets", { label: "Meta de dezembro" })).toBe("Meta de dezembro");
+    expect(nome("approval_tiers", { level: 2 })).toBe("Nível 2");
+    // sem o campo-nome na linha, o tipo do registro diz o que é — nunca "Registro sem nome"
+    for (const tabela of Object.keys(ENTITY_TABLE_LABEL)) {
+      expect(nome(tabela, { qualquer: 1 })).not.toBe(REGISTRO_SEM_NOME);
+    }
+    // tabela que a tela nem conhece segue com o texto neutro
+    expect(nome("tabela_nova", { qualquer: 1 })).toBe(REGISTRO_SEM_NOME);
   });
 });

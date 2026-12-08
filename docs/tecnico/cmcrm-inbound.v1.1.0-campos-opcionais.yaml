@@ -101,3 +101,18 @@ components:
 # PreSales antigo continua recebendo 202). Presente e fora da regra (não texto, vazio, mais de
 # 120 caracteres, caractere de controle) = 422 invalid_payload com field details.approver_name.
 # `GET /event-catalog` passa a listar `approver_name` em details_keys.proposal_step_approved.
+#
+# CRM-FINAL2 (08/12/2026) — evento `proposal_step_approved`: PAPEL de quem aprovou a etapa.
+# Mudança ADITIVA, mesma versão 1.1.0. O `details` ganha mais UMA chave OPCIONAL:
+#
+#   details:
+#     approver_role:
+#       type: string
+#       minLength: 1
+#       maxLength: 120
+#       description: Papel/cargo de quem aprovou ESTA etapa (sem caractere de controle).
+#
+# Ausente = a linha da etapa fica sem o papel. Presente e fora da regra = 422 invalid_payload com
+# field details.approver_role. `GET /event-catalog` lista `approver_role` em
+# details_keys.proposal_step_approved. O PreSales envia este evento em TODAS as etapas, a última
+# inclusive, ANTES do `proposal_ready`; o CMCRM mostra "Etapa M de M aprovada por <nome> (<papel>)".
