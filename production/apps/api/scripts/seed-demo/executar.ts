@@ -395,28 +395,32 @@ export async function semearDemo(
   // sob ele e o produto, com razão, negaria a ele as alçadas dos executivos.
   const equipeDoPapel = new Map<string, string>();
   if (modoIdp) {
+    // CRM-SEED6: a equipe do papel é decidida pelos MEMBROS (onde os personagens já estão), nunca
+    // primeiro pelo nome: uma rodada parcial anterior pode ter criado, pelo nome, uma equipe vazia, e
+    // a semente passaria a ignorar a equipe real. Uma equipe só serve a um papel; o nome (equipe
+    // vazia de rodada anterior, mantida pela trilha) e a criação ficam como último recurso.
+    const emUso = new Set<string>();
     for (const nome of EQUIPES) {
-      const porNome = equipes.find((e) => e.name === nome);
-      if (porNome) {
-        equipeDoPapel.set(nome, porNome.id as string);
-        continue;
-      }
       const votos = new Map<string, number>();
       for (const def of USUARIOS) {
         const t = def.equipe === nome ? equipesDosUsuarios.get(def.chave) : null;
-        if (t) votos.set(t, (votos.get(t) ?? 0) + 1);
+        if (t && !emUso.has(t)) votos.set(t, (votos.get(t) ?? 0) + 1);
       }
       const maisVotada = [...votos.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
-      if (maisVotada) {
-        equipeDoPapel.set(nome, maisVotada);
+      const porNome = equipes.find((e) => e.name === nome && !emUso.has(e.id as string));
+      const escolhida = maisVotada ?? (porNome?.id as string | undefined);
+      if (escolhida) {
+        equipeDoPapel.set(nome, escolhida);
+        emUso.add(escolhida);
         continue;
       }
       await usersTeams.createTeam(ctxAdmin, { name: nome });
+      equipes = await usersTeams.listTeams(ctxAdmin);
+      const criada = equipes.find((e) => e.name === nome)!.id as string;
+      equipeDoPapel.set(nome, criada);
+      emUso.add(criada);
     }
     equipes = await usersTeams.listTeams(ctxAdmin);
-    for (const nome of EQUIPES)
-      if (!equipeDoPapel.has(nome))
-        equipeDoPapel.set(nome, equipes.find((e) => e.name === nome)!.id as string);
   }
   const equipePorNome = modoIdp
     ? equipeDoPapel
