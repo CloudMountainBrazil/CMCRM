@@ -37,6 +37,7 @@ import type { InviteUserDto } from "./dto/invite-user.dto.js";
 import type { UpdateMyProfileDto } from "./dto/update-my-profile.dto.js";
 import type { UpdateUserAssignmentDto } from "./dto/update-user-assignment.dto.js";
 import type { SetUserRoleDto } from "./dto/set-user-role.dto.js";
+import { empresaAcompanhaDono } from "../opportunities/company-follows-owner.js";
 
 /**
  * Dona de `users`/`teams` (doc 10 §2 item 3 — monólito modular, nenhum outro módulo
@@ -1012,11 +1013,21 @@ export class UsersTeamsService {
       .set({ owner_user_id: toUserId })
       .where("owner_user_id", "=", fromUserId)
       .executeTakeFirst();
+    // CRM-VIDEO3: empresa sem responsável acompanha a oportunidade que muda de mãos.
+    const empresasDasOportunidades = (
+      await trx
+        .selectFrom("opportunities")
+        .select("company_id")
+        .distinct()
+        .where("owner_user_id", "=", fromUserId)
+        .execute()
+    ).map((r) => r.company_id);
     const opportunities = await trx
       .updateTable("opportunities")
       .set({ owner_user_id: toUserId })
       .where("owner_user_id", "=", fromUserId)
       .executeTakeFirst();
+    await empresaAcompanhaDono(trx, empresasDasOportunidades, toUserId);
     const presales = await trx
       .updateTable("opportunities")
       .set({ presales_user_id: toUserId })

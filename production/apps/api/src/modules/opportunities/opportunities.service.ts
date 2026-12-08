@@ -10,6 +10,7 @@ import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type DealType, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { empresaAcompanhaDono } from "./company-follows-owner.js";
 import type { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
 import type { MoveStageDto } from "./dto/move-stage.dto.js";
 import type { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
@@ -567,6 +568,9 @@ export class OpportunitiesService {
         .returning(["id"])
         .executeTakeFirstOrThrow();
 
+      // CRM-VIDEO3: a empresa sem responsável acompanha o dono da oportunidade nova.
+      await empresaAcompanhaDono(trx, [dto.companyId], dto.ownerUserId ?? actor.userId);
+
       await trx
         .insertInto("opportunity_stage_history")
         .values({
@@ -711,6 +715,10 @@ export class OpportunitiesService {
 
       if (Object.keys(mudancas).length > 0) {
         await trx.updateTable("opportunities").set(mudancas).where("id", "=", id).execute();
+      }
+      // CRM-VIDEO3: oportunidade que recebe dono leva a empresa sem responsável junto.
+      if (dto.ownerUserId) {
+        await empresaAcompanhaDono(trx, [dto.companyId ?? existing.companyId], dto.ownerUserId);
       }
 
       await this.triggerFieldChangeAutomation(
@@ -1241,9 +1249,20 @@ export class OpportunitiesService {
       if (Number(atualizadas.numUpdatedRows ?? 0) === 0) {
         throw new ConflictException("esta oportunidade já tem dono");
       }
+      // CRM-VIDEO3: a empresa sem responsável acompanha (mesma transação, mesma auditoria).
+      await empresaAcompanhaDono(trx, [(await this.companyIdDe(trx, id))!], ownerUserId);
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });
+  }
+
+  private async companyIdDe(trx: Transaction<Database>, id: string): Promise<string | undefined> {
+    const r = await trx
+      .selectFrom("opportunities")
+      .select("company_id as companyId")
+      .where("id", "=", id)
+      .executeTakeFirst();
+    return r?.companyId;
   }
 
   /**

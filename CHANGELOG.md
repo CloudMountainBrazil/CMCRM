@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### A empresa acompanha o responsável da oportunidade (08/12/2026, CRM-VIDEO3)
+- **Atribuir a oportunidade dá dono à empresa que está sem.** No fluxo "Criar empresa e oportunidade" do PreSales, empresa e oportunidade nascem sem responsável; ao atribuir a oportunidade à vendedora, a empresa seguia "Sem responsável". Agora a empresa sem dono recebe o mesmo responsável (com a mudança na auditoria da empresa). Empresa que já tem dono não muda, e nenhum dono é retirado. Vale ao criar, ao editar (inclusive em lote), na fila "Sem dono" e nos repasses de carteira de quem sai. Sem migration.
+
 ### Achados da gravação do vídeo, bloco 2 (08/12/2026, CRM-VIDEO2)
 - **O aviso do sino leva à oportunidade.** O servidor gravava `/opportunities/<id>?tab=propostas`, rota que não existe no web (as páginas moram sob `/app`). Os avisos do PreSales, o de oportunidade sem dono e os da contingência do login passam a gravar `/app/...`, e o sino corrige na leitura os avisos que já estavam gravados sem o prefixo (sem migration). Um teste varre os módulos e reprova qualquer `route:` fora de `/app`.
 - **Quem assume o projeto no CMPCP passa a ver a oportunidade.** `assigned`, `reassigned` e o retrato do projeto gravam o Pré-vendas da oportunidade quando `crm_user_id` do ator/responsável é o usuário do CRM ou a conta do CMIaM (`iam_account_link`), também depois da criação. Id que não resolve não grava nada. O CMPCP hoje manda só `name` e `presales_user_id` (id próprio dele): precisa mandar `crm_user_id`.

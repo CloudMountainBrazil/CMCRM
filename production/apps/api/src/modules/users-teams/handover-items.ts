@@ -1,5 +1,6 @@
 import { sql, type Transaction } from "kysely";
 import type { Database } from "db";
+import { empresaAcompanhaDono } from "../opportunities/company-follows-owner.js";
 
 /**
  * Itens de repasse do desligamento por máquina (CMIaM `docs/03`, R06 e R09). UMA lista, lida por
@@ -265,10 +266,23 @@ export async function moveHandoverItems(
         const sets = def.touchUpdatedAt
           ? sql`${sql.ref(def.column)} = ${toUserId}, updated_at = now()`
           : sql`${sql.ref(def.column)} = ${toUserId}`;
+        // CRM-VIDEO3: empresa sem responsável acompanha a oportunidade que muda de mãos.
+        const empresas =
+          type === "opportunity_owner"
+            ? (
+                await trx
+                  .selectFrom("opportunities")
+                  .select("company_id")
+                  .distinct()
+                  .where("owner_user_id", "=", fromUserId)
+                  .execute()
+              ).map((r) => r.company_id)
+            : [];
         const moved = await sql`
           update ${sql.table(def.table)} set ${sets} where ${whereOf(def, fromUserId)}`.execute(
           trx,
         );
+        await empresaAcompanhaDono(trx, empresas, toUserId);
         await sql`release savepoint ${savepoint}`.execute(trx);
         const movedCount = Number(moved.numAffectedRows ?? 0);
         results.push({ itemType: type, outcome: "moved", movedCount, parkedCount: 0 });
