@@ -126,7 +126,7 @@ describe("CRM-F3N — aviso da oportunidade criada pelo PreSales", () => {
         title: TITULO(nome),
         kind: "presales_demand",
         source_table: "presales_demands",
-        route: "/opportunities/sem-dono",
+        route: "/app/opportunities/sem-dono",
       });
     }
     // o aviso aponta para a demanda espelho da oportunidade criada
@@ -175,7 +175,7 @@ describe("CRM-F3N — aviso da oportunidade criada pelo PreSales", () => {
     const marco = `Proposta entregue pelo Pre-Sales: ${nome}`;
     const doDono = await avisos(dono.id, marco);
     expect(doDono).toHaveLength(1);
-    expect(doDono[0]?.route).toBe(`/opportunities/${criada.crm_opportunity_id}?tab=propostas`);
+    expect(doDono[0]?.route).toBe(`/app/opportunities/${criada.crm_opportunity_id}?tab=propostas`);
     expect(await avisos(admin1.id, marco)).toHaveLength(0);
     expect(await avisos(admin2.id, marco)).toHaveLength(0);
   });

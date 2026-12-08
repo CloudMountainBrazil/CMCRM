@@ -138,7 +138,7 @@ describe("CRM-ENT — entrega da proposta do PreSales no CRM", () => {
     expect(doDono[0]?.title).toBe("Proposta entregue pelo Pre-Sales: Projeto ENT-A");
     expect(doDono[0]?.body).toBe(`Versão 1 · ${brl(1234.56)}`);
     expect(doDono[0]?.body).toMatch(/^Versão 1 · R\$\s1\.234,56$/u);
-    expect(doDono[0]?.route).toBe(`/opportunities/${op}?tab=propostas`);
+    expect(doDono[0]?.route).toBe(`/app/opportunities/${op}?tab=propostas`);
     expect(await avisos(remetente.id)).toHaveLength(1);
     expect(await avisos(admin.id)).toHaveLength(0);
   });

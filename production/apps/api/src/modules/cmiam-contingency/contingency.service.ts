@@ -188,7 +188,7 @@ export class CmiamContingencyService {
               kind: "cmiam_acesso_administrativo",
               title: "Muitas falhas no login de contingência",
               body: `Mais de ${this.options.globalFailures} tentativas de entrada recusadas em ${Math.round(this.options.windowMs / 60000)} minutos durante a contingência do login único. O limite por conta caiu para ${this.options.idThresholdUnderAlert} falhas.`,
-              route: "/admin/users",
+              route: "/app/admin/users",
               source_table: "iam_contingency_limit",
               source_id: organizationId,
             })),

@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
-import { isUUID } from "class-validator";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { whereOpportunityNotDeleted, withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { resolverUsuarioDoCrm, vincularPreVendasDaOportunidade } from "./presales-engineer-link.js";
 import { PresalesInboundEmailService } from "./presales-inbound-email.service.js";
 import {
   avaliarOrdem,
@@ -468,6 +468,15 @@ export class PresalesInboundService {
           .returning("id")
           .executeTakeFirstOrThrow();
 
+        // CRM-VIDEO2 (D4): o engenheiro que assumiu (ou recebeu o repasse) passa a ver a oportunidade.
+        if (evento.event === "assigned" || evento.event === "reassigned") {
+          await vincularPreVendasDaOportunidade(
+            trx,
+            demanda.opportunityId,
+            evento.actor?.crm_user_id,
+          );
+        }
+
         const mudanca: Record<string, unknown> = {};
         if (aplicaTransicao && evento.event === "reassigned") {
           // Repasse não muda o ciclo (o PreSales nem toca `assignedAt`): só o responsável.
@@ -725,7 +734,7 @@ export class PresalesInboundService {
       kind: "presales_demand",
       title: titulo,
       body: detalhe,
-      route: `/opportunities/${demanda.opportunityId}`,
+      route: `/app/opportunities/${demanda.opportunityId}`,
       source_table: "presales_demands",
       source_id: demanda.id,
     };
@@ -807,7 +816,7 @@ export class PresalesInboundService {
           title: titulo,
           body: corpo,
           // O link leva à oportunidade, aba Propostas.
-          route: `/opportunities/${demanda.opportunityId}?tab=propostas`,
+          route: `/app/opportunities/${demanda.opportunityId}?tab=propostas`,
           source_table: "presales_demands",
           source_id: demanda.id,
         })
@@ -968,6 +977,13 @@ export class PresalesInboundService {
             .values(valores as never)
             .execute();
         }
+
+        // CRM-VIDEO2 (D4): o responsável do projeto, quando o CMPCP o identifica, é o Pré-vendas.
+        await vincularPreVendasDaOportunidade(
+          trx,
+          demanda.opportunityId,
+          estado.owner?.crm_user_id,
+        );
 
         // O id do projeto no PreSales também vai para a demanda: é por ele que a F2 já mostrava
         // o vínculo, e mantê-lo em um lugar só faria a tela ter de juntar duas fontes.
@@ -2612,22 +2628,12 @@ export class PresalesInboundService {
         // RLS; a FK sozinha ignora tenant), sem exigir status ativo. Qualquer outro valor vira
         // nulo, sem derrubar a criação, e o warn não leva o valor.
         const candidatoCrmUserId = pedido.created_by?.crm_user_id;
-        let presalesUserId: string | null = null;
-        if (candidatoCrmUserId) {
-          if (isUUID(candidatoCrmUserId)) {
-            const usuario = await trx
-              .selectFrom("users")
-              .select("id")
-              .where("id", "=", candidatoCrmUserId)
-              .executeTakeFirst();
-            presalesUserId = usuario?.id ?? null;
-          }
-          if (!presalesUserId) {
-            this.logger.warn(
-              { motivo: "crm_user_id_sem_conta_local" },
-              "created_by.crm_user_id ignorado: sem usuário correspondente nesta organização",
-            );
-          }
+        const presalesUserId = await resolverUsuarioDoCrm(trx, candidatoCrmUserId);
+        if (candidatoCrmUserId && !presalesUserId) {
+          this.logger.warn(
+            { motivo: "crm_user_id_sem_conta_local" },
+            "created_by.crm_user_id ignorado: sem usuário correspondente nesta organização",
+          );
         }
 
         const oportunidade = await trx
@@ -2759,8 +2765,8 @@ export class PresalesInboundService {
           title: tituloDaOportunidadeVindaDoPresales(pedido.name, donoDaOportunidade !== null),
           body: null,
           route: donoDaOportunidade
-            ? `/opportunities/${oportunidade.id}`
-            : "/opportunities/sem-dono",
+            ? `/app/opportunities/${oportunidade.id}`
+            : "/app/opportunities/sem-dono",
           source_table: "presales_demands",
           source_id: demandaEspelho.id,
         });
