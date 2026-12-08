@@ -428,7 +428,11 @@ function FilaSemDono() {
       header: "Valor",
       accessorFn: (o) => opportunityValueNumber(o),
       meta: { align: "right" },
-      cell: ({ row }) => <span>{formatCurrencyBRL(opportunityValueNumber(row.original))}</span>,
+      cell: ({ row }) => (
+        <span>
+          {formatCurrencyBRL(opportunityValueNumber(row.original), row.original.currency)}
+        </span>
+      ),
     },
     {
       id: "fechamento",

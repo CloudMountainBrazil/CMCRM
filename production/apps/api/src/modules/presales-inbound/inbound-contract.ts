@@ -1100,6 +1100,8 @@ export interface PropostaValidada {
   proposal_type?: string;
   total_value: number;
   currency: string;
+  /** CRM-FINAL3: o envelope não trouxe `currency` — a reentrega mantém a moeda gravada. */
+  currency_ausente?: boolean;
   valid_until?: string;
   payment_terms?: string;
   delivery_terms?: string;
@@ -1315,8 +1317,11 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
   const total = numero(corpo.total_value, "total_value", erros);
   if (total !== null && total < 0) erros.push("total_value não pode ser negativo");
 
-  const moeda = textoOpcional(corpo.currency, "currency", erros) ?? "BRL";
-  if (moeda.length !== 3) erros.push("currency deve ter 3 letras");
+  // CRM-FINAL3: moeda é código ISO 4217 de 3 letras (BRL, USD, EUR...). Ausente não é BRL: na
+  // reentrega da mesma versão vale a moeda já gravada (`currency_ausente`); sem nenhuma, BRL.
+  const moedaInformada = textoOpcional(corpo.currency, "currency", erros);
+  const moeda = moedaInformada ?? "BRL";
+  if (!/^[A-Za-z]{3}$/.test(moeda)) erros.push("currency deve ser um código ISO 4217 de 3 letras");
 
   let itens: ItemDeProposta[] = [];
   if (!Array.isArray(corpo.items)) {
@@ -1403,6 +1408,7 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
       proposal_type: tipo,
       total_value: total,
       currency: moeda.toUpperCase(),
+      currency_ausente: moedaInformada === undefined,
       valid_until: validade,
       payment_terms: pagamento,
       delivery_terms: entrega,

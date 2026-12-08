@@ -300,7 +300,7 @@ function KanbanCardView({
     id: card.id,
     disabled: !podeEscrever,
   });
-  const label = `${card.opportunity.name}, ${card.opportunity.companyName}, ${formatCurrencyBRL(opportunityValueNumber(card.opportunity))}`;
+  const label = `${card.opportunity.name}, ${card.opportunity.companyName}, ${formatCurrencyBRL(opportunityValueNumber(card.opportunity), card.opportunity.currency)}`;
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (!podeEscrever) return;

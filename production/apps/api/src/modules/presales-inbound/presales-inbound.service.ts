@@ -108,6 +108,9 @@ const ESCOPO_MENSAGEM = "demand_message";
  * salvamento lá. `expired` entra porque a proposta CHEGOU a valer aquele número; a validade ter
  * passado não desfaz o que foi oferecido.
  */
+/** CRM-FINAL3: estados do CRM em que a proposta já foi ao cliente e a versão não muda mais. */
+const ENVIADA_AO_CLIENTE: ReadonlySet<string> = new Set(["enviada", "aceita", "recusada"]);
+
 const VALOR_VALE: ReadonlySet<StatusDeProposta> = new Set<StatusDeProposta>([
   "approved",
   "sent",
@@ -1063,7 +1066,7 @@ export class PresalesInboundService {
 
     const validado = validarProposta(corpo);
     if (!validado.ok) return erro(422, validado.erro);
-    const proposta = validado.valor;
+    let proposta = validado.valor;
 
     const tenant = { organizationId: demanda.organizationId };
     const hash = hashDoCorpo(corpo);
@@ -1107,6 +1110,10 @@ export class PresalesInboundService {
             "presales_proposal_provenance.document_sha256 as document_sha256",
             "proposals.version as crm_version",
             "proposals.sent_at as sent_at_atual",
+            "proposals.status as crm_status",
+            "proposals.currency as crm_currency",
+            "presales_proposal_provenance.document_size_bytes as document_size_bytes",
+            "presales_proposal_provenance.document_storage_key as document_storage_key",
           ])
           .where("presales_proposal_provenance.demand_id", "=", demanda.id)
           .where(
@@ -1118,11 +1125,26 @@ export class PresalesInboundService {
           .executeTakeFirst();
 
         if (jaExiste) {
-          const igual = await this.mesmaProposta(trx, jaExiste.proposal_id, proposta);
-          if (!igual) {
+          // CRM-FINAL3: sem `currency` no envelope, vale a moeda já gravada (e não BRL).
+          if (proposta.currency_ausente)
+            proposta = { ...proposta, currency: jaExiste.crm_currency };
+
+          /*
+           * CRM-FINAL3 (dono, 07/12/2026: "abas atualizadas (BOM, preço)"): o Pre-Sales manda o
+           * envelope da MESMA versão a cada mudança de estado (rascunho → em aprovação → aprovada),
+           * e o que ele muda na versão (valor, moeda, itens, documento) tem de aparecer no CRM.
+           * Enquanto o CRM NÃO enviou a proposta ao cliente, o conteúdo novo substitui o gravado
+           * (os gatilhos de `proposals`/`proposal_items` guardam o que havia). Depois de enviada,
+           * a mesma versão com conteúdo diferente segue 409 (CRM-DISC).
+           */
+          const diferencas = await this.diferencasDoConteudo(trx, jaExiste.proposal_id, proposta);
+          const documentoNovo =
+            !!proposta.document?.sha256 && proposta.document.sha256 !== jaExiste.document_sha256;
+          const jaEnviada = ENVIADA_AO_CLIENTE.has(jaExiste.crm_status);
+          if ((diferencas.length > 0 || documentoNovo) && jaEnviada) {
             const conflito = erro(409, {
               error: "proposal_version_conflict",
-              message: `A versão ${proposta.version} desta proposta já foi registrada com conteúdo diferente.`,
+              message: `A versão ${proposta.version} desta proposta já foi enviada ao cliente e não aceita conteúdo diferente; registre uma nova versão.`,
             });
             await concluirIdempotencia(
               trx,
@@ -1134,15 +1156,40 @@ export class PresalesInboundService {
             );
             return conflito;
           }
+          const conteudoAtualizado: string[] = [];
+          const valorMudou = diferencas.includes("total_value") || diferencas.includes("currency");
+          if (diferencas.length > 0) {
+            await this.substituirConteudoDaVersao(
+              trx,
+              demanda,
+              jaExiste.proposal_id,
+              jaExiste.id,
+              proposta,
+              diferencas,
+            );
+            conteudoAtualizado.push(...diferencas);
+          }
+          if (documentoNovo) {
+            await this.substituirDocumentoDaVersao(
+              trx,
+              demanda.organizationId,
+              jaExiste,
+              proposta.document!,
+            );
+            conteudoAtualizado.push("document");
+          }
 
           // CRM-ENT: validade, condições, tipo, link e desconto por item podem mudar na MESMA versão
           // sem mexer em valor/itens; antes eram descartados em silêncio.
-          const camposAtualizados = await this.atualizarCamposDaReentrega(
-            trx,
-            jaExiste.proposal_id,
-            jaExiste.id,
-            proposta,
-          );
+          const camposAtualizados = [
+            ...conteudoAtualizado,
+            ...(await this.atualizarCamposDaReentrega(
+              trx,
+              jaExiste.proposal_id,
+              jaExiste.id,
+              proposta,
+            )),
+          ];
 
           /*
            * Mesma versão, mesmo CONTEÚDO, ESTADO novo.
@@ -1155,8 +1202,8 @@ export class PresalesInboundService {
            * ponta pegou exatamente isso, e é por isso que ela percorre os quatro estados.
            *
            * O que muda: o estado, o carimbo de aprovação (que só existe a partir de `approved`) e
-           * a declaração de documento. O que NÃO muda: os itens e o valor — se eles mudassem, o
-           * `mesmaProposta` acima já teria devolvido 409.
+           * a declaração de documento. O valor e os itens só mudam pelo ramo CRM-FINAL3 acima
+           * (e depois de enviada a proposta, mudar é 409).
            */
           const estadoNovo = jaExiste.presales_status !== proposta.status;
           if (estadoNovo) {
@@ -1191,9 +1238,9 @@ export class PresalesInboundService {
           // O valor só passa a valer quando o ESTADO passa a valer: um rascunho que vira aprovado
           // é o instante em que aquele número deixa de ser rascunho (D21).
           const valorPassaAValer =
-            estadoNovo &&
+            ((estadoNovo && !VALOR_VALE.has(jaExiste.presales_status as StatusDeProposta)) ||
+              valorMudou) &&
             VALOR_VALE.has(proposta.status) &&
-            !VALOR_VALE.has(jaExiste.presales_status as StatusDeProposta) &&
             tipoCarregaPreco(proposta.proposal_type);
           const trilhaDoEstado = valorPassaAValer
             ? await this.trilha.registrarNaTransacao(trx, demanda.organizationId, {
@@ -1208,7 +1255,7 @@ export class PresalesInboundService {
               })
             : null;
 
-          if (estadoNovo) {
+          if (estadoNovo || valorMudou) {
             await trx
               .updateTable("opportunities")
               .set({
@@ -1667,7 +1714,7 @@ export class PresalesInboundService {
     }
 
     // O desconto por item: casa cada item recebido com o gravado pela mesma impressão que
-    // `mesmaProposta` usa (descrição, quantidade, preço, total, código).
+    // `mesmosItens` usa (descrição, quantidade, preço, total, código).
     const gravados = await trx
       .selectFrom("proposal_items")
       .select([
@@ -1770,23 +1817,128 @@ export class PresalesInboundService {
     return mudou;
   }
 
-  /** Duas versões são a mesma quando valor, moeda e a lista de itens coincidem. */
-  private async mesmaProposta(
+  /**
+   * CRM-FINAL3: o que, entre valor total, moeda e lista de itens, difere do gravado
+   * (`total_value`, `currency`, `items`). Vazio = a mesma proposta.
+   */
+  private async diferencasDoConteudo(
     trx: Transaction<Database>,
     proposalId: string,
     proposta: PropostaValidada,
-  ): Promise<boolean> {
+  ): Promise<string[]> {
     const atual = await trx
       .selectFrom("proposals")
       .select(["total_value", "currency"])
       .where("id", "=", proposalId)
       .executeTakeFirst();
-    if (!atual) return false;
+    if (!atual) return ["items"];
+    const dif: string[] = [];
     if (Math.round(Number(atual.total_value) * 100) !== Math.round(proposta.total_value * 100)) {
-      return false;
+      dif.push("total_value");
     }
-    if (atual.currency !== proposta.currency) return false;
+    if (atual.currency !== proposta.currency) dif.push("currency");
+    if (!(await this.mesmosItens(trx, proposalId, proposta))) dif.push("items");
+    return dif;
+  }
 
+  /**
+   * CRM-FINAL3: grava o conteúdo novo da MESMA versão (valor, moeda, itens). Itens trocados saem
+   * por DELETE + INSERT — o `audit_log` guarda cada linha antiga (gatilho de `proposal_items`).
+   */
+  private async substituirConteudoDaVersao(
+    trx: Transaction<Database>,
+    demanda: DemandaResolvida,
+    proposalId: string,
+    provenanceId: string,
+    proposta: PropostaValidada,
+    diferencas: string[],
+  ): Promise<void> {
+    await trx
+      .updateTable("proposals")
+      .set({
+        total_value: proposta.total_value,
+        currency: proposta.currency,
+        updated_at: new Date().toISOString(),
+      } as never)
+      .where("id", "=", proposalId)
+      .execute();
+    if (!diferencas.includes("items")) return;
+    await trx.deleteFrom("proposal_items").where("proposal_id", "=", proposalId).execute();
+    const { casados, soltos, produtoIds } = await this.gravarItens(
+      trx,
+      demanda.organizationId,
+      proposalId,
+      proposta.items,
+    );
+    await trx
+      .updateTable("presales_proposal_provenance")
+      .set({ items_matched: casados, items_unmatched: soltos } as never)
+      .where("id", "=", provenanceId)
+      .execute();
+    if (produtoIds.length > 0) {
+      await trx
+        .updateTable("opportunity_products")
+        .set({ promoted_proposal_id: proposalId, promoted_at: new Date().toISOString() } as never)
+        .where("opportunity_id", "=", demanda.opportunityId)
+        .where("promoted_proposal_id", "is", null)
+        .where("product_id", "in", produtoIds)
+        .execute();
+    }
+  }
+
+  /**
+   * CRM-FINAL3: o documento da MESMA versão com sha256 novo substitui o anterior. O anterior vai
+   * para `presales_proposal_document_history` (sha, nome, tamanho, chave — o arquivo fica no
+   * disco). O novo fica "declarado, ainda não subiu" até o `PUT .../document`.
+   */
+  private async substituirDocumentoDaVersao(
+    trx: Transaction<Database>,
+    organizationId: string,
+    atual: {
+      id: string;
+      document_filename: string | null;
+      document_mime_type: string | null;
+      document_size_bytes: string | number | null;
+      document_sha256: string | null;
+      document_storage_key: string | null;
+    },
+    novo: NonNullable<PropostaValidada["document"]>,
+  ): Promise<void> {
+    if (atual.document_sha256) {
+      await trx
+        .insertInto("presales_proposal_document_history")
+        .values({
+          organization_id: organizationId,
+          provenance_id: atual.id,
+          document_filename: atual.document_filename,
+          document_mime_type: atual.document_mime_type,
+          document_size_bytes: atual.document_size_bytes,
+          document_sha256: atual.document_sha256,
+          document_storage_key: atual.document_storage_key,
+          replaced_by_sha256: novo.sha256,
+        } as never)
+        .execute();
+    }
+    await trx
+      .updateTable("presales_proposal_provenance")
+      .set({
+        document_filename: novo.filename,
+        document_mime_type: novo.mime_type,
+        document_size_bytes: novo.size_bytes ?? null,
+        document_sha256: novo.sha256,
+        document_storage_key: null,
+        document_uploaded_at: null,
+      } as never)
+      .where("id", "=", atual.id)
+      .execute();
+  }
+
+  /** Os itens (descrição, quantidade, preço, total, código) coincidem? */
+  private async mesmosItens(
+    trx: Transaction<Database>,
+    proposalId: string,
+    proposta: PropostaValidada,
+  ): Promise<boolean> {
     const itens = await trx
       .selectFrom("proposal_items")
       .select(["description", "quantity", "unit_price", "line_total", "external_code"])

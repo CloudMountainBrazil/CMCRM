@@ -15,9 +15,22 @@
  * com centavos) e a abreviação ganha 1 casa decimal + espaço antes de "mil", para quem
  * cruzar o novo limiar não perder a mesma granularidade.
  */
-export function formatCurrencyBRL(value: number | null | undefined): string {
+export function formatCurrencyBRL(
+  value: number | null | undefined,
+  currency: string | null | undefined = "BRL",
+): string {
   // Sem valor (ou número inválido, ex.: `Number(undefined)`) não é "R$ NaN" nem "R$ 0,00".
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  // CRM-FINAL3: moeda da proposta/oportunidade (ISO 4217). BRL abrevia; as demais saem por
+  // extenso com o símbolo certo (US$ 1.800,00), sem abreviar.
+  const moeda = (currency ?? "BRL").toUpperCase();
+  if (moeda !== "BRL") {
+    try {
+      return value.toLocaleString("pt-BR", { style: "currency", currency: moeda });
+    } catch {
+      return `${moeda} ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+  }
   if (value >= 1_000_000) {
     return `R$ ${(value / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} mi`;
   }
@@ -36,8 +49,8 @@ export function formatCurrencyBRL(value: number | null | undefined): string {
  * apareceria como "R$ 100mil → R$ 100mil" — uma linha que registra uma mudança e não mostra
  * mudança nenhuma, que é o oposto do que a trilha existe para fazer.
  */
-export function formatCurrencyExactBRL(value: number): string {
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export function formatCurrencyExactBRL(value: number, currency: string = "BRL"): string {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: currency.toUpperCase() });
 }
 
 /**

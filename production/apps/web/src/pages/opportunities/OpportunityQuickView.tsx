@@ -103,7 +103,7 @@ export function OpportunityQuickView({
         <QuickViewCard title="Comercial">
           <QuickViewField
             label="Valor"
-            value={formatCurrencyBRL(opportunityValueNumber(opportunity))}
+            value={formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}
           />
           <QuickViewField label="Etapa" value={opportunity.stageName} />
           <QuickViewField label="Tipo" value={DEAL_TYPE_LABEL[opportunity.dealType as DealType]} />
