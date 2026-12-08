@@ -1145,92 +1145,97 @@ export function PipelineFunnelChart({
   const layers = [0.65, 0.825, 1];
 
   return (
-    <div
-      className={`relative w-full select-none ${className ?? ""}`}
-      style={{ aspectRatio: "10 / 1", minHeight: "5.5rem" }}
-    >
-      <svg
-        aria-hidden="true"
-        className="absolute inset-0 h-full w-full overflow-visible"
-        preserveAspectRatio="none"
-        viewBox={`0 0 ${REF_W} ${REF_H}`}
+    // Celular (390 px): com 5+ etapas cada segmento fica estreito demais para o valor em R$ e os
+    // rótulos se sobrepõem (HML58 D9). Piso de largura no funil e rolagem DENTRO do cartão — a
+    // página não ganha rolagem horizontal; em telas largas o funil segue ocupando 100%.
+    <div className="w-full overflow-x-auto" data-testid="funil-rolagem">
+      <div
+        className={`relative w-full min-w-[40rem] select-none ${className ?? ""}`}
+        style={{ aspectRatio: "10 / 1", minHeight: "5.5rem" }}
       >
-        <defs>
+        <svg
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full overflow-visible"
+          preserveAspectRatio="none"
+          viewBox={`0 0 ${REF_W} ${REF_H}`}
+        >
+          <defs>
+            {stages.map((stage, index) => {
+              const from = CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]!;
+              const to = CHART_COLOR_CYCLE[(index + 1) % CHART_COLOR_CYCLE.length]!;
+              return (
+                <linearGradient
+                  key={stage.key}
+                  id={`${gradientBaseId}-${index}`}
+                  x1="0"
+                  x2="1"
+                  y1="0"
+                  y2="0"
+                >
+                  <stop offset="0%" stopColor={from} />
+                  <stop offset="100%" stopColor={to} />
+                </linearGradient>
+              );
+            })}
+          </defs>
           {stages.map((stage, index) => {
-            const from = CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]!;
-            const to = CHART_COLOR_CYCLE[(index + 1) % CHART_COLOR_CYCLE.length]!;
+            const normStart = norms[index] ?? 0;
+            const normEnd = norms[Math.min(index + 1, n - 1)] ?? 0;
+            const x = (segW + FUNNEL_GAP_PCT) * index;
+            const dimmed = hoveredIndex !== null && hoveredIndex !== index;
             return (
-              <linearGradient
-                key={stage.key}
-                id={`${gradientBaseId}-${index}`}
-                x1="0"
-                x2="1"
-                y1="0"
-                y2="0"
-              >
-                <stop offset="0%" stopColor={from} />
-                <stop offset="100%" stopColor={to} />
-              </linearGradient>
+              <g key={stage.key} transform={`translate(${x}, 0)`} opacity={dimmed ? 0.4 : 1}>
+                {layers.map((escala, camada) => (
+                  <path
+                    key={camada}
+                    d={caminhoDoSegmento(normStart, normEnd, segW, REF_H * escala)}
+                    transform={`translate(0, ${(REF_H * (1 - escala)) / 2})`}
+                    fill={
+                      camada === layers.length - 1
+                        ? `url(#${gradientBaseId}-${index})`
+                        : CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]
+                    }
+                    opacity={0.18 + (camada / (layers.length - 1)) * 0.65}
+                  />
+                ))}
+              </g>
             );
           })}
-        </defs>
-        {stages.map((stage, index) => {
-          const normStart = norms[index] ?? 0;
-          const normEnd = norms[Math.min(index + 1, n - 1)] ?? 0;
-          const x = (segW + FUNNEL_GAP_PCT) * index;
-          const dimmed = hoveredIndex !== null && hoveredIndex !== index;
-          return (
-            <g key={stage.key} transform={`translate(${x}, 0)`} opacity={dimmed ? 0.4 : 1}>
-              {layers.map((escala, camada) => (
-                <path
-                  key={camada}
-                  d={caminhoDoSegmento(normStart, normEnd, segW, REF_H * escala)}
-                  transform={`translate(0, ${(REF_H * (1 - escala)) / 2})`}
-                  fill={
-                    camada === layers.length - 1
-                      ? `url(#${gradientBaseId}-${index})`
-                      : CHART_COLOR_CYCLE[index % CHART_COLOR_CYCLE.length]
-                  }
-                  opacity={0.18 + (camada / (layers.length - 1)) * 0.65}
-                />
-              ))}
-            </g>
-          );
-        })}
-      </svg>
-      <div className="absolute inset-0 flex" style={{ gap: `${FUNNEL_GAP_PCT}%` }}>
-        {stages.map((stage, index) => {
-          const pct = Math.round((stage.value / max) * 100);
-          const resumo = `${formatValue(stage.value)} · ${pct}% · ${stage.label}`;
-          return (
-            <div
-              key={stage.key}
-              className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center"
-              onMouseEnter={() => setHoveredIndex(index)}
-              onMouseLeave={() => setHoveredIndex(null)}
-              style={{ opacity: hoveredIndex !== null && hoveredIndex !== index ? 0.4 : 1 }}
-              title={resumo}
-              aria-label={resumo}
-            >
-              <span className="flex h-[max(16%,1.5rem)] w-full items-end justify-center truncate font-sans text-xs font-semibold text-text">
-                {formatValue(stage.value)}
-              </span>
-              <span className="rounded-full bg-text px-3 py-1 font-sans text-xs font-bold text-surface shadow-sm">
-                {pct}%
-              </span>
-              {/* Defeito medido (dono, 13/10): o nome da etapa ficava em texto solto
+        </svg>
+        <div className="absolute inset-0 flex" style={{ gap: `${FUNNEL_GAP_PCT}%` }}>
+          {stages.map((stage, index) => {
+            const pct = Math.round((stage.value / max) * 100);
+            const resumo = `${formatValue(stage.value)} · ${pct}% · ${stage.label}`;
+            return (
+              <div
+                key={stage.key}
+                className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center"
+                onMouseEnter={() => setHoveredIndex(index)}
+                onMouseLeave={() => setHoveredIndex(null)}
+                style={{ opacity: hoveredIndex !== null && hoveredIndex !== index ? 0.4 : 1 }}
+                title={resumo}
+                aria-label={resumo}
+              >
+                <span className="flex h-[max(16%,1.5rem)] w-full items-end justify-center truncate font-sans text-xs font-semibold text-text">
+                  {formatValue(stage.value)}
+                </span>
+                <span className="rounded-full bg-text px-3 py-1 font-sans text-xs font-bold text-surface shadow-sm">
+                  {pct}%
+                </span>
+                {/* Defeito medido (dono, 13/10): o nome da etapa ficava em texto solto
                  (`text-text-muted`) direto sobre a faixa colorida do gradiente — contraste
                  insuficiente com qualquer cor de segmento por baixo. Chip opaco (`bg-surface`)
                  garante AA independente da cor; tipografia do censo (`type-eyebrow` no lugar
                  de `text-xs` cru). */}
-              <span className="hidden w-full justify-center truncate text-center sm:flex sm:h-[max(16%,1.25rem)] sm:items-start">
-                <span className="truncate rounded bg-surface px-1.5 py-0.5 font-sans type-eyebrow text-text-muted shadow-sm">
-                  {stage.label}
+                <span className="hidden w-full justify-center truncate text-center sm:flex sm:h-[max(16%,1.25rem)] sm:items-start">
+                  <span className="truncate rounded bg-surface px-1.5 py-0.5 font-sans type-eyebrow text-text-muted shadow-sm">
+                    {stage.label}
+                  </span>
                 </span>
-              </span>
-            </div>
-          );
-        })}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

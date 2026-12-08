@@ -26,7 +26,11 @@ import {
   Package,
   Users,
 } from "lucide-react";
-import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
+import {
+  HISTORICO_RESTRITO_DESCRICAO,
+  HISTORICO_RESTRITO_TITULO,
+  entradaDoHistorico,
+} from "../../shared/historicoDeAuditoria.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { ApiError } from "../../api/client.js";
 import {
@@ -1120,10 +1124,7 @@ function AuditHistory({
 }) {
   if (auditForbidden) {
     return (
-      <EmptyState
-        title="Restrito ao Administrador da Organização"
-        description="A trilha de auditoria geral (doc 10 §3 Fase 11) é visível só para org_admin — mesma regra de /app/admin/audit-trail."
-      />
+      <EmptyState title={HISTORICO_RESTRITO_TITULO} description={HISTORICO_RESTRITO_DESCRICAO} />
     );
   }
   if (auditEntries.length === 0) {
@@ -1138,7 +1139,8 @@ function AuditHistory({
   return (
     <AccountCard title="Histórico de alterações">
       {auditEntries.map((entry) => {
-        const { summary, title } = summarizeChanges(
+        const { acao, summary, title } = entradaDoHistorico(
+          entry,
           withResolvedStageNames(entry.changes, stageNameById),
         );
         return (
@@ -1159,7 +1161,7 @@ function AuditHistory({
                * manualmente. */}
               <span>{entry.actorUserName ?? "Automático (sistema)"}</span>
               <span>·</span>
-              <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
+              <span>{acao}</span>
             </div>
             <span className="font-sans type-body text-text">{summary}</span>
           </div>

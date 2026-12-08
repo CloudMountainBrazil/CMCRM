@@ -343,7 +343,7 @@ export const FIELD_LABEL: Record<string, string> = {
 };
 
 /** Fallback de campo do diff sem entrada em `FIELD_LABEL` — nunca a chave crua. */
-const GENERIC_FIELD_LABEL = "Outro campo";
+export const GENERIC_FIELD_LABEL = "Outro campo";
 
 /**
  * Colunas cujo VALOR nunca aparece no preview, mesmo com rótulo — conteúdo de IA ou segredo,

@@ -606,7 +606,7 @@ export class AnalyticsService {
         closed,
         (o) => o.stageType,
         (o) => (o.origin && o.origin.trim().length > 0 ? o.origin.trim() : null),
-        (o) => o.origin!.trim(),
+        (o) => opportunityOriginLabel(o.origin) ?? o.origin!.trim(),
         "Não informado",
       ),
       lossReasons: [...lossReasons.entries()]
