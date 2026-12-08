@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Semente da demonstração: a equipe é a dos vendedores (07/12/2026, CRM-SEED6)
+- **Em `--org`, a semente escolhe a equipe pelos membros, não pelo nome.** Uma rodada parcial anterior deixava criada, vazia, a equipe da semente; a reexecução a reconhecia pelo nome ("já existe") e nunca definia a Mariana como gestora da equipe onde Diego e Camila estão. Agora vale a equipe em que os personagens já estão (cada equipe serve a um papel só); sem gestor, a Mariana assume pelo serviço do produto; com outro gestor, nada muda e o relatório avisa. A equipe vazia de rodada anterior não é apagada nem alterada. Teste: `seed-demo-idp-equipe-vazia.spec.ts`.
+
 ### Semente da demonstração, até o fim (07/12/2026, CRM-SEED5)
 - **A semente em `--org` roda inteira, duas vezes, sobre uma cópia fiel da organização da demo 341.** Quando o gestor da equipe é outra pessoa que não a gestora da semente (na 341, o pré-vendas), a alçada de desconto é decidida pelo Administrador, que o produto autoriza, e não pela gestora, que não enxerga a aprovação. A tarefa concluída da semente é concluída por quem a enxerga, o responsável, e não por quem cadastrou. Uma rodada interrompida com alçada pendente é retomada na rodada seguinte. Nenhuma permissão nem escopo do produto mudou; a segunda rodada não duplica nada.
 
