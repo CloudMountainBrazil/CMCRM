@@ -105,6 +105,8 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
     const lastExecuted = [...before].reverse().find((m) => m.executedAt);
     expect(lastExecuted).toBeDefined();
 
+    // CRM-FINAL3 (0153): para cima, a trilha de documentos substituídos existe.
+    expect(await tableExists(ctx.db, "presales_proposal_document_history")).toBe(true);
     // CRM-DISC (0152): para cima, a marca de descarte do PreSales existe.
     expect(await columnExists(ctx.db, "proposals", "presales_discarded_at")).toBe(true);
     // CRM-ENT2 (0151): para cima, os campos opcionais da proposta entregue existem.
@@ -119,7 +121,10 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
     expect(down.error).toBeUndefined();
     expect(down.results?.[0]?.status).toBe("Success");
     expect(down.results?.[0]?.migrationName).toBe(lastExecuted!.name);
-    // ...e para baixo (a 0152 é a última), some.
+    // ...e para baixo (a 0153 é a última), some.
+    if (lastExecuted!.name.startsWith("0153_")) {
+      expect(await tableExists(ctx.db, "presales_proposal_document_history")).toBe(false);
+    }
     if (lastExecuted!.name.startsWith("0152_")) {
       expect(await columnExists(ctx.db, "proposals", "presales_discarded_at")).toBe(false);
     }

@@ -29,7 +29,7 @@ export function OpportunityCardContent({ opportunity, riskLevel }: OpportunityCa
         {opportunity.companyName}
       </span>
       <span className="font-sans type-body font-semibold text-text">
-        {formatCurrencyBRL(opportunityValueNumber(opportunity))}
+        {formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}
       </span>
       <StatusLine opportunity={opportunity} riskLevel={riskLevel} />
       <div className="mt-1 flex items-center gap-1.5 border-t border-border pt-1.5">

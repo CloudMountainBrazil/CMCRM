@@ -65,8 +65,8 @@ export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
             <li key={entrada.id} className="flex flex-col gap-0.5 border-l-2 border-border pl-2.5">
               <span className="font-sans type-aux text-text">
                 {entrada.previousValue === null
-                  ? formatCurrencyExactBRL(entrada.newValue)
-                  : `${formatCurrencyExactBRL(entrada.previousValue)} → ${formatCurrencyExactBRL(entrada.newValue)}`}{" "}
+                  ? formatCurrencyExactBRL(entrada.newValue, entrada.currency)
+                  : `${formatCurrencyExactBRL(entrada.previousValue, entrada.currency)} → ${formatCurrencyExactBRL(entrada.newValue, entrada.currency)}`}{" "}
                 <span className="text-text-muted">({variacao(entrada)})</span>
               </span>
               <span className="font-sans type-aux text-text-muted">

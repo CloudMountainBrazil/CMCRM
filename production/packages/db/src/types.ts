@@ -2219,6 +2219,20 @@ export interface PresalesDemandProjectStateTable {
  * proposta que veio do PreSales. A proposta em si está em `proposals`/`proposal_items`, porque ela
  * é uma proposta da oportunidade e o vendedor a lê na mesma lista das outras.
  */
+/** CRM-FINAL3 (0153): documentos substituídos na mesma versão; só insert/select. */
+export interface PresalesProposalDocumentHistoryTable {
+  id: Generated<string>;
+  organization_id: string;
+  provenance_id: string;
+  document_filename: string | null;
+  document_mime_type: string | null;
+  document_size_bytes: string | number | null;
+  document_sha256: string | null;
+  document_storage_key: string | null;
+  replaced_by_sha256: string | null;
+  replaced_at: Generated<string>;
+}
+
 export interface PresalesProposalProvenanceTable {
   id: Generated<string>;
   organization_id: string;
@@ -3144,6 +3158,7 @@ export interface Database {
   presales_demand_project_state: PresalesDemandProjectStateTable;
   presales_inbound_idempotency: PresalesInboundIdempotencyTable;
   presales_proposal_provenance: PresalesProposalProvenanceTable;
+  presales_proposal_document_history: PresalesProposalDocumentHistoryTable;
   opportunity_value_trail: OpportunityValueTrailTable;
   platform_update_state: PlatformUpdateStateTable;
   platform_update_history: PlatformUpdateHistoryTable;

@@ -165,7 +165,11 @@ export function ProposalsPage() {
       header: "Valor total",
       accessorFn: (proposal) => proposalTotalValueNumber(proposal),
       meta: { align: "right" },
-      cell: ({ row }) => <span>{formatCurrencyBRL(proposalTotalValueNumber(row.original))}</span>,
+      cell: ({ row }) => (
+        <span>
+          {formatCurrencyBRL(proposalTotalValueNumber(row.original), row.original.currency)}
+        </span>
+      ),
     },
     {
       id: "responsavel",

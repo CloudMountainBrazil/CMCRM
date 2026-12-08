@@ -719,7 +719,10 @@ export function CompanyDetailPage() {
                       >
                         <ListRow
                           name={opportunity.name}
-                          meta={formatCurrencyBRL(opportunityValueNumber(opportunity))}
+                          meta={formatCurrencyBRL(
+                            opportunityValueNumber(opportunity),
+                            opportunity.currency,
+                          )}
                         />
                         <ChevronRight
                           aria-hidden
@@ -785,7 +788,7 @@ export function CompanyDetailPage() {
                     >
                       <ListRow
                         name={opportunity.name}
-                        meta={`${opportunity.stageName} · ${formatCurrencyBRL(opportunityValueNumber(opportunity))}`}
+                        meta={`${opportunity.stageName} · ${formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}`}
                       />
                       <ChevronRight
                         aria-hidden

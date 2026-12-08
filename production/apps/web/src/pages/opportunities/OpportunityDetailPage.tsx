@@ -696,7 +696,7 @@ function OpportunityHeader({
   const escrita = useEscritaBloqueada();
   const linhaDeContexto = [
     opportunity.stageName,
-    formatCurrencyBRL(opportunityValueNumber(opportunity)),
+    formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency),
     isClosed ? undefined : `Fechamento ${formatCloseDate(opportunity.expectedCloseDate)}`,
     opportunity.ownerName,
   ]
@@ -813,7 +813,9 @@ function ClosedBanner({
       className={`rounded-lg border px-3.5 py-2.5 font-sans type-aux ${opportunity.status === "ganha" ? "border-success bg-success-bg text-success" : "border-danger bg-danger-bg text-danger"}`}
     >
       Oportunidade fechada como {closedBadge.label} —{" "}
-      {opportunity.outcomeReason ?? formatCurrencyBRL(opportunityValueNumber(opportunity))}.
+      {opportunity.outcomeReason ??
+        formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}
+      .
     </div>
   );
 }
@@ -844,7 +846,10 @@ function OverviewTab({
       <AccountCard title="Detalhes comerciais">
         <ListRow name="Etapa" meta={opportunity.stageName} />
         <ListRow name="Tipo de negócio" meta={DEAL_TYPE_LABEL[opportunity.dealType]} />
-        <ListRow name="Valor" meta={formatCurrencyBRL(opportunityValueNumber(opportunity))} />
+        <ListRow
+          name="Valor"
+          meta={formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}
+        />
         <ListRow name="Origem" meta={opportunityOriginLabel(opportunity.origin)} />
         {opportunity.presalesUserName ? (
           <ListRow name="Pré-vendas" meta={opportunity.presalesUserName} />

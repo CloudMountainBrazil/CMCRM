@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Valor da proposta do Pre-Sales atualizado (08/12/2026, CRM-FINAL3)
+- **A mesma versão aceita valor, moeda, itens e documento novos.** O Pre-Sales reenvia a versão a cada mudança de estado; enquanto a proposta não foi enviada ao cliente, o CRM atualiza cartão, resumo, BOM aprovado e documento (o anterior fica guardado em histórico). O envelope "aprovada" entra na trilha de valor. Depois de enviada, conteúdo diferente na mesma versão continua recusado (409); o mesmo envelope repetido não muda nada.
+- **Moeda de verdade.** Qualquer código ISO 4217 de 3 letras; US$ para dólar nas telas de proposta, oportunidade e trilha de valor. Sem `currency` no envelope, vale a moeda já gravada. Migration 0153.
+
 ### Reteste do teste final (08/12/2026, CRM-FINAL2)
 - **Proposta do Pre-Sales com a versão dele.** O cartão mostra "Proposta v2" (a versão do Pre-Sales) em vez da ordem da proposta no CRM (v4), e o rótulo segue o estado vivo: Rascunho, Em aprovação no Pre-Sales, Aprovada no Pre-Sales, Entregue pelo Pre-Sales. Vale também para o resumo da oportunidade e para "Virou Proposta vN". O valor e a moeda são os do envelope; se o envelope chega com valor zero, o cartão mostra zero, e uma versão registrada com valor diferente continua recusada (409) pelo contrato.
 - **Trilha de auditoria sem "Registro sem nome".** Itens de proposta mostram a descrição, itens de aprovação o rótulo, propostas "Proposta vN", documentos o nome do arquivo e as demais tabelas o campo que as identifica; sem campo, o tipo do registro.
