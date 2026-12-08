@@ -160,7 +160,7 @@ export async function copilotListOpportunities(
   db: Kysely<Database>,
   orgId: string,
   actorUserId: string,
-  args: { companyName?: string; status?: string },
+  args: { companyName?: string; opportunityName?: string; status?: string },
 ): Promise<unknown> {
   return withTenant(db, { organizationId: orgId }, async (trx) => {
     const viewer = await resolveCopilotViewer(trx, actorUserId);
@@ -183,11 +183,82 @@ export async function copilotListOpportunities(
     const scopeCondition = await resolveOpportunityScopeCondition(trx, viewer);
     if (scopeCondition) builder = builder.where(scopeCondition);
     if (args.companyName) builder = builder.where(sql<boolean>`f_unaccent(companies.name) ilike f_unaccent(${"%" + args.companyName + "%"})`);
+    // CRM-VIDEO1 D1: a pergunta do usuário costuma citar o NOME DA OPORTUNIDADE ("Centro Integrado
+    // de Operações"), que não é o nome da empresa; sem este filtro o modelo só tinha `companyName`
+    // e a oportunidade recém-criada do próprio dono "não existia".
+    if (args.opportunityName) builder = builder.where(sql<boolean>`f_unaccent(opportunities.name) ilike f_unaccent(${"%" + args.opportunityName + "%"})`);
     if (args.status) builder = builder.where("opportunities.status", "=", args.status);
 
     const rows = await builder.orderBy("opportunities.last_contact_at", "desc").limit(20).execute();
     if (rows.length === 0) return { note: "nenhuma oportunidade real encontrada dentro do seu escopo de visibilidade para este filtro" };
     return rows.map((r) => ({ ...r, route: `/app/opportunities/${r.id}` }));
+  });
+}
+
+/**
+ * CRM-VIDEO1 D1 — documentos ANEXADOS À OPORTUNIDADE (edital, termo de referência). O Copiloto não
+ * tinha nenhuma ferramenta de documento: `search_company_documents` é do agente de conta e só olha
+ * `documents.company_id`. Aqui o recorte é o MESMO de `copilotListOpportunities` (a oportunidade
+ * precisa estar visível ao viewer); documento arquivado/infectado nunca entra. Busca LEXICAL.
+ */
+export async function copilotSearchOpportunityDocuments(
+  db: Kysely<Database>,
+  orgId: string,
+  actorUserId: string,
+  args: { opportunityId?: string; opportunityName?: string; query?: string },
+): Promise<unknown> {
+  return withTenant(db, { organizationId: orgId }, async (trx) => {
+    const viewer = await resolveCopilotViewer(trx, actorUserId);
+    let oppBuilder = trx
+      .selectFrom("opportunities")
+      .innerJoin("companies", "companies.id", "opportunities.company_id")
+      .select(["opportunities.id", "opportunities.name", "companies.name as companyName"])
+      .where("companies.archived_at", "is", null)
+      .$call(whereOpportunityNotDeleted);
+    const scopeCondition = await resolveOpportunityScopeCondition(trx, viewer);
+    if (scopeCondition) oppBuilder = oppBuilder.where(scopeCondition);
+    if (args.opportunityId) oppBuilder = oppBuilder.where("opportunities.id", "=", args.opportunityId);
+    const oppName = args.opportunityName?.trim();
+    if (oppName) {
+      const like = "%" + oppName + "%";
+      oppBuilder = oppBuilder.where(sql<boolean>`(f_unaccent(opportunities.name) ilike f_unaccent(${like}) or f_unaccent(companies.name) ilike f_unaccent(${like}))`);
+    }
+    const opportunities = await oppBuilder.limit(10).execute();
+    if (opportunities.length === 0) return { note: "nenhuma oportunidade real encontrada dentro do seu escopo de visibilidade para este filtro" };
+    const byId = new Map(opportunities.map((o) => [o.id, o]));
+
+    const docs = await trx
+      .selectFrom("documents")
+      .select(["id", "opportunity_id as opportunityId", "file_name as fileName", "status"])
+      .where("opportunity_id", "in", opportunities.map((o) => o.id))
+      .where("archived_at", "is", null)
+      .where("status", "<>", "infectado")
+      .execute();
+    if (docs.length === 0) return { note: "a oportunidade foi encontrada, mas não tem documento anexado", opportunities: opportunities.map((o) => ({ ...o, route: `/app/opportunities/${o.id}` })) };
+
+    const term = (args.query ?? "").trim();
+    let chunkQuery = trx
+      .selectFrom("document_chunks")
+      .innerJoin("documents", "documents.id", "document_chunks.document_id")
+      .select(["documents.opportunity_id as opportunityId", "documents.file_name as fileName", "document_chunks.page", "document_chunks.text"])
+      .where("documents.id", "in", docs.map((d) => d.id))
+      .where("documents.status", "=", "processado")
+      .limit(8);
+    // `%`/`_` vindos do modelo viram curinga: escapados, o termo é procurado literalmente.
+    const escapedTerm = term.replace(/([%_\\])/g, "\\$1");
+    chunkQuery = term.length > 0 ? chunkQuery.where(sql`document_chunks.text`, "ilike", `%${escapedTerm}%`) : chunkQuery.orderBy("document_chunks.chunk_index", "asc");
+    const chunks = await chunkQuery.execute();
+    if (chunks.length === 0) {
+      const pendentes = docs.some((d) => d.status !== "processado");
+      return {
+        note: term.length > 0 ? `nenhum trecho real com "${term}" nos documentos anexados` : pendentes ? "há documento anexado, mas a leitura do texto ainda não terminou" : "nenhum trecho processado nos documentos anexados",
+        documents: docs.map((d) => ({ fileName: d.fileName, status: d.status, opportunityName: byId.get(d.opportunityId as string)?.name ?? null })),
+      };
+    }
+    return chunks.map((c) => {
+      const opp = byId.get(c.opportunityId as string);
+      return { opportunityName: opp?.name ?? null, companyName: opp?.companyName ?? null, fileName: c.fileName, page: c.page, excerpt: c.text.slice(0, 600), route: `/app/opportunities/${c.opportunityId}` };
+    });
   });
 }
 
