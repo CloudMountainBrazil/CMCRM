@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import {
   useCallback,
   useId,
@@ -444,7 +446,7 @@ export interface ImportCompaniesDialogProps {
  * validado). Agora o drop chama `dryRun: true` (valida e devolve linha a linha, não grava
  * nada) e só o botão "Confirmar importação" dispara o `POST` que grava de verdade.
  */
-export function ImportCompaniesDialog({ onImported }: ImportCompaniesDialogProps) {
+function ImportCompaniesDialogInterno({ onImported }: ImportCompaniesDialogProps) {
   // Fase 3 (A6): limite real desta organização, não um número cravado no código.
   const { organization, user } = useShellData();
   const uploadMaxBytes = organization?.uploadMaxBytes ?? 25 * 1024 * 1024;
@@ -581,5 +583,17 @@ export function ImportCompaniesDialog({ onImported }: ImportCompaniesDialogProps
         ) : null}
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * CRM-FINAL1 D2: quem só lê (Visualizador) não vê o gatilho de criação em NENHUMA lista — a
+ * decisão mora aqui, uma vez, e não em cada tela que monta o diálogo.
+ */
+export function ImportCompaniesDialog(props: ComponentProps<typeof ImportCompaniesDialogInterno>) {
+  return (
+    <ComEscrita>
+      <ImportCompaniesDialogInterno {...props} />
+    </ComEscrita>
   );
 }

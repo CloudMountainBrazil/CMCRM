@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 
@@ -171,7 +171,15 @@ export class AiRunsService {
     filter: { agentKey?: string; targetType?: string; targetId?: string } = {},
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      let builder = trx.selectFrom("ai_runs").select(RUN_COLUMNS);
+      // CRM-FINAL1 D8: o NOME do alvo vem na própria lista (sob a RLS do tenant: o que o usuário
+      // não enxerga ou já não existe vem `null`). Antes a tela pedia `GET /<tipo>/:id` por alvo e
+      // cada alvo apagado virava um 404 no console.
+      const targetName = sql<string | null>`case ai_runs.target_type
+        when 'opportunity' then (select o.name from opportunities o where o.id::text = ai_runs.target_id::text)
+        when 'company' then (select c.name from companies c where c.id::text = ai_runs.target_id::text)
+        when 'lead' then (select coalesce(nullif(btrim(l.contact_name), ''), l.channel_handle) from leads l where l.id::text = ai_runs.target_id::text)
+        else null end`.as("targetName");
+      let builder = trx.selectFrom("ai_runs").select([...RUN_COLUMNS, targetName]);
       if (filter.agentKey) builder = builder.where("ai_runs.agent_key", "=", filter.agentKey);
       if (filter.targetType) builder = builder.where("ai_runs.target_type", "=", filter.targetType);
       if (filter.targetId) builder = builder.where("ai_runs.target_id", "=", filter.targetId);

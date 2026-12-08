@@ -25,7 +25,7 @@ Cada cliente roda a própria instalação, com banco e fila próprios. Dentro de
 - **Comunicação**: e-mail (Google Workspace, Microsoft 365 e SMTP/IMAP), calendário, reuniões com transcrição e mensagens.
 - **IA sobre o funil**: análise de documentos e editais, agentes, base de conhecimento, copiloto, ações com aprovação e medição de autonomia. O custo de uso é governado pelo CMSaaS.
 - **Enriquecimento por CNPJ**, detecção e fusão de duplicados.
-- **Aprovações por alçada** e trilha de auditoria.
+- **Aprovações por alçada** (o solicitante vê quem decide) e trilha de auditoria legível, com o campo e o valor de cada alteração.
 - **Privacidade (LGPD)**: pedidos de titulares, exportação por organização e retenção com prazo configurável.
 - **Integração com o PreSales** por contrato HTTP versionado, pareada pelo CMSaaS.
 - **Login único com o CMIaM**, opcional. O padrão é a autenticação própria do produto.

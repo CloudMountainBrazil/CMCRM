@@ -136,6 +136,20 @@ const ITEM_COLUMNS = [
  * escopo do viewer, sem diferenciar (mesmo princípio de não vazar existência já usado em
  * todo o módulo `opportunities`).
  */
+/**
+ * CRM-FINAL1 D3: quem aprovou ESTA etapa. `details.approver_name` (opcional, declarado pelo
+ * Pre-Sales no `proposal_step_approved`) vale mais que o ator do evento, que costuma vir vazio;
+ * sem nenhum dos dois, `null` e a tela mostra a etapa sem nome.
+ */
+export function nomeDeQuemAprovouAEtapa(
+  details: Record<string, unknown> | null | undefined,
+  atorDoEvento: string | null,
+): string | null {
+  const declarado = details?.approver_name;
+  if (typeof declarado === "string" && declarado.trim()) return declarado.trim();
+  return atorDoEvento?.trim() || null;
+}
+
 @Injectable()
 export class ProposalsService {
   constructor(
@@ -418,7 +432,9 @@ export class ProposalsService {
       .map((e) => ({
         step: e.details?.step === undefined ? null : Number(e.details.step),
         stepsTotal: e.details?.steps_total === undefined ? null : Number(e.details.steps_total),
-        approvedByName: e.approvedByName,
+        // CRM-FINAL1 D3: o nome de exibição que o Pre-Sales declara por etapa
+        // (`details.approver_name`) vale mais que o ator do evento, que costuma vir vazio.
+        approvedByName: nomeDeQuemAprovouAEtapa(e.details, e.approvedByName),
         approvedAt:
           e.approvedAt instanceof Date ? e.approvedAt.toISOString() : String(e.approvedAt),
       }))

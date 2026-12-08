@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
@@ -32,7 +34,7 @@ export interface CreateProductDialogProps {
  * Fase 3 do refactor de interface: `Dialog`/`Field`/`Input` saem de `design-system` e passam
  * a ser os locais de `./ui.js`, classes Tailwind inline (doc VOCABULARIO-DE-CLASSES.md).
  */
-export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
+function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
   const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -161,5 +163,17 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
         </button>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * CRM-FINAL1 D2: quem só lê (Visualizador) não vê o gatilho de criação em NENHUMA lista — a
+ * decisão mora aqui, uma vez, e não em cada tela que monta o diálogo.
+ */
+export function CreateProductDialog(props: ComponentProps<typeof CreateProductDialogInterno>) {
+  return (
+    <ComEscrita>
+      <CreateProductDialogInterno {...props} />
+    </ComEscrita>
   );
 }

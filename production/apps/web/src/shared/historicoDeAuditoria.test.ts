@@ -63,4 +63,42 @@ describe("Histórico das fichas em linguagem de negócio (HML58)", () => {
     );
     expect(r.title).toContain("Origem:");
   });
+
+  /** CRM-FINAL1 D5: nada de "Outro campo" nem "(alterado)" sem dizer o campo e o valor; sem "…". */
+  it("empresa: campo de cadastro tem rótulo e valor legível (lista, endereço, texto longo inteiro)", () => {
+    const longo =
+      "Cliente estratégico com contrato de manutenção anual e expansão prevista para 2027";
+    const r = entradaDoHistorico(
+      entrada("update", {
+        old: { segment: "Saúde", partners: [], address: null, next_action: "Ligar" },
+        new: {
+          segment: "Energia",
+          partners: ["Ana Souza", "Beto Lima"],
+          address: { city: "Rio de Janeiro", state: "RJ" },
+          next_action: longo,
+        },
+      }),
+    );
+    const texto = `${r.summary}\n${r.title}`;
+    expect(texto).not.toContain("Outro campo");
+    expect(texto).not.toContain("(alterado)");
+    expect(texto).toContain("Segmento: Saúde → Energia");
+    expect(texto).toContain("Sócios:");
+    expect(texto).toContain("Ana Souza, Beto Lima");
+    expect(texto).toContain("Endereço: — → Rio de Janeiro, RJ");
+    expect(texto).toContain(longo);
+    expect(texto).not.toContain("…");
+  });
+
+  it("oportunidade: o valor sai em reais, inteiro, com o rótulo do campo", () => {
+    const r = entradaDoHistorico(
+      entrada("update", {
+        old: { value: "18000.5", deal_type: "nova_venda" },
+        new: { value: "21500.75", deal_type: "renovacao" },
+      }),
+    );
+    const resumo = r.summary.replace(/\u00a0/g, " ");
+    expect(resumo).toContain("Valor: R$ 18.000,50 → R$ 21.500,75");
+    expect(resumo).toContain("Tipo de negócio: Nova venda → Renovação");
+  });
 });

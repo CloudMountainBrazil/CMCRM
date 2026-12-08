@@ -69,7 +69,7 @@ O item **Administração** e as telas `/app/admin/*` só aparecem para quem pode
 
 ## Auditoria e diagnóstico
 
-**Auditoria e Diagnóstico** reúne a trilha de auditoria (imutável) e a saúde do sistema. Toda ação aparece com rótulo em português (por exemplo, "Eliminação de titular (LGPD)", com a contagem de registros eliminados e anonimizados, nunca o JSON). Se algo parece parado em segundo plano, comece pela saúde e peça à operação para conferir os agendadores.
+**Auditoria e Diagnóstico** reúne a trilha de auditoria (imutável) e a saúde do sistema. Toda ação aparece com rótulo em português (a entrada pelo CMIaM é "Entrada pelo CMIaM", com o nome de quem entrou); no histórico das fichas de Empresa e Oportunidade, cada alteração diz o campo pelo nome e o valor por inteiro; na Auditoria de IA, o alvo de cada execução aparece pelo nome ("registro removido" quando já não existe). A eliminação de titular (LGPD) aparece com a contagem de registros eliminados e anonimizados, nunca o JSON. Se algo parece parado em segundo plano, comece pela saúde e peça à operação para conferir os agendadores.
 
 ## Recuperar o acesso
 

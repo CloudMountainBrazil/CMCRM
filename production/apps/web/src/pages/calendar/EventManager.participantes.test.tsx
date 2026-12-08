@@ -71,6 +71,12 @@ describe("EventManager — CRM-NEG D3 (participantes)", () => {
     expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remover" })).toBeNull();
     expect(screen.getAllByRole("button", { name: "Fechar" }).length).toBeGreaterThan(0);
+    // CRM-FINAL1 D10: a descrição não promete edição a quem só lê; participantes não vão em caixa alta.
+    expect(screen.getByText("Ver os detalhes do evento")).toBeTruthy();
+    expect(screen.queryByText("Ver e editar os detalhes do evento")).toBeNull();
+    expect(screen.getByRole("button", { name: "Ana Vendas" }).className).not.toContain(
+      "type-badge",
+    );
     expect((screen.getByPlaceholderText("Título do evento") as HTMLInputElement).disabled).toBe(
       true,
     );

@@ -291,6 +291,25 @@ describe("obra 2 — validação de details (A4/A5)", () => {
     }
   });
 
+  it("CRM-FINAL1 D3: proposal_step_approved aceita approver_name OPCIONAL (texto até 120)", () => {
+    const base = { proposal_version: 1, step: 1, steps_total: 2 };
+    const sem = validarEvento(corpoDe("proposal_step_approved", { details: base }));
+    expect(sem.ok).toBe(true);
+    const com = validarEvento(
+      corpoDe("proposal_step_approved", { details: { ...base, approver_name: "Mariana Costa" } }),
+    );
+    expect(com.ok).toBe(true);
+    if (com.ok) expect(com.valor.details).toEqual({ ...base, approver_name: "Mariana Costa" });
+    expect(catalogoDeEventos().details_keys.proposal_step_approved).toContain("approver_name");
+    for (const ruim of ["", "   ", "x".repeat(121), "a\nb", 7]) {
+      const r = validarEvento(
+        corpoDe("proposal_step_approved", { details: { ...base, approver_name: ruim } }),
+      );
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.erro.field).toBe("details.approver_name");
+    }
+  });
+
   it("chave desconhecida → 422 com field e reason unknown_key", () => {
     const r = validarEvento(corpoDe("assigned", { details: { documents_count: 3, banana: 1 } }));
     expect(r.ok).toBe(false);

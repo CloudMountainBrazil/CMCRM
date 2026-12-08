@@ -134,3 +134,10 @@ O nginx do `docker-compose.install.yml` grava o acesso e o erro também em `${CM
 **Permissões do diretório (AUD6).** O diretório nasce `750 root:adm` e os arquivos `640 root:adm`: `sudo install -d -m 750 -o root -g adm /var/log/cmcrm`. O `logrotate-cmcrm-proxy` recria os arquivos com `create 0640 root adm`.
 
 **Teto do audit de autenticação (AUD6).** `POST /auth/login` (5 falhas por conta e 20 por IP em 15 min, contadas no banco, 429 com `Retry-After`; CRM-D) e `POST /auth/refresh` (`RefreshRateLimitGuard`: 5 por minuto por token, 120 por IP, também no banco) têm limite; um anônimo não enche o `audit_log` de um tenant com `auth.local.login_failed` nem com `auth.local.refresh_reuse_detected`.
+
+## Leitura na tela (CRM-FINAL1, 08/12/2026)
+
+- Ação sem rótulo cai por PREFIXO (`auth.cmiam.` → "Entrada pelo CMIaM recusada", `auth.local.`, `platform.`, `cmiam.refused.`, `contingency.`); `auth.cmiam.login` tem rótulo próprio. A varredura de rótulos só vê literais: nome montado no código (`auth.cmiam.${evento}`) precisa do prefixo. Nada é apagado nem filtrado: as linhas continuam na trilha.
+- Evento `auth.*` no registro de usuário: a coluna Registro mostra o ator (quem entrou).
+- Campo do diff sem rótulo: o nome da coluna em palavras (`rotuloDoCampo`), nunca "Outro campo". Lista e objeto viram texto; as fichas mostram o valor inteiro (`formatFieldValue(..., limite)`).
+- `GET /ai-runs` devolve `targetName` (oportunidade, empresa ou lead; `null` se apagado ou fora do alcance sob RLS), e a Auditoria de IA não pede mais cada alvo por id.

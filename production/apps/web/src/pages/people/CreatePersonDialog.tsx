@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
@@ -39,7 +41,7 @@ export interface CreatePersonDialogProps {
  * direto, classes Tailwind inline, sem o pacote compartilhado — mesma técnica de
  * `CreateEconomicGroupDialog.tsx`.
  */
-export function CreatePersonDialog({
+function CreatePersonDialogInterno({
   companyId,
   triggerLabel = "+ Pessoa",
   onCreated,
@@ -205,5 +207,17 @@ export function CreatePersonDialog({
         </div>
       </RadixDialog.Portal>
     </RadixDialog.Root>
+  );
+}
+
+/**
+ * CRM-FINAL1 D2: quem só lê (Visualizador) não vê o gatilho de criação em NENHUMA lista — a
+ * decisão mora aqui, uma vez, e não em cada tela que monta o diálogo.
+ */
+export function CreatePersonDialog(props: ComponentProps<typeof CreatePersonDialogInterno>) {
+  return (
+    <ComEscrita>
+      <CreatePersonDialogInterno {...props} />
+    </ComEscrita>
   );
 }

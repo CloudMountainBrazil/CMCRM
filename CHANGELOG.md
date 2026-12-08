@@ -4,6 +4,17 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Defeitos do teste final, antes do vídeo (08/12/2026, CRM-FINAL1)
+- **Aprovações: quem pediu vê o estado e quem decide.** Em vez de "Seu perfil de acesso não decide aprovações", o solicitante lê "Aguardando decisão de <aprovador>". A mensagem de perfil só aparece quando o sistema não sabe quem decide. Quem decide continua decidindo como antes.
+- **Visualizador sem botão de criar nas listas.** "+ Oportunidade", "+ Empresa", "Importar", "+ Lead", "+ Pessoa" e os demais gatilhos de criação (e o menu "Criar" da barra) só aparecem para quem pode gravar. A regra mora nos próprios diálogos de criação, então vale para toda lista que os usa.
+- **Aprovação de cada etapa da proposta do Pre-Sales.** O evento `proposal_step_approved` aceita o campo opcional `details.approver_name` (texto de até 120 caracteres). A aba da proposta mostra uma linha por etapa: "Etapa N de M aprovada por <nome> em <data>"; sem o campo, a etapa aparece sem nome. Nada passa a ser exigido do Pre-Sales. Contrato em `docs/04-INTEGRACOES.md`.
+- **Histórico da Empresa e da Oportunidade diz qual campo mudou.** Acabou o "Outro campo" e o "(alterado)" sem valor: o campo aparece pelo nome, listas e endereços viram texto, e o valor não é mais cortado com "…" nas fichas. Valores em reais, percentuais e datas seguem o padrão da trilha de valor.
+- **"Em risco" nunca passa de 100%.** O percentual e o "X de Y abertas" usam a mesma lista, a que a tela mostra com os filtros. Antes, a contagem do funil inteiro era dividida pelas abertas do filtro (475%).
+- **Trilha de auditoria: a entrada pelo CMIaM tem nome.** As linhas "Evento do sistema · Usuários · Registro sem nome" eram entradas pelo CMIaM (`auth.cmiam.login`) sem rótulo, uma por sessão aberta; agora aparecem como "Entrada pelo CMIaM" e o registro é a pessoa que entrou. Nenhuma linha foi apagada e nenhum gatilho foi desligado.
+- **Auditoria de IA sem 404 no console.** A lista de execuções traz o nome do alvo (oportunidade, empresa, lead) e a tela não consulta mais cada alvo por ID; alvo apagado mostra "registro removido".
+- **Faixa e lista do Pre-Sales com o mesmo rótulo.** O passo "Editados após revisão: revisão pendente" passa a dizer "Revisão de requisitos reaberta", como a faixa.
+- **Agenda.** O evento aberto só para leitura diz "Ver os detalhes do evento" (não promete edição) e os participantes saem em letras normais, não em caixa alta.
+
 ### Semente da demonstração: a equipe é a dos vendedores (07/12/2026, CRM-SEED6)
 - **Em `--org`, a semente escolhe a equipe pelos membros, não pelo nome.** Uma rodada parcial anterior deixava criada, vazia, a equipe da semente; a reexecução a reconhecia pelo nome ("já existe") e nunca definia a Mariana como gestora da equipe onde Diego e Camila estão. Agora vale a equipe em que os personagens já estão (cada equipe serve a um papel só); sem gestor, a Mariana assume pelo serviço do produto; com outro gestor, nada muda e o relatório avisa. A equipe vazia de rodada anterior não é apagada nem alterada. Teste: `seed-demo-idp-equipe-vazia.spec.ts`.
 

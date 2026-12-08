@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
@@ -41,7 +43,7 @@ export interface CreateMeetingDialogProps {
  * shape `attendeeNames: string[]` da tabela, sem FK para `users`/`people` — o protótipo já
  * usava nomes livres em `Meeting.attendeeNames`, não uma lista de ids).
  */
-export function CreateMeetingDialog({
+function CreateMeetingDialogInterno({
   onCreated,
   triggerLabel = "+ Reunião",
 }: CreateMeetingDialogProps) {
@@ -193,5 +195,17 @@ export function CreateMeetingDialog({
         </Button>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * CRM-FINAL1 D2: quem só lê (Visualizador) não vê o gatilho de criação em NENHUMA lista — a
+ * decisão mora aqui, uma vez, e não em cada tela que monta o diálogo.
+ */
+export function CreateMeetingDialog(props: ComponentProps<typeof CreateMeetingDialogInterno>) {
+  return (
+    <ComEscrita>
+      <CreateMeetingDialogInterno {...props} />
+    </ComEscrita>
   );
 }

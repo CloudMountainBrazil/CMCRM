@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useState } from "react";
@@ -42,7 +44,7 @@ export interface CreateEconomicGroupDialogProps {
  * direto, classes Tailwind inline, sem o pacote compartilhado — mesma técnica de
  * `CreateLeadDialog.tsx`.
  */
-export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDialogProps) {
+function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDialogProps) {
   const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -194,5 +196,19 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
         </div>
       </RadixDialog.Portal>
     </RadixDialog.Root>
+  );
+}
+
+/**
+ * CRM-FINAL1 D2: quem só lê (Visualizador) não vê o gatilho de criação em NENHUMA lista — a
+ * decisão mora aqui, uma vez, e não em cada tela que monta o diálogo.
+ */
+export function CreateEconomicGroupDialog(
+  props: ComponentProps<typeof CreateEconomicGroupDialogInterno>,
+) {
+  return (
+    <ComEscrita>
+      <CreateEconomicGroupDialogInterno {...props} />
+    </ComEscrita>
   );
 }

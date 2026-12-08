@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useEffect, useState } from "react";
@@ -58,7 +60,7 @@ export interface CreateOpportunityDialogProps {
  * direto, classes Tailwind inline, sem o pacote compartilhado — mesma técnica de
  * `ConvertLeadDialog`/`CreatePersonDialog`.
  */
-export function CreateOpportunityDialog({
+function CreateOpportunityDialogInterno({
   onCreated,
   triggerLabel = "+ Oportunidade",
 }: CreateOpportunityDialogProps) {
@@ -308,5 +310,19 @@ export function CreateOpportunityDialog({
         </div>
       </RadixDialog.Portal>
     </RadixDialog.Root>
+  );
+}
+
+/**
+ * CRM-FINAL1 D2: quem só lê (Visualizador) não vê o gatilho de criação em NENHUMA lista — a
+ * decisão mora aqui, uma vez, e não em cada tela que monta o diálogo.
+ */
+export function CreateOpportunityDialog(
+  props: ComponentProps<typeof CreateOpportunityDialogInterno>,
+) {
+  return (
+    <ComEscrita>
+      <CreateOpportunityDialogInterno {...props} />
+    </ComEscrita>
   );
 }

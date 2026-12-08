@@ -12,6 +12,7 @@ import {
 } from "../../shared/datetime.js";
 import { formatCurrencyExactBRL } from "../../shared/currency.js";
 import { formatCount, formatPercentFromPoints } from "../../shared/number.js";
+import { DEAL_TYPE_LABEL, type DealType } from "../../api/pipelines.js";
 import { PROPOSAL_STATUS_LABEL } from "../proposals/format.js";
 import { OPPORTUNITY_STATUS_LABEL } from "../opportunities/format.js";
 import { STATUS_LABEL as TASK_STATUS_LABEL } from "../tasks/format.js";
@@ -38,6 +39,9 @@ export const ACTION_LABEL: Record<string, string> = {
   "platform.update.schedule_cancelled": "Agendamento de atualização cancelado",
   // CRM-F (G-04): eventos explícitos que ainda saíam com a chave crua.
   "privacy.subject_purge": "Eliminação de titular (LGPD)",
+  // CRM-FINAL1 D7: a entrada pelo CMIaM (`auth.cmiam.<evento>`, nome montado no código, por isso a
+  // varredura de rótulos não a via) saía como "Evento do sistema".
+  "auth.cmiam.login": "Entrada pelo CMIaM",
   "auth.cmiam.logout_pending": "Saída pelo CMIaM pendente",
   "auth.cmiam.logout_rejected": "Saída pelo CMIaM recusada",
   "auth.cmiam.start_rate_limited": "Entrada pelo CMIaM barrada por excesso de tentativas",
@@ -73,6 +77,9 @@ export const ACAO_GENERICA = "Evento do sistema";
 /** Ações cujo sufixo é variável (`cmiam.refused.<código>`): rótulo por prefixo. */
 const ACTION_PREFIX_LABEL: [string, string][] = [
   ["cmiam.refused.", "Pedido do CMIaM recusado"],
+  ["auth.cmiam.", "Entrada pelo CMIaM recusada"],
+  ["auth.local.", "Evento de acesso"],
+  ["platform.", "Evento da plataforma"],
   ["contingency.", "Evento de contingência"],
 ];
 
@@ -199,7 +206,7 @@ const ACTION_OPTIONS = [
  * Mapa achatado (não por tabela): levantado contra as colunas reais das 45 tabelas de
  * `ENTITY_TABLE_LABEL` (`packages/db/migrations`), priorizando as de maior frequência — a
  * mesma coluna significa a mesma coisa em qualquer tabela deste schema (ex.: `created_at` é
- * sempre "Criado em"). Campo sem entrada aqui cai em `GENERIC_FIELD_LABEL`, nunca na chave
+ * sempre "Criado em"). Campo sem entrada aqui cai em `rotuloDoCampo`, nunca em "Outro campo" nem na chave
  * crua — é esse fallback, não a enumeração, que fecha o defeito de vez (diagnóstico do
  * contrato: rodada anterior rotulava só o que o teste tinha visto).
  */
@@ -340,10 +347,86 @@ export const FIELD_LABEL: Record<string, string> = {
   smtp_use_tls: "SMTP com TLS",
   last_test_ok: "Último teste bem-sucedido",
   value_boolean: "Valor (Sim/Não)",
+  // CRM-FINAL1 D5: colunas de negócio (empresa, oportunidade, pessoa, lead, proposta, tarefa,
+  // reunião, produto) que o histórico das fichas mostrava como "Outro campo".
+  legal_name: "Razão social",
+  trade_name: "Nome fantasia",
+  tax_id: "CNPJ",
+  cnpj_root: "Raiz do CNPJ",
+  domain: "Domínio",
+  sector: "Setor",
+  segment: "Segmento",
+  relationship_status: "Relacionamento",
+  potential: "Potencial",
+  last_interaction_at: "Última interação em",
+  next_action: "Próxima ação",
+  next_action_date: "Data da próxima ação",
+  partners: "Sócios",
+  cnae_code: "CNAE",
+  cnae_description: "Atividade (CNAE)",
+  cnae_secondary: "CNAEs secundários",
+  registration_status: "Situação cadastral",
+  legal_nature: "Natureza jurídica",
+  company_size: "Porte",
+  business_size: "Porte",
+  address: "Endereço",
+  enrichment_source: "Fonte do enriquecimento",
+  enrichment_sources: "Fontes do enriquecimento",
+  enriched_at: "Enriquecido em",
+  annual_revenue: "Faturamento anual",
+  annual_revenue_min: "Faturamento anual (mínimo)",
+  annual_revenue_max: "Faturamento anual (máximo)",
+  headcount: "Número de funcionários",
+  headcount_min: "Funcionários (mínimo)",
+  headcount_max: "Funcionários (máximo)",
+  deal_type: "Tipo de negócio",
+  presales_user_id: "Pré-vendas",
+  probability: "Probabilidade",
+  outcome_reason: "Motivo do desfecho",
+  risks: "Riscos",
+  vertical: "Vertical",
+  deadline: "Prazo",
+  procurement_modality: "Modalidade de contratação",
+  procurement_subtype: "Subtipo de contratação",
+  last_contact_at: "Último contato em",
+  department: "Departamento",
+  emails: "E-mails",
+  phones: "Telefones",
+  influence: "Influência",
+  decision_role: "Papel na decisão",
+  relationship_strength: "Força do relacionamento",
+  birth_date: "Data de nascimento",
+  linkedin_url: "LinkedIn",
+  contact_name: "Contato",
+  channel_handle: "Contato do canal",
+  message: "Mensagem",
+  priority: "Prioridade",
+  scheduled_at: "Agendada para",
+  attendee_names: "Participantes",
+  code: "Código",
+  unit: "Unidade",
+  reference_price: "Preço de referência",
+  estimated_price: "Preço estimado",
+  version: "Versão",
+  total_value: "Valor total",
+  valid_until: "Válida até",
+  conditions: "Condições",
+  responsible_user_id: "Responsável",
+  unit_price: "Preço unitário",
+  discount_percent: "Desconto",
+  line_total: "Total da linha",
+  previous_value: "Valor anterior",
+  new_value: "Valor novo",
 };
 
-/** Fallback de campo do diff sem entrada em `FIELD_LABEL` — nunca a chave crua. */
-export const GENERIC_FIELD_LABEL = "Outro campo";
+/**
+ * Rótulo de campo do diff: o de `FIELD_LABEL` ou, sem entrada, o nome da coluna sem o sublinhado
+ * ("next_step" → "Next step"). Nunca "Outro campo": o usuário precisa saber QUAL campo mudou
+ * (CRM-FINAL1 D5).
+ */
+export function rotuloDoCampo(key: string): string {
+  return FIELD_LABEL[key] ?? humanizeEnumValue(key);
+}
 
 /**
  * Colunas cujo VALOR nunca aparece no preview, mesmo com rótulo — conteúdo de IA ou segredo,
@@ -400,7 +483,7 @@ function resumoDaEliminacao(dados: Record<string, unknown> | null): string | nul
 function nomesDosCampos(dados: Record<string, unknown>): string {
   const rotulos = Object.keys(dados)
     .filter((key) => key !== "search_vector")
-    .map((key) => FIELD_LABEL[key] ?? GENERIC_FIELD_LABEL);
+    .map((key) => rotuloDoCampo(key));
   return [...new Set(rotulos)].join(", ");
 }
 
@@ -412,13 +495,24 @@ function nomesDosCampos(dados: Record<string, unknown>): string {
 const CHAVES_DE_NOME = ["name", "title", "contact_name", "legal_name", "subject"] as const;
 export const REGISTRO_SEM_NOME = "Registro sem nome";
 
-export function nomeDoRegistro(changes: AuditLogEntryDto["changes"]): string {
+export function nomeDoRegistro(
+  changes: AuditLogEntryDto["changes"],
+  /** Evento de acesso (`auth.*`) no registro de usuário: o registro é quem entrou (o ator). */
+  entrada?: Pick<AuditLogEntryDto, "action" | "entityTable" | "actorUserName">,
+): string {
   for (const dados of [changes.new, changes.old]) {
     if (!dados) continue;
     for (const chave of CHAVES_DE_NOME) {
       const valor = dados[chave];
       if (typeof valor === "string" && valor.trim() && !UUID_VALUE.test(valor)) return valor.trim();
     }
+  }
+  if (
+    entrada?.entityTable === "users" &&
+    entrada.action.startsWith("auth.") &&
+    entrada.actorUserName
+  ) {
+    return entrada.actorUserName;
   }
   return REGISTRO_SEM_NOME;
 }
@@ -431,6 +525,8 @@ export function nomeDoRegistro(changes: AuditLogEntryDto["changes"]): string {
 export function summarizeChanges(
   changes: AuditLogEntryDto["changes"],
   action?: string,
+  /** Histórico das fichas: TODOS os campos e o valor inteiro, sem "…" (CRM-FINAL1 D5). */
+  completo = false,
 ): {
   summary: string;
   title: string;
@@ -450,11 +546,15 @@ export function summarizeChanges(
       };
     const moedaAntes = moedaDaLinha(before, after);
     const moedaDepois = moedaDaLinha(after, before);
+    const limite = completo ? Number.POSITIVE_INFINITY : LIMITE_DO_VALOR;
     const frase = (key: string) =>
-      `${FIELD_LABEL[key] ?? GENERIC_FIELD_LABEL}: ${formatFieldValue(key, before[key], moedaAntes)} → ${formatFieldValue(key, after[key], moedaDepois)}`;
-    const preview = keys.slice(0, 3).map(frase).join("; ");
+      `${rotuloDoCampo(key)}: ${formatFieldValue(key, before[key], moedaAntes, limite)} → ${formatFieldValue(key, after[key], moedaDepois, limite)}`;
+    const preview = keys
+      .slice(0, completo ? keys.length : 3)
+      .map(frase)
+      .join("; ");
     return {
-      summary: `${keys.length} campo(s) alterado(s) — ${preview}${keys.length > 3 ? "…" : ""}`,
+      summary: `${keys.length} campo(s) alterado(s) — ${preview}${!completo && keys.length > 3 ? "…" : ""}`,
       // A dica diz TODAS as alterações em frase (nunca o JSON do diff).
       title: keys.map(frase).join("\n"),
     };
@@ -504,6 +604,7 @@ function humanizeEnumValue(value: string): string {
 function formatLabelledValue(key: string, value: string): string | null {
   if (value in ROLE_VALUE_LABEL) return ROLE_VALUE_LABEL[value] ?? value;
   if (key === "status" && value in STATUS_VALUE_LABEL) return STATUS_VALUE_LABEL[value] ?? value;
+  if (key === "deal_type" && value in DEAL_TYPE_LABEL) return DEAL_TYPE_LABEL[value as DealType];
   return null;
 }
 
@@ -515,12 +616,37 @@ function formatDateValue(value: string): string | null {
   return null;
 }
 
-function formatStringValue(key: string, value: string): string {
+/** Limite do valor na linha da trilha geral; as fichas (Histórico) mostram o valor inteiro. */
+const LIMITE_DO_VALOR = 40;
+
+function formatStringValue(key: string, value: string, limite: number): string {
   const known = formatLabelledValue(key, value) ?? formatDateValue(value);
   if (known !== null) return known;
   if (UUID_VALUE.test(value)) return REGISTRO_VINCULADO;
-  if (SNAKE_CASE_VALUE.test(value)) return humanizeEnumValue(value).slice(0, 40);
-  return value.slice(0, 40);
+  if (SNAKE_CASE_VALUE.test(value)) return humanizeEnumValue(value).slice(0, limite);
+  return value.slice(0, limite);
+}
+
+/**
+ * Lista ou objeto do diff (sócios, endereço, marcadores) em texto legível: textos e números
+ * separados por vírgula; objeto, só os valores simples. Sem nada legível, `null` (vale "(alterado)").
+ */
+function formatCompositeValue(value: object, limite: number): string | null {
+  const itens: unknown[] = Array.isArray(value) ? value : Object.values(value);
+  const partes = itens
+    .map((item) => {
+      // Lista de objetos (sócios, CNAEs): o nome do item; sem nome, nada a dizer dele.
+      if (item !== null && typeof item === "object") {
+        const dono = item as Record<string, unknown>;
+        const nome = dono.name ?? dono.nome ?? dono.description ?? dono.descricao;
+        return typeof nome === "string" ? nome : "";
+      }
+      return typeof item === "string" || typeof item === "number" ? String(item) : "";
+    })
+    .map((texto) => texto.trim())
+    .filter(Boolean);
+  if (partes.length === 0) return itens.length === 0 ? "—" : null;
+  return partes.join(", ").slice(0, limite);
 }
 
 /**
@@ -587,15 +713,20 @@ function formatNumericValue(key: string, value: unknown, moeda: string): string 
   return Number.isInteger(numero) ? formatCount(numero) : numero.toLocaleString("pt-BR");
 }
 
-export function formatFieldValue(key: string, value: unknown, moeda = "BRL"): string {
+export function formatFieldValue(
+  key: string,
+  value: unknown,
+  moeda = "BRL",
+  limite = LIMITE_DO_VALOR,
+): string {
   if (OPAQUE_VALUE_FIELDS.has(key)) return "(alterado)";
   if (value === null || value === undefined) return "—";
   if (typeof value === "boolean") return value ? "Sim" : "Não";
   const numerico = formatNumericValue(key, value, moeda);
   if (numerico !== null) return numerico;
-  if (typeof value === "string") return formatStringValue(key, value);
-  if (typeof value === "object") return "(alterado)";
-  return String(value).slice(0, 40);
+  if (typeof value === "string") return formatStringValue(key, value, limite);
+  if (typeof value === "object") return formatCompositeValue(value, limite) ?? "(alterado)";
+  return String(value).slice(0, limite);
 }
 
 /**
@@ -703,7 +834,7 @@ export function AdminAuditTrailPage() {
                         {ENTITY_TABLE_LABEL[entry.entityTable] ?? GENERIC_ENTITY_TABLE_LABEL}
                       </td>
                       <td className="px-3 py-2 text-text-soft" title={entry.entityId}>
-                        {nomeDoRegistro(entry.changes)}
+                        {nomeDoRegistro(entry.changes, entry)}
                       </td>
                       <td className="max-w-md truncate px-3 py-2 text-text-soft" title={title}>
                         {summary}

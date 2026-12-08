@@ -141,4 +141,29 @@ describe("OpportunitiesPage — CMCRM-013 (Em risco)", () => {
       expect(screen.getByText("3 de 3 abertas")).toBeInTheDocument();
     });
   });
+
+  it("CRM-FINAL1 D6: com a lista filtrada, o risco conta só as abertas DA lista (nunca acima de 100%)", async () => {
+    listPipelinesMock.mockResolvedValue([buildPipeline()]);
+    listOpportunitiesMock.mockResolvedValue([
+      buildOpportunity({ id: "opp-1" }),
+      buildOpportunity({ id: "opp-2" }),
+      buildOpportunity({ id: "opp-3" }),
+      buildOpportunity({ id: "opp-4" }),
+    ]);
+    const fora = Array.from({ length: 19 }, (_, i) => buildRiskItem(`fora-${i}`));
+    getPipelineRiskMock.mockResolvedValue({
+      items: [buildRiskItem("opp-1"), ...fora],
+      totalValueAtRisk: 3000,
+      valueAtRiskBySeverity: { alto: 3000 },
+      countsBySeverity: { alto: 20 },
+      historyAvailable: true,
+    });
+
+    render(<OpportunitiesPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("1 de 4 abertas")).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/475/)).toBeNull();
+  });
 });

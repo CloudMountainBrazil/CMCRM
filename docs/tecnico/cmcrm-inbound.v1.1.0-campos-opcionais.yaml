@@ -84,3 +84,20 @@ components:
 # Resposta 201: nada muda; em reentrega da mesma versão com só estes campos diferentes, o CMCRM
 # ATUALIZA e responde fields_updated (nomes dos campos da raiz alterados e "item_details").
 # 422 invalid_payload: tipo errado ou fora da faixa, com details por campo.
+
+# ───────────────────────────────────────────────────────────────────────────────────────────────
+# CRM-FINAL1 (08/12/2026) — evento `proposal_step_approved`: quem aprovou CADA etapa.
+# Mudança ADITIVA, mesma versão 1.1.0. Em `POST /demands/{ref}/events`, o `details` deste evento
+# ganha UMA chave OPCIONAL (as três anteriores seguem iguais: proposal_version, step, steps_total):
+#
+#   details:
+#     approver_name:
+#       type: string
+#       minLength: 1
+#       maxLength: 120
+#       description: Nome de exibição de quem aprovou ESTA etapa (sem quebra de linha).
+#
+# Ausente = o CMCRM mostra "Etapa N de M aprovada em <data>" sem nome (nunca é exigida; um
+# PreSales antigo continua recebendo 202). Presente e fora da regra (não texto, vazio, mais de
+# 120 caracteres, caractere de controle) = 422 invalid_payload com field details.approver_name.
+# `GET /event-catalog` passa a listar `approver_name` em details_keys.proposal_step_approved.

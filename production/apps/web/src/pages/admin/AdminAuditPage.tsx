@@ -8,7 +8,6 @@ import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
 import { formatUsd } from "../../shared/currency.js";
 import { AGENTE_LABEL, TIPO_ALVO_LABEL, rotuloDe } from "../../shared/rotulos.js";
-import { chaveDoAlvo, resolverNomesDosAlvos } from "../../shared/nomeDoAlvo.js";
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   em_execucao: { label: "Em execução", variant: "warning" },
@@ -22,11 +21,16 @@ const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   orcamento_excedido: { label: "Orçamento excedido", variant: "danger" },
 };
 
-function rotuloDoAlvo(run: AiRunDto, nomes: Map<string, string>): string {
+/** Tipos de alvo que o servidor sabe nomear (`targetName`); os demais ficam só com o tipo. */
+const ALVOS_COM_NOME = new Set(["lead", "opportunity", "company"]);
+/** Alvo apagado ou fora do alcance do usuário. */
+const REGISTRO_REMOVIDO = "registro removido";
+
+function rotuloDoAlvo(run: AiRunDto): string {
   if (!run.targetType || run.targetType === "none") return "—";
   const tipo = rotuloDe(TIPO_ALVO_LABEL, run.targetType);
-  const nome = run.targetId ? nomes.get(chaveDoAlvo(run.targetType, run.targetId)) : undefined;
-  return nome ? `${tipo}: ${nome}` : tipo;
+  if (!run.targetId || !ALVOS_COM_NOME.has(run.targetType)) return tipo;
+  return `${tipo}: ${run.targetName?.trim() || REGISTRO_REMOVIDO}`;
 }
 
 /**
@@ -39,13 +43,11 @@ export function AdminAuditPage() {
   const [runs, setRuns] = useState<AiRunDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [nomes, setNomes] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
     listAiRuns()
       .then((lista) => {
         setRuns(lista);
-        void resolverNomesDosAlvos(lista).then(setNomes);
       })
       .catch((err) => setError(mensagemDeCarregamento(err, "a auditoria")))
       .finally(() => setLoading(false));
@@ -94,7 +96,7 @@ export function AdminAuditPage() {
                   </td>
                   <td className="px-3 py-2 text-text">{rotuloDe(AGENTE_LABEL, run.agentKey)}</td>
                   <td className="px-3 py-2 text-text-soft" title={run.targetId ?? undefined}>
-                    {rotuloDoAlvo(run, nomes)}
+                    {rotuloDoAlvo(run)}
                   </td>
                   <td
                     className="max-w-xs truncate px-3 py-2 text-text-soft"

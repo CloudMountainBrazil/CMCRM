@@ -87,7 +87,7 @@ type OpportunityView = "kanban" | "tabela";
  */
 function resumirCarteiraDeNegocios(
   opportunities: OpportunityListItemDto[],
-  emRiscoServidor: number,
+  idsEmRiscoServidor: ReadonlySet<string>,
 ) {
   const abertas = opportunities.filter((opportunity) => opportunity.stageType === "aberta");
   return {
@@ -97,7 +97,11 @@ function resumirCarteiraDeNegocios(
       (soma, opportunity) => soma + opportunityValueNumber(opportunity),
       0,
     ),
-    emRisco: emRiscoServidor,
+    // CRM-FINAL1 D6: numerador e denominador saem da MESMA lista (a que a tela mostra, já com os
+    // filtros): "em risco" é a interseção do que o servidor marcou com as abertas daqui, por
+    // construção nunca acima de 100%. Antes era a contagem do funil inteiro sobre as abertas
+    // filtradas ("19 de 4 abertas" = 475%).
+    emRisco: abertas.filter((opportunity) => idsEmRiscoServidor.has(opportunity.id)).length,
     semProximaAcao: abertas.filter((opportunity) => !opportunity.nextAction?.trim()).length,
   };
 }
@@ -351,14 +355,14 @@ export function OpportunitiesPage() {
   const [pendingValidation, setPendingValidation] = useState<PendingValidation | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   /** CMCRM-013: mesma contagem que Relatórios mostra em "Negócios em risco" — ver comentário de `resumirCarteiraDeNegocios`. */
-  const [emRiscoServidor, setEmRiscoServidor] = useState(0);
+  const [idsEmRiscoServidor, setIdsEmRiscoServidor] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     if (!podeVerRelatorios) return undefined;
     let cancelled = false;
     getPipelineRisk().then(
       (data) => {
-        if (!cancelled) setEmRiscoServidor(data.items.length);
+        if (!cancelled) setIdsEmRiscoServidor(new Set(data.items.map((item) => item.id)));
       },
       () => {
         /* silencioso: faixa cai para 0 em vez de quebrar a tela por uma métrica secundária */
@@ -654,7 +658,7 @@ export function OpportunitiesPage() {
 
   const rows: OpportunityRow[] = filteredOpportunities.map((opportunity) => ({ opportunity }));
 
-  const carteira = resumirCarteiraDeNegocios(opportunities, emRiscoServidor);
+  const carteira = resumirCarteiraDeNegocios(filteredOpportunities, idsEmRiscoServidor);
   const proporcaoDeAbertas = (parte: number) =>
     carteira.abertas === 0 ? 0 : parte / carteira.abertas;
 
