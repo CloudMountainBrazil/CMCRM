@@ -636,7 +636,11 @@ export function ProposalsPanel({
                     className="px-2.5 py-1 type-button-sm"
                     data-testid="baixar-proposta-pdf"
                     title={proposal.documentFilename}
-                    onClick={() => void handleDownloadProposalDocument(proposal.id).then((msg) => msg && setError(msg))}
+                    onClick={() =>
+                      void handleDownloadProposalDocument(proposal.id).then(
+                        (msg) => msg && setError(msg),
+                      )
+                    }
                   >
                     Baixar proposta (PDF)
                   </Button>

@@ -356,10 +356,7 @@ function HistoricoDaEmpresa({
 }) {
   if (auditForbidden) {
     return (
-      <EmptyState
-        title={HISTORICO_RESTRITO_TITULO}
-        description={HISTORICO_RESTRITO_DESCRICAO}
-      />
+      <EmptyState title={HISTORICO_RESTRITO_TITULO} description={HISTORICO_RESTRITO_DESCRICAO} />
     );
   }
   if (auditEntries.length === 0) {
