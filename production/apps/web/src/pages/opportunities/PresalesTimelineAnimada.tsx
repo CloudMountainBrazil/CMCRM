@@ -113,6 +113,8 @@ const COR_DO_EVENTO: Record<NomeDeEvento, CorEvento> = {
   project_canceled: "cinza",
   // Amarelo, a cor de "atenção, pendente": a revisão que já tinha sido feita voltou a ficar aberta.
   requirements_review_reopened: "amarelo",
+  // Cinza: é atividade que tira uma proposta de cena, não um desfecho de negócio.
+  proposal_discarded: "cinza",
 };
 
 function corDoEvento(event: string): CorEvento {

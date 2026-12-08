@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 import { Badge, EmptyState, SectionCard, SkeletonStack } from "./ui.js";
@@ -29,6 +30,8 @@ export function MeetingDetailPage() {
   const [meeting, setMeeting] = useState<MeetingDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  // CRM-AUD2: enviar gravação (inicia o processamento) exige `business.write`.
+  const podeEscrever = usePodeEscrever();
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
   const [comparison, setComparison] = useState<MeetingReadaiComparisonDto | null>(null);
@@ -127,7 +130,7 @@ export function MeetingDetailPage() {
         </p>
       </SectionCard>
 
-      {!meeting.recordingStorageKey ? (
+      {podeEscrever && !meeting.recordingStorageKey ? (
         <SectionCard title="Gravação">
           <p className="font-sans type-aux text-text-soft">
             Envie a gravação real da reunião para iniciar a transcrição (OpenAI whisper-1 — Deepgram

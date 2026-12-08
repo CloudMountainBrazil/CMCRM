@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -60,6 +61,7 @@ export function CreateTaskDialog({
   initialCompanyId,
   initialOpportunityId,
 }: CreateTaskDialogProps) {
+  const podeEscrever = usePodeEscrever();
   const escrita = useEscritaBloqueada();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -127,6 +129,9 @@ export function CreateTaskDialog({
       setSubmitting(false);
     }
   }
+
+  // CRM-AUD2: criar/editar exige `business.write` (BusinessWriteGuard no servidor).
+  if (!podeEscrever) return null;
 
   return (
     <Dialog

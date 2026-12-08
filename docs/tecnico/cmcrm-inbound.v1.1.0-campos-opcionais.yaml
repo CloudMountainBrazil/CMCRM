@@ -1,0 +1,86 @@
+# CRM-ENT2 (07/12/2026) — trecho PRONTO para a spec `cmcrm-inbound.v1.yaml`.
+# A spec mora no repositório do CMSaaS (docs/cdc/16-contratos). Este arquivo NÃO é a spec: é o
+# que entra nela. O agent-master leva à dona do CMSaaS.
+#
+# 1) info.version: 1.0.x  ->  1.1.0   (mudança ADITIVA: todos os campos abaixo são opcionais;
+#    quem não os manda continua válido. Não é v2.)
+#
+# 2) Em components.schemas, substitua/estenda ProposalItem e ProposalPush (ao lado dos campos que
+#    já existem, que não mudam). Regra de todos os campos novos: AUSENTES quando não existem,
+#    nunca zero. Margem, custo e markup NUNCA vêm; se vierem, o CMCRM os ignora e não os grava.
+#
+info:
+  version: 1.1.0
+
+components:
+  schemas:
+    ProposalItem:
+      # ...campos atuais (code, description, quantity, unit_price, discount_percent, line_total)...
+      properties:
+        part_number:
+          type: string
+          maxLength: 200
+          description: Part number do fabricante.
+        manufacturer:
+          type: string
+          maxLength: 200
+        unit:
+          type: string
+          maxLength: 40
+          description: Unidade de medida (un, m, cj...).
+        category:
+          type: string
+          maxLength: 200
+          description: Disciplina do item.
+        specification:
+          type: string
+          maxLength: 4000
+          description: Especificação técnica; o CMCRM a mostra expansível.
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Confiança do motor do Pre-Sales no item. Uso interno; não é exibida ao cliente final.
+        tax_percent:
+          type: number
+          minimum: 0
+          maximum: 100
+          multipleOf: 0.01
+          description: Imposto total do item, em %, 2 casas (ex. 27.65). Só vem quando o motor fiscal do tenant está ligado.
+        taxes:
+          type: object
+          description: Detalhe dos impostos do item. Só vem com o motor fiscal ligado. Chaves ausentes = não informado (nunca 0).
+          properties:
+            icms: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
+            ipi: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
+            pis_cofins: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
+            iss: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
+            st:
+              type: boolean
+              description: Há substituição tributária.
+    ProposalPush:
+      # ...campos atuais (presales_proposal_id, version, status, total_value, items, approval, document, link...)...
+      properties:
+        tax_included:
+          type: boolean
+          description: true = unit_price e line_total já incluem imposto.
+        delivery_days:
+          type: integer
+          minimum: 0
+          maximum: 3650
+          description: Prazo de entrega em dias.
+        commercial_assumptions:
+          type: string
+          maxLength: 4000
+        exclusions:
+          type: string
+          maxLength: 4000
+        bom_source:
+          type: string
+          enum: [pricing_sheet, manual_table]
+          description: Origem do BOM (planilha de precificação ou tabela manual).
+# Retentativa: o CMPCP reenvia os MESMOS bytes (corpo serializado uma vez, chaves em ordem fixa);
+# a Idempotency-Key e o hash do corpo inteiro seguem como no v1.
+# Resposta 201: nada muda; em reentrega da mesma versão com só estes campos diferentes, o CMCRM
+# ATUALIZA e responde fields_updated (nomes dos campos da raiz alterados e "item_details").
+# 422 invalid_payload: tipo errado ou fora da faixa, com details por campo.

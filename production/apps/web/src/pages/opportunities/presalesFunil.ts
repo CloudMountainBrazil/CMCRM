@@ -143,7 +143,7 @@ const DEFINICOES: readonly DefinicaoDoPasso[] = [
   },
   {
     chave: "enviada_ao_cliente",
-    rotulo: "Enviada ao cliente",
+    rotulo: "Entregue pelo Pre-Sales",
     acendem: ["proposal_sent"],
     opcional: false,
     contagem: "eventos",

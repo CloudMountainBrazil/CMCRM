@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useEffect, useState } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
@@ -27,6 +28,7 @@ export interface ConvertLeadDialogProps {
  * nesta mesma pasta.
  */
 export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps) {
+  const podeEscrever = usePodeEscrever();
   const escrita = useEscritaBloqueada();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -85,6 +87,9 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
       setSubmitting(false);
     }
   }
+
+  // CRM-AUD2: criar/editar exige `business.write` (BusinessWriteGuard no servidor).
+  if (!podeEscrever) return null;
 
   return (
     <RadixDialog.Root open={open} onOpenChange={handleOpenChange}>

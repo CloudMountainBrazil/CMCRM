@@ -19,7 +19,7 @@ A instalação não está pareada com o PreSales. Confira o selo no topo da aba 
 Quando o pré-vendas propõe um valor, ele substitui o da oportunidade. A Trilha de valor, na Visão geral, mostra quem mudou, quando e o valor anterior.
 
 **Uma oportunidade apareceu em "Sem dono".**
-A empresa não tem responsável cadastrado ou a oportunidade veio do pré-vendas. Atribua alguém na própria fila.
+A empresa não tem responsável cadastrado ou a oportunidade veio do pré-vendas. Atribua alguém na própria fila. Se veio do pré-vendas, os administradores já foram avisados no sino.
 
 **O envio de um arquivo foi recusado.**
 Arquivos passam por antivírus e por limite de tamanho (a tela de Documentos informa o limite). Documentos enviados à IA têm limite de 300 páginas.
@@ -31,7 +31,7 @@ Não crie um segundo cadastro. Peça ao administrador para fundir os registros.
 Ações de IA que alteram dados seguem as regras de aprovação da organização. Procure o pedido em Aprovações.
 
 **Posso editar a proposta que o pré-vendas mandou?**
-Não pelo CMCRM. A proposta chega como registro. Mudanças acontecem no PreSales e chegam como nova versão.
+Não pelo CMCRM. A proposta chega como registro ("Entregue pelo Pre-Sales"), com o arquivo em PDF. Mudanças acontecem no PreSales e chegam como nova versão.
 
 **A tela carrega e trava na primeira chamada.** (administrador)
 Confira se a origem usada no navegador está em `WEB_ORIGIN` e, atrás de um nome de domínio, em `VITE_HOSTS_ALTERNATIVOS`.

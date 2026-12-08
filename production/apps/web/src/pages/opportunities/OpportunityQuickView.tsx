@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { resumoDaProposta } from "../proposals/format.js";
 import type { ReactNode } from "react";
 import { opportunityOriginLabel, type OpportunityListItemDto } from "../../api/opportunities.js";
 import { DEAL_TYPE_LABEL, type DealType } from "../../api/pipelines.js";
@@ -167,7 +168,9 @@ export function OpportunityQuickView({
 
         <QuickViewCard title="Situação atual">
           {opportunity.latestProposalSummary ? (
-            <p className="font-sans type-body text-text">{opportunity.latestProposalSummary}</p>
+            <p className="font-sans type-body text-text">
+              {resumoDaProposta(opportunity.latestProposalSummary)}
+            </p>
           ) : (
             <QuickViewField
               label="Último contato"

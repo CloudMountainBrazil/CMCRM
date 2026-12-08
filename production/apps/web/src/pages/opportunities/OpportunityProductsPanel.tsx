@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { X } from "lucide-react";
@@ -15,6 +16,7 @@ import {
 import { listProducts, type ProductDto } from "../../api/products.js";
 import type { ProposalDetailDto } from "../../api/proposals.js";
 import { formatCurrencyBRL } from "./format.js";
+import { ProposalItemsTable } from "../proposals/ProposalItemsTable.js";
 import { formatEventDateShort } from "../../shared/datetime.js";
 
 interface ItemFormState {
@@ -106,6 +108,8 @@ export interface OpportunityProductsPanelProps {
   opportunityId: string | undefined;
   /** Disparado depois de uma promoção real — o pai pode recarregar resumo/aba Propostas. */
   onPromoted?: () => void;
+  /** CRM-ENT: muda quando o canal ao vivo avisa que algo chegou do Pre-Sales — recarrega rascunho e BOM. */
+  refreshKey?: number;
 }
 
 /**
@@ -118,7 +122,10 @@ export interface OpportunityProductsPanelProps {
 export function OpportunityProductsPanel({
   opportunityId,
   onPromoted,
+  refreshKey = 0,
 }: OpportunityProductsPanelProps) {
+  // CRM-AUD2: adicionar/editar/remover produto e promover a Proposta exigem `business.write`.
+  const podeEscrever = usePodeEscrever();
   const [items, setItems] = useState<OpportunityProductDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -166,11 +173,11 @@ export function OpportunityProductsPanel({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   useEffect(() => {
     void loadBom();
-  }, [loadBom]);
+  }, [loadBom, refreshKey]);
 
   async function onPromote() {
     if (!opportunityId) return;
@@ -203,27 +210,29 @@ export function OpportunityProductsPanel({
         <h3 className="font-sans text-xs font-semibold text-text-soft">
           Rascunho ({draftItems.length})
         </h3>
-        <div className="flex items-center gap-2">
-          <ItemDialog
-            opportunityId={opportunityId}
-            trigger={
-              <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
-                + Produto
-              </Button>
-            }
-            onSaved={load}
-          />
-          <Button
-            type="button"
-            variant="primary"
-            className="px-2.5 py-1 type-button-sm"
-            disabled={draftItems.length === 0 || promoting}
-            onClick={() => void onPromote()}
-            data-testid="opportunity-products-promote"
-          >
-            {promoting ? "Promovendo…" : "Promover a Proposta"}
-          </Button>
-        </div>
+        {podeEscrever ? (
+          <div className="flex items-center gap-2">
+            <ItemDialog
+              opportunityId={opportunityId}
+              trigger={
+                <Button type="button" variant="secondary" className="px-2.5 py-1 type-button-sm">
+                  + Produto
+                </Button>
+              }
+              onSaved={load}
+            />
+            <Button
+              type="button"
+              variant="primary"
+              className="px-2.5 py-1 type-button-sm"
+              disabled={draftItems.length === 0 || promoting}
+              onClick={() => void onPromote()}
+              data-testid="opportunity-products-promote"
+            >
+              {promoting ? "Promovendo…" : "Promover a Proposta"}
+            </Button>
+          </div>
+        ) : null}
       </div>
       {promoteError ? <InlineError message={promoteError} /> : null}
 
@@ -302,6 +311,7 @@ function ItemRow({
   onChanged: () => void;
   approvedProposalId: string | null;
 }) {
+  const podeEscrever = usePodeEscrever();
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const badge = statusBadge(item, approvedProposalId);
@@ -343,7 +353,7 @@ function ItemRow({
         </div>
         <div className="flex items-center gap-2">
           <Badge variant={badge.variant}>{badge.label}</Badge>
-          {!promoted ? (
+          {!promoted && podeEscrever ? (
             <>
               <ItemDialog
                 opportunityId={opportunityId}
@@ -571,7 +581,9 @@ function describeApprovedBomOrigin(proposal: ProposalDetailDto): string {
   if (proposal.presales?.approvedAt) {
     parts.push(`em ${formatEventDateShort(proposal.presales.approvedAt)}`);
   }
-  return `Aprovado no Pre-Sales — ${parts.join(", ")}`;
+  return proposal.presales
+    ? `Entregue pelo Pre-Sales — ${parts.join(", ")}`
+    : `Aprovado no Pre-Sales — ${parts.join(", ")}`;
 }
 
 /**
@@ -623,67 +635,20 @@ function ApprovedBomSection({
 
       {!loading && !error && !proposal ? (
         <EmptyState
-          title="Nenhuma proposta aprovada ainda"
-          description="O BOM aparece aqui quando uma proposta comercial ou técnico-comercial do Pre-Sales for aprovada, enviada, aceita ou vencer dentro da validade (D21) — o mesmo evento que passa a valer como valor da oportunidade."
+          title="Nenhuma proposta entregue ainda"
+          description="O BOM aparece aqui assim que o Pre-Sales entregar uma proposta nesta oportunidade — sempre a versão mais recente, com os itens e os códigos."
         />
       ) : null}
 
       {!loading && !error && proposal ? (
         <div className="flex flex-col gap-2">
-          <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-            <table className="w-full border-collapse font-sans text-xs">
-              <caption className="sr-only">Itens da proposta aprovada v{proposal.version}</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="h-9 px-2.5 text-left type-th text-text-muted">
-                    Descrição
-                  </th>
-                  <th scope="col" className="h-9 px-2.5 text-right type-th text-text-muted">
-                    Qtd.
-                  </th>
-                  <th scope="col" className="h-9 px-2.5 text-right type-th text-text-muted">
-                    Preço unit.
-                  </th>
-                  <th scope="col" className="h-9 px-2.5 text-right type-th text-text-muted">
-                    Desconto
-                  </th>
-                  <th scope="col" className="h-9 px-2.5 text-right type-th text-text-muted">
-                    Total da linha
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {proposal.items.map((item) => (
-                  <tr key={item.id} className="border-b border-border last:border-b-0">
-                    <td className="h-9 px-2.5 text-text">{item.description}</td>
-                    <td className="h-9 px-2.5 text-right text-text">{item.quantity}</td>
-                    <td className="h-9 px-2.5 text-right text-text">
-                      {formatCurrencyBRL(Number(item.unitPrice))}
-                    </td>
-                    <td className="h-9 px-2.5 text-right text-text">
-                      {Number(item.discountPercent) > 0 ? `${item.discountPercent}%` : "—"}
-                    </td>
-                    <td className="h-9 px-2.5 text-right text-text">
-                      {formatCurrencyBRL(Number(item.lineTotal))}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td
-                    colSpan={4}
-                    className="h-9 px-2.5 text-right font-sans font-semibold text-text"
-                  >
-                    Total geral
-                  </td>
-                  <td className="h-9 px-2.5 text-right font-sans font-semibold text-text">
-                    {formatCurrencyBRL(Number(proposal.totalValue))}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+          <ProposalItemsTable
+            items={proposal.items}
+            currency={proposal.currency}
+            totalValue={proposal.totalValue}
+            legenda={`Itens da proposta v${proposal.version}`}
+            impostoIncluso={proposal.presales?.taxIncluded}
+          />
         </div>
       ) : null}
     </section>

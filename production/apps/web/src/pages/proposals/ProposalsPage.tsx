@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
@@ -90,6 +91,8 @@ export function ProposalsPage() {
   const [showArchived, setShowArchived] = useState(false);
   const archiveAction = useArchiveAction(updateProposal);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
+  // CRM-AUD2: arquivar exige `business.write` (BusinessWriteGuard).
+  const podeEscrever = usePodeEscrever();
   /**
    * `useAsyncData` (não `useEffect` com `setLoading(true)` síncrono) — mesmo motivo de
    * `MeetingsPage.tsx`: refetch controlado por dependência (`showArchived`), sem o
@@ -209,6 +212,7 @@ export function ProposalsPage() {
             </button>
           );
         }
+        if (!podeEscrever) return <span className="text-text-muted">—</span>;
         return (
           <button
             type="button"

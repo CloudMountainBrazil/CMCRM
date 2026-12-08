@@ -77,6 +77,7 @@ describe("proposals: download do documento real recebido do Pre-Sales (Supertest
   let adminApp: NestFastifyApplication;
   let storageRoot: string;
   let proposalId: string;
+  let opportunityIdDaProposta: string;
   let documentSha256: string;
   const DOCUMENT_SIZE_BYTES = 57333;
 
@@ -96,6 +97,7 @@ describe("proposals: download do documento real recebido do Pre-Sales (Supertest
       { description: "Item único", unitPrice: 1000, discountPercent: 0 },
     ]);
     proposalId = proposal.id;
+    opportunityIdDaProposta = opportunityId;
 
     const demanda = await getMigratorDb()
       .insertInto("presales_demands")
@@ -171,6 +173,16 @@ describe("proposals: download do documento real recebido do Pre-Sales (Supertest
     const corpo = res.body as Buffer;
     expect(corpo).toHaveLength(DOCUMENT_SIZE_BYTES);
     expect(createHash("sha256").update(corpo).digest("hex")).toBe(documentSha256);
+  });
+
+  it("CRM-ENT: a lista da oportunidade traz o arquivo à vista (nome e tamanho), para o botão do cartão e a aba Documentos", async () => {
+    const lista = await request(adminApp.getHttpServer())
+      .get(`/proposals?opportunityId=${opportunityIdDaProposta}`)
+      .set("Authorization", "Bearer fake-token")
+      .expect(200);
+    const item = (lista.body as Array<Record<string, unknown>>).find((p) => p.id === proposalId);
+    expect(item).toMatchObject({ documentFilename: "proposta-v1.pdf" });
+    expect(Number(item?.documentSizeBytes)).toBe(DOCUMENT_SIZE_BYTES);
   });
 
   it("usuário sem acesso à oportunidade dona não baixa o documento (404, não vaza existência)", async () => {

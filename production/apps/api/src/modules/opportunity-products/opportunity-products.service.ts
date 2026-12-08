@@ -116,8 +116,39 @@ export class OpportunityProductsService {
    */
   async approvedBom(tenantContext: TenantContext, viewerEmail: string, opportunityId?: string) {
     await this.assertOpportunityReadAccess(tenantContext, viewerEmail, opportunityId);
-    const trilha = await this.valueTrail.listarDaOportunidade(tenantContext, opportunityId!, 200);
-    const proposalId = escolherPropostaAprovada(trilha);
+    // CRM-ENT (ordem do dono, 07/12/2026): o BOM mostra SEMPRE os itens da proposta mais recente
+    // ENTREGUE pelo Pre-Sales — com o valor igual ao da oportunidade ou não (antes só aparecia se a
+    // trilha de valor tivesse uma linha da proposta, e sumia quando o valor não mudava). Sem
+    // proposta do Pre-Sales, vale a regra anterior (a que decidiu o valor, D21).
+    const entregue = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("proposals")
+        .select("id")
+        .where("opportunity_id", "=", opportunityId!)
+        .where("origin", "=", "presales")
+        .where("archived_at", "is", null)
+        // CRM-DISC: o que o PreSales descartou sai do BOM; o vigente volta a ser a versão anterior.
+        .where("presales_discarded_at", "is", null)
+        .orderBy("created_at", "desc")
+        .orderBy("version", "desc")
+        .executeTakeFirst(),
+    );
+    let proposalId: string | null = entregue?.id ?? null;
+    if (!proposalId) {
+      const trilha = await this.valueTrail.listarDaOportunidade(tenantContext, opportunityId!, 200);
+      const descartadas = await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .selectFrom("proposals")
+          .select("id")
+          .where("opportunity_id", "=", opportunityId!)
+          .where("presales_discarded_at", "is not", null)
+          .execute(),
+      );
+      const fora = new Set(descartadas.map((d) => d.id));
+      proposalId = escolherPropostaAprovada(
+        trilha.filter((l) => !l.proposalId || !fora.has(l.proposalId)),
+      );
+    }
     if (!proposalId) return { proposal: null };
     const proposal = await this.proposals.findById(tenantContext, viewerEmail, proposalId);
     return { proposal };

@@ -60,8 +60,28 @@ const LIST_COLUMNS = [
   "proposals.created_at as createdAt",
   "proposals.updated_at as updatedAt",
   "proposals.archived_at as archivedAt",
+  // CRM-DISC (migration 0152): o PreSales descartou este rascunho. Nulo = vigente.
+  "proposals.presales_discarded_at as presalesDiscardedAt",
   sql<number>`(select count(*)::int from proposal_items where proposal_items.proposal_id = proposals.id)`.as(
     "itemCount",
+  ),
+  // CRM-ENT: o PDF entregue pelo Pre-Sales aparece no cartão da proposta e na aba Documentos sem
+  // abrir o detalhe. Só existe quando o arquivo já foi RECEBIDO (`document_uploaded_at`); o nome é
+  // o declarado pelo PreSales e o download é sempre `GET /proposals/:id/document`.
+  sql<
+    string | null
+  >`(select ppp.document_filename from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id and ppp.document_uploaded_at is not null limit 1)`.as(
+    "documentFilename",
+  ),
+  sql<
+    string | null
+  >`(select ppp.document_size_bytes::text from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id and ppp.document_uploaded_at is not null limit 1)`.as(
+    "documentSizeBytes",
+  ),
+  sql<
+    string | null
+  >`(select ppp.document_uploaded_at from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id and ppp.document_uploaded_at is not null limit 1)`.as(
+    "documentReceivedAt",
   ),
 ] as const;
 
@@ -89,6 +109,16 @@ const ITEM_COLUMNS = [
   // catálogo — `productId` nulo com `externalCode` presente é exatamente "veio com código e não
   // achamos o produto", que é diferente de "veio sem código".
   "proposal_items.external_code as externalCode",
+  // CRM-ENT2 (migration 0151): opcionais do item entregue pelo CMPCP; nulos quando não vieram.
+  // `confidence` e `tax_percent` seguem como string (numeric do Postgres), como os outros números.
+  "proposal_items.part_number as partNumber",
+  "proposal_items.manufacturer",
+  "proposal_items.unit",
+  "proposal_items.category",
+  "proposal_items.specification",
+  "proposal_items.confidence",
+  "proposal_items.tax_percent as taxPercent",
+  "proposal_items.taxes",
 ] as const;
 
 /**
@@ -339,6 +369,7 @@ export class ProposalsService {
           "presales_proposal_provenance.demand_id",
         )
         .select([
+          "presales_proposal_provenance.demand_id as demandId",
           "presales_proposal_provenance.presales_proposal_id as presalesProposalId",
           "presales_proposal_provenance.presales_version as presalesVersion",
           "presales_proposal_provenance.presales_status as presalesStatus",
@@ -357,14 +388,44 @@ export class ProposalsService {
           "presales_proposal_provenance.items_matched as itemsMatched",
           "presales_proposal_provenance.items_unmatched as itemsUnmatched",
           "presales_proposal_provenance.received_at as receivedAt",
+          // CRM-ENT2 (migration 0151): opcionais da raiz; nulos quando não vieram.
+          "presales_proposal_provenance.tax_included as taxIncluded",
+          "presales_proposal_provenance.delivery_days as deliveryDays",
+          "presales_proposal_provenance.commercial_assumptions as commercialAssumptions",
+          "presales_proposal_provenance.exclusions",
+          "presales_proposal_provenance.bom_source as bomSource",
           "presales_demands.demand_ref as demandRef",
         ])
         .where("presales_proposal_provenance.proposal_id", "=", proposalId)
         .executeTakeFirst(),
     );
     if (!linha) return null;
+    const { demandId, ...origem } = linha;
+    // CRM-ENT: a aprovação de TODAS as etapas do fluxo do Pre-Sales. Cada etapa concluída chega
+    // como o evento `proposal_step_approved` (etapa, total, quem, quando) — antes só o aprovador
+    // final aparecia na tela e as etapas anteriores só existiam na API da linha do tempo.
+    const eventos = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("presales_demand_events")
+        .select(["actor_name as approvedByName", "occurred_at as approvedAt", "details"])
+        .where("demand_id", "=", demandId)
+        .where("event", "=", "proposal_step_approved")
+        .orderBy("occurred_at", "asc")
+        .execute(),
+    );
+    const approvals = eventos
+      .filter((e) => Number(e.details?.proposal_version) === Number(linha.presalesVersion))
+      .map((e) => ({
+        step: e.details?.step === undefined ? null : Number(e.details.step),
+        stepsTotal: e.details?.steps_total === undefined ? null : Number(e.details.steps_total),
+        approvedByName: e.approvedByName,
+        approvedAt:
+          e.approvedAt instanceof Date ? e.approvedAt.toISOString() : String(e.approvedAt),
+      }))
+      .sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
     return {
-      ...linha,
+      ...origem,
+      approvals,
       approvalMaxDiscountPercent:
         linha.approvalMaxDiscountPercent === null ? null : Number(linha.approvalMaxDiscountPercent),
       documentSizeBytes: linha.documentSizeBytes === null ? null : Number(linha.documentSizeBytes),

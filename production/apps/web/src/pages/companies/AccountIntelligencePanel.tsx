@@ -1,4 +1,6 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { ComEscrita } from "../../shared/ComEscrita.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { formatCurrencyBRL } from "../../shared/currency.js";
 import { mensagemGeracaoNaoConcluida } from "../../shared/rotulos.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -398,6 +400,8 @@ function NextBestActionsCard({
   sections?: AccountGeneratedSections;
   onCreateTask: (title: string, why: string, dueInDays: number) => void;
 }) {
+  // CRM-AUD2: criar tarefa a partir da sugestão exige `business.write`.
+  const podeEscrever = usePodeEscrever();
   return (
     <Card title="Próximas melhores ações" origin="ia">
       {sections?.nextBestActions && sections.nextBestActions.length > 0 ? (
@@ -409,12 +413,14 @@ function NextBestActionsCard({
             >
               <span className="type-body font-medium text-text">{action.title}</span>
               <p className="font-sans type-aux text-text-muted">{action.why}</p>
-              <Button
-                variant="secondary"
-                onClick={() => onCreateTask(action.title, action.why, action.suggestedDueInDays)}
-              >
-                Criar tarefa ({action.suggestedDueInDays}d)
-              </Button>
+              {podeEscrever ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => onCreateTask(action.title, action.why, action.suggestedDueInDays)}
+                >
+                  Criar tarefa ({action.suggestedDueInDays}d)
+                </Button>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -506,6 +512,8 @@ function ObjectionsCard({
   objectionBusyId: string | null;
   onStatusChange: (objectionId: string, status: "resolvida" | "descartada") => void;
 }) {
+  // CRM-AUD2: resolver/descartar objeção exige `business.write`.
+  const podeEscrever = usePodeEscrever();
   return (
     <Card title="Objeções reais" origin="banco">
       {objectionsError ? <InlineError message={objectionsError} className="type-aux" /> : null}
@@ -532,7 +540,7 @@ function ObjectionsCard({
                   {OBJECTION_SOURCE_LABEL[objection.sourceType] ?? objection.sourceType} ·{" "}
                   {formatDateTime(objection.createdAt)}
                 </span>
-                {objection.status === "aberta" ? (
+                {podeEscrever && objection.status === "aberta" ? (
                   <div className="flex gap-1.5">
                     <Button
                       variant="secondary"
@@ -925,9 +933,11 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
             <span className="font-sans type-aux text-warning">{cache.staleLabel}</span>
           ) : null}
         </div>
-        <Button onClick={handleGenerate} disabled={running}>
-          {generateButtonLabel(running, Boolean(generated))}
-        </Button>
+        <ComEscrita>
+          <Button onClick={handleGenerate} disabled={running}>
+            {generateButtonLabel(running, Boolean(generated))}
+          </Button>
+        </ComEscrita>
       </SectionCard>
 
       {notice ? (
@@ -992,13 +1002,15 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
           objectionBusyId={objectionBusyId}
           onStatusChange={handleObjectionStatus}
         />
-        <AskCard
-          question={question}
-          onQuestionChange={setQuestion}
-          asking={asking}
-          onSubmit={handleAsk}
-          answer={answer}
-        />
+        <ComEscrita>
+          <AskCard
+            question={question}
+            onQuestionChange={setQuestion}
+            asking={asking}
+            onSubmit={handleAsk}
+            answer={answer}
+          />
+        </ComEscrita>
         <WhitespaceCard facts={facts} />
         <BenchmarkCard facts={facts} />
       </div>

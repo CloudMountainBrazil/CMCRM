@@ -1,8 +1,12 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEffect, useState } from "react";
 import { useShellData } from "../../shell/useSession.js";
 import { formatFileSize } from "../../shared/number.js";
 import { Badge, FileDropzone, type BadgeVariant } from "./ui.js";
+import { handleDownloadProposalDocument } from "../proposals/downloadProposalDocument.js";
+import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/proposals.js";
+import { formatarMoeda } from "../proposals/format.js";
 import {
   listDocuments,
   updateDocument,
@@ -45,6 +49,8 @@ function formatBytes(sizeBytes: string): string {
 export interface DocumentsPanelProps {
   companyId?: string;
   opportunityId?: string;
+  /** CRM-ENT: muda quando o canal ao vivo avisa que algo chegou do Pre-Sales — recarrega a lista. */
+  refreshKey?: number;
 }
 
 /**
@@ -79,17 +85,24 @@ const DOCUMENT_EXTENSIONS = [
   ".zip",
 ] as const;
 
-export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps) {
+export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: DocumentsPanelProps) {
   // Fase 3 (A6): o limite real desta organização, não um número cravado no código.
   const { organization, user } = useShellData();
   const uploadMaxBytes = organization?.uploadMaxBytes ?? 25 * 1024 * 1024;
   const [documents, setDocuments] = useState<DocumentDto[]>([]);
   const [loading, setLoading] = useState(true);
+  // CRM-ENT: as propostas ENTREGUES pelo Pre-Sales com arquivo — entradas só de leitura.
+  const [propostas, setPropostas] = useState<ProposalListItemDto[]>([]);
   const [generation, setGeneration] = useState(0);
+  const [erroDeDownload, setErroDeDownload] = useState<{ id: string; message: string } | null>(
+    null,
+  );
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivado, como o backend já faz. */
   const [showArchived, setShowArchived] = useState(false);
   const archiveAction = useArchiveAction(updateDocument);
   const isOrgAdmin = user?.role === "org_admin";
+  // CRM-AUD2: enviar e arquivar documento exige `business.write` (BusinessWriteGuard).
+  const podeEscrever = usePodeEscrever();
 
   useEffect(() => {
     let cancelled = false;
@@ -102,7 +115,26 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
     return () => {
       cancelled = true;
     };
-  }, [companyId, opportunityId, generation, showArchived]);
+  }, [companyId, opportunityId, generation, showArchived, refreshKey]);
+
+  // O arquivo da proposta não está na tabela de documentos: vem do cartão da proposta, pelo mesmo
+  // recorte de acesso da aba Propostas (a lista já é filtrada pelo servidor).
+  useEffect(() => {
+    if (!opportunityId) return;
+    let cancelled = false;
+    listProposalsByOpportunity(opportunityId)
+      .then((lista) => {
+        if (!cancelled) {
+          setPropostas(lista.filter((p) => p.origin === "presales" && p.documentFilename));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPropostas([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [opportunityId, refreshKey]);
 
   useEffect(() => {
     const hasPending = documents.some((d) => d.status === "enviado" || d.status === "processando");
@@ -120,17 +152,19 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
         individual. A allowlist é a MESMA do backend (`multipart-upload.ts`, perfil `documento`) —
         aqui ela evita gastar rede com um arquivo que seria recusado, lá ela é a barreira de verdade.
       */}
-      <FileDropzone
-        data-testid="documents-dropzone"
-        accept={DOCUMENT_EXTENSIONS}
-        maxBytes={uploadMaxBytes}
-        label="Arraste documentos aqui ou clique para escolher"
-        hint="O arquivo passa por verificação antivírus e extração de texto antes de ficar disponível. Limite de 300 páginas por documento."
-        upload={(file, onProgress) =>
-          uploadDocumentWithProgress(file, { companyId, opportunityId }, onProgress)
-        }
-        onQueueSettled={() => setGeneration((g) => g + 1)}
-      />
+      {podeEscrever ? (
+        <FileDropzone
+          data-testid="documents-dropzone"
+          accept={DOCUMENT_EXTENSIONS}
+          maxBytes={uploadMaxBytes}
+          label="Arraste documentos aqui ou clique para escolher"
+          hint="O arquivo passa por verificação antivírus e extração de texto antes de ficar disponível. Limite de 300 páginas por documento."
+          upload={(file, onProgress) =>
+            uploadDocumentWithProgress(file, { companyId, opportunityId }, onProgress)
+          }
+          onQueueSettled={() => setGeneration((g) => g + 1)}
+        />
+      ) : null}
       <ArchiveFilterToggle
         checked={showArchived}
         onChange={setShowArchived}
@@ -138,10 +172,46 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
       />
       {loading ? (
         <p className="font-sans type-aux text-text-muted">Carregando…</p>
-      ) : documents.length === 0 ? (
+      ) : documents.length === 0 && propostas.length === 0 ? (
         <p className="font-sans type-aux text-text-muted">Nenhum documento enviado ainda.</p>
       ) : (
         <div className="flex flex-col gap-2">
+          {propostas.map((proposta) => (
+            <div
+              key={`proposta-${proposta.id}`}
+              data-testid="document-row-proposta"
+              className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-xs font-semibold text-text">
+                  {proposta.documentFilename}
+                </span>
+                <span className="flex items-center gap-2">
+                  <Badge variant="inactive">Documento da proposta · somente leitura</Badge>
+                  <button
+                    type="button"
+                    data-testid="baixar-documento-da-proposta"
+                    onClick={() =>
+                      void handleDownloadProposalDocument(proposta.id).then((message) =>
+                        setErroDeDownload(message ? { id: proposta.id, message } : null),
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 py-1 type-button-sm text-accent hover:bg-mist"
+                  >
+                    Baixar
+                  </button>
+                </span>
+              </div>
+              <span className="font-sans type-aux text-text-muted">
+                Proposta v{proposta.version} entregue pelo Pre-Sales ·{" "}
+                {formatarMoeda(Number(proposta.totalValue), proposta.currency)}
+                {proposta.documentSizeBytes ? ` · ${formatBytes(proposta.documentSizeBytes)}` : ""}
+              </span>
+              {erroDeDownload?.id === proposta.id ? (
+                <InlineError message={erroDeDownload.message} className="type-aux" />
+              ) : null}
+            </div>
+          ))}
           {documents.map((document) => (
             <div
               key={document.id}
@@ -179,7 +249,7 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
                         Desarquivar
                       </button>
                     ) : null
-                  ) : (
+                  ) : !podeEscrever ? null : (
                     <button
                       type="button"
                       onClick={() =>

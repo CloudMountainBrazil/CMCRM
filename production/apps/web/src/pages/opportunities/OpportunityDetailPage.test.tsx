@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DICA_SOMENTE_LEITURA, definirModoDeBloqueio } from "../../shared/licenca.js";
 import type { AuditLogEntryDto } from "../../api/audit.js";
@@ -29,10 +29,32 @@ vi.mock("../activities/ActivityTimeline.js", () => ({
   ActivityTimeline: () => <div data-testid="activity-timeline-stub" />,
 }));
 vi.mock("../proposals/ProposalsPanel.js", () => ({
-  ProposalsPanel: () => <div data-testid="proposals-panel-stub" />,
+  ProposalsPanel: ({ refreshKey }: { refreshKey?: number }) => (
+    <div data-testid="proposals-panel-stub" data-refresh={refreshKey} />
+  ),
 }));
 vi.mock("../documents/DocumentsPanel.js", () => ({
-  DocumentsPanel: () => <div data-testid="documents-panel-stub" />,
+  DocumentsPanel: ({ refreshKey }: { refreshKey?: number }) => (
+    <div data-testid="documents-panel-stub" data-refresh={refreshKey} />
+  ),
+}));
+vi.mock("./EnrichmentSuggestionsPanel.js", () => ({
+  EnrichmentSuggestionsPanel: () => <div data-testid="enriquecimento-stub" />,
+}));
+/** CRM-ENT: o canal ao vivo é dublado — o teste dispara "conectou" e "chegou algo" à mão. */
+const ao = vi.hoisted(() => ({
+  conectar: undefined as (() => void) | undefined,
+  evento: undefined as (() => void) | undefined,
+}));
+vi.mock("./usePresalesLiveUpdates.js", () => ({
+  usePresalesLiveUpdates: (
+    _id: string | undefined,
+    onConectar: () => void,
+    onEvento: () => void,
+  ) => {
+    ao.conectar = onConectar;
+    ao.evento = onEvento;
+  },
 }));
 /*
  * F4 do doc 16: a trilha de valor mora na Visão geral, que é a aba que abre por padrão — então ela
@@ -117,6 +139,13 @@ vi.mock("../../api/communications.js", async (importOriginal) => {
 vi.mock("../../api/audit.js", () => ({
   listAuditLog: listAuditLogMock,
 }));
+
+/** CRM-AUD: a trilha de auditoria depende do papel da sessão; o padrão dos testes é o Administrador. */
+const sessao: { role: "org_admin" | "member" } = { role: "org_admin" };
+vi.mock("../../shell/useSession.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../shell/useSession.js")>();
+  return { ...actual, useShellData: () => ({ user: { role: sessao.role, capabilities: [] } }) };
+});
 
 const { OpportunityDetailPage } = await import("./OpportunityDetailPage.js");
 
@@ -271,6 +300,7 @@ function buildAuditEntry(overrides: Partial<AuditLogEntryDto> = {}): AuditLogEnt
 describe("OpportunityDetailPage", () => {
   beforeEach(() => {
     navigateMock.mockReset();
+    sessao.role = "org_admin";
     definirModoDeBloqueio(null);
     mockSearchTab = undefined;
     getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity());
@@ -329,6 +359,61 @@ describe("OpportunityDetailPage", () => {
         "true",
       ),
     );
+  });
+
+  it("CRM-ENT: ?tab=enriquecimento abre a aba Enriquecimento", async () => {
+    mockSearchTab = "enriquecimento";
+    render(<OpportunityDetailPage />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Enriquecimento" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      ),
+    );
+  });
+
+  it("CRM-ENT: a entrega da proposta atualiza a Visão geral (resumo e trilha) ao vivo", async () => {
+    render(<OpportunityDetailPage />);
+    await screen.findByText("Situação atual");
+    // a primeira conexão não recarrega nada: a página acabou de carregar
+    const chamadasIniciais = getOpportunityMock.mock.calls.length;
+    act(() => ao.conectar?.());
+    expect(getOpportunityMock.mock.calls).toHaveLength(chamadasIniciais);
+
+    getOpportunityMock.mockResolvedValue(
+      buildOpportunity({
+        latestProposalSummary: "Proposta v1 • Entregue pelo Pre-Sales • R$ 1.234,56",
+      }),
+    );
+    act(() => ao.evento?.());
+    expect(
+      await screen.findByText("Proposta v1 • Entregue pelo Pre-Sales • R$ 1.234,56"),
+    ).toBeInTheDocument();
+    expect(getOpportunityMock.mock.calls.length).toBeGreaterThan(chamadasIniciais);
+  });
+
+  it.each([
+    ["propostas", "proposals-panel-stub"],
+    ["documentos", "documents-panel-stub"],
+  ])("CRM-ENT: a entrega recarrega a aba %s ao vivo (refreshKey muda)", async (aba, stub) => {
+    mockSearchTab = aba;
+    render(<OpportunityDetailPage />);
+    expect(await screen.findByTestId(stub)).toHaveAttribute("data-refresh", "0");
+    act(() => ao.evento?.());
+    await waitFor(() => expect(screen.getByTestId(stub)).toHaveAttribute("data-refresh", "1"));
+  });
+
+  it("CRM-ENT: o resumo gravado antes ('Enviada') aparece como 'Entregue pelo Pre-Sales'", async () => {
+    getOpportunityMock.mockReset().mockResolvedValue(
+      buildOpportunity({
+        latestProposalSummary: "Proposta v1 • Enviada • R$ 2.400,80 • Pre-Sales",
+      }),
+    );
+    render(<OpportunityDetailPage />);
+    expect(
+      await screen.findByText("Proposta v1 • Entregue pelo Pre-Sales • R$ 2.400,80"),
+    ).toBeInTheDocument();
   });
 
   it("sem ?tab= na URL continua abrindo a primeira aba — protege quem já usa o link de hoje", async () => {
@@ -761,6 +846,28 @@ describe("OpportunityDetailPage", () => {
     expect(linha.textContent).toContain("Ana Gestora");
     expect(linha.textContent).toContain("era perdida");
     expect(linha.textContent).toContain("Motivo da perda: Perdeu para concorrente");
+  });
+
+  it("CRM-AUD: perfil sem a permissão não chama /audit-log e a aba Histórico mostra só as reaberturas", async () => {
+    sessao.role = "member";
+    const user = userEvent.setup();
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+
+    expect(listAuditLogMock).not.toHaveBeenCalled();
+    expect(screen.queryByText("Histórico de alterações")).not.toBeInTheDocument();
+    expect(screen.queryByText("Restrito ao Administrador da Organização")).not.toBeInTheDocument();
+  });
+
+  it("CRM-AUD: Administrador pede a trilha da oportunidade", async () => {
+    render(<OpportunityDetailPage />);
+    await waitFor(() =>
+      expect(listAuditLogMock).toHaveBeenCalledWith({
+        entityTable: "opportunities",
+        entityId: "opp-1",
+      }),
+    );
   });
 
   it("aba Histórico restrita mostra estado de acesso negado quando 403", async () => {

@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -110,6 +111,7 @@ function DeleteProductConfirmation({
  * e passam a ser os locais de `./ui.js`, classes Tailwind inline (doc VOCABULARIO-DE-CLASSES.md).
  */
 export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDialogProps) {
+  const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -203,6 +205,9 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
       setDeleting(false);
     }
   }
+
+  // CRM-AUD2: criar/editar exige `business.write` (BusinessWriteGuard no servidor).
+  if (!podeEscrever) return null;
 
   return (
     <Dialog

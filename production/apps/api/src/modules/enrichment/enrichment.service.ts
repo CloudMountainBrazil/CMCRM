@@ -898,9 +898,9 @@ export class EnrichmentService {
     // --- fonte 2: Econodata (paga, com cota e credencial por organização) -------------------
     const apiKey = await this.loadEconodataKey(tenantContext);
     if (!apiKey) {
-      problems.push(
-        "Econodata não configurada para esta organização (Administração › Integrações) — só os dados da Receita Federal foram atualizados",
-      );
+      // CRM-F3N (ordem do dono, 07/12/2026: "só não mostrar"): fonte NÃO configurada não é falha
+      // nem resultado parcial — o status considera só as fontes configuradas. `parcial` fica
+      // para a falha real de uma fonte que está configurada (o `catch` abaixo e a Receita).
     } else {
       try {
         // Custo exato ANTES de gastar. Sem isto o teto só descobriria o estouro depois de pago.

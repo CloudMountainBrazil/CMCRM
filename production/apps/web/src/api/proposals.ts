@@ -24,6 +24,29 @@ export interface ProposalItemDto {
    * diferente de "veio sem código", e é por isso que os dois campos existem.
    */
   externalCode: string | null;
+  /**
+   * CRM-ENT2: opcionais do item entregue pelo CMPCP. Nulos quando o envelope não os trouxe — e a
+   * tela não desenha campo nulo. Optional no tipo porque propostas nascidas no CRM e respostas
+   * antigas simplesmente não têm a chave.
+   */
+  partNumber?: string | null;
+  manufacturer?: string | null;
+  unit?: string | null;
+  category?: string | null;
+  specification?: string | null;
+  /** 0–1, string do `numeric`. Indicador do time comercial; a tela NÃO o mostra ao cliente final. */
+  confidence?: string | null;
+  /** Imposto total em %, string do `numeric`. */
+  taxPercent?: string | null;
+  taxes?: ProposalItemTaxesDto | null;
+}
+
+export interface ProposalItemTaxesDto {
+  icms?: number;
+  ipi?: number;
+  pis_cofins?: number;
+  iss?: number;
+  st?: boolean;
 }
 
 export interface ProposalListItemDto {
@@ -43,10 +66,16 @@ export interface ProposalListItemDto {
   createdAt: string;
   updatedAt: string;
   itemCount: number;
+  /** CRM-ENT: o PDF entregue pelo Pre-Sales, quando já foi recebido (baixa por `GET /proposals/:id/document`). */
+  documentFilename?: string | null;
+  documentSizeBytes?: string | null;
+  documentReceivedAt?: string | null;
   /** F4 do doc 16: 'crm' | 'presales'. Proposta do Pre-Sales não é editada nem reaprovada aqui (D24). */
   origin: "crm" | "presales";
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — `null` é o estado normal; arquivada some de listagens por padrão. */
   archivedAt?: string | null;
+  /** CRM-DISC: instante em que o Pre-Sales descartou este rascunho (`proposal_discarded`). `null`/ausente = vigente. */
+  presalesDiscardedAt?: string | null;
 }
 
 /** F4 do doc 16 — de onde a proposta veio, quando veio do Pre-Sales. Null nas nascidas no CRM. */
@@ -63,6 +92,13 @@ export interface ProposalPresalesOriginDto {
   approvedByName: string | null;
   approvedAt: string | null;
   approvalMaxDiscountPercent: number | null;
+  /** CRM-ENT: a aprovação de CADA etapa do fluxo do Pre-Sales (evento `proposal_step_approved`), em ordem. */
+  approvals?: Array<{
+    step: number | null;
+    stepsTotal: number | null;
+    approvedByName: string | null;
+    approvedAt: string;
+  }>;
   documentFilename: string | null;
   documentMimeType: string | null;
   documentSizeBytes: number | null;
@@ -73,6 +109,13 @@ export interface ProposalPresalesOriginDto {
   itemsMatched: number;
   itemsUnmatched: number;
   receivedAt: string;
+  /** CRM-ENT2: `true` = preço unitário e total de linha já incluem imposto. Nulo = o envelope não disse. */
+  taxIncluded?: boolean | null;
+  deliveryDays?: number | null;
+  commercialAssumptions?: string | null;
+  exclusions?: string | null;
+  /** 'pricing_sheet' | 'manual_table'. */
+  bomSource?: string | null;
 }
 
 export interface ProposalDetailDto extends ProposalListItemDto {

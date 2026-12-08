@@ -76,6 +76,9 @@ export const EVENTOS = [
   // Adendo A6 (17/11/2026, decisão D8 do dono): edição de requisitos já revisados volta o status a
   // "pendente" no PreSales e o avisa aqui. 29º nome do catálogo.
   "requirements_review_reopened",
+  // CRM-DISC (07/12/2026, decisão do dono "Avisar o CRM"): o PreSales DESCARTOU um rascunho de
+  // proposta que já tinha entregue aqui. 30º nome do catálogo. O CRM não apaga nada: marca.
+  "proposal_discarded",
 ] as const;
 export type NomeDeEvento = (typeof EVENTOS)[number];
 
@@ -122,6 +125,7 @@ export const MARCO_POR_PADRAO: Record<NomeDeEvento, boolean> = {
   requirements_reviewed: false,
   project_canceled: false,
   requirements_review_reopened: false,
+  proposal_discarded: false,
 };
 
 export type AvisoDoEvento = "sempre" | "se_marco" | "nunca";
@@ -170,6 +174,7 @@ export const AVISO_DO_EVENTO: Record<NomeDeEvento, AvisoDoEvento> = {
   requirements_reviewed: "nunca",
   project_canceled: "nunca",
   requirements_review_reopened: "nunca",
+  proposal_discarded: "nunca",
 };
 
 /** avisa = sempre || (se_marco && is_milestone). */
@@ -241,6 +246,7 @@ export const TRANSICAO: Record<NomeDeEvento, EstadoRemoto | null> = {
   requirements_reviewed: null,
   project_canceled: null,
   requirements_review_reopened: null,
+  proposal_discarded: null,
 };
 
 /** De onde cada transição pode partir. `null` do estado atual conta como `queued`. */
@@ -472,6 +478,8 @@ export const DETALHES_DO_EVENTO: Record<NomeDeEvento, Readonly<Record<string, Re
     conformity_pct: pct,
     review_points: inteiro(0, 5000),
   },
+  // CRM-DISC: qual proposta do PreSales (id) e qual versão do CONTRATO (não a do CRM) saiu de cena.
+  proposal_discarded: { presales_proposal_id: ref(true), version: VERSAO_OBRIGATORIA },
 };
 
 /** `details_keys` do `GET /event-catalog`: as chaves aceitas por evento, derivadas da tabela acima. */
@@ -917,7 +925,7 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
     case "completed":
       return `O pré-vendas concluiu a demanda de ${oportunidade}`;
     case "proposal_ready":
-      return `A proposta de ${oportunidade} está pronta`;
+      return tituloDaPropostaEntregue(oportunidade);
     case "sla_breached":
       return `O prazo da demanda de ${oportunidade} venceu`;
     case "poc_started":
@@ -931,7 +939,8 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
     case "pricing_ready":
       return `A precificação de ${oportunidade} ficou pronta`;
     case "proposal_sent":
-      return `A proposta de ${oportunidade} foi enviada ao cliente`;
+      // CRM-ENT: o PreSales ENTREGA a proposta ao CRM; quem fala com o cliente é o vendedor.
+      return tituloDaPropostaEntregue(oportunidade);
     case "proposal_accepted":
       return `O cliente aceitou a proposta de ${oportunidade}`;
     case "proposal_rejected":
@@ -944,12 +953,45 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
 }
 
 /**
- * O título do aviso quando uma versão da proposta CHEGA (PUT da proposta). Não é o "pronta" do
- * marco `proposal_ready` (esse é o evento do PreSales): chegar é receber a versão, e a versão vai
- * no título para o aviso ser único por demanda e versão.
+ * Aviso aos administradores quando o PreSales cria a oportunidade aqui (CRM-F3N).
+ *
+ * CRM-ENT (interpretação da gerente, 07/12/2026): se a oportunidade JÁ nasce com responsável
+ * (empresa com dono), não há o que atribuir e o aviso diz só que ela chegou. Sem responsável,
+ * continua pedindo a atribuição.
  */
-export function tituloDaNovaVersaoDaProposta(oportunidade: string, versao: number): string {
-  return `Chegou a versão ${versao} da proposta de ${oportunidade}`;
+export function tituloDaOportunidadeVindaDoPresales(
+  oportunidade: string,
+  comResponsavel = false,
+): string {
+  const base = `Nova oportunidade vinda do PreSales: ${oportunidade}`;
+  return comResponsavel ? base : `${base} — atribua um responsável`;
+}
+
+/** O título do aviso quando o PreSales ENTREGA a proposta no CRM (CRM-ENT). */
+export function tituloDaPropostaEntregue(oportunidade: string): string {
+  return `Proposta entregue pelo Pre-Sales: ${oportunidade}`;
+}
+
+/**
+ * O corpo do aviso de entrega: "Versão N · R$ 1.234,56". Proposta sem valor (tipo técnico ou
+ * total 0) NÃO mostra "R$ 0,00": diz "Versão N · proposta técnica" ou só "Versão N".
+ */
+export function corpoDaPropostaEntregue(entrada: {
+  versao: number;
+  moeda: string;
+  total: number;
+  tipo?: string | null;
+}): string {
+  const versao = `Versão ${entrada.versao}`;
+  if (entrada.tipo === "technical") return `${versao} · proposta técnica`;
+  if (!Number.isFinite(entrada.total) || entrada.total <= 0) return versao;
+  let valor: string;
+  try {
+    valor = entrada.total.toLocaleString("pt-BR", { style: "currency", currency: entrada.moeda });
+  } catch {
+    valor = `${entrada.moeda} ${entrada.total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  return `${versao} · ${valor}`;
 }
 
 // ─── F4: a proposta (D22, D23, D24) ────────────────────────────────────────────────────────────
@@ -997,7 +1039,30 @@ export interface ItemDeProposta {
   unit_price: number;
   discount_percent: number;
   line_total: number;
+  /**
+   * CRM-ENT2: opcionais do item. AUSENTES quando o envelope não os traz (nunca zero). Margem, custo
+   * e markup não estão aqui de propósito: o contrato diz que nunca vêm, e se vierem são ignorados.
+   */
+  part_number?: string;
+  manufacturer?: string;
+  unit?: string;
+  category?: string;
+  specification?: string;
+  confidence?: number;
+  tax_percent?: number;
+  taxes?: ImpostosDoItem;
 }
+
+export interface ImpostosDoItem {
+  icms?: number;
+  ipi?: number;
+  pis_cofins?: number;
+  iss?: number;
+  st?: boolean;
+}
+
+export const FONTES_DO_BOM = ["pricing_sheet", "manual_table"] as const;
+export type FonteDoBom = (typeof FONTES_DO_BOM)[number];
 
 export interface DocumentoDeProposta {
   filename: string;
@@ -1024,6 +1089,12 @@ export interface PropostaValidada {
   };
   document?: DocumentoDeProposta;
   link?: string;
+  /** CRM-ENT2: opcionais da raiz. `tax_included` true = preço unitário e total de linha já incluem imposto. */
+  tax_included?: boolean;
+  delivery_days?: number;
+  commercial_assumptions?: string;
+  exclusions?: string;
+  bom_source?: FonteDoBom;
 }
 
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -1062,6 +1133,67 @@ function dataCivil(v: unknown, campo: string, erros: string[]): string | undefin
   return texto;
 }
 
+/** Tetos de tamanho dos textos opcionais (CRM-ENT2): cortam o absurdo, não o conteúdo de verdade. */
+const MAX_CAMPO_CURTO = 200;
+const MAX_ESPECIFICACAO = 4000;
+const MAX_TEXTO_COMERCIAL = 4000;
+
+/** Texto opcional com tipo estrito (recusa número/objeto) e teto de tamanho (corta, não recusa). */
+function textoComTeto(
+  v: unknown,
+  campo: string,
+  teto: number,
+  erros: string[],
+): string | undefined {
+  return textoOpcional(v, campo, erros)?.slice(0, teto);
+}
+
+/** Número opcional dentro de [min, max], arredondado a `casas` casas decimais. */
+function numeroNaFaixa(
+  v: unknown,
+  campo: string,
+  min: number,
+  max: number,
+  casas: number,
+  erros: string[],
+): number | undefined {
+  if (v === undefined || v === null) return undefined;
+  const n = numero(v, campo, erros);
+  if (n === null) return undefined;
+  if (n < min || n > max) {
+    erros.push(`${campo} deve estar entre ${min} e ${max}`);
+    return undefined;
+  }
+  const f = 10 ** casas;
+  return Math.round(n * f) / f;
+}
+
+function booleanoOpcional(v: unknown, campo: string, erros: string[]): boolean | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== "boolean") {
+    erros.push(`${campo} deve ser verdadeiro ou falso`);
+    return undefined;
+  }
+  return v;
+}
+
+function impostosDoItem(v: unknown, campo: string, erros: string[]): ImpostosDoItem | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!ehObjeto(v)) {
+    erros.push(`${campo} deve ser objeto`);
+    return undefined;
+  }
+  // Só as chaves conhecidas: o que mais vier é descartado, como todo o resto do envelope.
+  const out: ImpostosDoItem = {};
+  for (const chave of ["icms", "ipi", "pis_cofins", "iss"] as const) {
+    const n = numeroNaFaixa(v[chave], `${campo}.${chave}`, 0, 100, 2, erros);
+    if (n !== undefined) out[chave] = n;
+  }
+  const st = booleanoOpcional(v.st, `${campo}.st`, erros);
+  if (st !== undefined) out.st = st;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function itemDeProposta(v: unknown, campo: string, erros: string[]): ItemDeProposta | null {
   if (!ehObjeto(v)) {
     erros.push(`${campo} deve ser objeto`);
@@ -1092,6 +1224,19 @@ function itemDeProposta(v: unknown, campo: string, erros: string[]): ItemDePropo
     unit_price: unitPrice,
     discount_percent: desconto,
     line_total: lineTotal,
+    part_number: textoComTeto(v.part_number, `${campo}.part_number`, MAX_CAMPO_CURTO, erros),
+    manufacturer: textoComTeto(v.manufacturer, `${campo}.manufacturer`, MAX_CAMPO_CURTO, erros),
+    unit: textoComTeto(v.unit, `${campo}.unit`, 40, erros),
+    category: textoComTeto(v.category, `${campo}.category`, MAX_CAMPO_CURTO, erros),
+    specification: textoComTeto(
+      v.specification,
+      `${campo}.specification`,
+      MAX_ESPECIFICACAO,
+      erros,
+    ),
+    confidence: numeroNaFaixa(v.confidence, `${campo}.confidence`, 0, 1, 4, erros),
+    tax_percent: numeroNaFaixa(v.tax_percent, `${campo}.tax_percent`, 0, 100, 2, erros),
+    taxes: impostosDoItem(v.taxes, `${campo}.taxes`, erros),
   };
 }
 
@@ -1198,6 +1343,23 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
   const pagamento = textoOpcional(corpo.payment_terms, "payment_terms", erros);
   const entrega = textoOpcional(corpo.delivery_terms, "delivery_terms", erros);
   const link = textoOpcional(corpo.link, "link", erros);
+  // CRM-ENT2: opcionais da raiz, lidos AQUI pelo mesmo motivo dos de cima (acumulam erro).
+  const impostoIncluso = booleanoOpcional(corpo.tax_included, "tax_included", erros);
+  const prazoEmDias = inteiroOpcional(corpo.delivery_days, "delivery_days", erros);
+  if (prazoEmDias !== undefined && (prazoEmDias < 0 || prazoEmDias > 3650)) {
+    erros.push("delivery_days deve estar entre 0 e 3650");
+  }
+  const premissas = textoComTeto(
+    corpo.commercial_assumptions,
+    "commercial_assumptions",
+    MAX_TEXTO_COMERCIAL,
+    erros,
+  );
+  const exclusoes = textoComTeto(corpo.exclusions, "exclusions", MAX_TEXTO_COMERCIAL, erros);
+  const origemDoBom = textoOpcional(corpo.bom_source, "bom_source", erros);
+  if (origemDoBom !== undefined && !(FONTES_DO_BOM as readonly string[]).includes(origemDoBom)) {
+    erros.push(`bom_source deve ser um de: ${FONTES_DO_BOM.join(", ")}`);
+  }
 
   if (erros.length > 0 || !presalesId || versao === undefined || total === null) {
     return {
@@ -1226,6 +1388,11 @@ export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
       approval: aprovacao,
       document: documento,
       link,
+      tax_included: impostoIncluso,
+      delivery_days: prazoEmDias,
+      commercial_assumptions: premissas,
+      exclusions: exclusoes,
+      bom_source: origemDoBom as FonteDoBom | undefined,
     },
   };
 }

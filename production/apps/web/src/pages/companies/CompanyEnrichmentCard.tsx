@@ -385,15 +385,21 @@ function FieldRow({
   field,
   onEdit,
   podeEscrever,
+  mostrarEconodata,
 }: {
   field: EnrichmentFieldDto;
   onEdit: (field: EnrichmentFieldDto) => void;
   podeEscrever: boolean;
+  mostrarEconodata: boolean;
 }) {
   const label = ENRICHMENT_FIELD_LABELS[field.fieldKey] ?? field.fieldKey;
-  const sourceLabel = field.source
-    ? (ENRICHMENT_SOURCE_LABELS[field.source] ?? field.source)
-    : null;
+  // CRM-F3N (ordem do dono, 07/12/2026: "só não mostrar"): sem a Econodata configurada, nenhuma
+  // linha a cita — nem o rótulo de origem, nem o detalhe ("Perfil Econodata").
+  const esconderOrigem = !mostrarEconodata && field.source === "econodata";
+  const sourceLabel =
+    field.source && !esconderOrigem
+      ? (ENRICHMENT_SOURCE_LABELS[field.source] ?? field.source)
+      : null;
   /**
    * Crítica visual da fase: a linha saía como "Receita Federal (BrasilAPI) · via Receita
    * Federal". O `sourceDetail` da BrasilAPI é fixo e repete o nome da fonte — dizer duas vezes
@@ -401,7 +407,9 @@ function FieldRow({
    * quando ele acrescenta ("via Linkedin", "via Rankings setoriais").
    */
   const detail =
-    field.sourceDetail && !sourceLabel?.toLowerCase().includes(field.sourceDetail.toLowerCase())
+    !esconderOrigem &&
+    field.sourceDetail &&
+    !sourceLabel?.toLowerCase().includes(field.sourceDetail.toLowerCase())
       ? field.sourceDetail
       : null;
   /**
@@ -463,8 +471,10 @@ function FieldRow({
       </div>
       {field.isManual && field.suggestedValue !== null && field.suggestedValue !== undefined ? (
         <p className="font-sans type-aux text-warning sm:pl-40">
-          {ENRICHMENT_SOURCE_LABELS[field.suggestedSource ?? ""] ?? "A fonte"} indica{" "}
-          <strong>{formatValue(field.fieldKey, field.suggestedValue)}</strong>
+          {(!mostrarEconodata && field.suggestedSource === "econodata"
+            ? undefined
+            : ENRICHMENT_SOURCE_LABELS[field.suggestedSource ?? ""]) ?? "A fonte"}{" "}
+          indica <strong>{formatValue(field.fieldKey, field.suggestedValue)}</strong>
           {formatDate(field.suggestedAt) ? ` em ${formatDate(field.suggestedAt)}` : ""} — seu valor
           foi mantido.
         </p>
@@ -477,8 +487,7 @@ function QuotaLine({ quota }: { quota: CompanyEnrichmentDto["quota"] }) {
   if (!quota.econodataConfigured) {
     return (
       <p className="font-sans type-aux text-text-muted">
-        Econodata não configurada nesta organização — o enriquecimento usa apenas os dados públicos
-        da Receita Federal. Cadastre a chave em Administração › Integrações.
+        Fonte: dados públicos da Receita Federal.
       </p>
     );
   }
@@ -501,11 +510,36 @@ function QuotaLine({ quota }: { quota: CompanyEnrichmentDto["quota"] }) {
 }
 
 /**
+ * CRM-F3N: rodadas gravadas ANTES do conserto (HML58c, Petrobras) trazem o selo "Parcial" e a
+ * frase "Econodata não configurada…" só porque a fonte não estava configurada. Sem a Econodata, a
+ * tela tira dos problemas tudo o que a cita e, se não sobrar problema nenhum, mostra "Concluído".
+ */
+export function semEconodataNaRodada(run: EnrichmentRunDto): EnrichmentRunDto {
+  if (!run.errorMessage) return run;
+  const restantes = run.errorMessage.split(" | ").filter((parte) => !/econodata/i.test(parte));
+  if (restantes.length === run.errorMessage.split(" | ").length) return run;
+  return {
+    ...run,
+    errorMessage: restantes.length > 0 ? restantes.join(" | ") : null,
+    status: run.status === "parcial" && restantes.length === 0 ? "concluido" : run.status,
+  };
+}
+
+/**
  * `showError` fica em falso quando o banner de bloqueio acima já está exibindo a mesma
  * mensagem — o e2e desta fase pegou o texto renderizado duas vezes na mesma tela, e repetir o
  * mesmo aviso em dois pesos diferentes faz o leitor procurar a diferença que não existe.
  */
-function RunLine({ run, showError }: { run: EnrichmentRunDto; showError: boolean }) {
+function RunLine({
+  run: runGravada,
+  showError,
+  mostrarEconodata,
+}: {
+  run: EnrichmentRunDto;
+  showError: boolean;
+  mostrarEconodata: boolean;
+}) {
+  const run = mostrarEconodata ? runGravada : semEconodataNaRodada(runGravada);
   const status = RUN_STATUS[run.status] ?? {
     label: run.status,
     variant: "inactive" as BadgeVariant,
@@ -607,6 +641,8 @@ export function CompanyEnrichmentCard({
     }
   }
 
+  // Escondida por padrão: só aparece com a Econodata configurada (quota.econodataConfigured).
+  const mostrarEconodata = data?.quota.econodataConfigured === true;
   const fields = (data?.fields ?? [])
     .slice()
     .sort((a, b) => fieldRank(a.fieldKey) - fieldRank(b.fieldKey));
@@ -664,8 +700,9 @@ export function CompanyEnrichmentCard({
 
       {!company.taxId ? (
         <p className="font-sans type-aux text-text-muted">
-          Esta empresa não tem CNPJ cadastrado. O enriquecimento identifica a empresa pelo CNPJ nas
-          duas fontes — cadastre o CNPJ para habilitar.
+          {mostrarEconodata
+            ? "Esta empresa não tem CNPJ cadastrado. O enriquecimento identifica a empresa pelo CNPJ nas duas fontes — cadastre o CNPJ para habilitar."
+            : "Esta empresa não tem CNPJ cadastrado. O enriquecimento identifica a empresa pelo CNPJ — cadastre o CNPJ para habilitar."}
         </p>
       ) : null}
 
@@ -698,8 +735,9 @@ export function CompanyEnrichmentCard({
         <p className="font-sans type-aux text-text-muted">Carregando…</p>
       ) : fields.length === 0 ? (
         <p className="font-sans type-aux text-text-muted">
-          Nenhum dado enriquecido ainda. Use “Enriquecer agora” para consultar a Receita Federal e a
-          Econodata.
+          {mostrarEconodata
+            ? "Nenhum dado enriquecido ainda. Use “Enriquecer agora” para consultar a Receita Federal e a Econodata."
+            : "Nenhum dado enriquecido ainda. Use “Enriquecer agora” para consultar os dados públicos da Receita Federal."}
         </p>
       ) : (
         <div className="flex flex-col">
@@ -708,6 +746,7 @@ export function CompanyEnrichmentCard({
               key={field.fieldKey}
               field={field}
               podeEscrever={podeEscrever}
+              mostrarEconodata={mostrarEconodata}
               onEdit={(target) => {
                 setEditing(target);
                 setEditValue(
@@ -731,7 +770,11 @@ export function CompanyEnrichmentCard({
       )}
 
       {data?.latestRun ? (
-        <RunLine run={data.latestRun} showError={data.latestRun.status !== "bloqueado_cota"} />
+        <RunLine
+          run={data.latestRun}
+          showError={data.latestRun.status !== "bloqueado_cota"}
+          mostrarEconodata={mostrarEconodata}
+        />
       ) : null}
       {data ? <QuotaLine quota={data.quota} /> : null}
 

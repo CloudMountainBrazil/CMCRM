@@ -1,4 +1,5 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { useCapacidadeDaSessao } from "../../shared/permissao.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -70,6 +71,7 @@ import { formatCloseDate, formatCurrencyBRL } from "../opportunities/format.js";
 import { createTask } from "../../api/tasks.js";
 import { listTeams, listUsers, type TeamDto, type UserDto } from "../../api/users-teams.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
+import { temCapacidade, useUsuarioDaSessao } from "../../shell/useSession.js";
 
 const ALL_TEAMS_FILTER = "todas";
 
@@ -164,8 +166,21 @@ const TARGET_STATUS_VARIANT: Record<ForecastDto["status"], BadgeVariant> = {
  * `Task` fictício em `useState` como no protótipo.
  */
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc40 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
-export function ReportsPage() {
+function ReportsPageConteudo() {
   const navigate = useNavigate();
+  /*
+   * CRM-AUD: cada ação de escrita desta tela segue a permissão que o servidor exige para ela —
+   * `business.write` (tarefa, ação em lote, meta pessoal) e `sales_targets.write` (meta de
+   * liderança). O Visualizador só lê; o Gestor não gerencia a meta da organização.
+   */
+  const { user: usuarioDaSessao } = useUsuarioDaSessao();
+  const podeEscrever = temCapacidade(usuarioDaSessao, "business.write");
+  const podeGerirMetas = temCapacidade(usuarioDaSessao, "sales_targets.write");
+  /** CRM-AUD2: meta pessoal só o dono remove (servidor: 403/404 para os demais, Gestor e Diretor inclusive). */
+  const podeRemoverMeta = (meta: ForecastDto) =>
+    meta.source === "lider"
+      ? podeGerirMetas
+      : podeEscrever && !!usuarioDaSessao && meta.ownerUserId === usuarioDaSessao.id;
   /**
    * Doc 14 Fase 5 escopo 5 (D23) — **a correção do "não tem nada"**.
    *
@@ -547,7 +562,7 @@ export function ReportsPage() {
       cell: ({ row }) =>
         createdTaskFor.has(row.original.id) ? (
           <span className="font-sans type-aux text-success">Tarefa criada</span>
-        ) : (
+        ) : podeEscrever ? (
           <Button
             variant="secondary"
             className="px-2.5 py-1 type-button-sm"
@@ -555,7 +570,7 @@ export function ReportsPage() {
           >
             Criar ação ao vendedor
           </Button>
-        ),
+        ) : null,
     },
   ];
 
@@ -789,7 +804,7 @@ export function ReportsPage() {
               ) : null}
             </div>
 
-            {group.bulkAction ? (
+            {group.bulkAction && podeEscrever ? (
               <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
                 <span className="font-sans type-aux text-text-muted">
                   {selectedIssueIds.length} selecionado(s)
@@ -828,7 +843,7 @@ export function ReportsPage() {
             <ul className="flex flex-col gap-2">
               {group.items.slice(0, 25).map((item) => (
                 <li key={`${group.kind}-${item.entityId}`} className="flex items-center gap-2">
-                  {group.bulkAction ? (
+                  {group.bulkAction && podeEscrever ? (
                     <input
                       type="checkbox"
                       className="h-6 w-6 flex-shrink-0 cursor-pointer"
@@ -1100,24 +1115,25 @@ export function ReportsPage() {
       id: "acoes",
       header: "",
       accessorFn: () => "",
-      cell: ({ row }) => (
-        <Button
-          type="button"
-          variant="secondary"
-          className="px-2.5 py-1 type-button-sm"
-          onClick={() =>
-            void deleteSalesTarget(row.original.id)
-              .then(() => reloadForecast())
-              .catch((err) =>
-                setTargetActionError(
-                  err instanceof ApiError ? err.message : "Não foi possível remover a meta.",
-                ),
-              )
-          }
-        >
-          Remover
-        </Button>
-      ),
+      cell: ({ row }) =>
+        podeRemoverMeta(row.original) ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="px-2.5 py-1 type-button-sm"
+            onClick={() =>
+              void deleteSalesTarget(row.original.id)
+                .then(() => reloadForecast())
+                .catch((err) =>
+                  setTargetActionError(
+                    err instanceof ApiError ? err.message : "Não foi possível remover a meta.",
+                  ),
+                )
+            }
+          >
+            Remover
+          </Button>
+        ) : null,
     },
   ];
 
@@ -1366,4 +1382,25 @@ export function ReportsPage() {
       />
     </div>
   );
+}
+
+/**
+ * CRM-AUD2: todos os `GET /analytics/*` e `/report-definitions` desta tela exigem `reports.view`.
+ * Sem a capacidade a tela diz isso em vez de pedir e levar 403; enquanto a sessão não chegou
+ * não decide.
+ */
+export function ReportsPage() {
+  const podeVerRelatorios = useCapacidadeDaSessao("reports.view");
+  if (podeVerRelatorios === null) return null;
+  if (!podeVerRelatorios) {
+    return (
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
+        <EmptyState
+          title="Seu perfil de acesso não inclui os Relatórios"
+          description="Os relatórios da organização exigem a permissão de relatórios. Peça ao administrador."
+        />
+      </div>
+    );
+  }
+  return <ReportsPageConteudo />;
 }

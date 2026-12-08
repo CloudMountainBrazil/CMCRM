@@ -170,32 +170,28 @@ describe("CRM-I — integração com o PreSales", () => {
     expect(invalida.status).toBe(422);
   });
 
-  it("ACH-E-06: a proposta que chega avisa UMA vez por demanda e versão, com título próprio", async () => {
+  it("ACH-E-06 (CRM-ENT): a proposta que chega avisa UMA vez por demanda e versão, com o título da entrega", async () => {
+    const T = "Proposta entregue pelo Pre-Sales: Oportunidade CRM-I";
     const { ref } = await novaDemanda();
     const r1 = await inbound.registrarProposta(par, ref, chave(), proposta(1, "draft"));
     expect(r1.status).toBe(201);
-    expect(await titulos(ref)).toEqual(["Chegou a versão 1 da proposta de Oportunidade CRM-I"]);
+    expect(await titulos(ref)).toEqual([T]);
     // mesma proposta, mesmo corpo, outra chave: não cria versão nem aviso novos
     await inbound.registrarProposta(par, ref, chave(), proposta(1, "draft"));
-    expect((await titulos(ref)).filter((t) => t.includes("versão 1"))).toHaveLength(1);
-    // versão nova: um aviso novo, e nenhum "está pronta"
+    expect(await titulos(ref)).toEqual([T]);
+    // versão nova: um aviso novo (a versão vai no corpo), e nenhum "está pronta"
     await inbound.registrarProposta(par, ref, chave(), proposta(2, "draft"));
     const depois = await titulos(ref);
-    expect(depois).toEqual([
-      "Chegou a versão 1 da proposta de Oportunidade CRM-I",
-      "Chegou a versão 2 da proposta de Oportunidade CRM-I",
-    ]);
+    expect(depois).toEqual([T, T]);
     expect(depois.some((t) => t.includes("está pronta"))).toBe(false);
   });
 
-  it("ACH-E-06: o 'pronta' vem só do evento proposal_ready, uma vez", async () => {
+  it("ACH-E-06 (CRM-ENT): o evento proposal_ready da versão já entregue não duplica o aviso", async () => {
     const { ref } = await novaDemanda();
     await inbound.registrarProposta(par, ref, chave(), proposta(1, "approved"));
     await inbound.registrarEvento(par, ref, chave(), ev("proposal_ready"));
     const t = await titulos(ref);
-    expect(t.filter((x) => x.includes("está pronta"))).toEqual([
-      "A proposta de Oportunidade CRM-I está pronta",
-    ]);
-    expect(t).toHaveLength(2);
+    expect(t.filter((x) => x.includes("está pronta"))).toEqual([]);
+    expect(t).toEqual(["Proposta entregue pelo Pre-Sales: Oportunidade CRM-I"]);
   });
 });

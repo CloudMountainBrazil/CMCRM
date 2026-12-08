@@ -11,7 +11,9 @@ import {
   deveAvisarNoSino,
   MARCOS_FORTES,
   STATUS_NO_CRM,
-  tituloDaNovaVersaoDaProposta,
+  tituloDaPropostaEntregue,
+  corpoDaPropostaEntregue,
+  tituloDaOportunidadeVindaDoPresales,
   tituloDoMarco,
   TRANSICAO,
   validarEstadoDoProjeto,
@@ -28,12 +30,19 @@ import {
   type ErroDoContrato,
   type EstadoRemoto,
   type NomeDeEvento,
+  type ImpostosDoItem,
   type ItemDeProposta,
   type PropostaValidada,
   type StatusDeProposta,
 } from "./inbound-contract.js";
 import { buildStorageKey, putObject } from "../documents/storage/filesystem-storage.js";
 import { buildPresalesProposalSummary } from "../proposals/proposal-summary.js";
+import {
+  descartarVersao,
+  localizarVersaoDescartavel,
+  STATUS_JA_ENVIADOS,
+  type VersaoDescartavel,
+} from "./proposal-discard.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
 import {
   resolverEtapaPorChave,
@@ -157,6 +166,73 @@ function montarCondicoes(p: PropostaValidada): string | null {
   if (p.payment_terms) partes.push(`Pagamento: ${p.payment_terms}`);
   if (p.delivery_terms) partes.push(`Entrega: ${p.delivery_terms}`);
   return partes.length > 0 ? partes.join("\n\n") : null;
+}
+
+/**
+ * CRM-ENT2: os opcionais do item como colunas de `proposal_items`. Ausente vira NULL — nunca zero,
+ * porque zero é um imposto de verdade. `taxes` sai em ordem fixa de chaves, para que a comparação
+ * da reentrega (texto contra texto) não dependa da ordem em que o JSON chegou. Margem, custo e
+ * markup não passam por aqui: `itemDeProposta` nem os lê.
+ */
+function camposOpcionaisDoItem(
+  item: Pick<
+    ItemDeProposta,
+    | "part_number"
+    | "manufacturer"
+    | "unit"
+    | "category"
+    | "specification"
+    | "confidence"
+    | "tax_percent"
+    | "taxes"
+  >,
+): {
+  part_number: string | null;
+  manufacturer: string | null;
+  unit: string | null;
+  category: string | null;
+  specification: string | null;
+  confidence: number | null;
+  tax_percent: number | null;
+  taxes: string | null;
+} {
+  const t: ImpostosDoItem | undefined = item.taxes;
+  const ordenado = t
+    ? {
+        ...(t.icms !== undefined ? { icms: t.icms } : {}),
+        ...(t.ipi !== undefined ? { ipi: t.ipi } : {}),
+        ...(t.pis_cofins !== undefined ? { pis_cofins: t.pis_cofins } : {}),
+        ...(t.iss !== undefined ? { iss: t.iss } : {}),
+        ...(t.st !== undefined ? { st: t.st } : {}),
+      }
+    : undefined;
+  return {
+    part_number: item.part_number ?? null,
+    manufacturer: item.manufacturer ?? null,
+    unit: item.unit ?? null,
+    category: item.category ?? null,
+    specification: item.specification ?? null,
+    confidence: item.confidence ?? null,
+    tax_percent: item.tax_percent ?? null,
+    taxes: ordenado && Object.keys(ordenado).length > 0 ? JSON.stringify(ordenado) : null,
+  };
+}
+
+/** CRM-ENT2: os opcionais da raiz como colunas de `presales_proposal_provenance` (ausente = NULL). */
+function camposOpcionaisDaRaiz(p: PropostaValidada): {
+  tax_included: boolean | null;
+  delivery_days: number | null;
+  commercial_assumptions: string | null;
+  exclusions: string | null;
+  bom_source: string | null;
+} {
+  return {
+    tax_included: p.tax_included ?? null,
+    delivery_days: p.delivery_days ?? null,
+    commercial_assumptions: p.commercial_assumptions ?? null,
+    exclusions: p.exclusions ?? null,
+    bom_source: p.bom_source ?? null,
+  };
 }
 
 function erro(status: number, corpo: ErroDoContrato): RespostaDaPorta {
@@ -358,8 +434,16 @@ export class PresalesInboundService {
     const aplicaTransicao = veredito === "aplicar" && alvo !== null && !retroativo;
 
     let resposta: RespostaDaPorta;
+    let propostaDescartada = false;
     try {
       resposta = await withTenant(this.db, tenant, async (trx) => {
+        // CRM-DISC: descarte de versão já enviada é 409 e NÃO entra na timeline (nada aconteceu).
+        const descarte =
+          evento.event === "proposal_discarded"
+            ? await this.prepararDescarte(trx, demanda, evento.details, chave)
+            : null;
+        if (descarte?.conflito) return descarte.conflito;
+
         const inserido = await trx
           .insertInto("presales_demand_events")
           .values({
@@ -495,7 +579,35 @@ export class PresalesInboundService {
         // `AVISO_DO_EVENTO` decide, e `is_milestone` só conta nos `se_marco`: a 2ª
         // `analysis_completed` chega com `is_milestone` false e por isso não cria notificação.
         if (deveAvisarNoSino(evento.event, evento.is_milestone)) {
-          await this.avisarNoCrm(trx, demanda, evento.event, evento.reason ?? evento.note ?? null);
+          if (evento.event === "proposal_ready" || evento.event === "proposal_sent") {
+            // CRM-ENT: o PreSales ENTREGA a proposta — o dono da oportunidade é quem recebe.
+            const versao = Number(
+              (evento.details as Record<string, unknown> | undefined)?.proposal_version,
+            );
+            await this.avisarEntregaDaProposta(
+              trx,
+              demanda,
+              await this.corpoDaEntrega(trx, demanda, Number.isFinite(versao) ? versao : null),
+            );
+          } else {
+            await this.avisarNoCrm(
+              trx,
+              demanda,
+              evento.event,
+              evento.reason ?? evento.note ?? null,
+            );
+          }
+        }
+
+        if (descarte?.alvo) {
+          await descartarVersao(trx, this.trilha, {
+            organizationId: demanda.organizationId,
+            demandId: demanda.id,
+            alvo: descarte.alvo,
+            valeComoValor: (status, tipo) =>
+              VALOR_VALE.has(status as StatusDeProposta) && tipoCarregaPreco(tipo),
+          });
+          propostaDescartada = true;
         }
 
         const corpoResposta = {
@@ -504,6 +616,8 @@ export class PresalesInboundService {
           applied: aplicaTransicao,
           remote_status:
             aplicaTransicao && alvo && evento.event !== "reassigned" ? alvo : demanda.remoteStatus,
+          // CRM-DISC: `false` = versão inexistente ou já descartada (aceito e ignorado, 2xx).
+          ...(descarte ? { discarded: propostaDescartada } : {}),
         };
         await concluirIdempotencia(
           trx,
@@ -525,6 +639,8 @@ export class PresalesInboundService {
     // F12: o sinal de push sai também fora da transação, pelo mesmo motivo do e-mail logo abaixo
     // — a demanda já está gravada, e um canal de notificação não pode reabrir essa decisão.
     this.notificarMudancaDaDemanda(demanda, "event");
+    // CRM-DISC: a aba Propostas, o BOM e o resumo mudaram; quem escuta recarrega pelo mesmo canal.
+    if (propostaDescartada) this.notificarMudancaDaDemanda(demanda, "proposal");
 
     // O e-mail sai FORA da transação e sem prender a resposta: a porta responde 202 ("evento
     // registrado"), e o registro é o que foi prometido. Um SMTP lento não pode virar timeout do
@@ -554,6 +670,39 @@ export class PresalesInboundService {
   }
 
   /**
+   * CRM-DISC: decide, DENTRO da transação do evento e antes de gravá-lo, o que `proposal_discarded`
+   * faz. Versão já enviada (`sent`/`accepted`/`expired`) → 409 concluído na idempotência; versão
+   * inexistente ou já descartada → segue sem efeito (`alvo` nulo); rascunho → `alvo` a descartar.
+   */
+  private async prepararDescarte(
+    trx: Transaction<Database>,
+    demanda: DemandaResolvida,
+    details: Record<string, unknown> | undefined,
+    chave: string,
+  ): Promise<{ conflito?: RespostaDaPorta; alvo: VersaoDescartavel | null }> {
+    const achada = await localizarVersaoDescartavel(
+      trx,
+      demanda.id,
+      details as Parameters<typeof localizarVersaoDescartavel>[2],
+    );
+    if (!achada || achada.jaDescartada) return { alvo: null };
+    if (!STATUS_JA_ENVIADOS.has(achada.presalesStatus)) return { alvo: achada };
+    const conflito = erro(409, {
+      error: "proposal_already_sent",
+      message: `A versão ${achada.version} da proposta ${achada.presalesProposalId} já foi enviada (${achada.presalesStatus}); o descarte vale só para rascunho.`,
+    });
+    await concluirIdempotencia(
+      trx,
+      demanda.organizationId,
+      ESCOPO_EVENTO,
+      chave,
+      conflito.status,
+      conflito.corpo,
+    );
+    return { conflito, alvo: null };
+  }
+
+  /**
    * O aviso dentro do CRM (D30).
    *
    * Vai para quem enviou, quando o CRM sabe quem foi; para os administradores da organização
@@ -578,25 +727,159 @@ export class PresalesInboundService {
       source_id: demanda.id,
     };
 
-    if (demanda.sentByUserId) {
+    // Quem recebe: 1) quem enviou, quando o CRM sabe; 2) sem remetente (demanda espelho do F3),
+    // o DONO ATUAL da oportunidade, lido agora, na hora do evento (CRM-F3N / item 3: depois do
+    // "Atribuir" o marco acende o sino de quem responde pela oportunidade, e não o de todo admin);
+    // 3) só se ela ainda está sem dono, os administradores ativos da organização.
+    const destino = demanda.sentByUserId ?? (await this.donoAtivoDaOportunidade(trx, demanda));
+    if (destino) {
       const existe = await trx
         .selectFrom("users")
         .select("id")
-        .where("id", "=", demanda.sentByUserId)
+        .where("id", "=", destino)
         .executeTakeFirst();
       if (existe) {
         await trx
           .insertInto("notifications")
-          .values({ ...base, user_id: demanda.sentByUserId })
+          .values({ ...base, user_id: destino })
           .execute();
         return;
       }
     }
 
+    await this.avisarAdmins(trx, base);
+  }
+
+  /**
+   * O aviso da ENTREGA da proposta (CRM-ENT, regra do dono 07/12/2026: "o CMPCP entrega a proposta
+   * no CMCRM com um aviso"). Destinatários: o dono ATUAL da oportunidade; quem enviou a demanda,
+   * se for outra pessoa; os administradores ativos só quando a oportunidade está sem dono. Cada
+   * destinatário recebe UM aviso por demanda, título e corpo (a versão vai no corpo), de modo que o
+   * POST da proposta e o evento `proposal_ready`/`proposal_sent` da mesma versão não duplicam.
+   */
+  private async avisarEntregaDaProposta(
+    trx: Transaction<Database>,
+    demanda: DemandaResolvida,
+    corpo: string | null,
+  ): Promise<void> {
+    const dono = await this.donoAtivoDaOportunidade(trx, demanda);
+    const destinos = new Set<string>();
+    if (dono) destinos.add(dono);
+    if (demanda.sentByUserId) {
+      const remetente = await trx
+        .selectFrom("users")
+        .select("id")
+        .where("id", "=", demanda.sentByUserId)
+        .executeTakeFirst();
+      if (remetente) destinos.add(remetente.id);
+    }
+    if (!dono) {
+      const admins = await trx
+        .selectFrom("users")
+        .select("id")
+        .where("role", "=", "org_admin")
+        .where("status", "=", "ativo")
+        .execute();
+      for (const a of admins) destinos.add(a.id);
+    }
+    if (destinos.size === 0) return;
+
+    const titulo = tituloDaPropostaEntregue(demanda.opportunityName);
+    for (const userId of destinos) {
+      let busca = trx
+        .selectFrom("notifications")
+        .select("id")
+        .where("user_id", "=", userId)
+        .where("source_table", "=", "presales_demands")
+        .where("source_id", "=", demanda.id)
+        .where("title", "=", titulo);
+      busca = corpo === null ? busca.where("body", "is", null) : busca.where("body", "=", corpo);
+      if (await busca.executeTakeFirst()) continue;
+      await trx
+        .insertInto("notifications")
+        .values({
+          organization_id: demanda.organizationId,
+          user_id: userId,
+          kind: "presales_demand",
+          title: titulo,
+          body: corpo,
+          // O link leva à oportunidade, aba Propostas.
+          route: `/opportunities/${demanda.opportunityId}?tab=propostas`,
+          source_table: "presales_demands",
+          source_id: demanda.id,
+        })
+        .execute();
+    }
+  }
+
+  /** O corpo do aviso de entrega de uma versão (ou da mais recente) já gravada no CRM. */
+  private async corpoDaEntrega(
+    trx: Transaction<Database>,
+    demanda: DemandaResolvida,
+    versaoPresales: number | null,
+  ): Promise<string | null> {
+    let consulta = trx
+      .selectFrom("presales_proposal_provenance")
+      .innerJoin("proposals", "proposals.id", "presales_proposal_provenance.proposal_id")
+      .select([
+        "presales_proposal_provenance.presales_version as versao",
+        "presales_proposal_provenance.proposal_type as tipo",
+        "proposals.currency as moeda",
+        "proposals.total_value as total",
+      ])
+      .where("presales_proposal_provenance.demand_id", "=", demanda.id);
+    if (versaoPresales !== null) {
+      consulta = consulta.where(
+        "presales_proposal_provenance.presales_version",
+        "=",
+        versaoPresales,
+      );
+    }
+    const linha = await consulta
+      .orderBy("presales_proposal_provenance.received_at", "desc")
+      .executeTakeFirst();
+    if (!linha) return versaoPresales === null ? null : `Versão ${versaoPresales}`;
+    return corpoDaPropostaEntregue({
+      versao: Number(linha.versao),
+      moeda: linha.moeda,
+      total: Number(linha.total),
+      tipo: linha.tipo,
+    });
+  }
+
+  /** O dono atual da oportunidade, se existir e estiver ativo; senão `null`. */
+  private async donoAtivoDaOportunidade(
+    trx: Transaction<Database>,
+    demanda: DemandaResolvida,
+  ): Promise<string | null> {
+    const linha = await trx
+      .selectFrom("opportunities")
+      .innerJoin("users", "users.id", "opportunities.owner_user_id")
+      .select("users.id as id")
+      .where("opportunities.id", "=", demanda.opportunityId)
+      .where("users.status", "=", "ativo")
+      .executeTakeFirst();
+    return linha?.id ?? null;
+  }
+
+  /** Um aviso para cada administrador ATIVO da organização (o SELECT roda sob RLS do tenant). */
+  private async avisarAdmins(
+    trx: Transaction<Database>,
+    base: {
+      organization_id: string;
+      kind: string;
+      title: string;
+      body: string | null;
+      route: string;
+      source_table: string;
+      source_id: string;
+    },
+  ): Promise<void> {
     const admins = await trx
       .selectFrom("users")
       .select("id")
       .where("role", "=", "org_admin")
+      .where("status", "=", "ativo")
       .execute();
     if (admins.length === 0) return;
     await trx
@@ -852,6 +1135,15 @@ export class PresalesInboundService {
             return conflito;
           }
 
+          // CRM-ENT: validade, condições, tipo, link e desconto por item podem mudar na MESMA versão
+          // sem mexer em valor/itens; antes eram descartados em silêncio.
+          const camposAtualizados = await this.atualizarCamposDaReentrega(
+            trx,
+            jaExiste.proposal_id,
+            jaExiste.id,
+            proposta,
+          );
+
           /*
            * Mesma versão, mesmo CONTEÚDO, ESTADO novo.
            *
@@ -939,6 +1231,7 @@ export class PresalesInboundService {
               items_matched: jaExiste.items_matched,
               items_unmatched: jaExiste.items_unmatched,
               status_updated: estadoNovo,
+              ...(camposAtualizados.length > 0 ? { fields_updated: camposAtualizados } : {}),
               ...(trilhaDoEstado ? { value_trail_entry_id: trilhaDoEstado } : {}),
             },
           };
@@ -988,7 +1281,7 @@ export class PresalesInboundService {
           .returning("id")
           .executeTakeFirstOrThrow();
 
-        const { casados, soltos } = await this.gravarItens(
+        const { casados, soltos, produtoIds } = await this.gravarItens(
           trx,
           demanda.organizationId,
           criada.id,
@@ -1019,8 +1312,25 @@ export class PresalesInboundService {
             document_sha256: proposta.document?.sha256 ?? null,
             items_matched: casados,
             items_unmatched: soltos,
+            // CRM-ENT2: opcionais da raiz; ausente = NULL (nunca zero).
+            ...camposOpcionaisDaRaiz(proposta),
           } as never)
           .execute();
+
+        // CRM-ENT (item 6a): os itens do RASCUNHO do vendedor que a proposta cobre (mesmo produto)
+        // deixam de ser "Rascunho" e passam a "Virou Proposta vN" (`promoted_proposal_id`).
+        if (produtoIds.length > 0) {
+          await trx
+            .updateTable("opportunity_products")
+            .set({
+              promoted_proposal_id: criada.id,
+              promoted_at: new Date().toISOString(),
+            } as never)
+            .where("opportunity_id", "=", demanda.opportunityId)
+            .where("promoted_proposal_id", "is", null)
+            .where("product_id", "in", produtoIds)
+            .execute();
+        }
 
         // O valor da proposta SOBRESCREVE o da oportunidade (D21), e é aqui que a trilha ganha a
         // origem `proposal`. Um rascunho não sobrescreve nada: uma proposta em elaboração do outro
@@ -1056,29 +1366,19 @@ export class PresalesInboundService {
           .where("id", "=", demanda.opportunityId)
           .execute();
 
-        // Uma proposta que chega é notícia para quem enviou a demanda, mas NÃO é o "pronta": esse
-        // é o marco `proposal_ready`, que o PreSales envia como evento. Aqui o aviso tem título
-        // próprio (com a versão) e sai UMA vez por demanda e versão (CRM-I / ACH-E-06).
-        const tituloChegada = tituloDaNovaVersaoDaProposta(
-          demanda.opportunityName,
-          proposta.version,
+        // CRM-ENT: a proposta que chega é uma ENTREGA do PreSales. Quem recebe o aviso é o dono da
+        // oportunidade (e quem enviou a demanda, se for outra pessoa); administradores só quando
+        // ela está sem dono. Sai UMA vez por destinatário, demanda e versão (CRM-I / ACH-E-06).
+        await this.avisarEntregaDaProposta(
+          trx,
+          demanda,
+          corpoDaPropostaEntregue({
+            versao: proposta.version,
+            moeda: proposta.currency,
+            total: proposta.total_value,
+            tipo: proposta.proposal_type,
+          }),
         );
-        const jaAvisada = await trx
-          .selectFrom("notifications")
-          .select("id")
-          .where("source_table", "=", "presales_demands")
-          .where("source_id", "=", demanda.id)
-          .where("title", "=", tituloChegada)
-          .executeTakeFirst();
-        if (!jaAvisada) {
-          await this.avisarNoCrm(
-            trx,
-            demanda,
-            "proposal_generated",
-            `Versão ${proposta.version}, ${proposta.currency} ${proposta.total_value.toFixed(2)}`,
-            tituloChegada,
-          );
-        }
 
         const corpoResposta: Record<string, unknown> = {
           crm_proposal_id: criada.id,
@@ -1263,8 +1563,8 @@ export class PresalesInboundService {
     organizationId: string,
     proposalId: string,
     itens: ItemDeProposta[],
-  ): Promise<{ casados: number; soltos: number }> {
-    if (itens.length === 0) return { casados: 0, soltos: 0 };
+  ): Promise<{ casados: number; soltos: number; produtoIds: string[] }> {
+    if (itens.length === 0) return { casados: 0, soltos: 0, produtoIds: [] };
 
     const codigos = [...new Set(itens.map((i) => i.code).filter((c): c is string => !!c))];
     const catalogo = new Map<string, string>();
@@ -1297,6 +1597,8 @@ export class PresalesInboundService {
         // é sobre a alçada daqui, e mentir aqui faria a tela dizer que o comitê do CRM aprovou.
         discount_approved: false,
         external_code: item.code ?? null,
+        // CRM-ENT2: opcionais do item; ausente = NULL (nunca zero).
+        ...camposOpcionaisDoItem(item),
       };
     });
 
@@ -1304,7 +1606,168 @@ export class PresalesInboundService {
       .insertInto("proposal_items")
       .values(linhas as never)
       .execute();
-    return { casados, soltos };
+    return { casados, soltos, produtoIds: [...new Set(catalogo.values())] };
+  }
+
+  /**
+   * CRM-ENT (item 6b): a reentrega da MESMA versão (mesmo valor, moeda e itens) com validade,
+   * condições de pagamento/entrega, tipo, link ou desconto por item diferentes ATUALIZA esses
+   * campos. O registro fica no `audit_log` (gatilhos de `proposals` e `proposal_items`) e na
+   * resposta (`fields_updated`). Devolve os nomes dos campos que mudaram.
+   */
+  private async atualizarCamposDaReentrega(
+    trx: Transaction<Database>,
+    proposalId: string,
+    provenanceId: string,
+    proposta: PropostaValidada,
+  ): Promise<string[]> {
+    const atual = await trx
+      .selectFrom("proposals")
+      .select([
+        sql<string | null>`to_char(valid_until, 'YYYY-MM-DD')`.as("validUntil"),
+        "conditions",
+      ])
+      .where("id", "=", proposalId)
+      .executeTakeFirstOrThrow();
+    const origem = await trx
+      .selectFrom("presales_proposal_provenance")
+      .select([
+        "payment_terms",
+        "delivery_terms",
+        "link",
+        "proposal_type",
+        "tax_included",
+        "delivery_days",
+        "commercial_assumptions",
+        "exclusions",
+        "bom_source",
+      ])
+      .where("id", "=", provenanceId)
+      .executeTakeFirstOrThrow();
+
+    const mudou: string[] = [];
+    const validade = proposta.valid_until ?? null;
+    const condicoes = montarCondicoes(proposta) ?? null;
+    if (atual.validUntil !== validade) mudou.push("valid_until");
+    if ((atual.conditions ?? null) !== condicoes) mudou.push("conditions");
+    if ((origem.payment_terms ?? null) !== (proposta.payment_terms ?? null)) {
+      mudou.push("payment_terms");
+    }
+    if ((origem.delivery_terms ?? null) !== (proposta.delivery_terms ?? null)) {
+      mudou.push("delivery_terms");
+    }
+    if ((origem.link ?? null) !== (proposta.link ?? null)) mudou.push("link");
+    if ((origem.proposal_type ?? null) !== (proposta.proposal_type ?? null)) {
+      mudou.push("proposal_type");
+    }
+    // CRM-ENT2: os opcionais da raiz também atualizam na mesma versão.
+    const novosDaRaiz = camposOpcionaisDaRaiz(proposta);
+    for (const campo of Object.keys(novosDaRaiz) as Array<keyof typeof novosDaRaiz>) {
+      if ((origem[campo] ?? null) !== novosDaRaiz[campo]) mudou.push(campo);
+    }
+
+    // O desconto por item: casa cada item recebido com o gravado pela mesma impressão que
+    // `mesmaProposta` usa (descrição, quantidade, preço, total, código).
+    const gravados = await trx
+      .selectFrom("proposal_items")
+      .select([
+        "id",
+        "description",
+        "quantity",
+        "unit_price",
+        "line_total",
+        "external_code",
+        "discount_percent",
+        "part_number",
+        "manufacturer",
+        "unit",
+        "category",
+        "specification",
+        "confidence",
+        "tax_percent",
+        "taxes",
+      ])
+      .where("proposal_id", "=", proposalId)
+      .orderBy("created_at")
+      .execute();
+    const chave = (d: string, q: number, u: number, t: number, c: string | null): string =>
+      [d, Math.round(q * 1000), Math.round(u * 100), Math.round(t * 100), c ?? ""].join("|");
+    const porChave = new Map<string, typeof gravados>();
+    for (const g of gravados) {
+      const k = chave(
+        g.description,
+        Number(g.quantity),
+        Number(g.unit_price),
+        Number(g.line_total),
+        g.external_code,
+      );
+      porChave.set(k, [...(porChave.get(k) ?? []), g]);
+    }
+    let descontoMudou = false;
+    let detalheMudou = false;
+    for (const item of proposta.items) {
+      const fila = porChave.get(
+        chave(item.description, item.quantity, item.unit_price, item.line_total, item.code ?? null),
+      );
+      const alvo = fila?.shift();
+      if (!alvo) continue;
+      // CRM-ENT2: part number, fabricante, unidade, disciplina, especificação, confiança e impostos.
+      const novos = camposOpcionaisDoItem(item);
+      const atuais = camposOpcionaisDoItem({
+        part_number: alvo.part_number ?? undefined,
+        manufacturer: alvo.manufacturer ?? undefined,
+        unit: alvo.unit ?? undefined,
+        category: alvo.category ?? undefined,
+        specification: alvo.specification ?? undefined,
+        confidence: alvo.confidence === null ? undefined : Number(alvo.confidence),
+        tax_percent: alvo.tax_percent === null ? undefined : Number(alvo.tax_percent),
+        taxes: (alvo.taxes as ImpostosDoItem | null) ?? undefined,
+      });
+      if (JSON.stringify(novos) !== JSON.stringify(atuais)) {
+        detalheMudou = true;
+        await trx
+          .updateTable("proposal_items")
+          .set(novos as never)
+          .where("id", "=", alvo.id)
+          .execute();
+      }
+      if (
+        Math.round(Number(alvo.discount_percent) * 100) !== Math.round(item.discount_percent * 100)
+      ) {
+        descontoMudou = true;
+        await trx
+          .updateTable("proposal_items")
+          .set({ discount_percent: item.discount_percent } as never)
+          .where("id", "=", alvo.id)
+          .execute();
+      }
+    }
+    if (descontoMudou) mudou.push("item_discount");
+    if (detalheMudou) mudou.push("item_details");
+
+    if (mudou.length === 0) return mudou;
+
+    await trx
+      .updateTable("proposals")
+      .set({
+        valid_until: validade,
+        conditions: condicoes,
+        updated_at: new Date().toISOString(),
+      } as never)
+      .where("id", "=", proposalId)
+      .execute();
+    await trx
+      .updateTable("presales_proposal_provenance")
+      .set({
+        payment_terms: proposta.payment_terms ?? null,
+        delivery_terms: proposta.delivery_terms ?? null,
+        link: proposta.link ?? null,
+        proposal_type: proposta.proposal_type ?? null,
+        ...novosDaRaiz,
+      } as never)
+      .where("id", "=", provenanceId)
+      .execute();
+    return mudou;
   }
 
   /** Duas versões são a mesma quando valor, moeda e a lista de itens coincidem. */
@@ -2099,7 +2562,7 @@ export class PresalesInboundService {
           created_at: new Date().toISOString(),
         };
 
-        await trx
+        const demandaEspelho = await trx
           .insertInto("presales_demands")
           .values({
             organization_id: org.organizationId,
@@ -2131,7 +2594,24 @@ export class PresalesInboundService {
             sent_by_user_id: null,
             sent_at: new Date().toISOString(),
           })
-          .execute();
+          .returning(["id"])
+          .executeTakeFirstOrThrow();
+
+        // CRM-F3N (decisão do dono, 07/12/2026): o CMPCP criou uma oportunidade aqui, e os
+        // administradores da organização são avisados no sino. Um aviso por oportunidade criada:
+        // a gravação está na MESMA transação da criação, e a repetição da chamada (mesma chave)
+        // é respondida pela reserva de idempotência antes de chegar aqui.
+        await this.avisarAdmins(trx, {
+          organization_id: org.organizationId,
+          kind: "presales_demand",
+          title: tituloDaOportunidadeVindaDoPresales(pedido.name, donoDaOportunidade !== null),
+          body: null,
+          route: donoDaOportunidade
+            ? `/opportunities/${oportunidade.id}`
+            : "/opportunities/sem-dono",
+          source_table: "presales_demands",
+          source_id: demandaEspelho.id,
+        });
 
         return {
           status: 201,

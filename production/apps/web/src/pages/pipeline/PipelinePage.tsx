@@ -1,4 +1,5 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { useCapacidadeDaSessao, usePodeEscrever } from "../../shared/permissao.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -92,11 +93,13 @@ function sampleLabel(stage: StageDurationDto): string {
 }
 
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc31 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
-export function PipelinePage() {
+function PipelinePageConteudo() {
   const navigate = useNavigate();
   const [pipelineFilter, setPipelineFilter] = useState("todos");
   const [dealTypeFilter, setDealTypeFilter] = useState("todos");
 
+  // CRM-AUD2: "Analisar com IA" dispara um agente (`POST /ai/agents/.../run`, `business.write`).
+  const podeEscrever = usePodeEscrever();
   const [aiRun, setAiRun] = useState<AiRunDto | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -633,9 +636,11 @@ export function PipelinePage() {
         title="Análise de IA do pipeline"
         description="O agente Gestor Comercial lê os mesmos números desta tela (gargalo, previsão e higiene do funil) e comenta. Ele sugere; nada é executado sozinho."
         actions={
-          <Button onClick={() => void analyzeWithAi()} disabled={aiLoading}>
-            {aiLoading ? "Analisando…" : "Analisar com IA"}
-          </Button>
+          podeEscrever ? (
+            <Button onClick={() => void analyzeWithAi()} disabled={aiLoading}>
+              {aiLoading ? "Analisando…" : "Analisar com IA"}
+            </Button>
+          ) : undefined
         }
       >
         {/* Fase 2.5 (doc 18 §2.5 item 3): banner original usava classes Tailwind inexistentes
@@ -702,4 +707,24 @@ function aiSummaryOf(run: AiRunDto): string {
     return output.summary;
   }
   return "A execução terminou sem resumo.";
+}
+
+/**
+ * CRM-AUD2: todo `GET /analytics/*` desta tela exige `reports.view`. Sem a capacidade a tela diz
+ * isso em vez de pedir e levar 403; enquanto a sessão não chegou, não decide.
+ */
+export function PipelinePage() {
+  const podeVerRelatorios = useCapacidadeDaSessao("reports.view");
+  if (podeVerRelatorios === null) return null;
+  if (!podeVerRelatorios) {
+    return (
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
+        <EmptyState
+          title="Seu perfil de acesso não inclui o Pipeline"
+          description="Esta visão usa os relatórios da organização. Peça ao administrador a permissão de relatórios."
+        />
+      </div>
+    );
+  }
+  return <PipelinePageConteudo />;
 }

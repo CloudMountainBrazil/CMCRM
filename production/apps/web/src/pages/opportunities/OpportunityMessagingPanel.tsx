@@ -1,4 +1,5 @@
 import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { ApiError } from "../../api/client.js";
 import {
   downloadOpportunityMessageAttachment,
@@ -271,6 +272,8 @@ export function OpportunityMessagingPanel({ opportunityId }: { opportunityId?: s
   const [fileInputKey, setFileInputKey] = useState(0);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  // CRM-AUD2: enviar mensagem ao Pré-vendas exige `business.write` — quem só lê vê a conversa.
+  const podeEscrever = usePodeEscrever();
 
   if (!opportunityId) return null;
 
@@ -319,15 +322,17 @@ export function OpportunityMessagingPanel({ opportunityId }: { opportunityId?: s
         <MessageList messages={messages} loading={threadQuery.loading} />
       </div>
 
-      <MessageComposer
-        draft={draft}
-        hasFile={file !== null}
-        fileInputKey={fileInputKey}
-        sending={sending}
-        onDraftChange={setDraft}
-        onFileChange={setFile}
-        onSend={() => void handleSend()}
-      />
+      {podeEscrever ? (
+        <MessageComposer
+          draft={draft}
+          hasFile={file !== null}
+          fileInputKey={fileInputKey}
+          sending={sending}
+          onDraftChange={setDraft}
+          onFileChange={setFile}
+          onSend={() => void handleSend()}
+        />
+      ) : null}
     </div>
   );
 }

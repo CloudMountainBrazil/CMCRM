@@ -117,18 +117,18 @@ describe("OpportunityProductsPanel — BOM aprovado (C5)", () => {
     promoteOpportunityProductsMock.mockReset();
   });
 
-  it("estado 'sem proposta aprovada' diz isso, não some", async () => {
+  it("estado 'sem proposta entregue' diz isso, não some", async () => {
     render(<OpportunityProductsPanel opportunityId="opp-1" />);
     await waitFor(() =>
-      expect(screen.getByText("Nenhuma proposta aprovada ainda")).toBeInTheDocument(),
+      expect(screen.getByText("Nenhuma proposta entregue ainda")).toBeInTheDocument(),
     );
   });
 
-  it("erro na busca do BOM aparece como erro — nunca como 'sem proposta aprovada'", async () => {
+  it("erro na busca do BOM aparece como erro — nunca como 'sem proposta entregue'", async () => {
     getApprovedBomMock.mockRejectedValue(new ApiError(500, "falhou"));
     render(<OpportunityProductsPanel opportunityId="opp-1" />);
     await waitFor(() => expect(screen.getByText("falhou")).toBeInTheDocument());
-    expect(screen.queryByText("Nenhuma proposta aprovada ainda")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nenhuma proposta entregue ainda")).not.toBeInTheDocument();
   });
 
   it("com proposta aprovada mostra itens, total geral, versão e data de aprovação", async () => {
@@ -136,11 +136,31 @@ describe("OpportunityProductsPanel — BOM aprovado (C5)", () => {
     render(<OpportunityProductsPanel opportunityId="opp-1" />);
 
     const section = await screen.findByTestId("opportunity-products-approved-bom");
-    expect(section).toHaveTextContent("Aprovado no Pre-Sales — proposta v3, versão 2, em 10/09");
+    expect(section).toHaveTextContent("Entregue pelo Pre-Sales — proposta v3, versão 2, em 10/09");
     expect(section).toHaveTextContent("Licença Base");
     expect(section).toHaveTextContent("Total geral");
     expect(section).toHaveTextContent("R$ 900,00");
     expect(section).toHaveTextContent("Somente leitura");
+  });
+
+  it("CRM-ENT: o BOM mostra o CÓDIGO do item e a moeda da proposta (não força R$)", async () => {
+    const base = buildProposal();
+    getApprovedBomMock.mockResolvedValue({
+      proposal: {
+        ...base,
+        currency: "USD",
+        totalValue: "900.00",
+        items: [
+          { ...base.items[0]!, externalCode: "LIC-BASE", unitPrice: "300.00", lineTotal: "900.00" },
+        ],
+      },
+    });
+    render(<OpportunityProductsPanel opportunityId="opp-1" />);
+    const section = await screen.findByTestId("opportunity-products-approved-bom");
+    expect(section).toHaveTextContent("LIC-BASE");
+    expect(section.textContent).toMatch(/US\$\s300,00/u);
+    expect(section.textContent).toMatch(/US\$\s900,00/u);
+    expect(section.textContent).not.toMatch(/R\$/u);
   });
 
   it("casa a linha de intenção já promovida com o BOM aprovado pelo promotedProposalId", async () => {

@@ -1,5 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -123,6 +125,8 @@ export function TasksPage() {
   const archiveAction = useArchiveAction(updateTask);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
   const escrita = useEscritaBloqueada();
+  // CRM-AUD2: concluir, arquivar e ações em lote exigem `business.write`.
+  const podeEscrever = usePodeEscrever();
 
   useEffect(() => {
     let cancelled = false;
@@ -305,43 +309,45 @@ export function TasksPage() {
       cell: ({ row }) => {
         const task = row.original;
         return (
-          <div className="flex items-center gap-1.5">
-            {task.status !== "concluida" && task.status !== "cancelada" ? (
-              <Button
-                variant="ghost"
-                className="px-2.5 py-1 type-button-sm"
-                disabled={escrita.desabilitado}
-                title={escrita.dica}
-                onClick={() => handleComplete(task.id)}
-              >
-                Concluir
-              </Button>
-            ) : null}
-            {/* D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */}
-            {task.archivedAt ? (
-              isOrgAdmin ? (
+          <ComEscrita>
+            <div className="flex items-center gap-1.5">
+              {task.status !== "concluida" && task.status !== "cancelada" ? (
                 <Button
                   variant="ghost"
                   className="px-2.5 py-1 type-button-sm"
                   disabled={escrita.desabilitado}
                   title={escrita.dica}
-                  onClick={() => archiveAction.request(task.id, task.title, "unarchive")}
+                  onClick={() => handleComplete(task.id)}
                 >
-                  Desarquivar
+                  Concluir
                 </Button>
-              ) : null
-            ) : (
-              <Button
-                variant="ghost"
-                className="px-2.5 py-1 type-button-sm"
-                disabled={escrita.desabilitado}
-                title={escrita.dica}
-                onClick={() => archiveAction.request(task.id, task.title, "archive")}
-              >
-                Arquivar
-              </Button>
-            )}
-          </div>
+              ) : null}
+              {/* D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */}
+              {task.archivedAt ? (
+                isOrgAdmin ? (
+                  <Button
+                    variant="ghost"
+                    className="px-2.5 py-1 type-button-sm"
+                    disabled={escrita.desabilitado}
+                    title={escrita.dica}
+                    onClick={() => archiveAction.request(task.id, task.title, "unarchive")}
+                  >
+                    Desarquivar
+                  </Button>
+                ) : null
+              ) : (
+                <Button
+                  variant="ghost"
+                  className="px-2.5 py-1 type-button-sm"
+                  disabled={escrita.desabilitado}
+                  title={escrita.dica}
+                  onClick={() => archiveAction.request(task.id, task.title, "archive")}
+                >
+                  Arquivar
+                </Button>
+              )}
+            </div>
+          </ComEscrita>
         );
       },
     },
@@ -398,7 +404,7 @@ export function TasksPage() {
         getRowId={(row) => row.id}
         pageSize={20}
         caption="Tarefas"
-        selectable
+        selectable={podeEscrever}
         onSelectionChange={setSelectedTasks}
       />
     );

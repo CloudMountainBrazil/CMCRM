@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -44,6 +45,7 @@ export function CreateMeetingDialog({
   onCreated,
   triggerLabel = "+ Reunião",
 }: CreateMeetingDialogProps) {
+  const podeEscrever = usePodeEscrever();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +111,9 @@ export function CreateMeetingDialog({
   }
 
   const escrita = useEscritaBloqueada();
+
+  // CRM-AUD2: criar/editar exige `business.write` (BusinessWriteGuard no servidor).
+  if (!podeEscrever) return null;
 
   return (
     <Dialog

@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { X } from "lucide-react";
@@ -260,6 +261,8 @@ export interface StakeholdersPanelProps {
  * vira stakeholder sozinho), sugestão herdada do cadastro de empresa, edição e desconfirmação.
  */
 export function StakeholdersPanel({ opportunityId }: StakeholdersPanelProps) {
+  // CRM-AUD2: confirmar/editar/desconfirmar stakeholder exige `business.write`.
+  const podeEscrever = usePodeEscrever();
   const [stakeholders, setStakeholders] = useState<StakeholderDto[]>([]);
   const [candidates, setCandidates] = useState<StakeholderCandidateDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -315,28 +318,30 @@ export function StakeholdersPanel({ opportunityId }: StakeholdersPanelProps) {
         )}
       </section>
 
-      <section className="flex flex-col gap-2">
-        <h3 className="font-sans text-xs font-semibold text-text-soft">
-          Candidatos ({candidates.length})
-        </h3>
-        {candidates.length === 0 ? (
-          <EmptyState
-            title="Nenhum candidato"
-            description="Todos os contatos desta empresa já foram confirmados ou desconfirmados — ou a empresa ainda não tem contato cadastrado."
-          />
-        ) : (
-          <div className="flex flex-col gap-2" data-testid="stakeholder-candidate-list">
-            {candidates.map((candidate) => (
-              <CandidateRow
-                key={candidate.personId}
-                candidate={candidate}
-                opportunityId={opportunityId}
-                onConfirmed={load}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+      {podeEscrever ? (
+        <section className="flex flex-col gap-2">
+          <h3 className="font-sans text-xs font-semibold text-text-soft">
+            Candidatos ({candidates.length})
+          </h3>
+          {candidates.length === 0 ? (
+            <EmptyState
+              title="Nenhum candidato"
+              description="Todos os contatos desta empresa já foram confirmados ou desconfirmados — ou a empresa ainda não tem contato cadastrado."
+            />
+          ) : (
+            <div className="flex flex-col gap-2" data-testid="stakeholder-candidate-list">
+              {candidates.map((candidate) => (
+                <CandidateRow
+                  key={candidate.personId}
+                  candidate={candidate}
+                  opportunityId={opportunityId}
+                  onConfirmed={load}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -451,6 +456,7 @@ function StakeholderCard({
   opportunityId: string;
   onChanged: () => void;
 }) {
+  const podeEscrever = usePodeEscrever();
   const [editOpen, setEditOpen] = useState(false);
   const [form, setForm] = useState<StakeholderFormState>(() => stakeholderToForm(stakeholder));
   const [submitting, setSubmitting] = useState(false);
@@ -515,25 +521,29 @@ function StakeholderCard({
           ) : null}
         </div>
         <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            className="px-2.5 py-1 type-button-sm"
-            onClick={() => handleEditOpenChange(true)}
-            data-testid="stakeholder-edit-trigger"
-          >
-            Editar
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="px-2.5 py-1 type-button-sm"
-            disabled={submitting}
-            onClick={() => void onRemove()}
-            data-testid="stakeholder-remove"
-          >
-            Desconfirmar
-          </Button>
+          {podeEscrever ? (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                className="px-2.5 py-1 type-button-sm"
+                onClick={() => handleEditOpenChange(true)}
+                data-testid="stakeholder-edit-trigger"
+              >
+                Editar
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="px-2.5 py-1 type-button-sm"
+                disabled={submitting}
+                onClick={() => void onRemove()}
+                data-testid="stakeholder-remove"
+              >
+                Desconfirmar
+              </Button>
+            </>
+          ) : null}
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5">

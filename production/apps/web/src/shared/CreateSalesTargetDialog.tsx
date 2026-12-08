@@ -11,6 +11,7 @@ import { getMetricCatalog, type ForecastDto, type MetricDefinitionDto } from "..
 import { createSalesTarget } from "../api/sales-targets.js";
 import { dateInputValueToIso, formatCurrencyBRL } from "../pages/opportunities/format.js";
 import type { TeamDto, UserDto } from "../api/users-teams.js";
+import { temCapacidade, useUsuarioDaSessao } from "../shell/useSession.js";
 
 /**
  * **O diálogo de criação de meta, uma implementação só** — extraído de `ReportsPage` na Fase 1
@@ -270,6 +271,18 @@ function SelectCheckIcon() {
 }
 
 /**
+ * CRM-AUD: o diálogo só oferece o que o servidor aceita. Meta de LIDERANÇA exige
+ * `sales_targets.write` (o Gestor não tem); meta PESSOAL exige `business.write` (o Visualizador
+ * não tem). Sem a primeira, o diálogo vira o de meta pessoal; sem a permissão do modo que lhe
+ * sobra, nem aparece — antes o botão levava a um 403 ao salvar.
+ */
+function useModoDaMeta(personalOnly: boolean): { modoPessoal: boolean; podeAbrir: boolean } {
+  const { user } = useUsuarioDaSessao();
+  const modoPessoal = personalOnly || !temCapacidade(user, "sales_targets.write");
+  return { modoPessoal, podeAbrir: !modoPessoal || temCapacidade(user, "business.write") };
+}
+
+/**
  * "+ Meta" (Fase 18 do doc 12, **generalizado na Fase 5 do doc 14**).
  *
  * Três coisas mudaram e cada uma tem uma razão de produto:
@@ -280,18 +293,9 @@ function SelectCheckIcon() {
  * - **Meta pessoal**: qualquer usuário cria para si. O backend força o alvo para o próprio
  *   usuário, então o formulário nem oferece escolher a pessoa.
  *
- * O botão continua visível para todos: quem não tem a capacidade `sales_targets.write` recebe
- * 403 real do backend ao salvar uma meta da organização (mesmo princípio de `OrgAdminGuard`) —
- * e continua podendo salvar a própria meta pessoal.
+ * CRM-AUD: o botão só aparece a quem o servidor deixa salvar (ver `useModoDaMeta`).
  */
-export function CreateSalesTargetDialog({
-  users = [],
-  teams = [],
-  existingTargets = [],
-  personalOnly = false,
-  triggerLabel = "+ Meta",
-  onCreated,
-}: {
+export interface CreateSalesTargetDialogProps {
   /** Vendedores elegíveis. Não é preciso passar em `personalOnly` — o alvo é o próprio usuário. */
   users?: UserDto[];
   /** Equipes elegíveis. Idem. */
@@ -307,7 +311,22 @@ export function CreateSalesTargetDialog({
   /** Rótulo do gatilho: "+ Meta" no cabeçalho de Relatórios, "Criar meta" no estado vazio. */
   triggerLabel?: string;
   onCreated: () => void;
-}) {
+}
+
+export function CreateSalesTargetDialog(props: CreateSalesTargetDialogProps) {
+  const { modoPessoal, podeAbrir } = useModoDaMeta(props.personalOnly ?? false);
+  if (!podeAbrir) return null;
+  return <CreateSalesTargetForm {...props} modoPessoal={modoPessoal} />;
+}
+
+function CreateSalesTargetForm({
+  modoPessoal,
+  users = [],
+  teams = [],
+  existingTargets = [],
+  triggerLabel = "+ Meta",
+  onCreated,
+}: CreateSalesTargetDialogProps & { modoPessoal: boolean }) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -329,7 +348,7 @@ export function CreateSalesTargetDialog({
       periodEnd: "",
       targetValue: "",
       parentTargetId: "",
-      personal: personalOnly,
+      personal: modoPessoal,
     },
   });
 
@@ -341,7 +360,7 @@ export function CreateSalesTargetDialog({
   }, [open, metrics.length]);
 
   const scope = watch("scope");
-  const personal = watch("personal");
+  const personal = watch("personal") || modoPessoal;
   const metricKey = watch("metricKey");
   const selectedMetric = metrics.find((metric) => metric.key === metricKey) ?? null;
 
@@ -381,14 +400,14 @@ export function CreateSalesTargetDialog({
     setError(null);
     try {
       await createSalesTarget({
-        userId: !values.personal && values.scope === "vendedor" ? values.targetId : undefined,
-        teamId: !values.personal && values.scope === "equipe" ? values.targetId : undefined,
+        userId: !personal && values.scope === "vendedor" ? values.targetId : undefined,
+        teamId: !personal && values.scope === "equipe" ? values.targetId : undefined,
         metricKey: values.metricKey,
         periodStart: dateInputValueToIso(values.periodStart)!,
         periodEnd: dateInputValueToIso(values.periodEnd)!,
         targetValue: Number(values.targetValue),
         parentTargetId: values.parentTargetId || undefined,
-        source: values.personal ? "pessoal" : "lider",
+        source: personal ? "pessoal" : "lider",
       });
       onCreated();
       handleOpenChange(false);
@@ -406,9 +425,9 @@ export function CreateSalesTargetDialog({
           {triggerLabel}
         </Button>
       }
-      title={personalOnly ? "Nova meta pessoal" : "Nova meta"}
+      title={modoPessoal ? "Nova meta pessoal" : "Nova meta"}
       description={
-        personalOnly
+        modoPessoal
           ? "Meta sua, de qualquer métrica do catálogo: fica fora do forecast oficial e só você vê."
           : "Meta de qualquer métrica do catálogo, para a organização, uma equipe, um vendedor — ou para você."
       }
@@ -416,7 +435,7 @@ export function CreateSalesTargetDialog({
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        {!personalOnly ? (
+        {!modoPessoal ? (
           <label className="flex items-center gap-2 type-body text-text">
             <input
               type="checkbox"

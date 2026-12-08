@@ -3,10 +3,13 @@ import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { OpportunityMessagingPanel } from "./OpportunityMessagingPanel.js";
 import { PresalesPanel } from "./PresalesPanel.js";
 import { ValueTrailPanel } from "./ValueTrailPanel.js";
+import { usePresalesLiveUpdates } from "./usePresalesLiveUpdates.js";
+import { resumoDaProposta } from "../proposals/format.js";
 import {
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -89,6 +92,7 @@ import {
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 import { useShellData } from "../../shell/useSession.js";
+import { ComEscrita } from "../../shared/ComEscrita.js";
 
 /** Variante do selo local — equivalente ao `BadgeVariant` do pacote compartilhado, sem importar de lá. */
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -718,65 +722,67 @@ function OpportunityHeader({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/*
+          <ComEscrita>
+            {/*
             Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
             migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
             humana explícita que move, e só aparece quando há de fato outro destino.
           */}
-          {!isClosed && wrongPipeline ? (
+            {!isClosed && wrongPipeline ? (
+              <Button
+                variant="secondary"
+                onClick={onReroute}
+                disabled={rerouting || escrita.desabilitado}
+                title={escrita.dica}
+              >
+                {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
+              </Button>
+            ) : null}
             <Button
               variant="secondary"
-              onClick={onReroute}
-              disabled={rerouting || escrita.desabilitado}
+              onClick={onEdit}
+              disabled={escrita.desabilitado}
               title={escrita.dica}
             >
-              {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
+              Editar
             </Button>
-          ) : null}
-          <Button
-            variant="secondary"
-            onClick={onEdit}
-            disabled={escrita.desabilitado}
-            title={escrita.dica}
-          >
-            Editar
-          </Button>
-          {/*
+            {/*
             CMCRM-026: ganhar/perder só existiam arrastando o cartão no Kanban — o detalhe só
             tinha "Avançar", que nunca sai de uma etapa `aberta`. Mesmos destinos (filtrados
             pelo pipeline da própria oportunidade, `findOutcomeStage`), mesmo diálogo de
             confirmação que "Avançar" já usa.
           */}
-          {!isClosed && loseStage ? (
-            <Button
-              variant="danger"
-              onClick={onLose}
-              disabled={escrita.desabilitado}
-              title={escrita.dica}
-            >
-              Perder
-            </Button>
-          ) : null}
-          {!isClosed && winStage ? (
-            <Button
-              variant="secondary"
-              onClick={onWin}
-              disabled={escrita.desabilitado}
-              title={escrita.dica}
-            >
-              Ganhar
-            </Button>
-          ) : null}
-          {!isClosed && nextStage ? (
-            <Button
-              variant="primary"
-              onClick={onAdvance}
-              disabled={escrita.desabilitado}
-              title={escrita.dica}
-            >
-              Avançar
-            </Button>
-          ) : null}
+            {!isClosed && loseStage ? (
+              <Button
+                variant="danger"
+                onClick={onLose}
+                disabled={escrita.desabilitado}
+                title={escrita.dica}
+              >
+                Perder
+              </Button>
+            ) : null}
+            {!isClosed && winStage ? (
+              <Button
+                variant="secondary"
+                onClick={onWin}
+                disabled={escrita.desabilitado}
+                title={escrita.dica}
+              >
+                Ganhar
+              </Button>
+            ) : null}
+            {!isClosed && nextStage ? (
+              <Button
+                variant="primary"
+                onClick={onAdvance}
+                disabled={escrita.desabilitado}
+                title={escrita.dica}
+              >
+                Avançar
+              </Button>
+            ) : null}
+          </ComEscrita>
           {!isClosed && podeExcluir ? (
             <Button
               variant="danger"
@@ -817,7 +823,9 @@ function OverviewTab({
   opportunity,
   riskLevel,
   isClosed,
+  refreshKey,
 }: {
+  refreshKey: number;
   opportunity: OpportunityListItemDto;
   riskLevel: ReturnType<typeof opportunityRiskLevel>;
   isClosed: boolean;
@@ -826,7 +834,9 @@ function OverviewTab({
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       <AccountCard title="Situação atual">
         {opportunity.latestProposalSummary ? (
-          <p className="font-sans type-body text-text">{opportunity.latestProposalSummary}</p>
+          <p className="font-sans type-body text-text">
+            {resumoDaProposta(opportunity.latestProposalSummary)}
+          </p>
         ) : (
           <CardEmpty>Sem resumo de situação registrado para esta oportunidade ainda.</CardEmpty>
         )}
@@ -858,7 +868,7 @@ function OverviewTab({
         trilha aqui, ele abriria a oportunidade e encontraria um número que não digitou, sem nada
         dizendo quem o mudou.
       */}
-      <ValueTrailPanel opportunityId={opportunity.id} />
+      <ValueTrailPanel key={refreshKey} opportunityId={opportunity.id} />
       <AccountCard title="Riscos">
         <div className="flex items-center justify-between">
           <span className="type-eyebrow text-text-muted">Nível</span>
@@ -951,56 +961,58 @@ function MeetingsTab({
   return (
     <div className="flex flex-col gap-3">
       {/* Fase 7 do doc 14 — nota de voz vira reunião real, mesmo pipeline de gravação. */}
-      <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3">
-        <h4 className="type-eyebrow text-text-muted">Nota de voz</h4>
-        <div className="flex flex-wrap items-center gap-2">
-          {canRecordAudio ? (
-            <Button
-              variant={voiceNoteRecording ? "danger" : "secondary"}
-              className="px-2.5 py-1 type-button-sm"
-              disabled={voiceNoteBusy}
-              onClick={() => (voiceNoteRecording ? onStopRecording() : onStartRecording())}
-            >
-              {voiceNoteRecording
-                ? "Parar gravação"
-                : voiceNoteBusy
-                  ? "Enviando…"
-                  : "Gravar nota de voz"}
-            </Button>
-          ) : null}
-          <span className="font-sans type-aux text-text-muted">
-            {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um arquivo de
-            áudio:
-          </span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="audio/*"
-            disabled={voiceNoteBusy || voiceNoteRecording}
-            onChange={onFileChange}
-            className="font-sans text-xs text-text"
-          />
-        </div>
-        {voiceNoteRecording ? (
-          <p className="font-sans type-aux text-warning">
-            Gravando… clique em "Parar gravação" quando terminar.
-          </p>
-        ) : null}
-        {voiceNoteError ? <InlineError message={voiceNoteError} className="type-aux" /> : null}
-        {voiceNoteResult ? (
-          <div className="flex items-center gap-2">
-            <span className="font-sans type-aux text-text-muted">{voiceNoteResult.title}:</span>
-            <Badge variant={MEETING_STATUS_VARIANT[voiceNoteResult.status]}>
-              {MEETING_STATUS_LABEL[voiceNoteResult.status]}
-            </Badge>
-            {voiceNoteResult.status === "processando" ? (
-              <span className="font-sans type-aux text-text-muted">
-                processando de verdade no Temporal — esta aba pode ser fechada.
-              </span>
+      <ComEscrita>
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3">
+          <h4 className="type-eyebrow text-text-muted">Nota de voz</h4>
+          <div className="flex flex-wrap items-center gap-2">
+            {canRecordAudio ? (
+              <Button
+                variant={voiceNoteRecording ? "danger" : "secondary"}
+                className="px-2.5 py-1 type-button-sm"
+                disabled={voiceNoteBusy}
+                onClick={() => (voiceNoteRecording ? onStopRecording() : onStartRecording())}
+              >
+                {voiceNoteRecording
+                  ? "Parar gravação"
+                  : voiceNoteBusy
+                    ? "Enviando…"
+                    : "Gravar nota de voz"}
+              </Button>
             ) : null}
+            <span className="font-sans type-aux text-text-muted">
+              {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um arquivo
+              de áudio:
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="audio/*"
+              disabled={voiceNoteBusy || voiceNoteRecording}
+              onChange={onFileChange}
+              className="font-sans text-xs text-text"
+            />
           </div>
-        ) : null}
-      </div>
+          {voiceNoteRecording ? (
+            <p className="font-sans type-aux text-warning">
+              Gravando… clique em "Parar gravação" quando terminar.
+            </p>
+          ) : null}
+          {voiceNoteError ? <InlineError message={voiceNoteError} className="type-aux" /> : null}
+          {voiceNoteResult ? (
+            <div className="flex items-center gap-2">
+              <span className="font-sans type-aux text-text-muted">{voiceNoteResult.title}:</span>
+              <Badge variant={MEETING_STATUS_VARIANT[voiceNoteResult.status]}>
+                {MEETING_STATUS_LABEL[voiceNoteResult.status]}
+              </Badge>
+              {voiceNoteResult.status === "processando" ? (
+                <span className="font-sans type-aux text-text-muted">
+                  processando de verdade no Temporal — esta aba pode ser fechada.
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </ComEscrita>
 
       {meetings.length === 0 ? (
         <EmptyState
@@ -1098,7 +1110,9 @@ function HistoryTab({
   auditEntries,
   stages,
   reopenings,
+  podeVerTrilha,
 }: {
+  podeVerTrilha: boolean;
   auditForbidden: boolean;
   auditEntries: AuditLogEntryDto[];
   stages: PipelineStageDto[];
@@ -1108,7 +1122,9 @@ function HistoryTab({
   return (
     <div className="flex flex-col gap-3">
       <ReopeningsCard reopenings={reopenings} stageNameById={stageNameById} />
-      <AuditHistory auditForbidden={auditForbidden} auditEntries={auditEntries} stages={stages} />
+      {podeVerTrilha ? (
+        <AuditHistory auditForbidden={auditForbidden} auditEntries={auditEntries} stages={stages} />
+      ) : null}
     </div>
   );
 }
@@ -1212,6 +1228,9 @@ const TAB_VALUES = [
   "presales",
   "mensagens",
   "historico",
+  // CRM-ENT: a aba existe nos `items` do `<Tabs>` desde a C2 e nunca esteve aqui — `?tab=enriquecimento`
+  // caía na primeira aba.
+  "enriquecimento",
 ];
 /** `TAB_VALUES[0]` sem o `| undefined` do `noUncheckedIndexedAccess` (tsconfig.base.json). */
 const FIRST_TAB: string = TAB_VALUES[0] ?? "visao";
@@ -1223,6 +1242,8 @@ export function OpportunityDetailPage() {
   // CMCRM-026 (QA F4, 10/11/2026) — D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): só
   // Administrador da Organização, igual ao `OrgAdminGuard` do servidor.
   const podeExcluir = useShellData().user?.role === "org_admin";
+  /** A trilha de auditoria geral tem o mesmo corte (`OrgAdminGuard` em `GET /audit-log`). */
+  const podeVerTrilha = podeExcluir;
   const searchTab = useSearch({
     from: "/app/opportunities/$opportunityId",
     select: (search) => search.tab,
@@ -1394,7 +1415,6 @@ export function OpportunityDetailPage() {
         setLoading(false);
       },
     );
-    void loadAuditTrail(opportunityId, isCancelled, setAuditEntries, () => setAuditForbidden(true));
     // CRM-G3b: falha de leitura das reaberturas não derruba a aba (a trilha segue).
     listOpportunityReopenings(opportunityId)
       .then((items) => {
@@ -1405,6 +1425,57 @@ export function OpportunityDetailPage() {
       cancelled = true;
     };
   }, [opportunityId]);
+
+  /*
+   * CRM-AUD: `GET /audit-log` é do Administrador da Organização. A trilha só é pedida a quem pode
+   * lê-la; os demais perfis ficam com as reaberturas (que o servidor entrega a quem vê a
+   * oportunidade) e nenhuma chamada que volte 403.
+   */
+  useEffect(() => {
+    if (!opportunityId || !podeVerTrilha) return;
+    let cancelled = false;
+    void loadAuditTrail(
+      opportunityId,
+      () => cancelled,
+      setAuditEntries,
+      () => setAuditForbidden(true),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [opportunityId, podeVerTrilha]);
+
+  /*
+   * CRM-ENT (item 6c): o canal ao vivo do PreSales (SSE) só alimentava a aba PreSales. Agora a
+   * própria página escuta: quando a proposta (ou um evento) chega, o cabeçalho, a Visão geral
+   * (valor e trilha), Produtos, Propostas e Documentos se atualizam sem recarregar a página.
+   * A primeira conexão não recarrega nada (a página acabou de carregar); as seguintes, sim — é o
+   * que fecha a janela de "o que chegou enquanto o canal estava caído".
+   */
+  const [entregaAoVivo, setEntregaAoVivo] = useState(0);
+  const jaConectou = useRef(false);
+  const adiamentoAoVivo = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recarregarAoVivo = useCallback(() => {
+    if (adiamentoAoVivo.current) clearTimeout(adiamentoAoVivo.current);
+    adiamentoAoVivo.current = setTimeout(() => {
+      if (!opportunityId) return;
+      getOpportunity(opportunityId)
+        .then(setOpportunity)
+        .catch(() => undefined);
+      setEntregaAoVivo((n) => n + 1);
+    }, 400);
+  }, [opportunityId]);
+  const aoConectarAoVivo = useCallback(() => {
+    if (jaConectou.current) recarregarAoVivo();
+    jaConectou.current = true;
+  }, [recarregarAoVivo]);
+  usePresalesLiveUpdates(opportunityId, aoConectarAoVivo, recarregarAoVivo);
+  useEffect(
+    () => () => {
+      if (adiamentoAoVivo.current) clearTimeout(adiamentoAoVivo.current);
+    },
+    [],
+  );
 
   if (loading) {
     return (
@@ -1647,7 +1718,12 @@ export function OpportunityDetailPage() {
             label: "Visão geral",
             icon: <LayoutDashboard />,
             content: (
-              <OverviewTab opportunity={opportunity} riskLevel={riskLevel} isClosed={isClosed} />
+              <OverviewTab
+                opportunity={opportunity}
+                riskLevel={riskLevel}
+                isClosed={isClosed}
+                refreshKey={entregaAoVivo}
+              />
             ),
           },
           {
@@ -1707,6 +1783,7 @@ export function OpportunityDetailPage() {
             content: (
               <OpportunityProductsPanel
                 opportunityId={opportunityId}
+                refreshKey={entregaAoVivo}
                 onPromoted={() => {
                   if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
                 }}
@@ -1730,6 +1807,7 @@ export function OpportunityDetailPage() {
             content: (
               <ProposalsPanel
                 opportunityId={opportunityId}
+                refreshKey={entregaAoVivo}
                 onSummaryChanged={() => {
                   if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
                 }}
@@ -1740,7 +1818,7 @@ export function OpportunityDetailPage() {
             value: "documentos",
             label: "Documentos",
             icon: <FileText />,
-            content: <DocumentsPanel opportunityId={opportunityId} />,
+            content: <DocumentsPanel opportunityId={opportunityId} refreshKey={entregaAoVivo} />,
           },
           {
             value: "presales",
@@ -1796,6 +1874,7 @@ export function OpportunityDetailPage() {
             icon: <History />,
             content: (
               <HistoryTab
+                podeVerTrilha={podeVerTrilha}
                 auditForbidden={auditForbidden}
                 auditEntries={auditEntries}
                 stages={stages}
