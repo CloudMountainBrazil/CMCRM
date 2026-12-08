@@ -77,3 +77,7 @@ Há um botão de reportar problema na barra da tela. Para o destino do relato e 
 ## Valores em dólar e em real
 
 O CMCRM não converte moedas. Onde a tela soma valores (Valor aberto, pipeline, previsão, total da coluna do Kanban), cada moeda aparece separada: "R$ 50 mil · US$ 1.800,00". A gaveta da oportunidade mostra o mesmo estado da proposta que a aba Propostas, por exemplo "Aprovada no Pre-Sales".
+
+## Apagar um campo opcional
+
+Para tirar uma informação de uma ficha (por exemplo, o CNPJ de uma empresa, inclusive arquivada), esvazie o campo e salve: o valor é apagado. Campos obrigatórios, como o nome, não aceitam ficar vazios e mostram o motivo.

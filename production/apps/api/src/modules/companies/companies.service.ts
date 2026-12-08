@@ -81,6 +81,12 @@ export const IMPORT_MAX_ROWS_PER_FILE = Number(process.env.COMPANIES_IMPORT_MAX_
  * `mudanca_campo` — chave igual ao nome da COLUNA (convenção já usada pelos testes isolados
  * do motor, `automations.spec.ts`), não ao alias camelCase do DTO/`selectDetail`.
  */
+/** `undefined` = ausente (não mexe); `""`/só espaços/`null` = apagar (`null`); senão o valor. */
+function normalizarTaxIdVazio(taxId: string | null | undefined): string | null | undefined {
+  if (taxId === undefined) return undefined;
+  return taxId?.trim() ? taxId : null;
+}
+
 const COMPANY_AUTOMATION_NATIVE_FIELDS = [
   "name",
   "type",
@@ -702,7 +708,10 @@ export class CompaniesService {
    * nunca lança, uma falha na fonte externa nunca bloqueia a criação da empresa).
    */
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateCompanyDto) {
-    const enrichment = await this.cnpjEnrichment.tryEnrich(dto.taxId, tenantContext.organizationId);
+    const enrichment = await this.cnpjEnrichment.tryEnrich(
+      dto.taxId ?? undefined,
+      tenantContext.organizationId,
+    );
     /**
      * Fase 4 do doc 19, entregável 4 — **razão social é o nome; fantasia é o apelido**. O
      * `dto.name` continua vencendo quando quem cadastra escreveu um nome: sobrescrever o que
@@ -739,7 +748,7 @@ export class CompaniesService {
           cnpj_root: cnpjRoot(dto.taxId ?? ""),
           partners: JSON.stringify(enrichment?.partners ?? []),
           legal_name: dto.legalName ?? enrichment?.legalName ?? null,
-          tax_id: dto.taxId ?? null,
+          tax_id: normalizarTaxIdVazio(dto.taxId) ?? null,
           domain: dto.domain ?? null,
           sector: dto.sector ?? "",
           segment: dto.segment ?? null,
@@ -822,6 +831,12 @@ export class CompaniesService {
      * (lido com trava) existir e o pedido de fato mudá-lo. Sem `viewerEmail` (chamador interno)
      * a resposta é "não pode": fail-closed, igual ao resto de `capability.ts`.
      */
+    /**
+     * CRM-CNPJ: CNPJ vazio na edição APAGA o campo (`null`), nunca "não informado". A tela manda
+     * `""`/`null` quando o usuário esvazia o campo; gravar `""` deixava `tax_id` não nulo (e a
+     * ficha continuava mostrando um valor). `undefined` = campo ausente = não mexe.
+     */
+    const taxIdAtualizado = normalizarTaxIdVazio(dto.taxId);
     const canReassign =
       dto.ownerUserId !== undefined && viewerEmail
         ? await hasCapability(this.db, tenantContext, viewerEmail, "companies.owner.reassign")
@@ -881,7 +896,7 @@ export class CompaniesService {
       const beforeNativeFields = await this.readAutomationNativeFields(trx, id);
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
       // A-C-01: mesmo CNPJ de outra empresa da organização é 409 (a própria empresa fica de fora).
-      if (dto.taxId) await this.assertTaxIdFree(trx, dto.taxId, id);
+      if (taxIdAtualizado) await this.assertTaxIdFree(trx, taxIdAtualizado, id);
 
       /**
        * D-ARQUIVAR (decisão do dono, 09/11/2026): arquivar empresa com oportunidade ABERTA é
@@ -916,14 +931,14 @@ export class CompaniesService {
             ? { archived_at: dto.archived ? new Date().toISOString() : null }
             : {}),
           ...(dto.legalName !== undefined ? { legal_name: dto.legalName } : {}),
-          ...(dto.taxId !== undefined
+          ...(taxIdAtualizado !== undefined
             ? {
-                tax_id: dto.taxId,
+                tax_id: taxIdAtualizado,
                 /**
                  * A raiz é derivada do CNPJ: deixá-la para trás faria a empresa continuar
                  * sendo reconhecida como filial de um grupo que ela não pertence mais.
                  */
-                cnpj_root: cnpjRoot(dto.taxId ?? ""),
+                cnpj_root: cnpjRoot(taxIdAtualizado ?? ""),
               }
             : {}),
           ...(dto.tradeName !== undefined ? { trade_name: dto.tradeName } : {}),

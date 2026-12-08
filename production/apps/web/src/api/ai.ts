@@ -188,7 +188,8 @@ export function updateKnowledgeEntry(
     title?: string;
     content?: string;
     tags?: string[];
-    source?: string;
+    /** CRM-CNPJ — `null` apaga a fonte; omitido = não mexe. */
+    source?: string | null;
     archived?: boolean;
   },
 ): Promise<KnowledgeEntryDto> {

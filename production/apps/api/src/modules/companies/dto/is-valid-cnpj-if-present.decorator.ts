@@ -9,8 +9,9 @@ import { isValidCnpj } from "../../cnpj-enrichment/cnpj.util.js";
 @ValidatorConstraint({ name: "isValidCnpjIfPresent", async: false })
 class IsValidCnpjIfPresentConstraint implements ValidatorConstraintInterface {
   validate(value: unknown): boolean {
-    if (value === undefined || value === null || value === "") return true;
-    return typeof value === "string" && isValidCnpj(value);
+    if (value === undefined || value === null) return true;
+    // Vazio (ou só espaços) é "apagar o CNPJ" — o serviço grava `null` (CRM-CNPJ).
+    return typeof value === "string" && (value.trim() === "" || isValidCnpj(value));
   }
 
   defaultMessage(): string {

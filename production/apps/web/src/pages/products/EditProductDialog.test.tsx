@@ -68,3 +68,27 @@ describe("EditProductDialog — confirmação de remoção com aviso de uso (U-C
     expect(onDeleted).toHaveBeenCalledTimes(1);
   });
 });
+
+/** CRM-CNPJ: esvaziar um campo opcional na edição APAGA (`null`); `|| undefined` o tirava do corpo. */
+describe("EditProductDialog — esvaziar campo opcional apaga (CRM-CNPJ)", () => {
+  it("descrição e categoria esvaziadas vão como null; a unidade segue como está", async () => {
+    const user = userEvent.setup();
+    updateProductMock.mockReset().mockResolvedValue(PRODUCT);
+    render(
+      <EditProductDialog
+        product={{ ...PRODUCT, description: "Antiga", category: "Software" }}
+        onSaved={vi.fn()}
+        onDeleted={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Editar" }));
+    await user.clear(await screen.findByLabelText("Descrição (opcional)"));
+    await user.clear(screen.getByLabelText("Categoria (opcional)"));
+    await user.click(screen.getByRole("button", { name: /Salvar/ }));
+    await waitFor(() => expect(updateProductMock).toHaveBeenCalledTimes(1));
+    const payload = updateProductMock.mock.calls[0]![1] as Record<string, unknown>;
+    expect(payload).toHaveProperty("description", null);
+    expect(payload).toHaveProperty("category", null);
+    expect(payload).toHaveProperty("unit", "unidade");
+  });
+});

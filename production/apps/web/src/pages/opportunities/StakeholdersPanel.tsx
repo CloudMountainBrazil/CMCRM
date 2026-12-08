@@ -110,11 +110,11 @@ function stakeholderToForm(stakeholder: StakeholderDto): StakeholderFormState {
 
 function formToPayload(form: StakeholderFormState): UpdateStakeholderPayload {
   return {
-    role: form.role || undefined,
-    influence: form.influence || undefined,
-    interest: form.interest || undefined,
-    stance: form.stance || undefined,
-    reportsToPersonId: form.reportsToPersonId || undefined,
+    role: form.role || null,
+    influence: form.influence || null,
+    interest: form.interest || null,
+    stance: form.stance || null,
+    reportsToPersonId: form.reportsToPersonId || null,
   };
 }
 

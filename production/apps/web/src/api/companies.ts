@@ -157,8 +157,10 @@ export interface CreateCompanyPayload {
 }
 
 export type UpdateCompanyPayload = Partial<
-  Omit<CreateCompanyPayload, "economicGroupId" | "ownerUserId">
+  Omit<CreateCompanyPayload, "economicGroupId" | "ownerUserId" | "taxId">
 > & {
+  /** CRM-CNPJ — `null` APAGA o CNPJ (e a raiz); omitido = não mexe. */
+  taxId?: string | null;
   economicGroupId?: string | null;
   /**
    * ES1 — `null` limpa o dono ("Sem responsável"). **Só enviar quando mudou**: o backend
