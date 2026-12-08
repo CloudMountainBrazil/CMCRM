@@ -54,6 +54,8 @@ export interface EconomicGroupOpportunityDto {
   stageName: string;
   status: string;
   value: string;
+  /** Moeda da oportunidade (a API já devolve; CRM-FINAL5). */
+  currency: string;
   nextAction: string | null;
   risks: string[];
 }
