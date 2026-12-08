@@ -19,6 +19,8 @@ import {
  *   definição diz qual é qual em `sourceNote`, e a resposta marca `snapshot: true`.
  */
 
+import { somaNaMoedaBase, valorNaMoedaBase } from "../shared/moeda.js";
+
 export interface MeasurementInput {
   /** `null` = organização inteira (topo da cascata). */
   ownerIds: string[] | null;
@@ -30,6 +32,7 @@ export interface ClosedOpportunityLike {
   ownerUserId: string | null;
   stageType: string;
   value: number | string;
+  currency?: string | null;
   closedAt: Date | string;
   createdAt: Date | string;
 }
@@ -37,6 +40,7 @@ export interface ClosedOpportunityLike {
 export interface OpenOpportunityLike {
   ownerUserId: string | null;
   value: number | string;
+  currency?: string | null;
   probability: number | null;
   nextAction: string | null;
   createdAt: Date | string;
@@ -110,13 +114,11 @@ export function measureMetric(
 
   switch (metricKey) {
     case "receita_ganha":
-      return wonInPeriod.reduce((sum, o) => sum + Number(o.value), 0);
+      return somaNaMoedaBase(wonInPeriod);
     case "negocios_ganhos":
       return wonInPeriod.length;
     case "ticket_medio":
-      return wonInPeriod.length > 0
-        ? wonInPeriod.reduce((sum, o) => sum + Number(o.value), 0) / wonInPeriod.length
-        : null;
+      return wonInPeriod.length > 0 ? somaNaMoedaBase(wonInPeriod) / wonInPeriod.length : null;
     case "reunioes_realizadas":
       return countActivities(data.meetings, input);
     case "tarefas_concluidas":
@@ -129,6 +131,7 @@ export function measureMetric(
           data.closed.map((c) => ({
             ownerUserId: c.ownerUserId,
             value: c.value,
+            currency: c.currency,
             probability: null,
             nextAction: null,
             createdAt: c.createdAt,
@@ -141,10 +144,10 @@ export function measureMetric(
             inPeriod(o.createdAt, input.periodStart, input.periodEnd),
         ).length;
     case "pipeline_aberto":
-      return openInScope.reduce((sum, o) => sum + Number(o.value), 0);
+      return somaNaMoedaBase(openInScope);
     case "forecast_ponderado":
       return openInScope.reduce(
-        (sum, o) => sum + (Number(o.value) * (o.probability ?? 0)) / 100,
+        (sum, o) => sum + (valorNaMoedaBase(o) * (o.probability ?? 0)) / 100,
         0,
       );
     case "cobertura_pipeline":
@@ -152,7 +155,7 @@ export function measureMetric(
       // (`AnalyticsService`), que conhece as outras metas do mesmo escopo. Aqui devolve o
       // pipeline aberto, e a razão é feita lá — manter isso puro evita passar o catálogo
       // inteiro de metas para dentro de uma função de medição.
-      return openInScope.reduce((sum, o) => sum + Number(o.value), 0);
+      return somaNaMoedaBase(openInScope);
     case "taxa_vitoria": {
       const total = wonInPeriod.length + lostInPeriod.length;
       return total > 0 ? (wonInPeriod.length / total) * 100 : null;

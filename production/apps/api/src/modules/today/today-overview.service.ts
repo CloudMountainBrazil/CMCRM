@@ -28,6 +28,7 @@ import {
   type TodayMetricsDto,
   type TodayRecommendationDto,
 } from "./today.service.js";
+import { somaNaMoedaBase, totaisPorMoeda, valorNaMoedaBase } from "../shared/moeda.js";
 
 const DAY_MS = 86_400_000;
 
@@ -73,7 +74,14 @@ interface AccountsAtRiskResult {
  * afirma uma tendência que ninguém apurou.
  */
 const EMPTY_METRICS: TodayMetricsDto = {
-  pipelineOwned: { value: 0, trend: "neutro", sparkline: [], currency: "BRL", funnel: [] },
+  pipelineOwned: {
+    value: 0,
+    trend: "neutro",
+    sparkline: [],
+    currency: "BRL",
+    valueByCurrency: {},
+    funnel: [],
+  },
   avgResponseTimeHours: { value: 0, trend: "neutro", sparkline: [] },
   aiRecommendationApprovalRate: { value: 0, trend: "neutro", sparkline: [] },
   stakeholderCoverage: { coveredCount: 0, totalCount: 0 },
@@ -947,6 +955,7 @@ export class TodayOverviewService {
           "owner_user_id as ownerUserId",
           "status",
           "value",
+          "currency",
           "next_action as nextAction",
           "updated_at as updatedAt",
         ])
@@ -961,7 +970,8 @@ export class TodayOverviewService {
           return {
             userId: member.id,
             name: member.name,
-            openValue: open.reduce((sum, row) => sum + Number(row.value ?? 0), 0),
+            openValue: somaNaMoedaBase(open),
+            openValueByCurrency: totaisPorMoeda(open),
             openCount: open.length,
             wonValue12m: mine
               .filter(
@@ -969,7 +979,7 @@ export class TodayOverviewService {
                   row.status === "ganha" &&
                   new Date(row.updatedAt).getTime() >= Date.now() - 365 * DAY_MS,
               )
-              .reduce((sum, row) => sum + Number(row.value ?? 0), 0),
+              .reduce((sum, row) => sum + valorNaMoedaBase(row), 0),
           };
         })
         .sort((a, b) => b.wonValue12m - a.wonValue12m || b.openValue - a.openValue);

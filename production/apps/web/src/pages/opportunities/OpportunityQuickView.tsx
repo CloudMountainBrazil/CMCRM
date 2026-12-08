@@ -169,7 +169,10 @@ export function OpportunityQuickView({
         <QuickViewCard title="Situação atual">
           {opportunity.latestProposalSummary ? (
             <p className="font-sans type-body text-text">
-              {resumoDaProposta(opportunity.latestProposalSummary)}
+              {resumoDaProposta(
+                opportunity.latestProposalSummary,
+                opportunity.latestProposalPresalesEstado,
+              )}
             </p>
           ) : (
             <QuickViewField

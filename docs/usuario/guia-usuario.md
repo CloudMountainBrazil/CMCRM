@@ -73,3 +73,7 @@ Em **Minha conta** ficam seus dados de contato (cargo, e-mail, telefone). Os dem
 ## Reportar um problema
 
 Há um botão de reportar problema na barra da tela. Para o destino do relato e o que ele leva junto: a confirmar.
+
+## Valores em dólar e em real
+
+O CMCRM não converte moedas. Onde a tela soma valores (Valor aberto, pipeline, previsão, total da coluna do Kanban), cada moeda aparece separada: "R$ 50 mil · US$ 1.800,00". A gaveta da oportunidade mostra o mesmo estado da proposta que a aba Propostas, por exemplo "Aprovada no Pre-Sales".

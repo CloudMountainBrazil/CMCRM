@@ -76,6 +76,8 @@ export interface OpportunityListItemDto {
   nextActionDate: string | null;
   outcomeReason: string | null;
   latestProposalSummary: string | null;
+  /** CRM-FINAL4: estado vivo da proposta do Pre-Sales mais recente (mesmo cálculo da lista de propostas). */
+  latestProposalPresalesEstado?: string | null;
   risks: string[];
   lastContactAt: string | null;
   createdAt: string;

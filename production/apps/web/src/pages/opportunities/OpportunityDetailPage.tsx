@@ -837,7 +837,10 @@ function OverviewTab({
       <AccountCard title="Situação atual">
         {opportunity.latestProposalSummary ? (
           <p className="font-sans type-body text-text">
-            {resumoDaProposta(opportunity.latestProposalSummary)}
+            {resumoDaProposta(
+              opportunity.latestProposalSummary,
+              opportunity.latestProposalPresalesEstado,
+            )}
           </p>
         ) : (
           <CardEmpty>Sem resumo de situação registrado para esta oportunidade ainda.</CardEmpty>

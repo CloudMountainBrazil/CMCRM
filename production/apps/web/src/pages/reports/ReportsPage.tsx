@@ -1,3 +1,4 @@
+import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useCapacidadeDaSessao } from "../../shared/permissao.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -459,8 +460,17 @@ function ReportsPageConteudo() {
   const overviewTab = (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Pipeline aberto" value={formatCurrencyBRL(overview.openPipelineValue)} />
-        <StatTile label="Ganho (etapa Ganha)" value={formatCurrencyBRL(overview.wonValue)} />
+        <StatTile
+          label="Pipeline aberto"
+          value={formatarTotaisPorMoeda(
+            overview.openPipelineValueByCurrency,
+            overview.openPipelineValue,
+          )}
+        />
+        <StatTile
+          label="Ganho (etapa Ganha)"
+          value={formatarTotaisPorMoeda(overview.wonValueByCurrency, overview.wonValue)}
+        />
         <StatTile label="Oportunidades em risco" value={String(overview.riskyOpportunitiesCount)} />
         <StatTile label="Tarefas atrasadas" value={String(overview.overdueTasksCount)} />
       </div>
@@ -524,7 +534,7 @@ function ReportsPageConteudo() {
       header: "Valor",
       accessorFn: (o) => Number(o.value),
       meta: { align: "right" },
-      cell: ({ getValue }) => formatCurrencyBRL(getValue<number>()),
+      cell: ({ row }) => formatCurrencyBRL(Number(row.original.value), row.original.currency),
     },
     { id: "vendedor", header: "Vendedor", accessorFn: (o) => o.ownerName ?? "—" },
     {
@@ -607,7 +617,10 @@ function ReportsPageConteudo() {
       {risky ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile label="Negócios em risco" value={String(risky.items.length)} />
-          <StatTile label="Valor em risco" value={formatCurrencyBRL(risky.totalValueAtRisk)} />
+          <StatTile
+            label="Valor em risco"
+            value={formatarTotaisPorMoeda(risky.totalValueAtRiskByCurrency, risky.totalValueAtRisk)}
+          />
           <StatTile
             label="Crítico + alto"
             value={String(

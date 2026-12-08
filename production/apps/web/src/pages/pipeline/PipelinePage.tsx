@@ -1,3 +1,4 @@
+import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useCapacidadeDaSessao, usePodeEscrever } from "../../shared/permissao.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -358,14 +359,17 @@ function PipelinePageConteudo() {
         />
         <KpiCard
           label="Valor aberto"
-          value={formatCurrencyBRL(data.openValue)}
+          value={formatarTotaisPorMoeda(data.openValueByCurrency, data.openValue)}
           delta={deltaDeContagem(data.trends?.openValue)}
           sparklinePoints={serieOuNada(data.trends?.openValue.sparkline)}
         />
         <KpiCard
           label="Previsão ponderada"
-          value={formatCurrencyBRL(data.weightedForecastValue)}
-          scale={`de ${formatCurrencyBRL(data.openValue)} aberto`}
+          value={formatarTotaisPorMoeda(
+            data.weightedForecastValueByCurrency,
+            data.weightedForecastValue,
+          )}
+          scale={`de ${formatarTotaisPorMoeda(data.openValueByCurrency, data.openValue)} aberto`}
           delta={deltaDeContagem(data.trends?.weightedForecastValue)}
           sparklinePoints={serieOuNada(data.trends?.weightedForecastValue.sparkline)}
         />
@@ -542,7 +546,7 @@ function PipelinePageConteudo() {
                     </p>
                   </div>
                   <span className="font-sans text-xs font-semibold text-text">
-                    {formatCurrencyBRL(pipeline.openValue)}
+                    {formatarTotaisPorMoeda(pipeline.openValueByCurrency, pipeline.openValue)}
                   </span>
                 </li>
               ))}
@@ -574,7 +578,7 @@ function PipelinePageConteudo() {
                   </div>
                   <div className="text-right">
                     <div className="font-sans text-xs font-semibold text-text">
-                      {formatCurrencyBRL(seller.openValue)}
+                      {formatarTotaisPorMoeda(seller.openValueByCurrency, seller.openValue)}
                     </div>
                     <div className="font-sans type-aux text-text-muted">
                       previsão {formatCurrencyBRL(seller.weighted)}
@@ -623,7 +627,7 @@ function PipelinePageConteudo() {
                     {opportunity.daysInStage} dias
                   </Badge>
                   <span className="font-sans text-xs font-semibold text-text">
-                    {formatCurrencyBRL(opportunity.value)}
+                    {formatCurrencyBRL(opportunity.value, opportunity.currency)}
                   </span>
                 </div>
               </li>

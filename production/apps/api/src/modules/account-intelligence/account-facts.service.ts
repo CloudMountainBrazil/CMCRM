@@ -10,6 +10,7 @@ import {
 } from "../analytics/risk-assessment.js";
 import { isIrregularRegistration } from "../enrichment/enrichment-fields.js";
 import { assessAccountHealth, type AccountHealthVerdict } from "./account-health.js";
+import { somaNaMoedaBase, valorNaMoedaBase } from "../shared/moeda.js";
 
 /**
  * Mesmo algoritmo (limiares e abreviação) de `formatCurrencyBRL` em
@@ -312,7 +313,7 @@ export class AccountFactsService {
 
     return {
       openOpportunities: open.length,
-      openOpportunitiesValue: open.reduce((sum, o) => sum + Number(o.value ?? 0), 0),
+      openOpportunitiesValue: somaNaMoedaBase(open),
       openOpportunitiesWithoutNextAction: open.filter((o) => !o.nextAction).length,
       openOpportunitiesOverdueClose: open.filter(
         (o) => o.expectedCloseDate !== null && new Date(o.expectedCloseDate) < now,
@@ -830,7 +831,7 @@ export class AccountFactsService {
     const [peerOpportunities, peerContacts] = await Promise.all([
       trx
         .selectFrom("opportunities")
-        .select(["company_id as companyId", "status", "value"])
+        .select(["company_id as companyId", "status", "value", "currency"])
         .where("company_id", "in", peerIds)
         .where("deleted_at", "is", null)
         .execute(),
@@ -848,7 +849,7 @@ export class AccountFactsService {
     for (const row of peerOpportunities) {
       const id = row.companyId as string;
       if (row.status === "aberta") {
-        openValueByCompany.set(id, (openValueByCompany.get(id) ?? 0) + Number(row.value ?? 0));
+        openValueByCompany.set(id, (openValueByCompany.get(id) ?? 0) + valorNaMoedaBase(row));
       } else if (row.status === "ganha") {
         wonByCompany.set(id, (wonByCompany.get(id) ?? 0) + 1);
       }

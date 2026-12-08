@@ -76,7 +76,16 @@ export function formatarQuantidade(valor: string | number): string {
  * O resumo que a oportunidade guarda é texto gravado. Linhas gravadas antes do CRM-ENT dizem
  * "Enviada" para a proposta do Pre-Sales; a tela reescreve para o rótulo certo.
  */
-export function resumoDaProposta(resumo: string): string {
+export function resumoDaProposta(resumo: string, presalesEstado?: string | null): string {
+  const rotuloVivo = presalesEstado ? ROTULO_DO_ESTADO_NO_PRESALES[presalesEstado] : undefined;
+  if (rotuloVivo) {
+    // CRM-FINAL4: o texto gravado só conhece o envelope (`approved` gravava "Rascunho"); o estado
+    // vivo é o mesmo que a aba Propostas mostra. Só vale para o resumo de proposta do Pre-Sales.
+    const doPresales = resumo.match(
+      /^(Proposta v\d+) • (?:Rascunho|Aguardando aprovação) • (.+?) • Pre-Sales$/u,
+    );
+    if (doPresales) return `${doPresales[1]} • ${rotuloVivo} • ${doPresales[2]}`;
+  }
   return resumo.replace(
     /^(Proposta v\d+) • Enviada • (.+) • Pre-Sales$/u,
     `$1 • ${ROTULO_DE_ENTREGUE_PELO_PRESALES} • $2`,

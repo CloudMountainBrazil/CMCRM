@@ -175,3 +175,8 @@ Mais em `07-PROVA.md`.
 - Fora do export do tenant (`tenant-export.ts`, com o motivo). R06 revoga as liberações não usadas e apaga os códigos; R19 (`eraseUserAccount`) apaga os dois; o retorno ao normal expira as liberações e derruba as sessões `cmiam_grant` (`invalidarAcessoDeContingencia`, `encerrarLiberacoes`).
 
 - **Índices de responsável (0137, F5-IDX-CRM)**: `(organization_id, <coluna do responsável>)` nas dez tabelas de `DEFS` que não tinham (ver `05-DECISOES.md`); sustentam R06, R08, R09 e R20.
+
+## 5-H. Valor em mais de uma moeda (CRM-FINAL4, 08/12/2026)
+
+- Sem câmbio no produto (nem taxa configurada, nem cotação), `opportunities.value` só se soma com valores da MESMA moeda (`opportunities.currency`). Regra única em `apps/api/src/modules/shared/moeda.ts`: `totaisPorMoeda` (um total por moeda, exposto como `…ByCurrency`) e `somaNaMoedaBase`/`valorNaMoedaBase` (só BRL, para os campos numéricos antigos, gráficos, razões e metas em R$).
+- O estado da proposta do Pre-Sales vive em `proposals/presales-estado.ts` (envelope + eventos `proposal_submitted`/`proposal_ready`); a lista de propostas e o resumo da oportunidade (`latestProposalPresalesEstado`) usam o mesmo fragmento. O texto de `latest_proposal_summary` é só o que foi gravado.

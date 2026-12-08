@@ -12,6 +12,7 @@ import {
   Textarea,
 } from "./ui.js";
 import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/proposals.js";
+import { rotuloDoStatusDaProposta, versaoExibida } from "../proposals/format.js";
 import { AccountCard } from "../../shared/DetailCard.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -341,14 +342,6 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
  * duplicaria uma tela que já existe; o que faltava era só o vendedor saber, sem trocar de aba,
  * que uma proposta chegou.
  */
-const ROTULO_DO_STATUS_DA_PROPOSTA: Record<string, string> = {
-  rascunho: "rascunho",
-  aguardando_aprovacao: "aguardando aprovação",
-  enviada: "enviada",
-  aceita: "aceita",
-  recusada: "recusada",
-};
-
 function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | null }) {
   const doPreSales = (propostas ?? []).filter((p) => p.origin === "presales");
   const versoes = [...doPreSales].sort((a, b) => b.version - a.version);
@@ -357,8 +350,9 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
   return (
     <AccountCard title="Proposta do Pre-Sales">
       <p className="font-sans text-xs text-text" data-testid="presales-resumo-da-proposta">
-        Versão {recente.version} · {formatarDinheiro(Number(recente.totalValue), recente.currency)}{" "}
-        · {ROTULO_DO_STATUS_DA_PROPOSTA[recente.status] ?? recente.status}
+        Versão {versaoExibida(recente)} ·{" "}
+        {formatarDinheiro(Number(recente.totalValue), recente.currency)} ·{" "}
+        {rotuloDoStatusDaProposta(recente).toLowerCase()}
         {versoes.length > 1 ? ` · ${versoes.length} versões no histórico` : ""}
       </p>
       <p className="font-sans type-aux text-text-soft">

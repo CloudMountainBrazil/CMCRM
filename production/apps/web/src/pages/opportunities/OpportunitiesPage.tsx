@@ -1,3 +1,4 @@
+import { formatarTotaisPorMoeda, somarPorMoeda } from "../../shared/currency.js";
 import {
   useEffect,
   type CSSProperties,
@@ -93,9 +94,11 @@ function resumirCarteiraDeNegocios(
   return {
     total: opportunities.length,
     abertas: abertas.length,
-    valorAberto: abertas.reduce(
-      (soma, opportunity) => soma + opportunityValueNumber(opportunity),
-      0,
+    // CRM-FINAL4: sem câmbio no produto, o valor aberto é um total POR MOEDA, nunca a soma delas.
+    valorAbertoPorMoeda: somarPorMoeda(
+      abertas,
+      (opportunity) => opportunityValueNumber(opportunity),
+      (opportunity) => opportunity.currency,
     ),
     // CRM-FINAL1 D6: numerador e denominador saem da MESMA lista (a que a tela mostra, já com os
     // filtros): "em risco" é a interseção do que o servidor marcou com as abertas daqui, por
@@ -598,15 +601,17 @@ export function OpportunitiesPage() {
     const cardsInStage = filteredOpportunities.filter(
       (opportunity) => opportunity.stageId === stage.id,
     );
-    const totalValue = cardsInStage.reduce(
-      (sum, opportunity) => sum + opportunityValueNumber(opportunity),
-      0,
+    // CRM-FINAL4: o total da coluna é por moeda; sem câmbio, nunca a soma de moedas diferentes.
+    const totalValue = somarPorMoeda(
+      cardsInStage,
+      (opportunity) => opportunityValueNumber(opportunity),
+      (opportunity) => opportunity.currency,
     );
     return {
       id: stage.id,
       title: stage.name,
       tone: stage.tone === "success" ? "success" : stage.tone === "danger" ? "danger" : "default",
-      meta: `${formatCurrencyBRL(totalValue)} · ${cardsInStage.length}`,
+      meta: `${formatarTotaisPorMoeda(totalValue)} · ${cardsInStage.length}`,
     };
   });
 
@@ -826,7 +831,9 @@ export function OpportunitiesPage() {
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
               <span className="type-eyebrow text-text-muted">Valor aberto</span>
-              <span className="type-kpi text-text">{formatCurrencyBRL(carteira.valorAberto)}</span>
+              <span className="type-kpi text-text">
+                {formatarTotaisPorMoeda(carteira.valorAbertoPorMoeda)}
+              </span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
               <span className="type-eyebrow text-text-muted">Em risco</span>

@@ -18,7 +18,9 @@ export interface DistributionSliceDto {
 
 export interface PipelineOverviewDto {
   openPipelineValue: number;
+  openPipelineValueByCurrency?: Record<string, number>;
   wonValue: number;
+  wonValueByCurrency?: Record<string, number>;
   riskyOpportunitiesCount: number;
   overdueTasksCount: number;
   companiesCount: number;
@@ -50,6 +52,7 @@ export interface PipelineRiskItemDto {
   name: string;
   /** Doc 14 Fase 5: o backend passou a devolver number (já convertido de `numeric`). */
   value: number;
+  currency?: string;
   companyId: string;
   companyName: string;
   stageName: string;
@@ -68,6 +71,7 @@ export interface PipelineRiskItemDto {
 export interface PipelineRiskDto {
   items: PipelineRiskItemDto[];
   totalValueAtRisk: number;
+  totalValueAtRiskByCurrency?: Record<string, number>;
   valueAtRiskBySeverity: Record<string, number>;
   countsBySeverity: Record<string, number>;
   historyAvailable: boolean;
@@ -244,7 +248,9 @@ export interface PipelineManagementDto {
   appliedFilters: { pipelineId: string | null; dealType: string | null };
   openCount: number;
   openValue: number;
+  openValueByCurrency?: Record<string, number>;
   weightedForecastValue: number;
+  weightedForecastValueByCurrency?: Record<string, number>;
   opportunitiesWithoutProbability: number;
   /**
    * doc 21 Fase 2 — o comparativo dos quatro cartões da faixa.
@@ -272,8 +278,10 @@ export interface PipelineManagementDto {
     isDefault: boolean;
     openCount: number;
     openValue: number;
+    openValueByCurrency?: Record<string, number>;
     wonCount: number;
     wonValue: number;
+    wonValueByCurrency?: Record<string, number>;
     winRate: number | null;
   }>;
   sellerComparison: Array<{
@@ -281,6 +289,7 @@ export interface PipelineManagementDto {
     sellerName: string;
     openCount: number;
     openValue: number;
+    openValueByCurrency?: Record<string, number>;
     weighted: number;
     stalled: number;
     wonCount: number;
@@ -292,6 +301,7 @@ export interface PipelineManagementDto {
     stageName: string;
     ownerName: string | null;
     value: number;
+    currency?: string;
     daysInStage: number | null;
   }>;
 }

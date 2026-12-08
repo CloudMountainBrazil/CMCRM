@@ -1,3 +1,4 @@
+import { formatarTotaisPorMoeda } from "../../shared/currency.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { RestrictedMarkdownInline } from "../../shared/RestrictedMarkdown.js";
@@ -658,7 +659,10 @@ function CommercialPanelSection({
         <KpiRow columns={4}>
           <KpiCard
             label="Pipeline sob sua responsabilidade"
-            value={formatCurrencyBRL(commercial.pipelineOwned.value)}
+            value={formatarTotaisPorMoeda(
+              commercial.pipelineOwned.valueByCurrency,
+              commercial.pipelineOwned.value,
+            )}
             delta={
               commercial.pipelineOwned.deltaPct !== undefined
                 ? {

@@ -18,7 +18,11 @@ export interface PipelineFunnelStageDto {
 
 export interface TodayMetricsDto {
   /** Funil de conversão (doc 12 §3 Fase 9) escopado às oportunidades do dono, não da org inteira. */
-  pipelineOwned: TodayTrendMetric & { currency: "BRL"; funnel: PipelineFunnelStageDto[] };
+  pipelineOwned: TodayTrendMetric & {
+    currency: "BRL";
+    valueByCurrency?: Record<string, number>;
+    funnel: PipelineFunnelStageDto[];
+  };
   avgResponseTimeHours: TodayTrendMetric;
   aiRecommendationApprovalRate: TodayTrendMetric;
   stakeholderCoverage: { coveredCount: number; totalCount: number };

@@ -24,6 +24,7 @@ import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { StakeholdersService } from "../stakeholders/stakeholders.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import type { TodayAgendaItemDto } from "./dto/agenda.dto.js";
+import { somaNaMoedaBase, totaisPorMoeda, valorNaMoedaBase } from "../shared/moeda.js";
 
 /** Fase 4 do doc 20 — data como o banco a devolve: `Date` do driver, string do JSON, ou nada. */
 type DataDoBanco = string | Date | null;
@@ -56,7 +57,11 @@ interface AgendaOportunidade {
 export type TodayTrendMetric = TrendMetric;
 
 export interface TodayMetricsDto {
-  pipelineOwned: TodayTrendMetric & { currency: "BRL"; funnel: PipelineFunnelStageDto[] };
+  pipelineOwned: TodayTrendMetric & {
+    currency: "BRL";
+    valueByCurrency: Record<string, number>;
+    funnel: PipelineFunnelStageDto[];
+  };
   avgResponseTimeHours: TodayTrendMetric;
   aiRecommendationApprovalRate: TodayTrendMetric;
   stakeholderCoverage: { coveredCount: number; totalCount: number };
@@ -155,7 +160,7 @@ export class TodayService {
     const ownedOpen = allOpportunities.filter(
       (o) => o.status === "aberta" && o.ownerUserId === userId,
     );
-    const pipelineValue = ownedOpen.reduce((sum, o) => sum + Number(o.value), 0);
+    const pipelineValue = somaNaMoedaBase(ownedOpen);
     // Funil de conversão (doc 12 §3 Fase 9) — mesmo escopo "dono" de `ownedOpen`, mas inclui
     // `ganha` também (não só `aberta`) para que o estágio final do funil reflita fechamento
     // real, mesma decisão já tomada em `buildPipelineFunnel` para o funil de organização
@@ -169,7 +174,7 @@ export class TodayService {
       const cutoff = new Date(`${key}T23:59:59.999Z`);
       return ownedOpen
         .filter((o) => new Date(o.createdAt) <= cutoff)
-        .reduce((sum, o) => sum + Number(o.value), 0);
+        .reduce((sum, o) => sum + valorNaMoedaBase(o), 0);
     });
     // A base aqui é o PRIMEIRO PONTO da própria série (a carteira como estava há 7 dias), e
     // não a janela anterior: `pipelineSparkline` é cumulativa por data de criação, então o
@@ -242,6 +247,7 @@ export class TodayService {
       pipelineOwned: {
         value: pipelineValue,
         currency: "BRL",
+        valueByCurrency: totaisPorMoeda(ownedOpen),
         deltaPct: pipelineDeltaPct,
         trend: trendOf(pipelineDeltaPct, "maior-e-melhor"),
         sparkline: pipelineSparkline,
