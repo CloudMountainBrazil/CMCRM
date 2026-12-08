@@ -1213,7 +1213,7 @@ export class PresalesInboundService {
               .updateTable("opportunities")
               .set({
                 latest_proposal_summary: buildPresalesProposalSummary(
-                  jaExiste.crm_version,
+                  jaExiste.presales_version,
                   STATUS_NO_CRM[proposta.status],
                   proposta.currency,
                   proposta.total_value,
@@ -1357,7 +1357,7 @@ export class PresalesInboundService {
           .updateTable("opportunities")
           .set({
             latest_proposal_summary: buildPresalesProposalSummary(
-              versaoNoCrm,
+              proposta.version,
               STATUS_NO_CRM[proposta.status],
               proposta.currency,
               proposta.total_value,

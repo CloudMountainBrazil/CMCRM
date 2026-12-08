@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
@@ -40,7 +40,12 @@ const COLUMNS = [
   "opportunity_products.estimated_price as estimatedPrice",
   "opportunity_products.notes",
   "opportunity_products.promoted_proposal_id as promotedProposalId",
-  "proposals.version as promotedProposalVersion",
+  // CRM-FINAL2 D1: proposta do Pre-Sales é lida pela versão do Pre-Sales (a do CRM é só ordem).
+  sql<
+    number | null
+  >`coalesce((select ppp.presales_version from presales_proposal_provenance ppp where ppp.proposal_id = proposals.id limit 1), proposals.version)`.as(
+    "promotedProposalVersion",
+  ),
   "proposals.status as promotedProposalStatus",
   "opportunity_products.promoted_at as promotedAt",
   "opportunity_products.created_by_user_id as createdByUserId",

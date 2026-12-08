@@ -73,13 +73,16 @@ interface Vigente {
   total: number;
   origin: string;
   presalesStatus: string | null;
+  presalesVersion: number | null;
   proposalType: string | null;
 }
 
 function resumoDe(p: Vigente): string {
   const formatar =
     p.origin === "presales" ? buildPresalesProposalSummary : buildLatestProposalSummary;
-  return formatar(p.version, p.status, p.currency, p.total);
+  // CRM-FINAL2 D1: o resumo da proposta do Pre-Sales diz a versão DO PRE-SALES.
+  const versao = p.origin === "presales" ? (p.presalesVersion ?? p.version) : p.version;
+  return formatar(versao, p.status, p.currency, p.total);
 }
 
 /**
@@ -109,6 +112,7 @@ export async function descartarVersao(
       "proposals.total_value as total",
       "proposals.origin as origin",
       "ppp.presales_status as presalesStatus",
+      "ppp.presales_version as presalesVersion",
       "ppp.proposal_type as proposalType",
     ])
     .where("proposals.opportunity_id", "=", alvo.opportunityId)

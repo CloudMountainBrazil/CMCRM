@@ -6,7 +6,7 @@ import { formatFileSize } from "../../shared/number.js";
 import { Badge, FileDropzone, type BadgeVariant } from "./ui.js";
 import { handleDownloadProposalDocument } from "../proposals/downloadProposalDocument.js";
 import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/proposals.js";
-import { formatarMoeda } from "../proposals/format.js";
+import { formatarMoeda, versaoExibida } from "../proposals/format.js";
 import {
   listDocuments,
   updateDocument,
@@ -203,7 +203,7 @@ export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: Doc
                 </span>
               </div>
               <span className="font-sans type-aux text-text-muted">
-                Proposta v{proposta.version} entregue pelo Pre-Sales ·{" "}
+                Proposta v{versaoExibida(proposta)} entregue pelo Pre-Sales ·{" "}
                 {formatarMoeda(Number(proposta.totalValue), proposta.currency)}
                 {proposta.documentSizeBytes ? ` · ${formatBytes(proposta.documentSizeBytes)}` : ""}
               </span>
