@@ -66,6 +66,21 @@ Regra do dono: na versão integrada, o CMPCP entrega a proposta no CMCRM com um 
 - **Econodata só aparece quando está configurada.** A integração continua no código. Sem ela, a consulta pública completa termina "Concluído" (antes: "Parcial" com "Econodata não configurada…"; "Parcial" fica para falha real de uma fonte configurada), o catálogo de Administração › Integrações não devolve a entrada, e a ficha da empresa não a cita: o estado vazio diz que consulta os dados públicos da Receita Federal e a linha de cota diz só "Fonte: dados públicos da Receita Federal.". Rodadas antigas gravadas com a frase da Econodata são exibidas sem ela.
 - Testes: `crm-f3n-aviso-oportunidade-presales.spec.ts` (a–e), `crm-f3n-econodata-escondida.spec.ts`, `CompanyEnrichmentCard.econodata.test.tsx`; `integration-catalog-technical-pair.spec.ts` deixou de exigir a Econodata no catálogo.
 
+### Semente alinhada às decisões do dono (07/12/2026, K-CRM-SEED3)
+- **A empresa usuária é a CloudMountain.** "Serra Alta" saiu de todo texto da semente (nome, razão social, slug `cloudmountain-demo`, sala de reunião). A semente continua sem renomear a organização existente: isso é pela tela (CRM-ORGNAME, outro lote).
+- **A Petrobras é a cliente das cenas do negócio, e nasce ao vivo.** Saíram a APVS, a oportunidade do CIO/Terminal Multiuso, o Pregão 014/2026, as três tarefas, a nota e o evento dela, e os nomes Vila Serena e Serra Lunar dos demais clientes (fictícios, CNPJ raiz 999). Contagens: 13 empresas (eram 14), 26 pessoas (28), 27 oportunidades (28), 32 tarefas (35).
+- **`--preparar-video` não exclui mais oportunidades.** Arquiva o que o produto arquiva e desativa usuários de teste; as oportunidades `[T0612]`/`[HML…]` saem listadas (id e título atual) para renomear pela tela. Empresa de teste com oportunidade aberta fica de fora porque o produto recusa arquivá-la, e isso aparece em "recusado pelo produto".
+
+### Semente de demonstração no ambiente real da demo (07/12/2026, K-CRM-SEED2)
+- **`seed:demo --org <id>`** semeia dentro de uma organização EXISTENTE com os usuários do IdP: não cria conta nem senha, resolve cada personagem pelo e-mail, lista quem falta (Helena e Mariana até o CRM-SCOPE) e semeia o resto; a 2ª rodada atribui os registros deles sem duplicar. O modo antigo (organização nova, contas locais) virou `--criar-org-local`. Elenco trocado (Marcos Teixeira Lima, Diego Matos Pereira, Camila Rocha Andrade, Patrícia Nunes Siqueira).
+- **`--preparar-video`** (passo separado): arquiva os registros `[T0612]`/`[HML…]` e desativa as contas de teste pelos caminhos do produto, sem DELETE e sem tocar a trilha. Nome da organização: o produto não tem caminho para trocá-lo depois de criada (ver `docs/tecnico/semente-de-demonstracao.md`).
+- Teste: `seed-demo-idp.spec.ts` (banco temporário próprio, organização existente, usuários pré-criados).
+
+### Semente fictícia de demonstração (07/12/2026, K-CRM-SEED)
+- **Comando `seed:demo` (`apps/api/scripts/seed-demo.ts`).** Cria, pelos serviços do produto, a organização fictícia "CloudMountain Demonstração" (integradora Serra Alta): 7 contas (um perfil cada), 2 funis, 14 empresas e 28 pessoas, 28 oportunidades (ganhas, perdidas com motivo, uma reaberta), 9 propostas com desconto em cada alçada, metas do mês em cascata, agenda da semana, tarefas e 60 dias de histórico. Idempotente; as senhas vão para arquivo 0600 e nunca para a saída. A APVS e a oportunidade do CIO ficam prontas para enviar ao PreSales, sem proposta nem demanda.
+- Sobe os limites de SLA da organização (30/60 dias) e o prazo das alçadas pendentes, para a demo não reatribuir donos nem escalar alçada sozinha. Detalhes, isolamento das contas de teste e requisitos do pareamento em `docs/tecnico/semente-de-demonstracao.md`.
+- Teste: `seed-demo.spec.ts` (banco temporário próprio, duas execuções, zero nome real).
+
 ### Troca de senha obrigatória chega ao front (07/12/2026, CRM-F3)
 - **Quem precisa trocar a senha volta a ser levado à tela de troca.** O `AllExceptionsFilter` descartava o `code` `PASSWORD_CHANGE_REQUIRED` do 403 do `JwtAuthGuard`, e o cliente (`client.ts`) só redireciona para `/senha` por ele: a pessoa via "erro ao carregar". O filtro agora devolve esse `code` (valor exato, além dos `LICENSE_*`); `statusCode`, `message` e o corpo da porta do PreSales não mudam.
 
