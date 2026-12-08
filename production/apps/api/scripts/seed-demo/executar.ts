@@ -751,10 +751,6 @@ export async function semearDemo(
       adiar("propostas");
       continue;
     }
-    if (p.desfecho === "aprovada-e-enviada" && !tem("gestora")) {
-      adiar("propostas"); // quem decide a alçada é a gestora
-      continue;
-    }
     const jaTem = await withTenant(db, ctxAdmin, (trx) =>
       trx
         .selectFrom("proposals")
@@ -762,11 +758,61 @@ export async function semearDemo(
         .where("opportunity_id", "=", oppId)
         .executeTakeFirst(),
     );
+    const donoChave = donoDaOportunidade.get(p.oportunidade)!;
+    // Quem decide a alçada é o gestor DIRETO de quem criou a proposta (ou o Administrador, que o
+    // produto também autoriza). Na organização real o gestor da equipe pode ser outra pessoa que não
+    // a gestora da semente; então decide quem de fato tem esse papel agora: a gestora, se ela é o
+    // gestor da equipe do dono; senão o Administrador. Nunca se troca o gestor da equipe.
+    const decisor = async (): Promise<ChaveDeUsuario> => {
+      const gestorDaEquipe = await withTenant(db, ctxAdmin, (trx) =>
+        trx
+          .selectFrom("users")
+          .innerJoin("teams", "teams.id", "users.team_id")
+          .select("teams.manager_user_id as gestorId")
+          .where("users.id", "=", conta(donoChave).id)
+          .executeTakeFirst(),
+      );
+      return tem("gestora") && gestorDaEquipe?.gestorId === conta("gestora").id
+        ? "gestora"
+        : "admin";
+    };
+    const decidirPendentes = async (aprovacaoId: string, itens: Id[]) => {
+      const quem = await decisor();
+      for (const item of itens) {
+        await approvals.decideItem(ctx(quem), mail(quem), aprovacaoId, item.id, {
+          decision: "aprovado",
+          justification: "Desconto dentro da alçada da gestão, cliente estratégico da região.",
+        });
+      }
+    };
     if (jaTem) {
+      // Retomada: uma rodada interrompida pode ter deixado a alçada pendente; decide o que falta.
+      if (p.desfecho === "aprovada-e-enviada") {
+        const pendente = await withTenant(db, ctxAdmin, (trx) =>
+          trx
+            .selectFrom("approvals")
+            .select("id")
+            .where("related_proposal_id", "=", jaTem.id)
+            .where("status", "in", ["pendente", "parcial"])
+            .executeTakeFirst(),
+        );
+        if (pendente) {
+          const itens = await withTenant(db, ctxAdmin, (trx) =>
+            trx
+              .selectFrom("approval_items")
+              .select("id")
+              .where("approval_id", "=", pendente.id)
+              .where("status", "=", "pendente")
+              .execute(),
+          );
+          await decidirPendentes(pendente.id, itens as unknown as Id[]);
+          contar("propostas", true);
+          continue;
+        }
+      }
       contar("propostas", false);
       continue;
     }
-    const donoChave = donoDaOportunidade.get(p.oportunidade)!;
     const criada = (await proposals.create(ctx(donoChave), mail(donoChave), {
       opportunityId: oppId,
       currency: "BRL",
@@ -788,12 +834,7 @@ export async function semearDemo(
 
     if (p.desfecho === "aprovada-e-enviada") {
       const aprovacao = resultado.approval!;
-      for (const item of aprovacao.items) {
-        await approvals.decideItem(ctx("gestora"), mail("gestora"), aprovacao.id, item.id, {
-          decision: "aprovado",
-          justification: "Desconto dentro da alçada da gestão, cliente estratégico da região.",
-        });
-      }
+      await decidirPendentes(aprovacao.id, aprovacao.items);
       // Decididos todos os itens, o produto envia a proposta sozinho (ver `ApprovalsService.decideItem`).
     } else if (p.desfecho === "aceita" || p.desfecho === "recusada") {
       await proposals.update(ctx(donoChave), mail(donoChave), criada.id, {
@@ -994,7 +1035,9 @@ export async function semearDemo(
       origin: "manual",
     })) as unknown as Id;
     if (t.concluidaHa !== undefined) {
-      await tasks.complete(ctx(autor), mail(autor), criada.id);
+      // Quem conclui é quem enxerga a tarefa: o responsável (o escopo de tarefa é do responsável;
+      // o dono da oportunidade, que só a cadastrou, não a vê e receberia 404).
+      await tasks.complete(ctx(t.responsavel), mail(t.responsavel), criada.id);
       const concluida = dataRelativa(agora, t.concluidaHa, `${t.titulo}concluida`);
       await retrodatar((trx) =>
         trx

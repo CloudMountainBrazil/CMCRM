@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Semente da demonstração, até o fim (07/12/2026, CRM-SEED5)
+- **A semente em `--org` roda inteira, duas vezes, sobre uma cópia fiel da organização da demo 341.** Quando o gestor da equipe é outra pessoa que não a gestora da semente (na 341, o pré-vendas), a alçada de desconto é decidida pelo Administrador, que o produto autoriza, e não pela gestora, que não enxerga a aprovação. A tarefa concluída da semente é concluída por quem a enxerga, o responsável, e não por quem cadastrou. Uma rodada interrompida com alçada pendente é retomada na rodada seguinte. Nenhuma permissão nem escopo do produto mudou; a segunda rodada não duplica nada.
+
 ### Semente da demonstração na demo 341 (07/12/2026, CRM-SEED4)
 - **A semente em `--org` não para mais em "aprovação não encontrada".** Com os usuários já numa equipe própria ("Comercial", sem gestor), a semente criava uma equipe paralela e punha a Mariana de gestora dela; os executivos continuavam na outra, a Mariana não era gestora direta de quem criou a proposta e o produto, com razão, negava a ela a alçada. Agora a semente usa a equipe em que os personagens já estão e define a Mariana como gestora dela (se a equipe já tem outro gestor, avisa e não troca). Defeito da semente; permissão e escopo do produto não mudaram. Teste: `seed-demo-idp-equipe.spec.ts`.
 
