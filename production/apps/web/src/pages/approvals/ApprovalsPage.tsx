@@ -49,15 +49,29 @@ function PendingItemDecisionActions({
   justification,
   onJustificationChange,
   podeDecidir,
+  podeAprovar,
+  podeRejeitar,
+  deciderLabel,
   busy,
   onDecide,
 }: {
   justification: string;
   onJustificationChange: (value: string) => void;
   podeDecidir: boolean;
+  /** CRM-NEG D2: o servidor deixa ESTE usuário aprovar/rejeitar este item (mesma alçada do PATCH). */
+  podeAprovar: boolean;
+  podeRejeitar: boolean;
+  deciderLabel: string | null;
   busy: boolean;
   onDecide: (decision: ApprovalItemDecision) => void;
 }) {
+  if (podeDecidir && !podeAprovar && !podeRejeitar) {
+    return (
+      <span className="type-aux text-text-muted">
+        Aguardando decisão de {deciderLabel ?? "quem tem alçada para decidir"}
+      </span>
+    );
+  }
   const justificativaValida = justification.trim().length >= 3;
   const podeConfirmar = podeDecidir && justificativaValida && !busy;
   const motivoDesabilitado = podeDecidir
@@ -74,24 +88,28 @@ function PendingItemDecisionActions({
         className="w-full rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 font-sans text-xs text-text focus:border-accent"
       />
       <div className="flex gap-1.5">
-        <Button
-          variant="danger"
-          className="h-6 px-2 type-aux"
-          disabled={!podeConfirmar}
-          title={motivoDesabilitado}
-          onClick={() => onDecide("rejeitado")}
-        >
-          Rejeitar
-        </Button>
-        <Button
-          variant="primary"
-          className="h-6 px-2 type-aux"
-          disabled={!podeConfirmar}
-          title={motivoDesabilitado}
-          onClick={() => onDecide("aprovado")}
-        >
-          Aprovar
-        </Button>
+        {podeRejeitar ? (
+          <Button
+            variant="danger"
+            className="h-6 px-2 type-aux"
+            disabled={!podeConfirmar}
+            title={motivoDesabilitado}
+            onClick={() => onDecide("rejeitado")}
+          >
+            Rejeitar
+          </Button>
+        ) : null}
+        {podeAprovar ? (
+          <Button
+            variant="primary"
+            className="h-6 px-2 type-aux"
+            disabled={!podeConfirmar}
+            title={motivoDesabilitado}
+            onClick={() => onDecide("aprovado")}
+          >
+            Aprovar
+          </Button>
+        ) : null}
       </div>
       {podeDecidir ? null : (
         <span className="type-aux text-text-muted">Seu perfil de acesso não decide aprovações</span>
@@ -370,6 +388,9 @@ export function ApprovalsPage() {
                       justification={justifications[item.id] ?? ""}
                       onJustificationChange={(value) => handleJustificationChange(item.id, value)}
                       podeDecidir={podeDecidir}
+                      podeAprovar={item.viewerCanApprove !== false}
+                      podeRejeitar={item.viewerCanReject !== false}
+                      deciderLabel={approval.deciderLabel ?? null}
                       busy={decidingItemId === item.id}
                       onDecide={(decision) => void decide(approval, item.id, decision)}
                     />

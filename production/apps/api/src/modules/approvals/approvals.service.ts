@@ -261,14 +261,113 @@ export class ApprovalsService {
     }
 
     const withItems = await Promise.all(
-      visible.map(async (approval) => ({
-        ...approval,
-        items: await withTenant(this.db, tenantContext, (trx) =>
-          this.selectItems(trx, approval.id).execute(),
-        ),
-      })),
+      visible.map(async (approval) =>
+        this.withDecisionAbility(tenantContext, viewerEmail, {
+          ...approval,
+          items: await withTenant(this.db, tenantContext, (trx) =>
+            this.selectItems(trx, approval.id).execute(),
+          ),
+        }),
+      ),
     );
     return withItems;
+  }
+
+  /**
+   * CRM-NEG D2 (dono, 06/12/2026): "15–30% decide o gestor direto; 30–50% exceção, decide o
+   * administrador (o Diretor só se for gestor direto). Rejeitar exige a mesma alçada de
+   * aprovar." O backend já recusa com 403 (`assertCanDecideDiscount`/`assertIsDeciderFor`);
+   * aqui a MESMA regra é perguntada antes, por item pendente, para a tela só oferecer o botão a
+   * quem o servidor deixa decidir. Não afrouxa nada: quem decide continua sendo
+   * `decideItem`. `null` = não se aplica (categoria sem alçada de desconto) — a tela cai na
+   * regra de capacidade de sempre. `deciderLabel` é só texto de leitura para quem não decide.
+   */
+  private async withDecisionAbility<
+    T extends {
+      category: string;
+      relatedProposalId: string | null;
+      items: Array<{ id: string; proposalItemId: string | null; status: string }>;
+    },
+  >(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    approval: T,
+  ): Promise<
+    Omit<T, "items"> & {
+      deciderLabel: string | null;
+      items: Array<
+        T["items"][number] & { viewerCanApprove: boolean | null; viewerCanReject: boolean | null }
+      >;
+    }
+  > {
+    const neutral = () => ({
+      ...approval,
+      deciderLabel: null as string | null,
+      items: approval.items.map((item) => ({
+        ...item,
+        viewerCanApprove: null as boolean | null,
+        viewerCanReject: null as boolean | null,
+      })),
+    });
+    if (approval.category !== "comerciais" || !approval.relatedProposalId) return neutral();
+    if (!approval.items.some((item) => item.status === "pendente")) return neutral();
+
+    let proposal;
+    try {
+      proposal = await this.proposals.findById(
+        tenantContext,
+        viewerEmail,
+        approval.relatedProposalId,
+      );
+    } catch {
+      return neutral();
+    }
+
+    const attempt = (check: () => Promise<unknown>) =>
+      check().then(
+        () => true,
+        () => false,
+      );
+    const canReject = await attempt(() =>
+      this.approvalTiers.assertIsDeciderFor(tenantContext, viewerEmail, proposal.createdByUserId),
+    );
+    const items = await Promise.all(
+      approval.items.map(async (item) => {
+        if (item.status !== "pendente") {
+          return { ...item, viewerCanApprove: null as boolean | null, viewerCanReject: null };
+        }
+        const proposalItem = proposal.items.find(
+          (candidate) => candidate.id === item.proposalItemId,
+        );
+        const viewerCanApprove = proposalItem
+          ? await attempt(() =>
+              this.approvalTiers.assertCanDecideDiscount(
+                tenantContext,
+                viewerEmail,
+                Number(proposalItem.discountPercent),
+                proposal.createdByUserId,
+              ),
+            )
+          : false;
+        return { ...item, viewerCanApprove, viewerCanReject: canReject as boolean | null };
+      }),
+    );
+
+    const deciderLabel = await withTenant(this.db, tenantContext, async (trx) => {
+      const managerId = await this.approvalTiers.resolveDirectManagerId(
+        trx,
+        proposal.createdByUserId,
+      );
+      if (!managerId) return "Administrador da Organização";
+      const manager = await trx
+        .selectFrom("users")
+        .select("name")
+        .where("id", "=", managerId)
+        .executeTakeFirst();
+      return manager?.name ?? "Administrador da Organização";
+    });
+
+    return { ...approval, deciderLabel: deciderLabel as string | null, items };
   }
 
   async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
@@ -282,7 +381,7 @@ export class ApprovalsService {
     const items = await withTenant(this.db, tenantContext, (trx) =>
       this.selectItems(trx, id).execute(),
     );
-    return { ...approval, items };
+    return this.withDecisionAbility(tenantContext, viewerEmail, { ...approval, items });
   }
 
   /**

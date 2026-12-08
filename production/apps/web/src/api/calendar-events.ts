@@ -5,6 +5,8 @@ export type CalendarEventSource = "manual" | "google" | "microsoft";
 export interface CalendarEventDto {
   id: string;
   ownerUserId: string;
+  /** CRM-V: o evento é visível ao dono e a estes participantes; só o dono escreve. */
+  attendeeUserIds: string[];
   source: CalendarEventSource;
   title: string;
   description: string | null;
@@ -27,6 +29,7 @@ export interface CreateCalendarEventPayload {
   endsAt: string;
   allDay?: boolean;
   timezone?: string;
+  attendeeUserIds?: string[];
 }
 
 export interface UpdateCalendarEventPayload {
@@ -37,6 +40,7 @@ export interface UpdateCalendarEventPayload {
   endsAt?: string;
   allDay?: boolean;
   timezone?: string;
+  attendeeUserIds?: string[];
 }
 
 /**

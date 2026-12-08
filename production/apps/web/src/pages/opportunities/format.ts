@@ -25,6 +25,26 @@ export function isoToDateInputValue(iso: string | null | undefined): string {
   return iso.slice(0, 10);
 }
 
+/**
+ * Data de hoje no fuso do navegador, em `YYYY-MM-DD` — padrão do campo "Data de fechamento"
+ * ao ganhar (CRM-NEG D1): o diálogo já abre preenchido, a pessoa só corrige se for outro dia.
+ */
+export function todayDateInputValue(now: Date = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/** Valor inicial do campo de data ao abrir o diálogo de mudança de etapa (hoje, só ao ganhar sem data). */
+export function initialCloseDateValue(
+  iso: string | null | undefined,
+  stage: { type: string },
+): string {
+  const existing = isoToDateInputValue(iso);
+  if (existing || stage.type !== "ganha") return existing;
+  return todayDateInputValue();
+}
+
 export function dateInputValueToIso(value: string): string | undefined {
   if (!value.trim()) return undefined;
   return new Date(`${value}T00:00:00.000Z`).toISOString();
@@ -106,7 +126,12 @@ export function missingEntryRequirements(
   const missing: MissingRequirement[] = [];
   if (stage.requiresNextAction && !current.nextAction)
     missing.push({ field: "nextAction", label: "Próxima ação" });
-  if (stage.requiresExpectedCloseDate && !current.expectedCloseDate) {
+  // CRM-NEG D1: ganhar SEMPRE pede a data de fechamento (o backend exige em `moveStage`);
+  // antes só as etapas com `requiresExpectedCloseDate` abriam o formulário e o Kanban
+  // devolvia 400 sem campo para preencher.
+  if (stage.type === "ganha") {
+    missing.push({ field: "expectedCloseDate", label: "Data de fechamento" });
+  } else if (stage.requiresExpectedCloseDate && !current.expectedCloseDate) {
     missing.push({ field: "expectedCloseDate", label: "Previsão de fechamento" });
   }
   if (stage.type === "perdida") missing.push({ field: "outcomeReason", label: "Motivo da perda" });

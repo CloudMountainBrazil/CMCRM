@@ -63,7 +63,7 @@ import {
   dateInputValueToIso,
   formatCloseDate,
   formatCurrencyBRL,
-  isoToDateInputValue,
+  initialCloseDateValue,
   missingEntryRequirements,
   opportunityRiskLevel,
   opportunityValueNumber,
@@ -498,7 +498,7 @@ export function OpportunitiesPage() {
         opportunityId,
         targetStageId: toStageId,
         nextAction: opportunity.nextAction ?? "",
-        expectedCloseDate: isoToDateInputValue(opportunity.expectedCloseDate),
+        expectedCloseDate: initialCloseDateValue(opportunity.expectedCloseDate, stage),
         outcomeReason: "",
       });
       return;
@@ -564,7 +564,7 @@ export function OpportunitiesPage() {
       if (!pendingValidation.nextAction.trim()) return;
       payload.nextAction = pendingValidation.nextAction.trim();
     }
-    if (stage.requiresExpectedCloseDate) {
+    if (stage.requiresExpectedCloseDate || stage.type === "ganha") {
       const iso = dateInputValueToIso(pendingValidation.expectedCloseDate);
       if (!iso) return;
       payload.expectedCloseDate = iso;
@@ -879,9 +879,11 @@ export function OpportunitiesPage() {
                 />
               </label>
             ) : null}
-            {targetStage.requiresExpectedCloseDate ? (
+            {targetStage.requiresExpectedCloseDate || targetStage.type === "ganha" ? (
               <label className="flex flex-col gap-1.5 font-sans">
-                <span className="type-eyebrow text-text-soft">Previsão de fechamento</span>
+                <span className="type-eyebrow text-text-soft">
+                  {targetStage.type === "ganha" ? "Data de fechamento" : "Previsão de fechamento"}
+                </span>
                 <input
                   type="date"
                   value={pendingValidation.expectedCloseDate}

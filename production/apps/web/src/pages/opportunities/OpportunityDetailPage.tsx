@@ -81,7 +81,7 @@ import {
   dateInputValueToIso,
   formatCloseDate,
   formatCurrencyBRL,
-  isoToDateInputValue,
+  initialCloseDateValue,
   opportunityRiskLevel,
   opportunityValueNumber,
   outcomeBadge,
@@ -1489,7 +1489,7 @@ export function OpportunityDetailPage() {
     setPendingAdvance({
       targetStageId: targetStage.id,
       nextAction: opportunity.nextAction ?? "",
-      expectedCloseDate: isoToDateInputValue(opportunity.expectedCloseDate),
+      expectedCloseDate: initialCloseDateValue(opportunity.expectedCloseDate, targetStage),
       outcomeReason: "",
     });
   }
