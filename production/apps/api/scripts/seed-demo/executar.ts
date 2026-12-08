@@ -389,15 +389,38 @@ export async function semearDemo(
   }
 
   let equipes = await usersTeams.listTeams(ctxAdmin);
+  // Equipe de cada papel da demo. No modo local a semente cria as equipes pelo nome. No modo IdP a
+  // equipe é do CRM e pode já existir com outro nome (ex.: "Comercial", provisionada com os usuários):
+  // vale a equipe em que os personagens JÁ estão; criar uma paralela deixaria o gestor sem ninguém
+  // sob ele e o produto, com razão, negaria a ele as alçadas dos executivos.
+  const equipeDoPapel = new Map<string, string>();
   if (modoIdp) {
-    // A equipe é do CRM, não do IdP: cria as que faltam e põe na equipe quem ainda não tem uma.
     for (const nome of EQUIPES) {
-      if (!equipes.some((e) => e.name === nome))
-        await usersTeams.createTeam(ctxAdmin, { name: nome });
+      const porNome = equipes.find((e) => e.name === nome);
+      if (porNome) {
+        equipeDoPapel.set(nome, porNome.id as string);
+        continue;
+      }
+      const votos = new Map<string, number>();
+      for (const def of USUARIOS) {
+        const t = def.equipe === nome ? equipesDosUsuarios.get(def.chave) : null;
+        if (t) votos.set(t, (votos.get(t) ?? 0) + 1);
+      }
+      const maisVotada = [...votos.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
+      if (maisVotada) {
+        equipeDoPapel.set(nome, maisVotada);
+        continue;
+      }
+      await usersTeams.createTeam(ctxAdmin, { name: nome });
     }
     equipes = await usersTeams.listTeams(ctxAdmin);
+    for (const nome of EQUIPES)
+      if (!equipeDoPapel.has(nome))
+        equipeDoPapel.set(nome, equipes.find((e) => e.name === nome)!.id as string);
   }
-  const equipePorNome = new Map(equipes.map((e) => [e.name, e.id as string]));
+  const equipePorNome = modoIdp
+    ? equipeDoPapel
+    : new Map(equipes.map((e) => [e.name, e.id as string]));
   if (modoIdp) {
     for (const def of USUARIOS) {
       const c = contas.get(def.chave);
@@ -461,12 +484,18 @@ export async function semearDemo(
   const mail = (chave: ChaveDeUsuario): string => conta(chave).email;
 
   // Gestor das equipes
-  for (const equipe of equipes) {
-    const gestor = GESTOR_DA_EQUIPE[equipe.name as (typeof EQUIPES)[number]];
-    if (gestor && tem(gestor) && !equipe.managerUserId) {
+  for (const nome of EQUIPES) {
+    const equipe = equipes.find((e) => e.id === equipePorNome.get(nome));
+    const gestor = GESTOR_DA_EQUIPE[nome];
+    if (!equipe || !gestor || !tem(gestor)) continue;
+    if (!equipe.managerUserId) {
       await usersTeams.updateTeam(ctxAdmin, equipe.id as string, {
         managerUserId: conta(gestor).id,
       });
+    } else if (equipe.managerUserId !== conta(gestor).id) {
+      relatorio.avisos.push(
+        `a equipe "${equipe.name}" já tem outro gestor; ${conta(gestor).email} não decide a alçada dela`,
+      );
     }
   }
 
