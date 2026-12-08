@@ -1,6 +1,7 @@
 import { useContext, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
+import { ShellDataContext } from "../../shell/ShellDataContext.js";
 import { useShellData } from "../../shell/useSession.js";
 import { perfilDoUsuarioLabel } from "../../shell/perfil.js";
 import { CmiamAdminMenuItem } from "./CmiamAdminMenuItem.js";
@@ -85,7 +86,8 @@ export function AdminLayout({
   publishTitle,
 }: AdminLayoutProps) {
   const navigate = useNavigate();
-  const { user: usuarioDaSessao, cmiamAdminUrl } = useShellData();
+  const shellData = useShellData();
+  const { user: usuarioDaSessao, cmiamAdminUrl } = shellData;
   // `GuardaAdmin` já resolveu o usuário antes de montar a página; a própria busca de sessão do
   // layout só vale fora de uma rota guardada (CRM-F, G-01).
   const user = useContext(UsuarioDaAdministracao) ?? usuarioDaSessao;
@@ -113,74 +115,80 @@ export function AdminLayout({
   });
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-      <nav
-        aria-label="Navegação de Administração"
-        className="flex flex-shrink-0 flex-wrap gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-2 lg:hidden"
-      >
-        {grupos.map((group) => (
-          <AdminNavPill
-            key={group.id}
-            label={group.label}
-            active={activeGroup?.id === group.id}
-            onNavigate={() => navigate({ to: firstPagePath(group) })}
-          />
-        ))}
-        <CmiamAdminMenuItem role={user?.role ?? null} url={cmiamAdminUrl} compact />
-      </nav>
-      <aside className="hidden w-72 flex-shrink-0 flex-col border-r border-nav-border bg-nav-bg text-nav-text-muted lg:flex">
-        <div className="border-b border-nav-border p-5">
-          <p className="type-meta mb-1 uppercase tracking-[0.25em] text-nav-text-muted">
-            Administração
-          </p>
-          <h2 className="text-lg font-bold text-nav-text">Configurações</h2>
-          <p className="mt-1 type-aux leading-relaxed text-nav-text-muted">
-            Central de configuração global do sistema.
-          </p>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">
-          <div className="flex flex-col gap-1">
-            {grupos.map((group) => (
-              <AdminNavLink
-                key={group.id}
-                label={group.label}
-                description={group.description}
-                active={activeGroup?.id === group.id}
-                onNavigate={() => navigate({ to: firstPagePath(group) })}
-              />
-            ))}
-            <CmiamAdminMenuItem role={user?.role ?? null} url={cmiamAdminUrl} />
-          </div>
-        </div>
-      </aside>
-      <div className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-page-bg p-3 sm:p-4 lg:p-5">
-        <header className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-sm">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="type-meta uppercase tracking-[0.2em] text-text-muted">{overline}</p>
-              <h1 className="mt-0.5 text-base font-bold text-text">{heading}</h1>
-              {description ? <p className="mt-0.5 type-aux text-text-soft">{description}</p> : null}
-            </div>
-            <div className="flex flex-shrink-0 items-center gap-2">
-              {actions}
-              {user ? (
-                <span className="type-aux rounded-full bg-brand-action px-2.5 py-1 font-mono font-bold uppercase text-brand-action-contrast">
-                  {perfilDoUsuarioLabel(user)}
-                </span>
-              ) : null}
-            </div>
-          </div>
-          {activeGroup && abasDoGrupo.length > 1 ? (
-            <AdminGroupTabs
-              pages={abasDoGrupo}
-              activeSection={active}
-              onNavigate={(path) => navigate({ to: path })}
+    // CRM-ADM: tudo abaixo (linhas, diálogos, painéis) lê o dado do shell daqui em vez de buscar
+    // a própria sessão — ver `ShellDataContext`.
+    <ShellDataContext.Provider value={shellData}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+        <nav
+          aria-label="Navegação de Administração"
+          className="flex flex-shrink-0 flex-wrap gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-2 lg:hidden"
+        >
+          {grupos.map((group) => (
+            <AdminNavPill
+              key={group.id}
+              label={group.label}
+              active={activeGroup?.id === group.id}
+              onNavigate={() => navigate({ to: firstPagePath(group) })}
             />
-          ) : null}
-        </header>
-        {children}
+          ))}
+          <CmiamAdminMenuItem role={user?.role ?? null} url={cmiamAdminUrl} compact />
+        </nav>
+        <aside className="hidden w-72 flex-shrink-0 flex-col border-r border-nav-border bg-nav-bg text-nav-text-muted lg:flex">
+          <div className="border-b border-nav-border p-5">
+            <p className="type-meta mb-1 uppercase tracking-[0.25em] text-nav-text-muted">
+              Administração
+            </p>
+            <h2 className="text-lg font-bold text-nav-text">Configurações</h2>
+            <p className="mt-1 type-aux leading-relaxed text-nav-text-muted">
+              Central de configuração global do sistema.
+            </p>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <div className="flex flex-col gap-1">
+              {grupos.map((group) => (
+                <AdminNavLink
+                  key={group.id}
+                  label={group.label}
+                  description={group.description}
+                  active={activeGroup?.id === group.id}
+                  onNavigate={() => navigate({ to: firstPagePath(group) })}
+                />
+              ))}
+              <CmiamAdminMenuItem role={user?.role ?? null} url={cmiamAdminUrl} />
+            </div>
+          </div>
+        </aside>
+        <div className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-page-bg p-3 sm:p-4 lg:p-5">
+          <header className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-2.5 shadow-sm">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="type-meta uppercase tracking-[0.2em] text-text-muted">{overline}</p>
+                <h1 className="mt-0.5 text-base font-bold text-text">{heading}</h1>
+                {description ? (
+                  <p className="mt-0.5 type-aux text-text-soft">{description}</p>
+                ) : null}
+              </div>
+              <div className="flex flex-shrink-0 items-center gap-2">
+                {actions}
+                {user ? (
+                  <span className="type-aux rounded-full bg-brand-action px-2.5 py-1 font-mono font-bold uppercase text-brand-action-contrast">
+                    {perfilDoUsuarioLabel(user)}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            {activeGroup && abasDoGrupo.length > 1 ? (
+              <AdminGroupTabs
+                pages={abasDoGrupo}
+                activeSection={active}
+                onNavigate={(path) => navigate({ to: path })}
+              />
+            ) : null}
+          </header>
+          {children}
+        </div>
       </div>
-    </div>
+    </ShellDataContext.Provider>
   );
 }
 

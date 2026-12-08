@@ -51,6 +51,34 @@ function plural(count: number, singular: string, pluralForm: string): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
 }
 
+/**
+ * CRM-ADM (HML58) — modo `managed`: a identidade é do CMIaM e o servidor responde 409 a convidar,
+ * trocar perfil/acesso, reativar, redefinir senha e a criar/editar equipe e perfil. A tela não
+ * oferece o que só falha: diz onde isso se faz e leva até lá. Em modo local nada disto aparece.
+ */
+function AvisoGeridoNoCmiam({ url }: { url: string }) {
+  return (
+    <div
+      role="status"
+      data-testid="aviso-gerido-cmiam"
+      className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-3 font-sans type-aux text-text-soft sm:flex-row sm:items-center sm:justify-between"
+    >
+      <span>
+        Usuários, equipes e perfis de acesso desta organização são geridos no CMIaM. Para convidar
+        pessoas ou trocar o perfil de alguém, use o console do CMIaM.
+      </span>
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex-shrink-0 font-semibold text-accent underline"
+      >
+        Abrir o CMIaM
+      </a>
+    </div>
+  );
+}
+
 export interface AdminUsersPageProps {
   initialTab?: "lista" | "perfis" | "equipes" | "senha";
 }
@@ -128,12 +156,15 @@ function UserRowActionsMenu({
   users,
   teams,
   accessProfiles,
+  gerido,
   onDone,
 }: {
   user: UserDto;
   users: UserDto[];
   teams: TeamDto[];
   accessProfiles: PermissionProfileDto[];
+  /** CRM-ADM: identidade no CMIaM — as ações que o servidor recusa (409) nem aparecem. */
+  gerido: boolean;
   onDone: () => void;
 }) {
   const { user: actor } = useShellData();
@@ -149,15 +180,17 @@ function UserRowActionsMenu({
     return (
       <>
         <RowActionsMenu ariaLabel={`Ações do usuário ${user.name}`}>
-          <ReactivateUserButton
-            user={user}
-            onDone={onDone}
-            trigger={({ activate, label, disabled }) => (
-              <RowActionsMenuItem onSelect={activate} disabled={disabled}>
-                {label}
-              </RowActionsMenuItem>
-            )}
-          />
+          {gerido ? null : (
+            <ReactivateUserButton
+              user={user}
+              onDone={onDone}
+              trigger={({ activate, label, disabled }) => (
+                <RowActionsMenuItem onSelect={activate} disabled={disabled}>
+                  {label}
+                </RowActionsMenuItem>
+              )}
+            />
+          )}
           <RowActionsMenuItem
             onSelect={() => setActive("remover")}
             disabled={!podeAdministrar}
@@ -181,20 +214,24 @@ function UserRowActionsMenu({
   return (
     <>
       <RowActionsMenu ariaLabel={`Ações do usuário ${user.name}`}>
-        <RowActionsMenuItem
-          onSelect={() => setActive("editar")}
-          disabled={!podeAdministrar}
-          title={title}
-        >
-          Editar acesso
-        </RowActionsMenuItem>
-        <RowActionsMenuItem
-          onSelect={() => setActive("senha")}
-          disabled={!podeAdministrar}
-          title={title}
-        >
-          Redefinir senha
-        </RowActionsMenuItem>
+        {gerido ? null : (
+          <>
+            <RowActionsMenuItem
+              onSelect={() => setActive("editar")}
+              disabled={!podeAdministrar}
+              title={title}
+            >
+              Editar acesso
+            </RowActionsMenuItem>
+            <RowActionsMenuItem
+              onSelect={() => setActive("senha")}
+              disabled={!podeAdministrar}
+              title={title}
+            >
+              Redefinir senha
+            </RowActionsMenuItem>
+          </>
+        )}
         <RowActionsMenuItem
           onSelect={() => setActive("desativar")}
           disabled={!podeAdministrar}
@@ -212,20 +249,24 @@ function UserRowActionsMenu({
           Remover
         </RowActionsMenuItem>
       </RowActionsMenu>
-      <EditUserAccessDialog
-        user={user}
-        teams={teams}
-        profiles={accessProfiles}
-        onDone={onDone}
-        open={active === "editar"}
-        onOpenChange={(open) => setActive(open ? "editar" : null)}
-      />
-      <ResetPasswordButton
-        user={user}
-        onDone={onDone}
-        open={active === "senha"}
-        onOpenChange={(open) => setActive(open ? "senha" : null)}
-      />
+      {gerido ? null : (
+        <>
+          <EditUserAccessDialog
+            user={user}
+            teams={teams}
+            profiles={accessProfiles}
+            onDone={onDone}
+            open={active === "editar"}
+            onOpenChange={(open) => setActive(open ? "editar" : null)}
+          />
+          <ResetPasswordButton
+            user={user}
+            onDone={onDone}
+            open={active === "senha"}
+            onOpenChange={(open) => setActive(open ? "senha" : null)}
+          />
+        </>
+      )}
       <DeactivateUserDialog
         user={user}
         users={users}
@@ -245,6 +286,56 @@ function UserRowActionsMenu({
 }
 
 /**
+ * Pilha de botões da linha (>= sm), extraída de `AdminUsersPage` no CRM-ADM só para a página não
+ * estourar a complexidade cognitiva ao ganhar o modo `managed` (`gerido`): sem mudança de
+ * comportamento em modo local.
+ */
+function UserRowActionsStack({
+  user,
+  users,
+  teams,
+  accessProfiles,
+  gerido,
+  onDone,
+}: {
+  user: UserDto;
+  users: UserDto[];
+  teams: TeamDto[];
+  accessProfiles: PermissionProfileDto[];
+  gerido: boolean;
+  onDone: () => void;
+}) {
+  if (user.status === "removido") {
+    return <span className="type-aux text-text-muted">—</span>;
+  }
+  if (user.status === "inativo") {
+    return (
+      <>
+        {gerido ? null : <ReactivateUserButton user={user} onDone={onDone} />}
+        <RemoveUserDialog user={user} users={users} onDone={onDone} />
+      </>
+    );
+  }
+  return (
+    <>
+      {user.role === "org_admin" && !user.isMasterEmail ? (
+        <MasterEmailButton user={user} onDone={onDone} />
+      ) : null}
+      {user.isMasterEmail || gerido ? null : <SetRoleButton user={user} onDone={onDone} />}
+      {gerido ? null : (
+        <EditUserAccessDialog user={user} teams={teams} profiles={accessProfiles} onDone={onDone} />
+      )}
+      {/* F4 do doc 17: só para conta ativa ou com convite pendente — redefinir a senha de quem
+          está desativado criaria uma credencial que não entra em lugar nenhum (o servidor
+          recusa, e esconder o botão evita o 400 previsível). */}
+      {gerido ? null : <ResetPasswordButton user={user} onDone={onDone} />}
+      <DeactivateUserDialog user={user} users={users} onDone={onDone} />
+      <RemoveUserDialog user={user} users={users} onDone={onDone} />
+    </>
+  );
+}
+
+/**
  * `/app/admin/users` + `/app/admin/teams` — 3 abas (Usuários/Perfis de acesso/Equipes).
  *
  * Fase 1 do doc 14: as três abas deixaram de ser só leitura. Usuários ganharam ciclo de vida
@@ -255,7 +346,9 @@ function UserRowActionsMenu({
  */
 export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
   const data = useAdminUsersData();
-  const { motivoDaIndisponibilidade } = useShellData();
+  const { motivoDaIndisponibilidade, cmiamAdminUrl } = useShellData();
+  // CRM-ADM: o servidor só entrega `cmiamAdminUrl` com a integração em `managed` (e a org_admin).
+  const gerido = Boolean(cmiamAdminUrl);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
 
   /**
@@ -310,9 +403,12 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
         plural(accessProfiles.length, "perfil de acesso", "perfis de acesso"),
       ].join(" · ")}
       actions={
-        <InviteUserDialog teams={teams} profiles={accessProfiles} onInvited={data.refetch} />
+        gerido ? null : (
+          <InviteUserDialog teams={teams} profiles={accessProfiles} onInvited={data.refetch} />
+        )
       }
     >
+      {gerido ? <AvisoGeridoNoCmiam url={cmiamAdminUrl!} /> : null}
       <Tabs
         ariaLabel="Abas de Usuários e equipes"
         defaultValue={initialTab}
@@ -389,48 +485,14 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                           <td className="w-px px-3 py-2 align-top">
                             {/* >= sm: pilha de botões, inalterada desde o reteste R2. */}
                             <div className="hidden flex-col items-stretch gap-1.5 sm:flex">
-                              {user.status === "removido" ? (
-                                <span className="type-aux text-text-muted">—</span>
-                              ) : user.status === "inativo" ? (
-                                <>
-                                  <ReactivateUserButton user={user} onDone={data.refetch} />
-                                  <RemoveUserDialog
-                                    user={user}
-                                    users={users}
-                                    onDone={data.refetch}
-                                  />
-                                </>
-                              ) : (
-                                <>
-                                  {user.role === "org_admin" && !user.isMasterEmail ? (
-                                    <MasterEmailButton user={user} onDone={data.refetch} />
-                                  ) : null}
-                                  {user.isMasterEmail ? null : (
-                                    <SetRoleButton user={user} onDone={data.refetch} />
-                                  )}
-                                  <EditUserAccessDialog
-                                    user={user}
-                                    teams={teams}
-                                    profiles={accessProfiles}
-                                    onDone={data.refetch}
-                                  />
-                                  {/* F4 do doc 17: só para conta ativa ou com convite pendente —
-                                      redefinir a senha de quem está desativado criaria uma
-                                      credencial que não entra em lugar nenhum (o servidor recusa,
-                                      e esconder o botão evita o 400 previsível). */}
-                                  <ResetPasswordButton user={user} onDone={data.refetch} />
-                                  <DeactivateUserDialog
-                                    user={user}
-                                    users={users}
-                                    onDone={data.refetch}
-                                  />
-                                  <RemoveUserDialog
-                                    user={user}
-                                    users={users}
-                                    onDone={data.refetch}
-                                  />
-                                </>
-                              )}
+                              <UserRowActionsStack
+                                user={user}
+                                users={users}
+                                teams={teams}
+                                accessProfiles={accessProfiles}
+                                gerido={gerido}
+                                onDone={data.refetch}
+                              />
                             </div>
                             {/* < sm (CMCRM-049, reteste R3 F4, 390px): a pilha empilhada
                                 (`flex-col`, resolvida no reteste anterior) ainda cortava o
@@ -443,6 +505,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                                 users={users}
                                 teams={teams}
                                 accessProfiles={accessProfiles}
+                                gerido={gerido}
                                 onDone={data.refetch}
                               />
                             </div>
@@ -461,9 +524,11 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
             icon: <ShieldCheck />,
             content: (
               <div className="flex flex-col gap-3">
-                <div className="flex justify-end">
-                  <CreateProfileDialog capabilities={capabilities} onDone={data.refetch} />
-                </div>
+                {gerido ? null : (
+                  <div className="flex justify-end">
+                    <CreateProfileDialog capabilities={capabilities} onDone={data.refetch} />
+                  </div>
+                )}
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-[220px_1fr]">
                   <div className="flex flex-col gap-0.5 rounded-lg border border-border bg-surface p-1.5">
                     {accessProfiles.map((profile) => (
@@ -490,16 +555,18 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                             <Badge variant="inactive">Perfil de sistema</Badge>
                           ) : null}
                         </h4>
-                        <div className="flex flex-wrap gap-1.5">
-                          <EditProfileDialog
-                            profile={activeProfile}
-                            capabilities={capabilities}
-                            onDone={data.refetch}
-                          />
-                          {activeProfile.isSystem ? null : (
-                            <DeleteProfileButton profile={activeProfile} onDone={data.refetch} />
-                          )}
-                        </div>
+                        {gerido ? null : (
+                          <div className="flex flex-wrap gap-1.5">
+                            <EditProfileDialog
+                              profile={activeProfile}
+                              capabilities={capabilities}
+                              onDone={data.refetch}
+                            />
+                            {activeProfile.isSystem ? null : (
+                              <DeleteProfileButton profile={activeProfile} onDone={data.refetch} />
+                            )}
+                          </div>
+                        )}
                       </div>
                       <p className="font-sans type-aux text-text-soft">{NEW_PROFILE_NOTICE}</p>
                       <div className="flex flex-col gap-3">
@@ -541,9 +608,11 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
             icon: <UsersRound />,
             content: (
               <div className="flex flex-col gap-3">
-                <div className="flex justify-end">
-                  <CreateTeamDialog onCreated={data.refetch} />
-                </div>
+                {gerido ? null : (
+                  <div className="flex justify-end">
+                    <CreateTeamDialog onCreated={data.refetch} />
+                  </div>
+                )}
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {teams.map((team) => (
                     <div
@@ -560,10 +629,12 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                       <span className="font-sans type-aux text-text-muted">
                         Gestor: {team.managerName ?? "—"}
                       </span>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        <EditTeamDialog team={team} users={users} onDone={data.refetch} />
-                        <TeamStateActions team={team} onDone={data.refetch} />
-                      </div>
+                      {gerido ? null : (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          <EditTeamDialog team={team} users={users} onDone={data.refetch} />
+                          <TeamStateActions team={team} onDone={data.refetch} />
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

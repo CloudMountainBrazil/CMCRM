@@ -1,5 +1,6 @@
 import { mensagemDeCarregamento } from "../shared/mensagens.js";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { ShellDataContext } from "./ShellDataContext.js";
 import { apiGet } from "../api/client.js";
 import { listApprovals } from "../api/approvals.js";
 import { listCommunications } from "../api/communications.js";
@@ -201,6 +202,8 @@ const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0, mes
  * "Administração" a partir de `user.role === "org_admin"` diretamente.
  */
 export function useShellData(): ShellData {
+  // CRM-ADM: dentro de um ancestral que já buscou (ver `ShellDataContext`), só lê — não busca.
+  const compartilhado = useContext(ShellDataContext);
   const [data, setData] = useState<
     Omit<ShellData, "loading" | "indisponivel" | "motivoDaIndisponibilidade">
   >({
@@ -213,6 +216,7 @@ export function useShellData(): ShellData {
   const [motivoDaIndisponibilidade, setMotivo] = useState<string | null>(null);
 
   useEffect(() => {
+    if (compartilhado) return;
     let cancelled = false;
     Promise.all([
       apiGet<SessionResponse>("/session"),
@@ -276,8 +280,9 @@ export function useShellData(): ShellData {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [compartilhado]);
 
+  if (compartilhado) return compartilhado;
   return {
     ...data,
     loading: data.organization === null && motivoDaIndisponibilidade === null,

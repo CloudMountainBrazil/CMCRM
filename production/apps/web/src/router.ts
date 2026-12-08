@@ -5,6 +5,7 @@ import { RouteNotFound } from "./shell/RouteNotFound.js";
 import { RoutePendingFallback } from "./shell/RoutePendingFallback.js";
 import {
   adminGuardaRoute,
+  adminIndexRoute,
   adminAiActionsRoute,
   adminAiAgentCommunicationTestRoute,
   adminAiAutonomyRoute,
@@ -79,6 +80,7 @@ const routeTree = rootRoute.addChildren([
     appIndexRoute,
     myAccountRoute,
     patternsCatalogRoute,
+    adminIndexRoute,
     adminGuardaRoute.addChildren([
       adminOrganizationRoute,
       adminSubscriptionRoute,

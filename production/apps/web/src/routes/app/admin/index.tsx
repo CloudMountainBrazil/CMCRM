@@ -1,4 +1,5 @@
 import { createRoute, lazyRouteComponent, redirect } from "@tanstack/react-router";
+import { AdminIndexPage } from "../../../pages/admin/AdminIndexPage.js";
 import { GuardaAdmin } from "../../../pages/admin/GuardaAdmin.js";
 import { appRoute } from "../shell.js";
 
@@ -10,6 +11,16 @@ export const adminGuardaRoute = createRoute({
   getParentRoute: () => appRoute,
   id: "admin-guarda",
   component: GuardaAdmin,
+});
+
+/**
+ * CRM-ADM (HML58) — `/app/admin` exato: abre a primeira tela da Administração que o perfil usa.
+ * Irmã da guarda (não filha): a decisão de acesso é do próprio índice — ver `AdminIndexPage`.
+ */
+export const adminIndexRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin",
+  component: AdminIndexPage,
 });
 
 const LazyAdminAiActionsPage = lazyRouteComponent(
