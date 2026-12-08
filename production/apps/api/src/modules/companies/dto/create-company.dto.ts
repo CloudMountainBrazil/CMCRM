@@ -51,7 +51,7 @@ export class CreateCompanyDto {
   @IsOptional()
   @IsString()
   @IsValidCnpjIfPresent()
-  taxId?: string;
+  taxId?: string | null;
 
   @ApiProperty({ required: false })
   @IsOptional()

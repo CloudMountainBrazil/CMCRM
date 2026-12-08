@@ -177,9 +177,10 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
       await updateProduct(product.id, {
         code: values.code,
         name: values.name,
-        description: values.description || undefined,
-        category: values.category || undefined,
-        unit: values.unit || undefined,
+        // CRM-CNPJ: esvaziar APAGA (`null`); unidade é obrigatória e vazia volta 400 com mensagem.
+        description: values.description || null,
+        category: values.category || null,
+        unit: values.unit,
         referencePrice,
         status: values.status as ProductDto["status"],
       });

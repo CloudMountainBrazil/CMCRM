@@ -427,7 +427,9 @@ export function EditCompanyDialog({
         sector: values.sector,
         segment: values.segment,
         type: values.type,
-        taxId: values.taxId || undefined,
+        // CRM-CNPJ: campo esvaziado APAGA o CNPJ (`null`); `|| undefined` o tirava do corpo e
+        // o PATCH respondia 200 sem mudar nada.
+        taxId: values.taxId?.trim() ? values.taxId : null,
         domain: values.domain,
         origin: values.origin,
         relationshipStatus: values.relationshipStatus,

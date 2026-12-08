@@ -75,10 +75,10 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
       const updated = await updateEconomicGroup(group.id, {
         name: values.name,
         sector: values.sector,
-        classification: values.classification || undefined,
-        potential: values.potential || undefined,
-        summary: values.summary || undefined,
-        notes: values.notes || undefined,
+        classification: values.classification || null,
+        potential: values.potential || null,
+        summary: values.summary || null,
+        notes: values.notes || null,
       });
       onUpdated(updated);
       handleOpenChange(false);

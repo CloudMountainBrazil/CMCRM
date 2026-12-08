@@ -30,7 +30,11 @@ export interface CreateProductPayload {
   tags?: string[];
 }
 
-export type UpdateProductPayload = Partial<CreateProductPayload>;
+/** CRM-CNPJ — `null` apaga descrição/categoria (campos opcionais); omitido = não mexe. */
+export type UpdateProductPayload = Partial<Omit<CreateProductPayload, "description" | "category">> & {
+  description?: string | null;
+  category?: string | null;
+};
 
 /** Catálogo de produtos real (Fase 8, doc 10 §3, módulo `products`) — CRUD completo. */
 export function listProducts(status?: string): Promise<ProductDto[]> {

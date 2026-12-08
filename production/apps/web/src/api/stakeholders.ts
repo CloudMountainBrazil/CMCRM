@@ -36,13 +36,14 @@ export interface StakeholderCandidateDto {
 
 export interface ConfirmStakeholderPayload {
   personId: string;
-  role?: string;
-  influence?: string;
-  interest?: string;
-  stance?: string;
-  reportsToPersonId?: string;
+  role?: string | null;
+  influence?: string | null;
+  interest?: string | null;
+  stance?: string | null;
+  reportsToPersonId?: string | null;
 }
 
+/** CRM-CNPJ — `null` apaga o campo (esvaziar na tela); omitido = não mexe. */
 export type UpdateStakeholderPayload = Partial<Omit<ConfirmStakeholderPayload, "personId">>;
 
 export function listStakeholders(opportunityId: string): Promise<StakeholderDto[]> {

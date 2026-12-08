@@ -131,7 +131,7 @@ export function AdminAiKnowledgePage() {
       await updateKnowledgeEntry(editingEntry.id, {
         title: editDraft.title,
         content: editDraft.content,
-        source: editDraft.source || undefined,
+        source: editDraft.source || null,
       });
       setEditingEntry(null);
       entriesQuery.refetch();

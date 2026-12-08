@@ -114,7 +114,14 @@ export interface CreateEconomicGroupPayload {
   lastReviewedAt?: string;
 }
 
-export type UpdateEconomicGroupPayload = Partial<CreateEconomicGroupPayload> & {
+export type UpdateEconomicGroupPayload = Partial<
+  Omit<CreateEconomicGroupPayload, "classification" | "potential" | "summary" | "notes">
+> & {
+  /** CRM-CNPJ — `null` apaga o campo opcional; omitido = não mexe. */
+  classification?: string | null;
+  potential?: string | null;
+  summary?: string | null;
+  notes?: string | null;
   /** D-ARQUIVAR — `true` arquiva, `false` desarquiva (só org_admin); incondicional para grupo econômico. */
   archived?: boolean;
 };

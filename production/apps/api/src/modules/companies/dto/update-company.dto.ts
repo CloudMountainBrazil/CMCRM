@@ -1,13 +1,14 @@
 import { ApiProperty, PartialType } from "@nestjs/swagger";
-import { IsBoolean, IsOptional, IsString, MinLength } from "class-validator";
+import { IsBoolean, IsOptional, IsString, MinLength, ValidateIf } from "class-validator";
 import { CreateCompanyDto } from "./create-company.dto.js";
 
 /** `economicGroupId: null` desvincula do grupo (usado por `EconomicGroupsService.unlinkCompany`, doc 12 Fase 1) — já aceito por `CreateCompanyDto`, sem override aqui. */
 export class UpdateCompanyDto extends PartialType(CreateCompanyDto) {
+  /** Obrigatório: ausente = não mexe; `null`/`""` = 400 com mensagem (nunca 200 silencioso nem 500). */
   @ApiProperty({ required: false })
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString({ message: "o nome da empresa não pode ficar vazio" })
+  @MinLength(1, { message: "o nome da empresa não pode ficar vazio" })
   override name?: string;
 
   /**
