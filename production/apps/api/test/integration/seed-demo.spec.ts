@@ -67,6 +67,7 @@ const CONTAGEM_DE_TABELAS = [
   "activities",
   "tasks",
   "calendar_events",
+  "meetings",
   "sales_targets",
   "documents",
   "automation_rules",
@@ -218,7 +219,8 @@ describe("seed-demo: semente fictícia de demonstração", () => {
     expect(c("oportunidades")).toBeGreaterThanOrEqual(20);
     expect(c("oportunidades")).toBeLessThanOrEqual(30);
     expect(c("propostas")).toBe(9);
-    expect(c("metas")).toBe(9);
+    expect(c("metas")).toBe(11); // 9 de liderança + 1 pessoal de cada executivo
+    expect(c("reunioes")).toBe(1);
     expect(c("eventos")).toBe(10);
     expect(c("documentos")).toBe(4);
 
@@ -301,6 +303,42 @@ describe("seed-demo: semente fictícia de demonstração", () => {
     const abertasParadas = await unico(sql<{ n: string }>`
       select count(*)::text as n from opportunities where status = 'aberta' and last_contact_at < now() - interval '7 days'`);
     expect(Number(abertasParadas.n)).toBe(0); // o varredor de SLA não reatribui nada na demo
+  });
+
+  it("CRM-VIDEO1: Diego e Camila têm meta PESSOAL do mês e o Diego tem reunião no dia da semente", async () => {
+    const pessoais = await sql<{ email: string; n: string }>`
+      select u.email, count(*)::text as n from sales_targets t join users u on u.id = t.user_id
+      where t.source = 'pessoal' and t.period_start <= current_date and t.period_end >= current_date
+      group by u.email order by u.email`.execute(migratorDb);
+    expect(pessoais.rows.map((x) => x.email)).toEqual([
+      "camila.andrade@exemplo.invalid",
+      "diego.pereira@exemplo.invalid",
+    ]);
+    const hoje = await sql<{ n: string }>`
+      select count(*)::text as n from meetings m join users u on u.id = m.created_by_user_id
+      where u.email = 'diego.pereira@exemplo.invalid'
+        and m.scheduled_at >= date_trunc('day', now()) and m.scheduled_at < date_trunc('day', now()) + interval '1 day'`.execute(
+      migratorDb,
+    );
+    expect(Number(hoje.rows[0]!.n)).toBe(1);
+  });
+
+  it("CRM-VIDEO1: nenhum texto visível da semente tem cara de teste", async () => {
+    const textos = (
+      await sql<{ t: string }>`
+        select concat_ws(' ', origin, tags::text) as t from companies
+        union all select notes from people
+        union all select description from tasks
+        union all select notes from activities
+        union all select description from calendar_events
+        union all select conditions from proposals
+        union all select file_name from documents
+        union all select legal_name from organizations`.execute(migratorDb)
+    ).rows
+      .map((r) => r.t ?? "")
+      // a etiqueta técnica `demo-ficticio` das empresas não aparece em tela: é só a marca de limpeza
+      .map((t) => t.replace(/demo-ficticio/g, ""));
+    for (const t of textos) expect(t).not.toMatch(/fict[ií]ci|semente|demonstra[cç]|\bteste\b/i);
   });
 
   it("a segunda execução não cria nem duplica nada", () => {

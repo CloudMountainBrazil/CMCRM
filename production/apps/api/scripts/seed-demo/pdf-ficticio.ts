@@ -9,11 +9,7 @@ export function gerarPdfFicticio(titulo: string): Buffer {
       .normalize("NFD")
       .replace(/[̀-ͯ]/g, "")
       .replace(/[()\\]/g, " ");
-  const linhas = [
-    ascii(titulo),
-    "DOCUMENTO FICTICIO - SEMENTE DE DEMONSTRACAO DO CMCRM",
-    "Sem valor comercial ou juridico.",
-  ];
+  const linhas = [ascii(titulo), "Documento de apoio da oportunidade."];
   const fluxo = [
     "BT",
     "/F1 14 Tf",

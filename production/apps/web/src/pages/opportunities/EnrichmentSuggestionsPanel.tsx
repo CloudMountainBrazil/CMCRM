@@ -9,7 +9,7 @@ import {
 } from "../../api/opportunity-enrichment-suggestions.js";
 import { Badge, Button, EmptyState, SkeletonStack, type BadgeVariant } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { formatEventDate } from "../../shared/datetime.js";
+import { formatDateOnly, formatEventDate } from "../../shared/datetime.js";
 
 /**
  * Fase 2 do roadmap, tarefa C2 — tela de revisão do enriquecimento da oportunidade por
@@ -74,6 +74,16 @@ const STATUS_PRIORIDADE: Record<EnrichmentSuggestionDto["status"], number> = {
   superada: 2,
 };
 
+/**
+ * CRM-VIDEO1 D2: o prazo chega da API como texto ISO (`2027-01-19`); na tela vai em pt-BR, com o
+ * mesmo formatador das outras datas (`formatDateOnly`, coluna `date` sem hora). Texto livre que não
+ * é data (ex. "30 dias") passa como veio.
+ */
+const DATA_ISO = /^\d{4}-\d{2}-\d{2}(?:T.*)?$/;
+function formatFieldValue(field: EnrichmentSuggestionField, value: string): string {
+  return field === "deadline" && DATA_ISO.test(value.trim()) ? formatDateOnly(value.trim()) : value;
+}
+
 function formatCurrentValue(suggestion: EnrichmentSuggestionDto): string {
   if (suggestion.field === "risks") {
     const riscos = Array.isArray(suggestion.currentValue) ? suggestion.currentValue : [];
@@ -81,7 +91,7 @@ function formatCurrentValue(suggestion: EnrichmentSuggestionDto): string {
     return riscos.join(" · ");
   }
   const atual = typeof suggestion.currentValue === "string" ? suggestion.currentValue : null;
-  return atual && atual.trim() ? atual : "campo vazio hoje";
+  return atual && atual.trim() ? formatFieldValue(suggestion.field, atual) : "campo vazio hoje";
 }
 
 /**
@@ -167,7 +177,8 @@ function SuggestionCard({
         Atual: <span className="text-text">{formatCurrentValue(suggestion)}</span>
       </p>
       <p className="font-sans type-aux text-text-soft">
-        Sugerido: <span className="text-text">{suggestion.value}</span>
+        Sugerido:{" "}
+        <span className="text-text">{formatFieldValue(suggestion.field, suggestion.value)}</span>
         {suggestion.status === "sugerido" && sugestaoIgualAoAtual(suggestion) ? (
           <span className="text-text-muted"> (igual ao valor atual)</span>
         ) : null}

@@ -244,6 +244,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     tools: [
       "copilot_list_opportunities",
       "copilot_get_proposal",
+      "copilot_search_opportunity_documents",
       "copilot_seller_performance",
       "copilot_list_tasks",
       "copilot_list_meetings",

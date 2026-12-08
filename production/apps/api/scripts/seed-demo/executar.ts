@@ -24,6 +24,7 @@ import { isValidCnpj } from "../../src/modules/cnpj-enrichment/cnpj.util.js";
 import { CompaniesService } from "../../src/modules/companies/companies.service.js";
 import { DocumentsService } from "../../src/modules/documents/documents.service.js";
 import { LeadsService } from "../../src/modules/leads/leads.service.js";
+import { MeetingsService } from "../../src/modules/meetings/meetings.service.js";
 import { OpportunitiesService } from "../../src/modules/opportunities/opportunities.service.js";
 import { OrganizationsService } from "../../src/modules/organizations/organizations.service.js";
 import { insertTaxonomySeeds } from "../../src/modules/organizations/taxonomy.seed.js";
@@ -51,6 +52,8 @@ import {
   GESTOR_DA_EQUIPE,
   LEADS,
   METAS_DO_MES,
+  METAS_PESSOAIS,
+  REUNIAO_DE_HOJE,
   OPORTUNIDADES,
   OPORTUNIDADE_DO_LEAD_CONVERTIDO,
   ORGANIZACAO,
@@ -229,6 +232,7 @@ export async function semearDemo(
   const targets = get(SalesTargetsService);
   const calendar = get(CalendarEventsService);
   const tasks = get(TasksService);
+  const meetings = get(MeetingsService);
   const activities = get(ActivitiesService);
   const documents = get(DocumentsService);
   const automations = get(AutomationRulesService);
@@ -595,7 +599,7 @@ export async function semearDemo(
         ownerUserId: conta(dono).id,
         relationshipStatus: e.tipo === "cliente" ? "ativo" : "em prospecção",
         potential: e.potencial,
-        origin: "Semente de demonstração",
+        origin: "Carteira da equipe comercial",
         tags: ["demo-ficticio", e.cidade],
       })) as unknown as Id;
       id = criada.id;
@@ -629,7 +633,7 @@ export async function semearDemo(
           status: "ativo",
           preferredChannel: i === 0 ? "telefone" : "email",
           language: "pt",
-          notes: "Contato fictício da semente de demonstração.",
+          notes: "Contato principal da conta.",
         },
         mail(dono),
       )) as unknown as Id;
@@ -975,8 +979,8 @@ export async function semearDemo(
         subject: assunto,
         notes:
           kind === "reuniao"
-            ? "Reunião de acompanhamento registrada na semente de demonstração."
-            : "Registro fictício de interação para a demonstração.",
+            ? "Reunião de acompanhamento com o cliente."
+            : "Contato de acompanhamento com o cliente.",
         occurredAt: dataRelativa(agora, marco.dias, `${assunto}${kind}`).toISOString(),
         companyId: empresaId.get(o.empresa)!,
         opportunityId: oppId,
@@ -1030,7 +1034,7 @@ export async function semearDemo(
     vence.setUTCHours(20, 0, 0, 0);
     const criada = (await tasks.create(ctx(autor), mail(autor), {
       title: t.titulo,
-      description: "Tarefa fictícia da semente de demonstração.",
+      description: "Acompanhamento comercial da oportunidade.",
       assigneeUserId: conta(t.responsavel).id,
       priority: t.prioridade,
       dueAt: vence.toISOString(),
@@ -1089,7 +1093,7 @@ export async function semearDemo(
     );
     await calendar.create(ctx(ev.organizador), mail(ev.organizador), {
       title: ev.titulo,
-      description: "Evento fictício da agenda de demonstração.",
+      description: "Compromisso da agenda comercial da semana.",
       location: ev.local,
       startsAt: inicio.toISOString(),
       endsAt: new Date(inicio.getTime() + ev.duracaoMin * 60_000).toISOString(),
@@ -1121,6 +1125,8 @@ export async function semearDemo(
     alvo: { userId?: string; teamId?: string },
     pai?: string,
     rotulo?: string,
+    /** Meta PESSOAL (`source = "pessoal"`): quem a cadastra é o próprio dono; sem pai na cascata. */
+    pessoal?: ChaveDeUsuario,
   ): Promise<string> => {
     const ja = await acharMeta(metricKey, alvo.userId ?? null, alvo.teamId ?? null);
     if (ja) {
@@ -1128,16 +1134,18 @@ export async function semearDemo(
       return ja.id;
     }
     try {
-      const criada = (await targets.create(ctx("diretora"), mail("diretora"), {
+      const autor: ChaveDeUsuario = pessoal ?? "diretora";
+      const criada = (await targets.create(ctx(autor), mail(autor), {
         metricKey,
         periodStart,
         periodEnd,
         targetValue: valor,
-        userId: alvo.userId,
+        userId: pessoal ? undefined : alvo.userId,
         teamId: alvo.teamId,
         parentTargetId: pai,
         label: rotulo,
         currency: "BRL",
+        ...(pessoal ? { source: "pessoal" } : {}),
       } as never)) as unknown as Id;
       contar("metas", true);
       return criada.id;
@@ -1196,6 +1204,73 @@ export async function semearDemo(
         undefined,
         "Reuniões do mês",
       );
+    }
+    // CRM-VIDEO1 D3: a tela "Minhas metas pessoais" lista só `source = "pessoal"`; as metas que a
+    // diretora cadastra para os executivos são de liderança. Cada executivo cadastra a sua.
+    for (const m of METAS_PESSOAIS) {
+      if (!tem(m.chave)) {
+        adiar("metas");
+        continue;
+      }
+      await garantirMeta(
+        m.metricKey,
+        m.valor,
+        { userId: conta(m.chave).id },
+        undefined,
+        m.rotulo,
+        m.chave,
+      );
+    }
+  }
+
+  // ------------------------------------------------------------------ reunião do dia do Diego
+  // CRM-VIDEO1 D3: "Reuniões de hoje" do Meu Dia lê `meetings` (não a agenda). Relativa ao dia em que
+  // a semente roda; idempotente por título + dia + criador.
+  {
+    const r = REUNIAO_DE_HOJE;
+    const oppId = oportunidadeId.get(r.oportunidade);
+    if (!tem(r.dono) || !oppId) {
+      adiar("reunioes");
+    } else {
+      const quando = new Date(
+        Date.UTC(
+          spAgora.getUTCFullYear(),
+          spAgora.getUTCMonth(),
+          spAgora.getUTCDate(),
+          r.hora + TZ_SP_OFFSET_H,
+          r.minuto,
+        ),
+      );
+      const inicioDoDia = new Date(
+        quando.getTime() - (r.hora + TZ_SP_OFFSET_H) * 3_600_000 - r.minuto * 60_000,
+      );
+      const jaHoje = await withTenant(db, ctxAdmin, (trx) =>
+        trx
+          .selectFrom("meetings")
+          .select("id")
+          .where("title", "=", r.titulo)
+          .where("created_by_user_id", "=", conta(r.dono).id)
+          .where("scheduled_at", ">=", inicioDoDia.toISOString() as never)
+          .where(
+            "scheduled_at",
+            "<",
+            new Date(inicioDoDia.getTime() + DIA_MS).toISOString() as never,
+          )
+          .executeTakeFirst(),
+      );
+      if (jaHoje) {
+        contar("reunioes", false);
+      } else {
+        await meetings.create(ctx(r.dono), mail(r.dono), {
+          title: r.titulo,
+          kind: "externa",
+          companyId: empresaId.get(OPORTUNIDADES.find((o) => o.nome === r.oportunidade)!.empresa),
+          opportunityId: oppId,
+          scheduledAt: quando.toISOString(),
+          attendeeNames: r.participantes,
+        } as never);
+        contar("reunioes", true);
+      }
     }
   }
 

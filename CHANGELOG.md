@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Achados da gravação do vídeo (08/12/2026, CRM-VIDEO1)
+- **O Copiloto acha a oportunidade pelo nome dela e lê o edital anexado.** A ferramenta de oportunidades só filtrava pelo nome da empresa e o Copiloto não tinha nenhuma ferramenta de documento; a pergunta sobre o edital do "Centro Integrado de Operações" voltava "não encontrei". Agora há o filtro por nome da oportunidade e a ferramenta `copilot_search_opportunity_documents`, com o MESMO recorte de visibilidade (o Executivo só lê o edital das oportunidades que são dele; documento arquivado ou infectado nunca entra).
+- **Prazo de entrega da aba Enriquecimento em dd/mm/aaaa.** Saía `2027-01-19`; passou a `19/01/2027`, com o formatador das outras datas. Texto livre que não é data segue como veio.
+- **Semente da demonstração sem cara de teste.** Tarefas, contatos, atividades, agenda, origem das empresas, condições das propostas, nomes dos PDFs e razão social da organização viraram texto comum de trabalho comercial. Diego e Camila ganham meta pessoal do mês (a tela "Minhas metas pessoais" lista só `source = pessoal`) e o Diego ganha uma reunião no dia em que a semente roda. Dados que já estão na demo não são reescritos.
+
 ### Apagar um campo opcional na ficha apaga de verdade (08/12/2026, CRM-CNPJ)
 - **Esvaziar o CNPJ da empresa limpa o CNPJ.** A tela tirava o campo vazio do corpo do PATCH e a API respondia 200 sem mudar nada; o CNPJ ficava preso (e o 409 de CNPJ repetido barrava a empresa nova). Agora o vazio vai como `null`, a API grava `tax_id` e `cnpj_root` nulos (também para vazio ou só espaços) e a resposta já mostra o valor novo. A regra do 409 não mudou.
 - **Mesma correção nos outros campos opcionais de edição:** descrição e categoria do produto, classificação, potencial, resumo e notas do grupo econômico, fonte do conhecimento da IA e papel, influência, interesse, postura e "reporta a" do stakeholder.

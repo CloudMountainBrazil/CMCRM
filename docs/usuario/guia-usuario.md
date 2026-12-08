@@ -60,7 +60,7 @@ Quando o pré-vendas cria uma oportunidade aqui (projeto que nasceu lá, sem opo
 
 ## IA
 
-A análise de documentos e as sugestões de IA aparecem nas oportunidades e em **Análise de IA**. Há um limite de 300 páginas por documento enviado à IA. A IA propõe; as ações que alteram dados passam pelas regras de aprovação da organização. O copiloto fica no widget do canto da tela.
+A análise de documentos e as sugestões de IA aparecem nas oportunidades e em **Análise de IA**. Há um limite de 300 páginas por documento enviado à IA. A IA propõe; as ações que alteram dados passam pelas regras de aprovação da organização. O copiloto fica no widget do canto da tela. Ele responde sobre as oportunidades que você pode ver, pelo nome da oportunidade ou da empresa, e lê os documentos anexados a elas (edital, termo de referência), sempre dentro do seu escopo de visibilidade.
 
 ## Relatórios
 

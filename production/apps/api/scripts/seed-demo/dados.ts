@@ -21,7 +21,7 @@ export const DOMINIO_DE_EMAIL = "exemplo.invalid";
 
 export const ORGANIZACAO = {
   nomeExibicao: "CloudMountain",
-  razaoSocial: "CloudMountain Demonstração Ltda",
+  razaoSocial: "CloudMountain Tecnologia Ltda",
   /** Fictício, DV válido. */
   cnpjRaiz: "99900001",
   pais: "BR",
@@ -887,8 +887,7 @@ export interface PropostaDeDemo {
   condicoes: string;
 }
 
-const COND =
-  "Pagamento em 30 dias após o aceite; garantia de 12 meses; validade de 30 dias. Proposta fictícia de demonstração.";
+const COND = "Pagamento em 30 dias após o aceite; garantia de 12 meses; validade de 30 dias.";
 
 export const PROPOSTAS: PropostaDeDemo[] = [
   {
@@ -1327,23 +1326,23 @@ export interface DocumentoDeDemo {
 export const DOCUMENTOS: DocumentoDeDemo[] = [
   {
     oportunidade: "Videomonitoramento urbano e rede óptica",
-    arquivo: "memorial-descritivo-demonstracao.pdf",
-    titulo: "Memorial descritivo (documento fictício)",
+    arquivo: "memorial-descritivo.pdf",
+    titulo: "Memorial descritivo",
   },
   {
     oportunidade: "Segurança perimetral da central de distribuição",
-    arquivo: "planta-de-cobertura-demonstracao.pdf",
-    titulo: "Planta de cobertura de câmeras (documento fictício)",
+    arquivo: "planta-de-cobertura.pdf",
+    titulo: "Planta de cobertura de câmeras",
   },
   {
     oportunidade: "Retrofit de CFTV da planta industrial",
-    arquivo: "termo-de-aceite-demonstracao.pdf",
-    titulo: "Termo de aceite (documento fictício)",
+    arquivo: "termo-de-aceite.pdf",
+    titulo: "Termo de aceite",
   },
   {
     oportunidade: "Monitoramento da rede de adutoras",
-    arquivo: "termo-de-referencia-demonstracao.pdf",
-    titulo: "Termo de referência (documento fictício)",
+    arquivo: "termo-de-referencia.pdf",
+    titulo: "Termo de referência",
   },
 ];
 
@@ -1357,4 +1356,29 @@ export const METAS_DO_MES = {
     { chave: "exec2" as ChaveDeUsuario, receita: 800000, reunioes: 12 },
     { chave: "gestora" as ChaveDeUsuario, receita: 600000, reunioes: 8 },
   ],
+};
+
+/**
+ * CRM-VIDEO1 D3 — meta PESSOAL do mês (`source = "pessoal"`), cadastrada pelo próprio executivo:
+ * é a que aparece em "Minhas metas pessoais". Métrica própria, para não colidir com a meta de
+ * liderança do mesmo executivo (índice único por escopo).
+ */
+export const METAS_PESSOAIS: Array<{
+  chave: ChaveDeUsuario;
+  metricKey: string;
+  valor: number;
+  rotulo: string;
+}> = [
+  { chave: "exec1", metricKey: "negocios_ganhos", valor: 3, rotulo: "Meus negócios do mês" },
+  { chave: "exec2", metricKey: "negocios_ganhos", valor: 2, rotulo: "Meus negócios do mês" },
+];
+
+/** CRM-VIDEO1 D3 — a reunião do Diego no dia em que a semente roda (hora de São Paulo). */
+export const REUNIAO_DE_HOJE = {
+  dono: "exec1" as ChaveDeUsuario,
+  titulo: "Alinhamento do escopo do retrofit de CFTV",
+  oportunidade: "Retrofit de CFTV da planta industrial",
+  hora: 14,
+  minuto: 0,
+  participantes: ["Diego Matos Pereira", "Equipe de TI da Monte Azul"],
 };
