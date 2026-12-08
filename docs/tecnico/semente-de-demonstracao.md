@@ -27,6 +27,7 @@ Em instalação dedicada, a mesma forma de `f4-senha-do-master.ts` (ver `product
 - **2ª rodada** (depois que os usuários existirem): rode o mesmo comando. Cria só o que faltou, atribui aos donos certos, define a gestora da equipe e não duplica nada (chave natural por entidade; a 3ª rodada grava zero, provado em `seed-demo-idp.spec.ts`).
 - A equipe é do CRM, não do IdP: o comando cria as duas equipes se faltarem e põe na equipe quem ainda não tem uma (`updateUserAssignment`); se o produto recusar, vira aviso, não erro.
 - Se os personagens já estão numa equipe própria (na demo 341, "Comercial", sem gestor), a semente **usa essa equipe** em vez de criar uma paralela: define a Mariana como gestora dela, e é isso que a faz gestora direta dos executivos e dona da decisão da alçada. Se a equipe já tem outro gestor, a semente não troca: avisa no relatório. Provado em `seed-demo-idp-equipe.spec.ts`.
+- **Quem age em cada passo é quem tem escopo sobre ele** (o produto está certo em negar aos demais). A alçada é decidida pela gestora só quando ela é o gestor direto de quem criou a proposta; senão, pelo Administrador, que o produto autoriza a decidir (na demo 341 o gestor da equipe é o pré-vendas, sem a capacidade de decidir). A tarefa concluída da semente é concluída pelo responsável, que a enxerga; o dono da oportunidade, que só a cadastrou, pode não enxergá-la. Uma rodada interrompida que deixou alçada pendente é retomada na seguinte. Provado, inclusive a 2ª rodada sem duplicar, em `seed-demo-idp-gestor-real.spec.ts`.
 - Sobe os limites de SLA da organização para 30/60 dias a cada rodada (mesma razão do modo local).
 - **Nome de exibição:** a semente não renomeia a organização existente; o nome de exibição da demo será ajustado pela tela (função CRM-ORGNAME, em outro lote). O produto **não oferece caminho** para trocar o nome da organização depois de criada (o campo só é gravado no bootstrap; `updateOperationalSettings` e as rotas de organização não o aceitam). A semente não força por SQL. No modo local a organização nasce como "CloudMountain".
 
@@ -60,7 +61,7 @@ No modo padrão, dentro da organização **existente** (`--org`); no modo local,
 | Catálogo | 13 produtos (CFTV, controle de acesso, rede, energia, climatização, serviços) |
 | Empresas / pessoas | 13 / 26 (todas fictícias; a Petrobras não está aqui) |
 | Oportunidades | 27: 18 abertas nas etapas, 6 ganhas, 3 perdidas com motivo, 1 reaberta, 1 vinda de lead convertido |
-| Propostas | 9: ≤15% enviadas direto; 15–30% pendente do gestor; 30–50% pendente da diretoria; 1 aprovada (18%, decidida pela gestora); 2 aceitas; 1 recusada |
+| Propostas | 9: ≤15% enviadas direto; 15–30% pendente do gestor; 30–50% pendente da diretoria; 1 aprovada (18%, decidida pela gestora ou, se ela não é a gestora direta, pelo Administrador); 2 aceitas; 1 recusada |
 | Leads | 7 (novo, em qualificação, qualificado, descartado, convertido) |
 | Metas do mês | 9: receita (organização, equipe, 3 pessoas, em cascata), negócios ganhos, reuniões |
 | Agenda / tarefas | 10 eventos da semana com participantes / 32 tarefas (8 concluídas, 24 abertas, 2 vencidas) |
