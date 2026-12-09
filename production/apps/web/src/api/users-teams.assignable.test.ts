@@ -30,4 +30,10 @@ describe("listUsers", () => {
     await listUsers({ includeInactive: true });
     expect(apiGet).toHaveBeenCalledWith("/users?includeInactive=true");
   });
+
+  it("eligibleOwner (CRM-VIDEO5/D9) pede só ativos com perfil comercial — seletor de dono de oportunidade", async () => {
+    const { listUsers } = await import("./users-teams.js");
+    await listUsers({ eligibleOwner: true });
+    expect(apiGet).toHaveBeenCalledWith("/users?eligibleOwner=true");
+  });
 });

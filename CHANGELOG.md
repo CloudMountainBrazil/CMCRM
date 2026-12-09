@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Responsável da fila "Sem dono" e sino com leitura (09/12/2026, CRM-VIDEO5)
+- **O seletor de responsável de oportunidade lista só quem pode ser dono.** "Atribuir a" (fila Sem dono), "Nova oportunidade" e a conversão de lead passam a listar apenas usuários ativos com perfil comercial: administrador da organização, executivo comercial e gestor comercial, a mesma regra que decide quem usa a fila. Desativados, convites pendentes e contas sem perfil comercial (pré-vendas, visualizador, conta técnica sem perfil) saem da lista. A API de atribuição não mudou: continua exigindo só usuário ativo da organização. Rota: `GET /users?eligibleOwner=true`.
+- **O sino ganha "Marcar como lido" e "Marcar todos como lidos", para todo perfil.** Rota nova `PATCH /notifications/read-all` (só os avisos do próprio usuário, sem reescrever a data de quem já estava lido); o aviso individual segue em `PATCH /notifications/:id/read`.
+- **O aviso de oportunidade mostra o nome atual dela.** O título gravado na criação ("… de [HML63] Opp IA") era exibido mesmo depois de a oportunidade ser renomeada. A leitura de `GET /notifications` troca o nome gravado pelo atual nos avisos cujo título segue os moldes do produto; nada é reescrito no banco. Sem migration.
+
 ### A empresa acompanha o responsável da oportunidade (08/12/2026, CRM-VIDEO3)
 - **Atribuir a oportunidade dá dono à empresa que está sem.** No fluxo "Criar empresa e oportunidade" do PreSales, empresa e oportunidade nascem sem responsável; ao atribuir a oportunidade à vendedora, a empresa seguia "Sem responsável". Agora a empresa sem dono recebe o mesmo responsável (com a mudança na auditoria da empresa). Empresa que já tem dono não muda, e nenhum dono é retirado. Vale ao criar, ao editar (inclusive em lote), na fila "Sem dono" e nos repasses de carteira de quem sai. Sem migration.
 

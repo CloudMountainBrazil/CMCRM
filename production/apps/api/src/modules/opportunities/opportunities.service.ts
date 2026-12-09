@@ -16,6 +16,7 @@ import type { MoveStageDto } from "./dto/move-stage.dto.js";
 import type { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
 import { DEAL_TYPE_LABEL } from "../pipelines/dto/deal-types.js";
 import { assertOwnerAssignable } from "../companies/owner-assignable.js";
+import { perfilComercialPodeAtribuir } from "./perfis-que-atribuem.js";
 import { PresalesService } from "../presales/presales.service.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
 import { resolverPipelineEEtapa } from "./pipeline-routing.js";
@@ -1148,11 +1149,7 @@ export class OpportunitiesService {
   // organização sem o recorte que os perfis deles têm no resto do produto.
 
   private perfilPodeAtribuir(viewer: ViewerScope): boolean {
-    return (
-      viewer.role === "org_admin" ||
-      viewer.profileSlug === "executivo-comercial" ||
-      viewer.profileSlug === "gestor-comercial"
-    );
+    return perfilComercialPodeAtribuir(viewer.role, viewer.profileSlug);
   }
 
   /**

@@ -96,7 +96,7 @@ function CreateOpportunityDialogInterno({
 
   useEffect(() => {
     if (!open) return;
-    void listUsers({ assignable: true }).then(setUsers);
+    void listUsers({ eligibleOwner: true }).then(setUsers);
     void listPipelines().then(setPipelines);
   }, [open]);
 

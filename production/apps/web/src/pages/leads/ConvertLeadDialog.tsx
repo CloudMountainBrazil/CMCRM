@@ -45,7 +45,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
   const [users, setUsers] = useState<UserDto[]>([]);
 
   useEffect(() => {
-    void listUsers().then(setUsers);
+    void listUsers({ eligibleOwner: true }).then(setUsers);
   }, []);
 
   function handleOpenChange(next: boolean) {

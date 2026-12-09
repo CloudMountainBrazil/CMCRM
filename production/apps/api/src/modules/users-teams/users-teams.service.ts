@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 // doc 10 §6 item 1 (achado da Fase 0): @Inject() explícito em todo construtor Nest.
 import { randomInt } from "node:crypto";
+import { PERFIS_COMERCIAIS_QUE_ATRIBUEM } from "../opportunities/perfis-que-atribuem.js";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -190,7 +191,7 @@ export class UsersTeamsService {
    */
   async listUsers(
     tenantContext: TenantContext,
-    options: { includeInactive?: boolean; assignable?: boolean } = {},
+    options: { includeInactive?: boolean; assignable?: boolean; eligibleOwner?: boolean } = {},
   ) {
     return withTenant(this.db, tenantContext, (trx) => {
       if (!options.includeInactive) {
@@ -208,7 +209,22 @@ export class UsersTeamsService {
             .where(
               "users.status",
               "in",
-              options.assignable ? ["ativo"] : ["ativo", "convite-pendente"],
+              options.assignable || options.eligibleOwner
+                ? ["ativo"]
+                : ["ativo", "convite-pendente"],
+            )
+            // CRM-VIDEO5 (D9): seletor de dono de OPORTUNIDADE — só quem tem perfil comercial
+            // (a mesma regra da fila "Sem dono", `perfilComercialPodeAtribuir`). Conta técnica
+            // sem perfil comercial não aparece. Só filtra a lista; a API de atribuição não muda.
+            .$if(Boolean(options.eligibleOwner), (qb) =>
+              qb
+                .leftJoin("permission_profiles as pp", "pp.id", "users.permission_profile_id")
+                .where((eb) =>
+                  eb.or([
+                    eb("users.role", "=", "org_admin"),
+                    eb("pp.slug", "in", [...PERFIS_COMERCIAIS_QUE_ATRIBUEM]),
+                  ]),
+                ),
             )
             .orderBy("users.name")
             .execute()

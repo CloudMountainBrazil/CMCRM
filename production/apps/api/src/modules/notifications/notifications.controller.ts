@@ -22,6 +22,15 @@ export class NotificationsController {
     return this.notifications.list(tenantContext, viewerEmail);
   }
 
+  // Rota literal antes de ":id/read": sem colisão.
+  @Patch("read-all")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Marca como lidos TODOS os avisos do usuário autenticado (sino)" })
+  markAllRead(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.notifications.markAllRead(tenantContext, viewerEmail);
+  }
+
   @Patch(":id/read")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

@@ -62,3 +62,10 @@ Limite global por IP na interface de 600 requisições por minuto. A porta do CM
 ## Edição parcial: ausente, vazio e nulo (CRM-CNPJ)
 
 No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakeholder: campo **ausente** não muda nada; campo opcional **vazio ou `null`** apaga o valor (no CNPJ da empresa, `tax_id` e `cnpj_root` ficam nulos e a resposta já traz o valor novo); campo **obrigatório** (nome da empresa; código, nome e unidade do produto) vazio ou `null` responde 400 com a mensagem. O 409 de CNPJ repetido segue valendo para quem tenta reusar um CNPJ ainda gravado.
+
+## Seletor de dono e sino (CRM-VIDEO5, 09/12/2026)
+
+- `GET /api/users?eligibleOwner=true`: usuários ATIVOS com perfil comercial (`role = org_admin` ou perfil `executivo-comercial`/`gestor-comercial`), projeção mínima. A regra vive em `opportunities/perfis-que-atribuem.ts` (`perfilComercialPodeAtribuir`) e é a mesma de `OpportunitiesService.perfilPodeAtribuir`, que libera a fila "Sem dono". É só filtro de lista: `assertOwnerAssignable` (usuário ativo da organização) segue sendo o que a API de atribuição exige. `assignable=true` não mudou (agenda, tarefas).
+- `PATCH /api/notifications/read-all`: marca como lidos todos os avisos não lidos do usuário autenticado e devolve `{ marked }`. `PATCH /api/notifications/:id/read` marca um.
+- `GET /api/notifications`: aviso cuja `route` aponta para `/app/opportunities/<id>` de oportunidade existente sai com o nome ATUAL no `title` (`notifications/titulo-atual.ts`, que reconhece os moldes de `tituloDoMarco` e afins). Título fora dos moldes sai como foi gravado. O banco não é reescrito.
+

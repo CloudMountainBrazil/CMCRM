@@ -2,6 +2,10 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { tituloComNomeAtual } from "./titulo-atual.js";
+
+const ROTA_DE_OPORTUNIDADE =
+  /^\/app\/opportunities\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[?/]|$)/i;
 
 const NOTIFICATION_COLUMNS = [
   "notifications.id",
@@ -97,13 +101,55 @@ export class NotificationsService {
   async list(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewerId = await this.resolveViewerId(trx, viewerEmail);
-      return trx
+      const avisos = await trx
         .selectFrom("notifications")
         .select(NOTIFICATION_COLUMNS)
         .where("user_id", "=", viewerId)
         .orderBy("created_at", "desc")
         .limit(50)
         .execute();
+
+      // CRM-VIDEO5 (D10b): aviso de oportunidade que ainda existe mostra o NOME ATUAL dela, pela
+      // leitura (o título gravado no banco não é reescrito). Uma consulta só para a página inteira.
+      const idsDeOportunidade = new Set<string>();
+      for (const aviso of avisos) {
+        const achou = ROTA_DE_OPORTUNIDADE.exec(aviso.route);
+        if (achou?.[1]) idsDeOportunidade.add(achou[1].toLowerCase());
+      }
+      if (idsDeOportunidade.size === 0) return avisos;
+      const nomes = new Map(
+        (
+          await trx
+            .selectFrom("opportunities")
+            .select(["id", "name"])
+            .where("id", "in", [...idsDeOportunidade])
+            .where("deleted_at", "is", null)
+            .execute()
+        ).map((o) => [o.id.toLowerCase(), o.name]),
+      );
+      return avisos.map((aviso) => {
+        const id = ROTA_DE_OPORTUNIDADE.exec(aviso.route)?.[1]?.toLowerCase();
+        const nome = id ? nomes.get(id) : undefined;
+        return nome ? { ...aviso, title: tituloComNomeAtual(aviso.title, nome) } : aviso;
+      });
+    });
+  }
+
+  /**
+   * CRM-VIDEO5 (D10a): "Marcar todos como lidos" — só os avisos do PRÓPRIO usuário, e só os que
+   * ainda não foram lidos (a data da primeira leitura não é reescrita). Devolve quantos marcou.
+   */
+  async markAllRead(tenantContext: TenantContext, viewerEmail: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewerId = await this.resolveViewerId(trx, viewerEmail);
+      const marcadas = await trx
+        .updateTable("notifications")
+        .set({ read_at: new Date().toISOString() })
+        .where("user_id", "=", viewerId)
+        .where("read_at", "is", null)
+        .returning("id")
+        .execute();
+      return { marked: marcadas.length };
     });
   }
 
