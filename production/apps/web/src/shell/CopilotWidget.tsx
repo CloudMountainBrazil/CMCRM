@@ -366,6 +366,18 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
     }
   }
 
+  // Começa uma conversa nova: esquece o id guardado e zera o painel. Não cria nada no
+  // backend — a próxima mensagem cai no ramo `!activeConversationId` de `handleSend`, que
+  // chama `createCopilotConversation` e guarda o id novo. As conversas antigas ficam no servidor.
+  function handleNewConversation() {
+    if (!user || sending || pollingRunId) return;
+    clearStoredCopilotConversationId(user.id);
+    setConversationId(null);
+    setMessages([]);
+    setDraft("");
+    setError(null);
+  }
+
   function onComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -426,6 +438,15 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
           <div className="flex flex-shrink-0 flex-col gap-0.5 border-b border-border/50 px-4 py-3.5">
             <div className="flex items-center justify-between gap-2">
               <RadixDialog.Title className="type-card-title text-text">Copiloto</RadixDialog.Title>
+              <button
+                type="button"
+                aria-label="Nova conversa"
+                disabled={waitingForReply || !user}
+                onClick={handleNewConversation}
+                className="ml-auto rounded px-2 py-0.5 type-aux text-text-muted hover:bg-mist hover:text-text disabled:opacity-50"
+              >
+                Nova conversa
+              </button>
               <RadixDialog.Close asChild>
                 <button
                   type="button"

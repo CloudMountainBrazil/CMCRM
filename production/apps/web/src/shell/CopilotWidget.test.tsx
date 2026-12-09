@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
   RouterProvider,
   createMemoryHistory,
@@ -20,22 +20,32 @@ import type { ShellUser } from "./useSession.js";
 /** jsdom não implementa `scrollIntoView` — o widget chama no fim da lista de mensagens. */
 Element.prototype.scrollIntoView = () => {};
 
-const { getCopilotConversationMock } = vi.hoisted(() => ({
+const {
+  getCopilotConversationMock,
+  createCopilotConversationMock,
+  sendCopilotMessageMock,
+  clearStoredMock,
+  setStoredMock,
+} = vi.hoisted(() => ({
   getCopilotConversationMock: vi.fn(),
+  createCopilotConversationMock: vi.fn(),
+  sendCopilotMessageMock: vi.fn(),
+  clearStoredMock: vi.fn(),
+  setStoredMock: vi.fn(),
 }));
 
 vi.mock("../api/copilot.js", () => ({
   listCopilotConversations: vi.fn().mockResolvedValue([]),
-  createCopilotConversation: vi.fn(),
+  createCopilotConversation: createCopilotConversationMock,
   getCopilotConversation: getCopilotConversationMock,
-  sendCopilotMessage: vi.fn(),
+  sendCopilotMessage: sendCopilotMessageMock,
   getCopilotRun: vi.fn(),
 }));
 
 vi.mock("./copilotStorage.js", () => ({
   getStoredCopilotConversationId: vi.fn().mockReturnValue("conv-1"),
-  setStoredCopilotConversationId: vi.fn(),
-  clearStoredCopilotConversationId: vi.fn(),
+  setStoredCopilotConversationId: setStoredMock,
+  clearStoredCopilotConversationId: clearStoredMock,
 }));
 
 const USUARIO: ShellUser = {
@@ -101,5 +111,44 @@ describe("CopilotWidget — markdown na resposta (CMCRM-038)", () => {
     expect(link).not.toBeNull();
     expect(link?.textContent).toBe("Ver oportunidade");
     expect(link?.getAttribute("href")).toBe("/app/opportunities/opp-1");
+  });
+});
+
+describe("CopilotWidget — Nova conversa", () => {
+  it("esvazia o painel e a próxima mensagem cria conversa nova, sem o id antigo", async () => {
+    getCopilotConversationMock.mockResolvedValue({
+      id: "conv-1",
+      title: "Resumo de contas",
+      messages: [
+        {
+          id: "m1",
+          role: "assistant",
+          content: "Histórico antigo",
+          createdAt: "2026-11-10T10:00:00.000Z",
+        },
+      ],
+    });
+    createCopilotConversationMock.mockResolvedValue({ id: "conv-2" });
+    sendCopilotMessageMock.mockResolvedValue({ runId: "run-1" });
+
+    renderCopilotWidget();
+    await waitFor(() => expect(screen.getByTestId("copilot-message-bubble")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Nova conversa" }));
+
+    expect(screen.queryByTestId("copilot-message-bubble")).not.toBeInTheDocument();
+    expect(clearStoredMock).toHaveBeenCalledWith("u1");
+
+    fireEvent.change(screen.getByPlaceholderText("Escreva uma mensagem…"), {
+      target: { value: "Olá de novo" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar mensagem" }));
+
+    await waitFor(() =>
+      expect(sendCopilotMessageMock).toHaveBeenCalledWith("conv-2", "Olá de novo"),
+    );
+    expect(createCopilotConversationMock).toHaveBeenCalledTimes(1);
+    expect(setStoredMock).toHaveBeenCalledWith("u1", "conv-2");
+    expect(sendCopilotMessageMock).not.toHaveBeenCalledWith("conv-1", expect.anything());
   });
 });
