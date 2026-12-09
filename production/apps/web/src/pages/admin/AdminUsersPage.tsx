@@ -1,3 +1,4 @@
+import cmiamLogo from "../../assets/cmiam-logo-light.svg";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState } from "react";
@@ -67,13 +68,17 @@ function AvisoGeridoNoCmiam({ url }: { url: string }) {
         Usuários, equipes e perfis de acesso desta organização são geridos no CMIaM. Para convidar
         pessoas ou trocar o perfil de alguém, use o console do CMIaM.
       </span>
+      {/* Decisão do dono (09/12/2026): botão com a logo oficial do CMIaM; mesmo destino do link anterior. */}
       <a
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex-shrink-0 font-semibold text-accent underline"
+        aria-label="Abrir o CMIaM"
+        data-testid="abrir-cmiam"
+        className="inline-flex flex-shrink-0 items-center gap-2 rounded-lg border border-border bg-white px-3 py-1.5 font-semibold text-accent hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
       >
-        Abrir o CMIaM
+        <img src={cmiamLogo} alt="Logo do CMIaM" className="h-6 w-auto" />
+        <span>Abrir o CMIaM</span>
       </a>
     </div>
   );

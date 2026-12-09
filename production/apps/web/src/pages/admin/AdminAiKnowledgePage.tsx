@@ -161,9 +161,8 @@ export function AdminAiKnowledgePage() {
         role="status"
         className="rounded-lg border border-dashed border-border bg-neutral-50 px-3.5 py-2.5 font-sans type-aux text-text-soft"
       >
-        Nenhum agente tem ferramenta de consulta a esta base ainda, e a busca vetorial real
-        (embeddings) fica para trabalho futuro — a entrada é gravada, mas sem efeito sobre a
-        resposta de nenhum agente.
+        Nenhum agente consulta esta base ainda, e a busca inteligente por significado fica para uma
+        próxima etapa — a entrada é gravada, mas sem efeito sobre a resposta de nenhum agente.
       </div>
 
       <SectionCard title="Nova entrada" headingLevel={3} bodyClassName="flex flex-col gap-2">

@@ -55,7 +55,7 @@ export interface DocumentsPanelProps {
 
 /**
  * Aba "Documentos" real (Fase 6, doc 10 §3) — upload real (storage filesystem + ClamAV real +
- * extração PDF/chunking/embeddings reais via Temporal, ADR 0010). Polling real (15s, mesmo
+ * extração do texto e preparo para o Copiloto via Temporal, ADR 0010). Polling real (15s, mesmo
  * padrão de `useMyDayTasks`/`useCommunicationsQueue`) enquanto algum documento está
  * `processando`, para refletir o resultado do processamento sem reload.
  */
@@ -267,15 +267,23 @@ export function DocumentsPanel({ companyId, opportunityId, refreshKey = 0 }: Doc
                 {document.detectedMimeType ? ` · ${document.detectedMimeType}` : ""}
                 {document.uploadedByUserName ? ` · enviado por ${document.uploadedByUserName}` : ""}
               </span>
+              {document.status === "processando" || document.status === "enviado" ? (
+                <span className="font-sans type-aux text-text-muted">Processando o documento…</span>
+              ) : null}
               {document.status === "processado" ? (
                 <span className="font-sans type-aux text-text-muted">
-                  {document.numPages ?? 0} página(s) · {document.numChunks ?? 0} trecho(s) ·{" "}
-                  {document.embeddedChunks ?? 0} embedding(s) real(is) persistido(s)
+                  Documento pronto para o Copiloto · {document.numPages ?? 0} página(s) lida(s)
                 </span>
               ) : null}
-              {document.status === "infectado" || document.status === "falha" ? (
+              {document.status === "infectado" ? (
                 <InlineError
-                  message={document.errorMessage ?? "Falha no processamento."}
+                  message="O arquivo foi bloqueado: a verificação de segurança encontrou uma ameaça."
+                  className="type-aux"
+                />
+              ) : null}
+              {document.status === "falha" ? (
+                <InlineError
+                  message="Não foi possível preparar o documento. Envie o arquivo de novo; se repetir, fale com o suporte."
                   className="type-aux"
                 />
               ) : null}
