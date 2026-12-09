@@ -43,7 +43,7 @@ Cada linha mexida vira 1 linha no `audit_log` (0,5 a 2 kB; mais se a linha for l
 ## 5. Onde o gatilho é tecnicamente inseguro (exige decisão)
 
 1. **Escritor sem permissão no `audit_log`.** `cmcrm_retention` apaga `erasure_value_trail_scrub` e `iam_contingency_event` e altera `opportunity_value_trail.note`. Com gatilho invoker, a purga LGPD e a retenção passariam a falhar com 42501. Contornar exige `SECURITY DEFINER` na função, que muda a superfície de segurança do ledger.
-2. **PK que não é `id uuid`.** 16 das 18 `iam_*` têm chave composta ou texto (`sid`, `jti`, `kid`, `organization_id`); `audit_log.entity_id` é `uuid NOT NULL`. Não há como registrar sem inventar um id.
+2. **PK que não é `id uuid`.** 14 das 18 `iam_*` não têm coluna `id` (chave composta, texto ou `evidence_id`) (`sid`, `jti`, `kid`, `organization_id`); `audit_log.entity_id` é `uuid NOT NULL`. Não há como registrar sem inventar um id.
 3. **Escrita fora de tenant.** O `iam_*` é escrito por `cmcrm_iam_admin` antes de existir sessão (backchannel, login), sem `current_org_id()`: o INSERT no `audit_log` é recusado pelo RLS e o login quebra.
 4. **Volume.** `document_chunks`, `calendar_events`, `user_sessions` e a lista técnica da seção 3 multiplicam a escrita do banco sem informação útil para quem lê a trilha.
 5. **Cascata.** `DELETE` de organização (limpeza de tenant de teste) dispararia centenas de gatilhos fora do tenant e o RLS recusaria; a 0138 já excluiu o DELETE de `organizations` por isso.
@@ -58,7 +58,7 @@ Cada linha mexida vira 1 linha no `audit_log` (0,5 a 2 kB; mais se a linha for l
 
 ## 7. Recomendação
 
-Cobrir já, na 0154, as **12 tabelas de negócio e configuração** (seção 1, duas primeiras linhas), com função dedicada que omite `custom_field_values.value_*`, `presales_*.document_storage_key`, `idempotency_key` e o valor de `opportunity_enrichment_suggestions`. Volume baixo, sem escritor de role restrita, `id uuid`. Cobrir também `opportunity_message_threads` e `ai_analysis_schedules` (já contados), sem corpo de mensagem.
+Cobrir já, na 0154, as **12 tabelas de negócio e configuração** (seção 1, duas primeiras linhas), com função dedicada que omite `custom_field_values.value_*`, `presales_*.document_storage_key`, `idempotency_key` e o valor de `opportunity_enrichment_suggestions`. Volume baixo, sem escritor de role restrita, `id uuid`.
 
 Não cobrir por gatilho as outras 43, com o motivo de cada grupo na seção 5: ledgers próprios, técnica de volume, segredo e CMIaM (trilha por evento explícito, já existente). Para "quem mudou o quê" nelas, a resposta é o ledger da própria tabela ou o evento explícito.
 
