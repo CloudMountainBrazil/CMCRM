@@ -73,6 +73,15 @@ export class CreateTaskDto {
   @IsUUID()
   personId?: string;
 
+  /**
+   * CRM-L5: chave de idempotência gerada pela tela (um UUID por abertura do diálogo). O mesmo
+   * pedido repetido (duplo clique, reenvio) devolve a tarefa já criada em vez de criar outra.
+   */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsUUID()
+  clientRequestId?: string;
+
   @ApiProperty({ required: false, enum: HTTP_TASK_ORIGINS })
   @IsOptional()
   @IsIn(HTTP_TASK_ORIGINS)

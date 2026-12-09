@@ -1,4 +1,4 @@
-import { ApiProperty, PartialType } from "@nestjs/swagger";
+import { ApiProperty, OmitType, PartialType } from "@nestjs/swagger";
 import { IsBoolean, IsIn, IsOptional } from "class-validator";
 import { CreateTaskDto } from "./create-task.dto.js";
 
@@ -10,7 +10,9 @@ export const TASK_STATUSES = [
   "cancelada",
 ] as const;
 
-export class UpdateTaskDto extends PartialType(CreateTaskDto) {
+export class UpdateTaskDto extends PartialType(
+  OmitType(CreateTaskDto, ["clientRequestId"] as const),
+) {
   @ApiProperty({ required: false, enum: TASK_STATUSES })
   @IsOptional()
   @IsIn(TASK_STATUSES)

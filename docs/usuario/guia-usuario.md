@@ -38,7 +38,8 @@ A busca global procura em todos os cadastros. Se o produto avisar de um possíve
 
 ## Tarefas, agenda e reuniões
 
-- **Tarefas**: crie, atribua e conclua. Elas aparecem em Meu Dia.
+- **Tarefas**: crie, atribua, edite e conclua. Elas aparecem em Meu Dia. **Editar** muda o título e a descrição da tarefa; quem pode concluir pode editar.
+- **Criar ação ao vendedor** (Relatórios › Pipeline em risco): abre uma janela com o título, o que o vendedor vai receber e o prazo. A tarefa só é criada quando você confirma, e confirmar duas vezes cria uma tarefa só.
 - **Calendário**: mostra os eventos das agendas conectadas (Google ou Microsoft, conforme a organização).
 - **Reuniões**: registra encontros, com briefing e transcrição quando a integração de reuniões está ligada.
 

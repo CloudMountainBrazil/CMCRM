@@ -321,27 +321,50 @@ export class TasksService {
       await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
     if (dto.personId) await this.assertPersonRef(tenantContext, viewerEmail, dto.personId);
 
+    let reaproveitada = false;
     const created = await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.assigneeUserId) await this.assertAssigneeInOrg(trx, dto.assigneeUserId);
 
-      const inserted = await trx
-        .insertInto("tasks")
-        .values({
-          organization_id: tenantContext.organizationId,
-          title: dto.title,
-          description: dto.description ?? null,
-          assignee_user_id: dto.assigneeUserId ?? null,
-          priority: dto.priority ?? "media",
-          due_at: dto.dueAt ?? null,
-          company_id: dto.companyId ?? null,
-          opportunity_id: dto.opportunityId ?? null,
-          person_id: dto.personId ?? null,
-          origin: dto.origin ?? "manual",
-          created_by_user_id: actorScope.userId,
-        })
-        .returning(["id"])
+      const values = {
+        organization_id: tenantContext.organizationId,
+        title: dto.title,
+        description: dto.description ?? null,
+        assignee_user_id: dto.assigneeUserId ?? null,
+        priority: dto.priority ?? "media",
+        due_at: dto.dueAt ?? null,
+        company_id: dto.companyId ?? null,
+        opportunity_id: dto.opportunityId ?? null,
+        person_id: dto.personId ?? null,
+        origin: dto.origin ?? "manual",
+        created_by_user_id: actorScope.userId,
+        client_request_id: dto.clientRequestId ?? null,
+      };
+      // CRM-L5: com chave de idempotência, o índice único (organização + autor + chave) decide.
+      // O pedido repetido não insere nada e devolve a tarefa que o primeiro criou.
+      const inserted = dto.clientRequestId
+        ? await trx
+            .insertInto("tasks")
+            .values(values)
+            .onConflict((oc) =>
+              oc
+                .columns(["organization_id", "created_by_user_id", "client_request_id"])
+                .where("client_request_id", "is not", null)
+                .doNothing(),
+            )
+            .returning(["id"])
+            .executeTakeFirst()
+        : await trx.insertInto("tasks").values(values).returning(["id"]).executeTakeFirstOrThrow();
+      if (inserted) return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
+
+      reaproveitada = true;
+      const existente = await trx
+        .selectFrom("tasks")
+        .select("id")
+        .where("organization_id", "=", tenantContext.organizationId)
+        .where("created_by_user_id", "=", actorScope.userId)
+        .where("client_request_id", "=", dto.clientRequestId!)
         .executeTakeFirstOrThrow();
-      return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
+      return this.selectDetail(trx, existente.id).executeTakeFirstOrThrow();
     });
 
     // Fase 7 do doc 14 — toda tarefa criada por IA (origin 'ia', ex. create_task/o botão direto
@@ -349,7 +372,7 @@ export class TasksService {
     // grava sua entrada de undo aqui, num único lugar — nunca duplicado no listener, que só
     // precisa passar `aiContext` quando tiver aiRunId/approvalId reais (o botão direto não tem,
     // e por isso grava com os dois `null`, limitação documentada em `CreateTaskAiContext`).
-    if (dto.origin === "ia" || dto.origin === "reuniao") {
+    if (!reaproveitada && (dto.origin === "ia" || dto.origin === "reuniao")) {
       await this.aiRuns.recordUndoLog(tenantContext, {
         aiRunId: aiContext?.aiRunId ?? null,
         approvalId: aiContext?.approvalId ?? null,

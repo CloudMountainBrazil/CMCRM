@@ -105,3 +105,7 @@ Autenticação própria do produto (JWT assinado com `AUTH_JWT_SECRET`, sessões
 ## Observabilidade
 
 Logs em JSON (Pino), traços OpenTelemetry, erros no GlitchTip (compatível com Sentry), e a pilha opcional de Grafana, Tempo,
+
+## Tarefas, propostas e sócios candidatos (CRM-L5, 09/12/2026)
+
+`tasks.client_request_id` (migration 0156) com índice único parcial por organização, autor e chave dá idempotência ao `POST /tasks`. `descartarVersao` (`presales-inbound/proposal-discard.ts`) também zera `promoted_proposal_id` dos itens de rascunho promovidos pela versão descartada. `limparEnriquecimentoDoCnpj` chama `removerSociosCandidatosNaoUsados` (`companies/socios-candidatos.ts`), que apaga vínculo e pessoa de origem BrasilAPI só quando nada a usa; os DELETE passam pelos gatilhos de auditoria (0154).

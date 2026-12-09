@@ -33,6 +33,7 @@ import {
 } from "../../api/tasks.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateTaskDialog } from "./CreateTaskDialog.js";
+import { EditTaskDialog } from "./EditTaskDialog.js";
 import {
   ArchiveConfirmDialog,
   ArchiveFilterToggle,
@@ -321,6 +322,18 @@ export function TasksPage() {
                 >
                   Concluir
                 </Button>
+              ) : null}
+              {/* CRM-L5: editar título e descrição (mesma permissão de concluir e arquivar). */}
+              {!task.archivedAt ? (
+                <EditTaskDialog
+                  tarefa={task}
+                  desabilitado={escrita.desabilitado}
+                  dica={escrita.dica}
+                  onSalva={(salva) => {
+                    setTasks((atual) => atual.map((t) => (t.id === salva.id ? salva : t)));
+                    setFeedback("Tarefa atualizada.");
+                  }}
+                />
               ) : null}
               {/* D-ARQUIVAR (decisão do dono, 09/11/2026) — quem pode editar pode arquivar; desarquivar é só org_admin. */}
               {task.archivedAt ? (

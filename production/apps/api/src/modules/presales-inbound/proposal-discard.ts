@@ -129,6 +129,14 @@ export async function descartarVersao(
     .where("id", "=", alvo.proposalId)
     .execute();
 
+  // CRM-L5: os itens do rascunho do vendedor que "viraram Proposta vN" por ESTA versão voltam a
+  // rascunho. Só os dela: itens promovidos por outra versão (anterior ou posterior) não mudam.
+  await trx
+    .updateTable("opportunity_products")
+    .set({ promoted_proposal_id: null, promoted_at: null } as never)
+    .where("promoted_proposal_id", "=", alvo.proposalId)
+    .execute();
+
   const restantes = vigentes.filter((p) => p.id !== alvo.proposalId);
 
   // Resumo: só muda quando a descartada era a que ele mostrava (a mais recente).

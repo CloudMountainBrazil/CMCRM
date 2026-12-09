@@ -69,7 +69,7 @@ import { opportunityOriginLabel } from "../../api/opportunities.js";
 import { comRotuloDeOrigem } from "./origem.js";
 import { deleteSalesTarget } from "../../api/sales-targets.js";
 import { formatCloseDate, formatCurrencyBRL } from "../opportunities/format.js";
-import { createTask } from "../../api/tasks.js";
+import { AcaoAoVendedorDialog } from "./AcaoAoVendedorDialog.js";
 import { listTeams, listUsers, type TeamDto, type UserDto } from "../../api/users-teams.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
 import { podeAtribuirSemDono, temCapacidade, useUsuarioDaSessao } from "../../shell/useSession.js";
@@ -435,24 +435,6 @@ function ReportsPageConteudo() {
 
   const riskyFiltered = risky?.items ?? [];
 
-  async function handleCreateTaskForOwner(opportunity: PipelineRiskItemDto) {
-    setActionError(null);
-    try {
-      await createTask({
-        title: `Tarefa — ${opportunity.name}`,
-        assigneeUserId: opportunity.ownerUserId ?? undefined,
-        companyId: opportunity.companyId,
-        opportunityId: opportunity.id,
-        priority: "media",
-        dueAt: new Date().toISOString(),
-        origin: "manual",
-      });
-      setCreatedTaskFor((current) => new Set(current).add(opportunity.id));
-    } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Não foi possível criar a tarefa.");
-    }
-  }
-
   const distributionSlicesByDimension: Record<
     DistributionDimension,
     PipelineOverviewDto["distributionByStage"]
@@ -582,13 +564,10 @@ function ReportsPageConteudo() {
         createdTaskFor.has(row.original.id) ? (
           <span className="font-sans type-aux text-success">Tarefa criada</span>
         ) : podeEscrever ? (
-          <Button
-            variant="secondary"
-            className="px-2.5 py-1 type-button-sm"
-            onClick={() => void handleCreateTaskForOwner(row.original)}
-          >
-            Criar ação ao vendedor
-          </Button>
+          <AcaoAoVendedorDialog
+            oportunidade={row.original}
+            onCriada={(id) => setCreatedTaskFor((current) => new Set(current).add(id))}
+          />
         ) : null,
     },
   ];

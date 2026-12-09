@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 /**
  * CRM-AUD (d)/(e): a tela de Relatórios só oferece a escrita que o servidor aceita —
@@ -186,6 +186,7 @@ vi.mock("../../api/analytics.js", () => ({
 }));
 
 const { ReportsPage } = await import("./ReportsPage.js");
+const { createTask } = await import("../../api/tasks.js");
 
 const metaPessoal = (id: string, rotulo: string, dono: string) => ({
   ...forecastLider,
@@ -321,5 +322,40 @@ describe("ReportsPage — escrita só com a permissão que o servidor exige (CRM
       if (nome === "Visualizador") expect(tarefa).toBeNull();
       else expect(tarefa).toBeTruthy();
     });
+  });
+
+  /** CRM-L5 (item 1): confirmação antes de criar; o mesmo pedido repetido não cria duas ações. */
+  it("CRM-L5: Criar ação ao vendedor abre o diálogo, não cria nada ao clicar, e a confirmação repetida cria UMA ação com a mesma chave", async () => {
+    mockTab = "pipeline-risco";
+    sessao.user = perfil(["reports.view", "business.write"]);
+    let concluir: ((v: unknown) => void) | undefined;
+    vi.mocked(createTask).mockReset();
+    vi.mocked(createTask).mockImplementation(
+      () => new Promise((resolve) => (concluir = resolve)) as never,
+    );
+    render(<ReportsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Criar ação ao vendedor" }));
+
+    expect(await screen.findByText("Nova ação para o vendedor")).toBeTruthy();
+    expect(createTask).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("O que o vendedor vai receber"), {
+      target: { value: "Ligar hoje e confirmar a proposta" },
+    });
+    const confirmar = screen.getByRole("button", { name: "Criar ação" });
+    fireEvent.click(confirmar);
+    fireEvent.click(confirmar);
+    fireEvent.submit(confirmar.closest("form")!);
+
+    expect(createTask).toHaveBeenCalledTimes(1);
+    const corpo = vi.mocked(createTask).mock.calls[0]![0];
+    expect(corpo).toMatchObject({
+      opportunityId: "o1",
+      assigneeUserId: "u9",
+      description: "Ligar hoje e confirmar a proposta",
+    });
+    expect(corpo.clientRequestId).toMatch(/^[0-9a-f-]{36}$/);
+    concluir?.({});
+    expect(await screen.findByText("Tarefa criada")).toBeTruthy();
   });
 });

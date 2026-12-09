@@ -7,6 +7,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
+import { removerSociosCandidatosNaoUsados } from "./socios-candidatos.js";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { assertOwnerAssignable } from "./owner-assignable.js";
@@ -1094,6 +1095,8 @@ export class CompaniesService {
       .set({ suggested_value: null, suggested_source: null, suggested_at: null })
       .where("company_id", "=", companyId)
       .execute();
+    // CRM-L5: sócios que viraram pessoa candidata saem junto, se nunca foram usados.
+    await removerSociosCandidatosNaoUsados(trx, companyId);
   }
 
   /**
