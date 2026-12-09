@@ -30,7 +30,7 @@ import { ImportCompaniesDialog } from "../companies/ImportCompaniesDialog.js";
 const TEXTO = "Limite de 300 páginas por documento";
 
 describe("aviso de limite de páginas nos uploads que seguem para a IA", () => {
-  it("aparece no upload de documentos (edital → embeddings/enriquecimento)", async () => {
+  it("aparece no upload de documentos (edital → Copiloto/enriquecimento)", async () => {
     render(<DocumentsPanel opportunityId="o1" />);
     expect(await screen.findByText(new RegExp(TEXTO))).toBeInTheDocument();
   });

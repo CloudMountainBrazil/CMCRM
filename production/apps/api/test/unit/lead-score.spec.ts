@@ -76,6 +76,17 @@ describe("computeLeadScore — pontuação determinística do lead (decisão do 
     expect(computeLeadScore(input({ origin: "evento" })).severity).toBe("quente");
     expect(computeLeadScore(input({ origin: "api" })).severity).toBe("quente");
     expect(computeLeadScore(input({ origin: "manual" })).severity).toBe("neutro");
-    expect(computeLeadScore(input({ origin: "importacao" })).severity).toBe("neutro");
+    expect(computeLeadScore(input({ origin: "importacao" })).severity).toBe("frio");
+  });
+
+  it("CRM-L7: as três classes são alcançáveis por origem real — frio (importacao), neutro (manual), quente (formulario)", () => {
+    const porOrigem = (origin: string) => computeLeadScore(input({ origin })).severity;
+    expect(porOrigem("importacao")).toBe("frio");
+    for (const o of ["manual", "whatsapp", "indicacao", "integracao", "email", "desconhecida"]) {
+      expect(porOrigem(o)).toBe("neutro");
+    }
+    for (const o of ["formulario", "evento", "api"]) expect(porOrigem(o)).toBe("quente");
+    const alcancadas = new Set(Object.keys(LEAD_SCORE_WEIGHTS.byOrigin).map((o) => porOrigem(o)));
+    expect([...alcancadas].sort()).toEqual(["frio", "neutro", "quente"]);
   });
 });

@@ -107,9 +107,17 @@ export const LEAD_SCORE_WEIGHTS = {
  * inalcançável — a única parcela medida é a origem (±5), logo o máximo real é base 50 + 5 = 55.
  * O menor ajuste que resolve é baixar o corte para o máximo real (55): lead de origem
  * formulario/evento/api (as pontas positivas medidas) vira "quente"; nada mais muda de classe.
- * Os pesos ficam como estão (medidos). A nota é calculada em leitura, não há valor gravado.
+ * Os pesos ficam como estão (medidos). CRM-L7 (09/12/2026): o mínimo real é 50 − 5 = 45 (origem
+ * importacao, a ponta negativa medida), então o corte de "frio" em 35 também era inalcançável.
+ * Menor ajuste coerente: o corte do meio sobe de 35 para 50 (a base neutra). Tabela final, com
+ * a única parcela medida hoje (a origem, ±5):
+ *   quente  ≥ 55     → origem formulario, evento ou api (50 + 5)
+ *   neutro  50 a 54  → manual, whatsapp, indicacao, integracao, email e origem desconhecida (50)
+ *   frio    < 50     → origem importacao (45)
+ * Quando outros fatores ganharem peso (contato, responsável, ambiguidade), as faixas se
+ * ampliam sem mudar de lugar. A nota é calculada em leitura, não há valor gravado.
  */
-export const LEAD_SCORE_CUTS = { quente: 55, neutro: 35 } as const;
+export const LEAD_SCORE_CUTS = { quente: 55, neutro: 50 } as const;
 
 export function computeLeadScore(input: LeadScoreInput): {
   score: number;

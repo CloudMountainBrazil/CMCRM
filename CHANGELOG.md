@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Textos, marca e a sobra do L6 (09/12/2026, CRM-L7)
+- **A aba Documentos fala a língua de quem vende.** Some "embedding", "trecho" e a mensagem técnica de falha. O documento mostra "Processando o documento…", depois "Documento pronto para o Copiloto · N página(s) lida(s)"; se algo falha, "Não foi possível preparar o documento". A página de conhecimento da IA deixa de falar em "busca vetorial (embeddings)".
+- **Administração › Usuários e Acessos: "Abrir o CMIaM" virou botão com a logo oficial do CMIaM.** Mesmo destino, abre em nova aba, mesma permissão.
+- **Lead "frio" passa a existir.** O corte do meio subiu de 35 para 50. Hoje: quente (55+) = origem formulário, evento ou API; neutro (50 a 54) = manual, WhatsApp, indicação, integração, e-mail; frio (abaixo de 50) = importação.
+
 ### Resíduos de prontidão comercial (09/12/2026, CRM-L6)
 - **Lead "quente" passa a existir.** O corte caiu de 65 para 55, o máximo que o cálculo alcança hoje. Lead de origem formulário, evento ou API aparece como "quente"; os demais não mudam de classe. A nota é calculada na leitura, não há nada gravado para recalcular.
 - **Conta desativada diz que foi desativada.** Quem teve a conta desativada vê "Sua conta foi desativada. Fale com o administrador da sua empresa." na tela de entrada, em vez de "sessão encerrada". A resposta da API traz só o código `ACCOUNT_DISABLED` e a frase.

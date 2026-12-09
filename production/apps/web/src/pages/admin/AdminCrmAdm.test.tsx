@@ -174,6 +174,18 @@ describe("CRM-ADM — Administração (HML58)", () => {
     expect(screen.queryByRole("button", { name: /^(Promover|Rebaixar)/ })).not.toBeInTheDocument();
   });
 
+  it("(c) managed: o acesso ao CMIaM é um botão com a logo oficial, mesmo destino, abre em nova aba", async () => {
+    servidor({ role: "org_admin", managed: true });
+    await abrir("/app/admin/users");
+    const botao = await screen.findByTestId("abrir-cmiam");
+    expect(botao).toHaveAttribute("href", URL_CMIAM);
+    expect(botao).toHaveAttribute("target", "_blank");
+    expect(botao).toHaveAccessibleName("Abrir o CMIaM");
+    const logo = screen.getByRole("img", { name: "Logo do CMIaM" });
+    expect(botao).toContainElement(logo);
+    expect(logo.getAttribute("src")).toMatch(/cmiam-logo-light.*\.svg/);
+  });
+
   it("(c) local: igual a hoje — Convidar e Editar acesso presentes, sem aviso do CMIaM", async () => {
     servidor({ role: "org_admin", managed: false });
     await abrir("/app/admin/users");
