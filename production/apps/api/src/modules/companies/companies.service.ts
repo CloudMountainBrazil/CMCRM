@@ -33,7 +33,9 @@ import {
   setManyCustomFieldsOnCreate,
 } from "../custom-fields/custom-field-write.js";
 import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
+import { FIELD_TO_COMPANY_COLUMN } from "../enrichment/enrichment-fields.js";
 import { EnrichmentService } from "../enrichment/enrichment.service.js";
+import { companyColumnsFromEnrichment } from "../cnpj-enrichment/company-columns.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
 import {
@@ -746,7 +748,6 @@ export class CompaniesService {
           name: dto.name.trim().length > 0 ? dto.name : (doCartao.name ?? dto.name),
           trade_name: dto.tradeName ?? doCartao.tradeName,
           cnpj_root: cnpjRoot(dto.taxId ?? ""),
-          partners: JSON.stringify(enrichment?.partners ?? []),
           legal_name: dto.legalName ?? enrichment?.legalName ?? null,
           tax_id: normalizarTaxIdVazio(dto.taxId) ?? null,
           domain: dto.domain ?? null,
@@ -762,15 +763,7 @@ export class CompaniesService {
           origin: dto.origin ?? null,
           tags: dto.tags ?? [],
           economic_group_id: dto.economicGroupId ?? null,
-          cnae_code: enrichment?.cnaeCode ?? null,
-          cnae_description: enrichment?.cnaeDescription ?? null,
-          cnae_secondary: JSON.stringify(enrichment?.cnaeSecondary ?? []),
-          registration_status: enrichment?.registrationStatus ?? null,
-          legal_nature: enrichment?.legalNature ?? null,
-          company_size: enrichment?.companySize ?? null,
-          address: enrichment?.address ? JSON.stringify(enrichment.address) : null,
-          enrichment_source: enrichment?.source ?? null,
-          enriched_at: enrichment ? new Date().toISOString() : null,
+          ...companyColumnsFromEnrichment(enrichment),
           is_strategic: dto.isStrategic ?? false,
         })
         .returning(["id"])
@@ -858,6 +851,7 @@ export class CompaniesService {
           "is_strategic as isStrategic",
           "archived_at as archivedAt",
           "owner_user_id as ownerUserId",
+          "tax_id as taxId",
         ])
         .where("id", "=", id);
       // CRM-B (A-NEW-03): escrever só na conta que é sua. A adoção da fila sem dono
@@ -970,6 +964,17 @@ export class CompaniesService {
         throw new ConflictException("esta empresa já tem responsável");
       }
 
+      // CRM-L4: o enriquecimento descreve UM CNPJ. Apagar ou trocar o CNPJ tira o que veio dele.
+      if (
+        taxIdAtualizado !== undefined &&
+        normalizeCnpj(taxIdAtualizado ?? "") !== normalizeCnpj(existing.taxId ?? "")
+      ) {
+        await this.limparEnriquecimentoDoCnpj(trx, id, {
+          legalName: dto.legalName !== undefined,
+          tradeName: dto.tradeName !== undefined,
+        });
+      }
+
       await this.triggerFieldChangeAutomation(
         trx,
         tenantContext.organizationId,
@@ -1028,6 +1033,67 @@ export class CompaniesService {
     }
 
     return result.updated;
+  }
+
+  /**
+   * CRM-L4: o enriquecimento (BrasilAPI/Econodata) descreve o estabelecimento daquele CNPJ —
+   * quadro de sócios, razão social, CNAE, endereço. Quando o CNPJ é apagado ou trocado, esse
+   * material deixa de descrever a empresa e SAI (corte, nunca borrão: o dado público com nome
+   * de pessoa não fica mascarado, some). O que a pessoa digitou (`is_manual`) fica, inclusive a
+   * coluna espelho dele. Não mexe em gatilho nem em trilha: as escritas abaixo passam pelos
+   * mesmos gatilhos de auditoria de qualquer UPDATE/DELETE (0154).
+   *
+   * `legal_name`/`trade_name` só saem quando existe proveniência de fonte para eles: na criação
+   * pelo formulário o texto digitado e o do cartão são indistinguíveis, e apagar o que a pessoa
+   * escreveu seria pior do que manter.
+   */
+  private async limparEnriquecimentoDoCnpj(
+    trx: Transaction<Database>,
+    companyId: string,
+    /** Campos que ESTA MESMA edição está gravando: o que a pessoa acabou de digitar não sai. */
+    digitados: { legalName: boolean; tradeName: boolean },
+  ) {
+    const linhas = await trx
+      .selectFrom("company_enrichment_fields")
+      .select(["field_key as key", "is_manual as manual"])
+      .where("company_id", "=", companyId)
+      .execute();
+    const manuais = new Set(linhas.filter((l) => l.manual).map((l) => l.key));
+    const daFonte = new Set(linhas.filter((l) => !l.manual).map((l) => l.key));
+    const limpar: Record<string, unknown> = {
+      enrichment_source: null,
+      enrichment_sources: [],
+      enriched_at: null,
+    };
+    for (const [campo, coluna] of Object.entries(FIELD_TO_COMPANY_COLUMN)) {
+      // `headcountMin`/`headcountMax` (e o par do faturamento) seguem o campo de faixa.
+      const base = campo.replace(/(Min|Max)$/, "");
+      if (campo === "legalName" || manuais.has(campo) || manuais.has(base)) continue;
+      limpar[coluna] = null;
+    }
+    if (!manuais.has("address")) limpar.address = null;
+    if (!manuais.has("cnaeSecondary")) limpar.cnae_secondary = JSON.stringify([]);
+    if (!manuais.has("partners")) limpar.partners = JSON.stringify([]);
+    if (daFonte.has("legalName") && !manuais.has("legalName") && !digitados.legalName)
+      limpar.legal_name = null;
+    if (daFonte.has("tradeName") && !manuais.has("tradeName") && !digitados.tradeName)
+      limpar.trade_name = null;
+    await trx
+      .updateTable("companies")
+      .set(limpar as never)
+      .where("id", "=", companyId)
+      .execute();
+    await trx
+      .deleteFrom("company_enrichment_fields")
+      .where("company_id", "=", companyId)
+      .where("is_manual", "=", false)
+      .execute();
+    // Sugestão pendente da fonte, vinda do CNPJ antigo, não vale mais para o campo digitado.
+    await trx
+      .updateTable("company_enrichment_fields")
+      .set({ suggested_value: null, suggested_source: null, suggested_at: null })
+      .where("company_id", "=", companyId)
+      .execute();
   }
 
   /**
@@ -1098,6 +1164,8 @@ export class CompaniesService {
           "economic_group_id as economicGroupId",
           "partners",
         ])
+        // CRM-L4: empresa arquivada saiu de circulação — não entra em vínculo sugerido.
+        .where("archived_at", "is", null)
         .execute(),
     );
     const existingCompanies: ExistingCompanySummary[] = rows.map((row) => ({

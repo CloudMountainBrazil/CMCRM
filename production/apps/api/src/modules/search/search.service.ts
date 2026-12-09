@@ -4,6 +4,7 @@ import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { isOwnRowsProfile, resolveOwnerRowCondition } from "../permissions/row-scope.js";
+import { opportunityTextMatch } from "../opportunities/opportunity-text-search.js";
 
 interface ViewerScope {
   userId: string;
@@ -208,9 +209,7 @@ export class SearchService {
         "companies.name as companyName",
         "opportunities.value",
       ])
-      .where(
-        sql<boolean>`((opportunities.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(opportunities.name) % f_unaccent(${q})))`,
-      )
+      .where(opportunityTextMatch(q))
       // D-EXCLUIR-OPORTUNIDADE (dono, 08/11/2026): excluída (lógica) some da busca global.
       .where("opportunities.deleted_at", "is", null);
 

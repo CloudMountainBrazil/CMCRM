@@ -49,6 +49,8 @@ import {
   resolverPipelineEEtapa,
 } from "../opportunities/pipeline-routing.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
+import { companyColumnsFromEnrichment } from "../cnpj-enrichment/company-columns.js";
+import { companyNameFrom } from "../cnpj-enrichment/economic-link.js";
 import { OpportunityMessagingService } from "../opportunity-messaging/opportunity-messaging.service.js";
 import {
   concluirIdempotencia,
@@ -2461,6 +2463,7 @@ export class PresalesInboundService {
     );
 
     let resposta: RespostaDaPorta;
+    let criadaAgora: string | null = null;
     try {
       resposta = await withTenant(this.db, tenant, async (trx) => {
         const digitos = normalizarCnpj(empresa.tax_id);
@@ -2493,24 +2496,14 @@ export class PresalesInboundService {
             // arbitrário é exatamente o que a D13 recusa fazer com a oportunidade logo abaixo.
             owner_user_id: null,
             origin: "presales",
-            ...(enriquecimento
-              ? {
-                  cnae_code: enriquecimento.cnaeCode ?? null,
-                  cnae_description: enriquecimento.cnaeDescription ?? null,
-                  cnae_secondary: JSON.stringify(enriquecimento.cnaeSecondary ?? []),
-                  registration_status: enriquecimento.registrationStatus ?? null,
-                  legal_nature: enriquecimento.legalNature ?? null,
-                  company_size: enriquecimento.companySize ?? null,
-                  address: enriquecimento.address ? JSON.stringify(enriquecimento.address) : null,
-                  partners: JSON.stringify(enriquecimento.partners ?? []),
-                  enrichment_source: "brasilapi",
-                  enriched_at: new Date().toISOString(),
-                }
-              : {}),
+            // Mesmas colunas da tela (`CompaniesService.create`): um mapeamento só.
+            ...companyColumnsFromEnrichment(enriquecimento),
+            trade_name: enriquecimento ? companyNameFrom(enriquecimento).tradeName : null,
           })
           .returning(["id"])
           .executeTakeFirstOrThrow();
 
+        criadaAgora = inserida.id;
         return { status: 201, corpo: { crm_company_id: inserida.id } };
       });
     } catch (err) {
@@ -2518,6 +2511,13 @@ export class PresalesInboundService {
         soltarIdempotencia(trx, org.organizationId, ESCOPO_EMPRESA, chave),
       );
       throw err;
+    }
+
+    // CRM-L4: a fonte (data-proxy) falhou na primeira tentativa — uma segunda, FORA de qualquer
+    // transação, antes de a empresa ficar para sempre sem enriquecimento. `enriched_at is null`
+    // torna a escrita idempotente: nunca sobrescreve o que outra escrita já enriqueceu.
+    if (criadaAgora && !enriquecimento && empresa.tax_id) {
+      await this.enriquecerEmpresaCriada(tenant, criadaAgora, empresa.tax_id, org.organizationId);
     }
 
     await withTenant(this.db, tenant, (trx) =>
@@ -2531,6 +2531,37 @@ export class PresalesInboundService {
       ),
     );
     return resposta;
+  }
+
+  /** Segunda tentativa de enriquecer a empresa recém-criada (ver `criarEmpresa`). Nunca lança. */
+  private async enriquecerEmpresaCriada(
+    tenant: { organizationId: string },
+    companyId: string,
+    taxId: string,
+    organizationId: string,
+  ): Promise<void> {
+    const enriquecimento = await this.enriquecimento.tryEnrich(taxId, organizationId);
+    if (!enriquecimento) return;
+    try {
+      await withTenant(this.db, tenant, (trx) =>
+        trx
+          .updateTable("companies")
+          .set({
+            ...companyColumnsFromEnrichment(enriquecimento),
+            trade_name: companyNameFrom(enriquecimento).tradeName,
+            legal_name: sql<
+              string | null
+            >`coalesce(legal_name, ${enriquecimento.legalName ?? null})`,
+          })
+          .where("id", "=", companyId)
+          .where("enriched_at", "is", null)
+          .execute(),
+      );
+    } catch (err) {
+      this.logger.warn(
+        `empresa ${companyId}: enriquecimento tardio não gravado (melhor esforço): ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
 
   // ─── POST /opportunities ─────────────────────────────────────────────────────────────────────
