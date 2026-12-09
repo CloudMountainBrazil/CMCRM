@@ -16,3 +16,22 @@ export function perfilComercialPodeAtribuir(role: string, profileSlug: string | 
     (PERFIS_COMERCIAIS_QUE_ATRIBUEM as readonly string[]).includes(profileSlug ?? "")
   );
 }
+
+/**
+ * CRM-VIDEO5b (gerente, 09/12/2026): quem pode ser DONO de oportunidade no seletor
+ * (`GET /users?eligibleOwner=true`). Executivo e Gestor comercial entram como antes; o
+ * Administrador da organização só entra se TAMBÉM tiver perfil comercial (aqui, Diretor comercial
+ * além dos dois). Administrador técnico sem perfil comercial e Diretor sem Administrador ficam fora.
+ * Só filtra a lista: `assertOwnerAssignable` e `perfilComercialPodeAtribuir` não mudam.
+ */
+export const PERFIS_COMERCIAIS_DONOS_DE_ADMIN = [
+  ...PERFIS_COMERCIAIS_QUE_ATRIBUEM,
+  "diretor-comercial",
+] as const;
+
+export function perfilComercialPodeSerDono(role: string, profileSlug: string | null | undefined) {
+  const slug = profileSlug ?? "";
+  return role === "org_admin"
+    ? (PERFIS_COMERCIAIS_DONOS_DE_ADMIN as readonly string[]).includes(slug)
+    : (PERFIS_COMERCIAIS_QUE_ATRIBUEM as readonly string[]).includes(slug);
+}

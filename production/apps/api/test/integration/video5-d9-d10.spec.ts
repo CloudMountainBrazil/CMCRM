@@ -31,6 +31,8 @@ describe("CRM-VIDEO5: D9 seletor de dono e D10 sino", () => {
   let desativado: SyntheticUser;
   let preVendas: SyntheticUser;
   let semPerfil: SyntheticUser;
+  let adminDiretor: SyntheticUser;
+  let diretorSemAdmin: SyntheticUser;
   let usersTeams: UsersTeamsService;
   let sino: NotificationsService;
 
@@ -88,6 +90,12 @@ describe("CRM-VIDEO5: D9 seletor de dono e D10 sino", () => {
       .where("id", "=", semPerfil.id)
       .execute();
 
+    // CRM-VIDEO5b: org_admin COM perfil comercial entra; Diretor sem org_admin continua fora.
+    adminDiretor = await createSyntheticUser(org, "admin-diretor@v5.test", "org_admin");
+    await comPerfil(adminDiretor, "diretor-comercial");
+    diretorSemAdmin = await createSyntheticUser(org, "diretor@v5.test", "member");
+    await comPerfil(diretorSemAdmin, "diretor-comercial");
+
     usersTeams = new UsersTeamsService(
       getAppDb(),
       null as never,
@@ -109,7 +117,11 @@ describe("CRM-VIDEO5: D9 seletor de dono e D10 sino", () => {
     );
     expect(ids).toContain(vendedor.id);
     expect(ids).toContain(gestor.id);
-    expect(ids).toContain(admin.id); // org_admin entra na regra (perfilPodeAtribuir)
+    // CRM-VIDEO5b: Administrador técnico (sem perfil comercial) NÃO pode ser dono...
+    expect(ids).not.toContain(admin.id);
+    // ...mas o Administrador que também é Diretor comercial pode; Diretor sem Administrador, não.
+    expect(ids).toContain(adminDiretor.id);
+    expect(ids).not.toContain(diretorSemAdmin.id);
     expect(ids).not.toContain(desativado.id);
     expect(ids).not.toContain(preVendas.id);
     expect(ids).not.toContain(semPerfil.id);

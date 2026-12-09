@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Administrador técnico fora da lista de responsáveis (09/12/2026, CRM-VIDEO5b)
+- **O administrador da organização só aparece como possível dono de oportunidade se também tiver perfil comercial** (executivo, gestor ou diretor comercial). Administrador técnico sem perfil comercial sai de "Atribuir a", "Nova oportunidade" e da conversão de lead. Executivo e gestor comercial seguem na lista; o diretor comercial sem papel de administrador continua fora, como estava. Decisão da gerência (09/12/2026), registrada no catálogo para o dono rever. A API de atribuição, a agenda, as tarefas e quem pode usar a fila "Sem dono" não mudaram. Sem migration.
+
 ### Responsável da fila "Sem dono" e sino com leitura (09/12/2026, CRM-VIDEO5)
 - **O seletor de responsável de oportunidade lista só quem pode ser dono.** "Atribuir a" (fila Sem dono), "Nova oportunidade" e a conversão de lead passam a listar apenas usuários ativos com perfil comercial: administrador da organização, executivo comercial e gestor comercial, a mesma regra que decide quem usa a fila. Desativados, convites pendentes e contas sem perfil comercial (pré-vendas, visualizador, conta técnica sem perfil) saem da lista. A API de atribuição não mudou: continua exigindo só usuário ativo da organização. Rota: `GET /users?eligibleOwner=true`.
 - **O sino ganha "Marcar como lido" e "Marcar todos como lidos", para todo perfil.** Rota nova `PATCH /notifications/read-all` (só os avisos do próprio usuário, sem reescrever a data de quem já estava lido); o aviso individual segue em `PATCH /notifications/:id/read`.
