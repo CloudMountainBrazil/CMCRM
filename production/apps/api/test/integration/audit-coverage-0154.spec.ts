@@ -154,6 +154,36 @@ describe("0154: cobertura das 55 tabelas", () => {
   });
 });
 
+describe("0154 (b2): coluna bytea/jsonb/json das 55 só entra em changes se estiver NA LISTA de permitidas", () => {
+  /**
+   * Segredo costuma morar em coluna de nome inocente (`metrics`, `value`, `payload`...), por isso o
+   * teste olha o TIPO, não o nome: toda coluna bytea/jsonb/json de tabela auditada ou está em
+   * `omite` ou está aqui, com o motivo. Coluna nova com esses tipos faz o teste falhar até alguém
+   * decidir (e escrever o porquê) se ela pode ir para a trilha.
+   */
+  const PERMITIDAS: Record<string, string> = {
+    // contagens, valores e booleanos calculados pelo worker (account-health-snapshot.ts): sem texto livre
+    "account_health_snapshots.metrics": "números e booleanos de saúde da conta",
+    // contagens e totais do funil (pipeline-health-snapshot.ts): sem texto livre
+    "pipeline_health_snapshots.metrics": "contagens e totais agregados do funil",
+  };
+
+  it("bytea/jsonb/json: omitida ou permitida explicitamente; a lista de permitidas não tem item velho", async () => {
+    const r = await sql<{ tabela: string; coluna: string }>`
+      select table_name as tabela, column_name as coluna from information_schema.columns
+       where table_schema = 'public' and table_name = any(${TABELAS_AUDITADAS.map((t) => t.tabela)})
+         and udt_name in ('bytea', 'jsonb', 'json') order by 1, 2`.execute(db);
+    const fora = r.rows
+      .filter(
+        (c) => !TABELAS_AUDITADAS.find((t) => t.tabela === c.tabela)?.omite.includes(c.coluna),
+      )
+      .map((c) => `${c.tabela}.${c.coluna}`);
+    expect(fora.filter((x) => !(x in PERMITIDAS))).toEqual([]);
+    const todas = new Set(r.rows.map((c) => `${c.tabela}.${c.coluna}`));
+    expect(Object.keys(PERMITIDAS).filter((x) => !todas.has(x))).toEqual([]);
+  });
+});
+
 describe("0154 (a): uma amostra por tipo grava linha com ator", () => {
   it("negócio: account_visits", async () => {
     const companyId = await createSyntheticCompany(org, "Empresa AUD48");

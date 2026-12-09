@@ -101,7 +101,7 @@ export const TABELAS_AUDITADAS: readonly TabelaAuditada[] = [
   },
   // Configuração / preferência
   { tabela: "ai_analysis_schedules", omite: ["prompt"] },
-  { tabela: "user_ui_preferences", omite: [] },
+  { tabela: "user_ui_preferences", omite: ["value"] },
   // Conversa e documento
   { tabela: "opportunity_messages", omite: ["body", "sender_display_name"] },
   {
