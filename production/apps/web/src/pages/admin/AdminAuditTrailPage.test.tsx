@@ -610,3 +610,27 @@ describe("nomeDoRegistro por classe de tabela", () => {
     expect(nome("tabela_nova", { qualquer: 1 })).toBe(REGISTRO_SEM_NOME);
   });
 });
+
+describe("CRM-AUDIT48b: as 55 tabelas da migration 0154 têm rótulo e nome legível", () => {
+  const fonte = Object.entries(migrationFiles).find(([caminho]) =>
+    caminho.includes("0154_audit_coverage_all_tenant_tables"),
+  )?.[1];
+  const tabelas = [...(fonte ?? "").matchAll(/tabela: "(\w+)"/g)].map((m) => m[1] as string);
+
+  it("a lista da migration tem 55 tabelas e todas têm rótulo pt-BR", () => {
+    expect(tabelas).toHaveLength(55);
+    const semRotulo = tabelas.filter((tabela) => !(tabela in ENTITY_TABLE_LABEL));
+    expect(semRotulo, `sem rótulo: ${JSON.stringify(semRotulo)}`).toEqual([]);
+  });
+
+  it("nenhuma das 55 cai em 'Registro sem nome', mesmo sem campo-nome na linha", async () => {
+    const { nomeDoRegistro, REGISTRO_SEM_NOME } = await import("./AdminAuditTrailPage.js");
+    for (const tabela of tabelas) {
+      const nome = nomeDoRegistro(
+        { old: null, new: { id: "11111111-1111-1111-1111-111111111111", organization_id: "x" } },
+        { action: "insert", entityTable: tabela, actorUserName: null },
+      );
+      expect(nome, tabela).not.toBe(REGISTRO_SEM_NOME);
+    }
+  });
+});

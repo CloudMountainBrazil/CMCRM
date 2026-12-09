@@ -31,7 +31,7 @@ Cada módulo em `apps/api/src/modules/<modulo>` segue a mesma ordem: controller 
 
 - PostgreSQL com migrações numeradas em `production/packages/db/migrations` (a mais recente na data deste documento é a `0137`).
 - **Isolamento por organização**: as tabelas de negócio têm RLS forçada por `organization_id` (ADR 0002). A aplicação conecta como `cmcrm_app`, sem bypass de RLS.
-- **Roles estreitas**: `cmcrm_bootstrap` só cria a primeira organização. `cmcrm_retention` só apaga linhas de `audit_log`, dentro da organização corrente. A trilha de auditoria é imutável para `cmcrm_app` (só `select` e `insert`).
+- **Roles estreitas**: `cmcrm_bootstrap` só cria a primeira organização. `cmcrm_retention` só apaga linhas de `audit_log`, dentro da organização corrente. A trilha de auditoria é imutável para `cmcrm_app` (só `select` e `insert`). Os gatilhos das 55 tabelas de tenant da 0154 usam a função `SECURITY DEFINER` `audit_log_capture_ext()` (dono do `audit_log`, `search_path` fixo, sem SQL dinâmico), para que roles sem INSERT na trilha (`cmcrm_retention`, `cmcrm_iam_admin`) escrevam nas tabelas sem quebrar.
 - Migrações e roles são aplicadas por `bootstrap-roles.ts` e `migrate.ts`, nesta ordem: roles, migrações, roles de novo. Ver [instalação](instalacao-e-configuracao.md).
 
 ## Filas e agendadores

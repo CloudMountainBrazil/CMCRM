@@ -107,7 +107,14 @@ export async function runRetentionSweep(params: {
       try {
         const deleted = definition.privileged
           ? await purgePrivileged(retentionDb, organizationId, policy)
-          : await purgeTenantData(db, storageRoot, organizationId, policy, result, expurgosPendentes);
+          : await purgeTenantData(
+              db,
+              storageRoot,
+              organizationId,
+              policy,
+              result,
+              expurgosPendentes,
+            );
         if (deleted > 0) {
           result.deletedByType[policy.dataType] =
             (result.deletedByType[policy.dataType] ?? 0) + deleted;
@@ -219,7 +226,9 @@ async function purgeTenantData(
               )
               .execute()
           : [];
-        const alvosDoExpurgo = [...new Set(enviados.map((e) => e.documentId).filter((id): id is string => Boolean(id)))];
+        const alvosDoExpurgo = [
+          ...new Set(enviados.map((e) => e.documentId).filter((id): id is string => Boolean(id))),
+        ];
 
         for (const row of rows) {
           await deleteStoredFile(storageRoot, organizationId, row.storageKey, result);
@@ -383,6 +392,9 @@ async function recordPurgeInAudit(
  * - today_digest_preferences / copilot_conversations: preferência e conversa pessoais do usuário.
  * - company_people / economic_group_key_people / opportunity_stakeholders / communications: o
  *   `person_id` é a própria pessoa (vínculo, stakeholder, interlocutor), dado do titular.
+ * - CRM-AUDIT48b (migration 0154): account_visits / daily_briefings / notifications / password_history /
+ *   user_sessions / user_ui_preferences guardam o `user_id` do titular e só existem por causa dele
+ *   (visita a conta, resumo, aviso, histórico de senha, sessão, preferência de tela).
  */
 export const AUDIT_TABLES_SUBJECT_OWNED = [
   "integration_calendar_connections",
@@ -393,6 +405,12 @@ export const AUDIT_TABLES_SUBJECT_OWNED = [
   "economic_group_key_people",
   "opportunity_stakeholders",
   "communications",
+  "account_visits",
+  "daily_briefings",
+  "notifications",
+  "password_history",
+  "user_sessions",
+  "user_ui_preferences",
 ] as const;
 
 /** AUD13: resultado de uma purga, com as contagens por tabela (sem o id do titular). */
