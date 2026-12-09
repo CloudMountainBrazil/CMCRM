@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Três defeitos de permissão do vídeo (09/12/2026, CRM-L3)
+- **Pipelines e etapas abre para o Administrador com perfil Diretor Comercial.** A tela decidia pelo próprio carregamento do shell (sete chamadas); se uma falhasse, o usuário ficava nulo e a tela se declarava "área restrita" mesmo para quem tem `business.write`. Agora usa o usuário que a guarda da Administração já resolveu. Quem não tem `business.write` (Visualizador) segue vendo a recusa.
+- **O Gestor passa a ver "Atribuir responsável" em Relatórios › Qualidade dos dados.** A oportunidade sem dono não está em equipe nenhuma e ficava fora da lista do Gestor, então o grupo "Oportunidade sem responsável" nascia vazio. Quem atribui (Administrador, Executivo, Gestor) recebe também as sem dono. O botão aparece só para esses perfis; Diretor e Pré-vendas deixam de ver um botão que o servidor recusava (403). Criar tarefa em lote segue por `business.write`.
+- **O Visualizador vê as metas da organização.** Ele lia só as próprias e a tela dizia "Nenhuma meta da organização". Passa a ler as metas de liderança da organização (sem alvo de equipe ou vendedor), só leitura: não cria, altera nem apaga. Executivo e Pré-vendas continuam só com as próprias.
+
 ### Auditoria em todas as tabelas de tenant (09/12/2026, CRM-AUDIT48b)
 - **As 55 tabelas de tenant que não deixavam rastro passam a gravar na trilha** (decisão do dono: "Todas as 48"). Entram negócio (visitas, mensagens, demandas e propostas do Pre-Sales, campos personalizados), configuração, conversa, filas e execuções técnicas, sessões e as tabelas de integração com o CMIaM. Cada linha da trilha diz quem fez (quando há ator), quando, a operação e a tabela.
 - **Segredo e conteúdo não entram na trilha.** Hash de sessão e de senha, nonce, verificadores, sal, vetores, corpo e assunto de mensagem, texto de documento, texto livre, nomes de arquivo e endereços de e-mail ficam de fora; a trilha só diz que a coluna mudou, nunca o valor.

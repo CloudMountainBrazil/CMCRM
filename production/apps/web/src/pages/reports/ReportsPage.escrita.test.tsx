@@ -113,6 +113,28 @@ vi.mock("../../api/analytics.js", () => ({
     Promise.resolve({
       groups: [
         {
+          kind: "oportunidade_sem_responsavel",
+          label: "Oportunidade sem responsável",
+          description: "d2",
+          severity: "alto",
+          bulkAction: "atribuir_responsavel",
+          entity: "opportunity",
+          count: 1,
+          financialImpact: 0,
+          items: [
+            {
+              kind: "oportunidade_sem_responsavel",
+              entityId: "o2",
+              entityLabel: "Negócio órfão",
+              contextLabel: null,
+              ownerUserId: null,
+              ownerName: null,
+              severity: "alto",
+              financialImpact: null,
+            },
+          ],
+        },
+        {
           kind: "sem_proxima_acao",
           label: "Sem próxima ação",
           description: "d",
@@ -260,5 +282,44 @@ describe("ReportsPage — escrita só com a permissão que o servidor exige (CRM
     const linhaPropria = screen.getByText("Minha meta").closest("tr");
     expect(linhaPropria?.contains(botoes[0] ?? null)).toBe(true);
     metasExtras.length = 0;
+  });
+
+  /**
+   * CRM-L3 (item 2, dono): "Atribuir responsável" só para perfil comercial — o mesmo recorte do
+   * servidor (`assertViewerPodeAtribuir`). Criar tarefa em lote segue `business.write`.
+   */
+  describe("CRM-L3: Atribuir responsável só para perfil comercial", () => {
+    const BOTAO = /Atribuir responsável aos selecionados/;
+    const comPerfil = (slug: string, capabilities: string[]) => ({
+      ...perfil(capabilities),
+      profileSlug: slug,
+    });
+
+    it.each([
+      ["Gestor", comPerfil("gestor-comercial", ["reports.view", "business.write"])],
+      ["Executivo", comPerfil("executivo-comercial", ["reports.view", "business.write"])],
+      ["Administrador", { ...perfil([], "org_admin"), profileSlug: null }],
+    ])("%s vê o botão", async (_nome, user) => {
+      mockTab = "qualidade-dados";
+      sessao.user = user;
+      render(<ReportsPage />);
+      await screen.findByText(/Oportunidade sem responsável/);
+      expect(screen.getByRole("button", { name: BOTAO })).toBeTruthy();
+    });
+
+    it.each([
+      ["Diretor", comPerfil("diretor-comercial", ["reports.view", "business.write"])],
+      ["Pré-vendas", comPerfil("pre-vendas", ["reports.view", "business.write"])],
+      ["Visualizador", comPerfil("visualizador", ["reports.view"])],
+    ])("%s não vê o botão; criar tarefa em lote segue por business.write", async (nome, user) => {
+      mockTab = "qualidade-dados";
+      sessao.user = user;
+      render(<ReportsPage />);
+      await screen.findByText(/Oportunidade sem responsável/);
+      expect(screen.queryByRole("button", { name: BOTAO })).toBeNull();
+      const tarefa = screen.queryByRole("button", { name: /Criar tarefa para os selecionados/ });
+      if (nome === "Visualizador") expect(tarefa).toBeNull();
+      else expect(tarefa).toBeTruthy();
+    });
   });
 });

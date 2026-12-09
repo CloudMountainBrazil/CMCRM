@@ -72,7 +72,7 @@ import { formatCloseDate, formatCurrencyBRL } from "../opportunities/format.js";
 import { createTask } from "../../api/tasks.js";
 import { listTeams, listUsers, type TeamDto, type UserDto } from "../../api/users-teams.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
-import { temCapacidade, useUsuarioDaSessao } from "../../shell/useSession.js";
+import { podeAtribuirSemDono, temCapacidade, useUsuarioDaSessao } from "../../shell/useSession.js";
 
 const ALL_TEAMS_FILTER = "todas";
 
@@ -177,6 +177,15 @@ function ReportsPageConteudo() {
   const { user: usuarioDaSessao } = useUsuarioDaSessao();
   const podeEscrever = temCapacidade(usuarioDaSessao, "business.write");
   const podeGerirMetas = temCapacidade(usuarioDaSessao, "sales_targets.write");
+  /**
+   * CRM-L3 (item 2, dono): "Atribuir responsável" em lote aparece SÓ para perfil comercial — o mesmo
+   * critério do servidor (`assertViewerPodeAtribuir`, 403 para os demais): Administrador, Executivo e
+   * Gestor. Criar tarefa em lote segue `business.write`. Antes os dois usavam só `business.write`, e
+   * Diretor e Pré-vendas viam um botão que o servidor recusava.
+   */
+  const podeAtribuir = podeAtribuirSemDono(usuarioDaSessao);
+  const podeAgirEmLote = (acao: "criar_tarefa" | "atribuir_responsavel") =>
+    podeEscrever && (acao !== "atribuir_responsavel" || podeAtribuir);
   /** CRM-AUD2: meta pessoal só o dono remove (servidor: 403/404 para os demais, Gestor e Diretor inclusive). */
   const podeRemoverMeta = (meta: ForecastDto) =>
     meta.source === "lider"
@@ -817,7 +826,7 @@ function ReportsPageConteudo() {
               ) : null}
             </div>
 
-            {group.bulkAction && podeEscrever ? (
+            {group.bulkAction && podeAgirEmLote(group.bulkAction) ? (
               <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
                 <span className="font-sans type-aux text-text-muted">
                   {selectedIssueIds.length} selecionado(s)
@@ -856,7 +865,7 @@ function ReportsPageConteudo() {
             <ul className="flex flex-col gap-2">
               {group.items.slice(0, 25).map((item) => (
                 <li key={`${group.kind}-${item.entityId}`} className="flex items-center gap-2">
-                  {group.bulkAction && podeEscrever ? (
+                  {group.bulkAction && podeAgirEmLote(group.bulkAction) ? (
                     <input
                       type="checkbox"
                       className="h-6 w-6 flex-shrink-0 cursor-pointer"
