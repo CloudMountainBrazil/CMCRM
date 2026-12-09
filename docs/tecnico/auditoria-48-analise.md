@@ -1,6 +1,6 @@
 # CRM-AUDIT48, fase 1: análise antes do diff (09/12/2026)
 
-Decisão do dono (EXT-CRM-08): "Todas as 48" tabelas sem gatilho de auditoria passam a gravar no `audit_log`. Esta análise foi feita num Postgres descartável com as 153 migrations (base `5c51809e`). **A fase 2 não foi implementada**: parte da lista não pode receber gatilho sem decisão do dono (seção 5).
+Decisão do dono (EXT-CRM-08): "Todas as 48" tabelas sem gatilho de auditoria passam a gravar no `audit_log`. Esta análise foi feita num Postgres descartável com as 153 migrations (base `5c51809e`). **A fase 2 está implementada (CRM-AUDIT48b, migration 0154, ver `auditoria.md`, seção "Cobertura total das tabelas de tenant"): decisão do dono em 09/12/2026, "Todas as 48" = as 55, com `SECURITY DEFINER`, id sintético para `iam_*`, colunas sensíveis omitidas e `slim` nas cinco de alto volume. O texto abaixo é a análise que levou a essas proteções.**
 
 ## 1. A lista exata
 
