@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Tarefas e propostas (09/12/2026, CRM-L5)
+- **"Criar ação ao vendedor" abre um diálogo e cria uma tarefa só.** O diálogo mostra para quem a tarefa vai, pede o que o vendedor vai receber e o prazo, e só cria ao confirmar. Antes criava direto e um segundo clique criava a segunda. Agora a tela manda uma chave por abertura do diálogo (`clientRequestId`) e a API devolve a mesma tarefa quando o pedido se repete (migration 0156, índice único por organização, autor e chave). Tarefa sem chave (IA, automação, importação) segue como era.
+- **A tarefa passa a ter "Editar" na lista.** Muda título e descrição, com a mesma permissão de concluir e arquivar; a auditoria da tabela de tarefas registra a alteração como antes.
+- **Descartar a proposta vN devolve ao rascunho os itens que viraram vN.** O "Virou Proposta vN" some e o item volta a "Rascunho"; itens que viraram outra versão não mudam.
+- **Apagar ou trocar o CNPJ leva também o sócio que virou pessoa candidata**, quando ela nunca foi usada (sem stakeholder, atividade, tarefa, comunicação, outro vínculo de empresa nem dado digitado). Quem tem algum uso fica intacto.
+
 ### Empresas e enriquecimento (09/12/2026, CRM-L4)
 - **Apagar ou trocar o CNPJ tira o que veio dele.** Quadro de sócios, razão social e nome fantasia vindos da fonte, CNAE, situação, porte, endereço e a proveniência por campo saem da empresa; o que a pessoa digitou fica. Dado público com nome de pessoa sai por corte, não por borrão. Gatilhos e trilha de auditoria seguem ligados. Gravar o mesmo CNPJ só com outra formatação não limpa nada.
 - **"Vínculo econômico" no modal "Nova empresa" ignora empresa arquivada.**

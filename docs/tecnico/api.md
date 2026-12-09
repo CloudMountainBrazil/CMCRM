@@ -59,6 +59,9 @@ Limite global por IP na interface de 600 requisições por minuto. A porta do CM
 - Toda resposta com soma de valor traz o total por moeda ao lado do numérico: `openPipelineValueByCurrency`, `wonValueByCurrency`, `totalValueAtRiskByCurrency`, `openValueByCurrency`, `weightedForecastValueByCurrency`, `pipelineComparison[].openValueByCurrency`, `sellerComparison[].openValueByCurrency`, `funnel[].valueByCurrency`, `pipelineOwned.valueByCurrency`, `openPipelineValueByCurrency` (grupos econômicos, empresas e inteligência). O campo numérico soma só BRL.
 - `GET /opportunities` traz `latestProposalPresalesEstado` (`draft`, `in_approval`, `approved`, `revised`, `rejected`, `sent`, `accepted`, `expired` ou nulo), o mesmo `presalesEstado` da lista de propostas.
 
+### Tarefa idempotente (CRM-L5, 09/12/2026)
+`POST /tasks` aceita `clientRequestId` (UUID, opcional). Com a chave, o pedido repetido do mesmo autor na mesma organização devolve a tarefa já criada (mesmo `id`, 201) em vez de criar outra; o índice único parcial `tasks_client_request_uniq` (migration 0156) decide a corrida. Sem a chave nada muda. `PATCH /tasks/:id` não aceita a chave. Código: `tasks/tasks.service.ts` (`create`). A edição de título e descrição já era aceita pelo `PATCH /tasks/:id` (escopo e `business.write` iguais aos de concluir); a tela ganhou o "Editar".
+
 ## Edição parcial: ausente, vazio e nulo (CRM-CNPJ)
 
 No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakeholder: campo **ausente** não muda nada; campo opcional **vazio ou `null`** apaga o valor (no CNPJ da empresa, `tax_id` e `cnpj_root` ficam nulos e a resposta já traz o valor novo); campo **obrigatório** (nome da empresa; código, nome e unidade do produto) vazio ou `null` responde 400 com a mensagem. O 409 de CNPJ repetido segue valendo para quem tenta reusar um CNPJ ainda gravado.

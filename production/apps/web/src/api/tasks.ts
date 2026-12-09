@@ -60,9 +60,14 @@ export interface CreateTaskPayload {
   opportunityId?: string;
   personId?: string;
   origin?: TaskOrigin;
+  /**
+   * CRM-L5: chave de idempotência (UUID) gerada pela tela, uma por abertura do diálogo. O mesmo
+   * pedido repetido (duplo clique, reenvio) devolve a tarefa já criada em vez de criar outra.
+   */
+  clientRequestId?: string;
 }
 
-export type UpdateTaskPayload = Partial<CreateTaskPayload> & {
+export type UpdateTaskPayload = Partial<Omit<CreateTaskPayload, "clientRequestId">> & {
   status?: TaskStatus;
   /** D-ARQUIVAR — `true` arquiva, `false` desarquiva (só org_admin); incondicional para tarefa. */
   archived?: boolean;

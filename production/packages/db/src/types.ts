@@ -1331,6 +1331,8 @@ export interface TasksTable {
   updated_at: ColumnType<Date, string | undefined, never>;
   /** D-ARQUIVAR (migration 0115) — arquivamento lógico, nunca `DELETE` físico; nulo é o estado normal. */
   archived_at: ColumnType<Date, string | undefined | null, string | null>;
+  /** CRM-L5 (migration 0156) — chave de idempotência do `POST /tasks`; nula para quem não a manda. */
+  client_request_id: ColumnType<string | null, string | undefined | null, never>;
 }
 
 /**
