@@ -12,7 +12,13 @@ let entrar: Entrar;
 let entradaUnica: () => Promise<unknown>;
 let iniciar: () => Promise<unknown>;
 const chamadas = { modo: 0, start: 0 };
+let avisoGuardado: string | null = null;
 vi.mock("../auth/sessao.js", () => ({
+  consumirAvisoDeEntrada: () => {
+    const aviso = avisoGuardado;
+    avisoGuardado = null;
+    return aviso;
+  },
   entrar: (email: string, senha: string, codigo?: string) => entrar(email, senha, codigo),
   consultarEntradaUnica: () => {
     chamadas.modo += 1;
@@ -38,6 +44,16 @@ describe("LoginPage (padrão de login da casa)", () => {
     chamadas.modo = 0;
     chamadas.start = 0;
     window.history.replaceState(null, "", "/");
+    avisoGuardado = null;
+  });
+
+  it("A-NEW-04: aviso de conta desativada aparece na entrada, uma vez", () => {
+    avisoGuardado = "Sua conta foi desativada. Fale com o administrador da sua empresa.";
+    const { unmount } = render(<LoginPage />);
+    expect(screen.getByText(/Sua conta foi desativada/)).toBeTruthy();
+    unmount();
+    render(<LoginPage />);
+    expect(screen.queryByText(/Sua conta foi desativada/)).toBeNull();
   });
 
   it("mostra rótulos, placeholders e botão do padrão, sem título nem subtítulo", () => {

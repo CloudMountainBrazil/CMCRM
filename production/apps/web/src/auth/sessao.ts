@@ -105,18 +105,54 @@ async function pedir<T>(caminho: string, corpo: unknown): Promise<T> {
     body: JSON.stringify(corpo),
   });
   if (!resposta.ok) {
-    const dados = (await resposta.json().catch(() => ({}))) as { message?: string | string[] };
+    const dados = (await resposta.json().catch(() => ({}))) as {
+      message?: string | string[];
+      code?: string;
+    };
     const mensagem = Array.isArray(dados.message) ? dados.message.join("; ") : dados.message;
-    throw new ErroDeEntrada(resposta.status, mensagem ?? "não foi possível concluir a entrada");
+    throw new ErroDeEntrada(
+      resposta.status,
+      mensagem ?? "não foi possível concluir a entrada",
+      dados.code,
+    );
   }
   return (await resposta.json()) as T;
 }
 
 export class ErroDeEntrada extends Error {
   readonly status: number;
-  constructor(status: number, mensagem: string) {
+  /** `code` estável do corpo da recusa (ex.: `ACCOUNT_DISABLED`), quando o servidor manda um. */
+  readonly codigo?: string;
+  constructor(status: number, mensagem: string, codigo?: string) {
     super(mensagem);
     this.status = status;
+    this.codigo = codigo;
+  }
+}
+
+/** A-NEW-04: o servidor recusou porque a conta foi desativada (distinto de sessão expirada). */
+export const CODIGO_CONTA_DESATIVADA = "ACCOUNT_DISABLED";
+export const MENSAGEM_CONTA_DESATIVADA =
+  "Sua conta foi desativada. Fale com o administrador da sua empresa.";
+const CHAVE_AVISO = "cmcrm.aviso-de-entrada";
+
+/** Guarda o aviso para a tela de login mostrar uma vez (a sessão local já foi apagada). */
+export function registrarContaDesativada(): void {
+  try {
+    window.sessionStorage.setItem(CHAVE_AVISO, MENSAGEM_CONTA_DESATIVADA);
+  } catch {
+    /* storage indisponível: a pessoa cai no login sem o aviso, como antes. */
+  }
+}
+
+/** Lê e consome o aviso guardado — uma vez só, para não reaparecer em outra entrada. */
+export function consumirAvisoDeEntrada(): string | null {
+  try {
+    const aviso = window.sessionStorage.getItem(CHAVE_AVISO);
+    if (aviso) window.sessionStorage.removeItem(CHAVE_AVISO);
+    return aviso;
+  } catch {
+    return null;
   }
 }
 
@@ -237,7 +273,10 @@ async function renovar(refreshToken: string): Promise<SessaoGuardada | null> {
     const nova = daResposta(resposta);
     gravar(nova);
     return nova;
-  } catch {
+  } catch (falha) {
+    if (falha instanceof ErroDeEntrada && falha.codigo === CODIGO_CONTA_DESATIVADA) {
+      registrarContaDesativada();
+    }
     // Refresh recusado é sessão acabada — apagar aqui evita que a próxima chamada tente de novo
     // com o mesmo token morto e receba a mesma recusa, em laço.
     gravar(null);

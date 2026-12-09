@@ -30,6 +30,7 @@ import {
 } from "../password-policy/password-policy.core.js";
 import { RateLimitCountersService } from "./rate-limit-counters.service.js";
 import { comparePasswords, hashPassword } from "./password-hash.js";
+import { contaDesativada } from "./conta-desativada.js";
 import { SessionRevocationCache } from "./session-revocation-cache.service.js";
 import { SessionTokenService } from "./session-token.service.js";
 
@@ -226,7 +227,7 @@ export class AuthService {
         { motivo: "conta_desativada", ip: meta.ip ?? null },
         null,
       );
-      throw new UnauthorizedException("acesso desativado — procure o administrador da organização");
+      throw contaDesativada();
     }
 
     // CMIaM (M3-1): o mestre que entra pela janela de emergência vale só até o fim dela.
@@ -466,7 +467,7 @@ export class AuthService {
     const usuario = await this.lerUsuario({ organizationId }, userId);
     if (!usuario) throw new UnauthorizedException("sessão inválida");
     if (STATUS_BLOQUEADOS.has(usuario.status)) {
-      throw new UnauthorizedException("acesso desativado — procure o administrador da organização");
+      throw contaDesativada();
     }
     return this.abrirSessao(usuario, meta, cmiamSid);
   }
@@ -547,6 +548,7 @@ export class AuthService {
           null,
         );
       }
+      if (linha.revoked_reason === MOTIVOS_DE_REVOGACAO.desativacao) throw contaDesativada();
       throw new UnauthorizedException("sessão encerrada");
     }
 
@@ -558,7 +560,7 @@ export class AuthService {
     if (!usuario) throw new UnauthorizedException("sessão inválida");
     if (STATUS_BLOQUEADOS.has(usuario.status)) {
       await this.revogarSessoesDoUsuario(usuario.id, MOTIVOS_DE_REVOGACAO.desativacao);
-      throw new UnauthorizedException("acesso desativado — procure o administrador da organização");
+      throw contaDesativada();
     }
 
     // CMIaM (M3-1): sessão LOCAL (sem `cmiam_sid`) de conta mestre gerida só existe por causa da
@@ -728,6 +730,23 @@ export class AuthService {
    * `user_sessions` não tem RLS (ver migration 0084), então isto roda fora de `withTenant`; o
    * recorte é o `user_id`, que quem chama já resolveu dentro do tenant.
    */
+  /**
+   * A-NEW-04: a sessão caiu porque a conta foi desativada? Só é consultada no caminho de recusa
+   * (sessão já revogada), nunca em requisição boa. Falha de banco = `false` (cai no 401 genérico).
+   */
+  async revogadaPorDesativacao(sid: string): Promise<boolean> {
+    try {
+      const linha = await this.db
+        .selectFrom("user_sessions")
+        .select(["revoked_reason"])
+        .where("id", "=", sid)
+        .executeTakeFirst();
+      return linha?.revoked_reason === MOTIVOS_DE_REVOGACAO.desativacao;
+    } catch {
+      return false;
+    }
+  }
+
   async revogarSessoesDoUsuario(userId: string, motivo: string, exceto?: string): Promise<void> {
     let consulta = this.db
       .updateTable("user_sessions")

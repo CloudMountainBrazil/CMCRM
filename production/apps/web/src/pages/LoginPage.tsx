@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   consultarEntradaUnica,
+  consumirAvisoDeEntrada,
   entrar,
   iniciarEntradaUnica,
   type EntradaUnica,
@@ -53,10 +54,11 @@ export function LoginPage() {
   const [senha, setSenha] = useState("");
   const [codigo, setCodigo] = useState("");
   // Volta da página de retorno do login único: mensagem genérica, sem o código do servidor.
+  // A-NEW-04: conta desativada derruba a sessão e a tela diz isso, em vez de "sessão encerrada".
   const [erro, setErro] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get("erro") === "cmiam"
       ? "Não foi possível entrar pelo login único. Tente de novo ou entre com e-mail e senha."
-      : null,
+      : consumirAvisoDeEntrada(),
   );
   const [entrando, setEntrando] = useState(false);
   const [entradaUnica, setEntradaUnica] = useState<EntradaUnica | null>(null);

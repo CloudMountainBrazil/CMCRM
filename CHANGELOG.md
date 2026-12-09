@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Resíduos de prontidão comercial (09/12/2026, CRM-L6)
+- **Lead "quente" passa a existir.** O corte caiu de 65 para 55, o máximo que o cálculo alcança hoje. Lead de origem formulário, evento ou API aparece como "quente"; os demais não mudam de classe. A nota é calculada na leitura, não há nada gravado para recalcular.
+- **Conta desativada diz que foi desativada.** Quem teve a conta desativada vê "Sua conta foi desativada. Fale com o administrador da sua empresa." na tela de entrada, em vez de "sessão encerrada". A resposta da API traz só o código `ACCOUNT_DISABLED` e a frase.
+- **Enviar a ficha de pré-vendas incompleta devolve 422 com a lista do que falta**, em vez de 400.
+
 ### Tarefas e propostas (09/12/2026, CRM-L5)
 - **"Criar ação ao vendedor" abre um diálogo e cria uma tarefa só.** O diálogo mostra para quem a tarefa vai, pede o que o vendedor vai receber e o prazo, e só cria ao confirmar. Antes criava direto e um segundo clique criava a segunda. Agora a tela manda uma chave por abertura do diálogo (`clientRequestId`) e a API devolve a mesma tarefa quando o pedido se repete (migration 0156, índice único por organização, autor e chave). Tarefa sem chave (IA, automação, importação) segue como era.
 - **A tarefa passa a ter "Editar" na lista.** Muda título e descrição, com a mesma permissão de concluir e arquivar; a auditoria da tabela de tarefas registra a alteração como antes.

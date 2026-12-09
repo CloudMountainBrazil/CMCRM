@@ -14,6 +14,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
 import { getCurrentTraceId } from "../../../observability/trace-propagation.js";
 import { AuthService } from "../../auth/auth.service.js";
+import { contaDesativada } from "../../auth/conta-desativada.js";
 import { SessionRevocationCache } from "../../auth/session-revocation-cache.service.js";
 import { SessionTokenService } from "../../auth/session-token.service.js";
 import type { CmcrmTokenClaims } from "../../auth/token-claims.js";
@@ -141,6 +142,7 @@ export class JwtAuthGuard implements CanActivate {
     // de ser aceito AGORA, em vez de só quando `exp` chegar sozinho.
     const sid = typeof claims.sid === "string" ? claims.sid : undefined;
     if (sid && (await this.sessaoRevogada(sid))) {
+      if (await this.auth.revogadaPorDesativacao(sid)) throw contaDesativada();
       throw new UnauthorizedException("sessão encerrada — faça login novamente");
     }
 
@@ -187,7 +189,7 @@ export class JwtAuthGuard implements CanActivate {
       this.logger.warn(
         `acesso negado a usuário ${resolvido.status} (organizationId=${organizationId})`,
       );
-      throw new UnauthorizedException("acesso desativado — procure o administrador da organização");
+      throw contaDesativada();
     }
 
     if (resolvido && (await this.auth.precisaTrocarSenha({ organizationId }, resolvido))) {

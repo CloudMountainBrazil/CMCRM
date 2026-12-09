@@ -69,8 +69,13 @@ describe("computeLeadScore — pontuação determinística do lead (decisão do 
     expect(frio.score).toBeLessThanOrEqual(100);
   });
 
-  it("com os pesos conservadores de hoje, nenhuma combinação sai da faixa 'neutro' (±5 não alcança os limiares 35/65) — recalibrar muda isto sem redesenho", () => {
-    expect(computeLeadScore(input({ origin: "formulario" })).severity).toBe("neutro");
+  it("S-CRM-06: 'quente' é alcançável — o máximo real (55) cumpre o corte; origem destacada vira quente", () => {
+    const quente = computeLeadScore(input({ origin: "formulario" }));
+    expect(quente.score).toBe(55);
+    expect(quente.severity).toBe("quente");
+    expect(computeLeadScore(input({ origin: "evento" })).severity).toBe("quente");
+    expect(computeLeadScore(input({ origin: "api" })).severity).toBe("quente");
+    expect(computeLeadScore(input({ origin: "manual" })).severity).toBe("neutro");
     expect(computeLeadScore(input({ origin: "importacao" })).severity).toBe("neutro");
   });
 });
