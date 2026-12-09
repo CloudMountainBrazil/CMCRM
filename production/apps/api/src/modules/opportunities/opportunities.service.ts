@@ -1167,6 +1167,19 @@ export class OpportunitiesService {
     });
   }
 
+  /**
+   * CRM-L3 (item 2): a fila "Sem dono" como LEITURA de quem pode atribuir, `[]` para os demais (nunca
+   * 403). Existe para o relatório de qualidade dos dados: o recorte de `list()` do Gestor (a equipe que
+   * ele gerencia) EXCLUI, por definição, a oportunidade sem dono — ela não está em equipe nenhuma —,
+   * então o problema "Oportunidade sem responsável" nunca aparecia para quem justamente atribui.
+   */
+  async listUnassignedIfAllowed(tenantContext: TenantContext, viewerEmail: string) {
+    const pode = await withTenant(this.db, tenantContext, async (trx) =>
+      this.perfilPodeAtribuir(await this.resolveViewer(trx, viewerEmail)),
+    );
+    return pode ? this.listUnassigned(tenantContext, viewerEmail) : [];
+  }
+
   async listUnassigned(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);

@@ -1,6 +1,6 @@
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   Badge,
   Button,
@@ -29,7 +29,8 @@ import {
   type DealType,
 } from "../../api/pipelines.js";
 import { AdminLayout } from "./AdminLayout.js";
-import { temCapacidade, useShellData } from "../../shell/useSession.js";
+import { temCapacidade } from "../../shell/useSession.js";
+import { UsuarioDaAdministracao } from "./acesso.js";
 
 /** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinela não vazia, convertida para `null` só na chamada (mesmo padrão de `AdminAuditTrailPage.tsx`/`AdminAiRunsPage.tsx`). */
 const NO_DEAL_TYPE = "sem-alvo";
@@ -81,7 +82,11 @@ export function AdminPipelinesPage() {
   // servidor (`OrgAdminGuard`) — até aqui o botão "+ Pipeline" ficava ativo para
   // qualquer um que abrisse a tela, que só descobria a recusa depois de preencher o
   // diálogo e enviar.
-  const { user } = useShellData();
+  // CRM-L3 (item 1): o usuário é o que `GuardaAdmin` JÁ resolveu (só `GET /session`) antes de montar
+  // esta página. Antes a página abria o próprio `useShellData()` — sete chamadas, `user` nulo até
+  // TODAS voltarem — e qualquer uma que falhasse (429 do limitador, 5xx) deixava `user` nulo para
+  // sempre: o fail-closed de `podeVer` virava "área restrita" para `org_admin` com `business.write`.
+  const user = useContext(UsuarioDaAdministracao);
   const podeAdministrar = user?.role === "org_admin";
   // CMCRM-018 + F4-008 (QA F4, 10/11/2026): o Visualizador (único perfil de sistema sem
   // `business.write`) lia esta tela de configuração inteira por URL, enquanto Usuários,

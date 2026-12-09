@@ -411,20 +411,24 @@ export class AnalyticsService {
    * e `enriched_at` (empresa nunca enriquecida).
    */
   async dataQuality(tenantContext: TenantContext, viewerEmail: string, kind?: string) {
-    const [allOpportunities, allPeople, allLeads, allCompanies] = await Promise.all([
-      this.opportunities.list(tenantContext, viewerEmail),
-      this.people.list(
-        tenantContext,
-        undefined,
-        undefined,
-        false,
-        undefined,
-        undefined,
-        viewerEmail,
-      ),
-      this.leads.list(tenantContext, viewerEmail),
-      this.companies.list(tenantContext, undefined, undefined, viewerEmail),
-    ]);
+    const [allOpportunities, allPeople, allLeads, allCompanies, unassignedQueue] =
+      await Promise.all([
+        this.opportunities.list(tenantContext, viewerEmail),
+        this.people.list(
+          tenantContext,
+          undefined,
+          undefined,
+          false,
+          undefined,
+          undefined,
+          viewerEmail,
+        ),
+        this.leads.list(tenantContext, viewerEmail),
+        this.companies.list(tenantContext, undefined, undefined, viewerEmail),
+        // CRM-L3 (item 2): quem atribui (Administrador, Executivo, Gestor) enxerga também as sem dono,
+        // que o recorte de `list()` do Gestor deixa de fora; os demais perfis recebem `[]`.
+        this.opportunities.listUnassignedIfAllowed(tenantContext, viewerEmail),
+      ]);
 
     interface QualityItem {
       kind: QualityIssueKind;
@@ -455,6 +459,21 @@ export class AnalyticsService {
       if (!o.nextAction) push("oportunidade_sem_proxima_acao", base);
       if (!o.ownerUserId) push("oportunidade_sem_responsavel", base);
       if (!o.expectedCloseDate) push("oportunidade_sem_data_fechamento", base);
+    }
+
+    // Sem dono e fora do recorte de `list()` (Gestor): entram só como "sem responsável" — os demais
+    // sinais (próxima ação, data) continuam sendo do que o perfil já enxerga.
+    const jaVistas = new Set(allOpportunities.map((o) => o.id));
+    for (const o of unassignedQueue) {
+      if (jaVistas.has(o.id)) continue;
+      push("oportunidade_sem_responsavel", {
+        entityId: o.id,
+        entityLabel: o.name,
+        contextLabel: o.companyName,
+        ownerUserId: null,
+        ownerName: null,
+        financialImpact: valorNaMoedaBase(o),
+      });
     }
 
     for (const c of allCompanies) {

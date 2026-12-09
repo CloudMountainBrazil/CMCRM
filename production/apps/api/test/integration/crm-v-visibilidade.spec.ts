@@ -28,7 +28,7 @@ import {
 /**
  * CRM-V (dono, 07/12/2026, "Cada um no seu papel") — matriz perfil x entidade x operação, por HTTP:
  *  - PIPELINES: todos leem, só o administrador altera (403 aos demais);
- *  - METAS: Executivo (e Visualizador, pelo recorte do CRM-B) veem a PRÓPRIA; Gestor e
+ *  - METAS: Executivo vê a PRÓPRIA; o Visualizador, a própria e a da organização (CRM-L3); Gestor e
  *    Administrador veem TODAS as de liderança; meta pessoal só do dono; fora do escopo = 404;
  *  - AGENDA: só o DONO do evento e os PARTICIPANTES (`attendee_user_ids`); fora = 404;
  *    participante que tenta alterar/apagar = 403.
@@ -197,11 +197,12 @@ describe("CRM-V: visibilidade de funis, metas e agenda (matriz por perfil)", () 
           expect.arrayContaining([ids.liderA, ids.liderB, ids.org, ids.pessoalB]),
         );
       }
-      // Visualizador e Pré-vendas: só o próprio -> não têm meta própria.
-      for (const u of [vis, pre]) {
-        const mine = await listIds(u);
-        expect(mine, u.email).toEqual([]);
-      }
+      // Pré-vendas: só o próprio -> não tem meta própria.
+      expect(await listIds(pre)).toEqual([]);
+      // CRM-L3 (item 3): o Visualizador (somente leitura) VÊ a meta da organização — e nenhuma de
+      // vendedor nem pessoal de outro. Falha na 0ec19870, onde ele recebia [] e a tela dizia
+      // "Nenhuma meta da organização".
+      expect(await listIds(vis)).toEqual([ids.org]);
     });
 
     it("escrita: fora do escopo = 404 (como o inexistente); sem permissão = 403", async () => {
@@ -230,6 +231,12 @@ describe("CRM-V: visibilidade de funis, metas e agenda (matriz por perfil)", () 
         .post("/sales-targets")
         .send({ ...PERIOD, metricKey: "novos_leads" });
       expect(forOrg.status).toBe(403);
+      // CRM-L3: ver a meta da organização NÃO é poder alterá-la nem apagá-la — o caminho de escrita
+      // segue com o recorte "só o próprio" (404, como o inexistente), nunca 200
+      expect(
+        (await as(vis).patch(`/sales-targets/${ids.org}`).send({ targetValue: 5 })).status,
+      ).toBe(404);
+      expect((await as(vis).del(`/sales-targets/${ids.org}`)).status).toBe(404);
       // Visualizador cadastrar: 403 (sem sales_targets.write)
       expect(
         (
