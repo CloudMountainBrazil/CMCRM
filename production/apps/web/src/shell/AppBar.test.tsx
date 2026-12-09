@@ -15,9 +15,15 @@ import type { NavCounts, ShellUser } from "./useSession.js";
  * `AppBar` chama `listNotifications()` ao montar (sino de notificações) — mesmo padrão de
  * `JobsFooter.test.tsx`: mockado para não depender de rede nem do timing da promise.
  */
-vi.mock("../api/notifications.js", () => ({
-  listNotifications: vi.fn().mockResolvedValue([]),
+const avisos = vi.hoisted(() => ({
+  listNotifications: vi.fn(),
+  markNotificationRead: vi.fn(),
+  markAllNotificationsRead: vi.fn(),
 }));
+vi.mock("../api/notifications.js", () => avisos);
+avisos.listNotifications.mockResolvedValue([]);
+avisos.markNotificationRead.mockResolvedValue({});
+avisos.markAllNotificationsRead.mockResolvedValue({ marked: 0 });
 
 /**
  * jsdom não implementa `ResizeObserver` — o Radix usa esse hook dentro de
@@ -237,5 +243,43 @@ describe("AppBar — menu Criar (CRM-FINAL1 D2)", () => {
     unmount();
     renderAppBar({ ...USUARIO_ADMIN, role: "member", capabilities: ["business.write"] });
     expect(await screen.findByRole("button", { name: "Criar" })).toBeTruthy();
+  });
+});
+
+/** CRM-VIDEO5 D10a: dispensar aviso pelo sino, para todo perfil (inclusive o Administrador). */
+describe("AppBar — marcar avisos como lidos (CRM-VIDEO5 D10a)", () => {
+  const aviso = (id: string, title: string) => ({
+    id,
+    kind: "sla",
+    title,
+    body: null,
+    route: "/app/today",
+    sourceTable: null,
+    sourceId: null,
+    readAt: null,
+    createdAt: new Date().toISOString(),
+  });
+
+  it("marca um aviso e depois todos como lidos, como Administrador", async () => {
+    avisos.listNotifications.mockResolvedValue([
+      aviso("a1", "Aviso um"),
+      aviso("a2", "Aviso dois"),
+    ]);
+    renderAppBar(USUARIO_ADMIN);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Notificações — 2 não lida/ }));
+
+    await user.click(await screen.findByRole("menuitem", { name: "Marcar como lido: Aviso um" }));
+    expect(avisos.markNotificationRead).toHaveBeenCalledWith("a1");
+    expect(avisos.markNotificationRead).not.toHaveBeenCalledWith("a2");
+    // o menu continua aberto e o aviso lido perde o botão
+    expect(screen.queryByRole("menuitem", { name: "Marcar como lido: Aviso um" })).toBeNull();
+
+    await user.click(await screen.findByRole("menuitem", { name: "Marcar todos como lidos" }));
+    expect(avisos.markAllNotificationsRead).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(screen.queryByRole("menuitem", { name: /Marcar como lido/ })).toBeNull(),
+    );
+    expect(screen.queryByRole("menuitem", { name: "Marcar todos como lidos" })).toBeNull();
   });
 });

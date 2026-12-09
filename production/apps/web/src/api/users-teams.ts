@@ -58,9 +58,12 @@ export interface InviteUserPayload {
 }
 
 export function listUsers(
-  options: { includeInactive?: boolean; assignable?: boolean } = {},
+  options: { includeInactive?: boolean; assignable?: boolean; eligibleOwner?: boolean } = {},
 ): Promise<UserDto[]> {
   if (options.includeInactive) return apiGet("/users?includeInactive=true");
+  // CRM-VIDEO5 (D9): seletor de dono de OPORTUNIDADE — ativos com perfil comercial (mesma regra da
+  // fila "Sem dono"). O servidor aplica; aqui só se pede.
+  if (options.eligibleOwner) return apiGet("/users?eligibleOwner=true");
   // AUD-CMCRM-004: `assignable` = só ativos (seletores de dono); sem ele, o GET genérico.
   return apiGet(`/users${options.assignable ? "?assignable=true" : ""}`);
 }

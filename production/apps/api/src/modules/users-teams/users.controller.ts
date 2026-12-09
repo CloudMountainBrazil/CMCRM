@@ -50,15 +50,24 @@ export class UsersController {
       "true devolve só usuários ATIVOS (sem convite pendente), mesma projeção mínima — " +
       "seletores de dono (AUD-CMCRM-004). Ignorado quando includeInactive=true.",
   })
+  @ApiQuery({
+    name: "eligibleOwner",
+    required: false,
+    description:
+      "true devolve só ATIVOS com perfil comercial (administrador, executivo ou gestor comercial) — " +
+      "seletor de dono de oportunidade (CRM-VIDEO5/D9). Ignorado quando includeInactive=true.",
+  })
   @ApiOperation({ summary: "Lista usuários reais da organização do tenant autenticado" })
   list(
     @TenantCtx() tenantContext: TenantContext,
     @Query("includeInactive") includeInactive?: string,
     @Query("assignable") assignable?: string,
+    @Query("eligibleOwner") eligibleOwner?: string,
   ) {
     return this.usersTeams.listUsers(tenantContext, {
       includeInactive: includeInactive === "true",
       assignable: assignable === "true",
+      eligibleOwner: eligibleOwner === "true",
     });
   }
 

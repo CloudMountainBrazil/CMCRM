@@ -6,6 +6,7 @@ import { ShineBorder } from "./ShineBorder.js";
 import { signOut } from "../auth/sessao.js";
 import {
   listNotifications,
+  markAllNotificationsRead,
   markNotificationRead,
   type NotificationDto,
 } from "../api/notifications.js";
@@ -248,6 +249,24 @@ export function AppBar({
         ? { to: caminho, search: Object.fromEntries(new URLSearchParams(consulta)) }
         : { to: caminho },
     );
+  }
+
+  // CRM-VIDEO5 (D10a): dispensar sem abrir a tela — um aviso, ou todos. Vale para todo perfil
+  // (a rota de leitura só mexe nos avisos do próprio usuário). Otimista, como o clique no aviso.
+  function marcarComoLido(notification: NotificationDto) {
+    if (notification.readAt) return;
+    setNotifications((current) =>
+      current.map((n) =>
+        n.id === notification.id ? { ...n, readAt: new Date().toISOString() } : n,
+      ),
+    );
+    markNotificationRead(notification.id).catch(() => undefined);
+  }
+
+  function marcarTodosComoLidos() {
+    const agora = new Date().toISOString();
+    setNotifications((current) => current.map((n) => (n.readAt ? n : { ...n, readAt: agora })));
+    markAllNotificationsRead().catch(() => undefined);
   }
 
   const isNavItemVisible = (item: NavItem) =>
@@ -502,36 +521,63 @@ export function AppBar({
               align="end"
               className="z-50 max-h-[360px] w-[320px] overflow-y-auto rounded-lg border border-border bg-surface p-1.5 shadow-sm"
             >
-              <div className="px-2.5 py-1.5 type-card-title text-text">Notificações</div>
+              <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+                <span className="type-card-title text-text">Notificações</span>
+                {unreadCount > 0 ? (
+                  <DropdownMenu.Item
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      marcarTodosComoLidos();
+                    }}
+                    className="cursor-pointer rounded-md px-1.5 py-0.5 font-sans text-xs text-accent outline-none data-[highlighted]:bg-mist"
+                  >
+                    Marcar todos como lidos
+                  </DropdownMenu.Item>
+                ) : null}
+              </div>
               {notifications.length === 0 ? (
                 <p className="px-2.5 py-3 font-sans text-xs text-text-soft">Nenhuma notificação.</p>
               ) : (
                 notifications.map((notification) => (
-                  <DropdownMenu.Item
-                    key={notification.id}
-                    onSelect={() => handleNotificationClick(notification)}
-                    className="flex cursor-pointer gap-2 rounded-md px-2.5 py-2 outline-none data-[highlighted]:bg-mist"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`mt-1 h-1.5 w-1.5 flex-shrink-0 rounded-full ${notification.readAt ? "bg-transparent" : "bg-accent"}`}
-                    />
-                    <div className="flex min-w-0 flex-col">
+                  <div key={notification.id} className="flex items-start gap-1">
+                    <DropdownMenu.Item
+                      onSelect={() => handleNotificationClick(notification)}
+                      className="flex min-w-0 flex-1 cursor-pointer gap-2 rounded-md px-2.5 py-2 outline-none data-[highlighted]:bg-mist"
+                    >
                       <span
-                        className={`font-sans text-xs ${notification.readAt ? "text-text-muted" : "text-text"}`}
-                      >
-                        {notification.title}
-                      </span>
-                      {notification.body ? (
-                        <span className="truncate font-sans text-xs text-text-muted">
-                          {notification.body}
+                        aria-hidden="true"
+                        className={`mt-1 h-1.5 w-1.5 flex-shrink-0 rounded-full ${notification.readAt ? "bg-transparent" : "bg-accent"}`}
+                      />
+                      <div className="flex min-w-0 flex-col">
+                        <span
+                          className={`font-sans text-xs ${notification.readAt ? "text-text-muted" : "text-text"}`}
+                        >
+                          {notification.title}
                         </span>
-                      ) : null}
-                      <span className="font-sans text-xs text-text-muted">
-                        {timeAgo(notification.createdAt)}
-                      </span>
-                    </div>
-                  </DropdownMenu.Item>
+                        {notification.body ? (
+                          <span className="truncate font-sans text-xs text-text-muted">
+                            {notification.body}
+                          </span>
+                        ) : null}
+                        <span className="font-sans text-xs text-text-muted">
+                          {timeAgo(notification.createdAt)}
+                        </span>
+                      </div>
+                    </DropdownMenu.Item>
+                    {notification.readAt ? null : (
+                      <DropdownMenu.Item
+                        aria-label={`Marcar como lido: ${notification.title}`}
+                        title="Marcar como lido"
+                        onSelect={(event) => {
+                          event.preventDefault();
+                          marcarComoLido(notification);
+                        }}
+                        className="mt-1.5 flex-shrink-0 cursor-pointer rounded-md px-1.5 py-0.5 font-sans text-xs text-accent outline-none data-[highlighted]:bg-mist"
+                      >
+                        Marcar como lido
+                      </DropdownMenu.Item>
+                    )}
+                  </div>
                 ))
               )}
             </DropdownMenu.Content>

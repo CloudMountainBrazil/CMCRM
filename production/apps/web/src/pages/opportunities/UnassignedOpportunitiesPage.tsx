@@ -360,7 +360,7 @@ function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
 
 function FilaSemDono() {
   const fila = useAsyncData<OpportunityListItemDto[]>(listUnassignedOpportunities, []);
-  const usuarios = useAsyncData<UserDto[]>(() => listUsers({ assignable: true }), []);
+  const usuarios = useAsyncData<UserDto[]>(() => listUsers({ eligibleOwner: true }), []);
   const [escolha, setEscolha] = useState<Record<string, string>>({});
   const [atribuindo, setAtribuindo] = useState<string | null>(null);
   const [erroDaAcao, setErroDaAcao] = useState<string | null>(null);

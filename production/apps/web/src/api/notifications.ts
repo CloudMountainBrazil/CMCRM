@@ -34,6 +34,11 @@ export function listNotifications(): Promise<NotificationDto[]> {
   return apiGet("/notifications");
 }
 
+/** CRM-VIDEO5 (D10a): marca como lidos todos os avisos do usuário (não reescreve a data dos já lidos). */
+export function markAllNotificationsRead(): Promise<{ marked: number }> {
+  return apiPatch("/notifications/read-all");
+}
+
 export function markNotificationRead(id: string): Promise<NotificationDto> {
   return apiPatch(`/notifications/${id}/read`);
 }

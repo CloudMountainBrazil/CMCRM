@@ -81,3 +81,8 @@ O CMCRM não converte moedas. Onde a tela soma valores (Valor aberto, pipeline, 
 ## Apagar um campo opcional
 
 Para tirar uma informação de uma ficha (por exemplo, o CNPJ de uma empresa, inclusive arquivada), esvazie o campo e salve: o valor é apagado. Campos obrigatórios, como o nome, não aceitam ficar vazios e mostram o motivo.
+
+## Sino e responsável da oportunidade
+
+No sino, cada aviso não lido tem **Marcar como lido**, e o topo da lista tem **Marcar todos como lidos**; vale para todos os perfis, e o menu continua aberto. O aviso de uma oportunidade mostra o nome que ela tem hoje, mesmo que tenha sido renomeada depois. Nos seletores de responsável de oportunidade (**Atribuir a** na fila Sem dono, **Nova oportunidade** e a conversão de lead) aparecem só usuários ativos com perfil de administrador, executivo comercial ou gestor comercial.
+
