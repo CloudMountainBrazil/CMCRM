@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Empresas e enriquecimento (09/12/2026, CRM-L4)
+- **Apagar ou trocar o CNPJ tira o que veio dele.** Quadro de sócios, razão social e nome fantasia vindos da fonte, CNAE, situação, porte, endereço e a proveniência por campo saem da empresa; o que a pessoa digitou fica. Dado público com nome de pessoa sai por corte, não por borrão. Gatilhos e trilha de auditoria seguem ligados. Gravar o mesmo CNPJ só com outra formatação não limpa nada.
+- **"Vínculo econômico" no modal "Nova empresa" ignora empresa arquivada.**
+- **Empresa criada pela integração do Pre-Sales usa o mesmo preenchimento da tela** (inclui nome fantasia) e, se a fonte estiver fora na primeira tentativa, tenta de novo logo em seguida, fora da transação e sem sobrescrever enriquecimento já gravado.
+- **A busca de oportunidades também encontra pelo nome, nome fantasia e razão social da empresa**, sempre dentro do recorte de visibilidade do usuário (lista, Copiloto e busca global).
+
 ### Três defeitos de permissão do vídeo (09/12/2026, CRM-L3)
 - **Pipelines e etapas abre para o Administrador com perfil Diretor Comercial.** A tela decidia pelo próprio carregamento do shell (sete chamadas); se uma falhasse, o usuário ficava nulo e a tela se declarava "área restrita" mesmo para quem tem `business.write`. Agora usa o usuário que a guarda da Administração já resolveu. Quem não tem `business.write` (Visualizador) segue vendo a recusa.
 - **O Gestor passa a ver "Atribuir responsável" em Relatórios › Qualidade dos dados.** A oportunidade sem dono não está em equipe nenhuma e ficava fora da lista do Gestor, então o grupo "Oportunidade sem responsável" nascia vazio. Quem atribui (Administrador, Executivo, Gestor) recebe também as sem dono. O botão aparece só para esses perfis; Diretor e Pré-vendas deixam de ver um botão que o servidor recusava (403). Criar tarefa em lote segue por `business.write`.

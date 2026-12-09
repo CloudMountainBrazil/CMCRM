@@ -40,6 +40,7 @@ import {
   type OpportunityViewerScope,
 } from "../permissions/opportunity-scope.js";
 import { ESTADO_DA_ULTIMA_PROPOSTA_DO_PRESALES_SQL } from "../proposals/presales-estado.js";
+import { opportunityTextMatch } from "./opportunity-text-search.js";
 
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
@@ -193,9 +194,7 @@ export class OpportunitiesService {
          * combinar como `(scope) AND (companyId) AND ((A) OR (B))`, que é o que sempre foi a
          * intenção.
          */
-        builder = builder.where(
-          sql<boolean>`((opportunities.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(opportunities.name) % f_unaccent(${trimmed})))`,
-        );
+        builder = builder.where(opportunityTextMatch(trimmed));
       }
 
       const rows = await builder.orderBy("opportunities.created_at", "desc").limit(500).execute();
