@@ -9,7 +9,10 @@ import {
 } from "@nestjs/common";
 // doc 10 §6 item 1 (achado da Fase 0): @Inject() explícito em todo construtor Nest.
 import { randomInt } from "node:crypto";
-import { PERFIS_COMERCIAIS_QUE_ATRIBUEM } from "../opportunities/perfis-que-atribuem.js";
+import {
+  PERFIS_COMERCIAIS_DONOS_DE_ADMIN,
+  PERFIS_COMERCIAIS_QUE_ATRIBUEM,
+} from "../opportunities/perfis-que-atribuem.js";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -220,8 +223,12 @@ export class UsersTeamsService {
               qb
                 .leftJoin("permission_profiles as pp", "pp.id", "users.permission_profile_id")
                 .where((eb) =>
+                  // CRM-VIDEO5b: org_admin só com perfil comercial (`perfilComercialPodeSerDono`).
                   eb.or([
-                    eb("users.role", "=", "org_admin"),
+                    eb.and([
+                      eb("users.role", "=", "org_admin"),
+                      eb("pp.slug", "in", [...PERFIS_COMERCIAIS_DONOS_DE_ADMIN]),
+                    ]),
                     eb("pp.slug", "in", [...PERFIS_COMERCIAIS_QUE_ATRIBUEM]),
                   ]),
                 ),
