@@ -102,6 +102,15 @@ export const LEAD_SCORE_WEIGHTS = {
   ambiguousMatches: { penalty: 0 },
 } as const;
 
+/**
+ * Cortes das classes. S-CRM-06 (L6, 09/12/2026): com o corte de "quente" em 65 a classe era
+ * inalcançável — a única parcela medida é a origem (±5), logo o máximo real é base 50 + 5 = 55.
+ * O menor ajuste que resolve é baixar o corte para o máximo real (55): lead de origem
+ * formulario/evento/api (as pontas positivas medidas) vira "quente"; nada mais muda de classe.
+ * Os pesos ficam como estão (medidos). A nota é calculada em leitura, não há valor gravado.
+ */
+export const LEAD_SCORE_CUTS = { quente: 55, neutro: 35 } as const;
+
 export function computeLeadScore(input: LeadScoreInput): {
   score: number;
   severity: LeadScoreSeverity;
@@ -153,10 +162,12 @@ export function computeLeadScore(input: LeadScoreInput): {
     0,
     Math.min(100, LEAD_SCORE_WEIGHTS.base + factors.reduce((sum, f) => sum + f.weight, 0)),
   );
-  // S-CRM-06 (dono, 06/12/2026): "quente" (>= 65) é inalcançável hoje POR DESENHO — só a origem
-  // pesa (±5), então o máximo é 55. Corte e pesos ficam como estão; o selo "parcial" da tela
-  // já avisa que a nota é parcial. Ver docs/05-DECISOES.md ("CRM-G3").
-  const severity: LeadScoreSeverity = score >= 65 ? "quente" : score >= 35 ? "neutro" : "frio";
+  const severity: LeadScoreSeverity =
+    score >= LEAD_SCORE_CUTS.quente
+      ? "quente"
+      : score >= LEAD_SCORE_CUTS.neutro
+        ? "neutro"
+        : "frio";
 
   return { score, severity, factors };
 }

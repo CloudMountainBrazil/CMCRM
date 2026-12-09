@@ -10,39 +10,44 @@ import {
   IsUUID,
   Max,
   Min,
-  MinLength,
   ValidateNested,
 } from "class-validator";
 import { IDIOMAS, MODOS_DE_ORIENTACAO, type ProjectSheet } from "../presales-sheet.js";
 
 /**
+ * ACH-E-02 (L6): os campos OBRIGATÓRIOS da ficha não são validados aqui. Aqui só se confere o TIPO
+ * do que chegou (texto é texto); "o que falta" é regra de negócio e vive em `faltamNaFicha()`,
+ * chamada por `PresalesService.criarDemanda`, que devolve 422 com a lista legível. Quando o DTO
+ * recusava campo ausente, o `ValidationPipe` global respondia 400 antes de o serviço rodar e a
+ * lista nunca chegava à tela.
+ *
  * A ficha confirmada pelo vendedor (D09). Os campos e o `required` vêm de `ProjectSheet` da spec
  * `docs/cdc/16-contratos/presales-inbound.v1.yaml` — não são escolha desta tela.
  */
 export class ProjectSheetDto implements ProjectSheet {
   @ApiProperty()
+  @IsOptional()
   @IsString()
-  @MinLength(1)
   title!: string;
 
   @ApiProperty()
+  @IsOptional()
   @IsString()
-  @MinLength(1)
   vertical!: string;
 
   @ApiProperty()
+  @IsOptional()
   @IsString()
-  @MinLength(1)
   description!: string;
 
   @ApiProperty({ description: "AAAA-MM-DD — prazo de entrega da proposta/edital" })
+  @IsOptional()
   @IsString()
-  @MinLength(10)
   deadline!: string;
 
   @ApiProperty({ description: "AAAA-MM-DD" })
+  @IsOptional()
   @IsString()
-  @MinLength(10)
   proposal_validity_date!: string;
 
   @ApiProperty({ required: false, enum: IDIOMAS })
@@ -56,7 +61,8 @@ export class ProjectSheetDto implements ProjectSheet {
   proposal_language?: (typeof IDIOMAS)[number];
 
   @ApiProperty({ enum: MODOS_DE_ORIENTACAO })
-  @IsIn(MODOS_DE_ORIENTACAO)
+  @IsOptional()
+  @IsString()
   ai_orientation_mode!: (typeof MODOS_DE_ORIENTACAO)[number];
 
   @ApiProperty({ required: false })

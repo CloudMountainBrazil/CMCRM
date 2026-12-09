@@ -1,4 +1,9 @@
-import { getActiveUser, esquecerSessao } from "../auth/sessao.js";
+import {
+  getActiveUser,
+  esquecerSessao,
+  CODIGO_CONTA_DESATIVADA,
+  registrarContaDesativada,
+} from "../auth/sessao.js";
 import { generateRequestId, generateTraceparent } from "../observability/trace-propagation.js";
 import { sinalizarBloqueioDeLicenca, sinalizarLicencaVerificada } from "../shared/licenca.js";
 import { API_BASE_URL } from "./base-url.js";
@@ -48,6 +53,7 @@ function redirecionarSeForGateDeSessao(status: number, corpo: { code?: string })
     return;
   }
   if (status === 401) {
+    if (corpo.code === CODIGO_CONTA_DESATIVADA) registrarContaDesativada();
     esquecerSessao();
     if (caminhoAtual !== "/login" && caminhoAtual !== "/senha") window.location.assign("/login");
   }

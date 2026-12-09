@@ -162,4 +162,56 @@ describe("JwtAuthGuard: token antigo é recusado depois de logout/troca de senha
       .expect(401);
     expect(res.body.message).toBeTruthy();
   });
+
+  it("A-NEW-04: depois de desativar o usuário, token, refresh e login dizem ACCOUNT_DISABLED (não 'sessão encerrada')", async () => {
+    const alvo = await createSyntheticUser(org, "desativado@cmcrm-a-new-04.test", "member");
+    await definirSenhaDireta(alvo.id, senha);
+    const { accessToken, refreshToken } = await login(app, alvo.email, senha);
+    const { accessToken: tokenDoAdmin } = await login(app, admin.email, senhaDoAdmin);
+
+    await request(app.getHttpServer())
+      .post(`/users/${alvo.id}/deactivate`)
+      .set("Authorization", `Bearer ${tokenDoAdmin}`)
+      .send({})
+      .expect(201);
+
+    const mensagem = "Sua conta foi desativada. Fale com o administrador da sua empresa.";
+    const comToken = await request(app.getHttpServer())
+      .get("/session")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .expect(401);
+    expect(comToken.body).toMatchObject({ code: "ACCOUNT_DISABLED", message: mensagem });
+
+    const pendente = await request(app.getHttpServer())
+      .get("/auth/password-policy")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .expect(401);
+    expect(pendente.body).toMatchObject({ code: "ACCOUNT_DISABLED" });
+
+    const renovar = await request(app.getHttpServer())
+      .post("/auth/refresh")
+      .send({ refreshToken })
+      .expect(401);
+    expect(renovar.body).toMatchObject({ code: "ACCOUNT_DISABLED", message: mensagem });
+
+    const entrar = await request(app.getHttpServer())
+      .post("/auth/login")
+      .send({ email: alvo.email, senha })
+      .expect(401);
+    expect(entrar.body).toMatchObject({ code: "ACCOUNT_DISABLED", message: mensagem });
+
+    // Sessão encerrada por logout continua genérica: sem `code`.
+    const outro = await createSyntheticUser(org, "logout2@cmcrm-a-new-04.test", "member");
+    await definirSenhaDireta(outro.id, senha);
+    const sessao = await login(app, outro.email, senha);
+    await request(app.getHttpServer())
+      .post("/auth/logout")
+      .send({ refreshToken: sessao.refreshToken })
+      .expect(204);
+    const generica = await request(app.getHttpServer())
+      .get("/session")
+      .set("Authorization", `Bearer ${sessao.accessToken}`)
+      .expect(401);
+    expect(generica.body.code).toBeUndefined();
+  });
 });

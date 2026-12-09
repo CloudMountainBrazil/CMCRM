@@ -12,6 +12,7 @@ import type { Database, TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { getCurrentTraceId } from "../../observability/trace-propagation.js";
 import { AuthService } from "./auth.service.js";
+import { contaDesativada } from "./conta-desativada.js";
 import { SessionRevocationCache } from "./session-revocation-cache.service.js";
 import { SessionTokenService } from "./session-token.service.js";
 import type { CmcrmTokenClaims } from "./token-claims.js";
@@ -106,13 +107,14 @@ export class SessaoPendenteGuard implements CanActivate {
 
     const sid = typeof claims.sid === "string" ? claims.sid : undefined;
     if (sid && (await this.sessaoRevogada(sid))) {
+      if (await this.auth.revogadaPorDesativacao(sid)) throw contaDesativada();
       throw new UnauthorizedException("sessão encerrada — faça login novamente");
     }
 
     const usuario = await this.auth.lerUsuario({ organizationId }, String(claims.sub));
     if (!usuario) throw new UnauthorizedException("sessão inválida");
     if (usuario.status === "inativo" || usuario.status === "removido") {
-      throw new UnauthorizedException("acesso desativado — procure o administrador da organização");
+      throw contaDesativada();
     }
 
     request.tenantContext = {

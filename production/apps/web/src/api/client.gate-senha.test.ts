@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiGet } from "./client.js";
 
+const registrar = vi.fn();
 vi.mock("../auth/sessao.js", () => ({
   getActiveUser: vi.fn().mockResolvedValue({ access_token: "token-de-teste" }),
   esquecerSessao: vi.fn(),
+  CODIGO_CONTA_DESATIVADA: "ACCOUNT_DISABLED",
+  registrarContaDesativada: (...args: unknown[]) => registrar(...args),
 }));
 
 /**
@@ -44,5 +47,40 @@ describe("client: 403 PASSWORD_CHANGE_REQUIRED", () => {
     stub("/senha");
     await expect(apiGet("/companies")).rejects.toMatchObject({ status: 403 });
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("client: 401 ACCOUNT_DISABLED (A-NEW-04)", () => {
+  const assign = vi.fn();
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    assign.mockReset();
+    registrar.mockReset();
+  });
+
+  function stub(code?: string) {
+    vi.stubGlobal("window", { location: { pathname: "/app/today", assign } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({ statusCode: 401, message: "x", ...(code ? { code } : {}) }),
+      }),
+    );
+  }
+
+  it("guarda o aviso de conta desativada e leva ao login", async () => {
+    stub("ACCOUNT_DISABLED");
+    await expect(apiGet("/companies")).rejects.toMatchObject({ status: 401 });
+    expect(registrar).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith("/login");
+  });
+
+  it("401 genérico não guarda aviso", async () => {
+    stub();
+    await expect(apiGet("/companies")).rejects.toMatchObject({ status: 401 });
+    expect(registrar).not.toHaveBeenCalled();
+    expect(assign).toHaveBeenCalledWith("/login");
   });
 });
