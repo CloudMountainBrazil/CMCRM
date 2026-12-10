@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Automação na criação e importação em lote medidas (10/12/2026, CRM-L11c)
+- **Criar uma empresa com CNPJ faz uma única consulta à fonte.** O cartão obtido antes do cadastro é reaproveitado para registrar a execução e os campos; não há segunda consulta.
+- **Importar empresas por planilha não consulta a fonte.** A importação grava as linhas e não enriquece nenhuma: importar 3 ou 3.000 empresas gera zero consulta. Para enriquecer, use "Enriquecer agora" em cada empresa. Cada empresa criada pela integração do Pré-Vendas faz uma consulta, uma por chamada.
+- **Regras de automação "registro criado" da empresa leem só campos já existentes na linha:** nome, tipo, segmento, setor, potencial, origem, situação do relacionamento, estratégica, responsável, domínio, CNPJ e campos personalizados. Porte, CNAE, situação cadastral e sócios não fazem parte desses campos, antes e depois do L11b.
+
 ### Enriquecimento automático passa a registrar os dados (10/12/2026, CRM-L11b)
 - **O painel "Dados enriquecidos" da ficha mostra os dados logo após criar a empresa ou trocar o CNPJ.** Antes, o enriquecimento automático só preenchia as colunas da empresa; o painel lê a tabela de campos e ficava em "Nenhum dado enriquecido ainda" até alguém usar "Enriquecer agora". Agora criação (tela e integração do Pré-vendas) e troca de CNPJ usam o mesmo serviço do botão: registram a execução (origem `criacao` ou `troca_cnpj`) e gravam os campos, com fonte, data e confiança.
 - **Só a fonte gratuita (Receita via data-proxy).** O automático nunca gasta cota da Econodata. Se a fonte estiver fora do ar, a empresa é salva do mesmo jeito, a execução fica como "falha" e "Enriquecer agora" continua disponível.
