@@ -227,24 +227,47 @@ describe("CRM-L10 item 2: trocar o CNPJ enriquece o novo", () => {
   let fonteFora = false;
   const consultas: string[] = [];
   const http = () => request(app.getHttpAdapter().getInstance().server);
+  const cartaoDa = async (cnpj: string | null | undefined) => {
+    consultas.push(String(cnpj));
+    if (fonteFora || !cnpj) return null;
+    return {
+      cnpj,
+      legalName: "BANCO NOVO S.A.",
+      tradeName: "BANCO NOVO",
+      cnaeCode: "6422100",
+      cnaeDescription: "Bancos múltiplos",
+      cnaeSecondary: [],
+      registrationStatus: "ATIVA",
+      legalNature: "Sociedade Anônima",
+      companySize: "DEMAIS",
+      address: null,
+      partners: [{ name: "SOCIO NOVO", qualification: "Diretor" }],
+      source: "brasilapi",
+      // O orquestrador (`fieldsFromBrasilApi`) lê o cartão inteiro, como o da fonte real.
+      registrationStatusReason: null,
+      registrationStatusDate: null,
+      legalNatureCode: null,
+      companySizeCode: null,
+      municipalityIbgeCode: null,
+      branchType: null,
+      shareCapital: null,
+      phones: [],
+      email: null,
+      openedOn: null,
+      simplesStatus: null,
+      meiStatus: null,
+      taxRegimeHistory: [],
+      provider: "brasilapi",
+      observedAt: null,
+    };
+  };
+  // CRM-L11b: a troca de CNPJ consulta pela `consultarFonte` do serviço de CNPJ (caminho único).
   const fonte = {
-    tryEnrich: async (cnpj: string | null | undefined) => {
-      consultas.push(String(cnpj));
-      if (fonteFora || !cnpj) return null;
-      return {
-        cnpj,
-        legalName: "BANCO NOVO S.A.",
-        tradeName: "BANCO NOVO",
-        cnaeCode: "6422100",
-        cnaeDescription: "Bancos múltiplos",
-        cnaeSecondary: [],
-        registrationStatus: "ATIVA",
-        legalNature: "Sociedade Anônima",
-        companySize: "DEMAIS",
-        address: null,
-        partners: [{ name: "SOCIO NOVO", qualification: "Diretor" }],
-        source: "brasilapi",
-      };
+    tryEnrich: cartaoDa,
+    consultarFonte: async (digits: string) => {
+      const c = await cartaoDa(digits);
+      if (!c) throw new Error("fonte fora do ar");
+      return c;
     },
   };
 
@@ -292,7 +315,7 @@ describe("CRM-L10 item 2: trocar o CNPJ enriquece o novo", () => {
     const id = await empresaComCartaoAntigo("Troca L10");
     const res = await http().patch(`/companies/${id}`).send({ taxId: NOVO });
     expect(res.status).toBe(200);
-    expect(consultas).toContain(NOVO);
+    expect(consultas).toContain("00000000000191");
     const depois = await cartao(id);
     expect(depois).toMatchObject({ taxId: NOVO, cnae: "6422100", situacao: "ATIVA" });
     expect(depois.fantasia).toBe("BANCO NOVO");

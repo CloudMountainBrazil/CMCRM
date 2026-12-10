@@ -112,3 +112,7 @@ Logs em JSON (Pino), traços OpenTelemetry, erros no GlitchTip (compatível com 
 
 ### Conta desativada na autenticação (CRM-L6, A-NEW-04)
 `POST /auth/login`, `POST /auth/refresh`, `JwtAuthGuard` e `SessaoPendenteGuard` respondem 401 `{ statusCode, code: "ACCOUNT_DISABLED", message }` quando a conta está `inativo`/`removido` ou quando a sessão foi revogada com o motivo `desativacao` (`contaDesativada()` em `modules/auth/conta-desativada.ts`; `AuthService.revogadaPorDesativacao` só roda no caminho de recusa). A web (`api/client.ts`, `auth/sessao.ts`) guarda o aviso e `LoginPage` o mostra uma vez.
+
+## Enriquecimento automático por CNPJ: caminho único (CRM-L11b, 10/12/2026)
+
+Criação de empresa (tela e integração F3) e troca de CNPJ chamam `EnrichmentService.enrichAutomatically`, que é `enrichCompany` com `automatico: true`, o mesmo serviço do "Enriquecer agora". A chamada acontece fora da transação do insert/PATCH, nunca lança e registra `enrichment_runs` (`trigger_type` `criacao` ou `troca_cnpj`) e `company_enrichment_fields`, que o painel da ficha lê. Diferenças do manual: não consulta a Econodata (D07), não toca cota e não sobrescreve na coluna a razão social digitada; grava também `companies.partners` e `trade_name` (coalesce), que o vínculo econômico e a ficha leem. A consulta ao data-proxy é única: `CnpjEnrichmentService.consultarFonte`; `tryEnrich` só devolve o cartão (nome da empresa na criação, bootstrap de organização) e não grava nada. `enriched_at` é o instante da gravação após uma consulta real; a velocidade vem do cache do próprio proxy.

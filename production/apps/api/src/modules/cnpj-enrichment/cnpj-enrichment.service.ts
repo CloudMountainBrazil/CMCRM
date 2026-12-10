@@ -190,6 +190,21 @@ export class CnpjEnrichmentService {
     return { baseUrl, apiKey };
   }
 
+  /**
+   * A ÚNICA chamada de rede ao data-proxy do CMSaaS para um CNPJ já validado (CRM-L11b). Lança os
+   * erros crus da fonte (`CnpjLookupNotFoundError`/`CnpjLookupUnavailableError`): `lookup` os
+   * traduz em HTTP, `tryEnrich` os engole, e o orquestrador de enriquecimento
+   * (`EnrichmentService.enrichCompany`) os registra na execução. Nenhum cache aqui — o cache é do
+   * proxy (`fetched_at`/`served_from_cache`), e é por isso que a resposta pode vir em milissegundos.
+   */
+  async consultarFonte(
+    digits: string,
+    organizationId?: string | null,
+  ): Promise<CnpjEnrichmentResult> {
+    const deps = await this.dataProxyDeps();
+    return fetchCnpjFromDataProxy(digits, deps, { organizationId: organizationId ?? null });
+  }
+
   /** Fail-fast real (dígito verificador) antes de qualquer chamada externa — nunca gasta uma consulta com CNPJ obviamente inválido. */
   async lookup(rawCnpj: string, organizationId?: string | null): Promise<CnpjEnrichmentResult> {
     const digits = normalizeCnpj(rawCnpj);
@@ -197,8 +212,7 @@ export class CnpjEnrichmentService {
       throw new BadRequestException("CNPJ inválido (dígito verificador não confere)");
 
     try {
-      const deps = await this.dataProxyDeps();
-      return await fetchCnpjFromDataProxy(digits, deps, { organizationId: organizationId ?? null });
+      return await this.consultarFonte(digits, organizationId);
     } catch (err) {
       if (err instanceof CnpjLookupNotFoundError) throw new NotFoundException(err.message);
       // Estado próprio (TAREFA X2, ponto 3): nunca aparece como "não encontrado" nem vazio —
@@ -210,8 +224,10 @@ export class CnpjEnrichmentService {
   }
 
   /**
-   * Enriquecimento "melhor esforço" — usado pelos dois cadastros reais (bootstrap/empresa)
-   * DEPOIS de o CNPJ já ter sido aceito no formulário: uma falha aqui NUNCA bloqueia a
+   * Consulta "melhor esforço" — só DEVOLVE o cartão (nunca grava): usada pelo bootstrap de
+   * organização e para o nome da empresa na criação. O registro do enriquecimento da empresa
+   * (execução + campos) é do `EnrichmentService.enrichAutomatically`, o mesmo caminho do
+   * "Enriquecer agora". Roda DEPOIS de o CNPJ já ter sido aceito no formulário: uma falha aqui NUNCA bloqueia a
    * criação do tenant/empresa (mesma disciplina de "produto funciona com integração
    * indisponível", doc 00 §5 regra 9) — só resulta em colunas de enriquecimento nulas,
    * registrado em log real, nunca em erro silencioso disfarçado de sucesso.
@@ -224,8 +240,7 @@ export class CnpjEnrichmentService {
     const digits = normalizeCnpj(rawCnpj);
     if (!isValidCnpj(digits)) return null;
     try {
-      const deps = await this.dataProxyDeps();
-      return await fetchCnpjFromDataProxy(digits, deps, { organizationId: organizationId ?? null });
+      return await this.consultarFonte(digits, organizationId);
     } catch (err) {
       this.logger.warn(
         `enriquecimento de CNPJ ${digits} falhou (não bloqueia o cadastro): ${err instanceof Error ? err.message : String(err)}`,

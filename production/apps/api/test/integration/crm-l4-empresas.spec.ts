@@ -301,7 +301,8 @@ describe("CRM-L4 item 3: POST /companies da integração F3 enriquece como a tel
   let org: SyntheticOrg;
   let service: PresalesInboundService;
   let app: NestFastifyApplication;
-  const tryEnrich = vi.fn();
+  // CRM-L11b: a criação pela integração consulta a fonte por `consultarFonte` (caminho único).
+  const consultarFonte = vi.fn();
   const par = {} as VerifiedPair;
 
   beforeAll(async () => {
@@ -335,7 +336,7 @@ describe("CRM-L4 item 3: POST /companies da integração F3 enriquece como a tel
       ],
     })
       .overrideProvider(CnpjEnrichmentService)
-      .useValue({ tryEnrich })
+      .useValue({ tryEnrich: async () => null, consultarFonte })
       .compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     await app.init();
@@ -361,8 +362,8 @@ describe("CRM-L4 item 3: POST /companies da integração F3 enriquece como a tel
       .executeTakeFirstOrThrow();
 
   it("grava o mesmo conjunto de colunas da tela (inclui nome fantasia)", async () => {
-    tryEnrich.mockReset();
-    tryEnrich.mockResolvedValue(resultado({ cnpj: "07689002000189", tradeName: "EMBRAER" }));
+    consultarFonte.mockReset();
+    consultarFonte.mockResolvedValue(resultado({ cnpj: "07689002000189", tradeName: "EMBRAER" }));
     const res = await service.criarEmpresa(par, org.id, "idem-l4-embraer-01", {
       name: "Embraer S.A.",
       tax_id: "07689002000189",
@@ -376,17 +377,17 @@ describe("CRM-L4 item 3: POST /companies da integração F3 enriquece como a tel
     expect(row.enrichedAt).not.toBeNull();
   });
 
-  it("fonte indisponível na 1ª tentativa: tenta de novo FORA da transação e enriquece, sem duplicar", async () => {
-    tryEnrich.mockReset();
-    tryEnrich.mockResolvedValueOnce(null).mockResolvedValue(resultado({ cnpj: "11222333000181" }));
+  it("fonte indisponível: empresa nasce sem enriquecimento (1 consulta, run 'falha'); repetir a chave não consulta de novo", async () => {
+    consultarFonte.mockReset();
+    consultarFonte.mockRejectedValue(new Error("fonte fora do ar"));
     const res = await service.criarEmpresa(par, org.id, "idem-l4-retry-0001", {
       name: "Empresa que pegou a fonte fora",
       tax_id: "11222333000181",
     });
     expect(res.status).toBe(201);
     const id = (res.corpo as { crm_company_id: string }).crm_company_id;
-    expect((await linha(id)).enrichedAt).not.toBeNull();
-    expect(tryEnrich).toHaveBeenCalledTimes(2);
+    expect((await linha(id)).enrichedAt).toBeNull();
+    expect(consultarFonte).toHaveBeenCalledTimes(1);
 
     // Mesma chave de idempotência: devolve a resposta guardada e NÃO consulta a fonte de novo.
     const repetida = await service.criarEmpresa(par, org.id, "idem-l4-retry-0001", {
@@ -394,11 +395,10 @@ describe("CRM-L4 item 3: POST /companies da integração F3 enriquece como a tel
       tax_id: "11222333000181",
     });
     expect((repetida.corpo as { crm_company_id: string }).crm_company_id).toBe(id);
-    expect(tryEnrich).toHaveBeenCalledTimes(2);
+    expect(consultarFonte).toHaveBeenCalledTimes(1);
   });
 });
 
-// ─── Item 4 — busca de oportunidades pelo nome da empresa ────────────────────────────────────
 describe("CRM-L4 item 4: busca de oportunidades casa com o nome da empresa, dentro do recorte", () => {
   let org: SyntheticOrg;
   let app: NestFastifyApplication;
