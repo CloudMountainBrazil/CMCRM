@@ -52,15 +52,17 @@ export class CompanyProductsService {
     tenantContext: TenantContext,
     companyId: string | undefined,
     viewerEmail?: string,
+    read = false,
   ): Promise<void> {
     if (!companyId) throw new BadRequestException("companyId é obrigatório");
     // `CompaniesService.findById` já lança `NotFoundException` (404 honesto) para empresa
     // inexistente ou fora do tenant — nada a converter aqui, diferente de `OpportunitiesService`.
-    await this.companies.findById(tenantContext, companyId, viewerEmail);
+    // CRM-L12: a listagem (aba Produtos da ficha) lê com o critério da lista; escrita só a própria.
+    await this.companies.findById(tenantContext, companyId, viewerEmail, { read });
   }
 
   async list(tenantContext: TenantContext, companyId?: string, viewerEmail?: string) {
-    await this.assertCompanyExists(tenantContext, companyId, viewerEmail);
+    await this.assertCompanyExists(tenantContext, companyId, viewerEmail, true);
     return withTenant(this.db, tenantContext, (trx) =>
       selectItems(trx)
         .where("company_products.company_id", "=", companyId!)

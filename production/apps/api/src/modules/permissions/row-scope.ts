@@ -60,3 +60,21 @@ export async function resolveOwnerRowCondition(
   const column = sql.ref(table + ".owner_user_id");
   return sql<boolean>`${column} = ${viewer.userId}`;
 }
+
+/**
+ * CRM-L12 (dono, 10/12/2026) — predicado de LEITURA de empresa. A lista libera a fila "sem
+ * responsável" (`semDono`) para o Executivo e o Visualizador; a ficha e as sub-rotas de leitura
+ * seguem o MESMO critério: dono = o viewer OU sem dono. Empresa de OUTRA pessoa continua fora
+ * (404). ESCRITA não usa este predicado: segue `resolveOwnerRowCondition` (só o dono). O `or` vai
+ * entre parênteses para não anular os filtros já aplicados ao builder.
+ */
+export async function resolveCompanyReadCondition(
+  trx: Transaction<Database>,
+  viewerEmail: string,
+): Promise<RawBuilder<boolean> | null> {
+  const viewer = await resolveOwnRowsViewer(trx, viewerEmail);
+  if (!viewer) return sql<boolean>`false`;
+  if (!isOwnRowsProfile(viewer)) return null;
+  const column = sql.ref("companies.owner_user_id");
+  return sql<boolean>`(${column} is null or ${column} = ${viewer.userId})`;
+}

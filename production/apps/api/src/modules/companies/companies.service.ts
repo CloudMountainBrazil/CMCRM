@@ -13,6 +13,7 @@ import { sql } from "kysely";
 import { assertOwnerAssignable } from "./owner-assignable.js";
 import {
   isOwnRowsProfile,
+  resolveCompanyReadCondition,
   resolveOwnerRowCondition,
   resolveOwnRowsViewer,
 } from "../permissions/row-scope.js";
@@ -640,12 +641,24 @@ export class CompaniesService {
   /**
    * `viewerEmail` opcional (chamadores internos sem sessão não passam): com ele, quem só enxerga
    * as próprias contas (CRM-B) recebe 404 — igual ao inexistente — para conta de outro dono.
+   *
+   * `options.read` (CRM-L12): só as rotas de LEITURA da ficha passam `true`. O recorte então é o
+   * da lista — conta própria OU sem dono; conta de outro dono segue 404. Sem a opção (padrão) o
+   * recorte é o estrito de dono, que é o que os guardas de ESCRITA e de vínculo de outros módulos
+   * (tarefa, reunião, documento, grupo econômico...) precisam: só o dono.
    */
-  async findById(tenantContext: TenantContext, id: string, viewerEmail?: string) {
+  async findById(
+    tenantContext: TenantContext,
+    id: string,
+    viewerEmail?: string,
+    options?: { read?: boolean },
+  ) {
     const company = await withTenant(this.db, tenantContext, async (trx) => {
       let builder = this.selectDetail(trx, id);
       const ownerScope = viewerEmail
-        ? await resolveOwnerRowCondition(trx, viewerEmail, "companies")
+        ? options?.read
+          ? await resolveCompanyReadCondition(trx, viewerEmail)
+          : await resolveOwnerRowCondition(trx, viewerEmail, "companies")
         : null;
       if (ownerScope) builder = builder.where(ownerScope);
       return builder.executeTakeFirst();

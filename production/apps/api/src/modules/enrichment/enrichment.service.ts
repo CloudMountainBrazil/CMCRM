@@ -10,7 +10,7 @@ import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
+import { resolveCompanyReadCondition, resolveOwnerRowCondition } from "../permissions/row-scope.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import { companyNameFrom } from "../cnpj-enrichment/economic-link.js";
@@ -441,10 +441,14 @@ export class EnrichmentService {
     trx: Transaction<Database>,
     companyId: string,
     viewerEmail?: string,
+    read = false,
   ): Promise<void> {
     let builder = trx.selectFrom("companies").select(["id"]).where("id", "=", companyId);
     if (viewerEmail) {
-      const ownerScope = await resolveOwnerRowCondition(trx, viewerEmail, "companies");
+      // CRM-L12: leitura segue o critério da lista (própria OU sem dono); escrita só a própria.
+      const ownerScope = read
+        ? await resolveCompanyReadCondition(trx, viewerEmail)
+        : await resolveOwnerRowCondition(trx, viewerEmail, "companies");
       if (ownerScope) builder = builder.where(ownerScope);
     }
     const company = await builder.executeTakeFirst();
@@ -457,7 +461,7 @@ export class EnrichmentService {
     viewerEmail?: string,
   ): Promise<CompanyEnrichmentDto> {
     const { fields, latestRun } = await withTenant(this.db, tenantContext, async (trx) => {
-      await this.assertCompanyInScope(trx, companyId, viewerEmail);
+      await this.assertCompanyInScope(trx, companyId, viewerEmail, true);
 
       const fieldRows = await trx
         .selectFrom("company_enrichment_fields")
@@ -489,7 +493,7 @@ export class EnrichmentService {
     viewerEmail?: string,
   ): Promise<EnrichmentRunDto[]> {
     return withTenant(this.db, tenantContext, async (trx) => {
-      if (viewerEmail) await this.assertCompanyInScope(trx, companyId, viewerEmail);
+      if (viewerEmail) await this.assertCompanyInScope(trx, companyId, viewerEmail, true);
       const rows = await trx
         .selectFrom("enrichment_runs")
         .selectAll()

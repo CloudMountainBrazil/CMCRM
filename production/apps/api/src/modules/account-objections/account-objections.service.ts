@@ -2,7 +2,7 @@ import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
+import { resolveCompanyReadCondition, resolveOwnerRowCondition } from "../permissions/row-scope.js";
 
 export const ACCOUNT_OBJECTION_RESOLUTIONS = ["resolvida", "descartada"] as const;
 export type AccountObjectionResolution = (typeof ACCOUNT_OBJECTION_RESOLUTIONS)[number];
@@ -74,9 +74,16 @@ export class AccountObjectionsService {
    * CRM-B2: objeção herda o dono da CONTA. Executivo/Visualizador só enxergam e alteram as
    * objeções de conta própria (fora do escopo = vazio na lista, 404 na escrita).
    */
-  private async companyScopedIds(trx: Transaction<Database>, viewerEmail: string | undefined) {
+  private async companyScopedIds(
+    trx: Transaction<Database>,
+    viewerEmail: string | undefined,
+    read = false,
+  ) {
+    // CRM-L12: a LEITURA da lista segue o critério da ficha (própria OU sem dono); a escrita só a própria.
     const scope = viewerEmail
-      ? await resolveOwnerRowCondition(trx, viewerEmail, "companies")
+      ? read
+        ? await resolveCompanyReadCondition(trx, viewerEmail)
+        : await resolveOwnerRowCondition(trx, viewerEmail, "companies")
       : null;
     if (!scope) return null;
     return trx.selectFrom("companies").select("companies.id").where(scope);
@@ -84,7 +91,7 @@ export class AccountObjectionsService {
 
   async list(tenantContext: TenantContext, companyId: string, viewerEmail?: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const ids = await this.companyScopedIds(trx, viewerEmail);
+      const ids = await this.companyScopedIds(trx, viewerEmail, true);
       return trx
         .selectFrom("account_objections")
         .select(DETAIL_COLUMNS)

@@ -145,7 +145,7 @@ export class CompaniesController {
     @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
   ) {
-    return this.companies.findById(tenantContext, id, viewerEmail);
+    return this.companies.findById(tenantContext, id, viewerEmail, { read: true });
   }
 
   @Post()
@@ -217,7 +217,7 @@ export class CompaniesController {
     @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
   ) {
-    await this.companies.findById(tenantContext, id, viewerEmail);
+    await this.companies.findById(tenantContext, id, viewerEmail, { read: true });
     return this.accountIntelligence.getPanel(tenantContext, viewerEmail, id);
   }
 
