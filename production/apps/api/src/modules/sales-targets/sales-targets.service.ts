@@ -139,17 +139,11 @@ export class SalesTargetsService {
   }
 
   /**
-   * CRM-L3 (item 3, dono, 09/12/2026): o Visualizador (somente leitura) VÊ as metas da organização —
-   * as de liderança sem alvo de equipe nem de vendedor (`user_id` e `team_id` nulos). Antes caía no
-   * "só as próprias" (CRM-B) e a tela mostrava "Nenhuma meta da organização" com metas cadastradas.
-   * É só leitura: criar/alterar/remover seguem em `canManage`/`canWriteBusinessData`, que ele não tem.
-   * Executivo e Pré-vendas continuam só com as próprias (CRM-V). Equipe e vendedor de outros, não.
+   * Gestor, Diretor e Administrador: todas. Os demais (Executivo, Pré-vendas, Visualizador): só as
+   * metas do próprio usuário (`user_id` dele), de liderança ou pessoais — NUNCA as da organização
+   * nem as de equipe (catálogo de decisões, seção 10; o CRM-L3b desfez a leitura da organização que
+   * o CRM-L3 deu ao Visualizador). Ver a própria meta é só leitura: escrever segue em `canManage`.
    */
-  private seesOrganizationTargets(viewer: ViewerScope): boolean {
-    return viewer.profileSlug === "visualizador";
-  }
-
-  /** Gestor, Diretor e Administrador: todas. Os demais: só as metas do próprio usuário (liderança e pessoais); o Visualizador soma as da organização. */
   async list(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
@@ -160,13 +154,7 @@ export class SalesTargetsService {
         .leftJoin("users as target_user", "target_user.id", "sales_targets.user_id")
         .leftJoin("teams as target_team", "target_team.id", "sales_targets.team_id")
         .select(DETAIL_COLUMNS)
-        .$if(!sees, (qb) =>
-          this.seesOrganizationTargets(viewer)
-            ? qb.where(
-                sql<boolean>`(sales_targets.user_id = ${viewer.userId} or (sales_targets.user_id is null and sales_targets.team_id is null and sales_targets.source = 'lider'))`,
-              )
-            : qb.where(sql<boolean>`sales_targets.user_id = ${viewer.userId}`),
-        )
+        .$if(!sees, (qb) => qb.where(sql<boolean>`sales_targets.user_id = ${viewer.userId}`))
         .orderBy("sales_targets.period_start", "desc")
         .orderBy("sales_targets.metric_key", "asc")
         .execute();

@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Metas do Visualizador: só a própria (10/12/2026, CRM-L3b)
+- **Corrige o item 3 do CRM-L3.** O Visualizador (e o Pré-vendas e o Executivo) lê só a PRÓPRIA meta; Administrador, Gestor e Diretor seguem lendo todas. A leitura das metas da organização que o L3 deu ao Visualizador foi desfeita, na tela de Metas e no forecast.
+- **Tela de Metas fala de quem a lê.** Quem não vê a organização lê "Metas atribuídas a você"; sem meta, "Você não tem meta cadastrada" (e, se não pode cadastrar, "Quando a liderança cadastrar uma meta para você, ela aparece aqui"), nunca "da organização". Só leitura, sem botões de escrita.
+- **A semente da demonstração cadastra uma meta para a Visualizadora** ("Negócios do mês", cadastrada pela diretora). Sem ela a tela ficava vazia.
+
 ### Textos, marca e a sobra do L6 (09/12/2026, CRM-L7)
 - **A aba Documentos fala a língua de quem vende.** Some "embedding", "trecho" e a mensagem técnica de falha. O documento mostra "Processando o documento…", depois "Documento pronto para o Copiloto · N página(s) lida(s)"; se algo falha, "Não foi possível preparar o documento". A página de conhecimento da IA deixa de falar em "busca vetorial (embeddings)".
 - **Administração › Usuários e Acessos: "Abrir o CMIaM" virou botão com a logo oficial do CMIaM.** Mesmo destino, abre em nova aba, mesma permissão.
@@ -29,7 +34,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 ### Três defeitos de permissão do vídeo (09/12/2026, CRM-L3)
 - **Pipelines e etapas abre para o Administrador com perfil Diretor Comercial.** A tela decidia pelo próprio carregamento do shell (sete chamadas); se uma falhasse, o usuário ficava nulo e a tela se declarava "área restrita" mesmo para quem tem `business.write`. Agora usa o usuário que a guarda da Administração já resolveu. Quem não tem `business.write` (Visualizador) segue vendo a recusa.
 - **O Gestor passa a ver "Atribuir responsável" em Relatórios › Qualidade dos dados.** A oportunidade sem dono não está em equipe nenhuma e ficava fora da lista do Gestor, então o grupo "Oportunidade sem responsável" nascia vazio. Quem atribui (Administrador, Executivo, Gestor) recebe também as sem dono. O botão aparece só para esses perfis; Diretor e Pré-vendas deixam de ver um botão que o servidor recusava (403). Criar tarefa em lote segue por `business.write`.
-- **O Visualizador vê as metas da organização.** Ele lia só as próprias e a tela dizia "Nenhuma meta da organização". Passa a ler as metas de liderança da organização (sem alvo de equipe ou vendedor), só leitura: não cria, altera nem apaga. Executivo e Pré-vendas continuam só com as próprias.
+- **O Visualizador vê as metas da organização.** *(Revisto em 10/12/2026, CRM-L3b: ele lê só a própria meta.)* Ele lia só as próprias e a tela dizia "Nenhuma meta da organização". Passa a ler as metas de liderança da organização (sem alvo de equipe ou vendedor), só leitura: não cria, altera nem apaga. Executivo e Pré-vendas continuam só com as próprias.
 
 ### Auditoria em todas as tabelas de tenant (09/12/2026, CRM-AUDIT48b)
 - **As 55 tabelas de tenant que não deixavam rastro passam a gravar na trilha** (decisão do dono: "Todas as 48"). Entram negócio (visitas, mensagens, demandas e propostas do Pre-Sales, campos personalizados), configuração, conversa, filas e execuções técnicas, sessões e as tabelas de integração com o CMIaM. Cada linha da trilha diz quem fez (quando há ator), quando, a operação e a tabela.

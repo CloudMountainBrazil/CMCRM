@@ -72,7 +72,12 @@ import { formatCloseDate, formatCurrencyBRL } from "../opportunities/format.js";
 import { AcaoAoVendedorDialog } from "./AcaoAoVendedorDialog.js";
 import { listTeams, listUsers, type TeamDto, type UserDto } from "../../api/users-teams.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
-import { podeAtribuirSemDono, temCapacidade, useUsuarioDaSessao } from "../../shell/useSession.js";
+import {
+  podeAtribuirSemDono,
+  temCapacidade,
+  useUsuarioDaSessao,
+  veTodasAsMetas,
+} from "../../shell/useSession.js";
 
 const ALL_TEAMS_FILTER = "todas";
 
@@ -184,6 +189,8 @@ function ReportsPageConteudo() {
    * Diretor e Pré-vendas viam um botão que o servidor recusava.
    */
   const podeAtribuir = podeAtribuirSemDono(usuarioDaSessao);
+  /** CRM-L3b: só Administrador, Gestor e Diretor leem a organização; os demais, a própria meta. */
+  const verTodas = veTodasAsMetas(usuarioDaSessao);
   const podeAgirEmLote = (acao: "criar_tarefa" | "atribuir_responsavel") =>
     podeEscrever && (acao !== "atribuir_responsavel" || podeAtribuir);
   /** CRM-AUD2: meta pessoal só o dono remove (servidor: 403/404 para os demais, Gestor e Diretor inclusive). */
@@ -1160,15 +1167,25 @@ function ReportsPageConteudo() {
 
       {leaderTargets.length === 0 ? (
         <EmptyState
-          title="Nenhuma meta da organização cadastrada"
-          description="Cadastre metas de receita, atividade, pipeline ou qualidade para acompanhar o atingimento real."
+          title={
+            verTodas ? "Nenhuma meta da organização cadastrada" : "Você não tem meta cadastrada"
+          }
+          description={
+            verTodas
+              ? "Cadastre metas de receita, atividade, pipeline ou qualidade para acompanhar o atingimento real."
+              : podeEscrever || podeGerirMetas
+                ? "Cadastre a sua meta de receita, atividade, pipeline ou qualidade para acompanhar o atingimento real."
+                : "Quando a liderança cadastrar uma meta para você, ela aparece aqui."
+          }
         />
       ) : (
         <DataTable
           columns={forecastColumns}
           data={leaderTargets}
           getRowId={(f) => f.id}
-          caption="Metas da organização, equipes e vendedores"
+          caption={
+            verTodas ? "Metas da organização, equipes e vendedores" : "Metas atribuídas a você"
+          }
         />
       )}
 

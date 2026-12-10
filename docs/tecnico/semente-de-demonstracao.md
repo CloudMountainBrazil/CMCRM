@@ -64,7 +64,7 @@ No modo padrão, dentro da organização **existente** (`--org`); no modo local,
 | Oportunidades | 27: 18 abertas nas etapas, 6 ganhas, 3 perdidas com motivo, 1 reaberta, 1 vinda de lead convertido |
 | Propostas | 9: ≤15% enviadas direto; 15–30% pendente do gestor; 30–50% pendente da diretoria; 1 aprovada (18%, decidida pela gestora ou, se ela não é a gestora direta, pelo Administrador); 2 aceitas; 1 recusada |
 | Leads | 7 (novo, em qualificação, qualificado, descartado, convertido) |
-| Metas do mês | 11: 9 de liderança (receita da organização, da equipe e de 3 pessoas, em cascata, negócios ganhos, reuniões) e 2 PESSOAIS (Diego e Camila, negócios ganhos, cadastradas por eles) |
+| Metas do mês | 12: 10 de liderança (receita da organização, da equipe e de 3 pessoas, em cascata, negócios ganhos, reuniões, e "Negócios do mês" da Visualizadora, que lê só a própria meta) e 2 PESSOAIS (Diego e Camila, negócios ganhos, cadastradas por eles) |
 | Agenda / tarefas | 10 eventos da semana com participantes / 32 tarefas (8 concluídas, 24 abertas, 2 vencidas) |
 | Atividades | 98, espalhadas por ~9 semanas |
 | Documentos | 4 PDFs gerados na hora, com nome e texto de trabalho (sem marca de teste na tela) |

@@ -51,6 +51,7 @@ import {
   FUNIL_VENDAS,
   GESTOR_DA_EQUIPE,
   LEADS,
+  META_DO_VISUALIZADOR,
   METAS_DO_MES,
   METAS_PESSOAIS,
   REUNIAO_DE_HOJE,
@@ -1219,6 +1220,18 @@ export async function semearDemo(
         undefined,
         m.rotulo,
         m.chave,
+      );
+    }
+    // CRM-L3b: a Visualizadora lê só a PRÓPRIA meta; a diretora cadastra uma para ela.
+    if (!tem(META_DO_VISUALIZADOR.chave)) {
+      adiar("metas");
+    } else {
+      await garantirMeta(
+        META_DO_VISUALIZADOR.metricKey,
+        META_DO_VISUALIZADOR.valor,
+        { userId: conta(META_DO_VISUALIZADOR.chave).id },
+        undefined,
+        META_DO_VISUALIZADOR.rotulo,
       );
     }
   }
