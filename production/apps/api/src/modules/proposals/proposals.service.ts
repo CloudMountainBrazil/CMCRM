@@ -12,6 +12,8 @@ import { whereOpportunityNotDeleted, withTenant, type Database, type TenantConte
 import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { ProductsService } from "../products/products.service.js";
+import { ValueTrailService } from "../value-trail/value-trail.service.js";
+import { descartarVersao } from "../presales-inbound/proposal-discard.js";
 import { ApprovalTiersService } from "../permissions/approval-tiers.service.js";
 // Reaproveitado do módulo `documents` (mesmo padrão já usado por
 // `CommunicationsService.getAttachmentContent`) — utilitário de storage sem estado, não é
@@ -222,6 +224,8 @@ export class ProposalsService {
     @Inject(ProductsService) private readonly products: ProductsService,
     // Fase 3 (doc 14 §2, escopo 5) — alçadas em faixas substituem o teto único de desconto.
     @Inject(ApprovalTiersService) private readonly approvalTiers: ApprovalTiersService,
+    // CRM-L10: o descarte da proposta local reajusta o vigente pela mesma rotina do Pre-Sales.
+    @Inject(ValueTrailService) private readonly valueTrail: ValueTrailService,
   ) {}
 
   private async resolveViewer(
@@ -575,6 +579,12 @@ export class ProposalsService {
     }
   }
 
+  private assertNaoDescartada(proposta: { presalesDiscardedAt?: string | Date | null }): void {
+    if (proposta.presalesDiscardedAt) {
+      throw new ConflictException("esta proposta foi descartada e não é mais editada nem enviada");
+    }
+  }
+
   private buildLatestProposalSummary(
     version: number,
     status: string,
@@ -699,6 +709,7 @@ export class ProposalsService {
   ) {
     const existing = await this.findById(tenantContext, viewerEmail, id);
     this.assertNaoEhDoPresales(existing, "é editada");
+    this.assertNaoDescartada(existing);
 
     /**
      * S-CRM-01 (SEGINFO, dono 06/12/2026) — máquina de estados NO SERVIÇO, valendo para qualquer
@@ -762,6 +773,44 @@ export class ProposalsService {
   }
 
   /**
+   * CRM-L10 (HML70): descarta a versão LOCAL (nascida no CRM, p.ex. "Promover a Proposta").
+   *
+   * Mesma regra do `proposal_discarded` do Pre-Sales: só RASCUNHO se descarta (enviada, aceita,
+   * recusada ou aguardando aprovação = 409; a que veio do Pre-Sales = 400, ela é descartada lá).
+   * Reusa `descartarVersao`: marca `presales_discarded_at` (a coluna é a marca única que BOM,
+   * whitespace e estado já respeitam), devolve a rascunho os itens que viraram esta versão, e
+   * reajusta o resumo da oportunidade. Nada é apagado; a auditoria é o gatilho da tabela.
+   */
+  async discard(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    const existing = await this.findById(tenantContext, viewerEmail, id);
+    this.assertNaoEhDoPresales(existing, "é descartada aqui");
+    this.assertNaoDescartada(existing);
+    if (existing.status !== "rascunho") {
+      throw new ConflictException(
+        `a proposta está '${existing.status}'; o descarte vale só para rascunho.`,
+      );
+    }
+    await withTenant(this.db, tenantContext, (trx) =>
+      descartarVersao(trx, this.valueTrail, {
+        organizationId: tenantContext.organizationId,
+        demandId: null,
+        alvo: {
+          proposalId: existing.id,
+          opportunityId: existing.opportunityId,
+          presalesStatus: "",
+          proposalType: null,
+          presalesProposalId: "",
+          version: existing.version,
+          jaDescartada: false,
+        },
+        // Proposta local nunca decide o valor da oportunidade (só a do Pre-Sales entra na trilha).
+        valeComoValor: () => false,
+      }),
+    );
+    return this.findById(tenantContext, viewerEmail, id);
+  }
+
+  /**
    * Fase 9 (doc 10 §3): ÚNICO caminho real para uma proposta chegar a 'enviada' — `update()`
    * bloqueia essa transição direta desde esta fase (achado de segurança acima). Lê o limite
    * real da organização (`organizations.discount_approval_threshold_percent`, tabela core,
@@ -779,6 +828,7 @@ export class ProposalsService {
   async submitForSending(tenantContext: TenantContext, viewerEmail: string, id: string) {
     const existing = await this.findById(tenantContext, viewerEmail, id);
     this.assertNaoEhDoPresales(existing, "passa pela alçada de desconto");
+    this.assertNaoDescartada(existing);
     if (existing.status !== "rascunho" && existing.status !== "aguardando_aprovacao") {
       throw new BadRequestException(
         "só é possível enviar uma proposta em rascunho ou aguardando aprovação",

@@ -125,4 +125,19 @@ export class ProposalsController {
   ) {
     return this.proposals.update(tenantContext, viewerEmail, id, dto);
   }
+
+  @Post(":id/discard")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Descarta uma proposta LOCAL em rascunho (itens voltam a rascunho; nada é apagado). 409 se já enviada/decidida/descartada; 400 se veio do Pre-Sales",
+  })
+  discard(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.proposals.discard(tenantContext, viewerEmail, id);
+  }
 }

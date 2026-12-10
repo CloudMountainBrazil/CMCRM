@@ -94,7 +94,8 @@ export async function descartarVersao(
   trilha: ValueTrailService,
   entrada: {
     organizationId: string;
-    demandId: string;
+    /** CRM-L10: nulo = descarte da proposta LOCAL (nasceu no CRM, sem demanda do Pre-Sales). */
+    demandId: string | null;
     alvo: VersaoDescartavel;
     valeComoValor: (presalesStatus: string, proposalType: string | null) => boolean;
   },

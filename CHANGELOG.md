@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Descartar a proposta local e CNPJ trocado enriquece (10/12/2026, CRM-L10)
+- **A proposta criada por "Promover a Proposta" pode ser descartada.** No cartão da aba Propostas, em rascunho, aparece **Descartar esta versão**, com confirmação. Os itens voltam ao rascunho da oportunidade, o resumo da oportunidade acompanha a versão anterior e a proposta fica na lista com a etiqueta "Descartada"; nada é apagado e a auditoria registra. Mesma regra do Pre-Sales: só rascunho (enviada, aceita, recusada ou aguardando aprovação é recusada com 409); quem só lê não vê o botão e a API responde 403; proposta vinda do Pre-Sales segue descartada lá. Rota nova: `POST /proposals/:id/discard`.
+- **Trocar o CNPJ de uma empresa traz os dados do CNPJ novo na hora.** Antes, a edição limpava os dados do CNPJ antigo e os novos só vinham com "Enriquecer agora". Agora a edição consulta a fonte, como o cadastro. Apagar o CNPJ não consulta; fonte fora do ar não impede salvar; o que a pessoa digitou não é sobrescrito.
+
 ### Faixa do lead em texto e ficha da empresa sem CNPJ (10/12/2026, CRM-L9)
 - **O selo de pontuação do lead diz a faixa:** "Quente", "Morno" (o "neutro" do código) ou "Frio", na lista e na ficha, além da cor; o leitor de tela lê o mesmo texto. O "parcial" que aparecia nas três faixas era a nota de limitação da pontuação (só a origem tem peso medido): ficou como nota própria na ficha ("pontuação parcial: só a origem pesa") e no rótulo do botão "i" da lista.
 - **Apagar ou trocar o CNPJ atualiza a ficha da empresa na hora.** Os dados da Receita, os sócios e as pessoas candidatas somem sem recarregar a página; antes só o banco ficava limpo.
