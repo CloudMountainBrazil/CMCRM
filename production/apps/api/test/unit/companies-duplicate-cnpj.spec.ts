@@ -39,7 +39,7 @@ describe("CompaniesService.create recusa CNPJ duplicado (U-CRMA-21/CMCRM-023)", 
       getAppDb(),
       { tryEnrich: async () => null } as unknown as CnpjEnrichmentService,
       {} as AccountIntelligenceService,
-      {} as EnrichmentService,
+      { enrichAutomatically: async () => null } as unknown as EnrichmentService,
       {} as HealthSeriesService,
       new CustomFieldValuesService(getAppDb(), {} as OpportunitiesService, {} as LeadsService),
     );

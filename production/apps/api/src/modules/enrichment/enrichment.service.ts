@@ -6,25 +6,19 @@ import {
   Logger,
   NotFoundException,
 } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import {
-  whereOpportunityNotDeleted,
-  withTenant,
-  resolveCmsaasApiKey,
-  type Database,
-  type TenantContext,
-} from "db";
+import { whereOpportunityNotDeleted, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { resolveOwnerRowCondition } from "../permissions/row-scope.js";
-import { requireEnv } from "../../config/require-env.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
-import {
-  fetchCnpjFromDataProxy,
-  CnpjLookupUnavailableError,
-} from "../cnpj-enrichment/data-proxy.client.js";
-import type { CnpjPartner } from "../cnpj-enrichment/cnpj-enrichment.types.js";
+import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
+import { companyNameFrom } from "../cnpj-enrichment/economic-link.js";
+import { CnpjLookupUnavailableError } from "../cnpj-enrichment/data-proxy.client.js";
+import type {
+  CnpjEnrichmentResult,
+  CnpjPartner,
+} from "../cnpj-enrichment/cnpj-enrichment.types.js";
 import { decryptSecret } from "integrations-security";
 import { PeopleService } from "../people/people.service.js";
 import {
@@ -69,7 +63,12 @@ const ITEM_LIMIT = 5;
 const MAX_PEOPLE_PAGES = 5;
 const PEOPLE_PAGE_SIZE = 50;
 
-export type EnrichmentTrigger = "manual" | "agendado" | "criacao";
+/**
+ * `criacao` = empresa nova com CNPJ (tela e integração F3); `troca_cnpj` = CNPJ trocado na edição
+ * (CRM-L11b). Os dois são AUTOMÁTICOS: só a fonte gratuita (Receita via data-proxy), nunca a
+ * Econodata paga (D07).
+ */
+export type EnrichmentTrigger = "manual" | "agendado" | "criacao" | "troca_cnpj";
 
 export interface EnrichmentFieldDto {
   fieldKey: string;
@@ -177,7 +176,7 @@ export class EnrichmentService {
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(PeopleService) private readonly people: PeopleService,
-    @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(CnpjEnrichmentService) private readonly cnpjEnrichment: CnpjEnrichmentService,
   ) {}
 
   // --- credencial (D05) --------------------------------------------------------------------
@@ -671,6 +670,7 @@ export class EnrichmentService {
     companyId: string,
     runId: string,
     fields: EnrichedField[],
+    opts: { preservarRazaoSocial?: boolean } = {},
   ): Promise<{ written: number; skippedManual: number; suggested: number }> {
     const existing = await trx
       .selectFrom("company_enrichment_fields")
@@ -795,7 +795,18 @@ export class EnrichmentService {
       projectable.push(field);
     }
 
-    await this.projectToCompanyColumns(trx, companyId, projectable);
+    // Execução automática (criação/troca de CNPJ): a razão social que a pessoa acabou de digitar
+    // na coluna não é trocada pela do cartão — o campo enriquecido guarda a do cartão ao lado.
+    let aProjetar = projectable;
+    if (opts.preservarRazaoSocial) {
+      const atual = await trx
+        .selectFrom("companies")
+        .select("legal_name")
+        .where("id", "=", companyId)
+        .executeTakeFirst();
+      if (atual?.legal_name) aProjetar = projectable.filter((f) => f.fieldKey !== "legalName");
+    }
+    await this.projectToCompanyColumns(trx, companyId, aProjetar);
     return { written, skippedManual, suggested };
   }
 
@@ -816,6 +827,13 @@ export class EnrichmentService {
       includeFullOrgChart?: boolean;
       /** Rota HTTP: recorte de linhas do viewer (CRM-E passo 0). Ausente = trabalho interno. */
       viewerEmail?: string;
+      /**
+       * Gatilho AUTOMÁTICO (CRM-L11b): só a fonte gratuita, sem Econodata e sem cota (D07 — nada
+       * pago sem alguém pedir), e a razão social digitada não é sobrescrita na coluna.
+       */
+      automatico?: boolean;
+      /** Cartão que o chamador acabou de consultar (nome da empresa na criação): evita 2ª consulta. */
+      cartaoJaConsultado?: CnpjEnrichmentResult | null;
     },
   ): Promise<EnrichmentRunDto> {
     const company = await withTenant(this.db, tenantContext, async (trx) => {
@@ -868,14 +886,12 @@ export class EnrichmentService {
     // TAREFA X2 (Fase 2) — antes chamava brasilapi.com.br direto; o dono fechou essa porta em
     // 23/09/2026 ("o produto instalado nunca fala com fornecedor externo"). `source` continua
     // "brasilapi" (categoria, ver cnpj-enrichment.types.ts) — só a chamada de rede mudou.
+    let cartao: CnpjEnrichmentResult | null = null;
     try {
-      const dataProxyBaseUrl = requireEnv(this.config, "CMSAAS_BASE_URL");
-      const { apiKey: dataProxyApiKey } = await resolveCmsaasApiKey(this.db);
-      const result = await fetchCnpjFromDataProxy(
-        digits,
-        { baseUrl: dataProxyBaseUrl, apiKey: dataProxyApiKey },
-        { organizationId: tenantContext.organizationId },
-      );
+      const result =
+        options.cartaoJaConsultado ??
+        (await this.cnpjEnrichment.consultarFonte(digits, tenantContext.organizationId));
+      cartao = result;
       collected.push(...fieldsFromBrasilApi(result));
       sourcesUsed.push("brasilapi");
       // Ordem do dono, 23/09/2026: os sócios chegam à empresa como CANDIDATOS a stakeholder —
@@ -896,7 +912,7 @@ export class EnrichmentService {
     }
 
     // --- fonte 2: Econodata (paga, com cota e credencial por organização) -------------------
-    const apiKey = await this.loadEconodataKey(tenantContext);
+    const apiKey = options.automatico ? null : await this.loadEconodataKey(tenantContext);
     if (!apiKey) {
       // CRM-F3N (ordem do dono, 07/12/2026: "só não mostrar"): fonte NÃO configurada não é falha
       // nem resultado parcial — o status considera só as fontes configuradas. `parcial` fica
@@ -1023,7 +1039,9 @@ export class EnrichmentService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const applied =
         collected.length > 0
-          ? await this.applyFields(trx, tenantContext.organizationId, companyId, runId, collected)
+          ? await this.applyFields(trx, tenantContext.organizationId, companyId, runId, collected, {
+              preservarRazaoSocial: options.automatico === true,
+            })
           : { written: 0, skippedManual: 0 };
 
       // O consumo já foi reservado e acertado durante a chamada (ver `reserveTokens`/
@@ -1038,6 +1056,32 @@ export class EnrichmentService {
             last_enrichment_run_id: runId,
             enrichment_sources: sourcesUsed,
           })
+          .where("id", "=", companyId)
+          .execute();
+      }
+
+      // Colunas que a tela e a lista leem direto e que o mapa de campos não projeta: quadro de
+      // sócios (lido pelo vínculo econômico) e nome fantasia. Só no automático — o "Enriquecer
+      // agora" nunca as tocou, e a fantasia digitada vence (`coalesce`). Respeita campo manual.
+      if (options.automatico && cartao) {
+        const manuais = new Set(
+          (
+            await trx
+              .selectFrom("company_enrichment_fields")
+              .select("field_key")
+              .where("company_id", "=", companyId)
+              .where("is_manual", "=", true)
+              .execute()
+          ).map((l) => l.field_key),
+        );
+        await trx
+          .updateTable("companies")
+          .set({
+            ...(manuais.has("partners") ? {} : { partners: JSON.stringify(cartao.partners ?? []) }),
+            trade_name: sql<
+              string | null
+            >`coalesce(trade_name, ${companyNameFrom(cartao).tradeName})`,
+          } as never)
           .where("id", "=", companyId)
           .execute();
       }
@@ -1079,6 +1123,35 @@ export class EnrichmentService {
 
       return this.mapRun(updated);
     });
+  }
+
+  /**
+   * CRM-L11b — o enriquecimento que roda SOZINHO (empresa criada com CNPJ pela tela ou pela
+   * integração F3; CNPJ trocado na edição). É `enrichCompany` com a fonte gratuita: o mesmo
+   * caminho do "Enriquecer agora" — cria a execução (`trigger_type` = `criacao`/`troca_cnpj`),
+   * grava `company_enrichment_fields` e projeta as colunas. Chamar FORA da transação do
+   * insert/PATCH. Nunca lança: fonte fora do ar vira execução `falha` e o salvamento já feito
+   * não é afetado; "Enriquecer agora" continua disponível. Devolve `null` só se nem a execução
+   * pôde ser registrada.
+   */
+  async enrichAutomatically(
+    tenantContext: TenantContext,
+    companyId: string,
+    trigger: Extract<EnrichmentTrigger, "criacao" | "troca_cnpj">,
+    cartaoJaConsultado?: CnpjEnrichmentResult | null,
+  ): Promise<EnrichmentRunDto | null> {
+    try {
+      return await this.enrichCompany(tenantContext, companyId, {
+        trigger,
+        automatico: true,
+        cartaoJaConsultado: cartaoJaConsultado ?? null,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `empresa ${companyId}: enriquecimento automático (${trigger}) não registrado: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return null;
+    }
   }
 
   /**

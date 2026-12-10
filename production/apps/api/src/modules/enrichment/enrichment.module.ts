@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { CnpjEnrichmentModule } from "../cnpj-enrichment/cnpj-enrichment.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
 import { PeopleModule } from "../people/people.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
@@ -18,7 +19,7 @@ import { EnrichmentService } from "./enrichment.service.js";
  * ter uma única porta de entrada, em vez de um segundo caminho de enriquecimento.
  */
 @Module({
-  imports: [IdentityModule, PermissionsModule, PeopleModule],
+  imports: [IdentityModule, PermissionsModule, PeopleModule, CnpjEnrichmentModule],
   controllers: [EnrichmentController],
   providers: [EnrichmentService],
   exports: [EnrichmentService],

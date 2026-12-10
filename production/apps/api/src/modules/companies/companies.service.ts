@@ -36,7 +36,6 @@ import {
 import { resolveCustomFieldListFilterIds } from "../custom-fields/custom-field-filter.js";
 import { FIELD_TO_COMPANY_COLUMN } from "../enrichment/enrichment-fields.js";
 import { EnrichmentService } from "../enrichment/enrichment.service.js";
-import { companyColumnsFromEnrichment } from "../cnpj-enrichment/company-columns.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
 import {
@@ -706,9 +705,11 @@ export class CompaniesService {
   }
 
   /**
-   * Fase 15 (doc 12 §3): enriquecimento real por CNPJ ANTES do insert (não numa segunda
-   * escrita) — mesma disciplina "melhor esforço" do bootstrap de organização (`tryEnrich`
-   * nunca lança, uma falha na fonte externa nunca bloqueia a criação da empresa).
+   * Fase 15 (doc 12 §3): a consulta por CNPJ ANTES do insert serve só ao NOME da empresa
+   * (razão social como fallback; `tryEnrich` nunca lança, fonte fora do ar não bloqueia a
+   * criação). CRM-L11b: o REGISTRO do enriquecimento (execução + campos + colunas) é feito
+   * DEPOIS do insert, fora da transação, pelo mesmo serviço do "Enriquecer agora"
+   * (`EnrichmentService.enrichAutomatically`) — reaproveitando este cartão, sem 2ª consulta.
    */
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateCompanyDto) {
     const enrichment = await this.cnpjEnrichment.tryEnrich(
@@ -749,7 +750,7 @@ export class CompaniesService {
           name: dto.name.trim().length > 0 ? dto.name : (doCartao.name ?? dto.name),
           trade_name: dto.tradeName ?? doCartao.tradeName,
           cnpj_root: cnpjRoot(dto.taxId ?? ""),
-          legal_name: dto.legalName ?? enrichment?.legalName ?? null,
+          legal_name: dto.legalName ?? null,
           tax_id: normalizarTaxIdVazio(dto.taxId) ?? null,
           domain: dto.domain ?? null,
           sector: dto.sector ?? "",
@@ -764,7 +765,6 @@ export class CompaniesService {
           origin: dto.origin ?? null,
           tags: dto.tags ?? [],
           economic_group_id: dto.economicGroupId ?? null,
-          ...companyColumnsFromEnrichment(enrichment),
           is_strategic: dto.isStrategic ?? false,
         })
         .returning(["id"])
@@ -792,6 +792,15 @@ export class CompaniesService {
       return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
     });
 
+    // CRM-L11b: enriquecimento automático pelo caminho único. Sem CNPJ válido não há o que fazer.
+    let criada = created;
+    if (created.taxId && isValidCnpj(normalizeCnpj(created.taxId))) {
+      await this.enrichment.enrichAutomatically(tenantContext, created.id, "criacao", enrichment);
+      criada = await withTenant(this.db, tenantContext, (trx) =>
+        this.selectDetail(trx, created.id).executeTakeFirstOrThrow(),
+      );
+    }
+
     if (dto.isStrategic === true) {
       await this.triggerAccountIntelligence(tenantContext, viewerEmail, {
         id: created.id,
@@ -801,7 +810,7 @@ export class CompaniesService {
       });
     }
 
-    return created;
+    return criada;
   }
 
   /**
@@ -991,7 +1000,7 @@ export class CompaniesService {
     });
 
     if (cnpjTrocadoPara) {
-      const enriquecida = await this.enriquecerAposTrocaDeCnpj(tenantContext, id, cnpjTrocadoPara);
+      const enriquecida = await this.enriquecerAposTrocaDeCnpj(tenantContext, id);
       if (enriquecida) {
         result.updated = await withTenant(this.db, tenantContext, (trx) =>
           this.selectDetail(trx, id).executeTakeFirstOrThrow(),
@@ -1049,65 +1058,19 @@ export class CompaniesService {
   }
 
   /**
-   * CRM-L10 (HML70): empresa com CNPJ é enriquecida sozinha (regra da casa, L4 item 3), também
-   * quando o CNPJ é TROCADO na edição — antes os dados novos só vinham com "Enriquecer agora".
-   * Mesma busca da criação (`tryEnrich`, que nunca lança: fonte fora do ar não bloqueia o
-   * salvamento) e mesmas colunas (`companyColumnsFromEnrichment`), FORA da transação do `update`
-   * (a chamada é de rede). O que a pessoa digitou (`is_manual`, razão social, fantasia) não é
-   * sobrescrito; `enriched_at is null` (a limpeza acabou de zerar) torna a escrita idempotente.
-   * Devolve `true` se gravou.
+   * CRM-L10 (HML70) + CRM-L11b: empresa com CNPJ é enriquecida sozinha, também quando o CNPJ é
+   * TROCADO na edição. Pelo MESMO caminho do "Enriquecer agora" (`enrichAutomatically`, gatilho
+   * `troca_cnpj`): cria a execução e grava `company_enrichment_fields` do CNPJ novo (os do antigo
+   * já saíram em `limparEnriquecimentoDoCnpj`). FORA da transação do `update` (a chamada é de
+   * rede), nunca lança — fonte fora do ar não bloqueia o salvamento. O que a pessoa digitou
+   * (`is_manual`, razão social, fantasia) não é sobrescrito. Devolve `true` se gravou campos.
    */
   private async enriquecerAposTrocaDeCnpj(
     tenantContext: TenantContext,
     companyId: string,
-    taxId: string,
   ): Promise<boolean> {
-    const enriquecimento = await this.cnpjEnrichment.tryEnrich(taxId, tenantContext.organizationId);
-    if (!enriquecimento) return false;
-    try {
-      return await withTenant(this.db, tenantContext, async (trx) => {
-        const manuais = new Set(
-          (
-            await trx
-              .selectFrom("company_enrichment_fields")
-              .select("field_key")
-              .where("company_id", "=", companyId)
-              .where("is_manual", "=", true)
-              .execute()
-          ).map((l) => l.field_key),
-        );
-        const colunas: Record<string, unknown> = {
-          ...companyColumnsFromEnrichment(enriquecimento),
-        };
-        for (const [campo, coluna] of Object.entries(FIELD_TO_COMPANY_COLUMN)) {
-          if (manuais.has(campo) || manuais.has(campo.replace(/(Min|Max)$/, "")))
-            delete colunas[coluna];
-        }
-        if (manuais.has("address")) delete colunas.address;
-        if (manuais.has("cnaeSecondary")) delete colunas.cnae_secondary;
-        if (manuais.has("partners")) delete colunas.partners;
-        const r = await trx
-          .updateTable("companies")
-          .set({
-            ...colunas,
-            trade_name: sql<
-              string | null
-            >`coalesce(trade_name, ${companyNameFrom(enriquecimento).tradeName})`,
-            legal_name: sql<
-              string | null
-            >`coalesce(legal_name, ${enriquecimento.legalName ?? null})`,
-          } as never)
-          .where("id", "=", companyId)
-          .where("enriched_at", "is", null)
-          .executeTakeFirst();
-        return Number(r?.numUpdatedRows ?? 0) > 0;
-      });
-    } catch (err) {
-      this.logger.warn(
-        `empresa ${companyId}: enriquecimento após trocar o CNPJ não gravado (melhor esforço): ${err instanceof Error ? err.message : String(err)}`,
-      );
-      return false;
-    }
+    const run = await this.enrichment.enrichAutomatically(tenantContext, companyId, "troca_cnpj");
+    return run !== null && run.fieldsWritten > 0;
   }
 
   /**

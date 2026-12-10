@@ -48,9 +48,7 @@ import {
   resolverEtapaPorChave,
   resolverPipelineEEtapa,
 } from "../opportunities/pipeline-routing.js";
-import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
-import { companyColumnsFromEnrichment } from "../cnpj-enrichment/company-columns.js";
-import { companyNameFrom } from "../cnpj-enrichment/economic-link.js";
+import { EnrichmentService } from "../enrichment/enrichment.service.js";
 import { OpportunityMessagingService } from "../opportunity-messaging/opportunity-messaging.service.js";
 import {
   concluirIdempotencia,
@@ -263,7 +261,7 @@ export class PresalesInboundService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(PresalesInboundEmailService) private readonly email: PresalesInboundEmailService,
     @Inject(ValueTrailService) private readonly trilha: ValueTrailService,
-    @Inject(CnpjEnrichmentService) private readonly enriquecimento: CnpjEnrichmentService,
+    @Inject(EnrichmentService) private readonly enriquecimentoDaEmpresa: EnrichmentService,
     @Inject(EventEmitter2) private readonly eventos: EventEmitter2,
     @Inject(OpportunityMessagingService) private readonly mensageria: OpportunityMessagingService,
   ) {}
@@ -2454,14 +2452,6 @@ export class PresalesInboundService {
     const jaRespondida = this.respostaDaReserva(reserva);
     if (jaRespondida) return jaRespondida;
 
-    // O enriquecimento que o CRM já faz quando alguém cadastra empresa pelo formulário. Melhor
-    // esforço por construção (`tryEnrich` nunca lança): a empresa nasce com colunas nulas se a
-    // BrasilAPI estiver fora, e não deixa de nascer.
-    const enriquecimento = await this.enriquecimento.tryEnrich(
-      empresa.tax_id ?? null,
-      org.organizationId,
-    );
-
     let resposta: RespostaDaPorta;
     let criadaAgora: string | null = null;
     try {
@@ -2487,7 +2477,7 @@ export class PresalesInboundService {
           .values({
             organization_id: org.organizationId,
             name: empresa.name,
-            legal_name: empresa.legal_name ?? enriquecimento?.legalName ?? null,
+            legal_name: empresa.legal_name ?? null,
             tax_id: empresa.tax_id ?? null,
             cnpj_root: raizDoCnpj(empresa.tax_id) ?? null,
             sector: empresa.sector ?? "",
@@ -2496,9 +2486,6 @@ export class PresalesInboundService {
             // arbitrário é exatamente o que a D13 recusa fazer com a oportunidade logo abaixo.
             owner_user_id: null,
             origin: "presales",
-            // Mesmas colunas da tela (`CompaniesService.create`): um mapeamento só.
-            ...companyColumnsFromEnrichment(enriquecimento),
-            trade_name: enriquecimento ? companyNameFrom(enriquecimento).tradeName : null,
           })
           .returning(["id"])
           .executeTakeFirstOrThrow();
@@ -2513,11 +2500,12 @@ export class PresalesInboundService {
       throw err;
     }
 
-    // CRM-L4: a fonte (data-proxy) falhou na primeira tentativa — uma segunda, FORA de qualquer
-    // transação, antes de a empresa ficar para sempre sem enriquecimento. `enriched_at is null`
-    // torna a escrita idempotente: nunca sobrescreve o que outra escrita já enriqueceu.
-    if (criadaAgora && !enriquecimento && empresa.tax_id) {
-      await this.enriquecerEmpresaCriada(tenant, criadaAgora, empresa.tax_id, org.organizationId);
+    // CRM-L11b: o enriquecimento que o CRM faz quando alguém cadastra empresa pelo formulário —
+    // o MESMO serviço do "Enriquecer agora" (execução + campos + colunas), FORA da transação do
+    // insert. Melhor esforço (`enrichAutomatically` nunca lança): fonte fora do ar não impede a
+    // empresa de nascer nem esta resposta de sair; a execução fica registrada como falha.
+    if (criadaAgora && empresa.tax_id) {
+      await this.enriquecimentoDaEmpresa.enrichAutomatically(tenant, criadaAgora, "criacao");
     }
 
     await withTenant(this.db, tenant, (trx) =>
@@ -2531,37 +2519,6 @@ export class PresalesInboundService {
       ),
     );
     return resposta;
-  }
-
-  /** Segunda tentativa de enriquecer a empresa recém-criada (ver `criarEmpresa`). Nunca lança. */
-  private async enriquecerEmpresaCriada(
-    tenant: { organizationId: string },
-    companyId: string,
-    taxId: string,
-    organizationId: string,
-  ): Promise<void> {
-    const enriquecimento = await this.enriquecimento.tryEnrich(taxId, organizationId);
-    if (!enriquecimento) return;
-    try {
-      await withTenant(this.db, tenant, (trx) =>
-        trx
-          .updateTable("companies")
-          .set({
-            ...companyColumnsFromEnrichment(enriquecimento),
-            trade_name: companyNameFrom(enriquecimento).tradeName,
-            legal_name: sql<
-              string | null
-            >`coalesce(legal_name, ${enriquecimento.legalName ?? null})`,
-          })
-          .where("id", "=", companyId)
-          .where("enriched_at", "is", null)
-          .execute(),
-      );
-    } catch (err) {
-      this.logger.warn(
-        `empresa ${companyId}: enriquecimento tardio não gravado (melhor esforço): ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
   }
 
   // ─── POST /opportunities ─────────────────────────────────────────────────────────────────────

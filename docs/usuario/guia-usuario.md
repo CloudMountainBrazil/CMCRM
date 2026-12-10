@@ -87,3 +87,5 @@ Para tirar uma informação de uma ficha (por exemplo, o CNPJ de uma empresa, in
 
 No sino, cada aviso não lido tem **Marcar como lido**, e o topo da lista tem **Marcar todos como lidos**; vale para todos os perfis, e o menu continua aberto. O aviso de uma oportunidade mostra o nome que ela tem hoje, mesmo que tenha sido renomeada depois. Nos seletores de responsável de oportunidade (**Atribuir a** na fila Sem dono, **Nova oportunidade** e a conversão de lead) aparecem só usuários ativos com perfil de administrador, executivo comercial ou gestor comercial.
 
+### Dados enriquecidos aparecem sozinhos
+Ao criar uma empresa com CNPJ (ou trocar o CNPJ), a ficha já mostra os dados da Receita no painel de enriquecimento, com fonte e data. Se a fonte estiver fora do ar, a empresa é salva e o painel fica vazio; use "Enriquecer agora" quando ela voltar.

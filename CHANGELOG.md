@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Enriquecimento automático passa a registrar os dados (10/12/2026, CRM-L11b)
+- **O painel "Dados enriquecidos" da ficha mostra os dados logo após criar a empresa ou trocar o CNPJ.** Antes, o enriquecimento automático só preenchia as colunas da empresa; o painel lê a tabela de campos e ficava em "Nenhum dado enriquecido ainda" até alguém usar "Enriquecer agora". Agora criação (tela e integração do Pré-vendas) e troca de CNPJ usam o mesmo serviço do botão: registram a execução (origem `criacao` ou `troca_cnpj`) e gravam os campos, com fonte, data e confiança.
+- **Só a fonte gratuita (Receita via data-proxy).** O automático nunca gasta cota da Econodata. Se a fonte estiver fora do ar, a empresa é salva do mesmo jeito, a execução fica como "falha" e "Enriquecer agora" continua disponível.
+- **Dados pessoais:** o quadro de sócios, que já era gravado na criação, agora também vira pessoa candidata na empresa (mesma regra do botão), com a mesma purga por titular.
+
 ### Descartar a proposta local e CNPJ trocado enriquece (10/12/2026, CRM-L10)
 - **A proposta criada por "Promover a Proposta" pode ser descartada.** No cartão da aba Propostas, em rascunho, aparece **Descartar esta versão**, com confirmação. Os itens voltam ao rascunho da oportunidade, o resumo da oportunidade acompanha a versão anterior e a proposta fica na lista com a etiqueta "Descartada"; nada é apagado e a auditoria registra. Mesma regra do Pre-Sales: só rascunho (enviada, aceita, recusada ou aguardando aprovação é recusada com 409); quem só lê não vê o botão e a API responde 403; proposta vinda do Pre-Sales segue descartada lá. Rota nova: `POST /proposals/:id/discard`.
 - **Trocar o CNPJ de uma empresa traz os dados do CNPJ novo na hora.** Antes, a edição limpava os dados do CNPJ antigo e os novos só vinham com "Enriquecer agora". Agora a edição consulta a fonte, como o cadastro. Apagar o CNPJ não consulta; fonte fora do ar não impede salvar; o que a pessoa digitou não é sobrescrito.
