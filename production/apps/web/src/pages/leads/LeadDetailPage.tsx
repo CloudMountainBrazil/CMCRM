@@ -24,6 +24,7 @@ import {
 } from "../../shared/ArchiveAction.js";
 import { useShellData } from "../../shell/useSession.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
+import { SCORE_FAIXA_LABEL } from "./scoreFaixa.js";
 
 /** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import (Fase 3). */
 type BadgeTone = "success" | "warning" | "danger" | "inactive";
@@ -55,7 +56,10 @@ function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode 
     <span
       className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-xs font-semibold ${badgeToneClasses[variant]}`}
     >
-      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
+      <span
+        aria-hidden="true"
+        className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`}
+      />
       {children}
     </span>
   );
@@ -375,7 +379,10 @@ export function LeadDetailPage() {
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-xs font-semibold text-text">{lead.score}</span>
             <span className="text-text-muted">·</span>
-            <Badge variant={SCORE_SEVERITY_VARIANT[lead.scoreSeverity]}>parcial</Badge>
+            <Badge variant={SCORE_SEVERITY_VARIANT[lead.scoreSeverity]}>
+              {SCORE_FAIXA_LABEL[lead.scoreSeverity]}
+            </Badge>
+            <span className="type-aux text-text-muted">(pontuação parcial: só a origem pesa)</span>
           </div>
         </div>
         <div className="flex flex-col gap-1">

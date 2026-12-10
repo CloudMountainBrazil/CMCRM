@@ -573,7 +573,13 @@ export function CompanyDetailPage() {
           {podeEscrever ? (
             <EditCompanyDialog
               company={company}
-              onUpdated={setCompany}
+              onUpdated={(atualizada) => {
+                // CRM-L9: CNPJ apagado ou trocado muda o que a ficha lê (dados da Receita, sócios,
+                // pessoas candidatas). Refaz as consultas da página; o card de enriquecimento
+                // remonta no recarregamento e busca o dele de novo.
+                if ((atualizada.taxId ?? null) !== (company.taxId ?? null)) reload();
+                setCompany(atualizada);
+              }}
               open={editandoEmpresa}
               onOpenChange={(next) => {
                 setEditandoEmpresa(next);

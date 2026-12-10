@@ -81,7 +81,7 @@ O CMCRM não converte moedas. Onde a tela soma valores (Valor aberto, pipeline, 
 
 ## Apagar um campo opcional
 
-Para tirar uma informação de uma ficha (por exemplo, o CNPJ de uma empresa, inclusive arquivada), esvazie o campo e salve: o valor é apagado. Campos obrigatórios, como o nome, não aceitam ficar vazios e mostram o motivo.
+Para tirar uma informação de uma ficha (por exemplo, o CNPJ de uma empresa, inclusive arquivada), esvazie o campo e salve: o valor é apagado. Ao apagar ou trocar o CNPJ da empresa, a ficha se atualiza sozinha: os dados da Receita e os sócios do CNPJ antigo saem da tela. Campos obrigatórios, como o nome, não aceitam ficar vazios e mostram o motivo.
 
 ## Sino e responsável da oportunidade
 

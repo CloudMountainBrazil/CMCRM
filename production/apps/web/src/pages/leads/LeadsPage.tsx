@@ -22,6 +22,7 @@ import {
 } from "../../api/leads.js";
 import { formatEventDateTime } from "../../shared/datetime.js";
 import { formatCount } from "../../shared/number.js";
+import { SCORE_FAIXA_LABEL } from "./scoreFaixa.js";
 import { CreateLeadDialog, LEAD_ORIGIN_LABEL } from "./CreateLeadDialog.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
@@ -269,7 +270,9 @@ export function LeadsPage() {
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-xs font-semibold text-text">{lead.score}</span>
             <span className="text-text-muted">·</span>
-            <Badge variant={SCORE_SEVERITY_VARIANT[lead.scoreSeverity]}>parcial</Badge>
+            <Badge variant={SCORE_SEVERITY_VARIANT[lead.scoreSeverity]}>
+              {SCORE_FAIXA_LABEL[lead.scoreSeverity]}
+            </Badge>
             <ScoreInfoPopover
               trigger={
                 <button
@@ -280,7 +283,7 @@ export function LeadsPage() {
                   i
                 </button>
               }
-              triggerLabel={`Sobre a pontuação de ${lead.contactName ?? lead.channelHandle}`}
+              triggerLabel={`Sobre a pontuação parcial de ${lead.contactName ?? lead.channelHandle}`}
               text={SCORE_LIMITATION_TEXT}
             />
           </div>
