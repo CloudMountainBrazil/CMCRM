@@ -20,6 +20,8 @@ Quem esquece a senha pede a redefinição ao administrador. Não há recuperaç�
 ## Cadastrar e consultar empresas e pessoas
 
 1. Vá em **Relacionamentos → Empresas** e use o botão de criar. Informe o CNPJ: o produto consulta e preenche os dados cadastrais.
+
+Executivo Comercial e Visualizador abrem a ficha das empresas que são suas e das que ainda não têm responsável (as da fila "Sem responsável"). Podem ler; só o responsável edita. A empresa de outra pessoa não aparece.
 2. Abra a empresa para ver contatos, oportunidades, histórico e documentos.
 3. Em **Pessoas**, cadastre os contatos e vincule cada um à empresa.
 4. **Grupos econômicos** agrupa empresas do mesmo conglomerado.

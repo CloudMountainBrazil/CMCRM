@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Ficha da empresa sem responsável abre para Executivo e Visualizador (10/12/2026, CRM-L12)
+- **Quem vê a empresa na fila "sem responsável" agora consegue abrir a ficha.** A lista já mostrava a empresa sem dono para o Executivo Comercial e o Visualizador, mas a ficha respondia "não encontrada". Agora a ficha, o enriquecimento, o histórico de consultas, as objeções e a aba Produtos seguem o mesmo critério da lista: empresa sua ou sem dono.
+- **Empresa de outra pessoa continua fechada** (não encontrada), e **editar continua só para o dono**: quem abre a empresa sem dono não consegue alterá-la nem gravar campo à mão. Administrador, Diretor, Gestor e Pré-vendas não mudam.
+
 ### Automação na criação e importação em lote medidas (10/12/2026, CRM-L11c)
 - **Criar uma empresa com CNPJ faz uma única consulta à fonte.** O cartão obtido antes do cadastro é reaproveitado para registrar a execução e os campos; não há segunda consulta.
 - **Importar empresas por planilha não consulta a fonte.** A importação grava as linhas e não enriquece nenhuma: importar 3 ou 3.000 empresas gera zero consulta. Para enriquecer, use "Enriquecer agora" em cada empresa. Cada empresa criada pela integração do Pré-Vendas faz uma consulta, uma por chamada.
