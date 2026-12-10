@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Faixa do lead em texto e ficha da empresa sem CNPJ (10/12/2026, CRM-L9)
+- **O selo de pontuação do lead diz a faixa:** "Quente", "Morno" (o "neutro" do código) ou "Frio", na lista e na ficha, além da cor; o leitor de tela lê o mesmo texto. O "parcial" que aparecia nas três faixas era a nota de limitação da pontuação (só a origem tem peso medido): ficou como nota própria na ficha ("pontuação parcial: só a origem pesa") e no rótulo do botão "i" da lista.
+- **Apagar ou trocar o CNPJ atualiza a ficha da empresa na hora.** Os dados da Receita, os sócios e as pessoas candidatas somem sem recarregar a página; antes só o banco ficava limpo.
+
 ### Metas do Visualizador: só a própria (10/12/2026, CRM-L3b)
 - **Corrige o item 3 do CRM-L3.** O Visualizador (e o Pré-vendas e o Executivo) lê só a PRÓPRIA meta; Administrador, Gestor e Diretor seguem lendo todas. A leitura das metas da organização que o L3 deu ao Visualizador foi desfeita, na tela de Metas e no forecast.
 - **Tela de Metas fala de quem a lê.** Quem não vê a organização lê "Metas atribuídas a você"; sem meta, "Você não tem meta cadastrada" (e, se não pode cadastrar, "Quando a liderança cadastrar uma meta para você, ela aparece aqui"), nunca "da organização". Só leitura, sem botões de escrita.
