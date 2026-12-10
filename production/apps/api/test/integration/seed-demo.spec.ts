@@ -219,7 +219,7 @@ describe("seed-demo: semente fictícia de demonstração", () => {
     expect(c("oportunidades")).toBeGreaterThanOrEqual(20);
     expect(c("oportunidades")).toBeLessThanOrEqual(30);
     expect(c("propostas")).toBe(9);
-    expect(c("metas")).toBe(11); // 9 de liderança + 1 pessoal de cada executivo
+    expect(c("metas")).toBe(12); // 10 de liderança (uma é a da Visualizadora, CRM-L3b) + 1 pessoal de cada executivo
     expect(c("reunioes")).toBe(1);
     expect(c("eventos")).toBe(10);
     expect(c("documentos")).toBe(4);

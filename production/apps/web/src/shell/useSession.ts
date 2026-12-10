@@ -58,6 +58,17 @@ export function podeAtribuirSemDono(user: ShellUser | null): boolean {
   return user.profileSlug === "executivo-comercial" || user.profileSlug === "gestor-comercial";
 }
 
+/**
+ * Espelha `SalesTargetsService.seesAllTargets`: Administrador, Gestor e Diretor leem TODAS as
+ * metas; Executivo, Pré-vendas e Visualizador leem só a PRÓPRIA (decisão do dono, catálogo §10).
+ * Serve ao texto da tela de Metas, que fala "da organização" só para quem de fato vê a organização.
+ */
+export function veTodasAsMetas(user: ShellUser | null): boolean {
+  if (!user) return false;
+  if (user.role === "org_admin") return true;
+  return user.profileSlug === "gestor-comercial" || user.profileSlug === "diretor-comercial";
+}
+
 export interface ShellOrganization {
   id: string;
   name: string;

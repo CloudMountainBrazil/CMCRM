@@ -291,7 +291,7 @@ describe("seed-demo: modo usuários do IdP e preparo do vídeo", () => {
     expect(contagemRodada2.people).toBe(EMPRESAS.length * 2);
     expect(contagemRodada2.opportunities).toBeGreaterThanOrEqual(OPORTUNIDADES.length);
     expect(contagemRodada2.proposals).toBe(9);
-    expect(contagemRodada2.sales_targets).toBe(11);
+    expect(contagemRodada2.sales_targets).toBe(12);
     expect(contagemRodada2.calendar_events).toBe(10);
     expect(contagemRodada2.documents).toBe(4);
     const duplicadas = await unico(sql<{ n: string }>`

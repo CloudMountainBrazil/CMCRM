@@ -10,6 +10,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 let mockTab = "pipeline-risco";
 const sessao: { user: unknown } = { user: null };
 const metasExtras: unknown[] = [];
+let semMetaDeLideranca = false;
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
@@ -177,7 +178,8 @@ vi.mock("../../api/analytics.js", () => ({
       winRateByOrigin: [],
       lossReasons: [],
     }),
-  getForecast: () => Promise.resolve([forecastLider, ...metasExtras]),
+  getForecast: () =>
+    Promise.resolve([...(semMetaDeLideranca ? [] : [forecastLider]), ...metasExtras]),
   getSellerActivity: () => Promise.resolve([]),
   getLeadOriginPerformance: () => Promise.resolve([]),
   getHealthTrend: () => Promise.resolve({ available: false, points: [], note: null }),
@@ -203,6 +205,7 @@ function perfil(capabilities: string[], role: "org_admin" | "member" = "member")
 }
 
 beforeEach(() => {
+  semMetaDeLideranca = false;
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -242,6 +245,35 @@ describe("ReportsPage — escrita só com a permissão que o servidor exige (CRM
     await screen.findByText("Receita ganha");
     expect(screen.queryByRole("button", { name: "+ Meta" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remover" })).toBeNull();
+  });
+
+  it("CRM-L3b (b): Visualizador com meta própria a VÊ na tela, só leitura e com o título de metas do próprio usuário", async () => {
+    mockTab = "metas-forecast";
+    sessao.user = { ...perfil(["reports.view"]), profileSlug: "visualizador" };
+    render(<ReportsPage />);
+    await screen.findByText("Receita ganha");
+    expect(screen.getByText("Metas atribuídas a você")).toBeTruthy();
+    expect(screen.queryByText(/Nenhuma meta/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ Meta" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remover" })).toBeNull();
+  });
+
+  it("CRM-L3b (b): Visualizador sem meta própria lê um vazio que fala DELE, não 'da organização'", async () => {
+    mockTab = "metas-forecast";
+    semMetaDeLideranca = true;
+    sessao.user = { ...perfil(["reports.view"]), profileSlug: "visualizador" };
+    render(<ReportsPage />);
+    await screen.findByText("Você não tem meta cadastrada");
+    expect(screen.getByText(/a liderança cadastrar uma meta para você/)).toBeTruthy();
+    expect(screen.queryByText(/da organização/)).toBeNull();
+  });
+
+  it("CRM-L3b: Diretor sem metas segue lendo o vazio da organização", async () => {
+    mockTab = "metas-forecast";
+    semMetaDeLideranca = true;
+    sessao.user = { ...perfil(["reports.view"]), profileSlug: "diretor-comercial" };
+    render(<ReportsPage />);
+    expect(await screen.findByText("Nenhuma meta da organização cadastrada")).toBeTruthy();
   });
 
   it("(e) Gestor (business.write, sem sales_targets.write): sem 'Remover' da meta de liderança e o diálogo é o de meta PESSOAL", async () => {

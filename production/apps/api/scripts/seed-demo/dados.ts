@@ -1373,6 +1373,17 @@ export const METAS_PESSOAIS: Array<{
   { chave: "exec2", metricKey: "negocios_ganhos", valor: 2, rotulo: "Meus negócios do mês" },
 ];
 
+/**
+ * CRM-L3b — meta de LIDERANÇA do mês da Visualizadora, cadastrada pela diretora (ela só lê, não cria
+ * meta): o Visualizador lê só a PRÓPRIA meta, e sem uma a tela de Metas fica vazia.
+ */
+export const META_DO_VISUALIZADOR = {
+  chave: "visualizador" as ChaveDeUsuario,
+  metricKey: "negocios_ganhos",
+  valor: 2,
+  rotulo: "Negócios do mês",
+};
+
 /** CRM-VIDEO1 D3 — a reunião do Diego no dia em que a semente roda (hora de São Paulo). */
 export const REUNIAO_DE_HOJE = {
   dono: "exec1" as ChaveDeUsuario,
