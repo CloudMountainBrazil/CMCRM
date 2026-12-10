@@ -835,6 +835,7 @@ export class CompaniesService {
       dto.ownerUserId !== undefined && viewerEmail
         ? await hasCapability(this.db, tenantContext, viewerEmail, "companies.owner.reassign")
         : false;
+    let cnpjTrocadoPara: string | null = null;
     const result = await withTenant(this.db, tenantContext, async (trx) => {
       /**
        * `.forUpdate()` só quando `dto.archived` está em jogo (ressalva da revisão de
@@ -974,6 +975,8 @@ export class CompaniesService {
           legalName: dto.legalName !== undefined,
           tradeName: dto.tradeName !== undefined,
         });
+        // CRM-L10: TROCAR (não apagar) o CNPJ enriquece o novo, como na criação — abaixo, fora da transação.
+        if (taxIdAtualizado) cnpjTrocadoPara = taxIdAtualizado;
       }
 
       await this.triggerFieldChangeAutomation(
@@ -986,6 +989,15 @@ export class CompaniesService {
       const updated = await this.selectDetail(trx, id).executeTakeFirstOrThrow();
       return { updated, becameStrategic: dto.isStrategic === true && !existing.isStrategic };
     });
+
+    if (cnpjTrocadoPara) {
+      const enriquecida = await this.enriquecerAposTrocaDeCnpj(tenantContext, id, cnpjTrocadoPara);
+      if (enriquecida) {
+        result.updated = await withTenant(this.db, tenantContext, (trx) =>
+          this.selectDetail(trx, id).executeTakeFirstOrThrow(),
+        );
+      }
+    }
 
     /**
      * Fase 4 do doc 14 (escopo 2, regra dura): **campo editado à mão nunca é sobrescrito por
@@ -1034,6 +1046,68 @@ export class CompaniesService {
     }
 
     return result.updated;
+  }
+
+  /**
+   * CRM-L10 (HML70): empresa com CNPJ é enriquecida sozinha (regra da casa, L4 item 3), também
+   * quando o CNPJ é TROCADO na edição — antes os dados novos só vinham com "Enriquecer agora".
+   * Mesma busca da criação (`tryEnrich`, que nunca lança: fonte fora do ar não bloqueia o
+   * salvamento) e mesmas colunas (`companyColumnsFromEnrichment`), FORA da transação do `update`
+   * (a chamada é de rede). O que a pessoa digitou (`is_manual`, razão social, fantasia) não é
+   * sobrescrito; `enriched_at is null` (a limpeza acabou de zerar) torna a escrita idempotente.
+   * Devolve `true` se gravou.
+   */
+  private async enriquecerAposTrocaDeCnpj(
+    tenantContext: TenantContext,
+    companyId: string,
+    taxId: string,
+  ): Promise<boolean> {
+    const enriquecimento = await this.cnpjEnrichment.tryEnrich(taxId, tenantContext.organizationId);
+    if (!enriquecimento) return false;
+    try {
+      return await withTenant(this.db, tenantContext, async (trx) => {
+        const manuais = new Set(
+          (
+            await trx
+              .selectFrom("company_enrichment_fields")
+              .select("field_key")
+              .where("company_id", "=", companyId)
+              .where("is_manual", "=", true)
+              .execute()
+          ).map((l) => l.field_key),
+        );
+        const colunas: Record<string, unknown> = {
+          ...companyColumnsFromEnrichment(enriquecimento),
+        };
+        for (const [campo, coluna] of Object.entries(FIELD_TO_COMPANY_COLUMN)) {
+          if (manuais.has(campo) || manuais.has(campo.replace(/(Min|Max)$/, "")))
+            delete colunas[coluna];
+        }
+        if (manuais.has("address")) delete colunas.address;
+        if (manuais.has("cnaeSecondary")) delete colunas.cnae_secondary;
+        if (manuais.has("partners")) delete colunas.partners;
+        const r = await trx
+          .updateTable("companies")
+          .set({
+            ...colunas,
+            trade_name: sql<
+              string | null
+            >`coalesce(trade_name, ${companyNameFrom(enriquecimento).tradeName})`,
+            legal_name: sql<
+              string | null
+            >`coalesce(legal_name, ${enriquecimento.legalName ?? null})`,
+          } as never)
+          .where("id", "=", companyId)
+          .where("enriched_at", "is", null)
+          .executeTakeFirst();
+        return Number(r?.numUpdatedRows ?? 0) > 0;
+      });
+    } catch (err) {
+      this.logger.warn(
+        `empresa ${companyId}: enriquecimento após trocar o CNPJ não gravado (melhor esforço): ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return false;
+    }
   }
 
   /**

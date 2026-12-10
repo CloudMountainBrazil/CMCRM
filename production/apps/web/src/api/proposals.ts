@@ -196,6 +196,11 @@ export function updateProposal(
   return apiPatch(`/proposals/${id}`, payload);
 }
 
+/** CRM-L10: descarta a proposta LOCAL em rascunho (`POST /proposals/:id/discard`); os itens voltam a rascunho. */
+export function discardProposal(id: string): Promise<ProposalDetailDto> {
+  return apiPost(`/proposals/${id}/discard`, {});
+}
+
 /**
  * O PDF real recebido do Pre-Sales (achado do dono, 23/09/2026: o CMCRM guardava o arquivo e
  * nunca oferecia como baixá-lo). Mesmo padrão de `downloadCommunicationAttachment` — servido

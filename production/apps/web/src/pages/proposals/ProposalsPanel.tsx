@@ -15,6 +15,7 @@ import { submitProposalForApproval } from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
+  discardProposal,
   getProposal,
   listProposalsByOpportunity,
   updateProposal,
@@ -437,6 +438,8 @@ export function ProposalsPanel({
   const podeEscrever = usePodeEscrever();
   const [info, setInfo] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // CRM-L10: a proposta local aguardando a confirmação do descarte.
+  const [descartando, setDescartando] = useState<string | null>(null);
 
   // Fase 10 (doc 12 §3) — composição de produtos por proposta (`DistributionPieChart`,
   // design-system): lista de propostas (`ProposalListItemDto`) não carrega os itens, só
@@ -536,6 +539,22 @@ export function ProposalsPanel({
     }
   }
 
+  /** CRM-L10: descarta a versão LOCAL em rascunho; os itens voltam ao rascunho da oportunidade. */
+  async function descartar(proposal: ProposalListItemDto) {
+    setBusyId(proposal.id);
+    setError(null);
+    try {
+      await discardProposal(proposal.id);
+      setDescartando(null);
+      refetch();
+      onSummaryChanged?.();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível descartar a proposta.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   /**
    * Único caminho real para enviar uma proposta (Fase 9, doc 10 §3) — nunca mais
    * `updateProposal(id, {status:"enviada"})` direto (o backend rejeita com 409 desde esta
@@ -609,7 +628,9 @@ export function ProposalsPanel({
                     <Badge variant="inactive">Pre-Sales</Badge>
                   ) : null}
                   {proposal.presalesDiscardedAt ? (
-                    <Badge variant="inactive">Descartado no Pre-Sales</Badge>
+                    <Badge variant="inactive">
+                      {proposal.origin === "presales" ? "Descartado no Pre-Sales" : "Descartada"}
+                    </Badge>
                   ) : null}
                   <Badge variant={STATUS_VARIANT[proposal.status]}>
                     {rotuloDoStatusDaProposta(proposal)}
@@ -717,18 +738,57 @@ export function ProposalsPanel({
                   aqui como registro novo.
                 </p>
               ) : podeEscrever &&
+                !proposal.presalesDiscardedAt &&
                 (proposal.status === "rascunho" || proposal.status === "enviada") ? (
-                <div className="flex justify-end gap-2 pt-1">
-                  {proposal.status === "rascunho" ? (
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  {proposal.status === "rascunho" && descartando === proposal.id ? (
+                    <>
+                      <span className="font-sans type-aux text-text-muted">
+                        Descartar a versão v{versaoExibida(proposal)}? Os itens voltam ao rascunho
+                        da oportunidade.
+                      </span>
+                      <Button
+                        variant="secondary"
+                        className="px-2.5 py-1 type-button-sm"
+                        disabled={busyId === proposal.id}
+                        onClick={() => setDescartando(null)}
+                      >
+                        Cancelar
+                      </Button>
+                      <Button
+                        variant="primary"
+                        className="px-2.5 py-1 type-button-sm"
+                        disabled={busyId === proposal.id || escrita.desabilitado}
+                        title={escrita.dica}
+                        onClick={() => void descartar(proposal)}
+                      >
+                        {busyId === proposal.id ? "Descartando…" : "Confirmar descarte"}
+                      </Button>
+                    </>
+                  ) : null}
+                  {proposal.status === "rascunho" && descartando !== proposal.id ? (
                     <Button
                       variant="secondary"
                       className="px-2.5 py-1 type-button-sm"
                       disabled={busyId === proposal.id || escrita.desabilitado}
                       title={escrita.dica}
-                      onClick={() => void submitForSending(proposal)}
+                      onClick={() => setDescartando(proposal.id)}
                     >
-                      {busyId === proposal.id ? "Enviando…" : "Marcar como enviada"}
+                      Descartar esta versão
                     </Button>
+                  ) : null}
+                  {proposal.status === "rascunho" ? (
+                    descartando !== proposal.id ? (
+                      <Button
+                        variant="secondary"
+                        className="px-2.5 py-1 type-button-sm"
+                        disabled={busyId === proposal.id || escrita.desabilitado}
+                        title={escrita.dica}
+                        onClick={() => void submitForSending(proposal)}
+                      >
+                        {busyId === proposal.id ? "Enviando…" : "Marcar como enviada"}
+                      </Button>
+                    ) : null
                   ) : (
                     <>
                       <Button
