@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Troca de dono pela gestão, inclusive quando o dono saiu (10/12/2026, CRM-L13)
+- **Corrige um defeito decidido pelo dono.** Três oportunidades abertas ficaram com dono inativo e ninguém da gestão conseguia passá-las adiante: a edição recusava a troca, a fila "Sem dono" dava "já tem dono" e o Diretor nem entrava na fila.
+- **Quem troca.** Administrador, Gestor (só as oportunidades da equipe que gerencia) e Diretor Comercial trocam o responsável de qualquer oportunidade, com o dono atual ativo ou inativo. O Executivo continua só adotando da fila e mexendo na própria; na de outra pessoa, recebe recusa.
+- **Para quem.** O novo responsável precisa estar ativo e ter perfil comercial (Executivo, Gestor ou Diretor Comercial). Destino inativo ou sem perfil comercial é recusado com mensagem clara.
+- **Onde.** Na fila "Oportunidades sem dono", que agora também lista as abertas com dono inativo ("Responsável inativo: nome") e vale para o Diretor, e em "Atribuir responsável" nos Relatórios, que passou a usar o mesmo caminho. A empresa sem responsável acompanha o novo dono; empresa com dono não muda.
+
 ### Ficha da empresa sem responsável: só para quem acessa a fila "Sem dono" (10/12/2026, CRM-L12b)
 - **Corrige o CRM-L12.** O L12 supôs que a lista de Empresas mostrava a empresa sem dono; no reteste ela não mostra (o filtro "sem responsável" é opcional). O caminho da tela até essa empresa é a fila de oportunidades sem dono, que é de quem atribui. Agora a ficha da empresa sem dono abre para o **Executivo Comercial** (e para Gestor, Diretor e Administrador, como antes). O **Visualizador**, que não acessa a fila, volta a ver só as próprias empresas.
 - **Sem botão que não grava.** Na empresa sem dono, o Executivo não vê "Editar", os lápis dos cartões nem as outras ações de escrita da ficha: o servidor só deixa o dono salvar. Quem pode editar continua vendo tudo.

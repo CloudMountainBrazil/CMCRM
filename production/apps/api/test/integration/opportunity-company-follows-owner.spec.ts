@@ -110,7 +110,7 @@ describe("CRM-VIDEO3: empresa sem responsável acompanha o dono da oportunidade"
     const c = await empresa("Embraer (fila)", null);
     const o = await oportunidade(c, "Op fila", null);
     expect(await auditoriaDaEmpresa(c)).toHaveLength(0);
-    await opportunities.assignUnassigned(ctx(), admin.email, o, camila.id);
+    await opportunities.assignOwner(ctx(), admin.email, o, camila.id);
     expect(await donoDaEmpresa(c)).toBe(camila.id);
     const audit = await auditoriaDaEmpresa(c);
     expect(audit).toHaveLength(1);
@@ -121,7 +121,7 @@ describe("CRM-VIDEO3: empresa sem responsável acompanha o dono da oportunidade"
     const c = await empresa("Empresa com dono (fila)", outra.id);
     const o = await oportunidade(c, "Op fila 2", null);
     const antes = (await auditoriaDaEmpresa(c)).length;
-    await opportunities.assignUnassigned(ctx(), admin.email, o, camila.id);
+    await opportunities.assignOwner(ctx(), admin.email, o, camila.id);
     expect(await donoDaEmpresa(c)).toBe(outra.id);
     expect(await auditoriaDaEmpresa(c)).toHaveLength(antes);
   });

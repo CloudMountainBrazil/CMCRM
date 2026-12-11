@@ -35,3 +35,32 @@ export function perfilComercialPodeSerDono(role: string, profileSlug: string | n
     ? (PERFIS_COMERCIAIS_DONOS_DE_ADMIN as readonly string[]).includes(slug)
     : (PERFIS_COMERCIAIS_QUE_ATRIBUEM as readonly string[]).includes(slug);
 }
+
+/**
+ * CRM-L13 (dono, 10/12/2026): quem TROCA o dono de uma oportunidade que já tem dono (inclusive dono
+ * inativo): Administrador da organização, Gestor e Diretor Comercial. O Executivo só adota da fila
+ * (dono nulo) e só mexe na própria; o recorte da equipe do Gestor é aplicado pelo serviço.
+ */
+export const PERFIS_COMERCIAIS_QUE_TROCAM_DONO = ["gestor-comercial", "diretor-comercial"] as const;
+
+export function perfilComercialPodeTrocarDono(
+  role: string,
+  profileSlug: string | null | undefined,
+) {
+  return (
+    role === "org_admin" ||
+    (PERFIS_COMERCIAIS_QUE_TROCAM_DONO as readonly string[]).includes(profileSlug ?? "")
+  );
+}
+
+/**
+ * Quem usa a fila "Sem dono" e a ação "Atribuir responsável": quem atribui (`perfilComercialPodeAtribuir`)
+ * mais o Diretor Comercial, que passa a trocar dono (CRM-L13). NÃO muda `perfilComercialPodeAtribuir`,
+ * que decide a visibilidade de empresa sem dono (CRM-L12b).
+ */
+export function perfilComercialUsaFilaDeDono(role: string, profileSlug: string | null | undefined) {
+  return (
+    perfilComercialPodeAtribuir(role, profileSlug) ||
+    perfilComercialPodeTrocarDono(role, profileSlug)
+  );
+}

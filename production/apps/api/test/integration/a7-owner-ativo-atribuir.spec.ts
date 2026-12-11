@@ -150,11 +150,11 @@ describe("A7: destino ativo + perfil do lote atribuir_responsavel", () => {
 
   it("adotar da fila: dono inativo recusa e a oportunidade segue sem dono; ativo passa", async () => {
     const id = await oportunidade("Fila A7", null);
-    await expect(
-      opportunities.assignUnassigned(ctx(), admin.email, id, inativo.id),
-    ).rejects.toThrow(/usuário ativo/);
+    await expect(opportunities.assignOwner(ctx(), admin.email, id, inativo.id)).rejects.toThrow(
+      /usuário ativo/,
+    );
     expect(await donoDe(id)).toBeNull();
-    await opportunities.assignUnassigned(ctx(), admin.email, id, ativo.id);
+    await opportunities.assignOwner(ctx(), admin.email, id, ativo.id);
     expect(await donoDe(id)).toBe(ativo.id);
   });
 

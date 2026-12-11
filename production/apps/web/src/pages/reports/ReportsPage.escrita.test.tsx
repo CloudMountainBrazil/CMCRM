@@ -331,6 +331,7 @@ describe("ReportsPage — escrita só com a permissão que o servidor exige (CRM
     it.each([
       ["Gestor", comPerfil("gestor-comercial", ["reports.view", "business.write"])],
       ["Executivo", comPerfil("executivo-comercial", ["reports.view", "business.write"])],
+      ["Diretor", comPerfil("diretor-comercial", ["reports.view", "business.write"])],
       ["Administrador", { ...perfil([], "org_admin"), profileSlug: null }],
     ])("%s vê o botão", async (_nome, user) => {
       mockTab = "qualidade-dados";
@@ -341,7 +342,6 @@ describe("ReportsPage — escrita só com a permissão que o servidor exige (CRM
     });
 
     it.each([
-      ["Diretor", comPerfil("diretor-comercial", ["reports.view", "business.write"])],
       ["Pré-vendas", comPerfil("pre-vendas", ["reports.view", "business.write"])],
       ["Visualizador", comPerfil("visualizador", ["reports.view"])],
     ])("%s não vê o botão; criar tarefa em lote segue por business.write", async (nome, user) => {

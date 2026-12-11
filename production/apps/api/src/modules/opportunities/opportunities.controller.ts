@@ -79,7 +79,8 @@ export class OpportunitiesController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: "Adota ou direciona uma oportunidade da fila de sem dono (409 se já tem dono)",
+    summary:
+      "Adota da fila de sem dono ou troca o responsável (CRM-L13: Administrador, Gestor da equipe e Diretor; dono atual pode estar inativo; destino ativo com perfil comercial)",
   })
   assignUnassigned(
     @TenantCtx() tenantContext: TenantContext,
@@ -87,7 +88,7 @@ export class OpportunitiesController {
     @Param("id") id: string,
     @Body() dto: AssignOwnerDto,
   ) {
-    return this.opportunities.assignUnassigned(tenantContext, viewerEmail, id, dto.ownerUserId);
+    return this.opportunities.assignOwner(tenantContext, viewerEmail, id, dto.ownerUserId);
   }
 
   @Get(":id")
@@ -136,7 +137,7 @@ export class OpportunitiesController {
     // segue aceitando `ownerUserId` para os chamadores internos (lote do analytics).
     if (dto.ownerUserId !== undefined) {
       throw new BadRequestException(
-        "a troca de responsável é feita pela fila de atribuição (PATCH /opportunities/sem-dono/:id/dono)",
+        "a troca de responsável é feita pela fila de atribuição (PATCH /opportunities/sem-dono/:id/dono) ou pela ação Atribuir responsável",
       );
     }
     return this.opportunities.update(tenantContext, viewerEmail, id, dto);

@@ -403,6 +403,11 @@ function FilaSemDono() {
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.name}</span>
           <span className="type-aux text-text-muted">{row.original.companyName}</span>
+          {row.original.ownerUserId && row.original.ownerStatus !== "ativo" ? (
+            <span className="type-aux text-text-muted">
+              Responsável inativo: {row.original.ownerName ?? "—"}
+            </span>
+          ) : null}
         </div>
       ),
     },
@@ -475,7 +480,7 @@ function FilaSemDono() {
             ? "Carregando…"
             : `${oportunidades.length} ${
                 oportunidades.length === 1 ? "oportunidade aberta" : "oportunidades abertas"
-              } esperando responsável`}
+              } esperando responsável (sem dono ou com o dono inativo)`}
         </p>
       </div>
 
@@ -493,7 +498,7 @@ function FilaSemDono() {
       ) : oportunidades.length === 0 ? (
         <EmptyState
           title="Nenhuma oportunidade sem dono"
-          description="Toda oportunidade aberta desta organização tem responsável. As criadas pelo Pre-Sales aparecem aqui quando a empresa ainda não tem dono."
+          description="Toda oportunidade aberta desta organização tem responsável ativo. As criadas pelo Pre-Sales aparecem aqui quando a empresa ainda não tem dono."
         />
       ) : (
         <DataTable
@@ -520,7 +525,7 @@ export function UnassignedOpportunitiesPage() {
     return (
       <EmptyState
         title="🔒 Sem acesso a esta fila"
-        description="A fila de oportunidades sem dono é do Administrador, do Executivo Comercial e do Gestor Comercial."
+        description="A fila de oportunidades sem dono é do Administrador, do Executivo, do Gestor e do Diretor Comercial."
       />
     );
   }

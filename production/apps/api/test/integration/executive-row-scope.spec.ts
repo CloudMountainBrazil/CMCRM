@@ -622,7 +622,7 @@ describe("CRM-B: executivo e visualizador veem e editam só o próprio", () => {
         await createSyntheticPipelineStage(org),
         `Órfã ${TOKEN}`,
       );
-      const adotada = await opportunities.assignUnassigned(
+      const adotada = await opportunities.assignOwner(
         tenantOf(org, execA),
         execA.email,
         orfa,

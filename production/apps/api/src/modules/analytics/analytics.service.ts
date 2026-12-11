@@ -1280,9 +1280,13 @@ export class AnalyticsService {
     for (const entityId of input.entityIds) {
       try {
         if (input.action === "atribuir_responsavel") {
-          await this.opportunities.update(tenantContext, viewerEmail, entityId, {
-            ownerUserId: input.assigneeUserId!,
-          } as never);
+          // CRM-L13: o mesmo caminho da fila (dono nulo, inativo ou troca pela gestão), não `update()`.
+          await this.opportunities.assignOwner(
+            tenantContext,
+            viewerEmail,
+            entityId,
+            input.assigneeUserId!,
+          );
         } else {
           await this.tasks.create(tenantContext, viewerEmail, {
             title: input.taskTitle!,

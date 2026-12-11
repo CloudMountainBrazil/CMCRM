@@ -63,6 +63,8 @@ export interface OpportunityListItemDto {
   dealType: DealType;
   ownerUserId: string | null;
   ownerName: string | null;
+  /** Só na fila "Sem dono" (CRM-L13): `inativo` = o dono atual saiu e a oportunidade espera troca. */
+  ownerStatus?: string | null;
   presalesUserId: string | null;
   presalesUserName: string | null;
   origin: string | null;
@@ -204,7 +206,7 @@ export function listUnassignedOpportunities(): Promise<OpportunityListItemDto[]>
   return apiGet("/opportunities/sem-dono");
 }
 
-/** Adota (ou direciona) uma oportunidade da fila. 409 quando alguém chegou primeiro. */
+/** Adota da fila ou troca o responsável (CRM-L13). 409 quando alguém chegou primeiro. */
 export function assignUnassignedOpportunity(
   id: string,
   ownerUserId: string,

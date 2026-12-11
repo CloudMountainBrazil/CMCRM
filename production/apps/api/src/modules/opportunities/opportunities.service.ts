@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
@@ -16,7 +17,11 @@ import type { MoveStageDto } from "./dto/move-stage.dto.js";
 import type { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
 import { DEAL_TYPE_LABEL } from "../pipelines/dto/deal-types.js";
 import { assertOwnerAssignable } from "../companies/owner-assignable.js";
-import { perfilComercialPodeAtribuir } from "./perfis-que-atribuem.js";
+import {
+  perfilComercialPodeSerDono,
+  perfilComercialPodeTrocarDono,
+  perfilComercialUsaFilaDeDono,
+} from "./perfis-que-atribuem.js";
 import { PresalesService } from "../presales/presales.service.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
 import { resolverPipelineEEtapa } from "./pipeline-routing.js";
@@ -1148,7 +1153,7 @@ export class OpportunitiesService {
   // organização sem o recorte que os perfis deles têm no resto do produto.
 
   private perfilPodeAtribuir(viewer: ViewerScope): boolean {
-    return perfilComercialPodeAtribuir(viewer.role, viewer.profileSlug);
+    return perfilComercialUsaFilaDeDono(viewer.role, viewer.profileSlug);
   }
 
   /**
@@ -1160,7 +1165,7 @@ export class OpportunitiesService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       if (!this.perfilPodeAtribuir(viewer)) {
         throw new ForbiddenException(
-          "somente administrador, executivo comercial ou gestor comercial atribui responsável em lote",
+          "somente administrador, executivo, gestor ou diretor comercial atribui responsável em lote",
         );
       }
     });
@@ -1184,9 +1189,14 @@ export class OpportunitiesService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       if (!this.perfilPodeAtribuir(viewer)) {
         throw new ForbiddenException(
-          "somente administrador, executivo comercial ou gestor comercial acessa a fila de oportunidades sem dono",
+          "somente administrador, executivo, gestor ou diretor comercial acessa a fila de oportunidades sem dono",
         );
       }
+      const trocaDono = perfilComercialPodeTrocarDono(viewer.role, viewer.profileSlug);
+      const recorteDoGestor =
+        trocaDono && viewer.role !== "org_admin" && viewer.profileSlug === "gestor-comercial"
+          ? await this.resolveScopeCondition(trx, viewer)
+          : null;
       return (
         trx
           .selectFrom("opportunities")
@@ -1194,8 +1204,22 @@ export class OpportunitiesService {
           .innerJoin("stages", "stages.id", "opportunities.stage_id")
           .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
           .leftJoin("users as presales", "presales.id", "opportunities.presales_user_id")
-          .select(DETAIL_COLUMNS)
-          .where("opportunities.owner_user_id", "is", null)
+          .select([...DETAIL_COLUMNS, "owner.status as ownerStatus"])
+          .where((eb) =>
+            eb.or([
+              eb("opportunities.owner_user_id", "is", null),
+              // CRM-L13: dono INATIVO = sem dono de fato; só entra para quem troca dono, e o Gestor
+              // só vê as da equipe dele (mesmo recorte de `list()`).
+              ...(trocaDono
+                ? [
+                    eb.and([
+                      eb("owner.status", "<>", "ativo"),
+                      ...(recorteDoGestor ? [recorteDoGestor] : []),
+                    ]),
+                  ]
+                : []),
+            ]),
+          )
           .where("opportunities.deleted_at", "is", null)
           // Só as ABERTAS: uma oportunidade perdida sem dono não espera adoção nenhuma, e enchê-la
           // na fila faria a fila crescer para sempre sem que ninguém pudesse esvaziá-la.
@@ -1208,19 +1232,24 @@ export class OpportunitiesService {
   }
 
   /**
-   * Adotar (ou direcionar) uma oportunidade da fila.
+   * Adotar da fila (dono nulo) ou TROCAR o dono (CRM-L13, decisão do dono: "troca de dono pela
+   * gestora" é defeito). O dono atual pode estar inativo — é o caso que não tinha saída.
    *
-   * Não é `update()` com `ownerUserId`: aquele caminho aplica o mesmo recorte de visibilidade da
-   * listagem e recusaria, com 404, exatamente a oportunidade que esta fila mostra. É também por
-   * isto que este método existe separado, e não como um `if` lá dentro: um caminho que ignora o
-   * recorte precisa dizer em voz alta que o ignora, e quem pode usá-lo.
+   * Não é `update()` com `ownerUserId`: aquele caminho aplica o recorte de visibilidade da
+   * listagem e recusaria, com 404, a oportunidade que a fila mostra. Um caminho que ignora o
+   * recorte precisa dizer em voz alta que o ignora, e quem pode usá-lo:
+   * - dono nulo: Administrador, Executivo, Gestor e Diretor (como sempre; Diretor entra no L13);
+   * - dono existente: Administrador, Gestor e Diretor. Gestor só nas oportunidades da equipe que
+   *   gerencia (o mesmo `resolveScopeCondition` de `list()`, 404 fora dele). Executivo só a
+   *   própria (403 na de outro). Os demais perfis nem chegam aqui (403).
+   * - destino: usuário ATIVO com perfil comercial (`perfilComercialPodeSerDono`, a regra do
+   *   seletor "Atribuir a"), 422 caso contrário.
    *
-   * A corrida entre duas pessoas adotando ao mesmo tempo é resolvida pelo `where owner_user_id is
-   * null` do próprio UPDATE — quem chega depois não altera linha nenhuma e recebe 409, em vez de
-   * sobrescrever calado o dono que a primeira acabou de pôr. É a mesma trava do "assumir demanda"
-   * que a F1 escreveu do outro lado.
+   * A corrida entre duas pessoas é resolvida pelo `where` do próprio UPDATE, que compara o dono
+   * lido: quem chega depois não altera linha nenhuma e recebe 409, em vez de sobrescrever calado.
+   * O UPDATE cai no gatilho de auditoria de `opportunities` (0154), com o dono antigo e o novo.
    */
-  async assignUnassigned(
+  async assignOwner(
     tenantContext: TenantContext,
     viewerEmail: string,
     id: string,
@@ -1230,13 +1259,24 @@ export class OpportunitiesService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       if (!this.perfilPodeAtribuir(viewer)) {
         throw new ForbiddenException(
-          "somente administrador, executivo comercial ou gestor comercial atribui oportunidade sem dono",
+          "somente administrador, executivo, gestor ou diretor comercial atribui responsável de oportunidade",
         );
       }
 
       // CMCRM-Q2: destino ativo desta organização (leitura com RLS: usuário de outro tenant não
       // aparece; a FK do Postgres ignora RLS). Mesma regra de `create`/`update`.
       await assertOwnerAssignable(trx, ownerUserId);
+      const destino = await trx
+        .selectFrom("users")
+        .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+        .select(["users.role", "permission_profiles.slug as profileSlug"])
+        .where("users.id", "=", ownerUserId)
+        .executeTakeFirstOrThrow();
+      if (!perfilComercialPodeSerDono(destino.role, destino.profileSlug)) {
+        throw new UnprocessableEntityException(
+          "o responsável precisa ter perfil comercial (Executivo, Gestor ou Diretor Comercial)",
+        );
+      }
 
       const existente = await trx
         .selectFrom("opportunities")
@@ -1245,20 +1285,47 @@ export class OpportunitiesService {
         .where("deleted_at", "is", null)
         .executeTakeFirst();
       if (!existente) throw new NotFoundException("oportunidade não encontrada");
+
       if (existente.ownerUserId !== null) {
-        throw new ConflictException("esta oportunidade já tem dono");
+        const podeTrocar = perfilComercialPodeTrocarDono(viewer.role, viewer.profileSlug);
+        const ehExecutivoNaPropria =
+          viewer.profileSlug === "executivo-comercial" && existente.ownerUserId === viewer.userId;
+        if (!podeTrocar && !ehExecutivoNaPropria) {
+          throw new ForbiddenException(
+            "somente administrador, gestor ou diretor comercial troca o responsável de uma oportunidade que já tem dono",
+          );
+        }
+        if (viewer.role !== "org_admin" && viewer.profileSlug === "gestor-comercial") {
+          const recorte = await this.resolveScopeCondition(trx, viewer);
+          if (recorte) {
+            const visivel = await trx
+              .selectFrom("opportunities")
+              .select("id")
+              .where("id", "=", id)
+              .where(recorte)
+              .executeTakeFirst();
+            if (!visivel) throw new NotFoundException("oportunidade não encontrada");
+          }
+        }
+        if (existente.ownerUserId === ownerUserId) {
+          throw new ConflictException("esta oportunidade já é deste responsável");
+        }
       }
 
       const atualizadas = await trx
         .updateTable("opportunities")
         .set({ owner_user_id: ownerUserId })
         .where("id", "=", id)
-        .where("owner_user_id", "is", null)
+        .where((eb) =>
+          existente.ownerUserId === null
+            ? eb("owner_user_id", "is", null)
+            : eb("owner_user_id", "=", existente.ownerUserId),
+        )
         .executeTakeFirst();
       if (Number(atualizadas.numUpdatedRows ?? 0) === 0) {
-        throw new ConflictException("esta oportunidade já tem dono");
+        throw new ConflictException("o responsável desta oportunidade mudou; recarregue a lista");
       }
-      // CRM-VIDEO3: a empresa sem responsável acompanha (mesma transação, mesma auditoria).
+      // CRM-VIDEO3: a empresa sem responsável acompanha; empresa com dono não muda (mesma transação).
       await empresaAcompanhaDono(trx, [(await this.companyIdDe(trx, id))!], ownerUserId);
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
