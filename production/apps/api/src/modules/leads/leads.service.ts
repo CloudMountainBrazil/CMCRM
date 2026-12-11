@@ -226,6 +226,9 @@ export class LeadsService {
         )
         .select(DETAIL_COLUMNS);
       if (!includeArchived) builder = builder.where("leads.archived_at", "is", null);
+      // CRM-R1b (dono, 11/12/2026): lead anonimizado (LGPD) sai da lista de ativos, com ou sem
+      // arquivados. A linha e a trilha ficam; o detalhe por id e a exportação LGPD continuam.
+      builder = builder.where("leads.anonymized_at", "is", null);
       if (customFieldId) {
         if (!customFieldValue) {
           throw new BadRequestException("customFieldValue é obrigatório junto com customFieldId");

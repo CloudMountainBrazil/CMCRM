@@ -246,7 +246,9 @@ export class SearchService {
         sql<boolean>`((f_unaccent(coalesce(leads.contact_name, '')) % f_unaccent(${q})) or (f_unaccent(leads.channel_handle) % f_unaccent(${q})) or (f_unaccent(coalesce(leads.message, '')) % f_unaccent(${q})))`,
       )
       // D-ARQUIVAR (decisão do dono, 09/11/2026): lead arquivado some da busca global.
-      .where("leads.archived_at", "is", null);
+      .where("leads.archived_at", "is", null)
+      // CRM-R1b: lead anonimizado (LGPD) fora da busca global, como a pessoa (CRM-RES-A).
+      .where("leads.anonymized_at", "is", null);
 
     const scopeCondition = await this.resolveLeadScope(trx, viewer);
     if (scopeCondition) builder = builder.where(scopeCondition);
