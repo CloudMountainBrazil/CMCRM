@@ -22,6 +22,7 @@ import { readStoredObject } from "../documents/storage/filesystem-storage.js";
 import type { CreateProposalDto } from "./dto/create-proposal.dto.js";
 import type { UpdateProposalDto } from "./dto/update-proposal.dto.js";
 import { assertOrgAdminForUnarchive } from "../permissions/archive.js";
+import { perfilComercialPodeTrocarDono } from "../opportunities/perfis-que-atribuem.js";
 import { buildLatestProposalSummary } from "./proposal-summary.js";
 import { ESTADO_DO_PRESALES_SQL } from "./presales-estado.js";
 import { isOwnRowsProfile } from "../permissions/row-scope.js";
@@ -741,6 +742,8 @@ export class ProposalsService {
       if (dto.archived === false && existing.archivedAt) {
         await assertOrgAdminForUnarchive(trx, viewerEmail);
       }
+      // CRM-RES-B (R2): arquivar é ação de gestão; o Executivo não arquiva (também por aqui).
+      if (dto.archived === true) await this.assertGestaoDePropostas(trx, viewerEmail);
 
       await trx
         .updateTable("proposals")
@@ -769,6 +772,39 @@ export class ProposalsService {
       ),
     });
 
+    return this.findById(tenantContext, viewerEmail, id);
+  }
+
+  /** CRM-RES-B (R2): quem gerencia propostas — Administrador, Gestor e Diretor Comercial. */
+  private async assertGestaoDePropostas(trx: Transaction<Database>, viewerEmail: string) {
+    const viewer = await this.resolveViewerScope(trx, viewerEmail);
+    if (!perfilComercialPodeTrocarDono(viewer.role, viewer.profileSlug)) {
+      throw new ForbiddenException(
+        "arquivar proposta é restrito à gestão (Administrador, Gestor ou Diretor Comercial)",
+      );
+    }
+  }
+
+  /**
+   * CRM-RES-B (R2): "Arquivar proposta" — ação de gestão que tira a proposta (em QUALQUER estado,
+   * inclusive enviada e entregue pelo Pre-Sales) das listas e painéis padrão. Só grava
+   * `archived_at` (a auditoria da tabela registra a linha); não altera conteúdo, valor da
+   * oportunidade, trilha de valor nem manda evento ao Pre-Sales. Desarquivar segue só org_admin
+   * (PATCH `archived:false`). Idempotente.
+   */
+  async archive(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    await withTenant(this.db, tenantContext, (trx) =>
+      this.assertGestaoDePropostas(trx, viewerEmail),
+    );
+    const existing = await this.findById(tenantContext, viewerEmail, id);
+    await withTenant(this.db, tenantContext, async (trx) => {
+      if (existing.archivedAt) return;
+      await trx
+        .updateTable("proposals")
+        .set({ archived_at: new Date().toISOString() })
+        .where("id", "=", id)
+        .execute();
+    });
     return this.findById(tenantContext, viewerEmail, id);
   }
 

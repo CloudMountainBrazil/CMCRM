@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Arquivar proposta e usuários inativos fora da lista (11/12/2026, CRM-RES-B)
+- **Arquivar proposta (gestão).** Administrador, Gestor e Diretor Comercial arquivam proposta em qualquer estado, inclusive enviada ou entregue pelo Pre-Sales (`POST /proposals/:id/archive`). Ela sai do painel da oportunidade e da lista de Propostas e volta com "Mostrar arquivadas"; conteúdo, valor da oportunidade e trilha de valor ficam como estavam, e a auditoria registra. O Executivo não arquiva (403, também por `PATCH`). Desarquivar segue só com o Administrador. Arquivar no CRM não manda evento ao Pre-Sales. Sem migration.
+- **Usuários e equipes.** A lista mostra só quem está ativo; o filtro "Mostrar inativos" traz de volta desligados e removidos (usuários de teste inclusive). Nada é apagado.
+
 ### Titular anonimizado fora das listas e demanda "espelho" cancelável (11/12/2026, CRM-RES-A)
 - **Titular anonimizado (LGPD).** A pessoa eliminada deixa de aparecer como ativa: sai da lista de Pessoas, da busca global, do organograma, dos candidatos a stakeholder (e não pode ser confirmada como tal) e dos números do painel da conta. A anonimização agora também apaga o cargo e o departamento, da pessoa e do vínculo com a empresa. A linha da pessoa, o pedido do titular e a trilha de auditoria continuam. Migration 0157: permissão de alterar só cargo e departamento do vínculo. Quem já estava anonimizado some das listas na hora; o cargo antigo (ex.: "Diretor [HML68]") só sai com um passo de dados na base.
 - **Demanda "espelho".** Cancelar uma demanda que o Pre-Sales criou e que nunca saiu do CMCRM deixou de dar 409: o pedido segue o mesmo rito (justificativa e aprovação do líder direto), e aprovado, a demanda fecha só no CRM (cancelada), sem chamar o Pre-Sales. Demanda já enviada segue o fluxo de antes.

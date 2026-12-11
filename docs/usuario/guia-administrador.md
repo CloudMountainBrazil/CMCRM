@@ -14,6 +14,8 @@ Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercia
 
 **Convidar um usuário**: em **Usuários e Acessos**, use "Convidar usuário", informe nome e e-mail e escolha o perfil e a equipe. Ao entrar pela primeira vez, a pessoa troca a senha.
 
+**Ver usuários inativos**: a lista de **Usuários e Acessos** mostra só quem está ativo. Marque "Mostrar inativos" para ver os desligados e removidos; nada deles é apagado.
+
 **Redefinir senha**: abra o usuário e use a redefinição. A pessoa troca a senha no próximo acesso.
 
 **Desligar um usuário**: o desligamento pede o destino dos itens que ele deixa (oportunidades, contas, tarefas). O produto recusa desligar o último administrador, e você não desliga nem remove a si mesmo. Se a pessoa estiver com a tela aberta quando você a desliga, o próximo clique dela mostra "sessão encerrada", não "acesso desativado": as sessões caem no desligamento e a mensagem de desativação só aparece quando ela tenta entrar de novo.

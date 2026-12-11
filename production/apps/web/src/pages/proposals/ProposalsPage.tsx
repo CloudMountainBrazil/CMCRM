@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { usePodeEscrever } from "../../shared/permissao.js";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
@@ -18,6 +17,7 @@ import { formatEventDateTimeLong } from "../../shared/datetime.js";
 import { formatCurrencyBRL } from "../../shared/currency.js";
 import {
   listAllProposals,
+  archiveProposal,
   updateProposal,
   type ProposalGlobalListItemDto,
   type ProposalStatus,
@@ -31,7 +31,7 @@ import {
   ArchivedBadge,
   useArchiveAction,
 } from "../../shared/ArchiveAction.js";
-import { useShellData } from "../../shell/useSession.js";
+import { podeArquivarProposta, useShellData } from "../../shell/useSession.js";
 
 /** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import. */
 type BadgeTone = "success" | "warning" | "danger" | "inactive";
@@ -89,10 +89,12 @@ export function ProposalsPage() {
   const navigate = useNavigate();
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — default esconde arquivada, como o backend já faz. */
   const [showArchived, setShowArchived] = useState(false);
-  const archiveAction = useArchiveAction(updateProposal);
+  const archiveAction = useArchiveAction((id: string, payload: { archived: boolean }) =>
+    payload.archived ? archiveProposal(id) : updateProposal(id, payload),
+  );
+  const podeArquivar = podeArquivarProposta(useShellData().user);
   const isOrgAdmin = useShellData().user?.role === "org_admin";
   // CRM-AUD2: arquivar exige `business.write` (BusinessWriteGuard).
-  const podeEscrever = usePodeEscrever();
   /**
    * `useAsyncData` (não `useEffect` com `setLoading(true)` síncrono) — mesmo motivo de
    * `MeetingsPage.tsx`: refetch controlado por dependência (`showArchived`), sem o
@@ -216,7 +218,7 @@ export function ProposalsPage() {
             </button>
           );
         }
-        if (!podeEscrever) return <span className="text-text-muted">—</span>;
+        if (!podeArquivar) return <span className="text-text-muted">—</span>;
         return (
           <button
             type="button"

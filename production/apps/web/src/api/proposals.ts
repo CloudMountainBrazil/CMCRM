@@ -196,6 +196,11 @@ export function updateProposal(
   return apiPatch(`/proposals/${id}`, payload);
 }
 
+/** CRM-RES-B (R2): arquivar proposta (gestão), em qualquer estado; só marca `archivedAt`. */
+export function archiveProposal(id: string): Promise<ProposalDetailDto> {
+  return apiPost(`/proposals/${id}/archive`, {});
+}
+
 /** CRM-L10: descarta a proposta LOCAL em rascunho (`POST /proposals/:id/discard`); os itens voltam a rascunho. */
 export function discardProposal(id: string): Promise<ProposalDetailDto> {
   return apiPost(`/proposals/${id}/discard`, {});
