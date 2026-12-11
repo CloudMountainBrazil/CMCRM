@@ -48,14 +48,18 @@ export function temCapacidade(user: ShellUser | null, capability: string): boole
 
 /**
  * Espelha `OpportunitiesService.perfilPodeAtribuir` (a fila "Sem dono"): administrador,
- * Executivo Comercial ou Gestor Comercial. O servidor decide por slug — o Diretor, que tem as
- * mesmas capacidades de fila de contas, leva 403 — então o front decide pelo mesmo critério e
+ * Executivo, Gestor ou Diretor Comercial (o Diretor entra no CRM-L13, para trocar dono). O
+ * servidor decide por slug, então o front decide pelo mesmo critério e
  * nem monta a chamada que vai falhar (G-02: zero erro de console para perfil sem acesso).
  */
 export function podeAtribuirSemDono(user: ShellUser | null): boolean {
   if (!user) return false;
   if (user.role === "org_admin") return true;
-  return user.profileSlug === "executivo-comercial" || user.profileSlug === "gestor-comercial";
+  return (
+    user.profileSlug === "executivo-comercial" ||
+    user.profileSlug === "gestor-comercial" ||
+    user.profileSlug === "diretor-comercial"
+  );
 }
 
 /**
