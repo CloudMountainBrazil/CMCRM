@@ -160,8 +160,10 @@ export class UsersController {
     return this.usersTeams.deactivateUser(tenantContext, id, dto, viewerEmail);
   }
 
+  // CRM-L14 (20b): sem `ManagedModeBlockGuard` — a recusa por vínculo ao CMIaM é feita pelo serviço,
+  // conta a conta; a conta LOCAL desativada volta mesmo no modo gerido.
   @Post(":id/reactivate")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard, ManagedModeBlockGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, GrantSessionBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Reativa um usuário desativado. Restrito a org_admin.",

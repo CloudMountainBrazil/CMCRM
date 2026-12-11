@@ -28,6 +28,8 @@ O Executivo Comercial abre a ficha das empresas que são suas e das que ainda n�
 
 A busca global procura em todos os cadastros. Se o produto avisar de um possível duplicado, não crie outro registro: peça ao administrador para fundir os dois.
 
+**Exportar CSV.** Nas telas de Pessoas e Leads, o botão "Exportar CSV" baixa a lista como está filtrada, para quem tem permissão de ver relatórios. Você exporta só o que a lista mostra para você (até 500 linhas), e quem foi anonimizado a pedido do titular não entra. Cada exportação fica registrada na auditoria.
+
 ## Conduzir uma oportunidade
 
 1. Em **Vendas → Oportunidades**, crie a oportunidade com empresa, valor, moeda, probabilidade e prazo. Leads novos ficam em **Leads**.

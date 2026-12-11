@@ -13,7 +13,7 @@ import {
   PERFIS_COMERCIAIS_DONOS_DE_ADMIN,
   PERFIS_COMERCIAIS_QUE_ATRIBUEM,
 } from "../opportunities/perfis-que-atribuem.js";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthService } from "../auth/auth.service.js";
@@ -258,6 +258,13 @@ export class UsersTeamsService {
           "permission_profiles.slug as permissionProfileSlug",
           "permission_profiles.name as permissionProfileName",
           "permission_profiles.capabilities as permissionProfileCapabilities",
+          // CRM-L14 (20b): conta com vínculo ao CMIaM (em qualquer estado) só se reativa lá; a tela
+          // usa isto para mostrar "Reativar" só na conta local.
+          sql<boolean>`exists (
+            select 1 from iam_account_link
+            where iam_account_link.organization_id = users.organization_id
+              and iam_account_link.local_user_id = users.id
+          )`.as("linkedToCmiam"),
         ])
         .orderBy("users.name")
         .execute();
@@ -812,6 +819,39 @@ export class UsersTeamsService {
    * continua sendo a mesma que a pessoa tinha (o hash nunca foi apagado na desativação; só na
    * remoção, que é terminal). Quem foi desativado e voltou entra com a senha de antes.
    */
+  /**
+   * CRM-L14 (decisão 20b): no modo `managed`, a conta VINCULADA ao CMIaM só é reativada lá (o CMIaM é
+   * a fonte do estado dela e reverteria a reativação local); a conta LOCAL, que o CMIaM não conhece,
+   * é reativada aqui pelo administrador da organização. Fora do modo `managed` nada muda. Antes
+   * disto o `ManagedModeBlockGuard` barrava a rota inteira e a conta local desativada nunca voltava.
+   */
+  private async assertReactivatableHere(
+    trx: Transaction<Database>,
+    organizationId: string,
+    userId: string,
+  ): Promise<void> {
+    const integration = await trx
+      .selectFrom("iam_integration")
+      .select("integration_mode")
+      .where("organization_id", "=", organizationId)
+      .executeTakeFirst();
+    if (integration?.integration_mode !== "managed") return;
+    const link = await trx
+      .selectFrom("iam_account_link")
+      .select("account_link_id")
+      .where("organization_id", "=", organizationId)
+      .where("local_user_id", "=", userId)
+      .executeTakeFirst();
+    if (link) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: "MANAGED_BY_CMIAM",
+        message:
+          "Esta conta é gerida pelo CMIaM: reative o usuário no CMIaM. Contas locais, sem vínculo, são reativadas aqui.",
+      });
+    }
+  }
+
   async reactivateUser(tenantContext: TenantContext, userId: string) {
     const target = await this.loadTargetUser(tenantContext, userId);
     if (target.status === "removido") {
@@ -824,6 +864,7 @@ export class UsersTeamsService {
     }
 
     return withTenant(this.db, tenantContext, async (trx) => {
+      await this.assertReactivatableHere(trx, target.organization_id, userId);
       const row = await trx
         .updateTable("users")
         .set({

@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Exportação CSV, id inválido e reativar conta local (11/12/2026, CRM-L14)
+- **Exportar CSV (Pessoas e Leads).** Botão "Exportar CSV" nas duas telas, para quem tem a permissão de ver relatórios (`reports.view`; sem ela, 403). O arquivo traz o que a lista mostra para quem pede: quem só vê o que é seu exporta só o seu; arquivados ficam de fora (a menos que a tela os mostre) e titular anonimizado nunca sai. Teto de 500 linhas, como a lista; a mensagem livre do lead não vai no arquivo. Cada exportação é gravada na auditoria (`people.export`, `leads.export`) antes de o arquivo sair. Rotas `GET /api/people/export` e `GET /api/leads/export`. Antes, `/people/export` não existia e caía em `/:id` (500).
+- **Id que não é UUID.** Qualquer rota `/:id` que receber um valor que não seja UUID responde 400 ("identificador inválido"), nunca 500: o filtro global converte o erro do banco, e Pessoas e Leads também validam na entrada.
+- **Reativar conta local no modo integrado (decisão 20b).** Com a organização no modo gerido pelo CMIaM, a conta local (sem vínculo) desativada volta pelo administrador, com auditoria; a tela de Usuários mostra "Reativar" só nela. A conta vinculada ao CMIaM mostra "Reative no CMIaM" e a API recusa (409). Modo solo: nada muda. O produto não controla licença por assento, então reativar não consome limite. Sem migration.
+
 ### Lead anonimizado fora da lista e da busca (11/12/2026, CRM-R1b)
 - **Lead eliminado (LGPD).** O lead anonimizado sai da lista de Leads (com ou sem arquivados) e da busca global (⌘K), como a pessoa já saía. A linha, o histórico e os pedidos de titular continuam; o detalhe por link direto e a exportação seguem disponíveis.
 - **Texto livre.** Ao eliminar lead ou pessoa, o texto digitado em campos personalizados do registro também é limpo (a linha do valor fica, sem texto). Sem migration.

@@ -4,16 +4,22 @@ import {
   Get,
   Inject,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { FastifyReply } from "fastify";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
+import { AuditEventService } from "../audit/audit-event.service.js";
+import { ReportsViewGuard } from "../permissions/reports-view.guard.js";
+import { buildCsv } from "../shared/csv-export.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { ConvertLeadDto } from "./dto/convert-lead.dto.js";
 import { CreateLeadDto } from "./dto/create-lead.dto.js";
@@ -24,7 +30,10 @@ import { LeadsService } from "./leads.service.js";
 @ApiTags("leads")
 @Controller("leads")
 export class LeadsController {
-  constructor(@Inject(LeadsService) private readonly leads: LeadsService) {}
+  constructor(
+    @Inject(LeadsService) private readonly leads: LeadsService,
+    @Inject(AuditEventService) private readonly auditoria: AuditEventService,
+  ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard)
@@ -48,6 +57,79 @@ export class LeadsController {
     );
   }
 
+  /**
+   * CRM-L14 — exportação CSV de leads: mesma consulta da lista (recorte por perfil, arquivados e
+   * titulares anonimizados fora, teto de 500). A mensagem livre do lead NÃO sai no arquivo.
+   * Exige `reports.view` e grava `leads.export` em audit_log antes de entregar.
+   */
+  @Get("export")
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Exporta em CSV os leads que o perfil enxerga (mesmos filtros da lista; anonimizados ficam de fora; no máximo 500 linhas).",
+  })
+  async exportCsv(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Res() reply: FastifyReply,
+    @Query("includeArchived") includeArchived?: string,
+    @Query("customFieldId") customFieldId?: string,
+    @Query("customFieldValue") customFieldValue?: string,
+  ) {
+    const rows = await this.leads.list(
+      tenantContext,
+      viewerEmail,
+      includeArchived === "true",
+      customFieldId?.trim() || undefined,
+      customFieldValue?.trim() || undefined,
+    );
+    await this.auditoria.registrar(
+      {
+        organizationId: tenantContext.organizationId,
+        actorUserId: tenantContext.actorUserId,
+        requestId: tenantContext.requestId,
+        traceId: tenantContext.traceId,
+      },
+      {
+        action: "leads.export",
+        entityTable: "leads",
+        entityId: tenantContext.organizationId,
+        detalhes: { rota: "GET /leads/export", linhas: rows.length },
+      },
+      { obrigatorio: true },
+    );
+    const csv = buildCsv(
+      [
+        "Contato",
+        "Origem",
+        "Canal",
+        "Status",
+        "Responsável",
+        "Pontuação",
+        "Convertido em",
+        "Criado em",
+      ],
+      rows.map((r) => [
+        r.contactName,
+        r.origin,
+        r.channelHandle,
+        r.status,
+        r.ownerName,
+        r.score,
+        r.convertedCompanyName,
+        r.createdAt,
+      ]),
+    );
+    await reply
+      .header("content-type", "text/csv; charset=utf-8")
+      .header(
+        "content-disposition",
+        `attachment; filename="leads-${new Date().toISOString().slice(0, 10)}.csv"`,
+      )
+      .send(csv);
+  }
+
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -55,7 +137,7 @@ export class LeadsController {
   findById(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
   ) {
     return this.leads.findById(tenantContext, viewerEmail, id);
   }
@@ -82,7 +164,7 @@ export class LeadsController {
   update(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateLeadDto,
   ) {
     return this.leads.update(tenantContext, viewerEmail, id, dto);
@@ -95,7 +177,7 @@ export class LeadsController {
   convert(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: ConvertLeadDto,
   ) {
     return this.leads.convert(tenantContext, viewerEmail, id, dto);
@@ -117,7 +199,7 @@ export class LeadsController {
   getScoreExplanation(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
   ) {
     return this.leads.getScoreExplanation(tenantContext, viewerEmail, id);
   }

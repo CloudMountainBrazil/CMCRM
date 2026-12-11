@@ -40,7 +40,7 @@ Confira se a origem usada no navegador está em `WEB_ORIGIN` e, atrás de um nom
 É o esperado até alguém ativar a política em Privacidade e Retenção. Depois de ativada, a operação confere se o agendador de retenção existe.
 
 **Apareceu "Sua conta foi desativada" ao entrar.**
-O administrador da sua empresa desativou o seu acesso. Fale com ele; só ele reativa a conta.
+O administrador da sua empresa desativou o seu acesso. Fale com ele; só ele reativa a conta. Se a sua organização usa o CMIaM, a conta ligada ao CMIaM é reativada lá; a conta local o administrador reativa em Administração > Usuários ("Mostrar inativos" > Reativar).
 
 **Onde vejo o que mudou no produto?**
 No [CHANGELOG](../../CHANGELOG.md).

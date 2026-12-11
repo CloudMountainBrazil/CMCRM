@@ -17,7 +17,7 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | Instalação | `POST /api/organizations/bootstrap` | Cria a primeira organização. Uso único, sem sessão |
 | Autenticação | `/api/auth/*` | Login, renovação, troca de senha, saída. Login: 5 falhas por conta e 20 por IP em 15 min viram 429 com `Retry-After`, mesmo com a senha certa; a resposta é igual para conta inexistente. Renovação: 5 por minuto por token, 120 por IP |
 | Empresas | `/api/companies` | Cadastro, lista, dono da conta, importação. Executivo e Visualizador: só as próprias (404 nas de outro dono; CRM-B) |
-| Pessoas | `/api/people` | Contatos das empresas. Executivo e Visualizador: só as próprias (404 nas de outro dono; CRM-B) |
+| Pessoas | `/api/people` | Contatos das empresas. Executivo e Visualizador: só as próprias (404 nas de outro dono; CRM-B). `GET /api/people/export` e `GET /api/leads/export` (CRM-L14): CSV `;` com BOM, mesma consulta e recorte da lista, anonimizado fora, teto 500, exige `reports.view`, grava `people.export`/`leads.export` em audit_log. Id fora do formato UUID em qualquer `/:id`: 400. `POST /api/users/:id/reactivate` no modo gerido: conta local reativa; vinculada ao CMIaM, 409 `MANAGED_BY_CMIAM`. `GET /api/users?includeInactive=true` traz `linkedToCmiam` |
 | Grupos econômicos | `/api/economic-groups` | Agrupa empresas relacionadas |
 | Oportunidades | `/api/opportunities` | Lista, detalhe, atribuição e troca de responsável (`PATCH /sem-dono/:id/dono`: Administrador, Gestor da equipe e Diretor trocam, inclusive dono inativo; destino ativo com perfil comercial; a empresa sem dono acompanha), fila sem dono (inclui dono inativo) |
 | Funil | `/api/pipelines` | Etapas e pipeline |

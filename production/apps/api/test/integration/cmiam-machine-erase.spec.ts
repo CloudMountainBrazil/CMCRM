@@ -455,6 +455,9 @@ describe("P07 — gravado na mesma transação e drenado ao CMIaM (aceite 2)", (
     });
     expect(JSON.stringify(rows[0]?.payload)).not.toContain("texto livre");
 
+    // CRM-L14 (20b): conta vinculada ao CMIaM não se reativa aqui (409); sem o vínculo, é local e volta
+    await expect(users.reactivateUser(tenant, m.user.id)).rejects.toMatchObject({ status: 409 });
+    await migrator.deleteFrom("iam_account_link").where("local_user_id", "=", m.user.id).execute();
     // reativar encerra a origem do desligamento
     await users.reactivateUser(tenant, m.user.id);
     expect((await outbox(ctx.org.id, "local_deactivation"))[0]?.cleared_at).not.toBeNull();

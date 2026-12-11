@@ -18,6 +18,8 @@ export interface UserDto {
   permissionProfileCapabilities: string[] | null;
   /** Fase 9 do doc 14 (D32) — quem é responsável por gerenciar esta instalação. No máximo um por organização. */
   isMasterEmail: boolean;
+  /** CRM-L14 (20b): há vínculo com o CMIaM — a conta só se reativa lá. Ausente em API antiga: tratar como vinculada. */
+  linkedToCmiam?: boolean;
 }
 
 export interface TeamDto {

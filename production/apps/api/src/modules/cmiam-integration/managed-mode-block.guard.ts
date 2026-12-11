@@ -18,11 +18,11 @@ import { readIntegrationMode } from "./integration-mode.js";
  * CMIaM passa a administrar (CMIaM `docs/03-api-de-maquina.md` §4):
  *
  *  - `POST /users/invite`, `PATCH /users/:id/assignment`, `POST /users/:id/role`,
- *    `POST /users/:id/reactivate`, `POST /users/:id/redefinir-senha`;
+ *    `POST /users/:id/redefinir-senha`;
  *  - `POST /teams`, `PATCH /teams/:id`, `PATCH /teams/:id/active`, `DELETE /teams/:id`;
  *  - `POST /permission-profiles`, `PATCH /permission-profiles/:id`, `DELETE /permission-profiles/:id`.
  *
- * Ficam LIBERADAS, de propósito, e por isso sem este guard: `POST /users/:id/deactivate` e
+ * Ficam LIBERADAS, de propósito, e por isso sem este guard: `POST /users/:id/deactivate`, `POST /users/:id/reactivate` (CRM-L14: o serviço recusa só a conta com vínculo ao CMIaM) e
  * `POST /users/:id/remove` (desligamento local é sempre possível e entra na reconciliação),
  * `POST /users/:id/master` (D-6) e `PATCH /users/me`.
  *

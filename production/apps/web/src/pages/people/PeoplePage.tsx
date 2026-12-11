@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { ExportarCsvDaLista } from "../../shared/ExportarCsvButton.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
@@ -458,7 +459,20 @@ export function PeoplePage() {
     subtitle: loading
       ? "Carregando…"
       : `${people.length} ${people.length === 1 ? "registro" : "registros"}`,
-    actions: <CreatePersonDialog onCreated={() => setGeneration((g) => g + 1)} />,
+    actions: (
+      <>
+        <ExportarCsvDaLista
+          base="people"
+          filtros={{
+            q: searchQuery,
+            incluirArquivadas: showArchived,
+            campoPersonalizadoId: customFieldFilterId,
+            campoPersonalizadoValor: customFieldFilterValue,
+          }}
+        />
+        <CreatePersonDialog onCreated={() => setGeneration((g) => g + 1)} />
+      </>
+    ),
   });
 
   return (
