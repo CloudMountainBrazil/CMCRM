@@ -458,6 +458,8 @@ export class PrivacyService {
       .where("person_id", "=", personId)
       .execute();
 
+    await this.clearCustomFieldText(trx, "person", personId);
+
     return {
       anonymized: "pessoa",
       communicationsDeleted: communications.length,
@@ -467,6 +469,19 @@ export class PrivacyService {
       // (`to_jsonb(old)`): a própria pessoa e cada thread apagada.
       auditEntityIds: [personId, ...communications.map((c) => c.id)],
     };
+  }
+
+  private async clearCustomFieldText(
+    trx: Transaction<Database>,
+    entityType: "lead" | "person",
+    entityId: string,
+  ) {
+    await trx
+      .updateTable("custom_field_values")
+      .set({ value_text: null })
+      .where("entity_type", "=", entityType)
+      .where("entity_id", "=", entityId)
+      .execute();
   }
 
   async anonymizeLead(trx: Transaction<Database>, leadId: string) {
@@ -516,6 +531,10 @@ export class PrivacyService {
       })
       .where("id", "=", leadId)
       .execute();
+
+    // CRM-R1b: valor de campo personalizado de texto livre do lead (e da pessoa, em anonymizePerson)
+    // também identifica o titular; a linha do valor fica, o texto sai.
+    await this.clearCustomFieldText(trx, "lead", leadId);
 
     return {
       anonymized: "lead",

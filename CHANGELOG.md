@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Lead anonimizado fora da lista e da busca (11/12/2026, CRM-R1b)
+- **Lead eliminado (LGPD).** O lead anonimizado sai da lista de Leads (com ou sem arquivados) e da busca global (⌘K), como a pessoa já saía. A linha, o histórico e os pedidos de titular continuam; o detalhe por link direto e a exportação seguem disponíveis.
+- **Texto livre.** Ao eliminar lead ou pessoa, o texto digitado em campos personalizados do registro também é limpo (a linha do valor fica, sem texto). Sem migration.
+
 ### Arquivar proposta e usuários inativos fora da lista (11/12/2026, CRM-RES-B)
 - **Arquivar proposta (gestão).** Administrador, Gestor e Diretor Comercial arquivam proposta em qualquer estado, inclusive enviada ou entregue pelo Pre-Sales (`POST /proposals/:id/archive`). Ela sai do painel da oportunidade e da lista de Propostas e volta com "Mostrar arquivadas"; conteúdo, valor da oportunidade e trilha de valor ficam como estavam, e a auditoria registra. O Executivo não arquiva (403, também por `PATCH`). Desarquivar segue só com o Administrador. Arquivar no CRM não manda evento ao Pre-Sales. Sem migration.
 - **Usuários e equipes.** A lista mostra só quem está ativo; o filtro "Mostrar inativos" traz de volta desligados e removidos (usuários de teste inclusive). Nada é apagado.
