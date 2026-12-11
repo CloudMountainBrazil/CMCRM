@@ -145,3 +145,25 @@ describe("AdminUsersPage — menu de ações estreito x pilha de botões larga (
     );
   });
 });
+
+/** CRM-RES-B/R3 — inativos (usuários de teste) saem da lista padrão; o filtro os devolve. */
+describe("AdminUsersPage — Mostrar inativos (CRM-RES-B, R3)", () => {
+  it("lista padrão só com ativos; o filtro mostra os inativos; nada é apagado", async () => {
+    const user = userEvent.setup();
+    setup();
+    const INATIVO: UserDto = { ...USER, id: "user-2", name: "[HML68] Teste", status: "inativo" };
+    listUsersMock.mockResolvedValue([USER, INATIVO]);
+    render(<AdminUsersPage />);
+
+    await screen.findByText(USER.name);
+    expect(screen.queryByText(INATIVO.name)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: "Mostrar inativos" }));
+    expect(screen.getByText(INATIVO.name)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: "Mostrar inativos" }));
+    expect(screen.queryByText(INATIVO.name)).not.toBeInTheDocument();
+    // a consulta continua trazendo tudo: o filtro é de exibição, nada sai do servidor nem do banco
+    expect(listUsersMock).toHaveBeenCalledWith({ includeInactive: true });
+  });
+});

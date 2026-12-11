@@ -98,6 +98,12 @@ interface AdminUsersData {
   erroDeCarregamento: string | null;
 }
 
+/** CRM-RES-B/R3: lista padrão só com quem trabalha; "Mostrar inativos" devolve desligados e removidos. */
+function usuariosDaLista(users: UserDto[], mostrarInativos: boolean): UserDto[] {
+  if (mostrarInativos) return users;
+  return users.filter((u) => u.status === "ativo" || u.status === "convite-pendente");
+}
+
 function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
   const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [data, setData] = useState<Omit<AdminUsersData, "erroDeCarregamento">>({
@@ -355,6 +361,9 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
   // CRM-ADM: o servidor só entrega `cmiamAdminUrl` com a integração em `managed` (e a org_admin).
   const gerido = Boolean(cmiamAdminUrl);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
+  // CRM-RES-B/R3: por padrão a lista mostra só quem trabalha; desligados/removidos (inclusive
+  // usuários de teste) ficam atrás deste filtro. Nada é apagado — a trilha segue intacta.
+  const [mostrarInativos, setMostrarInativos] = useState(false);
 
   /**
    * CMCRM-F4-012 (QA F4, 10/11/2026): a lista de usuários (`useAdminUsersData`) é uma
@@ -392,6 +401,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
 
   const { users, teams, accessProfiles, capabilities } = data;
   const activeUsers = users.filter((u) => u.status === "ativo" || u.status === "convite-pendente");
+  const usuariosVisiveis = usuariosDaLista(users, mostrarInativos);
   const activeProfile: PermissionProfileDto | undefined =
     accessProfiles.find((profile) => profile.id === selectedProfileId) ?? accessProfiles[0];
   const capabilityLabel = (key: string) => capabilities.find((c) => c.key === key)?.label ?? key;
@@ -424,102 +434,112 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
             label: "Usuários",
             icon: <Users />,
             content: (
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full border-collapse font-sans text-xs">
-                  <thead>
-                    <tr className="border-b border-border text-left type-eyebrow text-text-muted">
-                      <th className="px-3 py-2 type-th text-text-muted">Nome</th>
-                      {/* U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): colunas secundárias colapsam
+              <div className="flex flex-col gap-2">
+                <label className="flex items-center gap-2 font-sans text-xs text-text-soft">
+                  <input
+                    type="checkbox"
+                    checked={mostrarInativos}
+                    onChange={(e) => setMostrarInativos(e.target.checked)}
+                  />
+                  Mostrar inativos
+                </label>
+                <div className="overflow-x-auto rounded-lg border border-border">
+                  <table className="w-full border-collapse font-sans text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-left type-eyebrow text-text-muted">
+                        <th className="px-3 py-2 type-th text-text-muted">Nome</th>
+                        {/* U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): colunas secundárias colapsam
                           em telas estreitas (390px) em vez de depender só do scroll horizontal
                           do wrapper acima — Nome/Status/Ações são as 3 que sobram sempre. */}
-                      <th className="hidden px-3 py-2 type-th text-text-muted sm:table-cell">
-                        Função
-                      </th>
-                      <th className="hidden px-3 py-2 type-th text-text-muted md:table-cell">
-                        Perfil
-                      </th>
-                      <th className="hidden px-3 py-2 type-th text-text-muted sm:table-cell">
-                        Equipe
-                      </th>
-                      <th className="px-3 py-2 type-th text-text-muted">Status</th>
-                      <th className="px-3 py-2 text-right type-th text-text-muted">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {users.map((user) => {
-                      const badge = userStatusBadge(user);
-                      return (
-                        <tr key={user.id} className="border-b border-border last:border-b-0">
-                          <td className="px-3 py-2 font-medium text-text">
-                            <span className="flex flex-col">
-                              <span className="flex items-center gap-1.5">
-                                {user.name}
-                                {user.isMasterEmail ? (
-                                  <Badge variant="success">E-mail mestre</Badge>
+                        <th className="hidden px-3 py-2 type-th text-text-muted sm:table-cell">
+                          Função
+                        </th>
+                        <th className="hidden px-3 py-2 type-th text-text-muted md:table-cell">
+                          Perfil
+                        </th>
+                        <th className="hidden px-3 py-2 type-th text-text-muted sm:table-cell">
+                          Equipe
+                        </th>
+                        <th className="px-3 py-2 type-th text-text-muted">Status</th>
+                        <th className="px-3 py-2 text-right type-th text-text-muted">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {usuariosVisiveis.map((user) => {
+                        const badge = userStatusBadge(user);
+                        return (
+                          <tr key={user.id} className="border-b border-border last:border-b-0">
+                            <td className="px-3 py-2 font-medium text-text">
+                              <span className="flex flex-col">
+                                <span className="flex items-center gap-1.5">
+                                  {user.name}
+                                  {user.isMasterEmail ? (
+                                    <Badge variant="success">E-mail mestre</Badge>
+                                  ) : null}
+                                </span>
+                                <span className="font-normal text-text-muted">{user.email}</span>
+                              </span>
+                            </td>
+                            <td className="hidden px-3 py-2 text-text-soft sm:table-cell">
+                              {userRoleLabel(user)}
+                            </td>
+                            <td className="hidden px-3 py-2 text-text-soft md:table-cell">
+                              {userProfileLabel(user)}
+                            </td>
+                            <td className="hidden px-3 py-2 text-text-muted sm:table-cell">
+                              {userTeamLabel(user)}
+                            </td>
+                            <td className="px-3 py-2">
+                              <span className="flex flex-col items-start gap-1">
+                                <Badge variant={badge.variant}>{badge.label}</Badge>
+                                {user.deactivationReason ? (
+                                  <span className="type-aux text-text-muted">
+                                    {user.deactivationReason}
+                                  </span>
                                 ) : null}
                               </span>
-                              <span className="font-normal text-text-muted">{user.email}</span>
-                            </span>
-                          </td>
-                          <td className="hidden px-3 py-2 text-text-soft sm:table-cell">
-                            {userRoleLabel(user)}
-                          </td>
-                          <td className="hidden px-3 py-2 text-text-soft md:table-cell">
-                            {userProfileLabel(user)}
-                          </td>
-                          <td className="hidden px-3 py-2 text-text-muted sm:table-cell">
-                            {userTeamLabel(user)}
-                          </td>
-                          <td className="px-3 py-2">
-                            <span className="flex flex-col items-start gap-1">
-                              <Badge variant={badge.variant}>{badge.label}</Badge>
-                              {user.deactivationReason ? (
-                                <span className="type-aux text-text-muted">
-                                  {user.deactivationReason}
-                                </span>
-                              ) : null}
-                            </span>
-                          </td>
-                          {/* CMCRM-049 (reteste R2 F4, 390px): `flex-wrap` não bastava -- numa
+                            </td>
+                            {/* CMCRM-049 (reteste R2 F4, 390px): `flex-wrap` não bastava -- numa
                               tabela de layout automático a celula cresce para caber a linha de
                               botoes inteira (largura max-content), e so o SCROLL HORIZONTAL DA
                               TABELA sobrava para ver o resto, cortando o ultimo botao na borda
                               da viewport. `flex-col` empilha um botao por linha: a celula passa
                               a exigir so a largura do botao mais largo, bem menor que a soma de
                               todos, e nada precisa de scroll para aparecer inteiro. */}
-                          <td className="w-px px-3 py-2 align-top">
-                            {/* >= sm: pilha de botões, inalterada desde o reteste R2. */}
-                            <div className="hidden flex-col items-stretch gap-1.5 sm:flex">
-                              <UserRowActionsStack
-                                user={user}
-                                users={users}
-                                teams={teams}
-                                accessProfiles={accessProfiles}
-                                gerido={gerido}
-                                onDone={data.refetch}
-                              />
-                            </div>
-                            {/* < sm (CMCRM-049, reteste R3 F4, 390px): a pilha empilhada
+                            <td className="w-px px-3 py-2 align-top">
+                              {/* >= sm: pilha de botões, inalterada desde o reteste R2. */}
+                              <div className="hidden flex-col items-stretch gap-1.5 sm:flex">
+                                <UserRowActionsStack
+                                  user={user}
+                                  users={users}
+                                  teams={teams}
+                                  accessProfiles={accessProfiles}
+                                  gerido={gerido}
+                                  onDone={data.refetch}
+                                />
+                              </div>
+                              {/* < sm (CMCRM-049, reteste R3 F4, 390px): a pilha empilhada
                                 (`flex-col`, resolvida no reteste anterior) ainda cortava o
                                 texto do botão — a célula às vezes tem menos largura disponível
                                 que o botão mais largo da pilha. Um gatilho só ("Ações"), com as
                                 MESMAS ações num menu suspenso. */}
-                            <div className="flex justify-end sm:hidden">
-                              <UserRowActionsMenu
-                                user={user}
-                                users={users}
-                                teams={teams}
-                                accessProfiles={accessProfiles}
-                                gerido={gerido}
-                                onDone={data.refetch}
-                              />
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                              <div className="flex justify-end sm:hidden">
+                                <UserRowActionsMenu
+                                  user={user}
+                                  users={users}
+                                  teams={teams}
+                                  accessProfiles={accessProfiles}
+                                  gerido={gerido}
+                                  onDone={data.refetch}
+                                />
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             ),
           },

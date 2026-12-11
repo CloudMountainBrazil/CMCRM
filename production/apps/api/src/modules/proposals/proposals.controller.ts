@@ -140,4 +140,19 @@ export class ProposalsController {
   ) {
     return this.proposals.discard(tenantContext, viewerEmail, id);
   }
+
+  @Post(":id/archive")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Arquivar proposta (gestão: Administrador, Gestor, Diretor — Executivo 403). Vale em qualquer estado, inclusive enviada; só marca archived_at (conteúdo, valor da oportunidade e trilha intactos; sem evento ao Pre-Sales). Volta com includeArchived=true.",
+  })
+  archive(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.proposals.archive(tenantContext, viewerEmail, id);
+  }
 }

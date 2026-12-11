@@ -146,7 +146,9 @@ export class OpportunityProductsService {
           .selectFrom("proposals")
           .select("id")
           .where("opportunity_id", "=", opportunityId!)
-          .where("presales_discarded_at", "is not", null)
+          .where((eb) =>
+            eb.or([eb("presales_discarded_at", "is not", null), eb("archived_at", "is not", null)]),
+          )
           .execute(),
       );
       const fora = new Set(descartadas.map((d) => d.id));

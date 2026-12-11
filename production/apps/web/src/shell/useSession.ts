@@ -73,6 +73,14 @@ export function veTodasAsMetas(user: ShellUser | null): boolean {
   return user.profileSlug === "gestor-comercial" || user.profileSlug === "diretor-comercial";
 }
 
+/**
+ * CRM-RES-B (R2): quem arquiva proposta — Administrador, Gestor e Diretor Comercial (espelha
+ * `ProposalsService.archive`). O Executivo não vê o botão; o servidor responde 403 de qualquer forma.
+ */
+export function podeArquivarProposta(user: ShellUser | null): boolean {
+  return veTodasAsMetas(user);
+}
+
 export interface ShellOrganization {
   id: string;
   name: string;
