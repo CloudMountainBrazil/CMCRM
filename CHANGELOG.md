@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Titular anonimizado fora das listas e demanda "espelho" cancelável (11/12/2026, CRM-RES-A)
+- **Titular anonimizado (LGPD).** A pessoa eliminada deixa de aparecer como ativa: sai da lista de Pessoas, da busca global, do organograma, dos candidatos a stakeholder (e não pode ser confirmada como tal) e dos números do painel da conta. A anonimização agora também apaga o cargo e o departamento, da pessoa e do vínculo com a empresa. A linha da pessoa, o pedido do titular e a trilha de auditoria continuam. Migration 0157: permissão de alterar só cargo e departamento do vínculo. Quem já estava anonimizado some das listas na hora; o cargo antigo (ex.: "Diretor [HML68]") só sai com um passo de dados na base.
+- **Demanda "espelho".** Cancelar uma demanda que o Pre-Sales criou e que nunca saiu do CMCRM deixou de dar 409: o pedido segue o mesmo rito (justificativa e aprovação do líder direto), e aprovado, a demanda fecha só no CRM (cancelada), sem chamar o Pre-Sales. Demanda já enviada segue o fluxo de antes.
+
 ### Troca de dono pela gestão, inclusive quando o dono saiu (10/12/2026, CRM-L13)
 - **Corrige um defeito decidido pelo dono.** Três oportunidades abertas ficaram com dono inativo e ninguém da gestão conseguia passá-las adiante: a edição recusava a troca, a fila "Sem dono" dava "já tem dono" e o Diretor nem entrava na fila.
 - **Quem troca.** Administrador, Gestor (só as oportunidades da equipe que gerencia) e Diretor Comercial trocam o responsável de qualquer oportunidade, com o dono atual ativo ou inativo. O Executivo continua só adotando da fila e mexendo na própria; na de outra pessoa, recebe recusa.

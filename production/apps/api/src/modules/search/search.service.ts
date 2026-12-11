@@ -181,6 +181,7 @@ export class SearchService {
       )
       // D-ARQUIVAR (decisão do dono, 09/11/2026): pessoa arquivada some da busca global.
       .where("people.archived_at", "is", null)
+      .where("people.anonymized_at", "is", null)
       .$if(ownerScope !== null, (qb) => qb.where(ownerScope!))
       .orderBy(sql`ts_rank(people.search_vector, websearch_to_tsquery('portuguese', ${q}))`, "desc")
       .limit(limit)

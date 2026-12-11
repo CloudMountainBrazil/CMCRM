@@ -133,6 +133,7 @@ export class StakeholdersService {
         )
         .where("company_people.company_id", "=", companyId)
         .where("opportunity_stakeholders.id", "is", null)
+        .where("people.anonymized_at", "is", null)
         .select([
           "people.id as personId",
           "people.name as personName",
@@ -186,12 +187,15 @@ export class StakeholdersService {
       const personScope = await resolveOwnerRowCondition(trx, viewerEmail, "people");
       const person = await trx
         .selectFrom("people")
-        .select(["id", "archived_at as archivedAt"])
+        .select(["id", "archived_at as archivedAt", "anonymized_at as anonymizedAt"])
         .where("id", "=", dto.personId)
         .$if(personScope !== null, (qb) => qb.where(personScope!))
         .forUpdate()
         .executeTakeFirst();
       if (!person) throw new BadRequestException("pessoa inválida");
+      if (person.anonymizedAt) {
+        throw new BadRequestException("pessoa anonimizada (LGPD) não pode ser stakeholder");
+      }
       if (person.archivedAt) {
         throw new BadRequestException(
           "pessoa está arquivada — não é possível confirmá-la como stakeholder de uma oportunidade",

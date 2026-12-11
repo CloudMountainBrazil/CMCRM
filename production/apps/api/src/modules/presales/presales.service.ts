@@ -1040,7 +1040,9 @@ export class PresalesService {
         .where("id", "=", demandId)
         .executeTakeFirst();
       if (!demanda) throw new NotFoundException("demanda não encontrada");
-      if (demanda.deliveryStatus !== "entregue") {
+      // CRM-RES-A: a demanda ESPELHO (criada pelo PreSales) também pode ser cancelada — só que
+      // o cancelamento fecha AQUI (ver `decidirCancelamento`); o pedido e a aprovação do líder são os mesmos.
+      if (demanda.deliveryStatus !== "entregue" && demanda.deliveryStatus !== "espelho") {
         throw new ConflictException({
           statusCode: 409,
           error: "demand_not_delivered",
@@ -1131,6 +1133,8 @@ export class PresalesService {
     cancellationId: string,
     decisao: { aprovado: boolean; note?: string },
   ) {
+    // CRM-RES-A: demanda espelho nunca chegou ao PreSales — aprovado, o cancelamento fecha só aqui.
+    let cancelamentoLocal = false;
     await withTenant(this.db, tenantContext, async (trx) => {
       const linha = await trx
         .selectFrom("presales_demand_cancellations")
@@ -1144,6 +1148,14 @@ export class PresalesService {
         ])
         .where("id", "=", cancellationId)
         .executeTakeFirst();
+      const demandaDoPedido = linha
+        ? await trx
+            .selectFrom("presales_demands")
+            .select("delivery_status as deliveryStatus")
+            .where("id", "=", linha.demandId)
+            .executeTakeFirst()
+        : undefined;
+      cancelamentoLocal = demandaDoPedido?.deliveryStatus === "espelho";
       if (!linha) throw new NotFoundException("pedido de cancelamento não encontrado");
       if (linha.status !== "pendente") {
         throw new BadRequestException(`este pedido já foi ${linha.status}`);
@@ -1173,13 +1185,29 @@ export class PresalesService {
         .where("status", "=", "pendente")
         .execute();
 
+      if (decisao.aprovado && cancelamentoLocal) {
+        const agora = new Date().toISOString();
+        await trx
+          .updateTable("presales_demands")
+          .set({ remote_status: "cancelled", remote_state_at: agora })
+          .where("id", "=", linha.demandId)
+          .execute();
+        await trx
+          .updateTable("presales_demand_cancellations")
+          .set({ outcome: "cancelled", acknowledged_at: agora })
+          .where("id", "=", cancellationId)
+          .execute();
+      }
+
       if (linha.requestedBy) {
         const motivoDaRecusa = decisao.note ? `: ${decisao.note}` : ".";
         const quemDecidiu = decisor.name ?? "O líder";
         await this.avisar(trx, tenantContext.organizationId, linha.requestedBy, {
           title: decisao.aprovado ? "Cancelamento aprovado" : "Cancelamento recusado",
           body: decisao.aprovado
-            ? `${quemDecidiu} aprovou o cancelamento; o pré-vendas foi avisado.`
+            ? cancelamentoLocal
+              ? `${quemDecidiu} aprovou o cancelamento; a demanda foi encerrada no CRM.`
+              : `${quemDecidiu} aprovou o cancelamento; o pré-vendas foi avisado.`
             : `${quemDecidiu} recusou o cancelamento${motivoDaRecusa}`,
           opportunityId: linha.opportunityId,
           sourceId: cancellationId,
@@ -1189,7 +1217,7 @@ export class PresalesService {
       return linha;
     });
 
-    if (decisao.aprovado) {
+    if (decisao.aprovado && !cancelamentoLocal) {
       // Só agora sai daqui — e sai pelo worker, com retentativa: o PreSales pode estar fora do ar,
       // e a decisão do líder não pode depender disso.
       await this.temporal.cancelarDemanda({
