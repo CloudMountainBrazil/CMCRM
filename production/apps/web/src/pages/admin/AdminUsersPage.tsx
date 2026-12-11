@@ -144,6 +144,12 @@ function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
   return { ...data, erroDeCarregamento, refetch: () => setGeneration((g) => g + 1) };
 }
 
+/** CRM-L14 (20b): no modo gerido só a conta SEM vínculo ao CMIaM se reativa aqui. */
+const TEXTO_REATIVE_NO_CMIAM = "Reative no CMIaM";
+function reativaNoCmiam(user: UserDto, gerido: boolean): boolean {
+  return gerido && user.linkedToCmiam !== false;
+}
+
 /**
  * CMCRM-049 (QA F4, reteste R3, 10/11/2026) — terceira rodada do mesmo defeito: abaixo de
  * `sm`, as ações da linha viram um único gatilho "Ações" com menu suspenso, em vez da pilha de
@@ -191,7 +197,11 @@ function UserRowActionsMenu({
     return (
       <>
         <RowActionsMenu ariaLabel={`Ações do usuário ${user.name}`}>
-          {gerido ? null : (
+          {reativaNoCmiam(user, gerido) ? (
+            <RowActionsMenuItem onSelect={() => undefined} disabled title={TEXTO_REATIVE_NO_CMIAM}>
+              {TEXTO_REATIVE_NO_CMIAM}
+            </RowActionsMenuItem>
+          ) : (
             <ReactivateUserButton
               user={user}
               onDone={onDone}
@@ -322,7 +332,11 @@ function UserRowActionsStack({
   if (user.status === "inativo") {
     return (
       <>
-        {gerido ? null : <ReactivateUserButton user={user} onDone={onDone} />}
+        {reativaNoCmiam(user, gerido) ? (
+          <span className="type-aux text-text-muted">{TEXTO_REATIVE_NO_CMIAM}</span>
+        ) : (
+          <ReactivateUserButton user={user} onDone={onDone} />
+        )}
         <RemoveUserDialog user={user} users={users} onDone={onDone} />
       </>
     );

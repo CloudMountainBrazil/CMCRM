@@ -28,13 +28,12 @@ import {
  * autenticação tem teste próprio); os serviços são substituídos por um stub que responde 200 — então
  * "passou" significa que o pedido chegou ao handler, e "409" que o guard o barrou antes.
  *
- * Doze rotas bloqueadas; quatro liberadas (deactivate, remove, master, PATCH /users/me).
+ * Onze rotas bloqueadas; cinco liberadas (deactivate, reactivate, remove, master, PATCH /users/me).
  */
 const BLOQUEADAS: [string, string][] = [
   ["POST", "/users/invite"],
   ["PATCH", "/users/u1/assignment"],
   ["POST", "/users/u1/role"],
-  ["POST", "/users/u1/reactivate"],
   ["POST", "/users/u1/redefinir-senha"],
   ["POST", "/teams"],
   ["PATCH", "/teams/t1"],
@@ -46,12 +45,14 @@ const BLOQUEADAS: [string, string][] = [
 ];
 const LIBERADAS: [string, string][] = [
   ["POST", "/users/u1/deactivate"],
+  // CRM-L14 (20b): a recusa por vínculo ao CMIaM é do serviço (teste próprio: crm-l14.spec.ts).
+  ["POST", "/users/u1/reactivate"],
   ["POST", "/users/u1/remove"],
   ["POST", "/users/u1/master"],
   ["PATCH", "/users/me"],
 ];
 
-describe("guard de bloqueio em managed: 12 rotas bloqueadas, 4 liberadas", () => {
+describe("guard de bloqueio em managed: 11 rotas bloqueadas, 5 liberadas", () => {
   let app: NestFastifyApplication;
   let org: SyntheticOrg;
 
@@ -141,7 +142,7 @@ describe("guard de bloqueio em managed: 12 rotas bloqueadas, 4 liberadas", () =>
     }
   });
 
-  it("`managed`: as 12 rotas recebem 409 MANAGED_BY_CMIAM e as 4 liberadas passam", async () => {
+  it("`managed`: as 11 rotas recebem 409 MANAGED_BY_CMIAM e as 5 liberadas passam", async () => {
     await definirModo("managed");
     for (const [metodo, url] of BLOQUEADAS) {
       const r = await chamar(metodo, url);

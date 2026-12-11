@@ -17,6 +17,19 @@ import {
 const CODIGO_TROCA_DE_SENHA = "PASSWORD_CHANGE_REQUIRED";
 const PRESALES_INBOUND_PREFIX = "/api/external/presales/v1";
 
+/**
+ * CRM-L14: id que não é uuid numa rota `/:id` chegava ao Postgres e voltava como 22P02
+ * (`invalid input syntax for type uuid`), que o filtro devolvia como 500. É erro do chamador, não
+ * do servidor: 400 com texto claro, em TODA rota, sem depender de cada controller lembrar do pipe.
+ */
+function isInvalidUuidDriverError(exception: unknown): boolean {
+  if (exception instanceof HttpException || typeof exception !== "object" || exception === null) {
+    return false;
+  }
+  const { code, message } = exception as { code?: unknown; message?: unknown };
+  return code === "22P02" && typeof message === "string" && /type uuid/i.test(message);
+}
+
 function isPresalesInboundPath(url: string | undefined): boolean {
   const path = (url ?? "").split("?")[0] ?? "";
   return path === PRESALES_INBOUND_PREFIX || path.startsWith(`${PRESALES_INBOUND_PREFIX}/`);
@@ -52,17 +65,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<FastifyReply>();
     const request = ctx.getRequest<FastifyRequest>();
 
-    const status =
-      exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
+    const uuidInvalido = isInvalidUuidDriverError(exception);
+    let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
+    if (uuidInvalido) status = HttpStatus.BAD_REQUEST;
+    else if (exception instanceof HttpException) status = exception.getStatus();
     const isServerError = status >= HttpStatus.INTERNAL_SERVER_ERROR;
 
     const exceptionResponse =
       exception instanceof HttpException ? exception.getResponse() : undefined;
-    const message =
-      typeof exceptionResponse === "string"
-        ? exceptionResponse
-        : ((exceptionResponse as { message?: string | string[] } | undefined)?.message ??
-          "Erro interno do servidor");
+    let message: string | string[];
+    if (uuidInvalido) message = "identificador inválido: esperado um UUID";
+    else if (typeof exceptionResponse === "string") message = exceptionResponse;
+    else
+      message =
+        (exceptionResponse as { message?: string | string[] } | undefined)?.message ??
+        "Erro interno do servidor";
 
     // 503 de licença (bloqueio total na porta do PreSales, verificação indisponível) é estado
     // esperado e se repete a cada tentativa do remetente: vai a `warn`, não ao Sentry.

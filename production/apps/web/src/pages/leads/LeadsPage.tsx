@@ -23,6 +23,7 @@ import {
 import { formatEventDateTime } from "../../shared/datetime.js";
 import { formatCount } from "../../shared/number.js";
 import { SCORE_FAIXA_LABEL } from "./scoreFaixa.js";
+import { ExportarCsvDaLista } from "../../shared/ExportarCsvButton.js";
 import { CreateLeadDialog, LEAD_ORIGIN_LABEL } from "./CreateLeadDialog.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
@@ -361,7 +362,19 @@ export function LeadsPage() {
 
   usePageChrome({
     subtitle: loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`,
-    actions: <CreateLeadDialog onCreated={handleCreated} />,
+    actions: (
+      <>
+        <ExportarCsvDaLista
+          base="leads"
+          filtros={{
+            incluirArquivadas: showArchived,
+            campoPersonalizadoId: customFieldFilterId,
+            campoPersonalizadoValor: customFieldFilterValue,
+          }}
+        />
+        <CreateLeadDialog onCreated={handleCreated} />
+      </>
+    ),
   });
 
   return (

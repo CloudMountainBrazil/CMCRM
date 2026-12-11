@@ -4,19 +4,25 @@ import {
   Get,
   Inject,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
   Query,
+  Res,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { FastifyReply } from "fastify";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { DedupService } from "../dedup/dedup.service.js";
 import { MergeEntityDto } from "../dedup/dto/merge-entity.dto.js";
+import { AuditEventService } from "../audit/audit-event.service.js";
+import { ReportsViewGuard } from "../permissions/reports-view.guard.js";
+import { buildCsv } from "../shared/csv-export.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { CreatePersonDto, SetReportsToDto } from "./dto/create-person.dto.js";
 import { LinkCompanyDto } from "./dto/link-company.dto.js";
@@ -30,6 +36,7 @@ export class PeopleController {
   constructor(
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(DedupService) private readonly dedup: DedupService,
+    @Inject(AuditEventService) private readonly auditoria: AuditEventService,
   ) {}
 
   @Get()
@@ -72,6 +79,93 @@ export class PeopleController {
     return this.people.registrySummary(tenantContext, viewerEmail);
   }
 
+  /**
+   * CRM-L14 — exportação CSV de pessoas. Declarada ANTES de `:id`; sem esta rota, `/people/export`
+   * caía em `:id` e o Postgres recusava "export" como uuid (500). É a MESMA consulta da lista
+   * (recorte por perfil, arquivadas fora, titular anonimizado fora, teto de 500), então o arquivo
+   * nunca traz mais do que a tela mostra. Exige `reports.view` e grava `people.export` em audit_log
+   * ANTES de entregar (obrigatório: sem rastro, sem arquivo).
+   */
+  @Get("export")
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Exporta em CSV as pessoas que o perfil enxerga (mesmos filtros da lista; anonimizadas ficam de fora; no máximo 500 linhas).",
+  })
+  async exportCsv(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Res() reply: FastifyReply,
+    @Query("q") q?: string,
+    @Query("companyId") companyId?: string,
+    @Query("includeArchived") includeArchived?: string,
+    @Query("customFieldId") customFieldId?: string,
+    @Query("customFieldValue") customFieldValue?: string,
+  ) {
+    const rows = await this.people.list(
+      tenantContext,
+      q,
+      companyId,
+      includeArchived === "true",
+      customFieldId?.trim() || undefined,
+      customFieldValue?.trim() || undefined,
+      viewerEmail,
+    );
+    await this.auditoria.registrar(
+      {
+        organizationId: tenantContext.organizationId,
+        actorUserId: tenantContext.actorUserId,
+        requestId: tenantContext.requestId,
+        traceId: tenantContext.traceId,
+      },
+      {
+        action: "people.export",
+        entityTable: "people",
+        entityId: tenantContext.organizationId,
+        detalhes: { rota: "GET /people/export", linhas: rows.length },
+      },
+      { obrigatorio: true },
+    );
+    const csv = buildCsv(
+      [
+        "Nome",
+        "Cargo",
+        "Departamento",
+        "Empresa",
+        "E-mails",
+        "Telefones",
+        "Responsável",
+        "Papel na decisão",
+        "Influência",
+        "Status",
+        "Último contato",
+        "Criada em",
+      ],
+      rows.map((r) => [
+        r.name,
+        r.title,
+        r.department,
+        r.companyName,
+        r.emails,
+        r.phones,
+        r.ownerName,
+        r.decisionRole,
+        r.influence,
+        r.status,
+        r.lastInteractionAt,
+        r.createdAt,
+      ]),
+    );
+    await reply
+      .header("content-type", "text/csv; charset=utf-8")
+      .header(
+        "content-disposition",
+        `attachment; filename="pessoas-${new Date().toISOString().slice(0, 10)}.csv"`,
+      )
+      .send(csv);
+  }
+
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -79,7 +173,7 @@ export class PeopleController {
   findById(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
   ) {
     return this.people.findById(tenantContext, id, viewerEmail);
   }
@@ -106,7 +200,7 @@ export class PeopleController {
   update(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdatePersonDto,
   ) {
     return this.people.update(tenantContext, id, dto, viewerEmail);
@@ -127,7 +221,7 @@ export class PeopleController {
   hierarchy(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("companyId") companyId: string,
+    @Param("companyId", ParseUUIDPipe) companyId: string,
   ) {
     return this.people.getCompanyHierarchy(tenantContext, companyId, viewerEmail);
   }
@@ -147,7 +241,7 @@ export class PeopleController {
   setReportsTo(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: SetReportsToDto,
   ) {
     return this.people.setReportsTo(tenantContext, id, dto.managerId ?? null, viewerEmail);
@@ -163,7 +257,7 @@ export class PeopleController {
   linkCompany(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: LinkCompanyDto,
   ) {
     return this.people.linkCompany(tenantContext, id, dto, viewerEmail);
@@ -191,7 +285,7 @@ export class PeopleController {
   mergePreview(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("winnerId") winnerId: string,
+    @Param("winnerId", ParseUUIDPipe) winnerId: string,
     @Query("loserId") loserId: string,
   ) {
     return this.dedup.mergePreview(tenantContext, "people", winnerId, loserId, viewerEmail);
@@ -208,7 +302,7 @@ export class PeopleController {
   merge(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
-    @Param("winnerId") winnerId: string,
+    @Param("winnerId", ParseUUIDPipe) winnerId: string,
     @Body() dto: MergeEntityDto,
   ) {
     return this.dedup.merge(tenantContext, viewerEmail, "people", winnerId, dto.loserId);
