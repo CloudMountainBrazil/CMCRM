@@ -84,7 +84,8 @@ jobs:
           rev=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$img@$NOVO")
           echo "$rev" | grep -Eq '^[0-9a-f]{40}$' || { echo "FAIL CLOSED: imagem sem label de revisao valida"; exit 1; }
           echo "commit da imagem: $rev"
-          st=$(wget -q -O - --header "Authorization: token $GIT_TOKEN" "${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}/commits/$rev/status" \
+          apk add --no-cache curl >/dev/null
+          st=$(printf 'Authorization: token %s\n' "$GIT_TOKEN" | curl -fsS -H @- "${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}/commits/$rev/status" \
             | sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' | head -n1)
           echo "status combinado dos checks do commit: ${st:-<vazio>}"
           [ "$st" = "success" ] || { echo "FAIL CLOSED: checks do commit nao estao verdes"; exit 1; }
