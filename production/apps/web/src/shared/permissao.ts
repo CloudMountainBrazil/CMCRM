@@ -1,4 +1,10 @@
-import { useSyncExternalStore } from "react";
+import {
+  createContext,
+  createElement,
+  useContext,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 /**
  * CRM-AUD2 — a permissão da sessão como estado compartilhado, para toda tela decidir "ofereço
@@ -54,7 +60,37 @@ export function useTemCapacidade(capacidade: string): boolean {
 
 /** `business.write`: o corte de "usuário que opera o CRM" — o `BusinessWriteGuard` do servidor. */
 export function usePodeEscrever(): boolean {
-  return useTemCapacidade("business.write");
+  const escritaDaFicha = useContext(EscritaDaFichaContexto);
+  return useTemCapacidade("business.write") && escritaDaFicha;
+}
+
+/**
+ * CRM-L12b — a ficha de uma empresa que o viewer só LÊ (sem dono, para o Executivo): o servidor
+ * recusa a escrita (404, só o dono edita), então nenhuma ação de escrita dentro da ficha é oferecida.
+ * Quem usa `usePodeEscrever`/`ComEscrita` já obedece sem mudar, porque o contexto entra aqui.
+ */
+const EscritaDaFichaContexto = createContext(true);
+
+export function EscritaDaFicha({
+  permitida,
+  children,
+}: {
+  permitida: boolean;
+  children: ReactNode;
+}) {
+  return createElement(EscritaDaFichaContexto.Provider, { value: permitida }, children);
+}
+
+/** Perfis que só escrevem nos PRÓPRIOS registros (espelha `OWN_ROWS_PROFILE_SLUGS` do servidor). */
+export function podeEscreverNaEmpresa(
+  usuario: { id: string; role: string; profileSlug?: string | null } | null | undefined,
+  empresa: { ownerUserId: string | null },
+): boolean {
+  // Sem sessão a decisão é de `usePodeEscrever` (fail-closed); aqui só o recorte por dono.
+  if (!usuario || usuario.role === "org_admin") return true;
+  const soOsProprios =
+    usuario.profileSlug === "executivo-comercial" || usuario.profileSlug === "visualizador";
+  return !soOsProprios || empresa.ownerUserId === usuario.id;
 }
 
 /**

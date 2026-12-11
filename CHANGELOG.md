@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Ficha da empresa sem responsável: só para quem acessa a fila "Sem dono" (10/12/2026, CRM-L12b)
+- **Corrige o CRM-L12.** O L12 supôs que a lista de Empresas mostrava a empresa sem dono; no reteste ela não mostra (o filtro "sem responsável" é opcional). O caminho da tela até essa empresa é a fila de oportunidades sem dono, que é de quem atribui. Agora a ficha da empresa sem dono abre para o **Executivo Comercial** (e para Gestor, Diretor e Administrador, como antes). O **Visualizador**, que não acessa a fila, volta a ver só as próprias empresas.
+- **Sem botão que não grava.** Na empresa sem dono, o Executivo não vê "Editar", os lápis dos cartões nem as outras ações de escrita da ficha: o servidor só deixa o dono salvar. Quem pode editar continua vendo tudo.
+
 ### Ficha da empresa sem responsável abre para Executivo e Visualizador (10/12/2026, CRM-L12)
 - **Quem vê a empresa na fila "sem responsável" agora consegue abrir a ficha.** A lista já mostrava a empresa sem dono para o Executivo Comercial e o Visualizador, mas a ficha respondia "não encontrada". Agora a ficha, o enriquecimento, o histórico de consultas, as objeções e a aba Produtos seguem o mesmo critério da lista: empresa sua ou sem dono.
 - **Empresa de outra pessoa continua fechada** (não encontrada), e **editar continua só para o dono**: quem abre a empresa sem dono não consegue alterá-la nem gravar campo à mão. Administrador, Diretor, Gestor e Pré-vendas não mudam.

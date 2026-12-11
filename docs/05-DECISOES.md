@@ -4691,3 +4691,9 @@ A chave pública que hoje verifica a licença no build NÃO vira raiz: a privada
 - **Decisão**: leitura da ficha = critério da lista (dono = viewer OU sem dono); escrita e guardas de vínculo seguem só o dono. Dois predicados em `row-scope.ts`: `resolveCompanyReadCondition` (leitura) e `resolveOwnerRowCondition` (escrita). `findById` ganhou `options.read`, padrão estrito, porque 9 módulos o usam como guarda de escrita.
 - **Rotas de leitura ajustadas**: `GET /companies/:id`, `/intelligence` (painel), `/enrichment`, `/enrichment/runs`, objeções (lista), produtos da empresa (lista). Fora: gerar/perguntar da IA, consolidar execução, `PATCH`/`run` de enriquecimento, resolver objeção, busca, exportação, contagem, dedup, `linkCompany`, "Empresa acompanha".
 - **Prova**: `test/integration/crm-l12-ficha-sem-dono.spec.ts` (7; na base 0ae53bd1 falham os 2 de leitura sem dono).
+
+## CRM-L12b (10/12/2026) — corrige o L12: leitura da ficha sem dono só para quem acessa a fila
+- **Causa**: o L12 supôs que a lista de Empresas mostrava a empresa sem dono. `semDono` (`companies.service.ts`) é só um filtro opcional da lista, que dispensa o recorte quando ligado; a lista padrão não a mostra. O HML75 mediu: Diego vê só as 8 dele, Patrícia vê 0, e a ficha abria por URL direta fora de qualquer lista. O único caminho de tela é a fila `/app/opportunities/sem-dono`, do Administrador, Executivo e Gestor (`perfilComercialPodeAtribuir`).
+- **Decisão**: `resolveCompanyReadCondition` libera empresa sem dono só para quem pode atribuir; o Visualizador volta ao recorte estrito (404). A lista de Empresas não muda.
+- **Tela**: na ficha, `EscritaDaFicha` (contexto em `shared/permissao.ts`) desliga `usePodeEscrever` quando o Executivo/Visualizador não é o dono; some "Editar", os lápis e as ações de escrita dos painéis.
+- **Prova**: `crm-l12-ficha-sem-dono.spec.ts` (Visualizador 404 na sem dono) e `CompanyDetailPage.leitura.test.tsx`.
