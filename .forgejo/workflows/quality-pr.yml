@@ -215,7 +215,7 @@ jobs:
           corpo=$(printf 'AVISO da esteira (não bloqueia): o gitleaks %s, versão mais nova que a fixada no gate, encontrou %s achado(s) neste repositório. O gate com a versão fixada segue valendo.\n\nRegra, arquivo:linha e commit (o trecho não é impresso):\n\n%s\n\nRun: %s/%s/actions/runs/%s\n' "$versao" "$n" "$lista" "${GITHUB_SERVER_URL:-https://forge-01.cloudmountain.internal}" "$GITHUB_REPOSITORY" "${GITHUB_RUN_NUMBER:-?}")
           export CURL_CA_BUNDLE=/tmp/forge-ca.crt
           base="https://forge-01.cloudmountain.internal/api/v1/repos/${GITHUB_REPOSITORY}"
-          api() { curl -fsS -H "Authorization: token ${FORGEJO_TOKEN}" -H 'Content-Type: application/json' "$@"; }
+          api() { printf 'Authorization: token %s\n' "$FORGEJO_TOKEN" | curl -fsS -H @- -H 'Content-Type: application/json' "$@"; }
           lid=$(api "$base/labels?limit=50" | jq -r '.[] | select(.name=="esteira-aviso") | .id' | head -1)
           num=$(api "$base/issues?state=open&type=issues&limit=50&q=gitleaks%20(vers%C3%A3o%20mais%20nova)" | jq -r --arg t "$titulo" '.[] | select(.title==$t) | .number' | head -1)
           dados=$(jq -n --arg t "$titulo" --arg b "$corpo" --argjson l "${lid:-null}" '{title:$t, body:$b} + (if $l then {labels:[$l]} else {} end)')

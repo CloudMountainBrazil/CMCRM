@@ -19,7 +19,8 @@ import { CmiamMachineRoutesService, type MachineResponse } from "./cmiam-machine
  * 1. `CmiamMachineAuthService`: passos 1–13 (`authenticateMachineRequest` do `@cmiam/product-sdk`),
  *    com `iam_machine_key`, `iam_machine_jti`, `iam_integration` e a licença como ganchos;
  * 2. `CmiamMachineRoutesService`: passos 14–16 (esquema, idempotência por `iam_applied_operation`,
- *    negócio) de R01, R08, R14, R15, R16 e R18. As demais rotas respondem `ROUTE_NOT_AVAILABLE`.
+ *    negócio) de R01 a R20 (`IMPLEMENTED_ROUTES`; R11 só para `permission_profile` e `team`). Rota fora
+ *    dessa lista responde `ROUTE_NOT_AVAILABLE`.
  *
  * Não existe verificador de JWS escrito aqui: tudo o que é criptografia e V1–V19 é do SDK.
  *
