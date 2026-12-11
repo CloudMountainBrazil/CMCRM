@@ -45,6 +45,7 @@ describe("CRM-L12: ficha de empresa sem dono para Executivo e Visualizador", () 
   let semDono: string;
   let deB: string;
   let deA: string;
+  let deVis: string;
   let companies: CompaniesService;
   let controller: CompaniesController;
   let enrichment: EnrichmentService;
@@ -116,6 +117,7 @@ describe("CRM-L12: ficha de empresa sem dono para Executivo e Visualizador", () 
     semDono = await createSyntheticCompany(org, "Empresa sem dono L12");
     deA = await createSyntheticCompany(org, "Empresa da A L12");
     deB = await createSyntheticCompany(org, "Empresa da B L12");
+    deVis = await createSyntheticCompany(org, "Empresa do Visualizador L12");
     await db
       .updateTable("companies")
       .set({ owner_user_id: execA.id })
@@ -127,7 +129,7 @@ describe("CRM-L12: ficha de empresa sem dono para Executivo e Visualizador", () 
       .where("id", "=", deB)
       .execute();
     // objeção em cada empresa, para a lista distinguir "recortado" de "sem linhas"
-    for (const company of [semDono, deA, deB]) {
+    for (const company of [semDono, deA, deB, deVis]) {
       await db
         .insertInto("account_objections")
         .values({
@@ -167,11 +169,19 @@ describe("CRM-L12: ficha de empresa sem dono para Executivo e Visualizador", () 
     await closeTestDbConnections();
   });
 
-  it.each([
-    ["Executivo", () => execA],
-    ["Visualizador", () => vis],
-  ])("%s abre a ficha e as sub-rotas de leitura de empresa SEM dono (200)", async (_n, who) => {
-    expect(await leituras(who(), semDono)).toEqual(TODAS_ABREM);
+  it("Executivo (acessa a fila de oportunidades sem dono) abre a ficha e as sub-rotas de leitura de empresa SEM dono (200)", async () => {
+    expect(await leituras(execA, semDono)).toEqual(TODAS_ABREM);
+  });
+
+  it("CRM-L12b: Visualizador (sem acesso à fila) volta a 404 na empresa sem dono, e abre só a própria", async () => {
+    expect(await leituras(vis, semDono)).toEqual(TODAS_404);
+    const db = getMigratorDb();
+    await db
+      .updateTable("companies")
+      .set({ owner_user_id: vis.id })
+      .where("id", "=", deVis)
+      .execute();
+    expect(await leituras(vis, deVis)).toEqual(TODAS_ABREM);
   });
 
   it("Executivo abre a própria e recebe 404 na de OUTRO dono (ficha e sub-rotas)", async () => {
@@ -203,7 +213,7 @@ describe("CRM-L12: ficha de empresa sem dono para Executivo e Visualizador", () 
     ["Diretor", () => diretor],
     ["Gestor", () => gestor],
   ])("%s: sem mudança (abre sem dono, de qualquer dono, e edita)", async (_n, who) => {
-    for (const company of [semDono, deA, deB]) {
+    for (const company of [semDono, deA, deB, deVis]) {
       expect(await leituras(who(), company)).toEqual(TODAS_ABREM);
     }
   });

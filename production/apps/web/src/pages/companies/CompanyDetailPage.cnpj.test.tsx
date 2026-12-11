@@ -22,7 +22,11 @@ vi.mock("../../shell/useSession.js", () => ({
   useShellData: () => ({ user: null }),
   temCapacidade: () => true,
 }));
-vi.mock("../../shared/permissao.js", () => ({ usePodeEscrever: () => true }));
+vi.mock("../../shared/permissao.js", () => ({
+  usePodeEscrever: () => true,
+  podeEscreverNaEmpresa: () => true,
+  EscritaDaFicha: ({ children }: { children: unknown }) => children,
+}));
 vi.mock("../../shared/licenca.js", () => ({
   useEscritaBloqueada: () => ({ desabilitado: false, dica: undefined }),
 }));

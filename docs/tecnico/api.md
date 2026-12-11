@@ -49,6 +49,8 @@ Cancelar demanda do PreSales: o pedido de cancelamento de demanda já `returned`
 
 Leitura da ficha de empresa (CRM-L12): para Executivo e Visualizador, `GET /api/companies/:id`, `GET /api/companies/:id/intelligence`, `GET /api/companies/:id/enrichment` e `/enrichment/runs`, `GET /api/account-objections?companyId=` e `GET /api/company-products?companyId=` aceitam empresa do viewer OU sem dono (mesmo critério da lista `?semDono=true`); empresa de outro dono segue 404. Predicado: `resolveCompanyReadCondition` (`permissions/row-scope.ts`), usado por `CompaniesService.findById(..., { read: true })`. A ESCRITA e os guardas de vínculo de outros módulos (tarefa, reunião, documento, grupo econômico, geração de IA, `PATCH`/`run` de enriquecimento, resolver objeção) usam o recorte estrito de dono (`resolveOwnerRowCondition`). Busca global, exportação, contagem da carteira, dedup e vínculo de pessoa não mudam.
 
+CRM-L12b: o `or dono nulo` de `resolveCompanyReadCondition` vale só para quem acessa a fila de oportunidades sem dono (`perfilComercialPodeAtribuir`: Administrador, Executivo, Gestor); o Visualizador lê só a empresa própria (404 na sem dono). `?semDono=true` na lista é filtro opcional, não caminho de tela, e não mudou.
+
 Recorte de linhas nas rotas por id (CRM-E passo 0): `/api/companies/:id/enrichment*` (empresa), `/api/value-trail/opportunities/:id` e `/api/presales/opportunities/:id/*` e `/api/presales/demands/:id/*` (oportunidade ou demanda) respondem 404 ao Executivo e ao Visualizador quando o registro é de outro dono. A regra de oportunidade está em `permissions/opportunity-scope.ts`.
 
 O contrato do PreSales é versionado (`cmcrm-inbound.v1`). Caminho fora do contrato responde 404 mesmo com chave válida.

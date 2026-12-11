@@ -1,5 +1,6 @@
 import { sql, type RawBuilder, type Transaction } from "kysely";
 import type { Database } from "db";
+import { perfilComercialPodeAtribuir } from "../opportunities/perfis-que-atribuem.js";
 
 /**
  * CRM-B (dono, 06/12/2026) — escopo de LINHAS por perfil: o Executivo Comercial e o Visualizador
@@ -62,11 +63,14 @@ export async function resolveOwnerRowCondition(
 }
 
 /**
- * CRM-L12 (dono, 10/12/2026) — predicado de LEITURA de empresa. A lista libera a fila "sem
- * responsável" (`semDono`) para o Executivo e o Visualizador; a ficha e as sub-rotas de leitura
- * seguem o MESMO critério: dono = o viewer OU sem dono. Empresa de OUTRA pessoa continua fora
- * (404). ESCRITA não usa este predicado: segue `resolveOwnerRowCondition` (só o dono). O `or` vai
- * entre parênteses para não anular os filtros já aplicados ao builder.
+ * CRM-L12b (dono, 10/12/2026, corrige o CRM-L12) — predicado de LEITURA de empresa. A `semDono` da
+ * lista de Empresas é só um FILTRO opcional (`companies.service.ts`), não um caminho de tela: o
+ * caminho da tela até a empresa sem dono é a fila de oportunidades sem dono, e essa fila é dos perfis
+ * que atribuem (`perfilComercialPodeAtribuir`: Administrador, Executivo e Gestor comercial). Logo:
+ * quem acessa a fila lê a ficha da empresa SEM dono (dono = o viewer OU sem dono); o Visualizador, sem
+ * acesso à fila, volta a ler só a PRÓPRIA. Empresa de OUTRA pessoa é 404 para os dois. ESCRITA não usa
+ * este predicado: segue `resolveOwnerRowCondition` (só o dono). O `or` vai entre parênteses para
+ * não anular os filtros já aplicados ao builder.
  */
 export async function resolveCompanyReadCondition(
   trx: Transaction<Database>,
@@ -76,5 +80,8 @@ export async function resolveCompanyReadCondition(
   if (!viewer) return sql<boolean>`false`;
   if (!isOwnRowsProfile(viewer)) return null;
   const column = sql.ref("companies.owner_user_id");
+  if (!perfilComercialPodeAtribuir(viewer.role, viewer.profileSlug)) {
+    return sql<boolean>`${column} = ${viewer.userId}`;
+  }
   return sql<boolean>`(${column} is null or ${column} = ${viewer.userId})`;
 }

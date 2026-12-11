@@ -1,5 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
-import { usePodeEscrever } from "../../shared/permissao.js";
+import { EscritaDaFicha, podeEscreverNaEmpresa, usePodeEscrever } from "../../shared/permissao.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -448,7 +448,8 @@ export function CompanyDetailPage() {
   const [activeTab, setActiveTab] = useState("visao");
   /** D-ARQUIVAR (decisão do dono, 09/11/2026) — selo + desarquivar na ficha aberta por link direto. */
   const archiveAction = useArchiveAction(updateCompany);
-  const isOrgAdmin = useShellData().user?.role === "org_admin";
+  const usuarioDaSessao = useShellData().user;
+  const isOrgAdmin = usuarioDaSessao?.role === "org_admin";
   // CRM-AUD2: editar a empresa exige `business.write`.
   const podeEscrever = usePodeEscrever();
 
@@ -551,170 +552,243 @@ export function CompanyDetailPage() {
     .join(" · ");
 
   return (
-    <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
-        <div className="min-w-0">
-          <div className="type-eyebrow tracking-[0.05em] text-text-muted">Empresa</div>
-          <h2 className="type-page-title text-text">{company.name}</h2>
-          <p className="mt-0.5 type-body text-text-soft">
-            <span className="flex flex-wrap items-center gap-2">
-              <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
-              <ArchivedBadge archivedAt={company.archivedAt} />
-              <span>{linhaDeContexto}</span>
-            </span>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <DesarquivarCompanyButton
-            company={company}
-            isOrgAdmin={isOrgAdmin}
-            onRequest={() => archiveAction.request(company.id, company.name, "unarchive")}
-          />
-          {podeEscrever ? (
-            <EditCompanyDialog
+    // CRM-L12b: empresa que o viewer só lê (sem dono, Executivo) não oferece nenhuma escrita.
+    <EscritaDaFicha permitida={podeEscreverNaEmpresa(usuarioDaSessao, company)}>
+      <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
+        <header className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface px-4 py-3.5 shadow-sm">
+          <div className="min-w-0">
+            <div className="type-eyebrow tracking-[0.05em] text-text-muted">Empresa</div>
+            <h2 className="type-page-title text-text">{company.name}</h2>
+            <p className="mt-0.5 type-body text-text-soft">
+              <span className="flex flex-wrap items-center gap-2">
+                <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                <ArchivedBadge archivedAt={company.archivedAt} />
+                <span>{linhaDeContexto}</span>
+              </span>
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <DesarquivarCompanyButton
               company={company}
-              onUpdated={(atualizada) => {
-                // CRM-L9: CNPJ apagado ou trocado muda o que a ficha lê (dados da Receita, sócios,
-                // pessoas candidatas). Refaz as consultas da página; o card de enriquecimento
-                // remonta no recarregamento e busca o dele de novo.
-                if ((atualizada.taxId ?? null) !== (company.taxId ?? null)) reload();
-                setCompany(atualizada);
-              }}
-              open={editandoEmpresa}
-              onOpenChange={(next) => {
-                setEditandoEmpresa(next);
-                if (!next) setEditCompanyFocus(undefined);
-              }}
-              initialFocus={editCompanyFocus}
+              isOrgAdmin={isOrgAdmin}
+              onRequest={() => archiveAction.request(company.id, company.name, "unarchive")}
             />
-          ) : null}
-        </div>
-      </header>
+            {podeEscrever && podeEscreverNaEmpresa(usuarioDaSessao, company) ? (
+              <EditCompanyDialog
+                company={company}
+                onUpdated={(atualizada) => {
+                  // CRM-L9: CNPJ apagado ou trocado muda o que a ficha lê (dados da Receita, sócios,
+                  // pessoas candidatas). Refaz as consultas da página; o card de enriquecimento
+                  // remonta no recarregamento e busca o dele de novo.
+                  if ((atualizada.taxId ?? null) !== (company.taxId ?? null)) reload();
+                  setCompany(atualizada);
+                }}
+                open={editandoEmpresa}
+                onOpenChange={(next) => {
+                  setEditandoEmpresa(next);
+                  if (!next) setEditCompanyFocus(undefined);
+                }}
+                initialFocus={editCompanyFocus}
+              />
+            ) : null}
+          </div>
+        </header>
 
-      <Tabs
-        ariaLabel={`Abas de ${company.name}`}
-        value={activeTab}
-        onValueChange={setActiveTab}
-        items={[
-          {
-            value: "visao",
-            label: "Visão geral",
-            icon: <LayoutDashboard />,
-            content: (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <AccountCard
-                  title="Dados da empresa"
-                  action={
-                    <CardEditButton
-                      label="Editar dados da empresa"
-                      onClick={() => setEditandoEmpresa(true)}
-                    />
-                  }
-                >
-                  <ListRow name="CNPJ" meta={company.taxId ?? "—"} />
-                  <ListRow name="Domínio" meta={company.domain ?? "—"} />
-                  <ListRow name="Origem" meta={company.origin ?? "—"} />
-                  <ListRow
-                    name="Responsável"
-                    meta={
-                      company.ownerName ??
-                      (company.ownerUserId ? "Responsável não identificado" : "Sem responsável")
+        <Tabs
+          ariaLabel={`Abas de ${company.name}`}
+          value={activeTab}
+          onValueChange={setActiveTab}
+          items={[
+            {
+              value: "visao",
+              label: "Visão geral",
+              icon: <LayoutDashboard />,
+              content: (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <AccountCard
+                    title="Dados da empresa"
+                    action={
+                      <CardEditButton
+                        label="Editar dados da empresa"
+                        onClick={() => setEditandoEmpresa(true)}
+                      />
                     }
+                  >
+                    <ListRow name="CNPJ" meta={company.taxId ?? "—"} />
+                    <ListRow name="Domínio" meta={company.domain ?? "—"} />
+                    <ListRow name="Origem" meta={company.origin ?? "—"} />
+                    <ListRow
+                      name="Responsável"
+                      meta={
+                        company.ownerName ??
+                        (company.ownerUserId ? "Responsável não identificado" : "Sem responsável")
+                      }
+                    />
+                    <ListRow
+                      name="Última interação"
+                      meta={formatLastInteraction(company.lastInteractionAt)}
+                    />
+                    {company.economicGroupName ? (
+                      <div className="flex items-center gap-2 py-0.5 font-sans type-aux">
+                        <span className="flex-1 font-semibold text-text">Grupo econômico</span>
+                        <button
+                          type="button"
+                          className="-my-1 inline-block py-1 text-xs text-accent hover:underline"
+                          onClick={() => navigate({ to: `/app/groups/${company.economicGroupId}` })}
+                        >
+                          {company.economicGroupName}
+                        </button>
+                      </div>
+                    ) : (
+                      <ListRow name="Grupo econômico" meta="—" />
+                    )}
+                  </AccountCard>
+                  <AccountCard title="Campos personalizados">
+                    <CustomFieldsDetailSection entityType="company" entityId={company.id} />
+                  </AccountCard>
+                  <AccountCard
+                    title="Pessoas-chave"
+                    action={
+                      <CreatePersonDialog
+                        companyId={company.id}
+                        triggerLabel="+ Adicionar"
+                        onCreated={(person) => setPeople((current) => [person, ...current])}
+                      />
+                    }
+                  >
+                    {people.length === 0 ? (
+                      <CardEmpty>Nenhuma pessoa cadastrada para esta empresa ainda.</CardEmpty>
+                    ) : (
+                      people
+                        .slice(0, 4)
+                        .map((person) => (
+                          <ListRow
+                            key={person.id}
+                            name={person.name}
+                            meta={person.title ?? undefined}
+                          />
+                        ))
+                    )}
+                  </AccountCard>
+                  {/**
+                   * Fase 4 do doc 14 (escopo 4 / D08) — **card próprio** de dados enriquecidos.
+                   *
+                   * Ocupa as duas colunas do grid porque cada linha carrega valor + fonte + origem
+                   * dentro da fonte + data: espremido em meia largura, o rodapé de proveniência
+                   * quebra em três linhas e a lista fica ilegível.
+                   *
+                   * Fica DEPOIS de "Pessoas-chave", e não logo após "Dados da empresa", por um
+                   * motivo de layout que só apareceu na captura: um card de largura dupla no meio
+                   * de uma grade de 2 colunas empurra o card seguinte para a linha de baixo e deixa
+                   * um buraco visível ao lado do primeiro. Nesta posição a grade fecha certinho —
+                   * identidade e pessoas na primeira linha, enriquecimento na segunda.
+                   */}
+                  <div className="md:col-span-2">
+                    <CompanyEnrichmentCard
+                      company={company}
+                      onCompanyChanged={reload}
+                      onCadastrarCnpj={() => setEditandoEmpresa(true)}
+                    />
+                  </div>
+                  {/** Item C3 do roadmap — ver `CompanyIntelligenceOverview` acima. */}
+                  <CompanyIntelligenceOverview
+                    intelligence={intelligence}
+                    onOpenIntelligenceTab={() => setActiveTab("inteligencia")}
                   />
-                  <ListRow
-                    name="Última interação"
-                    meta={formatLastInteraction(company.lastInteractionAt)}
-                  />
-                  {company.economicGroupName ? (
-                    <div className="flex items-center gap-2 py-0.5 font-sans type-aux">
-                      <span className="flex-1 font-semibold text-text">Grupo econômico</span>
-                      <button
-                        type="button"
-                        className="-my-1 inline-block py-1 text-xs text-accent hover:underline"
-                        onClick={() => navigate({ to: `/app/groups/${company.economicGroupId}` })}
-                      >
-                        {company.economicGroupName}
-                      </button>
-                    </div>
-                  ) : (
-                    <ListRow name="Grupo econômico" meta="—" />
-                  )}
-                </AccountCard>
-                <AccountCard title="Campos personalizados">
-                  <CustomFieldsDetailSection entityType="company" entityId={company.id} />
-                </AccountCard>
-                <AccountCard
-                  title="Pessoas-chave"
-                  action={
+                  <AccountCard
+                    title="Próximos passos"
+                    action={
+                      <CardEditButton
+                        label="Editar próximos passos"
+                        onClick={() => {
+                          setEditCompanyFocus("nextAction");
+                          setEditandoEmpresa(true);
+                        }}
+                      />
+                    }
+                  >
+                    {company.nextAction ? (
+                      <ListRow name={company.nextAction} meta="Empresa" />
+                    ) : (
+                      <CardEmpty>Nenhum próximo passo registrado.</CardEmpty>
+                    )}
+                  </AccountCard>
+                  <AccountCard title="Oportunidades">
+                    {opportunities.length === 0 ? (
+                      <CardEmpty>Nenhuma oportunidade registrada.</CardEmpty>
+                    ) : (
+                      opportunities.slice(0, 4).map((opportunity) => (
+                        <button
+                          key={opportunity.id}
+                          type="button"
+                          className="-mx-1 flex w-full items-center gap-2 rounded px-1 py-0.5 text-left transition-colors hover:bg-mist"
+                          onClick={() =>
+                            void navigate({ to: `/app/opportunities/${opportunity.id}` })
+                          }
+                        >
+                          <ListRow
+                            name={opportunity.name}
+                            meta={formatCurrencyBRL(
+                              opportunityValueNumber(opportunity),
+                              opportunity.currency,
+                            )}
+                          />
+                          <ChevronRight
+                            aria-hidden
+                            className="ml-auto h-3.5 w-3.5 shrink-0 text-text-muted"
+                          />
+                        </button>
+                      ))
+                    )}
+                  </AccountCard>
+                </div>
+              ),
+            },
+            {
+              value: "pessoas",
+              label: "Pessoas",
+              icon: <Users />,
+              content: (
+                <div className="flex flex-col gap-3">
+                  <div className="flex justify-end">
                     <CreatePersonDialog
                       companyId={company.id}
-                      triggerLabel="+ Adicionar"
                       onCreated={(person) => setPeople((current) => [person, ...current])}
                     />
-                  }
-                >
+                  </div>
                   {people.length === 0 ? (
-                    <CardEmpty>Nenhuma pessoa cadastrada para esta empresa ainda.</CardEmpty>
-                  ) : (
-                    people
-                      .slice(0, 4)
-                      .map((person) => (
-                        <ListRow
-                          key={person.id}
-                          name={person.name}
-                          meta={person.title ?? undefined}
-                        />
-                      ))
-                  )}
-                </AccountCard>
-                {/**
-                 * Fase 4 do doc 14 (escopo 4 / D08) — **card próprio** de dados enriquecidos.
-                 *
-                 * Ocupa as duas colunas do grid porque cada linha carrega valor + fonte + origem
-                 * dentro da fonte + data: espremido em meia largura, o rodapé de proveniência
-                 * quebra em três linhas e a lista fica ilegível.
-                 *
-                 * Fica DEPOIS de "Pessoas-chave", e não logo após "Dados da empresa", por um
-                 * motivo de layout que só apareceu na captura: um card de largura dupla no meio
-                 * de uma grade de 2 colunas empurra o card seguinte para a linha de baixo e deixa
-                 * um buraco visível ao lado do primeiro. Nesta posição a grade fecha certinho —
-                 * identidade e pessoas na primeira linha, enriquecimento na segunda.
-                 */}
-                <div className="md:col-span-2">
-                  <CompanyEnrichmentCard
-                    company={company}
-                    onCompanyChanged={reload}
-                    onCadastrarCnpj={() => setEditandoEmpresa(true)}
-                  />
-                </div>
-                {/** Item C3 do roadmap — ver `CompanyIntelligenceOverview` acima. */}
-                <CompanyIntelligenceOverview
-                  intelligence={intelligence}
-                  onOpenIntelligenceTab={() => setActiveTab("inteligencia")}
-                />
-                <AccountCard
-                  title="Próximos passos"
-                  action={
-                    <CardEditButton
-                      label="Editar próximos passos"
-                      onClick={() => {
-                        setEditCompanyFocus("nextAction");
-                        setEditandoEmpresa(true);
-                      }}
+                    <EmptyState
+                      title="Nenhuma pessoa cadastrada"
+                      description="Esta empresa ainda não tem contatos vinculados no CMCRM."
                     />
-                  }
-                >
-                  {company.nextAction ? (
-                    <ListRow name={company.nextAction} meta="Empresa" />
                   ) : (
-                    <CardEmpty>Nenhum próximo passo registrado.</CardEmpty>
+                    /**
+                     * Fase 4 do doc 14 (escopo 5): esta aba mostrava **só nome e cargo**,
+                     * descartando e-mail, telefone, departamento e influência que já vinham da
+                     * API — e ignorando por completo os campos novos (postura, força de relação,
+                     * nível de decisão, LinkedIn).
+                     */
+                    <CompanyPeopleTable
+                      people={people}
+                      onOpen={(personId) => void navigate({ to: `/app/people/${personId}` })}
+                    />
                   )}
-                </AccountCard>
-                <AccountCard title="Oportunidades">
-                  {opportunities.length === 0 ? (
-                    <CardEmpty>Nenhuma oportunidade registrada.</CardEmpty>
-                  ) : (
-                    opportunities.slice(0, 4).map((opportunity) => (
+                </div>
+              ),
+            },
+            {
+              value: "oportunidades",
+              label: "Oportunidades",
+              icon: <Target />,
+              content:
+                opportunities.length === 0 ? (
+                  <EmptyState
+                    title="Nenhuma oportunidade"
+                    description="Esta empresa ainda não tem oportunidades registradas."
+                  />
+                ) : (
+                  <AccountCard title="Oportunidades">
+                    {opportunities.map((opportunity) => (
                       <button
                         key={opportunity.id}
                         type="button"
@@ -725,182 +799,116 @@ export function CompanyDetailPage() {
                       >
                         <ListRow
                           name={opportunity.name}
-                          meta={formatCurrencyBRL(
-                            opportunityValueNumber(opportunity),
-                            opportunity.currency,
-                          )}
+                          meta={`${opportunity.stageName} · ${formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}`}
                         />
                         <ChevronRight
                           aria-hidden
                           className="ml-auto h-3.5 w-3.5 shrink-0 text-text-muted"
                         />
                       </button>
-                    ))
-                  )}
-                </AccountCard>
-              </div>
-            ),
-          },
-          {
-            value: "pessoas",
-            label: "Pessoas",
-            icon: <Users />,
-            content: (
-              <div className="flex flex-col gap-3">
-                <div className="flex justify-end">
-                  <CreatePersonDialog
-                    companyId={company.id}
-                    onCreated={(person) => setPeople((current) => [person, ...current])}
-                  />
-                </div>
-                {people.length === 0 ? (
+                    ))}
+                  </AccountCard>
+                ),
+            },
+            {
+              value: "atividades",
+              label: "Atividades",
+              icon: <Activity />,
+              content: <ActivityTimeline companyId={company.id} />,
+            },
+            {
+              value: "comunicacoes",
+              label: "Comunicações",
+              icon: <MessageSquare />,
+              content:
+                communications.length === 0 ? (
                   <EmptyState
-                    title="Nenhuma pessoa cadastrada"
-                    description="Esta empresa ainda não tem contatos vinculados no CMCRM."
+                    title="Nenhuma conversa vinculada"
+                    description="Comunicações associadas a esta empresa aparecem aqui."
                   />
                 ) : (
-                  /**
-                   * Fase 4 do doc 14 (escopo 5): esta aba mostrava **só nome e cargo**,
-                   * descartando e-mail, telefone, departamento e influência que já vinham da
-                   * API — e ignorando por completo os campos novos (postura, força de relação,
-                   * nível de decisão, LinkedIn).
-                   */
-                  <CompanyPeopleTable
-                    people={people}
-                    onOpen={(personId) => void navigate({ to: `/app/people/${personId}` })}
-                  />
-                )}
-              </div>
-            ),
-          },
-          {
-            value: "oportunidades",
-            label: "Oportunidades",
-            icon: <Target />,
-            content:
-              opportunities.length === 0 ? (
-                <EmptyState
-                  title="Nenhuma oportunidade"
-                  description="Esta empresa ainda não tem oportunidades registradas."
-                />
-              ) : (
-                <AccountCard title="Oportunidades">
-                  {opportunities.map((opportunity) => (
-                    <button
-                      key={opportunity.id}
-                      type="button"
-                      className="-mx-1 flex w-full items-center gap-2 rounded px-1 py-0.5 text-left transition-colors hover:bg-mist"
-                      onClick={() => void navigate({ to: `/app/opportunities/${opportunity.id}` })}
-                    >
-                      <ListRow
-                        name={opportunity.name}
-                        meta={`${opportunity.stageName} · ${formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}`}
+                  <AccountCard title="Conversas vinculadas">
+                    {communications.map((communication) => (
+                      // `communications` não tem rota própria por id (a fila em `/app/communications`
+                      // usa seleção em painel lateral, não navegação) — leva à fila real em vez de um
+                      // link morto.
+                      <button
+                        key={communication.id}
+                        type="button"
+                        className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
+                        onClick={() => void navigate({ to: "/app/communications" })}
+                      >
+                        <span className="flex-1 font-sans text-xs font-semibold text-text">
+                          {communication.contactName ?? communication.contactPhone} ·{" "}
+                          {communication.channel === "whatsapp"
+                            ? "WhatsApp"
+                            : communication.channel}
+                        </span>
+                        <Badge variant={COMMUNICATION_STATUS_VARIANT[communication.status]}>
+                          {COMMUNICATION_STATUS_LABEL[communication.status]}
+                        </Badge>
+                      </button>
+                    ))}
+                  </AccountCard>
+                ),
+            },
+            {
+              value: "documentos",
+              label: "Documentos",
+              icon: <FileText />,
+              content: <DocumentsPanel companyId={company.id} />,
+            },
+            {
+              value: "produtos",
+              label: "Produtos",
+              icon: <Package />,
+              content: <CompanyProductsPanel companyId={company.id} />,
+            },
+            {
+              /**
+               * Fase 4 do doc 14 (escopo 7 / D12) — aba **Hierarquia**. Fica logo depois de
+               * Pessoas porque é a mesma matéria vista de outro ângulo: quem são os contatos vs.
+               * como eles se organizam. Separar do resto (em vez de virar mais um bloco dentro de
+               * Pessoas) evita que a tabela de contatos e a árvore disputem a mesma tela.
+               */
+              value: "hierarquia",
+              label: "Hierarquia",
+              icon: <Network />,
+              content: <CompanyHierarchyTab companyId={company.id} />,
+            },
+            {
+              value: "inteligencia",
+              label: "Inteligência",
+              icon: <Sparkles />,
+              content: <AccountIntelligencePanel company={company} />,
+            },
+            // CRM-AUD: a trilha geral é do Administrador — sem a permissão, a aba não existe.
+            ...(isOrgAdmin
+              ? [
+                  {
+                    value: "historico",
+                    label: "Histórico",
+                    icon: <History />,
+                    content: (
+                      <HistoricoDaEmpresa
+                        auditForbidden={auditForbidden}
+                        auditEntries={auditEntries}
                       />
-                      <ChevronRight
-                        aria-hidden
-                        className="ml-auto h-3.5 w-3.5 shrink-0 text-text-muted"
-                      />
-                    </button>
-                  ))}
-                </AccountCard>
-              ),
-          },
-          {
-            value: "atividades",
-            label: "Atividades",
-            icon: <Activity />,
-            content: <ActivityTimeline companyId={company.id} />,
-          },
-          {
-            value: "comunicacoes",
-            label: "Comunicações",
-            icon: <MessageSquare />,
-            content:
-              communications.length === 0 ? (
-                <EmptyState
-                  title="Nenhuma conversa vinculada"
-                  description="Comunicações associadas a esta empresa aparecem aqui."
-                />
-              ) : (
-                <AccountCard title="Conversas vinculadas">
-                  {communications.map((communication) => (
-                    // `communications` não tem rota própria por id (a fila em `/app/communications`
-                    // usa seleção em painel lateral, não navegação) — leva à fila real em vez de um
-                    // link morto.
-                    <button
-                      key={communication.id}
-                      type="button"
-                      className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
-                      onClick={() => void navigate({ to: "/app/communications" })}
-                    >
-                      <span className="flex-1 font-sans text-xs font-semibold text-text">
-                        {communication.contactName ?? communication.contactPhone} ·{" "}
-                        {communication.channel === "whatsapp" ? "WhatsApp" : communication.channel}
-                      </span>
-                      <Badge variant={COMMUNICATION_STATUS_VARIANT[communication.status]}>
-                        {COMMUNICATION_STATUS_LABEL[communication.status]}
-                      </Badge>
-                    </button>
-                  ))}
-                </AccountCard>
-              ),
-          },
-          {
-            value: "documentos",
-            label: "Documentos",
-            icon: <FileText />,
-            content: <DocumentsPanel companyId={company.id} />,
-          },
-          {
-            value: "produtos",
-            label: "Produtos",
-            icon: <Package />,
-            content: <CompanyProductsPanel companyId={company.id} />,
-          },
-          {
-            /**
-             * Fase 4 do doc 14 (escopo 7 / D12) — aba **Hierarquia**. Fica logo depois de
-             * Pessoas porque é a mesma matéria vista de outro ângulo: quem são os contatos vs.
-             * como eles se organizam. Separar do resto (em vez de virar mais um bloco dentro de
-             * Pessoas) evita que a tabela de contatos e a árvore disputem a mesma tela.
-             */
-            value: "hierarquia",
-            label: "Hierarquia",
-            icon: <Network />,
-            content: <CompanyHierarchyTab companyId={company.id} />,
-          },
-          {
-            value: "inteligencia",
-            label: "Inteligência",
-            icon: <Sparkles />,
-            content: <AccountIntelligencePanel company={company} />,
-          },
-          // CRM-AUD: a trilha geral é do Administrador — sem a permissão, a aba não existe.
-          ...(isOrgAdmin
-            ? [
-                {
-                  value: "historico",
-                  label: "Histórico",
-                  icon: <History />,
-                  content: (
-                    <HistoricoDaEmpresa
-                      auditForbidden={auditForbidden}
-                      auditEntries={auditEntries}
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
-      <ArchiveConfirmDialog
-        target={archiveAction.target}
-        pending={archiveAction.pending}
-        error={archiveAction.error}
-        conflict={archiveAction.conflict}
-        onConfirm={() => void archiveAction.confirm((updated) => setCompany(updated))}
-        onClose={archiveAction.close}
-      />
-    </div>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        <ArchiveConfirmDialog
+          target={archiveAction.target}
+          pending={archiveAction.pending}
+          error={archiveAction.error}
+          conflict={archiveAction.conflict}
+          onConfirm={() => void archiveAction.confirm((updated) => setCompany(updated))}
+          onClose={archiveAction.close}
+        />
+      </div>
+    </EscritaDaFicha>
   );
 }
