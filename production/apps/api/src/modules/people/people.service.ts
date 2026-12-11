@@ -258,6 +258,8 @@ export class PeopleService {
         ])
         .$if(ownerScope !== null, (qb) => qb.where(ownerScope!))
         .$if(!includeArchived, (qb) => qb.where("people.archived_at", "is", null))
+        // CRM-RES-A: titular anonimizado (LGPD) não é pessoa ativa — fora da lista padrão.
+        .where("people.anonymized_at", "is", null)
         .$if(Boolean(companyId), (qb) =>
           qb.where((eb) =>
             eb.exists(
@@ -817,6 +819,7 @@ export class PeopleService {
       const rows = await trx
         .selectFrom("people")
         .innerJoin("company_people", "company_people.person_id", "people.id")
+        .where("people.anonymized_at", "is", null)
         .select([
           "people.id",
           "people.name",

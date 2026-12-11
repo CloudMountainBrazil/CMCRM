@@ -256,8 +256,10 @@ export class AccountFactsService {
         ])
         .where("company_people.company_id", "=", company.id)
         .where("people.status", "=", "ativo")
+        .where("people.anonymized_at", "is", null)
         // D-ARQUIVAR (decisão do dono, 09/11/2026) — pessoa arquivada some do painel.
         .where("people.archived_at", "is", null)
+        .where("people.anonymized_at", "is", null)
         .execute(),
       trx
         .selectFrom("company_people")
@@ -265,9 +267,11 @@ export class AccountFactsService {
         .select(["people.id", "people.name"])
         .where("company_people.company_id", "=", company.id)
         .where("people.status", "=", "ativo")
+        .where("people.anonymized_at", "is", null)
         .where("people.stance", "in", ["opositor", "cetico"])
         .where("people.decision_role", "is not", null)
         .where("people.archived_at", "is", null)
+        .where("people.anonymized_at", "is", null)
         .where((eb) =>
           eb.not(
             eb.exists(
@@ -397,9 +401,11 @@ export class AccountFactsService {
         ])
         .where("company_people.company_id", "=", company.id)
         .where("people.status", "=", "ativo")
+        .where("people.anonymized_at", "is", null)
         .where("people.stance", "in", ["opositor", "cetico"])
         .where("people.decision_role", "is not", null)
         .where("people.archived_at", "is", null)
+        .where("people.anonymized_at", "is", null)
         .execute();
       for (const person of hostile) {
         risks.push({
@@ -572,6 +578,7 @@ export class AccountFactsService {
           .where("company_people.company_id", "=", companyId)
           .where("company_people.created_at", ">", since)
           .where("people.archived_at", "is", null)
+          .where("people.anonymized_at", "is", null)
           .orderBy("company_people.created_at", "desc")
           .limit(10)
           .execute(),
@@ -841,6 +848,7 @@ export class AccountFactsService {
         .select(["company_people.company_id as companyId"])
         .where("company_people.company_id", "in", peerIds)
         .where("people.status", "=", "ativo")
+        .where("people.anonymized_at", "is", null)
         .execute(),
     ]);
 

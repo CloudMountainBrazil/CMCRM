@@ -365,8 +365,8 @@ export class PrivacyService {
 
   /**
    * Limpa os identificadores diretos (nome, e-mails, telefones) e apaga as comunicações do
-   * contato. Cargo, departamento e influência ficam: sozinhos não identificam ninguém e são o
-   * que sustenta o histórico de relacionamento da conta.
+   * contato. CRM-RES-A: cargo e departamento (da pessoa e do vínculo com a empresa) também saem —
+   * são texto livre e sobreviviam com resto de digitação. Influência e demais enumerações ficam.
    *
    * **Ampliado na Fase 4 do doc 14** (escopo 5). A fase acrescentou campos pessoais a `people`,
    * e vários são identificadores diretos tão fortes quanto o nome — alguns mais:
@@ -442,9 +442,20 @@ export class PrivacyService {
         assistant_name: null,
         assistant_phone: null,
         assistant_email: null,
+        // CRM-RES-A (dono, 11/12/2026): cargo e departamento também saem. Texto livre digitado
+        // por vendedor ("Diretor [HML68]") sobrevivia à anonimização e continuava identificando.
+        title: null,
+        department: null,
         anonymized_at: new Date().toISOString(),
       })
       .where("id", "=", personId)
+      .execute();
+
+    // O mesmo texto livre no vínculo com a empresa (`company_people`).
+    await trx
+      .updateTable("company_people")
+      .set({ title: null, department: null })
+      .where("person_id", "=", personId)
       .execute();
 
     return {
