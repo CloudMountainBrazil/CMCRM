@@ -905,7 +905,7 @@ describe("/api/external/cmiam: caminho de volta (desligar, reativar pelo R03, li
     );
     expect((await abertas()).filter((x) => x.cleared_at === null)).toHaveLength(0);
     // Evento repetido não muda nada e a trilha da recusa fica (carimbo, não apagamento).
-    expect((await abertas())).toHaveLength(1);
+    expect(await abertas()).toHaveLength(1);
     expect((await audits(ctx.org.id, "contingency.refusal_cleared")).length).toBe(1);
   });
 });
