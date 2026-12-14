@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Repasse do desligamento reconhece o id do CMIaM no dono do projeto do Pre-Sales (14/12/2026, lote CMPCP item 1)
+- **Defeito.** O CMPCP manda como `crm_user_id` o id da conta no CMIaM (`iam_account_link.external_id`), e o CMCRM grava esse texto em `owner_crm_user_id` (retrato do projeto), `actor_crm_user_id` (evento) e `approved_by_crm_user_id` (proveniência da proposta). O repasse do desligamento (tipo `crm_owner`) só comparava com o `users.id`, então o projeto de quem tinha vínculo não aparecia nem era repassado.
+- **Correção na leitura.** O tipo `crm_owner` passa a considerar a conta dona do item pelo `users.id` OU pelo `external_id` do vínculo dela; vale também para o que já estava gravado, sem migration e sem reescrever histórico. No repasse, o dono passa a ser o `users.id` do destino. Id que não resolve a ninguém não é tocado. Ator e aprovador não têm leitor na API (só a exportação do tenant e o rótulo da trilha), então ficam como o CMPCP mandou.
+
 ### Exportação CSV, id inválido e reativar conta local (11/12/2026, CRM-L14)
 - **Exportar CSV (Pessoas e Leads).** Botão "Exportar CSV" nas duas telas, para quem tem a permissão de ver relatórios (`reports.view`; sem ela, 403). O arquivo traz o que a lista mostra para quem pede: quem só vê o que é seu exporta só o seu; arquivados ficam de fora (a menos que a tela os mostre) e titular anonimizado nunca sai. Teto de 500 linhas, como a lista; a mensagem livre do lead não vai no arquivo. Cada exportação é gravada na auditoria (`people.export`, `leads.export`) antes de o arquivo sair. Rotas `GET /api/people/export` e `GET /api/leads/export`. Antes, `/people/export` não existia e caía em `/:id` (500).
 - **Id que não é UUID.** Qualquer rota `/:id` que receber um valor que não seja UUID responde 400 ("identificador inválido"), nunca 500: o filtro global converte o erro do banco, e Pessoas e Leads também validam na entrada.

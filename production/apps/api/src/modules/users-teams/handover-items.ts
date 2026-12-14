@@ -50,6 +50,12 @@ interface ItemDef {
   touchUpdatedAt?: boolean;
   /** O destino precisa de `business.write` para receber o item. */
   needsBusinessWrite?: boolean;
+  /**
+   * A coluna é `text` e guarda o `crm_user_id` que o CMPCP mandou: o `users.id` OU o id da conta no
+   * CMIaM (`iam_account_link.external_id`). A conta é dona do item pelos DOIS (resolve na leitura, então
+   * vale também para o que já estava gravado).
+   */
+  crmIdentity?: boolean;
 }
 
 const DEFS: Record<HandoverItemType, ItemDef> = {
@@ -69,7 +75,11 @@ const DEFS: Record<HandoverItemType, ItemDef> = {
     column: "approver_user_id",
     extraWhere: "status = 'pendente'",
   },
-  crm_owner: { table: "presales_demand_project_state", column: "owner_crm_user_id" },
+  crm_owner: {
+    table: "presales_demand_project_state",
+    column: "owner_crm_user_id",
+    crmIdentity: true,
+  },
   ai_schedule_owner: {
     table: "ai_analysis_schedules",
     column: "created_by_user_id",
@@ -80,7 +90,10 @@ const DEFS: Record<HandoverItemType, ItemDef> = {
 type Trx = Transaction<Database>;
 
 function whereOf(def: ItemDef, userId: string) {
-  const base = sql`${sql.ref(def.column)} = ${userId}`;
+  const base = def.crmIdentity
+    ? sql`(${sql.ref(def.column)} = ${userId} or ${sql.ref(def.column)} in (
+        select external_id::text from iam_account_link where local_user_id = ${userId}))`
+    : sql`${sql.ref(def.column)} = ${userId}`;
   return def.extraWhere ? sql`${base} and ${sql.raw(def.extraWhere)}` : base;
 }
 
@@ -118,11 +131,24 @@ export async function countHandoverItemsByTypeForUsers(
   for (const type of HANDOVER_ITEM_TYPES) {
     const def = DEFS[type];
     const extra = def.extraWhere ? sql` and ${sql.raw(def.extraWhere)}` : sql``;
-    const { rows } = await sql<{ uid: string; n: string }>`
-      select ${sql.ref(def.column)}::text as uid, count(*)::text as n
-      from ${sql.table(def.table)}
-      where ${sql.ref(def.column)} in (${ids})${extra}
-      group by 1`.execute(trx);
+    // Coluna de identidade do CMPCP: o texto pode ser o `users.id` ou o `external_id` da conta; a
+    // contagem sai sempre no `users.id` (o que `userIds` traz).
+    const { rows } = def.crmIdentity
+      ? await sql<{ uid: string; n: string }>`
+          select k.uid::text as uid, count(*)::text as n
+          from ${sql.table(def.table)} t
+          join (
+            select id::text as chave, id as uid from users where id in (${ids})
+            union
+            select external_id::text, local_user_id from iam_account_link where local_user_id in (${ids})
+          ) k on k.chave = t.${sql.ref(def.column)}
+          where true${extra}
+          group by 1`.execute(trx)
+      : await sql<{ uid: string; n: string }>`
+          select ${sql.ref(def.column)}::text as uid, count(*)::text as n
+          from ${sql.table(def.table)}
+          where ${sql.ref(def.column)} in (${ids})${extra}
+          group by 1`.execute(trx);
     for (const r of rows) {
       const perType = out.get(r.uid) ?? new Map<HandoverItemType, number>();
       perType.set(type, Number(r.n));
