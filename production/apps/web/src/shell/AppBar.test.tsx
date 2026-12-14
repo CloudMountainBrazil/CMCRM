@@ -12,6 +12,9 @@ import {
 import { AppBar } from "./AppBar.js";
 import type { NavCounts, ShellUser } from "./useSession.js";
 
+// Queries que a rota de destino recebeu nas navegações (conferida no teste de teclado).
+const buscaRecebida: { todas: Record<string, unknown>[] } = { todas: [] };
+
 /**
  * `AppBar` chama `listNotifications()` ao montar (sino de notificações) — mesmo padrão de
  * `JobsFooter.test.tsx`: mockado para não depender de rede nem do timing da promise.
@@ -83,9 +86,12 @@ function renderAppBar(user: ShellUser = USUARIO_ADMIN) {
   const oppRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/app/opportunities/$opportunityId",
-    validateSearch: (search: Record<string, unknown>) => ({
-      ganhar: search.ganhar === 1 || search.ganhar === "1" ? true : undefined,
-    }),
+    validateSearch: (search: Record<string, unknown>) => {
+      buscaRecebida.todas.push(search);
+      return {
+        ganhar: search.ganhar === 1 || search.ganhar === "1" ? true : undefined,
+      };
+    },
     component: () => <div data-testid="destino-oportunidade" />,
   });
   const routeTree = rootRoute.addChildren([todayRoute, oppRoute]);
@@ -319,10 +325,25 @@ describe("AppBar — aviso de aceite da proposta (CMPCP item 3)", () => {
     renderAppBar({ ...USUARIO_ADMIN, role: "member", capabilities: ["business.write"] });
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Notificações — 1 não lida/ }));
-    await user.click(await screen.findByRole("button", { name: /Marcar como ganha/ }));
+    await user.click(await screen.findByRole("menuitem", { name: /Marcar como ganha/ }));
     expect(await screen.findByTestId("destino-oportunidade")).toBeInTheDocument();
     // a ação só navega: nenhuma chamada de mover etapa existe neste módulo, só o "lido"
     expect(avisos.markNotificationRead).toHaveBeenCalledWith("ac1");
+  });
+
+  it("por teclado: setas chegam ao item e Enter abre a oportunidade com ?ganhar=1", async () => {
+    avisos.listNotifications.mockResolvedValue([aceite]);
+    renderAppBar({ ...USUARIO_ADMIN, role: "member", capabilities: ["business.write"] });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Notificações — 1 não lida/ }));
+    const ganha = await screen.findByRole("menuitem", { name: /Marcar como ganha/ });
+    for (let i = 0; i < 6 && document.activeElement !== ganha; i += 1) {
+      await user.keyboard("{ArrowDown}");
+    }
+    expect(ganha).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByTestId("destino-oportunidade")).toBeInTheDocument();
+    expect(buscaRecebida.todas.map((s) => String(s.ganhar))).toContain("1");
   });
 
   it("quem só lê não vê a ação, e outros avisos nunca a mostram", async () => {
@@ -334,7 +355,7 @@ describe("AppBar — aviso de aceite da proposta (CMPCP item 3)", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Notificações — 2 não lida/ }));
     await screen.findByText(aceite.title, { selector: "span" }).catch(() => undefined);
-    expect(screen.queryByRole("button", { name: /Marcar como ganha/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Marcar como ganha/ })).toBeNull();
   });
 
   it("para quem escreve, só o aviso com ?ganhar=1 traz a ação", async () => {
@@ -345,6 +366,6 @@ describe("AppBar — aviso de aceite da proposta (CMPCP item 3)", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Notificações — 1 não lida/ }));
     await screen.findByRole("menuitem", { name: /Marcar como lido/ });
-    expect(screen.queryByRole("button", { name: /Marcar como ganha/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Marcar como ganha/ })).toBeNull();
   });
 });

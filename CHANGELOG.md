@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Teclado no "Marcar como ganha" do sino (14/12/2026, lote-teclado, HML85)
+- **Defeito.** O `<button>` dentro de `DropdownMenu.Item asChild` ficava com `tabindex=-1` num `role=menu`: nem Tab nem as setas chegavam a ele.
+- **Correção.** O próprio item do menu (`role=menuitem`, nome acessível "Marcar como ganha: título do aviso") recebe o foco pelas setas e aciona com Enter ou Espaço, como "Marcar como lido". Mantém: só com `business.write`, só navega e abre o diálogo (`?ganhar=1`), não ganha sozinho. Sem migration.
+- **Teste.** `AppBar.test.tsx`: setas até o item, Enter leva à rota com `ganhar=1`; quem só lê não vê o item.
+
 ### Ajustes de interface do HML84 (14/12/2026, lote-ajustes-ui)
 - **Aba Histórico da oportunidade.** Quem não é Administrador da Organização e não tem reaberturas a mostrar via a aba em branco; agora ela traz o aviso "Restrito ao Administrador da Organização", o mesmo do 403. Quem vê a trilha não mudou (decisão da Fase 11).
 - **"Marcar como ganha" no sino.** Passou de item de texto a botão acessível (`role=button`, foco por teclado, nome acessível com o título do aviso). Continua só para quem tem `business.write`, só navega e abre o diálogo; o ganho segue dependendo do Confirmar do vendedor.
