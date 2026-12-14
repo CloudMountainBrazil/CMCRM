@@ -56,7 +56,9 @@ describe("EventManager — CRM-NEG D3 (participantes)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Criar" }));
     await waitFor(() => expect(onEventCreate).toHaveBeenCalledTimes(1));
     expect(onEventCreate.mock.calls[0]![0].attendeeUserIds).toEqual(["u-ana"]);
-  });
+    // Primeiro teste do arquivo: carrega o Dialog e a lista de pessoas a frio. No runner da
+    // esteira (carga em paralelo) passou de 5 s (5,9 s medidos); 20 s é folga, não mascara falha.
+  }, 20_000);
 
   it("participante: o evento abre só leitura, sem Salvar nem Remover", async () => {
     render(

@@ -112,7 +112,12 @@ describe("JwtAuthGuard com revogada expulsa do cache", () => {
       verify: async () => ({ sid: "sid-1", sub: "u1" }),
       extractOrganizationId: () => "org-1",
     };
-    const guard = new JwtAuthGuard(tokens as never, {} as never, db as never, cache);
+    const guard = new JwtAuthGuard(
+      tokens as never,
+      { revogadaPorDesativacao: async () => false } as never,
+      db as never,
+      cache,
+    );
     const ctx = {
       switchToHttp: () => ({ getRequest: () => ({ headers: { authorization: "Bearer x" } }) }),
     } as unknown as ExecutionContext;

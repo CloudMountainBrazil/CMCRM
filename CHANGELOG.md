@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Esteira da master destravada (14/12/2026, fix/ci-cb356a70)
+- **Causa nova (cb356a70).** Um symlink `production/apps/web/node_modules` entrou no commit b3bcf94e; o `.gitignore` tinha `node_modules/` (só pasta), então não o barrava. O `pnpm install` do runner falhava com `ERR_PNPM_PACKAGE_MANAGER_SYMLINK_FAILED` em todos os jobs. O symlink saiu do índice e o `.gitignore` agora tem `node_modules`.
+- **Falhas que já vinham de 3a938baa e adfbd10b.** `cmiam-machine-routes` R15 esperava `/admin/users`, mas o aviso sai com `/app/admin/users` desde o CRM-VIDEO2 (teste corrigido). `session-revocation-cache` montava o guard sem `revogadaPorDesativacao` (mock completado). `EventManager.participantes` estourava 5 s a frio no runner (timeout do teste em 20 s).
+
 ### R03 aceita `reactivation_origin` (14/12/2026, feat/crm-audit-chain)
 - **Decisão do dono (14/12/2026).** Reativar pessoa: "um administrador basta" e "o CMCRM aceita de volta"; dar administrador num produto exige segunda pessoa no CMIaM.
 - **Contrato.** O corpo do `PATCH /api/external/cmiam/users/:external_id` ganha o campo opcional `reactivation_origin`. Com `trigger = admin_action`, `changes.status = "active"` e `reactivation_origin = "installation_admin"` (valor exato), a reativação é aceita sem exigir que o `actor_human` seja administrador do CMCRM; o ator e a origem ficam no `audit_log`. Sem o campo, vale a regra antiga (`REACTIVATION_NOT_ALLOWED`). Com `directory_sync`: `TRIGGER_NOT_ALLOWED`. Outro valor, ou o campo sem `status = "active"`: `VALIDATION_FAILED`. A barreira continua sendo a classe de chave `write` e a matriz de gatilho.

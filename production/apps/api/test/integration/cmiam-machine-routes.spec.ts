@@ -1642,7 +1642,7 @@ describe("/api/external/cmiam: alerta aos administradores em R15 e R16", () => {
     expect(rows.map((n) => n.user_id).sort()).toEqual([ctx.admin.id, admin2.id].sort());
     for (const n of rows) {
       expect(n).toMatchObject({
-        route: "/admin/users",
+        route: "/app/admin/users",
         source_table: "iam_account_link",
         source_id: linkId,
         read_at: null,
