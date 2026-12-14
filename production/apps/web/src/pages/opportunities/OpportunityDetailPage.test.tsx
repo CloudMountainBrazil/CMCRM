@@ -642,6 +642,34 @@ describe("OpportunityDetailPage", () => {
     );
   });
 
+  it("HML85c: o diálogo de ganho é role=dialog modal rotulado, prende o foco, Esc cancela e devolve o foco", async () => {
+    const user = userEvent.setup();
+    listPipelinesMock.mockReset().mockResolvedValue([buildPipelineComGanhaEPerdida()]);
+    render(<OpportunityDetailPage />);
+    const ganhar = await screen.findByRole("button", { name: "Ganhar" });
+    await user.click(ganhar);
+
+    const dialogo = await screen.findByRole("dialog", { name: "Confirmar mudança para Ganha?" });
+    expect(dialogo).toHaveAttribute("aria-modal", "true");
+    expect(dialogo).toHaveAttribute("aria-labelledby");
+    // o foco entra no diálogo ao abrir
+    expect(dialogo).toContainElement(document.activeElement as HTMLElement);
+
+    // Tab circula DENTRO do diálogo (mais passos que controles: nunca sai)
+    for (let i = 0; i < 12; i += 1) {
+      await user.tab();
+      expect(dialogo).toContainElement(document.activeElement as HTMLElement);
+    }
+    await user.tab({ shift: true });
+    expect(dialogo).toContainElement(document.activeElement as HTMLElement);
+
+    // Esc cancela sem mover a etapa e devolve o foco a quem abriu
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(moveOpportunityStageMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ganhar" })).toHaveFocus());
+  });
+
   it("CMPCP item 3: ?ganhar=1 em oportunidade já ganha é ignorado (sem diálogo, sem mover)", async () => {
     mockSearchGanhar = true;
     listPipelinesMock.mockReset().mockResolvedValue([buildPipelineComGanhaEPerdida()]);

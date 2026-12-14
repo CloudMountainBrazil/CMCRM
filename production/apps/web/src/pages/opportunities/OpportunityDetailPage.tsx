@@ -1,5 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
+import { Dialog } from "./ui.js";
 import { OpportunityMessagingPanel } from "./OpportunityMessagingPanel.js";
 import { PresalesPanel } from "./PresalesPanel.js";
 import { ValueTrailPanel } from "./ValueTrailPanel.js";
@@ -503,23 +504,30 @@ function PendingAdvanceBlock({
   onSubmit: () => void;
 }) {
   const stage = stages.find((s) => s.id === pendingAdvance.targetStageId);
+  // Quem tinha o foco quando o bloco montou (botão Ganhar/Perder/Avançar ou o sino). O Radix sem
+  // Trigger não sabe devolver o foco sozinho, então o retorno é explícito (ver Dialog em ui.tsx).
+  const openerRef = useRef<HTMLElement | null>(
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
+  // HML85c: diálogo modal do projeto (Radix, `./ui.tsx`) — o foco entra, fica preso, Esc cancela
+  // e devolve o foco a quem estava focado; role="dialog", aria-modal e aria-labelledby (Title).
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-start gap-2.5 rounded-lg border border-warning bg-warning-bg px-3.5 py-2.5 font-sans type-aux text-warning">
-        <span aria-hidden="true">⚠</span>
-        <span>
-          Confirmar mudança para {stage?.name}? Preencha os campos abaixo, se houver algum, e
-          confirme para continuar — isto muda a etapa da oportunidade.
-        </span>
-      </div>
-      <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
-        <PendingAdvanceFields
-          pendingAdvance={pendingAdvance}
-          stage={stage}
-          onChangeNextAction={onChangeNextAction}
-          onChangeCloseDate={onChangeCloseDate}
-          onChangeOutcomeReason={onChangeOutcomeReason}
-        />
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+      title={`Confirmar mudança para ${stage?.name ?? ""}?`}
+      description="Preencha os campos abaixo, se houver algum, e confirme para continuar — isto muda a etapa da oportunidade."
+      className="max-w-[460px]"
+      onCloseAutoFocus={(event) => {
+        const opener = openerRef.current;
+        if (opener?.isConnected && opener !== document.body) {
+          event.preventDefault();
+          opener.focus();
+        }
+      }}
+      footer={
         <div className="flex gap-2">
           <Button variant="secondary" onClick={onCancel}>
             Cancelar
@@ -528,16 +536,25 @@ function PendingAdvanceBlock({
             Confirmar
           </Button>
         </div>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <PendingAdvanceFields
+          pendingAdvance={pendingAdvance}
+          stage={stage}
+          onChangeNextAction={onChangeNextAction}
+          onChangeCloseDate={onChangeCloseDate}
+          onChangeOutcomeReason={onChangeOutcomeReason}
+        />
       </div>
-    </div>
+    </Dialog>
   );
 }
 
 /**
  * Bloco de edição (nome/valor/origem) — CMCRM-026: reusa `updateOpportunity` (`PATCH
  * /opportunities/:id`), que já existia no cliente da API sem nenhuma tela que o chamasse.
- * Mesmo estilo de bloco inline do `PendingAdvanceBlock`, não um diálogo modal — este arquivo
- * ainda não usa `RadixDialog` em lugar nenhum fora das abas.
+ * Bloco inline, não um diálogo modal (o `PendingAdvanceBlock` é o modal desta página).
  */
 function EditOpportunityBlock({
   form,

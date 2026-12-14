@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Diálogo de ganho acessível (14/12/2026, lote-dialogo-a11y, HML85c)
+- **Defeito.** Depois do Enter em "Marcar como ganha", o foco voltava ao sino e o "Confirmar" só chegava com 13 Tab; o painel "Confirmar mudança para Ganha?" era um bloco solto, sem `role="dialog"`.
+- **Correção.** O bloco de confirmação de mudança de etapa (Ganhar, Perder e Avançar) usa o `Dialog` do projeto (Radix): `role="dialog"`, `aria-modal`, nome pelo título, foco dentro ao abrir, foco preso (Tab circula), Esc cancela sem mover a etapa e devolve o foco a quem abriu. Sem migration.
+- **Teste.** `OpportunityDetailPage.test.tsx`: papel e nome do diálogo, Tab sem sair, Esc devolve o foco ao botão Ganhar (33/33).
+
 ### Teclado no "Marcar como ganha" do sino (14/12/2026, lote-teclado, HML85)
 - **Defeito.** O `<button>` dentro de `DropdownMenu.Item asChild` ficava com `tabindex=-1` num `role=menu`: nem Tab nem as setas chegavam a ele.
 - **Correção.** O próprio item do menu (`role=menuitem`, nome acessível "Marcar como ganha: título do aviso") recebe o foco pelas setas e aciona com Enter ou Espaço, como "Marcar como lido". Mantém: só com `business.write`, só navega e abre o diálogo (`?ganhar=1`), não ganha sozinho. Sem migration.
