@@ -118,3 +118,13 @@ Logs em JSON (Pino), traços OpenTelemetry, erros no GlitchTip (compatível com 
 Criação de empresa (tela e integração F3) e troca de CNPJ chamam `EnrichmentService.enrichAutomatically`, que é `enrichCompany` com `automatico: true`, o mesmo serviço do "Enriquecer agora". A chamada acontece fora da transação do insert/PATCH, nunca lança e registra `enrichment_runs` (`trigger_type` `criacao` ou `troca_cnpj`) e `company_enrichment_fields`, que o painel da ficha lê. Diferenças do manual: não consulta a Econodata (D07), não toca cota e não sobrescreve na coluna a razão social digitada; grava também `companies.partners` e `trade_name` (coalesce), que o vínculo econômico e a ficha leem. A consulta ao data-proxy é única: `CnpjEnrichmentService.consultarFonte`; `tryEnrich` só devolve o cartão (nome da empresa na criação, bootstrap de organização) e não grava nada. `enriched_at` é o instante da gravação após uma consulta real; a velocidade vem do cache do próprio proxy.
 
 **Criação em lote e automação (CRM-L11c, medido em 10/12/2026).** `CompaniesService.importCsv` faz um único `INSERT` e não chama `tryEnrich`, `enrichAutomatically` nem enfileira `registro_criado`: importar N empresas gera 0 consultas à fonte (teste `crm-l11c-automacao-e-lote.spec.ts`). A criação pela tela gera 1 consulta (cartão pré-insert reaproveitado pelo run); a integração do Pré-Vendas, 1 por chamada. A automação `registro_criado` da empresa avalia `readAutomationNativeFields` (11 colunas) mais campos personalizados; colunas de enriquecimento (porte, CNAE, situação, sócios) nunca fizeram parte do snapshot.
+
+## Reativação de pessoa vinda do CMIaM (14/12/2026)
+
+No modo `managed`, quem reativa é o CMIaM. Dois canais independentes, sem ordem garantida entre eles:
+
+- **R03** (`PATCH /api/external/cmiam/users/:external_id`, `changes.status = "active"`; é o `reactivate=true` da operação do CMIaM): `r03` em `cmiam-machine-routes.service.ts` põe `users.status = ativo`, apaga `deactivated_*`, limpa a origem do desligamento (`iam_event_outbox`) e grava `cmiam.user.update` no `audit_log` (campo e fato, nunca valor). Exige `admin_action` e administrador do produto como `actor_human`. Não revive sessão: a pessoa entra de novo.
+- **`refusal_cleared`** (feed P05, `CmiamSecurityFeedService`): carimba `cleared_at` das recusas abertas em `iam_refusal_ledger`, que o gate de contingência consulta. O R03 não limpa a recusa e o evento não reativa a conta; os dois precisam chegar.
+
+`POST /api/users/:id/reactivate` fica fechado para conta vinculada (409 `MANAGED_BY_CMIAM`). Teste do caminho: `cmiam-machine-users.spec.ts`.
+

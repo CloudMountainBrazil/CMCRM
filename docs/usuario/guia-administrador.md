@@ -14,7 +14,7 @@ Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercia
 
 **Convidar um usuário**: em **Usuários e Acessos**, use "Convidar usuário", informe nome e e-mail e escolha o perfil e a equipe. Ao entrar pela primeira vez, a pessoa troca a senha.
 
-**Ver usuários inativos**: a lista de **Usuários e Acessos** mostra só quem está ativo. Marque "Mostrar inativos" para ver os desligados e removidos; nada deles é apagado. **Reativar**: aparece para a conta local desativada. Com a organização no CMIaM, a conta ligada a ele mostra "Reative no CMIaM" e só se reativa lá.
+**Ver usuários inativos**: a lista de **Usuários e Acessos** mostra só quem está ativo. Marque "Mostrar inativos" para ver os desligados e removidos; nada deles é apagado. **Reativar**: aparece para a conta local desativada. Com a organização no CMIaM, a conta ligada a ele mostra "Reative no CMIaM" e só se reativa lá. Ao reativar a pessoa no CMIaM, a conta volta a ficar ativa aqui e a pessoa consegue entrar de novo; as sessões antigas não voltam, ela faz login outra vez. A reativação fica registrada na auditoria.
 
 **Redefinir senha**: abra o usuário e use a redefinição. A pessoa troca a senha no próximo acesso.
 

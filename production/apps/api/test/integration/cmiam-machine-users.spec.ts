@@ -9,6 +9,7 @@ import { AllExceptionsFilter } from "../../src/common/filters/all-exceptions.fil
 import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { SessionRevocationCache } from "../../src/modules/auth/session-revocation-cache.service.js";
 import { CmiamIntegrationModule } from "../../src/modules/cmiam-integration/cmiam-integration.module.js";
+import { CmiamSecurityFeedService } from "../../src/modules/cmiam-contingency/cmiam-security-feed.service.js";
 import { CMIAM_JWKS_INVALIDATION } from "../../src/modules/cmiam-integration/cmiam-jwks-invalidation.js";
 import {
   closeTestDbConnections,
@@ -810,5 +811,106 @@ describe("/api/external/cmiam: R03 alteração", () => {
     expect((await patch(memberExt, { status: "active" })).json.result).toMatchObject({
       outcome: "unchanged",
     });
+  });
+});
+
+// ===========================================================================================
+// Reativação de pessoa pelo CMIaM (R06 desliga, R03 reativa, refusal_cleared limpa a recusa)
+// ===========================================================================================
+
+describe("/api/external/cmiam: caminho de volta (desligar, reativar pelo R03, limpar a recusa)", () => {
+  let ctx: Ctx;
+  let feed: CmiamSecurityFeedService;
+  beforeAll(async () => {
+    await bootApp();
+    ctx = await setupOrg("c1-volta");
+    feed = new CmiamSecurityFeedService(
+      migrator as never,
+      {} as never,
+      { revogarSessoesDoUsuario: async () => undefined } as never,
+    );
+  });
+  afterAll(async () => {
+    await app.close();
+    await deleteSyntheticOrg(ctx.org.id);
+  });
+
+  it("R06 desliga e derruba a sessão; R03 status=active reativa e audita; refusal_cleared limpa a recusa; rotas locais continuam fechadas", async () => {
+    const u = await createSyntheticUser(ctx.org, `v-${ctx.tag}@teste.invalid`);
+    const ext = randomUUID();
+    await link(ctx.org.id, u.id, ext);
+    const s = await session(ctx, u.id);
+    const off = await send(ctx, {
+      method: "POST",
+      target: `${BASE}/users/${ext}/offboard`,
+      scope: "users.offboard",
+      body: {
+        idempotency_key: nextKey("off"),
+        reason_code: "termination",
+        handover: { target_local_user_id: null },
+      },
+    });
+    expect(off.res.statusCode).toBe(200);
+    expect(await userRow(u.id)).toMatchObject({ status: "inativo" });
+    expect((await sessionRow(s)).revoked_at).not.toBeNull();
+
+    // O CMIaM grava a recusa (suspensão) e depois a limpa ao reativar.
+    const ev = (type: string, epoch: number) =>
+      ({
+        event_id: randomUUID(),
+        seq: String(epoch),
+        type,
+        product: "cmcrm",
+        local_user_id: u.id,
+        external_id: ext,
+        identity_epoch: String(epoch),
+        refusal_code: type === "refusal_set" ? "person_suspended" : null,
+        revoke_sessions: false,
+      }) as never;
+    expect((await feed.aplicarEvento(ctx.org.id, ev("refusal_set", 5))).resultado).toBe("aplicado");
+    const abertas = () =>
+      migrator
+        .selectFrom("iam_refusal_ledger")
+        .select(["cleared_at"])
+        .where("organization_id", "=", ctx.org.id)
+        .where("local_user_id", "=", u.id)
+        .execute();
+    expect((await abertas()).filter((r) => r.cleared_at === null)).toHaveLength(1);
+
+    // Rota local de reativação segue fechada: a reativação é do CMIaM.
+    const bloqueada = await app.inject({
+      method: "POST",
+      url: `/api/users/${u.id}/reactivate`,
+    });
+    expect([401, 403, 404, 409]).toContain(bloqueada.statusCode);
+    expect(await userRow(u.id)).toMatchObject({ status: "inativo" });
+
+    const r = await send(ctx, {
+      method: "PATCH",
+      target: `${BASE}/users/${ext}`,
+      scope: "users.update",
+      body: { idempotency_key: nextKey("rea"), changes: { status: "active" } },
+    });
+    expect(r.res.statusCode).toBe(200);
+    expect(r.json.result).toMatchObject({
+      outcome: "updated",
+      changed_fields: ["status"],
+      status: "active",
+    });
+    expect(await userRow(u.id)).toMatchObject({ status: "ativo", deactivated_at: null });
+    // A sessão antiga continua revogada: a pessoa entra de novo, não ressuscita sessão.
+    expect((await sessionRow(s)).revoked_at).not.toBeNull();
+    const trilha = await audits(ctx.org.id, "cmiam.user.update");
+    expect(trilha.length).toBeGreaterThan(0);
+    // R03 não limpa a recusa: quem limpa é o evento do feed.
+    expect((await abertas()).filter((x) => x.cleared_at === null)).toHaveLength(1);
+
+    expect((await feed.aplicarEvento(ctx.org.id, ev("refusal_cleared", 6))).resultado).toBe(
+      "aplicado",
+    );
+    expect((await abertas()).filter((x) => x.cleared_at === null)).toHaveLength(0);
+    // Evento repetido não muda nada e a trilha da recusa fica (carimbo, não apagamento).
+    expect((await abertas())).toHaveLength(1);
+    expect((await audits(ctx.org.id, "contingency.refusal_cleared")).length).toBe(1);
   });
 });

@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Reativar pessoa pelo CMIaM: caminho de volta provado (14/12/2026, fix/crm-reativar)
+- **Decisão do dono (14/12/2026).** A reativação de pessoa é do CMIaM; o CMCRM aceita a pessoa de volta.
+- **O que já existia e foi conferido.** R03 com `changes.status = "active"` (o `reactivate=true` do CMIaM) reativa a conta vinculada e grava `cmiam.user.update` no `audit_log`; só vale com `trigger = admin_action` e `actor_human` administrador do produto (`REACTIVATION_NOT_ALLOWED` e `TRIGGER_NOT_ALLOWED` nos demais). O evento `refusal_cleared` do feed de segurança carimba `cleared_at` nas recusas abertas da conta (`iam_refusal_ledger` é mantido: carimbo, nunca apagamento). `POST /api/users/:id/reactivate` segue fechado para conta vinculada (409 `MANAGED_BY_CMIAM`); o defeito 20b (conta local sem caminho de volta) já estava fechado no CRM-L14.
+- **O que mudou.** Só teste: `cmiam-machine-users.spec.ts` percorre desligar (R06), recusa gravada, R03 reativa, `refusal_cleared` limpa. Nenhuma linha de código de produto, sem migration.
+
 ### Diálogo de ganho acessível (14/12/2026, lote-dialogo-a11y, HML85c)
 - **Defeito.** Depois do Enter em "Marcar como ganha", o foco voltava ao sino e o "Confirmar" só chegava com 13 Tab; o painel "Confirmar mudança para Ganha?" era um bloco solto, sem `role="dialog"`.
 - **Correção.** O bloco de confirmação de mudança de etapa (Ganhar, Perder e Avançar) usa o `Dialog` do projeto (Radix): `role="dialog"`, `aria-modal`, nome pelo título, foco dentro ao abrir, foco preso (Tab circula), Esc cancela sem mover a etapa e devolve o foco a quem abriu. Sem migration.
