@@ -51,6 +51,8 @@ import {
 import {
   deleteOpportunity,
   listOpportunityReopenings,
+  listOpportunityTimeline,
+  type OpportunityTimelineItemDto,
   getOpportunity,
   moveOpportunityStage,
   opportunityOriginLabel,
@@ -1130,14 +1132,46 @@ function ReopeningsCard({
   );
 }
 
-/** Aba "Histórico" — reaberturas (G3b) + trilha de auditoria. */
+/**
+ * CRM-CADEIA (decisão do dono, 14/12/2026): linha do tempo do NEGÓCIO, para todo perfil que vê a
+ * oportunidade. Só marcos que o vendedor entende (criação, proposta enviada, aprovações, aceite ou
+ * recusa, ganho ou perda, troca de responsável); a trilha técnica completa segue do Administrador.
+ */
+function BusinessTimelineCard({ timeline }: { timeline: OpportunityTimelineItemDto[] }) {
+  if (timeline.length === 0) return null;
+  return (
+    <AccountCard title="Linha do tempo do negócio">
+      {timeline.map((item) => (
+        <div
+          key={item.id}
+          className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
+          data-testid="timeline-row"
+        >
+          <div className="flex items-center gap-2 font-sans type-aux text-text-muted">
+            <span>{formatEventTimestamp(item.at)}</span>
+            <span>·</span>
+            <span>{item.actorName ?? "Automático (sistema)"}</span>
+          </div>
+          <span className="font-sans type-body text-text">{item.title}</span>
+          {item.detail ? (
+            <span className="font-sans type-aux text-text-muted">{item.detail}</span>
+          ) : null}
+        </div>
+      ))}
+    </AccountCard>
+  );
+}
+
+/** Aba "Histórico" — linha do tempo do negócio (CRM-CADEIA) + reaberturas (G3b) + trilha de auditoria. */
 function HistoryTab({
   auditForbidden,
   auditEntries,
   stages,
   reopenings,
+  timeline,
   podeVerTrilha,
 }: {
+  timeline: OpportunityTimelineItemDto[];
   podeVerTrilha: boolean;
   auditForbidden: boolean;
   auditEntries: AuditLogEntryDto[];
@@ -1147,11 +1181,12 @@ function HistoryTab({
   const stageNameById = new Map(stages.map((stage) => [stage.id, stage.name]));
   return (
     <div className="flex flex-col gap-3">
+      <BusinessTimelineCard timeline={timeline} />
       <ReopeningsCard reopenings={reopenings} stageNameById={stageNameById} />
       {podeVerTrilha ? (
         <AuditHistory auditForbidden={auditForbidden} auditEntries={auditEntries} stages={stages} />
-      ) : reopenings.length === 0 ? (
-        // Sem trilha para este perfil e sem reaberturas: nunca deixar a aba em branco.
+      ) : reopenings.length === 0 && timeline.length === 0 ? (
+        // Sem trilha para este perfil, sem linha do tempo e sem reaberturas: nunca deixar a aba em branco.
         <EmptyState title={HISTORICO_RESTRITO_TITULO} description={HISTORICO_RESTRITO_DESCRICAO} />
       ) : null}
     </div>
@@ -1313,6 +1348,7 @@ export function OpportunityDetailPage() {
   const [auditEntries, setAuditEntries] = useState<AuditLogEntryDto[]>([]);
   const [auditForbidden, setAuditForbidden] = useState(false);
   const [reopenings, setReopenings] = useState<OpportunityReopeningDto[]>([]);
+  const [timeline, setTimeline] = useState<OpportunityTimelineItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [pendingAdvance, setPendingAdvance] = useState<PendingAdvance | null>(null);
@@ -1457,6 +1493,12 @@ export function OpportunityDetailPage() {
         if (!isCancelled()) setReopenings(items);
       })
       .catch(() => undefined);
+    // CRM-CADEIA: linha do tempo do negócio; falha de leitura não derruba a aba.
+    listOpportunityTimeline(opportunityId)
+      .then(({ items }) => {
+        if (!isCancelled()) setTimeline(items);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -1575,6 +1617,9 @@ export function OpportunityDetailPage() {
       // CRM-G3b: uma reabertura acabou de gravar a linha no histórico.
       listOpportunityReopenings(opportunity.id)
         .then(setReopenings)
+        .catch(() => undefined);
+      listOpportunityTimeline(opportunity.id)
+        .then(({ items }) => setTimeline(items))
         .catch(() => undefined);
       return true;
     } catch (err) {
@@ -1923,6 +1968,7 @@ export function OpportunityDetailPage() {
                 auditEntries={auditEntries}
                 stages={stages}
                 reopenings={reopenings}
+                timeline={timeline}
               />
             ),
           },

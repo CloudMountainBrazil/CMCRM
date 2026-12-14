@@ -44,4 +44,15 @@ export class AuditController {
       pageSize: pageSize ? Number(pageSize) : undefined,
     });
   }
+
+  @Get("chain/verify")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Confere a cadeia de hashes da trilha de auditoria da organização (CRM-CADEIA): ok=false aponta o primeiro registro quebrado; headHash é a âncora para guardar fora do banco",
+  })
+  verifyChain(@TenantCtx() tenantContext: TenantContext) {
+    return this.audit.verifyChain(tenantContext);
+  }
 }

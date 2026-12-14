@@ -396,6 +396,10 @@ export type ExportedTable = (typeof EXPORTED_TABLES)[number];
  *   `organization_id`).
  */
 export const EXCLUDED_TABLES_REASON: Record<string, string> = {
+  audit_chain_head:
+    "cabeça da cadeia de hashes da trilha (CRM-CADEIA, migration 0158): pertence à instalação; a importação reencadeia as linhas no destino",
+  audit_chain_tombstone:
+    "lápides de eliminação por retenção/titular da cadeia da trilha (CRM-CADEIA, migration 0158): rastro da instalação de origem, sem dado do cliente",
   owner_backfill_log:
     "registro da correção única de donos (CRM-B3, migration 0146): ids para desfazer, sem dado do cliente; não se restaura",
   erasure_value_trail_scrub:
@@ -533,6 +537,13 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
  */
 export const EXCLUDED_COLUMNS: Record<string, readonly string[]> = {
   people: ["search_vector"],
+  /**
+   * CRM-CADEIA (migration 0158) — a cadeia de hashes da trilha (`chain_seq`, `prev_hash`, `row_hash`,
+   * `chain_amended`) pertence à instalação de origem: ao importar, o gatilho do `audit_log` encadeia
+   * as linhas de novo, na ordem de gravação do destino. Viajar no arquivo só levaria `bytea` que o
+   * JSON não representa e hashes que não valem no destino.
+   */
+  audit_log: ["chain_seq", "prev_hash", "row_hash", "chain_amended"],
   /**
    * F4 do doc 17 (migration 0084) — a coluna de segredo VOLTOU a existir, e é aqui que ela entra,
    * exatamente como o aviso no fim desta lista previa.

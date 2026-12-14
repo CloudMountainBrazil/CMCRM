@@ -4704,3 +4704,9 @@ A chave pública que hoje verifica a licença no build NÃO vira raiz: a privada
 - **Fila e lote**: `GET /opportunities/sem-dono` lista também as abertas com dono inativo (`ownerStatus`), só para quem troca dono; o lote `atribuir_responsavel` do analytics chama `assignOwner` em vez de `update()`. O Diretor passa a usar a fila (`perfilComercialUsaFilaDeDono`); `perfilComercialPodeAtribuir` não mudou (decide a visibilidade de empresa sem dono, CRM-L12b).
 - **O que não muda**: "Empresa acompanha" (só empresa sem dono recebe o dono), `presales_user_id` e a integração CMPCP, auditoria genérica de `opportunities` (0154), `PATCH /:id` com 400.
 - **Prova**: `test/integration/crm-l13-troca-dono.spec.ts` (9 dos 10 falham na base) e `UnassignedOpportunitiesPage.guarda.test.tsx`.
+
+## CRM-CADEIA (14/12/2026) — linha do tempo do negócio e trilha encadeada
+- **Decisão do dono** (página de pendências, letra A): (1) vendedor, pré-vendas e quem vê a oportunidade veem na aba Histórico uma linha do tempo do NEGÓCIO, sem detalhe técnico; o Administrador mantém a trilha completa. (2) Cada registro do `audit_log` carrega o hash do anterior; verificação por rota de Administrador; sem reescrever o passado: a cadeia começa num marco auditado.
+- **Como ficou**: migration 0158 (gatilho único `BEFORE INSERT`, cabeça por organização travada, lápides, marca de alteração), `GET /api/audit-log/chain/verify`, `GET /api/opportunities/:id/timeline`. Ver `docs/tecnico/auditoria.md`.
+- **Custo aceito**: gravações de auditoria da mesma organização se enfileiram até o commit.
+

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 
@@ -82,6 +82,42 @@ export class AuditService {
       ]);
 
       return { items, page, pageSize, total: Number(countRow.count) };
+    });
+  }
+
+  /**
+   * CRM-CADEIA — confere a cadeia de hashes da organização (migration 0158, `audit_chain_verify()`):
+   * sequência sem lacuna, cada registro apontando para o hash do anterior, conteúdo igual ao hash
+   * gravado e cabeça da cadeia igual ao último registro. Lápides (eliminação por retenção/titular) e
+   * linhas anonimizadas são contadas e atravessadas. `headHash` é a âncora: guarde-a fora do banco.
+   */
+  async verifyChain(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const r = await sql<{
+        ok: boolean;
+        checked: string;
+        head_seq: string;
+        head_hash: string;
+        first_broken_seq: string | null;
+        reason: string | null;
+        tombstones: string;
+        amended: string;
+        legacy_rows: string;
+        chain_started_at: Date | null;
+      }>`select * from audit_chain_verify()`.execute(trx);
+      const row = r.rows[0]!;
+      return {
+        ok: row.ok,
+        checked: Number(row.checked),
+        headSeq: Number(row.head_seq),
+        headHash: row.head_hash,
+        firstBrokenSeq: row.first_broken_seq === null ? null : Number(row.first_broken_seq),
+        reason: row.reason,
+        removedByRetention: Number(row.tombstones),
+        anonymized: Number(row.amended),
+        beforeChain: Number(row.legacy_rows),
+        chainStartedAt: row.chain_started_at,
+      };
     });
   }
 }

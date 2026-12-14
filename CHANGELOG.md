@@ -4,6 +4,15 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Linha do tempo do negócio e trilha de auditoria encadeada (14/12/2026, feat/crm-audit-chain)
+- **Decisão do dono (14/12/2026, letra A).** Quem vê a oportunidade passa a ver, na aba Histórico, a **Linha do tempo do negócio**: criação (inclusive pelo Pré-vendas), etapa, proposta enviada, aprovações, aceite ou recusa do cliente, ganho ou perda e troca de responsável, sem campo, id nem valor técnico. O Administrador continua vendo a trilha completa logo abaixo. Quem não vê a oportunidade recebe 404, como nas outras rotas dela.
+- **Trilha encadeada (migration 0158).** Cada linha nova do `audit_log` guarda o hash da anterior da mesma organização (`chain_seq`, `prev_hash`, `row_hash`). Apagar, trocar ou inserir uma linha no meio vira detectável. As linhas antigas não foram tocadas: a cadeia de cada organização existente começa num marco `audit.chain.started`, que registra quantas linhas vieram antes.
+- **Verificação.** `GET /api/audit-log/chain/verify` (só Administrador) diz se a cadeia está íntegra, aponta o primeiro registro quebrado e devolve o hash da cabeça, para guardar fora do banco como âncora.
+- **Eliminação legítima não quebra a cadeia.** A retenção por idade e a eliminação do titular (LGPD) deixam uma lápide (sequência e hashes da linha removida); a anonimização de `changes` e a anulação do ator por usuário apagado marcam a linha como alterada. Remoção sem lápide aparece como lacuna.
+- **Gravação simultânea.** A cabeça da cadeia é travada por organização até o fim da transação: gravações da mesma organização se enfileiram, organizações diferentes não. Teste com 30 gravações paralelas.
+- **Exportação do tenant.** As colunas da cadeia e as duas tabelas novas ficam fora do arquivo; a importação reencadeia no destino.
+- **Testes.** `crm-cadeia-auditoria.spec.ts` (11), `audit-chain-0158.spec.ts` (marco, `down` sem apagar linha), `audit-chain-verify.spec.ts`, `opportunity-timeline-cadeia.spec.ts` (5), `OpportunityDetailPage.test.tsx` (35).
+
 ### Reativar pessoa pelo CMIaM: caminho de volta provado (14/12/2026, fix/crm-reativar)
 - **Decisão do dono (14/12/2026).** A reativação de pessoa é do CMIaM; o CMCRM aceita a pessoa de volta.
 - **O que já existia e foi conferido.** R03 com `changes.status = "active"` (o `reactivate=true` do CMIaM) reativa a conta vinculada e grava `cmiam.user.update` no `audit_log`; só vale com `trigger = admin_action` e `actor_human` administrador do produto (`REACTIVATION_NOT_ALLOWED` e `TRIGGER_NOT_ALLOWED` nos demais). O evento `refusal_cleared` do feed de segurança carimba `cleared_at` nas recusas abertas da conta (`iam_refusal_ledger` é mantido: carimbo, nunca apagamento). `POST /api/users/:id/reactivate` segue fechado para conta vinculada (409 `MANAGED_BY_CMIAM`); o defeito 20b (conta local sem caminho de volta) já estava fechado no CRM-L14.

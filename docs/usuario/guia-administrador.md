@@ -73,6 +73,10 @@ O item **Administração** e as telas `/app/admin/*` só aparecem para quem pode
 
 **Auditoria e Diagnóstico** reúne a trilha de auditoria (imutável) e a saúde do sistema. Toda ação aparece com rótulo em português (a entrada pelo CMIaM é "Entrada pelo CMIaM", com o nome de quem entrou); no histórico das fichas de Empresa e Oportunidade, cada alteração diz o campo pelo nome e o valor por inteiro; na Auditoria de IA, o alvo de cada execução aparece pelo nome ("registro removido" quando já não existe). A pessoa anonimizada deixa de aparecer nas listas e buscas e perde também o cargo e o departamento; a linha e a trilha ficam. A eliminação de titular (LGPD) aparece com a contagem de registros eliminados e anonimizados, nunca o JSON. Desde o CRM-AUDIT48b a trilha cobre todas as tabelas de dados do cliente (visitas, mensagens, demandas e propostas do Pre-Sales, sessões, avisos, agenda, execuções de IA e a integração com o CMIaM), cada uma com rótulo em português; segredos, senhas, texto de mensagem e de documento nunca aparecem na trilha, só o fato de que o campo mudou. Se algo parece parado em segundo plano, comece pela saúde e peça à operação para conferir os agendadores.
 
+### Conferir se a trilha foi mexida
+
+A trilha de auditoria é encadeada: cada registro novo carrega a marca do anterior, então apagar ou alterar um registro no meio fica detectável. Para conferir, abra `GET /api/audit-log/chain/verify` (Administrador): `ok: true` diz que a cadeia da organização está íntegra; `ok: false` aponta o primeiro registro quebrado e o motivo. O resultado traz também `headHash`, a marca do último registro: guarde-a fora do sistema (cofre ou e-mail do dono) para poder provar depois o que existia naquele momento. Registros apagados pela retenção ou pela eliminação do titular (LGPD) e registros anonimizados são contados à parte e não quebram a cadeia. O que veio antes da migração não entra na cadeia: ela começa num marco `audit.chain.started`, que diz quantos registros existiam.
+
 ## Recuperar o acesso
 
 Se você perdeu a senha e há outro administrador, ele redefine pela tela. Se era o único, a equipe de operação usa o script de recuperação no servidor.

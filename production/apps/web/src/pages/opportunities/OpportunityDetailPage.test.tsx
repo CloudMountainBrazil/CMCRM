@@ -100,6 +100,7 @@ const {
   listCommunicationsMock,
   listAuditLogMock,
   listOpportunityReopeningsMock,
+  listOpportunityTimelineMock,
 } = vi.hoisted(() => ({
   getOpportunityMock: vi.fn(),
   moveOpportunityStageMock: vi.fn(),
@@ -110,6 +111,7 @@ const {
   listCommunicationsMock: vi.fn(),
   listAuditLogMock: vi.fn(),
   listOpportunityReopeningsMock: vi.fn(),
+  listOpportunityTimelineMock: vi.fn(),
 }));
 
 vi.mock("../../api/opportunities.js", async (importOriginal) => {
@@ -121,6 +123,7 @@ vi.mock("../../api/opportunities.js", async (importOriginal) => {
     rerouteOpportunity: rerouteOpportunityMock,
     updateOpportunity: updateOpportunityMock,
     listOpportunityReopenings: listOpportunityReopeningsMock,
+    listOpportunityTimeline: listOpportunityTimelineMock,
   };
 });
 
@@ -314,6 +317,7 @@ describe("OpportunityDetailPage", () => {
     mockSearchGanhar = undefined;
     getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity());
     listOpportunityReopeningsMock.mockReset().mockResolvedValue([]);
+    listOpportunityTimelineMock.mockReset().mockResolvedValue({ items: [] });
     listPipelinesMock.mockReset().mockResolvedValue([buildPipeline()]);
     listMeetingsMock.mockReset().mockResolvedValue([buildMeeting()]);
     listCommunicationsMock.mockReset().mockResolvedValue([buildCommunication()]);
@@ -919,6 +923,62 @@ describe("OpportunityDetailPage", () => {
     expect(linha.textContent).toContain("Ana Gestora");
     expect(linha.textContent).toContain("era perdida");
     expect(linha.textContent).toContain("Motivo da perda: Perdeu para concorrente");
+  });
+
+  it("CRM-CADEIA: o vendedor (sem a trilha técnica) vê a linha do tempo do negócio na aba Histórico", async () => {
+    sessao.role = "member";
+    const user = userEvent.setup();
+    listOpportunityTimelineMock.mockReset().mockResolvedValue({
+      items: [
+        {
+          id: "t1",
+          at: "2026-12-14T12:00:00.000Z",
+          kind: "proposta_enviada",
+          title: "Proposta v1 enviada ao cliente",
+          detail: "BRL 9.000",
+          actorName: "Ana Vendedora",
+        },
+        {
+          id: "t2",
+          at: "2026-12-14T10:00:00.000Z",
+          kind: "criada",
+          title: "Oportunidade criada pelo Pré-vendas",
+          detail: null,
+          actorName: null,
+        },
+      ],
+    });
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+    const linhas = await screen.findAllByTestId("timeline-row");
+    expect(linhas).toHaveLength(2);
+    expect(linhas[0]!.textContent).toContain("Proposta v1 enviada ao cliente");
+    expect(linhas[0]!.textContent).toContain("Ana Vendedora");
+    expect(linhas[1]!.textContent).toContain("Automático (sistema)");
+    expect(listAuditLogMock).not.toHaveBeenCalled();
+    expect(screen.queryByText("Restrito ao Administrador da Organização")).not.toBeInTheDocument();
+  });
+
+  it("CRM-CADEIA: o Administrador vê a linha do tempo e também a trilha completa", async () => {
+    const user = userEvent.setup();
+    listOpportunityTimelineMock.mockReset().mockResolvedValue({
+      items: [
+        {
+          id: "t1",
+          at: "2026-12-14T12:00:00.000Z",
+          kind: "ganha",
+          title: "Oportunidade marcada como ganha",
+          detail: null,
+          actorName: "Ana",
+        },
+      ],
+    });
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+    expect(await screen.findByTestId("timeline-row")).toBeInTheDocument();
+    await waitFor(() => expect(listAuditLogMock).toHaveBeenCalled());
   });
 
   it("CRM-AUD: perfil sem a permissão não chama /audit-log e a aba Histórico mostra a mensagem de acesso restrito (nunca em branco)", async () => {

@@ -12,6 +12,7 @@ import { sql } from "kysely";
 import { withTenant, type Database, type DealType, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { empresaAcompanhaDono } from "./company-follows-owner.js";
+import { marcosDoNegocio } from "./opportunity-timeline.js";
 import type { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
 import type { MoveStageDto } from "./dto/move-stage.dto.js";
 import type { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
@@ -1132,6 +1133,100 @@ export class OpportunitiesService {
         .where("osh.reopened_from_status", "is not", null)
         .orderBy("osh.changed_at", "desc")
         .execute();
+    });
+  }
+
+  /**
+   * CRM-CADEIA — linha do tempo do NEGÓCIO (decisão do dono, 14/12/2026): os marcos da oportunidade,
+   * das propostas e das aprovações dela, sem o detalhe técnico da auditoria. Mesmo recorte de
+   * visibilidade de `findById` (quem não vê a oportunidade recebe 404); o que cada linha mostra é
+   * escolhido em `marcosDoNegocio`. `GET /audit-log` (trilha completa) continua do Administrador.
+   */
+  async listTimeline(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existsBuilder = trx
+        .selectFrom("opportunities")
+        .select("id")
+        .where("id", "=", opportunityId)
+        .where("deleted_at", "is", null);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existsBuilder = existsBuilder.where(scopeCondition);
+      if (!(await existsBuilder.executeTakeFirst())) {
+        throw new NotFoundException("oportunidade não encontrada");
+      }
+      const propostas = await trx
+        .selectFrom("proposals")
+        .select("id")
+        .where("opportunity_id", "=", opportunityId)
+        .execute();
+      const proposalIds = propostas.map((p) => p.id);
+      const aprovacoes = await trx
+        .selectFrom("approvals")
+        .select("id")
+        .where((eb) =>
+          proposalIds.length > 0
+            ? eb.or([
+                eb("related_opportunity_id", "=", opportunityId),
+                eb("related_proposal_id", "in", proposalIds),
+              ])
+            : eb("related_opportunity_id", "=", opportunityId),
+        )
+        .execute();
+      const entityIds = [opportunityId, ...proposalIds, ...aprovacoes.map((a) => a.id)];
+      const linhas = await trx
+        .selectFrom("audit_log")
+        .leftJoin("users as actor", "actor.id", "audit_log.actor_user_id")
+        .select([
+          "audit_log.id",
+          "audit_log.created_at as createdAt",
+          "actor.name as actorName",
+          "audit_log.entity_table as entityTable",
+          "audit_log.action",
+          "audit_log.changes",
+        ])
+        .where("audit_log.entity_id", "in", entityIds)
+        .where("audit_log.entity_table", "in", ["opportunities", "proposals", "approvals"])
+        .orderBy("audit_log.created_at", "desc")
+        .limit(1000)
+        .execute();
+
+      // nomes de etapa e de pessoa citados nos marcos (só os que aparecem; sem varrer a tabela toda)
+      const stageIds = new Set<string>();
+      const userIds = new Set<string>();
+      for (const l of linhas) {
+        const c = l.changes as {
+          old?: Record<string, unknown> | null;
+          new?: Record<string, unknown> | null;
+        };
+        for (const lado of [c?.old, c?.new]) {
+          if (!lado) continue;
+          if (typeof lado.stage_id === "string") stageIds.add(lado.stage_id);
+          for (const k of ["owner_user_id", "presales_user_id"])
+            if (typeof lado[k] === "string") userIds.add(lado[k] as string);
+        }
+      }
+      const etapas = stageIds.size
+        ? await trx
+            .selectFrom("stages")
+            .select(["id", "name"])
+            .where("id", "in", [...stageIds])
+            .execute()
+        : [];
+      const pessoas = userIds.size
+        ? await trx
+            .selectFrom("users")
+            .select(["id", "name"])
+            .where("id", "in", [...userIds])
+            .execute()
+        : [];
+      const etapaPorId = new Map(etapas.map((e) => [e.id, e.name]));
+      const pessoaPorId = new Map(pessoas.map((u) => [u.id, u.name]));
+      const items = marcosDoNegocio(linhas, {
+        stageName: (id) => (id ? (etapaPorId.get(id) ?? "etapa removida") : null),
+        userName: (id) => (id ? (pessoaPorId.get(id) ?? null) : null),
+      });
+      return { items };
     });
   }
 

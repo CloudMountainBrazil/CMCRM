@@ -201,6 +201,21 @@ export class OpportunitiesController {
     return this.opportunities.listReopenings(tenantContext, viewerEmail, id);
   }
 
+  @Get(":id/timeline")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Linha do tempo do negócio (criação, proposta enviada, aprovações, aceite/recusa, ganho/perda, troca de responsável) sem o detalhe técnico da auditoria; 404 fora do escopo de visibilidade (CRM-CADEIA)",
+  })
+  listTimeline(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.opportunities.listTimeline(tenantContext, viewerEmail, id);
+  }
+
   @Get(":id/sla-events")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

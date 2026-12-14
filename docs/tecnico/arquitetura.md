@@ -128,3 +128,7 @@ No modo `managed`, quem reativa é o CMIaM. Dois canais independentes, sem ordem
 
 `POST /api/users/:id/reactivate` fica fechado para conta vinculada (409 `MANAGED_BY_CMIAM`). Teste do caminho: `cmiam-machine-users.spec.ts`.
 
+## Trilha de auditoria encadeada e linha do tempo do negócio (14/12/2026)
+
+`audit_log` ganhou cadeia de hashes por organização (migration 0158, gatilho `BEFORE INSERT` único, cabeça travada por organização, lápides para a retenção, verificação `audit_chain_verify()` em `GET /api/audit-log/chain/verify`). A aba Histórico da oportunidade ganhou a linha do tempo do negócio (`GET /api/opportunities/:id/timeline`), aberta a quem vê a oportunidade; a trilha técnica segue do Administrador. Detalhe, limites e reversão em `docs/tecnico/auditoria.md`.
+

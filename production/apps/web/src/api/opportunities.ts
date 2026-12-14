@@ -161,6 +161,22 @@ export interface OpportunityReopeningDto {
   changedAt: string;
 }
 
+/** CRM-CADEIA: marco da linha do tempo do negócio (sem detalhe técnico da auditoria). */
+export interface OpportunityTimelineItemDto {
+  id: string;
+  at: string;
+  kind: string;
+  title: string;
+  detail: string | null;
+  actorName: string | null;
+}
+
+export function listOpportunityTimeline(
+  id: string,
+): Promise<{ items: OpportunityTimelineItemDto[] }> {
+  return apiGet(`/opportunities/${id}/timeline`);
+}
+
 export function listOpportunityReopenings(id: string): Promise<OpportunityReopeningDto[]> {
   return apiGet(`/opportunities/${id}/reopenings`);
 }

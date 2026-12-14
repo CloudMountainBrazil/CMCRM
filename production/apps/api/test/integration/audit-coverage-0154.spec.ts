@@ -115,7 +115,7 @@ describe("0154: cobertura das 55 tabelas", () => {
     // nenhuma tabela de tenant (com organization_id) ficou sem NENHUM gatilho audit_log_capture*
     const sem = await sql<{ tabela: string }>`
       select c.relname as tabela from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'audit_log'
+       where n.nspname = 'public' and c.relkind = 'r' and c.relname not in ('audit_log', 'audit_chain_head', 'audit_chain_tombstone')
          and exists (select 1 from pg_attribute a where a.attrelid = c.oid
                       and a.attname = 'organization_id' and not a.attisdropped)
          and not exists (select 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
