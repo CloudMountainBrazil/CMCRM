@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
+  Outlet,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -66,13 +67,28 @@ function renderAppBar(user: ShellUser = USUARIO_ADMIN) {
       />
     );
   }
-  const rootRoute = createRootRoute({ component: Chrome });
+  const Raiz = () => (
+    <>
+      <Chrome />
+      <Outlet />
+    </>
+  );
+  const rootRoute = createRootRoute({ component: Raiz });
   const todayRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/app/today",
     component: () => null,
   });
-  const routeTree = rootRoute.addChildren([todayRoute]);
+  // CMPCP item 3: a tela de destino do aviso de aceite; guarda a query para o teste conferir.
+  const oppRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/app/opportunities/$opportunityId",
+    validateSearch: (search: Record<string, unknown>) => ({
+      ganhar: search.ganhar === 1 || search.ganhar === "1" ? true : undefined,
+    }),
+    component: () => <div data-testid="destino-oportunidade" />,
+  });
+  const routeTree = rootRoute.addChildren([todayRoute, oppRoute]);
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: ["/app/today"] }),
@@ -281,5 +297,54 @@ describe("AppBar — marcar avisos como lidos (CRM-VIDEO5 D10a)", () => {
       expect(screen.queryByRole("menuitem", { name: /Marcar como lido/ })).toBeNull(),
     );
     expect(screen.queryByRole("menuitem", { name: "Marcar todos como lidos" })).toBeNull();
+  });
+});
+
+/** CMPCP item 3: aceite do cliente — "Marcar como ganha" abre a oportunidade pedindo o ganho. */
+describe("AppBar — aviso de aceite da proposta (CMPCP item 3)", () => {
+  const aceite = {
+    id: "ac1",
+    kind: "presales_demand",
+    title: "O cliente aceitou a proposta de Opp X",
+    body: null,
+    route: "/app/opportunities/opp-9?ganhar=1",
+    sourceTable: "presales_demands",
+    sourceId: "d1",
+    readAt: null,
+    createdAt: new Date().toISOString(),
+  };
+
+  it("quem escreve vê 'Marcar como ganha' e o clique abre a oportunidade (sem ganhar sozinho)", async () => {
+    avisos.listNotifications.mockResolvedValue([aceite]);
+    renderAppBar({ ...USUARIO_ADMIN, role: "member", capabilities: ["business.write"] });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Notificações — 1 não lida/ }));
+    await user.click(await screen.findByRole("menuitem", { name: /Marcar como ganha/ }));
+    expect(await screen.findByTestId("destino-oportunidade")).toBeInTheDocument();
+    // a ação só navega: nenhuma chamada de mover etapa existe neste módulo, só o "lido"
+    expect(avisos.markNotificationRead).toHaveBeenCalledWith("ac1");
+  });
+
+  it("quem só lê não vê a ação, e outros avisos nunca a mostram", async () => {
+    avisos.listNotifications.mockResolvedValue([
+      aceite,
+      { ...aceite, id: "ac2", route: "/app/opportunities/opp-9" },
+    ]);
+    renderAppBar({ ...USUARIO_ADMIN, role: "member", capabilities: ["reports.view"] });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Notificações — 2 não lida/ }));
+    await screen.findByText(aceite.title, { selector: "span" }).catch(() => undefined);
+    expect(screen.queryByRole("menuitem", { name: /Marcar como ganha/ })).toBeNull();
+  });
+
+  it("para quem escreve, só o aviso com ?ganhar=1 traz a ação", async () => {
+    avisos.listNotifications.mockResolvedValue([
+      { ...aceite, id: "ac3", route: "/app/opportunities/opp-9" },
+    ]);
+    renderAppBar({ ...USUARIO_ADMIN, role: "member", capabilities: ["business.write"] });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Notificações — 1 não lida/ }));
+    await screen.findByRole("menuitem", { name: /Marcar como lido/ });
+    expect(screen.queryByRole("menuitem", { name: /Marcar como ganha/ })).toBeNull();
   });
 });

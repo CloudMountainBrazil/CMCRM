@@ -42,8 +42,11 @@ export const unassignedOpportunitiesRoute = createRoute({
 export const opportunityDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/opportunities/$opportunityId",
-  validateSearch: (search: Record<string, unknown>): { tab?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { tab?: string; ganhar?: boolean } => ({
     tab: typeof search.tab === "string" ? search.tab : undefined,
+    // CMPCP item 3: o router lê `?ganhar=1` como número; o `navigate` do sino manda "1".
+    ganhar:
+      search.ganhar === 1 || search.ganhar === "1" || search.ganhar === true ? true : undefined,
   }),
   component: LazyOpportunityDetailPage,
 });

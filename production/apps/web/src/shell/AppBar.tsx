@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog as RadixDialog, DropdownMenu, NavigationMenu } from "radix-ui";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { rotaDoAviso } from "./rotaDoAviso.js";
+import { oportunidadeParaGanhar, rotaDoAviso } from "./rotaDoAviso.js";
 import { ShineBorder } from "./ShineBorder.js";
 import { signOut } from "../auth/sessao.js";
 import {
@@ -564,6 +564,18 @@ export function AppBar({
                         </span>
                       </div>
                     </DropdownMenu.Item>
+                    {oportunidadeParaGanhar(notification.route) &&
+                    temCapacidade(user, "business.write") ? (
+                      // CMPCP item 3: aceite do cliente. Um clique abre a oportunidade já com o
+                      // diálogo de ganho; o ganho só acontece quando o vendedor confirma lá.
+                      <DropdownMenu.Item
+                        aria-label={`Marcar como ganha: ${notification.title}`}
+                        onSelect={() => handleNotificationClick(notification)}
+                        className="mt-1.5 flex-shrink-0 cursor-pointer rounded-md px-1.5 py-0.5 font-sans text-xs text-accent outline-none data-[highlighted]:bg-mist"
+                      >
+                        Marcar como ganha
+                      </DropdownMenu.Item>
+                    ) : null}
                     {notification.readAt ? null : (
                       <DropdownMenu.Item
                         aria-label={`Marcar como lido: ${notification.title}`}

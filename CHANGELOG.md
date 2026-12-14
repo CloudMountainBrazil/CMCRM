@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Aceite do cliente: o aviso traz "Marcar como ganha" (14/12/2026, lote CMPCP item 3)
+- **Decisão do dono (12/12/2026).** Quando o cliente aceita a proposta (`proposal_accepted`, vindo do PreSales), o aviso do sino passa a pedir o ganho: um clique em **Marcar como ganha** abre a oportunidade já com o diálogo de ganho, e o vendedor confirma. Nada vira ganho sozinho; a oportunidade continua aberta até o Confirmar.
+- **Como funciona.** A rota gravada no aviso de aceite ganha `?ganhar=1` (`rotaDoAvisoDoMarco`, só para `proposal_accepted`; sem migration, a tabela `notifications` não tem coluna de ação). A tela da oportunidade abre o diálogo uma vez, só para quem tem `business.write` (quem só lê não vê o botão nem o diálogo) e só se a oportunidade ainda está aberta. Valor e data de fechamento continuam exigidos pelo servidor: faltando algum, o diálogo mostra o aviso para completar.
+
 ### Repasse do desligamento reconhece o id do CMIaM no dono do projeto do Pre-Sales (14/12/2026, lote CMPCP item 1)
 - **Defeito.** O CMPCP manda como `crm_user_id` o id da conta no CMIaM (`iam_account_link.external_id`), e o CMCRM grava esse texto em `owner_crm_user_id` (retrato do projeto), `actor_crm_user_id` (evento) e `approved_by_crm_user_id` (proveniência da proposta). O repasse do desligamento (tipo `crm_owner`) só comparava com o `users.id`, então o projeto de quem tinha vínculo não aparecia nem era repassado.
 - **Correção na leitura.** O tipo `crm_owner` passa a considerar a conta dona do item pelo `users.id` OU pelo `external_id` do vínculo dela; vale também para o que já estava gravado, sem migration e sem reescrever histórico. No repasse, o dono passa a ser o `users.id` do destino. Id que não resolve a ninguém não é tocado. Ator e aprovador não têm leitor na API (só a exportação do tenant e o rótulo da trilha), então ficam como o CMPCP mandou.

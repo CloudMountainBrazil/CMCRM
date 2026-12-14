@@ -734,7 +734,9 @@ export class PresalesInboundService {
       kind: "presales_demand",
       title: titulo,
       body: detalhe,
-      route: `/app/opportunities/${demanda.opportunityId}`,
+      // CMPCP item 3 (decisão do dono, 12/12/2026): o aceite do cliente leva `?ganhar=1`, e a tela
+      // abre o diálogo de ganho para o vendedor CONFIRMAR. Nada vira ganho sem o clique dele.
+      route: rotaDoAvisoDoMarco(evento, demanda.opportunityId),
       source_table: "presales_demands",
       source_id: demanda.id,
     };
@@ -2831,4 +2833,15 @@ export class PresalesInboundService {
     }
     return null;
   }
+}
+
+/**
+ * Rota do aviso de um marco do PreSales. O aceite da proposta pelo cliente (`proposal_accepted`)
+ * pede o ganho: `?ganhar=1` faz a oportunidade abrir o diálogo "Ganhar" para o vendedor confirmar.
+ * Os demais marcos só abrem a oportunidade. A tabela `notifications` não tem coluna de ação
+ * (migration 0031), por isso o pedido viaja na rota.
+ */
+export function rotaDoAvisoDoMarco(evento: string, opportunityId: string): string {
+  const base = `/app/opportunities/${opportunityId}`;
+  return evento === "proposal_accepted" ? `${base}?ganhar=1` : base;
 }

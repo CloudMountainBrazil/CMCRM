@@ -93,6 +93,7 @@ import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 import { useShellData } from "../../shell/useSession.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
+import { usePodeEscrever } from "../../shared/permissao.js";
 
 /** Variante do selo local — equivalente ao `BadgeVariant` do pacote compartilhado, sem importar de lá. */
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -1295,6 +1296,13 @@ export function OpportunityDetailPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [pendingAdvance, setPendingAdvance] = useState<PendingAdvance | null>(null);
+  // CMPCP item 3: `?ganhar=1` (aviso de aceite do cliente) abre o diálogo de ganho UMA vez.
+  const ganharPedido = useSearch({
+    from: "/app/opportunities/$opportunityId",
+    select: (search) => search.ganhar === true,
+  });
+  const [ganharAberto, setGanharAberto] = useState(false);
+  const podeEscreverAqui = usePodeEscrever();
   const [advanceError, setAdvanceError] = useState<string | null>(null);
   const [editingOpportunity, setEditingOpportunity] = useState<EditOpportunityForm | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
@@ -1576,6 +1584,14 @@ export function OpportunityDetailPage() {
   function handleAdvance() {
     if (!nextStage) return;
     openPendingMove(nextStage);
+  }
+
+  // O diálogo abre; quem confirma é o vendedor. Sem permissão de escrita, oportunidade já fechada
+  // ou sem etapa de ganho, o pedido é ignorado. Ajuste de estado na renderização (o lint da casa
+  // proíbe `useEffect` + `setState`).
+  if (ganharPedido && !ganharAberto && podeEscreverAqui && !isClosed && winStage) {
+    setGanharAberto(true);
+    openPendingMove(winStage);
   }
 
   function handleWin() {

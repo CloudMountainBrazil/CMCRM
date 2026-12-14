@@ -11,6 +11,8 @@ import type { PipelineDto, PipelineStageDto } from "../../api/pipelines.js";
 const navigateMock = vi.fn();
 /** Simula o `?tab=` da URL — ver `useSearch` abaixo. `undefined` é "sem parâmetro nenhum". */
 let mockSearchTab: string | undefined;
+/** CMPCP item 3: simula o `?ganhar=1` do aviso de aceite do cliente. */
+let mockSearchGanhar: boolean | undefined;
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
@@ -18,8 +20,10 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
     ...actual,
     useNavigate: () => navigateMock,
     useParams: () => ({ opportunityId: "opp-1" }),
-    useSearch: ({ select }: { select?: (search: { tab?: string }) => unknown } = {}) => {
-      const search = { tab: mockSearchTab };
+    useSearch: ({
+      select,
+    }: { select?: (search: { tab?: string; ganhar?: boolean }) => unknown } = {}) => {
+      const search = { tab: mockSearchTab, ganhar: mockSearchGanhar };
       return select ? select(search) : search;
     },
   };
@@ -303,6 +307,7 @@ describe("OpportunityDetailPage", () => {
     sessao.role = "org_admin";
     definirModoDeBloqueio(null);
     mockSearchTab = undefined;
+    mockSearchGanhar = undefined;
     getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity());
     listOpportunityReopeningsMock.mockReset().mockResolvedValue([]);
     listPipelinesMock.mockReset().mockResolvedValue([buildPipeline()]);
@@ -610,6 +615,42 @@ describe("OpportunityDetailPage", () => {
         expectedCloseDate: "2026-12-01T00:00:00.000Z",
       }),
     );
+  });
+
+  it("CMPCP item 3: ?ganhar=1 abre o diálogo de ganho sem mover a etapa; só o Confirmar move", async () => {
+    const user = userEvent.setup();
+    mockSearchGanhar = true;
+    listPipelinesMock.mockReset().mockResolvedValue([buildPipelineComGanhaEPerdida()]);
+    moveOpportunityStageMock.mockResolvedValue(
+      buildOpportunity({ stageId: "stage-ganha", stageName: "Ganha", status: "ganha" }),
+    );
+    render(<OpportunityDetailPage />);
+    // o diálogo abre sozinho, sem clicar em "Ganhar"
+    await waitFor(() => expect(screen.getByText("Data de fechamento")).toBeInTheDocument());
+    // NADA de ganho automático: nenhuma mudança de etapa até o vendedor confirmar
+    expect(moveOpportunityStageMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() =>
+      expect(moveOpportunityStageMock).toHaveBeenCalledWith(
+        "opp-1",
+        expect.objectContaining({ stageId: "stage-ganha" }),
+      ),
+    );
+  });
+
+  it("CMPCP item 3: ?ganhar=1 em oportunidade já ganha é ignorado (sem diálogo, sem mover)", async () => {
+    mockSearchGanhar = true;
+    listPipelinesMock.mockReset().mockResolvedValue([buildPipelineComGanhaEPerdida()]);
+    getOpportunityMock
+      .mockReset()
+      .mockResolvedValue(
+        buildOpportunity({ stageId: "stage-ganha", stageName: "Ganha", status: "ganha" }),
+      );
+    render(<OpportunityDetailPage />);
+    expect((await screen.findAllByText(/Expansão Empresa Azul/)).length).toBeGreaterThan(0);
+    // oportunidade já ganha: pedido ignorado, sem diálogo e sem mover
+    expect(screen.queryByText("Data de fechamento")).not.toBeInTheDocument();
+    expect(moveOpportunityStageMock).not.toHaveBeenCalled();
   });
 
   it("Perder pede motivo antes de mover para a etapa perdida (CMCRM-026)", async () => {

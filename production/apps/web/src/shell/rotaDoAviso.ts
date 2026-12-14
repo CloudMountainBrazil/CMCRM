@@ -13,3 +13,14 @@ export function rotaDoAviso(route: string): string {
   if (FORA_DO_APP.some((raiz) => caminho === raiz || caminho.startsWith(`${raiz}/`))) return route;
   return `/app${route}`;
 }
+
+/**
+ * CMPCP item 3: o aviso de aceite da proposta (`?ganhar=1` na rota) pede ao vendedor que confirme
+ * o ganho. Devolve o id da oportunidade quando é esse aviso; `null` nos demais.
+ */
+export function oportunidadeParaGanhar(route: string): string | null {
+  const [caminho = "", consulta = ""] = (route.split("#")[0] ?? "").split("?");
+  if (new URLSearchParams(consulta).get("ganhar") !== "1") return null;
+  const m = /^(?:\/app)?\/opportunities\/([^/]+)$/.exec(caminho);
+  return m ? (m[1] ?? null) : null;
+}
