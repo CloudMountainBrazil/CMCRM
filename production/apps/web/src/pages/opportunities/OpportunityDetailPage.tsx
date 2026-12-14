@@ -1133,6 +1133,9 @@ function HistoryTab({
       <ReopeningsCard reopenings={reopenings} stageNameById={stageNameById} />
       {podeVerTrilha ? (
         <AuditHistory auditForbidden={auditForbidden} auditEntries={auditEntries} stages={stages} />
+      ) : reopenings.length === 0 ? (
+        // Sem trilha para este perfil e sem reaberturas: nunca deixar a aba em branco.
+        <EmptyState title={HISTORICO_RESTRITO_TITULO} description={HISTORICO_RESTRITO_DESCRICAO} />
       ) : null}
     </div>
   );

@@ -568,12 +568,15 @@ export function AppBar({
                     temCapacidade(user, "business.write") ? (
                       // CMPCP item 3: aceite do cliente. Um clique abre a oportunidade já com o
                       // diálogo de ganho; o ganho só acontece quando o vendedor confirma lá.
-                      <DropdownMenu.Item
-                        aria-label={`Marcar como ganha: ${notification.title}`}
-                        onSelect={() => handleNotificationClick(notification)}
-                        className="mt-1.5 flex-shrink-0 cursor-pointer rounded-md px-1.5 py-0.5 font-sans text-xs text-accent outline-none data-[highlighted]:bg-mist"
-                      >
-                        Marcar como ganha
+                      <DropdownMenu.Item asChild onSelect={() => handleNotificationClick(notification)}>
+                        <button
+                          type="button"
+                          role="button"
+                          aria-label={`Marcar como ganha: ${notification.title}`}
+                          className="mt-1.5 flex-shrink-0 cursor-pointer rounded-md px-1.5 py-0.5 font-sans text-xs text-accent outline-none focus-visible:ring-2 focus-visible:ring-accent data-[highlighted]:bg-mist"
+                        >
+                          Marcar como ganha
+                        </button>
                       </DropdownMenu.Item>
                     ) : null}
                     {notification.readAt ? null : (

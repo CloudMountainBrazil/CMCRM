@@ -319,7 +319,7 @@ describe("AppBar — aviso de aceite da proposta (CMPCP item 3)", () => {
     renderAppBar({ ...USUARIO_ADMIN, role: "member", capabilities: ["business.write"] });
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Notificações — 1 não lida/ }));
-    await user.click(await screen.findByRole("menuitem", { name: /Marcar como ganha/ }));
+    await user.click(await screen.findByRole("button", { name: /Marcar como ganha/ }));
     expect(await screen.findByTestId("destino-oportunidade")).toBeInTheDocument();
     // a ação só navega: nenhuma chamada de mover etapa existe neste módulo, só o "lido"
     expect(avisos.markNotificationRead).toHaveBeenCalledWith("ac1");
@@ -334,7 +334,7 @@ describe("AppBar — aviso de aceite da proposta (CMPCP item 3)", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Notificações — 2 não lida/ }));
     await screen.findByText(aceite.title, { selector: "span" }).catch(() => undefined);
-    expect(screen.queryByRole("menuitem", { name: /Marcar como ganha/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Marcar como ganha/ })).toBeNull();
   });
 
   it("para quem escreve, só o aviso com ?ganhar=1 traz a ação", async () => {
@@ -345,6 +345,6 @@ describe("AppBar — aviso de aceite da proposta (CMPCP item 3)", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Notificações — 1 não lida/ }));
     await screen.findByRole("menuitem", { name: /Marcar como lido/ });
-    expect(screen.queryByRole("menuitem", { name: /Marcar como ganha/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Marcar como ganha/ })).toBeNull();
   });
 });

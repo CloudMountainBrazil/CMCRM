@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Ajustes de interface do HML84 (14/12/2026, lote-ajustes-ui)
+- **Aba Histórico da oportunidade.** Quem não é Administrador da Organização e não tem reaberturas a mostrar via a aba em branco; agora ela traz o aviso "Restrito ao Administrador da Organização", o mesmo do 403. Quem vê a trilha não mudou (decisão da Fase 11).
+- **"Marcar como ganha" no sino.** Passou de item de texto a botão acessível (`role=button`, foco por teclado, nome acessível com o título do aviso). Continua só para quem tem `business.write`, só navega e abre o diálogo; o ganho segue dependendo do Confirmar do vendedor.
+
 ### Aceite do cliente: o aviso traz "Marcar como ganha" (14/12/2026, lote CMPCP item 3)
 - **Decisão do dono (12/12/2026).** Quando o cliente aceita a proposta (`proposal_accepted`, vindo do PreSales), o aviso do sino passa a pedir o ganho: um clique em **Marcar como ganha** abre a oportunidade já com o diálogo de ganho, e o vendedor confirma. Nada vira ganho sozinho; a oportunidade continua aberta até o Confirmar.
 - **Como funciona.** A rota gravada no aviso de aceite ganha `?ganhar=1` (`rotaDoAvisoDoMarco`, só para `proposal_accepted`; sem migration, a tabela `notifications` não tem coluna de ação). A tela da oportunidade abre o diálogo uma vez, só para quem tem `business.write` (quem só lê não vê o botão nem o diálogo) e só se a oportunidade ainda está aberta. Valor e data de fechamento continuam exigidos pelo servidor: faltando algum, o diálogo mostra o aviso para completar.

@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import {
+  HISTORICO_RESTRITO_DESCRICAO,
+  HISTORICO_RESTRITO_TITULO,
+} from "../../shared/historicoDeAuditoria.js";
 import { DICA_SOMENTE_LEITURA, definirModoDeBloqueio } from "../../shared/licenca.js";
 import type { AuditLogEntryDto } from "../../api/audit.js";
 import type { CommunicationDto } from "../../api/communications.js";
@@ -889,7 +893,7 @@ describe("OpportunityDetailPage", () => {
     expect(linha.textContent).toContain("Motivo da perda: Perdeu para concorrente");
   });
 
-  it("CRM-AUD: perfil sem a permissão não chama /audit-log e a aba Histórico mostra só as reaberturas", async () => {
+  it("CRM-AUD: perfil sem a permissão não chama /audit-log e a aba Histórico mostra a mensagem de acesso restrito (nunca em branco)", async () => {
     sessao.role = "member";
     const user = userEvent.setup();
     render(<OpportunityDetailPage />);
@@ -898,7 +902,8 @@ describe("OpportunityDetailPage", () => {
 
     expect(listAuditLogMock).not.toHaveBeenCalled();
     expect(screen.queryByText("Histórico de alterações")).not.toBeInTheDocument();
-    expect(screen.queryByText("Restrito ao Administrador da Organização")).not.toBeInTheDocument();
+    expect(screen.getByText(HISTORICO_RESTRITO_TITULO)).toBeInTheDocument();
+    expect(screen.getByText(HISTORICO_RESTRITO_DESCRICAO)).toBeInTheDocument();
   });
 
   it("CRM-AUD: Administrador pede a trilha da oportunidade", async () => {
