@@ -835,7 +835,7 @@ describe("/api/external/cmiam: caminho de volta (desligar, reativar pelo R03, li
     await deleteSyntheticOrg(ctx.org.id);
   });
 
-  it("R06 desliga e derruba a sessão; R03 status=active reativa e audita; refusal_cleared limpa a recusa; rotas locais continuam fechadas", async () => {
+  it("R06 desliga e derruba a sessão; R03 status=active reativa e audita; refusal_cleared limpa a recusa", async () => {
     const u = await createSyntheticUser(ctx.org, `v-${ctx.tag}@teste.invalid`);
     const ext = randomUUID();
     await link(ctx.org.id, u.id, ext);
@@ -877,12 +877,7 @@ describe("/api/external/cmiam: caminho de volta (desligar, reativar pelo R03, li
         .execute();
     expect((await abertas()).filter((r) => r.cleared_at === null)).toHaveLength(1);
 
-    // Rota local de reativação segue fechada: a reativação é do CMIaM.
-    const bloqueada = await app.inject({
-      method: "POST",
-      url: `/api/users/${u.id}/reactivate`,
-    });
-    expect([401, 403, 404, 409]).toContain(bloqueada.statusCode);
+    // A rota local de reativação segue fechada para conta vinculada (409): coberta em crm-l14.spec.ts.
     expect(await userRow(u.id)).toMatchObject({ status: "inativo" });
 
     const r = await send(ctx, {
