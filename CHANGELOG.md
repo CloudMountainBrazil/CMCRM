@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### R03 aceita `reactivation_origin` (14/12/2026, feat/crm-audit-chain)
+- **Decisão do dono (14/12/2026).** Reativar pessoa: "um administrador basta" e "o CMCRM aceita de volta"; dar administrador num produto exige segunda pessoa no CMIaM.
+- **Contrato.** O corpo do `PATCH /api/external/cmiam/users/:external_id` ganha o campo opcional `reactivation_origin`. Com `trigger = admin_action`, `changes.status = "active"` e `reactivation_origin = "installation_admin"` (valor exato), a reativação é aceita sem exigir que o `actor_human` seja administrador do CMCRM; o ator e a origem ficam no `audit_log`. Sem o campo, vale a regra antiga (`REACTIVATION_NOT_ALLOWED`). Com `directory_sync`: `TRIGGER_NOT_ALLOWED`. Outro valor, ou o campo sem `status = "active"`: `VALIDATION_FAILED`. A barreira continua sendo a classe de chave `write` e a matriz de gatilho.
+- **Modo gerido.** Conferido no código: nenhuma rota local concede administrador. `POST /users/:id/role`, `PATCH /users/:id/assignment` e `POST`/`PATCH`/`DELETE /permission-profiles` respondem 409 `MANAGED_BY_CMIAM` (guarda inteira, sem exceção por capacidade); `POST /users/:id/master` só designa o e-mail mestre entre quem já é administrador. Nada a fechar; prova em `cmiam-managed-mode-routes.spec.ts`.
+- **Testes.** `cmiam-machine-users.spec.ts` (16): aceita com a origem, recusa sem ela quando o ator não é administrador, `VALIDATION_FAILED` nos casos inválidos, `TRIGGER_NOT_ALLOWED` com `directory_sync`.
+
 ### Linha do tempo do negócio e trilha de auditoria encadeada (14/12/2026, feat/crm-audit-chain)
 - **Decisão do dono (14/12/2026, letra A).** Quem vê a oportunidade passa a ver, na aba Histórico, a **Linha do tempo do negócio**: criação (inclusive pelo Pré-vendas), etapa, proposta enviada, aprovações, aceite ou recusa do cliente, ganho ou perda e troca de responsável, sem campo, id nem valor técnico. O Administrador continua vendo a trilha completa logo abaixo. Quem não vê a oportunidade recebe 404, como nas outras rotas dela.
 - **Trilha encadeada (migration 0158).** Cada linha nova do `audit_log` guarda o hash da anterior da mesma organização (`chain_seq`, `prev_hash`, `row_hash`). Apagar, trocar ou inserir uma linha no meio vira detectável. As linhas antigas não foram tocadas: a cadeia de cada organização existente começa num marco `audit.chain.started`, que registra quantas linhas vieram antes.

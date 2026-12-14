@@ -167,6 +167,8 @@ function r06MaxPerHour(): number {
 }
 /** `user_sessions.revoked_reason` de R07 e da troca de e-mail por R03. */
 const MOTIVO_TROCA_DE_EMAIL = "cmiam-troca-de-email";
+/** Valor único aceito em `reactivation_origin` do R03 (CMIaM `docs/03-api-de-maquina.md`, R03). */
+const REACTIVATION_ORIGIN_INSTALLATION_ADMIN = "installation_admin";
 
 type R02Outcome = "created" | "unchanged";
 
@@ -1685,13 +1687,16 @@ export class CmiamMachineRoutesService {
    * `changes` aceita `name`, `email` e `status` (só `"active"`, para reativar conta inativa). Ordem
    * das recusas (plano F4, regra 4): esquema, gatilho (`TRIGGER_NOT_ALLOWED`), vínculo ativo
    * (`ACCOUNT_LINK_NOT_FOUND`), conta removida (`USER_TERMINAL`), autor da reativação
-   * (`REACTIVATION_NOT_ALLOWED`: precisa de `admin_action` E `actor_human` administrador),
+   * (`REACTIVATION_NOT_ALLOWED`: precisa de `admin_action` E `actor_human` administrador, SALVO com
+   * `reactivation_origin = "installation_admin"` no corpo: decisão do dono, 14/12/2026 — "um
+   * administrador basta"; a barreira é a classe de chave `write` e a matriz de gatilho; o `actor_human`
+   * e a origem vão para a auditoria),
    * e-mail da conta mestre (`MASTER_EMAIL_PROTECTED`), `EMAIL_CONFLICT`. Troca de e-mail revoga as
    * sessões da conta na mesma operação. Reativar não desfaz repasse; se a conta foi desligada por um
    * humano local (`deactivated_by_user_id`), a reativação alerta os administradores.
    */
   private async r03(req: AuthenticatedMachineRequest, bytes: Uint8Array): Promise<MachineResponse> {
-    const body = parseJsonBody(bytes, ["idempotency_key", "changes"]);
+    const body = parseJsonBody(bytes, ["idempotency_key", "changes", "reactivation_origin"]);
     const externalId = req.pathParams["external_id"];
     if (!isUuid(externalId)) throw new MachineRequestError("VALIDATION_FAILED");
     const rawChanges = body["changes"];
@@ -1709,6 +1714,16 @@ export class CmiamMachineRoutesService {
       throw new MachineRequestError("VALIDATION_FAILED");
     }
     const reactivate = c["status"] === "active";
+    // `reactivation_origin` (CMIaM, 14/12/2026): opcional; só vale o literal `installation_admin` e só
+    // junto de `changes.status = "active"`. Qualquer outro valor, ou o campo sem reativação, é esquema.
+    const rawOrigin = body["reactivation_origin"];
+    if (
+      rawOrigin !== undefined &&
+      (rawOrigin !== REACTIVATION_ORIGIN_INSTALLATION_ADMIN || !reactivate)
+    ) {
+      throw new MachineRequestError("VALIDATION_FAILED");
+    }
+    const installationAdminOrigin = rawOrigin === REACTIVATION_ORIGIN_INSTALLATION_ADMIN;
     // Sincronização de diretório nunca reativa conta (doc 03, R03).
     if (reactivate && req.trigger !== "admin_action") {
       throw new MachineRequestError("TRIGGER_NOT_ALLOWED");
@@ -1758,7 +1773,7 @@ export class CmiamMachineRoutesService {
           if (user.status === "removido") throw new MachineRequestError("USER_TERMINAL");
 
           const adminUserId = (await this.findProductAdmin(trx, req)) ?? null;
-          if (reactivate && adminUserId === null) {
+          if (reactivate && adminUserId === null && !installationAdminOrigin) {
             throw new MachineRequestError("REACTIVATION_NOT_ALLOWED", {}, false);
           }
 
@@ -1831,6 +1846,7 @@ export class CmiamMachineRoutesService {
               changed_fields: changed,
               // Só o campo e o fato: nunca o valor antigo nem o novo (nome e e-mail são dado pessoal).
               reactivated_after_local_deactivation: reactivates && localDeactivation,
+              ...(installationAdminOrigin ? { reactivation_origin: rawOrigin } : {}),
               replay: result,
             },
           );

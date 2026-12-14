@@ -749,6 +749,56 @@ describe("/api/external/cmiam: R03 alteração", () => {
     expectError(await patch(uExt, { email: "sem-arroba" }), "VALIDATION_FAILED");
   });
 
+  it("reativação com reactivation_origin=installation_admin: aceita sem ator administrador e grava origem; inválidos recusam", async () => {
+    const off = async () => {
+      await migrator
+        .updateTable("users")
+        .set({ status: "inativo", deactivated_at: new Date().toISOString() })
+        .where("id", "=", member.id)
+        .execute();
+    };
+    const withOrigin = (origin: unknown, changes: unknown, extra: Partial<Call> = {}) =>
+      send(ctx, {
+        method: "PATCH",
+        target: `${BASE}/users/${memberExt}`,
+        scope: "users.update",
+        body: { idempotency_key: nextKey("r03o"), changes, reactivation_origin: origin },
+        ...extra,
+      });
+    await off();
+    // sem a origem, ator não administrador: regra antiga
+    expectError(
+      await patch(memberExt, { status: "active" }, { human: memberExt }),
+      "REACTIVATION_NOT_ALLOWED",
+    );
+    // valores e combinações inválidos: VALIDATION_FAILED
+    expectError(await withOrigin("outra", { status: "active" }), "VALIDATION_FAILED");
+    expectError(await withOrigin("INSTALLATION_ADMIN", { status: "active" }), "VALIDATION_FAILED");
+    expectError(await withOrigin(1, { status: "active" }), "VALIDATION_FAILED");
+    expectError(await withOrigin("installation_admin", { name: "X" }), "VALIDATION_FAILED");
+    // directory_sync nunca reativa, nem com a origem
+    expectError(
+      await withOrigin(
+        "installation_admin",
+        { status: "active" },
+        { trigger: "directory_sync", human: null },
+      ),
+      "TRIGGER_NOT_ALLOWED",
+    );
+    expect(await userRow(member.id)).toMatchObject({ status: "inativo" });
+    // com a origem: aceita, mesmo com ator que não é administrador do produto
+    const r = await withOrigin("installation_admin", { status: "active" }, { human: randomUUID() });
+    expect(r.res.statusCode).toBe(200);
+    expect(r.json.result).toMatchObject({ outcome: "updated", changed_fields: ["status"] });
+    expect(await userRow(member.id)).toMatchObject({ status: "ativo" });
+    const trail = (await audits(ctx.org.id, "cmiam.user.update")).map((a) =>
+      JSON.stringify(a.changes),
+    );
+    const mine = trail.filter((t) => t.includes("installation_admin"));
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toContain("actor_human");
+  });
+
   it("reativação: só admin_action com administrador; directory_sync é TRIGGER_NOT_ALLOWED; desligada localmente alerta", async () => {
     await migrator
       .updateTable("users")
