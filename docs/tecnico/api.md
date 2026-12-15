@@ -79,3 +79,10 @@ No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakehold
 - `GET /api/notifications`: aviso cuja `route` aponta para `/app/opportunities/<id>` de oportunidade existente sai com o nome ATUAL no `title` (`notifications/titulo-atual.ts`, que reconhece os moldes de `tituloDoMarco` e afins). Título fora dos moldes sai como foi gravado. O banco não é reescrito.
 - Aviso de aceite do cliente (`proposal_accepted`, CMPCP item 3): a `route` gravada é `/app/opportunities/<id>?ganhar=1`. A query é só um pedido para a tela abrir o diálogo de ganho; a API não ganha nada por isso, e `POST /opportunities/:id/move` segue exigindo `business.write`, valor maior que zero e data de fechamento. O aviso só vira lido quando o ganho acontece: `moveStage` marca como lidos (de todos os destinatários) os avisos `…/opportunities/<id>?ganhar=1` da oportunidade, na mesma transação; abrir o diálogo e cancelar não marca (o web não chama `PATCH /notifications/:id/read` para esse aviso). "Marcar como lido" continua valendo.
 
+
+## Validações e limites acrescentados pelo piloto de auditoria (15/12/2026)
+- `POST /proposals`: `currency` precisa ser código ISO 4217 (400 caso contrário).
+- `POST`/`PATCH /opportunities`: `probability` inteira de 0 a 100; `name` até 500 caracteres; `nextAction` até 2000; `risks` até 100 itens de 1000.
+- `POST /companies/cnpj-analysis`: 20 chamadas por minuto por IP (mesmo teto de `/cnpj-enrichment/lookup`).
+- `GET /companies/:id/intelligence/runs/:runId`: 404 se a execução não for da empresa do caminho.
+- `PUT /external/presales/v1/demands/:ref/proposals/:version/document`: sem `X-Pair-Key` válido o corpo não é lido (401/403 antes do parse).

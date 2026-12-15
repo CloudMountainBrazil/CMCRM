@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Transaction } from "kysely";
+import { sql, type Transaction } from "kysely";
 import type { Database } from "db";
 
 /**
@@ -104,11 +104,18 @@ export async function reservarIdempotencia(
 
   // Abandonada: quem a reservou não voltou. Reassumida com o carimbo de agora, para que a
   // próxima retentativa tenha a mesma janela de 90 segundos e não uma herdada.
-  await trx
+  // Atômica (piloto cloudflare, 15/12/2026): a condição de idade vai no próprio UPDATE. Duas
+  // retentativas simultâneas sobre a mesma reserva abandonada disputam a mesma linha; a segunda
+  // enxerga o carimbo novo da primeira, atualiza zero linhas e responde "em execução".
+  const reassumida = await trx
     .updateTable("presales_inbound_idempotency")
     .set({ created_at: new Date().toISOString(), state: "em_execucao" })
     .where("id", "=", existente.id)
-    .execute();
+    .where("state", "=", "em_execucao")
+    .where(sql<boolean>`created_at < now() - (${RESERVA_ABANDONADA_MS} * interval '1 millisecond')`)
+    .returning("id")
+    .executeTakeFirst();
+  if (!reassumida) return { tipo: "em_execucao" };
   return { tipo: "reservada" };
 }
 

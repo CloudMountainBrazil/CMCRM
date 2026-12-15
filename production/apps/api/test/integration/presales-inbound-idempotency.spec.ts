@@ -5,6 +5,7 @@ import { Test } from "@nestjs/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { PresalesInboundModule } from "../../src/modules/presales-inbound/presales-inbound.module.js";
+import { reservarIdempotencia } from "../../src/modules/presales-inbound/inbound-idempotency.js";
 import { PresalesModule } from "../../src/modules/presales/presales.module.js";
 import { PresalesInboundService } from "../../src/modules/presales-inbound/presales-inbound.service.js";
 import type { VerifiedPair } from "../../src/modules/presales-inbound/pair-key-verifier.service.js";
@@ -355,5 +356,26 @@ describe("AUD-CMCRM-005: idempotência de /opportunities com erro sem efeito", (
     expect(replay).toEqual(primeira);
     const linhas = await linhasDaChave(org.id, chave, "demand_event");
     expect(linhas).toEqual([{ state: "concluida", status_code: 409 }]);
+  });
+  it("(h) reserva abandonada: duas retentativas simultâneas, só uma reassume (piloto 15/12)", async () => {
+    const chave = novaChave();
+    const hash = "h".repeat(64);
+    const db = getMigratorDb();
+    await db
+      .insertInto("presales_inbound_idempotency")
+      .values({
+        organization_id: org.id,
+        scope: ESCOPO,
+        idempotency_key: chave,
+        request_hash: hash,
+        state: "em_execucao",
+        created_at: new Date(Date.now() - 10 * 60_000).toISOString(),
+      } as never)
+      .execute();
+    const tentar = () =>
+      db.transaction().execute((trx) => reservarIdempotencia(trx, org.id, ESCOPO, chave, hash));
+    const resultados = await Promise.all([tentar(), tentar(), tentar()]);
+    const tipos = resultados.map((r) => r.tipo).sort();
+    expect(tipos).toEqual(["em_execucao", "em_execucao", "reservada"]);
   });
 });

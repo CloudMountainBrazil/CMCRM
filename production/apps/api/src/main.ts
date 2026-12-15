@@ -21,6 +21,8 @@ import { initSentry } from "./observability/sentry.js";
 import { SECURITY_HEADERS_OPTIONS } from "./security-headers.config.js";
 import { exceptionFactoryEmPortugues } from "./common/validation-exception-factory.js";
 import { parseTrustedProxies } from "./common/trusted-proxies.js";
+import { registrarPortaoOctetStream } from "./modules/presales-inbound/octet-stream-pair-gate.js";
+import { PairKeyVerifierService } from "./modules/presales-inbound/pair-key-verifier.service.js";
 import { registerCmiamBackchannelMediaType } from "./modules/cmiam-integration/cmiam-form-body.js";
 
 // Fase 6, item 5 (doc 10 §3): mesma razão do tracing acima -- inicializar o quanto antes
@@ -128,6 +130,8 @@ async function bootstrap() {
    * O teto é o mesmo 25 MB da borda de multipart logo abaixo: um caminho de upload não pode ter
    * um limite mais generoso que o outro só por falar outro dialeto.
    */
+  // Sem chave de par válida, o corpo octet-stream nem chega ao parser (achado do piloto).
+  registrarPortaoOctetStream(app.getHttpAdapter().getInstance(), app.get(PairKeyVerifierService));
   app
     .getHttpAdapter()
     .getInstance()

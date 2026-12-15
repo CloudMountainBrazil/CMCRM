@@ -188,3 +188,6 @@ Estimativa de crescimento para **100 usuários ativos** (premissas a conferir na
 
 **Linha do tempo do negócio.** `GET /api/opportunities/:id/timeline` (`JwtAuthGuard`, mesmo recorte de visibilidade de `GET /:id`; 404 fora do escopo). `OpportunitiesService.listTimeline` lê `audit_log` de `opportunities`, `proposals` e `approvals` da oportunidade e passa pela função pura `marcosDoNegocio` (`opportunity-timeline.ts`), que só emite os marcos de negócio: criação (origem `presales`/`cmpcp` = "criada pelo Pré-vendas"), etapa, ganha/perdida/reaberta (com o motivo), troca de responsável, proposta criada/enviada/aceita/recusada/descartada/arquivada, aprovação pedida/concedida/recusada/encaminhada. Resposta: `{ items: [{ id, at, kind, title, detail, actorName }] }`, do mais recente ao mais antigo, teto de 1000 linhas de auditoria.
 
+
+## Eliminação LGPD interrompida depois do commit (15/12/2026)
+Se a purga da trilha ou o livro-razão falha depois de a anonimização ter commitado, o pedido guarda a marca `fase: anonimizado-purga-pendente` com os ids a purgar. A retentativa (`executeForgetRequest` ou nova anonimização direta do mesmo titular) retoma da purga, sem anonimizar de novo, e só então conclui o pedido e grava o livro. Nenhum caminho novo apaga trilha: a purga é a mesma de antes, por titular.

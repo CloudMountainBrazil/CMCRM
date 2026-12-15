@@ -236,6 +236,26 @@ describe("CRM-DISC — descarte de proposta vindo do Pre-Sales", () => {
     expect((await bom(op)).proposal).toBeNull();
   });
 
+  it("(a3) descartes simultâneos de v3 e v2: resultado igual ao serial (vigente v1, valor 1000)", async () => {
+    const op = await oportunidadeComDemanda("dem-disc-a3");
+    for (const [v, t] of [
+      [1, 1000],
+      [2, 1500],
+      [3, 2000],
+    ] as const) {
+      expect((await entregar("dem-disc-a3", "prop_a3", v, "approved", t)).status).toBe(201);
+    }
+    const rs = await Promise.all([
+      inbound.registrarEvento(par, "dem-disc-a3", chave(), descarte("prop_a3", 3)),
+      inbound.registrarEvento(par, "dem-disc-a3", chave(), descarte("prop_a3", 2)),
+    ]);
+    expect(rs.map((r) => r.status)).toEqual([202, 202]);
+    const depois = await estado(op);
+    expect(depois.propostas.map((p) => p.descartada !== null)).toEqual([false, true, true]);
+    expect(depois.resumo).toContain("v1");
+    expect(depois.valor).toBe(1000);
+  });
+
   it("(b) versão inexistente e repetição do mesmo descarte: 2xx e sem efeito", async () => {
     const op = await oportunidadeComDemanda("dem-disc-b");
     await entregar("dem-disc-b", "prop_b", 1, "approved", 900);

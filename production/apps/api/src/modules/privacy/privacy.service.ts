@@ -31,6 +31,34 @@ const ANONYMIZED_LABEL = "Titular anonimizado (LGPD)";
  *    junto o histórico comercial (oportunidades, valores, funil) que não é dado pessoal e que
  *    a organização tem obrigação legítima de manter.
  */
+/** Marca gravada em `data_subject_requests.result` entre o commit da anonimização e o fim da purga. */
+const FASE_ANONIMIZADO = "anonimizado-purga-pendente";
+
+/**
+ * Lê o resultado parcial de uma eliminação que anonimizou mas não terminou a purga/livro.
+ * Devolve `null` quando não há marca (pedido novo ou já concluído por inteiro).
+ */
+function lerFaseAnonimizado(valor: unknown):
+  | (Record<string, unknown> & {
+      auditEntityIds?: string[];
+    })
+  | null {
+  let obj: unknown = valor;
+  if (typeof obj === "string") {
+    try {
+      obj = JSON.parse(obj);
+    } catch {
+      return null;
+    }
+  }
+  if (!obj || typeof obj !== "object") return null;
+  const o = obj as Record<string, unknown>;
+  if (o.fase !== FASE_ANONIMIZADO) return null;
+  const resto = { ...o };
+  delete resto.fase;
+  return resto as Record<string, unknown> & { auditEntityIds?: string[] };
+}
+
 @Injectable()
 export class PrivacyService {
   constructor(
@@ -205,10 +233,23 @@ export class PrivacyService {
       }
       if (!request.subject_id) throw new BadRequestException("pedido sem titular identificado");
 
+      // Piloto cloudflare (15/12/2026): se a execução anterior anonimizou e commitou, mas a purga
+      // da trilha ou o livro falhou, o pedido segue "pendente" com a marca FASE_ANONIMIZADO. A
+      // retentativa NÃO anonimiza de novo (cairia em "já foi anonimizada" e o dado pessoal ficaria
+      // na trilha para sempre): retoma da purga com os mesmos ids.
+      const retomada = lerFaseAnonimizado(request.result);
       const result =
-        request.subject_type === "pessoa"
+        retomada ??
+        (request.subject_type === "pessoa"
           ? await this.anonymizePerson(trx, request.subject_id)
-          : await this.anonymizeLead(trx, request.subject_id);
+          : await this.anonymizeLead(trx, request.subject_id));
+      if (!retomada) {
+        await trx
+          .updateTable("data_subject_requests")
+          .set({ result: JSON.stringify({ ...result, fase: FASE_ANONIMIZADO }) })
+          .where("id", "=", requestId)
+          .execute();
+      }
 
       return { result, requestId, request };
     }).then(async ({ result, request }) => {
@@ -296,6 +337,32 @@ export class PrivacyService {
     subjectId: string,
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      // Retomada (piloto 15/12/2026): pedido direto anterior que anonimizou e commitou mas não
+      // concluiu a purga/livro — ver `lerFaseAnonimizado`.
+      const pendente = await trx
+        .selectFrom("data_subject_requests")
+        .select(["id", "result"])
+        .where("subject_id", "=", subjectId)
+        .where("kind", "=", "esquecimento")
+        .where("status", "=", "concluido")
+        .orderBy("executed_at", "desc")
+        .execute()
+        .then((rows) => {
+          for (const r of rows) {
+            const fase = lerFaseAnonimizado(r.result);
+            if (fase) return { id: r.id, result: fase };
+          }
+          return null;
+        });
+      if (pendente) {
+        return {
+          subjectType,
+          subjectId,
+          subjectLabel: ERASED_SUBJECT_LABEL,
+          requestId: pendente.id,
+          ...pendente.result,
+        };
+      }
       const subjectLabel = await this.resolveSubjectLabel(trx, subjectType, subjectId);
       const result =
         subjectType === "pessoa"
@@ -308,7 +375,7 @@ export class PrivacyService {
         .set({ subject_label: ERASED_SUBJECT_LABEL })
         .where("subject_id", "=", subjectId)
         .execute();
-      await trx
+      const inserido = await trx
         .insertInto("data_subject_requests")
         .values({
           organization_id: tenantContext.organizationId,
@@ -321,11 +388,13 @@ export class PrivacyService {
           executed_by_user_id: tenantContext.actorUserId ?? null,
           executed_at: new Date().toISOString(),
           notes: "anonimização executada diretamente pela Administração",
-          result: JSON.stringify(result),
+          // A marca sai quando a purga e o livro terminam (ver o `.then` abaixo).
+          result: JSON.stringify({ ...result, fase: FASE_ANONIMIZADO }),
         })
-        .execute();
+        .returning("id")
+        .executeTakeFirstOrThrow();
 
-      return { subjectType, subjectId, subjectLabel, ...result };
+      return { subjectType, subjectId, subjectLabel, requestId: inserido.id, ...result };
     }).then(async (outcome) => {
       const trail = await this.temporal.purgeSubjectAudit(
         tenantContext.organizationId,
@@ -336,7 +405,22 @@ export class PrivacyService {
         kind: subjectType,
         subjectId,
       });
-      return { ...outcome, auditEntriesDeleted: trail.auditEntriesDeleted };
+      // Purga e livro terminaram: tira a marca de "fase anonimizado" do pedido.
+      const { requestId, ...resto } = outcome;
+      await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .updateTable("data_subject_requests")
+          .set({
+            result: JSON.stringify({
+              ...resto,
+              fase: undefined,
+              auditEntriesDeleted: trail.auditEntriesDeleted,
+            }),
+          })
+          .where("id", "=", requestId)
+          .execute(),
+      );
+      return { ...resto, auditEntriesDeleted: trail.auditEntriesDeleted };
     });
   }
 

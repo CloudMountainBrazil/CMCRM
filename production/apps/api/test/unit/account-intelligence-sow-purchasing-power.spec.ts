@@ -179,4 +179,48 @@ describe("AccountIntelligenceService.consolidateRun — SOW/poder de compra mate
 
     await deleteSyntheticOrg(org.id);
   });
+  it("run de OUTRA empresa: 404 e nada é consolidado na empresa do caminho (piloto 15/12)", async () => {
+    const org = await createSyntheticOrg("f2-c4-run-alheio");
+    const admin = await createSyntheticUser(org, "admin@f2-c4-run-alheio.test", "org_admin");
+    const empresaA = await createSyntheticCompany(org, "Empresa A");
+    const empresaB = await createSyntheticCompany(org, "Empresa B");
+    const db = getAppDb();
+    const aiRuns = new AiRunsService(db);
+    const service = new AccountIntelligenceService(
+      db,
+      aiRuns,
+      new AccountFactsService(db),
+      {} as unknown as AccountIntelligenceTemporalClientService,
+    );
+    const tenant = tenantOf(org, admin);
+    const runDeB = await aiRuns.create(tenant, {
+      agentKey: "inteligencia-conta",
+      triggerType: "manual",
+      mode: "real",
+      targetType: "company",
+      targetId: empresaB,
+      createdByUserId: admin.id,
+    });
+    await aiRuns.complete(tenant, runDeB.id, {
+      status: "concluido",
+      output: buildOutput(),
+      evidence: "x",
+      confidence: 0.5,
+      costUsd: 0.01,
+    });
+
+    await expect(service.consolidateRun(tenant, empresaA, runDeB.id)).rejects.toThrow(
+      /não encontrada/,
+    );
+    const snap = await withTenant(db, tenant, (trx) =>
+      trx
+        .selectFrom("account_intelligence_snapshots")
+        .select("company_id")
+        .where("company_id", "=", empresaA)
+        .executeTakeFirst(),
+    );
+    expect(snap).toBeUndefined();
+
+    await deleteSyntheticOrg(org.id);
+  });
 });

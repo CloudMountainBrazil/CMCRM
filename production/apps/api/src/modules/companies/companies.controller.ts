@@ -22,6 +22,7 @@ import { AccountIntelligenceService } from "../account-intelligence/account-inte
 import { DedupService } from "../dedup/dedup.service.js";
 import { MergeEntityDto } from "../dedup/dto/merge-entity.dto.js";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
+import { CnpjLookupRateLimitGuard } from "../cnpj-enrichment/cnpj-lookup-rate-limit.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
@@ -313,7 +314,9 @@ export class CompaniesController {
    * Econodata** (D04) — é o passo que existe justamente para a pessoa ver antes de decidir.
    */
   @Post("cnpj-analysis")
-  @UseGuards(JwtAuthGuard)
+  // Piloto cloudflare (15/12/2026): sem limite próprio, cada chamada vira consulta externa +
+  // varredura das empresas do tenant. Mesmo teto (20/min por IP) do /cnpj-enrichment/lookup.
+  @UseGuards(JwtAuthGuard, CnpjLookupRateLimitGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:

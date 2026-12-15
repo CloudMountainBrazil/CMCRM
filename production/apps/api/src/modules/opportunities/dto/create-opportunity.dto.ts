@@ -3,8 +3,10 @@ import type { DealType } from "db";
 import { DEAL_TYPES } from "../../pipelines/dto/deal-types.js";
 import { OPPORTUNITY_ORIGINS, type OpportunityOrigin } from "./opportunity-origins.js";
 import {
+  ArrayMaxSize,
   IsArray,
   IsIn,
+  IsInt,
   IsISO8601,
   IsNumber,
   IsObject,
@@ -12,6 +14,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
   MinLength,
 } from "class-validator";
@@ -20,6 +23,7 @@ export class CreateOpportunityDto {
   @ApiProperty()
   @IsString()
   @MinLength(1)
+  @MaxLength(500)
   name!: string;
 
   @ApiProperty()
@@ -87,12 +91,17 @@ export class CreateOpportunityDto {
 
   @ApiProperty({ required: false })
   @IsOptional()
-  @IsNumber()
+  // Piloto cloudflare (15/12/2026): a coluna é inteira e o valor é percentual; antes aceitava
+  // qualquer número (fracionário virava 500 no banco, 250 gravava).
+  @IsInt()
+  @Min(0)
+  @Max(100)
   probability?: number;
 
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   nextAction?: string;
 
   @ApiProperty({ required: false })
@@ -103,7 +112,9 @@ export class CreateOpportunityDto {
   @ApiProperty({ required: false, type: [String] })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(100)
   @IsString({ each: true })
+  @MaxLength(1000, { each: true })
   risks?: string[];
 
   /**

@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -383,6 +383,11 @@ export class AccountIntelligenceService {
    */
   async consolidateRun(tenantContext: TenantContext, companyId: string, runId: string) {
     const run = await this.aiRuns.findById(tenantContext, runId);
+    // Piloto cloudflare (15/12/2026): o run tem de ser DESTA empresa. Sem isto, quem enxerga a
+    // empresa A consolidava (e lia) a análise de qualquer outra execução da organização.
+    if (run.targetType !== "company" || run.targetId !== companyId) {
+      throw new NotFoundException("execução de agente não encontrada");
+    }
     const status = this.projectRunStatus(run);
     if (status !== "concluido") return { consolidated: false as const, run: { ...run, status } };
     const output = (run.output ?? {}) as Record<string, unknown>;

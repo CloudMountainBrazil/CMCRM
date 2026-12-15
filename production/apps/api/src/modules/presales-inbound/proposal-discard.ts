@@ -101,6 +101,15 @@ export async function descartarVersao(
   },
 ): Promise<void> {
   const { alvo } = entrada;
+  // Piloto cloudflare (15/12/2026): descartes simultâneos de versões da MESMA oportunidade liam o
+  // mesmo retrato do vigente e cada um recalculava resumo e valor sem ver o outro. A trava da
+  // linha da oportunidade serializa os descartes; o segundo lê o retrato já com o primeiro.
+  await trx
+    .selectFrom("opportunities")
+    .select("id")
+    .where("id", "=", alvo.opportunityId)
+    .forUpdate()
+    .execute();
   // Foto do vigente ANTES da marca: o que a oportunidade mostra hoje.
   const linhas = await trx
     .selectFrom("proposals")

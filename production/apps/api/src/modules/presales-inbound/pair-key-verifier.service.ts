@@ -98,7 +98,13 @@ export class PairKeyVerifierService {
 
   private guardar(ck: string, veredito: PairVerification, ttlMs: number): void {
     // Teto de segurança: sem ele, uma enxurrada de chaves inventadas viraria consumo de memória.
-    if (this.cache.size > 500) this.cache.clear();
+    // Descarta só a entrada mais antiga (ordem de inserção do Map). Zerar tudo (achado do piloto,
+    // 15/12/2026) deixava quem inunda chaves inventadas expulsar também a chave legítima.
+    while (this.cache.size >= 500) {
+      const maisAntiga = this.cache.keys().next().value;
+      if (maisAntiga === undefined) break;
+      this.cache.delete(maisAntiga);
+    }
     this.cache.set(ck, { expiraEm: Date.now() + ttlMs, veredito });
   }
 
