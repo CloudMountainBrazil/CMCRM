@@ -88,6 +88,8 @@ export interface OrganizationsTable {
   /** Fase 10 (doc 10 §3/§6): configuração real de IA por organização (doc 01 §5.3/§11.3) — produto funciona com `ai_enabled=false` (doc 00 §5 regra 9). Budget default US$ 20,00/mês, decisão sem número pronto em doc/ADR (ver migration 0012). */
   ai_enabled: ColumnType<boolean, boolean | undefined, boolean>;
   ai_monthly_budget_usd: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
+  /** Migration 0160 (CRM-Q3 b) — teto de análises automáticas de IA por usuário em 24h (padrão 20; 0 desliga). */
+  ai_auto_analysis_per_user_daily: ColumnType<number, number | undefined, number>;
   ai_current_month_usage_usd: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
   ai_current_month_key: ColumnType<string, string | undefined, string>;
   /** Fase 2 (doc 14 §2, migration 0039) — seleção de modelo por tipo de tarefa: `{"raciocinio": {"provider": "anthropic", "model": "claude-opus-5"}}`. `null` = catálogo padrão (`model-catalog.ts`). */
@@ -2070,6 +2072,8 @@ export interface PresalesDemandsTable {
   envelope: ColumnType<unknown, string, string>;
   sheet: ColumnType<unknown, string, string>;
   objective: string | null;
+  /** 0159 (CRM-Q3 a) — `pair_id` do CMSaaS do par que carregou a demanda; null = demanda antiga (leitura legada). */
+  pair_id: string | null;
   /**
    * F6 (migration 0077) — 'crm' | 'presales'. Quem ORIGINOU a demanda. `crm` é toda demanda que um
    * vendedor enviou daqui; `presales` é a demanda ESPELHO que o caminho secundário cria para um

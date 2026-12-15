@@ -7,6 +7,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
@@ -20,6 +21,7 @@ import {
   avaliarEstadoDoPar,
   lerEstadoDoPar,
   resolveCmsaasApiKey,
+  resolvePairKey,
   withTenant,
   type Database,
   type PresalesPairState,
@@ -27,6 +29,7 @@ import {
 } from "db";
 import { ConfigService } from "@nestjs/config";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { PairKeyVerifierService } from "../presales-inbound/pair-key-verifier.service.js";
 import { assertOpportunityVisible } from "../permissions/opportunity-scope.js";
 import { requireEnv } from "../../config/require-env.js";
 import { PresalesTemporalClientService } from "./presales-temporal-client.service.js";
@@ -198,6 +201,7 @@ export class PresalesService {
     @Inject(PresalesTemporalClientService) private readonly temporal: PresalesTemporalClientService,
     @Inject(EventEmitter2) private readonly eventos: EventEmitter2,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(PairKeyVerifierService) private readonly parVerificador: PairKeyVerifierService,
   ) {}
 
   /**
@@ -213,6 +217,24 @@ export class PresalesService {
     // aqui — extraída para `avaliarEstadoDoPar()` (packages/db) para a aba "Outras
     // integrações" poder mostrar o MESMO par técnico sem reimplementar a conta.
     return { ...estado, ...avaliarEstadoDoPar(estado) };
+  }
+
+  /**
+   * O `pair_id` do CMSaaS para a chave em uso. Falha fechada (503): enviar sem saber a qual par a
+   * demanda pertence recriaria a demanda sem par que esta regra existe para acabar.
+   */
+  private async resolverPairId(): Promise<string> {
+    const chave = await resolvePairKey(this.db);
+    if (!chave) {
+      throw new BadRequestException("Nenhum par com o PreSales está ativo nesta instalação.");
+    }
+    const v = await this.parVerificador.verificar(chave);
+    if (!v.ok) {
+      throw new ServiceUnavailableException(
+        "Não foi possível confirmar o par com o PreSales agora; tente de novo em instantes.",
+      );
+    }
+    return v.pair.pairId;
   }
 
   /** Dispara a verificação no worker e devolve o estado já atualizado. */
@@ -698,6 +720,10 @@ export class PresalesService {
         estado.motivo ?? "a integração com o PreSales não está ativa nesta instalação",
       );
     }
+    // CRM-Q3 (a): a demanda nasce amarrada ao par que a carrega. O `pair_id` é o que o CMSaaS
+    // declara para a chave em uso — sem ele a demanda ficaria legada (sem par) e voltaria a ser
+    // lida por qualquer par.
+    const pairId = await this.resolverPairId();
 
     const faltando = faltamNaFicha(corpo.sheet);
     if (faltando.length > 0) {
@@ -833,6 +859,7 @@ export class PresalesService {
           opportunity_id: opportunityId,
           company_id: oportunidade.companyId,
           demand_ref: demandRef,
+          pair_id: pairId,
           sequence,
           idempotency_key: idempotencyKey,
           envelope: JSON.stringify(envelope),

@@ -238,6 +238,14 @@ function camposOpcionaisDaRaiz(p: PropostaValidada): {
   };
 }
 
+/**
+ * CRM-Q3 (a): condição "da demanda deste par, ou legada (sem par gravado)". Par sem `pairId`
+ * (nunca ocorre num par verificado) enxerga só o legado: falha fechada.
+ */
+function doParOuLegada(par: VerifiedPair, coluna: "presales_demands.pair_id") {
+  return sql<boolean>`(${sql.ref(coluna)} is null or ${sql.ref(coluna)} = ${par.pairId ?? null})`;
+}
+
 function erro(status: number, corpo: ErroDoContrato): RespostaDaPorta {
   return { status, corpo };
 }
@@ -304,7 +312,10 @@ export class PresalesInboundService {
    * `presales_demands_select_scheduler` da migration 0075 é o que torna esta leitura possível sem
    * um role com BYPASSRLS.
    */
-  private async resolverDemanda(demandRef: string): Promise<DemandaResolvida | null> {
+  private async resolverDemanda(
+    demandRef: string,
+    par: VerifiedPair,
+  ): Promise<DemandaResolvida | null> {
     const linha = await withScheduler(this.db, (trx) =>
       trx
         .selectFrom("presales_demands")
@@ -318,6 +329,9 @@ export class PresalesInboundService {
           "sent_by_user_id",
         ])
         .where("demand_ref", "=", demandRef)
+        // CRM-Q3 (a): a demanda é lida só pelo par que a carregou; sem par gravado (demanda
+        // antiga) vale como antes.
+        .where(doParOuLegada(par, "presales_demands.pair_id"))
         .executeTakeFirst(),
     );
     if (!linha) return null;
@@ -371,9 +385,8 @@ export class PresalesInboundService {
   // ─── POST /demands/{ref}/events ──────────────────────────────────────────────────────────────
 
   async registrarEvento(
-    // Não é lido, e continua na assinatura de propósito: nenhum caminho deste serviço pode ser
-    // chamado sem um par já verificado, e um método que não pede o par aceitaria essa chamada.
-    _par: VerifiedPair,
+    // CRM-Q3 (a): o par agora é lido — a demanda só é resolvida pelo par que a carregou.
+    par: VerifiedPair,
     demandRef: string,
     idempotencyKey: string | undefined,
     corpo: unknown,
@@ -381,7 +394,7 @@ export class PresalesInboundService {
     const chave = (idempotencyKey || "").trim();
     if (chave.length < 8) return this.chaveAusente();
 
-    const demanda = await this.resolverDemanda(demandRef);
+    const demanda = await this.resolverDemanda(demandRef, par);
     if (!demanda) return this.naoEncontrada();
 
     const validado = validarEvento(corpo);
@@ -905,7 +918,7 @@ export class PresalesInboundService {
   // ─── PUT /demands/{ref}/project ──────────────────────────────────────────────────────────────
 
   async aplicarEstadoDoProjeto(
-    _par: VerifiedPair,
+    par: VerifiedPair,
     demandRef: string,
     idempotencyKey: string | undefined,
     corpo: unknown,
@@ -913,7 +926,7 @@ export class PresalesInboundService {
     const chave = (idempotencyKey || "").trim();
     if (chave.length < 8) return this.chaveAusente();
 
-    const demanda = await this.resolverDemanda(demandRef);
+    const demanda = await this.resolverDemanda(demandRef, par);
     if (!demanda) return this.naoEncontrada();
 
     const validado = validarEstadoDoProjeto(corpo);
@@ -1071,7 +1084,7 @@ export class PresalesInboundService {
    * "deixou de existir" se parecem muito quando ninguém mede.
    */
   async registrarProposta(
-    _par: VerifiedPair,
+    par: VerifiedPair,
     demandRef: string,
     idempotencyKey: string | undefined,
     corpo: unknown,
@@ -1079,7 +1092,7 @@ export class PresalesInboundService {
     const chave = (idempotencyKey || "").trim();
     if (chave.length < 8) return this.chaveAusente();
 
-    const demanda = await this.resolverDemanda(demandRef);
+    const demanda = await this.resolverDemanda(demandRef, par);
     if (!demanda) return this.naoEncontrada();
 
     const validado = validarProposta(corpo);
@@ -1538,7 +1551,7 @@ export class PresalesInboundService {
    * idempotência e a escrita da mensagem comitem juntas).
    */
   async registrarMensagem(
-    _par: VerifiedPair,
+    par: VerifiedPair,
     demandRef: string,
     idempotencyKey: string | undefined,
     corpo: unknown,
@@ -1546,7 +1559,7 @@ export class PresalesInboundService {
     const chave = (idempotencyKey || "").trim();
     if (chave.length < 8) return this.chaveAusente();
 
-    const demanda = await this.resolverDemanda(demandRef);
+    const demanda = await this.resolverDemanda(demandRef, par);
     if (!demanda) return this.naoEncontrada();
 
     const validado = this.validarMensagem(corpo);
@@ -1995,12 +2008,12 @@ export class PresalesInboundService {
    * com o que a proposta prometeu não é o documento daquela proposta.
    */
   async guardarDocumentoDaProposta(
-    _par: VerifiedPair,
+    par: VerifiedPair,
     demandRef: string,
     versaoBruta: string,
     conteudo: Buffer | undefined,
   ): Promise<RespostaDaPorta> {
-    const demanda = await this.resolverDemanda(demandRef);
+    const demanda = await this.resolverDemanda(demandRef, par);
     if (!demanda) return this.naoEncontrada();
 
     const versao = Number.parseInt(versaoBruta, 10);
@@ -2159,10 +2172,13 @@ export class PresalesInboundService {
    * Duas colunas de `organizations` e uma de `presales_demands`, e nada mais — o envelope, que
    * carrega o retrato comercial, não é tocado aqui.
    */
-  async organizacoesElegiveis(): Promise<Array<{ id: string; name: string }>> {
+  async organizacoesElegiveis(par: VerifiedPair): Promise<Array<{ id: string; name: string }>> {
     return withScheduler(this.db, (trx) =>
       trx
         .selectFrom("presales_demands")
+        // CRM-Q3 (a): só as organizações que ESTE par exerceu; demanda antiga (sem par) conta
+        // como hoje.
+        .where(doParOuLegada(par, "presales_demands.pair_id"))
         .innerJoin("organizations", "organizations.id", "presales_demands.organization_id")
         .select(["organizations.id as id", "organizations.name as name"])
         .distinct()
@@ -2172,9 +2188,10 @@ export class PresalesInboundService {
   }
 
   private async resolverOrganizacao(
+    par: VerifiedPair,
     declarada: string | undefined,
   ): Promise<{ ok: true; organizationId: string } | { ok: false; resposta: RespostaDaPorta }> {
-    const elegiveis = await this.organizacoesElegiveis();
+    const elegiveis = await this.organizacoesElegiveis(par);
     const pedida = (declarada ?? "").trim();
 
     if (pedida.length > 0) {
@@ -2244,11 +2261,11 @@ export class PresalesInboundService {
    * como saber que ela existe.
    */
   async buscarEmpresa(
-    _par: VerifiedPair,
+    par: VerifiedPair,
     organizacaoDeclarada: string | undefined,
     query: Record<string, unknown>,
   ): Promise<RespostaDaPorta> {
-    const org = await this.resolverOrganizacao(organizacaoDeclarada);
+    const org = await this.resolverOrganizacao(par, organizacaoDeclarada);
     if (!org.ok) return org.resposta;
 
     const validado = validarBuscaDeEmpresa(query);
@@ -2431,7 +2448,7 @@ export class PresalesInboundService {
    * da F1 —, a F1 os respeitou, e pagou por não ter respeitado antes.)
    */
   async criarEmpresa(
-    _par: VerifiedPair,
+    par: VerifiedPair,
     organizacaoDeclarada: string | undefined,
     idempotencyKey: string | undefined,
     corpo: unknown,
@@ -2439,7 +2456,7 @@ export class PresalesInboundService {
     const chave = (idempotencyKey || "").trim();
     if (chave.length < 8) return this.chaveAusente();
 
-    const org = await this.resolverOrganizacao(organizacaoDeclarada);
+    const org = await this.resolverOrganizacao(par, organizacaoDeclarada);
     if (!org.ok) return org.resposta;
 
     const validado = validarCriacaoDeEmpresa(corpo);
@@ -2548,10 +2565,8 @@ export class PresalesInboundService {
    * daqui: o projeto, a ficha e os documentos já estão do outro lado. Ver a 0077.
    */
   async criarOportunidade(
-    // Não é lido, e continua na assinatura pelo mesmo motivo de `registrarEvento`: nenhum caminho
-    // deste serviço pode ser chamado sem um par já verificado, e um método que não pede o par
-    // aceitaria essa chamada.
-    _par: VerifiedPair,
+    // CRM-Q3 (a): o par filtra a elegibilidade de organização e é gravado na demanda espelho.
+    par: VerifiedPair,
     organizacaoDeclarada: string | undefined,
     idempotencyKey: string | undefined,
     corpo: unknown,
@@ -2559,7 +2574,7 @@ export class PresalesInboundService {
     const chave = (idempotencyKey || "").trim();
     if (chave.length < 8) return this.chaveAusente();
 
-    const org = await this.resolverOrganizacao(organizacaoDeclarada);
+    const org = await this.resolverOrganizacao(par, organizacaoDeclarada);
     if (!org.ok) return org.resposta;
 
     const validado = validarCriacaoDeOportunidade(corpo);
@@ -2717,6 +2732,7 @@ export class PresalesInboundService {
             opportunity_id: oportunidade.id,
             company_id: empresa.id,
             demand_ref: demandRef,
+            pair_id: par.pairId ?? null,
             sequence,
             idempotency_key: chave,
             envelope: JSON.stringify(envelope),

@@ -113,7 +113,7 @@ export class PresalesInboundController {
         // É o que permite ao outro lado nomear uma no `X-Crm-Organization-Id` dos três caminhos do
         // caminho secundário sem ter de adivinhar um UUID. Ligar a integração é o consentimento:
         // quem não a ligou não aparece aqui e não é alcançável por aqueles caminhos.
-        organizations: await this.inbound.organizacoesElegiveis(),
+        organizations: await this.inbound.organizacoesElegiveis(par),
       });
   }
 

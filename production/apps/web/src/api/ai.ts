@@ -46,6 +46,10 @@ export interface AgentDto {
 export interface OrgAiSettingsDto {
   aiEnabled: boolean;
   monthlyBudgetUsd: number;
+  /** CRM-Q3 (b): análises automáticas de IA por usuário em 24h (0 = automático desligado). */
+  autoAnalysisPerUserDaily: number;
+  /** O padrão de fábrica, mostrado na tela para o Administrador saber a que voltar. */
+  autoAnalysisPerUserDailyDefault: number;
   currentMonthUsageUsd: number;
   currentMonthKey: string;
   byoProvider: AiByoProvider | null;
@@ -132,6 +136,7 @@ export function getOrgAiSettings(): Promise<OrgAiSettingsDto> {
 export function updateOrgAiSettings(patch: {
   aiEnabled?: boolean;
   monthlyBudgetUsd?: number;
+  autoAnalysisPerUserDaily?: number;
 }): Promise<OrgAiSettingsDto> {
   return apiPatch("/ai/org-settings", patch);
 }

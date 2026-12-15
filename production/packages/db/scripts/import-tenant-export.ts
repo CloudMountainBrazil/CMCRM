@@ -395,6 +395,9 @@ async function main() {
         const payload = { ...row };
         for (const column of DEFERRED_COLUMNS[table] ?? []) delete payload[column];
         if (table === "automation_rules") sanitizeAutomationRulePayload(payload);
+        // CRM-Q3 (a): `pair_id` identifica o par DA INSTALAÇÃO de origem. Num banco de destino ele
+        // não casaria com par nenhum e a demanda ficaria invisível; sem ele vira demanda legada.
+        if (table === "presales_demands") delete payload.pair_id;
         // Export anterior à migration 0122 não tem `data_scope`: sem a chave o default do banco
         // (`own`) restringiria todos os perfis, inclusive os 5 de sistema. Perfil antigo é legacy.
         if (table === "permission_profiles" && payload.data_scope === undefined) {

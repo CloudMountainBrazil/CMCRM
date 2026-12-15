@@ -5,6 +5,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import { ABANDONED_JOB_WINDOW_MS } from "../jobs/jobs.service.js";
 import { AccountIntelligenceTemporalClientService } from "./account-intelligence-temporal-client.service.js";
+import { autoAnalysesInWindow } from "./auto-analysis-limit.js";
 import { AccountFactsService, type AccountFacts } from "./account-facts.service.js";
 
 const AGENT_KEY = "inteligencia-conta";
@@ -259,6 +260,42 @@ export class AccountIntelligenceService {
   }
 
   /**
+   * CRM-Q3 (b): teto de análises AUTOMÁTICAS por usuário em 24h, definido pelo Administrador
+   * (`organizations.ai_auto_analysis_per_user_daily`, padrão 20). Só o gatilho automático passa
+   * por aqui; o botão manual é ato consciente do usuário e segue só com a pausa por empresa.
+   */
+  private async assertAutoLimit(
+    tenantContext: TenantContext,
+    actorId: string | null,
+  ): Promise<void> {
+    // Sem usuário identificado não há de quem contar o limite: a análise automática não roda
+    // (falha fechada), e o botão manual segue disponível.
+    if (!actorId) {
+      throw new HttpException(
+        "análise automática de IA exige um usuário identificado",
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    const { limite, usadas } = await withTenant(this.db, tenantContext, async (trx) => {
+      const org = await trx
+        .selectFrom("organizations")
+        .select("ai_auto_analysis_per_user_daily as limite")
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+      return {
+        limite: org.limite,
+        usadas: await autoAnalysesInWindow(trx, actorId, AGENT_KEY),
+      };
+    });
+    if (usadas >= limite) {
+      throw new HttpException(
+        `limite de análises automáticas de IA por usuário atingido (${limite} em 24 horas; configurável em Administração > Consumo de IA) — use o botão de análise da empresa para gerar esta análise`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  /**
    * Dispara a geração — **a única operação desta aba que custa dinheiro**. Uma chamada
    * estruturada, com os fatos determinísticos já prontos no prompt.
    */
@@ -277,6 +314,7 @@ export class AccountIntelligenceService {
     }
 
     const actorId = await this.resolveActorId(tenantContext, viewerEmail);
+    if (triggerType === "automatico") await this.assertAutoLimit(tenantContext, actorId);
     const facts = await this.facts.collect(tenantContext, company.id, actorId);
 
     const run = await this.aiRuns.create(tenantContext, {

@@ -1,4 +1,4 @@
-import { IsBoolean, IsNumber, IsOptional, Min } from "class-validator";
+import { IsBoolean, IsInt, IsNumber, IsOptional, Max, Min } from "class-validator";
 
 /**
  * As chaves de API não vivem neste DTO. Até a Fase 3 (doc 14 §2, D01) elas ficavam em
@@ -19,4 +19,14 @@ export class UpdateOrgAiSettingsDto {
   @Min(0)
   @IsOptional()
   monthlyBudgetUsd?: number;
+
+  /**
+   * CRM-Q3 (b): análises automáticas de IA (ao criar empresa ou torná-la estratégica) que cada
+   * usuário pode disparar em 24 horas. 0 desliga o gatilho automático.
+   */
+  @IsInt()
+  @Min(0)
+  @Max(1000)
+  @IsOptional()
+  autoAnalysisPerUserDaily?: number;
 }

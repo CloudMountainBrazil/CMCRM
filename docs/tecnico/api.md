@@ -21,6 +21,7 @@ A API HTTP fica sob o prefixo `/api`. A referência viva e completa é o Swagger
 | Grupos econômicos | `/api/economic-groups` | Agrupa empresas relacionadas |
 | Oportunidades | `/api/opportunities` | Lista, detalhe, atribuição e troca de responsável (`PATCH /sem-dono/:id/dono`: Administrador, Gestor da equipe e Diretor trocam, inclusive dono inativo; destino ativo com perfil comercial; a empresa sem dono acompanha), fila sem dono (inclui dono inativo) |
 | Funil | `/api/pipelines` | Etapas e pipeline |
+| Criar oportunidade | `POST /api/opportunities` | `stageId` de etapa ganha/perdida responde 400: a oportunidade nasce em etapa aberta e fecha pelo `PATCH .../stage` (CRM-Q3 c) |
 | Mover etapa | `PATCH /api/opportunities/:id/stage` | Ganha/perdida volta a aberta (limpa o desfecho, grava histórico); mesma etapa responde 400 |
 | Reaberturas | `GET /api/opportunities/:id/reopenings` | Desfecho anterior (ganha/perdida), motivo da perda, quem reabriu e quando; vem da migration 0148 |
 | Linha do tempo do negócio | `GET /api/opportunities/:id/timeline` | Marcos de negócio da oportunidade, das propostas e das aprovações (criação, etapa, proposta enviada, aprovações, aceite/recusa, ganho/perda, responsável), sem detalhe técnico; 404 fora do escopo de visibilidade (CRM-CADEIA) |
@@ -86,3 +87,5 @@ No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakehold
 - `POST /companies/cnpj-analysis`: 20 chamadas por minuto por IP (mesmo teto de `/cnpj-enrichment/lookup`).
 - `GET /companies/:id/intelligence/runs/:runId`: 404 se a execução não for da empresa do caminho.
 - `PUT /external/presales/v1/demands/:ref/proposals/:version/document`: sem `X-Pair-Key` válido o corpo não é lido (401/403 antes do parse).
+
+- `GET/PATCH /api/ai/org-settings` (CRM-Q3 b): além de `aiEnabled` e `monthlyBudgetUsd`, trazem `autoAnalysisPerUserDaily` (0 a 1000; 0 desliga a análise automática de empresa por IA) e `autoAnalysisPerUserDailyDefault` (20). O `PATCH` é só do Administrador e a mudança é auditada.

@@ -320,9 +320,11 @@ function IndicadoresDoCiclo({
 export function AdminAiUsagePage() {
   const [recorte, setRecorte] = useState<AiUsageGroupBy>("user");
   const [orcamentoAberto, setOrcamentoAberto] = useState(false);
+  const [limiteAberto, setLimiteAberto] = useState(false);
 
   const card = useAsyncData(() => getAiCard(), []);
   const consumo = useAsyncData(() => getAiUsage(recorte), [recorte]);
+  const ajustes = useAsyncData(() => getOrgAiSettings(), []);
 
   const erroDoCard = card.error
     ? mensagemDeCarregamento(card.error, "o ciclo de faturamento")
@@ -375,6 +377,32 @@ export function AdminAiUsagePage() {
         />
       </SectionCard>
 
+      <SectionCard
+        title="Análise automática de empresas"
+        description="Ao criar uma empresa ou torná-la estratégica, a IA gera a análise de conta sozinha. Este é o limite de análises automáticas que cada usuário pode disparar em 24 horas."
+        density="compacta"
+        actions={
+          <Button variant="secondary" onClick={() => setLimiteAberto(true)}>
+            Editar limite
+          </Button>
+        }
+      >
+        {ajustes.data ? (
+          <p className="type-aux text-text" data-testid="limite-analise-automatica">
+            {ajustes.data.autoAnalysisPerUserDaily === 0
+              ? "Desligada: nenhuma análise automática é gerada."
+              : `${formatCount(ajustes.data.autoAnalysisPerUserDaily)} por usuário a cada 24 horas.`}{" "}
+            <span className="text-text-muted">
+              Padrão: {formatCount(ajustes.data.autoAnalysisPerUserDailyDefault)} por usuário a cada
+              24 horas. Passado o limite, a empresa é criada normalmente e a análise sai pelo botão
+              da própria empresa.
+            </span>
+          </p>
+        ) : (
+          <SkeletonStack widths={["60%"]} />
+        )}
+      </SectionCard>
+
       <Tabs
         ariaLabel="Recorte do consumo de IA"
         value={recorte}
@@ -400,6 +428,15 @@ export function AdminAiUsagePage() {
           ))}
         </SectionCard>
       ) : null}
+
+      <DialogDeLimiteAutomatico
+        open={limiteAberto}
+        onOpenChange={setLimiteAberto}
+        onSalvo={() => {
+          setLimiteAberto(false);
+          ajustes.refetch();
+        }}
+      />
 
       <DialogDeOrcamento
         open={orcamentoAberto}
@@ -477,6 +514,82 @@ function DialogDeOrcamento({
         <div className="flex gap-2">
           <Button onClick={() => void salvar()} disabled={salvando || settings.loading}>
             {salvando ? "Salvando…" : "Salvar orçamento"}
+          </Button>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * CRM-Q3 (b): o limite de análises automáticas por usuário. Diálogo próprio, e não o do
+ * orçamento: são decisões diferentes (quanto a organização gasta no mês x quantas análises sem
+ * pedido cada pessoa pode disparar por dia).
+ */
+function DialogDeLimiteAutomatico({
+  open,
+  onOpenChange,
+  onSalvo,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSalvo: () => void;
+}) {
+  const [valor, setValor] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  const settings = useAsyncData(() => getOrgAiSettings(), [open]);
+  const valorAtual = valor ?? (settings.data ? String(settings.data.autoAnalysisPerUserDaily) : "");
+  const padrao = settings.data?.autoAnalysisPerUserDailyDefault;
+
+  async function salvar() {
+    const texto = valorAtual.trim();
+    const parsed = Number(texto);
+    if (texto === "" || !Number.isInteger(parsed) || parsed < 0 || parsed > 1000) {
+      setErro("Informe um número inteiro de 0 a 1000.");
+      return;
+    }
+    setSalvando(true);
+    setErro(null);
+    try {
+      await updateOrgAiSettings({ autoAnalysisPerUserDaily: parsed });
+      setValor(null);
+      onSalvo();
+    } catch (err) {
+      setErro(mensagemDeAcao(err, "salvar o limite de análises automáticas"));
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Limite de análises automáticas por usuário"
+      description="Quantas análises de IA cada usuário pode disparar sozinho em 24 horas, ao criar empresas ou torná-las estratégicas. O botão de análise da empresa não entra nesta conta."
+    >
+      <div className="flex flex-col gap-3">
+        <Field
+          label="Análises automáticas por usuário a cada 24 horas"
+          htmlFor="limite-analise-automatica"
+          help={`Use 0 para desligar a análise automática. Padrão: ${padrao ?? "—"}. Máximo: 1000.`}
+        >
+          <Input
+            id="limite-analise-automatica"
+            inputMode="numeric"
+            value={valorAtual}
+            onChange={(event) => setValor(event.target.value)}
+          />
+        </Field>
+        {erro ? <InlineError message={erro} /> : null}
+        <div className="flex gap-2">
+          <Button onClick={() => void salvar()} disabled={salvando || settings.loading}>
+            {salvando ? "Salvando…" : "Salvar limite"}
           </Button>
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             Cancelar

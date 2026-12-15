@@ -16,6 +16,7 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import { AGENT_CATALOG, agentReadsOrgWideData, getAgentDefinition } from "./agent-catalog.js";
 import { AiAgentsTemporalClientService } from "./ai-agents-temporal-client.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
+import { AUTO_ANALYSIS_PER_USER_DAILY_DEFAULT } from "../account-intelligence/auto-analysis-limit.js";
 import type { UpdateAgentSettingsDto } from "./dto/update-agent-settings.dto.js";
 import type { UpdateOrgAiSettingsDto } from "./dto/update-org-ai-settings.dto.js";
 
@@ -86,7 +87,11 @@ export class AiAgentsService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const org = await trx
         .selectFrom("organizations")
-        .select(["ai_enabled as aiEnabled", "ai_monthly_budget_usd as monthlyBudgetUsd"])
+        .select([
+          "ai_enabled as aiEnabled",
+          "ai_monthly_budget_usd as monthlyBudgetUsd",
+          "ai_auto_analysis_per_user_daily as autoAnalysisPerUserDaily",
+        ])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();
       // Consumo do período vigente (ciclo de cobrança, ou mês civil sem heartbeat), sem gravar:
@@ -96,6 +101,9 @@ export class AiAgentsService {
       return {
         aiEnabled: org.aiEnabled,
         monthlyBudgetUsd: Number(org.monthlyBudgetUsd),
+        /** CRM-Q3 (b): teto de análises automáticas por usuário em 24h, e o padrão que a tela mostra. */
+        autoAnalysisPerUserDaily: org.autoAnalysisPerUserDaily,
+        autoAnalysisPerUserDailyDefault: AUTO_ANALYSIS_PER_USER_DAILY_DEFAULT,
         // 6 casas desde a Fase 2 (migration 0039) — arredondar só na exibição.
         currentMonthUsageUsd: budget.usageUsd,
         /** Chave do período: `AAAA-MM-DD` do início do ciclo de cobrança, ou `AAAA-MM` (fallback mês civil). */
@@ -115,6 +123,8 @@ export class AiAgentsService {
       const patch: Record<string, unknown> = {};
       if (dto.aiEnabled !== undefined) patch.ai_enabled = dto.aiEnabled;
       if (dto.monthlyBudgetUsd !== undefined) patch.ai_monthly_budget_usd = dto.monthlyBudgetUsd;
+      if (dto.autoAnalysisPerUserDaily !== undefined)
+        patch.ai_auto_analysis_per_user_daily = dto.autoAnalysisPerUserDaily;
       if (Object.keys(patch).length > 0) {
         await trx
           .updateTable("organizations")

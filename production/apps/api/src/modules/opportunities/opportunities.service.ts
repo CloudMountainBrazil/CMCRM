@@ -539,11 +539,20 @@ export class OpportunitiesService {
         // pipeline/etapa inconsistente entre si.
         const explicitStage = await trx
           .selectFrom("stages")
-          .select(["is_active as isActive", "pipeline_id as pipelineId"])
+          .select(["is_active as isActive", "pipeline_id as pipelineId", "type"])
           .where("id", "=", dto.stageId)
           .executeTakeFirst();
         if (!explicitStage || !explicitStage.isActive || explicitStage.pipelineId !== pipelineId) {
           throw new BadRequestException("etapa inválida, desativada ou de outro pipeline");
+        }
+        // CRM-Q3 (c), decisão do dono 15/12/2026 ("Bloquear"): oportunidade não nasce já ganha ou
+        // perdida — o fechamento passa sempre por `moveStage`, que aplica as regras (motivo da
+        // perda, itens, aviso de ganho, trilha de valor). Antes, a linha entrava com status
+        // 'aberta' numa etapa de fechamento: etapa e status discordavam e nenhuma regra rodava.
+        if (explicitStage.type !== "aberta") {
+          throw new BadRequestException(
+            "Uma oportunidade nova não pode nascer em etapa ganha ou perdida. Crie-a em uma etapa aberta e feche pela movimentação de etapa, que aplica as regras de fechamento.",
+          );
         }
       }
 

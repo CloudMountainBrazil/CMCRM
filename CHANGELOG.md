@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### As 3 decisões do dono sobre o piloto de auditoria (15/12/2026, fix/crm-q3)
+- **Demanda amarrada ao par.** A demanda do Pré-vendas passa a guardar o par que a carregou (migration `0159`, `presales_demands.pair_id`). A elegibilidade de organização e o `demand_ref` só valem para o próprio par; demandas antigas, sem par, continuam lidas como antes. Enviar uma demanda passa a confirmar o par no CMSaaS (se ele não responde, o envio é recusado com 503 e nada é gravado).
+- **Limite de análises automáticas de IA por usuário.** Em Administração > Consumo de IA, o Administrador define quantas análises automáticas (ao criar empresa ou torná-la estratégica) cada usuário dispara em 24 horas. Padrão 20, `0` desliga, máximo 1000 (migration `0160`). Passado o limite, a empresa é criada e a análise sai pelo botão da empresa. A mudança é auditada.
+- **Oportunidade não nasce ganha ou perdida.** `POST /api/opportunities` com etapa de fechamento responde 400; o fechamento passa pelas regras da movimentação de etapa.
+- **Testes.** `crm-q3-par-da-demanda`, `crm-q3-limite-analise-automatica`, `crm-q3-criar-oportunidade-etapa-fechada`.
+
 ### Piloto da skill de auditoria: 13 achados triados, 9 corrigidos (15/12/2026, fix/crm-cf)
 - **Origem.** Relatório `PILOTO-CLOUDFLARE.md` (QUALITY, 15/12/2026). Cada achado foi conferido no código; os 2 falsos (autoaprovação de desconto, protegida em `approvals.service.ts:619-640`) ficam fora.
 - **Corrigido, sem mudança visível ao usuário.** (1) Corpo `octet-stream` de 25 MB só é lido com chave de par válida (`octet-stream-pair-gate.ts`, gancho `onRequest`). (2) Reassunção de reserva de idempotência abandonada passa a ser atômica (UPDATE condicionado à idade). (3) Cache do verificador de par expulsa só a entrada mais antiga, não zera tudo. (4) Descartes simultâneos de proposta serializam pela trava da oportunidade. (5) Eliminação LGPD retoma a purga da trilha e o livro quando falham depois do commit (pedido formal e anonimização direta); a trilha não é apagada além do que a purga já fazia. (6) Moeda de proposta fora da ISO 4217 é 400, não 500 com proposta presa. (7) Consulta de execução de inteligência só aceita execução da própria empresa (404 nas demais). (8) `POST /companies/cnpj-analysis` ganha o teto de 20/min por IP do `/cnpj-enrichment/lookup`. (9) DTO de oportunidade: probabilidade inteira 0 a 100, nome até 500, próxima ação até 2000, riscos até 100 itens de 1000.
