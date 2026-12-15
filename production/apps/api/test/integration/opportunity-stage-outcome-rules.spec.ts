@@ -148,6 +148,40 @@ describe("OpportunitiesService.moveStage — regras de ganho/perda (D-GANHO-PERD
     expect(atualizada.status).toBe("ganha");
   });
 
+  it("HML87: o aviso de aceite (?ganhar=1) só vira lido quando o ganho acontece", async () => {
+    const id = await criarOportunidade("Aviso de aceite", "50000");
+    const db = getMigratorDb();
+    const aviso = await db
+      .insertInto("notifications")
+      .values({
+        organization_id: org.id,
+        user_id: admin.id,
+        kind: "presales_demand",
+        title: "O cliente aceitou a proposta (teste)",
+        route: `/app/opportunities/${id}?ganhar=1`,
+      } as never)
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+    const lido = async () =>
+      (
+        await db
+          .selectFrom("notifications")
+          .select("read_at")
+          .where("id", "=", aviso.id)
+          .executeTakeFirstOrThrow()
+      ).read_at;
+    // ganho recusado (sem data de fechamento): o aviso continua não lido
+    await expect(
+      service.moveStage(tenantOf(org, admin), admin.email, id, { stageId: stageGanha.stageId }),
+    ).rejects.toThrow(BadRequestException);
+    expect(await lido()).toBeNull();
+    await service.moveStage(tenantOf(org, admin), admin.email, id, {
+      stageId: stageGanha.stageId,
+      expectedCloseDate: "2026-12-01",
+    });
+    expect(await lido()).not.toBeNull();
+  });
+
   it("perdida: recusa motivo de 1 caractere quando não há lista cadastrada", async () => {
     const id = await criarOportunidade("Perda motivo curto", "10000");
     await expect(

@@ -29,6 +29,7 @@ import { formatarMoeda, rotuloDoStatusDaProposta, versaoExibida } from "./format
 import { handleDownloadProposalDocument } from "./downloadProposalDocument.js";
 import { ProposalItemsTable } from "./ProposalItemsTable.js";
 import { formatDecimalBR } from "../../shared/number.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 /*
  * Fase do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): `Badge`/`Button`/
@@ -275,7 +276,7 @@ function frasesDaAprovacao(origem: ProposalPresalesOriginDto): string {
   }
   const partes = ["Aprovação final"];
   if (origem.approvedByName) partes.push(`por ${origem.approvedByName}`);
-  if (origem.approvedAt) partes.push(`em ${new Date(origem.approvedAt).toLocaleString("pt-BR")}`);
+  if (origem.approvedAt) partes.push(`em ${formatEventTimestamp(origem.approvedAt)}`);
   if (origem.approvalMaxDiscountPercent !== null) {
     partes.push(`· teto de desconto de lá: ${origem.approvalMaxDiscountPercent}%`);
   }
@@ -295,7 +296,7 @@ export function frasesDasEtapas(origem: ProposalPresalesOriginDto): string[] {
     const quem = etapa.approvedByName
       ? ` aprovada por ${etapa.approvedByName}${papel}`
       : ` aprovada${papel}`;
-    return `${posicao}${quem} em ${new Date(etapa.approvedAt).toLocaleString("pt-BR")}.`;
+    return `${posicao}${quem} em ${formatEventTimestamp(etapa.approvedAt)}.`;
   });
 }
 

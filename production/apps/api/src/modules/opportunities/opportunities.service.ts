@@ -1007,6 +1007,23 @@ export class OpportunitiesService {
         })
         .execute();
 
+      /*
+       * HML87: o aviso de aceite do cliente (`?ganhar=1`) só vira lido quando o ganho acontece —
+       * abrir o diálogo e cancelar o deixa não lido. Fechado o ganho, o aviso de quem quer que o
+       * tenha recebido perdeu o objeto.
+       */
+      if (status === "ganha") {
+        await trx
+          .updateTable("notifications")
+          .set({ read_at: new Date().toISOString() })
+          .where("read_at", "is", null)
+          .where("route", "in", [
+            `/opportunities/${id}?ganhar=1`,
+            `/app/opportunities/${id}?ganhar=1`,
+          ])
+          .execute();
+      }
+
       /**
        * U-CRMB-22 onda 4 (GANCHO real, D-AUTOMACOES, dono 09/11/2026). `mudanca_etapa` só
        * existe para `opportunity` (`isStageTriggerAllowed`) — gancho único desta entidade,

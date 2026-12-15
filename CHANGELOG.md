@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### HML87: aviso de aceite e fuso da aba Propostas (14/12/2026, fix/crm-h87)
+- **Aviso lido ao abrir.** Causa: `handleNotificationClick` (`shell/AppBar.tsx`) chamava `PATCH /notifications/:id/read` em todo clique, inclusive no aviso `?ganhar=1`; cancelar o diálogo com Esc já o tinha escondido. Agora o clique nesse aviso só navega; `moveStage` marca como lidos os avisos `?ganhar=1` da oportunidade quando o ganho é gravado. "Marcar como lido" segue valendo.
+- **Hora em UTC na aba Propostas.** Causa: `frasesDasEtapas`/origem do Pre-Sales usavam `new Date(x).toLocaleString("pt-BR")` (fuso do navegador, UTC no navegador de teste), enquanto o Histórico usa `shared/datetime.ts` (America/Sao_Paulo, regra da casa). Trocado por `formatEventTimestamp`; mesmo defeito em `ValueTrailPanel`.
+- **Testes.** `AppBar.test.tsx` (aviso fica não lido), `final2.test.ts` (22:18:19 em São Paulo), `opportunity-stage-outcome-rules.spec.ts` (lido só no ganho). Sem migration.
+
 ### Esteira da master destravada (14/12/2026, fix/ci-cb356a70)
 - **Causa nova (cb356a70).** Um symlink `production/apps/web/node_modules` entrou no commit b3bcf94e; o `.gitignore` tinha `node_modules/` (só pasta), então não o barrava. O `pnpm install` do runner falhava com `ERR_PNPM_PACKAGE_MANAGER_SYMLINK_FAILED` em todos os jobs. O symlink saiu do índice e o `.gitignore` agora tem `node_modules`.
 - **Falhas que já vinham de 3a938baa e adfbd10b.** `cmiam-machine-routes` R15 esperava `/admin/users`, mas o aviso sai com `/app/admin/users` desde o CRM-VIDEO2 (teste corrigido). `session-revocation-cache` montava o guard sem `revogadaPorDesativacao` (mock completado). `EventManager.participantes` estourava 5 s a frio no runner (timeout do teste em 20 s).

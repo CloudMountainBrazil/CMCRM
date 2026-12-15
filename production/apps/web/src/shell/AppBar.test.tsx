@@ -327,8 +327,8 @@ describe("AppBar — aviso de aceite da proposta (CMPCP item 3)", () => {
     await user.click(await screen.findByRole("button", { name: /Notificações — 1 não lida/ }));
     await user.click(await screen.findByRole("menuitem", { name: /Marcar como ganha/ }));
     expect(await screen.findByTestId("destino-oportunidade")).toBeInTheDocument();
-    // a ação só navega: nenhuma chamada de mover etapa existe neste módulo, só o "lido"
-    expect(avisos.markNotificationRead).toHaveBeenCalledWith("ac1");
+    // HML87: a ação só navega; o aviso fica NÃO lido (o servidor marca quando o ganho acontece)
+    expect(avisos.markNotificationRead).not.toHaveBeenCalledWith("ac1");
   });
 
   it("por teclado: setas chegam ao item e Enter abre a oportunidade com ?ganhar=1", async () => {

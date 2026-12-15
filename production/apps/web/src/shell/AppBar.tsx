@@ -232,7 +232,11 @@ export function AppBar({
   const unreadCount = notifications.filter((n) => !n.readAt).length;
 
   function handleNotificationClick(notification: NotificationDto) {
-    if (!notification.readAt) {
+    // HML87: o aviso de aceite (`?ganhar=1`) só sai de "não lido" quando o ganho for confirmado
+    // (o servidor marca em `moveStage`) ou por "Marcar como lido". Abrir o diálogo e cancelar
+    // com Esc não pode esconder o botão "Marcar como ganha".
+    const pedeGanho = oportunidadeParaGanhar(notification.route) !== null;
+    if (!notification.readAt && !pedeGanho) {
       setNotifications((current) =>
         current.map((n) =>
           n.id === notification.id ? { ...n, readAt: new Date().toISOString() } : n,

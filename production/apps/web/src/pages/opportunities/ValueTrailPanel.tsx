@@ -1,3 +1,4 @@
+import { formatEventTimestamp } from "../../shared/datetime.js";
 import { AccountCard, CardEmpty } from "../../shared/DetailCard.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
@@ -78,7 +79,7 @@ export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
                   daquele momento) que sustenta o KPI por etapa.
                 */}
                 {entrada.stageName ? ` · em ${entrada.stageName}` : ""} ·{" "}
-                {new Date(entrada.occurredAt).toLocaleString("pt-BR")}
+                {formatEventTimestamp(entrada.occurredAt)}
               </span>
               {entrada.note ? (
                 <span className="font-sans type-aux text-text-muted">{entrada.note}</span>

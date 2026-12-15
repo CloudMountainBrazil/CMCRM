@@ -47,4 +47,21 @@ describe("proposta do Pre-Sales no cartão", () => {
     expect(f[0]).toMatch(/^Etapa 1 de 2 aprovada por Ana \(Gerente\) em /u);
     expect(f[1]).toMatch(/^Etapa 2 de 2 aprovada por Beto em /u);
   });
+  it("HML87: a hora da aprovação é a de São Paulo (shared/datetime), não a do navegador", () => {
+    const origem = {
+      approvals: [
+        {
+          step: 1,
+          stepsTotal: 1,
+          approvedByName: "Ana",
+          approverRole: null,
+          approvedAt: "2026-12-15T01:18:19Z",
+        },
+      ],
+    } as unknown as ProposalPresalesOriginDto;
+    // 01:18:19 UTC = 22:18:19 do dia 14 em São Paulo (UTC-3), a mesma hora do Histórico.
+    expect(frasesDasEtapas(origem)[0]).toBe(
+      "Etapa 1 de 1 aprovada por Ana em 14/12/2026, 22:18:19.",
+    );
+  });
 });
