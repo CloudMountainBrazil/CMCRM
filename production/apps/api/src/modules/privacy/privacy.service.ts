@@ -356,11 +356,9 @@ export class PrivacyService {
         });
       if (pendente) {
         return {
-          subjectType,
-          subjectId,
           subjectLabel: ERASED_SUBJECT_LABEL,
           requestId: pendente.id,
-          ...pendente.result,
+          result: pendente.result,
         };
       }
       const subjectLabel = await this.resolveSubjectLabel(trx, subjectType, subjectId);
@@ -394,33 +392,28 @@ export class PrivacyService {
         .returning("id")
         .executeTakeFirstOrThrow();
 
-      return { subjectType, subjectId, subjectLabel, requestId: inserido.id, ...result };
-    }).then(async (outcome) => {
+      return { subjectLabel, requestId: inserido.id, result };
+    }).then(async ({ subjectLabel, requestId, result }) => {
       const trail = await this.temporal.purgeSubjectAudit(
         tenantContext.organizationId,
-        outcome.auditEntityIds ?? [],
+        (result.auditEntityIds as string[] | undefined) ?? [],
       );
       await this.temporal.recordErasure({
         organizationId: tenantContext.organizationId,
         kind: subjectType,
         subjectId,
       });
-      // Purga e livro terminaram: tira a marca de "fase anonimizado" do pedido.
-      const { requestId, ...resto } = outcome;
+      // Purga e livro terminaram: tira a marca de "fase anonimizado" do pedido. O resultado
+      // gravado NUNCA leva o nome do titular (`subjectLabel` só existe na resposta ao chamador).
+      const completo = { ...result, auditEntriesDeleted: trail.auditEntriesDeleted };
       await withTenant(this.db, tenantContext, (trx) =>
         trx
           .updateTable("data_subject_requests")
-          .set({
-            result: JSON.stringify({
-              ...resto,
-              fase: undefined,
-              auditEntriesDeleted: trail.auditEntriesDeleted,
-            }),
-          })
+          .set({ result: JSON.stringify(completo) })
           .where("id", "=", requestId)
           .execute(),
       );
-      return { ...resto, auditEntriesDeleted: trail.auditEntriesDeleted };
+      return { subjectType, subjectId, subjectLabel, ...completo };
     });
   }
 
