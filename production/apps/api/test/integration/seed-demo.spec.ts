@@ -308,7 +308,8 @@ describe("seed-demo: semente fictícia de demonstração", () => {
   it("CRM-VIDEO1: Diego e Camila têm meta PESSOAL do mês e o Diego tem reunião no dia da semente", async () => {
     const pessoais = await sql<{ email: string; n: string }>`
       select u.email, count(*)::text as n from sales_targets t join users u on u.id = t.user_id
-      where t.source = 'pessoal' and t.period_start <= current_date and t.period_end >= current_date
+      where t.source = 'pessoal' and t.period_start <= (now() at time zone 'America/Sao_Paulo')::date
+        and t.period_end >= (now() at time zone 'America/Sao_Paulo')::date
       group by u.email order by u.email`.execute(migratorDb);
     expect(pessoais.rows.map((x) => x.email)).toEqual([
       "camila.andrade@exemplo.invalid",
@@ -317,7 +318,8 @@ describe("seed-demo: semente fictícia de demonstração", () => {
     const hoje = await sql<{ n: string }>`
       select count(*)::text as n from meetings m join users u on u.id = m.created_by_user_id
       where u.email = 'diego.pereira@exemplo.invalid'
-        and m.scheduled_at >= date_trunc('day', now()) and m.scheduled_at < date_trunc('day', now()) + interval '1 day'`.execute(
+        and m.scheduled_at >= date_trunc('day', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'
+        and m.scheduled_at < (date_trunc('day', now() at time zone 'America/Sao_Paulo') + interval '1 day') at time zone 'America/Sao_Paulo'`.execute(
       migratorDb,
     );
     expect(Number(hoje.rows[0]!.n)).toBe(1);
