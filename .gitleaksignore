@@ -49,3 +49,7 @@ f80a186fdf222dd983787348d8ddc97da3b130c0:production/apps/api/test/unit/report-pr
 f80a186fdf222dd983787348d8ddc97da3b130c0:production/apps/api/test/unit/report-problem-redact-secrets.spec.ts:jwt:30
 # CRM-W2: falso positivo (key de definicao de campo personalizado em teste, nao segredo). Historico permanente: o commit ad7377c1 nao e reescrito (regra EXC3 da esteira).
 ad7377c1094bc2e56bfc8efb1d17bfffb64e4ba7:production/apps/api/test/integration/custom-field-values-put.spec.ts:generic-api-key:76
+# CRM-CF: mesmas tres fixtures sinteticas acima (report-problem-redact-secrets.spec.ts), copiadas por engano para production/ssh/ no commit 253ba3a2 e removidas em aacf5824. Falso positivo; historico permanente (nao reescrito, regra EXC3 da esteira).
+253ba3a22fbaaa4973426389f3b1e4482e9ac9cb:production/ssh/test/unit/report-problem-redact-secrets.spec.ts:generic-api-key:54
+253ba3a22fbaaa4973426389f3b1e4482e9ac9cb:production/ssh/test/unit/report-problem-redact-secrets.spec.ts:generic-api-key:63
+253ba3a22fbaaa4973426389f3b1e4482e9ac9cb:production/ssh/test/unit/report-problem-redact-secrets.spec.ts:jwt:30
