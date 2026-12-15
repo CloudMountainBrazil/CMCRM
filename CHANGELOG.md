@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Consumo de IA: botões de edição só para quem salva (15/12/2026, fix/crm-q3c)
+- **Defeito.** Em Administração > Consumo de IA, "Editar limite" e "Editar orçamento" apareciam para quem não é Administrador da Organização; ao salvar, a API respondia 403 ("Você não tem permissão") e nada mudava. Os dois botões agora só aparecem para o Administrador, a mesma regra do servidor (`OrgAdminGuard` em `PATCH /api/ai/org-settings`: `users.role = org_admin`). Quem só lê continua vendo o limite e o orçamento.
+- **Teste.** `AdminAiUsagePage.permissao.test.tsx` (com e sem permissão).
+
 ### As 3 decisões do dono sobre o piloto de auditoria (15/12/2026, fix/crm-q3)
 - **Demanda amarrada ao par.** A demanda do Pré-vendas passa a guardar o par que a carregou (migration `0159`, `presales_demands.pair_id`). A elegibilidade de organização e o `demand_ref` só valem para o próprio par; demandas antigas, sem par, continuam lidas como antes. Enviar uma demanda passa a confirmar o par no CMSaaS (se ele não responde, o envio é recusado com 503 e nada é gravado).
 - **Limite de análises automáticas de IA por usuário.** Em Administração > Consumo de IA, o Administrador define quantas análises automáticas (ao criar empresa ou torná-la estratégica) cada usuário dispara em 24 horas. Padrão 20, `0` desliga, máximo 1000 (migration `0160`). Passado o limite, a empresa é criada e a análise sai pelo botão da empresa. A mudança é auditada.

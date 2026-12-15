@@ -25,6 +25,7 @@ import {
 import { getOrgAiSettings, updateOrgAiSettings } from "../../api/ai.js";
 import { deltaDeContagem, serieOuNada } from "../../api/trends.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { useShellData } from "../../shell/useSession.js";
 import { formatUsd } from "../../shared/currency.js";
 import { formatDateOnly, formatDateOnlyShort } from "../../shared/datetime.js";
 import { mensagemDeAcao, mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -321,6 +322,9 @@ export function AdminAiUsagePage() {
   const [recorte, setRecorte] = useState<AiUsageGroupBy>("user");
   const [orcamentoAberto, setOrcamentoAberto] = useState(false);
   const [limiteAberto, setLimiteAberto] = useState(false);
+  // `PATCH /ai/org-settings` (orçamento e limite) é do `OrgAdminGuard`: só `users.role === "org_admin"`
+  // salva. Quem só lê vê o valor, sem botão que termine em "Você não tem permissão".
+  const podeEditar = useShellData().user?.role === "org_admin";
 
   const card = useAsyncData(() => getAiCard(), []);
   const consumo = useAsyncData(() => getAiUsage(recorte), [recorte]);
@@ -349,9 +353,11 @@ export function AdminAiUsagePage() {
       title="Consumo de IA"
       description="Quanto esta instalação consumiu de IA no ciclo, e por quem."
       actions={
-        <Button variant="secondary" onClick={() => setOrcamentoAberto(true)}>
-          Editar orçamento
-        </Button>
+        podeEditar ? (
+          <Button variant="secondary" onClick={() => setOrcamentoAberto(true)}>
+            Editar orçamento
+          </Button>
+        ) : undefined
       }
     >
       {erroDoCard ? <InlineError message={erroDoCard} variant="banner" /> : null}
@@ -382,9 +388,11 @@ export function AdminAiUsagePage() {
         description="Ao criar uma empresa ou torná-la estratégica, a IA gera a análise de conta sozinha. Este é o limite de análises automáticas que cada usuário pode disparar em 24 horas."
         density="compacta"
         actions={
-          <Button variant="secondary" onClick={() => setLimiteAberto(true)}>
-            Editar limite
-          </Button>
+          podeEditar ? (
+            <Button variant="secondary" onClick={() => setLimiteAberto(true)}>
+              Editar limite
+            </Button>
+          ) : undefined
         }
       >
         {ajustes.data ? (

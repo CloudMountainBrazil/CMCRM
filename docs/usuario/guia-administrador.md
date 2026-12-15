@@ -48,7 +48,7 @@ A integração com o PreSales é ligada no CMSaaS. Aqui você só vê o estado.
 ## IA
 
 - **Agentes de IA**: configure agentes, habilidades, base de conhecimento e o nível de autonomia.
-- **Consumo de IA**: acompanhe o uso e o orçamento do ciclo. O custo é controlado pelo CMSaaS.
+- **Consumo de IA**: acompanhe o uso e o orçamento do ciclo. O custo é controlado pelo CMSaaS. Os botões Editar orçamento e Editar limite aparecem só para o Administrador da Organização; os demais perfis com acesso à tela veem os valores, sem editar.
   - **Análise automática de empresas**: ao criar uma empresa ou torná-la estratégica, a IA gera a análise de conta sozinha. Em "Editar limite", defina quantas análises automáticas cada usuário pode disparar em 24 horas. O padrão é 20 por usuário; 0 desliga a análise automática (o máximo é 1000). Quando o usuário chega ao limite, a empresa é criada do mesmo jeito e a análise sai pelo botão da própria empresa. A mudança do limite fica registrada na trilha de auditoria.
 - Ações de IA que mudam dados seguem as regras de aprovação.
 
