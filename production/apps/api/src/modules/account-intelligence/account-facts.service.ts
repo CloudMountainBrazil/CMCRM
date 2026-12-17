@@ -243,6 +243,8 @@ export class AccountFactsService {
         ])
         .where("opportunities.company_id", "=", company.id)
         .where("opportunities.deleted_at", "is", null)
+        // CMPEX F7 (A1): aditivo fora de contagem e valor de ganhos.
+        .where("opportunities.kind", "=", "standard")
         .execute(),
       trx
         .selectFrom("company_people")

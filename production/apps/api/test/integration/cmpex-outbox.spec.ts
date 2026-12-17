@@ -76,7 +76,7 @@ describe("CMPEX F7 — outbox de eventos de venda (0161)", () => {
         enabled: true,
         config: JSON.stringify({
           pairId: "par-teste",
-          eventsUrl: "https://cmpex.sim.example.net/events",
+          eventsUrl: "https://cmpex.sim.example.net",
           ...config,
         }),
       })
@@ -503,7 +503,7 @@ describe("CMPEX F7 — outbox de eventos de venda (0161)", () => {
         .set({
           config: JSON.stringify({
             pairId: "par-teste",
-            eventsUrl: "https://cmpex.sim.example.net/events",
+            eventsUrl: "https://cmpex.sim.example.net",
             wonRequiresAcceptedProposal: true,
           }),
         })
@@ -537,7 +537,7 @@ describe("CMPEX F7 — outbox de eventos de venda (0161)", () => {
         .set({
           config: JSON.stringify({
             pairId: "par-teste",
-            eventsUrl: "https://cmpex.sim.example.net/events",
+            eventsUrl: "https://cmpex.sim.example.net",
           }),
         })
         .where("organization_id", "=", org.id)
@@ -548,7 +548,7 @@ describe("CMPEX F7 — outbox de eventos de venda (0161)", () => {
 
     it("a opção NÃO liga sem par com o PreSales (bloqueio por organização) e o endereço precisa ser https/FQDN", async () => {
       const catalogo = new IntegrationCatalogService(getMigratorDb() as never);
-      const base = { pairId: "par-teste", eventsUrl: "https://cmpex.sim.example.net/events" };
+      const base = { pairId: "par-teste", eventsUrl: "https://cmpex.sim.example.net" };
       await expect(
         catalogo.configureGeneric(tenantOf(org, admin), admin.email, "cmpex", true, {
           ...base,
@@ -562,19 +562,22 @@ describe("CMPEX F7 — outbox de eventos de venda (0161)", () => {
         }),
       ).rejects.toThrow(BadRequestException);
       // sem a opção, a configuração é aceita e o segredo vai cifrado (nunca em config)
-      await catalogo.configureGeneric(tenantOf(org, admin), admin.email, "cmpex", true, {
-        ...base,
-        pairKey: "chave-de-saida-teste",
-      });
+      // A3: o endereço do par é só o endereço; caminho embutido é recusado (o caminho é fixo).
+      await expect(
+        catalogo.configureGeneric(tenantOf(org, admin), admin.email, "cmpex", true, {
+          ...base,
+          eventsUrl: "https://cmpex.sim.example.net/events",
+        }),
+      ).rejects.toThrow(BadRequestException);
+      // A4: a chave de saída não é campo da tela (vem da licença assinada); a configuração é aceita.
+      await catalogo.configureGeneric(tenantOf(org, admin), admin.email, "cmpex", true, base);
       const linha = await db()
         .selectFrom("integration_settings")
         .select(["config", "secret_ciphertext"])
         .where("organization_id", "=", org.id)
         .where("integration_key", "=", "cmpex")
         .executeTakeFirstOrThrow();
-      expect(JSON.stringify(linha.config)).not.toContain("chave-de-saida-teste");
-      expect(linha.secret_ciphertext).toBeTruthy();
-      expect(linha.secret_ciphertext).not.toContain("chave-de-saida-teste");
+      expect(linha.secret_ciphertext).toBeNull();
     });
   });
 

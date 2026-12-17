@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { encryptSecret } from "integrations-security";
+import { aplicarChaveCmpexDaLicenca } from "db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CmpexInboundService } from "../../src/modules/cmpex/cmpex-inbound.service.js";
 import { CmpexOutboxDrainerService } from "../../src/modules/cmpex/cmpex-outbox-drainer.service.js";
@@ -80,9 +80,8 @@ describe("CMPEX F7 — entrega do outbox e porta de máquina (simulador local do
         enabled: true,
         config: JSON.stringify({
           pairId: PAR.pairId,
-          eventsUrl: "https://cmpex.sim.example.net/events",
+          eventsUrl: "https://cmpex.sim.example.net",
         }),
-        secret_ciphertext: encryptSecret(JSON.stringify({ pairKey: CHAVE_DE_SAIDA })),
       })
       .execute();
     return { company, pipeline: p.id, ids };
@@ -126,6 +125,8 @@ describe("CMPEX F7 — entrega do outbox e porta de máquina (simulador local do
     pipelineId = m.pipeline;
     [etapa.a1, etapa.a2, etapa.ganha] = m.ids as [string, string, string];
     await montar(outra, "Cliente B");
+    // A4: a chave de saída vem da licença assinada do CMSaaS (campo pair_key_cmpex), simulada aqui.
+    await aplicarChaveCmpexDaLicenca(getMigratorDb(), { pair_key_cmpex: CHAVE_DE_SAIDA });
     drenador = new CmpexOutboxDrainerService(getAppDb());
     drenador.fetchImpl = async (url, init) => {
       const corpo = Buffer.from(init.body as Uint8Array);
@@ -143,7 +144,14 @@ describe("CMPEX F7 — entrega do outbox e porta de máquina (simulador local do
         redirect: init.redirect,
       };
       recebidos.push(r);
-      return new Response(null, { status: resposta(r) });
+      const status = resposta(r);
+      // Recibo do CMPEX (A3): 2xx com `protocolo`.
+      return status >= 200 && status < 300
+        ? new Response(JSON.stringify({ protocolo: `CMPEX-${r.revisao}-${r.idem.slice(0, 8)}` }), {
+            status,
+            headers: { "Content-Type": "application/json" },
+          })
+        : new Response(null, { status });
     };
     porta = new CmpexInboundService(getAppDb());
   }, 60000);
@@ -172,13 +180,24 @@ describe("CMPEX F7 — entrega do outbox e porta de máquina (simulador local do
     expect(r).toMatchObject({ sent: 1, retried: 0, rejected: 0 });
     expect(recebidos).toHaveLength(1);
     expect(recebidos[0]).toMatchObject({
-      url: "https://cmpex.sim.example.net/events",
+      // A3: POST {endereço do par}/api/external/cmcrm/v1/eventos
+      url: "https://cmpex.sim.example.net/api/external/cmcrm/v1/eventos",
       chave: CHAVE_DE_SAIDA,
       redirect: "manual",
       idem: antes[0]?.event_id,
     });
     expect(recebidos[0]?.corpoSha).toBe(antes[0]?.payload_sha256);
     expect((await estado(op))[0]).toMatchObject({ state: "sent" });
+    // O recibo guarda o protocolo do CMPEX e nada mais do corpo da resposta.
+    const recibo = await db()
+      .selectFrom("cmpex_outbox")
+      .select("receipt")
+      .where("opportunity_id", "=", op)
+      .executeTakeFirstOrThrow();
+    expect(recibo.receipt).toEqual({
+      status: "accepted",
+      protocolo: `CMPEX-1-${antes[0]?.event_id.slice(0, 8)}`,
+    });
   });
 
   it("falha transitória (503) repete com espera crescente e reenvia os mesmos bytes; sem eco da resposta", async () => {
@@ -253,21 +272,16 @@ describe("CMPEX F7 — entrega do outbox e porta de máquina (simulador local do
     resposta = () => 401;
     await drenador.drainOrganization(org.id, new Date(Date.now() + 3_600_000));
     expect((await estado(op))[0]).toMatchObject({ state: "pending", last_error_code: "http_401" });
-    await db()
-      .updateTable("integration_settings")
-      .set({ secret_ciphertext: null })
-      .where("organization_id", "=", org.id)
-      .execute();
+    // A4: par revogado (a licença deixou de trazer pair_key_cmpex) apaga a chave; nada é tentado.
+    expect(await aplicarChaveCmpexDaLicenca(db(), {})).toMatchObject({ estado: "removida" });
     recebidos = [];
     expect(
       await drenador.drainOrganization(org.id, new Date(Date.now() + 7_200_000)),
     ).toMatchObject({ sent: 0, retried: 0 });
     expect(recebidos).toHaveLength(0);
-    await db()
-      .updateTable("integration_settings")
-      .set({ secret_ciphertext: encryptSecret(JSON.stringify({ pairKey: CHAVE_DE_SAIDA })) })
-      .where("organization_id", "=", org.id)
-      .execute();
+    expect(
+      await aplicarChaveCmpexDaLicenca(db(), { pair_key_cmpex: CHAVE_DE_SAIDA }),
+    ).toMatchObject({ estado: "recebida" });
   });
 
   it("GET outbox: cursor por seq, replay dos mesmos bytes e isolamento por organização (RLS)", async () => {
