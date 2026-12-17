@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+  type OnModuleDestroy,
+} from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
 import { decryptSecret } from "integrations-security";
 import { withScheduler, withTenant, type Database } from "db";
@@ -42,7 +48,8 @@ export interface CmpexDrain {
   rejected: number;
 }
 
-type Entrega = { tipo: "enviado" } | { tipo: "rejeitado"; codigo: string } | { tipo: "repetir"; codigo: string };
+type Entrega =
+  { tipo: "enviado" } | { tipo: "rejeitado"; codigo: string } | { tipo: "repetir"; codigo: string };
 
 /** Injetável para teste (simulador local do CMPEX); em produção é o `fetch` global. */
 export type CmpexFetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -62,7 +69,9 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
     if (!Number.isFinite(every) || every <= 0) return;
     this.timer = setInterval(() => {
       this.drainAll().catch((err: unknown) =>
-        this.logger.error(`falha ao drenar o outbox do CMPEX: ${err instanceof Error ? err.name : "erro"}`),
+        this.logger.error(
+          `falha ao drenar o outbox do CMPEX: ${err instanceof Error ? err.name : "erro"}`,
+        ),
       );
     }, every);
     this.timer.unref();
@@ -104,20 +113,25 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
     if (!linha?.enabled || !linha.secret_ciphertext) return null;
     const { eventsUrl } = lerConfig(linha.config);
     if (!eventsUrl || validarEventsUrl(eventsUrl) !== null) return null;
-    let chave: string | null = null;
-    try {
-      const segredos = JSON.parse(decryptSecret(linha.secret_ciphertext)) as Record<string, unknown>;
-      chave = typeof segredos.pairKey === "string" && segredos.pairKey.trim() ? segredos.pairKey.trim() : null;
-    } catch {
-      return null;
-    }
+    const chave = this.lerChaveDeSaida(linha.secret_ciphertext);
     return chave ? { url: eventsUrl, chave } : null;
   }
 
+  /** A chave de saída do par, decifrada na hora do uso; nula se não houver ou não decifrar. */
+  private lerChaveDeSaida(cifrado: string): string | null {
+    try {
+      const segredos = JSON.parse(decryptSecret(cifrado)) as Record<string, unknown>;
+      const chave = typeof segredos.pairKey === "string" ? segredos.pairKey.trim() : "";
+      return chave.length > 0 ? chave : null;
+    } catch {
+      return null;
+    }
+  }
+
   async drainOrganization(organizationId: string, now: Date = new Date()): Promise<CmpexDrain> {
-    const total: CmpexDrain = { sent: 0, retried: 0, rejected: 0 };
     const destino = await this.destino(organizationId);
-    if (!destino) return total;
+    if (!destino) return { sent: 0, retried: 0, rejected: 0 };
+    const total: CmpexDrain = { sent: 0, retried: 0, rejected: 0 };
 
     for (let rodada = 0; rodada < MAX_RODADAS; rodada++) {
       const devidas = await withTenant(this.db, { organizationId }, async (trx) => {
@@ -145,7 +159,11 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
           await trx
             .updateTable("cmpex_outbox")
             .set({ next_attempt_at: new Date(now.getTime() + LEASE_MS).toISOString() })
-            .where("id", "in", rows.map((r) => r.id))
+            .where(
+              "id",
+              "in",
+              rows.map((r) => r.id),
+            )
             .execute();
         }
         return rows;
@@ -153,7 +171,12 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
       if (devidas.length === 0) break;
 
       for (const row of devidas) {
-        const resultado = await this.entregar(destino, row.event_id, row.payload_bytes as unknown as Buffer, row.payload_sha256);
+        const resultado = await this.entregar(
+          destino,
+          row.event_id,
+          row.payload_bytes as unknown as Buffer,
+          row.payload_sha256,
+        );
         await withTenant(this.db, { organizationId }, async (trx) => {
           if (resultado.tipo === "enviado") {
             await trx
@@ -170,7 +193,11 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
           } else if (resultado.tipo === "rejeitado") {
             await trx
               .updateTable("cmpex_outbox")
-              .set({ state: "rejected", last_error_code: resultado.codigo, attempts: row.attempts + 1 })
+              .set({
+                state: "rejected",
+                last_error_code: resultado.codigo,
+                attempts: row.attempts + 1,
+              })
               .where("id", "=", row.id)
               .execute();
           } else {
@@ -216,13 +243,22 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
       if (res.status >= 200 && res.status < 300) return { tipo: "enviado" };
       const codigo = `http_${res.status}`;
       // 401/403: credencial ou par com problema — conserta-se na configuração e a fila volta sozinha.
-      if (res.status === 401 || res.status === 403 || res.status === 408 || res.status === 429 || res.status >= 500) {
+      if (
+        res.status === 401 ||
+        res.status === 403 ||
+        res.status === 408 ||
+        res.status === 429 ||
+        res.status >= 500
+      ) {
         return { tipo: "repetir", codigo };
       }
       if (res.status >= 300 && res.status < 400) return { tipo: "repetir", codigo: "redirect" };
       return { tipo: "rejeitado", codigo };
     } catch (erro) {
-      return { tipo: "repetir", codigo: erro instanceof Error && erro.name === "TimeoutError" ? "timeout" : "transport" };
+      return {
+        tipo: "repetir",
+        codigo: erro instanceof Error && erro.name === "TimeoutError" ? "timeout" : "transport",
+      };
     }
   }
 
@@ -240,7 +276,12 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
       if (!alvo || (alvo.state !== "rejected" && alvo.state !== "paused")) return null;
       const r = await trx
         .updateTable("cmpex_outbox")
-        .set({ state: "pending", attempts: 0, last_error_code: null, next_attempt_at: new Date().toISOString() })
+        .set({
+          state: "pending",
+          attempts: 0,
+          last_error_code: null,
+          next_attempt_at: new Date().toISOString(),
+        })
         .where("id", "=", alvo.id)
         .execute();
       return { retomados: Number(r[0]?.numUpdatedRows ?? 0) };

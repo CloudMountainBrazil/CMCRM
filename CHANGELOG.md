@@ -11,6 +11,16 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Ajuste junto.** A poda de baldes expirados varre no máximo uma vez por segundo (antes, com 5000 baldes vivos, varria a cada requisição).
 - **Teste.** `test/unit/global-rate-limit.guard.spec.ts`. Sem migration.
 
+### Par CMCRM ↔ CMPEX: eventos de venda, porta de máquina e aditivos (17/12/2026, branch cmpex-f7, sem deploy)
+- **Decisão.** Obra do CMPEX F7 (K1-CRM-B), decisão N-14 do dono: só na branch `cmpex-f7`, a partir da master `9ceba434`; nada na master, na demo nem no Miami até o teste único e o aviso da gerente.
+- **Saída (migration `0161`).** Um gatilho de banco grava, na mesma transação do fato, o evento de venda em `cmpex_outbox`: ganho, perda, reabertura, arquivamento, mudança de etapa, de valor e de responsável, e proposta aceita. Os bytes são congelados; a revisão por oportunidade é contígua e não avança se a transação desfaz. Organização sem CMPEX ligado não grava nada. O drenador entrega com espera crescente; a rejeição trava só a oportunidade afetada, e a retomada é do administrador e fica em `audit_log`.
+- **Contrato novo, `CMCRM.v2`.** Schema e texto em `docs/tecnico/cmpex/`. O v1 não foi tocado. O `dados` passa a levar o novo responsável (`owner_changed`), a etapa (`stage_changed`, `won`, `lost`, `reopened`), o documento e o país da empresa. O CMCRM nunca emite `opportunity.cancelled`.
+- **Porta `external/cmpex/v1`.** Leitura por cursor dos mesmos bytes, retrato mínimo da oportunidade, vínculo 1:N da venda ganha com projetos do CMPEX (migration `0162`) e receptor de aditivo. Chave do par com o lado `cmpex`; a chave do PreSales não abre. A porta `external/presales/v1` e o aviso ao PreSales ficam byte a byte iguais.
+- **Aditivos (migration `0163`).** `addendum.client_accepted` com delta positivo cria uma oportunidade ganha ligada à venda de origem; delta zero ou negativo fica só no livro. `addendum.adjusted` é compensatório e soma, sem apagar o fato. O delta entra só na receita líquida das metas; fica fora de negócios ganhos, taxa de conversão e ticket médio.
+- **"Ganha exige proposta aceita".** Opção por organização, padrão desligada; bloqueada sem par com o PreSales.
+- **Configuração.** Administração › Integrações › CMPEX. O endereço do CMPEX não tem valor de fábrica.
+- **Testes.** `cmpex-contract` (unitário), `cmpex-outbox`, `cmpex-entrega-e-porta`, `cmpex-aditivo`. O CMPEX nos testes é um simulador local, não homologação.
+
 ### Consumo de IA: botões de edição só para quem salva (15/12/2026, fix/crm-q3c)
 - **Defeito.** Em Administração > Consumo de IA, "Editar limite" e "Editar orçamento" apareciam para quem não é Administrador da Organização; ao salvar, a API respondia 403 ("Você não tem permissão") e nada mudava. Os dois botões agora só aparecem para o Administrador, a mesma regra do servidor (`OrgAdminGuard` em `PATCH /api/ai/org-settings`: `users.role = org_admin`). Quem só lê continua vendo o limite e o orçamento.
 - **Teste.** `AdminAiUsagePage.permissao.test.tsx` (com e sem permissão).

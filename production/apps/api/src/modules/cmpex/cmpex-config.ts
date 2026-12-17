@@ -31,7 +31,8 @@ export function lerConfig(config: unknown): CmpexConfig {
   return {
     pairId: texto(c.pairId),
     eventsUrl: texto(c.eventsUrl),
-    wonRequiresAcceptedProposal: c.wonRequiresAcceptedProposal === true || c.wonRequiresAcceptedProposal === "true",
+    wonRequiresAcceptedProposal:
+      c.wonRequiresAcceptedProposal === true || c.wonRequiresAcceptedProposal === "true",
   };
 }
 
@@ -71,7 +72,8 @@ export async function validarConfiguracaoCmpex(
     const erro = validarEventsUrl(eventsUrl.trim());
     if (erro) throw new BadRequestException(erro);
   }
-  const exige = values.wonRequiresAcceptedProposal === true || values.wonRequiresAcceptedProposal === "true";
+  const exige =
+    values.wonRequiresAcceptedProposal === true || values.wonRequiresAcceptedProposal === "true";
   if (exige) {
     const par = await lerEstadoDoPar(db as Kysely<Database>);
     if (!par.hasKey) {

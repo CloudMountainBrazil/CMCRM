@@ -89,3 +89,11 @@ No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakehold
 - `PUT /external/presales/v1/demands/:ref/proposals/:version/document`: sem `X-Pair-Key` válido o corpo não é lido (401/403 antes do parse).
 
 - `GET/PATCH /api/ai/org-settings` (CRM-Q3 b): além de `aiEnabled` e `monthlyBudgetUsd`, trazem `autoAnalysisPerUserDaily` (0 a 1000; 0 desliga a análise automática de empresa por IA) e `autoAnalysisPerUserDailyDefault` (20). O `PATCH` é só do Administrador e a mudança é auditada.
+
+## Par CMCRM ↔ CMPEX (17/12/2026, branch `cmpex-f7`)
+
+- **`/api/external/cmpex/v1`** (máquina, `X-Pair-Key` com o lado `cmpex`; `X-Crm-Organization-Id` quando mais de uma organização liga o par): `GET pair/verify`, `GET outbox?after&limit`, `GET opportunities/{id}`, `PUT opportunities/{id}/projects/{desdobramento}`, `POST addendum-events`. Corpo de erro `{error, message, details?}`. Outro caminho: 404 com chave válida, 401 sem. Mais de 20 falhas de autenticação por origem em 5 minutos: 429.
+- **`/api/integrations/cmpex/outbox`** (administrador da organização): `GET` lista o que não foi entregue, sem o conteúdo; `POST :id/resume` retoma um evento rejeitado ou pausado (auditado).
+- **`PUT /api/integrations/catalog/cmpex`**: configura o par. `eventsUrl` precisa ser https com nome completo; `wonRequiresAcceptedProposal` só liga com o par do PreSales ativo (400 caso contrário).
+- **`moveStage`** responde 400 ao ganho sem proposta aceita quando a organização ligou essa opção.
+- Contrato completo: `docs/tecnico/cmpex/CMCRM.v2.md`.

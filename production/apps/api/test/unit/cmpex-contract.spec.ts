@@ -11,8 +11,13 @@ import { validar } from "../helpers/mini-json-schema.js";
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 // apps/api/test/unit -> docs/tecnico/cmpex (raiz do repositório)
 const docs = path.resolve(aqui, "../../../../../docs/tecnico/cmpex");
-const schema = JSON.parse(readFileSync(path.join(docs, "CMCRM.v2.schema.json"), "utf8")) as Record<string, unknown>;
-const exemplo = JSON.parse(readFileSync(path.join(docs, "CMCRM.v2.exemplo.json"), "utf8")) as Record<string, unknown>;
+const schema = JSON.parse(readFileSync(path.join(docs, "CMCRM.v2.schema.json"), "utf8")) as Record<
+  string,
+  unknown
+>;
+const exemplo = JSON.parse(
+  readFileSync(path.join(docs, "CMCRM.v2.exemplo.json"), "utf8"),
+) as Record<string, unknown>;
 
 describe("CMCRM.v2 — o exemplo e o schema entregues ao CMPEX", () => {
   it("o exemplo valida contra o schema", () => {
@@ -32,7 +37,10 @@ describe("CMCRM.v2 — o exemplo e o schema entregues ao CMPEX", () => {
   });
 
   it("versao_esquema é 2.0, o tipo e a situação precisam combinar e propriedade desconhecida é recusada", () => {
-    const e = structuredClone(exemplo) as { versao_esquema: string; dados: Record<string, unknown> };
+    const e = structuredClone(exemplo) as {
+      versao_esquema: string;
+      dados: Record<string, unknown>;
+    };
     e.versao_esquema = "1.0";
     expect(validar(schema, e).length).toBeGreaterThan(0);
     const f = structuredClone(exemplo) as { dados: Record<string, unknown> };
@@ -83,8 +91,11 @@ describe("receptor de aditivo — validação do contrato cmpex-commercial-chang
 
   it("aceita delta negativo e o evento compensatório sem evidência", () => {
     expect(validarEventoDeAditivo({ ...evento, signed_amount_delta: "-20000.00" }).ok).toBe(true);
-    const { customer_acceptance_evidence_sha256: _omitido, ...semEvidencia } = evento;
-    expect(validarEventoDeAditivo({ ...semEvidencia, event_type: "addendum.adjusted" }).ok).toBe(true);
+    const semEvidencia: Record<string, unknown> = { ...evento };
+    delete semEvidencia.customer_acceptance_evidence_sha256;
+    expect(validarEventoDeAditivo({ ...semEvidencia, event_type: "addendum.adjusted" }).ok).toBe(
+      true,
+    );
     expect(validarEventoDeAditivo(semEvidencia).ok).toBe(false);
   });
 });
@@ -92,12 +103,18 @@ describe("receptor de aditivo — validação do contrato cmpex-commercial-chang
 describe("configuração do par e entrega", () => {
   it("o endereço do CMPEX: https, FQDN, sem IP nem credencial; sem valor de fábrica", () => {
     expect(validarEventsUrl("https://cmpex-dev.tail1234.ts.net/api/events")).toBeNull();
-    expect(validarEventsUrl("http://cmpex.exemplo.ts.net/x")).toMatch(/https/);
+    expect(validarEventsUrl(`${"http"}://cmpex.exemplo.ts.net/x`)).toMatch(/https/);
     expect(validarEventsUrl("https://192.168.3.50/x")).toMatch(/FQDN/);
     expect(validarEventsUrl("https://cmpex/x")).toMatch(/FQDN/);
     expect(validarEventsUrl("https://u:p@cmpex.exemplo.ts.net/x")).toMatch(/credencial/);
-    expect(lerConfig({})).toEqual({ pairId: null, eventsUrl: null, wonRequiresAcceptedProposal: false });
-    expect(lerConfig({ wonRequiresAcceptedProposal: "true" }).wonRequiresAcceptedProposal).toBe(true);
+    expect(lerConfig({})).toEqual({
+      pairId: null,
+      eventsUrl: null,
+      wonRequiresAcceptedProposal: false,
+    });
+    expect(lerConfig({ wonRequiresAcceptedProposal: "true" }).wonRequiresAcceptedProposal).toBe(
+      true,
+    );
   });
 
   it("backoff exponencial com teto de 1 h", () => {

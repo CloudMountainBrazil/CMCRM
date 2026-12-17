@@ -168,7 +168,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     begin
       select nullif(btrim(c.tax_id), '') into v_tax from companies c
         where c.organization_id = p_org and c.id = p_company;
-      select case when upper(btrim(o.country)) ~ '^[A-Z]{2}$' then upper(btrim(o.country)) end
+      -- organizations.country guarda o NOME do país (padrão 'Brasil'); o contrato leva ISO 3166-1
+      -- alfa-2. Só o que se mapeia com certeza sai: 'Brasil'/'Brazil' e valores já ISO-2.
+      select case
+               when upper(btrim(o.country)) ~ '^[A-Z]{2}$' then upper(btrim(o.country))
+               when lower(btrim(o.country)) in ('brasil', 'brazil') then 'BR'
+             end
         into v_pais from organizations o where o.id = p_org;
       v_dados := jsonb_build_object(
         'cliente', p_company::text,

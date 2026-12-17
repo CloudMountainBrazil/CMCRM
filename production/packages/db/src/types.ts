@@ -991,7 +991,11 @@ export interface OpportunitiesTable {
   /** Exclusão lógica (D-EXCLUIR-OPORTUNIDADE, migration 0105) — nulo é o estado normal; nunca DELETE físico. */
   deleted_at: ColumnType<Date, string | undefined | null, string | null>;
   /** CMPEX F7 (0163): 'standard' (padrão) ou 'addendum' — oportunidade de aditivo, ganha e ligada à venda de origem. */
-  kind: ColumnType<"standard" | "addendum", "standard" | "addendum" | undefined, "standard" | "addendum">;
+  kind: ColumnType<
+    "standard" | "addendum",
+    "standard" | "addendum" | undefined,
+    "standard" | "addendum"
+  >;
   /** CMPEX F7 (0163): a venda original de um aditivo; nulo nas oportunidades comuns. */
   origin_opportunity_id: string | null;
 }
@@ -1017,7 +1021,11 @@ export interface CmpexOutboxTable {
   payload_bytes: ColumnType<Buffer, never, never>;
   payload_sha256: string;
   dedupe_key: string | null;
-  state: ColumnType<"pending" | "sent" | "rejected" | "paused", never, "pending" | "sent" | "rejected" | "paused">;
+  state: ColumnType<
+    "pending" | "sent" | "rejected" | "paused",
+    never,
+    "pending" | "sent" | "rejected" | "paused"
+  >;
   attempts: ColumnType<number, never, number>;
   next_attempt_at: ColumnType<Date, never, string>;
   last_error_code: ColumnType<string | null, never, string | null>;
