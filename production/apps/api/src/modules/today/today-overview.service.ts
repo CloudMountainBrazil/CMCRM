@@ -961,6 +961,7 @@ export class TodayOverviewService {
         ])
         .where("owner_user_id", "in", memberIds)
         .where("deleted_at", "is", null)
+        .where("kind", "=", "standard")
         .execute();
 
       const ranking = members

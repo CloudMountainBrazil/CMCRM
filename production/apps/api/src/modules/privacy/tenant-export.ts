@@ -376,6 +376,14 @@ export const EXPORTED_TABLES = [
    * Por último, e com a mesma cópia na lista do importador (checksum serializado na ordem).
    */
   "presales_proposal_document_history",
+  /**
+   * CMPEX F7 (migrations 0162/0163) — dado do cliente: o vínculo oportunidade ganha -> projetos do
+   * CMPEX e o LIVRO append-only dos aditivos (delta assinado, por evento). Perder o livro num restore
+   * apagaria a receita líquida de aditivos sem como recalcular. Por último, e com a mesma cópia na
+   * lista do importador (checksum serializado na ordem); ambos dependem de `opportunities`.
+   */
+  "opportunity_cmpex_projects",
+  "opportunity_addendum_ledger",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
@@ -396,6 +404,10 @@ export type ExportedTable = (typeof EXPORTED_TABLES)[number];
  *   `organization_id`).
  */
 export const EXCLUDED_TABLES_REASON: Record<string, string> = {
+  cmpex_outbox:
+    "fila de entrega de eventos de venda ao CMPEX (CMPEX F7, migration 0161): estado de entrega da instalação de origem, com bytes já enviados; num restore o CMPEX relê o retrato pela rota de snapshot, e reenviar eventos antigos criaria revisões fora de ordem",
+  cmpex_opportunity_revisions:
+    "contador de revisão do outbox do CMPEX (CMPEX F7, migration 0161): par do outbox excluído acima; restaurar só o contador faria a revisão seguinte divergir do que o CMPEX já recebeu",
   audit_chain_head:
     "cabeça da cadeia de hashes da trilha (CRM-CADEIA, migration 0158): pertence à instalação; a importação reencadeia as linhas no destino",
   audit_chain_tombstone:
