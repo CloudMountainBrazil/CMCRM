@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -29,6 +29,13 @@ function erro(status: number, error: string, message: string, details?: string[]
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIMITE_MAXIMO = 200;
 
+/** Mesmo mapa do gatilho 0161: `organizations.country` é o NOME do país; o contrato leva ISO-2. */
+export function paisIso(country: string | null | undefined): string | null {
+  const c = (country ?? "").trim();
+  if (/^[A-Za-z]{2}$/.test(c)) return c.toUpperCase();
+  return ["brasil", "brazil"].includes(c.toLowerCase()) ? "BR" : null;
+}
+
 interface LinhaDoLivro {
   id: string;
   event_id: string;
@@ -44,8 +51,6 @@ interface LinhaDoLivro {
 
 @Injectable()
 export class CmpexInboundService {
-  private readonly logger = new Logger(CmpexInboundService.name);
-
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   // ─── organização ──────────────────────────────────────────────────────────────────────────────
@@ -55,7 +60,9 @@ export class CmpexInboundService {
    * consentimento: quem não ligou não é alcançável. Só `id` e `name` saem daqui; o segredo da
    * linha nunca é selecionado.
    */
-  async organizacoesElegiveis(par: VerifiedCmpexPair): Promise<Array<{ id: string; name: string }>> {
+  async organizacoesElegiveis(
+    par: VerifiedCmpexPair,
+  ): Promise<Array<{ id: string; name: string }>> {
     return withScheduler(this.db, (trx) =>
       trx
         .selectFrom("integration_settings as s")
@@ -109,17 +116,31 @@ export class CmpexInboundService {
    * `GET /outbox?after=<seq>&limit=`: o replay dos MESMOS bytes congelados, em ordem de `seq`.
    * `payload_base64` é a fonte; `payload` é a mesma coisa já lida, por conveniência.
    */
-  async lerOutbox(organizationId: string, query: Record<string, unknown>): Promise<RespostaDaPorta> {
+  async lerOutbox(
+    organizationId: string,
+    query: Record<string, unknown>,
+  ): Promise<RespostaDaPorta> {
     const afterTxt = query.after === undefined ? "0" : String(query.after);
     const limitTxt = query.limit === undefined ? "100" : String(query.limit);
-    if (!/^\d{1,18}$/.test(afterTxt)) return erro(400, "invalid_cursor", "after deve ser o seq numérico do último evento já lido.");
-    if (!/^\d{1,4}$/.test(limitTxt) || Number(limitTxt) < 1) return erro(400, "invalid_limit", `limit deve estar entre 1 e ${LIMITE_MAXIMO}.`);
+    if (!/^\d{1,18}$/.test(afterTxt))
+      return erro(400, "invalid_cursor", "after deve ser o seq numérico do último evento já lido.");
+    if (!/^\d{1,4}$/.test(limitTxt) || Number(limitTxt) < 1)
+      return erro(400, "invalid_limit", `limit deve estar entre 1 e ${LIMITE_MAXIMO}.`);
     const limit = Math.min(Number(limitTxt), LIMITE_MAXIMO);
 
     const linhas = await withTenant(this.db, { organizationId }, (trx) =>
       trx
         .selectFrom("cmpex_outbox")
-        .select(["seq", "event_id", "opportunity_id", "revision", "event_type", "state", "payload_bytes", "payload_sha256"])
+        .select([
+          "seq",
+          "event_id",
+          "opportunity_id",
+          "revision",
+          "event_type",
+          "state",
+          "payload_bytes",
+          "payload_sha256",
+        ])
         .where(sql<boolean>`seq > ${afterTxt}::bigint`)
         .orderBy("seq", "asc")
         .limit(limit)
@@ -141,7 +162,10 @@ export class CmpexInboundService {
     });
     return {
       status: 200,
-      corpo: { items: itens, next_after: itens.length > 0 ? itens[itens.length - 1]!.seq : afterTxt },
+      corpo: {
+        items: itens,
+        next_after: itens.length > 0 ? itens[itens.length - 1]!.seq : afterTxt,
+      },
     };
   }
 
@@ -188,7 +212,10 @@ export class CmpexInboundService {
         .where("opportunity_id", "=", opportunityId)
         .orderBy("linked_at", "asc")
         .execute();
-      const org = await trx.selectFrom("organizations").select(["slug", "country"]).executeTakeFirst();
+      const org = await trx
+        .selectFrom("organizations")
+        .select(["slug", "country"])
+        .executeTakeFirst();
       return { o, rev, projetos, org };
     });
     if (!resultado) return erro(404, "not_found", "Opportunity not found.");
@@ -204,7 +231,7 @@ export class CmpexInboundService {
         situacao: o.deleted_at ? "arquivada" : o.status,
         cliente: o.company_id,
         ...(tax ? { documento: tax } : {}),
-        ...(org?.country && /^[A-Za-z]{2}$/.test(org.country.trim()) ? { pais: org.country.trim().toUpperCase() } : {}),
+        ...(paisIso(org?.country) ? { pais: paisIso(org?.country) } : {}),
         moeda: o.currency,
         valor: o.value,
         dono: o.owner_user_id,
@@ -212,7 +239,10 @@ export class CmpexInboundService {
         etapa_nome: o.stage_name,
         etapa_tipo: o.stage_type,
         oportunidade_origem: o.origin_opportunity_id,
-        projetos: projetos.map((p) => ({ desdobramento: p.desdobramento, projeto: p.cmpex_project_ref })),
+        projetos: projetos.map((p) => ({
+          desdobramento: p.desdobramento,
+          projeto: p.cmpex_project_ref,
+        })),
       },
     };
   }
@@ -231,7 +261,10 @@ export class CmpexInboundService {
     if (desdobramento.length === 0 || desdobramento.length > 120) {
       return erro(400, "invalid_desdobramento", "desdobramento deve ter de 1 a 120 caracteres.");
     }
-    const c = corpo && typeof corpo === "object" && !Array.isArray(corpo) ? (corpo as Record<string, unknown>) : {};
+    const c =
+      corpo && typeof corpo === "object" && !Array.isArray(corpo)
+        ? (corpo as Record<string, unknown>)
+        : {};
     const ref = typeof c.cmpex_project_ref === "string" ? c.cmpex_project_ref.trim() : "";
     if (ref.length === 0 || ref.length > 200) {
       return erro(400, "invalid_project_ref", "cmpex_project_ref deve ter de 1 a 200 caracteres.");
@@ -253,8 +286,15 @@ export class CmpexInboundService {
         .executeTakeFirst();
       if (existente) {
         return existente.cmpex_project_ref === ref
-          ? { status: 200, corpo: { oportunidade: opportunityId, desdobramento, projeto: ref, replayed: true } }
-          : erro(409, "desdobramento_already_linked", "This desdobramento is already linked to another project; the approved link prevents re-creation.");
+          ? {
+              status: 200,
+              corpo: { oportunidade: opportunityId, desdobramento, projeto: ref, replayed: true },
+            }
+          : erro(
+              409,
+              "desdobramento_already_linked",
+              "This desdobramento is already linked to another project; the approved link prevents re-creation.",
+            );
       }
       if (o.kind !== "standard" || o.status !== "ganha" || o.deleted_at) {
         return erro(409, "opportunity_not_won", "Only a won sale can be linked to CMPEX projects.");
@@ -264,7 +304,12 @@ export class CmpexInboundService {
         .select("id")
         .where("cmpex_project_ref", "=", ref)
         .executeTakeFirst();
-      if (emUso) return erro(409, "project_ref_in_use", "This project is already linked to another desdobramento.");
+      if (emUso)
+        return erro(
+          409,
+          "project_ref_in_use",
+          "This project is already linked to another desdobramento.",
+        );
 
       const inserida = await trx
         .insertInto("opportunity_cmpex_projects")
@@ -278,8 +323,16 @@ export class CmpexInboundService {
         .onConflict((oc) => oc.doNothing())
         .returning("id")
         .executeTakeFirst();
-      if (!inserida) return erro(409, "link_conflict", "A concurrent request linked this desdobramento first; repeat to read the result.");
-      return { status: 201, corpo: { oportunidade: opportunityId, desdobramento, projeto: ref, replayed: false } };
+      if (!inserida)
+        return erro(
+          409,
+          "link_conflict",
+          "A concurrent request linked this desdobramento first; repeat to read the result.",
+        );
+      return {
+        status: 201,
+        corpo: { oportunidade: opportunityId, desdobramento, projeto: ref, replayed: false },
+      };
     });
   }
 
@@ -292,11 +345,20 @@ export class CmpexInboundService {
   ): Promise<RespostaDaPorta> {
     const validacao = validarEventoDeAditivo(corpo);
     if (!validacao.ok) {
-      return erro(422, "invalid_event", "The event does not satisfy cmpex-commercial-change.v1.", validacao.erros);
+      return erro(
+        422,
+        "invalid_event",
+        "The event does not satisfy cmpex-commercial-change.v1.",
+        validacao.erros,
+      );
     }
     const ev = validacao.evento;
     if ((idempotencyKey ?? "").trim().toLowerCase() !== ev.eventId) {
-      return erro(400, "idempotency_key_mismatch", "Idempotency-Key deve ser igual ao event_id do corpo.");
+      return erro(
+        400,
+        "idempotency_key_mismatch",
+        "Idempotency-Key deve ser igual ao event_id do corpo.",
+      );
     }
     const hash = hashDoCorpoDeAditivo(corpo);
 
@@ -305,32 +367,61 @@ export class CmpexInboundService {
       if (porEvento) {
         return porEvento.payload_sha256 === hash
           ? this.resposta(trx, porEvento, true)
-          : erro(409, "event_content_conflict", "This event_id was already received with different content.");
+          : erro(
+              409,
+              "event_content_conflict",
+              "This event_id was already received with different content.",
+            );
       }
       const porRevisao = await this.livro(trx)
         .where("addendum_ref", "=", ev.addendumRef)
         .where("revision", "=", ev.revision)
         .executeTakeFirst();
       if (porRevisao) {
-        return erro(409, "revision_content_conflict", "This addendum revision was already received under another event_id.");
+        return erro(
+          409,
+          "revision_content_conflict",
+          "This addendum revision was already received under another event_id.",
+        );
       }
 
       // A origem: sob RLS, id de outra organização simplesmente não existe aqui.
       const origem = await trx
         .selectFrom("opportunities")
-        .select(["id", "name", "status", "kind", "company_id", "pipeline_id", "stage_id", "owner_user_id", "deleted_at"])
+        .select([
+          "id",
+          "name",
+          "status",
+          "kind",
+          "company_id",
+          "pipeline_id",
+          "stage_id",
+          "owner_user_id",
+          "deleted_at",
+        ])
         .where("id", "=", ev.originOpportunityId)
         .executeTakeFirst();
       if (!origem || origem.kind !== "standard" || origem.deleted_at) {
-        return erro(404, "origin_not_found", "The origin opportunity does not exist in this organization.");
+        return erro(
+          404,
+          "origin_not_found",
+          "The origin opportunity does not exist in this organization.",
+        );
       }
       if (origem.status !== "ganha") {
         return erro(409, "origin_not_won", "An addendum can only follow a won sale.");
       }
 
-      const anteriores = await this.livro(trx).where("addendum_ref", "=", ev.addendumRef).orderBy("revision", "asc").execute();
+      const anteriores = await this.livro(trx)
+        .where("addendum_ref", "=", ev.addendumRef)
+        .orderBy("revision", "asc")
+        .execute();
       if (anteriores.length === 0 && ev.eventType !== "addendum.client_accepted") {
-        return erro(409, "out_of_order", "addendum.adjusted arrived before addendum.client_accepted; reconcile and resend in order.");
+        return erro(
+          409,
+          "out_of_order",
+          "addendum.adjusted arrived before addendum.client_accepted; reconcile and resend in order.",
+        );
       }
       if (anteriores.length > 0) {
         const primeira = anteriores[0]!;
@@ -338,13 +429,25 @@ export class CmpexInboundService {
           return erro(409, "origin_mismatch", "This addendum_ref is already tied to another sale.");
         }
         if (ev.eventType === "addendum.client_accepted") {
-          return erro(409, "already_accepted", "This addendum was already accepted; send addendum.adjusted for later changes.");
+          return erro(
+            409,
+            "already_accepted",
+            "This addendum was already accepted; send addendum.adjusted for later changes.",
+          );
         }
         if (ev.revision < anteriores[anteriores.length - 1]!.revision) {
-          return erro(409, "out_of_order", "A later revision of this addendum was already received; reconcile and resend in order.");
+          return erro(
+            409,
+            "out_of_order",
+            "A later revision of this addendum was already received; reconcile and resend in order.",
+          );
         }
         if (primeira.currency !== ev.currency) {
-          return erro(409, "currency_mismatch", "The adjustment must use the currency of the accepted addendum.");
+          return erro(
+            409,
+            "currency_mismatch",
+            "The adjustment must use the currency of the accepted addendum.",
+          );
         }
       }
 
@@ -352,7 +455,12 @@ export class CmpexInboundService {
       // Só delta POSITIVO vira oportunidade ganha. Zero ou negativo é registro auxiliar: uma ganha
       // de valor 0 inflaria `negocios_ganhos` e puxaria o ticket médio para baixo (R5; R6 l.31).
       if (ev.eventType === "addendum.client_accepted" && Number(ev.signedAmountDelta) > 0) {
-        addendumOpportunityId = await this.criarOportunidadeDeAditivo(trx, organizationId, origem, ev);
+        addendumOpportunityId = await this.criarOportunidadeDeAditivo(
+          trx,
+          organizationId,
+          origem,
+          ev,
+        );
       }
 
       const nova = await trx
@@ -371,7 +479,18 @@ export class CmpexInboundService {
           payload_sha256: hash,
           occurred_at: ev.occurredAt.toISOString(),
         })
-        .returning(["id", "event_id", "event_type", "addendum_ref", "revision", "origin_opportunity_id", "addendum_opportunity_id", "signed_amount_delta", "currency", "payload_sha256"])
+        .returning([
+          "id",
+          "event_id",
+          "event_type",
+          "addendum_ref",
+          "revision",
+          "origin_opportunity_id",
+          "addendum_opportunity_id",
+          "signed_amount_delta",
+          "currency",
+          "payload_sha256",
+        ])
         .executeTakeFirstOrThrow();
       return this.resposta(trx, nova as unknown as LinhaDoLivro, false);
     });
@@ -394,7 +513,11 @@ export class CmpexInboundService {
       ]);
   }
 
-  private async resposta(trx: Transaction<Database>, linha: LinhaDoLivro, replayed: boolean): Promise<RespostaDaPorta> {
+  private async resposta(
+    trx: Transaction<Database>,
+    linha: LinhaDoLivro,
+    replayed: boolean,
+  ): Promise<RespostaDaPorta> {
     const saldo = await trx
       .selectFrom("opportunity_addendum_ledger")
       .select(sql<string>`coalesce(sum(signed_amount_delta), 0)::text`.as("saldo"))
@@ -421,7 +544,14 @@ export class CmpexInboundService {
   private async criarOportunidadeDeAditivo(
     trx: Transaction<Database>,
     organizationId: string,
-    origem: { id: string; name: string; company_id: string; pipeline_id: string; stage_id: string; owner_user_id: string | null },
+    origem: {
+      id: string;
+      name: string;
+      company_id: string;
+      pipeline_id: string;
+      stage_id: string;
+      owner_user_id: string | null;
+    },
     ev: EventoDeAditivo,
   ): Promise<string> {
     // A etapa `ganha` do MESMO funil da venda de origem (a própria etapa dela, se for `ganha`).
@@ -446,7 +576,7 @@ export class CmpexInboundService {
         stage_id: etapa.id,
         deal_type: "expansao",
         owner_user_id: origem.owner_user_id,
-        origin: "cmpex",
+        origin: "integracao",
         status: "ganha",
         value: ev.signedAmountDelta,
         currency: ev.currency,

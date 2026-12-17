@@ -138,3 +138,13 @@ No modo `managed`, quem reativa é o CMIaM. Dois canais independentes, sem ordem
 - A imagem web sobe com `vite preview`. O aviso oficial ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)) restringe a falha ao servidor de desenvolvimento exposto na rede. O `preview()` do Vite não cria o resolvedor de módulos: serve arquivos de `dist/` e aplica os cabeçalhos definidos em `apps/web/vite.config.ts`.
 
 Imagens (22/12/2026): os tres Dockerfiles atualizam `login` e `passwd` de forma explicita (CVE-2026-150246); o web instala so `--filter web...`, sem o Temporal.
+
+## Par CMCRM ↔ CMPEX: outbox por gatilho e livro de aditivos (17/12/2026, branch `cmpex-f7`)
+
+- **Por que gatilho de banco.** `opportunities` tem mais de dez escritores (movimentação, edição, atribuição, criação e evento do PreSales, arquivamento, transferência em massa ao desligar usuário). Uma chamada por escritor esqueceria o próximo. O gatilho `cmpex_capture_opportunity` (e `cmpex_capture_proposal`, adiado para o fim da transação, quando a proveniência da proposta já existe) grava o evento na mesma transação do fato.
+- **Revisão contígua.** `cmpex_opportunity_revisions` guarda o último número por oportunidade; o gatilho incrementa por `INSERT … ON CONFLICT DO UPDATE`, que trava a linha. Transação desfeita devolve o número. O contador não mora em `opportunities`, para não gerar linha de `audit_log` a cada evento.
+- **Bytes congelados.** `cmpex_outbox.payload_bytes` é montado no gatilho e protegido por `BEFORE UPDATE`: só o estado de entrega muda. Funções `SECURITY DEFINER` com `search_path` fixo e sem SQL dinâmico, para valer também para os papéis de retenção e do CMIaM.
+- **Quem lê o que mudou.** `opportunities.kind` e `origin_opportunity_id` (0163) fazem `list`, `listClosed` e o funil ignorarem o aditivo. `analytics.forecast` soma o livro (`listAddendumDeltas`) só em `receita_ganha`. Organização sem aditivo: resultado idêntico ao anterior.
+- **Não tocado.** `audit_log` e a cadeia de hash (0158), `opportunity_stage_history`, a porta `external/presales/v1`, `avisarMudancaDaOportunidade`.
+- **Exportação do tenant.** `opportunity_cmpex_projects` e `opportunity_addendum_ledger` entram em `EXPORTED_TABLES` e no importador; `cmpex_outbox` e `cmpex_opportunity_revisions` ficam em `EXCLUDED_TABLES_REASON` (estado de entrega da instalação de origem).
+- **Segurança.** RLS `FORCE` nas quatro tabelas; sem `DELETE` para o papel da aplicação; livro append-only por gatilho; chave de saída cifrada em `integration_settings`; a porta responde 403 uniforme para organização inexistente, não pareada ou de outro par.
