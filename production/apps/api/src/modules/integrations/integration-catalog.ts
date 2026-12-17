@@ -231,6 +231,50 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
       },
     ],
   },
+  {
+    /**
+     * CMPEX F7, K1-CRM-B (17/12/2026) — o par CMCRM <-> CMPEX por organização. Sem migration
+     * própria: `integration_settings` (0044) guarda o interruptor e a configuração; o outbox de
+     * vendas (0161) só grava quando esta entrada está `enabled`.
+     *
+     * O endereço do CMPEX (`eventsUrl`) NÃO tem valor de fábrica: o CMPEX confirma a rota na
+     * integração. A credencial de saída (`pairKey`) é emitida pelo CMSaaS e fica cifrada,
+     * write-only. `wonRequiresAcceptedProposal` (C13) só liga com o par do PreSales ativo.
+     */
+    key: "cmpex",
+    name: "CMPEX (gestão de execução de obras)",
+    tab: "outras",
+    description:
+      "Envia ao CMPEX os eventos de venda (ganho, perda, reabertura, mudança de etapa, valor e responsável, proposta aceita) e recebe dele os aditivos de contrato aceitos pelo cliente. Só funciona com o par CMCRM-CMPEX declarado no CMSaaS.",
+    storage: "generic",
+    fields: [
+      {
+        key: "pairId",
+        label: "Identificador do par (CMSaaS)",
+        required: true,
+        help: "O pair_id do par CMCRM-CMPEX, como o CMSaaS o declara. A porta do CMPEX neste CRM só atende a chave deste par.",
+      },
+      {
+        key: "eventsUrl",
+        label: "Endereço de recebimento dos eventos no CMPEX",
+        required: true,
+        placeholder: "https://cmpex.exemplo.ts.net/...",
+        help: "Nome completo (FQDN) do CMPEX em https, nunca um IP. Sem valor de fábrica: a rota é a que o CMPEX confirma na integração.",
+      },
+      {
+        key: "pairKey",
+        label: "Chave de saída do par",
+        secret: true,
+        help: "Emitida pelo CMSaaS. Gravada cifrada e nunca volta para esta tela. Em branco mantém a chave já gravada.",
+      },
+      {
+        key: "wonRequiresAcceptedProposal",
+        label: "Ganha exige proposta aceita (true/false)",
+        required: false,
+        help: "Padrão false. Só pode ser ligada com o par do PreSales ativo: a proposta aceita só chega pelo PreSales.",
+      },
+    ],
+  },
 ];
 
 export function findIntegration(key: string): IntegrationDef | undefined {

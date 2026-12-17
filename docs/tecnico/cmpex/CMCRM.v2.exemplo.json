@@ -1,0 +1,26 @@
+{
+  "evento": "1f0e6a52-7c1d-4b8e-9a43-0d6b6f2c9e11",
+  "revisao": "2",
+  "correlacao": "a0000000-0101-4000-8000-000000000101",
+  "ocorrido_em": "2026-12-17T15:00:00.000000Z",
+  "origem": "CMCRM",
+  "dados": {
+    "oportunidade": "66a78f04-fbe2-4113-a7bd-92abf4172550",
+    "revisao": "2",
+    "cliente": "3c1d2a40-5e7f-4a31-8b0c-1f2e3d4c5b6a",
+    "moeda": "BRL",
+    "valor": "150000.00",
+    "situacao": "ganha",
+    "documento": "12345678000195",
+    "pais": "BR",
+    "etapa": "7b1a4c22-9d3e-4f50-a1b2-c3d4e5f60718",
+    "etapa_nome": "Fechado ganho",
+    "etapa_tipo": "ganha",
+    "demanda": "DEMO-27",
+    "proposta": "PRO-24",
+    "revisao_proposta": "2"
+  },
+  "tipo": "opportunity.won",
+  "organizacao": "cm-demo",
+  "versao_esquema": "2.0"
+}

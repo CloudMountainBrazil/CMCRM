@@ -50,6 +50,14 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // scheduler` (migration 0134, SELECT apenas; a tabela guarda só ids e códigos). Toda leitura de
   // linha, update e delete acontece depois, dentro de `withTenant()` por organização.
   "apps/api/src/modules/cmiam-integration/cmiam-product-events.service.ts",
+  // CMPEX F7 (K1-CRM-B): a porta `external/cmpex/v1` descobre QUAIS organizações ligaram o par
+  // (`organizacoesElegiveis`: `organizations.id`/`name` + o predicado `config->>'pairId'` de
+  // `integration_settings`, pela policy `integration_settings_select_scheduler` da 0059, que já
+  // existia; o segredo cifrado NUNCA é selecionado), e o drenador do outbox lê **uma coluna**
+  // (`organization_id`) pela policy nova `cmpex_outbox_select_scheduler` (0161, SELECT apenas). Toda
+  // leitura de linha e toda escrita acontecem depois, dentro de `withTenant()` por organização.
+  "apps/api/src/modules/cmpex/cmpex-inbound.service.ts",
+  "apps/api/src/modules/cmpex/cmpex-outbox-drainer.service.ts",
   // F4 do CMIaM, C6: a retenção de `iam_contingency_event` precisa saber QUAIS organizações existem
   // antes de entrar em cada uma. Revisado sob o critério do CMCRM-P3-005: o único `withScheduler()`
   // lê **uma coluna** (`organizations.id`) pela policy `organizations_select_scheduler`, existente

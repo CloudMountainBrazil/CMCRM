@@ -990,9 +990,72 @@ export interface OpportunitiesTable {
   updated_at: ColumnType<Date, string | undefined, never>;
   /** Exclusão lógica (D-EXCLUIR-OPORTUNIDADE, migration 0105) — nulo é o estado normal; nunca DELETE físico. */
   deleted_at: ColumnType<Date, string | undefined | null, string | null>;
+  /** CMPEX F7 (0163): 'standard' (padrão) ou 'addendum' — oportunidade de aditivo, ganha e ligada à venda de origem. */
+  kind: ColumnType<"standard" | "addendum", "standard" | "addendum" | undefined, "standard" | "addendum">;
+  /** CMPEX F7 (0163): a venda original de um aditivo; nulo nas oportunidades comuns. */
+  origin_opportunity_id: string | null;
 }
 
 /** Trilha real de movimentação de etapa (doc 10 §3, critério "tudo persistido") — base de dado para SLA/auditoria futura. */
+/** CMPEX F7 (0161): revisão contígua por oportunidade; escrita só pelo gatilho `cmpex_emit`. */
+export interface CmpexOpportunityRevisionsTable {
+  organization_id: string;
+  opportunity_id: string;
+  last_revision: number;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** CMPEX F7 (0161): outbox de eventos de venda. `payload_bytes` são os bytes exatos e imutáveis. */
+export interface CmpexOutboxTable {
+  id: Generated<string>;
+  seq: ColumnType<string, never, never>;
+  organization_id: string;
+  event_id: string;
+  opportunity_id: string;
+  revision: number;
+  event_type: string;
+  payload_bytes: ColumnType<Buffer, never, never>;
+  payload_sha256: string;
+  dedupe_key: string | null;
+  state: ColumnType<"pending" | "sent" | "rejected" | "paused", never, "pending" | "sent" | "rejected" | "paused">;
+  attempts: ColumnType<number, never, number>;
+  next_attempt_at: ColumnType<Date, never, string>;
+  last_error_code: ColumnType<string | null, never, string | null>;
+  delivered_at: ColumnType<Date | null, never, string | null>;
+  receipt: ColumnType<unknown, never, string | null>;
+  occurred_at: Date;
+  created_at: Date;
+}
+
+/** CMPEX F7 (0162): vínculo 1:N oportunidade ganha -> projetos do CMPEX, por desdobramento. */
+export interface OpportunityCmpexProjectsTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  desdobramento: string;
+  cmpex_project_ref: string;
+  pair_id: string | null;
+  linked_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** CMPEX F7 (0163): livro append-only dos aditivos (delta assinado; reversão = novo evento que soma). */
+export interface OpportunityAddendumLedgerTable {
+  id: Generated<string>;
+  organization_id: string;
+  event_id: string;
+  event_type: "addendum.client_accepted" | "addendum.adjusted";
+  addendum_ref: string;
+  revision: number;
+  origin_opportunity_id: string;
+  addendum_opportunity_id: string | null;
+  signed_amount_delta: ColumnType<string, ColumnNumeric, never>;
+  currency: string;
+  contract_ref: string | null;
+  payload_sha256: string;
+  occurred_at: ColumnType<Date, string, never>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface OpportunityStageHistoryTable {
   id: Generated<string>;
   organization_id: string;
@@ -3122,6 +3185,10 @@ export interface Database {
   stages: StagesTable;
   opportunities: OpportunitiesTable;
   opportunity_stage_history: OpportunityStageHistoryTable;
+  cmpex_opportunity_revisions: CmpexOpportunityRevisionsTable;
+  cmpex_outbox: CmpexOutboxTable;
+  opportunity_cmpex_projects: OpportunityCmpexProjectsTable;
+  opportunity_addendum_ledger: OpportunityAddendumLedgerTable;
   leads: LeadsTable;
   sla_events: SlaEventsTable;
   activities: ActivitiesTable;

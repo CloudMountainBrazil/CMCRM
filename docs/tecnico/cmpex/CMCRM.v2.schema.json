@@ -1,0 +1,396 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cmcrm.v2.schema.json",
+  "title": "CMCRM.v2 — Venda vinculada, alterada ou arquivada (CMCRM -> CMPEX)",
+  "type": "object",
+  "properties": {
+    "evento": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revisao": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "correlacao": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "ocorrido_em": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "origem": {
+      "const": "CMCRM",
+      "type": "string"
+    },
+    "dados": {
+      "type": "object",
+      "properties": {
+        "oportunidade": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revisao": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        "cliente": {
+          "type": "string",
+          "minLength": 1
+        },
+        "moeda": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "valor": {
+          "type": "string",
+          "pattern": "^-?[0-9]+(\\.[0-9]{1,8})?$"
+        },
+        "situacao": {
+          "enum": [
+            "ganha",
+            "reaberta",
+            "perdida",
+            "arquivada",
+            "alterada",
+            "proposta_aceita",
+            "cancelada"
+          ]
+        },
+        "proposta": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contrato": {
+          "type": "string",
+          "minLength": 1
+        },
+        "demanda": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": ".*\\S.*"
+        },
+        "revisao_proposta": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": ".*\\S.*"
+        },
+        "desdobramento": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": ".*\\S.*"
+        },
+        "dono": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "etapa": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "etapa_nome": {
+          "type": "string"
+        },
+        "etapa_tipo": {
+          "enum": [
+            "aberta",
+            "ganha",
+            "perdida"
+          ]
+        },
+        "documento": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": ".*\\S.*"
+        },
+        "pais": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        }
+      },
+      "required": [
+        "oportunidade",
+        "revisao",
+        "cliente",
+        "moeda",
+        "valor",
+        "situacao"
+      ],
+      "additionalProperties": false
+    },
+    "tipo": {
+      "enum": [
+        "opportunity.won",
+        "opportunity.reopened",
+        "opportunity.lost",
+        "opportunity.archived",
+        "opportunity.value_changed",
+        "opportunity.stage_changed",
+        "opportunity.owner_changed",
+        "proposal.accepted",
+        "opportunity.cancelled"
+      ]
+    },
+    "versao_esquema": {
+      "const": "2.0"
+    },
+    "organizacao": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": ".*\\S.*"
+    }
+  },
+  "required": [
+    "evento",
+    "revisao",
+    "correlacao",
+    "ocorrido_em",
+    "origem",
+    "dados",
+    "tipo",
+    "versao_esquema",
+    "organizacao"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "opportunity.won"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dados": {
+            "properties": {
+              "situacao": {
+                "const": "ganha"
+              }
+            },
+            "required": [
+              "etapa",
+              "etapa_nome",
+              "etapa_tipo"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "opportunity.reopened"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dados": {
+            "properties": {
+              "situacao": {
+                "const": "reaberta"
+              }
+            },
+            "required": [
+              "etapa",
+              "etapa_nome",
+              "etapa_tipo"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "opportunity.lost"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dados": {
+            "properties": {
+              "situacao": {
+                "const": "perdida"
+              }
+            },
+            "required": [
+              "etapa",
+              "etapa_nome",
+              "etapa_tipo"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "opportunity.archived"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dados": {
+            "properties": {
+              "situacao": {
+                "const": "arquivada"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "opportunity.value_changed"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dados": {
+            "properties": {
+              "situacao": {
+                "const": "alterada"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "opportunity.stage_changed"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dados": {
+            "properties": {
+              "situacao": {
+                "const": "alterada"
+              }
+            },
+            "required": [
+              "etapa",
+              "etapa_nome",
+              "etapa_tipo"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "opportunity.owner_changed"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dados": {
+            "properties": {
+              "situacao": {
+                "const": "alterada"
+              }
+            },
+            "required": [
+              "dono"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "proposal.accepted"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dados": {
+            "properties": {
+              "situacao": {
+                "const": "proposta_aceita"
+              }
+            },
+            "required": [
+              "proposta",
+              "revisao_proposta",
+              "demanda"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "opportunity.cancelled"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dados": {
+            "properties": {
+              "situacao": {
+                "const": "cancelada"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
