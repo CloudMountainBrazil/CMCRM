@@ -8,8 +8,21 @@
 type Schema = Record<string, unknown>;
 
 const CONHECIDAS = new Set([
-  "$schema", "$id", "title", "type", "const", "enum", "pattern", "minLength", "format",
-  "properties", "required", "additionalProperties", "allOf", "if", "then",
+  "$schema",
+  "$id",
+  "title",
+  "type",
+  "const",
+  "enum",
+  "pattern",
+  "minLength",
+  "format",
+  "properties",
+  "required",
+  "additionalProperties",
+  "allOf",
+  "if",
+  "then",
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA_HORA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
@@ -22,20 +35,30 @@ function tipoDe(v: unknown): string {
 
 export function validar(schema: Schema, valor: unknown, caminho = "$"): string[] {
   for (const k of Object.keys(schema)) {
-    if (!CONHECIDAS.has(k)) throw new Error(`palavra-chave de schema não suportada pelo validador de teste: ${k}`);
+    if (!CONHECIDAS.has(k))
+      throw new Error(`palavra-chave de schema não suportada pelo validador de teste: ${k}`);
   }
   const erros: string[] = [];
-  if ("const" in schema && valor !== schema.const) erros.push(`${caminho}: deve ser ${JSON.stringify(schema.const)}`);
-  if (Array.isArray(schema.enum) && !schema.enum.includes(valor)) erros.push(`${caminho}: fora do enum`);
+  if ("const" in schema && valor !== schema.const)
+    erros.push(`${caminho}: deve ser ${JSON.stringify(schema.const)}`);
+  if (Array.isArray(schema.enum) && !schema.enum.includes(valor))
+    erros.push(`${caminho}: fora do enum`);
   if (schema.type !== undefined) {
     const tipos = Array.isArray(schema.type) ? (schema.type as string[]) : [schema.type as string];
-    if (!tipos.includes(tipoDe(valor))) erros.push(`${caminho}: tipo ${tipoDe(valor)} não permitido`);
+    if (!tipos.includes(tipoDe(valor)))
+      erros.push(`${caminho}: tipo ${tipoDe(valor)} não permitido`);
   }
   if (typeof valor === "string") {
-    if (typeof schema.minLength === "number" && valor.length < schema.minLength) erros.push(`${caminho}: curto demais`);
-    if (typeof schema.pattern === "string" && !new RegExp(schema.pattern).test(valor)) erros.push(`${caminho}: não casa ${schema.pattern}`);
+    if (typeof schema.minLength === "number" && valor.length < schema.minLength)
+      erros.push(`${caminho}: curto demais`);
+    if (typeof schema.pattern === "string" && !new RegExp(schema.pattern).test(valor))
+      erros.push(`${caminho}: não casa ${schema.pattern}`);
     if (schema.format === "uuid" && !UUID.test(valor)) erros.push(`${caminho}: não é uuid`);
-    if (schema.format === "date-time" && !(DATA_HORA.test(valor) && !Number.isNaN(Date.parse(valor)))) erros.push(`${caminho}: não é date-time`);
+    if (
+      schema.format === "date-time" &&
+      !(DATA_HORA.test(valor) && !Number.isNaN(Date.parse(valor)))
+    )
+      erros.push(`${caminho}: não é date-time`);
   }
   if (valor && typeof valor === "object" && !Array.isArray(valor)) {
     const obj = valor as Record<string, unknown>;
@@ -46,7 +69,8 @@ export function validar(schema: Schema, valor: unknown, caminho = "$"): string[]
     for (const [k, v] of Object.entries(obj)) {
       const sub = props[k];
       if (sub) erros.push(...validar(sub, v, `${caminho}.${k}`));
-      else if (schema.additionalProperties === false) erros.push(`${caminho}.${k}: propriedade não permitida`);
+      else if (schema.additionalProperties === false)
+        erros.push(`${caminho}.${k}: propriedade não permitida`);
     }
   }
   for (const sub of (schema.allOf as Schema[] | undefined) ?? []) {

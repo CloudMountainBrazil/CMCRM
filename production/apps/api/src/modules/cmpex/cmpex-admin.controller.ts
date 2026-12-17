@@ -1,4 +1,14 @@
-import { Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { withTenant, type Database, type TenantContext } from "db";
 import type { Kysely } from "kysely";
@@ -26,12 +36,24 @@ export class CmpexAdminController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: "Estado da fila de eventos de venda para o CMPEX (sem conteúdo dos eventos)" })
+  @ApiOperation({
+    summary: "Estado da fila de eventos de venda para o CMPEX (sem conteúdo dos eventos)",
+  })
   async estado(@TenantCtx() tenantContext: TenantContext) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const itens = await trx
         .selectFrom("cmpex_outbox")
-        .select(["id", "event_type", "opportunity_id", "revision", "state", "attempts", "last_error_code", "delivered_at", "occurred_at"])
+        .select([
+          "id",
+          "event_type",
+          "opportunity_id",
+          "revision",
+          "state",
+          "attempts",
+          "last_error_code",
+          "delivered_at",
+          "occurred_at",
+        ])
         .where("state", "<>", "sent")
         .orderBy("seq", "asc")
         .limit(200)

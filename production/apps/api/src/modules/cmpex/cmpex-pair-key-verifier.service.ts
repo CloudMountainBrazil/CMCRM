@@ -115,7 +115,12 @@ export class CmpexPairKeyVerifierService {
   async verificar(chaveBruta: string): Promise<CmpexPairVerification> {
     const chave = (chaveBruta || "").trim();
     if (!chave) {
-      return { ok: false, status: 401, error: "pair_key_required", message: "X-Pair-Key header required." };
+      return {
+        ok: false,
+        status: 401,
+        error: "pair_key_required",
+        message: "X-Pair-Key header required.",
+      };
     }
     const ck = createHash("sha256").update(chave).digest("hex");
     const guardado = this.cache.get(ck);
@@ -157,7 +162,11 @@ export class CmpexPairKeyVerifierService {
     if (!par.active) return negar(403, "pair_not_active", "The pair exists, but it is not active.");
     // O ponto desta classe: a chave tem de ser de um par que tenha o lado CMPEX.
     if (par.sides.cmpex?.product !== "cmpex" || !par.sides.cmpex.installation_id) {
-      return negar(401, "pair_not_for_cmpex", "This pair key does not belong to a CMCRM-CMPEX pair.");
+      return negar(
+        401,
+        "pair_not_for_cmpex",
+        "This pair key does not belong to a CMCRM-CMPEX pair.",
+      );
     }
     if (par.sides.cmcrm?.installation_id !== instalacao) {
       this.logger.warn("cmpex: chave de par válida, mas o lado CMCRM do par é outra instalação");
@@ -168,7 +177,11 @@ export class CmpexPairKeyVerifierService {
       );
     }
     if (par.cross_environment) {
-      return negar(403, "cross_environment_refused", "Pairs that cross environments are refused (dev with dev, demo with demo).");
+      return negar(
+        403,
+        "cross_environment_refused",
+        "Pairs that cross environments are refused (dev with dev, demo with demo).",
+      );
     }
 
     const veredito: CmpexPairVerification = {

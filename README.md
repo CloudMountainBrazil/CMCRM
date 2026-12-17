@@ -72,6 +72,7 @@ Testes: `pnpm test` (Vitest). Tipos: `pnpm typecheck`. Lint: `pnpm lint`. Mais d
 | [docs/tecnico/operacao.md](docs/tecnico/operacao.md) | Deploy, backup, logs e saúde |
 | [docs/tecnico/api.md](docs/tecnico/api.md) | Rotas principais da API |
 | [docs/tecnico/decisoes.md](docs/tecnico/decisoes.md) | Decisões de arquitetura e onde estão registradas |
+| [docs/tecnico/cmpex/CMCRM.v2.md](docs/tecnico/cmpex/CMCRM.v2.md) | Contrato dos eventos de venda para o CMPEX e porta `external/cmpex/v1` (branch `cmpex-f7`) |
 | [CHANGELOG.md](CHANGELOG.md) | Versão e mudanças recentes |
 | [docs/README.md](docs/README.md) | Índice completo da documentação de engenharia (visão, domínio, fluxos, lições, pendências) |
 

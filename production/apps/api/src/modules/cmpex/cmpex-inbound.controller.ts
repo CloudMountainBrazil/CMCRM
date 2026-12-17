@@ -1,8 +1,24 @@
-import { All, Body, Controller, Get, Headers, Inject, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
+import {
+  All,
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { CmpexInboundService, type RespostaDaPorta } from "./cmpex-inbound.service.js";
-import { CmpexPairKeyVerifierService, type VerifiedCmpexPair } from "./cmpex-pair-key-verifier.service.js";
+import {
+  CmpexPairKeyVerifierService,
+  type VerifiedCmpexPair,
+} from "./cmpex-pair-key-verifier.service.js";
 
 /**
  * CMPEX F7, K1-CRM-B (C5, C6, C8, C11) — a porta de máquina `external/cmpex/v1`.
@@ -68,10 +84,16 @@ export class CmpexInboundController {
     @Inject(CmpexInboundService) private readonly inbound: CmpexInboundService,
   ) {}
 
-  private async autenticar(request: FastifyRequest, reply: FastifyReply): Promise<VerifiedCmpexPair | null> {
+  private async autenticar(
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<VerifiedCmpexPair | null> {
     const origem = request.ip || "desconhecida";
     if (this.limite.bloqueado(origem)) {
-      reply.status(429).type("application/json").send({ error: "too_many_attempts", message: "Too many failed authentications; try again later." });
+      reply.status(429).type("application/json").send({
+        error: "too_many_attempts",
+        message: "Too many failed authentications; try again later.",
+      });
       return null;
     }
     const cabecalho = request.headers["x-pair-key"];
@@ -82,7 +104,10 @@ export class CmpexInboundController {
       return veredito.pair;
     }
     if (veredito.status !== 502) this.limite.registrar(origem);
-    reply.status(veredito.status).type("application/json").send({ error: veredito.error, message: veredito.message });
+    reply
+      .status(veredito.status)
+      .type("application/json")
+      .send({ error: veredito.error, message: veredito.message });
     return null;
   }
 
@@ -110,13 +135,16 @@ export class CmpexInboundController {
   async verificarPar(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
     const par = await this.autenticar(request, reply);
     if (!par) return;
-    reply.status(200).type("application/json").send({
-      installation_id: par.sides.cmcrm.installation_id,
-      customer_id: par.customerId,
-      environment: par.sides.cmcrm.environment,
-      product: "cmcrm",
-      organizations: await this.inbound.organizacoesElegiveis(par),
-    });
+    reply
+      .status(200)
+      .type("application/json")
+      .send({
+        installation_id: par.sides.cmcrm.installation_id,
+        customer_id: par.customerId,
+        environment: par.sides.cmcrm.environment,
+        product: "cmcrm",
+        organizations: await this.inbound.organizacoesElegiveis(par),
+      });
   }
 
   @Get("outbox")
@@ -154,7 +182,10 @@ export class CmpexInboundController {
   ) {
     const ctx = await this.contexto(request, reply, organizacao);
     if (!ctx) return;
-    this.enviar(reply, await this.inbound.vincularProjeto(ctx.organizationId, ctx.par, id, desdobramento, corpo));
+    this.enviar(
+      reply,
+      await this.inbound.vincularProjeto(ctx.organizationId, ctx.par, id, desdobramento, corpo),
+    );
   }
 
   @Post("addendum-events")
@@ -167,7 +198,10 @@ export class CmpexInboundController {
   ) {
     const ctx = await this.contexto(request, reply, organizacao);
     if (!ctx) return;
-    this.enviar(reply, await this.inbound.receberAditivo(ctx.organizationId, corpo, idempotencyKey));
+    this.enviar(
+      reply,
+      await this.inbound.receberAditivo(ctx.organizationId, corpo, idempotencyKey),
+    );
   }
 
   /** Qualquer outro caminho: 404 com chave válida, 401 sem ela — quem não tem par não mapeia a porta. */
@@ -175,6 +209,9 @@ export class CmpexInboundController {
   async desconhecido(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
     const par = await this.autenticar(request, reply);
     if (!par) return;
-    reply.status(404).type("application/json").send({ error: "not_found", message: "No such route in CMCRM external/cmpex/v1." });
+    reply
+      .status(404)
+      .type("application/json")
+      .send({ error: "not_found", message: "No such route in CMCRM external/cmpex/v1." });
   }
 }

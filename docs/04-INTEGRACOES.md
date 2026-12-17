@@ -189,3 +189,13 @@ Não é mais uma integração ativa. Estava documentada como identidade multi-te
 
 ## Empresa criada pela integração do Pre-Sales (CRM-L4, 09/12/2026)
 `POST /external/presales/v1/companies` enriquece pelo CNPJ com o mesmo mapeamento da tela (`cnpj-enrichment/company-columns.ts`). A consulta à fonte acontece fora de qualquer transação; se falhar, há uma segunda tentativa após a criação, gravada só enquanto `enriched_at` for nulo. Não existe fila durável para o enriquecimento de criação (nem na tela): fonte fora do ar por mais tempo deixa a empresa para o "Enriquecer" manual.
+
+## CMPEX (gestão de execução de obras), via porta `external/cmpex/v1` e outbox (CMPEX F7, 17/12/2026, branch `cmpex-f7`, sem deploy)
+
+- **Código**: `apps/api/src/modules/cmpex/` (verificador de chave de par, porta de máquina, drenador do outbox, retomada administrativa) e as migrations `0161` a `0163`. Módulo próprio: não reaproveita `presales-inbound`, a credencial de pré-venda, `chamar_webhook` nem sessão humana.
+- **Direção**: o CMCRM **envia** eventos de venda ao CMPEX (outbox) e **recebe** dele o vínculo com projetos e o aditivo aceito pelo cliente.
+- **Contrato**: `docs/tecnico/cmpex/CMCRM.v2.md` e o schema ao lado. Recepção do aditivo: `cmpex-commercial-change.v1` → `cmcrm-addendum-link.v1`.
+- **Autenticação**: chave do par (`X-Pair-Key`), verificada no CMSaaS. Exige o lado `cmpex` no par; recusa par que cruza ambientes. **Dependência aberta**: o CMSaaS ainda não publica o par `cmpex`.
+- **Configuração**: Integrações › CMPEX por organização. O endereço de entrega não tem valor de fábrica; a rota é a que o CMPEX confirmar. Comunicação por nome completo (FQDN, Tailscale), nunca IP de LAN.
+- **O que quebra se cair**: nada no CMCRM. O CMPEX parado vira fila crescendo em `cmpex_outbox`; `moveStage` e as demais escritas não dependem da entrega.
+- **Ordem de consulta de quem retoma**: `GET /outbox?after=<seq>` devolve os mesmos bytes; `GET /opportunities/{id}` devolve o estado e a revisão vigentes.

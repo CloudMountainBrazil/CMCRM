@@ -4722,3 +4722,18 @@ Fonte: `/srv/agents/_shared/esteira-qualidade/relatorios/PILOTO-CLOUDFLARE.md`. 
 - **(c) "Bloquear" criação em etapa de fechamento.** `POST /api/opportunities` com `stageId` de etapa `ganha` ou `perdida` responde 400 ("Uma oportunidade nova não pode nascer em etapa ganha ou perdida...") e nada é gravado. O fechamento passa sempre por `moveStage`, que aplica motivo de perda, valor e data de ganho, itens e a trilha de valor. Etapa aberta, desativada ou de outro pipeline seguem como antes.
 - **Prova**: `crm-q3-par-da-demanda.spec.ts`, `crm-q3-limite-analise-automatica.spec.ts`, `crm-q3-criar-oportunidade-etapa-fechada.spec.ts`.
 
+
+## CMPEX F7, K1-CRM-B (17/12/2026) — par CMCRM ↔ CMPEX (decisões da LEAD_CMPEX sobre as lacunas L1–L13)
+
+Decisão do dono N-14: obra só na branch `cmpex-f7`, sem deploy. Decisões aplicadas, todas pela fonte:
+- **L1** contrato novo `CMCRM.v2` (o v1 congelado fica intocado); `dados` leva o dono e a etapa.
+- **L2** o CMCRM nunca emite `opportunity.cancelled`.
+- **L3** o v2 leva documento e país da empresa; o vínculo empresa ↔ cliente fica no CMPEX.
+- **L4** o CMCRM envia os eventos de venda (endereço = configuração do par, sem valor de fábrica) e recebe o aditivo.
+- **L6** a reversão do aditivo é o evento compensatório `addendum.adjusted`, que soma.
+- **L7** o delta assinado entra só na receita líquida; aditivo fora de ganhos, conversão e ticket; negativo = registro auxiliar.
+- **L8** "ganha exige proposta aceita" bloqueada sem par com o PreSales.
+- **L9** num ganho com várias propostas vale a aceita mais recente.
+- **L13** inventário de `chamar_webhook` em dev: leitura mascarada, sem escrita.
+- **Fora**: C15 e C16.
+Decisões de implementação: gatilho de banco (não chamada por escritor); contador de revisão em tabela própria (não em `opportunities`); `pais` só quando mapeia com certeza para ISO-2; segundo `client_accepted` do mesmo aditivo é 409 (mudança posterior vai em `adjusted`).
