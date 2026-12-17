@@ -94,6 +94,6 @@ No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakehold
 
 - **`/api/external/cmpex/v1`** (máquina, `X-Pair-Key` com o lado `cmpex`; `X-Crm-Organization-Id` quando mais de uma organização liga o par): `GET pair/verify`, `GET outbox?after&limit`, `GET opportunities/{id}`, `PUT opportunities/{id}/projects/{desdobramento}`, `POST addendum-events`. Corpo de erro `{error, message, details?}`. Outro caminho: 404 com chave válida, 401 sem. Mais de 20 falhas de autenticação por origem em 5 minutos: 429.
 - **`/api/integrations/cmpex/outbox`** (administrador da organização): `GET` lista o que não foi entregue, sem o conteúdo; `POST :id/resume` retoma um evento rejeitado ou pausado (auditado).
-- **`PUT /api/integrations/catalog/cmpex`**: configura o par. `eventsUrl` precisa ser https com nome completo; `wonRequiresAcceptedProposal` só liga com o par do PreSales ativo (400 caso contrário).
+- **`PUT /api/integrations/catalog/cmpex`**: configura o par. `eventsUrl` é o endereço do CMPEX: https, nome completo, sem caminho (a entrega vai a `{eventsUrl}/api/external/cmcrm/v1/eventos`); a chave de saída não é campo, vem da licença (`pair_key_cmpex`); `wonRequiresAcceptedProposal` só liga com o par do PreSales ativo (400 caso contrário).
 - **`moveStage`** responde 400 ao ganho sem proposta aceita quando a organização ligou essa opção.
 - Contrato completo: `docs/tecnico/cmpex/CMCRM.v2.md`.

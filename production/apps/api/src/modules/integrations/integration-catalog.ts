@@ -238,8 +238,8 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
      * vendas (0161) só grava quando esta entrada está `enabled`.
      *
      * O endereço do CMPEX (`eventsUrl`) NÃO tem valor de fábrica: o CMPEX confirma a rota na
-     * integração. A credencial de saída (`pairKey`) é emitida pelo CMSaaS e fica cifrada,
-     * write-only. `wonRequiresAcceptedProposal` (C13) só liga com o par do PreSales ativo.
+     * integração. A credencial de saída NÃO é campo desta tela: o CMSaaS a entrega
+     * (`pair_key_cmpex`) na licença assinada e ela fica cifrada em `platform_cmpex_pair`. `wonRequiresAcceptedProposal` (C13) só liga com o par do PreSales ativo.
      */
     key: "cmpex",
     name: "CMPEX (gestão de execução de obras)",
@@ -256,16 +256,10 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
       },
       {
         key: "eventsUrl",
-        label: "Endereço de recebimento dos eventos no CMPEX",
+        label: "Endereço do CMPEX (par)",
         required: true,
-        placeholder: "https://cmpex.exemplo.ts.net/...",
-        help: "Nome completo (FQDN) do CMPEX em https, nunca um IP. Sem valor de fábrica: a rota é a que o CMPEX confirma na integração.",
-      },
-      {
-        key: "pairKey",
-        label: "Chave de saída do par",
-        secret: true,
-        help: "Emitida pelo CMSaaS. Gravada cifrada e nunca volta para esta tela. Em branco mantém a chave já gravada.",
+        placeholder: "https://cmpex.exemplo.ts.net",
+        help: "Nome completo (FQDN) do CMPEX em https, sem caminho e nunca um IP. Sem valor de fábrica. Os eventos vão para este endereço + /api/external/cmcrm/v1/eventos.",
       },
       {
         key: "wonRequiresAcceptedProposal",

@@ -29,13 +29,6 @@ function erro(status: number, error: string, message: string, details?: string[]
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIMITE_MAXIMO = 200;
 
-/** Mesmo mapa do gatilho 0161: `organizations.country` é o NOME do país; o contrato leva ISO-2. */
-export function paisIso(country: string | null | undefined): string | null {
-  const c = (country ?? "").trim();
-  if (/^[A-Za-z]{2}$/.test(c)) return c.toUpperCase();
-  return ["brasil", "brazil"].includes(c.toLowerCase()) ? "BR" : null;
-}
-
 interface LinhaDoLivro {
   id: string;
   event_id: string;
@@ -214,7 +207,9 @@ export class CmpexInboundService {
         .execute();
       const org = await trx
         .selectFrom("organizations")
-        .select(["slug", "country"])
+        // A2: `organizations.country` é o NOME do país; o contrato leva ISO-2. A MESMA função SQL do
+        // gatilho (`cmpex_pais_iso2`, tabela ISO 3166 completa) traduz; sem correspondência, NULL.
+        .select(["slug", sql<string | null>`cmpex_pais_iso2(country)`.as("pais")])
         .executeTakeFirst();
       return { o, rev, projetos, org };
     });
@@ -231,7 +226,7 @@ export class CmpexInboundService {
         situacao: o.deleted_at ? "arquivada" : o.status,
         cliente: o.company_id,
         ...(tax ? { documento: tax } : {}),
-        ...(paisIso(org?.country) ? { pais: paisIso(org?.country) } : {}),
+        ...(org?.pais ? { pais: org.pais } : {}),
         moeda: o.currency,
         valor: o.value,
         dono: o.owner_user_id,

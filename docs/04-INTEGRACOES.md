@@ -196,6 +196,6 @@ Não é mais uma integração ativa. Estava documentada como identidade multi-te
 - **Direção**: o CMCRM **envia** eventos de venda ao CMPEX (outbox) e **recebe** dele o vínculo com projetos e o aditivo aceito pelo cliente.
 - **Contrato**: `docs/tecnico/cmpex/CMCRM.v2.md` e o schema ao lado. Recepção do aditivo: `cmpex-commercial-change.v1` → `cmcrm-addendum-link.v1`.
 - **Autenticação**: chave do par (`X-Pair-Key`), verificada no CMSaaS. Exige o lado `cmpex` no par; recusa par que cruza ambientes. **Dependência aberta**: o CMSaaS ainda não publica o par `cmpex`.
-- **Configuração**: Integrações › CMPEX por organização. O endereço de entrega não tem valor de fábrica; a rota é a que o CMPEX confirmar. Comunicação por nome completo (FQDN, Tailscale), nunca IP de LAN.
+- **Configuração**: Integrações › CMPEX por organização. O endereço do par não tem valor de fábrica e não leva caminho; os eventos vão por `POST {endereço}/api/external/cmcrm/v1/eventos` (rota definida pelo CMPEX; recibo com `protocolo`). A chave de saída (`X-Pair-Key`) é o campo `pair_key_cmpex` da licença assinada do CMSaaS, guardada cifrada em `platform_cmpex_pair` (migration `0164`). Comunicação por nome completo (FQDN, Tailscale), nunca IP de LAN.
 - **O que quebra se cair**: nada no CMCRM. O CMPEX parado vira fila crescendo em `cmpex_outbox`; `moveStage` e as demais escritas não dependem da entrega.
 - **Ordem de consulta de quem retoma**: `GET /outbox?after=<seq>` devolve os mesmos bytes; `GET /opportunities/{id}` devolve o estado e a revisão vigentes.

@@ -57,9 +57,10 @@ Sempre presentes: `oportunidade` (UUID), `revisao`, `cliente`, `moeda`, `valor`,
 
 ## Entrega (CMCRM → CMPEX)
 
-- `POST` ao endereço configurado em Integrações › CMPEX (`eventsUrl`): https, nome completo, sem valor de fábrica. O CMPEX confirma a rota na integração.
+- **Rota (definida pelo CMPEX):** `POST {endereço do par}/api/external/cmcrm/v1/eventos`. O endereço do par é `eventsUrl` em Integrações › CMPEX: https, nome completo, **sem caminho** e sem valor de fábrica; o caminho é constante no CMCRM.
+- **Recibo:** o CMPEX responde 2xx com `protocolo`. O CMCRM guarda só esse campo (até 128 caracteres visíveis) em `cmpex_outbox.receipt`; corpo ausente ou sem `protocolo` grava `null`, e o 2xx continua valendo como entrega.
 - Corpo: os **bytes exatos** gravados no instante do fato (`cmpex_outbox.payload_bytes`), imutáveis por gatilho. Reenviar manda os mesmos bytes; o CMPEX decide "repetição neutra" ou "conteúdo divergente" comparando.
-- Cabeçalhos: `Idempotency-Key` = `evento`, `X-Pair-Key` = chave de saída do par (emitida pelo CMSaaS, cifrada no CMCRM), `X-Content-Sha256` = sha256 dos bytes.
+- Cabeçalhos: `Idempotency-Key` = `evento`, `X-Pair-Key` = o campo `pair_key_cmpex` da licença assinada do CMSaaS (só existe com par CMPEX ativo; cifrado em `platform_cmpex_pair`; a licença sem o campo apaga a chave e a fila espera), `X-Content-Sha256` = sha256 dos bytes.
 - 2xx = entregue. 401, 403, 408, 429, 5xx, redirecionamento (não é seguido) e falha de rede = repete com espera crescente (30 s até 1 h). Outro 4xx = **rejeitado**: trava só aquela oportunidade (as revisões seguintes esperam, por contiguidade); a retomada é de um administrador e fica em `audit_log` (`cmpex.outbox.resumed`).
 - A revisão N só sai quando todas as anteriores da mesma oportunidade estão entregues.
 
@@ -87,10 +88,14 @@ O CMPEX é a autoridade sobre o aditivo; o CMCRM guarda a visibilidade comercial
 - O gatilho de saída ignora `kind = 'addendum'`: o CMPEX não recebe de volta o aditivo que enviou.
 - Precisão: o CMCRM guarda centavos. `signed_amount_delta` com mais de 2 casas só é aceito se o excedente for zero.
 
-**Métricas (L7).** O delta assinado entra **só** na receita líquida (`receita_ganha` das metas), com moeda e sinal. Fica fora de negócios ganhos, taxa de conversão e ticket médio: a oportunidade de aditivo não aparece em `list`, `listClosed` nem no funil (só na aba de Oportunidades da Empresa 360).
+**Métricas (L7, A1).** O delta assinado entra **só** na receita líquida (`receita_ganha` das metas), com moeda e sinal. Fica fora de negócios ganhos, taxa de conversão e ticket médio: a oportunidade de aditivo não aparece em `list`, `listClosed` nem no funil (só na aba de Oportunidades da Empresa 360). Exemplo R5 §8: aditivos +80.000 e −20.000 dão receita líquida +60.000, com a contagem de ganhos inalterada. A única receita consolidada/líquida do CMCRM é a `receita_ganha` das metas; os demais painéis de valor ganho (painel geral, por origem, por etapa, ranking do Hoje, contas, grupos econômicos, saúde da conta, copiloto) são de **novas vendas** e não somam o livro.
+
+## País (A2)
+
+`organizations.country` guarda o **nome** do país e não é migrado nem reescrito. Na emissão (gatilho do outbox e retrato `GET /opportunities/{id}`), `cmpex_pais_iso2` converte para ISO 3166-1 alfa-2 com a tabela dos 249 códigos (nomes em pt-BR, inglês e espanhol, mais apelidos como "EUA"; sem acento e sem diferença de caixa); um valor já ISO-2 só passa se for um código oficial. Sem correspondência o campo `pais` **sai ausente** e o CMPEX trata como pendência de conciliação; o CMCRM nunca inventa valor.
 
 ## Configuração por organização
 
-Administração › Integrações › CMPEX (`integration_settings`, chave `cmpex`): `pairId` (o `pair_id` do CMSaaS), `eventsUrl`, `pairKey` (segredo de saída, só escrita) e `wonRequiresAcceptedProposal`. O outbox só grava quando a integração está ligada.
+Administração › Integrações › CMPEX (`integration_settings`, chave `cmpex`): `pairId` (o `pair_id` do CMSaaS), `eventsUrl` (o endereço do par) e `wonRequiresAcceptedProposal`. O outbox só grava quando a integração está ligada.
 
 **"Ganha exige proposta aceita"** (C13): padrão desligada. Com a opção ligada, `moveStage` recusa o ganho sem proposta `aceita`. Fica **bloqueada** (400) quando a instalação não tem par com o PreSales (L8): a proposta aceita só chega pelo PreSales, e não existe caminho humano para "aceite do cliente".

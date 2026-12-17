@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { validarEventoDeAditivo } from "../../src/modules/cmpex/cmpex-addendum-contract.js";
-import { lerConfig, validarEventsUrl } from "../../src/modules/cmpex/cmpex-config.js";
+import { lerConfig, urlDeEventos, validarEventsUrl } from "../../src/modules/cmpex/cmpex-config.js";
 import { LimiteDeFalhas } from "../../src/modules/cmpex/cmpex-inbound.controller.js";
 import { cmpexBackoffMs } from "../../src/modules/cmpex/cmpex-outbox-drainer.service.js";
 import { validar } from "../helpers/mini-json-schema.js";
@@ -102,11 +102,17 @@ describe("receptor de aditivo — validação do contrato cmpex-commercial-chang
 
 describe("configuração do par e entrega", () => {
   it("o endereço do CMPEX: https, FQDN, sem IP nem credencial; sem valor de fábrica", () => {
-    expect(validarEventsUrl("https://cmpex-dev.tail1234.ts.net/api/events")).toBeNull();
-    expect(validarEventsUrl(`${"http"}://cmpex.exemplo.ts.net/x`)).toMatch(/https/);
-    expect(validarEventsUrl("https://192.168.3.50/x")).toMatch(/FQDN/);
-    expect(validarEventsUrl("https://cmpex/x")).toMatch(/FQDN/);
-    expect(validarEventsUrl("https://u:p@cmpex.exemplo.ts.net/x")).toMatch(/credencial/);
+    expect(validarEventsUrl("https://cmpex-dev.tail1234.ts.net")).toBeNull();
+    expect(validarEventsUrl("https://cmpex-dev.tail1234.ts.net/")).toBeNull();
+    // A3: o endereço do par não leva caminho (o caminho do receptor é fixo)
+    expect(validarEventsUrl("https://cmpex-dev.tail1234.ts.net/api/events")).toMatch(/sem caminho/);
+    expect(urlDeEventos("https://cmpex-dev.tail1234.ts.net/")).toBe(
+      "https://cmpex-dev.tail1234.ts.net/api/external/cmcrm/v1/eventos",
+    );
+    expect(validarEventsUrl(`${"http"}://cmpex.exemplo.ts.net`)).toMatch(/https/);
+    expect(validarEventsUrl("https://192.168.3.50")).toMatch(/FQDN/);
+    expect(validarEventsUrl("https://cmpex")).toMatch(/FQDN/);
+    expect(validarEventsUrl("https://u:p@cmpex.exemplo.ts.net")).toMatch(/credencial/);
     expect(lerConfig({})).toEqual({
       pairId: null,
       eventsUrl: null,

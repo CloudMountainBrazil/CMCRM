@@ -2126,6 +2126,19 @@ export interface PlatformPresalesPairTable {
 }
 
 /**
+ * Dono: módulo `cmpex` (migration 0164, CMPEX F7 K1-CRM-C) — a chave do par CMCRM <-> CMPEX que o
+ * CMSaaS ENTREGA no campo `pair_key_cmpex` da licença assinada. Singleton da INSTALAÇÃO, sem RLS.
+ */
+export interface PlatformCmpexPairTable {
+  id: Generated<string>;
+  pair_key_encrypted: string | null;
+  pair_key_hint: string | null;
+  key_received_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  key_removed_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
  * Dono: módulo `presales` (migration 0074, F2 do doc 16) — a Demanda enviada ao PreSales.
  *
  * `envelope` é o corpo EXATO que viajou, congelado: a retentativa reenvia os mesmos bytes, porque
@@ -3232,6 +3245,7 @@ export interface Database {
   ai_offline_outbox: AiOfflineOutboxTable;
   rate_limit_counters: RateLimitCountersTable;
   platform_presales_pair: PlatformPresalesPairTable;
+  platform_cmpex_pair: PlatformCmpexPairTable;
   presales_demands: PresalesDemandsTable;
   presales_demand_cancellations: PresalesDemandCancellationsTable;
   presales_demand_documents: PresalesDemandDocumentsTable;
