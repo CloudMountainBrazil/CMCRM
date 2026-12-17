@@ -411,45 +411,21 @@ export class CmpexInboundService {
         .where("addendum_ref", "=", ev.addendumRef)
         .orderBy("revision", "asc")
         .execute();
-      if (anteriores.length === 0 && ev.eventType !== "addendum.client_accepted") {
-        return erro(
-          409,
-          "out_of_order",
-          "addendum.adjusted arrived before addendum.client_accepted; reconcile and resend in order.",
-        );
-      }
       if (anteriores.length > 0) {
-        const primeira = anteriores[0]!;
-        if (primeira.origin_opportunity_id !== origem.id) {
+        if (anteriores[0]!.origin_opportunity_id !== origem.id) {
           return erro(409, "origin_mismatch", "This addendum_ref is already tied to another sale.");
         }
-        if (ev.eventType === "addendum.client_accepted") {
-          return erro(
-            409,
-            "already_accepted",
-            "This addendum was already accepted; send addendum.adjusted for later changes.",
-          );
-        }
-        if (ev.revision < anteriores[anteriores.length - 1]!.revision) {
-          return erro(
-            409,
-            "out_of_order",
-            "A later revision of this addendum was already received; reconcile and resend in order.",
-          );
-        }
-        if (primeira.currency !== ev.currency) {
-          return erro(
-            409,
-            "currency_mismatch",
-            "The adjustment must use the currency of the accepted addendum.",
-          );
-        }
+        return erro(
+          409,
+          "already_accepted",
+          "This addendum was already accepted; a correction is a new addendum (negative delta) under another addendum_ref.",
+        );
       }
 
-      let addendumOpportunityId: string | null = anteriores[0]?.addendum_opportunity_id ?? null;
+      let addendumOpportunityId: string | null = null;
       // Só delta POSITIVO vira oportunidade ganha. Zero ou negativo é registro auxiliar: uma ganha
       // de valor 0 inflaria `negocios_ganhos` e puxaria o ticket médio para baixo (R5; R6 l.31).
-      if (ev.eventType === "addendum.client_accepted" && Number(ev.signedAmountDelta) > 0) {
+      if (Number(ev.signedAmountDelta) > 0) {
         addendumOpportunityId = await this.criarOportunidadeDeAditivo(
           trx,
           organizationId,

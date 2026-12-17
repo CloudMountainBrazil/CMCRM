@@ -245,26 +245,24 @@ describe("CMPEX F7 — aditivos (0163): receptor, livro append-only e métricas"
     expect((await porta.receberAditivo(org.id, e.corpo, "outra-chave")).status).toBe(400);
   });
 
-  it("a reversão é evento compensatório que SOMA: livro append-only, a oportunidade original do aditivo não é reescrita", async () => {
+  it("A-02: a correção é um NOVO aditivo de supressão (delta negativo): livro append-only, o aditivo original não é reescrito, a receita líquida soma o negativo", async () => {
     const e = evento(origem);
     const r = await enviar(org, e);
     const opAd = (r.corpo as Record<string, string>).crm_addendum_opportunity_id as string;
-    const comp = evento(origem, {
-      event_type: "addendum.adjusted",
-      addendum_ref: e.corpo.addendum_ref,
-      revision: 2,
-      signed_amount_delta: "-30000.00",
-      customer_acceptance_evidence_sha256: undefined,
-    });
-    const r2 = await enviar(org, comp);
+    const antes = await contarOportunidades();
+    const supressao = evento(origem, { signed_amount_delta: "-20000.00" });
+    const r2 = await enviar(org, supressao);
     expect(r2.status).toBe(201);
     expect(r2.corpo).toMatchObject({
-      signed_amount_delta: "-30000.00",
-      net_signed_amount_delta: "50000.00",
-      crm_addendum_opportunity_id: opAd,
+      signed_amount_delta: "-20000.00",
+      net_signed_amount_delta: "-20000.00",
+      crm_addendum_opportunity_id: null,
+      registered_as: "auxiliary_record",
     });
-    const rows = await ledger(e.corpo.addendum_ref);
-    expect(rows.map((x) => x.signed_amount_delta)).toEqual(["80000.00", "-30000.00"]);
+    expect(await contarOportunidades()).toBe(antes);
+    expect((await ledger(supressao.corpo.addendum_ref)).map((x) => x.signed_amount_delta)).toEqual([
+      "-20000.00",
+    ]);
     expect(
       Number(
         (
@@ -287,8 +285,11 @@ describe("CMPEX F7 — aditivos (0163): receptor, livro append-only e métricas"
         getAppDb(),
       ),
     ).rejects.toThrow();
-    // repetição do compensatório: neutra
-    expect(((await enviar(org, comp)).corpo as Record<string, unknown>).replayed).toBe(true);
+    // addendum.adjusted não existe
+    const adj = await enviar(org, evento(origem, { event_type: "addendum.adjusted" }));
+    expect(adj.status).toBe(422);
+    // repetição da supressão: neutra
+    expect(((await enviar(org, supressao)).corpo as Record<string, unknown>).replayed).toBe(true);
   });
 
   it("delta negativo ou zero no aceite NÃO vira oportunidade ganha: fica só no livro (registro auxiliar)", async () => {
@@ -308,49 +309,14 @@ describe("CMPEX F7 — aditivos (0163): receptor, livro append-only e métricas"
     }
   });
 
-  it("ordem, origem e moeda: ajuste antes do aceite, revisão menor, 2º aceite e moeda trocada são 409", async () => {
+  it("origem e repetição: 2º aceite do mesmo aditivo é 409; o mesmo aditivo em outra venda é 409", async () => {
     const ref = `adt-ordem-${randomUUID().slice(0, 6)}`;
-    const adjAntes = evento(origem, {
-      event_type: "addendum.adjusted",
-      addendum_ref: ref,
-      revision: 1,
-    });
-    expect(((await enviar(org, adjAntes)).corpo as { error: string }).error).toBe("out_of_order");
     expect((await enviar(org, evento(origem, { addendum_ref: ref, revision: 3 }))).status).toBe(
       201,
     );
-    const velho = await enviar(
-      org,
-      evento(origem, {
-        event_type: "addendum.adjusted",
-        addendum_ref: ref,
-        revision: 2,
-        signed_amount_delta: "-1.00",
-      }),
-    );
-    expect((velho.corpo as { error: string }).error).toBe("out_of_order");
     const outroAceite = await enviar(org, evento(origem, { addendum_ref: ref, revision: 4 }));
     expect((outroAceite.corpo as { error: string }).error).toBe("already_accepted");
-    const moeda = await enviar(
-      org,
-      evento(origem, {
-        event_type: "addendum.adjusted",
-        addendum_ref: ref,
-        revision: 5,
-        currency: "USD",
-        signed_amount_delta: "-1.00",
-      }),
-    );
-    expect((moeda.corpo as { error: string }).error).toBe("currency_mismatch");
-    const outraVenda = await enviar(
-      org,
-      evento(aberta, {
-        event_type: "addendum.adjusted",
-        addendum_ref: ref,
-        revision: 6,
-        signed_amount_delta: "-1.00",
-      }),
-    );
+    const outraVenda = await enviar(org, evento(aberta, { addendum_ref: ref, revision: 5 }));
     expect(outraVenda.status).toBe(409); // origem aberta não aceita aditivo
   });
 
@@ -386,9 +352,9 @@ describe("CMPEX F7 — aditivos (0163): receptor, livro append-only e métricas"
 
     const deltas = await service.listAddendumDeltas(ctx, admin.email);
     const soma = deltas.reduce((s, d) => s + Number(d.value), 0);
-    // 80000 + 25000 + (80000-30000) - 20000 + 0 + 80000(ordem; aceite rev 3)
+    // 80000 + 25000 + 80000 (A-01) - 20000 (A-02, supressão) - 20000 + 0 (auxiliares) + 80000 (rev 3)
     expect(deltas.length).toBeGreaterThanOrEqual(6);
-    expect(soma).toBe(80000 + 25000 + 80000 - 30000 - 20000 + 0 + 80000);
+    expect(soma).toBe(80000 + 25000 + 80000 - 20000 - 20000 + 0 + 80000);
 
     const periodo = {
       ownerIds: null,
