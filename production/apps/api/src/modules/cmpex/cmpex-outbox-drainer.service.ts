@@ -6,10 +6,14 @@ import {
   type OnModuleDestroy,
 } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
-import { decryptSecret } from "integrations-security";
-import { withScheduler, withTenant, type Database } from "db";
+import { resolveCmpexPairKey, withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { CMPEX_INTEGRATION_KEY, lerConfig, validarEventsUrl } from "./cmpex-config.js";
+import {
+  CMPEX_INTEGRATION_KEY,
+  lerConfig,
+  urlDeEventos,
+  validarEventsUrl,
+} from "./cmpex-config.js";
 
 /**
  * CMPEX F7, K1-CRM-B (C2) — o drenador do outbox de eventos de venda: entrega `cmpex_outbox` ao CMPEX.
@@ -27,8 +31,13 @@ import { CMPEX_INTEGRATION_KEY, lerConfig, validarEventsUrl } from "./cmpex-conf
  * - **Sem eco de resposta.** Só o código curto (`http_503`, `transport`) é guardado; nunca o corpo.
  * - **Sem redirecionamento.** `redirect: "manual"`: a chave do par não vai para onde o CMPEX não disse.
  *
- * Credencial de SAÍDA: `integration_settings.secret_ciphertext` (AES-256-GCM, a mesma chave das demais
- * integrações), campo `pairKey`, emitida pelo CMSaaS. Segredo só em cabeçalho, nunca em log.
+ * Rota (A3): o receptor é definido pelo CMPEX — `POST {endereço do par}/api/external/cmcrm/v1/eventos`.
+ * O endereço do par (`eventsUrl`) é configuração sem valor de fábrica; o caminho é constante.
+ * Recibo: o CMPEX responde 2xx com `protocolo`; guardamos só ele (nunca o corpo inteiro).
+ *
+ * Credencial de SAÍDA (A4): `platform_cmpex_pair` (AES-256-GCM, a mesma chave das demais integrações),
+ * entregue pelo CMSaaS no campo `pair_key_cmpex` da licença assinada. Vai no cabeçalho `X-Pair-Key`;
+ * nunca em log. Sem chave (par revogado) nada sai e a fila espera.
  */
 const BASE_DELAY_MS = 30_000;
 const MAX_DELAY_MS = 60 * 60_000;
@@ -42,6 +51,22 @@ export function cmpexBackoffMs(failedAttempts: number): number {
   return Math.min(BASE_DELAY_MS * 2 ** Math.max(0, failedAttempts - 1), MAX_DELAY_MS);
 }
 
+/**
+ * O recibo do CMPEX traz `protocolo` (A3). Só esse campo é guardado, limitado e sem caracteres de
+ * controle; corpo ausente, ilegível ou sem `protocolo` vira `null` (a entrega já foi aceita pelo 2xx).
+ */
+async function lerProtocolo(res: Response): Promise<string | null> {
+  try {
+    const corpo = (await res.json()) as { protocolo?: unknown } | null;
+    const p = corpo && typeof corpo === "object" ? corpo.protocolo : undefined;
+    if (typeof p !== "string") return null;
+    const limpo = p.trim();
+    return /^[\x21-\x7e]{1,128}$/.test(limpo) ? limpo : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface CmpexDrain {
   sent: number;
   retried: number;
@@ -49,7 +74,9 @@ export interface CmpexDrain {
 }
 
 type Entrega =
-  { tipo: "enviado" } | { tipo: "rejeitado"; codigo: string } | { tipo: "repetir"; codigo: string };
+  | { tipo: "enviado"; protocolo: string | null }
+  | { tipo: "rejeitado"; codigo: string }
+  | { tipo: "repetir"; codigo: string };
 
 /** Injetável para teste (simulador local do CMPEX); em produção é o `fetch` global. */
 export type CmpexFetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -106,26 +133,16 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
     const linha = await withTenant(this.db, { organizationId }, (trx) =>
       trx
         .selectFrom("integration_settings")
-        .select(["enabled", "config", "secret_ciphertext"])
+        .select(["enabled", "config"])
         .where("integration_key", "=", CMPEX_INTEGRATION_KEY)
         .executeTakeFirst(),
     );
-    if (!linha?.enabled || !linha.secret_ciphertext) return null;
+    if (!linha?.enabled) return null;
     const { eventsUrl } = lerConfig(linha.config);
     if (!eventsUrl || validarEventsUrl(eventsUrl) !== null) return null;
-    const chave = this.lerChaveDeSaida(linha.secret_ciphertext);
-    return chave ? { url: eventsUrl, chave } : null;
-  }
-
-  /** A chave de saída do par, decifrada na hora do uso; nula se não houver ou não decifrar. */
-  private lerChaveDeSaida(cifrado: string): string | null {
-    try {
-      const segredos = JSON.parse(decryptSecret(cifrado)) as Record<string, unknown>;
-      const chave = typeof segredos.pairKey === "string" ? segredos.pairKey.trim() : "";
-      return chave.length > 0 ? chave : null;
-    } catch {
-      return null;
-    }
+    // A4: a chave é a da licença assinada (par CMPEX ativo), decifrada na hora do uso.
+    const chave = await resolveCmpexPairKey(this.db);
+    return chave ? { url: urlDeEventos(eventsUrl), chave } : null;
   }
 
   async drainOrganization(organizationId: string, now: Date = new Date()): Promise<CmpexDrain> {
@@ -186,7 +203,7 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
                 delivered_at: now.toISOString(),
                 last_error_code: null,
                 attempts: row.attempts + 1,
-                receipt: JSON.stringify({ status: "accepted" }),
+                receipt: JSON.stringify({ status: "accepted", protocolo: resultado.protocolo }),
               })
               .where("id", "=", row.id)
               .execute();
@@ -240,7 +257,8 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
         redirect: "manual",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (res.status >= 200 && res.status < 300) return { tipo: "enviado" };
+      if (res.status >= 200 && res.status < 300)
+        return { tipo: "enviado", protocolo: await lerProtocolo(res) };
       const codigo = `http_${res.status}`;
       // 401/403: credencial ou par com problema — conserta-se na configuração e a fila volta sozinha.
       if (

@@ -1714,6 +1714,8 @@ async function executeReadToolQueryTopAccounts(db: Kysely<Database>, input: RunA
       ])
       // D-ARQUIVAR (decisão do dono, 09/11/2026) — empresa arquivada não entra no ranking de contas do agente de IA.
       .where("companies.archived_at", "is", null)
+      // CMPEX F7 (A1): aditivo fora de contagem e valor de ganhos; entra só na receita líquida.
+      .where("opportunities.kind", "=", "standard")
       .$call(whereOpportunityNotDeleted)
       .groupBy(["companies.id", "companies.name"])
       .orderBy("openValue", "desc")
@@ -1955,7 +1957,7 @@ async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: Ru
         select o.id, s.type as stage_type
         from opportunities o
         join stages s on s.id = o.stage_id
-        where o.status in ('ganha', 'perdida')
+        where o.status in ('ganha', 'perdida') and o.kind = 'standard'
       ),
       fechamento as (
         select osh.opportunity_id, min(osh.changed_at) as closed_at

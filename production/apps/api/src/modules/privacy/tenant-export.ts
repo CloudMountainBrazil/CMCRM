@@ -442,6 +442,7 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
    * do outro lado. É da INSTALAÇÃO, não do tenant (nem tem `organization_id`) — e é material de
    * credencial, o mesmo motivo que mantém `integration_connections` fora.
    */
+  platform_cmpex_pair: "contém a chave do par com o CMPEX, cifrada; é da instalação, não do tenant",
   platform_presales_pair:
     "contém a chave do par com o PreSales, cifrada; é da instalação, não do tenant",
   /**

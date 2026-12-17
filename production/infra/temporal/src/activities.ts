@@ -18,7 +18,7 @@ import {
   recuarCursorDeLogs,
 } from "./platform/heartbeat-payload.js";
 import { addBudgetUsage, aplicarDesfechoDoLote, construirOfflineFallback, createDb, createPool, currentBudgetUsage, decidirDesfechoDoLote, garantirParIacache, montarCorpoDoLote, proximoLote, receberOfflineConfig, revogarConfigOffline, somaPendenteDoOutbox, tentativasDoLote, versaoOfflineAplicada, reconcileBudgetWithHeartbeat, whereOpportunityNotDeleted, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
-import { aplicarChaveDaLicenca, gravarKeysetGuardado, lerKeysetGuardado } from "db";
+import { aplicarChaveCmpexDaLicenca, aplicarChaveDaLicenca, gravarKeysetGuardado, lerKeysetGuardado } from "db";
 import { applyValueTrailScrub, appendErasure, erasureLedgerConfigFromEnv, readErasuresSince, type ErasureKind, type ErasureLedgerEntry, type ErasureOrigin } from "db";
 import {
   entregarDemanda,
@@ -2834,6 +2834,13 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
       // Guardar a chave do par não pode derrubar o heartbeat: sem ele a instalação perde licença,
       // bloqueio e módulos — muito mais do que uma integração parada.
       logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "cdc16-f2: falha ao guardar a chave do par");
+    }
+    // CMPEX F7 (A4): a chave do par CMPEX vem no campo `pair_key_cmpex` da MESMA licença assinada (só
+    // com par CMPEX ativo); a ausência apaga a chave guardada. Falha aqui nunca derruba o heartbeat.
+    try {
+      await aplicarChaveCmpexDaLicenca(db, license as { pair_key_cmpex?: unknown });
+    } catch (erro) {
+      logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "cmpex-f7: falha ao guardar a chave do par CMPEX");
     }
   }
 
