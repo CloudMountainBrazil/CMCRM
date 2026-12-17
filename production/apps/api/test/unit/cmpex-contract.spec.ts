@@ -89,13 +89,11 @@ describe("receptor de aditivo — validação do contrato cmpex-commercial-chang
     expect(validarEventoDeAditivo({ ...evento, ...mudanca }).ok).toBe(false);
   });
 
-  it("aceita delta negativo e o evento compensatório sem evidência", () => {
+  it("aceita delta negativo (aditivo de supressão); addendum.adjusted não existe; evidência é obrigatória", () => {
     expect(validarEventoDeAditivo({ ...evento, signed_amount_delta: "-20000.00" }).ok).toBe(true);
+    expect(validarEventoDeAditivo({ ...evento, event_type: "addendum.adjusted" }).ok).toBe(false);
     const semEvidencia: Record<string, unknown> = { ...evento };
     delete semEvidencia.customer_acceptance_evidence_sha256;
-    expect(validarEventoDeAditivo({ ...semEvidencia, event_type: "addendum.adjusted" }).ok).toBe(
-      true,
-    );
     expect(validarEventoDeAditivo(semEvidencia).ok).toBe(false);
   });
 });

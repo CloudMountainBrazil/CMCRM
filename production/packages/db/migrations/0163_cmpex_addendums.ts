@@ -10,9 +10,10 @@ import { sql, type Kysely } from "kysely";
  *   Delta negativo ou zero não vira oportunidade (uma ganha de valor 0 inflaria a contagem de ganhos
  *   e puxaria o ticket médio para baixo): vai só para o livro.
  * - `opportunity_addendum_ledger`: o LIVRO do aditivo, append-only. Cada evento do CMPEX
- *   (`addendum.client_accepted`, `addendum.adjusted`) é uma linha com o delta ASSINADO. A reversão é
- *   um evento compensatório que SOMA (R5 l.46, l.106): o fato anterior nunca é apagado nem
- *   reescrito, e o saldo do aditivo é a soma das linhas.
+ *   (`addendum.client_accepted`) é uma linha com o delta ASSINADO. O aditivo do CMPEX termina em
+ *   `aplicado` (R6): corrigir um aditivo aplicado é um NOVO aditivo de supressão, com delta negativo
+ *   (outro `addendum_ref`), nunca a reescrita do anterior. O livro nunca se apaga; a receita líquida
+ *   é a soma das linhas.
  *
  * ## O que o aditivo NÃO conta
  * O delta assinado entra SÓ na receita líquida, com moeda e sinal. Fora de negócios ganhos, taxa de
@@ -41,7 +42,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       id uuid primary key default gen_random_uuid(),
       organization_id uuid not null references organizations(id) on delete cascade,
       event_id uuid not null,
-      event_type text not null check (event_type in ('addendum.client_accepted', 'addendum.adjusted')),
+      event_type text not null check (event_type = 'addendum.client_accepted'),
       addendum_ref text not null check (btrim(addendum_ref) <> ''),
       revision integer not null check (revision >= 1),
       origin_opportunity_id uuid not null references opportunities(id),

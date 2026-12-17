@@ -4730,11 +4730,11 @@ Decisão do dono N-14: obra só na branch `cmpex-f7`, sem deploy. Decisões apli
 - **L2** o CMCRM nunca emite `opportunity.cancelled`.
 - **L3** o v2 leva documento e país da empresa; o vínculo empresa ↔ cliente fica no CMPEX.
 - **L4** o CMCRM envia os eventos de venda (endereço = configuração do par, sem valor de fábrica) e recebe o aditivo.
-- **L6** a reversão do aditivo é o evento compensatório `addendum.adjusted`, que soma.
+- **L6** (revista em 17/12/2026, K1-CRM-D, pela R6) não existe `addendum.adjusted`: o aditivo do CMPEX termina em `aplicado` e a correção é um novo aditivo de supressão, delta negativo, que chega como outro `addendum.client_accepted` (registro auxiliar, soma na receita líquida). Receptor e CHECK do livro (0163, não publicado) só aceitam `client_accepted`.
 - **L7** o delta assinado entra só na receita líquida; aditivo fora de ganhos, conversão e ticket; negativo = registro auxiliar.
 - **L8** "ganha exige proposta aceita" bloqueada sem par com o PreSales.
 - **L9** num ganho com várias propostas vale a aceita mais recente.
 - **L13** inventário de `chamar_webhook` em dev: leitura mascarada, sem escrita.
 - **Fora**: C15 e C16.
 K1-CRM-C (17/12/2026): **A1** o delta do aditivo soma só em `receita_ganha`; **A2** país por tabela ISO 3166 completa, só na emissão, sem migrar o gravado e ausente se não casar; **A3** rota `/api/external/cmcrm/v1/eventos` definida pelo CMPEX, recibo com `protocolo`; **A4** chave de saída = `pair_key_cmpex` da licença assinada.
-Decisões de implementação: gatilho de banco (não chamada por escritor); contador de revisão em tabela própria (não em `opportunities`); `pais` só quando mapeia com certeza para ISO-2; segundo `client_accepted` do mesmo aditivo é 409 (mudança posterior vai em `adjusted`).
+Decisões de implementação: gatilho de banco (não chamada por escritor); contador de revisão em tabela própria (não em `opportunities`); `pais` só quando mapeia com certeza para ISO-2; segundo `client_accepted` do mesmo aditivo é 409 (a correção vai em novo aditivo, outro `addendum_ref`).
