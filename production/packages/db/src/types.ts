@@ -1046,12 +1046,12 @@ export interface OpportunityCmpexProjectsTable {
   linked_at: ColumnType<Date, string | undefined, never>;
 }
 
-/** CMPEX F7 (0163): livro append-only dos aditivos (delta assinado; reversão = novo evento que soma). */
+/** CMPEX F7 (0163): livro append-only dos aditivos (delta assinado; correção = novo aditivo de supressão, delta negativo). */
 export interface OpportunityAddendumLedgerTable {
   id: Generated<string>;
   organization_id: string;
   event_id: string;
-  event_type: "addendum.client_accepted" | "addendum.adjusted";
+  event_type: "addendum.client_accepted";
   addendum_ref: string;
   revision: number;
   origin_opportunity_id: string;

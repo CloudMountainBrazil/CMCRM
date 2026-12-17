@@ -82,9 +82,9 @@ Autenticada por `X-Pair-Key`, verificada no CMSaaS. O par precisa ter o lado `cm
 O CMPEX é a autoridade sobre o aditivo; o CMCRM guarda a visibilidade comercial.
 
 - `addendum.client_accepted` (R5 l.56): o cliente aceitou. Delta **positivo** cria uma oportunidade **ganha**, `kind = 'addendum'`, ligada à venda de origem (`origin_opportunity_id`), no funil e no dono dela. Delta **zero ou negativo** não vira oportunidade: fica só no livro (`registered_as: "auxiliary_record"`).
-- `addendum.adjusted` (L6): evento **compensatório**. Seu `signed_amount_delta` **soma** ao saldo do aditivo; o fato anterior nunca é apagado nem reescrito (livro `opportunity_addendum_ledger`, append-only por gatilho e por privilégio).
+- Não existe `addendum.adjusted`. O aditivo do CMPEX termina em `aplicado` (R6); corrigir um aditivo aplicado é um **novo aditivo de supressão**, com delta **negativo**, que chega como outro `addendum.client_accepted` (outro `addendum_ref`). Fica como registro auxiliar, e a receita líquida soma o negativo. O livro (`opportunity_addendum_ledger`) é append-only por gatilho e por privilégio: o fato anterior nunca é apagado nem reescrito.
 - Idempotência: `event_id` e `(addendum_ref, revision)`. Repetição = 200 com `replayed: true` e o mesmo id; mesmo `event_id` com corpo diferente = 409 `event_content_conflict`; mesma revisão sob outro `event_id` = 409 `revision_content_conflict`.
-- Fora de ordem = 409 `out_of_order` (o CMPEX reenvia na ordem): `adjusted` antes do aceite, revisão menor que a já recebida. Segundo aceite do mesmo `addendum_ref` = 409 `already_accepted`. Moeda diferente da do aceite = 409. Origem inexistente ou de outra organização = 404 `origin_not_found`; origem que não está ganha = 409 `origin_not_won`.
+- Segundo aceite do mesmo `addendum_ref` = 409 `already_accepted`; mesmo `addendum_ref` ligado a outra venda = 409 `origin_mismatch`. Origem inexistente ou de outra organização = 404 `origin_not_found`; origem que não está ganha = 409 `origin_not_won`.
 - O gatilho de saída ignora `kind = 'addendum'`: o CMPEX não recebe de volta o aditivo que enviou.
 - Precisão: o CMCRM guarda centavos. `signed_amount_delta` com mais de 2 casas só é aceito se o excedente for zero.
 

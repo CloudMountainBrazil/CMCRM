@@ -4,10 +4,10 @@ import { createHash } from "node:crypto";
  * CMPEX F7, K1-CRM-B (C11) — o contrato do receptor de aditivo: `cmpex-commercial-change.v1`
  * (R5 `02_ADITIVOS_E_OPORTUNIDADE_GANHA_CMCRM.md` §6.1) e a resposta `cmcrm-addendum-link.v1` (§6.2).
  *
- * Dois tipos de evento chegam do CMPEX:
- *  - `addendum.client_accepted`: o cliente aceitou formalmente o aditivo (L-04, R5 l.56);
- *  - `addendum.adjusted`: evento COMPENSATÓRIO (L6, R5 l.46/106). `signed_amount_delta` é o ajuste
- *    que se SOMA ao saldo do aditivo; nunca substitui nem apaga o fato anterior.
+ * Um só tipo de evento chega do CMPEX: `addendum.client_accepted`, o cliente aceitou formalmente o
+ * aditivo (L-04, R5 l.56). O aditivo do CMPEX termina em `aplicado` (R6): a correção de um aditivo
+ * já aplicado é um NOVO aditivo de supressão, com delta NEGATIVO, que chega como outro
+ * `addendum.client_accepted` (outro `addendum_ref`). Não existe `addendum.adjusted`.
  *
  * O validador é manual (o repositório não tem JSON-Schema em runtime), no estilo de
  * `presales-inbound/inbound-contract.ts`. Campos desconhecidos são ignorados — mas entram no hash do
@@ -16,10 +16,7 @@ import { createHash } from "node:crypto";
 export const CONTRATO_ADITIVO = "cmpex-commercial-change.v1";
 export const CONTRATO_RESPOSTA_ADITIVO = "cmcrm-addendum-link.v1";
 
-export const TIPOS_DE_EVENTO_DE_ADITIVO = [
-  "addendum.client_accepted",
-  "addendum.adjusted",
-] as const;
+export const TIPOS_DE_EVENTO_DE_ADITIVO = ["addendum.client_accepted"] as const;
 export type TipoDeEventoDeAditivo = (typeof TIPOS_DE_EVENTO_DE_ADITIVO)[number];
 
 export interface EventoDeAditivo {
@@ -115,18 +112,8 @@ export function validarEventoDeAditivo(corpo: unknown): ResultadoDaValidacao {
   }
 
   const evidencia = c.customer_acceptance_evidence_sha256;
-  if (eventType === "addendum.client_accepted") {
-    if (typeof evidencia !== "string" || !SHA256.test(evidencia)) {
-      erros.push("customer_acceptance_evidence_sha256 deve ter 64 caracteres hexadecimais");
-    }
-  } else if (
-    evidencia !== undefined &&
-    evidencia !== null &&
-    (typeof evidencia !== "string" || !SHA256.test(evidencia))
-  ) {
-    erros.push(
-      "customer_acceptance_evidence_sha256, quando presente, deve ter 64 caracteres hexadecimais",
-    );
+  if (typeof evidencia !== "string" || !SHA256.test(evidencia)) {
+    erros.push("customer_acceptance_evidence_sha256 deve ter 64 caracteres hexadecimais");
   }
 
   if (erros.length > 0) return { ok: false, erros };
