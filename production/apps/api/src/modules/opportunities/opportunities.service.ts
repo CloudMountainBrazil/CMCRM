@@ -11,6 +11,7 @@ import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type DealType, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { assertGanhoComPropostaAceita } from "../cmpex/cmpex-won-guard.js";
 import { empresaAcompanhaDono } from "./company-follows-owner.js";
 import { marcosDoNegocio } from "./opportunity-timeline.js";
 import type { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
@@ -164,6 +165,11 @@ export class OpportunitiesService {
       // (auditoria via `audit_opportunities`), só não é mais lida por aqui.
       builder = builder.where("opportunities.deleted_at", "is", null);
 
+      // CMPEX F7 (L7): oportunidade de aditivo não entra em lista, funil nem métrica de negócios
+      // (R5 l.123: fora de ganhos, taxa de conversão e ticket médio). Só a aba da Empresa 360
+      // (`companyId`) a mostra, como a oportunidade ganha separada que o R5 pede.
+      if (!companyId) builder = builder.where("opportunities.kind", "=", "standard");
+
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
 
@@ -246,7 +252,9 @@ export class OpportunitiesService {
           "opportunities.currency",
           "opportunities.created_at as createdAt",
         ])
-        .where("opportunities.status", "in", ["ganha", "perdida"]);
+        .where("opportunities.status", "in", ["ganha", "perdida"])
+        // CMPEX F7 (L7): o aditivo entra só na receita líquida, nunca em contagem, taxa ou ticket.
+        .where("opportunities.kind", "=", "standard");
 
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
@@ -274,6 +282,29 @@ export class OpportunitiesService {
       }
 
       return closed.map((o) => ({ ...o, closedAt: closedAtByOpportunity.get(o.id)! }));
+    });
+  }
+
+  /**
+   * CMPEX F7 (L7) — os deltas ASSINADOS dos aditivos (livro append-only), atribuídos ao dono da
+   * venda de origem e sob o mesmo recorte de visibilidade de `list()`. Alimenta só a receita
+   * líquida das metas; nunca contagem, taxa de conversão nem ticket médio.
+   */
+  async listAddendumDeltas(tenantContext: TenantContext, viewerEmail: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = trx
+        .selectFrom("opportunity_addendum_ledger as l")
+        .innerJoin("opportunities", "opportunities.id", "l.origin_opportunity_id")
+        .select([
+          "opportunities.owner_user_id as ownerUserId",
+          "l.signed_amount_delta as value",
+          "l.currency",
+          "l.occurred_at as occurredAt",
+        ]);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      return builder.execute();
     });
   }
 
@@ -484,7 +515,8 @@ export class OpportunitiesService {
           "opportunities.owner_user_id as ownerUserId",
           "opportunities.deal_type as dealType",
         ])
-        .where("opportunities.deleted_at", "is", null);
+        .where("opportunities.deleted_at", "is", null)
+        .where("opportunities.kind", "=", "standard");
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       // Achado M4 da revisão de segurança da Fase 5: `opportunity_stage_history` é append-only e
@@ -955,6 +987,8 @@ export class OpportunitiesService {
             "a data de fechamento é obrigatória para marcar como ganha",
           );
         }
+        // CMPEX F7 (C13): opção por organização, padrão desligada.
+        await assertGanhoComPropostaAceita(trx, tenantContext.organizationId, existing.id);
       }
       if (targetStage.type === "perdida") {
         const motivoInformado = dto.outcomeReason?.trim();

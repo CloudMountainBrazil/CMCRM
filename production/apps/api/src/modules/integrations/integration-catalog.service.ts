@@ -9,6 +9,7 @@ import {
   type TenantContext,
 } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { CMPEX_INTEGRATION_KEY, validarConfiguracaoCmpex } from "../cmpex/cmpex-config.js";
 import { encryptSecret } from "integrations-security";
 import {
   INTEGRATION_CATALOG,
@@ -274,6 +275,9 @@ export class IntegrationCatalogService {
             : ` (aceitos: ${[...declaredKeys].join(", ")})`),
       );
     }
+
+    // CMPEX F7: endereço (https/FQDN) e a trava L8 da opção "ganha exige proposta aceita".
+    if (key === CMPEX_INTEGRATION_KEY) await validarConfiguracaoCmpex(this.db, values);
 
     const publicConfig: Record<string, unknown> = {};
     const secrets: Record<string, unknown> = {};

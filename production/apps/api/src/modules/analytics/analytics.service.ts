@@ -784,6 +784,7 @@ export class AnalyticsService {
       allMeetings,
       allTasks,
       allCommunications,
+      addendumDeltas,
     ] = await Promise.all([
       this.salesTargets.list(tenantContext, viewerEmail),
       this.opportunities.list(tenantContext, viewerEmail),
@@ -792,6 +793,7 @@ export class AnalyticsService {
       this.meetings.list(tenantContext, viewerEmail, {}),
       this.tasks.list(tenantContext, viewerEmail, {}),
       this.communications.list(tenantContext, viewerEmail, {}),
+      this.opportunities.listAddendumDeltas(tenantContext, viewerEmail),
     ]);
 
     if (targets.length === 0) return [];
@@ -817,6 +819,7 @@ export class AnalyticsService {
     }
 
     const data: MeasurementData = {
+      addendumDeltas,
       closed: closedOpportunities.map((o) => ({
         ownerUserId: o.ownerUserId,
         stageType: o.stageType,
