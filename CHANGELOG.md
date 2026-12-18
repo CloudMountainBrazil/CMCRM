@@ -4,6 +4,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Limite de requisições por usuário logado (18/12/2026, feat/crm-rl-por-usuario)
+- **Defeito medido.** O limite de 600 requisições por minuto valia por IP de origem. Com ~0,26 req/s por usuário (MED-17-12), 35 a 38 pessoas atrás do mesmo IP (escritório com NAT) já recebiam 429.
+- **Agora.** Rota autenticada: balde por organização e usuário, 600/min (`RATE_LIMIT_USER_PER_MINUTE`). Teto por IP, alto e só contra abuso, para toda requisição: 12000/min (`RATE_LIMIT_IP_CEILING_PER_MINUTE`), o que comporta 200 usuários no perfil medido. O usuário só vira chave depois de a assinatura do token ser verificada; token inválido ou forjado cai no balde do IP.
+- **Não mudou.** Login, refresh, recuperação de senha e toda rota `/api/auth/*` seguem por IP (600/min), mesmo com token, além do limite próprio de falhas de login. Rotas do CMIaM seguem em balde próprio por IP, com limite por `kid` no verificador. Rotas sem usuário (PreSales por chave de par, webhooks) seguem por IP. O 429 continua com `Retry-After` e mensagem em português.
+- **Ajuste junto.** A poda de baldes expirados varre no máximo uma vez por segundo (antes, com 5000 baldes vivos, varria a cada requisição).
+- **Teste.** `test/unit/global-rate-limit.guard.spec.ts`. Sem migration.
+
 ### Consumo de IA: botões de edição só para quem salva (15/12/2026, fix/crm-q3c)
 - **Defeito.** Em Administração > Consumo de IA, "Editar limite" e "Editar orçamento" apareciam para quem não é Administrador da Organização; ao salvar, a API respondia 403 ("Você não tem permissão") e nada mudava. Os dois botões agora só aparecem para o Administrador, a mesma regra do servidor (`OrgAdminGuard` em `PATCH /api/ai/org-settings`: `users.role = org_admin`). Quem só lê continua vendo o limite e o orçamento.
 - **Teste.** `AdminAiUsagePage.permissao.test.tsx` (com e sem permissão).

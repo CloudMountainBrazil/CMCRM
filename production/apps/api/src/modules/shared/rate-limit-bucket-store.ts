@@ -31,6 +31,8 @@ interface Bucket {
 
 export class RateLimitBucketStore {
   private readonly buckets = new Map<string, Bucket>();
+  /** Última varredura de poda: sem isto, 5000+ baldes vivos faziam uma varredura O(n) POR requisição. */
+  private lastSweepAt = 0;
 
   /** Só para teste: prova que a poda de fato encolhe o mapa (não expõe nada além do tamanho). */
   get size(): number {
@@ -40,6 +42,9 @@ export class RateLimitBucketStore {
   /** Remove janelas expiradas — sem isto o mapa cresce por identidade vista, para sempre. */
   private evictExpired(now: number): void {
     if (this.buckets.size < 5_000) return;
+    // Revisão de segurança 18/12/2026 (M1): no máximo uma varredura por segundo.
+    if (now - this.lastSweepAt < 1_000) return;
+    this.lastSweepAt = now;
     for (const [key, bucket] of this.buckets) {
       if (bucket.resetAt <= now) this.buckets.delete(key);
     }

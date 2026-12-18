@@ -1,6 +1,7 @@
 import { HttpException } from "@nestjs/common";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GlobalRateLimitGuard } from "../../src/modules/shared/global-rate-limit.guard.js";
+import { RateLimitBucketStore } from "../../src/modules/shared/rate-limit-bucket-store.js";
 import { HeavyQuotaService } from "../../src/modules/shared/heavy-quota.service.js";
 
 /**
@@ -137,6 +138,157 @@ describe("GlobalRateLimitGuard (Fase 3, A10)", () => {
 });
 
 /**
+ * 18/12/2026 — limite POR USUÁRIO logado, com teto alto por IP só contra abuso (decisão do dono,
+ * 17/12). Perfil medido (QUALITY, MED-17-12): ~0,26 req/s por usuário ≈ 16/min.
+ */
+type FakeTokens = {
+  verify: (token: string) => Promise<{ sub: string; org_id: string[] }>;
+  extractOrganizationId: (claims: { org_id: string[] }) => string;
+};
+
+/** Token "válido" é `ok:<sub>`; qualquer outra coisa falha a verificação, como assinatura ruim. */
+function fakeTokens(): FakeTokens {
+  return {
+    verify: async (token) => {
+      if (!token.startsWith("ok:")) throw new Error("assinatura inválida");
+      return { sub: token.slice(3), org_id: ["org-1"] };
+    },
+    extractOrganizationId: (claims) => claims.org_id[0] as string,
+  };
+}
+
+function requestContext(options: { ip: string; token?: string; url?: string }) {
+  return {
+    switchToHttp: () => ({
+      getRequest: () => ({
+        ip: options.ip,
+        url: options.url ?? "/api/opportunities",
+        headers: options.token ? { authorization: `Bearer ${options.token}` } : {},
+      }),
+    }),
+    getHandler: () => () => undefined,
+    getClass: () => class {},
+  } as never;
+}
+
+describe("GlobalRateLimitGuard por usuário (18/12/2026)", () => {
+  afterEach(() => {
+    delete process.env.RATE_LIMIT_USER_PER_MINUTE;
+    delete process.env.RATE_LIMIT_IP_CEILING_PER_MINUTE;
+  });
+
+  function guardWith(maxRequests: number) {
+    return new GlobalRateLimitGuard(fakeDb({ maxRequests }), fakeTokens() as never);
+  }
+
+  it("40 usuários distintos atrás do mesmo IP, no perfil medido, não recebem 429", async () => {
+    // Anônimo valeria 3 por IP aqui: se a cota ainda fosse por IP, o 4º usuário já cairia.
+    const guard = guardWith(3);
+    for (let rodada = 0; rodada < 30; rodada += 1) {
+      for (let usuario = 0; usuario < 40; usuario += 1) {
+        const ok = await guard.canActivate(
+          requestContext({ ip: "nat-escritorio", token: `ok:u${usuario}` }),
+        );
+        expect(ok).toBe(true);
+      }
+    }
+  });
+
+  it("1 usuário acima do limite recebe 429 com Retry-After e mensagem em português", async () => {
+    process.env.RATE_LIMIT_USER_PER_MINUTE = "5";
+    const guard = guardWith(600);
+    const context = requestContext({ ip: "ip-u", token: "ok:abusador" });
+    for (let index = 0; index < 5; index += 1) expect(await guard.canActivate(context)).toBe(true);
+    const erro = await guard.canActivate(context).catch((e: HttpException) => e);
+    expect(erro).toBeInstanceOf(HttpException);
+    const corpo = (erro as HttpException).getResponse() as {
+      statusCode: number;
+      retryAfterSeconds: number;
+      message: string;
+    };
+    expect(corpo.statusCode).toBe(429);
+    expect(corpo.retryAfterSeconds).toBeGreaterThan(0);
+    expect(corpo.message).toContain("por usuário");
+    // Outro usuário no mesmo IP não é afetado.
+    expect(await guard.canActivate(requestContext({ ip: "ip-u", token: "ok:vizinho" }))).toBe(true);
+  });
+
+  it("login (/api/auth) acima do limite por IP recebe 429, mesmo com bearer válido", async () => {
+    const guard = guardWith(3);
+    const login = (token?: string) =>
+      requestContext({ ip: "ip-login", url: "/api/auth/login", ...(token ? { token } : {}) });
+    for (let index = 0; index < 3; index += 1) expect(await guard.canActivate(login())).toBe(true);
+    await expect(guard.canActivate(login())).rejects.toThrow(HttpException);
+    // Bearer válido não dá balde por usuário ao login: continua no balde do IP, já esgotado.
+    await expect(guard.canActivate(login("ok:u1"))).rejects.toThrow(HttpException);
+  });
+
+  it("token inválido ou forjado não ganha balde novo: cai no balde do IP", async () => {
+    const guard = guardWith(3);
+    for (let index = 0; index < 3; index += 1) {
+      expect(
+        await guard.canActivate(requestContext({ ip: "ip-f", token: `forjado-${index}` })),
+      ).toBe(true);
+    }
+    await expect(
+      guard.canActivate(requestContext({ ip: "ip-f", token: "forjado-novo" })),
+    ).rejects.toThrow(HttpException);
+  });
+
+  it("teto por IP continua valendo para usuários autenticados (só contra abuso)", async () => {
+    process.env.RATE_LIMIT_IP_CEILING_PER_MINUTE = "50";
+    const guard = guardWith(600);
+    let bloqueado = false;
+    for (let index = 0; index < 60; index += 1) {
+      try {
+        await guard.canActivate(requestContext({ ip: "ip-teto", token: `ok:u${index}` }));
+      } catch (error) {
+        bloqueado = error instanceof HttpException;
+        break;
+      }
+    }
+    expect(bloqueado).toBe(true);
+  });
+
+  it("sem o serviço de token o guard volta a limitar tudo por IP (direção segura)", async () => {
+    const guard = new GlobalRateLimitGuard(fakeDb({ maxRequests: 2 }));
+    const ctx = (u: string) => requestContext({ ip: "ip-sem-servico", token: `ok:${u}` });
+    expect(await guard.canActivate(ctx("a"))).toBe(true);
+    expect(await guard.canActivate(ctx("b"))).toBe(true);
+    await expect(guard.canActivate(ctx("c"))).rejects.toThrow(HttpException);
+  });
+
+  it("rota do CMIaM com bearer de usuário segue no balde próprio por IP", async () => {
+    const guard = guardWith(600);
+    process.env.CMIAM_MACHINE_RATE_LIMIT_PER_MINUTE = "2";
+    try {
+      const ctx = (u: string) =>
+        requestContext({ ip: "ip-m", url: "/api/external/cmiam/v1/x", token: `ok:${u}` });
+      expect(await guard.canActivate(ctx("a"))).toBe(true);
+      expect(await guard.canActivate(ctx("b"))).toBe(true);
+      await expect(guard.canActivate(ctx("c"))).rejects.toThrow(HttpException);
+    } finally {
+      delete process.env.CMIAM_MACHINE_RATE_LIMIT_PER_MINUTE;
+    }
+  });
+
+  it("padrão do teto por IP comporta 200 usuários no perfil medido (16 req/min cada)", async () => {
+    const guard = guardWith(600);
+    let aceitas = 0;
+    for (let rodada = 0; rodada < 16; rodada += 1) {
+      for (let usuario = 0; usuario < 200; usuario += 1) {
+        if (
+          await guard.canActivate(requestContext({ ip: "nat-grande", token: `ok:u${usuario}` }))
+        ) {
+          aceitas += 1;
+        }
+      }
+    }
+    expect(aceitas).toBe(3200);
+  });
+});
+
+/**
  * Fase 3 — cota das rotas pesadas, que saiu do guard global depois da revisão de segurança: rodando
  * como `APP_GUARD`, ela era consumível **sem token** e negava `GET /privacy/export` para os admins
  * do mesmo IP. Aqui a identidade é o usuário autenticado, resolvido no handler.
@@ -173,5 +325,16 @@ describe("HeavyQuotaService (Fase 3, A10)", () => {
     await expect(service.consume("ana@x.test", "outra-operacao")).resolves.toBeUndefined();
     // E o balde da exportação continua esgotado — os dois rótulos são independentes de verdade.
     await expect(service.consume("ana@x.test", "tenant-export")).rejects.toThrow(HttpException);
+  });
+});
+
+describe("RateLimitBucketStore poda (revisão de segurança 18/12/2026, M1)", () => {
+  it("com 5000+ baldes vivos varre no máximo uma vez por segundo e ainda encolhe depois", () => {
+    const store = new RateLimitBucketStore();
+    for (let index = 0; index < 5_001; index += 1) store.consume(`k${index}`, 1_000, 10, "x", 0);
+    expect(store.size).toBe(5_001);
+    // Janela já expirada em t=2000: a varredura roda e esvazia (só a chave nova sobra).
+    store.consume("novo", 1_000, 10, "x", 2_000);
+    expect(store.size).toBe(1);
   });
 });

@@ -1,8 +1,16 @@
-import { CanActivate, ExecutionContext, Inject, Injectable } from "@nestjs/common";
+import {
+  CanActivate,
+  ExecutionContext,
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+} from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import type { Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { SessionTokenService } from "../auth/session-token.service.js";
 import { RateLimitBucketStore } from "./rate-limit-bucket-store.js";
 
 /**
@@ -21,22 +29,37 @@ import { RateLimitBucketStore } from "./rate-limit-bucket-store.js";
  * `HeavyQuotaService`, chamada de dentro do handler, onde o usuário já está autenticado e a cota
  * pode ser por pessoa em vez de por IP.
  *
- * ### Identidade da cota: é o IP, e isso é uma limitação real
- * **Achado da revisão de segurança desta fase, medido:** como este guard é `APP_GUARD`, ele roda
- * ANTES de todo guard de rota — inclusive do `JwtAuthGuard`, que é quem popula `request.authClaims`.
- * Logo `authClaims` está **sempre** vazio aqui e a cota é sempre por IP. A versão anterior deste
- * arquivo afirmava fazer cota por usuário; não fazia, e o teste unitário injetava `authClaims` à
- * mão, validando um comportamento que o wiring real nunca produziu.
+ * ### Identidade da cota (18/12/2026, decisão do dono 17/12): POR USUÁRIO, com teto por IP só contra abuso
+ * Medição da QUALITY (MED-17-12): ~0,26 req/s por usuário; com 600/min POR IP, 35–38 usuários
+ * atrás do mesmo NAT já batiam no limite. Agora, na ordem:
  *
- * Não tentamos ler o `sub` do bearer aqui: sem validar a assinatura, o `sub` é forjável, e usá-lo
- * como chave de balde daria a um atacante um balde novo por token inventado — evasão trivial.
- * Validar a assinatura dentro do limiter duplicaria a autenticação.
+ *  1. **Rota autenticada** (bearer com assinatura VÁLIDA, fora de `/api/auth/*`): balde por
+ *     `organização + usuário` — `RATE_LIMIT_USER_PER_MINUTE` (padrão 600, o mesmo número que antes
+ *     valia por IP; ~37× a média medida), na janela de `platform_settings`.
+ *  2. **Teto por IP, ALTO e só contra abuso**, somado ao anterior para TODA requisição:
+ *     `RATE_LIMIT_IP_CEILING_PER_MINUTE` (padrão 12000 = 200 usuários × 60/min; a média medida de
+ *     200 usuários é ~3200/min).
+ *  3. **Sem usuário** (sem bearer, bearer inválido/expirado/forjado, e TODA rota `/api/auth/*`:
+ *     login, refresh, recuperação de senha): balde por IP com o limite de `platform_settings` (600),
+ *     como antes. O limite por usuário NÃO abre porta para força bruta: um token só vira chave de
+ *     balde depois de a assinatura ser verificada (`SessionTokenService.verify`, sem banco) — um
+ *     token inventado não ganha balde novo, cai no balde do IP. O `/api/auth/*` ignora o bearer de
+ *     propósito: login nunca ganha cota por usuário (e tem ainda o `LoginRateLimitGuard`).
+ *  4. **Máquina/integração**: `/api/external/cmiam` e `/api/auth/cmiam` seguem em balde próprio por
+ *     IP (abaixo); o limite por `kid` do CMIaM é do verificador (`CmiamMachineLimits`, depois da
+ *     assinatura). `/api/external/presales` e webhooks não têm usuário: caem no balde do IP, e o
+ *     PreSales ainda tem o limite do par de chaves (`pair-key-verifier`).
  *
- * Consequência aceita: uma empresa atrás de um NAT compartilha a cota normal. Consequência NÃO
- * aceita, e por isso corrigida: um cliente **não autenticado** conseguia esgotar a cota de rota
- * pesada e negar `GET /privacy/export` para os administradores que saíssem pelo mesmo IP. A cota
- * pesada saiu deste guard e passou a ser verificada DEPOIS da autenticação, por usuário — ver
- * `HeavyQuotaService`.
+ * `authClaims` continua vazio aqui (este guard roda antes do `JwtAuthGuard`), por isso a
+ * verificação da assinatura é feita neste guard — nunca se lê o `sub` sem validar. Se a assinatura
+ * for válida mas a sessão estiver revogada, o `JwtAuthGuard` responde 401 logo em seguida; o balde
+ * criado é de um usuário real e some na poda.
+ *
+ * `request.ip` só é o IP do cliente de verdade com `TRUSTED_PROXIES` configurado atrás do nginx
+ * (ver `main.ts`); sem isso todo mundo cai no IP do proxy e o teto por IP passa a ser da
+ * instalação inteira.
+ *
+ * Consequência que continua aceita: a cota PESADA mora em `HeavyQuotaService` (por usuário).
  *
  * ### Por que em memória, e qual é o limite disso
  * O contador vive no processo. Numa instalação de instância única — que é o desenho atual do CMCRM
@@ -98,6 +121,21 @@ interface CachedSettings {
   fetchedAt: number;
 }
 
+function positiveInt(name: string, fallback: number): number {
+  const configured = Number(process.env[name]);
+  return Number.isInteger(configured) && configured > 0 ? configured : fallback;
+}
+
+/** Rotas de autenticação: sempre por IP, mesmo com bearer (login não ganha cota por usuário). */
+function isAuthRoute(path: string): boolean {
+  return path === "/api/auth" || path.startsWith("/api/auth/");
+}
+
+/** Teto defensivo no tamanho do bearer antes de gastar CPU verificando. */
+const MAX_BEARER_LENGTH = 4096;
+const DEFAULT_USER_PER_MINUTE = 600;
+const DEFAULT_IP_CEILING_PER_MINUTE = 12_000;
+
 /** A configuração muda raramente; reler a cada request seria uma consulta por chamada de API. */
 const SETTINGS_TTL_MS = 30_000;
 
@@ -106,7 +144,36 @@ export class GlobalRateLimitGuard implements CanActivate {
   private readonly store = new RateLimitBucketStore();
   private settings: CachedSettings | null = null;
 
-  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Optional() @Inject(SessionTokenService) private readonly sessionTokens?: SessionTokenService,
+  ) {
+    // Sem o serviço o guard degrada para "tudo por IP" (direção segura, mas silenciosa): avisa.
+    if (!sessionTokens) {
+      new Logger(GlobalRateLimitGuard.name).warn(
+        "SessionTokenService ausente: rate limit por usuário desligado, tudo por IP",
+      );
+    }
+  }
+
+  /**
+   * Identidade `organização:usuário` só de bearer com assinatura válida; qualquer falha devolve
+   * `null` e a requisição segue como anônima (por IP). Nunca lança.
+   */
+  private async authenticatedIdentity(request: FastifyRequest): Promise<string | null> {
+    if (!this.sessionTokens) return null;
+    const header = request.headers?.authorization;
+    if (typeof header !== "string" || !header.startsWith("Bearer ")) return null;
+    const token = header.slice("Bearer ".length);
+    if (token.length === 0 || token.length > MAX_BEARER_LENGTH) return null;
+    try {
+      const claims = await this.sessionTokens.verify(token);
+      const organizationId = this.sessionTokens.extractOrganizationId(claims);
+      return claims.sub ? `${organizationId}:${claims.sub}` : null;
+    } catch {
+      return null;
+    }
+  }
 
   private async loadSettings(): Promise<CachedSettings> {
     const now = Date.now();
@@ -169,21 +236,40 @@ export class GlobalRateLimitGuard implements CanActivate {
         return true;
       }
 
-      // Ver a nota de "Identidade da cota" no topo: aqui só existe o IP, porque este guard roda
-      // antes da autenticação. `request.ip` é o peer do socket enquanto `TRUSTED_PROXIES` não estiver
-      // definido (o `main.ts` só liga `trustProxy` com lista fechada de IPs/CIDRs); com a lista, é o
-      // primeiro endereço não confiável do `X-Forwarded-For` — o cliente real atrás do nginx.
-      const key = `normal:${request.ip ?? "desconhecido"}`;
+      const windowMs = windowSeconds * 1000;
+      const ip = request.ip ?? "desconhecido";
+      const path = (request.url ?? "").split("?")[0] ?? "";
 
-      /**
-       * `Retry-After` (embutido na exceção pela store) é o que permite a um cliente bem-comportado
-       * esperar em vez de insistir — e é o que a UI usa para não entrar em laço de retry apertado.
-       */
+      const identity = isAuthRoute(path) ? null : await this.authenticatedIdentity(request);
+      if (identity) {
+        // Por usuário: 40 pessoas atrás do mesmo NAT têm 40 baldes, não um.
+        const userMax = positiveInt("RATE_LIMIT_USER_PER_MINUTE", DEFAULT_USER_PER_MINUTE);
+        this.store.consume(
+          `user:${identity}`,
+          windowMs,
+          userMax,
+          `limite de requisições por usuário atingido (${userMax} a cada ${windowSeconds}s)`,
+        );
+      } else {
+        // Sem usuário verificado: por IP, limite da instalação (600 por padrão), como sempre foi.
+        this.store.consume(
+          `normal:${ip}`,
+          windowMs,
+          maxRequests,
+          `limite de requisições atingido (${maxRequests} a cada ${windowSeconds}s)`,
+        );
+      }
+
+      // Teto alto por IP, só contra abuso (somado a qualquer um dos dois acima).
+      const ceiling = positiveInt(
+        "RATE_LIMIT_IP_CEILING_PER_MINUTE",
+        DEFAULT_IP_CEILING_PER_MINUTE,
+      );
       this.store.consume(
-        key,
-        windowSeconds * 1000,
-        maxRequests,
-        `limite de requisições atingido (${maxRequests} a cada ${windowSeconds}s)`,
+        `ip-ceiling:${ip}`,
+        windowMs,
+        ceiling,
+        `limite de requisições deste endereço atingido (${ceiling} a cada ${windowSeconds}s)`,
       );
     }
     return true;

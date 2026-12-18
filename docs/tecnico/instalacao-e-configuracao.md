@@ -43,7 +43,7 @@ Só nomes. Nunca versionar valores. Fonte: os arquivos `.env.example` de cada pa
 | Meta | `META_*` |
 | IA | `OPENAI_API_KEY` (em instalação gerenciada, o uso passa pelo proxy do CMSaaS) |
 | Observabilidade | `LOG_*`, `OTEL_*`, `GLITCHTIP_DSN` |
-| Limites | `CMIAM_MACHINE_RATE_LIMIT_PER_MINUTE` (padrão 300), `CMIAM_AUTH_RATE_LIMIT_PER_MINUTE` (padrão 120) |
+| Limites | `RATE_LIMIT_USER_PER_MINUTE` (por usuário logado, padrão 600), `RATE_LIMIT_IP_CEILING_PER_MINUTE` (teto por IP só contra abuso, padrão 12000, comporta 200 usuários atrás de um IP), `CMIAM_MACHINE_RATE_LIMIT_PER_MINUTE` (padrão 300), `CMIAM_AUTH_RATE_LIMIT_PER_MINUTE` (padrão 120). Valor inválido volta ao padrão. Sem `TRUSTED_PROXIES` o IP visto é o do proxy e o teto passa a valer para a instalação inteira. Janela e limite por IP das rotas sem usuário (padrão 600 a cada 60 s) vêm de `platform_settings`. |
 | CMIaM (opcional) | `CMIAM_*` e `UV_THREADPOOL_SIZE` (mínimo 8) |
 
 **`apps/web/.env`**: `VITE_API_BASE_URL` (use `/api`, relativo, para a mesma imagem servir qualquer host), `VITE_GLITCHTIP_DSN`, `VITE_GIT_COMMIT_SHA`.
