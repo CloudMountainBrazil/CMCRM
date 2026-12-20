@@ -19,7 +19,7 @@
   "devDependencies": {
     "@types/node": "^24.13.2",
     "openapi-typescript": "^7.4.4",
-    "tsx": "4.23.5",
+    "tsx": "4.23.16",
     "typescript": "6.0.3"
   }
 }
