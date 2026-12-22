@@ -4744,3 +4744,11 @@ Decisões de implementação: gatilho de banco (não chamada por escritor); cont
 
 ## A trilha não se apaga: eliminação de titular oculta o dado (22/12/2026, fix/crm-trilha-ocultar)
 Decisões do dono de 29/09/2026 (ocultar em vez de apagar) e 14/12/2026 (ninguém apaga trilha). Migration `0165`; retenção da trilha retirada; limpeza de organização de teste desativa. Detalhe em `docs/tecnico/auditoria.md`. Não publicado.
+
+## Pós-F7 (22/12/2026, pos-f7-crm): espera das migrações, registros do CMIaM e servidor da interface
+
+Autorização do agent-master pelas ordens do dono (não apagar trilha, consertar a causa, acelerar).
+- **Migrações:** limite no executor (`src/migrate-limits.ts`), não em cada migration.
+- **CMIaM:** `iam_contingency_event` e `iam_event_outbox` são registro e não se apagam (0166). `iam_applied_operation` (idempotência) e `iam_machine_jti` (anti-replay) seguem com limpeza: a operação aplicada está no `audit_log`.
+- **Proteção da 0166:** `REVOKE DELETE` para as roles do produto; o dono das tabelas e a cascata de organização continuam podendo apagar.
+- **Interface:** nginx no lugar do `vite preview`. Diferenças aceitas: cabeçalho `Server: nginx`, `Accept-Ranges`, host em maiúsculas aceito, caminho acima da raiz devolve 400, respostas 404/405 com corpo HTML.
