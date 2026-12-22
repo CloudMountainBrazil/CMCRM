@@ -49,7 +49,7 @@ A busca global procura em todos os cadastros. Se o produto avisar de um possíve
 
 ## E-mail e mensagens
 
-**E-mail** lê e envia pela conta conectada. As mensagens de uma oportunidade ficam também na aba Comunicações dela. **Mensagens** traz as conversas vinculadas às oportunidades.
+**E-mail** envia pela conta conectada. A leitura de caixas está em revisão: mensagens novas não chegam, e as conversas já guardadas continuam na tela. As mensagens de uma oportunidade ficam também na aba Comunicações dela. **Mensagens** traz as conversas vinculadas às oportunidades.
 
 ## Aprovações
 

@@ -106,6 +106,8 @@ export interface EnrichmentQuotaDto {
   usageMonth: string | null;
   refreshDays: number;
   econodataConfigured: boolean;
+  /** N014: importar pessoas da Econodata. Desligado por padrão; só o Administrador liga. */
+  decisionMakersEnabled: boolean;
   /** Saldo real da conta na Econodata — `null` quando não há credencial ou a consulta falhou. */
   providerBalance: number | null;
   providerBalanceError: string | null;
@@ -228,7 +230,13 @@ export class EnrichmentService {
   private async readQuota(
     trx: Transaction<Database>,
     organizationId: string,
-  ): Promise<{ cap: number | null; used: number; month: string | null; refreshDays: number }> {
+  ): Promise<{
+    cap: number | null;
+    used: number;
+    month: string | null;
+    refreshDays: number;
+    decisionMakers: boolean;
+  }> {
     const org = await trx
       .selectFrom("organizations")
       .select([
@@ -236,6 +244,7 @@ export class EnrichmentService {
         "enrichment_current_month_tokens as used",
         "enrichment_usage_month as month",
         "enrichment_refresh_days as refreshDays",
+        "enrichment_decision_makers_enabled as decisionMakers",
       ])
       .where("id", "=", organizationId)
       .executeTakeFirstOrThrow();
@@ -247,6 +256,7 @@ export class EnrichmentService {
       used: month === currentMonth ? org.used : 0,
       month,
       refreshDays: org.refreshDays,
+      decisionMakers: org.decisionMakers,
     };
   }
 
@@ -345,6 +355,7 @@ export class EnrichmentService {
       usageMonth: quota.month,
       refreshDays: quota.refreshDays,
       econodataConfigured: apiKey !== null,
+      decisionMakersEnabled: quota.decisionMakers,
       providerBalance,
       providerBalanceError,
     };
@@ -352,8 +363,18 @@ export class EnrichmentService {
 
   async updateQuotaSettings(
     tenantContext: TenantContext,
-    settings: { monthlyTokenCap?: number | null; refreshDays?: number },
+    settings: {
+      monthlyTokenCap?: number | null;
+      refreshDays?: number;
+      decisionMakersEnabled?: boolean;
+      supplierNoticeAccepted?: boolean;
+    },
   ): Promise<EnrichmentQuotaDto> {
+    if (settings.decisionMakersEnabled && !settings.supplierNoticeAccepted) {
+      throw new BadRequestException(
+        "para ligar a importação de decisores, confirme que leu o aviso e que o fornecedor foi validado",
+      );
+    }
     await withTenant(this.db, tenantContext, (trx) =>
       trx
         .updateTable("organizations")
@@ -363,6 +384,9 @@ export class EnrichmentService {
             : {}),
           ...(settings.refreshDays !== undefined
             ? { enrichment_refresh_days: settings.refreshDays }
+            : {}),
+          ...(settings.decisionMakersEnabled !== undefined
+            ? { enrichment_decision_makers_enabled: settings.decisionMakersEnabled }
             : {}),
         })
         .where("id", "=", tenantContext.organizationId)
@@ -861,7 +885,13 @@ export class EnrichmentService {
       );
     }
 
-    const buckets = options.buckets ?? ECONODATA_DEFAULT_BUCKETS;
+    // N014: com decisores desligados, o bucket de pessoas nem é pedido (nem cobrado).
+    const { decisionMakers } = await withTenant(this.db, tenantContext, (trx) =>
+      this.readQuota(trx, tenantContext.organizationId),
+    );
+    const buckets = (options.buckets ?? ECONODATA_DEFAULT_BUCKETS).filter(
+      (bucket) => decisionMakers || bucket !== "contatosAvancados",
+    );
 
     const runId = await withTenant(this.db, tenantContext, async (trx) => {
       const inserted = await trx
@@ -917,7 +947,7 @@ export class EnrichmentService {
 
     // --- fonte 2: Econodata (paga, com cota e credencial por organização) -------------------
     const apiKey = options.automatico ? null : await this.loadEconodataKey(tenantContext);
-    if (!apiKey) {
+    if (!apiKey || buckets.length === 0) {
       // CRM-F3N (ordem do dono, 07/12/2026: "só não mostrar"): fonte NÃO configurada não é falha
       // nem resultado parcial — o status considera só as fontes configuradas. `parcial` fica
       // para a falha real de uma fonte que está configurada (o `catch` abaixo e a Receita).
@@ -976,7 +1006,7 @@ export class EnrichmentService {
                 ...(payload.contatosAvancados?.colaboradores?.itens ?? []),
               ];
 
-              if (options.includeFullOrgChart) {
+              if (decisionMakers && options.includeFullOrgChart) {
                 /**
                  * Paginação obrigatória do escopo 1: o bucket traz só um preview capado
                  * (`temMais`/`total` dizem o quanto ficou de fora).
@@ -1019,7 +1049,7 @@ export class EnrichmentService {
                 } while (page <= Math.min(totalPages, MAX_PEOPLE_PAGES));
               }
 
-              await this.upsertContacts(tenantContext, companyId, contacts);
+              if (decisionMakers) await this.upsertContacts(tenantContext, companyId, contacts);
             }
           } finally {
             await withTenant(this.db, tenantContext, (trx) =>
@@ -1186,8 +1216,6 @@ export class EnrichmentService {
         source: "econodata",
         department: contact.department,
         decisionLevel: contact.decisionLevel,
-        linkedinUrl: contact.linkedinUrl,
-        photoUrl: contact.photoUrl,
         observedAt: contact.observedAt,
       });
     }

@@ -118,6 +118,8 @@ export interface OrganizationsTable {
   enrichment_usage_month: ColumnType<Date | null, string | undefined | null, string | null>;
   /** Re-enriquecimento agendado, em dias. `0` = desligado (o default — D07 proíbe automático). */
   enrichment_refresh_days: ColumnType<number, number | undefined, number>;
+  /** Migration 0167 — importar pessoas (decisores) da Econodata. Desligado por padrão. */
+  enrichment_decision_makers_enabled: ColumnType<boolean, boolean | undefined, boolean>;
   created_at: ColumnType<Date, string | undefined, never>;
   /** Migration 0034 — modelo de assinatura de e-mail padrão (HTML sanitizado), placeholders `{{nome}}`/`{{cargo}}`/`{{telefone}}`/`{{email}}`/`{{empresa}}` substituídos no frontend. */
   email_signature_template: string | null;

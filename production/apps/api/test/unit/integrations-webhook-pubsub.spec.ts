@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const withScheduler = vi.fn();
 vi.mock("db", () => ({ withScheduler: (...args: unknown[]) => withScheduler(...args) }));
-vi.mock("integrations-security", () => ({ decryptSecret: vi.fn() }));
+vi.mock("integrations-security", () => ({
+  decryptSecret: vi.fn(),
+  CORREIO_INTEGRADO_EM_REVISAO: true,
+}));
 vi.mock("../../src/modules/integrations/google/verify-push-token.js", () => ({
   verifyGooglePushToken: vi.fn(async () => ({ valid: true })),
 }));
@@ -50,14 +53,11 @@ describe("POST integrations/google/pubsub: corpo do Pub/Sub", () => {
     expect(withScheduler).not.toHaveBeenCalled();
   });
 
-  it("corpo válido continua disparando o workflow da conexão", async () => {
+  it("corpo válido: 200 sem disparar ingestão — correio em revisão (22/12/2026)", async () => {
     withScheduler.mockResolvedValue({ id: "c1", organization_id: "o1" });
     const t = envio(b64('{"emailAddress":"a@x.com","historyId":"1"}'));
     await t.controller.googlePubsub(t.request as never, t.reply as never);
-    expect(t.temporal.startIngestGoogleNotificationWorkflow).toHaveBeenCalledWith({
-      organizationId: "o1",
-      connectionId: "c1",
-    });
+    expect(t.temporal.startIngestGoogleNotificationWorkflow).not.toHaveBeenCalled();
     expect(t.reply.status).toHaveBeenCalledWith(200);
   });
 });

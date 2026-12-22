@@ -40,31 +40,14 @@
 // exatamente no momento em que ninguém está observando, e faria a tela de consumo do CMSaaS
 // mentir por omissão — que é o estado do qual esta fase está saindo.
 //
-// ## D17 (dono, 05/12/2026) SUBSTITUI a D16 acima — SÓ no fallback offline
+// ## Sem plataforma, sem IA (dono, 22/12/2026; parecer jurídico, questão 20)
 //
-// A frase "nenhum cai na chave própria" (D16, 19/10/2026) vale para tudo o que não for o IAcache.
-// A D17 abre UMA exceção, e só ela: quando o ai-proxy do CMSaaS não responde (status 0 ou 5xx —
-// NUNCA 4xx, que é recusa de política), o produto chama o provedor DIRETO com a chave própria da
-// INSTALAÇÃO, entregue cifrada no envelope `offline-config` (válido por 72 h, assinado pelo
-// CMSaaS, só abre com a privada X25519 desta instalação). O que mantém a governança de pé:
-//  - falha FECHADO fora da validade do envelope, sem saldo do teto (faturado) ou sem equivalente
-//    offline da capacidade (`offline_capability_unsupported`: transcrição, embedding, arquivo...);
-//  - todo uso vai ao outbox (`off:`+uuid) e ao CMSaaS em lote (`usage-batch`) — a tela dele não
-//    mente, só atrasa; a parada em 72 h limita quanto pode gastar sem prestar contas;
-//  - o texto do provedor nunca vai ao CMSaaS e a chave nunca entra em log.
-// Implementação do provedor: `offline.ts`. Desenho: `docs/tecnico` (IAcache).
+// A exceção da D17 (chamar o provedor direto com a chave da instalação) foi DESLIGADA e o código
+// saiu. Nenhum conteúdo do cliente tem outro destino além do ai-proxy do CMSaaS: se ele falha, a
+// operação de IA fica indisponível, e nada é enfileirado, encaminhado nem cobrado por aqui.
+// Reabrir exige avaliação jurídica própria.
 
 import { createHash, randomUUID } from "node:crypto";
-import {
-  ErroDoProvedorDireto,
-  chamarProvedorDireto,
-  custoFaturadoEstimado,
-  custoMaximoEstimado,
-  modeloParaTarefa,
-  type OfflineFallback,
-  type PedidoDireto,
-  type RespostaDireta,
-} from "./offline.js";
 
 /** Onde a chamada nasce, e portanto o que fazer quando ela falha. Ver D16 acima. */
 export type NaturezaDaChamada = "sincrono" | "assincrono";
@@ -81,12 +64,6 @@ export interface GatewayOptions {
    * nunca derive dele nem guarde junto dele o conteúdo da pergunta ou da resposta (LGPD).
    */
   idempotencyKey?: string;
-  /**
-   * D17 (IAcache): fallback direto ao provedor. Ausente = comportamento D16 puro. Montado por
-   * quem resolve as opções (`opcoesDoGateway`), que já verificou `expires_at`; o gateway confere
-   * de novo no instante da chamada.
-   */
-  offline?: OfflineFallback;
 }
 
 /**
@@ -168,7 +145,7 @@ export class GatewayConflitoDeIdempotenciaError extends GatewayIndisponivelError
 }
 
 export type ResultadoDoGateway<T> =
-  | { ok: true; dados: T; custoCobradoUsd: number; origem?: "offline"; offlineItemId?: string }
+  | { ok: true; dados: T; custoCobradoUsd: number }
   | {
       ok: false;
       motivo: string;
@@ -186,9 +163,12 @@ export type ResultadoDoGateway<T> =
  * (passa sozinho, tente de novo) é diferente de "a configuração está errada" (não passa sozinho,
  * chame o administrador).
  */
+const SEM_DESVIO =
+  "Nada foi enviado a outro destino, e o restante do CRM segue funcionando. Tente novamente em instantes.";
+
 function motivoLegivel(httpStatus: number, codigo: string, mensagemCrua: string): string {
   if (httpStatus === 0)
-    return "A IA está indisponível: não foi possível falar com o CMSaaS. Tente novamente em instantes.";
+    return `A IA está indisponível: não foi possível falar com a plataforma da CloudMountain. ${SEM_DESVIO}`;
   if (httpStatus === 401 || httpStatus === 403) {
     return "A IA está indisponível: o CMSaaS recusou a credencial desta instalação. Um administrador precisa verificar a chave em Administração → Subscrição.";
   }
@@ -212,7 +192,9 @@ function motivoLegivel(httpStatus: number, codigo: string, mensagemCrua: string)
   if (codigo === "pair_unresolved")
     return "A IA está indisponível para esta tarefa (nenhum modelo foi configurado ainda para esta instalação). Tente novamente mais tarde.";
   if (httpStatus >= 500)
-    return "A IA está indisponível: o CMSaaS não conseguiu completar a chamada. Tente novamente em instantes.";
+    return `A IA está indisponível: a plataforma da CloudMountain não conseguiu completar a chamada. ${SEM_DESVIO}`;
+  if (httpStatus === 200)
+    return `A IA devolveu uma resposta incompleta e ela foi descartada. ${SEM_DESVIO}`;
   return `A IA recusou a chamada: ${mensagemCrua}`;
 }
 
@@ -268,15 +250,12 @@ async function chamar<T>(
   caminho: string,
   corpo: unknown,
   extrair: (c: CorpoDaResposta) => T,
-  direto?: DiretoDaChamada<T>,
 ): Promise<ResultadoDoGateway<T>> {
   let resposta: RespostaBruta;
   try {
     resposta = await postar(opts, caminho, corpo);
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : String(erro);
-    const viaOffline = await tentarOffline(opts, direto);
-    if (viaOffline) return desfecho(opts, viaOffline);
     const motivo = motivoLegivel(0, "network", mensagem);
     // Assíncrono: propaga, e o retry do Temporal cuida. A mensagem carrega a causa real para que
     // o histórico do workflow não guarde um "Activity failed" sem explicação.
@@ -304,12 +283,6 @@ async function chamar<T>(
       dados: extrair(resposta.corpo),
       custoCobradoUsd: Number(resposta.corpo.billed_cost_usd ?? 0),
     };
-  }
-
-  // D17: só 5xx (o status 0 já foi tratado no catch). 4xx é recusa do CMSaaS e NUNCA cai na chave própria.
-  if (resposta.status >= 500) {
-    const viaOffline = await tentarOffline(opts, direto);
-    if (viaOffline) return desfecho(opts, viaOffline);
   }
 
   const codigo = String(resposta.corpo?.code ?? `http_${resposta.status}`);
@@ -343,153 +316,6 @@ async function chamar<T>(
     codigo,
     providerHttpStatus,
     providerRetryAfter,
-  };
-}
-
-/** O que `chamar` precisa para tentar o caminho direto: o pedido normalizado, a atribuição e como ler a saída. */
-interface DiretoDaChamada<T> {
-  pedido: PedidoDireto;
-  atribuicao?: Atribuicao;
-  extrair: (r: RespostaDireta) => T;
-}
-
-function falhaOffline<T>(
-  codigo: string,
-  httpStatus: number,
-  motivo: string,
-  providerHttpStatus: number | null = null,
-  providerRetryAfter: string | null = null,
-): ResultadoDoGateway<T> {
-  return { ok: false, motivo, httpStatus, codigo, providerHttpStatus, providerRetryAfter };
-}
-
-/** Falha de resultado vira exceção no assíncrono (o retry do Temporal decide), igual ao caminho do proxy. */
-function desfecho<T>(opts: GatewayOptions, r: ResultadoDoGateway<T>): ResultadoDoGateway<T> {
-  if (!r.ok && opts.natureza === "assincrono")
-    throw new GatewayIndisponivelError(
-      r.motivo,
-      r.httpStatus,
-      r.codigo,
-      r.providerHttpStatus,
-      r.providerRetryAfter,
-    );
-  return r;
-}
-
-const SEM_EQUIVALENTE = (taskType: string, motivo: string) => ({
-  pedido: { tipo: "nao_suportado", taskType, motivo } as PedidoDireto,
-  extrair: (): never => {
-    throw new Error("inalcançável");
-  },
-});
-
-/**
- * D17 — o ÚNICO ponto em que o produto usa a chave própria. Devolve `null` quando não há
- * envelope utilizável (aí vale o desfecho D16 do proxy, inalterado); devolve resultado — sucesso
- * ou falha FECHADA com código próprio — quando há. Falha fechado:
- *  - vencido (`expires_at`): `null` (tratado como se não houvesse envelope);
- *  - capacidade sem equivalente offline: `offline_capability_unsupported`;
- *  - saldo do teto insuficiente: `offline_budget_exhausted`.
- */
-async function liberarSemFalhar(off: OfflineFallback, usd: number): Promise<void> {
-  try {
-    await off.liberarTeto(usd);
-  } catch {
-    // Reserva presa só encurta o teto (conservador) e some quando o próximo envelope é aplicado.
-  }
-}
-
-async function tentarOffline<T>(
-  opts: GatewayOptions,
-  direto?: DiretoDaChamada<T>,
-): Promise<ResultadoDoGateway<T> | null> {
-  const off = opts.offline;
-  if (!off || !direto) return null;
-  const agora = (off.agora ?? (() => new Date()))();
-  if (agora.getTime() >= off.config.expiresAt.getTime()) return null;
-  const pedido = direto.pedido;
-  if (pedido.tipo === "nao_suportado") {
-    return falhaOffline(
-      "offline_capability_unsupported",
-      503,
-      `A IA está indisponível e esta tarefa não tem equivalente no modo offline (${pedido.motivo}). Tente novamente em instantes.`,
-    );
-  }
-  // Reserva ATÔMICA do teto antes de chamar o provedor (não "lê o saldo, chama, grava").
-  const { provider, model } = modeloParaTarefa(off.config, pedido.taskType);
-  const reserva = custoMaximoEstimado(
-    off.config.prices,
-    provider,
-    JSON.stringify(pedido.tipo === "texto" ? pedido.prompt : [pedido.messages, pedido.tools])
-      .length,
-  );
-  if (!(await off.reservarTeto(reserva))) {
-    return falhaOffline(
-      "offline_budget_exhausted",
-      503,
-      "A IA está indisponível e o teto mensal do modo offline foi atingido. Tente novamente quando o CMSaaS voltar.",
-    );
-  }
-  const inicio = Date.now();
-  let r: RespostaDireta;
-  try {
-    r = await chamarProvedorDireto(off, pedido);
-  } catch (erro) {
-    await liberarSemFalhar(off, reserva);
-    if (erro instanceof ErroDoProvedorDireto)
-      return falhaOffline(
-        erro.codigo,
-        erro.httpStatus === 0 ? 503 : erro.httpStatus,
-        `A IA está indisponível e o provedor direto também falhou: ${erro.message}`,
-        erro.providerHttpStatus,
-        erro.providerRetryAfter,
-      );
-    return falhaOffline("offline_error", 503, "A IA está indisponível e o modo offline falhou.");
-  }
-  const itemId = `off:${randomUUID()}`;
-  const custo = custoFaturadoEstimado(off.config.prices, {
-    input: r.inputTokens,
-    output: r.outputTokens,
-    cacheRead: r.cacheReadTokens,
-    cacheWrite: r.cacheWriteTokens,
-  });
-  // Registro ANTES de entregar: se não gravar, o uso não pode ser entregue (não se gasta sem prestar contas).
-  try {
-    await off.registrarUso(
-      {
-        itemId,
-        occurredAt: new Date(inicio).toISOString(),
-        offlineConfigVersion: off.config.version,
-        taskType: pedido.taskType,
-        provider,
-        model,
-        inputTokens: r.inputTokens,
-        outputTokens: r.outputTokens,
-        cacheReadTokens: r.cacheReadTokens,
-        cacheWriteTokens: r.cacheWriteTokens,
-        durationMs: Date.now() - inicio,
-        status: "ok",
-        actorRef: direto.atribuicao?.actorRef ?? null,
-        agentKey: direto.atribuicao?.agentKey ?? null,
-        triggerType: direto.atribuicao?.triggerType ?? null,
-        estimatedBilledUsd: custo,
-      },
-      reserva,
-    );
-  } catch {
-    await liberarSemFalhar(off, reserva);
-    return falhaOffline(
-      "offline_outbox_failed",
-      503,
-      "A IA respondeu no modo offline, mas o uso não pôde ser registrado; a resposta foi descartada.",
-    );
-  }
-  return {
-    ok: true,
-    dados: direto.extrair(r),
-    custoCobradoUsd: custo,
-    origem: "offline",
-    offlineItemId: itemId,
   };
 }
 
@@ -551,7 +377,6 @@ export async function chatViaGateway(
       outputTokens: Number(c.output_tokens ?? 0),
       cachedInputTokens: Number(c.cached_input_tokens ?? 0),
     }),
-    SEM_EQUIVALENTE(entrada.taskType, "chat nativo do provedor"),
   );
 }
 
@@ -627,21 +452,6 @@ export async function chatComFerramentasViaGateway(
       inputTokens: Number(c.input_tokens ?? 0),
       outputTokens: Number(c.output_tokens ?? 0),
     }),
-    {
-      pedido: {
-        tipo: "ferramentas",
-        taskType: entrada.taskType,
-        messages: entrada.messages,
-        tools: entrada.tools,
-      },
-      atribuicao,
-      extrair: (r) => ({
-        text: r.text,
-        toolCalls: r.toolCalls,
-        inputTokens: r.inputTokens,
-        outputTokens: r.outputTokens,
-      }),
-    },
   );
 }
 
@@ -696,19 +506,6 @@ export async function gerarTextoViaGateway(
       inputTokens: Number(c.input_tokens ?? 0),
       outputTokens: Number(c.output_tokens ?? 0),
     }),
-    {
-      pedido: entrada.files?.length
-        ? { tipo: "nao_suportado", taskType: entrada.taskType, motivo: "arquivo anexo" }
-        : {
-            tipo: "texto",
-            taskType: entrada.taskType,
-            prompt: entrada.prompt,
-            json: entrada.json === true,
-            ...(entrada.schema ? { schema: entrada.schema } : {}),
-          },
-      atribuicao,
-      extrair: (r) => ({ text: r.text, inputTokens: r.inputTokens, outputTokens: r.outputTokens }),
-    },
   );
 }
 
@@ -748,7 +545,6 @@ export async function transcreverViaGateway(
       atribuicao,
     ),
     (c) => ({ text: String(c.text ?? ""), audioSeconds: Number(c.audio_seconds ?? 0) }),
-    SEM_EQUIVALENTE(entrada.taskType, "transcrição de áudio"),
   );
 }
 
@@ -785,6 +581,5 @@ export async function gerarEmbeddingsViaGateway(
       atribuicao,
     ),
     (c) => ({ vectors: (c.vectors ?? []) as number[][], inputTokens: Number(c.input_tokens ?? 0) }),
-    SEM_EQUIVALENTE(entrada.taskType, "embeddings"),
   );
 }

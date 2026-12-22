@@ -1,5 +1,6 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { CorreioEmRevisao } from "../../shared/CorreioEmRevisao.js";
 import { forwardRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
@@ -132,6 +133,8 @@ export function CustomEmailConnectionCard({
         </div>
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
+
+      <CorreioEmRevisao />
 
       {connection.username ? (
         <div className="flex flex-col gap-1 border-t border-border pt-2 font-sans type-aux text-text-muted">

@@ -22,7 +22,7 @@ Cada cliente roda a própria instalação, com banco e fila próprios. Dentro de
 
 - **Funil de vendas**: empresas, grupos econômicos, pessoas, leads, oportunidades, produtos, propostas, metas e pipeline por etapa.
 - **Meu Dia**: tarefas, agenda, contas em risco, contas sem dono e mensagens do pré-vendas num só painel.
-- **Comunicação**: e-mail (Google Workspace, Microsoft 365 e SMTP/IMAP), calendário, reuniões com transcrição e mensagens.
+- **Comunicação**: envio de e-mail por SMTP (a leitura de caixas está em revisão desde 22/12/2026), calendário, reuniões com transcrição e mensagens.
 - **IA sobre o funil**: análise de documentos e editais, agentes, base de conhecimento, copiloto, ações com aprovação e medição de autonomia. O custo de uso é governado pelo CMSaaS.
 - **Enriquecimento por CNPJ**, detecção e fusão de duplicados.
 - **Aprovações por alçada** (o solicitante vê quem decide) e trilha de auditoria legível, com o campo e o valor de cada alteração.

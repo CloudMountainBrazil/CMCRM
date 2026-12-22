@@ -152,16 +152,12 @@ export interface IacacheItemMortoDto {
 }
 
 export interface IacacheStatusDto {
-  fingerprintSha256: string | null;
-  configStatus: "none" | "active" | "revoked";
-  configVersion: number;
-  configExpiresAt: string | null;
   pendentes: number;
   mortosTotal: number;
   mortos: IacacheItemMortoDto[];
 }
 
-/** IAcache (D17), só leitura: impressão da pública X25519 e itens recusados pelo CMSaaS. */
+/** Uso offline antigo (IAcache, desligado) pendente ou recusado. */
 export function getIacacheStatus(): Promise<IacacheStatusDto> {
   return apiGet("/platform-operations/iacache");
 }

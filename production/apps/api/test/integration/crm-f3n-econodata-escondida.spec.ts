@@ -51,6 +51,7 @@ describe("CRM-F3N — Econodata escondida enquanto não configurada", () => {
   };
 
   let semEconodata: SyntheticOrg;
+  const enviadoAEconodata: string[] = [];
   let comEconodata: SyntheticOrg;
   let service: EnrichmentService;
   let catalogo: IntegrationCatalogService;
@@ -70,7 +71,10 @@ describe("CRM-F3N — Econodata escondida enquanto não configurada", () => {
           });
         }
         // Qualquer chamada à API da Econodata falha: só a organização configurada chega aqui.
-        if (url.includes("econodata")) return new Response("indisponível", { status: 503 });
+        if (url.includes("econodata")) {
+          enviadoAEconodata.push(`${url} ${typeof init?.body === "string" ? init.body : ""}`);
+          return new Response("indisponível", { status: 503 });
+        }
         return fetchReal(input, init);
       }),
     );
@@ -142,5 +146,34 @@ describe("CRM-F3N — Econodata escondida enquanto não configurada", () => {
     expect(quota.econodataConfigured).toBe(true);
     const lista = await catalogo.getCatalog(tenantOf(comEconodata));
     expect(lista.integrations.some((e) => e.key === "econodata")).toBe(true);
+  }, 20000);
+
+  it("N014: decisores nascem desligados — o bucket de pessoas não é pedido", async () => {
+    expect((await service.getQuota(tenantOf(comEconodata))).decisionMakersEnabled).toBe(false);
+    const empresa = await createSyntheticCompany(comEconodata, "Empresa decisores off", {
+      taxId: CNPJ,
+    });
+    enviadoAEconodata.length = 0;
+    const run = await service.enrichCompany(tenantOf(comEconodata), empresa, { trigger: "manual" });
+    expect(run.buckets).not.toContain("contatosAvancados");
+    expect(enviadoAEconodata.join("\n")).toContain("cadastro");
+    expect(enviadoAEconodata.join("\n")).not.toContain("contatosAvancados");
+  }, 20000);
+
+  it("N014: ligar exige o aviso aceito; ligado, o bucket volta a ser pedido", async () => {
+    await expect(
+      service.updateQuotaSettings(tenantOf(comEconodata), { decisionMakersEnabled: true }),
+    ).rejects.toThrow(/aviso/);
+    const q = await service.updateQuotaSettings(tenantOf(comEconodata), {
+      decisionMakersEnabled: true,
+      supplierNoticeAccepted: true,
+    });
+    expect(q.decisionMakersEnabled).toBe(true);
+    const empresa = await createSyntheticCompany(comEconodata, "Empresa decisores on", {
+      taxId: CNPJ,
+    });
+    enviadoAEconodata.length = 0;
+    await service.enrichCompany(tenantOf(comEconodata), empresa, { trigger: "manual" });
+    expect(enviadoAEconodata.join("\n")).toContain("contatosAvancados");
   }, 20000);
 });

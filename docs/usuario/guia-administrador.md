@@ -45,7 +45,13 @@ Em **Integrações e APIs**: conecte Google Workspace, Microsoft 365, e-mail pr�
 
 A integração com o PreSales é ligada no CMSaaS. Aqui você só vê o estado.
 
+**E-mail em revisão.** O CMCRM não lê nem sincroniza caixas de e-mail. O envio pela conta IMAP/SMTP continua, as conversas já guardadas ficam como estão e o calendário não muda. Não é preciso desconectar nada; quem quiser retirar o acesso desconecta a conta aqui (isso também interrompe o envio ou a agenda daquela conta).
+
+**Decisores (Econodata).** Com a Econodata configurada, a importação de pessoas vem desligada. Para ligar, leia o aviso em **Outras integrações**, confirme que o fornecedor foi validado e clique em **Ligar decisores**. Redes sociais e fotos não são importadas.
+
 ## IA
+
+A IA funciona somente pela plataforma da CloudMountain. Se ela ficar indisponível, as funções de IA param até a volta, nada é enviado a outro destino e o resto do CRM segue normal.
 
 - **Agentes de IA**: configure agentes, habilidades, base de conhecimento e o nível de autonomia.
 - **Consumo de IA**: acompanhe o uso e o orçamento do ciclo. O custo é controlado pelo CMSaaS. Os botões Editar orçamento e Editar limite aparecem só para o Administrador da Organização; os demais perfis com acesso à tela veem os valores, sem editar.

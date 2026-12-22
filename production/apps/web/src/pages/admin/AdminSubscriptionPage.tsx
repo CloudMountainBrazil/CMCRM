@@ -338,45 +338,26 @@ function explicarMotivoDoItemMorto(codigo: string | null): string {
   }
 }
 
-function descreverEnvelopeOffline(iacache: IacacheStatusDto): string {
-  if (iacache.configStatus === "revoked") return "Configuração offline revogada";
-  if (iacache.configStatus !== "active") return "Nenhuma configuração offline recebida";
-  const base = `Configuração offline ativa (versão ${iacache.configVersion})`;
-  if (!iacache.configExpiresAt) return base;
-  return `${base}, válida até ${formatDateTimeBR(iacache.configExpiresAt)}`;
-}
-
-function CartaoIacache({ iacache }: { iacache: IacacheStatusDto }) {
-  const estado = descreverEnvelopeOffline(iacache);
+function CartaoIaForaDaPlataforma({ iacache }: { iacache: IacacheStatusDto | null }) {
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
-      <h4 className="type-card-title text-text">IA direta no provedor (IAcache)</h4>
+      <h4 className="type-card-title text-text">IA somente pela plataforma da CloudMountain</h4>
       <p className="type-aux text-text-muted">
-        Só leitura. Quando o CMSaaS fica fora do ar, a instalação pode chamar o provedor de IA com a
-        chave própria e prestar contas depois. Antes de ligar, o administrador do CMSaaS confere a
-        impressão abaixo com a que o CMSaaS fixou para esta instalação.
+        A chamada direta ao provedor de IA está desligada. Se a plataforma ficar indisponível, as
+        funções de IA ficam indisponíveis até ela voltar, e nada é enviado a outro destino. O
+        restante do CRM continua funcionando.
       </p>
-      <div className="[overflow-wrap:anywhere]">
-        <DataPanelGrid count={1}>
+      {iacache && (iacache.pendentes > 0 || iacache.mortosTotal > 0) ? (
+        <DataPanelGrid count={2}>
+          <DataPanel label="Usos antigos aguardando envio" value={String(iacache.pendentes)} />
           <DataPanel
-            label="Impressão SHA-256 da chave pública"
-            value={
-              iacache.fingerprintSha256 ?? "Ainda não gerada (aparece depois do primeiro heartbeat)"
-            }
-            testId="iacache-fingerprint"
+            label="Usos recusados pelo CMSaaS"
+            value={String(iacache.mortosTotal)}
+            tone={iacache.mortosTotal > 0 ? "alerta" : "neutro"}
           />
         </DataPanelGrid>
-      </div>
-      <DataPanelGrid count={3}>
-        <DataPanel label="Situação" value={estado} />
-        <DataPanel label="Usos aguardando envio" value={String(iacache.pendentes)} />
-        <DataPanel
-          label="Usos recusados pelo CMSaaS"
-          value={String(iacache.mortosTotal)}
-          tone={iacache.mortosTotal > 0 ? "alerta" : "neutro"}
-        />
-      </DataPanelGrid>
-      {iacache.mortos.length > 0 ? (
+      ) : null}
+      {iacache && iacache.mortos.length > 0 ? (
         <>
           <h5 className="type-aux font-semibold text-text">Usos recusados e o motivo</h5>
           <ul className="flex flex-col gap-2" data-testid="iacache-mortos">
@@ -725,7 +706,7 @@ export function AdminSubscriptionPage() {
             }
           />
 
-          {dados?.iacache ? <CartaoIacache iacache={dados.iacache} /> : null}
+          {dados ? <CartaoIaForaDaPlataforma iacache={dados.iacache} /> : null}
 
           <SectionCard bodyClassName="flex flex-col gap-3">
             <h4 className="type-card-title text-text">Mensagens recebidas do CMSaaS</h4>

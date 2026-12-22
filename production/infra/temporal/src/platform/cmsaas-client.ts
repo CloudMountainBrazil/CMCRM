@@ -95,9 +95,6 @@ export interface HeartbeatResponse {
   ai_task_config_descartadas?: Array<{ task_type: string; motivo: string }>;
   /** O que o CMSaaS fez com o `ai_task_catalog` declarado neste heartbeat (Fase 4, item 1). */
   ai_task_catalog_adotado?: { acrescentadas: string[]; removidas: string[]; atualizadas: string[] } | null;
-  /** IAcache (D17): envelope cifrado e assinado (chave DIÁRIA do kid) — ver `abrirEnvelopeOffline`. Campo irmão, aditivo. */
-  offline_config?: Record<string, unknown> | null;
-  offline_config_signature?: string;
   /** D18: keyset das chaves de licença, assinado pela RAIZ (ou pela reserva) — ver `avaliarKeyset`. Campo irmão, aditivo. */
   license_keyset?: Record<string, unknown> | null;
   license_keyset_signature?: string;
@@ -658,13 +655,6 @@ export interface HeartbeatRequest {
     detail?: string;
   }[];
   config_snapshot?: Record<string, unknown>;
-  /**
-   * IAcache (D17): pública X25519 desta instalação (SPKI DER, base64), coberta pelo `X-Signature`.
-   * O CMSaaS fixa a 1ª que vê; os envelopes `offline_config` só abrem com a privada correspondente.
-   */
-  iacache_public_key?: string;
-  /** IAcache (D17): versão do `offline_config` APLICADO (0 = nenhuma) — o CMSaaS reemite quando é menor que a última emitida. */
-  applied_offline_config_version?: number;
   /** D18: versão do keyset de licença APLICADO (0 = nenhum) — o CMSaaS reenvia o keyset quando é menor que a corrente. */
   applied_keyset_version?: number;
   /**

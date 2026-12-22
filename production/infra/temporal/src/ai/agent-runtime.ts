@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
 import { whereOpportunityNotDeleted, withTenant, type Database } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
@@ -987,7 +988,7 @@ interface ChatMessage {
  * `computeCostUsd`) deixaria de corresponder ao modelo real que atendeu — e o acumulado mensal
  * (`addMonthlyUsage`) precisa do custo REAL, não de uma estimativa sobre o modelo errado.
  */
-type ModelCallResult = { message: ChatMessage; usage: TokenUsage; costUsd: number; /** D17: esta chamada saiu pelo provedor direto (IAcache), não pelo proxy. */ offline?: boolean };
+type ModelCallResult = { message: ChatMessage; usage: TokenUsage; costUsd: number;  };
 
 /**
  * Fase 2 (doc 14 §2 item 1) — erro de chamada de modelo classificado. O que decide se vale a
@@ -1143,7 +1144,6 @@ async function callModel(gateway: GatewayOptions, atribuicao: Atribuicao, messag
       message,
       usage: { inputTokens: dados.inputTokens, outputTokens: dados.outputTokens, cachedInputTokens: 0, cacheWriteTokens: 0 },
       costUsd: resultado.custoCobradoUsd,
-      ...(resultado.origem === "offline" ? { offline: true } : {}),
     };
   } catch (err) {
     // 409 = chave já vista (em andamento ou concluída): definitivo, NUNCA retentável — repetir
@@ -2186,9 +2186,7 @@ export interface RunAiAgentOutcome {
   provider: AiProvider;
   model: string;
   /** ETAPA 3C — `"proxy"`: `costUsd` é o `billed_cost_usd` que o CMSaaS de fato bilhetou, não uma estimativa por tabela de preço local. */
-  pricingSource: "catalog" | "fallback" | "proxy" | "offline";
-  /** IAcache (D17, migration 0144): "offline" quando ALGUMA chamada do laço saiu direto ao provedor. */
-  origin?: "proxy" | "offline";
+  pricingSource: "catalog" | "fallback" | "proxy";
   costUsd: number;
   approvalCreated?: { approvalId: string; itemId: string };
   errorMessage?: string;
@@ -2406,7 +2404,6 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
 
   const usageTotal: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 };
   let costTotal = 0;
-  let algumaOffline = false;
   const toolTrace: Array<{ tool: string; args: Record<string, unknown> }> = [];
   const retryTrace: Array<{ step: number; attempt: number; delayMs: number; error: string }> = [];
   /**
@@ -2427,11 +2424,14 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
     tokensCacheWrite: usageTotal.cacheWriteTokens ?? 0,
     provider,
     model: spec.model,
-    pricingSource: algumaOffline ? "offline" : "proxy",
-    origin: algumaOffline ? "offline" : "proxy",
+    pricingSource: "proxy",
     costUsd: costTotal,
     toolTrace,
   });
+
+  // Sem chave de entrada (workflow antigo), o gateway sortearia uma por TENTATIVA: o retry abaixo
+  // viraria segunda cobrança. Uma base por execução do laço mantém a mesma chave em cada passo.
+  const chaveBase = gateway.idempotencyKey ?? randomUUID();
 
   for (let step = 0; step < MAX_STEPS; step += 1) {
     let result: ModelCallResult;
@@ -2440,7 +2440,7 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
       // anteriores continua em `usageTotal` — um 429 transitório não descarta mais tokens pagos.
       result = await callWithRetry(
         `${input.agentKey} passo ${step + 1}`,
-        () => callModel({ ...gateway, idempotencyKey: chaveDoPasso(gateway.idempotencyKey, step) }, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", stepTimeoutFor(input.agentKey)),
+        () => callModel({ ...gateway, idempotencyKey: chaveDoPasso(chaveBase, step) }, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", stepTimeoutFor(input.agentKey)),
         (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactSecrets(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {
@@ -2459,7 +2459,6 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
     usageTotal.cachedInputTokens = (usageTotal.cachedInputTokens ?? 0) + (result.usage.cachedInputTokens ?? 0);
     usageTotal.cacheWriteTokens = (usageTotal.cacheWriteTokens ?? 0) + (result.usage.cacheWriteTokens ?? 0);
     costTotal += result.costUsd;
-    if (result.offline) algumaOffline = true;
 
     const toolCalls = result.message.tool_calls ?? [];
     if (toolCalls.length === 0) {

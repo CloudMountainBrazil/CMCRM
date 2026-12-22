@@ -7,7 +7,8 @@
  * 10 §3 Fase 7 pede "sync de e-mail/agenda", não caixa compartilhada — sem caso de uso real
  * para escopar contra, não fabricado aqui).
  */
-export const DELEGATED_MAIL_SCOPES = ["Mail.ReadWrite", "Mail.Send"] as const;
+// 22/12/2026: `Mail.ReadWrite` saiu do pedido de consentimento (correio integrado em revisão).
+export const DELEGATED_MAIL_SCOPES = ["Mail.Send"] as const;
 export const DELEGATED_CALENDAR_SCOPES = ["Calendars.ReadWrite"] as const;
 export const DELEGATED_SCOPES = [
   "offline_access",

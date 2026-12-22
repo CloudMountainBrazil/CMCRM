@@ -149,7 +149,7 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
     name: "Econodata",
     tab: "outras",
     description:
-      "Enriquece empresas com faturamento, número de funcionários, sócios, telefones, tecnologias e decisores. Cobrança em tokens por dado entregue — o teto mensal de consumo é configurado por organização em Empresas › Enriquecimento.",
+      "Enriquece empresas com faturamento, número de funcionários, sócios, telefones e tecnologias. A importação de decisores vem desligada. Cobrança em tokens por dado entregue — o teto mensal de consumo é configurado por organização em Empresas › Enriquecimento.",
     storage: "generic",
     fields: [
       {

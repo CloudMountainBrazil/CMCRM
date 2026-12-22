@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Parecer jurídico: IA direta, correio e decisores (22/12/2026, juridico-2212)
+- **IA só pela plataforma.** A chamada direta ao provedor (D17/IAcache) saiu do código. Sem a plataforma da CloudMountain, a IA fica indisponível, com aviso na tela.
+- **E-mail em revisão.** Nenhuma caixa é lida ou sincronizada, em instalação nova ou existente. Envio, calendário e transcrição não mudaram. Nenhum acesso guardado foi revogado.
+- **Decisores (Econodata) desligados por padrão.** Só o administrador liga, depois do aviso. Redes sociais, LinkedIn e foto deixaram de ser importados.
+- **Migration 0167.** Apaga a chave de provedor guardada e cria o interruptor dos decisores.
+
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
 - Imagens: `login` e `passwd` atualizados (CVE-2026-150246); a imagem web deixou de levar o Temporal.
 - **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.
