@@ -86,7 +86,7 @@ async function existentes(ids: string[]): Promise<number> {
 const TABELAS = ["user_sessions", "iam_handover_parked", "iam_refusal_ledger"] as const;
 
 describe("eliminação por titular alcança as tabelas novas da 0154", () => {
-  it("apaga as linhas de user_sessions e de iam_* (UUID v5, external_id) do titular; as do outro ficam", async () => {
+  it("oculta o titular nas linhas de user_sessions e de iam_* (UUID v5, external_id) do titular; as do outro ficam", async () => {
     const a = await titular(`a-${randomUUID().slice(0, 6)}@p48c.invalid`);
     const b = await titular(`b-${randomUUID().slice(0, 6)}@p48c.invalid`);
     const idsA: string[] = [];
@@ -110,7 +110,13 @@ describe("eliminação por titular alcança as tabelas novas da 0154", () => {
       keepActions: ["cmiam.user.erase"],
     });
 
-    expect(await existentes(idsA), "linhas do titular que sobraram").toBe(0);
+    expect(await existentes(idsA), "as linhas do titular ficam").toBe(idsA.length);
+    const textos = await sql<{ t: string }>`
+      select changes::text as t from audit_log where id::text = any(${idsA}::text[])`.execute(migrator);
+    for (const { t } of textos.rows) {
+      expect(t).not.toContain(a.userId);
+      expect(t).not.toContain(a.externalId);
+    }
     expect(await existentes(idsB), "linhas de outro titular").toBe(idsB.length);
   });
 });

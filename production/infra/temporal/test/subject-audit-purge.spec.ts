@@ -67,7 +67,7 @@ const linha = (
     .executeTakeFirstOrThrow();
 
 describe("purgeSubjectAuditTrail (SEC-2 achado 5)", () => {
-  it("apaga por entity_id, por changes.local_user_id e por changes.external_id; mantém a ação listada e as de outras contas", async () => {
+  it("oculta por entity_id, por changes.local_user_id e por changes.external_id; mantém a ação listada e as de outras contas", async () => {
     const orgId = await novaOrg();
     const userId = randomUUID();
     const linkId = randomUUID();
@@ -100,25 +100,27 @@ describe("purgeSubjectAuditTrail (SEC-2 achado 5)", () => {
       externalIds: [external],
       keepActions: ["cmiam.user.erase"],
     });
-    expect(r.auditEntriesDeleted).toBe(4);
+    expect(r.auditEntriesDeleted).toBe(0);
+    // "Fulano", o ator do R05 e o external_id do R02 mudam; a linha sem ids não tem o que ocultar
+    expect(r.auditEntriesAnonymized).toBe(3);
 
-    const restam = (
-      await migrator
-        .selectFrom("audit_log")
-        .select("id")
-        .where("organization_id", "=", orgId)
-        // AUD5 (migration 0138): criar a organização grava a própria auditoria (`organizations`,
-        // `entity_id` = id da org). Não é dado do titular e a purga não a toca — fora da contagem.
-        .where("entity_table", "<>", "organizations")
-        .execute()
-    ).map((x) => x.id);
-    expect(restam.sort()).toEqual([r19.id, alheia.id].sort());
-    for (const apagada of [porEntidade, r05, r02, semIds]) {
-      expect(restam).not.toContain(apagada.id);
-    }
+    const todas = [porEntidade, r05, r02, semIds, r19, alheia].map((x) => x.id);
+    const restam = await migrator
+      .selectFrom("audit_log")
+      .select(["id", "changes"])
+      .where("id", "in", todas)
+      .execute();
+    expect(restam).toHaveLength(6);
+    const texto = (id: string) => JSON.stringify(restam.find((x) => x.id === id)!.changes);
+    expect(texto(porEntidade.id)).not.toContain("Fulano");
+    expect(texto(r05.id)).not.toContain(userId);
+    expect(texto(r02.id)).not.toContain(external);
+    // a ação listada e a de outra conta ficam intactas
+    expect(texto(r19.id)).toContain(external);
+    expect(texto(alheia.id)).toContain(outroUser);
   });
 
-  it("sem os campos novos o comportamento antigo vale: só entity_id", async () => {
+  it("sem os campos novos o comportamento antigo vale: só entity_id, e nada some", async () => {
     const orgId = await novaOrg();
     const userId = randomUUID();
     const porEntidade = await linha(orgId, "users.update", userId, {});
@@ -130,12 +132,12 @@ describe("purgeSubjectAuditTrail (SEC-2 achado 5)", () => {
       organizationId: orgId,
       entityIds: [userId],
     });
-    expect(r.auditEntriesDeleted).toBe(1);
+    expect(r.auditEntriesDeleted).toBe(0);
     const restam = await migrator
       .selectFrom("audit_log")
       .select("id")
       .where("id", "in", [porEntidade.id, porChanges.id])
       .execute();
-    expect(restam.map((x) => x.id)).toEqual([porChanges.id]);
+    expect(restam).toHaveLength(2);
   });
 });

@@ -44,13 +44,13 @@ const TEXTO =
 /** Aplica a fila como o worker faz (role de retenção), no lugar do Temporal. */
 function fakeTemporal() {
   return {
-    // O que o activity do worker faz: aplica a fila e apaga a trilha do titular por entity_id
+    // O que o activity do worker faz: aplica a fila e oculta a trilha do titular por entity_id
     // (a linha da própria pessoa em `people` é dado do titular; a purga real é testada no worker).
     purgeSubjectAudit: async (organizationId: string, entityIds: string[]) => {
       const r = await withTenant(retention, { organizationId }, async (trx) => {
         const n = await applyValueTrailScrub(trx, organizationId);
         const d =
-          await sql`select audit_log_subject_purge(${entityIds}::uuid[], '{}', '{}', '{}', '{}', '{}')`.execute(
+          await sql`select audit_log_subject_mask(${entityIds}::uuid[], '{}', '{}', ${entityIds}::text[], '{}', '{privacy.subject_purge}')`.execute(
             trx,
           );
         return { n, d: Number(d.numAffectedRows ?? 0) };
