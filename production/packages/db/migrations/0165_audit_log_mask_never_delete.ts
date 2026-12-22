@@ -188,11 +188,18 @@ export async function up(db: Kysely<unknown>): Promise<void> {
         ),
         array(select valor from limpos
                where key in ('name', 'contact_name', 'assistant_name') and valor not like '% %'),
-        array(select distinct right(d, 9) from (
-                select regexp_replace(valor, '[^0-9]', '', 'g') as d from limpos
-                 where key in ('phone', 'phones', 'contact_phone', 'assistant_phone', 'channel_handle')
-                   and valor !~ '@') t
-               where length(d) >= 8)
+        array(
+          select distinct right(d, 9) from (
+            select regexp_replace(valor, '[^0-9]', '', 'g') as d from limpos
+             where key in ('phone', 'phones', 'contact_phone', 'assistant_phone', 'channel_handle')
+               and valor !~ '@') t
+           where length(d) >= 8
+          union
+          -- CPF das linhas dele, só dígitos: acha também a escrita sem pontuação
+          select regexp_replace(m[1], '[^0-9]', '', 'g') from audit_log a,
+                 lateral regexp_matches(a.changes::text,
+                   '\\m([0-9]{3}\\.?[0-9]{3}\\.?[0-9]{3}-?[0-9]{2})\\M', 'g') m
+           where a.id = any(v_owned))
         into v_contains, v_exact, v_phones;
 
       perform set_config('cmcrm.audit_mask', 'on', true);

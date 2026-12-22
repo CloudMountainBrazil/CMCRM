@@ -4724,3 +4724,6 @@ Fonte: `/srv/agents/_shared/esteira-qualidade/relatorios/PILOTO-CLOUDFLARE.md`. 
 
 ## Limite de requisições por usuário, teto por IP só contra abuso (18/12/2026, feat/crm-rl-por-usuario)
 Decisão do dono (17/12/2026): o limite deixa de ser por IP e passa a ser por usuário logado. Valores: 600/min por usuário (o número que valia por IP; a média medida é ~16/min), teto por IP de 12000/min (200 usuários x 60/min), ambos por variável de ambiente. Login e `/api/auth/*` ficam por IP mesmo com token; o balde por usuário só nasce de assinatura verificada. Risco residual registrado: um anônimo atrás do mesmo NAT ainda esgota o balde anônimo do IP (600/min) e afeta login e refresh daquele IP; já era assim. O contador segue em memória, por processo.
+
+## A trilha não se apaga: eliminação de titular oculta o dado (22/12/2026, fix/crm-trilha-ocultar)
+Decisões do dono de 29/09/2026 (ocultar em vez de apagar) e 14/12/2026 (ninguém apaga trilha). Migration `0165`; retenção da trilha retirada; limpeza de organização de teste desativa. Detalhe em `docs/tecnico/auditoria.md`. Não publicado.

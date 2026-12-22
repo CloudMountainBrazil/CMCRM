@@ -4,6 +4,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### A trilha de auditoria não se apaga (22/12/2026, fix/crm-trilha-ocultar, não publicado)
+- **Eliminação de titular (LGPD).** Deixa de apagar linhas do `audit_log`: oculta o dado pessoal e mantém quem, quando, qual ação e qual objeto. O autor eliminado vira pseudônimo (migration `0165`).
+- **Retenção.** "Trilha de auditoria" saiu das opções em Privacidade e Retenção; políticas já salvas foram desligadas.
+- **Banco.** Nenhuma role apaga, trunca ou altera a trilha direto.
+- **Limpeza de organização de teste.** Desativa em vez de apagar; o timer semanal saiu do repositório.
+- **Correção junto.** O nome do titular saía do pedido só depois da ocultação e voltava para a trilha.
+
 ### Limite de requisições por usuário logado (18/12/2026, feat/crm-rl-por-usuario)
 - **Defeito medido.** O limite de 600 requisições por minuto valia por IP de origem. Com ~0,26 req/s por usuário (MED-17-12), 35 a 38 pessoas atrás do mesmo IP (escritório com NAT) já recebiam 429.
 - **Agora.** Rota autenticada: balde por organização e usuário, 600/min (`RATE_LIMIT_USER_PER_MINUTE`). Teto por IP, alto e só contra abuso, para toda requisição: 12000/min (`RATE_LIMIT_IP_CEILING_PER_MINUTE`), o que comporta 200 usuários no perfil medido. O usuário só vira chave depois de a assinatura do token ser verificada; token inválido ou forjado cai no balde do IP.
