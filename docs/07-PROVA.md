@@ -1057,3 +1057,7 @@ Banco de teste isolado (porta 5599, só desta tarefa). Os três testes novos FAL
 ## Parecer jurídico (22/12/2026, `resgate-2212-juridico`, cmcrm-dev-01)
 
 Banco descartável (porta 5611), migrations até a `0167`. `typecheck` sem erro; `eslint` sem erro (313 avisos). `ai-gateway`, `integrations-security` e `db`: 113/113. Worker (área): 47/47; `imap-sync-real.spec.ts` não rodou (exige Greenmail e chave que o ambiente não tinha; `imap-sync.ts` não mudou). API (área): 411/411 e 81/81. Web (área): 217/217. Sem teste completo, sem prova visual em navegador e sem publicação.
+
+### Telas no navegador (22/12/2026, `juridico-2212`)
+
+Servidor de desenvolvimento da web no cmcrm-dev-01, com dependências já instaladas (Vite 8.3.5, anterior ao 8.3.8 do lockfile da branch) e **API simulada no navegador**: prova as telas, não o backend. IA (Subscrição), e-mail (caixa e Minha conta) e decisores, em 1920×1080 e 390×844, sem rolagem horizontal e sem erro no console. Decisores: botão desabilitado até a confirmação (tecla Espaço), ligar envia `supplierNoticeAccepted`, desligar volta ao início. Revisão de UI apontou três textos que ainda prometiam leitura de e-mail; corrigidos (teste do cartão, `DecisionMakersCard` e `EmailQueueView`: 16/16, `tsc -b` sem erro, `eslint` sem erro). Revisão de segurança sem bloqueante.

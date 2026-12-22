@@ -12,7 +12,6 @@ import type {
   CustomEmailConnectionSummaryDto,
 } from "../../api/integrations.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
-import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const schema = z.object({
   imapHost: z.string().min(1, "Informe o host IMAP."),
@@ -42,11 +41,6 @@ function statusBadge(status: CustomEmailConnectionSummaryDto["status"]): {
     default:
       return { label: "Desconectado", variant: "inactive" };
   }
-}
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return "—";
-  return formatEventTimestamp(iso);
 }
 
 /**
@@ -142,7 +136,6 @@ export function CustomEmailConnectionCard({
           <span className="font-mono">
             IMAP: {connection.imapHost} · SMTP: {connection.smtpHost}
           </span>
-          <span>Última sincronização: {formatDateTime(connection.lastSyncedAt)}</span>
         </div>
       ) : null}
 
@@ -255,7 +248,10 @@ function CustomEmailConnectionDialog({
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-2.5">
-          <span className="type-card-title text-text">IMAP (recebimento)</span>
+          <span className="type-card-title text-text">IMAP (leitura em revisão)</span>
+          <span className="font-sans type-aux text-text-muted">
+            Usado só para testar a conexão: o CMCRM não lê a sua caixa.
+          </span>
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Host"

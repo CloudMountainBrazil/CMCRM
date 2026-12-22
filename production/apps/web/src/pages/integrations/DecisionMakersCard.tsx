@@ -40,8 +40,8 @@ export function DecisionMakersCard({ canConfigure }: { canConfigure: boolean }) 
         <Badge variant={enabled ? "success" : "inactive"}>{enabled ? "Ligado" : "Desligado"}</Badge>
       </div>
       <p className="font-sans type-aux text-text-soft">
-        Ligado, o enriquecimento importa da Econodata nome, cargo, área e e-mail profissional de
-        pessoas das empresas consultadas. São dados pessoais: antes de ligar, sua organização
+        Quando ligado, o enriquecimento importa da Econodata nome, cargo, área e e-mail profissional
+        de pessoas das empresas consultadas. São dados pessoais: antes de ligar, sua organização
         precisa validar o fornecedor, a origem dos dados e o uso pretendido. Redes sociais e fotos
         não são importadas.
       </p>
