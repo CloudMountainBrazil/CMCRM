@@ -4724,3 +4724,10 @@ Fonte: `/srv/agents/_shared/esteira-qualidade/relatorios/PILOTO-CLOUDFLARE.md`. 
 
 ## Limite de requisições por usuário, teto por IP só contra abuso (18/12/2026, feat/crm-rl-por-usuario)
 Decisão do dono (17/12/2026): o limite deixa de ser por IP e passa a ser por usuário logado. Valores: 600/min por usuário (o número que valia por IP; a média medida é ~16/min), teto por IP de 12000/min (200 usuários x 60/min), ambos por variável de ambiente. Login e `/api/auth/*` ficam por IP mesmo com token; o balde por usuário só nasce de assinatura verificada. Risco residual registrado: um anônimo atrás do mesmo NAT ainda esgota o balde anônimo do IP (600/min) e afeta login e refresh daquele IP; já era assim. O contador segue em memória, por processo.
+
+## CMIaM em toda instalação, primeira leva (22/12/2026, cmiam-universal-f0)
+
+- **Ordem do dono:** em modo integrado, política de senha só leitura e conta vinculada não se desativa nem se remove no produto. Substitui, para esses casos, a regra anterior de que o desligamento local era sempre possível. Consequência: com o CMIaM fora do ar, não há desligamento de conta vinculada pelo produto.
+- A recusa fica no serviço (`recusarContaGeridaPeloCmiam`), o mesmo predicado da reativação (CRM-L14). R06 e R19 não passam por ela.
+- **Nascer sem senha:** o bootstrap não grava o modo da integração (nenhuma rota o altera; `bootstrap-link` só roda em `preparing`). Sem migration.
+- **Em aberto:** troca do e-mail mestre em modo integrado (o CMIaM não a faz e o R06 da conta mestre depende dela); emergência para administrador sem senha.

@@ -1,5 +1,11 @@
 # 08 — Pendências
 
+## CMIaM em toda instalação (22/12/2026)
+
+- **Conta mestre:** recusar `POST /users/:id/master` em modo integrado travaria o desligamento do mestre pelo CMIaM. Aguarda decisão.
+- **Emergência sem senha:** organização nascida com `modoIntegrado` não tem senha para a janela de emergência; falta o comando de servidor (decisão "d" da obra).
+- **Conta sem vínculo** ainda entra com senha local em `managed` (decisão "a" da obra, por fazer).
+
 
 ## TAREFA X1 (obra do roadmap, Fase 1, 28/10/2026) — limite do proxy de enriquecimento dimensionado sem tráfego real para medir
 

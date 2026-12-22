@@ -41,6 +41,26 @@ vi.mock("../../shell/useSession.js", () => ({
   }),
 }));
 
+vi.mock("../../api/password-policy.js", () => ({
+  getPasswordPolicy: vi.fn().mockResolvedValue({
+    politica: {
+      comprimento_minimo: 12,
+      historico_de_reuso: 5,
+      validade_em_dias: 0,
+      exigir_maiuscula: true,
+      exigir_minuscula: true,
+      exigir_numero: true,
+      exigir_especial: false,
+    },
+    limites: {
+      comprimento_minimo: { minimo: 8, maximo: 128 },
+      historico_de_reuso: { minimo: 0, maximo: 24 },
+      validade_em_dias: { minimo: 0, maximo: 3650 },
+    },
+  }),
+  updatePasswordPolicy: vi.fn(),
+}));
+
 vi.mock("./AdminLayout.js", () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -67,7 +87,7 @@ const BASE: UserDto = {
 
 /** CRM-L14 (20b): no modo gerido, "Reativar" só para a conta local; a vinculada aponta o CMIaM. */
 describe("AdminUsersPage — reativar no modo gerido (CRM-L14, 20b)", () => {
-  it("conta local inativa tem Reativar; conta vinculada mostra 'Reative no CMIaM'", async () => {
+  it("conta local inativa tem Reativar; conta vinculada tem 'Abrir o CMIaM'", async () => {
     listUsersMock.mockReset().mockResolvedValue([
       {
         ...BASE,
@@ -88,6 +108,42 @@ describe("AdminUsersPage — reativar no modo gerido (CRM-L14, 20b)", () => {
     await userEvent.click(await screen.findByLabelText("Mostrar inativos"));
 
     expect(await screen.findAllByRole("button", { name: "Reativar" })).toHaveLength(1);
-    expect(screen.getAllByText("Reative no CMIaM").length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "Abrir o CMIaM: Conta Vinculada" })).toHaveAttribute(
+      "href",
+      "https://cmiam.example.test/admin",
+    );
+    expect(screen.queryByRole("link", { name: "Abrir o CMIaM: Conta Local" })).toBeNull();
+  });
+
+  it("conta ativa vinculada não tem Desativar nem Remover; a local continua tendo", async () => {
+    listUsersMock
+      .mockReset()
+      .mockResolvedValue([
+        { ...BASE, id: "vinc", name: "Conta Vinculada", status: "ativo", linkedToCmiam: true },
+      ]);
+    const { unmount } = render(<AdminUsersPage />);
+    expect(
+      await screen.findByRole("link", { name: "Abrir o CMIaM: Conta Vinculada" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desativar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remover" })).toBeNull();
+    unmount();
+
+    listUsersMock
+      .mockReset()
+      .mockResolvedValue([
+        { ...BASE, id: "local", name: "Conta Local", status: "ativo", linkedToCmiam: false },
+      ]);
+    render(<AdminUsersPage />);
+    expect(await screen.findByRole("button", { name: "Desativar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remover" })).toBeInTheDocument();
+  });
+
+  it("política de senha é só leitura, com 'Abrir o CMIaM'", async () => {
+    listUsersMock.mockReset().mockResolvedValue([]);
+    render(<AdminUsersPage initialTab="senha" />);
+    expect(await screen.findByLabelText("Comprimento mínimo")).toHaveAttribute("readonly");
+    expect(screen.queryByRole("button", { name: "Salvar política" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Abrir o CMIaM" }).length).toBeGreaterThan(0);
   });
 });
