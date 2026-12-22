@@ -1312,3 +1312,10 @@ a duplicação dos `pages/*/ui.tsx` e do `FileDropzone`, `getStorageRoot`, `form
 - **Interruptor por instalação (SEGINFO R3/L5)** é do lado do CMSaaS: o admin confere a impressão mostrada em Subscrição e Licença e liga o IAcache lá.
 
 - **Piloto cloudflare (15/12/2026), 3 decisões do dono: FECHADAS no CRM-Q3 (15/12/2026).** (a) demanda amarrada ao par (migration `0159`; demandas antigas seguem como legado); (b) limite de análises automáticas de IA por usuário, configurável em Administração > Consumo de IA, padrão 20 por 24 horas (migration `0160`); (c) criação direta em etapa ganha/perdida recusada com 400. Detalhe em `05-DECISOES.md`. Resta como limite aceito: o teto de (b) não reserva vaga sob pedidos simultâneos do mesmo usuário, e (a) só muda o comportamento quando houver um segundo par.
+
+## Parecer jurídico de 22/12/2026: o que fica em aberto
+
+Substitui o item do interruptor por instalação do IAcache (D17): a função foi desligada no produto.
+
+- **CMSaaS:** parar de emitir `offline_config` e `offline_config_signature` no heartbeat e de guardar ou enviar a chave do provedor para a instalação; não exigir `iacache_public_key` nem `applied_offline_config_version`; manter `POST /api/ai-proxy/usage-batch` até os usos antigos escoarem; honrar `Idempotency-Key` (409), sem o que o repetir do laço do agente pode ser cobrado duas vezes.
+- **Correio:** refazer conforme `tecnico/correio-integrado-desenho.md`, depois da validação jurídica.

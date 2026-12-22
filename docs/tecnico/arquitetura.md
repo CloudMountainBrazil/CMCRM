@@ -65,9 +65,14 @@ Regra da casa para integração entre sistemas: por Tailscale, com nome MagicDNS
 Todo pedido de IA sai de `packages/ai-gateway` para `{CMSAAS_BASE_URL}/api/ai-proxy/*`. Não há outro
 destino no código: `offline.ts`, a recepção do `offline-config` e a chave do provedor foram removidos
 (parecer jurídico, questão 20). Falha, lentidão, recusa ou resposta incompleta viram "IA indisponível":
-nada é reenviado a terceiro nem guardado em fila. Retentativas (Temporal e laço do agente) repetem a
-mesma `Idempotency-Key`; o 409 do proxy encerra. A chamada síncrona não é repetida pelo produto: um
-novo clique é um novo pedido.
+nada é reenviado a terceiro nem guardado em fila.
+
+**Reenvio e cobrança.** O gateway não repete chamada sozinho. O laço do agente repete o mesmo passo
+com a mesma `Idempotency-Key`; o 409 do proxy encerra. Quando o Temporal refaz a etapa, a chave é
+nova (sufixo `:<attempt>`) e a chamada é cobrada de novo (decisão do dono de 12/11/2026, mantida).
+Na chamada síncrona, um novo clique é um novo pedido. A proteção contra cobrança repetida com a mesma
+chave só existe se o CMSaaS honrar o cabeçalho: o produto, sozinho, não sabe se uma tentativa sem
+resposta chegou a ser executada.
 
 Sobrou só a prestação de contas do uso offline antigo: `ai_offline_outbox` segue para
 `POST /api/ai-proxy/usage-batch` até esvaziar (`runIacacheUsageBatch`, `packages/db/src/iacache.ts`).

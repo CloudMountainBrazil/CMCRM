@@ -40,8 +40,8 @@ const PROVIDER_LABEL: Record<IntegrationProvider, string> = {
   microsoft: "Microsoft 365",
 };
 const PROVIDER_ACCOUNT_LABEL: Record<IntegrationProvider, string> = {
-  google: "Calendar (e-mail em revisão)",
-  microsoft: "Calendar (e-mail em revisão)",
+  google: "Agenda (e-mail em revisão)",
+  microsoft: "Agenda (e-mail em revisão)",
 };
 const RESOURCE_LABEL: Record<string, string> = {
   gmail: "Gmail",

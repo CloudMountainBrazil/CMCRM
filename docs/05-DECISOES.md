@@ -4724,3 +4724,11 @@ Fonte: `/srv/agents/_shared/esteira-qualidade/relatorios/PILOTO-CLOUDFLARE.md`. 
 
 ## Limite de requisições por usuário, teto por IP só contra abuso (18/12/2026, feat/crm-rl-por-usuario)
 Decisão do dono (17/12/2026): o limite deixa de ser por IP e passa a ser por usuário logado. Valores: 600/min por usuário (o número que valia por IP; a média medida é ~16/min), teto por IP de 12000/min (200 usuários x 60/min), ambos por variável de ambiente. Login e `/api/auth/*` ficam por IP mesmo com token; o balde por usuário só nasce de assinatura verificada. Risco residual registrado: um anônimo atrás do mesmo NAT ainda esgota o balde anônimo do IP (600/min) e afeta login e refresh daquele IP; já era assim. O contador segue em memória, por processo.
+
+## Parecer jurídico, segunda remessa (22/12/2026, branch `resgate-2212-juridico`)
+
+Decisões do dono, no formulário: IA direta, **"Desligar"**; e-mail integrado, **"Desligar até refazer"**.
+
+- **IA (questão 20).** O IAcache/D17 saiu do código. Sem a plataforma, a IA fica indisponível, sem fila e sem destino alternativo.
+- **Correio (questão 22).** `CORREIO_INTEGRADO_EM_REVISAO` desliga leitura e sincronização. O acesso guardado no provedor **não** foi revogado: no Google a revogação derruba a concessão inteira, inclusive a agenda, que não pode mudar. Cada pessoa retira o acesso desconectando a conta. Envio (SMTP), agenda e transcrição não mudam.
+- **Decisores (questão 21, N014).** Desligados por padrão (migration `0167`); ligar exige Administrador e aviso aceito. Redes sociais, LinkedIn e foto não são importados.

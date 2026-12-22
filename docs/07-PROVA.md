@@ -1053,3 +1053,7 @@ Banco de teste isolado (porta 5547, só desta tarefa). Migration `0138`: `up`, `
 
 ## CRM-G1 — campo personalizado, meta duplicada, telefone na eliminação (07/12/2026) — base master 549b5582
 Banco de teste isolado (porta 5599, só desta tarefa). Os três testes novos FALHAM na base (PUT 400 em vez de 200; POST/PATCH duplicado 500 em vez de 409; "fone ([removido]. Segue") e PASSAM no conserto. Suíte da API: 195 arquivos, 1742 passed, 3 skipped, 0 failed; pacote db: 47 passed; eslint sem erro.
+
+## Parecer jurídico (22/12/2026, `resgate-2212-juridico`, cmcrm-dev-01)
+
+Banco descartável (porta 5611), migrations até a `0167`. `typecheck` sem erro; `eslint` sem erro (313 avisos). `ai-gateway`, `integrations-security` e `db`: 113/113. Worker (área): 47/47; `imap-sync-real.spec.ts` não rodou (exige Greenmail e chave que o ambiente não tinha; `imap-sync.ts` não mudou). API (área): 411/411 e 81/81. Web (área): 217/217. Sem teste completo, sem prova visual em navegador e sem publicação.

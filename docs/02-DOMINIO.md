@@ -181,3 +181,7 @@ Mais em `07-PROVA.md`.
 
 - Sem câmbio no produto (nem taxa configurada, nem cotação), `opportunities.value` só se soma com valores da MESMA moeda (`opportunities.currency`). Regra única em `apps/api/src/modules/shared/moeda.ts`: `totaisPorMoeda` (um total por moeda, exposto como `…ByCurrency`) e `somaNaMoedaBase`/`valorNaMoedaBase` (só BRL, para os campos numéricos antigos, gráficos, razões e metas em R$).
 - O estado da proposta do Pre-Sales vive em `proposals/presales-estado.ts` (envelope + eventos `proposal_submitted`/`proposal_ready`); a lista de propostas e o resumo da oportunidade (`latestProposalPresalesEstado`) usam o mesmo fragmento. O texto de `latest_proposal_summary` é só o que foi gravado.
+
+## Interruptor dos decisores (migration `0167`, 22/12/2026)
+
+`organizations.enrichment_decision_makers_enabled` (booleano, padrão `false`): permite importar pessoas da Econodata. A mesma migration apaga de `platform_iacache` a chave do provedor e o par X25519; `ai_offline_outbox` não muda.
