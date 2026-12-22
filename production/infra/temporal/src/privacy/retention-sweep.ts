@@ -50,7 +50,7 @@ export async function runRetentionSweep(params: {
   organizationId?: string;
   /**
    * Quem disparou, quando é execução manual. Sem isto, uma destruição irreversível de dados
-   * ficava registrada no ledger como se fosse o agendador — (achado da revisão de segurança desta fase). Ausente = varredura agendada.
+   * ficava registrada no ledger como se fosse o agendador (achado da revisão de segurança desta fase). Ausente = varredura agendada.
    */
   actorUserId?: string;
 }): Promise<RetentionSweepResult> {
@@ -90,6 +90,10 @@ export async function runRetentionSweep(params: {
 
   for (const [organizationId, orgPolicies] of byOrganization) {
     for (const policy of orgPolicies) {
+      // Instalação existente (ou importação de tenant) pode trazer política salva para a trilha:
+      // é ignorada, sem erro, para o resto da varredura seguir concluída.
+      if (policy.dataType === "audit_log") continue;
+
       const definition = RETENTION_DATA_TYPES.find((t) => t.key === policy.dataType);
       if (!definition) {
         // Política órfã (tipo removido do catálogo numa versão futura) — nunca adivinhar o

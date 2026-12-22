@@ -8,8 +8,8 @@ import { sql, type Kysely } from "kysely";
 import { runRetentionSweep } from "../src/privacy/retention-sweep.js";
 
 /**
- * CRM-AUDG (07/12/2026): trigger BEFORE DELETE e BEFORE TRUNCATE do `audit_log` (migration 0149) e a
- * função `audit_log_retention_purge`, a única porta de apagamento por idade para o dono/migrator.
+ * CRM-AUDG (07/12/2026): trigger BEFORE DELETE e BEFORE TRUNCATE do `audit_log` (migration 0149).
+ * Desde a 0168 não há expurgo por idade para nenhuma role de aplicação.
  */
 const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
@@ -99,14 +99,23 @@ describe("CRM-AUDG — DELETE e TRUNCATE do audit_log", () => {
     const orgId = await novaOrg();
     const velha = await linha(orgId, "40 days");
     await sql`insert into data_retention_policies (organization_id, data_type, retention_days, enabled)
-      values (${orgId}, 'audit_log', 30, true)`.execute(migrator);
+      values (${orgId}, 'audit_log', 30, true), (${orgId}, 'notifications', 30, true)`.execute(
+      migrator,
+    );
+    const userId = randomUUID();
+    await sql`insert into users (id, organization_id, email, name)
+      values (${userId}, ${orgId}, ${`${userId}@teste.local`}, 'Teste')`.execute(migrator);
+    await sql`insert into notifications (organization_id, user_id, kind, title, route, created_at)
+      values (${orgId}, ${userId}, 'teste', 'velha', '/app', now() - interval '40 days')`.execute(
+      migrator,
+    );
     const r = await runRetentionSweep({
       db: migrator,
       storageRoot: "/nonexistent",
       organizationId: orgId,
     });
-    expect(r.errors).toEqual([`${orgId}: tipo de dado desconhecido 'audit_log'`]);
-    expect(r.deletedByType["audit_log"]).toBeUndefined();
+    expect(r.errors).toEqual([]);
+    expect(r.deletedByType).toEqual({ notifications: 1 });
     expect(await existe(velha)).toBe(1);
   });
 

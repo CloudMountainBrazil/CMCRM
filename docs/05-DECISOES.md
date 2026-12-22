@@ -4760,3 +4760,6 @@ Decisões do dono, no formulário: IA direta, **"Desligar"**; e-mail integrado, 
 - **IA (questão 20).** O IAcache/D17 saiu do código. Sem a plataforma, a IA fica indisponível, sem fila e sem destino alternativo.
 - **Correio (questão 22).** `CORREIO_INTEGRADO_EM_REVISAO` desliga leitura e sincronização. O acesso guardado no provedor **não** foi revogado: no Google a revogação derruba a concessão inteira, inclusive a agenda, que não pode mudar. Cada pessoa retira o acesso desconectando a conta. Envio (SMTP), agenda e transcrição não mudam.
 - **Decisores (questão 21, N014).** Desligados por padrão (migration `0167`); ligar exige Administrador e aviso aceito. Redes sociais, LinkedIn e foto não são importados.
+
+## Trilha de auditoria sem expurgo por prazo (22/12/2026, trilha-sem-expurgo-2212)
+Ordem permanente do dono: ninguém apaga trilha; a exceção por prazo é só do CMSaaS. `audit_log` saiu do catálogo de retenção e a migration `0168` tira da role `cmcrm_retention` o EXECUTE de `audit_log_retention_purge` e desliga políticas já salvas. A varredura ignora, sem erro, política de `audit_log` que venha de instalação antiga ou de importação. A eliminação de titular e a limpeza de `iam_contingency_event` e `iam_event_outbox` não mudam aqui: estão em `pos-f7-crm` (0165 e 0166).

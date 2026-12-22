@@ -42,12 +42,10 @@ pnpm --filter db bootstrap:roles     # sincroniza a senha do .env
 pnpm --filter infra-temporal ensure-retention-schedule
 ```
 
-`cmcrm_retention` existe por um motivo específico: `audit_log` é imutável para a role da
-aplicação desde a migration 0013 (só `select, insert`, sem policy de update/delete), e reter
-trilha de auditoria é requisito de conformidade. Em vez de dar DELETE a `cmcrm_app` — o que
-desfaria a garantia de imutabilidade do ledger para o sistema inteiro — a varredura abre um
-pool separado cuja única permissão é apagar linha de `audit_log`, e ainda assim só dentro do
-tenant corrente.
+A trilha de auditoria não é expurgada por prazo (migration `0168`): ela saiu do catálogo, a
+role `cmcrm_retention` perdeu a função de expurgo por idade e uma política antiga para
+`audit_log` é desligada na migração e ignorada pela varredura. A role e a variável
+`RETENTION_DATABASE_URL` continuam necessárias (eliminação de titular e eventos de contingência).
 
 Nenhuma política nasce ligada: enquanto o administrador de cada organização não configurar
 prazo e ativar em **Administração → Dados e retenção**, a varredura não apaga nada.

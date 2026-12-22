@@ -21,6 +21,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Aceite do aviso na trilha.** Ao ligar os decisores, a trilha de auditoria grava quem aceitou, quando e a versão do texto do aviso, na mesma transação da mudança.
 - **Textos de e-mail.** Saíram a "Última sincronização" do cartão de conexão e a promessa de que a próxima sincronização traria De, Para e Cc. No diálogo, o IMAP aparece como leitura em revisão, usado só para testar a conexão.
 
+### A trilha de auditoria deixa de expirar por prazo (22/12/2026, trilha-sem-expurgo-2212, não publicado)
+- "Trilha de auditoria" saiu da tela de retenção; a varredura diária e o botão "Executar expurgo agora" não apagam mais a trilha. Os outros tipos de dado continuam como antes.
+- Política de prazo já salva para a trilha é desligada pela migration `0168` e ignorada, sem erro.
+- A eliminação de titular não muda neste lote.
+
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
 - Imagens: `login` e `passwd` atualizados (CVE-2026-150246); a imagem web deixou de levar o Temporal.
 - **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.

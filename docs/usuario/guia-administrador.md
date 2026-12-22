@@ -62,7 +62,7 @@ A IA funciona somente pela plataforma da CloudMountain. Se ela ficar indisponív
 
 ## Privacidade e retenção (LGPD)
 
-Em **Privacidade e Retenção**: registre pedidos de titulares e configure os prazos de retenção. **Nenhuma política nasce ligada.** Enquanto você não definir o prazo e ativar, nada é apagado. O expurgo roda uma vez por dia por um agendador, que a equipe de operação precisa ter criado na instalação.
+Em **Privacidade e Retenção**: registre pedidos de titulares e configure os prazos de retenção. **Nenhuma política nasce ligada.** Enquanto você não definir o prazo e ativar, nada é apagado. A trilha de auditoria não tem prazo: a retenção não a apaga. O expurgo roda uma vez por dia por um agendador, que a equipe de operação precisa ter criado na instalação.
 
 A trilha de auditoria não tem prazo de retenção e não é apagada. No esquecimento, o dado pessoal da pessoa é ocultado nela (`[oculto]`), e o registro de quem fez o quê e quando permanece.
 
