@@ -9,6 +9,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.
 - **parse5 8.0.1 para 8.1.1** (GHSA-wp8c-jm64-5g84, alto), dependência do jsdom usada só em teste.
 - **Sem migration.** `override` em `production/pnpm-workspace.yaml`.
+- **Esteira.** O teste "Contas sem dono" do Meu Dia estourava o prazo no runner: as buscas por papel varriam a página inteira; agora procuram só na grade de contadores. Os scans do Trivy ganharam nome de container único por run e remoção ao fim.
 
 ### Limite de requisições por usuário logado (18/12/2026, feat/crm-rl-por-usuario)
 - **Defeito medido.** O limite de 600 requisições por minuto valia por IP de origem. Com ~0,26 req/s por usuário (MED-17-12), 35 a 38 pessoas atrás do mesmo IP (escritório com NAT) já recebiam 429.

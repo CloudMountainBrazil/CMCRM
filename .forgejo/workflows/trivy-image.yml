@@ -101,8 +101,8 @@ jobs:
           # cancelado ANTES do `docker rm -f` no fim deste step (ex.: fila do runner
           # capacity:1 cancelando um run superado), o container orfao fica e o proximo run
           # colide com "Conflict: container name already in use". Limpar antes de criar.
-          docker rm -f "trivy-scan-${{ matrix.name }}" >/dev/null 2>&1 || true
-          docker create --name "trivy-scan-${{ matrix.name }}" \
+          docker rm -f "trivy-scan-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}" >/dev/null 2>&1 || true
+          docker create --name "trivy-scan-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}" \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v trivy-db-cache:/root/.cache/trivy \
             aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a \
@@ -110,27 +110,32 @@ jobs:
             --timeout 20m \
             --ignorefile /.trivyignore.yaml \
             "cmcrm-${{ matrix.name }}:${GITHUB_SHA}"
-          docker cp .trivyignore.yaml "trivy-scan-${{ matrix.name }}:/.trivyignore.yaml"
-          docker start -a "trivy-scan-${{ matrix.name }}"
-          docker cp "trivy-scan-${{ matrix.name }}:/trivy-image.json" .trivy-image.json
-          docker rm -f "trivy-scan-${{ matrix.name }}" >/dev/null
+          docker cp .trivyignore.yaml "trivy-scan-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}:/.trivyignore.yaml"
+          docker start -a "trivy-scan-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}"
+          docker cp "trivy-scan-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}:/trivy-image.json" .trivy-image.json
+          docker rm -f "trivy-scan-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}" >/dev/null
           apk add --no-cache nodejs >/dev/null
           node scripts/ci/esteira_excecoes.mjs trivy .trivy-image.json --so-com-correcao
       - name: SBOM CycloneDX (imagem)
         if: always()
         run: |
           mkdir -p sbom
-          docker rm -f "trivy-sbom-${{ matrix.name }}" >/dev/null 2>&1 || true
-          docker create --name "trivy-sbom-${{ matrix.name }}" \
+          docker rm -f "trivy-sbom-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}" >/dev/null 2>&1 || true
+          docker create --name "trivy-sbom-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}" \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v trivy-db-cache:/root/.cache/trivy \
             aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a \
             image --skip-db-update --format cyclonedx --timeout 20m \
             --output /sbom.cdx.json \
             "cmcrm-${{ matrix.name }}:${GITHUB_SHA}"
-          docker start -a "trivy-sbom-${{ matrix.name }}"
-          docker cp "trivy-sbom-${{ matrix.name }}:/sbom.cdx.json" "sbom/cmcrm-${{ matrix.name }}-${GITHUB_SHA}.cdx.json"
-          docker rm -f "trivy-sbom-${{ matrix.name }}" >/dev/null
+          docker start -a "trivy-sbom-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}"
+          docker cp "trivy-sbom-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}:/sbom.cdx.json" "sbom/cmcrm-${{ matrix.name }}-${GITHUB_SHA}.cdx.json"
+          docker rm -f "trivy-sbom-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}" >/dev/null
+      - name: Remover containers deste run (sempre; nunca os de outro run)
+        # Nome único por run (run_id + run_attempt): um scan que falha no meio não deixa container
+        # parado no DinD acumulando disco, e este passo não toca em container de outro run.
+        if: always()
+        run: docker rm -f "trivy-scan-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}" "trivy-sbom-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}" >/dev/null 2>&1 || true
       - name: Limpar imagem local (nao acumular no DinD)
         if: always()
         run: docker rmi cmcrm-${{ matrix.name }}:${GITHUB_SHA} || true

@@ -151,9 +151,18 @@ async function renderPage() {
   await waitFor(() => expect(screen.getByText("Central de pendências")).toBeInTheDocument());
 }
 
-/** A grade dos contadores: o pai do botão "Aprovações". */
+/**
+ * A grade dos contadores: o pai do botão "Aprovações". Achada pelo texto: `getByRole` na tela
+ * inteira calcula papel e nome acessível de cada elemento do Meu Dia (~0,6–1 s por chamada no
+ * jsdom) e estourava o prazo do teste no runner.
+ */
 function counterGrid(): HTMLElement {
-  return screen.getByRole("button", { name: /Aprovações/ }).parentElement as HTMLElement;
+  return screen.getByText("Aprovações").closest("button")!.parentElement as HTMLElement;
+}
+
+/** O 8º contador, por papel e nome, procurado só dentro da grade. */
+function contadorSemDono(): HTMLElement {
+  return within(counterGrid()).getByRole("button", { name: /Contas sem dono/ });
 }
 
 describe("TodayPage — contador e painel de contas sem dono", () => {
@@ -186,7 +195,7 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
     expect(grid.className).toContain("md:grid-cols-4");
     expect(grid.className).toContain("xl:grid-cols-8");
     expect(grid.className).not.toContain("md:grid-cols-7");
-    const contador = screen.getByRole("button", { name: /Contas sem dono/ });
+    const contador = contadorSemDono();
     expect(contador).toHaveTextContent("12");
     expect(contador).toBeEnabled();
     expect(contador).toHaveAttribute("aria-expanded", "false");
@@ -202,20 +211,17 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
     getTodayOverviewMock.mockResolvedValue(overview(bloco(0)));
     await renderPage();
 
-    expect(screen.getByRole("button", { name: /Contas sem dono/ })).toBeDisabled();
+    expect(contadorSemDono()).toBeDisabled();
   });
 
   it("abre o painel com 5 contas (não 12), origem na linha e 'Ver todas (12)' leva à lista filtrada", async () => {
     const userEv = userEvent.setup();
     await renderPage();
 
-    await userEv.click(screen.getByRole("button", { name: /Contas sem dono/ }));
+    await userEv.click(contadorSemDono());
 
     const painel = document.getElementById("pendencias-painel-contas-sem-dono")!;
-    expect(screen.getByRole("button", { name: /Contas sem dono/ })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    expect(contadorSemDono()).toHaveAttribute("aria-expanded", "true");
     expect(within(painel).getAllByRole("listitem")).toHaveLength(5);
     expect(within(painel).getByText("Conta 1")).toBeInTheDocument();
     expect(within(painel).getByText(/Indicação/)).toBeInTheDocument();
@@ -235,7 +241,7 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
       // Releitura em segundo plano depois do sucesso: o servidor já sem a Conta 1.
       .mockResolvedValue(overview(bloco(11, { itens: [2, 3, 4, 5, 6].map(conta) })));
     await renderPage();
-    await userEv.click(screen.getByRole("button", { name: /Contas sem dono/ }));
+    await userEv.click(contadorSemDono());
     const painel = document.getElementById("pendencias-painel-contas-sem-dono")!;
 
     const atribuir = within(painel).getByRole("button", { name: "Atribuir a conta Conta 1" });
@@ -252,7 +258,7 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
 
     expect(assignUnownedCompanyMock).toHaveBeenCalledWith("c1", { ownerUserId: "u-ana" });
     await waitFor(() => expect(within(painel).queryByText("Conta 1")).not.toBeInTheDocument());
-    expect(screen.getByRole("button", { name: /Contas sem dono/ })).toHaveTextContent("11");
+    expect(contadorSemDono()).toHaveTextContent("11");
     expect(within(painel).getByText(/Conta 1 atribuída a Ana Vendas/)).toBeInTheDocument();
     expect(painel.querySelector("[aria-live='polite']")).toHaveTextContent(
       "Conta 1 atribuída a Ana Vendas",
@@ -267,7 +273,7 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
     const userEv = userEvent.setup();
     assignUnownedCompanyMock.mockRejectedValue(new ApiError(409, "já tem responsável"));
     await renderPage();
-    await userEv.click(screen.getByRole("button", { name: /Contas sem dono/ }));
+    await userEv.click(contadorSemDono());
     const painel = document.getElementById("pendencias-painel-contas-sem-dono")!;
     await waitFor(() =>
       expect(within(painel).getByLabelText("Responsável pela conta Conta 2")).toBeEnabled(),
@@ -288,7 +294,7 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
     const userEv = userEvent.setup();
     assignUnownedCompanyMock.mockRejectedValue(new ApiError(403, "Forbidden"));
     await renderPage();
-    await userEv.click(screen.getByRole("button", { name: /Contas sem dono/ }));
+    await userEv.click(contadorSemDono());
     const painel = document.getElementById("pendencias-painel-contas-sem-dono")!;
     await waitFor(() =>
       expect(within(painel).getByLabelText("Responsável pela conta Conta 1")).toBeEnabled(),
@@ -302,14 +308,14 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
 
     expect(await within(painel).findByText(/não tem permissão para atribuir/)).toBeInTheDocument();
     expect(within(painel).getByText("Conta 1")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Contas sem dono/ })).toHaveTextContent("12");
+    expect(contadorSemDono()).toHaveTextContent("12");
   });
 
   it("modo leitura (`podeAtribuir: false`): vê a fila, Select e 'Atribuir' desabilitados COM o motivo", async () => {
     const userEv = userEvent.setup();
     getTodayOverviewMock.mockResolvedValue(overview(bloco(3, { podeAtribuir: false })));
     await renderPage();
-    await userEv.click(screen.getByRole("button", { name: /Contas sem dono/ }));
+    await userEv.click(contadorSemDono());
     const painel = document.getElementById("pendencias-painel-contas-sem-dono")!;
 
     const select = within(painel).getByLabelText("Responsável pela conta Conta 1");
@@ -330,7 +336,7 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
       .mockReset()
       .mockReturnValue(new Promise<unknown[]>((resolve) => (gate.release = resolve)));
     await renderPage();
-    await userEv.click(screen.getByRole("button", { name: /Contas sem dono/ }));
+    await userEv.click(contadorSemDono());
     const painel = document.getElementById("pendencias-painel-contas-sem-dono")!;
 
     expect(within(painel).getByLabelText("Responsável pela conta Conta 1")).toBeDisabled();
@@ -352,7 +358,7 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
     await renderPage();
 
     expect(screen.getByText(/Não foi possível carregar as contas sem dono/)).toBeInTheDocument();
-    const contador = screen.getByRole("button", { name: /Contas sem dono/ });
+    const contador = contadorSemDono();
     expect(contador).toBeDisabled();
     expect(contador).toHaveTextContent("—");
     expect(counterGrid().children).toHaveLength(8);
