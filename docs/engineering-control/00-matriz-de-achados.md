@@ -1501,3 +1501,7 @@ arquivos** de `apps/web`.
 - **Recomendação:** as credenciais NÃO foram rotacionadas, por decisão do dono. Não guardar
   backup de `.env` dentro do checkout; usar `git stash -u` com cuidado em árvore com `.env*`.
 - **Responsável:** agent-cmcrm · **Prazo:** — · **Status:** Corrigido (cópia removida; rotação não feita por decisão do dono)
+
+## Exceção do gitleaks de 22/12/2026
+
+`heartbeat-keyset-v1.json` (fixture de teste), regra `generic-api-key`, linha 53, commit `7bf32831`. Falso positivo do gitleaks em fixture de teste, sem credencial real (assinatura Ed25519 pública); revisado pela QUALITY em 22/12/2026. Permanente, aprovada pelo agent-master em 22/12/2026.
