@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ManagedModeBlockGuard } from "../cmiam-integration/managed-mode-block.guard.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { UpdatePasswordPolicyDto } from "./dto/update-password-policy.dto.js";
 import { PasswordPolicyService } from "./password-policy.service.js";
@@ -32,8 +33,9 @@ export class PasswordPolicyController {
     return this.politica.lerPoliticaParaTela(tenantContext);
   }
 
+  // CMIaM em toda instalação (22/12/2026): no modo gerido a política local é só leitura.
   @Put()
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, ManagedModeBlockGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:

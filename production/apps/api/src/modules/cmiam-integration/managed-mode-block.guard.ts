@@ -20,11 +20,12 @@ import { readIntegrationMode } from "./integration-mode.js";
  *  - `POST /users/invite`, `PATCH /users/:id/assignment`, `POST /users/:id/role`,
  *    `POST /users/:id/redefinir-senha`;
  *  - `POST /teams`, `PATCH /teams/:id`, `PATCH /teams/:id/active`, `DELETE /teams/:id`;
- *  - `POST /permission-profiles`, `PATCH /permission-profiles/:id`, `DELETE /permission-profiles/:id`.
+ *  - `POST /permission-profiles`, `PATCH /permission-profiles/:id`, `DELETE /permission-profiles/:id`;
+ *  - `PUT /password-policy`.
  *
- * Ficam LIBERADAS, de propósito, e por isso sem este guard: `POST /users/:id/deactivate`, `POST /users/:id/reactivate` (CRM-L14: o serviço recusa só a conta com vínculo ao CMIaM) e
- * `POST /users/:id/remove` (desligamento local é sempre possível e entra na reconciliação),
- * `POST /users/:id/master` (D-6) e `PATCH /users/me`.
+ * Sem este guard: `POST /users/:id/deactivate`, `/reactivate` e `/remove` (o SERVIÇO recusa só a
+ * conta com vínculo ao CMIaM; a conta local sem vínculo continua sendo tratada aqui),
+ * `POST /users/:id/master` (D-6: é como se conclui o desligamento da conta mestre) e `PATCH /users/me`.
  *
  * Em `local`, `preparing` e `frozen` o guard NÃO faz nada: `preparing` ainda é "antes do bloqueio
  * local" e `frozen` devolve as telas locais.

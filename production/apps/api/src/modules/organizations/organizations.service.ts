@@ -400,6 +400,10 @@ export class OrganizationsService {
    * organização, o administrador e a senha dele nascem na MESMA transação, e um erro no meio não
    * deixa metade de um tenant de pé em lugar nenhum.
    *
+   * Com `modoIntegrado` (CMIaM, 22/12/2026) o administrador nasce SEM senha e ninguém entra por
+   * senha nessa conta. O modo da integração NÃO é gravado aqui (nenhuma rota o altera): quem instala
+   * roda `cmiam-integration mode preparing`, `bootstrap-link` e `mode managed`.
+   *
    * A senha do administrador é validada contra a política ANTES de qualquer escrita. A
    * organização ainda não tem linha em `password_policies`, então vale `POLITICA_PADRAO` — é
    * exatamente o que a F3 combinou ("linha ausente = padrão de fábrica"), e é o que faz o wizard
@@ -447,8 +451,19 @@ export class OrganizationsService {
      * aqui é uma mensagem no wizard; a mesma recusa depois do INSERT seria uma organização
      * criada com um administrador que não consegue entrar.
      */
-    const violacoes = violacoesDaPolitica(dto.admin.senha, POLITICA_PADRAO);
-    if (violacoes.length > 0) throw new BadRequestException(mensagemDeViolacao(violacoes));
+    const senha = dto.admin.senha;
+    if (dto.modoIntegrado) {
+      // Recusar, e não ignorar: quem manda senha acharia que ela vale.
+      if (senha !== undefined && senha !== null) {
+        throw new BadRequestException(
+          "no modo integrado o administrador nasce sem senha: não envie admin.senha",
+        );
+      }
+    } else {
+      if (!senha) throw new BadRequestException("a senha do administrador é obrigatória");
+      const violacoes = violacoesDaPolitica(senha, POLITICA_PADRAO);
+      if (violacoes.length > 0) throw new BadRequestException(mensagemDeViolacao(violacoes));
+    }
 
     const organizationId = randomUUID();
     const slug = `${slugify(dto.organization.nomeExibicao)}-${organizationId.slice(0, 8)}`;
@@ -470,7 +485,7 @@ export class OrganizationsService {
       this.cnpjEnrichment.tryEnrich(dto.organization.cnpj, organizationId),
       // ~100ms de scrypt fora da transação, e não dentro: uma transação aberta segurando uma
       // conexão do pool privilegiado enquanto o CPU deriva uma chave é desperdício puro.
-      hashPassword(dto.admin.senha),
+      senha ? hashPassword(senha) : null,
     ]);
 
     const teamNames = dto.teams.map((t) => t.nome);
@@ -569,6 +584,7 @@ export class OrganizationsService {
      * commitada — que `hasAnyOrganization()` impede de refazer — trocaria um incômodo por um
      * bloqueio. O erro vai para o log, não para a resposta.
      */
+    if (passwordHash === null) return resultado;
     try {
       await this.auth.registrarSenhaNoHistoricoPorEmail(
         { organizationId: resultado.organizationId },

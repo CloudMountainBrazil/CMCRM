@@ -36,6 +36,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **Defeito.** As migrações rodam com `pnpm` no contêiner da API como o usuário `node`, mas o `pnpm` tinha sido preparado como `root`. Sem internet, o primeiro comando falhava tentando baixá-lo.
 - **Correção.** As imagens da API e do worker levam o `pnpm` num caminho próprio e não baixam nada em execução. Vale a partir das próximas imagens. Sem migration.
 
+### CMIaM em toda instalação, primeira leva (22/12/2026, cmiam-universal-f0)
+- Com a integração ligada, a política de senha é só leitura e a gravação responde 409.
+- Com a integração ligada, conta vinculada ao CMIaM não se desativa nem se remove no CMCRM (409); a tela mostra "Abrir o CMIaM". Conta sem vínculo continua como antes.
+- A instalação pode criar a organização sem senha do administrador (`modoIntegrado: true`).
+
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
 - Imagens: `login` e `passwd` atualizados (CVE-2026-150246); a imagem web deixou de levar o Temporal.
 - **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.

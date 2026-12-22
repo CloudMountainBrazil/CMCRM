@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Checkbox, Field, Input, SectionCard, SkeletonStack } from "./ui.js";
+import { AbrirCmiam } from "./AbrirCmiam.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
@@ -40,7 +41,9 @@ const CLASSES: [keyof PoliticaDeSenhaDto, string][] = [
   ["exigir_especial", "Caractere especial"],
 ];
 
-export function PasswordPolicyPanel() {
+export function PasswordPolicyPanel({ cmiamUrl = null }: { cmiamUrl?: string | null }) {
+  // Modo gerido pelo CMIaM: só leitura (o servidor responde 409 à gravação).
+  const gerido = cmiamUrl !== null;
   const [politica, setPolitica] = useState<PoliticaDeSenhaDto | null>(null);
   const [limites, setLimites] = useState<LimitesDaPolitica>(LIMITES_ENQUANTO_CARREGA);
   const [salva, setSalva] = useState<string>("");
@@ -97,21 +100,29 @@ export function PasswordPolicyPanel() {
   return (
     <SectionCard
       title="Política de senha"
-      description="Vale para toda senha definida nesta organização. Quem aplica é o servidor — a tela mostra a mesma regra que ele usa para recusar."
+      description={
+        gerido
+          ? "Somente leitura. Quem entra pelo CMIaM segue a política de senha de lá. Os valores abaixo continuam valendo para contas sem vínculo."
+          : "Vale para toda senha definida nesta organização. Quem aplica é o servidor — a tela mostra a mesma regra que ele usa para recusar."
+      }
       bodyClassName="flex flex-col gap-4"
       actions={
-        <div className="flex items-center gap-2">
-          {mensagem ? (
-            <span className="type-aux text-text-muted" role="status">
-              {mensagem}
-            </span>
-          ) : alterada ? (
-            <span className="type-aux text-text-muted">Alterações não salvas.</span>
-          ) : null}
-          <Button onClick={salvar} disabled={!alterada || salvando}>
-            {salvando ? "Salvando…" : "Salvar política"}
-          </Button>
-        </div>
+        cmiamUrl !== null ? (
+          <AbrirCmiam url={cmiamUrl} />
+        ) : (
+          <div className="flex items-center gap-2">
+            {mensagem ? (
+              <span className="type-aux text-text-muted" role="status">
+                {mensagem}
+              </span>
+            ) : alterada ? (
+              <span className="type-aux text-text-muted">Alterações não salvas.</span>
+            ) : null}
+            <Button onClick={salvar} disabled={!alterada || salvando}>
+              {salvando ? "Salvando…" : "Salvar política"}
+            </Button>
+          </div>
+        )
       }
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -125,6 +136,7 @@ export function PasswordPolicyPanel() {
         >
           <Input
             id="politica-comprimento"
+            readOnly={gerido}
             type="number"
             min={limites.comprimento_minimo.minimo}
             max={limites.comprimento_minimo.maximo}
@@ -141,6 +153,7 @@ export function PasswordPolicyPanel() {
         >
           <Input
             id="politica-historico"
+            readOnly={gerido}
             type="number"
             min={limites.historico_de_reuso.minimo}
             max={limites.historico_de_reuso.maximo}
@@ -157,6 +170,7 @@ export function PasswordPolicyPanel() {
         >
           <Input
             id="politica-validade"
+            readOnly={gerido}
             type="number"
             min={limites.validade_em_dias.minimo}
             max={limites.validade_em_dias.maximo}
@@ -177,6 +191,7 @@ export function PasswordPolicyPanel() {
               <Checkbox
                 id={`politica-${campo.replace("exigir_", "")}`}
                 checked={Boolean(politica[campo])}
+                disabled={gerido}
                 onChange={(e) => mudar(campo, e.target.checked)}
               />
               {rotulo}
@@ -190,11 +205,13 @@ export function PasswordPolicyPanel() {
 
       {/* F4: onde ficava o selo "Em vigor parcialmente". Agora a frase diz o que cada campo faz
           quando vale — não que ele vale. Um selo "Em vigor" seria ruído: é o estado esperado. */}
-      <p className="type-aux text-text-muted">
-        Vale para toda senha definida aqui: a que a pessoa escolhe, a temporária do convite e a que
-        um administrador redefine. A validade em dias faz a troca virar obrigatória no acesso
-        seguinte, na mesma tela da troca definida por um administrador.
-      </p>
+      {gerido ? null : (
+        <p className="type-aux text-text-muted">
+          Vale para toda senha definida aqui: a que a pessoa escolhe, a temporária do convite e a
+          que um administrador redefine. A validade em dias faz a troca virar obrigatória no acesso
+          seguinte, na mesma tela da troca definida por um administrador.
+        </p>
+      )}
     </SectionCard>
   );
 }

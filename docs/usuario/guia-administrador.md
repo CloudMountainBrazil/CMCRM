@@ -18,6 +18,8 @@ Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercia
 
 **Redefinir senha**: abra o usuário e use a redefinição. A pessoa troca a senha no próximo acesso. A senha gerada vale por 24 horas e para uma única entrada; se vencer, ou se a pessoa sair antes de trocar, gere outra.
 
+**Com o CMIaM ligado**: a conta vinculada a ele não se desativa nem se remove no CMCRM. A linha mostra "Abrir o CMIaM", e o desligamento é feito lá. A conta sem vínculo continua sendo desativada e removida aqui. A aba **Política de senha** fica só para leitura.
+
 **Desligar um usuário**: o desligamento pede o destino dos itens que ele deixa (oportunidades, contas, tarefas). O produto recusa desligar o último administrador, e você não desliga nem remove a si mesmo. Se a pessoa estiver com a tela aberta quando você a desliga, o próximo clique dela mostra "sessão encerrada", não "acesso desativado": as sessões caem no desligamento e a mensagem de desativação só aparece quando ela tenta entrar de novo.
 
 **Promover e rebaixar administrador**: abra o usuário e use "tornar administrador" ou "tornar membro". Você não rebaixa a si mesmo, mesmo havendo outros administradores: peça a outro administrador. O produto também recusa rebaixar o último administrador e o e-mail mestre (defina outro mestre antes).

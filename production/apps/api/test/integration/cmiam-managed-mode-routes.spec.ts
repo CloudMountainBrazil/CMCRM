@@ -5,6 +5,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { JwtAuthGuard } from "../../src/modules/identity/infrastructure/jwt-auth.guard.js";
 import { OrgAdminGuard } from "../../src/modules/permissions/org-admin.guard.js";
+import { PasswordPolicyController } from "../../src/modules/password-policy/password-policy.controller.js";
+import { PasswordPolicyService } from "../../src/modules/password-policy/password-policy.service.js";
 import { PermissionProfilesController } from "../../src/modules/permissions/permission-profiles.controller.js";
 import { PermissionProfilesService } from "../../src/modules/permissions/permission-profiles.service.js";
 import { UsersListAdminGuard } from "../../src/modules/users-teams/users-list-admin.guard.js";
@@ -28,7 +30,7 @@ import {
  * autenticação tem teste próprio); os serviços são substituídos por um stub que responde 200 — então
  * "passou" significa que o pedido chegou ao handler, e "409" que o guard o barrou antes.
  *
- * Onze rotas bloqueadas; cinco liberadas (deactivate, reactivate, remove, master, PATCH /users/me).
+ * Doze rotas bloqueadas; cinco liberadas (deactivate, reactivate, remove, master, PATCH /users/me).
  */
 const BLOQUEADAS: [string, string][] = [
   ["POST", "/users/invite"],
@@ -42,6 +44,7 @@ const BLOQUEADAS: [string, string][] = [
   ["POST", "/permission-profiles"],
   ["PATCH", "/permission-profiles/p1"],
   ["DELETE", "/permission-profiles/p1"],
+  ["PUT", "/password-policy"],
 ];
 const LIBERADAS: [string, string][] = [
   ["POST", "/users/u1/deactivate"],
@@ -52,7 +55,7 @@ const LIBERADAS: [string, string][] = [
   ["PATCH", "/users/me"],
 ];
 
-describe("guard de bloqueio em managed: 11 rotas bloqueadas, 5 liberadas", () => {
+describe("guard de bloqueio em managed: 12 rotas bloqueadas, 5 liberadas", () => {
   let app: NestFastifyApplication;
   let org: SyntheticOrg;
 
@@ -80,9 +83,15 @@ describe("guard de bloqueio em managed: 11 rotas bloqueadas, 5 liberadas", () =>
 
     const moduleRef = await Test.createTestingModule({
       imports: [DbModule],
-      controllers: [UsersController, TeamsController, PermissionProfilesController],
+      controllers: [
+        UsersController,
+        TeamsController,
+        PermissionProfilesController,
+        PasswordPolicyController,
+      ],
       providers: [
         { provide: UsersTeamsService, useValue: stub },
+        { provide: PasswordPolicyService, useValue: stub },
         { provide: PermissionProfilesService, useValue: stub },
       ],
     })
@@ -127,14 +136,14 @@ describe("guard de bloqueio em managed: 11 rotas bloqueadas, 5 liberadas", () =>
     return resposta;
   }
 
-  it("`local` (sem linha): as 16 rotas chegam ao handler — nada muda", async () => {
+  it("`local` (sem linha): as 17 rotas chegam ao handler — nada muda", async () => {
     for (const [metodo, url] of [...BLOQUEADAS, ...LIBERADAS]) {
       const r = await chamar(metodo, url);
       expect(r.statusCode, `${metodo} ${url}`).toBeLessThan(300);
     }
   });
 
-  it.each(["preparing", "frozen"] as const)("`%s`: as 16 rotas seguem passando", async (modo) => {
+  it.each(["preparing", "frozen"] as const)("`%s`: as 17 rotas seguem passando", async (modo) => {
     await definirModo(modo);
     for (const [metodo, url] of [...BLOQUEADAS, ...LIBERADAS]) {
       const r = await chamar(metodo, url);
@@ -142,7 +151,7 @@ describe("guard de bloqueio em managed: 11 rotas bloqueadas, 5 liberadas", () =>
     }
   });
 
-  it("`managed`: as 11 rotas recebem 409 MANAGED_BY_CMIAM e as 5 liberadas passam", async () => {
+  it("`managed`: as 12 rotas recebem 409 MANAGED_BY_CMIAM e as 5 liberadas passam", async () => {
     await definirModo("managed");
     for (const [metodo, url] of BLOQUEADAS) {
       const r = await chamar(metodo, url);

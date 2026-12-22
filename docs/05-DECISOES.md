@@ -4766,3 +4766,10 @@ Ordem permanente do dono: ninguém apaga trilha; a exceção por prazo é só do
 
 ## Senha provisória: 24 horas e uma entrada (22/12/2026, senha-provisoria-2212)
 Provisória é a senha com `must_change_password`. Prazo fixo de 24 h contado de `password_changed_at`, sem configuração; uso único por `users.provisional_used_at` (`0169`), marcado por `update` condicional. A sessão aberta com ela, inclusive renovada, não passa do prazo, e a troca é recusada depois dele. O motivo (vencida ou usada) só aparece para quem acertou a senha. Conta gerida pelo CMIaM não entra na regra. O fundador da instalação também: se não entrar em 24 h, a recuperação é o script do servidor.
+
+## CMIaM em toda instalação, primeira leva (22/12/2026, cmiam-universal-f0)
+
+- **Ordem do dono:** em modo integrado, política de senha só leitura e conta vinculada não se desativa nem se remove no produto. Substitui, para esses casos, a regra anterior de que o desligamento local era sempre possível. Consequência: com o CMIaM fora do ar, não há desligamento de conta vinculada pelo produto.
+- A recusa fica no serviço (`recusarContaGeridaPeloCmiam`), o mesmo predicado da reativação (CRM-L14). R06 e R19 não passam por ela.
+- **Nascer sem senha:** o bootstrap não grava o modo da integração (nenhuma rota o altera; `bootstrap-link` só roda em `preparing`). Sem migration.
+- **Em aberto:** troca do e-mail mestre em modo integrado (o CMIaM não a faz e o R06 da conta mestre depende dela); emergência para administrador sem senha.

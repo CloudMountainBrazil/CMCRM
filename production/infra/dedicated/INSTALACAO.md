@@ -319,6 +319,11 @@ curl -sS -X POST "http://localhost:<CMCRM_PORT>/api/organizations/bootstrap" \
   }'
 ```
 
+**Instalação integrada ao CMIaM (sem senha):** envie `"modoIntegrado": true` no corpo e tire
+`admin.senha`. Ninguém entra por senha nessa conta. Depois, nesta ordem:
+`cmiam-integration mode preparing`, `keys add`, `bootstrap-link` e `mode managed`
+(`docs/04-INTEGRACOES.md`). Até existir o comando de emergência, a conta não tem outra porta.
+
 Espera-se `201`. Confirme o login — **o campo é `senha`, não `password`** (a API devolve 401
 
 **Política de senha do admin (padrão de fábrica):** mínimo de **12 caracteres**, com **ao menos um

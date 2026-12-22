@@ -1,4 +1,3 @@
-import cmiamLogo from "../../assets/cmiam-logo-light.svg";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState } from "react";
@@ -35,6 +34,7 @@ import {
 } from "./PermissionProfileDialogs.js";
 import { EditTeamDialog, TeamStateActions } from "./TeamDialogs.js";
 import { EditUserAccessDialog } from "./EditUserAccessDialog.js";
+import { AbrirCmiam } from "./AbrirCmiam.js";
 import { PasswordPolicyPanel } from "./PasswordPolicyPanel.js";
 import { useShellData } from "../../shell/useSession.js";
 import {
@@ -65,21 +65,11 @@ function AvisoGeridoNoCmiam({ url }: { url: string }) {
       className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-3 font-sans type-aux text-text-soft sm:flex-row sm:items-center sm:justify-between"
     >
       <span>
-        Usuários, equipes e perfis de acesso desta organização são geridos no CMIaM. Para convidar
-        pessoas ou trocar o perfil de alguém, use o console do CMIaM.
+        Usuários, equipes e perfis de acesso desta organização são geridos no CMIaM. Para convidar,
+        trocar o perfil, desativar ou remover alguém, use o CMIaM.
       </span>
-      {/* Decisão do dono (09/12/2026): botão com a logo oficial do CMIaM; mesmo destino do link anterior. */}
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Abrir o CMIaM"
-        data-testid="abrir-cmiam"
-        className="inline-flex flex-shrink-0 items-center gap-2 rounded-lg border border-border bg-white px-3 py-1.5 font-semibold text-accent hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-      >
-        <img src={cmiamLogo} alt="Logo do CMIaM" className="h-6 w-auto" />
-        <span>Abrir o CMIaM</span>
-      </a>
+      {/* Decisão do dono (09/12/2026): botão com a logo oficial do CMIaM. */}
+      <AbrirCmiam url={url} testId="abrir-cmiam" />
     </div>
   );
 }
@@ -144,10 +134,21 @@ function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
   return { ...data, erroDeCarregamento, refetch: () => setGeneration((g) => g + 1) };
 }
 
-/** CRM-L14 (20b): no modo gerido só a conta SEM vínculo ao CMIaM se reativa aqui. */
-const TEXTO_REATIVE_NO_CMIAM = "Reative no CMIaM";
-function reativaNoCmiam(user: UserDto, gerido: boolean): boolean {
+/**
+ * No modo gerido, a conta vinculada é desativada, removida e reativada no CMIaM (o servidor responde
+ * 409); só a conta SEM vínculo é tratada aqui (CRM-L14, 20b).
+ */
+function geridaNoCmiam(user: UserDto, gerido: boolean): boolean {
   return gerido && user.linkedToCmiam !== false;
+}
+
+/** Item de menu que leva ao console, no lugar das ações que são feitas lá. */
+function ItemAbrirCmiam({ url }: { url: string }) {
+  return (
+    <RowActionsMenuItem onSelect={() => window.open(url, "_blank", "noopener,noreferrer")}>
+      Abrir o CMIaM (nova aba)
+    </RowActionsMenuItem>
+  );
 }
 
 /**
@@ -173,18 +174,19 @@ function UserRowActionsMenu({
   users,
   teams,
   accessProfiles,
-  gerido,
+  cmiamUrl,
   onDone,
 }: {
   user: UserDto;
   users: UserDto[];
   teams: TeamDto[];
   accessProfiles: PermissionProfileDto[];
-  /** CRM-ADM: identidade no CMIaM — as ações que o servidor recusa (409) nem aparecem. */
-  gerido: boolean;
+  /** Não nulo = identidade no CMIaM: as ações que o servidor recusa (409) nem aparecem. */
+  cmiamUrl: string | null;
   onDone: () => void;
 }) {
   const { user: actor } = useShellData();
+  const gerido = cmiamUrl !== null;
   const podeAdministrar = actor?.role === "org_admin";
   const title = podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN;
   const [active, setActive] = useState<"editar" | "senha" | "desativar" | "remover" | null>(null);
@@ -197,29 +199,29 @@ function UserRowActionsMenu({
     return (
       <>
         <RowActionsMenu ariaLabel={`Ações do usuário ${user.name}`}>
-          {reativaNoCmiam(user, gerido) ? (
-            <RowActionsMenuItem onSelect={() => undefined} disabled title={TEXTO_REATIVE_NO_CMIAM}>
-              {TEXTO_REATIVE_NO_CMIAM}
-            </RowActionsMenuItem>
+          {cmiamUrl !== null && geridaNoCmiam(user, gerido) ? (
+            <ItemAbrirCmiam url={cmiamUrl} />
           ) : (
-            <ReactivateUserButton
-              user={user}
-              onDone={onDone}
-              trigger={({ activate, label, disabled }) => (
-                <RowActionsMenuItem onSelect={activate} disabled={disabled}>
-                  {label}
-                </RowActionsMenuItem>
-              )}
-            />
+            <>
+              <ReactivateUserButton
+                user={user}
+                onDone={onDone}
+                trigger={({ activate, label, disabled }) => (
+                  <RowActionsMenuItem onSelect={activate} disabled={disabled}>
+                    {label}
+                  </RowActionsMenuItem>
+                )}
+              />
+              <RowActionsMenuItem
+                onSelect={() => setActive("remover")}
+                disabled={!podeAdministrar}
+                title={title}
+                variant="danger"
+              >
+                Remover
+              </RowActionsMenuItem>
+            </>
           )}
-          <RowActionsMenuItem
-            onSelect={() => setActive("remover")}
-            disabled={!podeAdministrar}
-            title={title}
-            variant="danger"
-          >
-            Remover
-          </RowActionsMenuItem>
         </RowActionsMenu>
         <RemoveUserDialog
           user={user}
@@ -253,22 +255,28 @@ function UserRowActionsMenu({
             </RowActionsMenuItem>
           </>
         )}
-        <RowActionsMenuItem
-          onSelect={() => setActive("desativar")}
-          disabled={!podeAdministrar}
-          title={title}
-          variant="danger"
-        >
-          Desativar
-        </RowActionsMenuItem>
-        <RowActionsMenuItem
-          onSelect={() => setActive("remover")}
-          disabled={!podeAdministrar}
-          title={title}
-          variant="danger"
-        >
-          Remover
-        </RowActionsMenuItem>
+        {cmiamUrl !== null && geridaNoCmiam(user, gerido) ? (
+          <ItemAbrirCmiam url={cmiamUrl} />
+        ) : (
+          <>
+            <RowActionsMenuItem
+              onSelect={() => setActive("desativar")}
+              disabled={!podeAdministrar}
+              title={title}
+              variant="danger"
+            >
+              Desativar
+            </RowActionsMenuItem>
+            <RowActionsMenuItem
+              onSelect={() => setActive("remover")}
+              disabled={!podeAdministrar}
+              title={title}
+              variant="danger"
+            >
+              Remover
+            </RowActionsMenuItem>
+          </>
+        )}
       </RowActionsMenu>
       {gerido ? null : (
         <>
@@ -316,29 +324,32 @@ function UserRowActionsStack({
   users,
   teams,
   accessProfiles,
-  gerido,
+  cmiamUrl,
   onDone,
 }: {
   user: UserDto;
   users: UserDto[];
   teams: TeamDto[];
   accessProfiles: PermissionProfileDto[];
-  gerido: boolean;
+  cmiamUrl: string | null;
   onDone: () => void;
 }) {
   if (user.status === "removido") {
     return <span className="type-aux text-text-muted">—</span>;
   }
+  const gerido = cmiamUrl !== null;
+  const abrir =
+    cmiamUrl !== null && geridaNoCmiam(user, gerido) ? (
+      <AbrirCmiam url={cmiamUrl} nome={user.name} compacto />
+    ) : null;
   if (user.status === "inativo") {
     return (
-      <>
-        {reativaNoCmiam(user, gerido) ? (
-          <span className="type-aux text-text-muted">{TEXTO_REATIVE_NO_CMIAM}</span>
-        ) : (
+      abrir ?? (
+        <>
           <ReactivateUserButton user={user} onDone={onDone} />
-        )}
-        <RemoveUserDialog user={user} users={users} onDone={onDone} />
-      </>
+          <RemoveUserDialog user={user} users={users} onDone={onDone} />
+        </>
+      )
     );
   }
   return (
@@ -354,8 +365,12 @@ function UserRowActionsStack({
           está desativado criaria uma credencial que não entra em lugar nenhum (o servidor
           recusa, e esconder o botão evita o 400 previsível). */}
       {gerido ? null : <ResetPasswordButton user={user} onDone={onDone} />}
-      <DeactivateUserDialog user={user} users={users} onDone={onDone} />
-      <RemoveUserDialog user={user} users={users} onDone={onDone} />
+      {abrir ?? (
+        <>
+          <DeactivateUserDialog user={user} users={users} onDone={onDone} />
+          <RemoveUserDialog user={user} users={users} onDone={onDone} />
+        </>
+      )}
     </>
   );
 }
@@ -528,7 +543,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                                   users={users}
                                   teams={teams}
                                   accessProfiles={accessProfiles}
-                                  gerido={gerido}
+                                  cmiamUrl={cmiamAdminUrl}
                                   onDone={data.refetch}
                                 />
                               </div>
@@ -543,7 +558,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                                   users={users}
                                   teams={teams}
                                   accessProfiles={accessProfiles}
-                                  gerido={gerido}
+                                  cmiamUrl={cmiamAdminUrl}
                                   onDone={data.refetch}
                                 />
                               </div>
@@ -691,7 +706,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
              * conceitual, mas uma frequência de uso completamente diferente da de convidar e
              * desligar gente. Fica por último pela mesma razão.
              */
-            content: <PasswordPolicyPanel />,
+            content: <PasswordPolicyPanel cmiamUrl={cmiamAdminUrl} />,
           },
         ]}
       />
