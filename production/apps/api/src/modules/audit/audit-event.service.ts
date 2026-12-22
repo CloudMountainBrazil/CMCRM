@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 
@@ -47,6 +47,30 @@ export function sanitizarDetalhes(detalhes: DetalheDoEvento | undefined): Record
 }
 
 /**
+ * Grava o evento na transação de quem chama (que já está no `withTenant`): o registro e a mudança
+ * entram juntos ou nenhum dos dois entra.
+ */
+export async function inserirEvento(
+  trx: Transaction<Database>,
+  ator: AtorDoEvento,
+  evento: EventoDeAuditoria,
+): Promise<void> {
+  await trx
+    .insertInto("audit_log")
+    .values({
+      organization_id: ator.organizationId,
+      actor_user_id: ator.actorUserId ?? null,
+      action: evento.action,
+      entity_table: evento.entityTable,
+      entity_id: evento.entityId,
+      changes: JSON.stringify({ evento: sanitizarDetalhes(evento.detalhes) }),
+      request_id: ator.requestId ?? null,
+      trace_id: ator.traceId ?? null,
+    })
+    .execute();
+}
+
+/**
  * AUD5 — gravação EXPLÍCITA em `audit_log` para o que o trigger de banco não enxerga: ação sem
  * mudança de linha auditada (leitura/exportação, login, refresh, logout, teste de conexão) ou em
  * tabela sem `organization_id` (`platform_*`, que o RLS do ledger não aceitaria).
@@ -79,20 +103,7 @@ export class AuditEventService {
           requestId: ator.requestId,
           traceId: ator.traceId,
         },
-        (trx) =>
-          trx
-            .insertInto("audit_log")
-            .values({
-              organization_id: ator.organizationId,
-              actor_user_id: ator.actorUserId ?? null,
-              action: evento.action,
-              entity_table: evento.entityTable,
-              entity_id: evento.entityId,
-              changes: JSON.stringify({ evento: sanitizarDetalhes(evento.detalhes) }),
-              request_id: ator.requestId ?? null,
-              trace_id: ator.traceId ?? null,
-            })
-            .execute(),
+        (trx) => inserirEvento(trx, ator, evento),
       );
     } catch (erro) {
       if (opcoes.obrigatorio) throw erro;

@@ -9,6 +9,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - **E-mail em revisão.** Nenhuma caixa é lida ou sincronizada, em instalação nova ou existente. Envio, calendário e transcrição não mudaram. Nenhum acesso guardado foi revogado.
 - **Decisores (Econodata) desligados por padrão.** Só o administrador liga, depois do aviso. Redes sociais, LinkedIn e foto deixaram de ser importados.
 - **Migration 0167.** Apaga a chave de provedor guardada e cria o interruptor dos decisores.
+- **Aceite do aviso na trilha.** Ao ligar os decisores, a trilha de auditoria grava quem aceitou, quando e a versão do texto do aviso, na mesma transação da mudança.
 - **Textos de e-mail.** Saíram a "Última sincronização" do cartão de conexão e a promessa de que a próxima sincronização traria De, Para e Cc. No diálogo, o IMAP aparece como leitura em revisão, usado só para testar a conexão.
 
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)

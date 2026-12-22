@@ -4,15 +4,20 @@ import { EventEmitterModule } from "@nestjs/event-emitter";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import { encryptSecret } from "integrations-security";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DbModule } from "../../src/db/db.module.js";
 import { EnrichmentModule } from "../../src/modules/enrichment/enrichment.module.js";
-import { EnrichmentService } from "../../src/modules/enrichment/enrichment.service.js";
+import {
+  DECISION_MAKERS_NOTICE_VERSION,
+  EnrichmentService,
+} from "../../src/modules/enrichment/enrichment.service.js";
 import { IntegrationCatalogService } from "../../src/modules/integrations/integration-catalog.service.js";
 import {
   closeTestDbConnections,
   createSyntheticCompany,
   createSyntheticOrg,
+  createSyntheticUser,
   deleteSyntheticOrg,
   getAppDb,
   getMigratorDb,
@@ -164,11 +169,41 @@ describe("CRM-F3N — Econodata escondida enquanto não configurada", () => {
     await expect(
       service.updateQuotaSettings(tenantOf(comEconodata), { decisionMakersEnabled: true }),
     ).rejects.toThrow(/aviso/);
-    const q = await service.updateQuotaSettings(tenantOf(comEconodata), {
+    const linhas = () =>
+      getMigratorDb()
+        .selectFrom("audit_log")
+        .select([
+          "action",
+          "actor_user_id",
+          "created_at",
+          "changes",
+          sql<string>`xmin::text`.as("transacao"),
+        ])
+        .where("organization_id", "=", comEconodata.id)
+        .where("entity_table", "=", "organizations")
+        .orderBy("created_at")
+        .execute();
+    const aceites = async () =>
+      (await linhas()).filter((l) => l.action === "enrichment.decision_makers.notice_accepted");
+    expect(await aceites()).toEqual([]); // a recusa acima não registra aceite
+
+    const admin = await createSyntheticUser(comEconodata, "aceite@f3n.test", "org_admin");
+    const q = await service.updateQuotaSettings(tenantOf(comEconodata, admin), {
       decisionMakersEnabled: true,
       supplierNoticeAccepted: true,
     });
     expect(q.decisionMakersEnabled).toBe(true);
+
+    // quem, quando e qual texto; na mesma transação da mudança da opção
+    const [aceite, ...resto] = await aceites();
+    expect(resto).toEqual([]);
+    expect(aceite?.actor_user_id).toBe(admin.id);
+    expect(aceite?.created_at).toBeInstanceOf(Date);
+    expect(aceite?.changes).toEqual({
+      evento: { notice_version: DECISION_MAKERS_NOTICE_VERSION },
+    });
+    const daTransacao = (await linhas()).filter((l) => l.transacao === aceite?.transacao);
+    expect(daTransacao).toHaveLength(2); // o aceite e a mudança da opção (gatilho)
     const empresa = await createSyntheticCompany(comEconodata, "Empresa decisores on", {
       taxId: CNPJ,
     });

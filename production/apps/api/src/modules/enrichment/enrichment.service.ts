@@ -20,6 +20,7 @@ import type {
   CnpjPartner,
 } from "../cnpj-enrichment/cnpj-enrichment.types.js";
 import { decryptSecret } from "integrations-security";
+import { inserirEvento } from "../audit/audit-event.service.js";
 import { PeopleService } from "../people/people.service.js";
 import {
   ECONODATA_DEFAULT_BUCKETS,
@@ -44,6 +45,11 @@ import {
 
 /** Chave da entrada Econodata no catálogo de integrações (D05 — credencial POR ORGANIZAÇÃO). */
 export const ECONODATA_INTEGRATION_KEY = "econodata";
+/**
+ * Versão do texto do aviso mostrado em `DecisionMakersCard.tsx` (web), gravada na trilha com o
+ * aceite. Mudou o texto, mude a data aqui: `aviso-decisores-versao.spec.ts` cobra.
+ */
+export const DECISION_MAKERS_NOTICE_VERSION = "2026-12-22";
 
 /**
  * Cap de itens por lista pedido à Econodata. A API corta **antes** de cobrar, então este número
@@ -375,8 +381,8 @@ export class EnrichmentService {
         "para ligar a importação de decisores, confirme que leu o aviso e que o fornecedor foi validado",
       );
     }
-    await withTenant(this.db, tenantContext, (trx) =>
-      trx
+    await withTenant(this.db, tenantContext, async (trx) => {
+      await trx
         .updateTable("organizations")
         .set({
           ...(settings.monthlyTokenCap !== undefined
@@ -390,8 +396,16 @@ export class EnrichmentService {
             : {}),
         })
         .where("id", "=", tenantContext.organizationId)
-        .execute(),
-    );
+        .execute();
+      if (settings.decisionMakersEnabled) {
+        await inserirEvento(trx, tenantContext, {
+          action: "enrichment.decision_makers.notice_accepted",
+          entityTable: "organizations",
+          entityId: tenantContext.organizationId,
+          detalhes: { notice_version: DECISION_MAKERS_NOTICE_VERSION },
+        });
+      }
+    });
     return this.getQuota(tenantContext);
   }
 
