@@ -4,6 +4,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+<<<<<<< HEAD
 ### Registros do CMIaM deixam de ser apagados (22/12/2026, pos-f7-crm, não publicado)
 - Os eventos de contingência e os eventos enviados ao CMIaM não são mais apagados aos 90 dias, e o banco passa a recusar o `DELETE` (migration `0166`). As memórias de idempotência e anti-replay continuam com limpeza.
 
@@ -25,6 +26,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - "Trilha de auditoria" saiu da tela de retenção; a varredura diária e o botão "Executar expurgo agora" não apagam mais a trilha. Os outros tipos de dado continuam como antes.
 - Política de prazo já salva para a trilha é desligada pela migration `0168` e ignorada, sem erro.
 - A eliminação de titular não muda neste lote.
+=======
+### Senha provisória com prazo e uso único (22/12/2026, senha-provisoria-2212, não publicado)
+- Senha de convite, redefinição, instalação ou do script do servidor vale por 24 horas e para uma única entrada; a troca continua obrigatória. Vencida ou usada, a tela de login diz a quem pedir outra.
+- A redefinição não aceita repetir a senha atual da conta.
+- **Ao atualizar:** quem ainda não trocou uma provisória gravada há mais de 24 horas precisa de outra. Se for o único administrador, use o script de recuperação no servidor.
+- Migration `0169` (coluna `users.provisional_used_at`).
+>>>>>>> fd684bbd
 
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
 - Imagens: `login` e `passwd` atualizados (CVE-2026-150246); a imagem web deixou de levar o Temporal.

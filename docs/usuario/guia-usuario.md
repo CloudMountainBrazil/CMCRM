@@ -11,6 +11,8 @@ O que cada pessoa vê depende do perfil de acesso: Executivo Comercial, Gestor C
 3. No primeiro acesso, ou depois de uma redefinição, o produto pede a troca da senha. A senha precisa seguir a política da organização. O padrão de fábrica é 12 caracteres ou mais, com ao menos um número e um caractere especial.
 4. Se a organização usa o login único do CMIaM, use o botão correspondente na tela de entrada.
 
+A senha temporária (de convite ou redefinição) vale por 24 horas e para uma única entrada: troque-a nessa mesma entrada. Se a tela disser que ela venceu ou já foi usada, peça outra ao administrador.
+
 Quem esquece a senha pede a redefinição ao administrador. Não há recuperação por e-mail.
 
 ## Começar o dia: Meu Dia

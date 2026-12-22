@@ -112,8 +112,8 @@ export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialo
       {temporaryPassword ? (
         <div className="flex flex-col gap-3">
           <p className="font-sans type-aux text-text">
-            Usuário criado. Senha temporária (repasse por um canal seguro — não há envio de e-mail
-            nesta fase):
+            Usuário criado. Senha temporária, válida por 24 horas e para uma única entrada (repasse
+            por um canal seguro — não há envio de e-mail nesta fase):
           </p>
           <code className="rounded-lg bg-neutral-100 px-2 py-1.5 type-body text-text">
             {temporaryPassword}

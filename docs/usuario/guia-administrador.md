@@ -7,16 +7,16 @@ Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercia
 ## Primeiro acesso à instalação
 
 1. A primeira organização é criada na instalação, com o primeiro administrador. A senha precisa ter 12 caracteres ou mais, com número e caractere especial.
-2. Entre e troque a senha se o produto pedir.
+2. Entre em até 24 horas e troque a senha: a da instalação é provisória e vale para uma única entrada. Se vencer, quem cuida do servidor gera outra com o script de recuperação.
 3. **Crie um segundo administrador.** Se o único administrador perder a senha, ninguém dentro do produto consegue redefini-la, e a recuperação passa a depender de acesso ao servidor.
 
 ## Usuários, equipes e perfis
 
-**Convidar um usuário**: em **Usuários e Acessos**, use "Convidar usuário", informe nome e e-mail e escolha o perfil e a equipe. Ao entrar pela primeira vez, a pessoa troca a senha.
+**Convidar um usuário**: em **Usuários e Acessos**, use "Convidar usuário", informe nome e e-mail e escolha o perfil e a equipe. Ao entrar pela primeira vez, a pessoa troca a senha. A senha temporária vale por 24 horas e para uma única entrada.
 
 **Ver usuários inativos**: a lista de **Usuários e Acessos** mostra só quem está ativo. Marque "Mostrar inativos" para ver os desligados e removidos; nada deles é apagado. **Reativar**: aparece para a conta local desativada. Com a organização no CMIaM, a conta ligada a ele mostra "Reative no CMIaM" e só se reativa lá. Ao reativar a pessoa no CMIaM, a conta volta a ficar ativa aqui e a pessoa consegue entrar de novo; as sessões antigas não voltam, ela faz login outra vez. A reativação fica registrada na auditoria.
 
-**Redefinir senha**: abra o usuário e use a redefinição. A pessoa troca a senha no próximo acesso.
+**Redefinir senha**: abra o usuário e use a redefinição. A pessoa troca a senha no próximo acesso. A senha gerada vale por 24 horas e para uma única entrada; se vencer, ou se a pessoa sair antes de trocar, gere outra.
 
 **Desligar um usuário**: o desligamento pede o destino dos itens que ele deixa (oportunidades, contas, tarefas). O produto recusa desligar o último administrador, e você não desliga nem remove a si mesmo. Se a pessoa estiver com a tela aberta quando você a desliga, o próximo clique dela mostra "sessão encerrada", não "acesso desativado": as sessões caem no desligamento e a mensagem de desativação só aparece quando ela tenta entrar de novo.
 
