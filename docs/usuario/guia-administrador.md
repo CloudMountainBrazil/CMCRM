@@ -54,7 +54,7 @@ A integração com o PreSales é ligada no CMSaaS. Aqui você só vê o estado.
 
 ## Privacidade e retenção (LGPD)
 
-Em **Privacidade e Retenção**: registre pedidos de titulares e configure os prazos de retenção. **Nenhuma política nasce ligada.** Enquanto você não definir o prazo e ativar, nada é apagado. O expurgo roda uma vez por dia por um agendador, que a equipe de operação precisa ter criado na instalação.
+Em **Privacidade e Retenção**: registre pedidos de titulares e configure os prazos de retenção. **Nenhuma política nasce ligada.** Enquanto você não definir o prazo e ativar, nada é apagado. A trilha de auditoria não tem prazo: a retenção não a apaga. O expurgo roda uma vez por dia por um agendador, que a equipe de operação precisa ter criado na instalação.
 
 Quando um pedido de esquecimento termina, o nome do titular sai do próprio pedido: a lista passa a mostrar `[removido]` e guarda só o identificador. Pedidos ainda pendentes mostram o nome até serem concluídos. A eliminação também limpa o e-mail, o telefone e o nome completo do titular das anotações de atividades, tarefas, oportunidades, grupos econômicos, pessoas, empresas e do histórico de valor da oportunidade. O que for de outra pessoa no mesmo texto fica como estava. Pessoa ou lead eliminado não aparece mais nas listas nem na busca global; a linha, o histórico e o pedido de titular ficam guardados, e o texto livre dos campos personalizados é limpo.
 

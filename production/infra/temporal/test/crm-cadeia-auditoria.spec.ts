@@ -191,7 +191,8 @@ describe("CRM-CADEIA — trilha encadeada", () => {
     await gravar(orgId, "30 days");
     await gravar(orgId);
     await gravar(orgId);
-    const n = await withTenant(retention, { organizationId: orgId }, async (trx) => {
+    // lápide de expurgo ANTIGO (antes da 0168): só o dono da função ainda executa
+    const n = await withTenant(migrator, { organizationId: orgId }, async (trx) => {
       const r = await sql<{ n: string }>`
         select audit_log_retention_purge(now() - interval '10 days')::text as n`.execute(trx);
       return Number(r.rows[0]!.n);

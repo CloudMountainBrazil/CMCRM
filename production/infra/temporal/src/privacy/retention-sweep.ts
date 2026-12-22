@@ -12,9 +12,7 @@ import { deleteObject } from "../storage/filesystem-storage.js";
  * Três disciplinas que o resto do repo já usa e que valem em dobro aqui:
  * - `withScheduler()` só para enumerar organizações e políticas (nunca para apagar);
  *   todo DELETE acontece dentro de `withTenant()`, com a RLS da própria organização ativa.
- * - `audit_log` tem role própria (`cmcrm_retention`, migration 0038) porque o ledger é
- *   imutável para `cmcrm_app` — o pool privilegiado só é aberto se houver política de
- *   auditoria ligada, e só apaga `audit_log`.
+ * - `audit_log` NÃO entra em retenção: a trilha não se apaga (decisão do dono, 14/12/2026).
  * - Arquivo em storage sai ANTES da linha do banco. Se a ordem fosse inversa e o processo
  *   morresse no meio, o arquivo viraria órfão sem nenhuma referência que permitisse achá-lo.
  */
@@ -48,19 +46,16 @@ function cutoff(retentionDays: number): string {
 
 export async function runRetentionSweep(params: {
   db: Kysely<Database>;
-  /** Pool da role `cmcrm_retention` — só existe para `audit_log`. */
-  retentionDb: Kysely<Database>;
   storageRoot: string;
   /** Limita a varredura a uma organização (execução manual pela Administração). */
   organizationId?: string;
   /**
    * Quem disparou, quando é execução manual. Sem isto, uma destruição irreversível de dados
-   * ficava registrada no ledger como se fosse o agendador — inclusive o expurgo do próprio
-   * `audit_log` (achado da revisão de segurança desta fase). Ausente = varredura agendada.
+   * ficava registrada no ledger como se fosse o agendador (achado da revisão de segurança desta fase). Ausente = varredura agendada.
    */
   actorUserId?: string;
 }): Promise<RetentionSweepResult> {
-  const { db, retentionDb, storageRoot } = params;
+  const { db, storageRoot } = params;
 
   const policies = await withScheduler(db, async (trx) => {
     let query = trx
@@ -96,6 +91,10 @@ export async function runRetentionSweep(params: {
 
   for (const [organizationId, orgPolicies] of byOrganization) {
     for (const policy of orgPolicies) {
+      // Instalação existente (ou importação de tenant) pode trazer política salva para a trilha:
+      // é ignorada, sem erro, para o resto da varredura seguir concluída.
+      if (policy.dataType === "audit_log") continue;
+
       const definition = RETENTION_DATA_TYPES.find((t) => t.key === policy.dataType);
       if (!definition) {
         // Política órfã (tipo removido do catálogo numa versão futura) — nunca adivinhar o
@@ -105,16 +104,14 @@ export async function runRetentionSweep(params: {
       }
 
       try {
-        const deleted = definition.privileged
-          ? await purgePrivileged(retentionDb, organizationId, policy)
-          : await purgeTenantData(
-              db,
-              storageRoot,
-              organizationId,
-              policy,
-              result,
-              expurgosPendentes,
-            );
+        const deleted = await purgeTenantData(
+          db,
+          storageRoot,
+          organizationId,
+          policy,
+          result,
+          expurgosPendentes,
+        );
         if (deleted > 0) {
           result.deletedByType[policy.dataType] =
             (result.deletedByType[policy.dataType] ?? 0) + deleted;
@@ -137,22 +134,6 @@ export async function runRetentionSweep(params: {
    * porque reexecutá-la não reencontra estes ids — as linhas já foram apagadas.
    */
   return result;
-}
-
-/** `audit_log` — única tabela que exige a role dedicada (ver migration 0038). */
-async function purgePrivileged(
-  retentionDb: Kysely<Database>,
-  organizationId: string,
-  policy: RetentionPolicyRow,
-): Promise<number> {
-  return withTenant(retentionDb, { organizationId }, async (trx) => {
-    // CRM-AUDG (migration 0149): a retenção por idade passa pela função SECURITY DEFINER, a única
-    // porta que o gatilho BEFORE DELETE do `audit_log` reconhece (alem da purga LGPD abaixo).
-    const res = await sql<{ n: string }>`
-      select audit_log_retention_purge(${cutoff(policy.retentionDays)}::timestamptz)::text as n
-    `.execute(trx);
-    return Number(res.rows[0]?.n ?? 0);
-  });
 }
 
 async function purgeTenantData(

@@ -8,8 +8,8 @@ import { sql, type Kysely } from "kysely";
 import { runRetentionSweep } from "../src/privacy/retention-sweep.js";
 
 /**
- * CRM-AUDG (07/12/2026): trigger BEFORE DELETE e BEFORE TRUNCATE do `audit_log` (migration 0149) e a
- * função `audit_log_retention_purge`, a única porta de apagamento por idade para o dono/migrator.
+ * CRM-AUDG (07/12/2026): trigger BEFORE DELETE e BEFORE TRUNCATE do `audit_log` (migration 0149).
+ * Desde a 0168 não há expurgo por idade para nenhuma role de aplicação.
  */
 const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
@@ -84,56 +84,41 @@ describe("CRM-AUDG — DELETE e TRUNCATE do audit_log", () => {
     );
   });
 
-  it("(c) a função de retenção apaga só as linhas mais velhas que o limite, só do tenant", async () => {
+  it("(c) nem a app nem a role de retenção expurgam a trilha por idade (0168)", async () => {
     const orgId = await novaOrg();
-    const outra = await novaOrg();
     const velha = await linha(orgId, "10 days");
-    const nova = await linha(orgId, "1 day");
-    const velhaOutra = await linha(outra, "10 days");
-    const n = await withTenant(retention, { organizationId: orgId }, async (trx) =>
-      Number(
-        (
-          await sql<{
-            n: string;
-          }>`select audit_log_retention_purge(now() - interval '5 days')::text n`.execute(trx)
-        ).rows[0]!.n,
-      ),
-    );
-    expect(n).toBe(1);
-    expect(await existe(velha)).toBe(0);
-    expect(await existe(nova)).toBe(1);
-    expect(await existe(velhaOutra)).toBe(1);
-    // GUC zerado ao sair: um DELETE solto do migrator continua barrado
-    await expect(sql`delete from audit_log where id = ${nova}`.execute(migrator)).rejects.toThrow();
-    // cutoff no futuro é recusado, e a app não tem EXECUTE
-    await expect(
-      withTenant(retention, { organizationId: orgId }, (trx) =>
-        sql`select audit_log_retention_purge(now() + interval '1 day')`.execute(trx),
-      ),
-    ).rejects.toThrow(/cutoff/);
-    await expect(
-      withTenant(app, { organizationId: orgId }, (trx) =>
-        sql`select audit_log_retention_purge(now() - interval '5 days')`.execute(trx),
-      ),
-    ).rejects.toThrow();
+    for (const role of [retention, app]) {
+      await expect(
+        withTenant(role, { organizationId: orgId }, (trx) =>
+          sql`select audit_log_retention_purge(now() - interval '5 days')`.execute(trx),
+        ),
+      ).rejects.toThrow(/permission denied/);
+    }
+    expect(await existe(velha)).toBe(1);
   });
 
-  it("(d) a varredura de retenção (runRetentionSweep) continua apagando o audit_log por idade", async () => {
+  it("(d) política antiga de prazo da trilha não apaga, não dá erro e o resto é varrido", async () => {
     const orgId = await novaOrg();
     const velha = await linha(orgId, "40 days");
-    const nova = await linha(orgId, "1 day");
     await sql`insert into data_retention_policies (organization_id, data_type, retention_days, enabled)
-      values (${orgId}, 'audit_log', 30, true)`.execute(migrator);
+      values (${orgId}, 'audit_log', 30, true), (${orgId}, 'notifications', 30, true)`.execute(
+      migrator,
+    );
+    const userId = randomUUID();
+    await sql`insert into users (id, organization_id, email, name)
+      values (${userId}, ${orgId}, ${`${userId}@teste.local`}, 'Teste')`.execute(migrator);
+    await sql`insert into notifications (organization_id, user_id, kind, title, route, created_at)
+      values (${orgId}, ${userId}, 'teste', 'velha', '/app', now() - interval '40 days')`.execute(
+      migrator,
+    );
     const r = await runRetentionSweep({
       db: migrator,
-      retentionDb: retention,
       storageRoot: "/nonexistent",
       organizationId: orgId,
     });
     expect(r.errors).toEqual([]);
-    expect(r.deletedByType["audit_log"]).toBe(1);
-    expect(await existe(velha)).toBe(0);
-    expect(await existe(nova)).toBe(1);
+    expect(r.deletedByType).toEqual({ notifications: 1 });
+    expect(await existe(velha)).toBe(1);
   });
 
   it("(f) cmcrm_retention não apaga por DELETE direto (nem do próprio tenant)", async () => {

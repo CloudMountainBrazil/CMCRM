@@ -4724,3 +4724,6 @@ Fonte: `/srv/agents/_shared/esteira-qualidade/relatorios/PILOTO-CLOUDFLARE.md`. 
 
 ## Limite de requisições por usuário, teto por IP só contra abuso (18/12/2026, feat/crm-rl-por-usuario)
 Decisão do dono (17/12/2026): o limite deixa de ser por IP e passa a ser por usuário logado. Valores: 600/min por usuário (o número que valia por IP; a média medida é ~16/min), teto por IP de 12000/min (200 usuários x 60/min), ambos por variável de ambiente. Login e `/api/auth/*` ficam por IP mesmo com token; o balde por usuário só nasce de assinatura verificada. Risco residual registrado: um anônimo atrás do mesmo NAT ainda esgota o balde anônimo do IP (600/min) e afeta login e refresh daquele IP; já era assim. O contador segue em memória, por processo.
+
+## Trilha de auditoria sem expurgo por prazo (22/12/2026, trilha-sem-expurgo-2212)
+Ordem permanente do dono: ninguém apaga trilha; a exceção por prazo é só do CMSaaS. `audit_log` saiu do catálogo de retenção e a migration `0168` tira da role `cmcrm_retention` o EXECUTE de `audit_log_retention_purge` e desliga políticas já salvas. A varredura ignora, sem erro, política de `audit_log` que venha de instalação antiga ou de importação. A eliminação de titular e a limpeza de `iam_contingency_event` e `iam_event_outbox` não mudam aqui: estão em `pos-f7-crm` (0165 e 0166).

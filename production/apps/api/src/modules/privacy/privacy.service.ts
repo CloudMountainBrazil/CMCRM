@@ -94,7 +94,6 @@ export class PrivacyService {
         label: definition.label,
         description: definition.description,
         defaultDays: definition.defaultDays,
-        privileged: definition.privileged ?? false,
         hasStoredFiles: definition.hasStoredFiles ?? false,
         configured: policy !== undefined,
         retentionDays: policy?.retentionDays ?? definition.defaultDays,

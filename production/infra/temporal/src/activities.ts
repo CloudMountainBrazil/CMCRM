@@ -463,7 +463,6 @@ export async function runRetentionSweepActivity(input: RunRetentionSweepInput = 
   try {
     const result = await runRetentionSweep({
       db,
-      retentionDb: getRetentionDb(),
       storageRoot: getStorageRoot(),
       organizationId: input.organizationId,
       actorUserId: input.actorUserId,
