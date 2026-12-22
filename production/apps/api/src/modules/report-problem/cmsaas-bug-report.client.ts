@@ -147,7 +147,7 @@ async function enviarAnexo(
   const signature = assinar(opts.apiKey, `${timestamp}.${hashDoArquivo}`);
 
   const form = new FormData();
-  form.set("file", new Blob([attachment.data], { type: detectado }), attachment.fileName);
+  form.set("file", new Blob([new Uint8Array(attachment.data)], { type: detectado }), attachment.fileName);
 
   try {
     const response = await fetch(`${opts.baseUrl}/api/diagnostics/v1/attachments`, {

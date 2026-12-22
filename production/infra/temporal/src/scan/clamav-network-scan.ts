@@ -55,7 +55,7 @@ export function scanWithClamav(host: string, port: number, data: Buffer): Promis
       socket.write(Buffer.alloc(4)); // chunk de tamanho zero encerra o INSTREAM
     });
 
-    socket.on("data", (buf) => responseChunks.push(buf));
+    socket.on("data", (buf: Buffer) => responseChunks.push(buf));
 
     socket.on("end", () => {
       settle(() => {

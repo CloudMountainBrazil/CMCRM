@@ -14,6 +14,9 @@ export default defineConfig({
   test: {
     globals: false,
     environment: "jsdom",
+    // Node 25+ liga um `localStorage` global próprio (undefined sem --localstorage-file), que
+    // encobre o do jsdom. Desligado nos workers de teste; o produto roda no navegador.
+    execArgv: ["--no-experimental-webstorage"],
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}", "src/**/*.spec.{ts,tsx}"],
     css: false,
