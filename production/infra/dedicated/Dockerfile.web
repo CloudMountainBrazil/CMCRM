@@ -11,6 +11,7 @@ FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e8
 # corrigidos; npm/npx saem da imagem porque o runtime usa pnpm (corepack) e node, nunca npm.
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
+ && apt-get install -y --no-install-recommends --only-upgrade login passwd \
  && rm -rf /var/lib/apt/lists/* \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
@@ -51,7 +52,8 @@ ENV VITE_GIT_COMMIT_SHA=${VITE_GIT_COMMIT_SHA}
 WORKDIR /workspace
 COPY . .
 WORKDIR /workspace/production
-RUN pnpm install --frozen-lockfile
+# So as dependencias do web: o Temporal (core-bridge, com crates vulneraveis) nao entra nesta imagem.
+RUN pnpm install --frozen-lockfile --filter web...
 # `packages/contracts/src/generated/api.ts` já vem commitado no repositório (gerado contra
 # uma API real em desenvolvimento, `codegen.ts` precisa de `/api/docs-json` AO VIVO — não
 # existe API rodando durante `docker build`) — reaproveitado tal qual, nunca regerado aqui.
@@ -68,6 +70,7 @@ FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e8
 # Mesmo endurecimento da base do estágio de build (CRM3): o gate trivy-image olha a imagem final.
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
+ && apt-get install -y --no-install-recommends --only-upgrade login passwd \
  && rm -rf /var/lib/apt/lists/* \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 

@@ -5,6 +5,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 ## Em andamento (a partir de 30/11/2026)
 
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
+- Imagens: `login` e `passwd` atualizados (CVE-2026-150246); a imagem web deixou de levar o Temporal.
 - **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.
 - **parse5 8.0.1 para 8.1.1** (GHSA-wp8c-jm64-5g84, alto), dependência do jsdom usada só em teste.
 - **Sem migration.** `override` em `production/pnpm-workspace.yaml`.
