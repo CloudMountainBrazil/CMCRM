@@ -255,7 +255,7 @@ export function AppShellLayout() {
         </main>
         {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
         <JobsFooter user={user} reportIssueSlot={<ReportProblemButton />} />
-        <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
+        <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} user={user} />
         <CopilotWidget
           user={user}
           open={copilotOpen}

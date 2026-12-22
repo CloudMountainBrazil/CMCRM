@@ -34,7 +34,51 @@ export const ACTION_LABEL: Record<string, string> = {
   "platform.update.apply_now": "Atualização solicitada",
   "platform.update.scheduled": "Atualização agendada",
   "platform.update.schedule_cancelled": "Agendamento de atualização cancelado",
+  // CRM-F (G-04): eventos explícitos que ainda saíam com a chave crua.
+  "privacy.subject_purge": "Eliminação de titular (LGPD)",
+  "auth.cmiam.logout_pending": "Saída pelo CMIaM pendente",
+  "auth.cmiam.logout_rejected": "Saída pelo CMIaM recusada",
+  "auth.cmiam.start_rate_limited": "Entrada pelo CMIaM barrada por excesso de tentativas",
+  "auth.cmiam.token_timeout": "Entrada pelo CMIaM expirou",
+  "auth.cmiam.proof_rejected": "Comprovante de entrada do CMIaM recusado",
+  "cmiam.catalog.create": "Item do catálogo do CMIaM criado",
+  "cmiam.catalog.update": "Item do catálogo do CMIaM alterado",
+  "cmiam.catalog.delete": "Item do catálogo do CMIaM excluído",
+  "cmiam.contingency.material": "Material de contingência do CMIaM",
+  "cmiam.contingency.login": "Entrada em contingência do CMIaM",
+  "cmiam.contingency.grant_requested": "Concessão de contingência solicitada",
+  "cmiam.contingency.grant_issued": "Concessão de contingência emitida",
+  "cmiam.contingency.grant_issued_local": "Concessão de contingência emitida localmente",
+  "cmiam.link.create": "Vínculo com o CMIaM criado",
+  "cmiam.link.revoke": "Vínculo com o CMIaM revogado",
+  "cmiam.sessions.revoke": "Sessões revogadas pelo CMIaM",
+  "cmiam.user.provision": "Usuário criado pelo CMIaM",
+  "cmiam.user.update": "Usuário alterado pelo CMIaM",
+  "cmiam.user.assign": "Perfil atribuído pelo CMIaM",
+  "cmiam.user.admin": "Administrador definido pelo CMIaM",
+  "cmiam.user.offboard": "Usuário desligado pelo CMIaM",
+  "cmiam.user.erase": "Usuário apagado pelo CMIaM",
+  "contingency.declared": "Contingência declarada",
+  "contingency.declare_refused": "Declaração de contingência recusada",
+  "contingency.declaration_ended": "Contingência encerrada",
+  "contingency.state_changed": "Estado da contingência alterado",
+  "contingency.reconciled": "Contingência reconciliada",
 };
+
+/** Fallback de ação sem rótulo — nunca a chave crua (CMCRM-009). */
+export const ACAO_GENERICA = "Evento do sistema";
+
+/** Ações cujo sufixo é variável (`cmiam.refused.<código>`): rótulo por prefixo. */
+const ACTION_PREFIX_LABEL: [string, string][] = [
+  ["cmiam.refused.", "Pedido do CMIaM recusado"],
+  ["contingency.", "Evento de contingência"],
+];
+
+export function rotuloDaAcao(action: string): string {
+  const exato = ACTION_LABEL[action];
+  if (exato) return exato;
+  return ACTION_PREFIX_LABEL.find(([prefixo]) => action.startsWith(prefixo))?.[1] ?? ACAO_GENERICA;
+}
 const PAGE_SIZE = 50;
 
 /** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinelas não vazias, convertidas para `undefined` só na chamada da API (ver `listAuditLog`). */
@@ -115,6 +159,7 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "platform_commands", label: "Comando da plataforma" },
   { value: "platform_update_state", label: "Atualização da plataforma" },
   { value: "platform_update_history", label: "Histórico de atualização da plataforma" },
+  { value: "privacy_subject_purge", label: "Eliminação de titular (LGPD)" },
 ];
 
 export const ENTITY_TABLE_LABEL: Record<string, string> = Object.fromEntries(
@@ -132,6 +177,16 @@ const ACTION_OPTIONS = [
   { value: "insert", label: "Criação" },
   { value: "update", label: "Edição" },
   { value: "delete", label: "Exclusão" },
+  // CRM-F (G-04): as ações explícitas mais consultadas (o servidor aceita `action` livre).
+  { value: "privacy.subject_purge", label: ACTION_LABEL["privacy.subject_purge"]! },
+  { value: "privacy.export", label: ACTION_LABEL["privacy.export"]! },
+  { value: "auth.local.login_failed", label: ACTION_LABEL["auth.local.login_failed"]! },
+  {
+    value: "auth.local.refresh_reuse_detected",
+    label: ACTION_LABEL["auth.local.refresh_reuse_detected"]!,
+  },
+  { value: "platform.credential.updated", label: ACTION_LABEL["platform.credential.updated"]! },
+  { value: "platform.update.apply_now", label: ACTION_LABEL["platform.update.apply_now"]! },
 ];
 
 /**
@@ -327,15 +382,33 @@ const ROLE_VALUE_LABEL: Record<string, string> = {
 };
 
 /**
+ * CRM-F (G-04): `privacy.subject_purge` grava só contagens (id da purga, totais por tabela) — nunca
+ * dado do titular. O resumo diz quantos registros saíram, sem o JSON; sem contagem legível,
+ * `null` e vale o resumo genérico.
+ */
+function resumoDaEliminacao(dados: Record<string, unknown> | null): string | null {
+  if (!dados) return null;
+  const eliminados = typeof dados.deletedTotal === "number" ? dados.deletedTotal : null;
+  const anonimizados = typeof dados.anonymizedTotal === "number" ? dados.anonymizedTotal : null;
+  if (eliminados === null && anonimizados === null) return "Eliminação de dados de um titular";
+  return `${eliminados ?? 0} registro(s) de auditoria eliminado(s) e ${anonimizados ?? 0} anonimizado(s)`;
+}
+
+/**
  * Resumo legível de `{old, new}` sem despejar o JSON cru: lista os campos que mudaram entre
  * `old`/`new` (ou só as chaves presentes em criação/exclusão). Exportada (doc 12 Fase 4) para
  * reuso na aba "Histórico" da Empresa 360 — mesma formatação, sem duplicar a lógica.
  */
-export function summarizeChanges(changes: AuditLogEntryDto["changes"]): {
+export function summarizeChanges(
+  changes: AuditLogEntryDto["changes"],
+  action?: string,
+): {
   summary: string;
   title: string;
 } {
   const { old: before, new: after } = changes;
+  const eliminacao = action === "privacy.subject_purge" ? resumoDaEliminacao(after) : null;
+  if (eliminacao) return { summary: eliminacao, title: eliminacao };
   if (before && after) {
     const keys = Object.keys(after).filter(
       (key) =>
@@ -521,16 +594,14 @@ export function AdminAuditTrailPage() {
               </thead>
               <tbody>
                 {entries.map((entry) => {
-                  const { summary, title } = summarizeChanges(entry.changes);
+                  const { summary, title } = summarizeChanges(entry.changes, entry.action);
                   return (
                     <tr key={entry.id} className="border-b border-border last:border-0">
                       <td className="px-3 py-2 font-mono text-text-muted">
                         {formatEventTimestamp(entry.createdAt)}
                       </td>
                       <td className="px-3 py-2 text-text">{entry.actorUserName ?? "Sistema"}</td>
-                      <td className="px-3 py-2 text-text-soft">
-                        {ACTION_LABEL[entry.action] ?? entry.action}
-                      </td>
+                      <td className="px-3 py-2 text-text-soft">{rotuloDaAcao(entry.action)}</td>
                       <td className="px-3 py-2 text-text-soft" title={entry.entityTable}>
                         {ENTITY_TABLE_LABEL[entry.entityTable] ?? GENERIC_ENTITY_TABLE_LABEL}
                       </td>

@@ -1,6 +1,6 @@
 import { getActiveUser, esquecerSessao } from "../auth/sessao.js";
 import { generateRequestId, generateTraceparent } from "../observability/trace-propagation.js";
-import { sinalizarBloqueioDeLicenca } from "../shared/licenca.js";
+import { sinalizarBloqueioDeLicenca, sinalizarLicencaVerificada } from "../shared/licenca.js";
 import { API_BASE_URL } from "./base-url.js";
 
 /**
@@ -121,6 +121,7 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
       : (body.message ?? `${rest.method ?? "GET"} ${path} -> ${response.status}`);
     throw new ApiError(response.status, message, body);
   }
+  sinalizarLicencaVerificada();
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

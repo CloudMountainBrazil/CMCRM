@@ -1,148 +1,14 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { useShellData } from "../../shell/useSession.js";
 import type { ShellUser } from "../../shell/useSession.js";
 import { CmiamAdminMenuItem } from "./CmiamAdminMenuItem.js";
 
-export type AdminSection =
-  | "organizacao"
-  | "saude-do-sistema"
-  | "subscricao"
-  | "atualizacoes"
-  | "usuarios"
-  | "equipes"
-  | "integracoes"
-  | "readai-fila"
-  | "comercial"
-  | "pipelines"
-  | "campos-personalizados"
-  | "automacoes"
-  | "ia-skills"
-  | "ia-conhecimento"
-  | "ia-autonomia"
-  | "ia-consumo"
-  | "ia-execucoes"
-  | "ia-acoes"
-  | "privacidade"
-  | "retencao"
-  | "auditoria"
-  | "auditoria-geral"
-  | "duplicatas";
-
-export interface AdminGroupPage {
-  section: AdminSection;
-  /** Rótulo da aba dentro do grupo — some em grupo de página única (sem faixa de abas). */
-  tab: string;
-  path: string;
-}
-
-export interface AdminGroup {
-  id: string;
-  label: string;
-  description: string;
-  pages: AdminGroupPage[];
-}
-
-/**
- * Curadoria do menu lateral (pedido do dono, 12/10/2026 — "tem muita coisa que pode ficar
- * junta, ou virar abas dentro do submenu, precisa de uma reorganizacao"): os 20 itens soltos
- * das antigas `NAV_ITEMS`/`AI_NAV_ITEMS` (Fase 10) virão 9 GRUPOS; dentro de um grupo com mais
- * de uma página, elas aparecem como ABAS no cartão de cabeçalho (`AdminGroupTabs`), nunca mais
- * no menu lateral. Nenhuma página mudou de rota: cada `path`/`section` abaixo é o MESMO
- * endereço e a MESMA marcação de ativo de antes — só a casca que os agrupa mudou.
- */
-const GRUPOS: AdminGroup[] = [
-  {
-    id: "visao-geral",
-    label: "Visão Geral",
-    description: "Saúde e identidade da instalação",
-    pages: [
-      { section: "saude-do-sistema", tab: "Saúde do Sistema", path: "/app/admin/system-health" },
-      { section: "organizacao", tab: "Dados e branding", path: "/app/admin/organization" },
-    ],
-  },
-  {
-    id: "usuarios-acessos",
-    label: "Usuários e Acessos",
-    description: "Perfis, equipes e permissões",
-    pages: [{ section: "usuarios", tab: "Usuários e equipes", path: "/app/admin/users" }],
-  },
-  {
-    id: "comercial-cadastros",
-    label: "Comercial e Cadastros",
-    description: "Alçadas, funis e duplicatas",
-    pages: [
-      { section: "comercial", tab: "Regras comerciais", path: "/app/admin/commercial-rules" },
-      { section: "pipelines", tab: "Pipelines e etapas", path: "/app/admin/pipelines" },
-      { section: "duplicatas", tab: "Duplicatas", path: "/app/admin/duplicates" },
-      {
-        section: "campos-personalizados",
-        tab: "Campos personalizados",
-        path: "/app/admin/custom-fields",
-      },
-      { section: "automacoes", tab: "Automações", path: "/app/admin/automations" },
-    ],
-  },
-  {
-    id: "agentes-ia",
-    label: "Agentes de IA",
-    description: "Catálogo, conhecimento e autonomia",
-    pages: [
-      { section: "ia-skills", tab: "Agentes e skills", path: "/app/admin/ai/skills" },
-      { section: "ia-conhecimento", tab: "Conhecimento", path: "/app/admin/ai/knowledge" },
-      { section: "ia-autonomia", tab: "Autonomia", path: "/app/admin/ai/autonomy" },
-    ],
-  },
-  {
-    id: "consumo-ia",
-    label: "Consumo de IA",
-    description: "Tokens, custo e ciclo",
-    pages: [{ section: "ia-consumo", tab: "Consumo de IA", path: "/app/admin/ai/usage" }],
-  },
-  {
-    id: "subscricao-licenca",
-    label: "Subscrição e Licença",
-    description: "Plano, chave e atualizações",
-    pages: [
-      { section: "subscricao", tab: "Licença", path: "/app/admin/subscription" },
-      { section: "atualizacoes", tab: "Atualizações", path: "/app/admin/updates" },
-    ],
-  },
-  {
-    id: "integracoes-apis",
-    label: "Integrações e APIs",
-    description: "Conectores e reuniões pendentes",
-    pages: [
-      { section: "integracoes", tab: "Integrações", path: "/app/admin/integrations" },
-      {
-        section: "readai-fila",
-        tab: "Reuniões pendentes (Read.ai)",
-        path: "/app/admin/integrations/read-ai/unmatched",
-      },
-    ],
-  },
-  {
-    id: "auditoria-diagnostico",
-    label: "Auditoria e Diagnóstico",
-    description: "Trilhas, execuções e ações da IA",
-    pages: [
-      { section: "auditoria-geral", tab: "Trilha de auditoria", path: "/app/admin/audit-trail" },
-      { section: "auditoria", tab: "Auditoria de IA", path: "/app/admin/audit" },
-      { section: "ia-execucoes", tab: "Execuções passo a passo", path: "/app/admin/ai/runs" },
-      { section: "ia-acoes", tab: "Ações da IA", path: "/app/admin/ai/actions" },
-    ],
-  },
-  {
-    id: "privacidade-retencao",
-    label: "Privacidade e Retenção",
-    description: "Dados pessoais e acesso da IA",
-    pages: [
-      { section: "retencao", tab: "Dados e retenção", path: "/app/admin/data-retention" },
-      { section: "privacidade", tab: "Privacidade da IA", path: "/app/admin/privacy" },
-    ],
-  },
-];
+import { GRUPOS } from "./grupos.js";
+import { gruposVisiveis, UsuarioDaAdministracao } from "./acesso.js";
+import type { AdminGroup, AdminGroupPage, AdminSection } from "./grupos.js";
+export type { AdminGroup, AdminGroupPage, AdminSection } from "./grupos.js";
 
 export interface AdminActiveLocation {
   group: AdminGroup;
@@ -225,10 +91,17 @@ export function AdminLayout({
   publishTitle,
 }: AdminLayoutProps) {
   const navigate = useNavigate();
-  const { user, cmiamAdminUrl } = useShellData();
+  const { user: usuarioDaSessao, cmiamAdminUrl } = useShellData();
+  // `GuardaAdmin` já resolveu o usuário antes de montar a página; a própria busca de sessão do
+  // layout só vale fora de uma rota guardada (CRM-F, G-01).
+  const user = useContext(UsuarioDaAdministracao) ?? usuarioDaSessao;
+  const grupos = gruposVisiveis(user);
   const location = findActiveLocation(active);
   const activeGroup = location?.group;
   const { heading, overline } = resolveHeaderText(location, title);
+  // As abas são só as páginas que ESTE usuário abre (G-01): uma aba que leva a "Sem acesso" é
+  // a mesma armadilha do item de menu.
+  const abasDoGrupo = grupos.find((group) => group.id === activeGroup?.id)?.pages ?? [];
 
   /**
    * Fase 5 da casca (feedbacks do dono, 12/10/2026): a Administração passa a ser cópia do
@@ -251,7 +124,7 @@ export function AdminLayout({
         aria-label="Navegação de Administração"
         className="flex flex-shrink-0 flex-wrap gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-2 lg:hidden"
       >
-        {GRUPOS.map((group) => (
+        {grupos.map((group) => (
           <AdminNavPill
             key={group.id}
             label={group.label}
@@ -273,7 +146,7 @@ export function AdminLayout({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
           <div className="flex flex-col gap-1">
-            {GRUPOS.map((group) => (
+            {grupos.map((group) => (
               <AdminNavLink
                 key={group.id}
                 label={group.label}
@@ -303,9 +176,9 @@ export function AdminLayout({
               ) : null}
             </div>
           </div>
-          {activeGroup && activeGroup.pages.length > 1 ? (
+          {activeGroup && abasDoGrupo.length > 1 ? (
             <AdminGroupTabs
-              pages={activeGroup.pages}
+              pages={abasDoGrupo}
               activeSection={active}
               onNavigate={(path) => navigate({ to: path })}
             />

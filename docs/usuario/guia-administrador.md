@@ -55,7 +55,13 @@ Em **Privacidade e Retenção**: registre pedidos de titulares e configure os pr
 
 Quando um pedido de esquecimento termina, o nome do titular sai do próprio pedido: a lista passa a mostrar `[removido]` e guarda só o identificador. Pedidos ainda pendentes mostram o nome até serem concluídos. A eliminação também limpa o e-mail, o telefone e o nome completo do titular das anotações de atividades, tarefas, oportunidades, grupos econômicos, pessoas, empresas e do histórico de valor da oportunidade. O que for de outra pessoa no mesmo texto fica como estava.
 
+## Quem vê a Administração
+
+O item **Administração** e as telas `/app/admin/*` só aparecem para quem pode usá-las. O Administrador da organização vê tudo. Quem tem a permissão **Governar a IA** (por exemplo, o Gestor) vê só as páginas de IA e de auditoria de IA. Visualizador, Executivo e Diretor não veem o item; se abrirem o endereço direto, a tela diz "Sem acesso a esta área" e explica o que falta. A fila **Sem dono** (oportunidades) é do Administrador, do Executivo Comercial e do Gestor Comercial.
+
 ## Licença e atualizações
+
+**Avisos de licença.** Há três situações, cada uma com aviso próprio no topo da tela. **Somente leitura**: consulta liberada, escrita bloqueada; regularize em Subscrição. **Bloqueio total**: o acesso fica suspenso; regularize em Subscrição. **Verificação indisponível**: o servidor não conseguiu confirmar a licença e, por segurança, recusa as operações por instantes; use "Tentar de novo". Nada se perde, e o aviso some sozinho quando a verificação volta. Se persistir, avise o administrador.
 
 **IA com o CMSaaS fora do ar.** Se a plataforma ficar inacessível, o CMCRM pode continuar respondendo com a chave de IA da própria instalação, por até 72 horas e dentro do teto mensal. Tarefas que dependem de transcrição, embeddings ou arquivos anexos esperam o CMSaaS voltar. O consumo feito assim é enviado à plataforma quando ela volta e aparece no consumo de IA depois disso.
 
@@ -63,7 +69,7 @@ Quando um pedido de esquecimento termina, o nome do titular sai do próprio pedi
 
 ## Auditoria e diagnóstico
 
-**Auditoria e Diagnóstico** reúne a trilha de auditoria (imutável) e a saúde do sistema. Se algo parece parado em segundo plano, comece pela saúde e peça à operação para conferir os agendadores.
+**Auditoria e Diagnóstico** reúne a trilha de auditoria (imutável) e a saúde do sistema. Toda ação aparece com rótulo em português (por exemplo, "Eliminação de titular (LGPD)", com a contagem de registros eliminados e anonimizados, nunca o JSON). Se algo parece parado em segundo plano, comece pela saúde e peça à operação para conferir os agendadores.
 
 ## Recuperar o acesso
 

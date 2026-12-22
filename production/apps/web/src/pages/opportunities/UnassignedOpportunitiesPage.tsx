@@ -9,6 +9,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { InlineError } from "../../shared/InlineError.js";
+import { podeAtribuirSemDono, useUsuarioDaSessao } from "../../shell/useSession.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
@@ -357,7 +358,7 @@ function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
   );
 }
 
-export function UnassignedOpportunitiesPage() {
+function FilaSemDono() {
   const fila = useAsyncData<OpportunityListItemDto[]>(listUnassignedOpportunities, []);
   const usuarios = useAsyncData<UserDto[]>(() => listUsers({ assignable: true }), []);
   const [escolha, setEscolha] = useState<Record<string, string>>({});
@@ -501,4 +502,23 @@ export function UnassignedOpportunitiesPage() {
       )}
     </div>
   );
+}
+
+/**
+ * CRM-F (G-02): a fila é por PERFIL no servidor (`perfilPodeAtribuir`) — o Diretor, por exemplo,
+ * leva 403. Quem não pode nem monta a fila: sem a chamada, não há erro de console por 403.
+ */
+export function UnassignedOpportunitiesPage() {
+  const { user, loading, erro } = useUsuarioDaSessao();
+  if (loading) return <SkeletonStack />;
+  if (erro) return <InlineError variant="banner" message={erro} />;
+  if (!podeAtribuirSemDono(user)) {
+    return (
+      <EmptyState
+        title="🔒 Sem acesso a esta fila"
+        description="A fila de oportunidades sem dono é do Administrador, do Executivo Comercial e do Gestor Comercial."
+      />
+    );
+  }
+  return <FilaSemDono />;
 }

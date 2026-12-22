@@ -24,6 +24,12 @@ export interface ShellUser {
    * sem repetir a condição em cada tela.
    */
   capabilities: string[];
+  /**
+   * CRM-F (G-02): slug do perfil de acesso (`null` sem perfil, ou ausente em servidor antigo).
+   * Existe porque a fila de oportunidades sem dono é liberada POR PERFIL no servidor, não por
+   * capacidade — ver `podeAtribuirSemDono`.
+   */
+  profileSlug?: string | null;
 }
 
 /**
@@ -37,6 +43,18 @@ export function temCapacidade(user: ShellUser | null, capability: string): boole
   if (!user) return false;
   if (user.role === "org_admin") return true;
   return user.capabilities.includes(capability);
+}
+
+/**
+ * Espelha `OpportunitiesService.perfilPodeAtribuir` (a fila "Sem dono"): administrador,
+ * Executivo Comercial ou Gestor Comercial. O servidor decide por slug — o Diretor, que tem as
+ * mesmas capacidades de fila de contas, leva 403 — então o front decide pelo mesmo critério e
+ * nem monta a chamada que vai falhar (G-02: zero erro de console para perfil sem acesso).
+ */
+export function podeAtribuirSemDono(user: ShellUser | null): boolean {
+  if (!user) return false;
+  if (user.role === "org_admin") return true;
+  return user.profileSlug === "executivo-comercial" || user.profileSlug === "gestor-comercial";
 }
 
 export interface ShellOrganization {
@@ -106,7 +124,61 @@ interface SessionResponse {
     phone: string | null;
     jobTitle: string | null;
     capabilities: string[];
+    profileSlug?: string | null;
   } | null;
+}
+
+function paraShellUser(user: NonNullable<SessionResponse["user"]>): ShellUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    phone: user.phone,
+    jobTitle: user.jobTitle,
+    capabilities: user.capabilities,
+    profileSlug: user.profileSlug ?? null,
+  };
+}
+
+export interface UsuarioDaSessao {
+  user: ShellUser | null;
+  loading: boolean;
+  /** A sessão não carregou (rede, 5xx): ninguém sabe o que o perfil pode — não é "sem permissão". */
+  erro: string | null;
+}
+
+/**
+ * CRM-F (G-01/G-02) — SÓ o usuário da sessão (`GET /session`), para as guardas de rota decidirem
+ * antes de montar a página. `useShellData` busca mais seis recursos; uma guarda que o chamasse
+ * faria, em cada abertura de tela, as mesmas chamadas que a casca já fez.
+ */
+export function useUsuarioDaSessao(): UsuarioDaSessao {
+  const [estado, setEstado] = useState<UsuarioDaSessao>({ user: null, loading: true, erro: null });
+  useEffect(() => {
+    let cancelado = false;
+    apiGet<SessionResponse>("/session")
+      .then((session) => {
+        if (!cancelado)
+          setEstado({
+            user: session.user ? paraShellUser(session.user) : null,
+            loading: false,
+            erro: null,
+          });
+      })
+      .catch((erro: unknown) => {
+        if (!cancelado)
+          setEstado({
+            user: null,
+            loading: false,
+            erro: mensagemDeCarregamento(erro, "a sua sessão"),
+          });
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+  return estado;
 }
 
 const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0, messages: 0 };
@@ -180,6 +252,7 @@ export function useShellData(): ShellData {
                 phone: session.user.phone,
                 jobTitle: session.user.jobTitle,
                 capabilities: session.user.capabilities,
+                profileSlug: session.user.profileSlug ?? null,
               }
             : null,
           navCounts: {
