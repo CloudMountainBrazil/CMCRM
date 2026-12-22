@@ -62,7 +62,7 @@
   "devDependencies": {
     "@nestjs/testing": "^11.1.6",
     "@swc/core": "^1.9.3",
-    "@types/node": "^24.13.2",
+    "@types/node": "^26.0.0",
     "@types/nodemailer": "^8.0.1",
     "@types/pg": "8.20.4",
     "@types/sanitize-html": "2.16.1",
