@@ -201,6 +201,15 @@ describe("trilha: eliminação oculta, nunca apaga", () => {
     expect(RETENTION_DATA_TYPES.map((t) => t.key)).not.toContain("audit_log");
   });
 
+  it("os registros do CMIaM (contingência e eventos P07) não têm DELETE (0166)", async () => {
+    const r = await sql<{ papel: string; tabela: string; pode: boolean }>`
+      select papel, tabela, has_table_privilege(papel, tabela, 'DELETE') as pode
+        from unnest(array['cmcrm_app', 'cmcrm_retention']) as papel,
+             unnest(array['iam_contingency_event', 'iam_event_outbox']) as tabela`.execute(migrator);
+    expect(r.rows.filter((l) => l.pode)).toEqual([]);
+    expect(r.rows).toHaveLength(4);
+  });
+
   it("nenhum código do produto apaga, trunca ou desarma a trilha", () => {
     const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
     const proibido = [

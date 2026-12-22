@@ -453,7 +453,7 @@ describe("0154 (c): escrita fora de tenant, como no login/backchannel, não falh
 });
 
 describe("0154 (d): a purga LGPD/retenção roda com os gatilhos ligados", () => {
-  it("cmcrm_retention (sem INSERT em audit_log) apaga erasure_value_trail_scrub e iam_contingency_event; a trilha sai pelo definer", async () => {
+  it("cmcrm_retention (sem INSERT em audit_log) apaga erasure_value_trail_scrub e não apaga iam_contingency_event; a trilha sai pelo definer", async () => {
     const scrubId = randomUUID();
     const eventoId = randomUUID();
     const companyId = await createSyntheticCompany(org, "Empresa AUD48 purga");
@@ -474,11 +474,13 @@ describe("0154 (d): a purga LGPD/retenção roda com os gatilhos ligados", () =>
     );
     await comRole(process.env.RETENTION_DATABASE_URL, org.id, async (c) => {
       const a = await c.query("delete from erasure_value_trail_scrub where id = $1", [scrubId]);
-      const b = await c.query(
-        "delete from iam_contingency_event where organization_id = $1 and contingency_event_id = $2",
-        [org.id, eventoId],
-      );
-      expect([a.rowCount, b.rowCount]).toEqual([1, 1]);
+      await expect(
+        c.query(
+          "delete from iam_contingency_event where organization_id = $1 and contingency_event_id = $2",
+          [org.id, eventoId],
+        ),
+      ).rejects.toThrow(/permission denied/);
+      expect(a.rowCount).toBe(1);
     });
     expect((await trilha("erasure_value_trail_scrub", scrubId)).map((l) => l.action)).toEqual([
       "insert",
@@ -488,7 +490,7 @@ describe("0154 (d): a purga LGPD/retenção roda com os gatilhos ligados", () =>
       "iam_contingency_event",
       uuidV5("iam_contingency_event", [org.id, eventoId]),
     );
-    expect(evt.map((l) => l.action)).toEqual(["insert", "delete"]);
+    expect(evt.map((l) => l.action)).toEqual(["insert"]);
     expect(JSON.stringify(await trilha("erasure_value_trail_scrub", scrubId))).not.toContain(
       "NOTA-APAGADA",
     );
