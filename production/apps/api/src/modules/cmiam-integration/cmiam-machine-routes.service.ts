@@ -1098,7 +1098,8 @@ export class CmiamMachineRoutesService {
       .limit(1)
       .executeTakeFirst();
     const replay = (row?.changes as { replay?: unknown } | undefined)?.replay;
-    return typeof replay === "object" && replay !== null
+    // resposta guardada que a eliminação do titular ocultou não serve de replay
+    return typeof replay === "object" && replay !== null && !JSON.stringify(replay).includes("[oculto]")
       ? (replay as Record<string, unknown>)
       : null;
   }

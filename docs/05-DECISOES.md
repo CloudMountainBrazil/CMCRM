@@ -4741,3 +4741,6 @@ Decisão do dono N-14: obra só na branch `cmpex-f7`, sem deploy. Decisões apli
 - **Fora**: C15 e C16.
 K1-CRM-C (17/12/2026): **A1** o delta do aditivo soma só em `receita_ganha`; **A2** país por tabela ISO 3166 completa, só na emissão, sem migrar o gravado e ausente se não casar; **A3** rota `/api/external/cmcrm/v1/eventos` definida pelo CMPEX, recibo com `protocolo`; **A4** chave de saída = `pair_key_cmpex` da licença assinada.
 Decisões de implementação: gatilho de banco (não chamada por escritor); contador de revisão em tabela própria (não em `opportunities`); `pais` só quando mapeia com certeza para ISO-2; segundo `client_accepted` do mesmo aditivo é 409 (a correção vai em novo aditivo, outro `addendum_ref`).
+
+## A trilha não se apaga: eliminação de titular oculta o dado (22/12/2026, fix/crm-trilha-ocultar)
+Decisões do dono de 29/09/2026 (ocultar em vez de apagar) e 14/12/2026 (ninguém apaga trilha). Migration `0165`; retenção da trilha retirada; limpeza de organização de teste desativa. Detalhe em `docs/tecnico/auditoria.md`. Não publicado.

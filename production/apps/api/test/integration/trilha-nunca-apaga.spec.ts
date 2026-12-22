@@ -76,7 +76,7 @@ const NOME = "Titular Trilha Perene";
 const EMAIL = "titular.trilha@exemplo.invalid";
 const FONE = "+55 11 98888-7777";
 const CPF = "123.456.789-09";
-const DO_TITULAR = /titular trilha perene|titular\.trilha@|98888-?7777|123\.456\.789-09/i;
+const DO_TITULAR = /titular trilha perene|titular\.trilha@|98888-?7777|123\.456\.789-09|12345678909/i;
 
 describe("trilha: eliminação oculta, nunca apaga", () => {
   it("pessoa: mesma contagem, nada do titular na trilha, reaplicar não muda, cadeia íntegra", async () => {
@@ -90,7 +90,7 @@ describe("trilha: eliminação oculta, nunca apaga", () => {
       .execute();
     const empresa = await createSyntheticCompany(org, "Empresa que fica");
     // texto livre de OUTRO registro citando o titular
-    await sql`update companies set last_interaction_summary = ${`Falar com ${NOME}, fone (11) 98888-7777, CPF ${CPF}`}
+    await sql`update companies set last_interaction_summary = ${`Falar com ${NOME}, fone (11) 98888-7777, CPF ${CPF}, ou ${CPF.replace(/\D/g, "")}`}
                where id = ${empresa}`.execute(migrator);
     await sql`insert into data_subject_requests (organization_id, kind, subject_type, subject_id, subject_label, status)
               values (${org.id}, 'acesso', 'pessoa', ${personId}, ${NOME}, 'pendente')`.execute(migrator);
