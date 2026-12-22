@@ -305,7 +305,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`drop policy if exists audit_log_retention_delete on audit_log`.execute(db);
   await sql`drop policy if exists audit_log_retention_update on audit_log`.execute(db);
   await sql`revoke delete, update (changes) on audit_log from cmcrm_retention`.execute(db);
-  await sql`alter table audit_log drop constraint if exists audit_log_actor_user_id_fkey`.execute(db);
+  await sql`alter table audit_log drop constraint if exists audit_log_actor_user_id_fkey`.execute(
+    db,
+  );
 
   // políticas de retenção da trilha já salvas: desligadas (o tipo saiu do catálogo)
   await sql`

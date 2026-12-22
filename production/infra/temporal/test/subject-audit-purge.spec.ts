@@ -48,12 +48,7 @@ async function novaOrg(): Promise<string> {
   return orgId;
 }
 
-const linha = (
-  orgId: string,
-  action: string,
-  entityId: string,
-  changes: Record<string, unknown>,
-) =>
+const linha = (orgId: string, action: string, entityId: string, changes: Record<string, unknown>) =>
   migrator
     .insertInto("audit_log")
     .values({

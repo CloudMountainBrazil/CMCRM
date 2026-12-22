@@ -191,7 +191,11 @@ describe("CRM-CADEIA — trilha encadeada", () => {
     await expect(sql`delete from audit_log where id = ${velha}`.execute(migrator)).rejects.toThrow(
       /audit_log e imutavel/,
     );
-    expect(await verificar(orgId)).toMatchObject({ ok: true, checked: String(BASE + 1), tombstones: "0" });
+    expect(await verificar(orgId)).toMatchObject({
+      ok: true,
+      checked: String(BASE + 1),
+      tombstones: "0",
+    });
   });
 
   it("(i) ocultação do titular (audit_log_subject_mask) marca a linha e não quebra", async () => {
