@@ -6,7 +6,6 @@ export interface RetentionPolicyDto {
   label: string;
   description: string;
   defaultDays: number;
-  privileged: boolean;
   hasStoredFiles: boolean;
   /** false = a organização nunca salvou política para este tipo; o que se vê é o padrão sugerido. */
   configured: boolean;

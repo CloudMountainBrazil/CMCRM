@@ -1206,7 +1206,9 @@ export class OpportunitiesService {
         .select([
           "audit_log.id",
           "audit_log.created_at as createdAt",
-          "actor.name as actorName",
+          // autor pseudonimizado pela eliminação não tem linha em `users`: não é "o sistema"
+          sql<string | null>`case when audit_log.actor_user_id is null then null
+            else coalesce(actor.name, 'Usuário removido') end`.as("actorName"),
           "audit_log.entity_table as entityTable",
           "audit_log.action",
           "audit_log.changes",

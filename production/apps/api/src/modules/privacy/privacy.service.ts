@@ -94,7 +94,6 @@ export class PrivacyService {
         label: definition.label,
         description: definition.description,
         defaultDays: definition.defaultDays,
-        privileged: definition.privileged ?? false,
         hasStoredFiles: definition.hasStoredFiles ?? false,
         configured: policy !== undefined,
         retentionDays: policy?.retentionDays ?? definition.defaultDays,
@@ -251,6 +250,14 @@ export class PrivacyService {
           .execute();
       }
 
+      // AUD14: todo pedido do titular perde o nome ANTES da ocultação da trilha — este UPDATE
+      // grava o valor antigo em `audit_log`, e só a ocultação que vem depois o alcança.
+      await trx
+        .updateTable("data_subject_requests")
+        .set({ subject_label: ERASED_SUBJECT_LABEL })
+        .where("subject_id", "=", request.subject_id as string)
+        .execute();
+
       return { result, requestId, request };
     }).then(async ({ result, request }) => {
       // Fora da transação de propósito: as linhas de `audit_log` só existem depois que o
@@ -272,12 +279,6 @@ export class PrivacyService {
       const fullResult = { ...result, auditEntriesDeleted: trail.auditEntriesDeleted };
 
       return withTenant(this.db, tenantContext, async (trx) => {
-        // AUD14: outros pedidos do mesmo titular (ex.: acesso, ainda pendente) também perdem o nome.
-        await trx
-          .updateTable("data_subject_requests")
-          .set({ subject_label: ERASED_SUBJECT_LABEL })
-          .where("subject_id", "=", request.subject_id as string)
-          .execute();
         return trx
           .updateTable("data_subject_requests")
           .set({

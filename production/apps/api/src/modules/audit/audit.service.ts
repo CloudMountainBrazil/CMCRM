@@ -42,7 +42,9 @@ export class AuditService {
         .select([
           "audit_log.id",
           "audit_log.actor_user_id as actorUserId",
-          "actor.name as actorUserName",
+          // autor pseudonimizado pela eliminação não tem linha em `users`: não é "o sistema"
+          sql<string | null>`case when audit_log.actor_user_id is null then null
+            else coalesce(actor.name, 'Usuário removido') end`.as("actorUserName"),
           "audit_log.action",
           "audit_log.entity_table as entityTable",
           "audit_log.entity_id as entityId",

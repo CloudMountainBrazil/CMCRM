@@ -486,18 +486,11 @@ describe("0154 (d): a purga LGPD/retenção roda com os gatilhos ligados", () =>
     );
   });
 
-  it("a retenção por idade (audit_log_retention_purge) apaga as linhas gravadas pelo definer", async () => {
-    await new Promise((r) => setTimeout(r, 20));
-    const n = await comRole(process.env.RETENTION_DATABASE_URL, org.id, async (c) => {
-      const r = await c.query<{ n: string }>("select audit_log_retention_purge(now()) as n");
-      return Number(r.rows[0]?.n);
-    });
-    expect(n).toBeGreaterThan(0);
-    const resto = await sql<{
-      n: string;
-    }>`select count(*)::text as n from audit_log where organization_id = ${org.id} and created_at < now() - interval '1 second'`.execute(
-      db,
-    );
-    expect(Number(resto.rows[0]?.n)).toBe(0);
+  it("nem a retenção apaga as linhas gravadas pelo definer (ninguém apaga trilha)", async () => {
+    await expect(
+      comRole(process.env.RETENTION_DATABASE_URL, org.id, (c) =>
+        c.query("delete from audit_log where organization_id = $1", [org.id]),
+      ),
+    ).rejects.toThrow(/permission denied|imutavel/);
   });
 });

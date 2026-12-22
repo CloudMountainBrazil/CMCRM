@@ -2,7 +2,7 @@ import "dotenv/config";
 import { Client } from "pg";
 
 /**
- * Purga dos tenants efêmeros que a suíte e2e deixa para trás.
+ * Desativa os tenants efêmeros que a suíte e2e deixa para trás (nada é apagado).
  *
  * F5 do doc 17 (01/09/2026): eram dois lados, Postgres e Keycloak. Sobrou um. O CMCRM guarda a
  * própria credencial desde a F4, o realm saiu do caminho nesta fase, e a metade do script que
@@ -28,7 +28,7 @@ import { Client } from "pg";
  *
  * ## O critério
  *
- * **Preserva por lista explícita e apaga o complemento.** Nunca por padrão de nome: das 318
+ * **Preserva por lista explícita e desativa o complemento.** Nunca por padrão de nome: das 318
  * organizações removidas em 22/08, 18 tinham nome dado por gente ("Painéis doc 21 doc21f1") e
  * nenhuma denylist as pegaria — e uma denylist erra em favor da destruição, bastando um tenant
  * real com nome infeliz. A lista vem por argumento, e uma lista vazia aborta.
@@ -40,7 +40,7 @@ import { Client } from "pg";
  *   # execução
  *   pnpm --filter api exec tsx scripts/purge-test-tenants.ts --preserve=<uuid>,<uuid> --apply
  *
- * É idempotente: rodar de novo sobre um banco já limpo remove zero linhas e zero usuários.
+ * É idempotente: rodar de novo não desativa nada outra vez. Não há mais timer: execução é manual.
  */
 
 interface Alvo {
@@ -104,7 +104,7 @@ async function purgarPostgres(
   console.log(
     `[postgres] preservar: ${preserve.length} organização(ões), ${emailsPreservados.length} usuário(s)`,
   );
-  console.log(`[postgres] remover:   ${alvos.length} organização(ões)`);
+  console.log(`[postgres] desativar: ${alvos.length} organização(ões)`);
   if (alvos.length === 0) {
     console.log("[postgres] nada a fazer");
     return { alvos, emailsPreservados };
@@ -115,107 +115,47 @@ async function purgarPostgres(
     return { alvos, emailsPreservados };
   }
 
-  const trilhaAntes = await contar(client, "audit_log", preserve);
-  const trilhaTotalAntes = await contarTudo(client);
-
+  const antes = await contarTudo(client);
   /**
-   * CRM-AUDG (07/12/2026): este script NÃO apaga mais `audit_log`. A migration 0149 barra DELETE e
-   * TRUNCATE da trilha para quem não é a retenção, e o dono decidiu que a trilha do tenant de teste
-   * FICA. As antigas fases A (apagar a trilha antes) e C (apagar a que a própria remoção gerou)
-   * saíram. `audit_log` não tem FK para `organizations`, então a Fase B remove as organizações sem
-   * tocar nela; só `actor_user_id` (FK para `users`, ON DELETE SET NULL) é zerado em cascata, e
-   * esse UPDATE a guarda da 0141 aceita. Custo conhecido: sem a Fase A, a varredura dessa FK sem
-   * índice percorre a tabela inteira por usuário removido (ver o histórico em data-cleanup/).
+   * Nada é apagado (decisão do dono, 14/12/2026: ninguém apaga trilha). A organização de teste
+   * é DESATIVADA: nenhum usuário dela entra, sessões revogadas, retenção desligada. Apagar a
+   * organização levava por cascata os pedidos de titular e zerava o autor na trilha.
    */
-
-  // Fase B — as organizações. As 67 tabelas com `organization_id` saem por `on delete cascade`.
   await client.query("begin");
-  const faseB = await client.query("delete from organizations where not (id = any($1::uuid[]))", [
-    preserve,
-  ]);
-  /**
-   * TRAVA 2: sob `force row level security` um `delete` sem contexto de tenant afeta zero linha
-   * e retorna SEM ERRO — indistinguível de sucesso. Conferir a contagem afetada é o que separa
-   * os dois casos, e é por isso que ela é comparada com o alvo materializado antes.
-   */
-  if (faseB.rowCount !== alvos.length) {
-    await client.query("rollback");
-    throw new Error(
-      `ABORTADO: o delete afetou ${faseB.rowCount} organização(ões), esperado ${alvos.length} — ` +
-        "sob RLS forçada um delete silencioso não levanta erro; nada foi gravado.",
+  let usuarios = 0;
+  for (const alvo of alvos) {
+    // RLS forçado: sem o contexto do tenant o UPDATE afeta zero linha e não levanta erro.
+    await client.query("select set_config('app.current_org_id', $1, true)", [alvo.id]);
+    const r = await client.query(
+      `update users set status = 'inativo', deactivated_at = now()
+        where organization_id = $1 and status in ('ativo', 'convite-pendente')`,
+      [alvo.id],
+    );
+    usuarios += r.rowCount ?? 0;
+    await client.query(
+      `update user_sessions set revoked_at = now(), revoked_reason = 'organizacao de teste desativada'
+        where organization_id = $1 and revoked_at is null`,
+      [alvo.id],
+    );
+    await client.query(
+      "update data_retention_policies set enabled = false where organization_id = $1 and enabled",
+      [alvo.id],
     );
   }
-  await assertPreservadosVivos(client, preserve);
   await client.query("commit");
-  console.log(`[postgres] fase B: ${faseB.rowCount} organização(ões) e tudo que pendia delas`);
+  console.log(`[postgres] ${alvos.length} organização(ões) desativada(s), ${usuarios} usuário(s)`);
 
-  // `audit_log` fica: a trilha gerada pela própria remoção também (CRM-AUDG). Só conferimos.
-  await assertTrilhaIntacta(client, preserve, trilhaAntes, "fase B");
-  const trilhaTotalDepois = await contarTudo(client);
-  if (trilhaTotalDepois < trilhaTotalAntes) {
-    throw new Error(
-      `ABORTADO: o audit_log perdeu linhas (${trilhaTotalAntes} -> ${trilhaTotalDepois}); isto nunca deveria acontecer.`,
-    );
+  const depois = await contarTudo(client);
+  if (depois < antes) {
+    throw new Error(`ABORTADO: o audit_log perdeu linhas (${antes} -> ${depois}).`);
   }
-  console.log(`[postgres] audit_log intacto: ${trilhaTotalAntes} -> ${trilhaTotalDepois} linha(s)`);
-
-  // `vacuum (analyze)` e nunca `vacuum full` no banco inteiro: o full exige lock exclusivo e
-  // reescreve cada tabela — inaceitável num banco que pode estar servindo a aplicação.
-  await client.query("vacuum (analyze)");
-  console.log("[postgres] vacuum (analyze) concluído");
+  console.log(`[postgres] audit_log: ${antes} -> ${depois} linha(s)`);
   return { alvos, emailsPreservados };
-}
-
-async function contar(client: Client, tabela: "audit_log", preserve: string[]): Promise<number> {
-  const { rows } = await client.query<{ n: string }>(
-    `select count(*)::text as n from ${tabela} where organization_id = any($1::uuid[])`,
-    [preserve],
-  );
-  return Number(rows[0]?.n ?? 0);
 }
 
 async function contarTudo(client: Client): Promise<number> {
   const { rows } = await client.query<{ n: string }>("select count(*)::text as n from audit_log");
   return Number(rows[0]?.n ?? 0);
-}
-
-async function assertTrilhaIntacta(
-  client: Client,
-  preserve: string[],
-  esperado: number,
-  fase: string,
-): Promise<void> {
-  const agora = await contar(client, "audit_log", preserve);
-  if (agora !== esperado) {
-    await client.query("rollback");
-    throw new Error(
-      `ABORTADO na ${fase}: a trilha dos preservados tinha ${esperado} linhas e ficou com ${agora} — ` +
-        "auditoria de tenant preservado não sai em limpeza nenhuma; nada foi gravado.",
-    );
-  }
-}
-
-async function assertPreservadosVivos(client: Client, preserve: string[]): Promise<void> {
-  const { rows } = await client.query<{ id: string; usuarios: string }>(
-    `select o.id, (select count(*)::text from users u where u.organization_id = o.id) as usuarios
-       from organizations o where o.id = any($1::uuid[])`,
-    [preserve],
-  );
-  if (rows.length !== preserve.length) {
-    await client.query("rollback");
-    throw new Error(
-      `ABORTADO: sobraram ${rows.length} das ${preserve.length} organizações preservadas`,
-    );
-  }
-  for (const row of rows) {
-    if (Number(row.usuarios) === 0) {
-      await client.query("rollback");
-      throw new Error(
-        `ABORTADO: a organização preservada ${row.id} ficou sem usuário — a conta que a suíte ` +
-          "dirige vive num tenant preservado; sem ela a limpeza quebra o ambiente em vez de arrumá-lo.",
-      );
-    }
-  }
 }
 
 function requireEnv(name: string): string {

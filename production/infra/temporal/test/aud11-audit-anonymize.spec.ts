@@ -36,7 +36,7 @@ afterAll(async () => {
   await retention.destroy();
 });
 
-describe("AUD11 — purga do titular: apaga o que é dele, anonimiza o negócio", () => {
+describe("AUD11 — purga do titular: oculta o que é dele e o id dele no negócio, sem apagar", () => {
   it("titular dono de oportunidade de outro cliente: trilha fica, sem o id dele", async () => {
     const orgId = randomUUID();
     await migrator
@@ -89,13 +89,13 @@ describe("AUD11 — purga do titular: apaga o que é dele, anonimiza o negócio"
       localUserIds: [titular],
     });
 
-    expect(r.auditEntriesDeleted).toBe(2); // conexão de agenda e preferência do digest: dado dele
-    expect(r.auditEntriesAnonymized).toBe(4); // 2 de oportunidade, 1 tarefa, 1 meta
+    expect(r.auditEntriesDeleted).toBe(0); // nada se apaga
+    expect(r.auditEntriesAnonymized).toBe(6); // 2 dele (agenda e digest), 2 de oportunidade, 1 tarefa, 1 meta
     expect(await conta("opportunities")).toBe(oppAntes);
     expect(await conta("tasks")).toBe(tarefasAntes);
     expect(await conta("sales_targets")).toBe(metasAntes);
-    expect(await conta("integration_calendar_connections")).toBe(0);
-    expect(await conta("today_digest_preferences")).toBe(0);
+    expect(await conta("integration_calendar_connections")).toBe(1);
+    expect(await conta("today_digest_preferences")).toBe(1);
     expect(await comTitular()).toBe(0);
     // o outro usuário continua identificável, e o pseudônimo ocupa o lugar do titular
     const opp = await sql<{ owner: string; presales: string }>`

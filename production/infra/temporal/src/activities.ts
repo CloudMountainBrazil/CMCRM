@@ -44,7 +44,7 @@ import { chaveDaTentativa } from "./ai/chave-da-tentativa.js";
 import { transcreverViaGateway, gerarEmbeddingsViaGateway, chaveDoPasso, GatewayConflitoDeIdempotenciaError, type GatewayOptions, type NaturezaDaChamada, type Atribuicao } from "ai-gateway";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeConfirmedContingencyEvents } from "./privacy/contingency-event-retention.js";
-import { purgeSubjectAuditTrail, recordSubjectPurgeAudit, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
+import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
 import { capturePipelineHealthSnapshots } from "./health/pipeline-health-snapshot.js";
 import {
   captureAccountHealthSnapshots,
@@ -463,7 +463,6 @@ export async function runRetentionSweepActivity(input: RunRetentionSweepInput = 
   try {
     const result = await runRetentionSweep({
       db,
-      retentionDb: getRetentionDb(),
       storageRoot: getStorageRoot(),
       organizationId: input.organizationId,
       actorUserId: input.actorUserId,
@@ -500,8 +499,8 @@ export interface PurgeSubjectAuditInput {
 }
 
 /**
- * Fase 1 do doc 14 — completa o direito ao esquecimento apagando a trilha de auditoria que
- * guardava a linha ORIGINAL do titular (ver `purgeSubjectAuditTrail`). Activity separada da
+ * Fase 1 do doc 14 — completa o direito ao esquecimento ocultando na trilha de auditoria
+ * a linha ORIGINAL do titular (ver `purgeSubjectAuditTrail`). Activity separada da
  * varredura porque é síncrona: o administrador está esperando a confirmação do pedido.
  */
 export async function purgeSubjectAuditActivity(
@@ -522,9 +521,6 @@ export async function purgeSubjectAuditActivity(
     ...(input.externalIds ? { externalIds: input.externalIds } : {}),
     ...(input.keepActions ? { keepActions: input.keepActions } : {}),
   });
-  if (input.entityIds.length + (input.localUserIds?.length ?? 0) + (input.externalIds?.length ?? 0) > 0) {
-    await recordSubjectPurgeAudit(getDb(), input.organizationId, result);
-  }
   return { auditEntriesDeleted: result.auditEntriesDeleted, valueTrailScrubbed };
 }
 

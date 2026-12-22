@@ -4,6 +4,8 @@
  * Temporal (que executa a varredura) — uma lista só, para os dois lados nunca divergirem
  * sobre o que existe.
  *
+ * **A trilha de auditoria não entra aqui**: não se apaga (decisão do dono, 14/12/2026).
+ *
  * **Regra**: um tipo só entra aqui se a varredura souber apagá-lo por completo, incluindo o
  * que estiver fora do Postgres (arquivo em storage). Tipo que a varredura não apaga de fato
  * não aparece na tela — prometer retenção que não acontece é pior do que não oferecer.
@@ -20,7 +22,7 @@
  *
  * Então o caminho de conformidade da data de nascimento é o mesmo do nome e do e-mail: o direito
  * ao esquecimento (`PrivacyService.anonymizePerson`), que desde esta fase limpa `birth_date`,
- * `photo_url`, `linkedin_url`, `notes` e os três campos do assistente, além de redigir a trilha
+ * `photo_url`, `linkedin_url`, `notes` e os três campos do assistente, além de ocultar o dado na trilha
  * de auditoria do titular. Criar aqui um tipo "contatos" com prazo em dias prometeria um expurgo
  * automático que não existe — pior que não oferecer (doc 14 §1.2 princípio 5).
  */
@@ -29,25 +31,11 @@ export interface RetentionDataType {
   label: string;
   description: string;
   defaultDays: number;
-  /**
-   * `audit_log` é imutável para a role da aplicação desde a migration 0013 — só a role
-   * dedicada `cmcrm_retention` (migration 0038) tem DELETE. A varredura abre um pool próprio
-   * para esses tipos.
-   */
-  privileged?: boolean;
   /** Apaga também objeto em storage de arquivo, não só a linha. */
   hasStoredFiles?: boolean;
 }
 
 export const RETENTION_DATA_TYPES: readonly RetentionDataType[] = [
-  {
-    key: "audit_log",
-    label: "Trilha de auditoria",
-    description:
-      "Registro imutável de quem alterou o quê. Prazo longo por padrão: é a prova de conformidade da própria organização.",
-    defaultDays: 1825,
-    privileged: true,
-  },
   {
     key: "communications",
     label: "Comunicações (e-mail e WhatsApp)",

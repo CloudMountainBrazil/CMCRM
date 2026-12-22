@@ -49,7 +49,7 @@ async function contaEmail(orgId: string, foraDeUsers = false): Promise<number> {
 }
 
 describe("AUD9 — nenhum e-mail do titular sobra no audit_log depois da purga", () => {
-  it("triggers gravam [omitido]; a purga apaga o legado por user_id/person_id", async () => {
+  it("triggers gravam [omitido]; a ocultação alcança o legado por user_id/person_id", async () => {
     const orgId = randomUUID();
     await migrator
       .insertInto("organizations")
@@ -116,12 +116,8 @@ describe("AUD9 — nenhum e-mail do titular sobra no audit_log depois da purga",
       entityIds: [userId, personId],
       localUserIds: [userId],
     });
-    expect(r.auditEntriesDeleted).toBeGreaterThanOrEqual(5);
+    expect(r.auditEntriesDeleted).toBe(0);
+    expect(r.auditEntriesAnonymized).toBeGreaterThanOrEqual(3);
     expect(await contaEmail(orgId)).toBe(0);
-    const resto = await sql<{ n: string }>`
-      select count(*)::text as n from audit_log
-      where organization_id = ${orgId}
-        and (changes->'new'->>'user_id' = ${userId} or changes->'new'->>'person_id' = ${personId})`.execute(migrator);
-    expect(Number(resto.rows[0]!.n)).toBe(0);
   });
 });
