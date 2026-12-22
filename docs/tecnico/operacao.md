@@ -7,6 +7,7 @@
 2. **Versão em execução**: prove-a pelo label `org.opencontainers.image.revision` do container, não pelo `git log`.
 3. **Levar ao host**: imagens carregadas e `docker compose -f docker-compose.install.yml up -d`. Para trocar só `api` e `web`, recrie esses serviços e recarregue o nginx do `proxy`, que guarda em cache o IP antigo dos containers.
 4. **Migrações**: `bootstrap-roles.ts`, `migrate.ts up`, `bootstrap-roles.ts`, como na instalação. Em upgrade o bootstrap não troca senha de role existente; troca de senha é `pnpm --filter db run roles:set-passwords`.
+   - `migrate.ts` espera no máximo 5 s por uma tabela ocupada (`lock_timeout`) e 5 min por comando (`statement_timeout`). Ao estourar, o lote inteiro é desfeito e tentado de novo até 5 vezes (pausas de 2 a 32 s), com a linha `[espera] ...` na saída. Se todas falharem, sai com erro e nada fica aplicado: encerre a transação longa e rode de novo.
 5. **Demonstração**: o roteiro está em [PUBLICACAO-DEMO.md](../../production/infra/dedicated/PUBLICACAO-DEMO.md) e [INSTALACAO-DEMO-VM-NOVA.md](../../production/infra/dedicated/INSTALACAO-DEMO-VM-NOVA.md).
 
 Antes de publicar, atualize README, `docs/` e o CHANGELOG.

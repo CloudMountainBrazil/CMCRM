@@ -1,4 +1,10 @@
 export { createDb, createPool, registrarErroDoPool } from "./db.js";
+export {
+  migrateWithLimits,
+  MIGRATION_LOCK_TIMEOUT_MS,
+  MIGRATION_RETRIES,
+  MIGRATION_STATEMENT_TIMEOUT_MS,
+} from "./migrate-limits.js";
 export { whereOpportunityNotDeleted } from "./query-scopes.js";
 export { withTenant, withScheduler, withAuth } from "./tenant-context.js";
 export type { TenantContext } from "./tenant-context.js";

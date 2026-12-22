@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Migrações não travam mais o banco (22/12/2026, pos-f7-crm, não publicado)
+- O executor de migrações espera no máximo 5 s por uma tabela ocupada (e 5 min por comando), desfaz o lote e tenta de novo até 5 vezes. Vale para todas as migrações.
+
 ### A interface passa a ser servida por nginx (22/12/2026, pos-f7-crm, não publicado)
 - A imagem web troca o `vite preview` por nginx sem root e sem `node_modules` (de 974 MB para 121 MB). Os cabeçalhos de segurança, a CSP, a checagem de Host, as rotas da aplicação e o repasse de `/api` continuam os mesmos.
 
