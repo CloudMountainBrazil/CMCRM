@@ -474,14 +474,17 @@ describe("0154 (d): a purga LGPD/retenção roda com os gatilhos ligados", () =>
     );
     await comRole(process.env.RETENTION_DATABASE_URL, org.id, async (c) => {
       const a = await c.query("delete from erasure_value_trail_scrub where id = $1", [scrubId]);
-      await expect(
+      expect(a.rowCount).toBe(1);
+    });
+    // Em conexão própria: a recusa aborta a transação em que acontece.
+    await expect(
+      comRole(process.env.RETENTION_DATABASE_URL, org.id, (c) =>
         c.query(
           "delete from iam_contingency_event where organization_id = $1 and contingency_event_id = $2",
           [org.id, eventoId],
         ),
-      ).rejects.toThrow(/permission denied/);
-      expect(a.rowCount).toBe(1);
-    });
+      ),
+    ).rejects.toThrow(/permission denied/);
     expect((await trilha("erasure_value_trail_scrub", scrubId)).map((l) => l.action)).toEqual([
       "insert",
       "delete",
