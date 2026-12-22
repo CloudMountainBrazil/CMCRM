@@ -83,7 +83,7 @@ Nomes de variável (nunca valor), lidos de `.env.example` — nunca de `.env` re
 Scripts (`production/package.json`): `build` = `pnpm -r run build`; `dev:api`/`dev:web` para desenvolvimento; `db:migrate` = `pnpm --filter db migrate:up`; `temporal:worker` = `pnpm --filter infra-temporal worker`.
 
 Dockerfiles (`infra/dedicated/`):
-- `Dockerfile.api` — `node:24-slim`, builda `db` → `integrations-security` → `api` (tsc), roda `node dist/main.js` como usuário `node` (non-root), porta 3000, healthcheck `GET /api/health`.
+- `Dockerfile.api` — `node:26.15.1-bookworm-slim` (digest fixo), builda `db` → `integrations-security` → `api` (tsc), roda `node dist/main.js` como usuário `node` (non-root), porta 3000, healthcheck `GET /api/health`.
 - `Dockerfile.web` — builda com Vite, serve com `vite preview --host 0.0.0.0 --port 4173`, non-root, healthcheck `GET /`.
 - `Dockerfile.worker` — builda `db` + `integrations-security`, roda `tsx src/worker.ts` direto (não compilado), non-root, sem healthcheck HTTP (não expõe porta).
 

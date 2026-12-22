@@ -17,6 +17,21 @@ A imagem do web tem dois estágios (`Dockerfile.web`): o cache do corepack fica 
 
 Os workflows ficam em `.forgejo/workflows`: `ci.yml` (testes, tipos e lint), `quality-pr.yml`, `pr-extra.yml`, `trivy-image.yml` (varredura de imagens), `build-sign-api.yml`, `build-sign-web.yml` e `build-sign-worker.yml` (build e assinatura), `staging-health.yml`, e as homologações `homolog-zap.yml`, `homolog-k6.yml` e `homolog-front.yml` (em modo aviso). O CI roda no Forgejo. O GitHub é só espelho e não executa Actions.
 
+## Versão do Node.js
+
+O produto roda em Node.js **26.15.1 ou mais nova da linha 26**. Nunca use 26.0 a 26.15.0: há execução remota de código no `JSON.parse` (CVE-2026-143945). A versão fica fixada no digest da base dos três Dockerfiles, nos `container:` de `ci.yml` e `quality-pr.yml`, em `engines` de `production/package.json` e em `.nvmrc`. O cliente não instala Node no host; só Docker.
+
+O Node 25 deixou de trazer o `corepack`. Os Dockerfiles e a esteira instalam `corepack@0.37.0` por `npm` antes de ativar o `pnpm`.
+
+### Voltar para a versão anterior
+
+A mudança não tem migration nem altera dado. Num servidor já atualizado:
+
+1. No `.env` da instalação, volte `CMCRM_IMAGE_TAG` para a etiqueta anterior (as imagens precisam continuar no host; não rode `docker image prune` antes de validar).
+2. `docker compose -f docker-compose.install.yml up -d`
+3. `docker compose -f docker-compose.install.yml exec proxy nginx -s reload` (o nginx guarda o endereço dos contêineres antigos).
+4. Confira `/api/health/readiness` e o login.
+
 ## Saúde
 
 | Verificação | Rota | Significado |

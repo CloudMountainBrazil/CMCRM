@@ -40,7 +40,7 @@ O CMCRM não emite nota nem cobra o cliente final, não tem módulo de suporte p
 
 **Quero instalar uma instalação de cliente.** Siga o [roteiro de instalação por imagem](production/infra/dedicated/INSTALACAO.md) e a [instalação e configuração](docs/tecnico/instalacao-e-configuracao.md).
 
-**Quero desenvolver.** Requisitos: Node.js 24 ou superior, pnpm 12.25.1 e Docker.
+**Quero desenvolver.** Requisitos: Node.js 26.15.1 ou mais nova da linha 26, pnpm 12.25.1 e Docker.
 
 ```bash
 cd production

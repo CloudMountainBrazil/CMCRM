@@ -4,6 +4,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Node.js 26.15.1 (22/12/2026, node26)
+- **Imagens.** As três passam de Node 24 para `node:26.15.1-bookworm-slim`, com digest fixo (mesma Debian 12). Versões 26.0 a 26.15.0 ficam fora: CVE-2026-143945, execução remota de código no `JSON.parse`.
+- **corepack.** O Node 25+ não o traz mais; é instalado por `npm` (`corepack@0.37.0`).
+- **Código.** Dois ajustes de tipo de `Buffer` (envio de anexo do "Reportar problema" e varredura do ClamAV) e, só nos testes do web, o `localStorage` nativo do Node desligado, porque encobria o do jsdom.
+- **Desenvolvimento.** `engines` passa a `>=26.15.1 <27`; `@types/node` 26; `.nvmrc`.
+- **Sem migration.** Para voltar, veja "Versão do Node.js" em `docs/tecnico/operacao.md`.
+
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
 - Imagens: `login` e `passwd` atualizados (CVE-2026-150246); a imagem web deixou de levar o Temporal.
 - **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.
