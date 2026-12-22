@@ -60,32 +60,36 @@ Econodata: o cliente, o serviço e a configuração ficam no código, mas só ap
 
 Regra da casa para integração entre sistemas: por Tailscale, com nome MagicDNS completo, nunca por IP de LAN.
 
-## IAcache: IA direta no provedor (D17)
+## IA só pela plataforma (IAcache/D17 desligado em 22/12/2026)
 
-Quando o ai-proxy do CMSaaS não responde (status 0 ou 5xx, nunca 4xx), `chamar` em `packages/ai-gateway/src/gateway.ts` tenta o provedor direto, com a chave própria da instalação. O cabeçalho do arquivo registra que a D17 (05/12/2026) substitui a D16 só nesse fallback.
+Todo pedido de IA sai de `packages/ai-gateway` para `{CMSAAS_BASE_URL}/api/ai-proxy/*`. Não há outro
+destino no código: `offline.ts`, a recepção do `offline-config` e a chave do provedor foram removidos
+(parecer jurídico, questão 20). Falha, lentidão, recusa ou resposta incompleta viram "IA indisponível":
+nada é reenviado a terceiro nem guardado em fila.
 
-| Peça | Onde |
-|---|---|
-| Criptografia do envelope, par X25519, `X-Usage-Signature` | `packages/integrations-security/src/iacache.ts` |
-| Adaptadores OpenAI/compatível e Anthropic (só `fetch`) | `packages/ai-gateway/src/offline.ts` |
-| Contadores de limite de login e refresh (compartilhados entre réplicas) | `packages/db/migrations/0145_rate_limit_counters.ts`, `apps/api/src/modules/auth/rate-limit-counters.service.ts` |
-| Dono dos registros antigos (correção única, relatório e desfazer) | `packages/db/migrations/0146_owner_backfill_sem_dono.ts` (tabela `owner_backfill_log`) |
-| Estado: par, envelope, saldo, outbox, lote | `packages/db/src/iacache.ts` (tabelas `platform_iacache`, `ai_offline_outbox`, migration 0144) |
-| Recepção no heartbeat, `opcoesDoGateway`, envio do lote | `infra/temporal/src/activities.ts` (`runCmsaasHeartbeat`, `runIacacheUsageBatch`) e `workflows.ts` (`iacacheUsageBatchWorkflow`) |
+**Reenvio e cobrança.** O gateway não repete chamada sozinho. O laço do agente repete o mesmo passo
+com a mesma `Idempotency-Key`; o 409 do proxy encerra. Quando o Temporal refaz a etapa, a chave é
+nova (sufixo `:<attempt>`) e a chamada é cobrada de novo (decisão do dono de 12/11/2026, mantida).
+Na chamada síncrona, um novo clique é um novo pedido. A proteção contra cobrança repetida com a mesma
+chave só existe se o CMSaaS honrar o cabeçalho: o produto, sozinho, não sabe se uma tentativa sem
+resposta chegou a ser executada.
 
-Regras de segurança do fallback (revisão da SEGINFO, 05/12/2026):
-- O envelope offline só abre com keyset de licença aplicado; antes disso (ou com keyset inválido) não há modo offline.
-- Provedor customizado: o host é resolvido uma vez, IP interno é recusado e a conexão vai só ao IP verificado (`criarFetchFixado`); redirect nunca é seguido.
-- O teto é reservado de forma atômica antes da chamada (`reservarTetoOffline`) e a reserva vira o custo real em `registrarUsoOffline`.
-- Só o 403 do heartbeat com licença `suspended` assinada pelo CMSaaS apaga a configuração offline.
-- A devolução de reserva (`liberarTetoOffline(db, usd, version)`) só age se `version` for a `config_version` vigente: um envelope novo reinicia o acumulado, e a reserva de uma config antiga não pode abater o teto da config nova. O fallback monta a função com a versão da config que originou a reserva.
-- **Risco aceito pela SEGINFO (05/12/2026):** suspensão legítima recebida com keyset inválido NÃO revoga a configuração offline, porque a assinatura da licença `suspended` não verifica sem keyset válido. Nesse caso o modo offline continua até o fim do envelope e corta pelas 72 h (`expires_at`). Não é defeito a corrigir: é decisão registrada.
+Sobrou só a prestação de contas do uso offline antigo: `ai_offline_outbox` segue para
+`POST /api/ai-proxy/usage-batch` até esvaziar (`runIacacheUsageBatch`, `packages/db/src/iacache.ts`).
+A migration 0167 apaga a chave do provedor e o par X25519 guardados em `platform_iacache`.
 
-Regras: a assinatura Ed25519 do `kid` é verificada antes de decifrar; `version` é monotônica; o relógio local não pode estar mais de 5 minutos antes do maior `issued_at` visto; `expires_at` é conferido em `opcoesDoGateway` e de novo na chamada. O saldo é `orçamento faturado − faturado na emissão − estimado offline ainda não declarado`. Cada chamada grava o outbox antes de entregar a resposta; se a gravação falha, a resposta é descartada. `ai_runs.origin = 'offline'` e `pricing_source = 'offline'` marcam essas execuções.
+## Correio integrado desligado (22/12/2026)
 
-**Formato fixado (05/12/2026)**: `epk` e a pública da instalação em SPKI DER base64 (a chave crua é recusada); `nonce` em 12 bytes base64; `ciphertext` = base64 de texto cifrado + tag GCM de 16 bytes no fim; `recipient_fpr` = SHA-256 da SPKI da instalação em hex minúsculo (maiúsculo e base64 são recusados); `task_models` = lista de `{task_type, model, provider?}`, e `provider` diferente de `openai`/`anthropic` é compatível com OpenAI. O teste `packages/integrations-security/test/iacache.spec.ts` prova o formato e as recusas.
+`CORREIO_INTEGRADO_EM_REVISAO` (`packages/integrations-security`) bloqueia o poll IMAP, o watch e a
+ingestão do Gmail e do Graph; o consentimento deixou de pedir leitura de correio. Conversas guardadas,
+envio por SMTP, calendário e transcrição não mudam. Nenhuma credencial foi revogada. Desenho para
+refazer: [correio-integrado-desenho.md](correio-integrado-desenho.md).
 
-Cobertura: as chamadas síncronas da API (`leads.service`, `presales.service` e o extrator de CNPJ) montam o `offline` por `opcoesOfflineDaApi` (`apps/api/src/common/iacache-fallback.ts`), com as mesmas regras do worker, e gravam `ai_runs.origin = 'offline'` quando o fallback responde. A tela Administração → Subscrição e Licença mostra a impressão SHA-256 da pública X25519 e os itens `dead` do outbox com o motivo (`GET /platform-operations/iacache`, só leitura, sem `actor_ref`).
+## Decisores da Econodata (N014)
+
+`organizations.enrichment_decision_makers_enabled` (migration 0167, padrão `false`). Desligado, o bucket
+`contatosAvancados` não é pedido. Ligar exige `OrgAdminGuard` e `supplierNoticeAccepted` em
+`PATCH /api/enrichment/settings`. Redes sociais, LinkedIn e foto não são importados em nenhum caso.
 
 ## Keyset da chave de licença (D18)
 

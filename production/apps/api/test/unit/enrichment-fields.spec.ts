@@ -129,6 +129,16 @@ describe("enrichment-fields — normalização da Econodata (contrato real)", ()
     expect(person.observedAt).toBe("2025-06-12T00:00:00Z");
   });
 
+  it("não importa redes sociais, LinkedIn nem foto (N014)", () => {
+    const person = normalizeEconodataPerson({
+      ...REAL_RESPONSE.contatosAvancados!.decisores!.itens![0]!,
+      redesSociais: [{ rede: "LinkedIn", url: "linkedin.com/in/ficticio" }],
+      urlFoto: "https://exemplo.invalid/f.jpg",
+    })!;
+    expect(JSON.stringify(person)).not.toMatch(/linkedin\.com|exemplo\.invalid/);
+    expect(byKey(fields, "socialProfiles")).toBeUndefined();
+  });
+
   it("preserva a origem POR CAMPO que a Econodata devolve", () => {
     // É o que o escopo 2 pede explicitamente: usar o `origem` de cada dado.
     expect(byKey(fields, "headcount")?.sourceDetail).toBe("Linkedin");

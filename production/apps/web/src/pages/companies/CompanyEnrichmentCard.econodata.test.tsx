@@ -35,6 +35,7 @@ function dto(over: Partial<CompanyEnrichmentDto> & { configurada: boolean }): Co
       usageMonth: null,
       refreshDays: 30,
       econodataConfigured: over.configurada,
+      decisionMakersEnabled: false,
       providerBalance: null,
       providerBalanceError: null,
     },

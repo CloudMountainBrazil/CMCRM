@@ -5,12 +5,10 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { licencaEhReplay } from "./platform/license-replay.js";
 import {
   submitHeartbeat,
-  verifyLicenseSignature,
   verificarLicencaComLog,
   callAiProxyGenerateText,
   ackCommand,
   fetchReleaseNotes,
-  chavePublicaDoKid,
   avaliarKeyset,
   definirEstadoDoKeyset,
   estadoAtualDoKeyset,
@@ -18,7 +16,7 @@ import {
   restaurarEstadoDoKeyset,
   versaoDoKeysetAplicado,
 } from "./platform/cmsaas-client.js";
-import { assinarUsageBatch } from "integrations-security";
+import { CORREIO_INTEGRADO_EM_REVISAO, assinarUsageBatch } from "integrations-security";
 import {
   processarEntradaDoHeartbeat,
   registrarDesfechoDoForcamento,
@@ -41,19 +39,14 @@ import {
 import {
   addBudgetUsage,
   aplicarDesfechoDoLote,
-  construirOfflineFallback,
   createDb,
   createPool,
   currentBudgetUsage,
   decidirDesfechoDoLote,
-  garantirParIacache,
   montarCorpoDoLote,
   proximoLote,
-  receberOfflineConfig,
-  revogarConfigOffline,
   somaPendenteDoOutbox,
   tentativasDoLote,
-  versaoOfflineAplicada,
   reconcileBudgetWithHeartbeat,
   whereOpportunityNotDeleted,
   withScheduler,
@@ -1176,26 +1169,7 @@ async function opcoesDoGateway(
         "Um administrador precisa cadastrá-la em Administração → Subscrição.",
     );
   }
-  // IAcache (D17): o fallback direto só existe com envelope ativo, não revogado, dentro de
-  // `expires_at` e com o relógio íntegro — `construirOfflineFallback` confere tudo isso a CADA
-  // chamada (sem cache de processo, mesma disciplina da chave). Qualquer falha aqui vira "sem
-  // offline" (D16 puro): o modo offline nunca pode derrubar a chamada normal.
-  let offline: Awaited<ReturnType<typeof construirOfflineFallback>>;
-  try {
-    offline = await construirOfflineFallback(getDb());
-  } catch (erro) {
-    logger.warn(
-      { erro: erro instanceof Error ? erro.message : String(erro) },
-      "iacache: falha ao ler a configuração offline; seguindo sem fallback",
-    );
-  }
-  return {
-    baseUrl,
-    apiKey,
-    natureza,
-    ...(idempotencyKey ? { idempotencyKey } : {}),
-    ...(offline ? { offline } : {}),
-  };
+  return { baseUrl, apiKey, natureza, ...(idempotencyKey ? { idempotencyKey } : {}) };
 }
 
 /** 409 do proxy (chave já vista) é definitivo: vira falha NÃO retentável em vez de gastar as tentativas do Temporal. */
@@ -1615,7 +1589,6 @@ export async function proposeOpportunityEnrichmentActivity(
     tokensInput: usage.inputTokens,
     tokensOutput: usage.outputTokens,
     costUsd: usage.costUsd,
-    offline: usage.offline,
     summary: { fields: linhas.map(([campo]) => campo) },
   });
 
@@ -1808,7 +1781,6 @@ export async function generateMeetingBriefingActivity(
     tokensInput: usage.inputTokens,
     tokensOutput: usage.outputTokens,
     costUsd: usage.costUsd,
-    offline: usage.offline,
     summary: { actionItems: briefing.actionItems.length, summaryChars: briefing.summary.length },
   });
 
@@ -1894,6 +1866,7 @@ export interface WatchRenewalActivityResult {
 export async function renewGmailWatchActivity(
   input: GoogleWatchRenewalActivityInput,
 ): Promise<WatchRenewalActivityResult> {
+  if (CORREIO_INTEGRADO_EM_REVISAO) return { expiresAtMs: null }; // o watch existente vence sozinho
   const db = getDb();
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const connection = await trx
@@ -2012,6 +1985,7 @@ export interface MicrosoftSubscriptionRenewalActivityInput {
 export async function renewGraphSubscriptionActivity(
   input: MicrosoftSubscriptionRenewalActivityInput,
 ): Promise<WatchRenewalActivityResult> {
+  if (CORREIO_INTEGRADO_EM_REVISAO && input.resource === "graph_mail") return { expiresAtMs: null };
   const db = getDb();
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const connection = await trx
@@ -2117,6 +2091,7 @@ export interface IngestNotificationResult {
 export async function ingestGoogleNotificationActivity(
   input: IngestGoogleNotificationInput,
 ): Promise<IngestNotificationResult> {
+  if (CORREIO_INTEGRADO_EM_REVISAO) return { messagesIngested: 0 };
   const db = getDb();
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const connection = await trx
@@ -2151,6 +2126,7 @@ export interface IngestMicrosoftNotificationInput {
 export async function ingestMicrosoftNotificationActivity(
   input: IngestMicrosoftNotificationInput,
 ): Promise<IngestNotificationResult> {
+  if (CORREIO_INTEGRADO_EM_REVISAO && input.resource === "graph_mail") return { messagesIngested: 0 };
   const db = getDb();
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const connection = await trx
@@ -2238,7 +2214,6 @@ interface FinishRunPatch {
   provider?: string | null;
   model?: string | null;
   pricingSource?: string;
-  origin?: "proxy" | "offline";
   costUsd?: number;
   relatedApprovalId?: string;
   errorMessage?: string;
@@ -2407,7 +2382,6 @@ async function recordSystemAiRun(
     tokensOutput?: number;
     tokensCachedInput?: number;
     costUsd: number;
-    offline?: boolean;
     summary: Record<string, unknown>;
   },
 ): Promise<string> {
@@ -2449,7 +2423,6 @@ async function finishAiRun(
         ...(patch.provider !== undefined ? { provider: patch.provider } : {}),
         ...(patch.model !== undefined ? { model: patch.model } : {}),
         ...(patch.pricingSource !== undefined ? { pricing_source: patch.pricingSource } : {}),
-        ...(patch.origin !== undefined ? { origin: patch.origin } : {}),
         ...(patch.costUsd !== undefined ? { cost_usd: String(patch.costUsd) } : {}),
         ...(patch.relatedApprovalId !== undefined
           ? { related_approval_id: patch.relatedApprovalId }
@@ -2834,7 +2807,6 @@ export async function runAiAgentActivity(
     provider: null,
     model: null,
     pricingSource: outcome.pricingSource,
-    origin: outcome.origin,
     costUsd: outcome.costUsd,
   };
   // O trace de retentativas entra no output da execução — é a evidência visível de que o
@@ -3287,25 +3259,12 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   await carregarEstadoDoKeyset(db);
   payload.body.applied_keyset_version = versaoDoKeysetAplicado();
 
-  // IAcache (D17): a pública X25519 e a versão do envelope aplicado vão no corpo (cobertos pelo
-  // X-Signature). Falha aqui NUNCA derruba o heartbeat — sem ele a instalação perde a licença.
-  try {
-    const par = await garantirParIacache(db);
-    payload.body.iacache_public_key = par.publicSpkiB64;
-    payload.body.applied_offline_config_version = await versaoOfflineAplicada(db);
-  } catch (erro) {
-    logger.warn(
-      { erro: erro instanceof Error ? erro.message : String(erro) },
-      "iacache: par X25519 indisponível; heartbeat segue sem iacache_public_key",
-    );
-  }
-
   const enviadoEm = new Date();
   const result = await submitHeartbeat({ baseUrl, apiKey }, payload.body);
 
   const httpOk = result.status === 200 && result.data.success === true;
   // D18: o keyset desta resposta é aplicado ANTES de verificar qualquer coisa assinada nela — a
-  // licença, os comandos e o envelope offline do MESMO heartbeat já podem ser da chave nova.
+  // licença e os comandos do MESMO heartbeat já podem ser da chave nova.
   // Nunca derruba o heartbeat: sem ele a instalação perde a licença.
   if (httpOk && result.data.license_keyset) {
     try {
@@ -3422,48 +3381,6 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
 
   if (httpOk && result.data.ia_kb_billing)
     await reconciliarOrcamentoComHeartbeat(db, result.data.ia_kb_billing, enviadoEm);
-
-  // IAcache (D17): envelope offline (campo irmão) e suspensão. Fora do `upsert` de status de
-  // propósito e sem nunca propagar: o heartbeat é a licença; o modo offline é um acessório dele.
-  try {
-    if (result.status === 403) {
-      // 403 de suspensão tem o mesmo efeito de um envelope "revoked": para na hora (§1 do desenho) —
-      // MAS só o 403 do PRÓPRIO CMSaaS. Um proxy/WAF/captive portal no caminho também devolve 403, e
-      // apagar a config offline por isso derrubaria a continuidade que ela existe para dar. A prova é a
-      // assinatura: o corpo traz a licença `suspended` assinada (chave do keyset/legada da transição).
-      const d = result.data;
-      const doCmsaas =
-        d?.success === false &&
-        !!d.license &&
-        d.license.status === "suspended" &&
-        !!d.signature &&
-        verifyLicenseSignature(d.license, d.signature);
-      if (doCmsaas) await revogarConfigOffline(db, "heartbeat_403");
-      else
-        logger.warn(
-          { status: 403 },
-          "iacache: 403 sem licença suspensa assinada pelo CMSaaS — config offline mantida",
-        );
-    } else if (httpOk && result.data.offline_config) {
-      const r = await receberOfflineConfig(db, {
-        envelope: result.data.offline_config,
-        signatureB64: result.data.offline_config_signature,
-        chavePublicaDoKid,
-      });
-      // Só o veredito vai a log — nunca o envelope, o claro nem a chave.
-      if (r.aplicada)
-        logger.info(
-          { version: r.version, revogada: r.revogada },
-          "iacache: offline_config aplicado",
-        );
-      else logger.warn({ motivo: r.motivo }, "iacache: offline_config recusado");
-    }
-  } catch (erro) {
-    logger.warn(
-      { erro: erro instanceof Error ? erro.message : String(erro) },
-      "iacache: falha ao processar o offline_config",
-    );
-  }
 
   // Fase 2, itens 1-3: comandos e mensagens. Só quando a resposta é boa — uma resposta de erro não
   // carrega envelope assinado nenhum, e tentar processá-la só produziria ruído de "assinatura
@@ -3931,6 +3848,9 @@ export interface ImapPollResult {
  * quebrada notificaria a cada ciclo do poll) ou quando alguma mensagem real foi ingerida.
  */
 export async function runImapPoll(): Promise<ImapPollResult> {
+  // Sai antes de abrir o banco: nem a senha da caixa é lida, e `last_synced_at` fica como está.
+  if (CORREIO_INTEGRADO_EM_REVISAO) return { connectionsScanned: 0, messagesIngested: 0, connectionsWithError: 0 };
+
   const db = getDb();
   const organizations = await withScheduler(db, (trx) =>
     trx.selectFrom("organizations").select("id").execute(),

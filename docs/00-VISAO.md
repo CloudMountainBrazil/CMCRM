@@ -26,7 +26,7 @@ Medido pelos módulos existentes em `apps/api/src/modules/` (62 diretórios, lis
 - Handoff pré-vendas → comercial entre dois produtos da frota: `presales`, `presales-inbound`, `opportunity-messaging`.
 - Aprovação hierárquica de decisão comercial ("alçadas"): `approvals`, `approval-tiers` (dentro de `permissions/`).
 - Assistência e automação por IA sobre o funil: `ai-analysis`, `ai-agents`, `ai-actions`, `ai-autonomy`, `ai-knowledge`, `ai-memory`, `ai-runs`, `copilot`, `account-intelligence`.
-- Comunicação e agenda: `communications` (e-mail via SMTP/IMAP), `calendar-events`, `meetings` (com integração Read.ai), `notifications`.
+- Comunicação e agenda: `communications` (envio de e-mail por SMTP; leitura de caixas em revisão desde 22/12/2026), `calendar-events`, `meetings` (com integração Read.ai), `notifications`.
 - Enriquecimento de dado de empresa por CNPJ: `cnpj-enrichment`, `enrichment`, `economic-groups`, `dedup` (fusão de registro duplicado).
 - Privacidade/LGPD: `privacy` (tem `data_subject_requests`, `data_retention_policies` — ver `02-DOMINIO.md`).
 - Governança de custo de uso de IA, centralizada no CMSaaS: `billing` (`billing.controller.ts:14-18` — não é faturamento ao cliente final, é custo/token de IA).

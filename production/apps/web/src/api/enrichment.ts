@@ -52,6 +52,7 @@ export interface EnrichmentQuotaDto {
   usageMonth: string | null;
   refreshDays: number;
   econodataConfigured: boolean;
+  decisionMakersEnabled: boolean;
   /** Saldo real na Econodata — o endpoint do provedor é gratuito. */
   providerBalance: number | null;
   providerBalanceError: string | null;
@@ -161,4 +162,15 @@ export function isIrregularRegistration(status: string | null | undefined): bool
       .trim()
       .toUpperCase(),
   );
+}
+
+export function getEnrichmentQuota(): Promise<EnrichmentQuotaDto> {
+  return apiGet("/enrichment/quota");
+}
+
+export function setDecisionMakersEnabled(enabled: boolean): Promise<EnrichmentQuotaDto> {
+  return apiPatch("/enrichment/settings", {
+    decisionMakersEnabled: enabled,
+    ...(enabled ? { supplierNoticeAccepted: true } : {}),
+  });
 }

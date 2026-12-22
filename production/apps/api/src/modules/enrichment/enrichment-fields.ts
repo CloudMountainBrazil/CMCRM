@@ -460,10 +460,6 @@ export function fieldsFromEconodata(company: EconodataCompany): EnrichedField[] 
         valid: item.valido ?? null,
       }));
     push("websites", websites, { sourceDetail: "Rastreio de domínios", confidence: "media" });
-    const social = (advanced.redesSociais ?? [])
-      .filter((item) => item?.dominio)
-      .map((item) => ({ network: item.rede ?? "", url: item.dominio ?? "" }));
-    push("socialProfiles", social, { sourceDetail: "Presença digital", confidence: "media" });
     const total = advanced.decisores?.total;
     if (typeof total === "number" && total > 0) {
       // Honestidade sobre o que NÃO veio (doc 14 §1.2 princípio 5): o preview do bucket é
@@ -487,8 +483,6 @@ export interface NormalizedContact {
   emails: string[];
   decisionLevel: string | null;
   department: string | null;
-  linkedinUrl: string | null;
-  photoUrl: string | null;
   observedAt: string | null;
   /** `Decisor` | `Colaborador` — usado pela sugestão de hierarquia (escopo 7). */
   kind: string | null;
@@ -496,6 +490,8 @@ export interface NormalizedContact {
 
 /**
  * Normaliza uma `Pessoa` da Econodata para o vocabulário do CRM.
+ *
+ * Redes sociais, perfil do LinkedIn e foto NÃO são importados (N014, 22/12/2026).
  *
  * Aqui moram três dos erros do cliente antigo, agora corrigidos com o contrato real:
  *   - `cargos` é ARRAY (o antigo lia `cargo`); usamos o primeiro como `title` e preservamos os
@@ -511,22 +507,12 @@ export interface NormalizedContact {
 export function normalizeEconodataPerson(person: EconodataPessoa): NormalizedContact | null {
   const name = person.nome?.trim();
   if (!name) return null;
-  const linkedin = (person.redesSociais ?? []).find(
-    (entry) => (entry?.rede ?? "").toLowerCase() === "linkedin",
-  );
-  const linkedinUrl = linkedin?.url ?? null;
   return {
     name,
     title: person.cargos?.[0]?.trim() || null,
     emails: (person.emails ?? []).filter((email): email is string => Boolean(email?.trim())),
     decisionLevel: person.nivelDecisao?.trim() || null,
     department: person.classificacaoMacro?.[0]?.trim() || null,
-    linkedinUrl: linkedinUrl
-      ? linkedinUrl.startsWith("http")
-        ? linkedinUrl
-        : `https://${linkedinUrl}`
-      : null,
-    photoUrl: person.urlFoto ?? null,
     observedAt: person.dataDado ?? null,
     kind: person.tipo ?? null,
   };

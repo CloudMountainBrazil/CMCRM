@@ -21,7 +21,6 @@ import {
   CnpjLookupUnavailableError,
 } from "./data-proxy.client.js";
 import { extractPdfFullText } from "./pdf-cnpj-extractor.js";
-import { opcoesOfflineDaApi } from "../../common/iacache-fallback.js";
 import { extractCnpjFromImage } from "./vision-cnpj-extractor.js";
 import { findCnpjCandidateInText, isValidCnpj, normalizeCnpj } from "./cnpj.util.js";
 import type { CnpjEnrichmentResult } from "./cnpj-enrichment.types.js";
@@ -285,7 +284,7 @@ export class CnpjEnrichmentService {
       let extracted: string | null;
       try {
         extracted = await extractCnpjFromImage(
-          { baseUrl, apiKey, natureza: "sincrono", ...(await opcoesOfflineDaApi(this.db)) },
+          { baseUrl, apiKey, natureza: "sincrono" },
           buffer,
           mimeType,
         );

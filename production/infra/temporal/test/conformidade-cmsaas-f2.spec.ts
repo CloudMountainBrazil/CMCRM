@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { abrirEnvelopeOffline, assinarUsageBatch, canonicalJsonDeep as canonicalDoReceptor } from "integrations-security";
+import { assinarUsageBatch, canonicalJsonDeep as canonicalDoReceptor } from "integrations-security";
 import {
   avaliarKeyset,
   canonicalJsonDeep,
@@ -56,30 +56,6 @@ describe("conformidade CMSaaS Fase 2", () => {
   });
 
   const agora = new Date("2026-12-05T13:00:00.000Z");
-  const abrir = (c: { offline_config: unknown; offline_config_signature: string }, versaoGuardada: number, quando = agora) =>
-    abrirEnvelopeOffline({
-      envelope: c.offline_config,
-      signatureB64: c.offline_config_signature,
-      installationId: "inst_fixture",
-      publicSpkiB64: off.inst_public_spki_b64,
-      privatePkcs8B64: off.inst_private_pkcs8_b64,
-      chavePublicaDoKid: (kid) => (kid === "kid-fixture" ? off.daily_public_spki_b64 : null),
-      versaoGuardada,
-      maiorEmitidoEmMs: null,
-      agora: quando,
-    });
-
-  it("(3) envelope: decifra o válido; recusa revogado como revogação, versão antiga, vencido e adulterado", () => {
-    const ok = abrir(off.valido, 2);
-    expect(ok.ok && !ok.revoked && ok.config).toEqual(off.plain);
-    const rev = abrir(off.revogado, 3);
-    expect(rev.ok && rev.revoked).toBe(true);
-    expect(abrir(off.antigo, 3)).toEqual({ ok: false, motivo: "versao_antiga" });
-    expect(abrir(off.valido, 2, new Date("2026-12-09T00:00:00.000Z"))).toEqual({ ok: false, motivo: "fora_da_validade" });
-    const adulterado = { ...off.valido, offline_config: { ...off.valido.offline_config, kid: "outro" } };
-    expect(abrir(adulterado, 2)).toMatchObject({ ok: false });
-  });
-
   it("(4) X-Usage-Signature do lote é o da fixture", () => {
     const u = off.usage;
     expect(assinarUsageBatch(u.api_key, "inst_fixture", u.raw_body)).toBe(u.x_usage_signature);

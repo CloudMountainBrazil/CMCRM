@@ -35,8 +35,6 @@ export interface OpportunityEnrichmentFields {
 }
 
 export interface EnrichmentUsage {
-  /** IAcache (D17): a chamada saiu pelo provedor direto. */
-  offline?: boolean;
   inputTokens: number;
   outputTokens: number;
   costUsd: number;
@@ -119,7 +117,6 @@ export async function extractOpportunityEnrichment(
       inputTokens: resultado.dados.inputTokens,
       outputTokens: resultado.dados.outputTokens,
       costUsd: resultado.custoCobradoUsd,
-      ...(resultado.origem === "offline" ? { offline: true } : {}),
     },
   };
 }

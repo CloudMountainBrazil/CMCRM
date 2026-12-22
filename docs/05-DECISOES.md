@@ -4752,3 +4752,11 @@ Autorização do agent-master pelas ordens do dono (não apagar trilha, conserta
 - **CMIaM:** `iam_contingency_event` e `iam_event_outbox` são registro e não se apagam (0166). `iam_applied_operation` (idempotência) e `iam_machine_jti` (anti-replay) seguem com limpeza: a operação aplicada está no `audit_log`.
 - **Proteção da 0166:** `REVOKE DELETE` para as roles do produto; o dono das tabelas e a cascata de organização continuam podendo apagar.
 - **Interface:** nginx no lugar do `vite preview`. Diferenças aceitas: cabeçalho `Server: nginx`, `Accept-Ranges`, host em maiúsculas aceito, caminho acima da raiz devolve 400, respostas 404/405 com corpo HTML.
+
+## Parecer jurídico, segunda remessa (22/12/2026, branch `resgate-2212-juridico`)
+
+Decisões do dono, no formulário: IA direta, **"Desligar"**; e-mail integrado, **"Desligar até refazer"**.
+
+- **IA (questão 20).** O IAcache/D17 saiu do código. Sem a plataforma, a IA fica indisponível, sem fila e sem destino alternativo.
+- **Correio (questão 22).** `CORREIO_INTEGRADO_EM_REVISAO` desliga leitura e sincronização. O acesso guardado no provedor **não** foi revogado: no Google a revogação derruba a concessão inteira, inclusive a agenda, que não pode mudar. Cada pessoa retira o acesso desconectando a conta. Envio (SMTP), agenda e transcrição não mudam.
+- **Decisores (questão 21, N014).** Desligados por padrão (migration `0167`); ligar exige Administrador e aviso aceito. Redes sociais, LinkedIn e foto não são importados.

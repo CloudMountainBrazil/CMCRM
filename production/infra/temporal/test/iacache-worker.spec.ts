@@ -1,17 +1,16 @@
-import { createCipheriv, createHash, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes, sign as edSign } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config } from "dotenv";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createDb, createPool, garantirParIacache, lerConfigOfflineAtiva, registrarUsoOffline, type Database } from "db";
-import { assinarUsageBatch, canonicalJsonDeep } from "integrations-security";
+import { createDb, createPool, type Database } from "db";
+import { assinarUsageBatch } from "integrations-security";
 import type { Kysely } from "kysely";
 
 /**
- * IAcache (D17, C2+C3) no worker: (1) o heartbeat leva `iacache_public_key` e aplica o
- * `offline_config` da resposta; 403 revoga; (2) `runIacacheUsageBatch` envia o outbox com
- * `X-Usage-Signature` e trata duplicate/accepted/rejected. Postgres de TESTE de verdade; só as
- * duas chamadas de rede ao CMSaaS são simuladas, e o emissor do envelope é a fixture do formato.
+ * Worker depois de o modo offline ser desligado (22/12/2026): o heartbeat não pede envelope, e
+ * `runIacacheUsageBatch` ainda presta contas do que ficou no outbox. Postgres de TESTE; só as
+ * chamadas de rede ao CMSaaS são simuladas.
  */
 const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
@@ -25,19 +24,11 @@ process.env.CMSAAS_BASE_URL = "https://cmsaas.teste.invalid";
 process.env.PRESALES_BASE_URL ??= "https://presales-dev-01.fake-tailnet.ts.net";
 
 const INST = "33333333-3333-4333-8333-333333333333";
-const diaria = generateKeyPairSync("ed25519");
-const diariaSpki = diaria.publicKey.export({ type: "spki", format: "der" }).toString("base64");
 
 const submitHeartbeatMock = vi.fn();
 vi.mock("../src/platform/cmsaas-client.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/platform/cmsaas-client.js")>();
-  return {
-    ...original,
-    submitHeartbeat: (...a: unknown[]) => submitHeartbeatMock(...a),
-    chavePublicaDoKid: (kid: string) => (kid === "k1" ? diariaSpki : null),
-    // Só a licença `suspended` com esta assinatura é "do CMSaaS" (a verificação real é provada em license-keyset.spec).
-    verifyLicenseSignature: (_p: unknown, sig: string) => sig === "ASSINATURA-DO-CMSAAS",
-  };
+  return { ...original, submitHeartbeat: (...a: unknown[]) => submitHeartbeatMock(...a) };
 });
 const { runCmsaasHeartbeat, runIacacheUsageBatch } = await import("../src/activities.js");
 
@@ -55,30 +46,6 @@ async function travarInstalacao(url: string) {
 async function soltarInstalacao() {
   await conexaoDoLock?.query("select pg_advisory_unlock($1)", [LOCK_INSTALACAO]);
   conexaoDoLock?.release();
-}
-
-function emitir(pub: string, version: number) {
-  const eph = generateKeyPairSync("x25519");
-  const epk = eph.publicKey.export({ type: "spki", format: "der" });
-  const inst = Buffer.from(pub, "base64");
-  const shared = diffieHellman({ privateKey: eph.privateKey, publicKey: createPublicKey({ key: inst, format: "der", type: "spki" }) });
-  const K = Buffer.from(hkdfSync("sha256", shared, Buffer.concat([epk.subarray(12), inst.subarray(12)]), `cmsaas/offline-config/v1|${INST}|${version}`, 32));
-  const nonce = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", K, nonce, { authTagLength: 16 });
-  c.setAAD(Buffer.from(`${INST}|k1|${version}`));
-  const claro = {
-    provider: "anthropic", model: "claude-x", base_url: "https://api.anthropic.com", api_key: "sk-ant-teste-nao-real", task_models: [],
-    monthly_budget_billed_usd: 20, cycle_start: "2026-12-01T00:00:00Z", cycle_end: "2027-01-01T00:00:00Z", cycle_billed_at_issue_usd: 1,
-    prices_billed_per_1m: { input: 3, output: 15, cache_read: 0.3, cache_write: 3.75 },
-  };
-  const ct = Buffer.concat([c.update(JSON.stringify(claro)), c.final(), c.getAuthTag()]);
-  const agora = Date.now();
-  const envelope = {
-    type: "cmsaas.offline_config", schema_version: 1, installation_id: INST, kid: "k1", version, status: "active",
-    issued_at: new Date(agora - 60_000).toISOString(), expires_at: new Date(agora + 70 * 3600_000).toISOString(),
-    recipient_fpr: createHash("sha256").update(inst).digest("hex"), epk: epk.toString("base64"), nonce: nonce.toString("base64"), ciphertext: ct.toString("base64"),
-  };
-  return { offline_config: envelope, offline_config_signature: edSign(null, Buffer.from(canonicalJsonDeep(envelope)), diaria.privateKey).toString("base64") };
 }
 
 async function limpar() {
@@ -105,68 +72,40 @@ afterAll(async () => {
 });
 
 const base = { installation_id: INST, last_heartbeat_ok: true };
-const uso = (i: number) => ({
-  itemId: `off:00000000-0000-4000-8000-00000000000${i}`, occurredAt: new Date(Date.UTC(2026, 11, 5, 9, i)).toISOString(), offlineConfigVersion: 1, taskType: "briefing",
-  provider: "openai", model: "m", inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0, durationMs: 5, status: "ok",
-  actorRef: null, agentKey: "sistema:briefing-reuniao", triggerType: "automation", estimatedBilledUsd: 0.25,
-});
+/** Linha que o modo offline deixou no outbox antes de ser desligado. */
+const semear = (i: number) =>
+  admin
+    .insertInto("ai_offline_outbox")
+    .values({
+      item_id: `off:00000000-0000-4000-8000-00000000000${i}`,
+      occurred_at: new Date(Date.UTC(2026, 11, 5, 9, i)).toISOString(),
+      offline_config_version: 1,
+      task_type: "briefing",
+      provider: "openai",
+      model: "m",
+      estimated_billed_usd: "0.25",
+    })
+    .execute();
 
-describe("heartbeat: iacache_public_key e offline_config", () => {
-  it("manda a pública e a versão aplicada; aplica o envelope da resposta; o 403 seguinte revoga", async () => {
+describe("heartbeat com o modo offline desligado", () => {
+  it("não manda chave pública nem versão, e ignora um offline_config que o CMSaaS ainda envie", async () => {
     await admin.insertInto("platform_installation_status").values({ ...base, id: "singleton" } as never).execute();
-    let publica = "";
+    let corpo: Record<string, unknown> = {};
     submitHeartbeatMock.mockImplementationOnce(async (_o: unknown, body: Record<string, unknown>) => {
-      publica = String(body.iacache_public_key);
-      expect(body.applied_offline_config_version).toBe(0);
-      return { status: 200, data: { success: true, ...emitir(publica, 1) } };
+      corpo = body;
+      return { status: 200, data: { success: true, offline_config: { type: "cmsaas.offline_config" }, offline_config_signature: "AA==" } };
     });
-    await runCmsaasHeartbeat();
-    expect(publica.length).toBeGreaterThan(40);
-    const ativa = await lerConfigOfflineAtiva(db);
-    expect(ativa?.version).toBe(1);
-    expect(ativa?.config.api_key).toBe("sk-ant-teste-nao-real");
-
-    submitHeartbeatMock.mockImplementationOnce(async (_o: unknown, body: Record<string, unknown>) => {
-      expect(body.applied_offline_config_version).toBe(1);
-      expect(body.iacache_public_key).toBe(publica);
-      return { status: 403, data: { success: false, license: { status: "suspended" }, signature: "ASSINATURA-DO-CMSAAS" } };
-    });
-    await runCmsaasHeartbeat();
-    expect(await lerConfigOfflineAtiva(db)).toBeNull();
-  });
-  it("403 de proxy/WAF (sem licença suspensa assinada pelo CMSaaS) NÃO apaga a config offline", async () => {
-    await admin.insertInto("platform_installation_status").values({ ...base, id: "singleton" } as never).execute();
-    let publica = "";
-    submitHeartbeatMock.mockImplementationOnce(async (_o: unknown, body: Record<string, unknown>) => {
-      publica = String(body.iacache_public_key);
-      return { status: 200, data: { success: true, ...emitir(publica, 1) } };
-    });
-    await runCmsaasHeartbeat();
-    expect((await lerConfigOfflineAtiva(db))?.version).toBe(1);
-    for (const data of [
-      { success: false, message: "Forbidden by WAF" },
-      { success: false, license: { status: "suspended" }, signature: "assinatura-forjada" },
-      { success: false, license: { status: "active" }, signature: "ASSINATURA-DO-CMSAAS" },
-    ]) {
-      submitHeartbeatMock.mockImplementationOnce(async () => ({ status: 403, data }));
-      await runCmsaasHeartbeat();
-      expect((await lerConfigOfflineAtiva(db))?.version).toBe(1);
-    }
-  });
-  it("envelope inválido não derruba o heartbeat nem ativa nada", async () => {
-    await admin.insertInto("platform_installation_status").values({ ...base, id: "singleton" } as never).execute();
-    submitHeartbeatMock.mockImplementationOnce(async () => ({ status: 200, data: { success: true, offline_config: { type: "x" }, offline_config_signature: "AA==" } }));
-    const r = await runCmsaasHeartbeat();
-    expect(r.httpStatus).toBe(200);
-    expect(await lerConfigOfflineAtiva(db)).toBeNull();
+    expect((await runCmsaasHeartbeat()).httpStatus).toBe(200);
+    expect(corpo).not.toHaveProperty("iacache_public_key");
+    expect(corpo).not.toHaveProperty("applied_offline_config_version");
+    expect(await admin.selectFrom("platform_iacache").selectAll().execute()).toEqual([]);
   });
 });
 
 describe("runIacacheUsageBatch", () => {
   it("não envia sem heartbeat bem-sucedido", async () => {
     await admin.insertInto("platform_installation_status").values({ id: "singleton", installation_id: INST, last_heartbeat_ok: false } as never).execute();
-    await garantirParIacache(db);
-    await registrarUsoOffline(db, uso(1));
+    await semear(1);
     const f = vi.fn();
     vi.stubGlobal("fetch", f);
     expect(await runIacacheUsageBatch()).toMatchObject({ parou: "sem_heartbeat_ok" });
@@ -174,9 +113,8 @@ describe("runIacacheUsageBatch", () => {
   });
   it("envia assinado, apaga aceito e deixa o recusado morto; sem loop de reenvio", async () => {
     await admin.insertInto("platform_installation_status").values({ ...base, id: "singleton" } as never).execute();
-    await garantirParIacache(db);
-    await registrarUsoOffline(db, uso(1));
-    await registrarUsoOffline(db, uso(2));
+    await semear(1);
+    await semear(2);
     const f = vi.fn(async (_u: string, init: RequestInit) => {
       const corpo = JSON.parse(init.body as string);
       return new Response(JSON.stringify({ success: true, batch_id: corpo.batch_id, duplicate: false, accepted: 1, duplicates: 0, rejected: [{ item_id: corpo.items[1].item_id, reason: "unpriceable" }], billed_cost_usd: 0.1 }), { status: 200 });
@@ -197,8 +135,7 @@ describe("runIacacheUsageBatch", () => {
   });
   it("CMSaaS fora: o lote fica congelado e volta idêntico no ciclo seguinte", async () => {
     await admin.insertInto("platform_installation_status").values({ ...base, id: "singleton" } as never).execute();
-    await garantirParIacache(db);
-    await registrarUsoOffline(db, uso(1));
+    await semear(1);
     const corpos: Array<{ batch_id: string }> = [];
     vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { corpos.push(JSON.parse(init.body as string)); return new Response("{}", { status: 503 }); }));
     expect(await runIacacheUsageBatch()).toMatchObject({ parou: "falha_de_envio", enviados: 0 });

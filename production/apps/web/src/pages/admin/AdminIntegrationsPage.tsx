@@ -27,6 +27,7 @@ import {
   type IntegrationProvider,
 } from "../../api/integrations.js";
 import { CustomEmailConnectionCard } from "../integrations/CustomEmailConnectionCard.js";
+import { DecisionMakersCard } from "../integrations/DecisionMakersCard.js";
 import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConnectionCard.js";
 import { useShellData } from "../../shell/useSession.js";
 import { AdminLayout } from "./AdminLayout.js";
@@ -39,8 +40,8 @@ const PROVIDER_LABEL: Record<IntegrationProvider, string> = {
   microsoft: "Microsoft 365",
 };
 const PROVIDER_ACCOUNT_LABEL: Record<IntegrationProvider, string> = {
-  google: "Gmail + Calendar",
-  microsoft: "Outlook + Calendar",
+  google: "Agenda (e-mail em revisão)",
+  microsoft: "Agenda (e-mail em revisão)",
 };
 const RESOURCE_LABEL: Record<string, string> = {
   gmail: "Gmail",
@@ -367,8 +368,8 @@ export function AdminIntegrationsPage() {
               <div className="flex flex-col gap-3">
                 <p className="max-w-2xl font-sans type-aux text-text-soft">
                   Conectar Google Workspace ou Microsoft 365 na aba <strong>E-mail</strong> já cobre
-                  o calendário daquela conta — na Microsoft o consentimento é o mesmo para e-mail e
-                  agenda. A conexão abaixo é para quem usa uma conta Google comum, sem Workspace.
+                  o calendário daquela conta. A conexão abaixo é para quem usa uma conta Google
+                  comum, sem Workspace.
                 </p>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <GoogleCalendarConnectionCard
@@ -388,10 +389,13 @@ export function AdminIntegrationsPage() {
             label: "Outras integrações",
             icon: <Puzzle />,
             content: (
-              <OtherIntegrationsTab
-                canConfigure={isOrgAdmin}
-                onConfigured={() => window.location.reload()}
-              />
+              <div className="flex flex-col gap-3">
+                <DecisionMakersCard canConfigure={isOrgAdmin} />
+                <OtherIntegrationsTab
+                  canConfigure={isOrgAdmin}
+                  onConfigured={() => window.location.reload()}
+                />
+              </div>
             ),
           },
           {

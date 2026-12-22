@@ -149,7 +149,7 @@ export function MyAccountPage() {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <CustomEmailConnectionCard
           title="Meu e-mail (IMAP/SMTP)"
-          description="Conexão pessoal — usada para enviar e receber e-mail com a sua própria caixa, independente da conexão da organização"
+          description="Conexão pessoal — usada para enviar e-mail pela sua própria caixa, independente da conexão da organização"
           getConnection={getCustomEmailPersonalConnection}
           saveConnection={saveCustomEmailPersonalConnection}
           disconnectConnection={disconnectCustomEmailPersonalConnection}

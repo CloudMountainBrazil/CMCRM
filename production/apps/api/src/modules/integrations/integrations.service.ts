@@ -30,8 +30,9 @@ import { encryptSecret } from "integrations-security";
 export type IntegrationProvider = "google" | "microsoft";
 
 const WATCH_RESOURCES_BY_PROVIDER: Record<IntegrationProvider, readonly string[]> = {
-  google: ["gmail", "google_calendar"],
-  microsoft: ["graph_mail", "graph_calendar"],
+  // Sem recurso de correio enquanto a integração estiver em revisão (22/12/2026).
+  google: ["google_calendar"],
+  microsoft: ["graph_calendar"],
 };
 
 interface WatchSummary {
@@ -149,6 +150,8 @@ export class IntegrationsService {
         "last_renewal_error as lastRenewalError",
       ])
       .where("connection_id", "=", connection.id)
+      // Watch de correio antigo não aparece: a leitura está desligada.
+      .where("resource", "in", [...WATCH_RESOURCES_BY_PROVIDER[provider]])
       .execute();
 
     return {

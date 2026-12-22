@@ -148,7 +148,7 @@ export class PlatformOperationsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "IAcache (D17), só leitura: impressão SHA-256 da pública X25519 da instalação, estado do envelope e itens do outbox recusados pelo CMSaaS, com o motivo",
+      "Uso offline antigo (IAcache, desligado) pendente de envio ou recusado pelo CMSaaS, com o motivo",
   })
   getIacache() {
     return this.subscription.getIacache();

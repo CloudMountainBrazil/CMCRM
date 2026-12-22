@@ -81,4 +81,16 @@ export class UpdateEnrichmentSettingsDto {
   @Min(0)
   @Max(365)
   refreshDays?: number;
+
+  /** N014: importar pessoas (decisores) da Econodata. Desligado por padrão. */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  decisionMakersEnabled?: boolean;
+
+  /** Obrigatório para LIGAR: o administrador leu o aviso e validou o fornecedor. */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  supplierNoticeAccepted?: boolean;
 }

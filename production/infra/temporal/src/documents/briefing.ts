@@ -2,8 +2,6 @@ import { gerarTextoViaGateway, type GatewayOptions } from "ai-gateway";
 import { resolveModelSpec } from "../ai/model-catalog.js";
 
 export interface BriefingUsage {
-  /** IAcache (D17): a chamada saiu pelo provedor direto. */
-  offline?: boolean;
   inputTokens: number;
   outputTokens: number;
   cachedInputTokens: number;
@@ -92,7 +90,6 @@ export async function generateMeetingBriefing(
     // se houve, já está DENTRO do custo cobrado, que é calculado do lado do CMSaaS.
     cachedInputTokens: 0,
     costUsd: resultado.custoCobradoUsd,
-    ...(resultado.origem === "offline" ? { offline: true } : {}),
   };
   return { briefing: { summary: parsed.summary ?? "", actionItems: parsed.actionItems ?? [] }, usage };
 }
