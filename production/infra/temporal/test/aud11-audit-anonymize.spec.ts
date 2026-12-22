@@ -49,18 +49,49 @@ describe("AUD11 — purga do titular: oculta o que é dele e o id dele no negóc
     const oppId = randomUUID();
     const taskId = randomUUID();
     const linhas: Array<[string, string, string, unknown]> = [
-      ["insert", "opportunities", oppId, { old: null, new: { id: oppId, owner_user_id: titular, presales_user_id: outro } }],
-      ["update", "opportunities", oppId, { old: { owner_user_id: titular }, new: { owner_user_id: outro } }],
-      ["insert", "tasks", taskId, { old: null, new: { id: taskId, created_by_user_id: titular, assignee_user_id: titular } }],
+      [
+        "insert",
+        "opportunities",
+        oppId,
+        { old: null, new: { id: oppId, owner_user_id: titular, presales_user_id: outro } },
+      ],
+      [
+        "update",
+        "opportunities",
+        oppId,
+        { old: { owner_user_id: titular }, new: { owner_user_id: outro } },
+      ],
+      [
+        "insert",
+        "tasks",
+        taskId,
+        { old: null, new: { id: taskId, created_by_user_id: titular, assignee_user_id: titular } },
+      ],
       ["insert", "sales_targets", randomUUID(), { old: null, new: { user_id: titular } }],
-      ["insert", "integration_calendar_connections", randomUUID(), { old: null, new: { user_id: titular } }],
-      ["insert", "today_digest_preferences", randomUUID(), { old: null, new: { user_id: titular } }],
+      [
+        "insert",
+        "integration_calendar_connections",
+        randomUUID(),
+        { old: null, new: { user_id: titular } },
+      ],
+      [
+        "insert",
+        "today_digest_preferences",
+        randomUUID(),
+        { old: null, new: { user_id: titular } },
+      ],
       ["insert", "opportunities", randomUUID(), { old: null, new: { owner_user_id: outro } }],
     ];
     for (const [action, entity_table, entity_id, changes] of linhas) {
       await migrator
         .insertInto("audit_log")
-        .values({ organization_id: orgId, action, entity_table, entity_id, changes: JSON.stringify(changes) })
+        .values({
+          organization_id: orgId,
+          action,
+          entity_table,
+          entity_id,
+          changes: JSON.stringify(changes),
+        })
         .execute();
     }
     const conta = async (tabela: string) =>
@@ -74,7 +105,9 @@ describe("AUD11 — purga do titular: oculta o que é dele e o id dele no negóc
       Number(
         (
           await sql<{ n: string }>`select count(*)::text n from audit_log
-            where organization_id = ${orgId} and changes::text like ${"%" + titular + "%"}`.execute(migrator)
+            where organization_id = ${orgId} and changes::text like ${"%" + titular + "%"}`.execute(
+            migrator,
+          )
         ).rows[0]!.n,
       );
     const oppAntes = await conta("opportunities");
@@ -100,7 +133,9 @@ describe("AUD11 — purga do titular: oculta o que é dele e o id dele no negóc
     // o outro usuário continua identificável, e o pseudônimo ocupa o lugar do titular
     const opp = await sql<{ owner: string; presales: string }>`
       select changes->'new'->>'owner_user_id' as owner, changes->'new'->>'presales_user_id' as presales
-      from audit_log where organization_id = ${orgId} and entity_id = ${oppId} and action = 'insert'`.execute(migrator);
+      from audit_log where organization_id = ${orgId} and entity_id = ${oppId} and action = 'insert'`.execute(
+      migrator,
+    );
     expect(opp.rows[0]!.presales).toBe(outro);
     expect(opp.rows[0]!.owner).not.toBe(titular);
     expect(opp.rows[0]!.owner).toMatch(/^[0-9a-f-]{36}$/);

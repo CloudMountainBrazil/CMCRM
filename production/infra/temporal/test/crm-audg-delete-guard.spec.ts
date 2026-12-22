@@ -58,8 +58,11 @@ async function linha(orgId: string, idade: string): Promise<string> {
 
 const existe = async (id: string) =>
   Number(
-    (await sql<{ n: string }>`select count(*)::text n from audit_log where id = ${id}`.execute(migrator))
-      .rows[0]!.n,
+    (
+      await sql<{ n: string }>`select count(*)::text n from audit_log where id = ${id}`.execute(
+        migrator,
+      )
+    ).rows[0]!.n,
   );
 
 describe("CRM-AUDG — DELETE e TRUNCATE do audit_log", () => {
@@ -97,7 +100,11 @@ describe("CRM-AUDG — DELETE e TRUNCATE do audit_log", () => {
     const velha = await linha(orgId, "40 days");
     await sql`insert into data_retention_policies (organization_id, data_type, retention_days, enabled)
       values (${orgId}, 'audit_log', 30, true)`.execute(migrator);
-    const r = await runRetentionSweep({ db: migrator, storageRoot: "/nonexistent", organizationId: orgId });
+    const r = await runRetentionSweep({
+      db: migrator,
+      storageRoot: "/nonexistent",
+      organizationId: orgId,
+    });
     expect(r.errors).toEqual([`${orgId}: tipo de dado desconhecido 'audit_log'`]);
     expect(r.deletedByType["audit_log"]).toBeUndefined();
     expect(await existe(velha)).toBe(1);

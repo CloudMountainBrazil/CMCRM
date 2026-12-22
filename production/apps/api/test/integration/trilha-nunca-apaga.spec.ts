@@ -76,7 +76,8 @@ const NOME = "Titular Trilha Perene";
 const EMAIL = "titular.trilha@exemplo.invalid";
 const FONE = "+55 11 98888-7777";
 const CPF = "123.456.789-09";
-const DO_TITULAR = /titular trilha perene|titular\.trilha@|98888-?7777|123\.456\.789-09|12345678909/i;
+const DO_TITULAR =
+  /titular trilha perene|titular\.trilha@|98888-?7777|123\.456\.789-09|12345678909/i;
 
 describe("trilha: eliminação oculta, nunca apaga", () => {
   it("pessoa: mesma contagem, nada do titular na trilha, reaplicar não muda, cadeia íntegra", async () => {
@@ -90,11 +91,20 @@ describe("trilha: eliminação oculta, nunca apaga", () => {
       .execute();
     const empresa = await createSyntheticCompany(org, "Empresa que fica");
     // texto livre de OUTRO registro citando o titular
-    await sql`update companies set last_interaction_summary = ${`Falar com ${NOME}, fone (11) 98888-7777, CPF ${CPF}, ou ${CPF.replace(/\D/g, "")}`}
-               where id = ${empresa}`.execute(migrator);
+    const semPontuacao = CPF.replace(/\D/g, "");
+    const citacao = ["Falar com", NOME, "fone (11) 98888-7777, CPF", CPF, "ou", semPontuacao].join(
+      " ",
+    );
+    await sql`update companies set last_interaction_summary = ${citacao} where id = ${empresa}`.execute(
+      migrator,
+    );
     await sql`insert into data_subject_requests (organization_id, kind, subject_type, subject_id, subject_label, status)
-              values (${org.id}, 'acesso', 'pessoa', ${personId}, ${NOME}, 'pendente')`.execute(migrator);
-    expect((await linhas(org.id)).filter((l) => DO_TITULAR.test(l.texto)).length).toBeGreaterThan(0);
+              values (${org.id}, 'acesso', 'pessoa', ${personId}, ${NOME}, 'pendente')`.execute(
+      migrator,
+    );
+    expect((await linhas(org.id)).filter((l) => DO_TITULAR.test(l.texto)).length).toBeGreaterThan(
+      0,
+    );
 
     const medidas: Array<{ antes: string[]; depois: string[]; mudadas: number }> = [];
     const temporal = temporalReal(medidas);
@@ -104,7 +114,7 @@ describe("trilha: eliminação oculta, nunca apaga", () => {
     const [m] = medidas;
     expect(m!.mudadas).toBeGreaterThan(0);
     // tudo o que existia continua, com quando/ação/objeto iguais; a única linha a mais é a da própria ocultação
-    expect(m!.depois.length).toBe(m!.antes.length + 1);
+    expect(m!.depois).toHaveLength(m!.antes.length + 1);
     expect(m!.depois).toEqual(expect.arrayContaining(m!.antes));
     const fim = await linhas(org.id);
     expect(fim.filter((l) => DO_TITULAR.test(l.texto)).map((l) => l.quem_quando_o_que)).toEqual([]);
@@ -147,7 +157,7 @@ describe("trilha: eliminação oculta, nunca apaga", () => {
       });
     await purga();
     const fim = await linhas(org.id);
-    expect(fim.length).toBe(meio.length + 1);
+    expect(fim).toHaveLength(meio.length + 1);
     expect(fim.filter((l) => l.actor === user.id)).toEqual([]);
     expect(fim.filter((l) => l.texto.includes(email))).toEqual([]);
     const autores = antes
@@ -180,7 +190,9 @@ describe("trilha: eliminação oculta, nunca apaga", () => {
         ),
       ).rejects.toThrow(/imutavel|permission denied/);
     }
-    await expect(sql`truncate audit_log`.execute(migrator)).rejects.toThrow(/TRUNCATE nao e permitido/);
+    await expect(sql`truncate audit_log`.execute(migrator)).rejects.toThrow(
+      /TRUNCATE nao e permitido/,
+    );
     const f = await sql<{ proname: string }>`
       select proname from pg_proc where prosrc ~* '(delete\\s+from|truncate)\\s+(public\\.)?audit_log\\M'`.execute(
       migrator,
@@ -191,18 +203,25 @@ describe("trilha: eliminação oculta, nunca apaga", () => {
 
   it("nenhum código do produto apaga, trunca ou desarma a trilha", () => {
     const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
-    const proibido =
-      /delete\s+from\s+(only\s+)?"?(public\.)?audit_log\b|deleteFrom\(\s*["'`]audit_log\b|truncate\s+(table\s+)?"?audit_log\b|disable\s+trigger\s+audit_log/i;
+    const proibido = [
+      /delete\s+from\s+(only\s+)?"?(public\.)?audit_log\b/i,
+      /deleteFrom\(\s*["'`]audit_log\b/,
+      /truncate\s+(table\s+)?"?audit_log\b/i,
+      /disable\s+trigger\s+audit_log/i,
+    ];
     const achados: string[] = [];
     const varrer = (dir: string) => {
       for (const nome of readdirSync(dir)) {
-        if (["node_modules", "dist", "test", "tests", "e2e", "migrations", "coverage"].includes(nome)) {
+        if (
+          ["node_modules", "dist", "test", "tests", "e2e", "migrations", "coverage"].includes(nome)
+        ) {
           continue;
         }
         const alvo = path.join(dir, nome);
         if (statSync(alvo).isDirectory()) varrer(alvo);
         else if (/\.(ts|tsx|js|mjs|sql|sh|py)$/.test(nome) && !/\.(spec|test)\./.test(nome)) {
-          if (proibido.test(readFileSync(alvo, "utf8"))) achados.push(path.relative(raiz, alvo));
+          const texto = readFileSync(alvo, "utf8");
+          if (proibido.some((p) => p.test(texto))) achados.push(path.relative(raiz, alvo));
         }
       }
     };

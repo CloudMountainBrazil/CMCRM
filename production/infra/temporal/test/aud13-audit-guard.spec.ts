@@ -49,10 +49,17 @@ async function novaOrg(): Promise<string> {
   return orgId;
 }
 
-async function linha(orgId: string, table: string, changes: unknown, entityId = randomUUID()): Promise<string> {
+async function linha(
+  orgId: string,
+  table: string,
+  changes: unknown,
+  entityId = randomUUID(),
+): Promise<string> {
   const r = await sql<{ id: string }>`
     insert into audit_log (organization_id, action, entity_table, entity_id, changes)
-    values (${orgId}, 'insert', ${table}, ${entityId}, ${JSON.stringify(changes)}::jsonb) returning id`.execute(migrator);
+    values (${orgId}, 'insert', ${table}, ${entityId}, ${JSON.stringify(changes)}::jsonb) returning id`.execute(
+    migrator,
+  );
   return r.rows[0]!.id;
 }
 
@@ -67,7 +74,12 @@ describe("AUD13 — purga grava a própria linha de auditoria", () => {
     await linha(orgId, "today_digest_preferences", { old: null, new: { user_id: titular } });
     await linha(orgId, "opportunities", { old: null, new: { owner_user_id: outro } });
 
-    const r = await purgeSubjectAuditTrail({ retentionDb: retention, organizationId: orgId, entityIds: [titular], localUserIds: [titular] });
+    const r = await purgeSubjectAuditTrail({
+      retentionDb: retention,
+      organizationId: orgId,
+      entityIds: [titular],
+      localUserIds: [titular],
+    });
     const contagens = { opportunities: 2, tasks: 1, today_digest_preferences: 1 };
     expect(r.anonymizedByTable).toEqual(contagens);
     expect(r.auditEntriesDeleted).toBe(0);
@@ -84,7 +96,12 @@ describe("AUD13 — purga grava a própria linha de auditoria", () => {
     expect(row.text).not.toContain(titular);
 
     // a linha da purga não é varrida por uma purga seguinte do mesmo titular
-    const r2 = await purgeSubjectAuditTrail({ retentionDb: retention, organizationId: orgId, entityIds: [titular], localUserIds: [titular] });
+    const r2 = await purgeSubjectAuditTrail({
+      retentionDb: retention,
+      organizationId: orgId,
+      entityIds: [titular],
+      localUserIds: [titular],
+    });
     expect(r2.auditEntriesDeleted + r2.auditEntriesAnonymized).toBe(0);
     const n = await sql<{ n: string }>`select count(*)::text n from audit_log
       where organization_id = ${orgId} and action = 'privacy.subject_purge'`.execute(migrator);
@@ -103,7 +120,9 @@ describe("AUD13 — trigger BEFORE UPDATE do audit_log", () => {
         ),
       ).rejects.toThrow(/permission denied|audit_log e imutavel/);
     }
-    const c = await sql<{ changes: unknown }>`select changes from audit_log where id = ${id}`.execute(migrator);
+    const c = await sql<{
+      changes: unknown;
+    }>`select changes from audit_log where id = ${id}`.execute(migrator);
     expect(c.rows[0]!.changes).toEqual({ old: null, new: { a: 1 } });
   });
 
@@ -111,7 +130,9 @@ describe("AUD13 — trigger BEFORE UPDATE do audit_log", () => {
     const orgId = await novaOrg();
     const id = await linha(orgId, "opportunities", { old: null, new: {} });
     await sql`grant update on audit_log to cmcrm_retention`.execute(migrator);
-    await sql`create policy aud13_tmp on audit_log for update to cmcrm_retention using (true)`.execute(migrator);
+    await sql`create policy aud13_tmp on audit_log for update to cmcrm_retention using (true)`.execute(
+      migrator,
+    );
     try {
       await expect(
         withTenant(retention, { organizationId: orgId }, async (trx) => {
@@ -128,10 +149,14 @@ describe("AUD13 — trigger BEFORE UPDATE do audit_log", () => {
   it("apagar usuário não tira o autor da trilha (sem FK, 0165)", async () => {
     const orgId = await novaOrg();
     const userId = randomUUID();
-    await sql`insert into users (id, organization_id, email, name) values (${userId}, ${orgId}, ${"aud13-" + userId.slice(0, 8) + "@example.invalid"}, 'AUD13')`.execute(migrator);
+    await sql`insert into users (id, organization_id, email, name) values (${userId}, ${orgId}, ${"aud13-" + userId.slice(0, 8) + "@example.invalid"}, 'AUD13')`.execute(
+      migrator,
+    );
     const id = randomUUID();
     await sql`insert into audit_log (id, organization_id, actor_user_id, action, entity_table, entity_id, changes)
-      values (${id}, ${orgId}, ${userId}, 'insert', 'tasks', ${randomUUID()}, '{}'::jsonb)`.execute(migrator);
+      values (${id}, ${orgId}, ${userId}, 'insert', 'tasks', ${randomUUID()}, '{}'::jsonb)`.execute(
+      migrator,
+    );
     await sql`delete from users where id = ${userId}`.execute(migrator);
     const r = await sql<{ actor_user_id: string | null; action: string }>`
       select actor_user_id, action from audit_log where id = ${id}`.execute(migrator);
@@ -143,14 +168,30 @@ describe("AUD13 — privilégios do audit_log", () => {
   it("cmcrm_app só SELECT/INSERT; cmcrm_retention só SELECT", async () => {
     const priv = async (role: string, p: string) =>
       (
-        await sql<{ ok: boolean }>`select has_table_privilege(${role}, 'audit_log', ${p}) as ok`.execute(migrator)
+        await sql<{
+          ok: boolean;
+        }>`select has_table_privilege(${role}, 'audit_log', ${p}) as ok`.execute(migrator)
       ).rows[0]!.ok;
-    expect([await priv("cmcrm_app", "SELECT"), await priv("cmcrm_app", "INSERT")]).toEqual([true, true]);
-    expect([await priv("cmcrm_app", "UPDATE"), await priv("cmcrm_app", "DELETE")]).toEqual([false, false]);
-    expect([await priv("cmcrm_retention", "SELECT"), await priv("cmcrm_retention", "DELETE")]).toEqual([true, false]);
-    expect([await priv("cmcrm_retention", "INSERT"), await priv("cmcrm_retention", "UPDATE")]).toEqual([false, false]);
+    expect([await priv("cmcrm_app", "SELECT"), await priv("cmcrm_app", "INSERT")]).toEqual([
+      true,
+      true,
+    ]);
+    expect([await priv("cmcrm_app", "UPDATE"), await priv("cmcrm_app", "DELETE")]).toEqual([
+      false,
+      false,
+    ]);
+    expect([
+      await priv("cmcrm_retention", "SELECT"),
+      await priv("cmcrm_retention", "DELETE"),
+    ]).toEqual([true, false]);
+    expect([
+      await priv("cmcrm_retention", "INSERT"),
+      await priv("cmcrm_retention", "UPDATE"),
+    ]).toEqual([false, false]);
     const col = await sql<{ ok: boolean }>`
-      select has_any_column_privilege('cmcrm_retention', 'audit_log', 'UPDATE') as ok`.execute(migrator);
+      select has_any_column_privilege('cmcrm_retention', 'audit_log', 'UPDATE') as ok`.execute(
+      migrator,
+    );
     expect(col.rows[0]!.ok).toBe(false);
   });
 });

@@ -3,10 +3,31 @@ import { ApplicationFailure } from "@temporalio/common";
 import { Connection, WorkflowClient } from "@temporalio/client";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { licencaEhReplay } from "./platform/license-replay.js";
-import { submitHeartbeat, verifyLicenseSignature, verificarLicencaComLog, callAiProxyGenerateText, ackCommand, fetchReleaseNotes, chavePublicaDoKid, avaliarKeyset, definirEstadoDoKeyset, estadoAtualDoKeyset, raizesDeKeyset, restaurarEstadoDoKeyset, versaoDoKeysetAplicado } from "./platform/cmsaas-client.js";
+import {
+  submitHeartbeat,
+  verifyLicenseSignature,
+  verificarLicencaComLog,
+  callAiProxyGenerateText,
+  ackCommand,
+  fetchReleaseNotes,
+  chavePublicaDoKid,
+  avaliarKeyset,
+  definirEstadoDoKeyset,
+  estadoAtualDoKeyset,
+  raizesDeKeyset,
+  restaurarEstadoDoKeyset,
+  versaoDoKeysetAplicado,
+} from "./platform/cmsaas-client.js";
 import { assinarUsageBatch } from "integrations-security";
-import { processarEntradaDoHeartbeat, registrarDesfechoDoForcamento } from "./platform/heartbeat-inbox.js";
-import { dispararAgendamentoVencido, executarApplyUpdate, registrarReleaseOferecida } from "./platform/update-state.js";
+import {
+  processarEntradaDoHeartbeat,
+  registrarDesfechoDoForcamento,
+} from "./platform/heartbeat-inbox.js";
+import {
+  dispararAgendamentoVencido,
+  executarApplyUpdate,
+  registrarReleaseOferecida,
+} from "./platform/update-state.js";
 import { getAppVersion } from "./platform/appVersion.js";
 import { coletarSystemInfo } from "./platform/system-info.js";
 import { coletarStatusDosServicos } from "./platform/services-check.js";
@@ -17,9 +38,39 @@ import {
   montarPayloadDoHeartbeat,
   recuarCursorDeLogs,
 } from "./platform/heartbeat-payload.js";
-import { addBudgetUsage, aplicarDesfechoDoLote, construirOfflineFallback, createDb, createPool, currentBudgetUsage, decidirDesfechoDoLote, garantirParIacache, montarCorpoDoLote, proximoLote, receberOfflineConfig, revogarConfigOffline, somaPendenteDoOutbox, tentativasDoLote, versaoOfflineAplicada, reconcileBudgetWithHeartbeat, whereOpportunityNotDeleted, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
+import {
+  addBudgetUsage,
+  aplicarDesfechoDoLote,
+  construirOfflineFallback,
+  createDb,
+  createPool,
+  currentBudgetUsage,
+  decidirDesfechoDoLote,
+  garantirParIacache,
+  montarCorpoDoLote,
+  proximoLote,
+  receberOfflineConfig,
+  revogarConfigOffline,
+  somaPendenteDoOutbox,
+  tentativasDoLote,
+  versaoOfflineAplicada,
+  reconcileBudgetWithHeartbeat,
+  whereOpportunityNotDeleted,
+  withScheduler,
+  withTenant,
+  resolveCmsaasApiKey,
+  type Database,
+} from "db";
 import { aplicarChaveDaLicenca, gravarKeysetGuardado, lerKeysetGuardado } from "db";
-import { applyValueTrailScrub, appendErasure, erasureLedgerConfigFromEnv, readErasuresSince, type ErasureKind, type ErasureLedgerEntry, type ErasureOrigin } from "db";
+import {
+  applyValueTrailScrub,
+  appendErasure,
+  erasureLedgerConfigFromEnv,
+  readErasuresSince,
+  type ErasureKind,
+  type ErasureLedgerEntry,
+  type ErasureOrigin,
+} from "db";
 import {
   entregarDemanda,
   reconciliarDemanda,
@@ -41,16 +92,31 @@ export type { EntregaResultado, UploadResultado };
 // F7 do doc 16 — os workflows do ciclo de vida declaram estes três como retorno.
 export type { AtualizacaoResultado, CancelamentoResultado, ExpurgoResultado };
 import { chaveDaTentativa } from "./ai/chave-da-tentativa.js";
-import { transcreverViaGateway, gerarEmbeddingsViaGateway, chaveDoPasso, GatewayConflitoDeIdempotenciaError, type GatewayOptions, type NaturezaDaChamada, type Atribuicao } from "ai-gateway";
+import {
+  transcreverViaGateway,
+  gerarEmbeddingsViaGateway,
+  chaveDoPasso,
+  GatewayConflitoDeIdempotenciaError,
+  type GatewayOptions,
+  type NaturezaDaChamada,
+  type Atribuicao,
+} from "ai-gateway";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeConfirmedContingencyEvents } from "./privacy/contingency-event-retention.js";
-import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
+import {
+  purgeSubjectAuditTrail,
+  runRetentionSweep,
+  type RetentionSweepResult,
+} from "./privacy/retention-sweep.js";
 import { capturePipelineHealthSnapshots } from "./health/pipeline-health-snapshot.js";
 import {
   captureAccountHealthSnapshots,
   type AccountHealthSnapshotResult,
 } from "./health/account-health-snapshot.js";
-import { runApprovalDeadlineSweep, type ApprovalDeadlineSweepResult } from "./approvals/approval-deadline-sweep.js";
+import {
+  runApprovalDeadlineSweep,
+  type ApprovalDeadlineSweepResult,
+} from "./approvals/approval-deadline-sweep.js";
 import {
   runAnalysisScheduleSweep,
   type AnalysisScheduleSweepResult,
@@ -72,7 +138,11 @@ export { DAILY_BRIEFING_PROMPT };
 import { sendDigestEmail } from "./integrations/digest-email.js";
 
 // Reexportados para os workflows tiparem o retorno das activities (mesmo padrão das demais).
-export type { AccountHealthSnapshotResult, AnalysisScheduleSweepResult, ApprovalDeadlineSweepResult };
+export type {
+  AccountHealthSnapshotResult,
+  AnalysisScheduleSweepResult,
+  ApprovalDeadlineSweepResult,
+};
 export type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snapshot.js";
 import type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snapshot.js";
 
@@ -82,9 +152,20 @@ import { scanWithClamav, type ScanResult } from "./scan/clamav-network-scan.js";
 import { extractDocumentText } from "./documents/text-extraction.js";
 import { chunkDocument, DEFAULT_CHUNKING_OPTIONS } from "./documents/chunking.js";
 import { BRIEFING_MODEL, generateMeetingBriefing } from "./documents/briefing.js";
-import { ENRICHMENT_MODEL, ENRICHMENT_PROVIDER, extractOpportunityEnrichment } from "./documents/opportunity-enrichment.js";
+import {
+  ENRICHMENT_MODEL,
+  ENRICHMENT_PROVIDER,
+  extractOpportunityEnrichment,
+} from "./documents/opportunity-enrichment.js";
 import { extractCnpjFromImage } from "./ai/cnpj-vision.js";
-import { createGoogleOAuth2Client, getGmailProfileEmailAddress, loadGoogleOAuthEnvConfig, refreshGoogleAccessToken, watchCalendar, watchGmail } from "./integrations/google-adapter.js";
+import {
+  createGoogleOAuth2Client,
+  getGmailProfileEmailAddress,
+  loadGoogleOAuthEnvConfig,
+  refreshGoogleAccessToken,
+  watchCalendar,
+  watchGmail,
+} from "./integrations/google-adapter.js";
 import {
   GraphThrottledError,
   createGraphSubscription,
@@ -95,7 +176,11 @@ import {
   renewGraphSubscription,
 } from "./integrations/microsoft-adapter.js";
 import { decryptSecret, encryptSecret } from "integrations-security";
-import { syncCustomEmailConnection, PUBLIC_WEBMAIL_DOMAINS, type CustomEmailConnectionRow } from "./integrations/imap-sync.js";
+import {
+  syncCustomEmailConnection,
+  PUBLIC_WEBMAIL_DOMAINS,
+  type CustomEmailConnectionRow,
+} from "./integrations/imap-sync.js";
 import {
   composeReadaiActionItems,
   composeReadaiBriefingSummary,
@@ -104,13 +189,30 @@ import {
   type ReadaiParticipant,
   type ReadaiTopic,
 } from "./integrations/readai-matching.js";
-import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyncSource, type CalendarSyncResult } from "./integrations/calendar-sync.js";
-import { ModelCallError, resolveActor, runAgentDryRun, runAgentToolLoop, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
+import {
+  syncGoogleCalendarSource,
+  syncMicrosoftCalendarSource,
+  type CalendarSyncSource,
+  type CalendarSyncResult,
+} from "./integrations/calendar-sync.js";
+import {
+  ModelCallError,
+  resolveActor,
+  runAgentDryRun,
+  runAgentToolLoop,
+  type RunAiAgentInput,
+  type RunAiAgentOutcome,
+} from "./ai/agent-runtime.js";
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
 import { buildSystemAiRunRow, PRICING_SOURCE_PROXY } from "./ai/system-ai-run.js";
 import { triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
 import { resolveAutomaticExecution } from "./ai/autonomy-api-client.js";
-import { elapsedDays, type BusinessCalendar, type BusinessHours, type HolidayRow } from "./sla/business-days.js";
+import {
+  elapsedDays,
+  type BusinessCalendar,
+  type BusinessHours,
+  type HolidayRow,
+} from "./sla/business-days.js";
 
 /**
  * Regra determinística (doc 07 §2.19, portada de
@@ -142,7 +244,10 @@ let dbInstance: Kysely<Database> | undefined;
 function getDb(): Kysely<Database> {
   if (!dbInstance) {
     const connectionString = process.env.APP_DATABASE_URL;
-    if (!connectionString) throw new Error("APP_DATABASE_URL ausente (worker do Temporal precisa do mesmo .env do apps/api)");
+    if (!connectionString)
+      throw new Error(
+        "APP_DATABASE_URL ausente (worker do Temporal precisa do mesmo .env do apps/api)",
+      );
     dbInstance = createDb(createPool(connectionString, 5));
   }
   return dbInstance;
@@ -159,7 +264,9 @@ function getRetentionDb(): Kysely<Database> {
   if (!retentionDbInstance) {
     const connectionString = process.env.RETENTION_DATABASE_URL;
     if (!connectionString)
-      throw new Error("RETENTION_DATABASE_URL ausente (worker do Temporal precisa do mesmo .env do apps/api)");
+      throw new Error(
+        "RETENTION_DATABASE_URL ausente (worker do Temporal precisa do mesmo .env do apps/api)",
+      );
     retentionDbInstance = createDb(createPool(connectionString, 2));
   }
   return retentionDbInstance;
@@ -440,7 +547,12 @@ export async function capturePipelineHealthActivity(
     await finishJobRun(db, jobRunId, result.errors.length > 0 ? "falhou" : "concluido", detail);
     return result;
   } catch (error) {
-    await finishJobRun(db, jobRunId, "falhou", error instanceof Error ? error.message : String(error));
+    await finishJobRun(
+      db,
+      jobRunId,
+      "falhou",
+      error instanceof Error ? error.message : String(error),
+    );
     throw error;
   }
 }
@@ -457,7 +569,9 @@ export interface RunRetentionSweepInput {
  * aqui fica só a fronteira de activity — pools, storage e o registro de progresso em
  * `job_runs` (mesmo padrão de `runSlaSweep`).
  */
-export async function runRetentionSweepActivity(input: RunRetentionSweepInput = {}): Promise<RetentionSweepResult> {
+export async function runRetentionSweepActivity(
+  input: RunRetentionSweepInput = {},
+): Promise<RetentionSweepResult> {
   const db = getDb();
   const jobRunId = await startJobRun(db, "retencao_lgpd", 1);
   try {
@@ -476,7 +590,9 @@ export async function runRetentionSweepActivity(input: RunRetentionSweepInput = 
       });
       if (eventos.deleted > 0) result.deletedByType["iam_contingency_event"] = eventos.deleted;
     } catch (error) {
-      result.errors.push(`iam_contingency_event: ${error instanceof Error ? error.message : String(error)}`);
+      result.errors.push(
+        `iam_contingency_event: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
     const total = Object.values(result.deletedByType).reduce((sum, n) => sum + n, 0);
     const detail = `${result.organizationsScanned} organização(ões), ${total} registro(s) expurgado(s), ${result.storageObjectsDeleted} arquivo(s) removido(s)${result.errors.length > 0 ? `, ${result.errors.length} erro(s)` : ""}`;
@@ -484,7 +600,12 @@ export async function runRetentionSweepActivity(input: RunRetentionSweepInput = 
     await finishJobRun(db, jobRunId, result.errors.length > 0 ? "falhou" : "concluido", detail);
     return result;
   } catch (error) {
-    await finishJobRun(db, jobRunId, "falhou", error instanceof Error ? error.message : String(error));
+    await finishJobRun(
+      db,
+      jobRunId,
+      "falhou",
+      error instanceof Error ? error.message : String(error),
+    );
     throw error;
   }
 }
@@ -569,7 +690,11 @@ export interface SlaSweepResult {
  * `organization_id`/RLS (dado da instalação inteira, mesmo raciocínio de
  * `platform_installation_status`) — `db` cru, nunca `withTenant`/`withScheduler`.
  */
-async function startJobRun(db: Kysely<Database>, kind: string, totalSteps: number): Promise<string> {
+async function startJobRun(
+  db: Kysely<Database>,
+  kind: string,
+  totalSteps: number,
+): Promise<string> {
   const row = await db
     .insertInto("job_runs")
     .values({ kind, status: "em_execucao", total_steps: totalSteps, completed_steps: 0 })
@@ -578,7 +703,11 @@ async function startJobRun(db: Kysely<Database>, kind: string, totalSteps: numbe
   return row.id;
 }
 
-async function advanceJobRun(db: Kysely<Database>, jobRunId: string, detail?: string): Promise<void> {
+async function advanceJobRun(
+  db: Kysely<Database>,
+  jobRunId: string,
+  detail?: string,
+): Promise<void> {
   await db
     .updateTable("job_runs")
     .set({ completed_steps: sql`completed_steps + 1`, ...(detail !== undefined ? { detail } : {}) })
@@ -586,10 +715,19 @@ async function advanceJobRun(db: Kysely<Database>, jobRunId: string, detail?: st
     .execute();
 }
 
-async function finishJobRun(db: Kysely<Database>, jobRunId: string, status: "concluido" | "falhou", detail?: string): Promise<void> {
+async function finishJobRun(
+  db: Kysely<Database>,
+  jobRunId: string,
+  status: "concluido" | "falhou",
+  detail?: string,
+): Promise<void> {
   await db
     .updateTable("job_runs")
-    .set({ status, finished_at: new Date().toISOString(), ...(detail !== undefined ? { detail } : {}) })
+    .set({
+      status,
+      finished_at: new Date().toISOString(),
+      ...(detail !== undefined ? { detail } : {}),
+    })
     .where("id", "=", jobRunId)
     .execute();
 }
@@ -605,7 +743,14 @@ export async function notifyUser(
   trx: Transaction<Database>,
   organizationId: string,
   userId: string,
-  input: { kind: string; title: string; body?: string; route: string; sourceTable?: string; sourceId?: string },
+  input: {
+    kind: string;
+    title: string;
+    body?: string;
+    route: string;
+    sourceTable?: string;
+    sourceId?: string;
+  },
 ): Promise<void> {
   await trx
     .insertInto("notifications")
@@ -629,9 +774,20 @@ export async function notifyUser(
 async function notifyOrgAdmins(
   trx: Transaction<Database>,
   organizationId: string,
-  input: { kind: string; title: string; body?: string; route: string; sourceTable?: string; sourceId?: string },
+  input: {
+    kind: string;
+    title: string;
+    body?: string;
+    route: string;
+    sourceTable?: string;
+    sourceId?: string;
+  },
 ): Promise<void> {
-  const admins = await trx.selectFrom("users").select("id").where("role", "=", "org_admin").execute();
+  const admins = await trx
+    .selectFrom("users")
+    .select("id")
+    .where("role", "=", "org_admin")
+    .execute();
   for (const admin of admins) {
     await notifyUser(trx, organizationId, admin.id, input);
   }
@@ -677,7 +833,9 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
   try {
     for (const org of organizations) {
       // Fase 3 (A3/A4): limites e calendário DESTA organização, não do processo.
-      const reassignThresholdDays = Number(org.slaReassignThresholdDays ?? FALLBACK_REASSIGN_THRESHOLD_DAYS);
+      const reassignThresholdDays = Number(
+        org.slaReassignThresholdDays ?? FALLBACK_REASSIGN_THRESHOLD_DAYS,
+      );
       const alertThresholdDays = Number(org.slaAlertThresholdDays ?? FALLBACK_ALERT_THRESHOLD_DAYS);
 
       await withTenant(db, { organizationId: org.id }, async (trx) => {
@@ -708,9 +866,16 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
          */
         const stalled = await trx
           .selectFrom("opportunities")
-          .select(["id", "name", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"])
+          .select([
+            "id",
+            "name",
+            "owner_user_id as ownerUserId",
+            "last_contact_at as lastContactAt",
+          ])
           .where("status", "=", "aberta")
-          .where(sql<boolean>`last_contact_at < now() - (${alertThresholdDays} || ' days')::interval`)
+          .where(
+            sql<boolean>`last_contact_at < now() - (${alertThresholdDays} || ' days')::interval`,
+          )
           .$call(whereOpportunityNotDeleted)
           .execute();
 
@@ -735,24 +900,43 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
               .executeTakeFirst();
 
             if (!alreadyReassigned && opportunity.ownerUserId) {
-              const owner = await trx.selectFrom("users").select("team_id as teamId").where("id", "=", opportunity.ownerUserId).executeTakeFirst();
+              const owner = await trx
+                .selectFrom("users")
+                .select("team_id as teamId")
+                .where("id", "=", opportunity.ownerUserId)
+                .executeTakeFirst();
               const team = owner?.teamId
-                ? await trx.selectFrom("teams").select("manager_user_id as managerUserId").where("id", "=", owner.teamId).executeTakeFirst()
+                ? await trx
+                    .selectFrom("teams")
+                    .select("manager_user_id as managerUserId")
+                    .where("id", "=", owner.teamId)
+                    .executeTakeFirst()
                 : undefined;
               const managerUserId = team?.managerUserId;
               // AUD-CMCRM-004: gestor que não está ativo (inativo, removido, convite pendente) não
               // recebe a oportunidade — ela vai para a fila sem dono (owner NULL), não fica com o dono atual.
               const manager = managerUserId
-                ? await trx.selectFrom("users").select("status").where("id", "=", managerUserId).executeTakeFirst()
+                ? await trx
+                    .selectFrom("users")
+                    .select("status")
+                    .where("id", "=", managerUserId)
+                    .executeTakeFirst()
                 : undefined;
               const managerAtivo = manager?.status === "ativo";
               const newOwnerId = managerUserId ? (managerAtivo ? managerUserId : null) : undefined;
               if (managerUserId && !managerAtivo && managerUserId !== opportunity.ownerUserId) {
-                logger.info({ organizationId: org.id, opportunityId: opportunity.id }, "sla: gestor da equipe não está ativo; oportunidade vai para a fila sem dono");
+                logger.info(
+                  { organizationId: org.id, opportunityId: opportunity.id },
+                  "sla: gestor da equipe não está ativo; oportunidade vai para a fila sem dono",
+                );
               }
 
               if (newOwnerId !== undefined && newOwnerId !== opportunity.ownerUserId) {
-                await trx.updateTable("opportunities").set({ owner_user_id: newOwnerId }).where("id", "=", opportunity.id).execute();
+                await trx
+                  .updateTable("opportunities")
+                  .set({ owner_user_id: newOwnerId })
+                  .where("id", "=", opportunity.id)
+                  .execute();
                 await trx
                   .insertInto("sla_events")
                   .values({
@@ -833,7 +1017,13 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
         // oportunidade sai da consulta abaixo naturalmente (WHERE já exige data no passado).
         const closingOverdue = await trx
           .selectFrom("opportunities")
-          .select(["id", "name", "owner_user_id as ownerUserId", "company_id as companyId", "expected_close_date as expectedCloseDate"])
+          .select([
+            "id",
+            "name",
+            "owner_user_id as ownerUserId",
+            "company_id as companyId",
+            "expected_close_date as expectedCloseDate",
+          ])
           .where("status", "=", "aberta")
           .where("expected_close_date", "is not", null)
           .where(sql<boolean>`expected_close_date < current_date`)
@@ -851,7 +1041,9 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
             .executeTakeFirst();
           if (alreadyFlagged) continue;
 
-          const daysOverdue = Math.floor((Date.now() - new Date(opportunity.expectedCloseDate).getTime()) / 86_400_000);
+          const daysOverdue = Math.floor(
+            (Date.now() - new Date(opportunity.expectedCloseDate).getTime()) / 86_400_000,
+          );
           const opportunityRoute = `/app/opportunities?q=${encodeURIComponent(opportunity.name)}`;
 
           await trx
@@ -907,7 +1099,12 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
       await advanceJobRun(db, jobRunId, `${org.id}`);
     }
   } catch (err) {
-    await finishJobRun(db, jobRunId, "falhou", err instanceof Error ? err.message : "falha desconhecida no sweep de SLA");
+    await finishJobRun(
+      db,
+      jobRunId,
+      "falhou",
+      err instanceof Error ? err.message : "falha desconhecida no sweep de SLA",
+    );
     throw err;
   }
 
@@ -933,7 +1130,10 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
 
 function getStorageRoot(): string {
   const root = process.env.FILESYSTEM_STORAGE_ROOT;
-  if (!root) throw new Error("FILESYSTEM_STORAGE_ROOT ausente (worker do Temporal precisa do mesmo .env de apps/api)");
+  if (!root)
+    throw new Error(
+      "FILESYSTEM_STORAGE_ROOT ausente (worker do Temporal precisa do mesmo .env de apps/api)",
+    );
   return root;
 }
 
@@ -973,13 +1173,16 @@ const TRANSCRICAO_MODEL = "whisper-1";
  * do Temporal. Ausente (workflow em voo de antes desta versão), o gateway sorteia uma por
  * chamada e o retry não fica coberto, mas nada quebra.
  */
-async function opcoesDoGateway(natureza: NaturezaDaChamada, idempotencyKey?: string): Promise<GatewayOptions> {
+async function opcoesDoGateway(
+  natureza: NaturezaDaChamada,
+  idempotencyKey?: string,
+): Promise<GatewayOptions> {
   const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
   const { apiKey } = await resolveCmsaasApiKey(getDb());
   if (!apiKey) {
     throw new Error(
       "A IA está indisponível: a chave da instalação no CMSaaS não está configurada. " +
-        "Um administrador precisa cadastrá-la em Administração → Subscrição."
+        "Um administrador precisa cadastrá-la em Administração → Subscrição.",
     );
   }
   // IAcache (D17): o fallback direto só existe com envelope ativo, não revogado, dentro de
@@ -990,9 +1193,18 @@ async function opcoesDoGateway(natureza: NaturezaDaChamada, idempotencyKey?: str
   try {
     offline = await construirOfflineFallback(getDb());
   } catch (erro) {
-    logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "iacache: falha ao ler a configuração offline; seguindo sem fallback");
+    logger.warn(
+      { erro: erro instanceof Error ? erro.message : String(erro) },
+      "iacache: falha ao ler a configuração offline; seguindo sem fallback",
+    );
   }
-  return { baseUrl, apiKey, natureza, ...(idempotencyKey ? { idempotencyKey } : {}), ...(offline ? { offline } : {}) };
+  return {
+    baseUrl,
+    apiKey,
+    natureza,
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+    ...(offline ? { offline } : {}),
+  };
 }
 
 /** 409 do proxy (chave já vista) é definitivo: vira falha NÃO retentável em vez de gastar as tentativas do Temporal. */
@@ -1001,7 +1213,11 @@ async function comConflitoDefinitivo<T>(chamada: () => Promise<T>): Promise<T> {
     return await chamada();
   } catch (err) {
     if (err instanceof GatewayConflitoDeIdempotenciaError)
-      throw ApplicationFailure.create({ message: err.message, type: "IdempotencyConflict", nonRetryable: true });
+      throw ApplicationFailure.create({
+        message: err.message,
+        type: "IdempotencyConflict",
+        nonRetryable: true,
+      });
     throw err;
   }
 }
@@ -1039,7 +1255,9 @@ export interface ExtractAndChunkDocumentResult {
 
 /** Extração real (PDF via `pdfjs-dist`, texto puro lido direto -- U-INT-05/INT-012, ver
  * `text-extraction.ts`) + chunking com overlap (ADR 0010 §4.4/§4.5). */
-export async function extractAndChunkDocumentActivity(input: ScanDocumentInput): Promise<ExtractAndChunkDocumentResult> {
+export async function extractAndChunkDocumentActivity(
+  input: ScanDocumentInput,
+): Promise<ExtractAndChunkDocumentResult> {
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
   const extracted = await extractDocumentText(data);
   const chunks = chunkDocument(extracted, DEFAULT_CHUNKING_OPTIONS);
@@ -1061,7 +1279,12 @@ export interface EmbedDocumentChunksResult {
  * activity agora GRAVA os vetores em `document_chunks` ela mesma (mesmo destino que
  * `persistDocumentResultActivity` já usava) e devolve só contagem/custo.
  */
-export async function embedDocumentChunksActivity(input: { chunks: ReturnType<typeof chunkDocument>; organizationId: string; documentId: string; idempotencyKey?: string }): Promise<EmbedDocumentChunksResult> {
+export async function embedDocumentChunksActivity(input: {
+  chunks: ReturnType<typeof chunkDocument>;
+  organizationId: string;
+  documentId: string;
+  idempotencyKey?: string;
+}): Promise<EmbedDocumentChunksResult> {
   if (input.chunks.length === 0) return { embeddedChunks: 0, totalCostUsd: 0 };
 
   // Fase 2 (doc 14 §2 item 4): o custo de embeddings já era calculado e persistido na PRÓPRIA
@@ -1088,11 +1311,13 @@ export async function embedDocumentChunksActivity(input: { chunks: ReturnType<ty
   const chaveEfetiva = chaveDaTentativa(input.idempotencyKey);
   for (let inicio = 0; inicio < input.chunks.length; inicio += TAMANHO_LOTE_EMBEDDINGS) {
     const lote = input.chunks.slice(inicio, inicio + TAMANHO_LOTE_EMBEDDINGS).map((c) => c.text);
-    const resultado = await comConflitoDefinitivo(async () => gerarEmbeddingsViaGateway(
-      await opcoesDoGateway("assincrono", chaveDoPasso(chaveEfetiva, `lote-${inicio}`)),
-      { taskType: "sistema:embeddings-documento", texts: lote },
-      { agentKey: "sistema:embeddings-documento", triggerType: "automation" }
-    ));
+    const resultado = await comConflitoDefinitivo(async () =>
+      gerarEmbeddingsViaGateway(
+        await opcoesDoGateway("assincrono", chaveDoPasso(chaveEfetiva, `lote-${inicio}`)),
+        { taskType: "sistema:embeddings-documento", texts: lote },
+        { agentKey: "sistema:embeddings-documento", triggerType: "automation" },
+      ),
+    );
     // `assincrono` nunca devolve `ok: false` — ele lança. Este ramo existe para o dia em que alguém
     // mudar a natureza da chamada e não perceber que o retorno passou a poder ser falha.
     if (!resultado.ok) throw new Error(resultado.motivo);
@@ -1174,7 +1399,9 @@ export interface ExtractCnpjFromImageResult {
   costUsd: number;
 }
 
-export async function extractCnpjFromImageActivity(input: ExtractCnpjFromImageInput): Promise<ExtractCnpjFromImageResult> {
+export async function extractCnpjFromImageActivity(
+  input: ExtractCnpjFromImageInput,
+): Promise<ExtractCnpjFromImageResult> {
   const db = getDb();
   // Revisão de segurança da fase (Médio #2): o arquivo NÃO é apagado aqui. Apagar num
   // `finally` deixava o retry do Temporal inútil — a 2ª tentativa falhava com `ENOENT`,
@@ -1183,7 +1410,13 @@ export async function extractCnpjFromImageActivity(input: ExtractCnpjFromImageIn
   // (`finishCnpjOcrRunActivity`), que roda uma única vez, com sucesso ou com falha definitiva.
   await assertAiAllowance(db, input.organizationId, "ocr-cnpj");
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
-  const { cnpj, usage } = await comConflitoDefinitivo(async () => extractCnpjFromImage(await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)), data, input.mimeType));
+  const { cnpj, usage } = await comConflitoDefinitivo(async () =>
+    extractCnpjFromImage(
+      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)),
+      data,
+      input.mimeType,
+    ),
+  );
   return {
     cnpj,
     tokensInput: usage.inputTokens,
@@ -1208,7 +1441,9 @@ export interface FinishCnpjOcrRunInput {
   errorMessage?: string;
 }
 
-export async function finishCnpjOcrRunActivity(input: FinishCnpjOcrRunInput): Promise<{ status: string }> {
+export async function finishCnpjOcrRunActivity(
+  input: FinishCnpjOcrRunInput,
+): Promise<{ status: string }> {
   const db = getDb();
   const costUsd = input.extraction?.costUsd ?? 0;
   const status = input.errorMessage ? "falha" : input.cnpj ? "concluido" : "sem_resultado";
@@ -1244,7 +1479,9 @@ export async function finishCnpjOcrRunActivity(input: FinishCnpjOcrRunInput): Pr
   // esforço — se o worker morrer entre a extração e aqui, o arquivo fica órfão (registrado
   // como pendência: não há varredura de órfãos para o prefixo `cnpj-ocr`).
   if (input.storageKey) {
-    await deleteObject(getStorageRoot(), input.organizationId, input.storageKey).catch(() => undefined);
+    await deleteObject(getStorageRoot(), input.organizationId, input.storageKey).catch(
+      () => undefined,
+    );
   }
   return { status };
 }
@@ -1274,7 +1511,9 @@ export interface PersistDocumentResultInput {
  * própria `embedDocumentChunksActivity`, no momento em que gera o vetor. Aqui só chegam números
  * pequenos (contagem, custo).
  */
-export async function persistDocumentResultActivity(input: PersistDocumentResultInput): Promise<void> {
+export async function persistDocumentResultActivity(
+  input: PersistDocumentResultInput,
+): Promise<void> {
   const db = getDb();
   await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     await trx
@@ -1333,7 +1572,10 @@ export async function proposeOpportunityEnrichmentActivity(
     trx
       .selectFrom("documents")
       .innerJoin("opportunities", "opportunities.id", "documents.opportunity_id")
-      .select(["documents.opportunity_id as opportunityId", "opportunities.name as opportunityName"])
+      .select([
+        "documents.opportunity_id as opportunityId",
+        "opportunities.name as opportunityName",
+      ])
       .where("documents.id", "=", input.documentId)
       .$call(whereOpportunityNotDeleted)
       .executeTakeFirst(),
@@ -1359,10 +1601,15 @@ export async function proposeOpportunityEnrichmentActivity(
 
   await assertAiAllowance(db, input.organizationId, "enriquecimento-edital");
 
-  const { campos, usage } = await comConflitoDefinitivo(async () => extractOpportunityEnrichment(await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)), {
-    opportunityName: documento.opportunityName,
-    text: texto,
-  }));
+  const { campos, usage } = await comConflitoDefinitivo(async () =>
+    extractOpportunityEnrichment(
+      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)),
+      {
+        opportunityName: documento.opportunityName,
+        text: texto,
+      },
+    ),
+  );
 
   const linhas = Object.entries(campos).filter(
     (par): par is [string, string] => typeof par[1] === "string" && par[1].length > 0,
@@ -1485,7 +1732,9 @@ export interface TranscribeMeetingRecordingResult {
  * 0010 §5). `provider` gravado explicitamente na tabela `meetings` para nunca confundir com o
  * default — diarização e o provider default seguem pendentes de credencial Deepgram.
  */
-export async function transcribeMeetingRecordingActivity(input: TranscribeMeetingRecordingInput): Promise<TranscribeMeetingRecordingResult> {
+export async function transcribeMeetingRecordingActivity(
+  input: TranscribeMeetingRecordingInput,
+): Promise<TranscribeMeetingRecordingResult> {
   // Fase 2 (doc 14 §2 item 4): permissão e orçamento verificados ANTES de mandar o áudio —
   // até aqui a transcrição rodava mesmo com a IA desligada na organização.
   const db = getDb();
@@ -1496,15 +1745,17 @@ export async function transcribeMeetingRecordingActivity(input: TranscribeMeetin
   // Fase 4 do doc 14 (D18): a outra das duas que não tinham caminho pelo proxy. O endpoint é
   // `/v1/audio/transcriptions`, e a cobrança é POR MINUTO de áudio — a rota nova do CMSaaS
   // aprendeu essa forma de precificar junto com a rota em si.
-  const resultado = await comConflitoDefinitivo(async () => transcreverViaGateway(
-    await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)),
-    {
-      taskType: "sistema:transcricao-reuniao",
-      mimeType: input.declaredMimeType,
-      base64Data: data.toString("base64"),
-    },
-    { agentKey: "sistema:transcricao-reuniao", triggerType: "automation" }
-  ));
+  const resultado = await comConflitoDefinitivo(async () =>
+    transcreverViaGateway(
+      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)),
+      {
+        taskType: "sistema:transcricao-reuniao",
+        mimeType: input.declaredMimeType,
+        base64Data: data.toString("base64"),
+      },
+      { agentKey: "sistema:transcricao-reuniao", triggerType: "automation" },
+    ),
+  );
   if (!resultado.ok) throw new Error(resultado.motivo);
   const { text, audioSeconds: durationSeconds } = resultado.dados;
 
@@ -1521,7 +1772,12 @@ export async function transcribeMeetingRecordingActivity(input: TranscribeMeetin
     summary: { durationSeconds, characters: text.length },
   });
 
-  return { text, provider: `${TRANSCRICAO_PROVIDER}:${TRANSCRICAO_MODEL}`, durationSeconds, costUsd: resultado.custoCobradoUsd };
+  return {
+    text,
+    provider: `${TRANSCRICAO_PROVIDER}:${TRANSCRICAO_MODEL}`,
+    durationSeconds,
+    costUsd: resultado.custoCobradoUsd,
+  };
 }
 
 export interface GenerateBriefingInput {
@@ -1535,14 +1791,21 @@ export interface GenerateBriefingInput {
 }
 
 /** Briefing real via chamada direta à OpenAI Chat Completions (ADR 0010, doc 10 §3 Fase 6). */
-export async function generateMeetingBriefingActivity(input: GenerateBriefingInput): Promise<{ summary: string; actionItems: string[] }> {
+export async function generateMeetingBriefingActivity(
+  input: GenerateBriefingInput,
+): Promise<{ summary: string; actionItems: string[] }> {
   const db = getDb();
   await assertAiAllowance(db, input.organizationId, "briefing-reuniao");
 
   // Fase 4 do doc 14 (D11): o briefing SEMPRE coube nas rotas antigas do proxy — é um
   // chat/completions com `response_format: json_object`, que é exatamente `generate-json`. O que
   // faltava não era caminho, era a decisão de usá-lo.
-  const { briefing, usage } = await comConflitoDefinitivo(async () => generateMeetingBriefing(await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)), input));
+  const { briefing, usage } = await comConflitoDefinitivo(async () =>
+    generateMeetingBriefing(
+      await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)),
+      input,
+    ),
+  );
 
   // Fase 2: o `usage` real (tokens de entrada/saída + custo) era simplesmente descartado aqui.
   await recordSystemAiRun(db, input.organizationId, {
@@ -1572,35 +1835,41 @@ export interface PersistMeetingResultInput {
   errorMessage?: string;
 }
 
-export async function persistMeetingResultActivity(input: PersistMeetingResultInput): Promise<void> {
+export async function persistMeetingResultActivity(
+  input: PersistMeetingResultInput,
+): Promise<void> {
   const db = getDb();
   // Fase 7 do doc 14 — o gatilho que faltava: dispara o agente `reunioes` de verdade depois do
   // processamento real terminar, e SÓ quando terminou com sucesso (`status === 'processada'`)
   // — uma reunião com falha de scan/transcrição não tem conteúdo real para o agente ler. Só
   // dispara quando a reunião tem uma oportunidade real vinculada (o agente `reunioes` roda com
   // `targetType: 'opportunity'`; sem oportunidade, não há alvo real para propor nada).
-  const opportunityIdForTrigger = await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
-    await trx
-      .updateTable("meetings")
-      .set({
-        status: input.status,
-        transcript_text: input.transcriptText ?? null,
-        transcript_provider: input.transcriptProvider ?? null,
-        briefing_summary: input.briefingSummary ?? null,
-        briefing_action_items: input.briefingActionItems ?? null,
-        processing_error: input.errorMessage ?? null,
-      })
-      .where("id", "=", input.meetingId)
-      .execute();
+  const opportunityIdForTrigger = await withTenant(
+    db,
+    { organizationId: input.organizationId },
+    async (trx) => {
+      await trx
+        .updateTable("meetings")
+        .set({
+          status: input.status,
+          transcript_text: input.transcriptText ?? null,
+          transcript_provider: input.transcriptProvider ?? null,
+          briefing_summary: input.briefingSummary ?? null,
+          briefing_action_items: input.briefingActionItems ?? null,
+          processing_error: input.errorMessage ?? null,
+        })
+        .where("id", "=", input.meetingId)
+        .execute();
 
-    if (input.status !== "processada") return null;
-    const meeting = await trx
-      .selectFrom("meetings")
-      .select(["opportunity_id as opportunityId"])
-      .where("id", "=", input.meetingId)
-      .executeTakeFirst();
-    return meeting?.opportunityId ?? null;
-  });
+      if (input.status !== "processada") return null;
+      const meeting = await trx
+        .selectFrom("meetings")
+        .select(["opportunity_id as opportunityId"])
+        .where("id", "=", input.meetingId)
+        .executeTakeFirst();
+      return meeting?.opportunityId ?? null;
+    },
+  );
 
   if (opportunityIdForTrigger) {
     await triggerMeetingAgentRun(db, input.organizationId, opportunityIdForTrigger);
@@ -1631,7 +1900,9 @@ export interface WatchRenewalActivityResult {
   expiresAtMs: number | null;
 }
 
-export async function renewGmailWatchActivity(input: GoogleWatchRenewalActivityInput): Promise<WatchRenewalActivityResult> {
+export async function renewGmailWatchActivity(
+  input: GoogleWatchRenewalActivityInput,
+): Promise<WatchRenewalActivityResult> {
   const db = getDb();
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const connection = await trx
@@ -1642,7 +1913,9 @@ export async function renewGmailWatchActivity(input: GoogleWatchRenewalActivityI
     if (!connection?.refreshTokenEncrypted) {
       await trx
         .updateTable("integration_watches")
-        .set({ last_renewal_error: "conexão Google sem refresh token (desconectada ou nunca conectada)." })
+        .set({
+          last_renewal_error: "conexão Google sem refresh token (desconectada ou nunca conectada).",
+        })
         .where("connection_id", "=", input.connectionId)
         .where("resource", "=", "gmail")
         .execute();
@@ -1651,26 +1924,40 @@ export async function renewGmailWatchActivity(input: GoogleWatchRenewalActivityI
     try {
       const config = loadGoogleOAuthEnvConfig();
       const topicName = process.env.GOOGLE_PUBSUB_TOPIC;
-      if (!topicName) throw new Error("GOOGLE_PUBSUB_TOPIC ausente — necessário para o watch real do Gmail (ADR 0008).");
+      if (!topicName)
+        throw new Error(
+          "GOOGLE_PUBSUB_TOPIC ausente — necessário para o watch real do Gmail (ADR 0008).",
+        );
       const client = createGoogleOAuth2Client(config);
       await refreshGoogleAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
       const { expirationEpochMs } = await watchGmail(client, topicName);
       await trx
         .updateTable("integration_watches")
-        .set({ watch_expires_at: new Date(expirationEpochMs).toISOString(), last_renewed_at: new Date().toISOString(), last_renewal_error: null })
+        .set({
+          watch_expires_at: new Date(expirationEpochMs).toISOString(),
+          last_renewed_at: new Date().toISOString(),
+          last_renewal_error: null,
+        })
         .where("connection_id", "=", input.connectionId)
         .where("resource", "=", "gmail")
         .execute();
       return { expiresAtMs: expirationEpochMs };
     } catch (err) {
       const message = err instanceof Error ? err.message : "Falha ao renovar watch do Gmail.";
-      await trx.updateTable("integration_watches").set({ last_renewal_error: message }).where("connection_id", "=", input.connectionId).where("resource", "=", "gmail").execute();
+      await trx
+        .updateTable("integration_watches")
+        .set({ last_renewal_error: message })
+        .where("connection_id", "=", input.connectionId)
+        .where("resource", "=", "gmail")
+        .execute();
       return { expiresAtMs: null };
     }
   });
 }
 
-export async function renewCalendarWatchActivity(input: GoogleWatchRenewalActivityInput): Promise<WatchRenewalActivityResult> {
+export async function renewCalendarWatchActivity(
+  input: GoogleWatchRenewalActivityInput,
+): Promise<WatchRenewalActivityResult> {
   const db = getDb();
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const connection = await trx
@@ -1688,20 +1975,38 @@ export async function renewCalendarWatchActivity(input: GoogleWatchRenewalActivi
     try {
       const config = loadGoogleOAuthEnvConfig();
       const webhookUrl = process.env.GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL;
-      if (!webhookUrl) throw new Error("GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL ausente — necessário para o watch real do Calendar (ADR 0008, exige túnel HTTPS público).");
+      if (!webhookUrl)
+        throw new Error(
+          "GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL ausente — necessário para o watch real do Calendar (ADR 0008, exige túnel HTTPS público).",
+        );
       const client = createGoogleOAuth2Client(config);
       await refreshGoogleAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
-      const channelToken = watch.clientStateEncrypted ? decryptSecret(watch.clientStateEncrypted) : randomUUID();
-      const { expirationEpochMs } = await watchCalendar(client, { channelId: watch.id, webhookUrl, channelToken });
+      const channelToken = watch.clientStateEncrypted
+        ? decryptSecret(watch.clientStateEncrypted)
+        : randomUUID();
+      const { expirationEpochMs } = await watchCalendar(client, {
+        channelId: watch.id,
+        webhookUrl,
+        channelToken,
+      });
       await trx
         .updateTable("integration_watches")
-        .set({ watch_expires_at: new Date(expirationEpochMs).toISOString(), last_renewed_at: new Date().toISOString(), last_renewal_error: null, client_state_encrypted: encryptSecret(channelToken) })
+        .set({
+          watch_expires_at: new Date(expirationEpochMs).toISOString(),
+          last_renewed_at: new Date().toISOString(),
+          last_renewal_error: null,
+          client_state_encrypted: encryptSecret(channelToken),
+        })
         .where("id", "=", watch.id)
         .execute();
       return { expiresAtMs: expirationEpochMs };
     } catch (err) {
       const message = err instanceof Error ? err.message : "Falha ao renovar watch do Calendar.";
-      await trx.updateTable("integration_watches").set({ last_renewal_error: message }).where("id", "=", watch.id).execute();
+      await trx
+        .updateTable("integration_watches")
+        .set({ last_renewal_error: message })
+        .where("id", "=", watch.id)
+        .execute();
       return { expiresAtMs: null };
     }
   });
@@ -1713,7 +2018,9 @@ export interface MicrosoftSubscriptionRenewalActivityInput {
   resource: "graph_mail" | "graph_calendar";
 }
 
-export async function renewGraphSubscriptionActivity(input: MicrosoftSubscriptionRenewalActivityInput): Promise<WatchRenewalActivityResult> {
+export async function renewGraphSubscriptionActivity(
+  input: MicrosoftSubscriptionRenewalActivityInput,
+): Promise<WatchRenewalActivityResult> {
   const db = getDb();
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const connection = await trx
@@ -1723,27 +2030,53 @@ export async function renewGraphSubscriptionActivity(input: MicrosoftSubscriptio
       .executeTakeFirst();
     const watch = await trx
       .selectFrom("integration_watches")
-      .select(["id", "external_resource_id as externalResourceId", "client_state_encrypted as clientStateEncrypted"])
+      .select([
+        "id",
+        "external_resource_id as externalResourceId",
+        "client_state_encrypted as clientStateEncrypted",
+      ])
       .where("connection_id", "=", input.connectionId)
       .where("resource", "=", input.resource)
       .executeTakeFirst();
-    if (!connection?.refreshTokenEncrypted || !connection.msTenantId || !watch) return { expiresAtMs: null };
+    if (!connection?.refreshTokenEncrypted || !connection.msTenantId || !watch)
+      return { expiresAtMs: null };
     try {
       const config = loadMicrosoftOAuthEnvConfig();
       const notificationUrl = process.env.MS_GRAPH_NOTIFICATION_PUBLIC_URL;
-      if (!notificationUrl) throw new Error("MS_GRAPH_NOTIFICATION_PUBLIC_URL ausente — necessário para a subscription real do Graph (ADR 0009, exige túnel HTTPS público).");
+      if (!notificationUrl)
+        throw new Error(
+          "MS_GRAPH_NOTIFICATION_PUBLIC_URL ausente — necessário para a subscription real do Graph (ADR 0009, exige túnel HTTPS público).",
+        );
       const client = createMicrosoftConfidentialClient(config, connection.msTenantId);
-      const { accessToken } = await refreshMicrosoftAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
+      const { accessToken } = await refreshMicrosoftAccessToken(
+        client,
+        decryptSecret(connection.refreshTokenEncrypted),
+      );
 
       if (watch.externalResourceId) {
         const renewed = await renewGraphSubscription(accessToken, watch.externalResourceId);
-        await trx.updateTable("integration_watches").set({ watch_expires_at: renewed.expirationDateTime, last_renewed_at: new Date().toISOString(), last_renewal_error: null }).where("id", "=", watch.id).execute();
+        await trx
+          .updateTable("integration_watches")
+          .set({
+            watch_expires_at: renewed.expirationDateTime,
+            last_renewed_at: new Date().toISOString(),
+            last_renewal_error: null,
+          })
+          .where("id", "=", watch.id)
+          .execute();
         return { expiresAtMs: Date.parse(renewed.expirationDateTime) };
       }
 
-      const clientState = watch.clientStateEncrypted ? decryptSecret(watch.clientStateEncrypted) : randomUUID();
+      const clientState = watch.clientStateEncrypted
+        ? decryptSecret(watch.clientStateEncrypted)
+        : randomUUID();
       const resourcePath = input.resource === "graph_mail" ? "/me/messages" : "/me/events";
-      const created = await createGraphSubscription(accessToken, resourcePath, notificationUrl, clientState);
+      const created = await createGraphSubscription(
+        accessToken,
+        resourcePath,
+        notificationUrl,
+        clientState,
+      );
       await trx
         .updateTable("integration_watches")
         .set({
@@ -1760,8 +2093,13 @@ export async function renewGraphSubscriptionActivity(input: MicrosoftSubscriptio
       if (err instanceof GraphThrottledError) {
         throw ApplicationFailure.create({ message: err.message, nextRetryDelay: err.retryAfterMs });
       }
-      const message = err instanceof Error ? err.message : "Falha ao renovar subscription do Graph.";
-      await trx.updateTable("integration_watches").set({ last_renewal_error: message }).where("id", "=", watch.id).execute();
+      const message =
+        err instanceof Error ? err.message : "Falha ao renovar subscription do Graph.";
+      await trx
+        .updateTable("integration_watches")
+        .set({ last_renewal_error: message })
+        .where("id", "=", watch.id)
+        .execute();
       return { expiresAtMs: null };
     }
   });
@@ -1785,11 +2123,18 @@ export interface IngestNotificationResult {
  * isso. `getGmailProfileEmailAddress` é a chamada real mínima possível hoje: prova que o
  * token (se existisse um real) seria de fato usado contra a Gmail API, nunca mockado.
  */
-export async function ingestGoogleNotificationActivity(input: IngestGoogleNotificationInput): Promise<IngestNotificationResult> {
+export async function ingestGoogleNotificationActivity(
+  input: IngestGoogleNotificationInput,
+): Promise<IngestNotificationResult> {
   const db = getDb();
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
-    const connection = await trx.selectFrom("integration_connections").select(["refresh_token_encrypted as refreshTokenEncrypted"]).where("id", "=", input.connectionId).executeTakeFirst();
-    if (!connection?.refreshTokenEncrypted) return { messagesIngested: 0, error: "conexão Google sem refresh token." };
+    const connection = await trx
+      .selectFrom("integration_connections")
+      .select(["refresh_token_encrypted as refreshTokenEncrypted"])
+      .where("id", "=", input.connectionId)
+      .executeTakeFirst();
+    if (!connection?.refreshTokenEncrypted)
+      return { messagesIngested: 0, error: "conexão Google sem refresh token." };
     try {
       const config = loadGoogleOAuthEnvConfig();
       const client = createGoogleOAuth2Client(config);
@@ -1797,7 +2142,10 @@ export async function ingestGoogleNotificationActivity(input: IngestGoogleNotifi
       await getGmailProfileEmailAddress(client);
       return { messagesIngested: 0 };
     } catch (err) {
-      return { messagesIngested: 0, error: err instanceof Error ? err.message : "Falha ao sincronizar Gmail." };
+      return {
+        messagesIngested: 0,
+        error: err instanceof Error ? err.message : "Falha ao sincronizar Gmail.",
+      };
     }
   });
 }
@@ -1809,7 +2157,9 @@ export interface IngestMicrosoftNotificationInput {
 }
 
 /** PENDENTE de execução real (ADR 0009 §5): `/delta` real com `@odata.deltaLink` persistido — mesma disciplina do Google acima. */
-export async function ingestMicrosoftNotificationActivity(input: IngestMicrosoftNotificationInput): Promise<IngestNotificationResult> {
+export async function ingestMicrosoftNotificationActivity(
+  input: IngestMicrosoftNotificationInput,
+): Promise<IngestNotificationResult> {
   const db = getDb();
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const connection = await trx
@@ -1817,16 +2167,23 @@ export async function ingestMicrosoftNotificationActivity(input: IngestMicrosoft
       .select(["refresh_token_encrypted as refreshTokenEncrypted", "ms_tenant_id as msTenantId"])
       .where("id", "=", input.connectionId)
       .executeTakeFirst();
-    if (!connection?.refreshTokenEncrypted || !connection.msTenantId) return { messagesIngested: 0, error: "conexão Microsoft sem refresh token." };
+    if (!connection?.refreshTokenEncrypted || !connection.msTenantId)
+      return { messagesIngested: 0, error: "conexão Microsoft sem refresh token." };
     try {
       const config = loadMicrosoftOAuthEnvConfig();
       const client = createMicrosoftConfidentialClient(config, connection.msTenantId);
-      const { accessToken } = await refreshMicrosoftAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
+      const { accessToken } = await refreshMicrosoftAccessToken(
+        client,
+        decryptSecret(connection.refreshTokenEncrypted),
+      );
       const path = input.resource === "graph_mail" ? "/me/messages/delta" : "/me/events/delta";
       await graphGetDelta(accessToken, path);
       return { messagesIngested: 0 };
     } catch (err) {
-      return { messagesIngested: 0, error: err instanceof Error ? err.message : "Falha ao sincronizar Microsoft Graph." };
+      return {
+        messagesIngested: 0,
+        error: err instanceof Error ? err.message : "Falha ao sincronizar Microsoft Graph.",
+      };
     }
   });
 }
@@ -1903,7 +2260,11 @@ interface FinishRunPatch {
  * de reunião, transcrição e OCR de CNPJ. Antes só o agente somava — os outros três descartavam
  * o `usage` e o painel de orçamento reportava menos do que a fatura (doc 14 §4.1 item 2).
  */
-async function addMonthlyUsage(db: Kysely<Database>, organizationId: string, costUsd: number): Promise<void> {
+async function addMonthlyUsage(
+  db: Kysely<Database>,
+  organizationId: string,
+  costUsd: number,
+): Promise<void> {
   if (!(costUsd > 0)) return;
   await withTenant(db, { organizationId }, (trx) => addBudgetUsage(trx, organizationId, costUsd));
 }
@@ -1917,15 +2278,33 @@ async function addMonthlyUsage(db: Kysely<Database>, organizationId: string, cos
  * organização (instalação dedicada) — com várias, não há como repartir e o acumulador segue só
  * pelo incremento em tempo real. Nunca derruba o heartbeat.
  */
-async function reconciliarOrcamentoComHeartbeat(db: Kysely<Database>, ciclo: unknown, enviadoEm: Date): Promise<void> {
+async function reconciliarOrcamentoComHeartbeat(
+  db: Kysely<Database>,
+  ciclo: unknown,
+  enviadoEm: Date,
+): Promise<void> {
   try {
-    const organizacoes = await withScheduler(db, (trx) => trx.selectFrom("organizations").select(["id"]).execute());
+    const organizacoes = await withScheduler(db, (trx) =>
+      trx.selectFrom("organizations").select(["id"]).execute(),
+    );
     if (organizacoes.length !== 1) return;
     const organizationId = organizacoes[0]!.id;
     const offlineNaoEnviado = await somaPendenteDoOutbox(db);
-    await withTenant(db, { organizationId }, (trx) => reconcileBudgetWithHeartbeat(trx, organizationId, ciclo, enviadoEm, new Date(), offlineNaoEnviado));
+    await withTenant(db, { organizationId }, (trx) =>
+      reconcileBudgetWithHeartbeat(
+        trx,
+        organizationId,
+        ciclo,
+        enviadoEm,
+        new Date(),
+        offlineNaoEnviado,
+      ),
+    );
   } catch (erro) {
-    logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "r6f: falha ao conciliar o acumulador de orçamento com o heartbeat");
+    logger.warn(
+      { erro: erro instanceof Error ? erro.message : String(erro) },
+      "r6f: falha ao conciliar o acumulador de orçamento com o heartbeat",
+    );
   }
 }
 
@@ -1957,7 +2336,12 @@ const BASELINE_AUTONOMY_BY_AGENT: Record<string, string> = {
 // o mesmo lugar de onde o painel de orçamento e o card de billing da Fase 3 leem.
 // =============================================================================================
 
-export type SystemAiTask = "briefing-reuniao" | "transcricao-reuniao" | "ocr-cnpj" | "embeddings-documento" | "enriquecimento-edital";
+export type SystemAiTask =
+  | "briefing-reuniao"
+  | "transcricao-reuniao"
+  | "ocr-cnpj"
+  | "embeddings-documento"
+  | "enriquecimento-edital";
 
 /** Erro de política (IA desligada / orçamento estourado). Não é falha transitória: retentar não resolve. */
 export class AiNotAllowedError extends Error {
@@ -1967,7 +2351,10 @@ export class AiNotAllowedError extends Error {
    * nisso só atrasa a mensagem que o usuário precisa ler.
    */
   readonly nonRetryable = true;
-  constructor(readonly reason: "ia_desativada" | "orcamento_excedido", message: string) {
+  constructor(
+    readonly reason: "ia_desativada" | "orcamento_excedido",
+    message: string,
+  ) {
     super(message);
     this.name = "AiNotAllowedError";
   }
@@ -1978,7 +2365,11 @@ export class AiNotAllowedError extends Error {
  * ADR 0005 §3.7) — agora compartilhado com as tarefas de sistema, que não o tinham. Inclui o
  * virada real do acumulado quando vira o ciclo de cobrança (`ai_current_month_key` guarda a chave do período).
  */
-async function assertAiAllowance(db: Kysely<Database>, organizationId: string, task: SystemAiTask): Promise<void> {
+async function assertAiAllowance(
+  db: Kysely<Database>,
+  organizationId: string,
+  task: SystemAiTask,
+): Promise<void> {
   const org = await withTenant(db, { organizationId }, (trx) =>
     trx
       .selectFrom("organizations")
@@ -1988,14 +2379,22 @@ async function assertAiAllowance(db: Kysely<Database>, organizationId: string, t
   );
 
   if (!org.aiEnabled) {
-    throw new AiNotAllowedError("ia_desativada", `IA desativada pela organização (organizations.ai_enabled=false) — tarefa '${task}' não executada`);
+    throw new AiNotAllowedError(
+      "ia_desativada",
+      `IA desativada pela organização (organizations.ai_enabled=false) — tarefa '${task}' não executada`,
+    );
   }
 
   // Período do orçamento = ciclo de cobrança do CMSaaS (fallback: mês civil); a virada refaz o acumulador.
-  const { usageUsd: currentUsage } = await withTenant(db, { organizationId }, (trx) => currentBudgetUsage(trx, organizationId));
+  const { usageUsd: currentUsage } = await withTenant(db, { organizationId }, (trx) =>
+    currentBudgetUsage(trx, organizationId),
+  );
   const budget = Number(org.monthlyBudgetUsd);
   if (currentUsage >= budget) {
-    throw new AiNotAllowedError("orcamento_excedido", `orçamento de IA do ciclo (US$ ${budget.toFixed(2)}) já atingido — tarefa '${task}' não executada`);
+    throw new AiNotAllowedError(
+      "orcamento_excedido",
+      `orçamento de IA do ciclo (US$ ${budget.toFixed(2)}) já atingido — tarefa '${task}' não executada`,
+    );
   }
 }
 
@@ -2032,7 +2431,12 @@ async function recordSystemAiRun(
   return aiRunId.id;
 }
 
-async function finishAiRun(db: Kysely<Database>, organizationId: string, runId: string, patch: FinishRunPatch): Promise<void> {
+async function finishAiRun(
+  db: Kysely<Database>,
+  organizationId: string,
+  runId: string,
+  patch: FinishRunPatch,
+): Promise<void> {
   await withTenant(db, { organizationId }, (trx) =>
     trx
       .updateTable("ai_runs")
@@ -2040,17 +2444,25 @@ async function finishAiRun(db: Kysely<Database>, organizationId: string, runId: 
         status: patch.status,
         ...(patch.output !== undefined ? { output: JSON.stringify(patch.output) } : {}),
         ...(patch.evidence !== undefined ? { evidence: patch.evidence } : {}),
-        ...(patch.confidence !== undefined ? { confidence: patch.confidence === null ? null : String(patch.confidence) } : {}),
+        ...(patch.confidence !== undefined
+          ? { confidence: patch.confidence === null ? null : String(patch.confidence) }
+          : {}),
         ...(patch.tokensInput !== undefined ? { tokens_input: patch.tokensInput } : {}),
         ...(patch.tokensOutput !== undefined ? { tokens_output: patch.tokensOutput } : {}),
-        ...(patch.tokensCachedInput !== undefined ? { tokens_cached_input: patch.tokensCachedInput } : {}),
-        ...(patch.tokensCacheWrite !== undefined ? { tokens_cache_write: patch.tokensCacheWrite } : {}),
+        ...(patch.tokensCachedInput !== undefined
+          ? { tokens_cached_input: patch.tokensCachedInput }
+          : {}),
+        ...(patch.tokensCacheWrite !== undefined
+          ? { tokens_cache_write: patch.tokensCacheWrite }
+          : {}),
         ...(patch.provider !== undefined ? { provider: patch.provider } : {}),
         ...(patch.model !== undefined ? { model: patch.model } : {}),
         ...(patch.pricingSource !== undefined ? { pricing_source: patch.pricingSource } : {}),
         ...(patch.origin !== undefined ? { origin: patch.origin } : {}),
         ...(patch.costUsd !== undefined ? { cost_usd: String(patch.costUsd) } : {}),
-        ...(patch.relatedApprovalId !== undefined ? { related_approval_id: patch.relatedApprovalId } : {}),
+        ...(patch.relatedApprovalId !== undefined
+          ? { related_approval_id: patch.relatedApprovalId }
+          : {}),
         ...(patch.errorMessage !== undefined ? { error_message: patch.errorMessage } : {}),
         finished_at: new Date().toISOString(),
       })
@@ -2076,7 +2488,9 @@ export interface FinishAiRunOnWorkflowFailureInput {
  * Guarda de idempotência igual à de `runAiAgentActivity`: só grava se a linha ainda estiver
  * 'em_execucao' — nunca sobrescreve um status terminal que outra tentativa já tenha gravado.
  */
-export async function finishAiRunOnWorkflowFailureActivity(input: FinishAiRunOnWorkflowFailureInput): Promise<{ status: string }> {
+export async function finishAiRunOnWorkflowFailureActivity(
+  input: FinishAiRunOnWorkflowFailureInput,
+): Promise<{ status: string }> {
   const db = getDb();
   const existingRun = await withTenant(db, { organizationId: input.organizationId }, (trx) =>
     trx.selectFrom("ai_runs").select(["status"]).where("id", "=", input.runId).executeTakeFirst(),
@@ -2084,7 +2498,10 @@ export async function finishAiRunOnWorkflowFailureActivity(input: FinishAiRunOnW
   if (existingRun && existingRun.status !== "em_execucao") {
     return { status: existingRun.status };
   }
-  await finishAiRun(db, input.organizationId, input.runId, { status: "falha", errorMessage: input.errorMessage.slice(0, 1000) });
+  await finishAiRun(db, input.organizationId, input.runId, {
+    status: "falha",
+    errorMessage: input.errorMessage.slice(0, 1000),
+  });
   return { status: "falha" };
 }
 
@@ -2211,7 +2628,9 @@ export async function expireStuckAiRunsActivity(
  * `ai_current_month_key`); (3) nenhuma credencial resolvida (nem BYO nem chave de
  * plataforma). Só depois disso o loop real de tool-calling roda (`runAgentToolLoop`).
  */
-export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promise<RunAiAgentActivityResult> {
+export async function runAiAgentActivity(
+  input: RunAiAgentActivityInput,
+): Promise<RunAiAgentActivityResult> {
   const db = getDb();
   const organizationId = input.organizationId;
 
@@ -2220,7 +2639,9 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // uma execução JÁ terminada (chamada de IA real já cobrada, aprovação já criada) refaria a
   // chamada e poderia duplicar a aprovação. Curto-circuita se `ai_runs.status` já não é mais
   // 'em_execucao'.
-  const existingRun = await withTenant(db, { organizationId }, (trx) => trx.selectFrom("ai_runs").select(["status"]).where("id", "=", input.runId).executeTakeFirst());
+  const existingRun = await withTenant(db, { organizationId }, (trx) =>
+    trx.selectFrom("ai_runs").select(["status"]).where("id", "=", input.runId).executeTakeFirst(),
+  );
   if (existingRun && existingRun.status !== "em_execucao") {
     return { status: existingRun.status };
   }
@@ -2228,10 +2649,7 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   const org = await withTenant(db, { organizationId }, (trx) =>
     trx
       .selectFrom("organizations")
-      .select([
-        "ai_enabled as aiEnabled",
-        "ai_monthly_budget_usd as monthlyBudgetUsd",
-      ])
+      .select(["ai_enabled as aiEnabled", "ai_monthly_budget_usd as monthlyBudgetUsd"])
       .where("id", "=", organizationId)
       .executeTakeFirstOrThrow(),
   );
@@ -2240,10 +2658,15 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // `ai_agent_settings` guarda o liga/desliga por agente e o nível de autonomia; quando não há
   // linha, valem os defaults (habilitado, autonomia baseline do catálogo).
   const agentSettings = await withTenant(db, { organizationId }, (trx) =>
-    trx.selectFrom("ai_agent_settings").select(["enabled", "autonomy_level as autonomyLevel"]).where("agent_key", "=", input.agentKey).executeTakeFirst(),
+    trx
+      .selectFrom("ai_agent_settings")
+      .select(["enabled", "autonomy_level as autonomyLevel"])
+      .where("agent_key", "=", input.agentKey)
+      .executeTakeFirst(),
   );
   const agentEnabled = agentSettings?.enabled ?? true;
-  const autonomyLevel = agentSettings?.autonomyLevel ?? BASELINE_AUTONOMY_BY_AGENT[input.agentKey] ?? null;
+  const autonomyLevel =
+    agentSettings?.autonomyLevel ?? BASELINE_AUTONOMY_BY_AGENT[input.agentKey] ?? null;
 
   // Item 11: o disparo AUTOMÁTICO (`ai-agent-trigger.ts`) não passava por
   // `AiAgentsService.run()` e por isso ignorava o toggle por agente — um agente desligado na
@@ -2252,7 +2675,9 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   if (!agentEnabled) {
     await finishAiRun(db, organizationId, input.runId, {
       status: "bloqueado_configuracao",
-      output: { reason: `o agente '${input.agentKey}' está desabilitado para esta organização (ai_agent_settings.enabled=false)` },
+      output: {
+        reason: `o agente '${input.agentKey}' está desabilitado para esta organização (ai_agent_settings.enabled=false)`,
+      },
     });
     return { status: "bloqueado_configuracao" };
   }
@@ -2264,22 +2689,33 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   if (autonomyLevel === "sempre_humana" && isAutomaticTrigger) {
     await finishAiRun(db, organizationId, input.runId, {
       status: "bloqueado_autonomia",
-      output: { reason: `autonomia 'sempre_humana': o agente '${input.agentKey}' só executa quando uma pessoa solicita`, autonomyLevel },
+      output: {
+        reason: `autonomia 'sempre_humana': o agente '${input.agentKey}' só executa quando uma pessoa solicita`,
+        autonomyLevel,
+      },
     });
     return { status: "bloqueado_autonomia" };
   }
 
   if (!org.aiEnabled) {
-    await finishAiRun(db, organizationId, input.runId, { status: "sem_provedor", output: { reason: "IA desativada pela organização (organizations.ai_enabled=false)" } });
+    await finishAiRun(db, organizationId, input.runId, {
+      status: "sem_provedor",
+      output: { reason: "IA desativada pela organização (organizations.ai_enabled=false)" },
+    });
     return { status: "sem_provedor" };
   }
 
   // Período do orçamento = ciclo de cobrança do CMSaaS (fallback: mês civil); a virada refaz o acumulador.
-  const { usageUsd: currentUsage } = await withTenant(db, { organizationId }, (trx) => currentBudgetUsage(trx, organizationId));
+  const { usageUsd: currentUsage } = await withTenant(db, { organizationId }, (trx) =>
+    currentBudgetUsage(trx, organizationId),
+  );
 
   const budget = Number(org.monthlyBudgetUsd);
   if (currentUsage >= budget) {
-    await finishAiRun(db, organizationId, input.runId, { status: "orcamento_excedido", output: { reason: `orçamento de IA do ciclo (US$ ${budget.toFixed(2)}) já atingido` } });
+    await finishAiRun(db, organizationId, input.runId, {
+      status: "orcamento_excedido",
+      output: { reason: `orçamento de IA do ciclo (US$ ${budget.toFixed(2)}) já atingido` },
+    });
     return { status: "orcamento_excedido" };
   }
 
@@ -2352,10 +2788,19 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     outcome = await runAgentDryRun("openai", runtimeInput, actorId, db, loopOptions);
   } else {
     try {
-      outcome = await runAgentToolLoop("openai", gateway, atribuicao, runtimeInput, actorId, db, loopOptions);
+      outcome = await runAgentToolLoop(
+        "openai",
+        gateway,
+        atribuicao,
+        runtimeInput,
+        actorId,
+        db,
+        loopOptions,
+      );
     } catch (err) {
       const partial = (err as { partialOutcome?: RunAiAgentOutcome }).partialOutcome;
-      if (partial && partial.costUsd > 0) await addMonthlyUsage(db, organizationId, partial.costUsd);
+      if (partial && partial.costUsd > 0)
+        await addMonthlyUsage(db, organizationId, partial.costUsd);
 
       const status = err instanceof ModelCallError ? err.status : null;
       const transient = err instanceof ModelCallError ? err.retryable : true;
@@ -2368,7 +2813,11 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
         throw err;
       }
       const message = err instanceof Error ? err.message : String(err);
-      await finishAiRun(db, organizationId, input.runId, { status: "falha", output: { reason: "a execução de IA falhou (via CMSaaS)" }, errorMessage: message.slice(0, 1000) });
+      await finishAiRun(db, organizationId, input.runId, {
+        status: "falha",
+        output: { reason: "a execução de IA falhou (via CMSaaS)" },
+        errorMessage: message.slice(0, 1000),
+      });
       return { status: "falha" };
     }
   }
@@ -2399,30 +2848,54 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   };
   // O trace de retentativas entra no output da execução — é a evidência visível de que o
   // retry disparou (critério de aceite do doc 14 §2: "o trace mostra o retry").
-  const outputWithTrace = outcome.retryTrace?.length ? { ...outcome.output, retryTrace: outcome.retryTrace } : outcome.output;
+  const outputWithTrace = outcome.retryTrace?.length
+    ? { ...outcome.output, retryTrace: outcome.retryTrace }
+    : outcome.output;
 
   if (outcome.status === "falha") {
-    await finishAiRun(db, organizationId, input.runId, { status: "falha", output: outputWithTrace, errorMessage: outcome.errorMessage, ...commonPatch });
+    await finishAiRun(db, organizationId, input.runId, {
+      status: "falha",
+      output: outputWithTrace,
+      errorMessage: outcome.errorMessage,
+      ...commonPatch,
+    });
     return { status: "falha" };
   }
 
   // Fase 2 (doc 14 §2 item 7): truncamento tem status próprio e NÃO é sucesso.
   if (outcome.status === "truncado") {
-    await finishAiRun(db, organizationId, input.runId, { status: "truncado", output: outputWithTrace, errorMessage: outcome.errorMessage, ...commonPatch });
+    await finishAiRun(db, organizationId, input.runId, {
+      status: "truncado",
+      output: outputWithTrace,
+      errorMessage: outcome.errorMessage,
+      ...commonPatch,
+    });
     return { status: "truncado" };
   }
 
   if (outcome.status === "concluido" || input.mode === "dry_run" || input.mode === "teste_real") {
     // dry_run/teste_real nunca criam aprovação/efeito real (doc 10 §3: "trace/dry-run real"; teste_real é o teste real sem efeito, CMCRM-051) mesmo que o modelo tenha proposto uma ação.
-    await finishAiRun(db, organizationId, input.runId, { status: "concluido", output: outputWithTrace, ...commonPatch });
+    await finishAiRun(db, organizationId, input.runId, {
+      status: "concluido",
+      output: outputWithTrace,
+      ...commonPatch,
+    });
 
     // Fase 20 (copiloto flutuante) — a Activity é quem sabe o texto final real e o
     // `tool_trace` real desta execução; insere a mensagem real do assistente direto em
     // `copilot_messages` AQUI (nunca no polling do NestJS, que só enxerga `ai_runs.status`).
     // Só quando a execução REAL (nunca dry_run) do agente `copiloto` concluiu de verdade com
     // uma conversa real associada — `CopilotService` nunca dispara `copiloto` em dry_run.
-    if (input.agentKey === "copiloto" && input.mode === "real" && outcome.status === "concluido" && input.conversationId) {
-      const rawSummary = typeof (outcome.output as { summary?: unknown }).summary === "string" ? (outcome.output as { summary: string }).summary : "";
+    if (
+      input.agentKey === "copiloto" &&
+      input.mode === "real" &&
+      outcome.status === "concluido" &&
+      input.conversationId
+    ) {
+      const rawSummary =
+        typeof (outcome.output as { summary?: unknown }).summary === "string"
+          ? (outcome.output as { summary: string }).summary
+          : "";
       // Achado real de validação e2e (Fase 20): quando o modelo conclui sem chamar nenhuma
       // tool estruturada (`toolCalls.length === 0` em `agent-runtime.ts`), `summary` é
       // `result.message.content` cru — e, em parte real das respostas capturadas, o próprio
@@ -2476,7 +2949,12 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // esse caso — a aprovação era criada de verdade, mas ficava INVISÍVEL em `ApprovalsService.
   // list()`/`findById()` (recorte de visibilidade herda de `relatedOpportunityId`, doc 12 §3
   // Fase 17, `approvals.service.ts`) e um `PATCH` de decisão devolvia 404 real.
-  const relatedOpportunityId = input.targetType === "opportunity" ? input.targetId : typeof actionArgs?.opportunityId === "string" ? actionArgs.opportunityId : null;
+  const relatedOpportunityId =
+    input.targetType === "opportunity"
+      ? input.targetId
+      : typeof actionArgs?.opportunityId === "string"
+        ? actionArgs.opportunityId
+        : null;
 
   // CMCRM-052 (QA E2E 08/11/2026): `baselineAutonomy: 'automatico_informativo'` (doc 01 §11.2)
   // diz que o agente só informa, nunca propõe ação que peça decisão humana — mas nada aqui
@@ -2486,7 +2964,11 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // como informativo, igual a um `no_action`: fecha a execução, nunca enfileira aprovação —
   // e, para o achado real não se perder, notifica pelo mesmo canal de 'aprovacao_pendente'.
   if (autonomyLevel === "automatico_informativo") {
-    await finishAiRun(db, organizationId, input.runId, { status: "concluido", output: outputWithTrace, ...commonPatch });
+    await finishAiRun(db, organizationId, input.runId, {
+      status: "concluido",
+      output: outputWithTrace,
+      ...commonPatch,
+    });
     await withTenant(db, { organizationId }, (trx) =>
       notifyOrgAdmins(trx, organizationId, {
         kind: "observacao_ia",
@@ -2533,7 +3015,12 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
       // da verdade em cada um.
       await finishAiRun(db, organizationId, input.runId, {
         status: "executado",
-        output: { ...outcome.output, ...decision.result.output, executionMode: "automatico", undoLogIds: decision.result.effects.map((effect) => effect.undoLogId) },
+        output: {
+          ...outcome.output,
+          ...decision.result.output,
+          executionMode: "automatico",
+          undoLogIds: decision.result.effects.map((effect) => effect.undoLogId),
+        },
         ...commonPatch,
       });
       return { status: "executado" };
@@ -2577,12 +3064,22 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
           // conversa escrever (doc 20 Fase 1, entregável 4) — o caminho automático recebe o
           // mesmo id direto na chamada interna. Aprovações criadas antes desta fase não têm o
           // campo e o executor cai no comportamento antigo, de propósito.
-          payload: JSON.stringify({ agentKey: input.agentKey, aiRunId: input.runId, actionType, actionArgs, communicationId: input.communicationId ?? null }),
+          payload: JSON.stringify({
+            agentKey: input.agentKey,
+            aiRunId: input.runId,
+            actionType,
+            actionArgs,
+            communicationId: input.communicationId ?? null,
+          }),
         })
         .execute();
 
       if (input.targetType === "lead" && input.targetId) {
-        await trx.updateTable("leads").set({ ai_suggestion_pending: true }).where("id", "=", input.targetId).execute();
+        await trx
+          .updateTable("leads")
+          .set({ ai_suggestion_pending: true })
+          .where("id", "=", input.targetId)
+          .execute();
       }
 
       // Fase 21 (doc 12 §3, Tema 8 Parte B) — mesma notificação real de "aprovações
@@ -2612,7 +3109,10 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     // rápidos em "Analisar com IA") — 23505 real, convertido aqui em 400 real, nunca 500
     // genérico (mesmo padrão de `ProductsService.isUniqueCodeViolation`/`ApprovalsService.
     // isUniqueViolation`).
-    const errorCode = typeof error === "object" && error !== null && "code" in error ? (error as { code?: string }).code : undefined;
+    const errorCode =
+      typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: string }).code
+        : undefined;
     if (errorCode === "23505") {
       await finishAiRun(db, organizationId, input.runId, {
         status: "falha",
@@ -2633,7 +3133,8 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
       await finishAiRun(db, organizationId, input.runId, {
         status: "falha",
         output: outcome.output,
-        errorMessage: "actionArgs.opportunityId proposto pelo agente não corresponde a uma oportunidade real",
+        errorMessage:
+          "actionArgs.opportunityId proposto pelo agente não corresponde a uma oportunidade real",
         ...commonPatch,
       });
       return { status: "falha" };
@@ -2687,21 +3188,33 @@ export interface CmsaasHeartbeatResult {
     reenviadoPorComando: boolean;
   };
   /** Fase 4, item 1 — o que o CMSaaS fez com o catálogo de tarefas de IA declarado neste heartbeat. */
-  catalogoDeTarefasAdotado?: { acrescentadas: string[]; removidas: string[]; atualizadas: string[] } | null;
+  catalogoDeTarefasAdotado?: {
+    acrescentadas: string[];
+    removidas: string[];
+    atualizadas: string[];
+  } | null;
 }
 
 /** D18: reconstrói o estado do keyset a partir do banco, reverificando contra as raízes do build. */
 async function carregarEstadoDoKeyset(db: Kysely<Database>): Promise<void> {
   const g = await lerKeysetGuardado(db);
-  const estado = restaurarEstadoDoKeyset(g ? { keyset: g.keyset, signatureB64: g.signatureB64, version: g.version } : null);
+  const estado = restaurarEstadoDoKeyset(
+    g ? { keyset: g.keyset, signatureB64: g.signatureB64, version: g.version } : null,
+  );
   if (estado.tipo === "invalido") {
-    logger.warn("keyset: o keyset guardado não verifica contra as raízes deste build — licença e envelopes recusados até um keyset válido");
+    logger.warn(
+      "keyset: o keyset guardado não verifica contra as raízes deste build — licença e envelopes recusados até um keyset válido",
+    );
   }
   definirEstadoDoKeyset(estado);
 }
 
 /** D18: avalia (raiz, forma, relógio, sem downgrade), grava e só então passa a valer. Só o veredito vai a log. */
-async function aplicarKeysetRecebido(db: Kysely<Database>, keyset: unknown, signatureB64: string | undefined): Promise<void> {
+async function aplicarKeysetRecebido(
+  db: Kysely<Database>,
+  keyset: unknown,
+  signatureB64: string | undefined,
+): Promise<void> {
   const atual = estadoAtualDoKeyset();
   const d = avaliarKeyset({
     keyset,
@@ -2710,10 +3223,16 @@ async function aplicarKeysetRecebido(db: Kysely<Database>, keyset: unknown, sign
     atual: atual.tipo === "aplicado" ? { version: atual.keyset.version, hash: atual.hash } : null,
   });
   if (!d.aplicar) {
-    if (d.motivo !== "ja_aplicado") logger.warn({ motivo: d.motivo }, "keyset: license_keyset recusado");
+    if (d.motivo !== "ja_aplicado")
+      logger.warn({ motivo: d.motivo }, "keyset: license_keyset recusado");
     return;
   }
-  const gravou = await gravarKeysetGuardado(db, { keyset: d.keyset, signatureB64: d.signatureB64, version: d.keyset.version, substituirInvalido: atual.tipo === "invalido" });
+  const gravou = await gravarKeysetGuardado(db, {
+    keyset: d.keyset,
+    signatureB64: d.signatureB64,
+    version: d.keyset.version,
+    substituirInvalido: atual.tipo === "invalido",
+  });
   if (!gravou) {
     // Outro processo gravou versão igual ou maior primeiro: relê em vez de aplicar por cima.
     await carregarEstadoDoKeyset(db);
@@ -2750,9 +3269,19 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   const apiKey = credencial.apiKey;
 
   if (!apiKey) {
-    const semChave = "API key do CMSaaS não configurada (nem no banco, nem em CMSAAS_INSTALLATION_API_KEY)";
-    await upsertPlatformInstallationStatus(db, { last_heartbeat_ok: false, last_heartbeat_error: semChave });
-    return { ok: false, httpStatus: 0, licenseVerified: false, error: semChave, apiKeySource: credencial.source };
+    const semChave =
+      "API key do CMSaaS não configurada (nem no banco, nem em CMSAAS_INSTALLATION_API_KEY)";
+    await upsertPlatformInstallationStatus(db, {
+      last_heartbeat_ok: false,
+      last_heartbeat_error: semChave,
+    });
+    return {
+      ok: false,
+      httpStatus: 0,
+      licenseVerified: false,
+      error: semChave,
+      apiKeySource: credencial.source,
+    };
   }
 
   // Fase 3 (ADR 0013 §2.1): o corpo do heartbeat deixa de ser três campos e passa a levar logs,
@@ -2774,12 +3303,14 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     payload.body.iacache_public_key = par.publicSpkiB64;
     payload.body.applied_offline_config_version = await versaoOfflineAplicada(db);
   } catch (erro) {
-    logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "iacache: par X25519 indisponível; heartbeat segue sem iacache_public_key");
+    logger.warn(
+      { erro: erro instanceof Error ? erro.message : String(erro) },
+      "iacache: par X25519 indisponível; heartbeat segue sem iacache_public_key",
+    );
   }
 
   const enviadoEm = new Date();
   const result = await submitHeartbeat({ baseUrl, apiKey }, payload.body);
-
 
   const httpOk = result.status === 200 && result.data.success === true;
   // D18: o keyset desta resposta é aplicado ANTES de verificar qualquer coisa assinada nela — a
@@ -2787,9 +3318,16 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // Nunca derruba o heartbeat: sem ele a instalação perde a licença.
   if (httpOk && result.data.license_keyset) {
     try {
-      await aplicarKeysetRecebido(db, result.data.license_keyset, result.data.license_keyset_signature);
+      await aplicarKeysetRecebido(
+        db,
+        result.data.license_keyset,
+        result.data.license_keyset_signature,
+      );
     } catch (erro) {
-      logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "keyset: falha ao aplicar o license_keyset");
+      logger.warn(
+        { erro: erro instanceof Error ? erro.message : String(erro) },
+        "keyset: falha ao aplicar o license_keyset",
+      );
     }
   }
   let licenseVerified = false;
@@ -2825,11 +3363,17 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   let parDoPresales: { mudou: boolean; estado: string } | undefined;
   if (license) {
     try {
-      parDoPresales = await aplicarChaveDaLicenca(db, license as { pair_key?: string; environment?: string });
+      parDoPresales = await aplicarChaveDaLicenca(
+        db,
+        license as { pair_key?: string; environment?: string },
+      );
     } catch (erro) {
       // Guardar a chave do par não pode derrubar o heartbeat: sem ele a instalação perde licença,
       // bloqueio e módulos — muito mais do que uma integração parada.
-      logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "cdc16-f2: falha ao guardar a chave do par");
+      logger.warn(
+        { erro: erro instanceof Error ? erro.message : String(erro) },
+        "cdc16-f2: falha ao guardar a chave do par",
+      );
     }
   }
 
@@ -2842,32 +3386,41 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
 
   // Replay: só registra que o heartbeat respondeu; NENHUM campo de licença é tocado (nem os que
   // `?? null` zerariam), senão a recusa rebaixaria o estado que ela existe para proteger.
-  await upsertPlatformInstallationStatus(db, replaySuspeito ? { last_heartbeat_ok: httpOk, last_heartbeat_error: null } : {
-    installation_id: license?.installation_id,
-    customer_name: license?.customer_name,
-    customer_city: license?.customer_city ?? null,
-    customer_state: license?.customer_state ?? null,
-    customer_logo_base64: license?.customer_logo_base64 ?? null,
-    license_status: license?.status,
-    block_mode: license?.block_mode ?? null,
-    modules: license ? JSON.stringify(license.modules) : undefined,
-    plan_name: license?.plan_name ?? null,
-    contract_start_date: license?.contract_start_date ?? null,
-    contract_end_date: license?.contract_end_date ?? null,
-    license_issued_at: license?.issued_at,
-    license_valid_until: license?.valid_until,
-    license_verified: httpOk ? licenseVerified : undefined,
-    // Migration 0095 (lacuna devolvida pela U-INT-03-cmcrm, 42b4035): só avança quando ESTA
-    // verificação teve sucesso de verdade — nunca em cima de `httpOk` sozinho (resposta boa com
-    // assinatura inválida não é verificação bem-sucedida) e nunca limpa para `null` numa falha,
-    // por isso não há ramo `: null` aqui, só `: undefined` (coluna fica como estava).
-    license_verified_at: licenseVerified ? new Date().toISOString() : undefined,
-    ia_kb_billing: httpOk && result.data.ia_kb_billing ? JSON.stringify(result.data.ia_kb_billing) : undefined,
-    last_heartbeat_ok: httpOk,
-    last_heartbeat_error: httpOk ? null : (result.data.message ?? `HTTP ${result.status}`),
-  });
+  await upsertPlatformInstallationStatus(
+    db,
+    replaySuspeito
+      ? { last_heartbeat_ok: httpOk, last_heartbeat_error: null }
+      : {
+          installation_id: license?.installation_id,
+          customer_name: license?.customer_name,
+          customer_city: license?.customer_city ?? null,
+          customer_state: license?.customer_state ?? null,
+          customer_logo_base64: license?.customer_logo_base64 ?? null,
+          license_status: license?.status,
+          block_mode: license?.block_mode ?? null,
+          modules: license ? JSON.stringify(license.modules) : undefined,
+          plan_name: license?.plan_name ?? null,
+          contract_start_date: license?.contract_start_date ?? null,
+          contract_end_date: license?.contract_end_date ?? null,
+          license_issued_at: license?.issued_at,
+          license_valid_until: license?.valid_until,
+          license_verified: httpOk ? licenseVerified : undefined,
+          // Migration 0095 (lacuna devolvida pela U-INT-03-cmcrm, 42b4035): só avança quando ESTA
+          // verificação teve sucesso de verdade — nunca em cima de `httpOk` sozinho (resposta boa com
+          // assinatura inválida não é verificação bem-sucedida) e nunca limpa para `null` numa falha,
+          // por isso não há ramo `: null` aqui, só `: undefined` (coluna fica como estava).
+          license_verified_at: licenseVerified ? new Date().toISOString() : undefined,
+          ia_kb_billing:
+            httpOk && result.data.ia_kb_billing
+              ? JSON.stringify(result.data.ia_kb_billing)
+              : undefined,
+          last_heartbeat_ok: httpOk,
+          last_heartbeat_error: httpOk ? null : (result.data.message ?? `HTTP ${result.status}`),
+        },
+  );
 
-  if (httpOk && result.data.ia_kb_billing) await reconciliarOrcamentoComHeartbeat(db, result.data.ia_kb_billing, enviadoEm);
+  if (httpOk && result.data.ia_kb_billing)
+    await reconciliarOrcamentoComHeartbeat(db, result.data.ia_kb_billing, enviadoEm);
 
   // IAcache (D17): envelope offline (campo irmão) e suspensão. Fora do `upsert` de status de
   // propósito e sem nunca propagar: o heartbeat é a licença; o modo offline é um acessório dele.
@@ -2885,7 +3438,11 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
         !!d.signature &&
         verifyLicenseSignature(d.license, d.signature);
       if (doCmsaas) await revogarConfigOffline(db, "heartbeat_403");
-      else logger.warn({ status: 403 }, "iacache: 403 sem licença suspensa assinada pelo CMSaaS — config offline mantida");
+      else
+        logger.warn(
+          { status: 403 },
+          "iacache: 403 sem licença suspensa assinada pelo CMSaaS — config offline mantida",
+        );
     } else if (httpOk && result.data.offline_config) {
       const r = await receberOfflineConfig(db, {
         envelope: result.data.offline_config,
@@ -2893,11 +3450,18 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
         chavePublicaDoKid,
       });
       // Só o veredito vai a log — nunca o envelope, o claro nem a chave.
-      if (r.aplicada) logger.info({ version: r.version, revogada: r.revogada }, "iacache: offline_config aplicado");
+      if (r.aplicada)
+        logger.info(
+          { version: r.version, revogada: r.revogada },
+          "iacache: offline_config aplicado",
+        );
       else logger.warn({ motivo: r.motivo }, "iacache: offline_config recusado");
     }
   } catch (erro) {
-    logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "iacache: falha ao processar o offline_config");
+    logger.warn(
+      { erro: erro instanceof Error ? erro.message : String(erro) },
+      "iacache: falha ao processar o offline_config",
+    );
   }
 
   // Fase 2, itens 1-3: comandos e mensagens. Só quando a resposta é boa — uma resposta de erro não
@@ -2925,14 +3489,20 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     try {
       await registrarReleaseOferecida(db, result.data.latest_release, getAppVersion(), {
         buscarNotas: (releaseId) =>
-          fetchReleaseNotes({ baseUrl, apiKey }, releaseId).then((r) => ({ ok: r.ok, notes: r.notes })),
+          fetchReleaseNotes({ baseUrl, apiKey }, releaseId).then((r) => ({
+            ok: r.ok,
+            notes: r.notes,
+          })),
       });
       // O agendamento ("Planejar atualização") é disparado AQUI, e não por um Schedule próprio:
       // uma segunda fonte de "quando é hora de atualizar" divergiria da primeira no primeiro fuso
       // horário mal resolvido. A consequência é a latência de até 1800s, que a tela nomeia.
       const agendamento = await dispararAgendamentoVencido(db, getAppVersion());
       if (agendamento.disparou) {
-        logger.info({ detalhe: agendamento.detalhe }, "heartbeat: agendamento de atualização disparado");
+        logger.info(
+          { detalhe: agendamento.detalhe },
+          "heartbeat: agendamento de atualização disparado",
+        );
       }
     } catch (erro) {
       // Mesma disciplina da coleta (Fase 3): o Sistema de Atualização é informação, e a licença
@@ -2949,15 +3519,27 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // catálogo que muda sozinho do lado de lá, sem que ninguém veja, é o mesmo defeito que a
   // Fase 1 corrigiu para `ai_task_config_descartadas`.
   const catalogoAdotado = httpOk ? (result.data.ai_task_catalog_adotado ?? null) : null;
-  if (catalogoAdotado && (catalogoAdotado.acrescentadas.length || catalogoAdotado.removidas.length || catalogoAdotado.atualizadas.length)) {
-    console.info(`[heartbeat] catálogo de tarefas de IA adotado pelo CMSaaS: ${JSON.stringify(catalogoAdotado)}`);
+  if (
+    catalogoAdotado &&
+    (catalogoAdotado.acrescentadas.length ||
+      catalogoAdotado.removidas.length ||
+      catalogoAdotado.atualizadas.length)
+  ) {
+    console.info(
+      `[heartbeat] catálogo de tarefas de IA adotado pelo CMSaaS: ${JSON.stringify(catalogoAdotado)}`,
+    );
   }
 
   let inbox: CmsaasHeartbeatResult["inbox"];
   let reenviadoPorComando = false;
   if (httpOk) {
     inbox = await processarEntradaDoHeartbeat(db, result.data, {
-      ackCommand: (commandId, body) => ackCommand({ baseUrl, apiKey }, commandId, body).then((r) => ({ status: r.status, ok: r.ok, message: r.message })),
+      ackCommand: (commandId, body) =>
+        ackCommand({ baseUrl, apiKey }, commandId, body).then((r) => ({
+          status: r.status,
+          ok: r.ok,
+          message: r.message,
+        })),
       // Fase 3: os dois comandos que a Fase 2 registrava sem executar passam a executar. Cada um
       // devolve o detalhe que vai para `outcome_detail` — quem executa é quem sabe descrever.
       executores: {
@@ -2998,7 +3580,12 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
         if (segundoOk) {
           await confirmarJanelaDeLogs(db, forcado.janelaAte);
           await processarEntradaDoHeartbeat(db, segundo.data, {
-            ackCommand: (commandId, body) => ackCommand({ baseUrl, apiKey }, commandId, body).then((r) => ({ status: r.status, ok: r.ok, message: r.message })),
+            ackCommand: (commandId, body) =>
+              ackCommand({ baseUrl, apiKey }, commandId, body).then((r) => ({
+                status: r.status,
+                ok: r.ok,
+                message: r.message,
+              })),
           });
           desfecho = `Reenvio concluído: ${forcado.logsEnviados} log(s) e ${forcado.findingsEnviados} achado(s) entregues ao CMSaaS.`;
         } else {
@@ -3165,7 +3752,9 @@ export async function runHardwareRollup(): Promise<HardwareRollupResult> {
           .executeTakeFirst();
 
         if (!jaExiste) {
-          const servicosDaHora = amostrasDaHora.map((a) => a.services as unknown as ServicoDeHardware[]);
+          const servicosDaHora = amostrasDaHora.map(
+            (a) => a.services as unknown as ServicoDeHardware[],
+          );
           await tx
             .insertInto("hardware_samples_hourly")
             .values({
@@ -3190,7 +3779,11 @@ export async function runHardwareRollup(): Promise<HardwareRollupResult> {
     } catch (erro) {
       bucketsComErro += 1;
       logger.error(
-        { chave, inicio: inicio.toISOString(), erro: erro instanceof Error ? erro.message : String(erro) },
+        {
+          chave,
+          inicio: inicio.toISOString(),
+          erro: erro instanceof Error ? erro.message : String(erro),
+        },
         "rollup de hardware falhou para um bucket, seguindo para o proximo sem travar a esteira",
       );
     }
@@ -3220,13 +3813,31 @@ interface PlatformInstallationStatusPatch {
   last_heartbeat_error: string | null;
 }
 
-async function upsertPlatformInstallationStatus(db: Kysely<Database>, patch: PlatformInstallationStatusPatch): Promise<void> {
-  const existing = await db.selectFrom("platform_installation_status").select("id").where("id", "=", "singleton").executeTakeFirst();
-  const row = { ...patch, last_heartbeat_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+async function upsertPlatformInstallationStatus(
+  db: Kysely<Database>,
+  patch: PlatformInstallationStatusPatch,
+): Promise<void> {
+  const existing = await db
+    .selectFrom("platform_installation_status")
+    .select("id")
+    .where("id", "=", "singleton")
+    .executeTakeFirst();
+  const row = {
+    ...patch,
+    last_heartbeat_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
   if (existing) {
-    await db.updateTable("platform_installation_status").set(row).where("id", "=", "singleton").execute();
+    await db
+      .updateTable("platform_installation_status")
+      .set(row)
+      .where("id", "=", "singleton")
+      .execute();
   } else {
-    await db.insertInto("platform_installation_status").values({ id: "singleton", ...row }).execute();
+    await db
+      .insertInto("platform_installation_status")
+      .values({ id: "singleton", ...row })
+      .execute();
   }
 }
 
@@ -3254,14 +3865,21 @@ export interface CmsaasAiProxyTestResult {
  * chamada de IA governada"), não um job de fundo: o admin espera o resultado na hora, mesma
  * garantia de durabilidade/retry do Temporal, só que aguardada em vez de consultada depois.
  */
-export async function callCmsaasAiProxyTest(input: CmsaasAiProxyTestInput): Promise<CmsaasAiProxyTestResult> {
+export async function callCmsaasAiProxyTest(
+  input: CmsaasAiProxyTestInput,
+): Promise<CmsaasAiProxyTestResult> {
   const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
   // Segundo dos três pontos que liam `process.env` (Fase 2, item 6): mesma fonte única do
   // heartbeat, mesma releitura por execução.
   const { apiKey } = await resolveCmsaasApiKey(getDb());
 
   if (!apiKey) {
-    return { ok: false, httpStatus: 0, errorMessage: "API key do CMSaaS não configurada (nem no banco, nem em CMSAAS_INSTALLATION_API_KEY)" };
+    return {
+      ok: false,
+      httpStatus: 0,
+      errorMessage:
+        "API key do CMSaaS não configurada (nem no banco, nem em CMSAAS_INSTALLATION_API_KEY)",
+    };
   }
 
   const result = await callAiProxyGenerateText(
@@ -3270,11 +3888,21 @@ export async function callCmsaasAiProxyTest(input: CmsaasAiProxyTestInput): Prom
   );
 
   if (result.status === 200 && "text" in result.data) {
-    return { ok: true, httpStatus: result.status, text: result.data.text, billedCostUsd: result.data.billed_cost_usd };
+    return {
+      ok: true,
+      httpStatus: result.status,
+      text: result.data.text,
+      billedCostUsd: result.data.billed_cost_usd,
+    };
   }
 
   const errorData = result.data as { message?: string; code?: string };
-  return { ok: false, httpStatus: result.status, errorCode: errorData.code, errorMessage: errorData.message ?? `HTTP ${result.status}` };
+  return {
+    ok: false,
+    httpStatus: result.status,
+    errorCode: errorData.code,
+    errorMessage: errorData.message ?? `HTTP ${result.status}`,
+  };
 }
 
 // =============================================================================================
@@ -3303,14 +3931,30 @@ export interface ImapPollResult {
  */
 export async function runImapPoll(): Promise<ImapPollResult> {
   const db = getDb();
-  const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select("id").execute());
+  const organizations = await withScheduler(db, (trx) =>
+    trx.selectFrom("organizations").select("id").execute(),
+  );
 
-  const pending: Array<{ organizationId: string; connection: CustomEmailConnectionRow & { previousStatus: string } }> = [];
+  const pending: Array<{
+    organizationId: string;
+    connection: CustomEmailConnectionRow & { previousStatus: string };
+  }> = [];
   for (const org of organizations) {
     const connections = await withTenant(db, { organizationId: org.id }, (trx) =>
       trx
         .selectFrom("integration_custom_email_connections")
-        .select(["id", "organization_id", "user_id", "imap_host", "imap_port", "imap_use_tls", "username", "password_encrypted", "last_synced_at", "status as previousStatus"])
+        .select([
+          "id",
+          "organization_id",
+          "user_id",
+          "imap_host",
+          "imap_port",
+          "imap_use_tls",
+          "username",
+          "password_encrypted",
+          "last_synced_at",
+          "status as previousStatus",
+        ])
         .execute(),
     );
     for (const connection of connections) pending.push({ organizationId: org.id, connection });
@@ -3332,26 +3976,53 @@ export async function runImapPoll(): Promise<ImapPollResult> {
       await withTenant(db, { organizationId }, async (trx) => {
         await trx
           .updateTable("integration_custom_email_connections")
-          .set({ status: result.status, error_message: result.errorMessage, last_synced_at: new Date().toISOString() })
+          .set({
+            status: result.status,
+            error_message: result.errorMessage,
+            last_synced_at: new Date().toISOString(),
+          })
           .where("id", "=", connection.id)
           .execute();
 
         const becameError = result.status === "erro" && connection.previousStatus !== "erro";
         if (becameError || result.messagesIngested > 0) {
           const notification = becameError
-            ? { kind: "integracao_sync", title: `E-mail (${connection.username}): falha na sincronização`, body: result.errorMessage ?? "falha ao sincronizar." }
-            : { kind: "integracao_sync", title: `E-mail (${connection.username}): sincronização concluída`, body: `${result.messagesIngested} mensagem(ns) nova(s) importada(s).` };
+            ? {
+                kind: "integracao_sync",
+                title: `E-mail (${connection.username}): falha na sincronização`,
+                body: result.errorMessage ?? "falha ao sincronizar.",
+              }
+            : {
+                kind: "integracao_sync",
+                title: `E-mail (${connection.username}): sincronização concluída`,
+                body: `${result.messagesIngested} mensagem(ns) nova(s) importada(s).`,
+              };
           if (connection.user_id) {
-            await notifyUser(trx, organizationId, connection.user_id, { ...notification, route: "/app/admin/integrations", sourceTable: "integration_custom_email_connections", sourceId: connection.id });
+            await notifyUser(trx, organizationId, connection.user_id, {
+              ...notification,
+              route: "/app/admin/integrations",
+              sourceTable: "integration_custom_email_connections",
+              sourceId: connection.id,
+            });
           } else {
-            await notifyOrgAdmins(trx, organizationId, { ...notification, route: "/app/admin/integrations", sourceTable: "integration_custom_email_connections", sourceId: connection.id });
+            await notifyOrgAdmins(trx, organizationId, {
+              ...notification,
+              route: "/app/admin/integrations",
+              sourceTable: "integration_custom_email_connections",
+              sourceId: connection.id,
+            });
           }
         }
       });
       await advanceJobRun(db, jobRunId);
     }
   } catch (err) {
-    await finishJobRun(db, jobRunId, "falhou", err instanceof Error ? err.message : "falha desconhecida no poll IMAP");
+    await finishJobRun(
+      db,
+      jobRunId,
+      "falhou",
+      err instanceof Error ? err.message : "falha desconhecida no poll IMAP",
+    );
     throw err;
   }
 
@@ -3389,7 +4060,9 @@ export interface CalendarPollResult {
  */
 export async function runCalendarPoll(): Promise<CalendarPollResult> {
   const db = getDb();
-  const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select("id").execute());
+  const organizations = await withScheduler(db, (trx) =>
+    trx.selectFrom("organizations").select("id").execute(),
+  );
 
   interface PendingCalendarConnection {
     organizationId: string;
@@ -3404,7 +4077,15 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
     const workspaceConnections = await withTenant(db, { organizationId: org.id }, (trx) =>
       trx
         .selectFrom("integration_connections")
-        .select(["id", "provider", "ms_tenant_id as msTenantId", "refresh_token_encrypted as refreshTokenEncrypted", "connected_by_user_id as connectedByUserId", "calendar_sync_cursor as calendarSyncCursor", "account_email as accountEmail"])
+        .select([
+          "id",
+          "provider",
+          "ms_tenant_id as msTenantId",
+          "refresh_token_encrypted as refreshTokenEncrypted",
+          "connected_by_user_id as connectedByUserId",
+          "calendar_sync_cursor as calendarSyncCursor",
+          "account_email as accountEmail",
+        ])
         .where("status", "=", "conectado")
         .execute(),
     );
@@ -3424,12 +4105,19 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
         organizationId: org.id,
         ownerUserId: connection.connectedByUserId,
         label: `Calendário (${connection.accountEmail ?? connection.provider})`,
-        sync: () => (connection.provider === "google" ? syncGoogleCalendarSource(db, source) : syncMicrosoftCalendarSource(db, source)),
+        sync: () =>
+          connection.provider === "google"
+            ? syncGoogleCalendarSource(db, source)
+            : syncMicrosoftCalendarSource(db, source),
         persist: (result) =>
           withTenant(db, { organizationId: org.id }, (trx) =>
             trx
               .updateTable("integration_connections")
-              .set({ calendar_sync_cursor: result.nextCursor, calendar_last_synced_at: new Date().toISOString(), calendar_sync_error_message: result.errorMessage })
+              .set({
+                calendar_sync_cursor: result.nextCursor,
+                calendar_last_synced_at: new Date().toISOString(),
+                calendar_sync_error_message: result.errorMessage,
+              })
               .where("id", "=", connection.id)
               .execute(),
           ).then(() => undefined),
@@ -3439,7 +4127,14 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
     const standaloneConnections = await withTenant(db, { organizationId: org.id }, (trx) =>
       trx
         .selectFrom("integration_calendar_connections")
-        .select(["id", "user_id as userId", "connected_by_user_id as connectedByUserId", "refresh_token_encrypted as refreshTokenEncrypted", "sync_cursor as syncCursor", "account_email as accountEmail"])
+        .select([
+          "id",
+          "user_id as userId",
+          "connected_by_user_id as connectedByUserId",
+          "refresh_token_encrypted as refreshTokenEncrypted",
+          "sync_cursor as syncCursor",
+          "account_email as accountEmail",
+        ])
         .where("status", "=", "conectado")
         .execute(),
     );
@@ -3463,7 +4158,12 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
           withTenant(db, { organizationId: org.id }, (trx) =>
             trx
               .updateTable("integration_calendar_connections")
-              .set({ sync_cursor: result.nextCursor, last_synced_at: new Date().toISOString(), status: result.status, error_message: result.errorMessage })
+              .set({
+                sync_cursor: result.nextCursor,
+                last_synced_at: new Date().toISOString(),
+                status: result.status,
+                error_message: result.errorMessage,
+              })
               .where("id", "=", connection.id)
               .execute(),
           ).then(() => undefined),
@@ -3491,15 +4191,31 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
         await withTenant(db, { organizationId: item.organizationId }, (trx) => {
           const notification =
             result.status === "erro"
-              ? { kind: "integracao_sync", title: `${item.label}: falha na sincronização`, body: result.errorMessage ?? "falha ao sincronizar." }
-              : { kind: "integracao_sync", title: `${item.label}: sincronização concluída`, body: `${result.eventsUpserted} evento(s) sincronizado(s).` };
-          return notifyUser(trx, item.organizationId, item.ownerUserId, { ...notification, route: "/app/calendar" });
+              ? {
+                  kind: "integracao_sync",
+                  title: `${item.label}: falha na sincronização`,
+                  body: result.errorMessage ?? "falha ao sincronizar.",
+                }
+              : {
+                  kind: "integracao_sync",
+                  title: `${item.label}: sincronização concluída`,
+                  body: `${result.eventsUpserted} evento(s) sincronizado(s).`,
+                };
+          return notifyUser(trx, item.organizationId, item.ownerUserId, {
+            ...notification,
+            route: "/app/calendar",
+          });
         });
       }
       await advanceJobRun(db, jobRunId);
     }
   } catch (err) {
-    await finishJobRun(db, jobRunId, "falhou", err instanceof Error ? err.message : "falha desconhecida no poll de calendário");
+    await finishJobRun(
+      db,
+      jobRunId,
+      "falhou",
+      err instanceof Error ? err.message : "falha desconhecida no poll de calendário",
+    );
     throw err;
   }
 
@@ -3533,156 +4249,160 @@ export async function processReadAiMeetingActivity(
 ): Promise<ProcessReadAiMeetingResult> {
   const db = getDb();
 
-  const matchResult = await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
-    const row = await trx
-      .selectFrom("readai_meetings")
-      .select([
-        "id",
-        "status",
-        "summary",
-        "transcript",
-        "participants",
-        "topics",
-        "action_items as actionItems",
-        "calendar_event_id as calendarEventId",
-        "received_at as receivedAt",
-      ])
-      .where("id", "=", input.readaiMeetingId)
-      .executeTakeFirst();
-    if (!row) return { status: "nao_encontrada" as const };
-    // Idempotência de nível de negócio (além do unique index de ingestão): reentrega do
-    // webhook/reexecução do workflow não deve tentar casar de novo uma linha que um humano já
-    // resolveu manualmente (`nao_associada` → `associada`/`descartada`) enquanto este workflow
-    // ainda estava em voo.
-    if (row.status !== "nao_associada") return { status: "ja_processada" as const };
+  const matchResult = await withTenant(
+    db,
+    { organizationId: input.organizationId },
+    async (trx) => {
+      const row = await trx
+        .selectFrom("readai_meetings")
+        .select([
+          "id",
+          "status",
+          "summary",
+          "transcript",
+          "participants",
+          "topics",
+          "action_items as actionItems",
+          "calendar_event_id as calendarEventId",
+          "received_at as receivedAt",
+        ])
+        .where("id", "=", input.readaiMeetingId)
+        .executeTakeFirst();
+      if (!row) return { status: "nao_encontrada" as const };
+      // Idempotência de nível de negócio (além do unique index de ingestão): reentrega do
+      // webhook/reexecução do workflow não deve tentar casar de novo uma linha que um humano já
+      // resolveu manualmente (`nao_associada` → `associada`/`descartada`) enquanto este workflow
+      // ainda estava em voo.
+      if (row.status !== "nao_associada") return { status: "ja_processada" as const };
 
-    const participants = (row.participants ?? []) as ReadaiParticipant[];
-    const topics = (row.topics ?? []) as ReadaiTopic[];
-    const actionItems = (row.actionItems ?? []) as ReadaiActionItem[];
+      const participants = (row.participants ?? []) as ReadaiParticipant[];
+      const topics = (row.topics ?? []) as ReadaiTopic[];
+      const actionItems = (row.actionItems ?? []) as ReadaiActionItem[];
 
-    // Passo 1 do plano (Fase 10, D34, migration 0065) -- match por calendarEventId: mais
-    // preciso que dominio porque e um vinculo que o usuario fez de proposito
-    // (PATCH /calendar-events/:id), nao uma inferencia. Roda ANTES do dominio.
-    let matchedCompanyId: string | null = null;
-    let matchedOpportunityId: string | null = null;
-    let matchMethod: "automatico_evento_calendario" | "automatico_dominio_e_oportunidade_unica" | null =
-      null;
-    if (row.calendarEventId) {
-      const linkedEvents = await trx
-        .selectFrom("calendar_events")
-        .select(["company_id as companyId", "opportunity_id as opportunityId"])
-        .where("external_id", "=", row.calendarEventId)
-        .where("opportunity_id", "is not", null)
-        .execute();
-      const distinctOpportunityIds = [...new Set(linkedEvents.map((e) => e.opportunityId))];
-      if (distinctOpportunityIds.length === 1) {
-        matchedOpportunityId = distinctOpportunityIds[0]!;
-        matchedCompanyId = linkedEvents[0]!.companyId;
-        matchMethod = "automatico_evento_calendario";
-      }
-    }
-
-    // Passo 2 do plano -- dominio unico + oportunidade aberta unica (fallback quando o passo 1
-    // nao resolveu: sem calendarEventId, sem calendar_events vinculado, ou vinculo ambiguo).
-    if (!matchedOpportunityId) {
-      const domains = extractCandidateDomains(participants, PUBLIC_WEBMAIL_DOMAINS);
-      if (domains.length > 0) {
-        const companies = await trx
-          .selectFrom("companies")
-          .select(["id"])
-          .where("domain", "in", domains)
+      // Passo 1 do plano (Fase 10, D34, migration 0065) -- match por calendarEventId: mais
+      // preciso que dominio porque e um vinculo que o usuario fez de proposito
+      // (PATCH /calendar-events/:id), nao uma inferencia. Roda ANTES do dominio.
+      let matchedCompanyId: string | null = null;
+      let matchedOpportunityId: string | null = null;
+      let matchMethod:
+        "automatico_evento_calendario" | "automatico_dominio_e_oportunidade_unica" | null = null;
+      if (row.calendarEventId) {
+        const linkedEvents = await trx
+          .selectFrom("calendar_events")
+          .select(["company_id as companyId", "opportunity_id as opportunityId"])
+          .where("external_id", "=", row.calendarEventId)
+          .where("opportunity_id", "is not", null)
           .execute();
-        const distinctCompanyIds = [...new Set(companies.map((c) => c.id))];
-        if (distinctCompanyIds.length === 1) matchedCompanyId = distinctCompanyIds[0]!;
-      }
-
-      if (matchedCompanyId) {
-        const openOpportunities = await trx
-          .selectFrom("opportunities")
-          .select(["id"])
-          .where("company_id", "=", matchedCompanyId)
-          .where("status", "=", "aberta")
-          .$call(whereOpportunityNotDeleted)
-          .execute();
-        if (openOpportunities.length === 1) {
-          matchedOpportunityId = openOpportunities[0]!.id;
-          matchMethod = "automatico_dominio_e_oportunidade_unica";
+        const distinctOpportunityIds = [...new Set(linkedEvents.map((e) => e.opportunityId))];
+        if (distinctOpportunityIds.length === 1) {
+          matchedOpportunityId = distinctOpportunityIds[0]!;
+          matchedCompanyId = linkedEvents[0]!.companyId;
+          matchMethod = "automatico_evento_calendario";
         }
       }
-    }
 
-    // Passo 3 -- nenhum sinal automatico seguro: fica na fila de resolucao manual.
-    if (!matchedCompanyId || !matchedOpportunityId || !matchMethod) {
-      return { status: "nao_associada" as const };
-    }
+      // Passo 2 do plano -- dominio unico + oportunidade aberta unica (fallback quando o passo 1
+      // nao resolveu: sem calendarEventId, sem calendar_events vinculado, ou vinculo ambiguo).
+      if (!matchedOpportunityId) {
+        const domains = extractCandidateDomains(participants, PUBLIC_WEBMAIL_DOMAINS);
+        if (domains.length > 0) {
+          const companies = await trx
+            .selectFrom("companies")
+            .select(["id"])
+            .where("domain", "in", domains)
+            .execute();
+          const distinctCompanyIds = [...new Set(companies.map((c) => c.id))];
+          if (distinctCompanyIds.length === 1) matchedCompanyId = distinctCompanyIds[0]!;
+        }
 
-    // Passo 6 — casado: cria (ou reaproveita) a linha real de `meetings`.
-    const receivedAt = new Date(row.receivedAt as unknown as string);
-    const windowStart = new Date(receivedAt.getTime() - READAI_DUAL_ANALYSIS_WINDOW_MS);
-    const windowEnd = new Date(receivedAt.getTime() + READAI_DUAL_ANALYSIS_WINDOW_MS);
+        if (matchedCompanyId) {
+          const openOpportunities = await trx
+            .selectFrom("opportunities")
+            .select(["id"])
+            .where("company_id", "=", matchedCompanyId)
+            .where("status", "=", "aberta")
+            .$call(whereOpportunityNotDeleted)
+            .execute();
+          if (openOpportunities.length === 1) {
+            matchedOpportunityId = openOpportunities[0]!.id;
+            matchMethod = "automatico_dominio_e_oportunidade_unica";
+          }
+        }
+      }
 
-    const existingMeeting = await trx
-      .selectFrom("meetings")
-      .leftJoin("readai_meetings as other", "other.meeting_id", "meetings.id")
-      .select(["meetings.id as id", "meetings.briefing_summary as briefingSummary"])
-      .where("meetings.opportunity_id", "=", matchedOpportunityId)
-      .where("meetings.record_kind", "=", "reuniao")
-      .where("meetings.status", "=", "processada")
-      .where("meetings.created_at", ">=", windowStart)
-      .where("meetings.created_at", "<=", windowEnd)
-      .where("other.id", "is", null)
-      .orderBy("meetings.created_at", "desc")
-      .executeTakeFirst();
+      // Passo 3 -- nenhum sinal automatico seguro: fica na fila de resolucao manual.
+      if (!matchedCompanyId || !matchedOpportunityId || !matchMethod) {
+        return { status: "nao_associada" as const };
+      }
 
-    let meetingId: string;
-    let hasDualAnalysis: boolean;
-    if (existingMeeting) {
-      // Dupla análise real: a reunião JÁ foi processada pelo pipeline interno do CMCRM. Nunca
-      // sobrescreve o briefing interno já existente.
-      meetingId = existingMeeting.id;
-      hasDualAnalysis = Boolean(existingMeeting.briefingSummary);
-    } else {
-      meetingId = randomUUID();
+      // Passo 6 — casado: cria (ou reaproveita) a linha real de `meetings`.
+      const receivedAt = new Date(row.receivedAt as unknown as string);
+      const windowStart = new Date(receivedAt.getTime() - READAI_DUAL_ANALYSIS_WINDOW_MS);
+      const windowEnd = new Date(receivedAt.getTime() + READAI_DUAL_ANALYSIS_WINDOW_MS);
+
+      const existingMeeting = await trx
+        .selectFrom("meetings")
+        .leftJoin("readai_meetings as other", "other.meeting_id", "meetings.id")
+        .select(["meetings.id as id", "meetings.briefing_summary as briefingSummary"])
+        .where("meetings.opportunity_id", "=", matchedOpportunityId)
+        .where("meetings.record_kind", "=", "reuniao")
+        .where("meetings.status", "=", "processada")
+        .where("meetings.created_at", ">=", windowStart)
+        .where("meetings.created_at", "<=", windowEnd)
+        .where("other.id", "is", null)
+        .orderBy("meetings.created_at", "desc")
+        .executeTakeFirst();
+
+      let meetingId: string;
+      let hasDualAnalysis: boolean;
+      if (existingMeeting) {
+        // Dupla análise real: a reunião JÁ foi processada pelo pipeline interno do CMCRM. Nunca
+        // sobrescreve o briefing interno já existente.
+        meetingId = existingMeeting.id;
+        hasDualAnalysis = Boolean(existingMeeting.briefingSummary);
+      } else {
+        meetingId = randomUUID();
+        await trx
+          .insertInto("meetings")
+          .values({
+            id: meetingId,
+            organization_id: input.organizationId,
+            title: `Reunião via Read.ai — ${receivedAt.toLocaleDateString("pt-BR")}`,
+            kind: "externa",
+            record_kind: "reuniao",
+            company_id: matchedCompanyId,
+            opportunity_id: matchedOpportunityId,
+            scheduled_at: receivedAt.toISOString(),
+            attendee_names: participants.map((p) => p.name),
+            status: "processada",
+            transcript_text: row.transcript ?? null,
+            transcript_provider: "read.ai",
+            briefing_summary: composeReadaiBriefingSummary(row.summary, participants, topics),
+            briefing_action_items: composeReadaiActionItems(actionItems),
+            created_by_user_id: null,
+          })
+          .execute();
+        hasDualAnalysis = false;
+      }
+
       await trx
-        .insertInto("meetings")
-        .values({
-          id: meetingId,
-          organization_id: input.organizationId,
-          title: `Reunião via Read.ai — ${receivedAt.toLocaleDateString("pt-BR")}`,
-          kind: "externa",
-          record_kind: "reuniao",
+        .updateTable("readai_meetings")
+        .set({
+          meeting_id: meetingId,
           company_id: matchedCompanyId,
           opportunity_id: matchedOpportunityId,
-          scheduled_at: receivedAt.toISOString(),
-          attendee_names: participants.map((p) => p.name),
-          status: "processada",
-          transcript_text: row.transcript ?? null,
-          transcript_provider: "read.ai",
-          briefing_summary: composeReadaiBriefingSummary(row.summary, participants, topics),
-          briefing_action_items: composeReadaiActionItems(actionItems),
-          created_by_user_id: null,
+          status: "associada",
+          matched_at: new Date().toISOString(),
+          matched_by_user_id: null,
+          match_method: matchMethod,
+          has_dual_analysis: hasDualAnalysis,
         })
+        .where("id", "=", row.id)
         .execute();
-      hasDualAnalysis = false;
-    }
 
-    await trx
-      .updateTable("readai_meetings")
-      .set({
-        meeting_id: meetingId,
-        company_id: matchedCompanyId,
-        opportunity_id: matchedOpportunityId,
-        status: "associada",
-        matched_at: new Date().toISOString(),
-        matched_by_user_id: null,
-        match_method: matchMethod,
-        has_dual_analysis: hasDualAnalysis,
-      })
-      .where("id", "=", row.id)
-      .execute();
-
-    return { status: "associada" as const, opportunityId: matchedOpportunityId, hasDualAnalysis };
-  });
+      return { status: "associada" as const, opportunityId: matchedOpportunityId, hasDualAnalysis };
+    },
+  );
 
   // Fora da transação de propósito (mesma disciplina de `persistMeetingResultActivity`):
   // iniciar o workflow do agente é I/O externo (Temporal), nunca deve segurar o COMMIT do match
@@ -3690,7 +4410,11 @@ export async function processReadAiMeetingActivity(
   // interno JÁ disparou o agente `reunioes` quando processou aquela reunião — disparar de novo
   // pagaria uma segunda chamada de IA pelos MESMOS dados e geraria uma segunda aprovação
   // duplicada.
-  if (matchResult.status === "associada" && matchResult.opportunityId && !matchResult.hasDualAnalysis) {
+  if (
+    matchResult.status === "associada" &&
+    matchResult.opportunityId &&
+    !matchResult.hasDualAnalysis
+  ) {
     await triggerMeetingAgentRun(db, input.organizationId, matchResult.opportunityId);
   }
 
@@ -3709,7 +4433,9 @@ export interface EntregarDemandaInput {
   demandId: string;
 }
 
-export async function entregarDemandaPresalesActivity(input: EntregarDemandaInput): Promise<EntregaResultado> {
+export async function entregarDemandaPresalesActivity(
+  input: EntregarDemandaInput,
+): Promise<EntregaResultado> {
   return entregarDemanda(getDb(), input);
 }
 
@@ -3718,7 +4444,9 @@ export interface SubirDocumentoInput {
   demandDocumentId: string;
 }
 
-export async function subirDocumentoPresalesActivity(input: SubirDocumentoInput): Promise<UploadResultado> {
+export async function subirDocumentoPresalesActivity(
+  input: SubirDocumentoInput,
+): Promise<UploadResultado> {
   return subirDocumento(getDb(), input);
 }
 
@@ -3784,7 +4512,6 @@ export async function runAutomationSweepActivity(): Promise<AutomationSweepResul
   return runAutomationSweep(getDb());
 }
 
-
 // =============================================================================================
 // IAcache (D17, C3) — envio do outbox de uso offline ao CMSaaS (`POST /api/ai-proxy/usage-batch`).
 // Schedule do Temporal ao lado do heartbeat; só envia depois de um heartbeat BEM-SUCEDIDO (o
@@ -3802,7 +4529,12 @@ export interface IacacheUsageBatchResult {
 const IACACHE_MAX_LOTES_POR_RODADA = 20;
 
 /** Um POST do `usage-batch`. Falha de rede vira status 0: o lote segue congelado e volta igual no ciclo seguinte. */
-async function enviarUsageBatch(baseUrl: string, apiKey: string, installationId: string, corpo: string): Promise<{ status: number; dados: unknown }> {
+async function enviarUsageBatch(
+  baseUrl: string,
+  apiKey: string,
+  installationId: string,
+  corpo: string,
+): Promise<{ status: number; dados: unknown }> {
   try {
     const resp = await fetch(`${baseUrl}/api/ai-proxy/usage-batch`, {
       method: "POST",
@@ -3823,7 +4555,11 @@ async function enviarUsageBatch(baseUrl: string, apiKey: string, installationId:
 export async function runIacacheUsageBatch(): Promise<IacacheUsageBatchResult> {
   const db = getDb();
   const resultado: IacacheUsageBatchResult = { enviados: 0, lotes: 0, apagados: 0, mortos: 0 };
-  const status = await db.selectFrom("platform_installation_status").select(["last_heartbeat_ok", "installation_id"]).where("id", "=", "singleton").executeTakeFirst();
+  const status = await db
+    .selectFrom("platform_installation_status")
+    .select(["last_heartbeat_ok", "installation_id"])
+    .where("id", "=", "singleton")
+    .executeTakeFirst();
   if (!status?.last_heartbeat_ok) return { ...resultado, parou: "sem_heartbeat_ok" };
   if (!status.installation_id) return { ...resultado, parou: "sem_instalacao" };
   const { apiKey } = await resolveCmsaasApiKey(db);
@@ -3835,17 +4571,37 @@ export async function runIacacheUsageBatch(): Promise<IacacheUsageBatchResult> {
     if (!lote) return { ...resultado, parou: resultado.lotes === 0 ? "vazio" : undefined };
     // `sent_at` muda no reenvio; `batch_id` e o conteúdo dos itens, não.
     const corpo = montarCorpoDoLote(lote, status.installation_id, new Date());
-    const { status: httpStatus, dados } = await enviarUsageBatch(baseUrl, apiKey, status.installation_id, corpo);
-    const desfecho = decidirDesfechoDoLote(httpStatus, dados, lote.linhas.map((l) => l.item_id), await tentativasDoLote(db, lote));
+    const { status: httpStatus, dados } = await enviarUsageBatch(
+      baseUrl,
+      apiKey,
+      status.installation_id,
+      corpo,
+    );
+    const desfecho = decidirDesfechoDoLote(
+      httpStatus,
+      dados,
+      lote.linhas.map((l) => l.item_id),
+      await tentativasDoLote(db, lote),
+    );
     await aplicarDesfechoDoLote(db, lote, desfecho);
     resultado.lotes += 1;
     if (desfecho.tipo === "concluido") {
       resultado.enviados += lote.linhas.length;
       resultado.apagados += desfecho.apagar.length;
       resultado.mortos += desfecho.mortos.length;
-      if (desfecho.mortos.length) logger.warn({ batch: lote.batchId, recusados: desfecho.mortos.map((m) => ({ item: m.itemId, motivo: m.motivo })) }, "iacache: itens recusados pelo CMSaaS ficam mortos no outbox");
+      if (desfecho.mortos.length)
+        logger.warn(
+          {
+            batch: lote.batchId,
+            recusados: desfecho.mortos.map((m) => ({ item: m.itemId, motivo: m.motivo })),
+          },
+          "iacache: itens recusados pelo CMSaaS ficam mortos no outbox",
+        );
     } else if (desfecho.tipo === "tentar_depois") {
-      logger.warn({ batch: lote.batchId, erro: desfecho.erro }, "iacache: usage-batch não foi aceito; tenta no próximo ciclo");
+      logger.warn(
+        { batch: lote.batchId, erro: desfecho.erro },
+        "iacache: usage-batch não foi aceito; tenta no próximo ciclo",
+      );
       return { ...resultado, parou: "falha_de_envio" };
     }
   }

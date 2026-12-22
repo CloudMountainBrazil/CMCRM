@@ -112,7 +112,9 @@ describe("eliminação por titular alcança as tabelas novas da 0154", () => {
 
     expect(await existentes(idsA), "as linhas do titular ficam").toBe(idsA.length);
     const textos = await sql<{ t: string }>`
-      select changes::text as t from audit_log where id::text = any(${idsA}::text[])`.execute(migrator);
+      select changes::text as t from audit_log where id::text = any(${idsA}::text[])`.execute(
+      migrator,
+    );
     for (const { t } of textos.rows) {
       expect(t).not.toContain(a.userId);
       expect(t).not.toContain(a.externalId);
