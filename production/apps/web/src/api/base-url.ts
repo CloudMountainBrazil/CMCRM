@@ -17,7 +17,7 @@
  * `VITE_API_BASE_URL` de instalação vinha `http://localhost/api` (porta padrão, sem porta
  * própria — API e front na MESMA origem, atrás do proxy de `infra/dedicated`). A regra acima
  * preservava o `http://` do valor configurado mesmo com a página aberta em `https://`, e o CSP
- * (`vite.config.ts`) só libera `connect-src` para a origem exata — o Chrome bloqueia ANTES de
+ * (`40-cmcrm-nginx.sh`) só libera `connect-src` para a origem exata — o Chrome bloqueia ANTES de
  * qualquer requisição sair, sem `requestfailed` nem resposta, só o aviso de CSP no console.
  * `upgrade-insecure-requests` não resolve: o Chrome avalia `connect-src` contra a URL original
  * em `http://`, antes de promover o esquema.

@@ -109,7 +109,7 @@ CMCRM_IMAGE_TAG=<TAG das imagens carregadas no passo 2>
 # CMCRM_PROXY_MAX_BODY_MB=64
 # Hosts pelos quais o navegador abre o produto (FQDN do Caddy/proxy na frente, IP, nome do
 # Tailscale), separados por vírgula, sem esquema nem porta. OBRIGATÓRIO em instalação atrás de
-# proxy com nome: o `web` (vite preview) confere o cabeçalho Host e responde 403 "Blocked
+# proxy com nome: o `web` (nginx) confere o cabeçalho Host e responde 403 "Blocked
 # request" na home para qualquer nome que não esteja aqui (achado 24/11/2026, demo nova).
 # Vazio mantém só `localhost`. Lido em runtime — mudou, recrie só o `web`.
 VITE_HOSTS_ALTERNATIVOS=<fqdn-da-instalacao>[,<outro-host>]
@@ -253,7 +253,7 @@ exigem TLS. O modo só muda pelo comando local `cmiam-integration` (veja `docs/0
 pelo canal fixado (CA + pino SPKI). O JWKS do CMIaM fica em `iam_jwks_cache` e se atualiza pelo aviso
 R18 ou a cada ~10 min. Exigem `CMIAM_CLIENT_KEY_ID` além das variáveis do `.env.example`. A página
 `/auth/cmiam/retorno` sai com `Referrer-Policy: no-referrer` por cabeçalho (plugin em
-`apps/web/vite.config.ts`, vale para `vite` e `vite preview`). Em dev, `docker-compose.cmiam-dev.yml`
+`web-nginx/40-cmcrm-nginx.sh` na instalação; `apps/web/vite.config.ts` no desenvolvimento). Em dev, `docker-compose.cmiam-dev.yml`
 resolve os nomes da borda no `api` (`CMIAM_DEV_BORDA_IP` no `.env`).
 
 O log de acesso do `proxy` NÃO grava a query do retorno do login único
@@ -403,7 +403,7 @@ Espera-se **15 linhas**, uma por agendador acima.
 3. Abra `http://<host-ou-IP-do-cliente>:<CMCRM_PORT>` (ou `https://`, se houver TLS na
    frente) num navegador de fora do host e entre com o e-mail/senha do passo 6. **Por que isto
    funciona sem reconstruir a imagem**: achado 19/09/2026 — o CSP do `web` nasce em tempo de
-   build a partir de `VITE_API_BASE_URL` (`apps/web/vite.config.ts`), então antes daquele
+   build a partir de `VITE_API_BASE_URL` (`web-nginx/40-cmcrm-nginx.sh`), então antes daquele
    conserto uma imagem construída para `localhost:3200` bloqueava, no navegador, qualquer
    outro endereço, mesmo com `apps/web/src/api/base-url.ts` trocando o hostname certo em
    runtime. O `proxy` (serviço novo do compose) resolve isto servindo `web` e `api` na MESMA

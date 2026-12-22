@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### A interface passa a ser servida por nginx (22/12/2026, pos-f7-crm, não publicado)
+- A imagem web troca o `vite preview` por nginx sem root e sem `node_modules` (de 974 MB para 121 MB). Os cabeçalhos de segurança, a CSP, a checagem de Host, as rotas da aplicação e o repasse de `/api` continuam os mesmos.
+
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
 - Imagens: `login` e `passwd` atualizados (CVE-2026-150246); a imagem web deixou de levar o Temporal.
 - **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.

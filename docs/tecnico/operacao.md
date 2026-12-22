@@ -11,7 +11,7 @@
 
 Antes de publicar, atualize README, `docs/` e o CHANGELOG.
 
-A imagem do web tem dois estágios (`Dockerfile.web`): o cache do corepack fica só no estágio de build e a imagem final sobe o `vite preview` direto, sem `pnpm`. Quem precisar de `pnpm exec` dentro do contêiner do web não o encontra pronto; rode o comando no estágio de build ou no repositório.
+A imagem do web tem dois estágios (`Dockerfile.web`): Node, pnpm e `node_modules` ficam só no estágio de build; a imagem final é um nginx sem root (porta 4173) com o `dist`. A configuração nasce na subida do contêiner (`infra/dedicated/web-nginx/40-cmcrm-nginx.sh`) e traz os cabeçalhos de segurança, a checagem de Host (`VITE_HOSTS_ALTERNATIVOS`), o fallback da SPA e o proxy de `/api` (`VITE_DEV_API_TARGET`). O nginx do `web` não grava log de acesso, para não registrar `code` e `state` do login.
 
 ## Integração contínua
 

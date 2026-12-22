@@ -135,7 +135,7 @@ No modo `managed`, quem reativa é o CMIaM. Dois canais independentes, sem ordem
 ## Versão do Vite e servidor da interface (CVE-2026-140097, 22/12/2026)
 
 - Todas as cópias do Vite ficam em `~8.3.8` por `override` em `production/pnpm-workspace.yaml`. Sem ele, a cópia puxada pelo `vitest` iria para a 8.4.
-- A imagem web sobe com `vite preview`. O aviso oficial ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)) restringe a falha ao servidor de desenvolvimento exposto na rede. O `preview()` do Vite não cria o resolvedor de módulos: serve arquivos de `dist/` e aplica os cabeçalhos definidos em `apps/web/vite.config.ts`.
+- A imagem web é um nginx sem root e não leva o Vite (ver `operacao.md`). O aviso oficial ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)) restringe a falha ao servidor de desenvolvimento exposto na rede.
 
 Imagens (22/12/2026): os tres Dockerfiles atualizam `login` e `passwd` de forma explicita (CVE-2026-150246); o web instala so `--filter web...`, sem o Temporal.
 

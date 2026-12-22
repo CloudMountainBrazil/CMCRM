@@ -58,7 +58,7 @@ Postgres vazio (<1 GB cada no início). Uso previsto ~10 GB.
    `CMCRM_IMAGE_TAG=3c8330f6`, `CMCRM_PORT=8080`, `CMCRM_BIND_ADDRESS=127.0.0.1` (o Caddy do
    host termina TLS e faz `reverse_proxy 127.0.0.1:8080`); `WEB_ORIGIN=https://<FQDN da demo>`;
    `TEMPORAL_ADDRESS=temporal:7233`; `AUTH_JWT_SECRET` igual nos dois arquivos.
-   **No `.env`: `VITE_HOSTS_ALTERNATIVOS=<FQDN da demo>`** — sem isso o `web` (vite preview) recusa
+   **No `.env`: `VITE_HOSTS_ALTERNATIVOS=<FQDN da demo>`** — sem isso o `web` (nginx) recusa
    o Host do Caddy e a home dá **403** "Blocked request" (achado 24/11/2026). Mudou depois?
    `docker compose -f docker-compose.install.yml up -d web` (recria só o web).
    `./check-release-env.sh .env api.env worker.env` precisa dar OK.

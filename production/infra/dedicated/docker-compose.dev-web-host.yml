@@ -1,4 +1,4 @@
-# Dev (cmcrm-dev-01, 19/11/2026): libera o Host da borda do CMIaM no vite preview. Versionado em 20/11/2026: o dev depende dele (4o arquivo do compose da api/web). Sem segredo.
+# Dev (cmcrm-dev-01, 19/11/2026): libera o Host da borda do CMIaM no nginx da imagem web. Versionado em 20/11/2026: o dev depende dele (4o arquivo do compose da api/web). Sem segredo.
 services:
   web:
     environment:
