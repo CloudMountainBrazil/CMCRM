@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Instalação sem internet (22/12/2026, migracao-offline-2212)
+- **Defeito.** As migrações rodam com `pnpm` no contêiner da API como o usuário `node`, mas o `pnpm` tinha sido preparado como `root`. Sem internet, o primeiro comando falhava tentando baixá-lo.
+- **Correção.** As imagens da API e do worker levam o `pnpm` num caminho próprio e não baixam nada em execução. Vale a partir das próximas imagens. Sem migration.
+
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
 - Imagens: `login` e `passwd` atualizados (CVE-2026-150246); a imagem web deixou de levar o Temporal.
 - **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.

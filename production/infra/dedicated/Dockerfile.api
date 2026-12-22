@@ -32,7 +32,12 @@ LABEL org.opencontainers.image.revision=${IMAGE_REVISION} \
       org.opencontainers.image.source=${IMAGE_SOURCE} \
       org.opencontainers.image.created=${IMAGE_CREATED}
 
-RUN corepack enable && corepack prepare pnpm@12.25.1 --activate
+# Instalação sem internet (22/12/2026, achado do N-13): o cache do corepack ia para /root/.cache e o
+# contêiner roda como `node`, que não o enxerga; o primeiro `pnpm` (as migrações) tentava baixar o
+# pnpm da internet. O cache fica dentro da imagem, legível por qualquer usuário.
+ENV COREPACK_HOME=/workspace/.corepack-cache
+RUN corepack enable && corepack prepare pnpm@12.25.1 --activate \
+ && chmod -R a+rX /workspace/.corepack-cache
 
 WORKDIR /workspace
 COPY . .
@@ -48,6 +53,9 @@ RUN pnpm install --frozen-lockfile
 # grafo de dependências — `integrations-security` primeiro (não depende de nada aqui dentro),
 # depois `db` (depende de `integrations-security`), depois `api`.
 RUN pnpm --filter api... build
+
+# Daqui em diante o corepack não baixa nada: se faltar algo na imagem, o comando falha na hora.
+ENV COREPACK_ENABLE_NETWORK=0
 
 WORKDIR /workspace/production/apps/api
 ENV NODE_ENV=production
