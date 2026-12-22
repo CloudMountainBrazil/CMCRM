@@ -297,6 +297,11 @@ docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/d
 Espera-se, na segunda chamada, uma lista de migrations aplicadas terminando sem erro; nas duas
 chamadas de `bootstrap-roles.ts`, uma linha por role confirmando criação, senha inicial definida ou senha mantida.
 
+**Sem internet.** Os três comandos não usam a rede: o `pnpm` vai dentro da imagem (desde
+22/12/2026). Numa imagem anterior a essa data, o `pnpm` da API tenta baixar da internet; troque
+`pnpm exec tsx` por `node_modules/.bin/tsx` nos três comandos (e no `migrate.ts down` de uma volta).
+Para provar numa imagem recém-construída: `./test-offline-migrations.sh <imagem-api> <imagem-worker>`.
+
 **O bootstrap nunca troca a senha de role que já tem senha** (desde 06/12/2026). Numa reinstalação ou upgrade com `.env` diferente, as roles seguem com a senha que já valia e a API não cai. Para trocar a senha de propósito, rode o comando separado `pnpm exec tsx scripts/bootstrap-roles.ts --set-passwords` (no `packages/db`, ou `pnpm --filter db run roles:set-passwords`) e reinicie api e worker com a senha nova.
 
 ## 6. Como criar a primeira organização
