@@ -205,7 +205,9 @@ describe("trilha: eliminação oculta, nunca apaga", () => {
     const r = await sql<{ papel: string; tabela: string; pode: boolean }>`
       select papel, tabela, has_table_privilege(papel, tabela, 'DELETE') as pode
         from unnest(array['cmcrm_app', 'cmcrm_retention']) as papel,
-             unnest(array['iam_contingency_event', 'iam_event_outbox']) as tabela`.execute(migrator);
+             unnest(array['iam_contingency_event', 'iam_event_outbox']) as tabela`.execute(
+      migrator,
+    );
     expect(r.rows.filter((l) => l.pode)).toEqual([]);
     expect(r.rows).toHaveLength(4);
   });

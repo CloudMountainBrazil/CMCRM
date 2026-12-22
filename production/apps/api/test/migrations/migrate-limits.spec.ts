@@ -19,7 +19,8 @@ if (!base?.includes(`:${process.env.CMCRM_TEST_PG_PORT ?? "5546"}/`)) {
 }
 
 const dbName = `mig_limits_${randomUUID().slice(0, 8)}`;
-const comBanco = (nome: string) => Object.assign(new URL(base), { pathname: `/${nome}` }).toString();
+const comBanco = (nome: string) =>
+  Object.assign(new URL(base), { pathname: `/${nome}` }).toString();
 
 async function com<T>(url: string, fn: (c: Client) => Promise<T>): Promise<T> {
   const c = new Client({ connectionString: url });
@@ -36,9 +37,7 @@ beforeAll(async () => {
   await com(comBanco(dbName), (c) => c.query("create table alvo (id int)"));
 });
 afterAll(async () => {
-  await com(comBanco("postgres"), (c) =>
-    c.query(`drop database if exists ${dbName} with (force)`),
-  );
+  await com(comBanco("postgres"), (c) => c.query(`drop database if exists ${dbName} with (force)`));
 });
 
 describe("executor de migrações: limite de espera", () => {
@@ -94,9 +93,7 @@ describe("executor de migrações: limite de espera", () => {
     expect(Date.now() - inicio).toBeGreaterThanOrEqual(MIGRATION_LOCK_TIMEOUT_MS);
     expect(escritaMs).toBeGreaterThan(0);
     expect(escritaMs).toBeLessThan(MIGRATION_LOCK_TIMEOUT_MS + 1000);
-    const colunas = await com(comBanco(dbName), (c) =>
-      c.query("select nome from alvo"),
-    );
+    const colunas = await com(comBanco(dbName), (c) => c.query("select nome from alvo"));
     expect(colunas.rowCount).toBe(1);
   }, 30_000);
 });

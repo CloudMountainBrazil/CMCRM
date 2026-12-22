@@ -61,7 +61,12 @@ import {
   resolveCmsaasApiKey,
   type Database,
 } from "db";
-import { aplicarChaveCmpexDaLicenca, aplicarChaveDaLicenca, gravarKeysetGuardado, lerKeysetGuardado } from "db";
+import {
+  aplicarChaveCmpexDaLicenca,
+  aplicarChaveDaLicenca,
+  gravarKeysetGuardado,
+  lerKeysetGuardado,
+} from "db";
 import {
   applyValueTrailScrub,
   appendErasure,
@@ -3366,7 +3371,10 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     try {
       await aplicarChaveCmpexDaLicenca(db, license as { pair_key_cmpex?: unknown });
     } catch (erro) {
-      logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "cmpex-f7: falha ao guardar a chave do par CMPEX");
+      logger.warn(
+        { erro: erro instanceof Error ? erro.message : String(erro) },
+        "cmpex-f7: falha ao guardar a chave do par CMPEX",
+      );
     }
   }
 
