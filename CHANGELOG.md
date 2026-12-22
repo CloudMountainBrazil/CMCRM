@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
+- **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.
+- **parse5 8.0.1 para 8.1.1** (GHSA-wp8c-jm64-5g84, alto), dependência do jsdom usada só em teste.
+- **Sem migration.** `override` em `production/pnpm-workspace.yaml`.
+
 ### Limite de requisições por usuário logado (18/12/2026, feat/crm-rl-por-usuario)
 - **Defeito medido.** O limite de 600 requisições por minuto valia por IP de origem. Com ~0,26 req/s por usuário (MED-17-12), 35 a 38 pessoas atrás do mesmo IP (escritório com NAT) já recebiam 429.
 - **Agora.** Rota autenticada: balde por organização e usuário, 600/min (`RATE_LIMIT_USER_PER_MINUTE`). Teto por IP, alto e só contra abuso, para toda requisição: 12000/min (`RATE_LIMIT_IP_CEILING_PER_MINUTE`), o que comporta 200 usuários no perfil medido. O usuário só vira chave depois de a assinatura do token ser verificada; token inválido ou forjado cai no balde do IP.

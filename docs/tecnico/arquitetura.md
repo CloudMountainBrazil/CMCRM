@@ -132,3 +132,7 @@ No modo `managed`, quem reativa é o CMIaM. Dois canais independentes, sem ordem
 
 `audit_log` ganhou cadeia de hashes por organização (migration 0158, gatilho `BEFORE INSERT` único, cabeça travada por organização, lápides para a retenção, verificação `audit_chain_verify()` em `GET /api/audit-log/chain/verify`). A aba Histórico da oportunidade ganhou a linha do tempo do negócio (`GET /api/opportunities/:id/timeline`), aberta a quem vê a oportunidade; a trilha técnica segue do Administrador. Detalhe, limites e reversão em `docs/tecnico/auditoria.md`.
 
+## Versão do Vite e servidor da interface (CVE-2026-140097, 22/12/2026)
+
+- Todas as cópias do Vite ficam em `~8.3.8` por `override` em `production/pnpm-workspace.yaml`. Sem ele, a cópia puxada pelo `vitest` iria para a 8.4.
+- A imagem web sobe com `vite preview`. O aviso oficial ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)) restringe a falha ao servidor de desenvolvimento exposto na rede. O `preview()` do Vite não cria o resolvedor de módulos: serve arquivos de `dist/` e aplica os cabeçalhos definidos em `apps/web/vite.config.ts`.
