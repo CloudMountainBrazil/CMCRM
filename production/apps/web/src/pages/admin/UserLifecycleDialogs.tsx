@@ -399,8 +399,8 @@ export function ResetPasswordButton({
         <div className="flex flex-col gap-3">
           <p className="font-sans type-aux text-text-soft">
             Uma senha temporária é gerada agora e {user.name} terá de escolher uma nova no próximo
-            acesso. Todas as sessões abertas dessa conta são encerradas, e a senha anterior deixa de
-            valer.
+            acesso. Ela vale por 24 horas e para uma única entrada. Todas as sessões abertas dessa
+            conta são encerradas, e a senha anterior deixa de valer.
           </p>
           <p className="font-sans type-aux text-text-soft">
             A senha aparece uma única vez, aqui, para você repassar por um canal seguro — não há

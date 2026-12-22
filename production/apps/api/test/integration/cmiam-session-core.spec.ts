@@ -159,7 +159,8 @@ describe("M2-1: núcleo de sessão do login central", () => {
     await vincular(org, gerida);
     await getMigratorDb()
       .updateTable("users")
-      .set({ must_change_password: true })
+      // o produto sempre grava a data junto: sem ela a provisória nasce vencida
+      .set({ must_change_password: true, password_changed_at: new Date().toISOString() })
       .where("id", "in", [gerida.id, local.id])
       .execute();
 

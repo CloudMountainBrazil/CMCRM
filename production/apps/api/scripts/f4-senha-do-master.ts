@@ -208,6 +208,7 @@ async function principal(): Promise<void> {
             password_hash: hash,
             password_changed_at: agora,
             must_change_password: forcarTroca,
+            provisional_used_at: null,
           })
           .where("id", "=", usuario.id)
           .executeTakeFirst();

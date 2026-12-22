@@ -4724,3 +4724,6 @@ Fonte: `/srv/agents/_shared/esteira-qualidade/relatorios/PILOTO-CLOUDFLARE.md`. 
 
 ## Limite de requisições por usuário, teto por IP só contra abuso (18/12/2026, feat/crm-rl-por-usuario)
 Decisão do dono (17/12/2026): o limite deixa de ser por IP e passa a ser por usuário logado. Valores: 600/min por usuário (o número que valia por IP; a média medida é ~16/min), teto por IP de 12000/min (200 usuários x 60/min), ambos por variável de ambiente. Login e `/api/auth/*` ficam por IP mesmo com token; o balde por usuário só nasce de assinatura verificada. Risco residual registrado: um anônimo atrás do mesmo NAT ainda esgota o balde anônimo do IP (600/min) e afeta login e refresh daquele IP; já era assim. O contador segue em memória, por processo.
+
+## Senha provisória: 24 horas e uma entrada (22/12/2026, senha-provisoria-2212)
+Provisória é a senha com `must_change_password`. Prazo fixo de 24 h contado de `password_changed_at`, sem configuração; uso único por `users.provisional_used_at` (`0169`), marcado por `update` condicional. A sessão aberta com ela, inclusive renovada, não passa do prazo, e a troca é recusada depois dele. O motivo (vencida ou usada) só aparece para quem acertou a senha. Conta gerida pelo CMIaM não entra na regra. O fundador da instalação também: se não entrar em 24 h, a recuperação é o script do servidor.

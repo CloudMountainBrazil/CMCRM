@@ -199,6 +199,8 @@ export interface UsersTable {
    * um deles ser esquecido numa rota.
    */
   must_change_password: ColumnType<boolean, boolean | undefined, boolean>;
+  /** Quando a senha provisória abriu a sessão dela (uso único); `null` em senha nova. */
+  provisional_used_at: ColumnType<Date, string | null | undefined, string | null> | null;
 }
 
 export interface TeamsTable {

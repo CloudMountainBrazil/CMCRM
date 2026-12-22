@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Senha provisória com prazo e uso único (22/12/2026, senha-provisoria-2212, não publicado)
+- Senha de convite, redefinição, instalação ou do script do servidor vale por 24 horas e para uma única entrada; a troca continua obrigatória. Vencida ou usada, a tela de login diz a quem pedir outra.
+- A redefinição não aceita repetir a senha atual da conta.
+- **Ao atualizar:** quem ainda não trocou uma provisória gravada há mais de 24 horas precisa de outra. Se for o único administrador, use o script de recuperação no servidor.
+- Migration `0169` (coluna `users.provisional_used_at`).
+
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
 - Imagens: `login` e `passwd` atualizados (CVE-2026-150246); a imagem web deixou de levar o Temporal.
 - **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.
