@@ -78,7 +78,7 @@ Cenário fictício para vídeo e capturas, idempotente: [semente-de-demonstracao
 
 ## Credencial nos registros (23/12/2026)
 
-Tudo o que o produto escreve como registro passa por `packages/integrations-security/src/redaction.ts`: saem a query de qualquer URL, o token do webhook do Read.ai no caminho, `Authorization`, cookie, `x-pair-key` e campos com nome de senha, token, segredo ou chave. Ao criar rota que receba segredo na URL, acrescente-a também ao nginx de `docker-compose.install.yml` (`map` e `location` com `error_log ... crit`). Registro gravado antes desta correção continua como está até sair pela retenção de cada destino.
+Tudo o que o produto escreve como registro passa por `packages/integrations-security/src/redaction.ts`: saem a query de qualquer URL, o token do webhook do Read.ai no caminho, `Authorization`, cookie, `x-pair-key` e campos com nome de senha, token, segredo ou chave. Ao criar rota que receba segredo na URL, acrescente-a também ao nginx de `docker-compose.install.yml` (`map` e `location` com `error_log ... crit`) e ao da imagem web (`web-nginx/40-cmcrm-nginx.sh`). Registro gravado antes desta correção continua como está até sair pela retenção de cada destino.
 
 ### Proxy do host com log de acesso (Caddy)
 

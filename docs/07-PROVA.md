@@ -1067,3 +1067,5 @@ Servidor de desenvolvimento da web no cmcrm-dev-01, com dependências já instal
 Teste `apps/api/test/unit/credencial-no-registro.spec.ts`, vermelho antes (8 segredos no evento do painel de erros, 4 no log) e verde depois. nginx 1.27.4 com a configuração do compose: 0 linhas com segredo no `access.log` e no `error.log`.
 
 **Junção na `integracao-2212`.** nginx 1.27.4 (o da instalação e o da imagem web) com o repasse recusando a conexão: pedidos malformados (400, 405, 413, 501), decididos antes do `location`, não geram linha no `error.log` em `warn`; rotas com segredo na URL também não; o pedido de controle aparece. Colunas de erro gravadas no banco: `infra/temporal/test/colunas-de-erro-mascara.spec.ts` e `apps/api/test/unit/ai-run-erro-mascara.spec.ts`.
+
+Suíte inteira sobre `98edd736` (cmcrm-dev-01, bancos em memória, Greenmail real): 3.265 testes, 3.262 passaram, 0 falhou, 3 pulados (API 2.178, web 667, worker 289, `integrations-security` 62, `db` 34, `ai-gateway` 25, `update-plan` 10). `typecheck` e `lint` sem erro. Playwright (`e2e`) não rodou.
