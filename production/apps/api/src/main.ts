@@ -16,6 +16,7 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { Logger } from "nestjs-pino";
 import * as Sentry from "@sentry/node";
+import { installConsoleRedaction } from "integrations-security/redaction";
 import { AppModule } from "./app.module.js";
 import { initSentry } from "./observability/sentry.js";
 import { SECURITY_HEADERS_OPTIONS } from "./security-headers.config.js";
@@ -29,6 +30,7 @@ import { registerCmiamBackchannelMediaType } from "./modules/cmiam-integration/c
 // para capturar o máximo de contexto; diferente do tracing, não precisa ser
 // necessariamente o PRIMEIRO import (Sentry não faz patch de módulo por require
 // interception), mas cedo o bastante para cobrir qualquer exceção de bootstrap.
+installConsoleRedaction();
 initSentry();
 
 // CMCRM-P6-015: valida formato UUID v4 (o mesmo gerado por crypto.randomUUID(),

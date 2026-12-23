@@ -1061,3 +1061,9 @@ Banco descartável (porta 5611), migrations até a `0167`. `typecheck` sem erro;
 ### Telas no navegador (22/12/2026, `juridico-2212`)
 
 Servidor de desenvolvimento da web no cmcrm-dev-01, com dependências já instaladas (Vite 8.3.5, anterior ao 8.3.8 do lockfile da branch) e **API simulada no navegador**: prova as telas, não o backend. IA (Subscrição), e-mail (caixa e Minha conta) e decisores, em 1920×1080 e 390×844, sem rolagem horizontal e sem erro no console. Decisores: botão desabilitado até a confirmação (tecla Espaço), ligar envia `supplierNoticeAccepted`, desligar volta ao início. Revisão de UI apontou três textos que ainda prometiam leitura de e-mail; corrigidos (teste do cartão, `DecisionMakersCard` e `EmailQueueView`: 16/16, `tsc -b` sem erro, `eslint` sem erro). Revisão de segurança sem bloqueante.
+
+## 23/12/2026: máscara de credencial nos registros (mascara-credenciais-2212)
+
+Teste `apps/api/test/unit/credencial-no-registro.spec.ts`, vermelho antes (8 segredos no evento do painel de erros, 4 no log) e verde depois. nginx 1.27.4 com a configuração do compose: 0 linhas com segredo no `access.log` e no `error.log`.
+
+**Junção na `integracao-2212`.** nginx 1.27.4 (o da instalação e o da imagem web) com o repasse recusando a conexão: pedidos malformados (400, 405, 413, 501), decididos antes do `location`, não geram linha no `error.log` em `warn`; rotas com segredo na URL também não; o pedido de controle aparece. Colunas de erro gravadas no banco: `infra/temporal/test/colunas-de-erro-mascara.spec.ts` e `apps/api/test/unit/ai-run-erro-mascara.spec.ts`.

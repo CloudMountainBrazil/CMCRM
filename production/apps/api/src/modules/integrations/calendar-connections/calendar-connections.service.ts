@@ -1,3 +1,4 @@
+import { redactText } from "integrations-security";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -285,7 +286,9 @@ export class CalendarConnectionsService {
       );
       return this.buildRedirectUrl(destination, "conectado");
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Falha ao conectar Google Calendar.";
+      const message = redactText(
+        err instanceof Error ? err.message : "Falha ao conectar Google Calendar.",
+      );
       await withTenant(this.db, { organizationId: resolved.organization_id }, (trx) =>
         trx
           .updateTable("integration_calendar_connections")

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { redactText } from "integrations-security";
 import { sql, type Kysely } from "kysely";
 import { whereOpportunityNotDeleted, withTenant, type Database } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
@@ -1019,10 +1020,6 @@ function isRetryableStatus(status: number): boolean {
  * (`Incorrect API key provided: sk-…`). A mensagem exposta fica com provedor + status + código
  * de erro do provedor; o corpo inteiro só vai para o log do servidor, com redação de segredo.
  */
-function redactSecrets(text: string): string {
-  return text.replace(/\b(sk|rk)-[A-Za-z0-9_-]{4,}/g, "$1-<redacted>").replace(/Bearer\s+[A-Z0-9._-]+/gi, "Bearer <redacted>");
-}
-
 // `readError` existia aqui para construir `ModelCallError` a partir do `Response` cru do
 // `fetch` direto ao provedor. Removida na Fase 4 do doc 14 (D11): a chamada passou a falar com
 // o provedor através do ai-proxy do CMSaaS (`callModel`, mais abaixo), que reclassifica a
@@ -1068,7 +1065,7 @@ async function callWithRetry(label: string, attemptFn: () => Promise<ModelCallRe
       const jitter = Math.floor(Math.random() * MODEL_CALL_BASE_BACKOFF_MS);
       const delayMs = modelError?.retryAfterMs ?? exponential + jitter;
       onRetry?.(attempt, delayMs, err);
-      console.warn(`[ai-runtime] ${label}: tentativa ${attempt}/${MODEL_CALL_MAX_ATTEMPTS} falhou (${err instanceof Error ? redactSecrets(err.message).slice(0, 200) : String(err)}); nova tentativa em ${delayMs}ms`);
+      console.warn(`[ai-runtime] ${label}: tentativa ${attempt}/${MODEL_CALL_MAX_ATTEMPTS} falhou (${err instanceof Error ? redactText(err.message).slice(0, 200) : String(err)}); nova tentativa em ${delayMs}ms`);
       await sleep(delayMs);
     }
   }
@@ -2443,7 +2440,7 @@ export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOpt
       result = await callWithRetry(
         `${input.agentKey} passo ${step + 1}`,
         () => callModel({ ...gateway, idempotencyKey: chaveDoPasso(chaveBase, step) }, atribuicao, messages, tools, "ai-proxy generate-text (ai-agents)", stepTimeoutFor(input.agentKey)),
-        (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactSecrets(err.message).slice(0, 300) : String(err) }),
+        (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactText(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {
       // Depois de esgotar as tentativas, o erro SOBE para a Activity (`runAiAgentActivity`),

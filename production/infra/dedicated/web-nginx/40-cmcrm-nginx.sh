@@ -62,6 +62,30 @@ CSP="default-src 'self'; connect-src $CONNECT; img-src 'self' data:; style-src '
 # assim o nginx sobe mesmo sem a API e reencontra o contêiner recriado.
 DNS=$(awk '$1=="nameserver"{print ($2 ~ /:/) ? "["$2"]" : $2; exit}' /etc/resolv.conf)
 
+# Repasse de /api, o mesmo nos dois blocos (expandido dentro do heredoc abaixo).
+REPASSE=$(cat <<REPASSE
+        resolver $DNS valid=10s;
+        set \$cmcrm_api "$ALVO";
+        proxy_pass \$cmcrm_api;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$http_host;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$cmcrm_xfproto;
+        proxy_set_header X-Forwarded-Host \$cmcrm_xfhost;
+        proxy_set_header X-Forwarded-Port \$cmcrm_xfport;
+        proxy_set_header Connection "close";
+        proxy_ssl_server_name on;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        client_max_body_size 0;
+        gzip off;
+        # Sem os cabeçalhos da SPA: quem manda nas respostas da API é a API.
+        add_header Vary "Origin";
+REPASSE
+)
+
 cat > "$SAIDA" <<NGINX
 server_names_hash_bucket_size 128;
 
@@ -163,27 +187,15 @@ server {
         rewrite ^ /index.html break;
     }
 
+    # O error_log repete a linha crua do pedido. Só nas rotas com segredo na URL ele sobe para crit.
+    location ~ ^/api/integrations/(webhooks/read-ai/|oauth/(google|microsoft)/callback) {
+        error_log /dev/stderr crit;
+$REPASSE
+    }
+
     # Prefixo "/api", como a chave do proxy no vite.config.ts.
     location /api {
-        resolver $DNS valid=10s;
-        set \$cmcrm_api "$ALVO";
-        proxy_pass \$cmcrm_api;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$http_host;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$cmcrm_xfproto;
-        proxy_set_header X-Forwarded-Host \$cmcrm_xfhost;
-        proxy_set_header X-Forwarded-Port \$cmcrm_xfport;
-        proxy_set_header Connection "close";
-        proxy_ssl_server_name on;
-        proxy_buffering off;
-        proxy_request_buffering off;
-        proxy_read_timeout 3600s;
-        proxy_send_timeout 3600s;
-        client_max_body_size 0;
-        gzip off;
-        # Sem os cabeçalhos da SPA: quem manda nas respostas da API é a API.
-        add_header Vary "Origin";
+$REPASSE
     }
 }
 NGINX

@@ -1325,3 +1325,9 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 
 - **CMSaaS:** parar de emitir `offline_config` e `offline_config_signature` no heartbeat e de guardar ou enviar a chave do provedor para a instalação; não exigir `iacache_public_key` nem `applied_offline_config_version`; manter `POST /api/ai-proxy/usage-batch` até os usos antigos escoarem; honrar `Idempotency-Key` (409), sem o que o repetir do laço do agente pode ser cobrado duas vezes.
 - **Correio:** refazer conforme `tecnico/correio-integrado-desenho.md`, depois da validação jurídica.
+
+## 23/12/2026: credencial em registro, o que falta fora do código
+
+- **Caddy do cmcrm-dev-01** (precisa de root): `/var/log/caddy/acesso.log` tem 432 linhas com `x-pair-key` em claro (27/10 a 06/12/2026, 4 chaves distintas), legível por qualquer usuário do host. Aplicar o filtro de `docs/tecnico/operacao.md`. Apagar o arquivo antigo e trocar as chaves é decisão do dono.
+- O código de `mascara-credenciais-2212` está na `integracao-2212`, sem merge na `master` nem publicação.
+- Pedido montado com `..` depois do token do Read.ai (`read-ai/<token>/../../x`) sai do `location` protegido e, com o upstream fora, vai ao `error.log` do nginx. Só quem já tem o token monta esse pedido.

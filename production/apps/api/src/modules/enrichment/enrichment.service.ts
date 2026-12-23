@@ -1,3 +1,4 @@
+import { redactText } from "integrations-security";
 import {
   BadRequestException,
   ForbiddenException,
@@ -1162,7 +1163,7 @@ export class EnrichmentService {
           tokens_charged: tokensCharged,
           fields_written: applied.written,
           fields_skipped_manual: applied.skippedManual,
-          error_message: problems.length > 0 ? problems.join(" | ") : null,
+          error_message: problems.length > 0 ? redactText(problems.join(" | ")) : null,
           finished_at: new Date().toISOString(),
         })
         .where("id", "=", runId)

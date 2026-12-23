@@ -16,3 +16,13 @@ export { canonicalJsonDeep, derivarChaveDeUso, assinarUsageBatch } from "./iacac
  * não passam por aqui. Desenho para refazer: `docs/tecnico/correio-integrado-desenho.md`.
  */
 export const CORREIO_INTEGRADO_EM_REVISAO: boolean = true;
+export {
+  MASCARA,
+  redactText,
+  redactUrl,
+  redactData,
+  redactPinoArgs,
+  installConsoleRedaction,
+  redactingSpanExporter,
+  redactErrorEvent,
+} from "./redaction.js";

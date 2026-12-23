@@ -1,3 +1,4 @@
+import { redactData, redactText } from "integrations-security";
 import { randomUUID } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
 import { Connection, WorkflowClient } from "@temporalio/client";
@@ -1497,7 +1498,7 @@ export async function persistDocumentResultActivity(
         num_chunks: input.numChunks ?? 0,
         embedded_chunks: input.embeddedChunks ?? 0,
         total_embedding_cost_usd: input.totalEmbeddingCostUsd ?? 0,
-        error_message: input.errorMessage ?? null,
+        error_message: redactData(input.errorMessage ?? null),
       })
       .where("id", "=", input.documentId)
       .execute();
@@ -1659,7 +1660,7 @@ export async function persistMessageAttachmentScanResultActivity(
       .set({
         status: input.status,
         scan_verdict: input.scanVerdict,
-        error_message: input.errorMessage ?? null,
+        error_message: redactData(input.errorMessage ?? null),
       })
       .where("id", "=", input.attachmentId)
       .execute();
@@ -1819,7 +1820,7 @@ export async function persistMeetingResultActivity(
           transcript_provider: input.transcriptProvider ?? null,
           briefing_summary: input.briefingSummary ?? null,
           briefing_action_items: input.briefingActionItems ?? null,
-          processing_error: input.errorMessage ?? null,
+          processing_error: redactData(input.errorMessage ?? null),
         })
         .where("id", "=", input.meetingId)
         .execute();
@@ -1910,7 +1911,7 @@ export async function renewGmailWatchActivity(
       const message = err instanceof Error ? err.message : "Falha ao renovar watch do Gmail.";
       await trx
         .updateTable("integration_watches")
-        .set({ last_renewal_error: message })
+        .set({ last_renewal_error: redactText(message) })
         .where("connection_id", "=", input.connectionId)
         .where("resource", "=", "gmail")
         .execute();
@@ -1968,7 +1969,7 @@ export async function renewCalendarWatchActivity(
       const message = err instanceof Error ? err.message : "Falha ao renovar watch do Calendar.";
       await trx
         .updateTable("integration_watches")
-        .set({ last_renewal_error: message })
+        .set({ last_renewal_error: redactText(message) })
         .where("id", "=", watch.id)
         .execute();
       return { expiresAtMs: null };
@@ -2062,7 +2063,7 @@ export async function renewGraphSubscriptionActivity(
         err instanceof Error ? err.message : "Falha ao renovar subscription do Graph.";
       await trx
         .updateTable("integration_watches")
-        .set({ last_renewal_error: message })
+        .set({ last_renewal_error: redactText(message) })
         .where("id", "=", watch.id)
         .execute();
       return { expiresAtMs: null };
@@ -2427,7 +2428,7 @@ async function finishAiRun(
         ...(patch.relatedApprovalId !== undefined
           ? { related_approval_id: patch.relatedApprovalId }
           : {}),
-        ...(patch.errorMessage !== undefined ? { error_message: patch.errorMessage } : {}),
+        ...(patch.errorMessage !== undefined ? { error_message: redactData(patch.errorMessage) } : {}),
         finished_at: new Date().toISOString(),
       })
       .where("id", "=", runId)
@@ -3375,7 +3376,9 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
               ? JSON.stringify(result.data.ia_kb_billing)
               : undefined,
           last_heartbeat_ok: httpOk,
-          last_heartbeat_error: httpOk ? null : (result.data.message ?? `HTTP ${result.status}`),
+          last_heartbeat_error: httpOk
+            ? null
+            : redactText(result.data.message ?? `HTTP ${result.status}`),
         },
   );
 
@@ -3899,7 +3902,7 @@ export async function runImapPoll(): Promise<ImapPollResult> {
           .updateTable("integration_custom_email_connections")
           .set({
             status: result.status,
-            error_message: result.errorMessage,
+            error_message: redactData(result.errorMessage),
             last_synced_at: new Date().toISOString(),
           })
           .where("id", "=", connection.id)
@@ -3911,7 +3914,7 @@ export async function runImapPoll(): Promise<ImapPollResult> {
             ? {
                 kind: "integracao_sync",
                 title: `E-mail (${connection.username}): falha na sincronização`,
-                body: result.errorMessage ?? "falha ao sincronizar.",
+                body: redactData(result.errorMessage ?? "falha ao sincronizar."),
               }
             : {
                 kind: "integracao_sync",
@@ -4037,7 +4040,7 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
               .set({
                 calendar_sync_cursor: result.nextCursor,
                 calendar_last_synced_at: new Date().toISOString(),
-                calendar_sync_error_message: result.errorMessage,
+                calendar_sync_error_message: redactData(result.errorMessage),
               })
               .where("id", "=", connection.id)
               .execute(),
@@ -4083,7 +4086,7 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
                 sync_cursor: result.nextCursor,
                 last_synced_at: new Date().toISOString(),
                 status: result.status,
-                error_message: result.errorMessage,
+                error_message: redactData(result.errorMessage),
               })
               .where("id", "=", connection.id)
               .execute(),
@@ -4115,7 +4118,7 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
               ? {
                   kind: "integracao_sync",
                   title: `${item.label}: falha na sincronização`,
-                  body: result.errorMessage ?? "falha ao sincronizar.",
+                  body: redactData(result.errorMessage ?? "falha ao sincronizar."),
                 }
               : {
                   kind: "integracao_sync",

@@ -1,3 +1,4 @@
+import { installConsoleRedaction, redactPinoArgs } from "integrations-security/redaction";
 import pino from "pino";
 
 /**
@@ -9,6 +10,9 @@ import pino from "pino";
  * redaction por allowlist do `apps/api` (nunca token/segredo/corpo de payload de
  * integração inteiro).
  */
+// O worker tem `console.*` espalhado (IMAP, agenda, purga): mesma máscara do pino.
+installConsoleRedaction();
+
 const isProd = process.env.NODE_ENV === "production";
 const level = process.env.LOG_LEVEL ?? "info";
 const logFilePath = process.env.LOG_FILE_PATH;
@@ -25,6 +29,7 @@ const targets = [
 export const logger = pino({
   level,
   base: { service: "cmcrm-temporal-worker" },
+  hooks: { logMethod: redactPinoArgs },
   redact: {
     paths: [
       "*.password",

@@ -1,3 +1,4 @@
+import { redactData, redactText } from "integrations-security";
 import type { Kysely } from "kysely";
 import { withTenant, resolvePairKey, registrarVerificacao, type Database } from "db";
 import { notificarApiDaMudancaDeEntrega } from "./notify-api-of-delivery-change.js";
@@ -71,7 +72,7 @@ export async function verificarParDoPresales(db: Kysely<Database>): Promise<{
   try {
     const r = await verificarPar(pairKey);
     if (r.status !== 200 || !r.corpo?.installation_id) {
-      const erro = `pair/verify respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`;
+      const erro = redactText(`pair/verify respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
       await registrarVerificacao(db, { ok: false, erro });
       return { ok: false, status: r.status, queueEnabled: null, erro };
     }
@@ -216,7 +217,7 @@ export async function entregarDemanda(
   // 401/404/409/422: o outro lado respondeu, e respondeu não. Retentar não muda nada — uma ficha
   // incompleta continua incompleta, e uma chave revogada continua revogada.
   if (r.status === 401 || r.status === 404 || r.status === 409 || r.status === 422 || r.status === 400) {
-    const detalhe = `${r.status}: ${motivo(r.corpo, r.bruto)}`;
+    const detalhe = redactText(`${r.status}: ${motivo(r.corpo, r.bruto)}`);
     await marcarFalha(db, { ...input, opportunityId: demanda.opportunity_id }, detalhe);
     return { ok: false, status: r.status, desfecho: "recusada", demandRef: demanda.demand_ref, detalhe };
   }
@@ -316,7 +317,7 @@ export async function subirDocumento(
     return { ok: true, status: r.status, desfecho, documentRef: linha.document_ref, detalhe: null };
   }
   if (r.status === 422 || r.status === 404 || r.status === 401) {
-    const detalhe = `${r.status}: ${motivo(r.corpo, r.bruto)}`;
+    const detalhe = redactText(`${r.status}: ${motivo(r.corpo, r.bruto)}`);
     await marcarUpload(db, input, "falhou", detalhe);
     return { ok: false, status: r.status, desfecho: "falhou", documentRef: linha.document_ref, detalhe };
   }
@@ -334,7 +335,7 @@ async function marcarUpload(
       .updateTable("presales_demand_documents")
       .set({
         upload_status: status,
-        upload_error: erro,
+        upload_error: redactData(erro),
         uploaded_at: status === "falhou" ? null : new Date().toISOString(),
       })
       .where("id", "=", input.demandDocumentId)
@@ -555,12 +556,12 @@ export async function cancelarDemandaNoPresales(
     return { ok: true, status: r.status, desfecho, detalhe: null };
   }
 
-  const detalhe = `${r.status}: ${motivo(r.corpo, r.bruto)}`;
+  const detalhe = redactText(`${r.status}: ${motivo(r.corpo, r.bruto)}`);
   if (r.status === 400 || r.status === 401 || r.status === 404 || r.status === 409 || r.status === 422) {
     await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
       await trx
         .updateTable("presales_demand_cancellations")
-        .set({ sent_at: agora, send_error: detalhe })
+        .set({ sent_at: agora, send_error: redactData(detalhe) })
         .where("id", "=", input.cancellationId)
         .execute();
     });

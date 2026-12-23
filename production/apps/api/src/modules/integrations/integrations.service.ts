@@ -1,3 +1,4 @@
+import { redactText } from "integrations-security";
 import { randomUUID } from "node:crypto";
 import {
   BadRequestException,
@@ -385,7 +386,9 @@ export class IntegrationsService {
       });
       return this.buildCallbackRedirectUrl("google", "conectado");
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Falha ao conectar Google Workspace.";
+      const message = redactText(
+        err instanceof Error ? err.message : "Falha ao conectar Google Workspace.",
+      );
       await withTenant(this.db, { organizationId: resolved.organization_id }, (trx) =>
         trx
           .updateTable("integration_connections")
@@ -475,7 +478,9 @@ export class IntegrationsService {
       });
       return this.buildCallbackRedirectUrl("microsoft", "conectado");
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Falha ao conectar Microsoft 365.";
+      const message = redactText(
+        err instanceof Error ? err.message : "Falha ao conectar Microsoft 365.",
+      );
       await withTenant(this.db, { organizationId: resolved.organization_id }, (trx) =>
         trx
           .updateTable("integration_connections")
