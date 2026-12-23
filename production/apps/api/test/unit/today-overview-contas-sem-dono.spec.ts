@@ -226,7 +226,7 @@ describe("TodayOverviewService — contasSemDono (Obra 1, 8º contador)", () => 
     const overview = await service.getOverview(tenantOf(org, user), user.email);
 
     expect(overview.pending.contasSemDono).toBeUndefined();
-    expect(overview.blockErrors.contas_sem_dono).toContain("as contas sem dono");
+    expect(overview.blockErrors.contas_sem_dono).toContain("as contas sem responsável");
     expect(overview.blockErrors.pendencias).toBeUndefined();
     expect(overview.pending.approvals).toEqual([]);
 
