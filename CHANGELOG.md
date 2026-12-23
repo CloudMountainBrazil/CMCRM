@@ -8,6 +8,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Nenhum cabeçalho de tabela, rótulo, título ou selo em caixa alta. Siglas continuam siglas.
 - Oportunidades em telas estreitas: cada linha da tabela vira um cartão, sem rolagem lateral.
 - Cadastro de verticais em 390 px: nome em linha própria, entre as setas e as ações.
+- Configuração inicial: o envio do cartão CNPJ deixa de virar uma tira estreita em tela larga, e o primeiro clique em "Continuar" deixa de se perder.
 
 ### Entrega de 23/12: login, formulários e vertical juntos (entrega-2312, não publicado)
 - "Vertical" e "Subvertical" nos popups de criar e editar oportunidade. A segunda lista só as da primeira.

@@ -1091,3 +1091,9 @@ Na .110, tudo em memória: API e web reais, banco descartável, dados fictícios
 
 Não provado: a entrega da demanda e da lista a um CMPCP de verdade (o worker não rodou) e a suíte completa (fica para o CI).
 
+
+## 23/12/2026: caixa alta, cartões em 390 px e configuração inicial (entrega-2312)
+
+Na .110, em memória: API, web e banco reais, dados fictícios. Suíte do web 679/679, tipos sem erro. Os e2e `phase1-profiles-and-user-lifecycle` e `phase1-visual` passam, cada um em banco vazio, depois de atualizados (troca da senha provisória, filtro "Mostrar inativos", lista mínima de usuários sem e-mail). Nas telas capturadas não há texto com `text-transform: uppercase` nem rolagem lateral da página. Capturas em `cmcrm-ci/entrega-2312/`.
+
+Não provado: a suíte completa (fica para o CI). Em 390 px a tabela de Empresas ainda rola de lado; o pedido cobria oportunidades e verticais.

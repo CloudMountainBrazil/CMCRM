@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
 
 /**
  * Captura das telas novas/alteradas da Fase 1 (doc 14 §6.2 passo 1: "screenshots em múltiplos
@@ -45,6 +45,8 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, adminPassword);
+  // A senha do assistente nasce provisória (19/09): o primeiro acesso troca.
+  await trocarSenhaObrigatoria(page, adminPassword, "NovaSenha456!");
   await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   // Um usuário desativado e um perfil novo, para as telas mostrarem os estados reais da fase.
@@ -58,6 +60,8 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
   await page.getByRole("button", { name: "Concluir" }).click();
 
   const linha = page.getByRole("row", { name: /Vendedora Desligada/ });
+  // A lista padrão só mostra quem trabalha: sem o filtro, a linha some ao desativar.
+  await page.getByRole("checkbox", { name: "Mostrar inativos" }).check();
   await linha.getByRole("button", { name: /^Ações do usuário/ }).click();
   await page.getByRole("menuitem", { name: "Desativar" }).click();
   await page.locator("#deactivate-reason").fill("desligamento em 12/08");
@@ -97,7 +101,7 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
     });
 
     await page.goto("/app/admin/data-retention");
-    await expect(page.getByRole("tab", { name: "Retenção" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Retenção", exact: true })).toBeVisible();
     await page.waitForLoadState("networkidle");
     await page.screenshot({
       path: `${outputDir}/retencao-${breakpoint.name}.png`,

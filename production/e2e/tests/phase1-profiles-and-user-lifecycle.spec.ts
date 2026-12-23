@@ -110,7 +110,8 @@ test("perfil novo criado pela UI restringe módulo de verdade, e usuário desati
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await loginReal(page, adminEmail, adminPassword);
+  // A senha do assistente nasce provisória (19/09): o primeiro acesso troca.
+  await loginReal(page, adminEmail, adminPassword, novaSenha);
 
   // --- 1. Organização nova já nasce com os 4 perfis próprios (migration 0036 + bootstrap) ---
   await page.goto("/app/admin/users");
@@ -165,9 +166,11 @@ test("perfil novo criado pela UI restringe módulo de verdade, e usuário desati
 
   // --- 6. Admin desativa o usuário restrito ----------------------------------------------
   await logout(page);
-  await loginReal(page, adminEmail, adminPassword);
+  await loginReal(page, adminEmail, novaSenha);
   await page.goto("/app/admin/users");
   const linhaRestrito = page.getByRole("row", { name: /Restrito Fase1/ });
+  // A lista padrão só mostra quem trabalha: sem o filtro, a linha some ao desativar.
+  await page.getByRole("checkbox", { name: "Mostrar inativos" }).check();
   await linhaRestrito.getByRole("button", { name: /^Ações do usuário/ }).click();
   await page.getByRole("menuitem", { name: "Desativar" }).click();
   await page.locator("#deactivate-reason").fill("desligamento de teste e2e");
@@ -186,9 +189,10 @@ test("perfil novo criado pela UI restringe módulo de verdade, e usuário desati
     headers: { Authorization: `Bearer ${tokenAdmin}` },
   });
   expect(listaAtribuicao.status()).toBe(200);
-  const atribuiveis = (await listaAtribuicao.json()) as Array<{ email: string }>;
-  expect(atribuiveis.some((u) => u.email === restritoEmail)).toBe(false);
-  expect(atribuiveis.some((u) => u.email === executivoEmail)).toBe(true);
+  // Projeção mínima (id, nome): sem e-mail, compara-se pelo nome.
+  const atribuiveis = (await listaAtribuicao.json()) as Array<{ name: string }>;
+  expect(atribuiveis.some((u) => u.name === "Restrito Fase1")).toBe(false);
+  expect(atribuiveis.some((u) => u.name === "Executivo Fase1")).toBe(true);
 
   // ... mas continua visível para a Administração, que é quem pode reativá-lo.
   const listaAdministracao = await page.request.get(`${apiBase}/users?includeInactive=true`, {
@@ -204,6 +208,6 @@ test("perfil novo criado pela UI restringe módulo de verdade, e usuário desati
   const depoisDeReativar = await page.request.get(`${apiBase}/users`, {
     headers: { Authorization: `Bearer ${tokenAdmin}` },
   });
-  const atribuiveisDepois = (await depoisDeReativar.json()) as Array<{ email: string }>;
-  expect(atribuiveisDepois.some((u) => u.email === restritoEmail)).toBe(true);
+  const atribuiveisDepois = (await depoisDeReativar.json()) as Array<{ name: string }>;
+  expect(atribuiveisDepois.some((u) => u.name === "Restrito Fase1")).toBe(true);
 });
