@@ -4,6 +4,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Entrega de 23/12: login, formulários e vertical juntos (entrega-2312, não publicado)
+- "Vertical" e "Subvertical" nos popups de criar e editar oportunidade. A segunda lista só as da primeira.
+- Ficha de Pré-vendas: os dois seletores vêm preenchidos pela oportunidade, e a escolha é gravada nela no envio. Sem vertical cadastrada, a tela diz o motivo e dá ao administrador o atalho para cadastrar.
+- Sugestão da IA sem vertical de mesmo nome no cadastro: o botão vira "Escolher na lista".
+- Auditoria: rótulos para as tabelas do catálogo de verticais.
+- Ordem das verticais em `bigint` (0174, ainda não aplicada em banco persistente).
+
 ### Desligamento no CMIaM corta a senha local antes da virada (23/12/2026, login-decisoes-2312, não publicado)
 - Com o produto em `preparing`, o desligamento (R06) é executado como em `managed`: conta inativa, sessões encerradas e itens repassados. O R01 passa a anunciar `offboard_preparing`.
 - Conta mestre desligada continua existindo, mas a senha dela só entra com a janela de emergência aberta no servidor. Migração 0173. O administrador da instalação devolve o acesso pelo CMIaM.

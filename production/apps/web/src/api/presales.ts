@@ -43,6 +43,10 @@ export const ROTULO_DO_IDIOMA: Record<IdiomaDaFicha, string> = {
 export interface ProjectSheetDto {
   title: string;
   vertical: string;
+  /** 0174: item do catálogo escolhido na ficha; o servidor grava na oportunidade. */
+  vertical_id?: string;
+  subvertical?: string;
+  subvertical_id?: string;
   description: string;
   deadline: string;
   proposal_validity_date: string;

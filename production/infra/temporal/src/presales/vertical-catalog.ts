@@ -37,11 +37,11 @@ async function montar(db: Kysely<Database>, organizationId: string) {
       .orderBy("sort_order")
       .orderBy("name")
       .execute();
-    const item = (i: { id: string; name: string; is_active: boolean; sort_order: number }) => ({
+    const item = (i: { id: string; name: string; is_active: boolean; sort_order: string }) => ({
       id: i.id,
       name: i.name,
       active: i.is_active,
-      sort_order: i.sort_order,
+      sort_order: Number(i.sort_order),
     });
     return {
       crm_organization_id: organizationId,

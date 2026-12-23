@@ -7,6 +7,8 @@ import {
   type EnrichmentSuggestionDto,
   type EnrichmentSuggestionField,
 } from "../../api/opportunity-enrichment-suggestions.js";
+import { chaveDoNome } from "../../shared/vertical.js";
+import { useVerticals } from "../../shared/VerticalFields.js";
 import { Badge, Button, EmptyState, SkeletonStack, type BadgeVariant } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { formatDateOnly, formatEventDate } from "../../shared/datetime.js";
@@ -121,11 +123,16 @@ function SuggestionCard({
   suggestion,
   canDecide,
   onChanged,
+  semIgualNoCadastro,
+  onEscolherNaLista,
 }: {
   opportunityId: string;
   suggestion: EnrichmentSuggestionDto;
   canDecide: boolean;
   onChanged: () => void;
+  /** 0174: vertical sugerida sem item de mesmo nome — a IA não cria, a pessoa escolhe. */
+  semIgualNoCadastro?: boolean;
+  onEscolherNaLista?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -160,6 +167,11 @@ function SuggestionCard({
   }, [opportunityId, suggestion, onChanged]);
 
   const badge = STATUS_BADGE[suggestion.status];
+  const doCadastro = suggestion.field === "vertical" || suggestion.field === "subvertical";
+  const escolherNaLista =
+    onEscolherNaLista !== undefined &&
+    doCadastro &&
+    (semIgualNoCadastro === true || actionError !== null);
 
   return (
     <div
@@ -190,14 +202,25 @@ function SuggestionCard({
 
       {suggestion.status === "sugerido" && canDecide ? (
         <div className="mt-1 flex gap-2">
-          <Button
-            variant="primary"
-            className={FOCO_VISIVEL}
-            disabled={busy}
-            onClick={() => decidir("aceito")}
-          >
-            Aceitar
-          </Button>
+          {escolherNaLista ? (
+            <Button
+              variant="primary"
+              className={FOCO_VISIVEL}
+              disabled={busy}
+              onClick={onEscolherNaLista}
+            >
+              Escolher na lista
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              className={FOCO_VISIVEL}
+              disabled={busy}
+              onClick={() => decidir("aceito")}
+            >
+              Aceitar
+            </Button>
+          )}
           <Button
             variant="danger"
             className={FOCO_VISIVEL}
@@ -225,7 +248,15 @@ function SuggestionCard({
   );
 }
 
-export function EnrichmentSuggestionsPanel({ opportunityId }: { opportunityId?: string }) {
+export function EnrichmentSuggestionsPanel({
+  opportunityId,
+  onEscolherNaLista,
+  onDecidido,
+}: {
+  opportunityId?: string;
+  onEscolherNaLista?: () => void;
+  onDecidido?: () => void;
+}) {
   const [suggestions, setSuggestions] = useState<EnrichmentSuggestionDto[]>([]);
   const [canDecide, setCanDecide] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -255,6 +286,19 @@ export function EnrichmentSuggestionsPanel({ opportunityId }: { opportunityId?: 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const { verticals } = useVerticals(
+    suggestions.some((s) => s.field === "vertical" || s.field === "subvertical"),
+  );
+  function semIgualNoCadastro(s: EnrichmentSuggestionDto): boolean {
+    if (!verticals || (s.field !== "vertical" && s.field !== "subvertical")) return false;
+    const itens = s.field === "vertical" ? verticals : verticals.flatMap((v) => v.subverticals);
+    return !itens.some((i) => i.isActive && chaveDoNome(i.name) === chaveDoNome(s.value));
+  }
+  function depoisDeDecidir() {
+    void load();
+    onDecidido?.();
+  }
 
   /**
    * Achado 1 (revisão de interface, obra F2 UIF): a tela mostra TODAS as sugestões, qualquer
@@ -300,7 +344,9 @@ export function EnrichmentSuggestionsPanel({ opportunityId }: { opportunityId?: 
               opportunityId={opportunityId}
               suggestion={suggestion}
               canDecide={canDecide}
-              onChanged={load}
+              onChanged={depoisDeDecidir}
+              semIgualNoCadastro={semIgualNoCadastro(suggestion)}
+              onEscolherNaLista={onEscolherNaLista}
             />
           ))}
         </div>
@@ -324,7 +370,9 @@ export function EnrichmentSuggestionsPanel({ opportunityId }: { opportunityId?: 
                   opportunityId={opportunityId}
                   suggestion={suggestion}
                   canDecide={canDecide}
-                  onChanged={load}
+                  onChanged={depoisDeDecidir}
+                  semIgualNoCadastro={semIgualNoCadastro(suggestion)}
+                  onEscolherNaLista={onEscolherNaLista}
                 />
               ))}
             </div>

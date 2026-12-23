@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import {
   Badge,
   Button,
@@ -14,6 +21,15 @@ import {
 import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/proposals.js";
 import { rotuloDoStatusDaProposta, versaoExibida } from "../proposals/format.js";
 import { AccountCard } from "../../shared/DetailCard.js";
+import {
+  AvisoSemVertical,
+  catalogoVazio,
+  escolhaPeloNome,
+  SEM_ESCOLHA,
+  useVerticals,
+  VerticalFields,
+  type EscolhaDeVertical,
+} from "../../shared/VerticalFields.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePresalesLiveUpdates } from "./usePresalesLiveUpdates.js";
@@ -54,6 +70,7 @@ import {
   type ProjectSheetDto,
   type RascunhoDaFichaDto,
 } from "../../api/presales.js";
+import type { VerticalDto } from "../../api/verticals.js";
 import { formatDecimalBR } from "../../shared/number.js";
 
 /**
@@ -217,7 +234,14 @@ function BotaoEnviarParaPreVendas({
   );
 }
 
-export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
+export function PresalesPanel({
+  opportunityId,
+  onEnviado,
+}: {
+  opportunityId?: string;
+  /** 0174: o envio grava a vertical na oportunidade; a ficha de trás precisa reler. */
+  onEnviado?: () => void;
+}) {
   const { status, demandas, erro, medias, propostas, recarregar } = usePresalesData(opportunityId);
   const [formularioAberto, setFormularioAberto] = useState(false);
   const [demandaParaReabrir, setDemandaParaReabrir] = useState<DemandaDto | null>(null);
@@ -304,6 +328,7 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
               setFormularioAberto(false);
               setDemandaParaReabrir(null);
               void recarregar();
+              onEnviado?.();
             }}
           />
         ) : null}
@@ -982,6 +1007,48 @@ function HistoricoDeDevolucao({
   );
 }
 
+/** A ficha com o par escolhido; sem escolha, sem vertical (o texto solto não vai). */
+function fichaComVertical(
+  ficha: Partial<ProjectSheetDto>,
+  verticals: VerticalDto[],
+  escolha: EscolhaDeVertical,
+): Partial<ProjectSheetDto> {
+  const vertical = verticals.find((v) => v.id === escolha.verticalId);
+  const sub = vertical?.subverticals.find((s) => s.id === escolha.subverticalId);
+  return {
+    ...ficha,
+    vertical: vertical?.name ?? "",
+    vertical_id: vertical?.id,
+    subvertical: sub?.name,
+    subvertical_id: sub?.id,
+  };
+}
+
+/**
+ * 0174: a vertical vem do cadastro. A ficha que chega só com o nome (IA, demanda anterior) é
+ * ligada por nome igual; sem igual, fica pendente e a pessoa escolhe.
+ */
+function useVerticalDaFicha(
+  ficha: Partial<ProjectSheetDto>,
+  setFicha: Dispatch<SetStateAction<Partial<ProjectSheetDto>>>,
+) {
+  const { verticals, falhou } = useVerticals(true);
+  const escolha = verticals ? escolhaPeloNome(verticals, ficha) : SEM_ESCOLHA;
+  return {
+    fichaParaEnviar: fichaComVertical(ficha, verticals ?? [], escolha),
+    semCadastro: catalogoVazio(verticals) ? <AvisoSemVertical antesDeEnviar /> : null,
+    campos: {
+      idPrefix: "ficha",
+      verticals,
+      falhou,
+      value: escolha,
+      onChange: (nova: EscolhaDeVertical) =>
+        setFicha((atual) => fichaComVertical(atual, verticals ?? [], nova)),
+      textoAntigo: ficha.vertical,
+    },
+  };
+}
+
 function FormularioDeEnvio({
   opportunityId,
   demandaParaReeditar,
@@ -1042,11 +1109,13 @@ function FormularioDeEnvio({
     setFicha((atual) => ({ ...atual, [nome]: valor }));
   }
 
+  const { fichaParaEnviar, semCadastro, campos } = useVerticalDaFicha(ficha, setFicha);
+
   async function enviar() {
     setEnviando(true);
     try {
       await createPresalesDemand(opportunityId, {
-        sheet: ficha as ProjectSheetDto,
+        sheet: fichaParaEnviar as ProjectSheetDto,
         objective: objetivo || undefined,
         documentIds: selecionados,
         marginPercent: margem.trim() === "" ? undefined : Number(margem),
@@ -1060,7 +1129,7 @@ function FormularioDeEnvio({
   }
 
   const documentos: DocumentoElegivelDto[] = rascunho?.documentos ?? [];
-  const pendencias = calcularPendencias(ficha, selecionados);
+  const pendencias = calcularPendencias(fichaParaEnviar, selecionados);
   const podeEnviar = pendencias.length === 0;
   const tentativasAnteriores = (demandasAnteriores ?? [])
     .slice()
@@ -1124,14 +1193,9 @@ function FormularioDeEnvio({
                   onChange={(e) => campo("title", e.target.value)}
                 />
               </Field>
-              <Field label="Vertical" htmlFor="ficha-vertical" className="max-w-none lg:col-span-2">
-                <Input
-                  id="ficha-vertical"
-                  value={ficha.vertical ?? ""}
-                  onChange={(e) => campo("vertical", e.target.value)}
-                />
-              </Field>
+              <VerticalFields {...campos} />
             </div>
+            {semCadastro}
             <Field label="Descrição" htmlFor="ficha-descricao" className="mt-3 max-w-none">
               <Textarea
                 id="ficha-descricao"

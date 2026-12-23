@@ -21,6 +21,13 @@ import {
   type PipelineDto,
 } from "../../api/pipelines.js";
 import { Acoes, Campo, FormDialog, Input, InputDeReais, Secao } from "../../shared/Formulario.js";
+import {
+  AvisoSemVertical,
+  catalogoVazio,
+  SEM_ESCOLHA,
+  useVerticals,
+  VerticalFields,
+} from "../../shared/VerticalFields.js";
 import { CompanySearchField } from "./CompanySearchField.js";
 import {
   CustomFieldsCreateFields,
@@ -81,6 +88,9 @@ function CreateOpportunityDialogInterno({
     Record<string, CustomFieldScalarValue>
   >({});
 
+  const [vertical, setVertical] = useState(SEM_ESCOLHA);
+  const { verticals, falhou: verticaisFalharam } = useVerticals(open);
+
   const {
     register,
     handleSubmit,
@@ -121,6 +131,7 @@ function CreateOpportunityDialogInterno({
       setCompanyId(null);
       setCompanyName(null);
       setCustomFieldValues({});
+      setVertical(SEM_ESCOLHA);
     }
   }
 
@@ -137,6 +148,8 @@ function CreateOpportunityDialogInterno({
         name: values.name,
         companyId,
         dealType: values.dealType,
+        verticalId: vertical.verticalId || undefined,
+        subverticalId: vertical.subverticalId || undefined,
         ownerUserId: values.ownerUserId || undefined,
         origin: values.origin || undefined,
         value: parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
@@ -175,6 +188,7 @@ function CreateOpportunityDialogInterno({
           <Campo
             label="Nome"
             htmlFor="opportunity-name"
+            largura="metade"
             error={Boolean(errors.name)}
             help={errors.name?.message}
           >
@@ -183,6 +197,7 @@ function CreateOpportunityDialogInterno({
           <Campo
             label="Empresa"
             htmlFor="opportunity-company"
+            largura="metade"
             error={!companyId && Boolean(error)}
             help={
               companyName
@@ -200,6 +215,14 @@ function CreateOpportunityDialogInterno({
               }}
             />
           </Campo>
+          <VerticalFields
+            idPrefix="opportunity"
+            verticals={verticals}
+            falhou={verticaisFalharam}
+            value={vertical}
+            onChange={setVertical}
+            opcional
+          />
           <Campo label="Valor (opcional)" htmlFor="opportunity-value" largura="curto">
             <InputDeReais
               id="opportunity-value"
@@ -230,6 +253,16 @@ function CreateOpportunityDialogInterno({
               ))}
             </select>
           </Campo>
+          <CustomFieldsCreateFields
+            entityType="opportunity"
+            values={customFieldValues}
+            onChange={(definitionId, value) =>
+              setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
+            }
+          />
+        </Secao>
+        {catalogoVazio(verticals) ? <AvisoSemVertical /> : null}
+        <Secao titulo="Responsável e origem">
           <Campo label="Responsável (opcional)" htmlFor="opportunity-owner" largura="curto">
             <select
               id="opportunity-owner"
@@ -261,13 +294,6 @@ function CreateOpportunityDialogInterno({
               ))}
             </select>
           </Campo>
-          <CustomFieldsCreateFields
-            entityType="opportunity"
-            values={customFieldValues}
-            onChange={(definitionId, value) =>
-              setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
-            }
-          />
         </Secao>
         {error ? <InlineError message={error} /> : null}
         <Acoes rotulo="Criar oportunidade" rotuloEnviando="Criando…" enviando={submitting} />

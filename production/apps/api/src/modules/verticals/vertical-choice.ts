@@ -21,30 +21,38 @@ export interface ItemDoCatalogo {
 
 export const SEM_VERTICAL = "sem";
 
+/** `sort_order` é `bigint` e chega como texto. */
+const comOrdem = <T extends { sortOrder: string }>(linhas: T[]) =>
+  linhas.map((linha) => ({ ...linha, sortOrder: Number(linha.sortOrder) }));
+
 export async function listarVerticais(trx: Transaction<Database>): Promise<ItemDoCatalogo[]> {
-  return trx
-    .selectFrom("verticals")
-    .select(["id", "name", "is_active as isActive", "sort_order as sortOrder"])
-    .orderBy("sort_order")
-    .orderBy("name")
-    .execute();
+  return comOrdem(
+    await trx
+      .selectFrom("verticals")
+      .select(["id", "name", "is_active as isActive", "sort_order as sortOrder"])
+      .orderBy("sort_order")
+      .orderBy("name")
+      .execute(),
+  );
 }
 
 export async function listarSubverticais(
   trx: Transaction<Database>,
 ): Promise<(ItemDoCatalogo & { verticalId: string })[]> {
-  return trx
-    .selectFrom("subverticals")
-    .select([
-      "id",
-      "vertical_id as verticalId",
-      "name",
-      "is_active as isActive",
-      "sort_order as sortOrder",
-    ])
-    .orderBy("sort_order")
-    .orderBy("name")
-    .execute();
+  return comOrdem(
+    await trx
+      .selectFrom("subverticals")
+      .select([
+        "id",
+        "vertical_id as verticalId",
+        "name",
+        "is_active as isActive",
+        "sort_order as sortOrder",
+      ])
+      .orderBy("sort_order")
+      .orderBy("name")
+      .execute(),
+  );
 }
 
 async function buscarVertical(trx: Transaction<Database>, id: string) {

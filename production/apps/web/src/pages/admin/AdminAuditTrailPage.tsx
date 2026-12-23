@@ -227,6 +227,10 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "iam_link_state", label: "Estado do vínculo com o CMIaM" },
   { value: "iam_account_link", label: "Vínculo de conta (CMIaM)" },
   { value: "iam_handover_parked", label: "Entrega pendente (CMIaM)" },
+  // 0174: catálogo de vertical.
+  { value: "verticals", label: "Vertical" },
+  { value: "subverticals", label: "Subvertical" },
+  { value: "vertical_catalog_state", label: "Envio da lista de verticais" },
 ];
 
 export const ENTITY_TABLE_LABEL: Record<string, string> = Object.fromEntries(

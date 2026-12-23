@@ -963,7 +963,8 @@ export interface VerticalsTable {
   organization_id: string;
   name: string;
   name_key: string;
-  sort_order: ColumnType<number, number | undefined, number>;
+  /** `bigint`: o driver devolve texto. */
+  sort_order: ColumnType<string, number | undefined, number>;
   is_active: ColumnType<boolean, boolean | undefined, boolean>;
   first_used_at: ColumnType<Date | null, string | undefined, string>;
   created_at: ColumnType<Date, string | undefined, never>;

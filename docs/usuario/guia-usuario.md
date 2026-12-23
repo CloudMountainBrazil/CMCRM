@@ -106,3 +106,9 @@ Ao criar uma empresa com CNPJ (ou trocar o CNPJ), a ficha já mostra os dados da
 ## Formulários
 
 Cadastros e edições abrem em popup, inclusive **Editar** oportunidade. Em telas largas os campos ficam em até quatro colunas; no celular, um por linha. CNPJ e valores em reais aparecem formatados quando o campo não está em edição.
+
+## Vertical e subvertical no cadastro e no envio ao Pré-vendas
+
+Ao criar ou editar uma oportunidade, escolha a **Vertical** e, se quiser, a **Subvertical**, que lista só as da vertical escolhida. Os dois campos são opcionais no cadastro.
+
+Para enviar ao Pré-vendas a vertical é obrigatória. A ficha já vem com a escolha da oportunidade; se você trocar ali, a oportunidade é atualizada no envio. Se ainda não houver vertical cadastrada, peça ao administrador (Administração › Comercial e Cadastros › Verticais).

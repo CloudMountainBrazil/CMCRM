@@ -101,6 +101,13 @@ import {
   outcomeBadge,
 } from "./format.js";
 import { nomeNoCatalogo } from "../../shared/vertical.js";
+import {
+  AvisoSemVertical,
+  catalogoVazio,
+  useVerticals,
+  VerticalFields,
+  type EscolhaDeVertical,
+} from "../../shared/VerticalFields.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 import { useShellData } from "../../shell/useSession.js";
@@ -290,6 +297,7 @@ interface EditOpportunityForm {
   name: string;
   value: string;
   origin: string;
+  vertical: EscolhaDeVertical;
 }
 
 interface OpportunityCoreData {
@@ -574,6 +582,8 @@ function EditOpportunityBlock({
   onChangeName,
   onChangeValue,
   onChangeOrigin,
+  onChangeVertical,
+  textoAntigo,
   onCancel,
   onSubmit,
 }: {
@@ -583,10 +593,13 @@ function EditOpportunityBlock({
   onChangeName: (value: string) => void;
   onChangeValue: (value: string) => void;
   onChangeOrigin: (value: string) => void;
+  onChangeVertical: (value: EscolhaDeVertical) => void;
+  textoAntigo?: string | null;
   onCancel: () => void;
   onSubmit: () => void;
 }) {
   const semNome = form.name.trim().length === 0;
+  const { verticals, falhou } = useVerticals(true);
   return (
     <FormDialog
       open
@@ -653,7 +666,17 @@ function EditOpportunityBlock({
               ) : null}
             </select>
           </Campo>
+          <VerticalFields
+            idPrefix="edit-opportunity"
+            verticals={verticals}
+            falhou={falhou}
+            value={form.vertical}
+            onChange={onChangeVertical}
+            textoAntigo={textoAntigo}
+            opcional
+          />
         </Grade>
+        {catalogoVazio(verticals) ? <AvisoSemVertical /> : null}
         {error ? <InlineError message={error} /> : null}
         <Acoes rotulo="Salvar" enviando={submitting} onCancelar={onCancel} />
       </form>
@@ -1745,6 +1768,10 @@ export function OpportunityDetailPage() {
       name: opportunity.name,
       value: opportunityValueNumber(opportunity) ? String(opportunityValueNumber(opportunity)) : "",
       origin: opportunity.origin ?? "",
+      vertical: {
+        verticalId: opportunity.verticalId ?? "",
+        subverticalId: opportunity.subverticalId ?? "",
+      },
     });
   }
 
@@ -1757,7 +1784,14 @@ export function OpportunityDetailPage() {
       const parsedValue = editingOpportunity.value.trim()
         ? Number(editingOpportunity.value.replace(",", "."))
         : undefined;
+      const { verticalId, subverticalId } = editingOpportunity.vertical;
+      const mudouVertical =
+        verticalId !== (opportunity.verticalId ?? "") ||
+        subverticalId !== (opportunity.subverticalId ?? "");
       const updated = await updateOpportunity(opportunity.id, {
+        ...(mudouVertical
+          ? { verticalId: verticalId || null, subverticalId: subverticalId || null }
+          : {}),
         name: editingOpportunity.name.trim(),
         origin: editingOpportunity.origin.trim() || undefined,
         value: parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
@@ -1833,6 +1867,10 @@ export function OpportunityDetailPage() {
           onChangeOrigin={(value) =>
             setEditingOpportunity({ ...editingOpportunity, origin: value })
           }
+          onChangeVertical={(vertical) =>
+            setEditingOpportunity({ ...editingOpportunity, vertical })
+          }
+          textoAntigo={opportunity.verticalText}
           onCancel={() => setEditingOpportunity(null)}
           onSubmit={() => void submitEdit()}
         />
@@ -1946,7 +1984,15 @@ export function OpportunityDetailPage() {
             // de edital por IA ou do enriquecimento de CNPJ (`opportunity_enrichment_
             // suggestions`). Aba dedicada, não dentro de "Visão geral": diferente da trilha
             // de valor (informativa), aqui há ação por item (aceitar/rejeitar/desfazer).
-            content: <EnrichmentSuggestionsPanel opportunityId={opportunityId} />,
+            content: (
+              <EnrichmentSuggestionsPanel
+                opportunityId={opportunityId}
+                onEscolherNaLista={openEdit}
+                onDecidido={() => {
+                  if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
+                }}
+              />
+            ),
           },
           {
             value: "propostas",
@@ -2006,7 +2052,14 @@ export function OpportunityDetailPage() {
                 />
               </span>
             ),
-            content: <PresalesPanel opportunityId={opportunityId} />,
+            content: (
+              <PresalesPanel
+                opportunityId={opportunityId}
+                onEnviado={() => {
+                  if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
+                }}
+              />
+            ),
           },
           {
             value: "mensagens",
