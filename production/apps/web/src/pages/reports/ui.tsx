@@ -519,7 +519,7 @@ export function DataTable<TData>({
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
-                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono text-text-muted hover:text-text ${
                             align === "right" ? "flex-row-reverse" : ""
                           }`}
                           onClick={header.column.getToggleSortingHandler()}

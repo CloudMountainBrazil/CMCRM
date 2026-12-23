@@ -205,7 +205,7 @@
   --control-height-field: 38px; /* altura de campo de formulario */
   --control-height-button: 40px; /* altura de botao */
   --font-size-base: 16px; /* base tipografica nova */
-  --label-size: 11px; /* rotulo mono uppercase */
+  --label-size: 11px; /* rotulo mono */
   --label-tracking: 0.05em; /* 0,55px sobre 11px */
 
   /* Tokens de navegacao (Fase 2-A do refactor de interface, dono 10/10/2026): a barra de

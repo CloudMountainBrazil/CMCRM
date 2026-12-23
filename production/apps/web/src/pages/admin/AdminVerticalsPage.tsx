@@ -27,7 +27,7 @@ interface Alvo {
   nome: string;
 }
 
-/** Cartão com título em letra normal (o `SectionCard` desta pasta usa caixa alta). */
+/** Cartão com título em letra normal. */
 function Cartao({
   titulo,
   descricao,
@@ -223,12 +223,12 @@ function Linha({
               type="button"
               aria-pressed={selecionado}
               onClick={onSelect}
-              className="min-w-0 flex-1 basis-32 rounded text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              className="min-w-0 flex-1 basis-full rounded text-left sm:basis-32 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
             >
               {texto}
             </button>
           ) : (
-            <div className="min-w-0 flex-1 basis-32">{texto}</div>
+            <div className="min-w-0 flex-1 basis-full sm:basis-32">{texto}</div>
           )}
           <Acoes item={item} {...acoes} onStartRename={() => setRenomeando(true)} />
         </>

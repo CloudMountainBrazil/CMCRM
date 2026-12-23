@@ -238,7 +238,7 @@ function ProductTable({ columns, rows }: { columns: ColumnDef<ProductDto>[]; row
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
-                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
                           onClick={header.column.getToggleSortingHandler()}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}

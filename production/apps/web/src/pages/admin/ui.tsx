@@ -364,8 +364,10 @@ export function RowActionsMenuItem({
   disabled,
   title,
   variant = "default",
+  className = "",
   children,
 }: {
+  className?: string;
   onSelect: () => void;
   disabled?: boolean;
   title?: string;
@@ -379,7 +381,7 @@ export function RowActionsMenuItem({
       onSelect={() => {
         if (!disabled) onSelect();
       }}
-      className={`cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs outline-none data-[highlighted]:bg-mist data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 ${
+      className={`cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs outline-none data-[highlighted]:bg-mist data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 ${className} ${
         variant === "danger"
           ? "text-danger data-[highlighted]:text-danger"
           : "text-text data-[highlighted]:text-accent"
@@ -470,7 +472,7 @@ export function DataTable<TData>({
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
-                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono text-text-muted hover:text-text ${
                             align === "right" ? "flex-row-reverse" : ""
                           }`}
                           onClick={header.column.getToggleSortingHandler()}
@@ -777,7 +779,7 @@ const dataPanelToneClasses: Record<DataPanelTone, string> = {
 };
 
 /**
- * Painel de dado — rotulo pequeno mono em caixa alta em cima, valor mono em destaque embaixo;
+ * Painel de dado — rotulo pequeno mono em cima, valor mono em destaque embaixo;
  * porta da peca criada em AdminSubscriptionPage.tsx (Fase de feedback 12/10, censo do PreSales)
  * para o resto do lote Administracao. Substitui a antiga linha de rotulo a esquerda / valor a
  * direita (reprovada pelo dono em telas de 1600px) nas telas que ainda a usavam.
@@ -795,7 +797,7 @@ export function DataPanel({
 }) {
   return (
     <div className="rounded-lg border border-border bg-page-bg p-3">
-      <span className="block type-meta uppercase text-text-muted">{label}</span>
+      <span className="block type-meta text-text-muted">{label}</span>
       <span
         className={`mt-1 block text-sm font-extrabold font-mono ${dataPanelToneClasses[tone]}`}
         data-testid={testId}

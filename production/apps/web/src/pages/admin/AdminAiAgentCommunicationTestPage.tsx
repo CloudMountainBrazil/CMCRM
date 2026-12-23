@@ -82,7 +82,7 @@ export function AdminAiAgentCommunicationTestPage() {
       description="Teste do agente de Comunicação: lê as comunicações do alvo e resume, sem enviar nada."
     >
       <SectionCard bodyClassName="formulario flex max-w-2xl flex-col gap-3">
-        <div className="flex gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[14rem_1fr]">
           <Select
             id="comm-test-target-type"
             value={targetType}
@@ -92,9 +92,9 @@ export function AdminAiAgentCommunicationTestPage() {
           <Input
             id="comm-test-target-id"
             placeholder="identificador"
+            aria-label="Identificador do alvo"
             value={targetId}
             onChange={(e) => setTargetId(e.target.value)}
-            className="flex-1"
           />
         </div>
         <Button

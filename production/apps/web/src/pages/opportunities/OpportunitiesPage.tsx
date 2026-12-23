@@ -1219,6 +1219,13 @@ function SearchIcon({ className }: { className?: string }) {
   );
 }
 
+/** No cartão não há cabeçalho: estas três não se explicam sozinhas. */
+const rotuloNoCartao: Record<string, string> = {
+  fechamento: "Fechamento: ",
+  proxima: "Próxima ação: ",
+  risco: "Risco: ",
+};
+
 interface OpportunityRowForTable {
   opportunity: OpportunityListItemDto;
 }
@@ -1262,9 +1269,10 @@ function OpportunityTable({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-xs">
+        {/* Abaixo de 768px cada linha é um cartão empilhado: nada rola de lado. */}
+        <table className="w-full border-collapse font-sans text-xs max-md:block">
           <caption className="sr-only">Oportunidades</caption>
-          <thead>
+          <thead className="max-md:hidden">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -1300,7 +1308,7 @@ function OpportunityTable({
                            * da palavra (mínimo 24px, WCAG 2.5.8). `-my` anula o vão que o `h-9`
                            * do `<th>` já reserva, para o cabeçalho não crescer — só o alvo cresce.
                            */
-                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
                           onClick={header.column.getToggleSortingHandler()}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
@@ -1315,10 +1323,13 @@ function OpportunityTable({
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody className="max-md:block">
             {tableRows.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="px-2.5 py-6 text-center text-text-muted">
+              <tr className="max-md:block">
+                <td
+                  colSpan={columns.length}
+                  className="max-md:block px-2.5 py-6 text-center text-text-muted"
+                >
                   Nenhum registro encontrado.
                 </td>
               </tr>
@@ -1332,7 +1343,7 @@ function OpportunityTable({
                   key={row.id}
                   tabIndex={0}
                   aria-label={`Abrir detalhes da linha ${row.index + 1}`}
-                  className="cursor-pointer border-b border-border last:border-b-0 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+                  className="cursor-pointer border-b border-border last:border-b-0 max-md:block max-md:py-2 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
                   onClick={(event) => onRowClick(row.original, event.currentTarget)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
@@ -1346,7 +1357,8 @@ function OpportunityTable({
                     return (
                       <td
                         key={cell.id}
-                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                        data-rotulo={rotuloNoCartao[cell.column.id]}
+                        className={`h-9 px-2.5 text-text max-md:block max-md:h-auto max-md:px-3 max-md:py-0.5 max-md:before:content-[attr(data-rotulo)] ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>

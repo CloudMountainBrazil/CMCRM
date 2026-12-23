@@ -211,7 +211,7 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
         />
       </DataPanelGrid>
       <div>
-        <span className="mb-1 block type-meta uppercase text-text-muted">Módulos habilitados</span>
+        <span className="mb-1 block type-meta text-text-muted">Módulos habilitados</span>
         <div className="flex flex-wrap gap-1.5">
           {platform.modules.length > 0 ? (
             platform.modules.map((m) => (

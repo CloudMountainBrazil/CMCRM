@@ -12,11 +12,13 @@ Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercia
 
 ## Usuários, equipes e perfis
 
+**Ações de cada usuário**: na linha fica "Editar acesso" (ou "Abrir o CMIaM"). O menu "⋯" ao lado tem as demais ações que valem para aquela conta: e-mail mestre, promover ou rebaixar, redefinir senha, desativar, reativar e remover. Em telas estreitas, "Editar acesso" também está no menu.
+
 **Convidar um usuário**: em **Usuários e Acessos**, use "Convidar usuário", informe nome e e-mail e escolha o perfil e a equipe. Ao entrar pela primeira vez, a pessoa troca a senha. A senha temporária vale por 24 horas e para uma única entrada.
 
 **Ver usuários inativos**: a lista de **Usuários e Acessos** mostra só quem está ativo. Marque "Mostrar inativos" para ver os desligados e removidos; nada deles é apagado. **Reativar**: aparece para a conta local desativada. Com a organização no CMIaM, a conta ligada a ele mostra "Reative no CMIaM" e só se reativa lá. Ao reativar a pessoa no CMIaM, a conta volta a ficar ativa aqui e a pessoa consegue entrar de novo; as sessões antigas não voltam, ela faz login outra vez. A reativação fica registrada na auditoria.
 
-**Redefinir senha**: abra o usuário e use a redefinição. A pessoa troca a senha no próximo acesso. A senha gerada vale por 24 horas e para uma única entrada; se vencer, ou se a pessoa sair antes de trocar, gere outra.
+**Redefinir senha**: no menu "⋯" da linha, use "Redefinir senha". A pessoa troca a senha no próximo acesso. A senha gerada vale por 24 horas e para uma única entrada; se vencer, ou se a pessoa sair antes de trocar, gere outra.
 
 **Com o CMIaM ligado**: a entrada é pelo botão **Entrar pelo CMIaM**. E-mail e senha só aparecem com o CMIaM fora do ar ou durante a janela de emergência, que é aberta no servidor. A conta sem vínculo com o CMIaM não entra.
 

@@ -55,3 +55,15 @@ describe("classe (a): ID cru", () => {
     expect(achados(/(?:\bid|Id)\??\.slice\(0, ?\d\)/)).toEqual([]);
   });
 });
+
+describe("nada em caixa alta (ordem do dono, 23/12)", () => {
+  it("nenhuma classe nem estilo põe texto em maiúsculas; sigla se escreve maiúscula no texto", () => {
+    const css = import.meta.glob<string>("../styles.css", {
+      eager: true,
+      import: "default",
+      query: "?raw",
+    });
+    expect(achados(/["'`\s]uppercase["'`\s;]|textTransform:\s*["']uppercase/)).toEqual([]);
+    expect(Object.values(css).join("")).not.toMatch(/uppercase/);
+  });
+});

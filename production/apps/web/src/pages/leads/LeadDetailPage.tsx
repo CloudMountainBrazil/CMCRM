@@ -348,9 +348,7 @@ export function LeadDetailPage() {
           id="ai-analysis-result"
           className="flex flex-col gap-1.5 rounded-lg border border-accent bg-mist px-3.5 py-3"
         >
-          <h4 className="type-eyebrow tracking-[0.05em] text-text-muted">
-            Análise de IA (Qualidade do CRM)
-          </h4>
+          <h4 className="type-eyebrow text-text-muted">Análise de IA (Qualidade do CRM)</h4>
           {aiRun.output?.summary ? (
             <p className="font-sans type-aux text-text">{String(aiRun.output.summary)}</p>
           ) : null}
@@ -375,7 +373,7 @@ export function LeadDetailPage() {
        */}
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
         <div className="flex items-center justify-between gap-2">
-          <h4 className="type-eyebrow tracking-[0.05em] text-text-muted">Pontuação</h4>
+          <h4 className="type-eyebrow text-text-muted">Pontuação</h4>
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-xs font-semibold text-text">{lead.score}</span>
             <span className="text-text-muted">·</span>
@@ -416,7 +414,7 @@ export function LeadDetailPage() {
       </div>
 
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
-        <h4 className="type-eyebrow tracking-[0.05em] text-text-muted">Mensagem original</h4>
+        <h4 className="type-eyebrow text-text-muted">Mensagem original</h4>
         <p className="font-sans type-aux text-text">{lead.message ?? "Sem mensagem registrada."}</p>
         <p className="font-sans type-aux text-text-muted">
           Recebido em{" "}
@@ -431,13 +429,13 @@ export function LeadDetailPage() {
       </div>
 
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface px-3.5 py-3 shadow-sm">
-        <h4 className="type-eyebrow tracking-[0.05em] text-text-muted">Campos personalizados</h4>
+        <h4 className="type-eyebrow text-text-muted">Campos personalizados</h4>
         <CustomFieldsDetailSection entityType="lead" entityId={lead.id} />
       </div>
 
       {isConverted ? (
         <div className="flex flex-col gap-2 rounded-lg border border-success bg-success-bg px-3.5 py-3">
-          <h4 className="type-eyebrow tracking-[0.05em] text-success">Convertido</h4>
+          <h4 className="type-eyebrow text-success">Convertido</h4>
           <p className="font-sans type-aux text-text">
             Este lead já foi convertido em oportunidade.{" "}
             {lead.convertedOpportunityId ? (
@@ -476,9 +474,7 @@ export function LeadDetailPage() {
         </div>
       ) : lead.ambiguousMatches && lead.ambiguousMatches.length > 0 ? (
         <div className="flex flex-col gap-2 rounded-lg border border-warning bg-warning-bg px-3.5 py-3">
-          <h4 className="type-eyebrow tracking-[0.05em] text-warning">
-            Possíveis empresas correspondentes
-          </h4>
+          <h4 className="type-eyebrow text-warning">Possíveis empresas correspondentes</h4>
           <p className="font-sans type-aux text-text">
             {lead.ambiguousMatches.length} correspondência(s) ambígua(s) encontrada(s). A resolução
             automática desta lista faz parte da fila de Comunicações — por enquanto, converta

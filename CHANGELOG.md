@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Caixa alta e telas de celular (23/12/2026, entrega-2312, não publicado)
+- Nenhum cabeçalho de tabela, rótulo, título ou selo em caixa alta. Siglas continuam siglas.
+- Oportunidades em telas estreitas: cada linha da tabela vira um cartão, sem rolagem lateral.
+- Cadastro de verticais em 390 px: nome em linha própria, entre as setas e as ações.
+
 ### Entrega de 23/12: login, formulários e vertical juntos (entrega-2312, não publicado)
 - "Vertical" e "Subvertical" nos popups de criar e editar oportunidade. A segunda lista só as da primeira.
 - Ficha de Pré-vendas: os dois seletores vêm preenchidos pela oportunidade, e a escolha é gravada nela no envio. Sem vertical cadastrada, a tela diz o motivo e dá ao administrador o atalho para cadastrar.
@@ -15,6 +20,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Com o produto em `preparing`, o desligamento (R06) é executado como em `managed`: conta inativa, sessões encerradas e itens repassados. O R01 passa a anunciar `offboard_preparing`.
 - Conta mestre desligada continua existindo, mas a senha dela só entra com a janela de emergência aberta no servidor. Migração 0173. O administrador da instalação devolve o acesso pelo CMIaM.
 - SDK do CMIaM 0.10.0. A conexão com `/oidc/token` passa a ser cortada em 2 s (5 s no total).
+
+### Sobras dos formulários (23/12/2026, formularios-sobras-2312, não publicado)
+- Usuários: cada linha mostra só "Editar acesso" (ou "Abrir o CMIaM", quando a conta é gerida lá); as outras ações ficam no menu "⋯", com as mesmas confirmações. Em telas estreitas, "Editar acesso" também vai para o menu.
+- Acabamento: datas da ficha de pré-vendas sem a dica "AAAA-MM-DD" (o campo já mostra o formato do idioma); campos de "Editar entrada" (conhecimento) com espaçamento; no teste do agente, o identificador deixou de aparecer espremido.
 
 ### Formulários no padrão do CMPCP (23/12/2026, formularios-cmpcp-2312, não publicado)
 - Cadastro e edição de empresa e de oportunidade: popup largo, campos em colunas e por assunto, CNPJ primeiro, Cancelar e Salvar sempre visíveis, rótulos sem caixa alta.

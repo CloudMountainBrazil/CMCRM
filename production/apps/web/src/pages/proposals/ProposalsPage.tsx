@@ -362,7 +362,7 @@ function ProposalTable({
                            * altura da palavra (mínimo 24px, WCAG 2.5.8). `-my` anula o vão
                            * que o `h-9` do `<th>` já reserva, para o cabeçalho não crescer.
                            */
-                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
+                          className={`-my-2 inline-flex h-9 items-center gap-1 font-mono text-text-muted hover:text-text ${align === "right" ? "flex-row-reverse" : ""}`}
                           onClick={header.column.getToggleSortingHandler()}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}

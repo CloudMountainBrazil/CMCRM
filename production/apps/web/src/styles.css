@@ -217,15 +217,15 @@
 }
 
 @utility type-card-title {
-  @apply text-sm font-bold uppercase tracking-wider font-mono;
+  @apply text-sm font-bold font-mono;
 }
 
 @utility type-sub-title {
-  @apply text-xs font-bold uppercase tracking-wider font-mono;
+  @apply text-xs font-bold font-mono;
 }
 
 @utility type-eyebrow {
-  @apply text-[10px] font-bold uppercase tracking-wider font-mono;
+  @apply text-[10px] font-bold font-mono;
 }
 
 @utility type-body {
@@ -236,10 +236,10 @@
   @apply text-[11px];
 }
 
-/* cabecalho de tabela (th): mesma mono/caixa-alta do type-eyebrow, sem negrito — Fase 2 dos
+/* cabecalho de tabela (th): mesma mono do type-eyebrow, sem negrito — Fase 2 dos
  * feedbacks do dono (12/10/2026), censo do PreSales (item 5, TH/THEAD). */
 @utility type-th {
-  @apply text-[10px] font-normal uppercase font-mono;
+  @apply text-[10px] font-normal font-mono;
 }
 
 /* codigo, referencia, dado secundario mono — Fase 2 (censo item 13, font-mono). */
@@ -258,7 +258,7 @@
 }
 
 @utility type-badge {
-  @apply text-[10px] font-bold uppercase font-mono;
+  @apply text-[10px] font-bold font-mono;
 }
 
 @utility type-kpi {
@@ -434,7 +434,7 @@ svg [tabindex]:focus-visible {
 /*
  * Formulários no padrão do CMPCP (23/12/2026) — ver `shared/Formulario.tsx`. Fora de `@layer` de
  * propósito: precisa vencer as utilidades que os campos compartilhados já trazem (altura de 34px,
- * rótulo em caixa alta, `max-w-80`), e só dentro de `.formulario`.
+ * rótulo herdado, `max-w-80`), e só dentro de `.formulario`.
  */
 .formulario
   :is(
@@ -573,13 +573,6 @@ form.formulario > .formulario-acoes {
 .formulario button[role="combobox"] > span:last-child,
 [role="dialog"] button[role="combobox"] > span:last-child {
   color: #708090;
-}
-
-/* Sem caixa alta em rótulo e título de formulário e popup; as páginas ficam como estão. */
-:is(.formulario, [role="dialog"], [role="alertdialog"])
-  :is(label, legend, h2, h3, h4, h5, h6, .type-eyebrow, .uppercase) {
-  letter-spacing: normal;
-  text-transform: none;
 }
 
 /* CNPJ é campo curto: a partir de 768px o envio do cartão fica ao lado, não embaixo. */

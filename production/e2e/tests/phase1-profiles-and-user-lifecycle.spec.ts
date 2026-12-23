@@ -168,7 +168,8 @@ test("perfil novo criado pela UI restringe módulo de verdade, e usuário desati
   await loginReal(page, adminEmail, adminPassword);
   await page.goto("/app/admin/users");
   const linhaRestrito = page.getByRole("row", { name: /Restrito Fase1/ });
-  await linhaRestrito.getByRole("button", { name: "Desativar" }).click();
+  await linhaRestrito.getByRole("button", { name: /^Ações do usuário/ }).click();
+  await page.getByRole("menuitem", { name: "Desativar" }).click();
   await page.locator("#deactivate-reason").fill("desligamento de teste e2e");
   await page.getByRole("button", { name: "Desativar usuário" }).click();
   await expect(linhaRestrito.getByText("Desativado")).toBeVisible({ timeout: 15_000 });
@@ -197,7 +198,8 @@ test("perfil novo criado pela UI restringe módulo de verdade, e usuário desati
   expect(todos.find((u) => u.email === restritoEmail)?.status).toBe("inativo");
 
   // --- 9. Reativar devolve o acesso -------------------------------------------------------
-  await linhaRestrito.getByRole("button", { name: "Reativar" }).click();
+  await linhaRestrito.getByRole("button", { name: /^Ações do usuário/ }).click();
+  await page.getByRole("menuitem", { name: "Reativar" }).click();
   await expect(linhaRestrito.getByText("Ativo")).toBeVisible({ timeout: 15_000 });
   const depoisDeReativar = await page.request.get(`${apiBase}/users`, {
     headers: { Authorization: `Bearer ${tokenAdmin}` },

@@ -93,7 +93,7 @@ describe("resolveHeaderText", () => {
     const location = findActiveLocation("subscricao");
     expect(resolveHeaderText(location, "Subscrição")).toEqual({
       heading: "Licença",
-      overline: "SUBSCRIÇÃO E LICENÇA",
+      overline: "Subscrição e Licença",
     });
   });
 

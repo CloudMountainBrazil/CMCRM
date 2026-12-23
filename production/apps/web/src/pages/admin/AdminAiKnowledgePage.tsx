@@ -250,35 +250,37 @@ export function AdminAiKnowledgePage() {
         onOpenChange={(open) => !open && setEditingEntry(null)}
         title="Editar entrada"
       >
-        <Field label="Título" htmlFor="knowledge-edit-title">
-          <Input
-            id="knowledge-edit-title"
-            value={editDraft.title}
-            onChange={(e) => setEditDraft((draft) => ({ ...draft, title: e.target.value }))}
+        <div className="flex flex-col gap-3">
+          <Field label="Título" htmlFor="knowledge-edit-title">
+            <Input
+              id="knowledge-edit-title"
+              value={editDraft.title}
+              onChange={(e) => setEditDraft((draft) => ({ ...draft, title: e.target.value }))}
+            />
+          </Field>
+          <Field label="Conteúdo" htmlFor="knowledge-edit-content">
+            <Textarea
+              id="knowledge-edit-content"
+              value={editDraft.content}
+              onChange={(e) => setEditDraft((draft) => ({ ...draft, content: e.target.value }))}
+              rows={3}
+            />
+          </Field>
+          <Field label="Fonte (opcional)" htmlFor="knowledge-edit-source">
+            <Input
+              id="knowledge-edit-source"
+              value={editDraft.source}
+              onChange={(e) => setEditDraft((draft) => ({ ...draft, source: e.target.value }))}
+            />
+          </Field>
+          {editError ? <InlineError message={editError} /> : null}
+          <Acoes
+            rotulo="Salvar"
+            enviando={editSaving}
+            onConfirmar={() => void submitEdit()}
+            onCancelar={() => setEditingEntry(null)}
           />
-        </Field>
-        <Field label="Conteúdo" htmlFor="knowledge-edit-content">
-          <Textarea
-            id="knowledge-edit-content"
-            value={editDraft.content}
-            onChange={(e) => setEditDraft((draft) => ({ ...draft, content: e.target.value }))}
-            rows={3}
-          />
-        </Field>
-        <Field label="Fonte (opcional)" htmlFor="knowledge-edit-source">
-          <Input
-            id="knowledge-edit-source"
-            value={editDraft.source}
-            onChange={(e) => setEditDraft((draft) => ({ ...draft, source: e.target.value }))}
-          />
-        </Field>
-        {editError ? <InlineError message={editError} /> : null}
-        <Acoes
-          rotulo="Salvar"
-          enviando={editSaving}
-          onConfirmar={() => void submitEdit()}
-          onCancelar={() => setEditingEntry(null)}
-        />
+        </div>
       </Dialog>
     </AdminLayout>
   );

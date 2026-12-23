@@ -765,7 +765,7 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border-soft p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-sans text-xs font-semibold uppercase tracking-wide text-text-soft">
+        <span className="font-sans text-xs font-semibold text-text-soft">
           Projeto no pré-vendas
         </span>
         <Badge variant={projeto.status === "completed" ? "success" : "inactive"}>
@@ -1211,12 +1211,7 @@ function FormularioDeEnvio({
 
           <SectionCard title="Prazo e modalidade" density="compacta">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Field
-                label="Prazo de entrega"
-                htmlFor="ficha-prazo"
-                help="AAAA-MM-DD"
-                className="max-w-none"
-              >
+              <Field label="Prazo de entrega" htmlFor="ficha-prazo" className="max-w-none">
                 <Input
                   id="ficha-prazo"
                   type="date"
@@ -1224,12 +1219,7 @@ function FormularioDeEnvio({
                   onChange={(e) => campo("deadline", e.target.value)}
                 />
               </Field>
-              <Field
-                label="Validade da proposta"
-                htmlFor="ficha-validade"
-                help="AAAA-MM-DD"
-                className="max-w-none"
-              >
+              <Field label="Validade da proposta" htmlFor="ficha-validade" className="max-w-none">
                 <Input
                   id="ficha-validade"
                   type="date"
