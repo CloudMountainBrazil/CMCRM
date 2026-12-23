@@ -6,6 +6,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ### Sobras dos formulários (23/12/2026, formularios-sobras-2312, não publicado)
 - Usuários: cada linha mostra só "Editar acesso" (ou "Abrir o CMIaM", quando a conta é gerida lá); as outras ações ficam no menu "⋯", com as mesmas confirmações. Em telas estreitas, "Editar acesso" também vai para o menu.
+- Acabamento: datas da ficha de pré-vendas sem a dica "AAAA-MM-DD" (o campo já mostra o formato do idioma); campos de "Editar entrada" (conhecimento) com espaçamento; no teste do agente, o identificador deixou de aparecer espremido.
 
 ### Formulários no padrão do CMPCP (23/12/2026, formularios-cmpcp-2312, não publicado)
 - Cadastro e edição de empresa e de oportunidade: popup largo, campos em colunas e por assunto, CNPJ primeiro, Cancelar e Salvar sempre visíveis, rótulos sem caixa alta.

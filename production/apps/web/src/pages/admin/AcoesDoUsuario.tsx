@@ -224,16 +224,18 @@ export function AcoesDoUsuario({
             compacto
           />
         ) : null}
+        {/* O `inline-flex` do botão vence um `hidden` por classe: quem esconde é o invólucro. */}
         {gerido || user.status === "inativo" ? null : (
-          <Button
-            type="button"
-            variant="secondary"
-            className="hidden sm:inline-flex"
-            {...soAdmin(podeAdministrar)}
-            onClick={() => setActive("editar")}
-          >
-            Editar acesso
-          </Button>
+          <span className="hidden sm:contents">
+            <Button
+              type="button"
+              variant="secondary"
+              {...soAdmin(podeAdministrar)}
+              onClick={() => setActive("editar")}
+            >
+              Editar acesso
+            </Button>
+          </span>
         )}
         {itens.length > 0 ? (
           <RowActionsMenu ariaLabel={`Ações do usuário ${user.name}`}>
