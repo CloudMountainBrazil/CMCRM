@@ -890,8 +890,8 @@ describe("C-2a: R17 e o login de contingência", () => {
         expect(r.statusCode, email).toBe(429);
         expect(Number(r.headers["retry-after"]), email).toBeGreaterThanOrEqual(1);
       }
-      // A conta local certa continua entrando (e zera o par dela).
-      expect((await login(local.email, SENHA)).statusCode).toBe(200);
+      // Decisão "a" (22/12/2026): em `managed` a conta sem vínculo não entra nem com a senha certa.
+      expect((await login(local.email, SENHA)).statusCode).toBe(401);
     } finally {
       if (prev === undefined) delete process.env.CMIAM_BOUND_ORG;
       else process.env.CMIAM_BOUND_ORG = prev;
