@@ -33,7 +33,7 @@ function criarPeca(peca: string): HTMLElement {
 }
 
 function nosDoTexto(valor: string): Node[] {
-  return partes(valor).flatMap((parte, i) => {
+  return partes(valor).flatMap<Node>((parte, i) => {
     if (i % 2) return [criarPeca(parte)];
     return parte ? [document.createTextNode(parte)] : [];
   });
