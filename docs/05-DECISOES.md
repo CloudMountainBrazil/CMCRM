@@ -4774,6 +4774,13 @@ Provisória é a senha com `must_change_password`. Prazo fixo de 24 h contado de
 - **Nascer sem senha:** o bootstrap não grava o modo da integração (nenhuma rota o altera; `bootstrap-link` só roda em `preparing`). Sem migration.
 - **Em aberto:** troca do e-mail mestre em modo integrado (o CMIaM não a faz e o R06 da conta mestre depende dela); emergência para administrador sem senha.
 
+## Virada para o CMIaM e colunas da lista (22/12/2026, integracao-2212)
+
+- **Virada como a do CMPEX:** `cmiam-integration mode managed` lista quem perde o acesso, exige `--confirmacao` com a impressão digital da lista (lista mudou, confirmação cai) e recusa sem administrador vinculado ou sem contingência: conta mestre ativa, chave `contingency` válida, pepper legível e `CMIAM_PROBE_BASE_URL`. A conferência roda na mesma transação que muda o modo.
+- **Sem exigir o verificador R17:** o contrato (§4.1) diz que o CMCRM vira sem material e o recebe em `managed`. Exigi-lo travaria toda virada.
+- **Último acesso em `iam_account_link`** (migration 0170), não em `users`: o gatilho de auditoria de `users` gravaria uma linha por login. Só login novo conta; renovação de sessão não.
+- **Origem:** `auth_source` do login; para quem nunca entrou, `identity.never_signed_in_origin`. Sem dado: "Não informado".
+
 ## CMIaM em toda instalação, F2 (22/12/2026, integracao-2212)
 
 - **Decisão "a" da obra (dono, resolvida pela GERENTE):** conta sem vínculo perde a senha local quando a instalação vira integrada. Aplicada num ponto só, `lerEstadoDeContaGerida`, que vale para login, renovação de sessão, troca de senha e revogação na virada.

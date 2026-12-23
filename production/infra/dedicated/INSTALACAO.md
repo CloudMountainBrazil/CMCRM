@@ -325,7 +325,13 @@ curl -sS -X POST "http://localhost:<CMCRM_PORT>/api/organizations/bootstrap" \
 (`docs/04-INTEGRACOES.md`). Se o CMIaM não
 entregar a entrada, abra a janela (`cmiam-integration emergency-window open`) e defina a senha da
 conta mestre com `scripts/f4-senha-do-master.ts --email=<mestre>` (sem `--senha`: a senha vai para
-um arquivo 600). Em `mode managed`, conta sem vínculo não entra com senha: vincule todas antes.
+um arquivo 600).
+
+**Virada (`mode managed`).** Rode `cmiam-integration cutover-report`: ele lista quem fica sem acesso
+e o que impede a virada (administrador sem vínculo, falta de conta mestre ativa, de chave
+`contingency`, de pepper ou de `CMIAM_PROBE_BASE_URL`). Sem pendência, ele imprime a frase de
+confirmação; ligue com `mode managed --confirmacao="SEM ACESSO: N (xxxxxxxx)"`. Se a lista mudar,
+a frase antiga deixa de valer. Em `managed`, conta sem vínculo não entra.
 
 Espera-se `201`. Confirme o login — **o campo é `senha`, não `password`** (a API devolve 401
 

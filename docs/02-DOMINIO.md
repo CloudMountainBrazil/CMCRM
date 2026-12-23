@@ -98,7 +98,7 @@ Todas por `organization_id`, RLS habilitada e forçada, no molde da `0084` (`pas
 |---|---|---|
 | `iam_integration` | `integration_mode` (`local`/`preparing`/`managed`/`frozen`), `emergency_window_until`, `issuer`, `contract_version`. PK `organization_id` | só `cmcrm_iam_admin` |
 | `iam_machine_key` | chave PÚBLICA de máquina (`x` da JWK Ed25519) por classe (`read`/`write`/`admin`/`contingency`), `not_before`/`not_after`/`revoked_at`. PK (org, `kid`); `public_key` ÚNICA no banco, inclusive revogada | só `cmcrm_iam_admin` |
-| `iam_account_link` | réplica do vínculo `external_id` ↔ `users.id`, tabela lateral (`users` não ganha coluna). Únicos (org, `local_user_id`) e (org, `external_id`); FK `ON DELETE CASCADE` | `cmcrm_app` (rotas futuras); `cmcrm_iam_admin` insere (`bootstrap-link`) |
+| `iam_account_link` | réplica do vínculo `external_id` ↔ `users.id`, tabela lateral (`users` não ganha coluna). Migration `0170`: `last_login_at`, `auth_source`, `identity_status`, `identity_mfa_enrolled`, `identity_origin` (só leitura na tela). Únicos (org, `local_user_id`) e (org, `external_id`); FK `ON DELETE CASCADE` | `cmcrm_app` (rotas futuras); `cmcrm_iam_admin` insere (`bootstrap-link`) |
 | `iam_machine_jti` | `jti` já visto (replay), retenção até `exp + 90 s` | `cmcrm_app` |
 | `iam_applied_operation` | idempotência com lease e `fencing_token`; `item_result` só com ids e códigos, nunca nome/e-mail; retenção 90 dias | `cmcrm_app` |
 

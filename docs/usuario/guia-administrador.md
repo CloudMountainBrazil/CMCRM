@@ -20,6 +20,8 @@ Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercia
 
 **Com o CMIaM ligado**: a entrada é pelo botão **Entrar pelo CMIaM**. E-mail e senha só aparecem com o CMIaM fora do ar ou durante a janela de emergência, que é aberta no servidor. A conta sem vínculo com o CMIaM não entra.
 
+A lista de usuários mostra também o último acesso ao CMCRM, o segundo fator e a origem (CMIaM ou diretório), e tem busca por nome ou e-mail. "Não informado" quer dizer que o CMIaM ainda não enviou o dado.
+
 A conta vinculada não se desativa nem se remove no CMCRM. A linha mostra "Abrir o CMIaM", que abre a ficha da pessoa, e o desligamento é feito lá. A conta sem vínculo continua sendo desativada e removida aqui. A aba **Política de senha** fica só para leitura.
 
 **Desligar um usuário**: o desligamento pede o destino dos itens que ele deixa (oportunidades, contas, tarefas). O produto recusa desligar o último administrador, e você não desliga nem remove a si mesmo. Se a pessoa estiver com a tela aberta quando você a desliga, o próximo clique dela mostra "sessão encerrada", não "acesso desativado": as sessões caem no desligamento e a mensagem de desativação só aparece quando ela tenta entrar de novo.

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Button, Checkbox, Field, Input, SectionCard, SkeletonStack } from "./ui.js";
-import { AbrirCmiam } from "./AbrirCmiam.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
@@ -107,9 +106,8 @@ export function PasswordPolicyPanel({ cmiamUrl = null }: { cmiamUrl?: string | n
       }
       bodyClassName="flex flex-col gap-4"
       actions={
-        cmiamUrl !== null ? (
-          <AbrirCmiam url={cmiamUrl} />
-        ) : (
+        // Gerido: o botão do aviso no topo da página já leva ao CMIaM.
+        cmiamUrl !== null ? null : (
           <div className="flex items-center gap-2">
             {mensagem ? (
               <span className="type-aux text-text-muted" role="status">

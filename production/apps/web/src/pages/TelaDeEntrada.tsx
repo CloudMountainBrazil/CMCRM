@@ -136,9 +136,11 @@ export function AvisoDeErroDeEntrada({ message }: { message: string }) {
 }
 
 /** Texto auxiliar da entrada: 12px, centralizado, slate-500 / slate-400. */
-export function AuxiliarDeEntrada({ children }: { children: ReactNode }) {
+export function AuxiliarDeEntrada({ children, id }: { children: ReactNode; id?: string }) {
   return (
-    <p className="text-center font-sans text-xs text-slate-500 dark:text-slate-400">{children}</p>
+    <p id={id} className="text-center font-sans text-xs text-slate-600 dark:text-slate-300">
+      {children}
+    </p>
   );
 }
 

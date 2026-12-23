@@ -415,6 +415,10 @@ export class CmiamLoginService {
         .updateTable("iam_account_link")
         .set({
           last_known_epoch: sql<string>`greatest(coalesce(last_known_epoch, 0), ${epoch})`,
+          // Origem que a tela de Usuários mostra: onde a senha é conferida (CMIaM ou diretório).
+          ...(claims["auth_source"] === "cmiam" || claims["auth_source"] === "directory"
+            ? { auth_source: claims["auth_source"] }
+            : {}),
         })
         .where("organization_id", "=", org)
         .where("local_user_id", "=", localUserId)

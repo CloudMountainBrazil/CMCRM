@@ -154,6 +154,9 @@ describe("LoginPage (padrão de login da casa)", () => {
     render(<LoginPage />);
     expect(await screen.findByText(/indisponível no momento/)).toBeTruthy();
     expect(screen.queryByLabelText("Senha")).toBeNull();
+    entradaUnica = () => Promise.resolve({ mode: "redirect", url: "" });
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("button", { name: "Entrar pelo CMIaM" })).toBeTruthy();
   });
 
   it("contingência: o campo do código aparece sempre, e o texto digitado segue para entrar()", async () => {

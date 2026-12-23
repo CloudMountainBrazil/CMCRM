@@ -274,6 +274,24 @@ export class UsersTeamsService {
               and iam_account_link.status = 'active'
             limit 1
           )`.as("cmiamExternalId"),
+          // Do CMIaM e do último login (0170). Uma linha de vínculo por conta: as subconsultas não se misturam.
+          sql<{
+            status: string | null;
+            mfaEnrolled: boolean | null;
+            origin: string | null;
+            authSource: string | null;
+            lastLoginAt: string | null;
+          } | null>`(
+            select json_build_object(
+              'status', l.identity_status, 'mfaEnrolled', l.identity_mfa_enrolled,
+              'origin', l.identity_origin, 'authSource', l.auth_source,
+              'lastLoginAt', l.last_login_at)
+            from iam_account_link l
+            where l.organization_id = users.organization_id
+              and l.local_user_id = users.id
+              and l.status = 'active'
+            limit 1
+          )`.as("cmiamIdentity"),
         ])
         .orderBy("users.name")
         .execute();

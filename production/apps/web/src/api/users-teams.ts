@@ -22,6 +22,14 @@ export interface UserDto {
   linkedToCmiam?: boolean;
   /** `sub` da pessoa no CMIaM (só com vínculo ativo). */
   cmiamExternalId?: string | null;
+  /** O que o CMIaM informa e o último login (só com vínculo ativo). */
+  cmiamIdentity?: {
+    status: "invited" | "active" | "suspended" | "disabled" | null;
+    mfaEnrolled: boolean | null;
+    origin: "invite" | "directory" | "product_import" | "temporary_password" | null;
+    authSource: "cmiam" | "directory" | null;
+    lastLoginAt: string | null;
+  } | null;
 }
 
 export interface TeamDto {

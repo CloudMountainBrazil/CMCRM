@@ -33,11 +33,13 @@ function SituacaoDoCmiam({
   comSenha,
   indo,
   onEntrar,
+  onTentarDeNovo,
 }: {
   estado: EntradaUnica | null | undefined;
   comSenha: boolean;
   indo: boolean;
   onEntrar: () => void;
+  onTentarDeNovo: () => void;
 }) {
   return (
     <>
@@ -57,6 +59,16 @@ function SituacaoDoCmiam({
           <strong>O CMIaM está indisponível no momento.</strong> Tente de novo em instantes ou fale
           com o administrador.
         </AvisoDaEntrada>
+      ) : null}
+
+      {estado?.mode === "unavailable" ? (
+        <button
+          type="button"
+          onClick={onTentarDeNovo}
+          className="w-full rounded-lg border border-slate-300 py-2.5 font-sans text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          Tentar de novo
+        </button>
       ) : null}
 
       {estado?.mode === "redirect" ? (
@@ -188,6 +200,7 @@ export function LoginPage() {
           comSenha={comSenha}
           indo={indoParaOLoginUnico}
           onEntrar={() => void irParaOLoginUnico()}
+          onTentarDeNovo={() => void consultarEntradaUnica().then(setEntradaUnica)}
         />
 
         {comSenha ? (
@@ -237,10 +250,11 @@ export function LoginPage() {
                   autoComplete="off"
                   spellCheck={false}
                   placeholder="CRM-XXXX-XXXX-XXXX-XXXX"
+                  aria-describedby="login-codigo-ajuda"
                   value={codigo}
                   onChange={(e) => setCodigo(e.target.value)}
                 />
-                <AuxiliarDeEntrada>
+                <AuxiliarDeEntrada id="login-codigo-ajuda">
                   Só para quem usa segundo fator ou recebeu uma liberação.
                 </AuxiliarDeEntrada>
               </div>

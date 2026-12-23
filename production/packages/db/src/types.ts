@@ -371,6 +371,13 @@ export interface IamAccountLinkTable {
   last_known_epoch: ColumnType<string, Int8Input | null | undefined, Int8Input | null> | null;
   linked_at: ColumnType<Date, string | undefined, never>;
   frozen_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  /** Migration 0170 — último login a este produto (qualquer porta; renovação de sessão não conta). */
+  last_login_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  /** O que o CMIaM informa (R02/R03 `identity`) e o `auth_source` do login. */
+  identity_status: ColumnType<string, string | null | undefined, string | null> | null;
+  identity_mfa_enrolled: ColumnType<boolean, boolean | null | undefined, boolean | null> | null;
+  identity_origin: ColumnType<string, string | null | undefined, string | null> | null;
+  auth_source: ColumnType<string, string | null | undefined, string | null> | null;
 }
 
 /**

@@ -3,6 +3,7 @@ import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState } from "react";
 import {
   Badge,
+  Input,
   RowActionsMenu,
   RowActionsMenuItem,
   SectionCard,
@@ -23,7 +24,16 @@ import {
 } from "../../api/users-teams.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { CreateTeamDialog } from "./CreateTeamDialog.js";
-import { userProfileLabel, userRoleLabel, userStatusBadge, userTeamLabel } from "./format.js";
+import {
+  userIdentityNote,
+  userLastAccessLabel,
+  userOriginLabel,
+  userProfileLabel,
+  userRoleLabel,
+  userSecondFactorLabel,
+  userStatusBadge,
+  userTeamLabel,
+} from "./format.js";
 import { InviteUserDialog } from "./InviteUserDialog.js";
 import {
   CreateProfileDialog,
@@ -64,10 +74,7 @@ function AvisoGeridoNoCmiam({ url }: { url: string }) {
       data-testid="aviso-gerido-cmiam"
       className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-3 font-sans type-aux text-text-soft sm:flex-row sm:items-center sm:justify-between"
     >
-      <span>
-        Usuários, equipes e perfis de acesso desta organização são geridos no CMIaM. Aqui você só
-        consulta: para convidar, trocar o perfil, desativar ou remover alguém, use o CMIaM.
-      </span>
+      <span>Usuários, equipes e perfis de acesso são geridos no CMIaM. Aqui você só consulta.</span>
       {/* Decisão do dono (09/12/2026): botão com a logo oficial do CMIaM. */}
       <AbrirCmiam url={url} testId="abrir-cmiam" />
     </div>
@@ -102,6 +109,54 @@ interface AdminUsersData {
 function usuariosDaLista(users: UserDto[], mostrarInativos: boolean): UserDto[] {
   if (mostrarInativos) return users;
   return users.filter((u) => u.status === "ativo" || u.status === "convite-pendente");
+}
+
+/** Busca por nome ou e-mail, sem diferenciar maiúscula nem acento. */
+function semAcento(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+}
+
+const COLUNAS_DO_CMIAM = [
+  { titulo: "Último acesso aqui", valor: userLastAccessLabel },
+  { titulo: "Segundo fator", valor: userSecondFactorLabel },
+  { titulo: "Origem", valor: userOriginLabel },
+];
+
+/** Lista do filtro "Mostrar inativos" e, no modo gerido, da busca. */
+function usuariosFiltrados(users: UserDto[], mostrarInativos: boolean, busca: string): UserDto[] {
+  const termo = semAcento(busca.trim());
+  const lista = usuariosDaLista(users, mostrarInativos);
+  if (!termo) return lista;
+  return lista.filter((u) => semAcento(`${u.name} ${u.email}`).includes(termo));
+}
+
+/** O que o modo gerido acrescenta sob o nome: vínculo ausente e o que não coube em coluna. */
+function DadosGeridosSobONome({ user }: { user: UserDto }) {
+  return (
+    <>
+      {user.linkedToCmiam === false ? (
+        <span className="block font-normal text-text-muted">Sem vínculo com o CMIaM</span>
+      ) : null}
+      {/* Perfil e equipe somem em tela estreita: repetidos aqui. */}
+      <span className="block font-normal text-text-muted md:hidden">
+        Perfil: {userProfileLabel(user)} · Equipe: {userTeamLabel(user)}
+      </span>
+      {/* Abaixo de `xl` as três colunas viram linhas sob o nome. */}
+      {COLUNAS_DO_CMIAM.map((coluna) => (
+        <span key={coluna.titulo} className="block font-normal text-text-muted xl:hidden">
+          {coluna.titulo}: {coluna.valor(user)}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function NotaDeSituacao({ user }: { user: UserDto }) {
+  const nota = userIdentityNote(user);
+  return nota ? <span className="type-aux text-text-muted">{nota}</span> : null;
 }
 
 function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
@@ -389,6 +444,169 @@ function UserRowActionsStack({
   );
 }
 
+/** A aba "Usuários": filtro de inativos e, no modo gerido, busca e as colunas do CMIaM. */
+function ListaDeUsuarios({
+  users,
+  teams,
+  accessProfiles,
+  cmiamUrl,
+  onDone,
+}: {
+  users: UserDto[];
+  teams: TeamDto[];
+  accessProfiles: PermissionProfileDto[];
+  cmiamUrl: string | null;
+  onDone: () => void;
+}) {
+  const gerido = Boolean(cmiamUrl);
+  // CRM-RES-B/R3: por padrão a lista mostra só quem trabalha; desligados/removidos (inclusive
+  // usuários de teste) ficam atrás deste filtro. Nada é apagado — a trilha segue intacta.
+  const [mostrarInativos, setMostrarInativos] = useState(false);
+  const [busca, setBusca] = useState("");
+  const usuariosVisiveis = usuariosFiltrados(users, mostrarInativos, gerido ? busca : "");
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <label className="flex items-center gap-2 font-sans text-xs text-text-soft">
+          <input
+            type="checkbox"
+            checked={mostrarInativos}
+            onChange={(e) => setMostrarInativos(e.target.checked)}
+          />
+          Mostrar inativos
+        </label>
+        {gerido ? (
+          <Input
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar por nome ou e-mail"
+            aria-label="Buscar por nome ou e-mail"
+            className="w-full sm:w-72"
+          />
+        ) : null}
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-border">
+        <table className="w-full border-collapse font-sans text-xs">
+          <thead>
+            <tr className="border-b border-border text-left type-eyebrow text-text-muted">
+              <th className="px-3 py-2 type-th text-text-muted">Nome</th>
+              {/* U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): colunas secundárias colapsam
+                em telas estreitas (390px) em vez de depender só do scroll horizontal
+                do wrapper acima — Nome/Status/Ações são as 3 que sobram sempre. */}
+              <th className="hidden px-3 py-2 type-th text-text-muted sm:table-cell">Função</th>
+              <th className="hidden px-3 py-2 type-th text-text-muted md:table-cell">Perfil</th>
+              <th className="hidden px-3 py-2 type-th text-text-muted sm:table-cell">Equipe</th>
+              <th className="px-3 py-2 type-th text-text-muted">
+                {gerido ? "Situação" : "Status"}
+              </th>
+              {gerido
+                ? COLUNAS_DO_CMIAM.map((coluna) => (
+                    <th
+                      key={coluna.titulo}
+                      className="hidden px-3 py-2 type-th text-text-muted xl:table-cell"
+                    >
+                      {coluna.titulo}
+                    </th>
+                  ))
+                : null}
+              <th className="px-3 py-2 text-right type-th text-text-muted">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {usuariosVisiveis.map((user) => {
+              const badge = userStatusBadge(user);
+              return (
+                <tr key={user.id} className="border-b border-border last:border-b-0">
+                  <td className="px-3 py-2 font-medium text-text">
+                    <span className="flex flex-col">
+                      <span className="flex items-center gap-1.5">
+                        {user.name}
+                        {user.isMasterEmail ? <Badge variant="success">E-mail mestre</Badge> : null}
+                      </span>
+                      <span className="font-normal text-text-muted">{user.email}</span>
+                      {gerido ? <DadosGeridosSobONome user={user} /> : null}
+                    </span>
+                  </td>
+                  <td className="hidden px-3 py-2 text-text-soft sm:table-cell">
+                    {userRoleLabel(user)}
+                  </td>
+                  <td className="hidden px-3 py-2 text-text-soft md:table-cell">
+                    {userProfileLabel(user)}
+                  </td>
+                  <td className="hidden px-3 py-2 text-text-muted sm:table-cell">
+                    {userTeamLabel(user)}
+                  </td>
+                  <td className="px-3 py-2">
+                    <span className="flex flex-col items-start gap-1">
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                      {gerido ? <NotaDeSituacao user={user} /> : null}
+                      {user.deactivationReason ? (
+                        <span className="type-aux text-text-muted">{user.deactivationReason}</span>
+                      ) : null}
+                    </span>
+                  </td>
+                  {gerido
+                    ? COLUNAS_DO_CMIAM.map((coluna) => (
+                        <td
+                          key={coluna.titulo}
+                          className="hidden px-3 py-2 text-text-soft xl:table-cell"
+                        >
+                          {coluna.valor(user)}
+                        </td>
+                      ))
+                    : null}
+                  {/* CMCRM-049 (reteste R2 F4, 390px): `flex-wrap` não bastava -- numa
+                    tabela de layout automático a celula cresce para caber a linha de
+                    botoes inteira (largura max-content), e so o SCROLL HORIZONTAL DA
+                    TABELA sobrava para ver o resto, cortando o ultimo botao na borda
+                    da viewport. `flex-col` empilha um botao por linha: a celula passa
+                    a exigir so a largura do botao mais largo, bem menor que a soma de
+                    todos, e nada precisa de scroll para aparecer inteiro. */}
+                  <td className="w-px px-3 py-2 align-top">
+                    {/* >= sm: pilha de botões, inalterada desde o reteste R2. */}
+                    <div className="hidden flex-col items-stretch gap-1.5 sm:flex">
+                      <UserRowActionsStack
+                        user={user}
+                        users={users}
+                        teams={teams}
+                        accessProfiles={accessProfiles}
+                        cmiamUrl={cmiamUrl}
+                        onDone={onDone}
+                      />
+                    </div>
+                    {/* < sm (CMCRM-049, reteste R3 F4, 390px): a pilha empilhada
+                      (`flex-col`, resolvida no reteste anterior) ainda cortava o
+                      texto do botão — a célula às vezes tem menos largura disponível
+                      que o botão mais largo da pilha. Um gatilho só ("Ações"), com as
+                      MESMAS ações num menu suspenso. */}
+                    <div className="flex justify-end sm:hidden">
+                      <UserRowActionsMenu
+                        user={user}
+                        users={users}
+                        teams={teams}
+                        accessProfiles={accessProfiles}
+                        cmiamUrl={cmiamUrl}
+                        onDone={onDone}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {usuariosVisiveis.length === 0 ? (
+        <p role="status" className="font-sans type-aux text-text-muted">
+          Ninguém com esse nome ou e-mail.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * `/app/admin/users` + `/app/admin/teams` — 3 abas (Usuários/Perfis de acesso/Equipes).
  *
@@ -405,10 +623,6 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
   const [aba, setAba] = useState<Aba>(initialTab);
   const gerido = Boolean(cmiamAdminUrl);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
-  // CRM-RES-B/R3: por padrão a lista mostra só quem trabalha; desligados/removidos (inclusive
-  // usuários de teste) ficam atrás deste filtro. Nada é apagado — a trilha segue intacta.
-  const [mostrarInativos, setMostrarInativos] = useState(false);
-
   /**
    * CMCRM-F4-012 (QA F4, 10/11/2026): a lista de usuários (`useAdminUsersData`) é uma
    * consulta própria desta tela, separada da sessão do shell (`useShellData`) — sob 429 num
@@ -445,10 +659,8 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
 
   const { users, teams, accessProfiles, capabilities } = data;
   const activeUsers = users.filter((u) => u.status === "ativo" || u.status === "convite-pendente");
-  const usuariosVisiveis = usuariosDaLista(users, mostrarInativos);
   const activeProfile: PermissionProfileDto | undefined =
     accessProfiles.find((profile) => profile.id === selectedProfileId) ?? accessProfiles[0];
-  const capabilityLabel = (key: string) => capabilities.find((c) => c.key === key)?.label ?? key;
 
   return (
     <AdminLayout
@@ -481,118 +693,13 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
             label: "Usuários",
             icon: <Users />,
             content: (
-              <div className="flex flex-col gap-2">
-                <label className="flex items-center gap-2 font-sans text-xs text-text-soft">
-                  <input
-                    type="checkbox"
-                    checked={mostrarInativos}
-                    onChange={(e) => setMostrarInativos(e.target.checked)}
-                  />
-                  Mostrar inativos
-                </label>
-                <div className="overflow-x-auto rounded-lg border border-border">
-                  <table className="w-full border-collapse font-sans text-xs">
-                    <thead>
-                      <tr className="border-b border-border text-left type-eyebrow text-text-muted">
-                        <th className="px-3 py-2 type-th text-text-muted">Nome</th>
-                        {/* U-CRMB-21 (QA F3, 09/11/2026, CMCRM-049): colunas secundárias colapsam
-                          em telas estreitas (390px) em vez de depender só do scroll horizontal
-                          do wrapper acima — Nome/Status/Ações são as 3 que sobram sempre. */}
-                        <th className="hidden px-3 py-2 type-th text-text-muted sm:table-cell">
-                          Função
-                        </th>
-                        <th className="hidden px-3 py-2 type-th text-text-muted md:table-cell">
-                          Perfil
-                        </th>
-                        <th className="hidden px-3 py-2 type-th text-text-muted sm:table-cell">
-                          Equipe
-                        </th>
-                        <th className="px-3 py-2 type-th text-text-muted">Status</th>
-                        <th className="px-3 py-2 text-right type-th text-text-muted">Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {usuariosVisiveis.map((user) => {
-                        const badge = userStatusBadge(user);
-                        return (
-                          <tr key={user.id} className="border-b border-border last:border-b-0">
-                            <td className="px-3 py-2 font-medium text-text">
-                              <span className="flex flex-col">
-                                <span className="flex items-center gap-1.5">
-                                  {user.name}
-                                  {user.isMasterEmail ? (
-                                    <Badge variant="success">E-mail mestre</Badge>
-                                  ) : null}
-                                </span>
-                                <span className="font-normal text-text-muted">{user.email}</span>
-                                {gerido && user.linkedToCmiam === false ? (
-                                  <span className="block font-normal text-text-muted">
-                                    Sem vínculo com o CMIaM
-                                  </span>
-                                ) : null}
-                              </span>
-                            </td>
-                            <td className="hidden px-3 py-2 text-text-soft sm:table-cell">
-                              {userRoleLabel(user)}
-                            </td>
-                            <td className="hidden px-3 py-2 text-text-soft md:table-cell">
-                              {userProfileLabel(user)}
-                            </td>
-                            <td className="hidden px-3 py-2 text-text-muted sm:table-cell">
-                              {userTeamLabel(user)}
-                            </td>
-                            <td className="px-3 py-2">
-                              <span className="flex flex-col items-start gap-1">
-                                <Badge variant={badge.variant}>{badge.label}</Badge>
-                                {user.deactivationReason ? (
-                                  <span className="type-aux text-text-muted">
-                                    {user.deactivationReason}
-                                  </span>
-                                ) : null}
-                              </span>
-                            </td>
-                            {/* CMCRM-049 (reteste R2 F4, 390px): `flex-wrap` não bastava -- numa
-                              tabela de layout automático a celula cresce para caber a linha de
-                              botoes inteira (largura max-content), e so o SCROLL HORIZONTAL DA
-                              TABELA sobrava para ver o resto, cortando o ultimo botao na borda
-                              da viewport. `flex-col` empilha um botao por linha: a celula passa
-                              a exigir so a largura do botao mais largo, bem menor que a soma de
-                              todos, e nada precisa de scroll para aparecer inteiro. */}
-                            <td className="w-px px-3 py-2 align-top">
-                              {/* >= sm: pilha de botões, inalterada desde o reteste R2. */}
-                              <div className="hidden flex-col items-stretch gap-1.5 sm:flex">
-                                <UserRowActionsStack
-                                  user={user}
-                                  users={users}
-                                  teams={teams}
-                                  accessProfiles={accessProfiles}
-                                  cmiamUrl={cmiamAdminUrl}
-                                  onDone={data.refetch}
-                                />
-                              </div>
-                              {/* < sm (CMCRM-049, reteste R3 F4, 390px): a pilha empilhada
-                                (`flex-col`, resolvida no reteste anterior) ainda cortava o
-                                texto do botão — a célula às vezes tem menos largura disponível
-                                que o botão mais largo da pilha. Um gatilho só ("Ações"), com as
-                                MESMAS ações num menu suspenso. */}
-                              <div className="flex justify-end sm:hidden">
-                                <UserRowActionsMenu
-                                  user={user}
-                                  users={users}
-                                  teams={teams}
-                                  accessProfiles={accessProfiles}
-                                  cmiamUrl={cmiamAdminUrl}
-                                  onDone={data.refetch}
-                                />
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <ListaDeUsuarios
+                users={users}
+                teams={teams}
+                accessProfiles={accessProfiles}
+                cmiamUrl={cmiamAdminUrl}
+                onDone={data.refetch}
+              />
             ),
           },
           {
@@ -657,9 +764,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                                   key={capability.key}
                                   className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans type-aux last:border-b-0"
                                 >
-                                  <span className="text-text">
-                                    {capabilityLabel(capability.key)}
-                                  </span>
+                                  <span className="text-text">{capability.label}</span>
                                   <span
                                     className={
                                       granted ? "text-text-muted" : "font-medium text-danger"

@@ -381,6 +381,37 @@ describe("/api/external/cmiam: R02 provisão em lote", () => {
       .execute();
   });
 
+  it("identity (ESPEC-F1 (d)): grava na criação, atualiza no reenvio e recusa fora do formato", async () => {
+    const identity = { status: "invited", mfa_enrolled: false, never_signed_in_origin: "invite" };
+    const a = item("1", `id-${ctx.tag}@exemplo.invalid`, { identity });
+    const gravado = () =>
+      migrator
+        .selectFrom("iam_account_link")
+        .select(["identity_status", "identity_mfa_enrolled", "identity_origin"])
+        .where("account_link_id", "=", a.account_link_id)
+        .executeTakeFirstOrThrow();
+    expect(results(await provision([a]))[0]).toMatchObject({ outcome: "created" });
+    expect(await gravado()).toEqual({
+      identity_status: "invited",
+      identity_mfa_enrolled: false,
+      identity_origin: "invite",
+    });
+    const depois = { ...a, identity: { status: "active", mfa_enrolled: true } };
+    expect(results(await provision([depois]))[0]).toMatchObject({ outcome: "unchanged" });
+    expect(await gravado()).toEqual({
+      identity_status: "active",
+      identity_mfa_enrolled: true,
+      identity_origin: null,
+    });
+    const r = await provision([
+      {
+        ...a,
+        identity: { status: "active", mfa_enrolled: true, never_signed_in_origin: "invite" },
+      },
+    ]);
+    expectError(r, "VALIDATION_FAILED");
+  });
+
   it("cria conta ATIVA, membro, SEM senha, com vínculo ativo; auditoria sem nome nem e-mail", async () => {
     const a = item("1", `Um-${ctx.tag}@exemplo.invalid`, {
       assignment: { permission_profile_id: profileId, team_id: teamId },
@@ -710,6 +741,30 @@ describe("/api/external/cmiam: R03 alteração", () => {
       sessions_revoked: false,
     });
     expect((await sessionRow(s)).revoked_at).toBeNull();
+  });
+
+  it("identity sozinha (changes vazio): grava, responde updated e depois unchanged", async () => {
+    const enviar = () =>
+      patch(
+        memberExt,
+        {},
+        {
+          body: {
+            idempotency_key: nextKey("r03"),
+            changes: {},
+            identity: { status: "suspended", mfa_enrolled: true },
+          },
+        },
+      );
+    expect((await enviar()).json.result).toMatchObject({ outcome: "updated", changed_fields: [] });
+    expect((await enviar()).json.result).toMatchObject({ outcome: "unchanged" });
+    const l = await migrator
+      .selectFrom("iam_account_link")
+      .select(["identity_status", "identity_mfa_enrolled"])
+      .where("external_id", "=", memberExt)
+      .executeTakeFirstOrThrow();
+    expect(l).toEqual({ identity_status: "suspended", identity_mfa_enrolled: true });
+    expectError(await patch(memberExt, {}), "VALIDATION_FAILED");
   });
 
   it("EMAIL_CONFLICT (mesmo tenant, outro tenant, operador) com a mesma resposta; conta mestre protegida", async () => {

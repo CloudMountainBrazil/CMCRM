@@ -489,6 +489,14 @@ export class AuthService {
       })
       .returning("id")
       .executeTakeFirstOrThrow();
+    // Último acesso (0170): só login novo passa por aqui; a renovação da sessão não conta.
+    await withTenant(this.db, { organizationId: usuario.organization_id }, (trx) =>
+      trx
+        .updateTable("iam_account_link")
+        .set({ last_login_at: new Date().toISOString() })
+        .where("local_user_id", "=", usuario.id)
+        .execute(),
+    );
 
     return this.emitirResposta(usuario, sessao.id, refreshToken);
   }

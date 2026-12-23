@@ -12,6 +12,7 @@ import {
   getMigratorDb,
   type SyntheticOrg,
 } from "../helpers/test-db.js";
+import { virar } from "../helpers/virada.js";
 
 /**
  * Revisão de segurança do login e da contingência, MÉDIO 2: a sessão LOCAL (sem `cmiam_sid`) que uma
@@ -98,7 +99,7 @@ describe("sessões locais anteriores ao modo gerido", () => {
     await setMode(iamAdmin, org.id, "preparing", OPERADOR);
     // Em `preparing` a conta ainda é local: nada cai (e o comando, que roda como `cmcrm_iam_admin`, funciona).
     expect(await revogada(sGerida.id)).toBe(false);
-    await setMode(iamAdmin, org.id, "managed", OPERADOR);
+    await virar(iamAdmin, org, OPERADOR);
 
     expect(await revogada(sGerida.id)).toBe(true);
     expect(await revogada(sMestre.id)).toBe(true); // set-mode zera a janela: o mestre segue a regra dela

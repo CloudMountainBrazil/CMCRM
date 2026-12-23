@@ -597,10 +597,13 @@ describe("M3-1: login único (start + callback)", () => {
       ).toHaveLength(0);
       const vinculo = await migrator
         .selectFrom("iam_account_link")
-        .select("last_known_epoch")
+        .select(["last_known_epoch", "last_login_at", "auth_source"])
         .where("local_user_id", "=", LOCAL_USER)
         .executeTakeFirstOrThrow();
       expect(Number(vinculo.last_known_epoch)).toBe(9);
+      // 0170: o que a tela de Usuários mostra em "Último acesso" e "Origem".
+      expect(vinculo.last_login_at).not.toBeNull();
+      expect(vinculo.auth_source).toBe("cmiam");
 
       // C-1: o login entra em audit_log (doc 01 §10), com a pessoa e sem nada da prova.
       const auditado = await migrator

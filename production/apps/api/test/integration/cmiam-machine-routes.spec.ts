@@ -588,6 +588,7 @@ describe("/api/external/cmiam: R01 e R08", () => {
       integration_mode: "managed",
       product_license_state: "active",
       supported_contract_versions: ["1"],
+      accepted_features: ["identity"],
       available_routes: [
         "R01",
         "R02",

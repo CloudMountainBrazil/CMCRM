@@ -11,6 +11,7 @@ import {
   closeEmergencyWindow,
   getStatus,
   openEmergencyWindow,
+  relatorioDaVirada,
   revokeKey,
   setMode,
 } from "../src/modules/cmiam-integration/cmiam-integration.commands.js";
@@ -27,7 +28,8 @@ import {
  *   pnpm --filter api exec tsx scripts/cmiam-integration.ts <comando> --organization-id=<uuid> ...
  *
  *   status
- *   mode <local|preparing|managed|frozen> [--issuer=<url>]
+ *   cutover-report
+ *   mode <local|preparing|managed|frozen> [--issuer=<url>] [--confirmacao="SEM ACESSO: N (xxxxxxxx)"]
  *   keys list
  *   keys add --class=<read|write|admin|contingency> (--jwk-file=<arquivo> | --jwk='<json>')
  *            [--kid=<kid>] [--not-before=<ISO>] [--not-after=<ISO>]
@@ -46,7 +48,7 @@ function operadorReal(): string {
 function uso(mensagem?: string): never {
   if (mensagem) console.error(`erro: ${mensagem}`);
   console.error(
-    "uso: cmiam-integration <status|mode|keys|bootstrap-link|emergency-window> --organization-id=<uuid> [...]",
+    "uso: cmiam-integration <status|cutover-report|mode|keys|bootstrap-link|emergency-window> --organization-id=<uuid> [...]",
   );
   process.exit(2);
 }
@@ -58,12 +60,29 @@ function data(valor: string | undefined, nome: string): Date | undefined {
   return d;
 }
 
+function imprimirRelatorio(r: Awaited<ReturnType<typeof relatorioDaVirada>>): void {
+  console.log(`contas ativas: ${r.ativas}; ficam SEM ACESSO: ${r.semAcesso.length}`);
+  for (const c of r.semAcesso) {
+    console.log(
+      `  - ${c.name} <${c.email}> (${c.role === "org_admin" ? "Administrador" : "Membro"})`,
+    );
+  }
+  for (const p of r.pendencias) console.log(`impede a virada: ${p}`);
+  if (r.pendencias.length === 0) {
+    console.log(
+      "Todos passam a entrar pelo CMIaM, as sessões locais caem e não há volta pela tela.",
+    );
+    console.log(`Para ligar: mode managed --confirmacao="${r.confirmacao}"`);
+  }
+}
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       "organization-id": { type: "string" },
       issuer: { type: "string" },
+      confirmacao: { type: "string" },
       class: { type: "string" },
       "jwk-file": { type: "string" },
       jwk: { type: "string" },
@@ -97,9 +116,19 @@ async function main(): Promise<void> {
         console.log(JSON.stringify(await getStatus(db, organizationId, operador), null, 2));
         break;
       }
+      case "cutover-report": {
+        imprimirRelatorio(await relatorioDaVirada(db, organizationId, operador));
+        break;
+      }
       case "mode": {
         if (!sub) uso("informe o modo de destino");
-        const r = await setMode(db, organizationId, sub, operador, { issuer: values.issuer });
+        if (sub === "managed" && !values.confirmacao) {
+          imprimirRelatorio(await relatorioDaVirada(db, organizationId, operador));
+        }
+        const r = await setMode(db, organizationId, sub, operador, {
+          issuer: values.issuer,
+          confirmacao: values.confirmacao,
+        });
         console.log(
           `modo: ${r.from} → ${r.to}` +
             (r.revokedKeys.length ? ` (chaves revogadas: ${r.revokedKeys.join(", ")})` : ""),

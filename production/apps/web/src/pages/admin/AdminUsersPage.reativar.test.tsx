@@ -146,4 +146,34 @@ describe("AdminUsersPage — reativar no modo gerido (CRM-L14, 20b)", () => {
     expect(screen.queryByRole("button", { name: "Salvar política" })).toBeNull();
     expect(screen.getAllByRole("link", { name: "Abrir o CMIaM" }).length).toBeGreaterThan(0);
   });
+
+  it("mostra último acesso, segundo fator e origem; sem dado, 'Não informado'; busca sem acento", async () => {
+    listUsersMock.mockReset().mockResolvedValue([
+      {
+        ...BASE,
+        id: "a",
+        name: "Álvaro Souza",
+        email: "alvaro@empresaazul.test",
+        status: "ativo",
+        cmiamIdentity: {
+          status: "active",
+          mfaEnrolled: true,
+          origin: null,
+          authSource: "directory",
+          lastLoginAt: null,
+        },
+      },
+      { ...BASE, id: "b", name: "Bia Lima", email: "bia@empresaazul.test", status: "ativo" },
+    ]);
+    render(<AdminUsersPage />);
+    expect((await screen.findAllByText("Cadastrado")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Diretório").length).toBeGreaterThan(0);
+    // Bia não tem dado do CMIaM: segundo fator e origem.
+    expect(screen.getAllByRole("cell", { name: "Não informado" })).toHaveLength(2);
+    expect(screen.getAllByRole("cell", { name: "Sem registro" })).toHaveLength(2);
+
+    await userEvent.type(screen.getByLabelText("Buscar por nome ou e-mail"), "alvaro");
+    expect(screen.queryByText("Bia Lima")).toBeNull();
+    expect(screen.getByText("Álvaro Souza")).toBeInTheDocument();
+  });
 });

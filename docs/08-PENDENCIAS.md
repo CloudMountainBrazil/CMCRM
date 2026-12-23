@@ -3,7 +3,9 @@
 ## CMIaM em toda instalação (22/12/2026)
 
 - **Conta mestre:** recusar `POST /users/:id/master` em modo integrado travaria o desligamento do mestre pelo CMIaM. Aguarda decisão.
-- **Virada sem trava:** `mode managed` não recusa quando há conta ativa sem vínculo; o relatório e a trava são da F5.
+- **Material por pessoa na virada:** o CMCRM vira sem o verificador R17 (contrato §4.1). Para exigir o material de cada pessoa antes de virar, como o CMPEX, o CMIaM precisa entregar R17 ao CMCRM já em `preparing`.
+- **`identity` fora do contrato publicado:** o CMCRM aceita o campo (ESPEC-F1 (d)) em R02 e R03 e o anuncia em R01. O contrato 0.7.0 ainda não o descreve, e a matriz de gatilhos não admite `system_event` no R03: mudança feita pela própria pessoa (convite aceito, segundo fator) só chega em `admin_action` ou `directory_sync`.
+- **es-toolkit 1.50.0** (GHSA-mc5p-3gj7-h877, corrigido na 1.53.1): vem de `recharts` 3.10.1, sem import direto. A troca pede install e fica para depois do SSD.
 
 
 ## TAREFA X1 (obra do roadmap, Fase 1, 28/10/2026) — limite do proxy de enriquecimento dimensionado sem tráfego real para medir

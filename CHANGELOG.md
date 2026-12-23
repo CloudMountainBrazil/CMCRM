@@ -11,6 +11,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - A trilha de auditoria mostra o nome em português das duas tabelas do CMPEX.
 - Instalação sem CMIaM não muda.
 
+### Lista de usuários e virada para o CMIaM (22/12/2026, integracao-2212, não publicado)
+- Com o CMIaM ligado, a lista de usuários mostra último acesso ao CMCRM, segundo fator e origem, e busca por nome ou e-mail. Sem o dado, "Não informado".
+- Antes da virada, o comando lista quem perde o acesso, pede confirmação escrita e recusa sem contingência pronta.
+- Com o CMIaM fora do ar, a tela de login ganhou **Tentar de novo**.
+- Migration `0170`.
+
 ### Registros do CMIaM deixam de ser apagados (22/12/2026, pos-f7-crm, não publicado)
 - Os eventos de contingência e os eventos enviados ao CMIaM não são mais apagados aos 90 dias, e o banco passa a recusar o `DELETE` (migration `0166`). As memórias de idempotência e anti-replay continuam com limpeza.
 
