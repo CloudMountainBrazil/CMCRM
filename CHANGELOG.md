@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Desligamento no CMIaM corta a senha local antes da virada (23/12/2026, login-decisoes-2312, não publicado)
+- Com o produto em `preparing`, o desligamento (R06) é executado como em `managed`: conta inativa, sessões encerradas e itens repassados. O R01 passa a anunciar `offboard_preparing`.
+- Conta mestre desligada continua existindo, mas a senha dela só entra com a janela de emergência aberta no servidor. Migração 0173. O administrador da instalação devolve o acesso pelo CMIaM.
+- SDK do CMIaM 0.10.0. A conexão com `/oidc/token` passa a ser cortada em 2 s (5 s no total).
+
 ### Exceção do squawk na migração 0165 (23/12/2026, integracao-2212, não publicado)
 - A instrução que remove a chave estrangeira do autor na trilha de auditoria ficou fora da regra `ban-drop-constraint`, por decisão do dono de 23/12/2026. A regra segue valendo para o restante.
 

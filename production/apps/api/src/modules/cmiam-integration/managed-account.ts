@@ -78,6 +78,36 @@ export async function lerEstadoDeContaGerida(
   });
 }
 
+/**
+ * R06 sobre a conta mestre (doc 03 §4.1): ela fica ativa, mas o CMIaM a desligou. A senha dela só
+ * entra na janela de emergência e enquanto ela for a titular do e-mail mestre, também com o produto
+ * em `preparing`, `frozen` ou `local`. Erro de leitura propaga (login falha fechado).
+ */
+export async function mestreDesligadoSemJanela(
+  db: Kysely<Database>,
+  organizationId: string,
+  userId: string,
+  agora: Date = new Date(),
+): Promise<boolean> {
+  return withTenant(db, { organizationId }, async (trx) => {
+    const marcada = await trx
+      .selectFrom("iam_account_link as l")
+      .innerJoin("users as u", "u.id", "l.local_user_id")
+      .select("u.is_master_email")
+      .where("l.local_user_id", "=", userId)
+      .where("l.master_offboarded_at", "is not", null)
+      .executeTakeFirst();
+    if (!marcada) return false;
+    const integracao = await trx
+      .selectFrom("iam_integration")
+      .select("emergency_window_until")
+      .where("organization_id", "=", organizationId)
+      .executeTakeFirst();
+    const ate = integracao?.emergency_window_until;
+    return !(marcada.is_master_email && ate && new Date(ate).getTime() > agora.getTime());
+  });
+}
+
 /** `user_sessions.revoked_reason` das sessões locais que a conta tinha ANTES de virar gerida. */
 export const MOTIVO_SESSAO_ANTERIOR_AO_MODO_GERIDO = "anterior-ao-modo-gerido";
 

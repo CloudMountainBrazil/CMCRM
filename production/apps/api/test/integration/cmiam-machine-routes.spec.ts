@@ -311,7 +311,10 @@ describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", (
       // `s13.route_not_available` usa o caminho de R06 como "rota que o produto não tem". R06 existe desde o
       // F4-C2 (passa pelos 13 passos e é recusada no esquema); a recusa de rota indisponível está provada
       // abaixo com R04, que ainda não existe.
-      const code = c.id === "s13.route_not_available" ? "VALIDATION_FAILED" : c.expect.code!;
+      // `s12.preparing_blocks_r06` é o produto SEM `acceptsOffboardInPreparing`. O CMCRM liga o gancho
+      // (decisão do dono, 23/12/2026): o pedido passa o passo 12 e o esquema recusa o corpo do vetor.
+      const passaDoPasso = ["s13.route_not_available", "s12.preparing_blocks_r06"].includes(c.id);
+      const code = passaDoPasso ? "VALIDATION_FAILED" : c.expect.code!;
       expect(json.error.code).toBe(code);
       expect(res.statusCode).toBe(ERROR_CATALOG[code].http);
       expect(json.contract_version).toBe("1");
@@ -593,7 +596,7 @@ describe("/api/external/cmiam: R01 e R08", () => {
       integration_mode: "managed",
       product_license_state: "active",
       supported_contract_versions: ["1"],
-      accepted_features: ["identity", "contingency_preparing"],
+      accepted_features: ["identity", "contingency_preparing", "offboard_preparing"],
       available_routes: [
         "R01",
         "R02",

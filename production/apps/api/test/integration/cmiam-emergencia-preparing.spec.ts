@@ -261,9 +261,13 @@ describe("emergência por pessoa antes da virada", () => {
     expect(r.semEmergencia.map((c) => c.id)).not.toContain(membro.id);
   });
 
-  it("R01 anuncia identity e contingency_preparing: sem o anúncio o CMIaM não entrega o material", async () => {
+  it("R01 anuncia identity, contingency_preparing e offboard_preparing: sem o anúncio o CMIaM não entrega o material", async () => {
     const r = await maquina("read", "state.read", "GET", `${BASE}/meta`);
-    expect(r.json.result.accepted_features).toEqual(["identity", "contingency_preparing"]);
+    expect(r.json.result.accepted_features).toEqual([
+      "identity",
+      "contingency_preparing",
+      "offboard_preparing",
+    ]);
     expect(r.json.result.available_routes).toContain("R17");
   });
 
@@ -278,19 +282,14 @@ describe("emergência por pessoa antes da virada", () => {
     expect(r.json.error.code).toBe("INTEGRATION_NOT_MANAGED");
   });
 
-  it("desligamento (R06) e eliminação (R19) seguem só em managed, como no contrato", async () => {
-    const alvo = `${BASE}/users/${externos.get(membro.id)}`;
-    for (const [classe, scope, rota] of [
-      ["write", "users.offboard", "offboard"],
-      ["admin", "users.erase", "erase"],
-    ] as const) {
-      const corpo =
-        rota === "offboard"
-          ? { reason_code: "termination", handover: { target_local_user_id: null } }
-          : {};
-      const r = await maquina(classe, scope, "POST", `${alvo}/${rota}`, corpo);
-      expect(r.json.error.code).toBe("INTEGRATION_NOT_MANAGED");
-    }
+  it("eliminação (R19) segue só em managed; o R06 em preparing está em cmiam-offboard-preparing", async () => {
+    const r = await maquina(
+      "admin",
+      "users.erase",
+      "POST",
+      `${BASE}/users/${externos.get(membro.id)}/erase`,
+    );
+    expect(r.json.error.code).toBe("INTEGRATION_NOT_MANAGED");
   });
 
   it.each(["person_suspended", "person_disabled"])(

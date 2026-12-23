@@ -76,7 +76,7 @@ O checkout do compose está em `fix/crm-video3` com mudança sem commit. Não fa
    $C run --rm --no-deps api sh -c "cd ../../packages/db && pnpm exec tsx scripts/migrate.ts up"
    $C run --rm --no-deps api sh -c "cd ../../packages/db && pnpm exec tsx scripts/bootstrap-roles.ts"
    ```
-   Conferir: saída 0 e `[ok]` até `0172_cmpex_validar_restricoes`. Se uma migração falhar (por exemplo, `lock_timeout`), pare aqui e vá para a volta.
+   Conferir: saída 0 e `[ok]` até `0173_mestre_desligado_no_cmiam`. Se uma migração falhar (por exemplo, `lock_timeout`), pare aqui e vá para a volta.
 6. **Subir:** `$C up -d --no-deps --no-build api worker web`.
    Conferir: os três `running`, API e web `healthy`, `http://127.0.0.1:3200/api/health` responde 200, nenhum `28P01` no log da API.
 7. **Agendador:** `$C exec worker pnpm run ensure-retention-schedule`. Conferir: saída 0.

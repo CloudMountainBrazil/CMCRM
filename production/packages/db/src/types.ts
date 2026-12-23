@@ -378,6 +378,8 @@ export interface IamAccountLinkTable {
   identity_mfa_enrolled: ColumnType<boolean, boolean | null | undefined, boolean | null> | null;
   identity_origin: ColumnType<string, string | null | undefined, string | null> | null;
   auth_source: ColumnType<string, string | null | undefined, string | null> | null;
+  /** Migration 0173 — conta mestre desligada por R06 e mantida: senha só na janela de emergência. */
+  master_offboarded_at: ColumnType<Date, string | null | undefined, string | null> | null;
 }
 
 /**

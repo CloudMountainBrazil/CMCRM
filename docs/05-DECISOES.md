@@ -4793,3 +4793,11 @@ Provisória é a senha com `must_change_password`. Prazo fixo de 24 h contado de
 - O gerador `scripts/ci/esteira_migracoes_sql.mjs` envolve cada arquivo em `begin`/`commit`, porque o Migrator roda o lote numa transação. Sem isso, 34 dos 62 achados da PR #94 eram do gerador. Nenhuma regra foi desligada.
 - **Em aberto, decisão de quem responde pela esteira:** `ban-drop-constraint` na 0165. A FK `audit_log_actor_user_id_fkey` sai de propósito (a trilha não pode ser alterada quando um usuário é eliminado, e o autor mascarado não existe em `users`). O `pr-extra/squawk` fica vermelho até haver exceção aprovada.
 - Quem já aplicou a 0161–0164 (dev) continua com `integer` e com o índice antigo; o código aceita os dois.
+
+## Desligamento antes da virada (23/12/2026, login-decisoes-2312)
+
+- **Decisão do dono:** desligar no CMIaM corta também a senha local do produto que ainda não virou. Contrato do CMIaM, doc 03 §4.1.
+- **Conta mestre:** continua ativa (D-6), então `users.status` não a barra. A marca fica no vínculo (`master_offboarded_at`, 0173), e não em `users` nem na trilha de auditoria.
+- **Janela de emergência fora de `managed`:** só abre quando há mestre marcado. Sem isso a instalação com um único administrador ficaria sem entrada.
+- **Devolver o acesso do mestre:** exige `reactivation_origin: installation_admin`. Uma sincronização de diretório não tira a marca.
+- **Efeito na virada:** o mestre desligado não recebe material R17. Enquanto o titular não for trocado e o R06 repetido, a virada cobra o material dele e não liga.

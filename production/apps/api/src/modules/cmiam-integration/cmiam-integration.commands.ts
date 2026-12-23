@@ -541,7 +541,8 @@ export async function bootstrapLink(
 
 /**
  * Abre a janela em que o login LOCAL por senha da conta mestre vale mesmo em `managed` (CMIaM
- * `docs/01` §7.1). Até 30 min, só em `managed`, e é o único jeito de abri-la: o script
+ * `docs/01` §7.1). Até 30 min, só em `managed` ou, em outro modo, se a conta mestre foi desligada
+ * por R06 (a senha dela só entra pela janela), e é o único jeito de abri-la: o script
  * `f4-senha-do-master.ts` sozinho não abre o login. Quem LÊ a janela (o `login()`) é a frente B
  * seguinte; aqui só se grava e se audita. O chamador imprime o ALERTA CRÍTICO.
  */
@@ -559,7 +560,15 @@ export async function openEmergencyWindow(
   }
   return inTenant(db, organizationId, operator, async (trx) => {
     const mode = await currentMode(trx, organizationId);
-    if (mode !== "managed") {
+    const mestreDesligado =
+      mode !== "managed" &&
+      (await trx
+        .selectFrom("iam_account_link")
+        .select("account_link_id")
+        .where("organization_id", "=", organizationId)
+        .where("master_offboarded_at", "is not", null)
+        .executeTakeFirst()) !== undefined;
+    if (mode !== "managed" && !mestreDesligado) {
       throw new CmiamCommandError(
         "MODE",
         `a janela de emergência só existe em 'managed' (modo atual: ${mode})`,

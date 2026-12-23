@@ -21,6 +21,7 @@ import {
   type ErrorCode,
   type MachineRouteId,
   CONTINGENCY_PREPARING_FEATURE,
+  OFFBOARD_PREPARING_FEATURE,
   IDENTITY_FEATURE,
 } from "@cmiam/product-sdk";
 import { withTenant, type Database } from "db";
@@ -680,8 +681,13 @@ export class CmiamMachineRoutesService {
       product_license_state: block ?? "active",
       supported_contract_versions: [...SUPPORTED_CONTRACT_VERSIONS],
       available_routes: [...IMPLEMENTED_ROUTES],
-      // O CMIaM só envia `identity`, e só entrega R17 em `preparing`, a quem anuncia (doc 03 §4.1).
-      accepted_features: [IDENTITY_FEATURE, CONTINGENCY_PREPARING_FEATURE],
+      // O CMIaM só envia `identity`, e só entrega R17 e R06 em `preparing`, a quem anuncia
+      // (doc 03 §4.1).
+      accepted_features: [
+        IDENTITY_FEATURE,
+        CONTINGENCY_PREPARING_FEATURE,
+        OFFBOARD_PREPARING_FEATURE,
+      ],
       server_time: new Date().toISOString(),
     };
   }
@@ -1880,7 +1886,20 @@ export class CmiamMachineRoutesService {
           const changed: string[] = [];
           if (nameChanges) changed.push("name");
           if (emailChanges) changed.push("email");
-          if (reactivates) changed.push("status");
+          // "Devolver acesso" do mestre que o R06 manteve: a conta já está ativa, o que volta é a senha.
+          // Só o administrador da instalação devolve; uma sincronização de diretório não tira a marca.
+          const devolveAcesso =
+            installationAdminOrigin &&
+            (
+              await trx
+                .updateTable("iam_account_link")
+                .set({ master_offboarded_at: null })
+                .where("local_user_id", "=", user.id)
+                .where("master_offboarded_at", "is not", null)
+                .returning("account_link_id")
+                .execute()
+            ).length > 0;
+          if (reactivates || devolveAcesso) changed.push("status");
           const status = reactivates ? "ativo" : user.status;
           const view = {
             external_id: externalId,
@@ -1918,7 +1937,7 @@ export class CmiamMachineRoutesService {
             sessions_revoked: emailChanges,
           };
 
-          if (changed.length > 0) {
+          if (nameChanges || emailChanges || reactivates) {
             await trx
               .updateTable("users")
               .set({
@@ -2821,7 +2840,18 @@ export class CmiamMachineRoutesService {
           if (user.is_master_email && user.status !== "inativo") {
             // SEC-2, achado 6: a conta fica, mas o CMIaM a desligou — os códigos CRM-... e as
             // liberações não podem sobreviver a isso (mesma regra 9 do ramo normal abaixo).
+            await trx
+              .deleteFrom("iam_contingency_credential")
+              .where("organization_id", "=", organizationId)
+              .where("local_user_id", "=", user.id)
+              .execute();
             await invalidarAcessoDeContingencia(trx, organizationId, user.id);
+            // A conta continua ativa: a marca é o que barra a senha dela fora da janela.
+            await trx
+              .updateTable("iam_account_link")
+              .set({ master_offboarded_at: new Date().toISOString() })
+              .where("account_link_id", "=", link.account_link_id)
+              .execute();
             const retained = {
               external_id: externalId,
               local_user_id: user.id,
@@ -2859,6 +2889,13 @@ export class CmiamMachineRoutesService {
             throw new MachineRequestError("LAST_ADMIN_PROTECTED");
           }
 
+          // Daqui em diante quem barra é `status = inativo`; a marca do mestre sai, para a
+          // reativação da conta valer.
+          await trx
+            .updateTable("iam_account_link")
+            .set({ master_offboarded_at: null })
+            .where("local_user_id", "=", user.id)
+            .execute();
           const deactivates = user.status !== "inativo";
           if (deactivates) {
             await trx

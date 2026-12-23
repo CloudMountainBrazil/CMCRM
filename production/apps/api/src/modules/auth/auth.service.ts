@@ -12,7 +12,10 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { withAuth, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuditEventService } from "../audit/audit-event.service.js";
-import { lerEstadoDeContaGerida } from "../cmiam-integration/managed-account.js";
+import {
+  lerEstadoDeContaGerida,
+  mestreDesligadoSemJanela,
+} from "../cmiam-integration/managed-account.js";
 import {
   AUTH_METHOD_CONTINGENCY,
   CmiamContingencyService,
@@ -371,11 +374,13 @@ export class AuthService {
   /**
    * Conta gerida pelo CMIaM (organização `managed` + vínculo ativo) não usa a senha local. O mestre
    * só passa enquanto a janela de emergência (`cmiam-integration emergency-window`) está aberta.
-   * Em `local` — o padrão — isto é sempre `false`. Erro de leitura propaga (login falha fechado).
+   * Fora de `managed` só é `true` para o mestre desligado no CMIaM (R06), sem a janela. Em `local`
+   * sem integração — o padrão — é sempre `false`. Erro de leitura propaga (login falha fechado).
    */
   private async loginLocalRecusado(candidato: UsuarioAutenticavel): Promise<boolean> {
     const estado = await lerEstadoDeContaGerida(this.db, candidato.organization_id, candidato.id);
-    return estado.gerida && !estado.janelaDeEmergenciaAberta;
+    if (estado.gerida) return !estado.janelaDeEmergenciaAberta;
+    return mestreDesligadoSemJanela(this.db, candidato.organization_id, candidato.id);
   }
 
   /**

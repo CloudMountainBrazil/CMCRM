@@ -94,7 +94,7 @@ describe("limites de prova do contrato (SDK 0.8.1), casos cmcrm", () => {
 });
 
 describe("prazo do /oidc/token", () => {
-  it("CMIaM que aceita a conexão e não responde é cortado em 5 s", async () => {
+  it("CMIaM que aceita a conexão e não completa o TLS é cortado em 2 s", async () => {
     const abertas: Socket[] = [];
     const mudo = createServer((s) => abertas.push(s));
     await new Promise<void>((ok) => mudo.listen(0, "127.0.0.1", ok));
@@ -108,8 +108,9 @@ describe("prazo do /oidc/token", () => {
         name: expect.stringMatching(/^(AbortError|TimeoutError)$/),
       });
       const durou = performance.now() - inicio;
-      expect(durou).toBeGreaterThanOrEqual(4_900);
-      expect(durou).toBeLessThan(7_000);
+      // Doc 01 §6: 2 s de conexão (5 s no total) em `/oidc/token`, SDK 0.10.0.
+      expect(durou).toBeGreaterThanOrEqual(1_900);
+      expect(durou).toBeLessThan(4_000);
     } finally {
       abertas.forEach((s) => s.destroy());
       mudo.close();
