@@ -4787,3 +4787,9 @@ Provisória é a senha com `must_change_password`. Prazo fixo de 24 h contado de
 - **Emergência sem senha (decisão "d"):** os comandos que já existiam bastam: `cmiam-integration emergency-window open` e `scripts/f4-senha-do-master.ts`, ambos no servidor.
 - **Telas aprovadas (dono, 22/12):** com o CMIaM de pé o produto não pede e-mail nem senha.
 - **Continuam locais:** telefone e cargo do próprio perfil (assinatura de e-mail), desativar, reativar e remover conta sem vínculo (limpeza antes da virada) e a troca do e-mail mestre, enquanto o CMIaM não a faz.
+
+## Squawk nas migrations Kysely (23/12/2026, integracao-2212)
+
+- O gerador `scripts/ci/esteira_migracoes_sql.mjs` envolve cada arquivo em `begin`/`commit`, porque o Migrator roda o lote numa transação. Sem isso, 34 dos 62 achados da PR #94 eram do gerador. Nenhuma regra foi desligada.
+- **Em aberto, decisão de quem responde pela esteira:** `ban-drop-constraint` na 0165. A FK `audit_log_actor_user_id_fkey` sai de propósito (a trilha não pode ser alterada quando um usuário é eliminado, e o autor mascarado não existe em `users`). O `pr-extra/squawk` fica vermelho até haver exceção aprovada.
+- Quem já aplicou a 0161–0164 (dev) continua com `integer` e com o índice antigo; o código aceita os dois.

@@ -57,6 +57,10 @@ overrides:
   # remover apos 06/12/2026 (ordem do dono de antecipar): CVE-2026-137199 / GHSA-ghv9-86vm-4v8m
   # (CRITICAL, cross-spawn 7.0.6, so devDependency). 7.1.2 tem menos de 7 dias; ver minimumReleaseAgeExclude.
   "cross-spawn": ">=7.1.2"
+  # 23/12/2026 (npm-audit da PR #94): GHSA-42h4-gpjh-8xhf e GHSA-67qx-9g9r-35qr (domutils 3.x, puxado por
+  # htmlparser2 10 de mailparser/html-to-text) e GHSA-mc5p-3gj7-h877 (es-toolkit, via recharts).
+  "domutils": ">=4.1.0"
+  "es-toolkit": ">=1.53.1"
   # Fase 5 do Quality Server (03/09/2026): CVE-2026-75899/75931/75975/76172 (SSRF/host
   # confusion) em fast-uri, achado real no primeiro Trivy fs do PR piloto — puxado por
   # ajv/ajv-formats (validacao de schema, transitivo de @nestjs/swagger e afins). Instalado

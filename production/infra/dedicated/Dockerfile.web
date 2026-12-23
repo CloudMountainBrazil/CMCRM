@@ -61,7 +61,12 @@ FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28
 
 # Mesmo gate trivy-image de sempre: pacotes da base com correção publicada entram no build.
 USER root
-RUN apk upgrade --no-cache
+# A base instala o nginx de um pacote fixado do nginx.org, que o `apk upgrade` não move. Sobe nginx e
+# módulos juntos pelo mesmo repositório (a chave dele já vem na base). 1.30.9: CVE-2026-113425 e outros.
+RUN apk upgrade --no-cache \
+  && apk add --no-cache -X https://nginx.org/packages/alpine/v3.24/main \
+    nginx=1.30.9-r1 nginx-module-xslt=1.30.9-r1 nginx-module-geoip=1.30.9-r1 \
+    nginx-module-image-filter=1.30.9-r1 nginx-module-njs=1.30.9.1.0.3-r1
 
 ARG IMAGE_REVISION
 ARG IMAGE_SOURCE

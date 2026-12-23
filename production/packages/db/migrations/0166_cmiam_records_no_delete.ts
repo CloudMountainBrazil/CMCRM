@@ -13,6 +13,8 @@ import { sql, type Kysely } from "kysely";
  * continuam com limpeza: são memória de idempotência e anti-replay (a operação vai ao `audit_log`).
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
+  await sql`set local lock_timeout = '5s'`.execute(db);
+  await sql`set local statement_timeout = '5min'`.execute(db);
   await sql`revoke delete on iam_event_outbox from cmcrm_app`.execute(db);
   await sql`revoke delete on iam_contingency_event from cmcrm_retention`.execute(db);
   await sql`drop policy if exists iam_contingency_event_retention_delete on iam_contingency_event`.execute(

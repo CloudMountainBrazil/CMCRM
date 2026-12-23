@@ -25,15 +25,20 @@ import { sql, type Kysely } from "kysely";
  * duplica; o mesmo (aditivo, revisão) com conteúdo diferente é conflito (a rota compara o sha256).
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
+  await sql`set local lock_timeout = '5s'`.execute(db);
+  await sql`set local statement_timeout = '5min'`.execute(db);
   await sql`
     alter table opportunities
       add column kind text not null default 'standard',
-      add column origin_opportunity_id uuid references opportunities(id)
+      add column origin_opportunity_id uuid
   `.execute(db);
-  await sql`alter table opportunities add constraint opportunities_kind_check check (kind in ('standard', 'addendum'))`.execute(
-    db,
-  );
-  await sql`create index opportunities_origin_idx on opportunities (organization_id, origin_opportunity_id) where origin_opportunity_id is not null`.execute(
+  // `not valid` aqui e `validate` na 0172: a checagem das linhas antigas não bloqueia a escrita. Sem índice em
+  // `origin_opportunity_id`: nenhuma consulta filtra oportunidades por essa coluna.
+  await sql`
+    alter table opportunities add constraint opportunities_origin_opportunity_id_fkey
+      foreign key (origin_opportunity_id) references opportunities (id) not valid
+  `.execute(db);
+  await sql`alter table opportunities add constraint opportunities_kind_check check (kind in ('standard', 'addendum')) not valid`.execute(
     db,
   );
 
@@ -44,7 +49,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       event_id uuid not null,
       event_type text not null check (event_type = 'addendum.client_accepted'),
       addendum_ref text not null check (btrim(addendum_ref) <> ''),
-      revision integer not null check (revision >= 1),
+      revision bigint not null check (revision >= 1),
       origin_opportunity_id uuid not null references opportunities(id),
       addendum_opportunity_id uuid references opportunities(id),
       signed_amount_delta numeric(14,2) not null,

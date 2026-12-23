@@ -15,6 +15,8 @@ import { Kysely, sql } from "kysely";
  * `down()` remove a coluna. A chave apagada não volta por aqui: viria num envelope novo do CMSaaS.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
+  await sql`set local lock_timeout = '5s'`.execute(db);
+  await sql`set local statement_timeout = '5min'`.execute(db);
   await sql`
     update platform_iacache
        set config_status = case when config_status = 'active' then 'revoked' else config_status end,

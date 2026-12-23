@@ -1016,7 +1016,8 @@ export interface OpportunitiesTable {
 export interface CmpexOpportunityRevisionsTable {
   organization_id: string;
   opportunity_id: string;
-  last_revision: number;
+  /** `bigint`: o driver entrega texto. */
+  last_revision: ColumnType<string, never, never>;
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 
@@ -1027,7 +1028,7 @@ export interface CmpexOutboxTable {
   organization_id: string;
   event_id: string;
   opportunity_id: string;
-  revision: number;
+  revision: ColumnType<string, number, number>;
   event_type: string;
   payload_bytes: ColumnType<Buffer, never, never>;
   payload_sha256: string;
@@ -1037,7 +1038,7 @@ export interface CmpexOutboxTable {
     never,
     "pending" | "sent" | "rejected" | "paused"
   >;
-  attempts: ColumnType<number, never, number>;
+  attempts: ColumnType<string, never, number>;
   next_attempt_at: ColumnType<Date, never, string>;
   last_error_code: ColumnType<string | null, never, string | null>;
   delivered_at: ColumnType<Date | null, never, string | null>;
@@ -1064,7 +1065,7 @@ export interface OpportunityAddendumLedgerTable {
   event_id: string;
   event_type: "addendum.client_accepted";
   addendum_ref: string;
-  revision: number;
+  revision: ColumnType<string, number, never>;
   origin_opportunity_id: string;
   addendum_opportunity_id: string | null;
   signed_amount_delta: ColumnType<string, ColumnNumeric, never>;

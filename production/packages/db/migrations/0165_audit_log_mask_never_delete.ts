@@ -23,6 +23,8 @@ import { Kysely, sql } from "kysely";
  * Reaplicar não muda nada: a máscara é ponto fixo e só atualiza linha que de fato mudaria.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
+  await sql`set local lock_timeout = '5s'`.execute(db);
+  await sql`set local statement_timeout = '5min'`.execute(db);
   // Linhas do titular: o que sobra é estrutura (ids, datas de sistema, códigos).
   await sql`
     create or replace function audit_mask_owned(v jsonb, k text) returns jsonb
@@ -297,10 +299,32 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     $$
   `.execute(db);
 
-  await sql`drop function if exists audit_log_retention_purge(timestamptz)`.execute(db);
-  await sql`drop function if exists audit_log_subject_purge(uuid[], text[], text[], text[], text[], text[])`.execute(
-    db,
-  );
+  // As duas funções que apagavam a trilha ficam com a mesma assinatura e só recusam: quem ainda
+  // chamar recebe o motivo, em vez de "função não existe". Sem `security definer`.
+  await sql`
+    create or replace function audit_log_retention_purge(p_cutoff timestamptz) returns bigint
+    language plpgsql
+    set search_path = pg_catalog, public
+    as $$
+    begin
+      raise exception 'audit_log e imutavel: nao ha expurgo por prazo' using errcode = '42501';
+    end
+    $$
+  `.execute(db);
+  await sql`
+    create or replace function audit_log_subject_purge(
+      p_entity_ids uuid[], p_local_user_ids text[], p_external_ids text[],
+      p_subject_ids text[], p_owned_tables text[], p_keep_actions text[]
+    ) returns setof text
+    language plpgsql
+    set search_path = pg_catalog, public
+    as $$
+    begin
+      raise exception 'audit_log e imutavel: titular e mascarado por audit_log_subject_mask'
+        using errcode = '42501';
+    end
+    $$
+  `.execute(db);
   await sql`drop policy if exists audit_log_owner_retention_delete on audit_log`.execute(db);
   await sql`drop policy if exists audit_log_retention_delete on audit_log`.execute(db);
   await sql`drop policy if exists audit_log_retention_update on audit_log`.execute(db);

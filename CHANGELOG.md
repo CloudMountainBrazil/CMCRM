@@ -4,6 +4,12 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Correções da esteira da PR #94 (23/12/2026, integracao-2212, não publicado)
+- Dependências com falha conhecida: `domutils` 4.1.0 e `es-toolkit` 1.53.1. Imagem web com nginx 1.30.9.
+- Migrations 0161 a 0170: teto de espera por lock e por comando; contadores do CMPEX em `bigint`; chave estrangeira de aditivo criada sem bloquear a tabela e validada na 0172; sai o índice `opportunities_origin_idx`, que nenhuma consulta usava.
+- 0165: as duas funções que apagavam a trilha continuam existindo, mas só recusam a chamada.
+- O gerador de SQL da esteira passa a mostrar a transação em que o Kysely roda as migrations.
+
 ### SDK 0.8.0 do CMIaM (23/12/2026, integracao-2212, não publicado)
 - O CMCRM passa a pedir o material de emergência antes da virada (`contingency_preparing`) e aceita a situação da pessoa (`identity`) também quando a mudança foi feita por ela mesma, como aceitar o convite.
 - O `cutover-report` lista quem foi desligado ou suspenso no CMIaM e ainda entra com a senha local. Administrador nessa situação não conta para a virada.

@@ -9,6 +9,8 @@ import { sql, type Kysely } from "kysely";
  * `cmcrm_iam_admin` ganha `select (name)` em `users` para a lista de quem perde o acesso na virada.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
+  await sql`set local lock_timeout = '5s'`.execute(db);
+  await sql`set local statement_timeout = '5min'`.execute(db);
   await sql`
     alter table iam_account_link
       add column last_login_at timestamptz,

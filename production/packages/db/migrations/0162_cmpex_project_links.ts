@@ -13,6 +13,8 @@ import { sql, type Kysely } from "kysely";
  * neutro; trocar o projeto de um desdobramento já vinculado é conflito (409 na rota).
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
+  await sql`set local lock_timeout = '5s'`.execute(db);
+  await sql`set local statement_timeout = '5min'`.execute(db);
   await sql`
     create table opportunity_cmpex_projects (
       id uuid primary key default gen_random_uuid(),

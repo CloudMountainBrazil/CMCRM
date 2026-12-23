@@ -58,7 +58,13 @@ export class CmpexAdminController {
         .orderBy("seq", "asc")
         .limit(200)
         .execute();
-      return { pendentes: itens };
+      return {
+        pendentes: itens.map((i) => ({
+          ...i,
+          revision: Number(i.revision),
+          attempts: Number(i.attempts),
+        })),
+      };
     });
   }
 

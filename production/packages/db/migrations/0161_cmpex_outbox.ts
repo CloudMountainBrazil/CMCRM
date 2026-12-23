@@ -40,11 +40,14 @@ import { sql, type Kysely } from "kysely";
  */
 
 export async function up(db: Kysely<unknown>): Promise<void> {
+  // Mesmos tetos do executor (`migrate-limits.ts`), escritos aqui para o squawk os ver.
+  await sql`set local lock_timeout = '5s'`.execute(db);
+  await sql`set local statement_timeout = '5min'`.execute(db);
   await sql`
     create table cmpex_opportunity_revisions (
       organization_id uuid not null references organizations(id) on delete cascade,
       opportunity_id uuid not null,
-      last_revision integer not null check (last_revision >= 1),
+      last_revision bigint not null check (last_revision >= 1),
       updated_at timestamptz not null default now(),
       primary key (organization_id, opportunity_id)
     )
@@ -57,13 +60,13 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       organization_id uuid not null references organizations(id) on delete cascade,
       event_id uuid not null,
       opportunity_id uuid not null,
-      revision integer not null check (revision >= 1),
+      revision bigint not null check (revision >= 1),
       event_type text not null,
       payload_bytes bytea not null,
       payload_sha256 text not null check (payload_sha256 ~ '^[0-9a-f]{64}$'),
       dedupe_key text,
       state text not null default 'pending',
-      attempts integer not null default 0,
+      attempts bigint not null default 0,
       next_attempt_at timestamptz not null default now(),
       last_error_code text,
       delivered_at timestamptz,
@@ -210,7 +213,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     returns void
     language plpgsql security definer set search_path = pg_catalog, public as $$
     declare
-      v_rev integer;
+      v_rev bigint;
       v_event uuid := gen_random_uuid();
       v_corr text;
       v_slug text;

@@ -34,7 +34,7 @@ interface LinhaDoLivro {
   event_id: string;
   event_type: string;
   addendum_ref: string;
-  revision: number;
+  revision: string;
   origin_opportunity_id: string;
   addendum_opportunity_id: string | null;
   signed_amount_delta: string;
@@ -145,7 +145,7 @@ export class CmpexInboundService {
         seq: String(l.seq),
         event_id: l.event_id,
         opportunity_id: l.opportunity_id,
-        revision: l.revision,
+        revision: Number(l.revision),
         event_type: l.event_type,
         delivery_state: l.state,
         payload_sha256: l.payload_sha256,
@@ -370,7 +370,7 @@ export class CmpexInboundService {
       }
       const porRevisao = await this.livro(trx)
         .where("addendum_ref", "=", ev.addendumRef)
-        .where("revision", "=", ev.revision)
+        .where("revision", "=", String(ev.revision))
         .executeTakeFirst();
       if (porRevisao) {
         return erro(

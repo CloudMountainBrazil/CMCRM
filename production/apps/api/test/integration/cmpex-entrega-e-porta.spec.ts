@@ -162,13 +162,16 @@ describe("CMPEX F7 — entrega do outbox e porta de máquina (simulador local do
     await closeTestDbConnections();
   });
 
+  // `revision` e `attempts` são `bigint`: o driver entrega texto.
   const estado = async (op: string) =>
-    await db()
-      .selectFrom("cmpex_outbox")
-      .select(["revision", "state", "attempts", "last_error_code", "payload_sha256", "event_id"])
-      .where("opportunity_id", "=", op)
-      .orderBy("revision")
-      .execute();
+    (
+      await db()
+        .selectFrom("cmpex_outbox")
+        .select(["revision", "state", "attempts", "last_error_code", "payload_sha256", "event_id"])
+        .where("opportunity_id", "=", op)
+        .orderBy("revision")
+        .execute()
+    ).map((l) => ({ ...l, revision: Number(l.revision), attempts: Number(l.attempts) }));
 
   it("entrega os MESMOS bytes, com Idempotency-Key = event_id, chave de saída em cabeçalho e sem seguir redirecionamento", async () => {
     recebidos = [];
@@ -247,7 +250,7 @@ describe("CMPEX F7 — entrega do outbox e porta de máquina (simulador local do
       .selectFrom("cmpex_outbox")
       .select("id")
       .where("opportunity_id", "=", travada)
-      .where("revision", "=", 1)
+      .where("revision", "=", "1")
       .executeTakeFirstOrThrow();
     resposta = () => 200;
     expect(await drenador.retomar(org.id, rejeitada.id)).toEqual({ retomados: 1 });

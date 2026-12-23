@@ -118,6 +118,7 @@ describe("CMPEX F7 — outbox de eventos de venda (0161)", () => {
       .execute();
     return linhas.map((l) => ({
       ...l,
+      revision: Number(l.revision),
       env: JSON.parse((l.payload_bytes as unknown as Buffer).toString("utf8")) as Envelope,
     }));
   }

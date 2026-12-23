@@ -202,7 +202,7 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
                 state: "sent",
                 delivered_at: now.toISOString(),
                 last_error_code: null,
-                attempts: row.attempts + 1,
+                attempts: Number(row.attempts) + 1,
                 receipt: JSON.stringify({ status: "accepted", protocolo: resultado.protocolo }),
               })
               .where("id", "=", row.id)
@@ -213,12 +213,12 @@ export class CmpexOutboxDrainerService implements OnApplicationBootstrap, OnModu
               .set({
                 state: "rejected",
                 last_error_code: resultado.codigo,
-                attempts: row.attempts + 1,
+                attempts: Number(row.attempts) + 1,
               })
               .where("id", "=", row.id)
               .execute();
           } else {
-            const attempts = row.attempts + 1;
+            const attempts = Number(row.attempts) + 1;
             await trx
               .updateTable("cmpex_outbox")
               .set({
