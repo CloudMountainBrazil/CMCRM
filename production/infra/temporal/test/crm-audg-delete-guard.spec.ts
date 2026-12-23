@@ -87,12 +87,14 @@ describe("CRM-AUDG — DELETE e TRUNCATE do audit_log", () => {
     );
   });
 
-  it("(c) as funções que apagavam a trilha não existem mais (0165)", async () => {
-    const r = await sql<{ proname: string }>`
-      select proname from pg_proc where proname in ('audit_log_retention_purge', 'audit_log_subject_purge')`.execute(
-      migrator,
-    );
-    expect(r.rows).toEqual([]);
+  it("(c) as funções que apagavam a trilha só recusam (0165)", async () => {
+    await expect(
+      sql`select audit_log_retention_purge(now())`.execute(migrator),
+    ).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      sql`select audit_log_subject_purge('{}'::uuid[], '{}'::text[], '{}'::text[],
+        '{}'::text[], '{}'::text[], '{}'::text[])`.execute(migrator),
+    ).rejects.toMatchObject({ code: "42501" });
   });
 
   it("(d) a varredura de retenção não apaga a trilha, mesmo com uma política antiga ligada", async () => {

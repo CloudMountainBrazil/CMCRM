@@ -7,8 +7,8 @@ import { Kysely, sql } from "kysely";
  * pessoal. A linha fica com quem (`actor_user_id`), quando, qual ação e qual objeto.
  *
  * - `audit_log_guard_delete` passa a recusar TODO `DELETE`, de qualquer role.
- * - `audit_log_retention_purge` e `audit_log_subject_purge` deixam de existir; a retenção por
- *   idade da trilha saiu do catálogo, e políticas já salvas são desligadas aqui.
+ * - `audit_log_retention_purge` e `audit_log_subject_purge` passam a só recusar (42501); a retenção
+ *   por idade da trilha saiu do catálogo, e políticas já salvas são desligadas aqui.
  * - `audit_log_subject_mask` é a única porta de alteração: mexe só em `changes` e, quando o autor é
  *   o próprio titular, troca `actor_user_id` por um pseudônimo sem tabela de correspondência.
  * - A FK `actor_user_id -> users` sai: apagar um usuário (ou uma organização em cascata) não pode

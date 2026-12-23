@@ -9,6 +9,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Migrations 0161 a 0170: teto de espera por lock e por comando; contadores do CMPEX em `bigint`; chave estrangeira de aditivo criada sem bloquear a tabela e validada na 0172; sai o índice `opportunities_origin_idx`, que nenhuma consulta usava.
 - 0165: as duas funções que apagavam a trilha continuam existindo, mas só recusam a chamada.
 - O gerador de SQL da esteira passa a mostrar a transação em que o Kysely roda as migrations.
+- Login pelo CMIaM: ID token que traz `organization_id` e `tenant_id` juntos é recusado (`invalid_proof`).
 
 ### SDK 0.8.0 do CMIaM (23/12/2026, integracao-2212, não publicado)
 - O CMCRM passa a pedir o material de emergência antes da virada (`contingency_preparing`) e aceita a situação da pessoa (`identity`) também quando a mudança foi feita por ela mesma, como aceitar o convite.

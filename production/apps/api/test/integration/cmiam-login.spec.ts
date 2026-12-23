@@ -1101,6 +1101,8 @@ describe("M3-1: login único (start + callback)", () => {
         401,
         "invalid_proof",
       );
+      // As duas claims juntas, mesmo com a organização certa: o contrato manda recusar.
+      recusado(await tentar(assinar({ tenant_id: ZERO_ORG })), 401, "invalid_proof");
     });
 
     it("V15: sid já encerrado (iam_ended_sid) é session_revoked", async () => {
