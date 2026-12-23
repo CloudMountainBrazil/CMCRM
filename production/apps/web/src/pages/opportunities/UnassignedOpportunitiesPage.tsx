@@ -17,6 +17,13 @@ import {
   listUnassignedOpportunities,
   type OpportunityListItemDto,
 } from "../../api/opportunities.js";
+import { listVerticals } from "../../api/verticals.js";
+import { resumoDaVertical } from "../../shared/vertical.js";
+import {
+  SEM_FILTRO_DE_VERTICAL,
+  VerticalFilter,
+  type FiltroDeVertical,
+} from "../../shared/VerticalFilter.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { formatCloseDate, formatCurrencyBRL, opportunityValueNumber } from "./format.js";
 
@@ -359,7 +366,12 @@ function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
 }
 
 function FilaSemDono() {
-  const fila = useAsyncData<OpportunityListItemDto[]>(listUnassignedOpportunities, []);
+  const catalogo = useAsyncData(listVerticals, []);
+  const [vertical, setVertical] = useState<FiltroDeVertical>(SEM_FILTRO_DE_VERTICAL);
+  const fila = useAsyncData<OpportunityListItemDto[]>(
+    () => listUnassignedOpportunities(vertical),
+    [vertical],
+  );
   const usuarios = useAsyncData<UserDto[]>(() => listUsers({ eligibleOwner: true }), []);
   const [escolha, setEscolha] = useState<Record<string, string>>({});
   const [atribuindo, setAtribuindo] = useState<string | null>(null);
@@ -427,6 +439,11 @@ function FilaSemDono() {
           <span className="text-text-muted">{row.original.origin ?? "—"}</span>
         ),
     },
+    {
+      id: "vertical",
+      header: "Vertical",
+      accessorFn: (o) => resumoDaVertical(o) ?? "Sem vertical",
+    },
     { id: "etapa", header: "Etapa", accessorFn: (o) => o.stageName },
     {
       id: "valor",
@@ -486,6 +503,15 @@ function FilaSemDono() {
 
       {erroDaAcao ? <InlineError message={erroDaAcao} variant="banner" /> : null}
 
+      <div className="flex flex-wrap items-center gap-2">
+        <VerticalFilter
+          verticals={catalogo.data}
+          falhou={catalogo.error !== null}
+          value={vertical}
+          onChange={setVertical}
+        />
+      </div>
+
       {fila.loading ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />
@@ -494,6 +520,11 @@ function FilaSemDono() {
         <InlineError
           message={mensagemDeCarregamento(fila.error, "a fila de oportunidades sem responsável")}
           variant="banner"
+        />
+      ) : oportunidades.length === 0 && vertical.verticalId ? (
+        <EmptyState
+          title="Nenhum resultado para o filtro"
+          description="Escolha outra vertical para ver as demais oportunidades da fila."
         />
       ) : oportunidades.length === 0 ? (
         <EmptyState

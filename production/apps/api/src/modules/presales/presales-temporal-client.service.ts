@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import {
   Connection,
@@ -53,6 +54,25 @@ export class PresalesTemporalClientService implements OnModuleDestroy {
       });
     }
     return this.clientPromise;
+  }
+
+  /**
+   * 0174: a lista de verticais mudou — manda a lista inteira ao CMPCP. Falha não derruba o
+   * cadastro: a conferência a cada heartbeat reenvia.
+   */
+  async sincronizarCatalogo(organizationId: string): Promise<void> {
+    try {
+      const client = await this.getClient();
+      await client.start("presalesVerticalCatalogSyncWorkflow", {
+        taskQueue: TASK_QUEUE,
+        workflowId: `vertical-catalog-${organizationId}-${randomUUID()}`,
+        args: [{ organizationId }],
+      });
+    } catch (err) {
+      this.logger.warn(
+        `envio da lista de verticais não iniciado: ${err instanceof Error ? err.name : "erro"}`,
+      );
+    }
   }
 
   /**

@@ -14,11 +14,12 @@ describe("findActiveLocation", () => {
     ["saude-do-sistema", "visao-geral", 2],
     ["organizacao", "visao-geral", 2],
     ["usuarios", "usuarios-acessos", 1],
-    ["comercial", "comercial-cadastros", 5],
-    ["pipelines", "comercial-cadastros", 5],
-    ["duplicatas", "comercial-cadastros", 5],
-    ["campos-personalizados", "comercial-cadastros", 5],
-    ["automacoes", "comercial-cadastros", 5],
+    ["comercial", "comercial-cadastros", 6],
+    ["pipelines", "comercial-cadastros", 6],
+    ["duplicatas", "comercial-cadastros", 6],
+    ["campos-personalizados", "comercial-cadastros", 6],
+    ["automacoes", "comercial-cadastros", 6],
+    ["verticais", "comercial-cadastros", 6],
     ["ia-skills", "agentes-ia", 3],
     ["ia-conhecimento", "agentes-ia", 3],
     ["ia-autonomia", "agentes-ia", 3],
@@ -50,7 +51,7 @@ describe("findActiveLocation", () => {
     }
   });
 
-  it("todas as 22 páginas aparecem em algum grupo, sem repetição", () => {
+  it("todas as 23 páginas aparecem em algum grupo, sem repetição", () => {
     const sections: AdminSection[] = [
       "organizacao",
       "saude-do-sistema",
@@ -74,6 +75,7 @@ describe("findActiveLocation", () => {
       "duplicatas",
       "campos-personalizados",
       "automacoes",
+      "verticais",
     ];
     const groupIds = sections.map((section) => findActiveLocation(section)?.group.id);
     expect(groupIds.every(Boolean)).toBe(true);

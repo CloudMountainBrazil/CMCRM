@@ -1657,6 +1657,16 @@ export interface CriacaoDeOportunidadeValidada {
   currency: string;
   origin: string;
   created_by?: AtorRef;
+  /** 0174 (contrato de verticais §7): opcionais; vertical nunca é motivo de recusa. */
+  vertical_id?: string;
+  vertical?: string;
+  subvertical_id?: string;
+  subvertical?: string;
+}
+
+/** Campo de classificação: texto útil ou nada. Tipo errado é ignorado, nunca 422. */
+function classificacao(v: unknown): string | undefined {
+  return typeof v === "string" && v.trim() ? v.trim().slice(0, 120) : undefined;
 }
 
 export function validarCriacaoDeOportunidade(
@@ -1704,6 +1714,10 @@ export function validarCriacaoDeOportunidade(
       currency: moeda,
       origin: origem,
       created_by: criadoPor,
+      vertical_id: classificacao(corpo.vertical_id),
+      vertical: classificacao(corpo.vertical),
+      subvertical_id: classificacao(corpo.subvertical_id),
+      subvertical: classificacao(corpo.subvertical),
     },
   };
 }

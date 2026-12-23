@@ -23,6 +23,10 @@ export type IdiomaDaFicha = (typeof IDIOMAS)[number];
 export interface ProjectSheet {
   title: string;
   vertical: string;
+  /** 0174: identificadores e subvertical; só viajam ao CMPCP que já aceitou a lista. */
+  vertical_id?: string;
+  subvertical?: string;
+  subvertical_id?: string;
   description: string;
   /** Prazo de entrega da proposta/edital, em `YYYY-MM-DD`. */
   deadline: string;

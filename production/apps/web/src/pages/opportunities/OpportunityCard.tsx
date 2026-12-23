@@ -1,4 +1,5 @@
 import type { OpportunityListItemDto } from "../../api/opportunities.js";
+import { resumoDaVertical } from "../../shared/vertical.js";
 import { formatCurrencyBRL, opportunityValueNumber, type OpportunityRiskLevel } from "./format.js";
 
 export interface OpportunityCardContentProps {
@@ -15,6 +16,7 @@ export interface OpportunityCardContentProps {
  * associado, em vez de nome de equipe.
  */
 export function OpportunityCardContent({ opportunity, riskLevel }: OpportunityCardContentProps) {
+  const vertical = resumoDaVertical(opportunity);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex min-h-[2.5rem] items-start justify-between gap-2">
@@ -28,6 +30,14 @@ export function OpportunityCardContent({ opportunity, riskLevel }: OpportunityCa
       <span className="truncate font-sans type-aux text-text-muted" title={opportunity.companyName}>
         {opportunity.companyName}
       </span>
+      {vertical ? (
+        <span
+          className="max-w-full self-start break-words rounded-md bg-inactive-bg px-2 py-0.5 type-caption font-semibold text-inactive"
+          title={vertical}
+        >
+          {vertical}
+        </span>
+      ) : null}
       <span className="font-sans type-body font-semibold text-text">
         {formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}
       </span>

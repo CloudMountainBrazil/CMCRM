@@ -26,6 +26,7 @@ const FIELD_LABEL: Record<EnrichmentSuggestionField, string> = {
   // Mesmos rótulos já usados em `PresalesPanel.tsx` para os mesmos nomes de campo
   // (`ProjectSheet`) — vocabulário único do produto para o mesmo dado.
   vertical: "Vertical",
+  subvertical: "Subvertical",
   description: "Descrição",
   deadline: "Prazo de entrega",
   procurement_modality: "Modalidade de compra",

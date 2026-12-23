@@ -47,6 +47,9 @@ const TABLE_ORDER = [
   "company_people",
   "pipelines",
   "stages",
+  // 0174: cópia de `tenant-export.ts`; o catálogo entra antes de `opportunities`.
+  "verticals",
+  "subverticals",
   "opportunities",
   "opportunity_stage_history",
   "leads",

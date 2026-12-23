@@ -207,3 +207,81 @@ Não é mais uma integração ativa. Estava documentada como identidade multi-te
 - **Configuração**: Integrações › CMPEX por organização. O endereço do par não tem valor de fábrica e não leva caminho; os eventos vão por `POST {endereço}/api/external/cmcrm/v1/eventos` (rota definida pelo CMPEX; recibo com `protocolo`). A chave de saída (`X-Pair-Key`) é o campo `pair_key_cmpex` da licença assinada do CMSaaS, guardada cifrada em `platform_cmpex_pair` (migration `0164`). Comunicação por nome completo (FQDN, Tailscale), nunca IP de LAN.
 - **O que quebra se cair**: nada no CMCRM. O CMPEX parado vira fila crescendo em `cmpex_outbox`; `moveStage` e as demais escritas não dependem da entrega.
 - **Ordem de consulta de quem retoma**: `GET /outbox?after=<seq>` devolve os mesmos bytes; `GET /opportunities/{id}` devolve o estado e a revisão vigentes.
+
+## CMPCP: lista de vertical e subvertical (contrato v1, 23/12/2026, vertical-2312)
+
+23/12/2026, lead do CMCRM. Decisões do dono: o CMCRM manda na lista; o cadastro é só nele; a lista começa vazia; vertical obrigatória só no envio ao CMPCP.
+
+### 1. Canal (o mesmo da demanda, nada novo)
+- Envio: `PUT {endereço do CMPCP}/api/external/crm/v1/vertical-catalog`
+- Autenticação: cabeçalho `X-Pair-Key` (a mesma chave do par, verificada como em `POST /demands`). TLS com verificação.
+- JSON. O CMPCP aceita corpo de pelo menos 1 MB nesta rota.
+
+### 2. Corpo: SEMPRE a lista inteira de uma organização
+```json
+{
+  "crm_organization_id": "uuid",
+  "catalog_version": 12,
+  "generated_at": "2026-12-23T12:00:00.000Z",
+  "verticals": [
+    { "id": "uuid", "name": "Saúde", "active": true, "sort_order": 0,
+      "subverticals": [ { "id": "uuid", "name": "Hospitais", "active": true, "sort_order": 0 } ] }
+  ]
+}
+```
+- Nunca há envio parcial. Limites garantidos pelo CMCRM: 200 verticais, 2000 subverticais, nome de 1 a 120 caracteres.
+- `id` é o identificador estável. Nunca muda e nunca é reaproveitado. `name` pode mudar.
+- `catalog_version` é inteiro por organização, só cresce, e sobe a cada mudança da lista.
+- `verticals` pode vir `[]` (o administrador excluiu tudo). Isso é diferente de nunca ter recebido nada.
+- Enquanto a organização nunca cadastrou item, o CMCRM não envia: o CMPCP segue como está hoje.
+
+### 3. Respostas
+| Resposta | Significado | O que o CMCRM faz |
+|---|---|---|
+| `200 {"catalog_version":12,"applied":true}` | aplicou | marca a organização como sincronizada |
+| `200 {"catalog_version":12,"applied":false}` | já tinha esta versão (repetição) | idem |
+| `409 {"error":"stale_catalog_version","current_version":20}` | o CMPCP tem versão MAIOR | (só ocorre se o banco do CMCRM voltou no tempo ou na troca de ordem) passa a versão para 21 se a sua for menor que 20 e reenvia |
+| `404` ou `405` | CMPCP antigo, sem a rota | registra "sem suporte", sem erro para o usuário; tenta de novo na conferência seguinte |
+| `401`, `422` | recusa | registra o erro; tenta de novo na conferência seguinte |
+| `5xx`, rede | indisponível | nova tentativa com espera crescente e, depois, na conferência seguinte |
+
+Regras do CMPCP, numa única transação, travando a linha da organização:
+- versão recebida MAIOR que a guardada: aplica a lista inteira e guarda a versão;
+- IGUAL: não faz nada, responde `applied:false`;
+- MENOR: não faz nada, responde 409 com `current_version`.
+Assim, envio repetido ou fora de ordem não tem efeito.
+
+### 4. Quando sai
+1. A lista mudou (criar, renomear, ordenar, desativar, reativar, excluir): logo após gravar.
+2. O par foi ligado ou a chave trocou.
+3. Conferência periódica: a cada heartbeat de licença (30 min), a lista inteira de novo. É o que cobre CMPCP atualizado depois ou fora do ar.
+
+### 5. O que o CMPCP faz com cada mudança
+- **Nova:** entra nas listas de escolha.
+- **Renomeada:** mesmo `id`; o nome novo vale em todo lugar que mostra por `id`.
+- **Desativada** (`active:false`): sai das listas de escolha; continua nos projetos que já a usam, marcada como desativada.
+- **Excluída** (ausente da lista): o CMCRM só exclui o que nunca usou, mas o CMPCP pode ter usado em projeto próprio. Se usou, mantém guardada como desativada; se não, pode apagar.
+- **Itens que o CMPCP já tinha:** na primeira lista, adota o `id` do CMCRM quando o nome normalizado for igual (NFD, sem acento, minúsculo, aparado, espaços repetidos viram um). O que sobrar fica só como histórico (desativado), nunca apagado.
+- **Com a lista recebida, o CMPCP não cria nem edita item:** o cadastro é no CMCRM (a tela do CMPCP diz isso). Par desfeito: guarda a última lista.
+
+### 6. Demanda (CMCRM -> CMPCP), `POST /demands`, dentro de `sheet`
+| Campo | Conteúdo |
+|---|---|
+| `vertical` | nome (já existe, obrigatório, inalterado) |
+| `vertical_id` | uuid, novo |
+| `subvertical` | nome, novo, opcional |
+| `subvertical_id` | uuid, novo, opcional |
+
+- Os três campos novos só são enviados depois que o CMPCP respondeu `200` à lista. CMPCP antigo recebe exatamente o que recebe hoje.
+- Organização sem lista: `vertical` segue em texto livre, sem os `id`.
+- Demanda com `id` que o CMPCP ainda não conhece: aceita, guarda `id` e nome, e acerta quando a lista chegar. Nunca recusar a demanda por causa disso.
+- A demanda é o retrato do envio. Troca de vertical depois do envio viaja só na próxima demanda.
+
+### 7. Projeto nascido no CMPCP (CMPCP -> CMCRM)
+`POST /api/external/presales/v1/opportunities` ganha quatro campos OPCIONAIS na raiz: `vertical_id`, `subvertical_id`, `vertical` (nome), `subvertical` (nome). Mande `id` e nome.
+- O CMCRM liga pelo `id` (mesmo desativado); sem `id` conhecido, pelo nome normalizado; sem igual, guarda o texto da vertical e deixa a oportunidade "Sem vertical".
+- Subvertical que não pertence à vertical ligada é ignorada.
+- Vertical nunca é motivo de recusa. CMCRM antigo ignora os campos (conferido em `validarCriacaoDeOportunidade`).
+
+### 8. Ordem de publicação
+Qualquer uma. CMCRM novo com CMPCP antigo: funciona como hoje e tenta a lista a cada 30 min. CMPCP novo com CMCRM antigo: não recebe lista e mantém o comportamento atual.

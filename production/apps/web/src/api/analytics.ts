@@ -37,6 +37,8 @@ export interface PipelineOverviewDto {
   distributionByOrigin: DistributionSliceDto[];
   distributionBySeller: DistributionSliceDto[];
   distributionByTeam: DistributionSliceDto[];
+  distributionByVertical?: DistributionSliceDto[];
+  distributionBySubvertical?: DistributionSliceDto[];
 }
 
 export type RiskSeverity = "critico" | "alto" | "medio" | "baixo";

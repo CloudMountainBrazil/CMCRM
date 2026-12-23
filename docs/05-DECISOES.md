@@ -4801,3 +4801,7 @@ Provisória é a senha com `must_change_password`. Prazo fixo de 24 h contado de
 - **Janela de emergência fora de `managed`:** só abre quando há mestre marcado. Sem isso a instalação com um único administrador ficaria sem entrada.
 - **Devolver o acesso do mestre:** exige `reactivation_origin: installation_admin`. Uma sincronização de diretório não tira a marca.
 - **Efeito na virada:** o mestre desligado não recebe material R17. Enquanto o titular não for trocado e o R06 repetido, a virada cobra o material dele e não liga.
+
+## Vertical e subvertical (dono, 23/12/2026, por formulário)
+
+Telas aprovadas como no desenho; vertical obrigatória só para enviar ao CMPCP; o CMCRM manda na lista, cadastrada uma vez nele e enviada ao CMPCP; a lista começa vazia.

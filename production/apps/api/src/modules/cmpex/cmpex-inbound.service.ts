@@ -392,6 +392,8 @@ export class CmpexInboundService {
           "pipeline_id",
           "stage_id",
           "owner_user_id",
+          "vertical_id",
+          "subvertical_id",
           "deleted_at",
         ])
         .where("id", "=", ev.originOpportunityId)
@@ -522,6 +524,8 @@ export class CmpexInboundService {
       pipeline_id: string;
       stage_id: string;
       owner_user_id: string | null;
+      vertical_id: string | null;
+      subvertical_id: string | null;
     },
     ev: EventoDeAditivo,
   ): Promise<string> {
@@ -547,6 +551,9 @@ export class CmpexInboundService {
         stage_id: etapa.id,
         deal_type: "expansao",
         owner_user_id: origem.owner_user_id,
+        // 0174: o aditivo herda a classificação da venda de origem.
+        vertical_id: origem.vertical_id,
+        subvertical_id: origem.subvertical_id,
         origin: "integracao",
         status: "ganha",
         value: ev.signedAmountDelta,

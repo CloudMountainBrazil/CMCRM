@@ -270,6 +270,8 @@ export class ReportDefinitionsService {
         origem: overview.distributionByOrigin,
         equipe: overview.distributionByTeam,
         vendedor: overview.distributionBySeller,
+        vertical: overview.distributionByVertical,
+        subvertical: overview.distributionBySubvertical,
       };
       const distribution = distributionByDimension[dimension] ?? overview.distributionByStage;
       const slices: ReportSlice[] = distribution.map((d) => ({
@@ -309,8 +311,15 @@ export class ReportDefinitionsService {
           },
         };
       }
-      const buckets: WinRateBucketDto[] =
-        dimension === "vendedor" ? closing.winRateBySeller : closing.winRateByOrigin;
+      const porDimensao: Record<string, { coluna: string; buckets: WinRateBucketDto[] }> = {
+        vendedor: { coluna: "Vendedor", buckets: closing.winRateBySeller },
+        vertical: { coluna: "Vertical", buckets: closing.winRateByVertical },
+        subvertical: { coluna: "Subvertical", buckets: closing.winRateBySubvertical },
+      };
+      const { coluna, buckets } = porDimensao[dimension] ?? {
+        coluna: "Origem",
+        buckets: closing.winRateByOrigin,
+      };
       const slices: ReportSlice[] = buckets.map((b) => ({
         key: b.key,
         label: b.label,
@@ -320,12 +329,7 @@ export class ReportDefinitionsService {
         chartType: params.chartType,
         slices,
         table: {
-          columns: [
-            dimension === "vendedor" ? "Vendedor" : "Origem",
-            "Ganhas",
-            "Perdidas",
-            "Win rate",
-          ],
+          columns: [coluna, "Ganhas", "Perdidas", "Win rate"],
           rows: buckets.map((b) => [b.label, b.won, b.lost, `${round1(b.winRate * 100)}%`]),
         },
       };

@@ -155,7 +155,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // leva a pessoa à tela de troca de senha. Só esse valor exato; os demais `code` seguem descartados.
     const codigoDeLicenca =
       typeof codigo === "string" &&
-      (codigo.startsWith("LICENSE_") || codigo === CODIGO_TROCA_DE_SENHA)
+      (codigo.startsWith("LICENSE_") ||
+        codigo.startsWith("VERTICAL_") ||
+        codigo === CODIGO_TROCA_DE_SENHA)
         ? codigo
         : undefined;
     void response.status(status).send({

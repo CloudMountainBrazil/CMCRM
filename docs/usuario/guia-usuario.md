@@ -44,6 +44,8 @@ Os cadastros de empresa e de oportunidade abrem em uma janela larga, com os camp
 
 **Sem responsável** lista oportunidades sem responsável. Quem tem permissão escolhe o responsável na lista e clica em "Atribuir". A lista mostra só quem pode ser responsável: executivo e gestor comercial, e o Administrador que também tem perfil comercial (Administrador só técnico não aparece). A linha sai da fila na hora. Se a empresa da oportunidade também está sem responsável, ela passa a ter o mesmo responsável (empresa que já tem responsável não muda). A fila também mostra as oportunidades abertas cujo responsável foi desativado ("Responsável inativo: nome"): Administrador, Gestor (só da equipe dele) e Diretor trocam o responsável do mesmo jeito; o Executivo só adota as que estão sem responsável. O novo responsável precisa estar ativo e ter perfil comercial.
 
+**Vertical e subvertical** classificam o negócio. A Tabela tem a coluna **Vertical**, o cartão do Kanban e a ficha (Detalhes comerciais) mostram a escolha, e há filtro por vertical e subvertical na lista, no Kanban e na fila **Sem dono**, com "Sem vertical". Item desativado continua aparecendo, marcado "(desativada)". Em **Relatórios**, o cartão **Pipeline por vertical** soma o valor em aberto de cada uma.
+
 ## Tarefas, agenda e reuniões
 
 - **Tarefas**: crie, atribua, edite e conclua. Elas aparecem em Meu Dia. **Editar** muda o título e a descrição da tarefa; quem pode concluir pode editar.

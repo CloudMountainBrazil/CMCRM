@@ -957,6 +957,33 @@ export interface StagesTable {
 }
 
 /** Dono: módulo `opportunities` (doc 10 §2 item 3). `last_contact_at` alimenta a regra de SLA/reatribuição via Temporal. */
+/** 0174 — catálogo de vertical/subvertical da organização. */
+export interface VerticalsTable {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  name_key: string;
+  sort_order: ColumnType<number, number | undefined, number>;
+  is_active: ColumnType<boolean, boolean | undefined, boolean>;
+  first_used_at: ColumnType<Date | null, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+export interface SubverticalsTable extends VerticalsTable {
+  vertical_id: string;
+}
+
+export interface VerticalCatalogStateTable {
+  organization_id: string;
+  /** bigint: o driver devolve texto. */
+  version: ColumnType<string, number | undefined, number>;
+  synced_version: ColumnType<string | null, number | null | undefined, number | null>;
+  peer_supports: ColumnType<boolean, boolean | undefined, boolean>;
+  synced_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  last_error: ColumnType<string | null, string | null | undefined, string | null>;
+}
+
 export interface OpportunitiesTable {
   id: Generated<string>;
   organization_id: string;
@@ -992,6 +1019,8 @@ export interface OpportunitiesTable {
    * nunca `expected_close_date` (quando o vendedor espera FECHAR a venda) — semânticas
    * diferentes, mesma classe de bug já registrada antes neste produto.
    */
+  vertical_id: ColumnType<string | null, string | null | undefined, string | null>;
+  subvertical_id: ColumnType<string | null, string | null | undefined, string | null>;
   vertical: string | null;
   description: string | null;
   deadline: ColumnType<Date, string | undefined | null, string | null>;
@@ -3309,6 +3338,9 @@ export interface Database {
   opportunity_messages: OpportunityMessagesTable;
   opportunity_message_attachments: OpportunityMessageAttachmentsTable;
   opportunity_enrichment_suggestions: OpportunityEnrichmentSuggestionsTable;
+  verticals: VerticalsTable;
+  subverticals: SubverticalsTable;
+  vertical_catalog_state: VerticalCatalogStateTable;
   custom_field_definitions: CustomFieldDefinitionsTable;
   custom_field_options: CustomFieldOptionsTable;
   custom_field_values: CustomFieldValuesTable;

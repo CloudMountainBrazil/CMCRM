@@ -117,6 +117,17 @@ export class CreateOpportunityDto {
   @MaxLength(1000, { each: true })
   risks?: string[];
 
+  /** 0174: item do catálogo de verticais. Opcional no cadastro; obrigatória só no envio ao CMPCP. */
+  @ApiProperty({ required: false, nullable: true })
+  @IsOptional()
+  @IsUUID()
+  verticalId?: string | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  @IsOptional()
+  @IsUUID()
+  subverticalId?: string | null;
+
   /**
    * U-CRMB-22 (CMCRM-050, D-CAMPOS-CRM, dono 09/11/2026). Valores de campo personalizado por
    * `fieldDefinitionId` — validados/gravados na MESMA transação de `create()`

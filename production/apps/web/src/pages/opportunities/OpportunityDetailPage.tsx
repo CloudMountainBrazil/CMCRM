@@ -100,6 +100,7 @@ import {
   opportunityValueNumber,
   outcomeBadge,
 } from "./format.js";
+import { nomeNoCatalogo } from "../../shared/vertical.js";
 import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 import { CustomFieldsDetailSection } from "../../shared/CustomFieldsSection.js";
 import { useShellData } from "../../shell/useSession.js";
@@ -867,6 +868,36 @@ function ClosedBanner({
   );
 }
 
+/** 0174: vertical e subvertical; o texto antigo só aparece enquanto não ligado ao cadastro. */
+function VerticalRows({ opportunity }: { opportunity: OpportunityListItemDto }) {
+  if (!opportunity.verticalName) {
+    return (
+      <>
+        <ListRow name="Vertical" meta="Sem vertical" />
+        {opportunity.verticalText ? (
+          <ListRow name="Informada antes" meta={opportunity.verticalText} />
+        ) : null}
+      </>
+    );
+  }
+  return (
+    <>
+      <ListRow
+        name="Vertical"
+        meta={nomeNoCatalogo(opportunity.verticalName, opportunity.verticalActive)}
+      />
+      <ListRow
+        name="Subvertical"
+        meta={
+          opportunity.subverticalName
+            ? nomeNoCatalogo(opportunity.subverticalName, opportunity.subverticalActive)
+            : "—"
+        }
+      />
+    </>
+  );
+}
+
 /** Aba "Visão geral" — extraída de `OpportunityDetailPage`. */
 function OverviewTab({
   opportunity,
@@ -896,6 +927,7 @@ function OverviewTab({
       <AccountCard title="Detalhes comerciais">
         <ListRow name="Etapa" meta={opportunity.stageName} />
         <ListRow name="Tipo de negócio" meta={DEAL_TYPE_LABEL[opportunity.dealType]} />
+        <VerticalRows opportunity={opportunity} />
         <ListRow
           name="Valor"
           meta={formatCurrencyBRL(opportunityValueNumber(opportunity), opportunity.currency)}

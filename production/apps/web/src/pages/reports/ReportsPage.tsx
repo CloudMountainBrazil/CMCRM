@@ -69,6 +69,7 @@ import { opportunityOriginLabel } from "../../api/opportunities.js";
 import { comRotuloDeOrigem } from "./origem.js";
 import { deleteSalesTarget } from "../../api/sales-targets.js";
 import { formatCloseDate, formatCurrencyBRL } from "../opportunities/format.js";
+import { PipelinePorVertical } from "./PipelinePorVertical.js";
 import { AcaoAoVendedorDialog } from "./AcaoAoVendedorDialog.js";
 import { listTeams, listUsers, type TeamDto, type UserDto } from "../../api/users-teams.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
@@ -141,6 +142,8 @@ const DISTRIBUTION_DIMENSIONS = [
   { value: "origem", label: "Por origem do lead" },
   { value: "equipe", label: "Por equipe" },
   { value: "vendedor", label: "Por vendedor" },
+  { value: "vertical", label: "Por vertical" },
+  { value: "subvertical", label: "Por subvertical" },
 ] as const;
 type DistributionDimension = (typeof DISTRIBUTION_DIMENSIONS)[number]["value"];
 
@@ -449,6 +452,8 @@ function ReportsPageConteudo() {
     estagio: overview.distributionByStage,
     origem: overview.distributionByOrigin,
     equipe: overview.distributionByTeam,
+    vertical: overview.distributionByVertical ?? [],
+    subvertical: overview.distributionBySubvertical ?? [],
     vendedor: overview.distributionBySeller,
   };
   const hasAnyDistribution = DISTRIBUTION_DIMENSIONS.some(
@@ -480,6 +485,9 @@ function ReportsPageConteudo() {
         <SectionCard title="Funil de conversão">
           <PipelineFunnelChart stages={overview.funnel} />
         </SectionCard>
+      ) : null}
+      {overview.distributionByVertical ? (
+        <PipelinePorVertical slices={overview.distributionByVertical} />
       ) : null}
       {hasAnyDistribution ? (
         <SectionCard

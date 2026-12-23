@@ -46,6 +46,9 @@ export class OpportunitiesController {
     /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
     @Query("customFieldId") customFieldId?: string,
     @Query("customFieldValue") customFieldValue?: string,
+    /** 0174: id do item, ou `sem` para "Sem vertical". */
+    @Query("verticalId") verticalId?: string,
+    @Query("subverticalId") subverticalId?: string,
   ) {
     return this.opportunities.list(
       tenantContext,
@@ -54,6 +57,8 @@ export class OpportunitiesController {
       companyId,
       customFieldId?.trim() || undefined,
       customFieldValue?.trim() || undefined,
+      verticalId?.trim() || undefined,
+      subverticalId?.trim() || undefined,
     );
   }
 
@@ -71,8 +76,18 @@ export class OpportunitiesController {
     summary:
       "Oportunidades abertas sem responsável (D13) — só administrador, executivo ou gestor comercial",
   })
-  listUnassigned(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
-    return this.opportunities.listUnassigned(tenantContext, viewerEmail);
+  listUnassigned(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("verticalId") verticalId?: string,
+    @Query("subverticalId") subverticalId?: string,
+  ) {
+    return this.opportunities.listUnassigned(
+      tenantContext,
+      viewerEmail,
+      verticalId?.trim() || undefined,
+      subverticalId?.trim() || undefined,
+    );
   }
 
   @Patch("sem-dono/:id/dono")
