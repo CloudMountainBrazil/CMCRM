@@ -11,6 +11,7 @@ import {
   type UserDto,
 } from "../../api/users-teams.js";
 import { Users, UsersRound } from "lucide-react";
+import { Acoes, Grade } from "../../shared/Formulario.js";
 
 const NO_MANAGER = "__sem_gestor__";
 const SELECIONE_MEMBRO = "__selecione_membro__";
@@ -65,6 +66,7 @@ export function EditTeamDialog({
         </Button>
       }
       title={`Editar ${team.name}`}
+      tamanho="curto"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -90,37 +92,42 @@ export function EditTeamDialog({
             label: "Dados",
             icon: <UsersRound />,
             content: (
-              <div className="flex flex-col gap-3">
-                <Field label="Nome" htmlFor={`team-name-${team.id}`}>
-                  <Input
-                    id={`team-name-${team.id}`}
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </Field>
-                <Field label="Descrição" htmlFor={`team-description-${team.id}`}>
-                  <Input
-                    id={`team-description-${team.id}`}
-                    value={description}
-                    onChange={(event) => setDescription(event.target.value)}
-                  />
-                </Field>
-                <Field label="Gestor" htmlFor={`team-manager-${team.id}`}>
-                  <Select
-                    id={`team-manager-${team.id}`}
-                    value={managerUserId}
-                    onValueChange={setManagerUserId}
-                    options={managerOptions}
-                  />
-                </Field>
+              <div className="flex flex-col gap-4">
+                <Grade>
+                  <Field label="Nome" htmlFor={`team-name-${team.id}`} largura="inteiro">
+                    <Input
+                      id={`team-name-${team.id}`}
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                    />
+                  </Field>
+                  <Field
+                    label="Descrição"
+                    htmlFor={`team-description-${team.id}`}
+                    largura="inteiro"
+                  >
+                    <Input
+                      id={`team-description-${team.id}`}
+                      value={description}
+                      onChange={(event) => setDescription(event.target.value)}
+                    />
+                  </Field>
+                  <Field label="Gestor" htmlFor={`team-manager-${team.id}`} largura="inteiro">
+                    <Select
+                      id={`team-manager-${team.id}`}
+                      value={managerUserId}
+                      onValueChange={setManagerUserId}
+                      options={managerOptions}
+                    />
+                  </Field>
+                </Grade>
                 {error ? <InlineError message={error} /> : null}
-                <Button
-                  type="button"
-                  disabled={submitting || name.trim().length === 0}
-                  onClick={handleSubmit}
-                >
-                  {submitting ? "Salvando…" : "Salvar equipe"}
-                </Button>
+                <Acoes
+                  rotulo="Salvar equipe"
+                  enviando={submitting}
+                  desabilitado={name.trim().length === 0}
+                  onConfirmar={handleSubmit}
+                />
               </div>
             ),
           },

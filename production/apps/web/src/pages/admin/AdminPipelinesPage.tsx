@@ -31,6 +31,7 @@ import {
 import { AdminLayout } from "./AdminLayout.js";
 import { temCapacidade } from "../../shell/useSession.js";
 import { UsuarioDaAdministracao } from "./acesso.js";
+import { Acoes, Grade } from "../../shared/Formulario.js";
 
 /** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinela não vazia, convertida para `null` só na chamada (mesmo padrão de `AdminAuditTrailPage.tsx`/`AdminAiRunsPage.tsx`). */
 const NO_DEAL_TYPE = "sem-alvo";
@@ -310,18 +311,12 @@ export function AdminPipelinesPage() {
             placeholder="Ex.: Vendas Enterprise"
           />
         </Field>
-        <div className="flex justify-end gap-2 pt-1">
-          <Button variant="secondary" onClick={() => setCreatingPipeline(false)}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!pipelineNameDraft.trim() || busy}
-            onClick={() => void submitCreatePipeline()}
-          >
-            Criar pipeline
-          </Button>
-        </div>
+        <Acoes
+          rotulo="Criar pipeline"
+          desabilitado={!pipelineNameDraft.trim() || busy}
+          onConfirmar={() => void submitCreatePipeline()}
+          onCancelar={() => setCreatingPipeline(false)}
+        />
       </Dialog>
 
       <Dialog
@@ -336,59 +331,43 @@ export function AdminPipelinesPage() {
             onChange={(event) => setPipelineNameDraft(event.target.value)}
           />
         </Field>
-        <div className="flex justify-end gap-2 pt-1">
-          <Button variant="secondary" onClick={() => setRenamingPipelineId(null)}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!pipelineNameDraft.trim() || busy}
-            onClick={() => void submitRenamePipeline()}
-          >
-            Salvar
-          </Button>
-        </div>
+        <Acoes
+          rotulo="Salvar"
+          desabilitado={!pipelineNameDraft.trim() || busy}
+          onConfirmar={() => void submitRenamePipeline()}
+          onCancelar={() => setRenamingPipelineId(null)}
+        />
       </Dialog>
 
       <Dialog
+        tamanho="curto"
         open={creatingStageForPipeline !== null}
         onOpenChange={(open) => !open && setCreatingStageForPipeline(null)}
         title="Nova etapa"
       >
         <StageForm draft={stageDraft} onChange={setStageDraft} />
-        <div className="flex justify-end gap-2 pt-1">
-          <Button variant="secondary" onClick={() => setCreatingStageForPipeline(null)}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!stageDraft.name.trim() || busy}
-            onClick={() => void submitCreateStage()}
-          >
-            Criar etapa
-          </Button>
-        </div>
+        <Acoes
+          rotulo="Criar etapa"
+          desabilitado={!stageDraft.name.trim() || busy}
+          onConfirmar={() => void submitCreateStage()}
+          onCancelar={() => setCreatingStageForPipeline(null)}
+        />
       </Dialog>
 
       <Dialog
+        tamanho="curto"
         open={editingStage !== null}
         onOpenChange={(open) => !open && setEditingStage(null)}
         title="Editar etapa"
         description={editingStage?.name}
       >
         <StageForm draft={stageDraft} onChange={setStageDraft} />
-        <div className="flex justify-end gap-2 pt-1">
-          <Button variant="secondary" onClick={() => setEditingStage(null)}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!stageDraft.name.trim() || busy}
-            onClick={() => void submitEditStage()}
-          >
-            Salvar
-          </Button>
-        </div>
+        <Acoes
+          rotulo="Salvar"
+          desabilitado={!stageDraft.name.trim() || busy}
+          onConfirmar={() => void submitEditStage()}
+          onCancelar={() => setEditingStage(null)}
+        />
       </Dialog>
     </AdminLayout>
   );
@@ -560,8 +539,8 @@ function StageForm({
   onChange: (updater: (current: StageDraft) => StageDraft) => void;
 }) {
   return (
-    <>
-      <Field label="Nome" htmlFor="stage-name">
+    <Grade>
+      <Field label="Nome" htmlFor="stage-name" largura="largo">
         <Input
           id="stage-name"
           value={draft.name}
@@ -569,7 +548,7 @@ function StageForm({
           placeholder="Ex.: Validação técnica"
         />
       </Field>
-      <Field label="Tipo" htmlFor="stage-type">
+      <Field label="Tipo" htmlFor="stage-type" largura="medio">
         <Select
           id="stage-type"
           value={draft.type}
@@ -580,7 +559,7 @@ function StageForm({
           aria-label="Tipo da etapa"
         />
       </Field>
-      <Field label="Critério de entrada" htmlFor="stage-entry">
+      <Field label="Critério de entrada" htmlFor="stage-entry" largura="inteiro">
         <Input
           id="stage-entry"
           value={draft.entryCriteria}
@@ -589,7 +568,7 @@ function StageForm({
           }
         />
       </Field>
-      <Field label="Gatilho de saída" htmlFor="stage-exit">
+      <Field label="Gatilho de saída" htmlFor="stage-exit" largura="inteiro">
         <Input
           id="stage-exit"
           value={draft.exitTrigger}
@@ -598,7 +577,7 @@ function StageForm({
           }
         />
       </Field>
-      <Field label="Probabilidade sugerida (%)" htmlFor="stage-probability">
+      <Field label="Probabilidade sugerida (%)" htmlFor="stage-probability" largura="medio">
         <Input
           id="stage-probability"
           inputMode="numeric"
@@ -609,6 +588,6 @@ function StageForm({
           placeholder="0-100"
         />
       </Field>
-    </>
+    </Grade>
   );
 }

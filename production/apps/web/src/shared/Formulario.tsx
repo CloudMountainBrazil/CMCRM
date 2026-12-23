@@ -62,6 +62,7 @@ export function FormDialog({
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/50" />
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
           <RadixDialog.Content
+            aria-modal="true"
             className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl outline-none ${LARGURA_DO_POPUP[tamanho]}`}
             {...(description ? {} : { "aria-describedby": undefined })}
             onOpenAutoFocus={(evento) => {
@@ -125,10 +126,19 @@ export interface CampoProps {
   help?: string;
   error?: boolean;
   largura?: Largura;
+  className?: string;
   children: ReactNode;
 }
 
-export function Campo({ label, htmlFor, help, error, largura, children }: CampoProps) {
+export function Campo({
+  label,
+  htmlFor,
+  help,
+  error,
+  largura,
+  className = "",
+  children,
+}: CampoProps) {
   const idDoTexto = `${htmlFor}-ajuda`;
   const controle =
     help && isValidElement(children)
@@ -138,7 +148,7 @@ export function Campo({ label, htmlFor, help, error, largura, children }: CampoP
         })
       : children;
   return (
-    <div className="flex min-w-0 flex-col gap-1" data-largura={largura}>
+    <div className={`flex min-w-0 flex-col gap-1 ${className}`} data-largura={largura}>
       <label htmlFor={htmlFor} className="font-mono text-xs font-bold text-text-soft">
         {label}
       </label>

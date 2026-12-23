@@ -28,6 +28,7 @@ import {
   SkeletonStack,
   Textarea,
 } from "./ui.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 const ENTITY_LABEL: Record<CustomFieldEntityType, string> = {
   company: "Empresa",
@@ -312,6 +313,7 @@ export function AdminCustomFieldsPage() {
 
       <Dialog
         title={editing ? "Editar campo personalizado" : "Novo campo personalizado"}
+        tamanho="curto"
         open={dialogOpen}
         onOpenChange={setDialogOpen}
       >
@@ -420,9 +422,7 @@ export function AdminCustomFieldsPage() {
 
           {formError ? <InlineError message={formError} /> : null}
 
-          <Button variant="primary" disabled={saving} onClick={() => void handleSave()}>
-            {saving ? "Salvando…" : "Salvar"}
-          </Button>
+          <Acoes rotulo="Salvar" enviando={saving} onConfirmar={() => void handleSave()} />
         </div>
       </Dialog>
     </AdminLayout>

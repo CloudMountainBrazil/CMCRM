@@ -537,7 +537,7 @@ form.formulario > .formulario-acoes {
   .formulario-grade > [data-largura="largo"] {
     grid-column: span 8;
   }
-  .formulario-grade > :is([data-largura="inteiro"], .formulario-secao) {
+  .formulario-grade > :is([data-largura="inteiro"], .formulario-secao, .formulario-acoes) {
     grid-column: 1 / -1;
   }
 }
@@ -556,4 +556,8 @@ form.formulario > .formulario-acoes {
   .formulario .cnpj-campo > :nth-child(n + 3) {
     grid-column: 1 / -1;
   }
+}
+
+.formulario-grade > .formulario-acoes {
+  grid-column: 1 / -1;
 }

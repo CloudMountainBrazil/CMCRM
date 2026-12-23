@@ -183,7 +183,7 @@ export function HistoricoDeMetricaModal({
       title={TITULO[metrica]}
       open
       onOpenChange={(open) => !open && aoFechar()}
-      className="max-w-3xl"
+      tamanho="longo"
     >
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1.5">

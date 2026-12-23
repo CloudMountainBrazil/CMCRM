@@ -5,6 +5,7 @@ import { Button, Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { createDataSubjectRequest } from "../../api/privacy.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 /**
  * Fase 1 do doc 14 — registrar o pedido do titular (art. 18 da LGPD) pela interface. Sem esta
@@ -72,6 +73,7 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
       }
       title="Registrar pedido de titular"
       description="Registra o pedido com data, autor e titular. Nada é apagado agora — a execução do esquecimento é uma segunda confirmação, na lista."
+      tamanho="curto"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -113,9 +115,13 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
           <Input id="dsr-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
         </Field>
         {error ? <InlineError message={error} /> : null}
-        <Button type="button" disabled={submitting || !selectedPersonId} onClick={handleSubmit}>
-          {submitting ? "Registrando…" : "Registrar pedido"}
-        </Button>
+        <Acoes
+          rotulo="Registrar pedido"
+          rotuloEnviando="Registrando…"
+          enviando={submitting}
+          desabilitado={!selectedPersonId}
+          onConfirmar={handleSubmit}
+        />
       </div>
     </Dialog>
   );

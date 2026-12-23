@@ -34,6 +34,7 @@ import {
   SkeletonStack,
   Textarea,
 } from "./ui.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 const ENTITY_LABEL: Record<CustomFieldEntityType, string> = {
   company: "Empresa",
@@ -578,10 +579,10 @@ function RuleFormDialog({
       title={editing ? "Editar regra de automação" : "Nova regra de automação"}
       open={open}
       onOpenChange={onOpenChange}
-      className="max-w-xl"
+      tamanho="longo"
     >
-      <div className="flex flex-col gap-3">
-        <Field label="Nome" htmlFor="auto-name">
+      <div className="formulario-grade">
+        <Field label="Nome" htmlFor="auto-name" largura="inteiro">
           <Input
             id="auto-name"
             value={form.name}
@@ -591,7 +592,7 @@ function RuleFormDialog({
 
         {!editing ? (
           <>
-            <Field label="Entidade" htmlFor="auto-entity">
+            <Field label="Entidade" htmlFor="auto-entity" largura="medio">
               <Select
                 id="auto-entity"
                 value={form.entityType}
@@ -604,7 +605,7 @@ function RuleFormDialog({
                 }))}
               />
             </Field>
-            <Field label="Gatilho" htmlFor="auto-trigger">
+            <Field label="Gatilho" htmlFor="auto-trigger" largura="medio">
               <Select
                 id="auto-trigger"
                 value={form.triggerType}
@@ -623,6 +624,7 @@ function RuleFormDialog({
           <Field
             label="Campo que dispara (nome nativo ou custom:<id>)"
             htmlFor="auto-trigger-field"
+            largura="inteiro"
           >
             <Input
               id="auto-trigger-field"
@@ -635,6 +637,7 @@ function RuleFormDialog({
         <Field
           label="Condição (avançado, opcional)"
           htmlFor="auto-condition"
+          largura="inteiro"
           help={
             'Deixe em branco para disparar sempre. Formato JSON, ex.: {"field":"status","op":"eq","value":"ativo"} — combine várias com {"all":[...]} (todas) ou {"any":[...]} (qualquer uma).'
           }
@@ -646,7 +649,11 @@ function RuleFormDialog({
             onChange={(event) => setForm((f) => ({ ...f, conditionText: event.target.value }))}
           />
         </Field>
-        <p className="type-aux text-text-soft" data-testid="auto-condition-frase">
+        <p
+          data-largura="inteiro"
+          className="type-aux text-text-soft"
+          data-testid="auto-condition-frase"
+        >
           {condicaoEmFrase === null
             ? "Sem condição: a regra dispara sempre."
             : condicaoEmFrase === undefined
@@ -655,7 +662,7 @@ function RuleFormDialog({
         </p>
 
         {!editing ? (
-          <Field label="Ação" htmlFor="auto-action">
+          <Field label="Ação" htmlFor="auto-action" largura="medio">
             <Select
               id="auto-action"
               value={form.actionType}
@@ -669,16 +676,20 @@ function RuleFormDialog({
             />
           </Field>
         ) : (
-          <p className="type-aux text-text-muted">Ação: {ACTION_LABEL[form.actionType]}</p>
+          <p data-largura="inteiro" className="type-aux text-text-muted">
+            Ação: {ACTION_LABEL[form.actionType]}
+          </p>
         )}
 
-        <ActionPayloadFields
-          form={form}
-          setForm={setForm}
-          secretConfigured={editingSecretConfigured}
-        />
+        <div data-largura="inteiro" className="flex flex-col gap-3">
+          <ActionPayloadFields
+            form={form}
+            setForm={setForm}
+            secretConfigured={editingSecretConfigured}
+          />
+        </div>
 
-        <label className="flex items-start gap-2.5">
+        <label data-largura="inteiro" className="flex items-start gap-2.5">
           <Checkbox
             id="automation-rule-enabled"
             checked={form.enabled}
@@ -687,11 +698,13 @@ function RuleFormDialog({
           <span className="font-sans type-aux text-text">Regra ativa</span>
         </label>
 
-        {formError ? <InlineError message={formError} /> : null}
+        {formError ? (
+          <div data-largura="inteiro">
+            <InlineError message={formError} />
+          </div>
+        ) : null}
 
-        <Button variant="primary" disabled={saving} onClick={onSave}>
-          {saving ? "Salvando…" : "Salvar"}
-        </Button>
+        <Acoes rotulo="Salvar" enviando={saving} onConfirmar={onSave} />
       </div>
     </Dialog>
   );
@@ -712,7 +725,7 @@ function RunsHistoryDialog({
 }) {
   const title = rule ? `Histórico de execução — ${rule.name}` : "Histórico de execução";
   return (
-    <Dialog title={title} open={rule !== null} onOpenChange={onOpenChange} className="max-w-2xl">
+    <Dialog title={title} open={rule !== null} onOpenChange={onOpenChange} tamanho="longo">
       {error ? <InlineError message={error} /> : null}
       {loading ? <SkeletonStack /> : null}
       {!loading && runs.length === 0 ? (
