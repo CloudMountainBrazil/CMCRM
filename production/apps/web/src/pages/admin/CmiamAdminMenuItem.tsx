@@ -1,3 +1,4 @@
+import { paginaDoCmiam } from "./AbrirCmiam.js";
 import type { ShellUser } from "../../shell/useSession.js";
 
 export interface CmiamAdminMenuItemProps {
@@ -16,11 +17,12 @@ export interface CmiamAdminMenuItemProps {
  */
 export function CmiamAdminMenuItem({ role, url, compact }: CmiamAdminMenuItemProps) {
   if (role !== "org_admin" || !url) return null;
+  const destino = paginaDoCmiam(url, "pessoas");
   const rel = "noopener noreferrer";
   if (compact) {
     return (
       <a
-        href={url}
+        href={destino}
         target="_blank"
         rel={rel}
         className="flex h-8 flex-shrink-0 items-center whitespace-nowrap rounded-full border border-border px-3 font-sans text-xs text-text-soft transition-colors hover:bg-neutral-100 hover:text-text"
@@ -31,7 +33,7 @@ export function CmiamAdminMenuItem({ role, url, compact }: CmiamAdminMenuItemPro
   }
   return (
     <a
-      href={url}
+      href={destino}
       target="_blank"
       rel={rel}
       className="block w-full rounded-lg border border-transparent px-3 py-2 text-left text-nav-text-muted transition-colors hover:bg-nav-hover-bg hover:text-nav-text"

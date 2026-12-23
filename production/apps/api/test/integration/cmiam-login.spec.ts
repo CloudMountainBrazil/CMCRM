@@ -35,7 +35,12 @@ import { CmiamLoginService } from "../../src/modules/cmiam-login/cmiam-login.ser
 import { CmiamOidcService } from "../../src/modules/cmiam-login/cmiam-oidc.service.js";
 import { IdentityModule } from "../../src/modules/identity/identity.module.js";
 import { UsersTeamsModule } from "../../src/modules/users-teams/users-teams.module.js";
-import { closeTestDbConnections, getMigratorDb, getAppDb } from "../helpers/test-db.js";
+import {
+  closeTestDbConnections,
+  createSyntheticOrg,
+  getMigratorDb,
+  getAppDb,
+} from "../helpers/test-db.js";
 
 /**
  * F3 do CMIaM, M3-1 — `GET /auth/cmiam/start` e `POST /auth/cmiam/callback` (doc 01 §4, §5, §9).
@@ -617,11 +622,12 @@ describe("M3-1: login único (start + callback)", () => {
         expect(texto).not.toContain(segredo);
       }
 
-      // E o corpo tem o formato do login local de uma conta que NÃO é gerida.
+      // E o corpo tem o formato do login local de uma conta de outra organização, sem integração.
+      const outra = await createSyntheticOrg("Local M31");
       const local = await migrator
         .insertInto("users")
         .values({
-          organization_id: ZERO_ORG,
+          organization_id: outra.id,
           email: "local@m31.test",
           name: "Local",
           role: "member",

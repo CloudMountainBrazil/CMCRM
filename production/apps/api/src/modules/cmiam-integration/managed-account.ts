@@ -61,15 +61,6 @@ export async function lerEstadoDeContaGerida(
       return NAO_GERIDA;
     }
 
-    const vinculo = await trx
-      .selectFrom("iam_account_link")
-      .select("account_link_id")
-      .where("organization_id", "=", organizationId)
-      .where("local_user_id", "=", userId)
-      .where("status", "=", "active")
-      .executeTakeFirst();
-    if (!vinculo) return NAO_GERIDA;
-
     const usuario = await trx
       .selectFrom("users")
       .select("is_master_email")
@@ -122,11 +113,6 @@ export async function revogarSessoesLocaisDeContasGeridas(
        and s.cmiam_sid is null
        and s.auth_method is null
        and (${userId ?? null}::uuid is null or s.user_id = ${userId ?? null}::uuid)
-       and exists (
-         select 1 from iam_account_link l
-          where l.organization_id = s.organization_id
-            and l.local_user_id = s.user_id
-            and l.status = 'active')
        and not (${janelaAberta} and exists (
          select 1 from users u where u.id = s.user_id and u.is_master_email))
     returning s.id`.execute(trx);

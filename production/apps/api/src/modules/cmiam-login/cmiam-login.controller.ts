@@ -56,7 +56,9 @@ export class CmiamLoginController {
   async modo(@Res({ passthrough: true }) reply: FastifyReply) {
     reply.header("Cache-Control", "no-store");
     try {
-      return { mode: await this.login.modo() };
+      const mode = await this.login.modo();
+      const emergencia = await this.login.janelaDeEmergenciaAberta();
+      return emergencia ? { mode, emergencia } : { mode };
     } catch (erro) {
       return responderErro(reply, erro);
     }

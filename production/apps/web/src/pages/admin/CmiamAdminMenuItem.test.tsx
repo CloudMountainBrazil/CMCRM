@@ -10,7 +10,7 @@ describe("CmiamAdminMenuItem (F5 do CMIaM)", () => {
     const link = screen.getByRole("link", { name: /Usuários e Acessos \(CMIaM\)/ });
     expect(screen.getByText("Usuários e Acessos (CMIaM)")).toBeInTheDocument();
     expect(screen.getByText("Administração no CMIaM, em nova aba")).toBeInTheDocument();
-    expect(link).toHaveAttribute("href", URL_CMIAM);
+    expect(link).toHaveAttribute("href", URL_CMIAM.replace("/admin?", "/admin/pessoas?"));
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
   });
@@ -21,7 +21,7 @@ describe("CmiamAdminMenuItem (F5 do CMIaM)", () => {
     );
     expect(screen.getByRole("link")).toHaveAttribute(
       "href",
-      "https://iam.cliente.example/admin?look=cmcrm",
+      "https://iam.cliente.example/admin/pessoas?look=cmcrm",
     );
   });
 

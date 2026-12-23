@@ -178,6 +178,8 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "presales_demand_cancellations", label: "Cancelamento de demanda de Pre-Sales" },
   { value: "presales_demand_documents", label: "Documento da demanda de Pre-Sales" },
   { value: "presales_demand_project_state", label: "Estado do projeto de Pre-Sales" },
+  { value: "opportunity_cmpex_projects", label: "Projeto do CMPEX na oportunidade" },
+  { value: "opportunity_addendum_ledger", label: "Aditivo da oportunidade" },
   { value: "presales_proposal_document_history", label: "Histórico do documento da proposta" },
   { value: "presales_proposal_provenance", label: "Origem da proposta (Pre-Sales)" },
   { value: "ai_analysis_schedules", label: "Agendamento de análise de IA" },

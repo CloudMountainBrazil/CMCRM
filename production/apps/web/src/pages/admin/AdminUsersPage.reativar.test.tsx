@@ -110,7 +110,7 @@ describe("AdminUsersPage — reativar no modo gerido (CRM-L14, 20b)", () => {
     expect(await screen.findAllByRole("button", { name: "Reativar" })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Abrir o CMIaM: Conta Vinculada" })).toHaveAttribute(
       "href",
-      "https://cmiam.example.test/admin",
+      "https://cmiam.example.test/admin/pessoas",
     );
     expect(screen.queryByRole("link", { name: "Abrir o CMIaM: Conta Local" })).toBeNull();
   });

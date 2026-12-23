@@ -34,7 +34,7 @@ import {
 } from "./PermissionProfileDialogs.js";
 import { EditTeamDialog, TeamStateActions } from "./TeamDialogs.js";
 import { EditUserAccessDialog } from "./EditUserAccessDialog.js";
-import { AbrirCmiam } from "./AbrirCmiam.js";
+import { AbrirCmiam, paginaDoCmiam, type PaginaDoCmiam } from "./AbrirCmiam.js";
 import { PasswordPolicyPanel } from "./PasswordPolicyPanel.js";
 import { useShellData } from "../../shell/useSession.js";
 import {
@@ -73,6 +73,16 @@ function AvisoGeridoNoCmiam({ url }: { url: string }) {
     </div>
   );
 }
+
+type Aba = NonNullable<AdminUsersPageProps["initialTab"]>;
+
+/** A página do CMIaM que corresponde à aba aberta (não há página de política de senha lá). */
+const PAGINA_DA_ABA: Record<Aba, PaginaDoCmiam> = {
+  lista: "pessoas",
+  perfis: "perfis",
+  equipes: "equipes",
+  senha: "geral",
+};
 
 export interface AdminUsersPageProps {
   initialTab?: "lista" | "perfis" | "equipes" | "senha";
@@ -200,7 +210,7 @@ function UserRowActionsMenu({
       <>
         <RowActionsMenu ariaLabel={`Ações do usuário ${user.name}`}>
           {cmiamUrl !== null && geridaNoCmiam(user, gerido) ? (
-            <ItemAbrirCmiam url={cmiamUrl} />
+            <ItemAbrirCmiam url={paginaDoCmiam(cmiamUrl, "pessoas", user.cmiamExternalId)} />
           ) : (
             <>
               <ReactivateUserButton
@@ -256,7 +266,7 @@ function UserRowActionsMenu({
           </>
         )}
         {cmiamUrl !== null && geridaNoCmiam(user, gerido) ? (
-          <ItemAbrirCmiam url={cmiamUrl} />
+          <ItemAbrirCmiam url={paginaDoCmiam(cmiamUrl, "pessoas", user.cmiamExternalId)} />
         ) : (
           <>
             <RowActionsMenuItem
@@ -340,7 +350,11 @@ function UserRowActionsStack({
   const gerido = cmiamUrl !== null;
   const abrir =
     cmiamUrl !== null && geridaNoCmiam(user, gerido) ? (
-      <AbrirCmiam url={cmiamUrl} nome={user.name} compacto />
+      <AbrirCmiam
+        url={paginaDoCmiam(cmiamUrl, "pessoas", user.cmiamExternalId)}
+        nome={user.name}
+        compacto
+      />
     ) : null;
   if (user.status === "inativo") {
     return (
@@ -388,6 +402,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
   const data = useAdminUsersData();
   const { motivoDaIndisponibilidade, cmiamAdminUrl } = useShellData();
   // CRM-ADM: o servidor só entrega `cmiamAdminUrl` com a integração em `managed` (e a org_admin).
+  const [aba, setAba] = useState<Aba>(initialTab);
   const gerido = Boolean(cmiamAdminUrl);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   // CRM-RES-B/R3: por padrão a lista mostra só quem trabalha; desligados/removidos (inclusive
@@ -452,10 +467,13 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
         )
       }
     >
-      {gerido ? <AvisoGeridoNoCmiam url={cmiamAdminUrl!} /> : null}
+      {gerido ? (
+        <AvisoGeridoNoCmiam url={paginaDoCmiam(cmiamAdminUrl!, PAGINA_DA_ABA[aba])} />
+      ) : null}
       <Tabs
         ariaLabel="Abas de Usuários e equipes"
-        defaultValue={initialTab}
+        value={aba}
+        onValueChange={(valor) => setAba(valor as Aba)}
         wrap
         items={[
           {

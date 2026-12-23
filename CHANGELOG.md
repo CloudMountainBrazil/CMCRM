@@ -4,6 +4,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Com o CMIaM, a entrada é só por ele (22/12/2026, integracao-2212, não publicado)
+- Em instalação integrada a tela de login mostra só o botão **Entrar pelo CMIaM**. E-mail e senha voltam com o CMIaM fora do ar (contingência) ou com a janela de emergência aberta.
+- Conta sem vínculo com o CMIaM deixa de entrar com a senha do CMCRM quando a instalação vira integrada, e as sessões locais dela caem. Vincule todas as contas antes da virada.
+- **Abrir o CMIaM** vai à página certa: a ficha da pessoa, as pessoas, os perfis ou as equipes.
+- A trilha de auditoria mostra o nome em português das duas tabelas do CMPEX.
+- Instalação sem CMIaM não muda.
+
 ### Registros do CMIaM deixam de ser apagados (22/12/2026, pos-f7-crm, não publicado)
 - Os eventos de contingência e os eventos enviados ao CMIaM não são mais apagados aos 90 dias, e o banco passa a recusar o `DELETE` (migration `0166`). As memórias de idempotência e anti-replay continuam com limpeza.
 

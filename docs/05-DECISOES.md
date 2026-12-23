@@ -4773,3 +4773,10 @@ Provisória é a senha com `must_change_password`. Prazo fixo de 24 h contado de
 - A recusa fica no serviço (`recusarContaGeridaPeloCmiam`), o mesmo predicado da reativação (CRM-L14). R06 e R19 não passam por ela.
 - **Nascer sem senha:** o bootstrap não grava o modo da integração (nenhuma rota o altera; `bootstrap-link` só roda em `preparing`). Sem migration.
 - **Em aberto:** troca do e-mail mestre em modo integrado (o CMIaM não a faz e o R06 da conta mestre depende dela); emergência para administrador sem senha.
+
+## CMIaM em toda instalação, F2 (22/12/2026, integracao-2212)
+
+- **Decisão "a" da obra (dono, resolvida pela GERENTE):** conta sem vínculo perde a senha local quando a instalação vira integrada. Aplicada num ponto só, `lerEstadoDeContaGerida`, que vale para login, renovação de sessão, troca de senha e revogação na virada.
+- **Emergência sem senha (decisão "d"):** os comandos que já existiam bastam: `cmiam-integration emergency-window open` e `scripts/f4-senha-do-master.ts`, ambos no servidor.
+- **Telas aprovadas (dono, 22/12):** com o CMIaM de pé o produto não pede e-mail nem senha.
+- **Continuam locais:** telefone e cargo do próprio perfil (assinatura de e-mail), desativar, reativar e remover conta sem vínculo (limpeza antes da virada) e a troca do e-mail mestre, enquanto o CMIaM não a faz.

@@ -20,6 +20,8 @@ export interface UserDto {
   isMasterEmail: boolean;
   /** CRM-L14 (20b): há vínculo com o CMIaM — a conta só se reativa lá. Ausente em API antiga: tratar como vinculada. */
   linkedToCmiam?: boolean;
+  /** `sub` da pessoa no CMIaM (só com vínculo ativo). */
+  cmiamExternalId?: string | null;
 }
 
 export interface TeamDto {

@@ -322,7 +322,10 @@ curl -sS -X POST "http://localhost:<CMCRM_PORT>/api/organizations/bootstrap" \
 **Instalação integrada ao CMIaM (sem senha):** envie `"modoIntegrado": true` no corpo e tire
 `admin.senha`. Ninguém entra por senha nessa conta. Depois, nesta ordem:
 `cmiam-integration mode preparing`, `keys add`, `bootstrap-link` e `mode managed`
-(`docs/04-INTEGRACOES.md`). Até existir o comando de emergência, a conta não tem outra porta.
+(`docs/04-INTEGRACOES.md`). Se o CMIaM não
+entregar a entrada, abra a janela (`cmiam-integration emergency-window open`) e defina a senha da
+conta mestre com `scripts/f4-senha-do-master.ts --email=<mestre>` (sem `--senha`: a senha vai para
+um arquivo 600). Em `mode managed`, conta sem vínculo não entra com senha: vincule todas antes.
 
 Espera-se `201`. Confirme o login — **o campo é `senha`, não `password`** (a API devolve 401
 

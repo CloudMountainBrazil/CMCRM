@@ -1070,6 +1070,11 @@ describe("C-2a: R17 e o login de contingência", () => {
     expect(revogada.revoked_reason).toBe("contingencia-encerrada");
 
     // Sessão de login local comum (auth_method nulo) continua renovando como sempre.
+    await migrator
+      .updateTable("iam_integration")
+      .set({ integration_mode: "preparing" })
+      .where("organization_id", "=", org.id)
+      .execute();
     const local = await createSyntheticUser(org, `local-${randomUUID().slice(0, 6)}@c2a.test`);
     await migrator
       .updateTable("users")
@@ -1078,6 +1083,11 @@ describe("C-2a: R17 e o login de contingência", () => {
       .execute();
     const s = (await login(local.email, SENHA)).json();
     expect((await renovar(s.refreshToken)).statusCode).toBe(200);
+    await migrator
+      .updateTable("iam_integration")
+      .set({ integration_mode: "managed" })
+      .where("organization_id", "=", org.id)
+      .execute();
   }, 120_000);
 
   // ---------------------------------------------------------------------------------------

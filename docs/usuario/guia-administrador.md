@@ -18,7 +18,9 @@ Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercia
 
 **Redefinir senha**: abra o usuário e use a redefinição. A pessoa troca a senha no próximo acesso. A senha gerada vale por 24 horas e para uma única entrada; se vencer, ou se a pessoa sair antes de trocar, gere outra.
 
-**Com o CMIaM ligado**: a conta vinculada a ele não se desativa nem se remove no CMCRM. A linha mostra "Abrir o CMIaM", e o desligamento é feito lá. A conta sem vínculo continua sendo desativada e removida aqui. A aba **Política de senha** fica só para leitura.
+**Com o CMIaM ligado**: a entrada é pelo botão **Entrar pelo CMIaM**. E-mail e senha só aparecem com o CMIaM fora do ar ou durante a janela de emergência, que é aberta no servidor. A conta sem vínculo com o CMIaM não entra.
+
+A conta vinculada não se desativa nem se remove no CMCRM. A linha mostra "Abrir o CMIaM", que abre a ficha da pessoa, e o desligamento é feito lá. A conta sem vínculo continua sendo desativada e removida aqui. A aba **Política de senha** fica só para leitura.
 
 **Desligar um usuário**: o desligamento pede o destino dos itens que ele deixa (oportunidades, contas, tarefas). O produto recusa desligar o último administrador, e você não desliga nem remove a si mesmo. Se a pessoa estiver com a tela aberta quando você a desliga, o próximo clique dela mostra "sessão encerrada", não "acesso desativado": as sessões caem no desligamento e a mensagem de desativação só aparece quando ela tenta entrar de novo.
 

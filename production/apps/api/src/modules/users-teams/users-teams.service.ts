@@ -266,6 +266,14 @@ export class UsersTeamsService {
             where iam_account_link.organization_id = users.organization_id
               and iam_account_link.local_user_id = users.id
           )`.as("linkedToCmiam"),
+          // O `sub` da pessoa no CMIaM: a tela usa para abrir a ficha dela lá.
+          sql<string | null>`(
+            select iam_account_link.external_id from iam_account_link
+            where iam_account_link.organization_id = users.organization_id
+              and iam_account_link.local_user_id = users.id
+              and iam_account_link.status = 'active'
+            limit 1
+          )`.as("cmiamExternalId"),
         ])
         .orderBy("users.name")
         .execute();

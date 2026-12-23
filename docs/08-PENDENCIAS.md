@@ -3,8 +3,7 @@
 ## CMIaM em toda instalação (22/12/2026)
 
 - **Conta mestre:** recusar `POST /users/:id/master` em modo integrado travaria o desligamento do mestre pelo CMIaM. Aguarda decisão.
-- **Emergência sem senha:** organização nascida com `modoIntegrado` não tem senha para a janela de emergência; falta o comando de servidor (decisão "d" da obra).
-- **Conta sem vínculo** ainda entra com senha local em `managed` (decisão "a" da obra, por fazer).
+- **Virada sem trava:** `mode managed` não recusa quando há conta ativa sem vínculo; o relatório e a trava são da F5.
 
 
 ## TAREFA X1 (obra do roadmap, Fase 1, 28/10/2026) — limite do proxy de enriquecimento dimensionado sem tráfego real para medir
@@ -1187,7 +1186,6 @@ Prova em `07-PROVA.md` ("F3 fix2 ... U-NOVO-COERCE-PREENCHER-CAMPO").
 
 - **Sem rota ainda.** `abrirSessaoCmiam` e `revogarPorCmiamSid` não têm chamador em produção até o M3-1 (`/auth/cmiam/{callback,backchannel-logout}`); só os testes os exercitam. `abrirSessaoCmiam` NÃO confere vínculo nem modo: quem chama (o `callback`) resolve a conta pelo vínculo.
 - **Janela de emergência e sessão.** Quando a janela fecha, a sessão local que o mestre abriu dentro dela continua válida até expirar ou ser revogada. A regra do contrato é só sobre ENTRAR; revogar na saída da janela seria decisão nova.
-- **Conta gerida sem hash em `managed`** que ainda não tem vínculo ativo segue local (por desenho). Se o CMIaM quiser fechar também "gerida sem vínculo", é regra nova.
 - **Uma consulta a mais por login** (`iam_integration`, uma linha por candidato). Medida só em teste; sem número de latência.
 
 ## CMIaM F3, M2-2 (19/11/2026) — o que ficou aberto

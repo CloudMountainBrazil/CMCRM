@@ -96,7 +96,7 @@ describe("LoginPage (padrão de login da casa)", () => {
   it("start 404 (null): nenhum botão de login único", async () => {
     render(<LoginPage />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Entrar" })).toBeTruthy());
-    expect(screen.queryByRole("button", { name: "Entrar com o login único" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Entrar pelo CMIaM" })).toBeNull();
   });
 
   it("mode redirect: mostra o botão e navega para a url", async () => {
@@ -110,7 +110,7 @@ describe("LoginPage (padrão de login da casa)", () => {
       entradaUnica = () => Promise.resolve({ mode: "redirect" });
       render(<LoginPage />);
       // Montar a tela NÃO chama o /start (F11-C70): ele cria transação e grava cookie.
-      const botao = await screen.findByRole("button", { name: "Entrar com o login único" });
+      const botao = await screen.findByRole("button", { name: "Entrar pelo CMIaM" });
       expect(chamadas.start).toBe(0);
       // Um clique = UMA chamada ao /start, e a navegação usa a URL dessa resposta.
       fireEvent.click(botao);
@@ -123,16 +123,34 @@ describe("LoginPage (padrão de login da casa)", () => {
     }
   });
 
-  it("mode contingency e unavailable: aviso curto, sem botão novo", async () => {
+  it("CMIaM de pé: só o botão, sem e-mail nem senha do produto", async () => {
+    entradaUnica = () => Promise.resolve({ mode: "redirect" });
+    render(<LoginPage />);
+    expect(await screen.findByRole("button", { name: "Entrar pelo CMIaM" })).toBeTruthy();
+    expect(screen.queryByLabelText("Senha")).toBeNull();
+    expect(screen.queryByLabelText("E-mail Corporativo")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Entrar" })).toBeNull();
+  });
+
+  it("janela de emergência aberta: o formulário de senha volta, com o aviso", async () => {
+    entradaUnica = () => Promise.resolve({ mode: "redirect", emergencia: true });
+    render(<LoginPage />);
+    expect(await screen.findByText(/Janela de emergência aberta/)).toBeTruthy();
+    expect(screen.getByLabelText("Senha")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Entrar pelo CMIaM" })).toBeTruthy();
+  });
+
+  it("contingência: aviso e formulário; indisponível: aviso sem formulário", async () => {
     entradaUnica = () => Promise.resolve({ mode: "contingency" });
     const a = render(<LoginPage />);
-    expect(await screen.findByText(/em contingência/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Entrar com o login único" })).toBeNull();
+    expect(await screen.findByText(/CMIaM está fora do ar/)).toBeTruthy();
+    expect(screen.getByLabelText("Senha")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Entrar pelo CMIaM" })).toBeNull();
     a.unmount();
     entradaUnica = () => Promise.resolve({ mode: "unavailable" });
     render(<LoginPage />);
     expect(await screen.findByText(/indisponível no momento/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Entrar com o login único" })).toBeNull();
+    expect(screen.queryByLabelText("Senha")).toBeNull();
   });
 
   it("contingência: o campo do código aparece sempre, e o texto digitado segue para entrar()", async () => {
@@ -143,7 +161,7 @@ describe("LoginPage (padrão de login da casa)", () => {
       return new Promise(() => undefined);
     };
     render(<LoginPage />);
-    const campo = await screen.findByLabelText("Código de contingência ou de liberação");
+    const campo = await screen.findByLabelText("Código de contingência");
     fireEvent.change(screen.getByLabelText("E-mail Corporativo"), { target: { value: "a@b.co" } });
     fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "x" } });
     fireEvent.change(campo, { target: { value: "CRM-AAAA-BBBB-CCCC-DDDD" } });
@@ -156,7 +174,7 @@ describe("LoginPage (padrão de login da casa)", () => {
       entradaUnica = () => Promise.resolve(modo);
       const r = render(<LoginPage />);
       await new Promise((ok) => setTimeout(ok, 0));
-      expect(screen.queryByLabelText("Código de contingência ou de liberação")).toBeNull();
+      expect(screen.queryByLabelText("Código de contingência")).toBeNull();
       r.unmount();
     }
   });
@@ -164,8 +182,6 @@ describe("LoginPage (padrão de login da casa)", () => {
   it("volta do retorno com ?erro=cmiam: mensagem genérica em role=alert", () => {
     window.history.replaceState(null, "", "/login?erro=cmiam");
     render(<LoginPage />);
-    expect(screen.getByRole("alert").textContent).toContain(
-      "Não foi possível entrar pelo login único",
-    );
+    expect(screen.getByRole("alert").textContent).toContain("Não foi possível entrar pelo CMIaM");
   });
 });

@@ -135,10 +135,10 @@ describe("M2-1: núcleo de sessão do login central", () => {
     expect(recusada.body).toEqual(errada.body); // MESMO corpo, byte a byte.
     expect(recusada.headers["content-type"]).toBe(errada.headers["content-type"]);
 
-    // Sem vínculo ativo, a conta segue local mesmo em `managed`.
-    await login(livre.email, SENHA).expect(200);
+    // Decisão "a" (22/12/2026): em `managed` a conta SEM vínculo também perde a senha local.
+    await login(livre.email, SENHA).expect(401);
 
-    // preparing e frozen não recusam; vínculo congelado também não.
+    // preparing e frozen não recusam; em managed, vínculo congelado recusa como os demais.
     await modo(org, "preparing");
     await login(gerida.email, SENHA).expect(200);
     await modo(org, "frozen");
@@ -149,10 +149,10 @@ describe("M2-1: núcleo de sessão do login central", () => {
       .set({ status: "frozen" })
       .where("local_user_id", "=", gerida.id)
       .execute();
-    await login(gerida.email, SENHA).expect(200);
+    await login(gerida.email, SENHA).expect(401);
   });
 
-  it("conta gerida: precisaTrocarSenha=false e change-password recusado; conta local troca normalmente", async () => {
+  it("conta gerida: precisaTrocarSenha=false e change-password recusado; fora de managed a conta troca normalmente", async () => {
     await modo(org, "managed");
     const gerida = await usuarioComSenha(org, "gerida-troca@m21.test");
     const local = await usuarioComSenha(org, "local-troca@m21.test");
@@ -167,7 +167,6 @@ describe("M2-1: núcleo de sessão do login central", () => {
     const dadosGerida = await auth.lerUsuario({ organizationId: org.id }, gerida.id);
     const dadosLocal = await auth.lerUsuario({ organizationId: org.id }, local.id);
     expect(await auth.precisaTrocarSenha({ organizationId: org.id }, dadosGerida!)).toBe(false);
-    expect(await auth.precisaTrocarSenha({ organizationId: org.id }, dadosLocal!)).toBe(true);
 
     const sessaoGerida = await auth.abrirSessaoCmiam(gerida.id, org.id, `sid-${randomUUID()}`);
     expect(sessaoGerida.mustChangePassword).toBe(false);
@@ -178,6 +177,8 @@ describe("M2-1: núcleo de sessão do login central", () => {
       .expect(409);
     expect(recusa.body.code).toBe("MANAGED_BY_CMIAM");
 
+    await modo(org, "preparing");
+    expect(await auth.precisaTrocarSenha({ organizationId: org.id }, dadosLocal!)).toBe(true);
     const sessaoLocal = (await login(local.email, SENHA).expect(200)).body;
     expect(sessaoLocal.mustChangePassword).toBe(true);
     await request(app.getHttpServer())
