@@ -600,7 +600,7 @@ function CartaoChave({
         <DataPanel label="Trocada por" value={credential?.updatedByName ?? "—"} />
       </DataPanelGrid>
 
-      <div className="flex flex-col gap-2 border-t border-border pt-3">
+      <div className="formulario flex flex-col gap-2 border-t border-border pt-3">
         <label className="flex flex-col gap-1.5">
           <span className="type-eyebrow text-text-muted">Nova chave</span>
           <input

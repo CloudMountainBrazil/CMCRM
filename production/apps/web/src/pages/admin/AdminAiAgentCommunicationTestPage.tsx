@@ -81,7 +81,7 @@ export function AdminAiAgentCommunicationTestPage() {
       publishTitle
       description="Teste real do agente de Comunicação — lê comunicações reais do alvo e resume, sem enviar nada (sempre dry-run)."
     >
-      <SectionCard bodyClassName="flex max-w-md flex-col gap-3">
+      <SectionCard bodyClassName="formulario flex max-w-2xl flex-col gap-3">
         <div className="flex gap-2">
           <Select
             id="comm-test-target-type"

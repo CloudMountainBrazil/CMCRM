@@ -406,7 +406,7 @@ export function AdminUpdatesPage() {
                 )}
               </div>
 
-              <div className="flex flex-col gap-2 border-t border-border pt-3">
+              <div className="formulario flex flex-col gap-2 border-t border-border pt-3">
                 <Field label="Planejar atualização para" htmlFor="quando-agendar">
                   <Input
                     id="quando-agendar"

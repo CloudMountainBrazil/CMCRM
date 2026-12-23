@@ -255,7 +255,7 @@ export function AdminOrganizationPage() {
             </p>
           )}
 
-          <div className="flex flex-col gap-2 border-t border-border pt-3">
+          <div className="formulario flex flex-col gap-2 border-t border-border pt-3">
             <Field label="Testar chamada de IA governada" htmlFor="test-ai-prompt">
               <Input
                 id="test-ai-prompt"
