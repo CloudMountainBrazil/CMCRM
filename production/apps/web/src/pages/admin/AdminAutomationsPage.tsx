@@ -5,8 +5,8 @@ import { useAsyncData } from "../../shared/useAsyncData.js";
 import { ApiError } from "../../api/client.js";
 import { CUSTOM_FIELD_ENTITY_TYPES, type CustomFieldEntityType } from "../../api/custom-fields.js";
 import { useCustomFieldDefinitions } from "../../shared/CustomFieldsSection.js";
-import { textoDeCondicaoEmFrase } from "../../shared/condicao.js";
-import { FIELD_LABEL } from "./AdminAuditTrailPage.js";
+import { camposParaCondicao, type CondicaoEmCampos } from "../../shared/condicaoCampos.js";
+import { CondicaoDaRegra } from "./CondicaoDaRegra.js";
 import {
   AUTOMATION_ACTION_TYPES,
   AUTOMATION_TRIGGER_TYPES,
@@ -64,7 +64,9 @@ interface FormState {
   entityType: CustomFieldEntityType;
   triggerType: AutomationTriggerType;
   triggerField: string;
-  conditionText: string;
+  condicaoOriginal: Record<string, unknown> | null;
+  /** `null` = ninguém mexeu nos campos: vai o que está gravado. */
+  condicaoEditada: CondicaoEmCampos | null;
   actionType: AutomationActionType;
   enabled: boolean;
   // criar_tarefa
@@ -97,7 +99,8 @@ function emptyForm(): FormState {
     entityType: "company",
     triggerType: "registro_criado",
     triggerField: "",
-    conditionText: "",
+    condicaoOriginal: null,
+    condicaoEditada: null,
     actionType: "criar_tarefa",
     enabled: true,
     taskTitle: "",
@@ -564,16 +567,6 @@ function RuleFormDialog({
   onSave: () => void;
 }) {
   const editingSecretConfigured = Boolean(editing && editing.actionPayload.secretConfigured);
-  const definitions = useCustomFieldDefinitions(form.entityType);
-  const condicaoEmFrase = textoDeCondicaoEmFrase(form.conditionText, (campo) => {
-    if (campo.startsWith("custom:")) {
-      const id = campo.slice("custom:".length);
-      return (
-        definitions?.find((definition) => definition.id === id)?.label ?? "Campo personalizado"
-      );
-    }
-    return FIELD_LABEL[campo] ?? "Outro campo";
-  });
   return (
     <Dialog
       title={editing ? "Editar regra de automação" : "Nova regra de automação"}
@@ -597,7 +590,11 @@ function RuleFormDialog({
                 id="auto-entity"
                 value={form.entityType}
                 onValueChange={(value) =>
-                  setForm((f) => ({ ...f, entityType: value as CustomFieldEntityType }))
+                  setForm((f) => ({
+                    ...f,
+                    entityType: value as CustomFieldEntityType,
+                    condicaoEditada: null,
+                  }))
                 }
                 options={CUSTOM_FIELD_ENTITY_TYPES.map((entityType) => ({
                   value: entityType,
@@ -610,7 +607,11 @@ function RuleFormDialog({
                 id="auto-trigger"
                 value={form.triggerType}
                 onValueChange={(value) =>
-                  setForm((f) => ({ ...f, triggerType: value as AutomationTriggerType }))
+                  setForm((f) => ({
+                    ...f,
+                    triggerType: value as AutomationTriggerType,
+                    condicaoEditada: null,
+                  }))
                 }
                 options={AUTOMATION_TRIGGER_TYPES.filter(
                   (t) => t !== "mudanca_etapa" || form.entityType === "opportunity",
@@ -634,32 +635,13 @@ function RuleFormDialog({
           </Field>
         ) : null}
 
-        <Field
-          label="Condição (avançado, opcional)"
-          htmlFor="auto-condition"
-          largura="inteiro"
-          help={
-            'Deixe em branco para disparar sempre. Formato JSON, ex.: {"field":"status","op":"eq","value":"ativo"} — combine várias com {"all":[...]} (todas) ou {"any":[...]} (qualquer uma).'
-          }
-        >
-          <Textarea
-            id="auto-condition"
-            rows={3}
-            value={form.conditionText}
-            onChange={(event) => setForm((f) => ({ ...f, conditionText: event.target.value }))}
-          />
-        </Field>
-        <p
-          data-largura="inteiro"
-          className="type-aux text-text-soft"
-          data-testid="auto-condition-frase"
-        >
-          {condicaoEmFrase === null
-            ? "Sem condição: a regra dispara sempre."
-            : condicaoEmFrase === undefined
-              ? "O formato avançado ainda não pôde ser lido como regra."
-              : `A regra dispara quando ${condicaoEmFrase}.`}
-        </p>
+        <CondicaoDaRegra
+          entidade={form.entityType}
+          gatilho={form.triggerType}
+          original={form.condicaoOriginal}
+          editada={form.condicaoEditada}
+          onChange={(condicaoEditada) => setForm((f) => ({ ...f, condicaoEditada }))}
+        />
 
         <div data-largura="inteiro" className="formulario-grade">
           {!editing ? (
@@ -763,9 +745,8 @@ function RunsHistoryDialog({
  * U-CRMB-22 onda 3 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026) — cadastro de regra de
  * automação (gatilho, condição, ação) com histórico de execução/erro por regra. Mesmas
  * guardas de `org_admin` do backend (`AutomationsController`, `OrgAdminGuard` em TODA rota,
- * inclusive leitura — diferente de campo personalizado). `condition` é editada como JSON
- * livre (árvore `all`/`any`/cláusula) — não há tempo/orçamento nesta onda para um construtor
- * visual de condição; o formato já é validado pelo backend contra as definições reais. Lista
+ * inclusive leitura — diferente de campo personalizado). `condition` é editada em campos
+ * (`CondicaoDaRegra`); o backend valida os campos personalizados contra as definições reais. Lista
  * de regras via `useAsyncData` (mesmo motivo de `AdminCustomFieldsPage`): reset de `loading`
  * ao trocar `entityFilter` acontece durante o render, nunca síncrono no efeito. Tabela,
  * diálogo de criação/edição e diálogo de histórico ficam em componentes próprios — não
@@ -811,7 +792,7 @@ export function AdminAutomationsPage() {
       entityType: rule.entityType,
       triggerType: rule.triggerType,
       triggerField: rule.triggerField ?? "",
-      conditionText: rule.condition ? JSON.stringify(rule.condition, null, 2) : "",
+      condicaoOriginal: rule.condition,
       actionType: rule.actionType,
       enabled: rule.enabled,
       ...extractActionFormFields(rule.actionType, rule.actionPayload),
@@ -824,21 +805,16 @@ export function AdminAutomationsPage() {
     setSaving(true);
     setFormError(null);
     try {
-      let condition: Record<string, unknown> | undefined;
-      if (form.conditionText.trim()) {
-        try {
-          condition = JSON.parse(form.conditionText);
-        } catch {
-          throw new Error("condição não é um JSON válido");
-        }
-      }
+      const condition = form.condicaoEditada
+        ? camposParaCondicao(form.condicaoEditada)
+        : form.condicaoOriginal;
       const actionPayload = buildActionPayload(form);
 
       if (editing) {
         await updateAutomationRule(editing.id, {
           name: form.name,
           triggerField: form.triggerField || undefined,
-          condition: condition ?? null,
+          condition,
           actionPayload,
           enabled: form.enabled,
         });
@@ -848,7 +824,7 @@ export function AdminAutomationsPage() {
           entityType: form.entityType,
           triggerType: form.triggerType,
           triggerField: form.triggerType === "mudanca_campo" ? form.triggerField : undefined,
-          condition,
+          condition: condition ?? undefined,
           actionType: form.actionType,
           actionPayload,
           enabled: form.enabled,

@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Condição de automação em campos (23/12/2026, sobras-2312, desenho para aprovação)
+- A condição deixa de ser digitada em JSON: campo, operador e valor, com "todas as condições" ou "qualquer uma". Etapa, vertical, responsável e os demais campos com lista são escolhidos nela.
+- Condição antiga que não cabe nos campos aparece por extenso e continua gravada como está.
+- Servidor: a vertical entra nos campos que a automação de oportunidade enxerga. Etapa e situação só valem no gatilho "Mudança de etapa".
+
 ### Listas em cartões no celular (23/12/2026, sobras-2312, não publicado)
 - Empresas, Pessoas, Leads, Propostas, Produtos, Grupos econômicos, oportunidades sem responsável, Tarefas e Reuniões: em telas estreitas cada linha vira um cartão, como já era em Oportunidades. Nada rola de lado.
 

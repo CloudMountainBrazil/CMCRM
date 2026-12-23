@@ -65,6 +65,7 @@ const OPPORTUNITY_AUTOMATION_NATIVE_FIELDS = [
   "currency",
   "probability",
   "deal_type",
+  "vertical_id",
 ] as const;
 
 type ViewerScope = OpportunityViewerScope;

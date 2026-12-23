@@ -185,6 +185,50 @@ describe("custom-fields + automations — GANCHOS reais (U-CRMB-22 onda 4)", () 
     }
   });
 
+  it("condição por vertical compara com a vertical da oportunidade", async () => {
+    const org = await createSyntheticOrg("hooks-vertical");
+    try {
+      const admin = await createSyntheticUser(org, "admin@hooks-vertical.test", "org_admin");
+      const vertical = await getMigratorDb()
+        .insertInto("verticals")
+        .values({ organization_id: org.id, name: "Saúde", name_key: "saude" })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+      const rule = await new AutomationRulesService(getAppDb()).create(tenantOf(org, admin), {
+        name: "Só saúde",
+        entityType: "opportunity",
+        triggerType: "registro_criado",
+        condition: { field: "vertical_id", op: "eq", value: vertical.id },
+        actionType: "criar_tarefa",
+        actionPayload: { title: "Ligar" },
+      });
+      const companyId = await createSyntheticCompany(org, "Empresa Vertical");
+      const stage = await createSyntheticPipelineStage(org);
+      const opportunities = buildOpportunitiesService();
+      const base = { companyId, pipelineId: stage.pipelineId, stageId: stage.stageId };
+      const comVertical = await opportunities.create(tenantOf(org, admin), admin.email, {
+        ...base,
+        name: "Com vertical",
+        verticalId: vertical.id,
+      } as never);
+      await opportunities.create(tenantOf(org, admin), admin.email, {
+        ...base,
+        name: "Sem vertical",
+      } as never);
+
+      const runs = await withTenant(getAppDb(), tenantOf(org, admin), (trx) =>
+        trx
+          .selectFrom("automation_runs")
+          .select(["entity_id as entityId"])
+          .where("rule_id", "=", rule.id)
+          .execute(),
+      );
+      expect(runs).toEqual([{ entityId: comVertical.id }]);
+    } finally {
+      await deleteSyntheticOrg(org.id);
+    }
+  });
+
   it("campo personalizado obrigatório ausente no create — 400 em pt-BR", async () => {
     const org = await createSyntheticOrg("qaf3-hooks-required-create");
     try {
