@@ -1344,3 +1344,7 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 - Sem ela, a máscara de titular também pode gravar um pseudônimo que não existe em `users`.
 - Na trilha, a linha não apaga nem altera registro; o banco só deixa de exigir que o autor ainda exista em `users`.
 - O dono aceitou a exceção em 23/12/2026. Ela é um `squawk-ignore ban-drop-constraint` só nessa instrução; a regra continua ligada para as demais.
+
+## API não sobe fora de `NODE_ENV=production` (achado em 23/12/2026, já vinha da master)
+
+`main.ts` monta o Swagger quando `NODE_ENV` não é `production`, e o adaptador Fastify pede `@fastify/static`, que não é dependência do projeto: a API encerra na partida. DEV e demo rodam em `production` e não são afetados. Conserto: acrescentar a dependência (ou retirar o Swagger).
