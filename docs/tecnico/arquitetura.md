@@ -76,7 +76,10 @@ resposta chegou a ser executada.
 
 Sobrou só a prestação de contas do uso offline antigo: `ai_offline_outbox` segue para
 `POST /api/ai-proxy/usage-batch` até esvaziar (`runIacacheUsageBatch`, `packages/db/src/iacache.ts`).
-A migration 0167 apaga a chave do provedor e o par X25519 guardados em `platform_iacache`.
+A migration 0167 marca a configuração como `revoked` e **não apaga** o que já estava guardado em
+`platform_iacache`: a chave do provedor (`config_encrypted`) e o par X25519 (`private_key_encrypted`,
+`public_key_spki`), cifrados. Nenhum código lê essas colunas; apagar é decisão do dono. A tabela fica
+fora da exportação do tenant.
 
 ## Correio integrado desligado (22/12/2026)
 

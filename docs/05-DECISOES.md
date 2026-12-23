@@ -2,7 +2,7 @@
 
 Fonte: os 15 ADRs em `docs/adr/0001-*.md` a `docs/adr/0015-*.md` deste repositório — lidos integralmente para este documento. Datas conforme registradas em cada ADR.
 
-**D17 (dono, 05/12/2026) — IAcache.** Substitui a D16 de 19/10/2026 ("nenhum cai na chave própria") só no fallback offline: com o ai-proxy fora do ar, o CMCRM chama o provedor direto com a chave própria da instalação, entregue em envelope cifrado de 72 h, com outbox e relay ao CMSaaS. Proíbe: usar a chave própria com resposta 4xx do proxy; usar envelope vencido, revogado ou sem saldo do teto; guardar a privada X25519 no `.env`.
+**D17 (dono, 05/12/2026) — IAcache. REVOGADA em 22/12/2026: IA só pelo proxy do CMSaaS.** Substituía a D16 de 19/10/2026 ("nenhum cai na chave própria") só no fallback offline: com o ai-proxy fora do ar, o CMCRM chama o provedor direto com a chave própria da instalação, entregue em envelope cifrado de 72 h, com outbox e relay ao CMSaaS. Proíbe: usar a chave própria com resposta 4xx do proxy; usar envelope vencido, revogado ou sem saldo do teto; guardar a privada X25519 no `.env`.
 
 | ADR | Decisão | Data | Razão declarada | O que proíbe daqui para frente |
 |---|---|---|---|---|
@@ -4757,7 +4757,7 @@ Autorização do agent-master pelas ordens do dono (não apagar trilha, conserta
 
 Decisões do dono, no formulário: IA direta, **"Desligar"**; e-mail integrado, **"Desligar até refazer"**.
 
-- **IA (questão 20).** O IAcache/D17 saiu do código. Sem a plataforma, a IA fica indisponível, sem fila e sem destino alternativo.
+- **IA (questão 20).** O IAcache/D17 saiu do código. Sem a plataforma, a IA fica indisponível, sem fila e sem destino alternativo. A chave que já estava no banco (`platform_iacache`) deixa de ser usada e não é apagada pela migração: apagar é decisão do dono.
 - **Correio (questão 22).** `CORREIO_INTEGRADO_EM_REVISAO` desliga leitura e sincronização. O acesso guardado no provedor **não** foi revogado: no Google a revogação derruba a concessão inteira, inclusive a agenda, que não pode mudar. Cada pessoa retira o acesso desconectando a conta. Envio (SMTP), agenda e transcrição não mudam.
 - **Decisores (questão 21, N014).** Desligados por padrão (migration `0167`); ligar exige Administrador e aviso aceito. Redes sociais, LinkedIn e foto não são importados.
 

@@ -154,9 +154,10 @@ TEMPORAL_NAMESPACE=default
 DOTENV_CONFIG_QUIET=true
 ```
 
-As integrações (`OPENAI_API_KEY`, `GOOGLE_*`, `MS_*`, `META_*`) seguem o mesmo `api.env` de
+As integrações (`GOOGLE_*`, `MS_*`, `META_*`) seguem o mesmo `api.env` de
 desenvolvimento como referência de NOME de chave — preencha só as que o contrato deste cliente
-ativa; nenhuma delas é exigida para os passos 4-8 abaixo.
+ativa; nenhuma delas é exigida para os passos 4-8 abaixo. A IA não tem chave própria: passa só pelo
+proxy do CMSaaS, e sem CMSaaS a instalação fica sem IA.
 
 **`CLAMAV_HOST`/`CLAMAV_PORT` NÃO entram nessa lista — não são integração opcional.** Achado
 23/09/2026: a instalação de 19/09 tratava a varredura de vírus como se fosse uma (a chave

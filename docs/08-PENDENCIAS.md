@@ -1322,6 +1322,9 @@ a duplicação dos `pages/*/ui.tsx` e do `FileDropzone`, `getStorageRoot`, `form
 Substitui o item do interruptor por instalação do IAcache (D17): a função foi desligada no produto.
 
 - **CMSaaS:** parar de emitir `offline_config` e `offline_config_signature` no heartbeat e de guardar ou enviar a chave do provedor para a instalação; não exigir `iacache_public_key` nem `applied_offline_config_version`; manter `POST /api/ai-proxy/usage-batch` até os usos antigos escoarem; honrar `Idempotency-Key` (409), sem o que o repetir do laço do agente pode ser cobrado duas vezes.
+- **Chave de provedor já guardada (decisão do dono: manter ou apagar):** `platform_iacache.config_encrypted` e o par X25519 (`private_key_encrypted`, `public_key_spki`), cifrados, sem leitor no código. Só existem em instalação que ligou o IAcache.
+- **`.env.example` de `apps/api` e `infra/temporal`:** não conferidos (leitura barrada por regra de permissão); se ainda listarem `OPENAI_API_KEY`, a linha é morta.
+- **Instalação sem internet:** o pnpm está dentro das imagens da API e do worker; falta rodar `infra/dedicated/test-offline-migrations.sh` em imagem construída deste código.
 - **Correio:** refazer conforme `tecnico/correio-integrado-desenho.md`, depois da validação jurídica.
 
 ## 23/12/2026: credencial em registro, o que falta fora do código

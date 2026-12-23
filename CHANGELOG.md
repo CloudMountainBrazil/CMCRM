@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### IA só pelo CMSaaS: a chave já guardada é preservada (23/12/2026, sem-ia-direta-2312, não publicado)
+- A migração 0167 deixa de apagar a chave do provedor e o par de chaves guardados: marca a configuração como revogada. Nada os lê.
+- Guia do administrador e roteiro de instalação sem a chave própria de IA, que o produto já não usava.
+
 ### Porta dos testes na esteira (23/12/2026, integracao-2212)
 - As portas sorteadas por execução ficam abaixo da faixa efêmera do Linux, e a checagem de saúde do Postgres passa a testar o TCP em 127.0.0.1.
 

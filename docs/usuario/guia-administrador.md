@@ -84,9 +84,9 @@ O item **Administração** e as telas `/app/admin/*` só aparecem para quem pode
 
 **Avisos de licença.** Há três situações, cada uma com aviso próprio no topo da tela. **Somente leitura**: consulta liberada, escrita bloqueada; regularize em Subscrição. **Bloqueio total**: o acesso fica suspenso; regularize em Subscrição. **Verificação indisponível**: o servidor não conseguiu confirmar a licença e, por segurança, recusa as operações por instantes; use "Tentar de novo". Nada se perde, e o aviso some sozinho quando a verificação volta. Se persistir, avise o administrador.
 
-**IA com o CMSaaS fora do ar.** Se a plataforma ficar inacessível, o CMCRM pode continuar respondendo com a chave de IA da própria instalação, por até 72 horas e dentro do teto mensal. Tarefas que dependem de transcrição, embeddings ou arquivos anexos esperam o CMSaaS voltar. O consumo feito assim é enviado à plataforma quando ela volta e aparece no consumo de IA depois disso.
+**IA com o CMSaaS fora do ar.** Toda a IA do CMCRM passa pela plataforma da CloudMountain. Se ela não responder, ficam indisponíveis o copiloto, os agentes e as análises, a explicação da pontuação do lead, a leitura de edital e de CNPJ por imagem, o resumo de reunião, a transcrição e a busca por conteúdo de documentos. A tela avisa que a IA está indisponível, nada é enviado a outro destino e o restante do CRM segue funcionando. Instalação sem CMSaaS fica sem IA; o aviso é de que a chave da instalação não está configurada.
 
-**Subscrição e Licença** mostra o estado da licença enviada pelo CMSaaS. Com a licença suspensa, o produto bloqueia o uso. Atualizações aparecem na mesma área. O cartão "IA direta no provedor" mostra a impressão SHA-256 da chave pública desta instalação, que o administrador do CMSaaS confere antes de ligar o IAcache, e os usos de IA feitos direto no provedor que o CMSaaS recusou, cada um com o motivo. É só leitura.
+**Subscrição e Licença** mostra o estado da licença enviada pelo CMSaaS. Com a licença suspensa, o produto bloqueia o uso. Atualizações aparecem na mesma área. O cartão "IA somente pela plataforma da CloudMountain" diz que a chamada direta está desligada e, se houver uso antigo pendente ou recusado pelo CMSaaS, mostra cada um com o motivo. É só leitura.
 
 ## Auditoria e diagnóstico
 
