@@ -4,12 +4,15 @@ import userEvent from "@testing-library/user-event";
 import type { ShellData } from "../../shell/useSession.js";
 import type { UserDto } from "../../api/users-teams.js";
 
-const { listUsersMock } = vi.hoisted(() => ({ listUsersMock: vi.fn() }));
+const { listUsersMock, listPerfisMock } = vi.hoisted(() => ({
+  listUsersMock: vi.fn(),
+  listPerfisMock: vi.fn(),
+}));
 
 vi.mock("../../api/users-teams.js", () => ({
   listUsers: listUsersMock,
   listTeams: vi.fn().mockResolvedValue([]),
-  listPermissionProfiles: vi.fn().mockResolvedValue([]),
+  listPermissionProfiles: listPerfisMock.mockResolvedValue([]),
   listCapabilities: vi.fn().mockResolvedValue([]),
   deactivateUser: vi.fn(),
   reactivateUser: vi.fn(),
@@ -175,5 +178,18 @@ describe("AdminUsersPage — reativar no modo gerido (CRM-L14, 20b)", () => {
     await userEvent.type(screen.getByLabelText("Buscar por nome ou e-mail"), "alvaro");
     expect(screen.queryByText("Bia Lima")).toBeNull();
     expect(screen.getByText("Álvaro Souza")).toBeInTheDocument();
+  });
+});
+
+describe("AdminUsersPage — Perfis de acesso em consulta", () => {
+  it("não manda marcar nada numa tela só de leitura, nem mostra data interna", async () => {
+    listUsersMock.mockResolvedValue([]);
+    listPerfisMock.mockResolvedValue([
+      { id: "p1", name: "Vendas", isSystem: false, userCount: 0, capabilities: [] },
+    ]);
+    render(<AdminUsersPage />);
+    await userEvent.click(await screen.findByRole("tab", { name: /Perfis de acesso/ }));
+    expect(await screen.findByRole("heading", { name: /Vendas/ })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/marque|\d{2}\/\d{2}\/\d{4}/i);
   });
 });

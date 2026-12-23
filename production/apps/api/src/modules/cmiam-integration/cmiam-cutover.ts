@@ -1,16 +1,19 @@
 import { createHash } from "node:crypto";
 import type { Database } from "db";
-import type { Transaction } from "kysely";
+import { sql, type Transaction } from "kysely";
+import { ContingencyLimitKey } from "../cmiam-contingency/contingency-limit-key.js";
 import { ContingencyPeppers } from "../cmiam-contingency/contingency-peppers.js";
+
+/** O sondador lê o feed P05 a cada 30 s; mais velho que isto, suspensão pode não ter chegado. */
+const FEED_MAX_IDADE_MS = 5 * 60_000;
 
 /**
  * A virada para `managed` (22/12/2026, como o CMPEX): antes de ligar, a lista de quem perde o
  * acesso, a confirmação escrita dessa lista e a recusa sem material de contingência. Depois de
  * virar, conta sem vínculo não entra (`lerEstadoDeContaGerida`) e não há volta pela tela.
  *
- * O verificador por pessoa (R17) NÃO é exigido aqui: o contrato do CMIaM (§4.1) só o entrega ao
- * CMCRM já em `managed`. O que se exige é o que o produto precisa ter para recebê-lo e para a
- * emergência pelo servidor.
+ * O acesso de emergência é por pessoa e vem ANTES (R17 em `preparing`): o relatório diz quem está
+ * sem material, e administrador vinculado sem material impede a virada.
  */
 export interface ContaSemAcesso {
   id: string;
@@ -22,6 +25,8 @@ export interface ContaSemAcesso {
 export interface RelatorioDaVirada {
   ativas: number;
   semAcesso: ContaSemAcesso[];
+  /** Contas ativas vinculadas que não entrariam numa queda do CMIaM. */
+  semEmergencia: ContaSemAcesso[];
   /** O que impede a virada. Vazio = pode virar, com a confirmação. */
   pendencias: string[];
   /** A frase que o operador digita. Muda quando a lista muda, e a anterior deixa de valer. */
@@ -69,18 +74,57 @@ export async function montarRelatorioDaVirada(
   if (!chave) {
     pendencias.push("contingência: falta chave válida da classe 'contingency' (keys add)");
   }
+  const peppers = new ContingencyPeppers(env);
+  let pepperOk = true;
   try {
-    new ContingencyPeppers(env).current();
+    peppers.current();
   } catch {
+    pepperOk = false;
     pendencias.push("contingência: pepper ilegível (CMIAM_CONTINGENCY_PEPPER_FILE)");
+  }
+  try {
+    new ContingencyLimitKey(env).carregar();
+  } catch {
+    pendencias.push(
+      "contingência: chave de limite ilegível (CMIAM_CONTINGENCY_LIMIT_KEY_FILE), ninguém entraria na queda",
+    );
+  }
+  const feed = await trx
+    .selectFrom("iam_link_state")
+    .select("last_feed_at")
+    .where("organization_id", "=", organizationId)
+    .executeTakeFirst();
+  if (!feed?.last_feed_at || agora.getTime() - +new Date(feed.last_feed_at) > FEED_MAX_IDADE_MS) {
+    pendencias.push(
+      "contingência: o feed de segurança do CMIaM não foi lido nos últimos 5 minutos (suspensões podem faltar)",
+    );
   }
   if (!env["CMIAM_PROBE_BASE_URL"]?.trim()) {
     pendencias.push("contingência: CMIAM_PROBE_BASE_URL ausente, ela não abriria sozinha");
   }
 
-  const semAcesso = contas
-    .filter((c) => !vinculadas.has(c.id))
-    .map((c) => ({ id: c.id, name: c.name, email: c.email, role: c.role }));
+  const comEmergencia = pepperOk
+    ? await contasComMaterial(trx, organizationId, peppers, agora)
+    : new Set<string>();
+  const resumida = (c: (typeof contas)[number]): ContaSemAcesso => ({
+    id: c.id,
+    name: c.name,
+    email: c.email,
+    role: c.role,
+  });
+  const semEmergencia = contas
+    .filter((c) => c.status === "ativo" && vinculadas.has(c.id) && !comEmergencia.has(c.id))
+    .map(resumida);
+  const adminsSemMaterial = semEmergencia.filter((c) => c.role === "org_admin");
+  if (adminsSemMaterial.length > 0) {
+    pendencias.push(
+      "contingência: administrador sem material de emergência: " +
+        adminsSemMaterial.map((c) => c.email).join(", ") +
+        " (a pessoa entra uma vez no CMIaM; quem não deve entrar é desativado ou desvinculado)",
+    );
+  }
+
+  const semAcesso = contas.filter((c) => !vinculadas.has(c.id)).map(resumida);
   const resumo = createHash("sha256")
     .update(
       semAcesso
@@ -93,7 +137,43 @@ export async function montarRelatorioDaVirada(
   return {
     ativas: contas.length,
     semAcesso,
+    semEmergencia,
     pendencias,
     confirmacao: `SEM ACESSO: ${semAcesso.length} (${resumo})`,
   };
+}
+
+/**
+ * Quem entraria na queda, pelas mesmas condições do login de contingência: verificador não vencido,
+ * de época atual, com pepper que este servidor tem, sem recusa vigente e, se a conta exige segundo
+ * fator, com ao menos um código da época ainda não usado.
+ */
+async function contasComMaterial(
+  trx: Transaction<Database>,
+  organizationId: string,
+  peppers: ContingencyPeppers,
+  agora: Date,
+): Promise<Set<string>> {
+  const linhas = await sql<{ local_user_id: string; pepper_id: string }>`
+    select c.local_user_id, c.pepper_id
+      from iam_contingency_credential c
+      join iam_account_link l
+        on l.organization_id = c.organization_id and l.local_user_id = c.local_user_id
+     where c.organization_id = ${organizationId}
+       and l.status = 'active'
+       and c.expires_at > ${agora.toISOString()}
+       and c.identity_epoch >= coalesce(l.last_known_epoch, 0)
+       and not exists (
+         select 1 from iam_refusal_ledger r
+          where r.organization_id = c.organization_id and r.local_user_id = c.local_user_id
+            and r.cleared_at is null and r.identity_epoch >= coalesce(l.last_known_epoch, 0))
+       and (not c.mfa_required or exists (
+         select 1 from iam_contingency_code k
+          where k.organization_id = c.organization_id and k.local_user_id = c.local_user_id
+            and k.used_at is null
+            and k.identity_epoch >= coalesce(l.last_known_epoch, 0)))
+  `.execute(trx);
+  return new Set(
+    linhas.rows.filter((r) => peppers.byId(r.pepper_id) !== null).map((r) => r.local_user_id),
+  );
 }

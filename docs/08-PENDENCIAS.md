@@ -1331,3 +1331,9 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 - **Caddy do cmcrm-dev-01** (precisa de root): `/var/log/caddy/acesso.log` tem 432 linhas com `x-pair-key` em claro (27/10 a 06/12/2026, 4 chaves distintas), legível por qualquer usuário do host. Aplicar o filtro de `docs/tecnico/operacao.md`. Apagar o arquivo antigo e trocar as chaves é decisão do dono.
 - O código de `mascara-credenciais-2212` está na `integracao-2212`, sem merge na `master` nem publicação.
 - Pedido montado com `..` depois do token do Read.ai (`read-ai/<token>/../../x`) sai do `location` protegido e, com o upstream fora, vai ao `error.log` do nginx. Só quem já tem o token monta esse pedido.
+
+## Emergência antes da virada (23/12/2026)
+- CMIaM: enviar R17 ao CMCRM em `preparing` (hoje só ao CMPEX). Sem isso a virada fica recusada por falta de material dos administradores.
+- CMIaM: publicar SDK com `system_event` em R03 (`identity`); o CMCRM anuncia `identity` e hoje responde `TRIGGER_NOT_ALLOWED` nesse formato.
+- Contrato x CMPEX: o CMPEX aceita R06/R19 em `preparing`; o contrato §4.1 e o vetor do SDK mandam recusar, e o CMCRM segue o contrato (o feed P05 cobre suspensão e desligamento). Eliminação (R19) pedida em `preparing` precisa ser repetida depois da virada.
+- Janela estreita entre o relatório da virada e o commit: recusa do feed que chegue nela tira o material sem barrar a virada (falha fechado: a pessoa não entra).

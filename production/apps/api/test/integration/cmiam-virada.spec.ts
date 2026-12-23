@@ -14,7 +14,12 @@ import {
   type SyntheticOrg,
   type SyntheticUser,
 } from "../helpers/test-db.js";
-import { ambienteDeContingencia, prepararVirada } from "../helpers/virada.js";
+import {
+  ambienteDeContingencia,
+  marcarFeedLido,
+  materialDosAdministradores,
+  prepararVirada,
+} from "../helpers/virada.js";
 
 /** A virada: lista de quem perde o acesso, confirmação escrita e recusa sem contingência. */
 const OPERADOR = "teste-virada";
@@ -61,6 +66,8 @@ describe("virada para managed", () => {
 
   it("sem pepper ou sem endereço da sonda, recusa mesmo com o resto pronto", async () => {
     await prepararVirada(iamAdmin, org, OPERADOR);
+    await materialDosAdministradores(org);
+    await marcarFeedLido(org);
     const { confirmacao } = await relatorio();
     await expect(virar(confirmacao, {})).rejects.toThrow(/pepper.*CMIAM_PROBE_BASE_URL/);
     expect(await modo()).toBe("preparing");

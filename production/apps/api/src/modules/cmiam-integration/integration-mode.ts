@@ -1,5 +1,5 @@
 import { withTenant, type Database } from "db";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 /**
  * F3 do CMIaM (19/11/2026) — o interruptor da integração, POR ORGANIZAÇÃO.
@@ -56,4 +56,17 @@ export async function readIntegrationMode(
     throw new Error(`iam_integration.integration_mode inválido: ${String(row.integration_mode)}`);
   }
   return row.integration_mode;
+}
+
+/** O modo DENTRO da transação de quem vai agir sobre ele. */
+export async function emPreparacao(
+  trx: Transaction<Database>,
+  organizationId: string,
+): Promise<boolean> {
+  const row = await trx
+    .selectFrom("iam_integration")
+    .select("integration_mode")
+    .where("organization_id", "=", organizationId)
+    .executeTakeFirst();
+  return row?.integration_mode === "preparing";
 }

@@ -20,6 +20,8 @@ Seções do menu de Administração: Visão Geral, Usuários e Acessos, Comercia
 
 **Com o CMIaM ligado**: a entrada é pelo botão **Entrar pelo CMIaM**. E-mail e senha só aparecem com o CMIaM fora do ar ou durante a janela de emergência, que é aberta no servidor. A conta sem vínculo com o CMIaM não entra.
 
+**Antes da virada para o CMIaM**: o relatório da virada, gerado no servidor, lista quem está sem acesso de emergência. Cada administrador vinculado precisa entrar uma vez no CMIaM antes; sem isso a virada não liga.
+
 A lista de usuários mostra também o último acesso ao CMCRM, o segundo fator e a origem (CMIaM ou diretório), e tem busca por nome ou e-mail. "Não informado" quer dizer que o CMIaM ainda não enviou o dado.
 
 A conta vinculada não se desativa nem se remove no CMCRM. A linha mostra "Abrir o CMIaM", que abre a ficha da pessoa, e o desligamento é feito lá. A conta sem vínculo continua sendo desativada e removida aqui. A aba **Política de senha** fica só para leitura.

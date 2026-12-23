@@ -34,11 +34,12 @@ export function groupByCategory(capabilities: CapabilityDto[]): [string, Capabil
 }
 
 /**
- * Aviso fixo junto da matriz: o preenchimento automático das duas permissões de contas sem
- * responsável (migration 0120) vale só para os perfis que já existiam em 16/11/2026.
+ * Aviso junto da matriz EDITÁVEL: o preenchimento automático das duas permissões de contas sem
+ * responsável (migration 0120) vale só para os perfis que já existiam naquela atualização. Na
+ * consulta não aparece: ali não há o que marcar.
  */
 export const NEW_PROFILE_NOTICE =
-  "Perfil criado depois de 16/11/2026 não ganha estas permissões sozinho: marque-as aqui.";
+  "As permissões de atender contas sem responsável e de trocar o responsável não entram sozinhas em perfil novo: marque as que este perfil precisa.";
 
 export function CapabilityMatrix({
   capabilities,

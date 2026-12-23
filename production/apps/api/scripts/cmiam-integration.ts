@@ -67,6 +67,12 @@ function imprimirRelatorio(r: Awaited<ReturnType<typeof relatorioDaVirada>>): vo
       `  - ${c.name} <${c.email}> (${c.role === "org_admin" ? "Administrador" : "Membro"})`,
     );
   }
+  console.log(`vinculadas SEM ACESSO DE EMERGÊNCIA (CMIaM fora do ar): ${r.semEmergencia.length}`);
+  for (const c of r.semEmergencia) {
+    console.log(
+      `  - ${c.name} <${c.email}> (${c.role === "org_admin" ? "Administrador" : "Membro"})`,
+    );
+  }
   for (const p of r.pendencias) console.log(`impede a virada: ${p}`);
   if (r.pendencias.length === 0) {
     console.log(

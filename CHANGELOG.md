@@ -4,6 +4,13 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Acesso de emergência por pessoa antes da virada (23/12/2026, integracao-2212, não publicado)
+- O material de emergência de cada pessoa (R17) é aceito já em `preparing`. O login local não muda até a virada.
+- Pessoa suspensa ou desligada no CMIaM durante o `preparing` perde o material na hora (feed de segurança), e uma R17 atrasada não o recria.
+- `cutover-report` lista quem está sem acesso de emergência. A virada recusa administrador vinculado sem material, chave de limite ausente e feed não lido nos últimos 5 minutos.
+- **Instalação:** rode `infra/dedicated/gerar-segredos-cmiam.sh` antes do primeiro `up`. Migration 0171 (só permissão de leitura).
+- A consulta dos Perfis de acesso não manda mais marcar permissões; na edição, o aviso perdeu a data interna.
+
 ### Credencial em claro nos registros (23/12/2026, mascara-credenciais-2212)
 - **Defeito medido em teste.** A linha de acesso da API gravava a URL inteira (`code` e `state` do login, token do webhook do Read.ai no caminho); o log de erro gravava o texto da exceção sem máscara. Com o painel de erros ligado (`GLITCHTIP_DSN`), o evento levava cabeçalhos (inclusive `x-pair-key`), cookie, `Authorization` e corpo, com senha. O nginx da instalação gravava o token do Read.ai no log de acesso, e o `error_log` repetia a linha crua do pedido. A imagem web servida por nginx recebe a mesma proteção, e os erros de renovação de agenda e e-mail e o do heartbeat também passam pela máscara.
 - **Agora.** Uma regra só (`packages/integrations-security/src/redaction.ts`) para linha de acesso, pino (API e worker), `console`, painel de erros (API e web), spans do OTel, coleta de logs do heartbeat e relato de problema. No painel de erros, da requisição vão só método e URL sem query. No nginx, o token do caminho sai mascarado e as três rotas com segredo na URL registram erro só a partir de `crit` (o 502 segue no log de acesso).

@@ -202,7 +202,16 @@ Precisa devolver `OK: nenhuma chave de desenvolvimento presente`. Se acusar
 de bootstrap (passo 6) cria organização duplicada em vez de recusar. Desde 03/12/2026 a própria API
 recusa subir com essa chave `true` e `NODE_ENV=production` (erro na partida, mensagem nomeia a chave).
 
-### 3.5 IP do cliente e integração com o CMIaM (opcional enquanto `integration_mode='local'`)
+### 3.5 IP do cliente, segredos de emergência e integração com o CMIaM
+
+**Segredos de emergência (toda instalação, antes do primeiro `up`).**
+
+```bash
+sudo ./gerar-segredos-cmiam.sh   # cria cmiam/contingency-pepper e contingency-limit-key e aponta o api.env
+```
+
+O script não troca arquivo que já existe e não imprime valor. Guarde a pasta `cmiam/` fora do backup
+do banco. Sem os dois arquivos, `cmiam-integration mode managed` recusa a virada.
 
 **IP do cliente atrás do `proxy` (recomendado em toda instalação).** Sem configuração, o `request.ip`
 da API é o do contêiner do nginx: o limite global por IP (600 pedidos/60 s) e o de login (20 por
@@ -231,15 +240,13 @@ contêiner `proxy` (`docker inspect cmcrm-dedicated-proxy`), sabendo que ele mud
 recriado.
 
 **Material do CMIaM.** Em `integration_mode='local'` (o padrão) nada abaixo é necessário. Para parear
-com o CMIaM, crie o diretório de montagem e coloque os três arquivos, que o `api` lê em
+com o CMIaM, coloque no mesmo diretório os dois arquivos abaixo, que o `api` lê em
 `/etc/cmcrm/cmiam` (somente leitura, fora do banco e fora da imagem):
 
 ```bash
 install -d -o 1000 -g 1000 -m 700 cmiam        # ou CMCRM_CMIAM_DIR=<outro caminho> no .env
 install -o 1000 -g 1000 -m 644 <CA da instalação>   cmiam/cmiam-ca.pem
 install -o 1000 -g 1000 -m 600 <chave Ed25519 do cliente> cmiam/cmiam-client.key
-install -o 1000 -g 1000 -m 600 <pepper de 32 bytes>        cmiam/contingency-pepper
-install -o 1000 -g 1000 -m 600 <outros 32 bytes, DIFERENTES> cmiam/contingency-limit-key
 ```
 
 O dono é o uid 1000 porque a imagem roda como `USER node`; com outro dono e modo 600 a API não lê.
@@ -328,8 +335,11 @@ conta mestre com `scripts/f4-senha-do-master.ts --email=<mestre>` (sem `--senha`
 um arquivo 600).
 
 **Virada (`mode managed`).** Rode `cmiam-integration cutover-report`: ele lista quem fica sem acesso
-e o que impede a virada (administrador sem vínculo, falta de conta mestre ativa, de chave
-`contingency`, de pepper ou de `CMIAM_PROBE_BASE_URL`). Sem pendência, ele imprime a frase de
+quem está sem acesso de emergência
+e o que impede a virada (administrador sem vínculo ou sem material de emergência, falta de conta
+mestre ativa, de chave `contingency`, de pepper, de chave de limite, de `CMIAM_PROBE_BASE_URL` ou do
+feed de segurança lido nos últimos 5 minutos). O material de cada pessoa chega por R17, aceito já em
+`preparing`, quando ela entra no CMIaM. Sem pendência, ele imprime a frase de
 confirmação; ligue com `mode managed --confirmacao="SEM ACESSO: N (xxxxxxxx)"`. Se a lista mudar,
 a frase antiga deixa de valer. Em `managed`, conta sem vínculo não entra.
 

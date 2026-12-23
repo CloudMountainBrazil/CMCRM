@@ -1069,3 +1069,6 @@ Teste `apps/api/test/unit/credencial-no-registro.spec.ts`, vermelho antes (8 seg
 **Junção na `integracao-2212`.** nginx 1.27.4 (o da instalação e o da imagem web) com o repasse recusando a conexão: pedidos malformados (400, 405, 413, 501), decididos antes do `location`, não geram linha no `error.log` em `warn`; rotas com segredo na URL também não; o pedido de controle aparece. Colunas de erro gravadas no banco: `infra/temporal/test/colunas-de-erro-mascara.spec.ts` e `apps/api/test/unit/ai-run-erro-mascara.spec.ts`.
 
 Suíte inteira sobre `98edd736` (cmcrm-dev-01, bancos em memória, Greenmail real): 3.265 testes, 3.262 passaram, 0 falhou, 3 pulados (API 2.178, web 667, worker 289, `integrations-security` 62, `db` 34, `ai-gateway` 25, `update-plan` 10). `typecheck` e `lint` sem erro. Playwright (`e2e`) não rodou.
+
+## Emergência por pessoa antes da virada (23/12/2026, integracao-2212)
+Vermelho antes: 6 de 8 casos de `cmiam-emergencia-preparing.spec.ts` falhavam no código anterior (R17 409 em `preparing`). Depois: `test/integration/cmiam-*` + `test/migrations/iam-*` 485 passam, 1 falha do próprio teste (mestre sem material), 1 pulado; refeitos os arquivos tocados: `cmiam-emergencia-preparing` 8/8, virada, códigos e rotas verdes; tela 11/11; typecheck de api e web ok. Suíte inteira e e2e não rodaram. Não provado contra CMIaM real.

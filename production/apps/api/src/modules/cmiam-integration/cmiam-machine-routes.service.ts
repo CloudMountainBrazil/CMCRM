@@ -83,7 +83,7 @@ import {
   countTeamSalesTargets,
   isValidTeamManager,
 } from "../users-teams/team-rules.js";
-import { readIntegrationMode } from "./integration-mode.js";
+import { emPreparacao, readIntegrationMode } from "./integration-mode.js";
 import { revogarSessoesLocaisDeContasGeridas } from "./managed-account.js";
 
 /** Resposta pronta para o transporte: status, corpo (envelope do contrato) e `Retry-After`. */
@@ -3254,6 +3254,14 @@ export class CmiamMachineRoutesService {
             adminUserId = await this.requireProductAdmin(trx, req);
           }
 
+          // Antes da virada, R17 atrasada não recria o material de quem está recusado.
+          if (
+            (await emPreparacao(trx, organizationId)) &&
+            (await this.recusaVigente(trx, organizationId, item.localUserId))
+          ) {
+            return "unchanged";
+          }
+
           const codigosAntigos =
             item.codigos !== null && (await this.codigosSaoAtrasados(trx, organizationId, item));
           let result = await this.gravarMaterial(trx, organizationId, item, pepper);
@@ -3319,6 +3327,26 @@ export class CmiamMachineRoutesService {
         },
       };
     }
+  }
+
+  /** Recusa do feed P05 ainda aberta, pela mesma regra do login de contingência. */
+  private async recusaVigente(
+    trx: Trx,
+    organizationId: string,
+    localUserId: string,
+  ): Promise<boolean> {
+    const linha = await sql`
+      select 1
+        from iam_refusal_ledger r
+        join iam_account_link l
+          on l.organization_id = r.organization_id and l.local_user_id = r.local_user_id
+       where r.organization_id = ${organizationId}
+         and r.local_user_id = ${localUserId}
+         and r.cleared_at is null
+         and r.identity_epoch >= coalesce(l.last_known_epoch, 0)
+       limit 1
+    `.execute(trx);
+    return linha.rows.length > 0;
   }
 
   /**

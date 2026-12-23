@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   authenticateMachineRequest,
+  matchMachineRoute,
   type MachineAuthHooks,
   type MachineAuthResult,
   type RawMachineRequest,
@@ -16,6 +17,13 @@ import { readIntegrationMode } from "./integration-mode.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/**
+ * R17 vale também em `preparing`: o acesso de emergência chega ANTES da virada (doc 03 §4.1, como o
+ * CMPEX). O SDK 0.7.0 a declara `managed`, então o produto apresenta `managed` SÓ para ela.
+ * Assinatura, chave, escopo, gatilho, `jti` e licença seguem com o SDK. O login de contingência
+ * continua fechado fora de `managed`, e R06/R19 seguem só em `managed` (suspensão e desligamento em
+ * `preparing` chegam pelo feed P05).
+ */
 /**
  * `organization_id` do payload de um JWS compacto, LIDO SEM VERIFICAR a assinatura. Serve só para
  * escolher em que organização procurar o `kid` (`iam_machine_key` tem RLS por tenant). Nunca é
@@ -63,6 +71,7 @@ export class CmiamMachineAuthService {
 
   authenticate(raw: RawMachineRequest, clientIp: string): Promise<MachineAuthResult> {
     const organizationId = unverifiedOrganizationId(raw.authorization);
+    const rota = matchMachineRoute(raw.method, raw.target.split("?", 1)[0] ?? "")?.id ?? "";
     const hooks: MachineAuthHooks = {
       findKey: async (kid) => {
         const own = organizationId ? await findMachineKey(this.db, organizationId, kid) : undefined;
@@ -74,7 +83,10 @@ export class CmiamMachineAuthService {
       limitByKid: (kid, route) => this.limits.byKid(kid, route),
       recordJti: (jti, retainUntilSec) =>
         recordMachineJti(this.db, organizationId as string, jti, retainUntilSec),
-      integrationMode: () => readIntegrationMode(this.db, organizationId as string),
+      integrationMode: async () => {
+        const modo = await readIntegrationMode(this.db, organizationId as string);
+        return modo === "preparing" && rota === "R17" ? "managed" : modo;
+      },
       licenseBlocked: async () => (await getEffectiveBlockMode(this.db)) !== null,
       routeAvailable: (route) => IMPLEMENTED_ROUTES.includes(route),
     };

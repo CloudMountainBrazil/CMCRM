@@ -39,7 +39,6 @@ import {
   CreateProfileDialog,
   DeleteProfileButton,
   groupByCategory,
-  NEW_PROFILE_NOTICE,
   EditProfileDialog,
 } from "./PermissionProfileDialogs.js";
 import { EditTeamDialog, TeamStateActions } from "./TeamDialogs.js";
@@ -755,7 +754,6 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                           </div>
                         )}
                       </div>
-                      <p className="font-sans type-aux text-text-soft">{NEW_PROFILE_NOTICE}</p>
                       <div className="flex flex-col gap-3">
                         {groupByCategory(capabilities).map(([category, items]) => (
                           <section key={category} aria-label={category} className="flex flex-col">
