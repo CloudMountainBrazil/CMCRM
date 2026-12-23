@@ -65,8 +65,8 @@ function AvisoGeridoNoCmiam({ url }: { url: string }) {
       className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-3 font-sans type-aux text-text-soft sm:flex-row sm:items-center sm:justify-between"
     >
       <span>
-        Usuários, equipes e perfis de acesso desta organização são geridos no CMIaM. Para convidar,
-        trocar o perfil, desativar ou remover alguém, use o CMIaM.
+        Usuários, equipes e perfis de acesso desta organização são geridos no CMIaM. Aqui você só
+        consulta: para convidar, trocar o perfil, desativar ou remover alguém, use o CMIaM.
       </span>
       {/* Decisão do dono (09/12/2026): botão com a logo oficial do CMIaM. */}
       <AbrirCmiam url={url} testId="abrir-cmiam" />
@@ -525,6 +525,11 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                                   ) : null}
                                 </span>
                                 <span className="font-normal text-text-muted">{user.email}</span>
+                                {gerido && user.linkedToCmiam === false ? (
+                                  <span className="block font-normal text-text-muted">
+                                    Sem vínculo com o CMIaM
+                                  </span>
+                                ) : null}
                               </span>
                             </td>
                             <td className="hidden px-3 py-2 text-text-soft sm:table-cell">

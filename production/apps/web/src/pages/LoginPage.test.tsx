@@ -56,8 +56,9 @@ describe("LoginPage (padrão de login da casa)", () => {
     expect(screen.queryByText(/Sua conta foi desativada/)).toBeNull();
   });
 
-  it("mostra rótulos, placeholders e botão do padrão, sem título nem subtítulo", () => {
+  it("mostra rótulos, placeholders e botão do padrão, sem título nem subtítulo", async () => {
     render(<LoginPage />);
+    await screen.findByLabelText("Senha");
     expect(screen.getByLabelText("E-mail Corporativo")).toHaveProperty(
       "placeholder",
       "voce@empresa.com",
@@ -72,6 +73,7 @@ describe("LoginPage (padrão de login da casa)", () => {
     let concluir: ((v: { mustChangePassword: boolean }) => void) | undefined;
     entrar = () => new Promise((resolve) => (concluir = resolve));
     render(<LoginPage />);
+    await screen.findByLabelText("Senha");
     fireEvent.change(screen.getByLabelText("E-mail Corporativo"), { target: { value: "a@b.co" } });
     fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
@@ -84,6 +86,7 @@ describe("LoginPage (padrão de login da casa)", () => {
     let recusar: ((e: Error) => void) | undefined;
     entrar = () => new Promise((_, reject) => (recusar = reject));
     render(<LoginPage />);
+    await screen.findByLabelText("Senha");
     fireEvent.change(screen.getByLabelText("E-mail Corporativo"), { target: { value: "a@b.co" } });
     fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
@@ -93,7 +96,7 @@ describe("LoginPage (padrão de login da casa)", () => {
     );
   });
 
-  it("start 404 (null): nenhum botão de login único", async () => {
+  it("sem CMIaM (404): o formulário de sempre, sem o botão do CMIaM", async () => {
     render(<LoginPage />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Entrar" })).toBeTruthy());
     expect(screen.queryByRole("button", { name: "Entrar pelo CMIaM" })).toBeNull();

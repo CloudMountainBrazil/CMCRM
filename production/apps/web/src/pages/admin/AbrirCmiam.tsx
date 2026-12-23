@@ -51,6 +51,7 @@ export function AbrirCmiam({
     >
       {compacto ? null : <img src={cmiamLogo} alt="Logo do CMIaM" className="h-6 w-auto" />}
       <span>Abrir o CMIaM</span>
+      <span aria-hidden="true">↗</span>
     </a>
   );
 }

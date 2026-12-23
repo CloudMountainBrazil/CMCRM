@@ -27,6 +27,57 @@ function AvisoDaEntrada({ children }: { children: ReactNode }) {
   );
 }
 
+/** Os avisos e o botão do CMIaM. Fora de instalação integrada não mostra nada. */
+function SituacaoDoCmiam({
+  estado,
+  comSenha,
+  indo,
+  onEntrar,
+}: {
+  estado: EntradaUnica | null | undefined;
+  comSenha: boolean;
+  indo: boolean;
+  onEntrar: () => void;
+}) {
+  return (
+    <>
+      {estado?.mode === "contingency" ? (
+        <AvisoDaEntrada>
+          <strong>O CMIaM está fora do ar.</strong> Você ainda pode entrar aqui com o mesmo e-mail e
+          senha.
+        </AvisoDaEntrada>
+      ) : null}
+      {estado?.emergencia ? (
+        <AvisoDaEntrada>
+          <strong>Janela de emergência aberta.</strong> Só a conta mestre entra com e-mail e senha.
+        </AvisoDaEntrada>
+      ) : null}
+      {estado?.mode === "unavailable" ? (
+        <AvisoDaEntrada>
+          <strong>O CMIaM está indisponível no momento.</strong> Tente de novo em instantes ou fale
+          com o administrador.
+        </AvisoDaEntrada>
+      ) : null}
+
+      {estado?.mode === "redirect" ? (
+        <button
+          type="button"
+          disabled={indo}
+          onClick={onEntrar}
+          aria-busy={indo}
+          className={
+            comSenha
+              ? "w-full rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 border border-slate-300 py-2.5 font-sans text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+              : "w-full rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 bg-brand-600 py-2.5 font-sans text-sm font-semibold text-white transition-colors hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
+          }
+        >
+          {indo ? "Entrando…" : "Entrar pelo CMIaM"}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * `/login` — F4 do doc 17: deixou de ser passagem e virou A TELA.
  *
@@ -72,7 +123,8 @@ export function LoginPage() {
       : consumirAvisoDeEntrada(),
   );
   const [entrando, setEntrando] = useState(false);
-  const [entradaUnica, setEntradaUnica] = useState<EntradaUnica | null>(null);
+  // `undefined` = ainda perguntando: sem isto o formulário piscava antes do botão do CMIaM.
+  const [entradaUnica, setEntradaUnica] = useState<EntradaUnica | null | undefined>(undefined);
   const [indoParaOLoginUnico, setIndoParaOLoginUnico] = useState(false);
 
   useEffect(() => {
@@ -123,43 +175,20 @@ export function LoginPage() {
   // Instalação integrada: a senha só aparece aqui com o CMIaM fora (contingência) ou em emergência.
   const comSenha =
     entradaUnica === null ||
-    entradaUnica.mode === "contingency" ||
-    entradaUnica.emergencia === true;
+    entradaUnica?.mode === "contingency" ||
+    entradaUnica?.emergencia === true;
 
   return (
     <TelaDeEntrada>
       <form onSubmit={enviar} className="w-full space-y-4">
         {erro ? <AvisoDeErroDeEntrada message={erro} /> : null}
 
-        {entradaUnica?.mode === "contingency" ? (
-          <AvisoDaEntrada>
-            <strong>O CMIaM está fora do ar.</strong> Você ainda pode entrar aqui com o mesmo e-mail
-            e senha.
-          </AvisoDaEntrada>
-        ) : null}
-        {entradaUnica?.emergencia ? (
-          <AvisoDaEntrada>
-            <strong>Janela de emergência aberta.</strong> Só a conta mestre entra com e-mail e
-            senha.
-          </AvisoDaEntrada>
-        ) : null}
-        {entradaUnica?.mode === "unavailable" ? (
-          <AvisoDaEntrada>
-            <strong>O CMIaM está indisponível no momento.</strong> Tente de novo em instantes ou
-            fale com o administrador.
-          </AvisoDaEntrada>
-        ) : null}
-
-        {entradaUnica?.mode === "redirect" ? (
-          <button
-            type="button"
-            disabled={indoParaOLoginUnico}
-            onClick={() => void irParaOLoginUnico()}
-            className="w-full rounded-lg border border-slate-300 py-2.5 font-sans text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            Entrar pelo CMIaM
-          </button>
-        ) : null}
+        <SituacaoDoCmiam
+          estado={entradaUnica}
+          comSenha={comSenha}
+          indo={indoParaOLoginUnico}
+          onEntrar={() => void irParaOLoginUnico()}
+        />
 
         {comSenha ? (
           <>
@@ -224,7 +253,9 @@ export function LoginPage() {
             <AuxiliarDeEntrada>
               {entradaUnica?.mode === "contingency"
                 ? "Nunca entrou antes, ou esqueceu a senha? Aguarde o CMIaM voltar ou fale com o administrador."
-                : "Esqueceu a senha? Peça a quem administra o CMCRM na sua organização — ele gera uma senha temporária para você."}
+                : entradaUnica?.emergencia
+                  ? "Use o e-mail e a senha da conta mestre."
+                  : "Esqueceu a senha? Peça a quem administra o CMCRM na sua organização — ele gera uma senha temporária para você."}
             </AuxiliarDeEntrada>
           </>
         ) : null}
