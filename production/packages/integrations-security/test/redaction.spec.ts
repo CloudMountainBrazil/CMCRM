@@ -59,6 +59,12 @@ describe("regra única de máscara", () => {
     );
   });
 
+  it("code/state da requisição e Authorization de outro esquema", () => {
+    limpo(JSON.stringify(redactData({ query: { code: "SEG-1", state: "SEG-2" } })));
+    expect(redactData({ code: "57P01" })).toEqual({ code: "57P01" });
+    limpo(redactText("Authorization: Digest username=SEG-1, response=SEG-2"));
+  });
+
   it("objeto e Error, sem alterar o original", () => {
     const erro = new Error("falhou com Bearer SEG-1");
     const entrada = { err: erro, headers: { "x-pair-key": "SEG-2" }, input_tokens: 3 };

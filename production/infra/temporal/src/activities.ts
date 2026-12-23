@@ -1,3 +1,4 @@
+import { redactData } from "integrations-security";
 import { randomUUID } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
 import { Connection, WorkflowClient } from "@temporalio/client";
@@ -1297,7 +1298,7 @@ export async function persistDocumentResultActivity(input: PersistDocumentResult
         num_chunks: input.numChunks ?? 0,
         embedded_chunks: input.embeddedChunks ?? 0,
         total_embedding_cost_usd: input.totalEmbeddingCostUsd ?? 0,
-        error_message: input.errorMessage ?? null,
+        error_message: redactData(input.errorMessage ?? null),
       })
       .where("id", "=", input.documentId)
       .execute();
@@ -1452,7 +1453,7 @@ export async function persistMessageAttachmentScanResultActivity(
       .set({
         status: input.status,
         scan_verdict: input.scanVerdict,
-        error_message: input.errorMessage ?? null,
+        error_message: redactData(input.errorMessage ?? null),
       })
       .where("id", "=", input.attachmentId)
       .execute();
@@ -1592,7 +1593,7 @@ export async function persistMeetingResultActivity(input: PersistMeetingResultIn
         transcript_provider: input.transcriptProvider ?? null,
         briefing_summary: input.briefingSummary ?? null,
         briefing_action_items: input.briefingActionItems ?? null,
-        processing_error: input.errorMessage ?? null,
+        processing_error: redactData(input.errorMessage ?? null),
       })
       .where("id", "=", input.meetingId)
       .execute();
@@ -2055,7 +2056,7 @@ async function finishAiRun(db: Kysely<Database>, organizationId: string, runId: 
         ...(patch.origin !== undefined ? { origin: patch.origin } : {}),
         ...(patch.costUsd !== undefined ? { cost_usd: String(patch.costUsd) } : {}),
         ...(patch.relatedApprovalId !== undefined ? { related_approval_id: patch.relatedApprovalId } : {}),
-        ...(patch.errorMessage !== undefined ? { error_message: patch.errorMessage } : {}),
+        ...(patch.errorMessage !== undefined ? { error_message: redactData(patch.errorMessage) } : {}),
         finished_at: new Date().toISOString(),
       })
       .where("id", "=", runId)
@@ -3336,14 +3337,14 @@ export async function runImapPoll(): Promise<ImapPollResult> {
       await withTenant(db, { organizationId }, async (trx) => {
         await trx
           .updateTable("integration_custom_email_connections")
-          .set({ status: result.status, error_message: result.errorMessage, last_synced_at: new Date().toISOString() })
+          .set({ status: result.status, error_message: redactData(result.errorMessage), last_synced_at: new Date().toISOString() })
           .where("id", "=", connection.id)
           .execute();
 
         const becameError = result.status === "erro" && connection.previousStatus !== "erro";
         if (becameError || result.messagesIngested > 0) {
           const notification = becameError
-            ? { kind: "integracao_sync", title: `E-mail (${connection.username}): falha na sincronização`, body: result.errorMessage ?? "falha ao sincronizar." }
+            ? { kind: "integracao_sync", title: `E-mail (${connection.username}): falha na sincronização`, body: redactData(result.errorMessage ?? "falha ao sincronizar.") }
             : { kind: "integracao_sync", title: `E-mail (${connection.username}): sincronização concluída`, body: `${result.messagesIngested} mensagem(ns) nova(s) importada(s).` };
           if (connection.user_id) {
             await notifyUser(trx, organizationId, connection.user_id, { ...notification, route: "/app/admin/integrations", sourceTable: "integration_custom_email_connections", sourceId: connection.id });
@@ -3433,7 +3434,7 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
           withTenant(db, { organizationId: org.id }, (trx) =>
             trx
               .updateTable("integration_connections")
-              .set({ calendar_sync_cursor: result.nextCursor, calendar_last_synced_at: new Date().toISOString(), calendar_sync_error_message: result.errorMessage })
+              .set({ calendar_sync_cursor: result.nextCursor, calendar_last_synced_at: new Date().toISOString(), calendar_sync_error_message: redactData(result.errorMessage) })
               .where("id", "=", connection.id)
               .execute(),
           ).then(() => undefined),
@@ -3467,7 +3468,7 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
           withTenant(db, { organizationId: org.id }, (trx) =>
             trx
               .updateTable("integration_calendar_connections")
-              .set({ sync_cursor: result.nextCursor, last_synced_at: new Date().toISOString(), status: result.status, error_message: result.errorMessage })
+              .set({ sync_cursor: result.nextCursor, last_synced_at: new Date().toISOString(), status: result.status, error_message: redactData(result.errorMessage) })
               .where("id", "=", connection.id)
               .execute(),
           ).then(() => undefined),
@@ -3495,7 +3496,7 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
         await withTenant(db, { organizationId: item.organizationId }, (trx) => {
           const notification =
             result.status === "erro"
-              ? { kind: "integracao_sync", title: `${item.label}: falha na sincronização`, body: result.errorMessage ?? "falha ao sincronizar." }
+              ? { kind: "integracao_sync", title: `${item.label}: falha na sincronização`, body: redactData(result.errorMessage ?? "falha ao sincronizar.") }
               : { kind: "integracao_sync", title: `${item.label}: sincronização concluída`, body: `${result.eventsUpserted} evento(s) sincronizado(s).` };
           return notifyUser(trx, item.organizationId, item.ownerUserId, { ...notification, route: "/app/calendar" });
         });

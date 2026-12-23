@@ -312,6 +312,11 @@ services:
             location ~ ^/api/integrations/(webhooks/read-ai/|oauth/(google|microsoft)/callback) {
                 error_log /dev/stderr crit;
                 error_log /var/log/cmcrm/error.log crit;
+                # Mesmos limites de `/api/`: este location tem precedência sobre ele.
+                client_max_body_size ${CMCRM_PROXY_MAX_BODY_MB:-64}m;
+                proxy_read_timeout 120s;
+                proxy_send_timeout 120s;
+                client_body_timeout 120s;
                 proxy_pass $$api_up;
                 proxy_set_header Host $$host;
                 proxy_set_header X-Real-IP $$remote_addr;

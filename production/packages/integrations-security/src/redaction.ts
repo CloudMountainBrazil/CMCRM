@@ -25,6 +25,11 @@ const NOMES = [
   "databaseurl",
   "recoverycode",
   "invitecode",
+  "codigorecuperacao",
+  "codigoderecuperacao",
+  "codigoconvite",
+  "codigodeconvite",
+  "contingencycode",
 ];
 
 function chaveSensivel(chave: string): boolean {
@@ -45,7 +50,9 @@ const URL_COM_CREDENCIAL_RE =
 const TOKEN_NO_CAMINHO_RE = /(\/integrations\/webhooks\/read-ai\/)(?!:)[^/\s"'?#]+/gi;
 const TRECHO_COM_QUERY_RE = /(?<![^\s"'?#])([^\s"'?#]+)\?(?!\[REDACTED\])[^\s"'#]+/g;
 const PARAMETRO_SOLTO_RE = /([?&#](?:code|state|key|sig)=)[^&\s"']+/gi;
-const COOKIE_RE = /\b((?:set-)?cookie)\s{0,4}[:=]\s{0,4}(?!\[REDACTED\])[^\s"'{[][^\r\n"']*/gi;
+/** Cabeçalho cujo valor vai até o fim da linha. `Bearer`/`Basic` já saíram antes. */
+const COOKIE_RE =
+  /\b((?:set-)?cookie|authorization)\s{0,4}[:=]\s{0,4}(?!\[REDACTED\]|Bearer\b|Basic\b)[^\s"'{[][^\r\n"']*/gi;
 /** Só o nome e o separador; o valor é lido à parte quando o nome é sensível. */
 const NOME_E_SEPARADOR_RE = /(?<![\w-])([\w-]+)(?:["']\s{0,4}|\s{0,4})[:=]\s{0,4}/g;
 const VALOR_RE = /"(?:[^"\\\r\n]|\\.)*"|'[^'\r\n]*'|[^\s"']+/y;
@@ -99,7 +106,11 @@ export function redactUrl(url: string): string {
  * percorre objeto simples, lista e `Error`; instância de classe (`req`, `res`, `Buffer`) fica como
  * está, porque quem a serializa é o serializador dela. Nunca altera o objeto recebido.
  */
-export function redactData<T>(valor: T, vistos = new WeakMap<object, unknown>()): T {
+export function redactData<T>(
+  valor: T,
+  vistos = new WeakMap<object, unknown>(),
+  deRequisicao = false,
+): T {
   if (typeof valor === "string") return redactText(valor) as T;
   if (valor === null || typeof valor !== "object") return valor;
   const jaVisto = vistos.get(valor);
@@ -121,15 +132,16 @@ export function redactData<T>(valor: T, vistos = new WeakMap<object, unknown>())
     chaves.push(...["message", "stack", "cause"].filter((c) => c in valor && !chaves.includes(c)));
   for (const chave of chaves) {
     const item = (valor as Record<string, unknown>)[chave];
+    // `code` e `state` só são segredo vindos da requisição: fora dela são código de erro e estado.
     const esconder =
       !Array.isArray(valor) &&
-      chaveSensivel(chave) &&
+      (chaveSensivel(chave) || (deRequisicao && /^(code|state)$/i.test(chave))) &&
       item !== null &&
       item !== undefined &&
       typeof item !== "number" &&
       typeof item !== "boolean";
     Object.defineProperty(saida, chave, {
-      value: esconder ? MASCARA : redactData(item, vistos),
+      value: esconder ? MASCARA : redactData(item, vistos, /^(query|body|params)$/i.test(chave)),
       enumerable: !(ehErro && (chave === "message" || chave === "stack")),
       writable: true,
       configurable: true,
