@@ -24,6 +24,7 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  comOperador,
   duplicarNo,
   faltaNoBloco,
   moverNo,
@@ -31,6 +32,7 @@ import {
   novaCondicao,
   novoGrupo,
   OPERADORES,
+  pedeDias,
   pedeValor,
   trocarNo,
   type CampoDeCondicao,
@@ -52,6 +54,8 @@ interface Contexto {
   raiz: Grupo;
   campos: CampoDeCondicao[];
   resultados: Resultados | null;
+  /** O aviso em vermelho só depois de sair do bloco ou de tentar salvar. */
+  mostrarFalta: (id: string) => boolean;
   onChange: (raiz: Grupo) => void;
 }
 
@@ -120,7 +124,7 @@ function Casca({
     isDragging,
   } = useDraggable({ id: no.id });
   const { setNodeRef: refDoDestino, isOver } = useDroppable({ id: no.id });
-  const incompleto = faltaNoBloco(no, ctx.campos);
+  const incompleto = ctx.mostrarFalta(no.id) ? faltaNoBloco(no, ctx.campos) : null;
   const botao = (movimento: Movimento, rotulo: string, icone: ReactNode) => {
     const novo = moverNo(ctx.raiz, no.id, movimento);
     return (
@@ -148,6 +152,7 @@ function Casca({
       role="group"
       aria-label={nome}
       data-testid={`bloco-${no.tipo}`}
+      data-bloco={no.id}
       style={
         transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined
       }
@@ -227,13 +232,14 @@ function Corpo({ no, nome, ctx }: { no: Condicao; nome: string; ctx: Contexto })
         <Select
           aria-label={`Comparação da ${nome}`}
           value={no.op}
-          onValueChange={(op) => trocar({ op })}
+          onValueChange={(op) => trocar(comOperador(no, op))}
           options={OPERADORES[campo.tipo]}
         />
       </div>
       {pedeValor(no.op) ? (
-        <div className="w-56 max-md:w-full">
+        <div className={pedeDias(no.op) ? "w-36 max-md:w-full" : "w-56 max-md:w-full"}>
           <ValorDoCampo
+            operador={no.op}
             id={`${no.id}-valor`}
             rotulo={`Valor da ${nome}`}
             campo={campo}

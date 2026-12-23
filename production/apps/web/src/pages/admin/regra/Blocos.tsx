@@ -41,5 +41,9 @@ export function Bloco({
 }
 
 export function Falta({ children }: { children: ReactNode }) {
-  return <p className="type-aux font-semibold text-danger">{children}</p>;
+  return (
+    <p role="alert" className="type-aux font-semibold text-danger">
+      {children}
+    </p>
+  );
 }

@@ -108,6 +108,7 @@ export interface AutomationSimulationNode {
 export interface AutomationSimulationDto {
   passou: boolean;
   condicao: AutomationSimulationNode | null;
+  tarefa?: { titulo: string; descricao: string; responsavel: string | null };
 }
 
 /** Só leitura: avalia a condição contra um registro, sem executar a ação. */
@@ -116,6 +117,8 @@ export function simulateAutomationRule(payload: {
   triggerType: AutomationTriggerType;
   entityId: string;
   condition?: Record<string, unknown>;
+  taskTitle?: string;
+  taskDescription?: string;
 }): Promise<AutomationSimulationDto> {
   return apiPost("/automation-rules/simulate", payload);
 }

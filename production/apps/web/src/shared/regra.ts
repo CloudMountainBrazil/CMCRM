@@ -8,7 +8,9 @@ import { OPPORTUNITY_ORIGINS } from "../api/opportunities.js";
 import { DEAL_TYPE_LABEL, type PipelineDto } from "../api/pipelines.js";
 import type { VerticalDto } from "../api/verticals.js";
 import { DECISION_ROLE_LABEL } from "../pages/people/format.js";
+import { legivel } from "./pecas.js";
 import {
+  pedeDias,
   pedeValor,
   type CampoDeCondicao,
   type Grupo,
@@ -279,6 +281,15 @@ function nomeNaFrase(c: CampoDeCondicao): string {
   return `${c.artigo} ${/^[A-Z]{2}/.test(c.label) ? c.label : c.label.toLowerCase()}`;
 }
 
+function dataQueAndaNaFrase(op: string, valor: string): string | null {
+  if (op === "today") return "for hoje";
+  if (op === "this_week") return "cair nesta semana";
+  if (op === "this_month") return "cair neste mês";
+  if (!pedeDias(op)) return null;
+  const dias = `${valor || "…"} ${valor === "1" ? "dia" : "dias"}`;
+  return op === "next_days" ? `estiver nos próximos ${dias}` : `for de há mais de ${dias}`;
+}
+
 function clausulaNaFrase(no: No, campos: CampoDeCondicao[]): string {
   if (no.tipo === "grupo") {
     const dentro = grupoNaFrase(no, campos) || "…";
@@ -289,6 +300,8 @@ function clausulaNaFrase(no: No, campos: CampoDeCondicao[]): string {
   const nome = nomeNaFrase(c);
   if (no.op === "is_null") return `${nome} estiver sem valor`;
   if (no.op === "is_not_null") return `${nome} tiver algum valor`;
+  const anda = dataQueAndaNaFrase(no.op, no.value);
+  if (anda) return `${nome} ${anda}`;
   const v = valorPorExtenso(c, no.value);
   const data = c.tipo === "data";
   const verbo: Record<string, string> = {
@@ -462,6 +475,12 @@ export function gravarAcao(
   }
 }
 
+export interface Pendencia {
+  /** `id` do controle na tela. */
+  campo: string;
+  texto: string;
+}
+
 /** Conferência de tela; quem decide é o servidor (`isEmail`). */
 function pareceEmail(valor: string): boolean {
   const [usuario, dominio, resto] = valor.split("@");
@@ -470,33 +489,44 @@ function pareceEmail(valor: string): boolean {
   return partes.length > 1 && partes.every(Boolean);
 }
 
-export function faltasDaAcao(acao: AcaoForm, segredoDefinido: boolean): string[] {
-  const falta = (vazio: boolean, mensagem: string) => (vazio ? [mensagem] : []);
+/** O que falta na ação, cada item preso ao campo da tela (o aviso aparece ao sair dele). */
+export function faltasDaAcao(acao: AcaoForm, segredoDefinido: boolean): Pendencia[] {
+  const falta = (campo: string, vazio: boolean, texto: string): Pendencia[] =>
+    vazio ? [{ campo, texto }] : [];
   const vazio = (v: string) => v.trim() === "";
   switch (acao.actionType) {
     case "criar_tarefa":
-      return falta(vazio(acao.taskTitle), "Escreva o título da tarefa.");
+      return falta("auto-task-title", vazio(acao.taskTitle), "Escreva o título da tarefa.");
     case "notificar":
       return [
-        ...falta(acao.notifyTarget === "fixed" && !acao.notifyUserId, "Escolha quem será avisado."),
-        ...falta(vazio(acao.notifyTitle), "Escreva o título do aviso."),
-        ...falta(vazio(acao.notifyRoute), "Escolha a tela que o aviso abre."),
+        ...falta(
+          "auto-notify-user",
+          acao.notifyTarget === "fixed" && !acao.notifyUserId,
+          "Escolha quem será avisado.",
+        ),
+        ...falta("auto-notify-title", vazio(acao.notifyTitle), "Escreva o título do aviso."),
+        ...falta("auto-notify-route", vazio(acao.notifyRoute), "Escolha a tela que o aviso abre."),
       ];
     case "preencher_campo":
-      return falta(!acao.fieldDefinitionId, "Escolha o campo a preencher.");
+      return falta("auto-field-id", !acao.fieldDefinitionId, "Escolha o campo a preencher.");
     case "enviar_email":
       return [
-        ...falta(!pareceEmail(acao.emailTo), "Informe um e-mail válido."),
-        ...falta(vazio(acao.emailSubject), "Escreva o assunto."),
-        ...falta(vazio(acao.emailBody), "Escreva o corpo do e-mail."),
+        ...falta("auto-email-to", !pareceEmail(acao.emailTo), "Informe um e-mail válido."),
+        ...falta("auto-email-subject", vazio(acao.emailSubject), "Escreva o assunto."),
+        ...falta("auto-email-body", vazio(acao.emailBody), "Escreva o corpo do e-mail."),
       ];
     case "chamar_webhook":
       return [
         ...falta(
+          "auto-webhook-url",
           !/^https?:\/\/\S+$/.test(acao.webhookUrl),
           "Informe o endereço com http:// ou https://.",
         ),
-        ...falta(!segredoDefinido && vazio(acao.webhookSecret), "Informe o segredo de assinatura."),
+        ...falta(
+          "auto-webhook-secret",
+          !segredoDefinido && vazio(acao.webhookSecret),
+          "Informe o segredo de assinatura.",
+        ),
       ];
   }
 }
@@ -508,7 +538,7 @@ export function acaoNaFrase(
 ): string {
   switch (acao.actionType) {
     case "criar_tarefa":
-      return `criar a tarefa ${acao.taskTitle.trim() || "…"}`;
+      return `criar a tarefa ${legivel(acao.taskTitle).trim() || "…"}`;
     case "notificar": {
       const quem =
         acao.notifyTarget === "org_admins"

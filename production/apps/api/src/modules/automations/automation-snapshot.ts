@@ -103,7 +103,8 @@ export async function buildAutomationSnapshot(
     else if (row.fieldType === "number")
       value = row.valueNumber !== null ? Number(row.valueNumber) : null;
     else if (row.fieldType === "date")
-      value = row.valueDate ? row.valueDate.toISOString().slice(0, 10) : null;
+      // `date` chega como meia-noite LOCAL do processo: o dia se lê pelos campos locais
+      value = row.valueDate ? row.valueDate.toLocaleDateString("en-CA") : null;
     else if (row.fieldType === "boolean") value = row.valueBoolean;
     else if (row.fieldType === "select") value = row.valueOptionId;
     snapshot[`custom:${row.id}`] = value;

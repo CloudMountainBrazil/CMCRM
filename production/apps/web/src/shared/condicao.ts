@@ -12,6 +12,11 @@ const OPERADOR_FRASE: Record<string, string> = {
   contains: "contém",
   is_null: "está vazio",
   is_not_null: "está preenchido",
+  next_days: "é nos próximos",
+  older_than_days: "foi há mais de",
+  today: "é hoje",
+  this_week: "é nesta semana",
+  this_month: "é neste mês",
 };
 
 export type RotuloDeCampo = (campo: string) => string;
@@ -50,7 +55,10 @@ export function condicaoEmFrase(
   if (typeof field !== "string" || typeof op !== "string" || !(op in OPERADOR_FRASE)) return null;
   const operador = OPERADOR_FRASE[op]!;
   const campo = rotuloDoCampo(field);
-  return op === "is_null" || op === "is_not_null"
+  if (op === "next_days" || op === "older_than_days") {
+    return `${campo} ${operador} ${String(value)} ${value === 1 ? "dia" : "dias"}`;
+  }
+  return ["is_null", "is_not_null", "today", "this_week", "this_month"].includes(op)
     ? `${campo} ${operador}`
     : `${campo} ${operador} ${valorEmTexto(rotuloDoValor?.(field, value) ?? value)}`;
 }

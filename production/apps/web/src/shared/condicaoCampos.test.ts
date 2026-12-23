@@ -7,6 +7,7 @@ import {
   moverNo,
   moverPara,
   OPERADORES,
+  pedeDias,
   pedeValor,
   trocarNo,
   type CampoDeCondicao,
@@ -33,7 +34,7 @@ const CAMPOS: CampoDeCondicao[] = TIPOS.map((tipo) => ({
   opcoes: [{ value: "v1", label: "Um" }],
 }));
 const clausula = (tipo: TipoDeCampo, op: string) =>
-  pedeValor(op) ? { field: tipo, op, value: VALOR[tipo] } : { field: tipo, op };
+  pedeValor(op) ? { field: tipo, op, value: pedeDias(op) ? 7 : VALOR[tipo] } : { field: tipo, op };
 const ida = (gravado: unknown) => gravarCondicao(lerCondicao(gravado, CAMPOS)!, CAMPOS);
 
 describe("condição em blocos: abrir e gravar dá a mesma regra", () => {

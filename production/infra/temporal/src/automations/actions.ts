@@ -1,5 +1,12 @@
 import type { Transaction } from "kysely";
-import type { Database } from "db";
+import {
+  lerPecasDaTarefa,
+  montarTextoDaTarefa,
+  resolveTaskAssignee,
+  temPeca,
+  type Database,
+  type EntidadeDaTarefa,
+} from "db";
 import nodemailer from "nodemailer";
 import { decryptSecret, resolvePublicHost, sendMail, UnsafeHostError } from "integrations-security";
 import { sendWebhook } from "./webhook-client.js";
@@ -38,78 +45,6 @@ export interface CriarTarefaPayload {
    * valendo, sem migration destrutiva.
    */
   assigneeUserId?: string | null;
-}
-
-/** Tabela e coluna de dono de cada entidade que dispara automação (`CUSTOM_FIELD_ENTITY_TYPES`). */
-const ENTITY_OWNER: Record<string, { table: "companies" | "people" | "leads" | "opportunities" }> = {
-  company: { table: "companies" },
-  person: { table: "people" },
-  lead: { table: "leads" },
-  opportunity: { table: "opportunities" },
-};
-
-/**
- * CRM-AU. Quem recebe a tarefa de automação: 1) o DONO (`owner_user_id`) da entidade que disparou,
- * se ativo; 2) sem dono (ou dono desligado), a regra do CRM-B3: o CRIADOR do registro (ator do
- * `insert` mais antigo em `audit_log`), se ativo na organização; 3) senão o `org_admin` ativo mais
- * antigo (`created_at`, desempate por `id`); 4) nenhum: `null` (tarefa sem responsável, nada inventado).
- */
-export async function resolveTaskAssignee(
-  trx: Transaction<Database>,
-  organizationId: string,
-  entityType: string,
-  entityId: string,
-): Promise<string | null> {
-  const entity = ENTITY_OWNER[entityType];
-  if (entity) {
-    const row = await trx
-      .selectFrom(entity.table)
-      .select("owner_user_id as ownerUserId")
-      .where("id", "=", entityId)
-      .executeTakeFirst();
-    if (row?.ownerUserId) {
-      const owner = await trx
-        .selectFrom("users")
-        .select("id")
-        .where("id", "=", row.ownerUserId)
-        .where("organization_id", "=", organizationId)
-        .where("status", "=", "ativo")
-        .executeTakeFirst();
-      if (owner) return owner.id;
-    }
-    const insert = await trx
-      .selectFrom("audit_log")
-      .select("actor_user_id as actorUserId")
-      .where("entity_table", "=", entity.table)
-      .where("entity_id", "=", entityId)
-      .where("action", "=", "insert")
-      .where("actor_user_id", "is not", null)
-      .orderBy("created_at", "asc")
-      .orderBy("id", "asc")
-      .limit(1)
-      .executeTakeFirst();
-    if (insert?.actorUserId) {
-      const creator = await trx
-        .selectFrom("users")
-        .select("id")
-        .where("id", "=", insert.actorUserId)
-        .where("organization_id", "=", organizationId)
-        .where("status", "=", "ativo")
-        .executeTakeFirst();
-      if (creator) return creator.id;
-    }
-  }
-  const admin = await trx
-    .selectFrom("users")
-    .select("id")
-    .where("organization_id", "=", organizationId)
-    .where("role", "=", "org_admin")
-    .where("status", "=", "ativo")
-    .orderBy("created_at", "asc")
-    .orderBy("id", "asc")
-    .limit(1)
-    .executeTakeFirst();
-  return admin?.id ?? null;
 }
 
 export interface NotificarPayload {
@@ -163,12 +98,18 @@ export async function executeCriarTarefa(
           : {};
 
   const assigneeUserId = await resolveTaskAssignee(trx, organizationId, entityType, entityId);
+  // Peças do registro: lidas agora, só o que quem recebe a tarefa pode ver.
+  const modelos = `${payload.title}${payload.description ?? ""}`;
+  const pecas = temPeca(modelos)
+    ? await lerPecasDaTarefa(trx, entityType as EntidadeDaTarefa, entityId, assigneeUserId)
+    : {};
   const task = await trx
     .insertInto("tasks")
     .values({
       organization_id: organizationId,
-      title: payload.title,
-      description: payload.description,
+      title: montarTextoDaTarefa(payload.title, pecas),
+      description:
+        payload.description === null ? null : montarTextoDaTarefa(payload.description, pecas),
       assignee_user_id: assigneeUserId,
       priority: payload.priority,
       origin: "automacao",
@@ -210,7 +151,11 @@ export async function executeNotificar(
     await notifyUserDirect(trx, organizationId, payload.userId, payload);
     return { notified: [payload.userId] };
   }
-  const admins = await trx.selectFrom("users").select("id").where("role", "=", "org_admin").execute();
+  const admins = await trx
+    .selectFrom("users")
+    .select("id")
+    .where("role", "=", "org_admin")
+    .execute();
   for (const admin of admins) {
     await notifyUserDirect(trx, organizationId, admin.id, payload);
   }

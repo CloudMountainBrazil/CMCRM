@@ -12,6 +12,7 @@ import {
 import type { CustomFieldEntityType } from "../../../api/custom-fields.js";
 import { useAsyncData } from "../../../shared/useAsyncData.js";
 import type { Opcao } from "../../../shared/condicaoCampos.js";
+import { legivel } from "../../../shared/pecas.js";
 import { Button, Select } from "../ui.js";
 
 async function registros(entidade: CustomFieldEntityType): Promise<Opcao[]> {
@@ -43,6 +44,7 @@ export function TesteDaRegra({
   gatilho,
   condicao,
   impedido,
+  tarefa,
   resultado,
   onResultado,
 }: {
@@ -50,6 +52,8 @@ export function TesteDaRegra({
   gatilho: AutomationTriggerType;
   condicao: Record<string, unknown> | null;
   impedido: boolean;
+  /** Modelos da tarefa, quando a ação é criar tarefa: o teste devolve o texto preenchido. */
+  tarefa: { taskTitle: string; taskDescription: string } | null;
   resultado: AutomationSimulationDto | null;
   onResultado: (resultado: AutomationSimulationDto) => void;
 }) {
@@ -69,6 +73,7 @@ export function TesteDaRegra({
           triggerType: gatilho,
           entityId: id,
           condition: condicao ?? undefined,
+          ...tarefa,
         }),
       );
     } catch (e) {
@@ -115,6 +120,18 @@ export function TesteDaRegra({
             ? "Passa nas condições: quando o gatilho acontecer, a ação é feita."
             : "Não passa nas condições: a ação não seria feita."}
         </p>
+      ) : null}
+      {resultado?.tarefa?.titulo ? (
+        <div data-testid="auto-previa" className="rounded-lg bg-surface p-2 type-aux text-text">
+          <p className="text-text-muted">
+            Tarefa neste registro, para{" "}
+            {resultado.tarefa.responsavel ?? "ninguém (sem responsável)"}:
+          </p>
+          <p className="font-semibold break-words">{legivel(resultado.tarefa.titulo)}</p>
+          {resultado.tarefa.descricao ? (
+            <p className="whitespace-pre-wrap break-words">{resultado.tarefa.descricao}</p>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

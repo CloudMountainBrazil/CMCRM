@@ -10,6 +10,10 @@ import {
   type AcaoForm,
 } from "../../../shared/regra.js";
 import { Field, Input, Select, Textarea } from "../ui.js";
+import { PECAS_DA_ENTIDADE } from "../../../shared/pecas.js";
+import type { CustomFieldEntityType } from "../../../api/custom-fields.js";
+import { Falta } from "./Blocos.js";
+import { TextoComPecas } from "./TextoComPecas.js";
 import { ValorDoCampo } from "./ValorDoCampo.js";
 
 interface Props {
@@ -18,16 +22,29 @@ interface Props {
   segredoDefinido: boolean;
   pessoas: Opcao[];
   personalizados: CustomFieldDefinitionDto[];
+  entidade: CustomFieldEntityType;
 }
 
-function CriarTarefa({ acao, onChange }: Props) {
+function CriarTarefa({ acao, onChange, entidade }: Props) {
   return (
     <>
-      <Field label="Título da tarefa" htmlFor="auto-task-title">
-        <Input
+      <Field label="Título da tarefa" htmlFor="auto-task-title" largura="inteiro">
+        <TextoComPecas
           id="auto-task-title"
-          value={acao.taskTitle}
-          onChange={(e) => onChange({ taskTitle: e.target.value })}
+          rotulo="Título da tarefa"
+          valor={acao.taskTitle}
+          pecas={PECAS_DA_ENTIDADE[entidade]}
+          onChange={(taskTitle) => onChange({ taskTitle })}
+        />
+      </Field>
+      <Field label="Descrição (opcional)" htmlFor="auto-task-description" largura="inteiro">
+        <TextoComPecas
+          id="auto-task-description"
+          rotulo="Descrição (opcional)"
+          linhas={2}
+          valor={acao.taskDescription}
+          pecas={PECAS_DA_ENTIDADE[entidade]}
+          onChange={(taskDescription) => onChange({ taskDescription })}
         />
       </Field>
       <Field label="Prioridade" htmlFor="auto-task-priority">
@@ -38,16 +55,9 @@ function CriarTarefa({ acao, onChange }: Props) {
           options={PRIORIDADES}
         />
       </Field>
-      <Field label="Descrição (opcional)" htmlFor="auto-task-description" largura="inteiro">
-        <Textarea
-          id="auto-task-description"
-          rows={2}
-          value={acao.taskDescription}
-          onChange={(e) => onChange({ taskDescription: e.target.value })}
-        />
-      </Field>
       <p data-largura="inteiro" className="type-aux text-text-muted">
-        A tarefa vai ao responsável pelo registro. O título é gravado como está escrito.
+        A tarefa vai ao responsável pelo registro. O dado inserido é preenchido quando a regra
+        dispara.
       </p>
     </>
   );
@@ -232,7 +242,11 @@ const CAMPOS_DA_ACAO: Record<AutomationActionType, (props: Props) => ReactNode> 
 };
 
 /** Os campos de ENTÃO. `travado`: a ação de uma regra salva não muda (contrato da API). */
-export function BlocoAcao({ travado, ...props }: Props & { travado: boolean }) {
+export function BlocoAcao({
+  travado,
+  pendencias,
+  ...props
+}: Props & { travado: boolean; pendencias: string[] }) {
   const { acao, onChange } = props;
   const Campos = CAMPOS_DA_ACAO[acao.actionType];
   return (
@@ -253,6 +267,11 @@ export function BlocoAcao({ travado, ...props }: Props & { travado: boolean }) {
       )}
 
       <Campos {...props} />
+      {pendencias.map((texto) => (
+        <div key={texto} data-largura="inteiro">
+          <Falta>{texto}</Falta>
+        </div>
+      ))}
     </div>
   );
 }

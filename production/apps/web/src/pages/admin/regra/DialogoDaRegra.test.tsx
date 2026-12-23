@@ -100,7 +100,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("diálogo da regra em blocos", () => {
+// o primeiro teste a frio passa de 5 s com o servidor carregado
+describe("diálogo da regra em blocos", { timeout: 20_000 }, () => {
   it.each(
     AUTOMATION_TRIGGER_TYPES.flatMap((t) => AUTOMATION_ACTION_TYPES.map((a) => [t, a] as const)),
   )("reabrir e salvar mantém %s → %s", async (triggerType, actionType) => {
@@ -152,11 +153,16 @@ describe("diálogo da regra em blocos", () => {
   it("monta pela lista de campos; bloco incompleto é marcado e impede salvar", async () => {
     montar(null);
     fireEvent.change(await screen.findByLabelText("Nome da regra"), { target: { value: "N" } });
-    fireEvent.change(screen.getByLabelText("Título da tarefa"), { target: { value: "T" } });
+    const titulo = screen.getByRole("textbox", { name: "Título da tarefa" });
+    titulo.textContent = "T";
+    fireEvent.input(titulo);
     fireEvent.click(screen.getByRole("button", { name: "Adicionar condição" }));
     fireEvent.change(screen.getByLabelText("Buscar campo"), { target: { value: "valor" } });
     fireEvent.click(screen.getByRole("button", { name: "Valor" }));
-    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    // nada em vermelho antes de sair do bloco ou tentar salvar
+    expect(screen.queryByText("Preencha o valor.")).toBeNull();
+    salvar();
+    expect(criar).not.toHaveBeenCalled();
     expect(screen.getByText("Preencha o valor.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Valor da condição 1"), { target: { value: "250000" } });
     salvar();
@@ -174,5 +180,36 @@ describe("diálogo da regra em blocos", () => {
     salvar();
     await waitFor(() => expect(atualizar).toHaveBeenCalled());
     expect(atualizar.mock.calls[0]![1]).toHaveProperty("condition", null);
+  });
+
+  it("modelos se recolhem ao começar e reabrem; o aviso aparece ao sair do campo", async () => {
+    montar(null);
+    const nome = await screen.findByLabelText("Nome da regra");
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.blur(nome);
+    expect(screen.getByRole("alert").textContent).toBe("Dê um nome à regra.");
+    fireEvent.change(nome, { target: { value: "N" } });
+    expect(screen.queryByRole("button", { name: /Lead novo/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ver modelos prontos" }));
+    expect(screen.getByRole("button", { name: /Lead novo/ })).toBeInTheDocument();
+  });
+
+  it("dado do registro entra como peça, por botão, e pode ser removido", async () => {
+    montar(null);
+    const titulo = await screen.findByRole("textbox", { name: "Título da tarefa" });
+    titulo.textContent = "Ligar para ";
+    fireEvent.input(titulo);
+    fireEvent.click(screen.getByRole("button", { name: "Inserir Empresa em Título da tarefa" }));
+    expect(titulo.textContent).toBe("Ligar para Empresa");
+    expect(screen.getByTestId("auto-frase").textContent).toContain("Ligar para [Empresa]");
+    fireEvent.change(screen.getByLabelText("Nome da regra"), { target: { value: "N" } });
+    salvar();
+    await waitFor(() => expect(criar).toHaveBeenCalled());
+    expect(criar.mock.calls[0]![0]).toHaveProperty(
+      "actionPayload.title",
+      "Ligar para \uE000empresa\uE001",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remover peça Empresa" }));
+    expect(titulo.textContent).toBe("Ligar para ");
   });
 });

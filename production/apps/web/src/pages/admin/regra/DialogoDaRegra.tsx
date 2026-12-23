@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FocusEvent } from "react";
 import { Filter, Play, Zap } from "lucide-react";
 import { ApiError } from "../../../api/client.js";
 import {
@@ -46,6 +46,7 @@ import {
   type AcaoForm,
   type ListasDaRegra,
   type Modelo,
+  type Pendencia,
 } from "../../../shared/regra.js";
 import { useAsyncData } from "../../../shared/useAsyncData.js";
 import { Button, Checkbox, Dialog, Field, Input, Select, SkeletonStack } from "../ui.js";
@@ -119,7 +120,24 @@ function porBloco(raiz: Grupo, no: AutomationSimulationNode): Resultados {
   return saida;
 }
 
-function Modelos({ onEscolher }: { onEscolher: (modelo: Modelo) => void }) {
+/** Depois que a pessoa começa a montar, os modelos se recolhem num botão. */
+function Modelos({
+  comecou,
+  onEscolher,
+}: {
+  comecou: boolean;
+  onEscolher: (modelo: Modelo) => void;
+}) {
+  const [reaberto, setReaberto] = useState(false);
+  if (comecou && !reaberto) {
+    return (
+      <div data-largura="inteiro">
+        <Button variant="secondary" aria-expanded={false} onClick={() => setReaberto(true)}>
+          Ver modelos prontos
+        </Button>
+      </div>
+    );
+  }
   return (
     <div data-largura="inteiro" className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold text-text">Comece por um modelo</h3>
@@ -129,13 +147,20 @@ function Modelos({ onEscolher }: { onEscolher: (modelo: Modelo) => void }) {
             key={modelo.id}
             type="button"
             className="min-h-11 rounded-lg border border-border-strong bg-surface px-3 py-2 text-left text-xs text-text hover:bg-mist"
-            onClick={() => onEscolher(modelo)}
+            onClick={() => {
+              setReaberto(false);
+              onEscolher(modelo);
+            }}
           >
             {modelo.titulo}
           </button>
         ))}
       </div>
-      <p className="type-aux text-text-muted">Ou monte a sua nos blocos abaixo.</p>
+      <p className="type-aux text-text-muted">
+        {comecou
+          ? "Escolher um modelo substitui o que você montou."
+          : "Ou monte a sua nos blocos abaixo."}
+      </p>
     </div>
   );
 }
@@ -144,12 +169,14 @@ function BlocoQuando({
   rascunho: r,
   travado,
   campos,
+  mostrarFalta,
   onRecomecar,
   onMudar,
 }: {
   rascunho: Rascunho;
   travado: boolean;
   campos: CampoDeCondicao[];
+  mostrarFalta: boolean;
   onRecomecar: (parte: Partial<Rascunho>) => void;
   onMudar: (parte: Partial<Rascunho>) => void;
 }) {
@@ -206,7 +233,7 @@ function BlocoQuando({
           </Field>
         ) : null}
       </div>
-      {r.triggerType === "mudanca_campo" && !r.triggerField ? (
+      {mostrarFalta && r.triggerType === "mudanca_campo" && !r.triggerField ? (
         <Falta>Escolha o campo.</Falta>
       ) : null}
     </Bloco>
@@ -218,12 +245,14 @@ function BlocoSe({
   porExtenso,
   campos,
   resultados,
+  mostrarFalta,
   onChange,
 }: {
   lida: Grupo | null;
   porExtenso: string | null;
   campos: CampoDeCondicao[];
   resultados: Resultados | null;
+  mostrarFalta: (id: string) => boolean;
   onChange: (raiz: Grupo) => void;
 }) {
   return (
@@ -233,7 +262,13 @@ function BlocoSe({
           {lida.filhos.length === 0 ? (
             <p className="type-aux text-text-muted">Sem condição: a regra vale sempre.</p>
           ) : null}
-          <Condicoes raiz={lida} campos={campos} resultados={resultados} onChange={onChange} />
+          <Condicoes
+            raiz={lida}
+            campos={campos}
+            resultados={resultados}
+            mostrarFalta={mostrarFalta}
+            onChange={onChange}
+          />
         </>
       ) : (
         <div className="flex flex-col items-start gap-2">
@@ -271,13 +306,33 @@ function lerSe(r: Rascunho, campos: CampoDeCondicao[]) {
   return { lida, faltas, condicao, porExtenso: null };
 }
 
-function faltasDaRegra(r: Rascunho, faltasSe: string[], segredoDefinido: boolean): string[] {
+/** Campos e blocos que a pessoa já deixou: é neles que o aviso pode aparecer. */
+function useSaidas() {
+  const [saidos, setSaidos] = useState<ReadonlySet<string>>(new Set());
+  function aoSair(e: FocusEvent<HTMLElement>) {
+    const para = e.relatedTarget;
+    // lista suspensa aberta é o mesmo campo
+    if (para?.closest("[data-radix-popper-content-wrapper]")) return;
+    const deixados: string[] = [];
+    if (e.target.id && e.target !== para) deixados.push(e.target.id);
+    for (let el: Element | null = e.target; el; el = el.parentElement) {
+      const bloco = el.getAttribute("data-bloco");
+      if (bloco && !el.contains(para)) deixados.push(bloco);
+    }
+    if (deixados.some((id) => !saidos.has(id))) {
+      setSaidos((atual) => new Set([...atual, ...deixados]));
+    }
+  }
+  return { saidos, aoSair };
+}
+
+function faltasDaRegra(r: Rascunho, faltasSe: string[], acao: Pendencia[]): string[] {
   const semCampo = r.triggerType === "mudanca_campo" && !r.triggerField;
   return [
     ...(r.name.trim() ? [] : ["Dê um nome à regra."]),
     ...(semCampo ? ["Escolha o campo do QUANDO."] : []),
     ...faltasSe,
-    ...faltasDaAcao(r.acao, segredoDefinido),
+    ...acao.map((f) => f.texto),
   ];
 }
 
@@ -323,6 +378,9 @@ function Formulario({
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [teste, setTeste] = useState<{ chave: string; dto: AutomationSimulationDto } | null>(null);
+  const [comecou, setComecou] = useState(false);
+  const [tentou, setTentou] = useState(false);
+  const { saidos, aoSair } = useSaidas();
   const personalizados = useCustomFieldDefinitions(r.entityType);
   const { data: listas, error: erroDasListas } = useAsyncData(async (): Promise<ListasDaRegra> => {
     const oportunidade = r.entityType === "opportunity";
@@ -346,7 +404,9 @@ function Formulario({
   const definicaoAlvo = personalizados.find((d) => d.id === r.acao.fieldDefinitionId);
   const alvo = definicaoAlvo ? campoPersonalizado(definicaoAlvo) : undefined;
   const segredoDefinido = Boolean(editando?.actionPayload.secretConfigured);
-  const faltas = faltasDaRegra(r, faltasSe, segredoDefinido);
+  const daAcao = faltasDaAcao(r.acao, segredoDefinido);
+  const faltas = faltasDaRegra(r, faltasSe, daAcao);
+  const mostrar = (id: string) => tentou || saidos.has(id);
 
   const frase = fraseDaRegra({
     quando: quandoNaFrase(r.entityType, r.triggerType, campoDoGatilho),
@@ -354,16 +414,27 @@ function Formulario({
     entao: acaoNaFrase(r.acao, alvo, listas.pessoas),
   });
 
-  const chaveDoTeste = JSON.stringify([r.entityType, r.triggerType, condicao]);
+  const tarefa =
+    r.acao.actionType === "criar_tarefa"
+      ? { taskTitle: r.acao.taskTitle, taskDescription: r.acao.taskDescription }
+      : null;
+  const chaveDoTeste = JSON.stringify([r.entityType, r.triggerType, condicao, tarefa]);
   const resultado = teste?.chave === chaveDoTeste ? teste.dto : null;
   const resultados = resultado?.condicao && lida ? porBloco(lida, resultado.condicao) : null;
 
-  const mudar = (parte: Partial<Rascunho>) => setR((atual) => ({ ...atual, ...parte }));
+  const mudar = (parte: Partial<Rascunho>) => {
+    setComecou(true);
+    setR((atual) => ({ ...atual, ...parte }));
+  };
   /** Trocar o registro ou o gatilho muda o catálogo: a condição recomeça. */
   const recomecar = (parte: Partial<Rascunho>) =>
     mudar({ ...parte, condicaoOriginal: null, condicaoEditada: null });
 
   async function salvar() {
+    if (faltas.length > 0) {
+      setTentou(true);
+      return;
+    }
     setSalvando(true);
     setErro(null);
     try {
@@ -377,12 +448,26 @@ function Formulario({
   }
 
   return (
-    <div className="formulario-grade">
-      {!editando ? <Modelos onEscolher={(m) => setR(doModelo(m))} /> : null}
+    <div className="formulario-grade" onBlur={aoSair}>
+      {!editando ? (
+        <Modelos
+          comecou={comecou}
+          onEscolher={(m) => {
+            setComecou(true);
+            setTentou(false);
+            setR(doModelo(m));
+          }}
+        />
+      ) : null}
 
       <Field label="Nome da regra" htmlFor="auto-name" largura="inteiro">
         <Input id="auto-name" value={r.name} onChange={(e) => mudar({ name: e.target.value })} />
       </Field>
+      {mostrar("auto-name") && !r.name.trim() ? (
+        <div data-largura="inteiro">
+          <Falta>Dê um nome à regra.</Falta>
+        </div>
+      ) : null}
 
       <p
         data-largura="inteiro"
@@ -397,6 +482,7 @@ function Formulario({
         rascunho={r}
         travado={Boolean(editando)}
         campos={camposDoGatilho}
+        mostrarFalta={mostrar("auto-trigger-field")}
         onRecomecar={recomecar}
         onMudar={mudar}
       />
@@ -406,21 +492,24 @@ function Formulario({
         porExtenso={porExtenso}
         campos={campos}
         resultados={resultados}
+        mostrarFalta={mostrar}
         onChange={(condicaoEditada) => mudar({ condicaoEditada })}
       />
 
       <Bloco tom="entao" titulo="Então" icone={Play}>
         <BlocoAcao
           acao={r.acao}
-          onChange={(parte) => setR((a) => ({ ...a, acao: { ...a.acao, ...parte } }))}
+          onChange={(parte) => {
+            setComecou(true);
+            setR((a) => ({ ...a, acao: { ...a.acao, ...parte } }));
+          }}
+          entidade={r.entityType}
+          pendencias={daAcao.filter((f) => mostrar(f.campo)).map((f) => f.texto)}
           travado={Boolean(editando)}
           segredoDefinido={segredoDefinido}
           pessoas={listas.pessoas}
           personalizados={personalizados}
         />
-        {faltasDaAcao(r.acao, segredoDefinido).map((f) => (
-          <Falta key={f}>{f}</Falta>
-        ))}
       </Bloco>
 
       <TesteDaRegra
@@ -428,6 +517,7 @@ function Formulario({
         gatilho={r.triggerType}
         condicao={condicao}
         impedido={faltasSe.length > 0}
+        tarefa={tarefa}
         resultado={resultado}
         onResultado={(dto) => setTeste({ chave: chaveDoTeste, dto })}
       />
@@ -441,8 +531,8 @@ function Formulario({
         <span className="font-sans type-aux text-text">Regra ativa</span>
       </label>
 
-      {faltas.length > 0 ? (
-        <p data-largura="inteiro" className="type-aux text-text-muted">
+      {tentou && faltas.length > 0 ? (
+        <p role="alert" data-largura="inteiro" className="type-aux font-semibold text-danger">
           Para salvar, falta: {[...new Set(faltas)].join(" ")}
         </p>
       ) : null}
@@ -452,12 +542,7 @@ function Formulario({
         </div>
       ) : null}
 
-      <Acoes
-        rotulo="Salvar"
-        enviando={salvando}
-        desabilitado={faltas.length > 0}
-        onConfirmar={() => void salvar()}
-      />
+      <Acoes rotulo="Salvar" enviando={salvando} onConfirmar={() => void salvar()} />
     </div>
   );
 }

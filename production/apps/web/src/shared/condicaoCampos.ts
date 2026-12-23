@@ -39,6 +39,12 @@ export interface Grupo {
 
 export type No = Condicao | Grupo;
 
+/** Datas que andam: calculadas no disparo, no fuso da empresa. */
+const COM_DIAS = ["next_days", "older_than_days"];
+const SEM_VALOR = ["is_null", "is_not_null", "today", "this_week", "this_month"];
+export const pedeDias = (op: string): boolean => COM_DIAS.includes(op);
+export const MAXIMO_DE_DIAS = 3650;
+
 const VAZIOS: Opcao[] = [
   { value: "is_null", label: "está vazio" },
   { value: "is_not_null", label: "está preenchido" },
@@ -64,6 +70,11 @@ export const OPERADORES: Record<TipoDeCampo, Opcao[]> = {
   percentual: QUANTIDADE,
   data: [
     { value: "eq", label: "é no dia" },
+    { value: "next_days", label: "é nos próximos" },
+    { value: "older_than_days", label: "foi há mais de" },
+    { value: "today", label: "é hoje" },
+    { value: "this_week", label: "é nesta semana" },
+    { value: "this_month", label: "é neste mês" },
     { value: "neq", label: "não é no dia" },
     { value: "gt", label: "é depois de" },
     { value: "gte", label: "é a partir de" },
@@ -82,7 +93,16 @@ const TIPO_GRAVADO: Partial<Record<TipoDeCampo, "number" | "boolean">> = {
   logico: "boolean",
 };
 
-export const pedeValor = (op: string): boolean => op !== "is_null" && op !== "is_not_null";
+export const pedeValor = (op: string): boolean => !SEM_VALOR.includes(op);
+
+const tipoGravado = (tipo: TipoDeCampo, op: string) =>
+  pedeDias(op) ? "number" : TIPO_GRAVADO[tipo];
+
+/** Troca a comparação; data e quantidade de dias não se aproveitam uma da outra. */
+export function comOperador(condicao: Condicao, op: string): Condicao {
+  const mesmoValor = pedeDias(condicao.op) === pedeDias(op) && pedeValor(op);
+  return { ...condicao, op, value: mesmoValor ? condicao.value : "" };
+}
 
 let sequencia = 0;
 const novoId = () => `bloco-${++sequencia}`;
@@ -120,7 +140,7 @@ function lerNo(gravado: unknown, campos: CampoDeCondicao[]): No | null {
   if (!OPERADORES[campo.tipo].some((o) => o.value === op)) return null;
   const base = { ...novaCondicao(campo), op };
   if (!pedeValor(op)) return base;
-  if (typeof value !== (TIPO_GRAVADO[campo.tipo] ?? "string") || value === "") return null;
+  if (typeof value !== (tipoGravado(campo.tipo, op) ?? "string") || value === "") return null;
   return { ...base, value: String(value) };
 }
 
@@ -143,6 +163,11 @@ export function faltaNoBloco(no: No, campos: CampoDeCondicao[]): string | null {
   if (!pedeValor(no.op)) return null;
   const texto = no.value.trim();
   if (!texto) return campo.tipo === "lista" ? "Escolha o valor." : "Preencha o valor.";
+  if (pedeDias(no.op)) {
+    return /^\d+$/.test(texto) && Number(texto) <= MAXIMO_DE_DIAS
+      ? null
+      : `Informe de 0 a ${MAXIMO_DE_DIAS} dias.`;
+  }
   if (TIPO_GRAVADO[campo.tipo] === "number" && !Number.isFinite(Number(texto.replace(",", ".")))) {
     return "O valor precisa ser um número.";
   }
@@ -154,7 +179,7 @@ function gravarNo(no: No, campos: CampoDeCondicao[]): Record<string, unknown> {
   if (!pedeValor(no.op)) return { field: no.field, op: no.op };
   const tipo = campos.find((c) => c.field === no.field)?.tipo ?? "texto";
   let value: string | number | boolean = no.value;
-  if (TIPO_GRAVADO[tipo] === "number") value = Number(no.value.trim().replace(",", "."));
+  if (tipoGravado(tipo, no.op) === "number") value = Number(no.value.trim().replace(",", "."));
   else if (tipo === "logico") value = no.value === "true";
   return { field: no.field, op: no.op, value };
 }

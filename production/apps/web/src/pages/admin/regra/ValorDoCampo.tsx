@@ -1,4 +1,4 @@
-import type { CampoDeCondicao } from "../../../shared/condicaoCampos.js";
+import { pedeDias, type CampoDeCondicao } from "../../../shared/condicaoCampos.js";
 import { formatarDinheiro, lerDinheiro, lerPercentual } from "../../../shared/regra.js";
 import { Input, Select } from "../ui.js";
 
@@ -8,12 +8,14 @@ export function ValorDoCampo({
   rotulo,
   campo,
   valor,
+  operador = "",
   onChange,
 }: {
   id: string;
   rotulo: string;
   campo: CampoDeCondicao;
   valor: string;
+  operador?: string;
   onChange: (valor: string) => void;
 }) {
   if (campo.tipo === "lista" || campo.tipo === "logico") {
@@ -34,6 +36,21 @@ export function ValorDoCampo({
     );
   }
   const comum = { id, "aria-label": rotulo, className: "w-full" };
+  if (pedeDias(operador)) {
+    return (
+      <span className="flex items-center gap-1.5">
+        <Input
+          {...comum}
+          inputMode="numeric"
+          value={valor}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 4))}
+        />
+        <span aria-hidden="true" className="type-aux text-text-muted">
+          {valor === "1" ? "dia" : "dias"}
+        </span>
+      </span>
+    );
+  }
   if (campo.tipo === "data") {
     return (
       <Input {...comum} type="date" value={valor} onChange={(e) => onChange(e.target.value)} />
