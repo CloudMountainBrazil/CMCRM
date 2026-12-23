@@ -32,6 +32,8 @@ A busca global procura em todos os cadastros. Se o produto avisar de um possíve
 
 **Exportar CSV.** Nas telas de Pessoas e Leads, o botão "Exportar CSV" baixa a lista como está filtrada, para quem tem permissão de ver relatórios. Você exporta só o que a lista mostra para você (até 500 linhas), e quem foi anonimizado a pedido do titular não entra. Cada exportação fica registrada na auditoria.
 
+Os cadastros de empresa e de oportunidade abrem em uma janela larga, com os campos agrupados por assunto. Na empresa, comece pelo CNPJ: os dados públicos preenchem os campos que ainda estiverem vazios. **Cancelar** e o botão de gravar ficam no rodapé da janela, mesmo quando é preciso rolar.
+
 ## Conduzir uma oportunidade
 
 1. Em **Vendas → Oportunidades**, crie a oportunidade com empresa, valor, moeda, probabilidade e prazo. Leads novos ficam em **Leads**.

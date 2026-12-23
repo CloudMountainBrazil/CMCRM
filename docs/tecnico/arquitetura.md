@@ -155,3 +155,7 @@ Imagens (22/12/2026): os tres Dockerfiles atualizam `login` e `passwd` de forma 
 - **Não tocado.** `audit_log` e a cadeia de hash (0158), `opportunity_stage_history`, a porta `external/presales/v1`, `avisarMudancaDaOportunidade`.
 - **Exportação do tenant.** `opportunity_cmpex_projects` e `opportunity_addendum_ledger` entram em `EXPORTED_TABLES` e no importador; `cmpex_outbox` e `cmpex_opportunity_revisions` ficam em `EXCLUDED_TABLES_REASON` (estado de entrega da instalação de origem).
 - **Segurança.** RLS `FORCE` nas quatro tabelas; sem `DELETE` para o papel da aplicação; livro append-only por gatilho; chave de saída cifrada em `integration_settings`; a porta responde 403 uniforme para organização inexistente, não pareada ou de outro par.
+
+## Formulários da interface
+
+Formulário novo usa `production/apps/web/src/shared/Formulario.tsx`: `FormDialog` (448, 600 ou 768 px), `Secao`, `Grade` de 12 colunas, `Campo`, `Input`, `Selecao` e `Acoes`. O tamanho dos controles vem da classe `.formulario` em `styles.css`. A referência visual é o CMPCP, com uma diferença: rótulo não vai em caixa alta.

@@ -1,6 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { Dialog } from "./ui.js";
+import { Acoes, Campo, Grade, Input as CampoDeTexto } from "../../shared/Formulario.js";
 import { OpportunityMessagingPanel } from "./OpportunityMessagingPanel.js";
 import { PresalesPanel } from "./PresalesPanel.js";
 import { ValueTrailPanel } from "./ValueTrailPanel.js";
@@ -577,59 +578,72 @@ function EditOpportunityBlock({
   onCancel: () => void;
   onSubmit: () => void;
 }) {
+  const semNome = form.name.trim().length === 0;
   return (
-    <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
-      <h4 className="type-card-title text-text">Editar oportunidade</h4>
-      <label className="flex flex-col gap-1.5 font-sans">
-        <span className="type-eyebrow text-text-soft">Nome</span>
-        <Input
-          value={form.name}
-          onChange={(event) => onChangeName(event.target.value)}
-          error={form.name.trim().length === 0}
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 font-sans">
-        <span className="type-eyebrow text-text-soft">Valor</span>
-        <Input
-          inputMode="decimal"
-          placeholder="0,00"
-          value={form.value}
-          onChange={(event) => onChangeValue(event.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 font-sans">
-        <span className="type-eyebrow text-text-soft">Origem</span>
-        {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre, e
-            "Indicacao"/"Indicação" viravam duas chaves na pizza de origem. */}
-        <select
-          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 type-aux text-text focus:border-accent"
-          value={form.origin}
-          onChange={(event) => onChangeOrigin(event.target.value)}
+    <form
+      className="formulario flex max-w-3xl flex-col gap-4 rounded-lg border border-border bg-surface px-4 pt-4 sm:px-6"
+      aria-labelledby="edit-opportunity-title"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <h4 id="edit-opportunity-title" className="font-mono text-sm font-bold text-text">
+        Editar oportunidade
+      </h4>
+      <Grade>
+        <Campo
+          label="Nome"
+          htmlFor="edit-opportunity-name"
+          largura="inteiro"
+          error={semNome}
+          help={semNome ? "Informe o nome." : undefined}
         >
-          <option value="">Não informado</option>
-          {OPPORTUNITY_ORIGINS.map((value) => (
-            <option key={value} value={value}>
-              {OPPORTUNITY_ORIGIN_LABEL[value]}
-            </option>
-          ))}
-          {form.origin === "lead-convertido" ? (
-            <option value="lead-convertido">{OPPORTUNITY_ORIGIN_LABEL["lead-convertido"]}</option>
-          ) : null}
-          {form.origin === "presales" ? (
-            <option value="presales">{OPPORTUNITY_ORIGIN_LABEL["presales"]}</option>
-          ) : null}
-        </select>
-      </label>
+          <CampoDeTexto
+            id="edit-opportunity-name"
+            autoFocus
+            value={form.name}
+            onChange={(event) => onChangeName(event.target.value)}
+            error={semNome}
+          />
+        </Campo>
+        <Campo label="Valor" htmlFor="edit-opportunity-value" largura="curto">
+          <CampoDeTexto
+            id="edit-opportunity-value"
+            inputMode="decimal"
+            placeholder="0,00"
+            value={form.value}
+            onChange={(event) => onChangeValue(event.target.value)}
+          />
+        </Campo>
+        <Campo label="Origem" htmlFor="edit-opportunity-origin">
+          {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre, e
+              "Indicacao"/"Indicação" viravam duas chaves na pizza de origem. */}
+          <select
+            id="edit-opportunity-origin"
+            className="border-border-strong bg-surface text-text"
+            value={form.origin}
+            onChange={(event) => onChangeOrigin(event.target.value)}
+          >
+            <option value="">Não informado</option>
+            {OPPORTUNITY_ORIGINS.map((value) => (
+              <option key={value} value={value}>
+                {OPPORTUNITY_ORIGIN_LABEL[value]}
+              </option>
+            ))}
+            {form.origin === "lead-convertido" ? (
+              <option value="lead-convertido">{OPPORTUNITY_ORIGIN_LABEL["lead-convertido"]}</option>
+            ) : null}
+            {form.origin === "presales" ? (
+              <option value="presales">{OPPORTUNITY_ORIGIN_LABEL["presales"]}</option>
+            ) : null}
+          </select>
+        </Campo>
+      </Grade>
       {error ? <InlineError message={error} /> : null}
-      <div className="flex gap-2">
-        <Button variant="secondary" onClick={onCancel} disabled={submitting}>
-          Cancelar
-        </Button>
-        <Button variant="primary" onClick={onSubmit} disabled={submitting}>
-          {submitting ? "Salvando…" : "Salvar"}
-        </Button>
-      </div>
-    </div>
+      <Acoes rotulo="Salvar" enviando={submitting} onCancelar={onCancel} />
+    </form>
   );
 }
 
