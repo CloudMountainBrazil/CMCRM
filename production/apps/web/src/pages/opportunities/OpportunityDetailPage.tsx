@@ -541,7 +541,7 @@ function PendingAdvanceBlock({
         </div>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="formulario flex flex-col gap-3">
         <PendingAdvanceFields
           pendingAdvance={pendingAdvance}
           stage={stage}

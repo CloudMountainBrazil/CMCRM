@@ -1092,7 +1092,7 @@ function FormularioDeEnvio({
       {carregando ? (
         <SkeletonStack />
       ) : (
-        <div className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto">
+        <div className="formulario flex max-h-[65vh] flex-col gap-4 overflow-y-auto">
           {reeditando ? (
             <HistoricoDeDevolucao
               reeditando={reeditando}

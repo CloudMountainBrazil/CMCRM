@@ -231,6 +231,7 @@ export interface AcoesProps {
   /** Sem ele o Cancelar fecha o popup em volta. */
   onCancelar?: () => void;
   perigo?: boolean;
+  testId?: string;
 }
 
 const BOTAO =
@@ -245,6 +246,7 @@ export function Acoes({
   onConfirmar,
   onCancelar,
   perigo = false,
+  testId,
 }: AcoesProps) {
   const cancelar = (
     <button
@@ -265,6 +267,7 @@ export function Acoes({
       <button
         type={onConfirmar ? "button" : "submit"}
         onClick={onConfirmar}
+        data-testid={testId}
         disabled={enviando || desabilitado}
         className={`${BOTAO} ${cores}`}
       >

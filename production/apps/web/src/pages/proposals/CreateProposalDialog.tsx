@@ -10,13 +10,13 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from "react";
-import { Dialog as RadixDialog, Select as RadixSelect } from "radix-ui";
-import { X } from "lucide-react";
+import { Select as RadixSelect } from "radix-ui";
 import { ApiError } from "../../api/client.js";
 import { listProducts, type ProductDto } from "../../api/products.js";
 import { createProposal, type CreateProposalItemPayload } from "../../api/proposals.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
+import { Acoes, Campo, FormDialog, Grade } from "../../shared/Formulario.js";
 
 /*
  * Fase do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): `Button`/`Dialog`/`Field`/
@@ -163,57 +163,6 @@ function CheckIcon() {
   );
 }
 
-interface DialogProps {
-  trigger?: ReactNode;
-  title: string;
-  description?: string;
-  children?: ReactNode;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  className?: string;
-}
-
-/** Modal — vocabulário C, a única excecao ao raio de 8px (`rounded-xl shadow-2xl`). */
-function Dialog({
-  trigger,
-  title,
-  description,
-  children,
-  open,
-  onOpenChange,
-  className,
-}: DialogProps) {
-  return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content
-            className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none ${className ?? "max-w-[380px]"}`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="type-card-title text-text">{title}</RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            {description ? (
-              <RadixDialog.Description className="font-sans type-aux text-text-soft">
-                {description}
-              </RadixDialog.Description>
-            ) : null}
-            {children}
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
-  );
-}
-
 interface ItemDraft {
   productId: string;
   quantity: string;
@@ -339,7 +288,7 @@ function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposa
   if (!podeEscrever) return null;
 
   return (
-    <Dialog
+    <FormDialog
       trigger={
         <Button
           type="button"
@@ -355,10 +304,10 @@ function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposa
       description="Cria uma proposta real vinculada a esta oportunidade, com itens do catálogo."
       open={open}
       onOpenChange={handleOpenChange}
-      className="max-w-[520px]"
+      tamanho="longo"
     >
       <form
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -419,45 +368,45 @@ function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposa
           </Button>
         </div>
 
-        <Field label="Condições (opcional)" htmlFor="proposal-conditions">
-          <textarea
-            id="proposal-conditions"
-            value={conditions}
-            onChange={(event) => setConditions(event.target.value)}
-            placeholder="Ex.: pagamento em 3 parcelas; instalação em até 60 dias após aceite."
-            className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-3 py-2 font-sans text-xs text-text outline-none focus:border-accent"
-          />
-        </Field>
-        <Field label="Válida até (opcional)" htmlFor="proposal-valid-until">
-          <Input
-            id="proposal-valid-until"
-            type="date"
-            value={validUntil}
-            onChange={(event) => setValidUntil(event.target.value)}
-          />
-        </Field>
-        <Field label="Responsável (opcional)" htmlFor="proposal-responsible">
-          <Select
-            id="proposal-responsible"
-            value={responsibleUserId}
-            onValueChange={setResponsibleUserId}
-            options={[
-              { value: "", label: "Sem responsável definido" },
-              ...users.map((u) => ({ value: u.id, label: u.name })),
-            ]}
-          />
-        </Field>
+        <Grade>
+          <Campo label="Condições (opcional)" htmlFor="proposal-conditions" largura="inteiro">
+            <textarea
+              id="proposal-conditions"
+              value={conditions}
+              onChange={(event) => setConditions(event.target.value)}
+              placeholder="Ex.: pagamento em 3 parcelas; instalação em até 60 dias após aceite."
+              className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-3 py-2 font-sans text-xs text-text outline-none focus:border-accent"
+            />
+          </Campo>
+          <Campo label="Válida até (opcional)" htmlFor="proposal-valid-until" largura="medio">
+            <Input
+              id="proposal-valid-until"
+              type="date"
+              value={validUntil}
+              onChange={(event) => setValidUntil(event.target.value)}
+            />
+          </Campo>
+          <Campo label="Responsável (opcional)" htmlFor="proposal-responsible" largura="largo">
+            <Select
+              id="proposal-responsible"
+              value={responsibleUserId}
+              onValueChange={setResponsibleUserId}
+              options={[
+                { value: "", label: "Sem responsável definido" },
+                ...users.map((u) => ({ value: u.id, label: u.name })),
+              ]}
+            />
+          </Campo>
+        </Grade>
 
         <p className="font-sans type-aux text-text-muted">
           Estimativa: {formatCurrencyBRL(estimatedTotal)} (o valor real é calculado pelo backend ao
           salvar)
         </p>
         {error ? <InlineError message={error} /> : null}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Criando…" : "Criar proposta"}
-        </Button>
+        <Acoes rotulo="Criar proposta" rotuloEnviando="Criando…" enviando={submitting} />
       </form>
-    </Dialog>
+    </FormDialog>
   );
 }
 
