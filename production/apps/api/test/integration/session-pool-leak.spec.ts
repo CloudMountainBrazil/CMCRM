@@ -68,11 +68,6 @@ describe("GET /session concorrente não esgota o pool nem deixa idle in transact
       .set({ password_hash: await hashPassword(senha) })
       .where("id", "=", admin.id)
       .execute();
-    await getMigratorDb()
-      .insertInto("iam_integration")
-      .values({ organization_id: org.id, integration_mode: "managed", issuer: ISSUER })
-      .onConflict((oc) => oc.column("organization_id").doUpdateSet({ integration_mode: "managed" }))
-      .execute();
     const moduleRef = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true }),
@@ -96,6 +91,12 @@ describe("GET /session concorrente não esgota o pool nem deixa idle in transact
       body: JSON.stringify({ email: admin.email, senha }),
     });
     token = ((await login.json()) as { accessToken: string }).accessToken;
+    // O login é ANTES de virar `managed`: lá a conta sem vínculo não entra com senha.
+    await getMigratorDb()
+      .insertInto("iam_integration")
+      .values({ organization_id: org.id, integration_mode: "managed", issuer: ISSUER })
+      .onConflict((oc) => oc.column("organization_id").doUpdateSet({ integration_mode: "managed" }))
+      .execute();
   });
 
   afterAll(async () => {
