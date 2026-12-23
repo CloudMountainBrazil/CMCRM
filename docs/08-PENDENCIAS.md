@@ -1312,3 +1312,8 @@ a duplicação dos `pages/*/ui.tsx` e do `FileDropzone`, `getStorageRoot`, `form
 - **Interruptor por instalação (SEGINFO R3/L5)** é do lado do CMSaaS: o admin confere a impressão mostrada em Subscrição e Licença e liga o IAcache lá.
 
 - **Piloto cloudflare (15/12/2026), 3 decisões do dono: FECHADAS no CRM-Q3 (15/12/2026).** (a) demanda amarrada ao par (migration `0159`; demandas antigas seguem como legado); (b) limite de análises automáticas de IA por usuário, configurável em Administração > Consumo de IA, padrão 20 por 24 horas (migration `0160`); (c) criação direta em etapa ganha/perdida recusada com 400. Detalhe em `05-DECISOES.md`. Resta como limite aceito: o teto de (b) não reserva vaga sob pedidos simultâneos do mesmo usuário, e (a) só muda o comportamento quando houver um segundo par.
+
+## 23/12/2026: credencial em registro, o que falta fora do código
+
+- **Caddy do cmcrm-dev-01** (precisa de root): `/var/log/caddy/acesso.log` tem 432 linhas com `x-pair-key` em claro (27/10 a 06/12/2026, 4 chaves distintas), legível por qualquer usuário do host. Aplicar o filtro de `docs/tecnico/operacao.md`. Apagar o arquivo antigo e trocar as chaves é decisão do dono.
+- O código de `mascara-credenciais-2212` não está na `master` nem publicado.

@@ -1053,3 +1053,7 @@ Banco de teste isolado (porta 5547, só desta tarefa). Migration `0138`: `up`, `
 
 ## CRM-G1 — campo personalizado, meta duplicada, telefone na eliminação (07/12/2026) — base master 549b5582
 Banco de teste isolado (porta 5599, só desta tarefa). Os três testes novos FALHAM na base (PUT 400 em vez de 200; POST/PATCH duplicado 500 em vez de 409; "fone ([removido]. Segue") e PASSAM no conserto. Suíte da API: 195 arquivos, 1742 passed, 3 skipped, 0 failed; pacote db: 47 passed; eslint sem erro.
+
+## 23/12/2026: máscara de credencial nos registros (mascara-credenciais-2212)
+
+Teste `apps/api/test/unit/credencial-no-registro.spec.ts`, vermelho antes (8 segredos no evento do painel de erros, 4 no log) e verde depois. nginx 1.27.4 com a configuração do compose: 0 linhas com segredo no `access.log` e no `error.log`.

@@ -78,3 +78,22 @@ Cenário fictício para vídeo e capturas, idempotente: [semente-de-demonstracao
 ## Credencial nos registros (23/12/2026)
 
 Tudo o que o produto escreve como registro passa por `packages/integrations-security/src/redaction.ts`: saem a query de qualquer URL, o token do webhook do Read.ai no caminho, `Authorization`, cookie, `x-pair-key` e campos com nome de senha, token, segredo ou chave. Ao criar rota que receba segredo na URL, acrescente-a também ao nginx de `docker-compose.install.yml` (`map` e `location` com `error_log ... crit`). Registro gravado antes desta correção continua como está até sair pela retenção de cada destino.
+
+### Proxy do host com log de acesso (Caddy)
+
+O Caddy redige sozinho só `Cookie`, `Set-Cookie`, `Authorization` e `Proxy-Authorization`; a chave do par (`x-pair-key`) sai em claro. Todo bloco `log` de um Caddy na frente do CMCRM precisa deste filtro (provado no Caddy 2.6.2):
+
+```
+log {
+    output file /var/log/caddy/acesso.log
+    format filter {
+        wrap json
+        fields {
+            request>headers>X-Pair-Key delete
+            request>headers>X-Api-Key delete
+            request>headers>X-Cmcrm-Worker-Secret delete
+            request>uri regexp (\?.*|webhooks/read-ai/.*) REDACTED
+        }
+    }
+}
+```
