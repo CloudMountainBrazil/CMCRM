@@ -4491,7 +4491,7 @@ Ordem do dono (28/11): toda tela que envia documento para a IA avisa o limite de
 
 **Quem lê.** Nenhum CI, build ou script lê esses arquivos commitados. O `ci.yml` só os cita em comentário. O vitest e o sonar usam `artifacts/test-results/`, gerado em runner. O `.dockerignore` já exclui `artifacts`. O `.gitleaks.toml` e o `.gitleaksignore` só tratam o caminho como allowlist/histórico. Os docs de `docs/engineering-control/` citam os caminhos como evidência, em texto, sem link.
 
-**SDK.** `production/vendor/cmiam/cmiam-product-sdk-0.6.0.tgz` fica: o ci.yml o verifica por assinatura (`verify-release.mjs`) em todo job. O `.sha256` ao lado já existe e confere.
+**SDK.** `production/vendor/cmiam/cmiam-product-sdk-0.6.0.tgz` fica (substituído pela 0.8.0 em 23/12/2026): o ci.yml o verifica por assinatura (`verify-release.mjs`) em todo job. O `.sha256` ao lado já existe e confere.
 
 ## 28/11/2026 — CI Forgejo: openssl no job `test`, não no `test-temporal`
 

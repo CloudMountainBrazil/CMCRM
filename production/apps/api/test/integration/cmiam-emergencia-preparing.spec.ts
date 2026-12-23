@@ -64,11 +64,12 @@ let ip = 0;
 async function maquina(
   classe: string,
   scope: string,
-  method: "POST" | "PATCH",
+  method: "GET" | "POST" | "PATCH",
   target: string,
-  payload: Record<string, unknown>,
+  payload: Record<string, unknown> = {},
 ) {
-  const body = JSON.stringify({ idempotency_key: `emg-${randomUUID()}`, ...payload });
+  const body =
+    method === "GET" ? "" : JSON.stringify({ idempotency_key: `emg-${randomUUID()}`, ...payload });
   const kp = chaves.get(classe)!;
   const iat = Math.floor(Date.now() / 1000);
   const token = signJws(
@@ -95,8 +96,11 @@ async function maquina(
     method,
     url: target,
     remoteAddress: `10.77.0.${(++ip % 250) + 1}`,
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    payload: body,
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
+    ...(body ? { payload: body } : {}),
   });
   return { status: res.statusCode, json: res.json() };
 }
@@ -257,6 +261,12 @@ describe("emergência por pessoa antes da virada", () => {
     expect(r.semEmergencia.map((c) => c.id)).not.toContain(membro.id);
   });
 
+  it("R01 anuncia identity e contingency_preparing: sem o anúncio o CMIaM não entrega o material", async () => {
+    const r = await maquina("read", "state.read", "GET", `${BASE}/meta`);
+    expect(r.json.result.accepted_features).toEqual(["identity", "contingency_preparing"]);
+    expect(r.json.result.available_routes).toContain("R17");
+  });
+
   it("alteração de conta (R03) segue recusada em preparing", async () => {
     const r = await maquina(
       "write",
@@ -310,9 +320,52 @@ describe("emergência por pessoa antes da virada", () => {
       expect(await material(membro)).toBe(0);
       expect(await conta(membro)).toEqual(antes);
       expect(revogar).not.toHaveBeenCalled();
-      expect((await relatorio()).semEmergencia.map((c) => c.id)).toContain(membro.id);
+      const r = await relatorio();
+      expect(r.semEmergencia.map((c) => c.id)).toContain(membro.id);
+      // A conferência diz que foi desligada no CMIaM e ainda entra: a conta segue ativa e com senha.
+      expect(r.desligadasNoCmiam.map((c) => c.id)).toEqual([membro.id]);
+      expect(r.semAcesso.map((c) => c.id)).toContain(membro.id);
     },
   );
+
+  it("administrador desligado no CMIaM não conta como administrador pronto para a virada", async () => {
+    const mestre = await migrator
+      .selectFrom("users as u")
+      .innerJoin("iam_account_link as l", "l.local_user_id", "u.id")
+      .select(["u.id", "l.external_id"])
+      .where("u.organization_id", "=", org.id)
+      .where("u.is_master_email", "=", true)
+      .executeTakeFirstOrThrow();
+    const desligar = (id: string, externalId: string, seq: string, epoca: number) =>
+      app.get(CmiamSecurityFeedService, { strict: false }).aplicarEvento(org.id, {
+        event_id: randomUUID(),
+        seq,
+        product: "cmcrm",
+        type: "refusal_set",
+        refusal_code: "person_disabled",
+        external_id: externalId,
+        local_user_id: id,
+        identity_epoch: epoca,
+        revoke_sessions: false,
+      } as never);
+    const limpar = () =>
+      migrator
+        .updateTable("iam_refusal_ledger")
+        .set({ cleared_at: new Date().toISOString() })
+        .where("organization_id", "=", org.id)
+        .execute();
+    await limpar();
+    await desligar(admin.id, externos.get(admin.id)!, "2", 3);
+    expect((await relatorio()).pendencias.join(" ")).not.toContain("nenhum administrador ativo");
+    await desligar(mestre.id, mestre.external_id, "3", 1);
+    const r = await relatorio();
+    expect(r.pendencias.join(" ")).toContain("nenhum administrador ativo está vinculado");
+    expect(r.desligadasNoCmiam.map((c) => c.id).sort()).toEqual([admin.id, mestre.id].sort());
+    await limpar();
+    expect((await relatorio()).desligadasNoCmiam).toEqual([]);
+    // O material apagado pela recusa volta por R17, para os testes seguintes.
+    await r17(admin);
+  });
 
   it("sem chave de limite ou sem o feed lido há pouco, a virada recusa com texto claro", async () => {
     const semChave = { ...env, CMIAM_CONTINGENCY_LIMIT_KEY_FILE: undefined };

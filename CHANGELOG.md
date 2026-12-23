@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### SDK 0.8.0 do CMIaM (23/12/2026, integracao-2212, não publicado)
+- O CMCRM passa a pedir o material de emergência antes da virada (`contingency_preparing`) e aceita a situação da pessoa (`identity`) também quando a mudança foi feita por ela mesma, como aceitar o convite.
+- O `cutover-report` lista quem foi desligado ou suspenso no CMIaM e ainda entra com a senha local. Administrador nessa situação não conta para a virada.
+- Sem migration.
+
 ### Acesso de emergência por pessoa antes da virada (23/12/2026, integracao-2212, não publicado)
 - O material de emergência de cada pessoa (R17) é aceito já em `preparing`. O login local não muda até a virada.
 - Pessoa suspensa ou desligada no CMIaM durante o `preparing` perde o material na hora (feed de segurança), e uma R17 atrasada não o recria.

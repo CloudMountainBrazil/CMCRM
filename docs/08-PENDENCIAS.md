@@ -3,8 +3,6 @@
 ## CMIaM em toda instalação (22/12/2026)
 
 - **Conta mestre:** recusar `POST /users/:id/master` em modo integrado travaria o desligamento do mestre pelo CMIaM. Aguarda decisão.
-- **Material por pessoa na virada:** o CMCRM vira sem o verificador R17 (contrato §4.1). Para exigir o material de cada pessoa antes de virar, como o CMPEX, o CMIaM precisa entregar R17 ao CMCRM já em `preparing`.
-- **`identity` fora do contrato publicado:** o CMCRM aceita o campo (ESPEC-F1 (d)) em R02 e R03 e o anuncia em R01. O contrato 0.7.0 ainda não o descreve, e a matriz de gatilhos não admite `system_event` no R03: mudança feita pela própria pessoa (convite aceito, segundo fator) só chega em `admin_action` ou `directory_sync`.
 - **es-toolkit 1.50.0** (GHSA-mc5p-3gj7-h877, corrigido na 1.53.1): vem de `recharts` 3.10.1, sem import direto. A troca pede install e fica para depois do SSD.
 
 
@@ -1333,7 +1331,6 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 - Pedido montado com `..` depois do token do Read.ai (`read-ai/<token>/../../x`) sai do `location` protegido e, com o upstream fora, vai ao `error.log` do nginx. Só quem já tem o token monta esse pedido.
 
 ## Emergência antes da virada (23/12/2026)
-- CMIaM: enviar R17 ao CMCRM em `preparing` (hoje só ao CMPEX). Sem isso a virada fica recusada por falta de material dos administradores.
-- CMIaM: publicar SDK com `system_event` em R03 (`identity`); o CMCRM anuncia `identity` e hoje responde `TRIGGER_NOT_ALLOWED` nesse formato.
+- Prova contra um CMIaM real da emergência antes da virada e do `identity` por `system_event` (SDK 0.8.0 e branch do CMIaM ainda fora da main).
 - Contrato x CMPEX: o CMPEX aceita R06/R19 em `preparing`; o contrato §4.1 e o vetor do SDK mandam recusar, e o CMCRM segue o contrato (o feed P05 cobre suspensão e desligamento). Eliminação (R19) pedida em `preparing` precisa ser repetida depois da virada.
 - Janela estreita entre o relatório da virada e o commit: recusa do feed que chegue nela tira o material sem barrar a virada (falha fechado: a pessoa não entra).

@@ -763,6 +763,28 @@ describe("/api/external/cmiam: R03 alteração", () => {
     expectError(await patch(memberExt, {}), "VALIDATION_FAILED");
   });
 
+  it("system_event em R03 vale só com identity: com qualquer mudança é TRIGGER_NOT_ALLOWED", async () => {
+    const enviar = (changes: Record<string, unknown>) =>
+      patch(
+        memberExt,
+        {},
+        {
+          trigger: "system_event",
+          human: null,
+          body: {
+            idempotency_key: nextKey("r03"),
+            changes,
+            identity: { status: "active", mfa_enrolled: false },
+          },
+        },
+      );
+    expect((await enviar({})).json.result).toMatchObject({
+      outcome: "updated",
+      changed_fields: [],
+    });
+    expectError(await enviar({ name: "Outro Nome" }), "TRIGGER_NOT_ALLOWED");
+  });
+
   it("EMAIL_CONFLICT (mesmo tenant, outro tenant, operador) com a mesma resposta; conta mestre protegida", async () => {
     const foreign = await createSyntheticUser(other.org, `fx-${ctx.tag}@exemplo.invalid`);
     const op = `op-${ctx.tag}@c1-r03.invalid`;

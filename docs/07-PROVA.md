@@ -1070,5 +1070,8 @@ Teste `apps/api/test/unit/credencial-no-registro.spec.ts`, vermelho antes (8 seg
 
 Suíte inteira sobre `98edd736` (cmcrm-dev-01, bancos em memória, Greenmail real): 3.265 testes, 3.262 passaram, 0 falhou, 3 pulados (API 2.178, web 667, worker 289, `integrations-security` 62, `db` 34, `ai-gateway` 25, `update-plan` 10). `typecheck` e `lint` sem erro. Playwright (`e2e`) não rodou.
 
+## SDK 0.8.0 do CMIaM (23/12/2026, integracao-2212)
+Vermelho antes (código anterior e SDK 0.6.0, testes novos): 7 de 159 falhavam. Depois: área CMIaM (`vitest run cmiam`, cmcrm-dev-01, banco em memória), 31 arquivos, 543 passaram, 0 falhas, 1 pulado. Vetores `cmcrm`: 65/65 de pedido de máquina (HTTP real), 32/32 de contingência (funções do SDK e leitor de códigos do R17), 13/13 de versão de entrada, JWS em `cmiam-login`. ESLint 0 erros, Prettier sem diferença. Ensaio sem `install`, com o `node_modules` de um checkout anterior e o SDK desempacotado nele: o `tsc` da API acusou 2 erros em `multipart-upload.ts`, arquivo não mudado; build, typecheck limpo e `pnpm install --frozen-lockfile` ficam para o CI.
+
 ## Emergência por pessoa antes da virada (23/12/2026, integracao-2212)
 Vermelho antes: 6 de 8 casos de `cmiam-emergencia-preparing.spec.ts` falhavam no código anterior (R17 409 em `preparing`). Depois: `test/integration/cmiam-*` + `test/migrations/iam-*` 485 passam, 1 falha do próprio teste (mestre sem material), 1 pulado; refeitos os arquivos tocados: `cmiam-emergencia-preparing` 8/8, virada, códigos e rotas verdes; tela 11/11; typecheck de api e web ok. Suíte inteira e e2e não rodaram. Não provado contra CMIaM real.

@@ -40,7 +40,7 @@ import {
  *  1. OS VETORES DO SDK (`machine-request-vectors.json`), pedidos já assinados, rodados pelo HTTP real
  *     contra `iam_machine_key`/`iam_machine_jti`/`iam_integration` de um banco de teste: o primeiro
  *     passo do doc 03 §3 que falha tem de ser o que o vetor manda (assinatura inválida, jti repetido,
- *     classe errada, janela da chave, modo, licença, TENANT_MISMATCH...). Os 62 vetores rodam; nos
+ *     classe errada, janela da chave, modo, licença, TENANT_MISMATCH...). Os 65 vetores rodam; nos
  *     de limite (IP, `kid`, tamanho) o estado do vetor é PROVOCADO de verdade: teto baixo no
  *     `CmiamMachineLimits` e, para IP e `kid`, um primeiro pedido que o consome.
  *  2. As rotas, com tokens assinados aqui por chaves geradas em execução (nunca gravadas).
@@ -282,6 +282,11 @@ describe("/api/external/cmiam: vetores do SDK (machine-request-vectors.json)", (
           // Passou pelos 13 passos; a rota é de F4 e este produto a declara indisponível (passo 13).
           expect(res.statusCode).toBe(ERROR_CATALOG.ROUTE_NOT_AVAILABLE.http);
           expect(json.error.code).toBe("ROUTE_NOT_AVAILABLE");
+          expect(json.request_jti).toEqual(expect.any(String));
+        } else if (c.expect.route === "R03") {
+          // R03 só com `identity`, por `system_event`: passa pelo esquema e chega ao produto, que
+          // não tem vínculo para a pessoa do vetor.
+          expect(json.error.code).toBe("ACCOUNT_LINK_NOT_FOUND");
           expect(json.request_jti).toEqual(expect.any(String));
         } else if (
           c.expect.route === "R17" ||
@@ -588,7 +593,7 @@ describe("/api/external/cmiam: R01 e R08", () => {
       integration_mode: "managed",
       product_license_state: "active",
       supported_contract_versions: ["1"],
-      accepted_features: ["identity"],
+      accepted_features: ["identity", "contingency_preparing"],
       available_routes: [
         "R01",
         "R02",

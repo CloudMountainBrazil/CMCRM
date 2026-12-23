@@ -67,6 +67,14 @@ function imprimirRelatorio(r: Awaited<ReturnType<typeof relatorioDaVirada>>): vo
       `  - ${c.name} <${c.email}> (${c.role === "org_admin" ? "Administrador" : "Membro"})`,
     );
   }
+  console.log(
+    `DESLIGADAS ou suspensas no CMIaM que ainda entram com a senha local: ${r.desligadasNoCmiam.length}`,
+  );
+  for (const c of r.desligadasNoCmiam) {
+    console.log(
+      `  - ${c.name} <${c.email}> (${c.role === "org_admin" ? "Administrador" : "Membro"})`,
+    );
+  }
   console.log(`vinculadas SEM ACESSO DE EMERGÊNCIA (CMIaM fora do ar): ${r.semEmergencia.length}`);
   for (const c of r.semEmergencia) {
     console.log(

@@ -335,7 +335,7 @@ conta mestre com `scripts/f4-senha-do-master.ts --email=<mestre>` (sem `--senha`
 um arquivo 600).
 
 **Virada (`mode managed`).** Rode `cmiam-integration cutover-report`: ele lista quem fica sem acesso
-quem está sem acesso de emergência
+quem está sem acesso de emergência, quem foi desligado ou suspenso no CMIaM e ainda entra com a senha local,
 e o que impede a virada (administrador sem vínculo ou sem material de emergência, falta de conta
 mestre ativa, de chave `contingency`, de pepper, de chave de limite, de `CMIAM_PROBE_BASE_URL` ou do
 feed de segurança lido nos últimos 5 minutos). O material de cada pessoa chega por R17, aceito já em

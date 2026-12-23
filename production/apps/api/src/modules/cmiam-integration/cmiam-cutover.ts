@@ -7,6 +7,14 @@ import { ContingencyPeppers } from "../cmiam-contingency/contingency-peppers.js"
 /** O sondador lê o feed P05 a cada 30 s; mais velho que isto, suspensão pode não ter chegado. */
 const FEED_MAX_IDADE_MS = 5 * 60_000;
 
+/** Recusas do feed P05 que tiram a pessoa do CMIaM. Senha comprometida não desliga ninguém. */
+const RECUSAS_DE_DESLIGAMENTO = [
+  "person_suspended",
+  "person_disabled",
+  "product_access_revoked",
+  "link_revoked",
+];
+
 /**
  * A virada para `managed` (22/12/2026, como o CMPEX): antes de ligar, a lista de quem perde o
  * acesso, a confirmação escrita dessa lista e a recusa sem material de contingência. Depois de
@@ -24,6 +32,11 @@ export interface ContaSemAcesso {
 
 export interface RelatorioDaVirada {
   ativas: number;
+  /**
+   * Desligadas ou suspensas no CMIaM que ainda entram com a senha local (o login local vale em
+   * `preparing`, decisão do dono). Entram em `semAcesso`: é na virada que deixam de entrar.
+   */
+  desligadasNoCmiam: ContaSemAcesso[];
   semAcesso: ContaSemAcesso[];
   /** Contas ativas vinculadas que não entrariam numa queda do CMIaM. */
   semEmergencia: ContaSemAcesso[];
@@ -53,6 +66,14 @@ export async function montarRelatorioDaVirada(
     .where("status", "=", "active")
     .execute();
   const vinculadas = new Set(vinculos.map((v) => v.local_user_id));
+  const recusas = await trx
+    .selectFrom("iam_refusal_ledger")
+    .select("local_user_id")
+    .where("organization_id", "=", organizationId)
+    .where("refusal_code", "in", RECUSAS_DE_DESLIGAMENTO)
+    .where("cleared_at", "is", null)
+    .execute();
+  const desligadas = new Set(recusas.map((r) => r.local_user_id));
   const agora = new Date();
   const chave = await trx
     .selectFrom("iam_machine_key")
@@ -65,7 +86,14 @@ export async function montarRelatorioDaVirada(
     .executeTakeFirst();
 
   const pendencias: string[] = [];
-  if (!contas.some((c) => c.role === "org_admin" && c.status === "ativo" && vinculadas.has(c.id))) {
+  const adminPronto = contas.some(
+    (c) =>
+      c.role === "org_admin" &&
+      c.status === "ativo" &&
+      vinculadas.has(c.id) &&
+      !desligadas.has(c.id),
+  );
+  if (!adminPronto) {
     pendencias.push("nenhum administrador ativo está vinculado ao CMIaM (bootstrap-link)");
   }
   if (!contas.some((c) => c.is_master_email && c.status === "ativo")) {
@@ -124,7 +152,10 @@ export async function montarRelatorioDaVirada(
     );
   }
 
-  const semAcesso = contas.filter((c) => !vinculadas.has(c.id)).map(resumida);
+  const desligadasNoCmiam = contas.filter((c) => desligadas.has(c.id)).map(resumida);
+  const semAcesso = contas
+    .filter((c) => !vinculadas.has(c.id) || desligadas.has(c.id))
+    .map(resumida);
   const resumo = createHash("sha256")
     .update(
       semAcesso
@@ -136,6 +167,7 @@ export async function montarRelatorioDaVirada(
     .slice(0, 8);
   return {
     ativas: contas.length,
+    desligadasNoCmiam,
     semAcesso,
     semEmergencia,
     pendencias,

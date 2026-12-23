@@ -20,6 +20,8 @@ import {
   type AuthenticatedMachineRequest,
   type ErrorCode,
   type MachineRouteId,
+  CONTINGENCY_PREPARING_FEATURE,
+  IDENTITY_FEATURE,
 } from "@cmiam/product-sdk";
 import { withTenant, type Database } from "db";
 import { lockEmail } from "./email-lock.js";
@@ -678,8 +680,8 @@ export class CmiamMachineRoutesService {
       product_license_state: block ?? "active",
       supported_contract_versions: [...SUPPORTED_CONTRACT_VERSIONS],
       available_routes: [...IMPLEMENTED_ROUTES],
-      // O CMIaM só envia `identity` a quem anuncia (ESPEC-F1 (d)).
-      accepted_features: ["identity"],
+      // O CMIaM só envia `identity`, e só entrega R17 em `preparing`, a quem anuncia (doc 03 §4.1).
+      accepted_features: [IDENTITY_FEATURE, CONTINGENCY_PREPARING_FEATURE],
       server_time: new Date().toISOString(),
     };
   }
