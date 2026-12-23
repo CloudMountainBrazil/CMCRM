@@ -1084,3 +1084,10 @@ Proxy: `nginx -t` na 1.30.9 com a configuração extraída do compose; o upstrea
 
 
 O roteiro de DEV e demo da `integracao-2212` está em `docs/operacao/ROTEIRO-PUBLICACAO.md`.
+
+## Entrega de login, formulários e vertical (23/12/2026, entrega-2312)
+
+Na .110, tudo em memória: API e web reais, banco descartável, dados fictícios, CMSaaS de mentira só para confirmar o par. O administrador cadastrou duas verticais; o vendedor criou a oportunidade com vertical e subvertical, filtrou a lista, editou, abriu a ficha e enviou ao Pré-vendas. A oportunidade ficou com a escolha feita no envio. Capturas em 1850, 1366 e 390 px no dossiê `cmcrm-ci/entrega-2312/`.
+
+Não provado: a entrega da demanda e da lista a um CMPCP de verdade (o worker não rodou) e a suíte completa (fica para o CI).
+

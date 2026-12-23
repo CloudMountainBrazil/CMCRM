@@ -2,7 +2,7 @@
 
 ## Resumo
 
-1. Vai ao ar a branch `integracao-2212`: DEV sai de `63135bbb` (8 migrações) e a demo sai de `9ceba434` (12 migrações).
+1. Vai ao ar a branch `entrega-2312` (junta login, formulários e vertical sobre a `integracao-2212`): DEV sai de `63135bbb` (11 migrações) e a demo sai de `9ceba434` (15 migrações).
 2. O produto fica parado enquanto o banco é atualizado e a API sobe, por alguns minutos em cada servidor.
 3. A volta troca as imagens pelas anteriores e deixa o banco como ficou. Migração não se desfaz.
 4. O DEV vai primeiro. A demo só recebe o que passou no DEV.
@@ -16,7 +16,7 @@
 |---|---|---|
 | Código no ar | `63135bbb` | `9ceba434` (tag `demo-9ceba434`) |
 | Última migração | 0164 | 0160 |
-| Migrações a aplicar | 0165 a 0172 | 0161 a 0172 |
+| Migrações a aplicar | 0165 a 0175 | 0161 a 0175 |
 | Proxy | Caddy do host (sem contêiner `proxy`) | Caddy do host e `cmcrm-dedicated-proxy` em nginx 1.27.4 |
 | Pasta do compose | `/home/sakae/projects/cmcrm/production/infra/dedicated` | `/home/sakae/cmcrm-demo` |
 | Arquivos do compose (api, worker, web) | `docker-compose.yml`, `.override.yml`, `.cmiam-dev.yml`, `.dev-web-host.yml` | `docker-compose.install.yml`, `.demo-host.yml` |
@@ -45,12 +45,15 @@ Acesso: `agent-cmcrm` por SSH e `sudo -n -u sakae` nos dois.
 | 0170 | identidade vinda do CMIaM | apaga as colunas |
 | 0171 | leitura do material de emergência na virada | só retira permissão |
 | 0172 | valida restrições do CMPEX | nada a desfazer |
+| 0173 | marca do mestre desligado no CMIaM | apaga a coluna |
+| 0174 | cadastro de vertical e subvertical e duas colunas na oportunidade | apaga as tabelas, as colunas e as escolhas feitas |
+| 0175 | valida as restrições da 0174 | nada a desfazer |
 
 Nenhuma se desfaz neste roteiro: **não rode `migrate.ts down`**. Ele, sim, apaga tabelas e colunas, como mostra a coluna "Desfazer".
 
 ## O que se perde
 
-Lido em 23/12 no `up()` das migrações 0160 a 0172. A 0160 já está aplicada no DEV e na demo.
+Lido em 23/12 no `up()` das migrações 0160 a 0175. A 0160 já está aplicada no DEV e na demo.
 
 | Migração | O que sai na publicação | Efeito medido no DEV e na demo |
 |---|---|---|
@@ -59,7 +62,7 @@ Lido em 23/12 no `up()` das migrações 0160 a 0172. A 0160 já está aplicada n
 | 0167 | o estado `active` da IA direta vira `revoked` | uma linha em cada servidor, com estado `none`: não muda. O par de chaves fica |
 | 0168 | o expurgo da trilha por prazo; políticas de prazo passam a desligadas | nenhuma política ligada |
 
-As demais (0161 a 0164 e 0169 a 0172) só criam ou validam estrutura. Nenhum banco persistente do CMCRM (DEV, demo, `n13-cmcrm` na .60) tinha a 0167 aplicada.
+As demais (0161 a 0164 e 0169 a 0175) só criam ou validam estrutura. Nenhum banco persistente do CMCRM (DEV, demo, `n13-cmcrm` na .60) tinha a 0167 aplicada.
 
 ## DEV
 
@@ -76,7 +79,7 @@ O checkout do compose está em `fix/crm-video3` com mudança sem commit. Não fa
    $C run --rm --no-deps api sh -c "cd ../../packages/db && pnpm exec tsx scripts/migrate.ts up"
    $C run --rm --no-deps api sh -c "cd ../../packages/db && pnpm exec tsx scripts/bootstrap-roles.ts"
    ```
-   Conferir: saída 0 e `[ok]` até `0173_mestre_desligado_no_cmiam`. Se uma migração falhar (por exemplo, `lock_timeout`), pare aqui e vá para a volta.
+   Conferir: saída 0 e `[ok]` até `0175_vertical_catalog_validar_restricoes`. Se uma migração falhar (por exemplo, `lock_timeout`), pare aqui e vá para a volta.
 6. **Subir:** `$C up -d --no-deps --no-build api worker web`.
    Conferir: os três `running`, API e web `healthy`, `http://127.0.0.1:3200/api/health` responde 200, nenhum `28P01` no log da API.
 7. **Agendador:** `$C exec worker pnpm run ensure-retention-schedule`. Conferir: saída 0.
@@ -112,7 +115,7 @@ log {
 4. **Nginx:** `docker compose -f docker-compose.install.yml -f docker-compose.demo-host.yml pull proxy` (a demo alcança o Docker Hub). A imagem está presa por digest; `docker save` e `load` não conservam o digest, então baixe na própria demo.
 5. `./check-release-env.sh .env api.env worker.env` precisa dar OK. Defina `CMCRM_IMAGE_TAG=demo-NOVO` no `.env` e `C="docker compose -f docker-compose.install.yml -f docker-compose.demo-host.yml"`.
 6. **Parar** (começa o tempo parado): `$C stop api worker`.
-7. **Migrar:** os três comandos do passo 5 do DEV, com este `$C`. Conferir: `[ok]` de 0161 a 0172.
+7. **Migrar:** os três comandos do passo 5 do DEV, com este `$C`. Conferir: `[ok]` de 0161 a 0175.
 8. **Subir:** `$C up -d --no-deps --no-build --force-recreate api worker web proxy`.
    Conferir: label de revisão igual a `NOVO`, `docker exec cmcrm-dedicated-proxy nginx -v` responde 1.30.9, `license_verified` verdadeiro, `/api/health` 200. Em 14/12 a API levou cerca de 2 minutos para ficar `healthy` (502 antes disso).
 9. **IP do cliente:** em 23/12 o proxy estava em `172.18.0.4` e o `TRUSTED_PROXIES` do `api.env` era `172.18.0.1,172.18.0.9`: a API não confiava no proxy e todos dividiam o mesmo IP nos limites de login. Depois de subir, leia o IP do `proxy` (`docker inspect`), ponha em `TRUSTED_PROXIES` junto do gateway `172.18.0.1` e recrie só a `api` (`$C up -d --no-deps --force-recreate api`), depois `docker exec cmcrm-dedicated-proxy nginx -s reload`.
@@ -120,13 +123,19 @@ log {
 10. **Agendador:** `$C exec worker pnpm run ensure-retention-schedule`.
 11. **Tela:** `https://cmcrm.demo.cloudmountain.com.br` abre, o login funciona, uma oportunidade abre e um arquivo pequeno sobe.
 
+## Depois de subir: vertical
+
+A lista de verticais começa vazia, e sem ela **nenhuma oportunidade vai ao Pré-vendas**. Logo após a publicação, o administrador da organização cadastra em Administração › Comercial e Cadastros › Verticais.
+
+Conferir: criar uma oportunidade com vertical e subvertical, filtrar por ela na lista e abrir a ficha de Pré-vendas, que deve vir preenchida. A subvertical só viaja ao CMPCP que já aceita a lista; o que não aceita recebe o mesmo de antes.
+
 ## Tempo parado
 
 Do `stop` até a API ficar `healthy`. Na demo, a subida da API levou cerca de 2 minutos em 14/12. O tempo das migrações sobre os dados reais dos dois ambientes não foi medido; o ensaio rodou em banco vazio.
 
 ## A volta
 
-Só imagens; o banco fica em 0172. **Não foi provado** que o código anterior roda inteiro sobre o esquema novo. Sabe-se que ele perde o direito de apagar trilha e registros do CMIaM, e qualquer rotina antiga que apague vai falhar com 42501.
+Só imagens; o banco fica em 0175. **Não foi provado** que o código anterior roda inteiro sobre o esquema novo. Sabe-se que ele perde o direito de apagar trilha e registros do CMIaM, e qualquer rotina antiga que apague vai falhar com 42501.
 
 - DEV: `docker tag cmcrm-api:63135bbb cmcrm-dedicated-api:latest` (idem `worker` e `web`) e `$C up -d --no-deps --no-build --force-recreate api worker web`.
 - Demo: `CMCRM_IMAGE_TAG=demo-9ceba434` no `.env`, devolva o `docker-compose.install.yml` de `9ceba434` (`git show 9ceba434:production/infra/dedicated/docker-compose.install.yml`) e `$C up -d --no-deps --force-recreate api worker web proxy`, depois `nginx -s reload`. Isso devolve também o nginx 1.27.4 e as falhas conhecidas dele: é volta de minutos, não estado para ficar.

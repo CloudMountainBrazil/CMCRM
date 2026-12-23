@@ -1193,7 +1193,10 @@ function FormularioDeEnvio({
                   onChange={(e) => campo("title", e.target.value)}
                 />
               </Field>
-              <VerticalFields {...campos} />
+              {/* Mesmo ritmo de rótulo e campo dos `Field` vizinhos. */}
+              <div className="contents [&>div]:gap-1.5 [&_label]:leading-[1.125rem]">
+                <VerticalFields {...campos} />
+              </div>
             </div>
             {semCadastro}
             <Field label="Descrição" htmlFor="ficha-descricao" className="mt-3 max-w-none">
