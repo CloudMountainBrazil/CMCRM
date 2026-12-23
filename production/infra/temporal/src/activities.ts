@@ -4494,6 +4494,16 @@ export async function runAutomationSweepActivity(): Promise<AutomationSweepResul
   return runAutomationSweep(getDb());
 }
 
+import {
+  runAutomationDateSweep,
+  type AutomationDateSweepResult,
+} from "./automations/date-sweep.js";
+export type { AutomationDateSweepResult };
+
+export async function runAutomationDateSweepActivity(): Promise<AutomationDateSweepResult> {
+  return runAutomationDateSweep(getDb());
+}
+
 // =============================================================================================
 // IAcache (D17, C3) — envio do outbox de uso offline ao CMSaaS (`POST /api/ai-proxy/usage-batch`).
 // Schedule do Temporal ao lado do heartbeat; só envia depois de um heartbeat BEM-SUCEDIDO (o

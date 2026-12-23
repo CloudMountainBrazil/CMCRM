@@ -16,7 +16,7 @@
 |---|---|---|
 | Código no ar | `63135bbb` | `9ceba434` (tag `demo-9ceba434`) |
 | Última migração | 0164 | 0160 |
-| Migrações a aplicar | 0165 a 0175 | 0161 a 0175 |
+| Migrações a aplicar | 0165 a 0176 | 0161 a 0176 |
 | Proxy | Caddy do host (sem contêiner `proxy`) | Caddy do host e `cmcrm-dedicated-proxy` em nginx 1.27.4 |
 | Pasta do compose | `/home/sakae/projects/cmcrm/production/infra/dedicated` | `/home/sakae/cmcrm-demo` |
 | Arquivos do compose (api, worker, web) | `docker-compose.yml`, `.override.yml`, `.cmiam-dev.yml`, `.dev-web-host.yml` | `docker-compose.install.yml`, `.demo-host.yml` |
@@ -25,7 +25,7 @@ Acesso: `agent-cmcrm` por SSH e `sudo -n -u sakae` nos dois.
 
 ## Antes de começar
 
-- Esteira verde no SHA exato que vai ao ar. O `pr-extra/squawk` da 0165 depende de decisão registrada em `docs/08-PENDENCIAS.md`.
+- Esteira verde no SHA exato que vai ao ar. O `pr-extra/squawk` da 0165 depende de decisão registrada em `docs/08-PENDENCIAS.md`. Na 0176 o squawk 2.74.0 aponta 4 avisos (troca do CHECK, `integer` e validação na mesma transação), sem exceção declarada.
 - Anote o SHA (8 dígitos) como `NOVO`. Os comandos abaixo usam esse nome.
 - **Só depois do SSD novo:** construir as três imagens na .110 (`build.sh`), `docker save` e `docker load` para a demo, baixar a imagem do nginx e recriar as pilhas. Antes disso dá para fazer a revisão, o filtro do Caddy e as conferências só de leitura.
 
@@ -48,12 +48,13 @@ Acesso: `agent-cmcrm` por SSH e `sudo -n -u sakae` nos dois.
 | 0173 | marca do mestre desligado no CMIaM | apaga a coluna |
 | 0174 | cadastro de vertical e subvertical e duas colunas na oportunidade | apaga as tabelas, as colunas e as escolhas feitas |
 | 0175 | valida as restrições da 0174 | nada a desfazer |
+| 0176 | gatilho de automação "chegar a data": tipo novo e duas colunas em `automation_rules` | apaga as colunas; **recusa** se houver regra do tipo novo |
 
 Nenhuma se desfaz neste roteiro: **não rode `migrate.ts down`**. Ele, sim, apaga tabelas e colunas, como mostra a coluna "Desfazer".
 
 ## O que se perde
 
-Lido em 23/12 no `up()` das migrações 0160 a 0175. A 0160 já está aplicada no DEV e na demo.
+Lido em 23/12 no `up()` das migrações 0160 a 0176. A 0160 já está aplicada no DEV e na demo.
 
 | Migração | O que sai na publicação | Efeito medido no DEV e na demo |
 |---|---|---|
@@ -62,7 +63,7 @@ Lido em 23/12 no `up()` das migrações 0160 a 0175. A 0160 já está aplicada n
 | 0167 | o estado `active` da IA direta vira `revoked` | uma linha em cada servidor, com estado `none`: não muda. O par de chaves fica |
 | 0168 | o expurgo da trilha por prazo; políticas de prazo passam a desligadas | nenhuma política ligada |
 
-As demais (0161 a 0164 e 0169 a 0175) só criam ou validam estrutura. Nenhum banco persistente do CMCRM (DEV, demo, `n13-cmcrm` na .60) tinha a 0167 aplicada.
+As demais (0161 a 0164 e 0169 a 0176) só criam ou validam estrutura. Nenhum banco persistente do CMCRM (DEV, demo, `n13-cmcrm` na .60) tinha a 0167 aplicada.
 
 ## DEV
 
@@ -79,10 +80,10 @@ O checkout do compose está em `fix/crm-video3` com mudança sem commit. Não fa
    $C run --rm --no-deps api sh -c "cd ../../packages/db && pnpm exec tsx scripts/migrate.ts up"
    $C run --rm --no-deps api sh -c "cd ../../packages/db && pnpm exec tsx scripts/bootstrap-roles.ts"
    ```
-   Conferir: saída 0 e `[ok]` até `0175_vertical_catalog_validar_restricoes`. Se uma migração falhar (por exemplo, `lock_timeout`), pare aqui e vá para a volta.
+   Conferir: saída 0 e `[ok]` até `0176_automation_date_trigger`. Se uma migração falhar (por exemplo, `lock_timeout`), pare aqui e vá para a volta.
 6. **Subir:** `$C up -d --no-deps --no-build api worker web`.
    Conferir: os três `running`, API e web `healthy`, `http://127.0.0.1:3200/api/health` responde 200, nenhum `28P01` no log da API.
-7. **Agendador:** `$C exec worker pnpm run ensure-retention-schedule`. Conferir: saída 0.
+7. **Agendadores:** `$C exec worker pnpm run ensure-retention-schedule` e `$C exec worker pnpm run ensure-automation-date-sweep-schedule` (novo, de hora em hora). Conferir: saída 0 nos dois e, na lista de agendadores, `cmcrm-automation-date-sweep` e `cmcrm-automation-sweep`. A varredura de data só enfileira; quem executa é o `cmcrm-automation-sweep`. Se ele não estiver na lista, siga antes o `INSTALACAO.md` §7 (descarte do acúmulo).
 8. **Tela:** pelo endereço do CMIaM, o login único chega à tela do CMIaM; pelo nome Tailscale, a página abre.
 9. O timer `cmcrm-purge-e2e` saiu do repositório. No DEV ele está `disabled` e `inactive`; confira que continua assim.
 
@@ -115,12 +116,12 @@ log {
 4. **Nginx:** `docker compose -f docker-compose.install.yml -f docker-compose.demo-host.yml pull proxy` (a demo alcança o Docker Hub). A imagem está presa por digest; `docker save` e `load` não conservam o digest, então baixe na própria demo.
 5. `./check-release-env.sh .env api.env worker.env` precisa dar OK. Defina `CMCRM_IMAGE_TAG=demo-NOVO` no `.env` e `C="docker compose -f docker-compose.install.yml -f docker-compose.demo-host.yml"`.
 6. **Parar** (começa o tempo parado): `$C stop api worker`.
-7. **Migrar:** os três comandos do passo 5 do DEV, com este `$C`. Conferir: `[ok]` de 0161 a 0175.
+7. **Migrar:** os três comandos do passo 5 do DEV, com este `$C`. Conferir: `[ok]` de 0161 a 0176.
 8. **Subir:** `$C up -d --no-deps --no-build --force-recreate api worker web proxy`.
    Conferir: label de revisão igual a `NOVO`, `docker exec cmcrm-dedicated-proxy nginx -v` responde 1.30.9, `license_verified` verdadeiro, `/api/health` 200. Em 14/12 a API levou cerca de 2 minutos para ficar `healthy` (502 antes disso).
 9. **IP do cliente:** em 23/12 o proxy estava em `172.18.0.4` e o `TRUSTED_PROXIES` do `api.env` era `172.18.0.1,172.18.0.9`: a API não confiava no proxy e todos dividiam o mesmo IP nos limites de login. Depois de subir, leia o IP do `proxy` (`docker inspect`), ponha em `TRUSTED_PROXIES` junto do gateway `172.18.0.1` e recrie só a `api` (`$C up -d --no-deps --force-recreate api`), depois `docker exec cmcrm-dedicated-proxy nginx -s reload`.
    Conferir: um login errado de fora grava o IP de quem pediu.
-10. **Agendador:** `$C exec worker pnpm run ensure-retention-schedule`.
+10. **Agendadores:** os dois do passo 7 do DEV, com este `$C`, e a mesma conferência.
 11. **Tela:** `https://cmcrm.demo.cloudmountain.com.br` abre, o login funciona, uma oportunidade abre e um arquivo pequeno sobe.
 
 ## Depois de subir: vertical
@@ -135,7 +136,14 @@ Do `stop` até a API ficar `healthy`. Na demo, a subida da API levou cerca de 2 
 
 ## A volta
 
-Só imagens; o banco fica em 0175. **Não foi provado** que o código anterior roda inteiro sobre o esquema novo. Sabe-se que ele perde o direito de apagar trilha e registros do CMIaM, e qualquer rotina antiga que apague vai falhar com 42501.
+Só imagens; o banco fica em 0176 (não desfaça a 0176). **Não foi provado** que o código anterior roda inteiro sobre o esquema novo. Sabe-se que ele perde o direito de apagar trilha e registros do CMIaM, e qualquer rotina antiga que apague vai falhar com 42501.
+
+**Antes de trocar as imagens**, por causa do "chegar a data":
+
+1. Em Administração › Automações, desligue as regras "chegar a data" e as que usam Fechamento previsto, Próxima ação ou Prazo final na condição. O código anterior não conhece esses campos na condição e trataria todos como vazios, e mostraria o "Quando" em branco.
+2. Apague o agendador novo, que o worker anterior não sabe executar: `docker run --rm --network cmcrm_dedicated temporalio/admin-tools:1.28.1-tctl-1.18.4-cli-1.4.1 temporal schedule delete --schedule-id cmcrm-automation-date-sweep --address temporal:7233` (no DEV, confira o nome da rede com `docker network ls`). Disparos já enfileirados são executados pelo worker anterior.
+
+Ao publicar de novo, recrie o agendador e religue as regras: o que venceu enquanto estavam desligadas não dispara.
 
 - DEV: `docker tag cmcrm-api:63135bbb cmcrm-dedicated-api:latest` (idem `worker` e `web`) e `$C up -d --no-deps --no-build --force-recreate api worker web`.
 - Demo: `CMCRM_IMAGE_TAG=demo-9ceba434` no `.env`, devolva o `docker-compose.install.yml` de `9ceba434` (`git show 9ceba434:production/infra/dedicated/docker-compose.install.yml`) e `$C up -d --no-deps --force-recreate api worker web proxy`, depois `nginx -s reload`. Isso devolve também o nginx 1.27.4 e as falhas conhecidas dele: é volta de minutos, não estado para ficar.

@@ -4805,3 +4805,11 @@ Provisória é a senha com `must_change_password`. Prazo fixo de 24 h contado de
 ## Vertical e subvertical (dono, 23/12/2026, por formulário)
 
 Telas aprovadas como no desenho; vertical obrigatória só para enviar ao CMPCP; o CMCRM manda na lista, cadastrada uma vez nele e enviada ao CMPCP; a lista começa vazia.
+
+## Automação "chegar a data" (dono, 23/12/2026, por formulário: "Incluir já")
+
+- O gatilho por data é uma varredura própria, de hora em hora, que só enfileira; o executor é o existente. Avaliador de condição e retrato do registro passaram para `packages/db`, usados pela API e pelo worker.
+- Nada vence antes do dia da última ativação da regra (vale o dia do disparo, não a data do campo). Religar ou trocar data ou prazo renova a marca.
+- Arquivado ou excluído não dispara; ganho e perdido disparam, como nos outros gatilhos. A condição "Situação" permite excluí-los.
+- Desfazer a 0176 se recusa enquanto houver regra do tipo novo, para não apagar regra.
+

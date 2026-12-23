@@ -37,6 +37,7 @@ export const GATILHO_LABEL: Record<AutomationTriggerType, string> = {
   registro_criado: "for cadastrado",
   mudanca_etapa: "mudar de etapa",
   mudanca_campo: "tiver um campo alterado",
+  chegar_data: "chegar a data",
 };
 
 export const ACAO_LABEL: Record<AutomationActionType, string> = {
@@ -186,7 +187,7 @@ export function camposDaRegra(
     ],
     opportunity: () => [
       campo("Negócio", "name", "o", "Nome"),
-      ...(gatilho === "mudanca_etapa"
+      ...(gatilho === "mudanca_etapa" || gatilho === "chegar_data"
         ? [
             campo("Negócio", "stage_id", "a", "Etapa", lista(etapas)),
             campo(
@@ -231,6 +232,9 @@ export function camposDaRegra(
       ),
       responsavel,
       campo("Pessoas", "presales_user_id", "o", "Pré-vendas", lista(listas.pessoas)),
+      campo("Datas", "expected_close_date", "o", "Fechamento previsto", { tipo: "data" }),
+      campo("Datas", "next_action_date", "a", "Próxima ação", { tipo: "data" }),
+      campo("Datas", "deadline", "o", "Prazo final", { tipo: "data" }),
       campo("Valores", "value", "o", "Valor", { tipo: "dinheiro" }),
       campo("Valores", "probability", "a", "Probabilidade", { tipo: "percentual" }),
       campo(
@@ -322,11 +326,33 @@ export function grupoNaFrase(grupo: Grupo, campos: CampoDeCondicao[]): string {
     .join(grupo.combinador === "all" ? " e " : " ou ");
 }
 
+/** Artigo do nome que a pessoa deu ao campo de data ("a Renovação", "o Vencimento"). */
+const artigoDe = (rotulo: string): "o" | "a" =>
+  /(a|ção|são|dade|gem)$/i.test(rotulo.trim().split(/\s+/)[0] ?? "") ? "a" : "o";
+
+/** `dias` negativo = antes; positivo = depois. */
+function dataQueChegaNaFrase(data: CampoDeCondicao | undefined, dias: number | null): string {
+  const personalizado = data?.field.startsWith("custom:") ?? false;
+  const artigo = data ? (personalizado ? artigoDe(data.label) : data.artigo) : "a";
+  const nome = data ? (personalizado ? data.label : data.label.toLowerCase()) : "data";
+  if (dias === 0) return `Quando chegar o dia d${artigo} ${nome}`;
+  const n = dias === null ? "…" : String(Math.abs(dias));
+  const um = n === "1";
+  if (dias !== null && dias > 0) {
+    const passados = um ? "passar 1 dia" : "passarem " + n + " dias";
+    return `Quando ${passados} d${artigo} ${nome}`;
+  }
+  const faltam = um ? "faltar 1 dia" : "faltarem " + n + " dias";
+  return `Quando ${faltam} para ${artigo} ${nome}`;
+}
+
 export function quandoNaFrase(
   entidade: CustomFieldEntityType,
   gatilho: AutomationTriggerType,
   campoDoGatilho: CampoDeCondicao | undefined,
+  dias: number | null = null,
 ): string {
+  if (gatilho === "chegar_data") return dataQueChegaNaFrase(campoDoGatilho, dias);
   const { um, cadastrado } = UM[entidade];
   if (gatilho === "registro_criado") return `Quando ${um} for ${cadastrado}`;
   if (gatilho === "mudanca_etapa") return `Quando ${um} mudar de etapa`;
@@ -577,6 +603,9 @@ export interface Modelo {
   entityType: CustomFieldEntityType;
   triggerType: AutomationTriggerType;
   triggerField?: string;
+  triggerDays?: number;
+  /** Campo de data que o modelo escolhe sozinho, se a organização tiver um com esse nome. */
+  campoSugerido?: RegExp;
   condition: Record<string, unknown> | null;
   actionType: AutomationActionType;
   actionPayload: Record<string, unknown>;
@@ -613,6 +642,17 @@ export const MODELOS: Modelo[] = [
     condition: null,
     actionType: "criar_tarefa",
     actionPayload: { title: "Fazer o primeiro contato", priority: "alta" },
+  },
+  {
+    id: "renovacao",
+    titulo: "Renovação chegando",
+    entityType: "opportunity",
+    triggerType: "chegar_data",
+    triggerDays: -30,
+    campoSugerido: /renova/i,
+    condition: null,
+    actionType: "criar_tarefa",
+    actionPayload: { title: "Tratar a renovação com \uE000empresa\uE001", priority: "alta" },
   },
   {
     id: "conta-estrategica",

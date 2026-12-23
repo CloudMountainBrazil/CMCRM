@@ -3152,6 +3152,14 @@ export interface AutomationRulesTable {
   entity_type: string;
   trigger_type: string;
   trigger_field: string | null;
+  /** Migration 0176, só em 'chegar_data': dias em relação à data (negativo = antes). */
+  trigger_days: ColumnType<number | null, number | null | undefined, number | null>;
+  /** Migration 0176: desde quando vale; nenhuma data que venceu antes disso dispara. */
+  trigger_activated_at: ColumnType<
+    Date | null,
+    Date | string | null | undefined,
+    Date | string | null
+  >;
   condition: ColumnType<unknown, string | null | undefined, string | null>;
   action_type: string;
   action_payload: ColumnType<unknown, string | undefined, string>;

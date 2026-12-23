@@ -1122,11 +1122,18 @@ export async function presalesDemandReconcileWorkflow(input: {
 // via `proxyActivities` (sem try/catch manual aqui — falha de `runAutomationSweepActivity`
 // inteira, ex. Postgres fora do ar, o Temporal tenta de novo sozinho).
 // =============================================================================================
-const { runAutomationSweepActivity } = proxyActivities<typeof activities>({
+const { runAutomationSweepActivity, runAutomationDateSweepActivity } = proxyActivities<
+  typeof activities
+>({
   startToCloseTimeout: "5 minutes",
   retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 
 export async function automationSweepWorkflow(): Promise<activities.AutomationSweepResult> {
   return runAutomationSweepActivity();
+}
+
+/** "Quando chegar a data": de hora em hora (`ensure-automation-date-sweep-schedule.ts`). */
+export async function automationDateSweepWorkflow(): Promise<activities.AutomationDateSweepResult> {
+  return runAutomationDateSweepActivity();
 }

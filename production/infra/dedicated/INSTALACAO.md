@@ -365,7 +365,7 @@ Espera-se `200` com `accessToken`/`refreshToken` no corpo.
 
 **Sem este passo o produto sobe e a tela carrega normalmente — e nenhuma das ausências abaixo
 aparece em tela.** Sem o heartbeat não há licença (o CMSaaS nunca vê o produto vivo); sem a
-retenção não há conformidade com a LGPD. Os 15 agendadores vivem em `infra/temporal/`, expostos
+retenção não há conformidade com a LGPD. Os 16 agendadores vivem em `infra/temporal/`, expostos
 como scripts no `package.json` daquele pacote, e o worker já os carrega (mesma imagem,
 `WORKDIR` naquela pasta) — rode um a um:
 
@@ -389,6 +389,8 @@ docker compose -f docker-compose.install.yml exec worker pnpm run ensure-ai-run-
 docker compose -f docker-compose.install.yml exec worker pnpm run discard-automation-backlog
 docker compose -f docker-compose.install.yml exec worker pnpm run discard-automation-backlog -- --apply
 docker compose -f docker-compose.install.yml exec worker pnpm run ensure-automation-sweep-schedule
+# "Quando chegar a data" (de hora em hora): só enfileira; quem executa é o de cima.
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-automation-date-sweep-schedule
 ```
 
 **Automações: descarte o acúmulo antes de ligar o agendador (A-C-03, decisão do dono,
@@ -416,7 +418,7 @@ docker run --rm --network cmcrm_dedicated temporalio/admin-tools:1.28.1-tctl-1.1
   temporal schedule list --address temporal:7233
 ```
 
-Espera-se **15 linhas**, uma por agendador acima.
+Espera-se **16 linhas**, uma por agendador acima.
 
 ## 8. Como verificar que deu certo
 
@@ -447,7 +449,7 @@ Espera-se **15 linhas**, uma por agendador acima.
    `connect-src 'self'` do CSP passa a bastar. Se a tela carregar e travar na primeira chamada,
    confira `WEB_ORIGIN` (passo 3.2) contra a origem real usada no navegador — é a causa mais
    comum de CORS depois da tela já ter carregado.
-4. A lista de 15 agendadores do passo 7 confere.
+4. A lista de 16 agendadores do passo 7 confere.
 5. `./check-release-env.sh .env api.env worker.env` continua devolvendo `OK` (nenhuma chave de
    desenvolvimento foi reintroduzida durante a instalação).
 6. **Corpo grande passa pelo `proxy`** (achado 23/09/2026: instalação real recusou um PDF de

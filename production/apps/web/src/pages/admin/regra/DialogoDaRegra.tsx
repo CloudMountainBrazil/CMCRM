@@ -12,6 +12,7 @@ import {
 } from "../../../api/automations.js";
 import {
   CUSTOM_FIELD_ENTITY_TYPES,
+  type CustomFieldDefinitionDto,
   type CustomFieldEntityType,
 } from "../../../api/custom-fields.js";
 import { listPipelines } from "../../../api/pipelines.js";
@@ -55,11 +56,42 @@ import { BlocoAcao } from "./BlocoAcao.js";
 import { Condicoes, type Resultados } from "./Condicoes.js";
 import { TesteDaRegra } from "./TesteDaRegra.js";
 
+type Momento = "antes" | "no_dia" | "depois";
+
+const MOMENTOS: { value: Momento; label: string }[] = [
+  { value: "antes", label: "Dias antes da data" },
+  { value: "no_dia", label: "No dia" },
+  { value: "depois", label: "Dias depois da data" },
+];
+
+function prazoDe(triggerDays: number | null | undefined): Pick<Rascunho, "momento" | "dias"> {
+  const n = triggerDays ?? -30;
+  return {
+    momento: n < 0 ? "antes" : n > 0 ? "depois" : "no_dia",
+    dias: String(Math.abs(n) || 30),
+  };
+}
+
+/** `null` enquanto o número não foi digitado. */
+function diasDoRascunho(r: Rascunho): number | null {
+  if (r.momento === "no_dia") return 0;
+  const n = Number(r.dias);
+  if (!r.dias || n < 1 || n > 3650) return null;
+  return r.momento === "antes" ? -n : n;
+}
+
+const pedeCampo = (gatilho: AutomationTriggerType) =>
+  gatilho === "mudanca_campo" || gatilho === "chegar_data";
+
 interface Rascunho {
   name: string;
   entityType: CustomFieldEntityType;
   triggerType: AutomationTriggerType;
   triggerField: string;
+  /** Só em "chegar a data". */
+  momento: Momento;
+  dias: string;
+  campoSugerido?: RegExp;
   condicaoOriginal: Record<string, unknown> | null;
   /** `null` = ninguém mexeu nos blocos: a condição gravada não é reenviada nem reescrita. */
   condicaoEditada: Grupo | null;
@@ -74,6 +106,7 @@ function rascunhoDe(regra: AutomationRuleDto | null, entidade: CustomFieldEntity
       entityType: entidade,
       triggerType: "registro_criado",
       triggerField: "",
+      ...prazoDe(null),
       condicaoOriginal: null,
       condicaoEditada: null,
       acao: ACAO_VAZIA,
@@ -85,6 +118,7 @@ function rascunhoDe(regra: AutomationRuleDto | null, entidade: CustomFieldEntity
     entityType: regra.entityType,
     triggerType: regra.triggerType,
     triggerField: regra.triggerField ?? "",
+    ...prazoDe(regra.triggerDays),
     condicaoOriginal: regra.condition,
     condicaoEditada: null,
     acao: lerAcao(regra.actionType, regra.actionPayload),
@@ -98,6 +132,8 @@ function doModelo(modelo: Modelo): Rascunho {
     entityType: modelo.entityType,
     triggerType: modelo.triggerType,
     triggerField: modelo.triggerField ?? "",
+    ...prazoDe(modelo.triggerDays),
+    campoSugerido: modelo.campoSugerido,
     condicaoOriginal: modelo.condition,
     condicaoEditada: null,
     acao: lerAcao(modelo.actionType, modelo.actionPayload),
@@ -169,6 +205,7 @@ function BlocoQuando({
   rascunho: r,
   travado,
   campos,
+  datas,
   mostrarFalta,
   onRecomecar,
   onMudar,
@@ -176,7 +213,8 @@ function BlocoQuando({
   rascunho: Rascunho;
   travado: boolean;
   campos: CampoDeCondicao[];
-  mostrarFalta: boolean;
+  datas: CampoDeCondicao[];
+  mostrarFalta: (id: string) => boolean;
   onRecomecar: (parte: Partial<Rascunho>) => void;
   onMudar: (parte: Partial<Rascunho>) => void;
 }) {
@@ -196,10 +234,13 @@ function BlocoQuando({
                 onValueChange={(v) =>
                   onRecomecar({
                     entityType: v as CustomFieldEntityType,
+                    // o outro registro pode não ter etapa nem data
                     triggerType:
-                      r.triggerType === "mudanca_etapa" && v !== "opportunity"
+                      (r.triggerType === "mudanca_etapa" && v !== "opportunity") ||
+                      r.triggerType === "chegar_data"
                         ? "registro_criado"
                         : r.triggerType,
+                    campoSugerido: undefined,
                     triggerField: "",
                     acao: { ...r.acao, fieldDefinitionId: "", fieldValue: "" },
                   })
@@ -214,9 +255,13 @@ function BlocoQuando({
               <Select
                 id="auto-trigger"
                 value={r.triggerType}
-                onValueChange={(v) => onRecomecar({ triggerType: v as AutomationTriggerType })}
+                onValueChange={(v) =>
+                  onRecomecar({ triggerType: v as AutomationTriggerType, triggerField: "" })
+                }
                 options={AUTOMATION_TRIGGER_TYPES.filter(
-                  (t) => t !== "mudanca_etapa" || r.entityType === "opportunity",
+                  (t) =>
+                    (t !== "mudanca_etapa" || r.entityType === "opportunity") &&
+                    (t !== "chegar_data" || datas.length > 0),
                 ).map((v) => ({ value: v, label: GATILHO_LABEL[v] }))}
               />
             </Field>
@@ -232,11 +277,60 @@ function BlocoQuando({
             />
           </Field>
         ) : null}
+        {r.triggerType === "chegar_data" ? (
+          <PrazoDaData rascunho={r} datas={datas} onMudar={onMudar} />
+        ) : null}
       </div>
-      {mostrarFalta && r.triggerType === "mudanca_campo" && !r.triggerField ? (
+      {mostrarFalta("auto-trigger-field") && pedeCampo(r.triggerType) && !r.triggerField ? (
         <Falta>Escolha o campo.</Falta>
       ) : null}
+      {r.triggerType === "chegar_data" &&
+      mostrarFalta("auto-trigger-days") &&
+      diasDoRascunho(r) === null ? (
+        <Falta>Informe de 1 a 3650 dias.</Falta>
+      ) : null}
     </Bloco>
+  );
+}
+
+function PrazoDaData({
+  rascunho: r,
+  datas,
+  onMudar,
+}: {
+  rascunho: Rascunho;
+  datas: CampoDeCondicao[];
+  onMudar: (parte: Partial<Rascunho>) => void;
+}) {
+  return (
+    <>
+      <Field label="Qual data" htmlFor="auto-trigger-field" largura="inteiro">
+        <Select
+          id="auto-trigger-field"
+          value={r.triggerField}
+          onValueChange={(triggerField) => onMudar({ triggerField })}
+          options={datas.map((c) => ({ value: c.field, label: c.label }))}
+        />
+      </Field>
+      <Field label="Em que dia" htmlFor="auto-trigger-moment" largura="metade">
+        <Select
+          id="auto-trigger-moment"
+          value={r.momento}
+          onValueChange={(v) => onMudar({ momento: v as Momento })}
+          options={MOMENTOS}
+        />
+      </Field>
+      {r.momento === "no_dia" ? null : (
+        <Field label="Quantos dias" htmlFor="auto-trigger-days" largura="metade">
+          <Input
+            id="auto-trigger-days"
+            inputMode="numeric"
+            value={r.dias}
+            onChange={(e) => onMudar({ dias: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+          />
+        </Field>
+      )}
+    </>
   );
 }
 
@@ -327,10 +421,12 @@ function useSaidas() {
 }
 
 function faltasDaRegra(r: Rascunho, faltasSe: string[], acao: Pendencia[]): string[] {
-  const semCampo = r.triggerType === "mudanca_campo" && !r.triggerField;
+  const semCampo = pedeCampo(r.triggerType) && !r.triggerField;
+  const semDias = r.triggerType === "chegar_data" && diasDoRascunho(r) === null;
   return [
     ...(r.name.trim() ? [] : ["Dê um nome à regra."]),
     ...(semCampo ? ["Escolha o campo do QUANDO."] : []),
+    ...(semDias ? ["Informe quantos dias."] : []),
     ...faltasSe,
     ...acao.map((f) => f.texto),
   ];
@@ -342,11 +438,13 @@ async function gravar(
   condicao: Record<string, unknown> | null,
   actionPayload: Record<string, unknown>,
 ) {
-  const triggerField = r.triggerType === "mudanca_campo" ? r.triggerField : undefined;
+  const triggerField = pedeCampo(r.triggerType) ? r.triggerField : undefined;
+  const triggerDays = r.triggerType === "chegar_data" ? diasDoRascunho(r)! : undefined;
   if (editando) {
     await updateAutomationRule(editando.id, {
       name: r.name,
       triggerField,
+      triggerDays,
       ...(r.condicaoEditada ? { condition: condicao } : {}),
       actionPayload,
       enabled: r.enabled,
@@ -358,11 +456,27 @@ async function gravar(
     entityType: r.entityType,
     triggerType: r.triggerType,
     triggerField,
+    triggerDays,
     condition: condicao ?? undefined,
     actionType: r.acao.actionType,
     actionPayload,
     enabled: r.enabled,
   });
+}
+
+/** Modelo que pede um campo pelo nome ("Renovação chegando"): escolhe o da organização, se houver. */
+function comCampoSugerido(r: Rascunho, personalizados: CustomFieldDefinitionDto[]): Rascunho {
+  const sugerido = r.campoSugerido;
+  if (!sugerido || r.triggerField) return r;
+  const achado = personalizados.find((d) => d.fieldType === "date" && sugerido.test(d.label));
+  return achado ? { ...r, triggerField: `custom:${achado.id}` } : r;
+}
+
+/** `null` fora do "chegar a data" ou com a data ainda incompleta. */
+function prazoDoTeste(r: Rascunho) {
+  const triggerDays = diasDoRascunho(r);
+  if (r.triggerType !== "chegar_data" || !r.triggerField || triggerDays === null) return null;
+  return { triggerField: r.triggerField, triggerDays };
 }
 
 function Formulario({
@@ -374,31 +488,33 @@ function Formulario({
   entidadeInicial: CustomFieldEntityType;
   onSalvo: (entidade: CustomFieldEntityType) => void;
 }) {
-  const [r, setR] = useState<Rascunho>(() => rascunhoDe(editando, entidadeInicial));
+  const [rascunho, setR] = useState<Rascunho>(() => rascunhoDe(editando, entidadeInicial));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [teste, setTeste] = useState<{ chave: string; dto: AutomationSimulationDto } | null>(null);
   const [comecou, setComecou] = useState(false);
   const [tentou, setTentou] = useState(false);
   const { saidos, aoSair } = useSaidas();
-  const personalizados = useCustomFieldDefinitions(r.entityType);
+  const personalizados = useCustomFieldDefinitions(rascunho.entityType);
   const { data: listas, error: erroDasListas } = useAsyncData(async (): Promise<ListasDaRegra> => {
-    const oportunidade = r.entityType === "opportunity";
+    const oportunidade = rascunho.entityType === "opportunity";
     const [usuarios, funis, verticais] = await Promise.all([
       listUsers({ assignable: true }),
       oportunidade ? listPipelines() : [],
       oportunidade ? listVerticals() : [],
     ]);
     return { pessoas: usuarios.map((u) => ({ value: u.id, label: u.name })), funis, verticais };
-  }, [r.entityType]);
+  }, [rascunho.entityType]);
 
   if (erroDasListas) {
     return <InlineError message="Não foi possível carregar as listas. Feche e tente de novo." />;
   }
   if (!listas || !personalizados) return <SkeletonStack />;
 
+  const r = comCampoSugerido(rascunho, personalizados);
   const campos = camposDaRegra(r.entityType, r.triggerType, listas, personalizados);
   const camposDoGatilho = camposDaRegra(r.entityType, "mudanca_campo", listas, personalizados);
+  const datas = camposDoGatilho.filter((c) => c.tipo === "data");
   const campoDoGatilho = camposDoGatilho.find((c) => c.field === r.triggerField);
   const { lida, faltas: faltasSe, condicao, porExtenso } = lerSe(r, campos);
   const definicaoAlvo = personalizados.find((d) => d.id === r.acao.fieldDefinitionId);
@@ -409,7 +525,7 @@ function Formulario({
   const mostrar = (id: string) => tentou || saidos.has(id);
 
   const frase = fraseDaRegra({
-    quando: quandoNaFrase(r.entityType, r.triggerType, campoDoGatilho),
+    quando: quandoNaFrase(r.entityType, r.triggerType, campoDoGatilho, diasDoRascunho(r)),
     se: lida ? grupoNaFrase(lida, campos) || null : porExtenso,
     entao: acaoNaFrase(r.acao, alvo, listas.pessoas),
   });
@@ -418,7 +534,8 @@ function Formulario({
     r.acao.actionType === "criar_tarefa"
       ? { taskTitle: r.acao.taskTitle, taskDescription: r.acao.taskDescription }
       : null;
-  const chaveDoTeste = JSON.stringify([r.entityType, r.triggerType, condicao, tarefa]);
+  const prazo = prazoDoTeste(r);
+  const chaveDoTeste = JSON.stringify([r.entityType, r.triggerType, condicao, tarefa, prazo]);
   const resultado = teste?.chave === chaveDoTeste ? teste.dto : null;
   const resultados = resultado?.condicao && lida ? porBloco(lida, resultado.condicao) : null;
 
@@ -482,7 +599,8 @@ function Formulario({
         rascunho={r}
         travado={Boolean(editando)}
         campos={camposDoGatilho}
-        mostrarFalta={mostrar("auto-trigger-field")}
+        datas={datas}
+        mostrarFalta={mostrar}
         onRecomecar={recomecar}
         onMudar={mudar}
       />
@@ -516,7 +634,8 @@ function Formulario({
         entidade={r.entityType}
         gatilho={r.triggerType}
         condicao={condicao}
-        impedido={faltasSe.length > 0}
+        impedido={faltasSe.length > 0 || (r.triggerType === "chegar_data" && !prazo)}
+        prazo={prazo}
         tarefa={tarefa}
         resultado={resultado}
         onResultado={(dto) => setTeste({ chave: chaveDoTeste, dto })}

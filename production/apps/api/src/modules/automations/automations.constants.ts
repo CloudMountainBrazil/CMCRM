@@ -12,6 +12,7 @@ export const AUTOMATION_TRIGGER_TYPES = [
   "registro_criado",
   "mudanca_etapa",
   "mudanca_campo",
+  "chegar_data",
 ] as const;
 export type AutomationTriggerType = (typeof AUTOMATION_TRIGGER_TYPES)[number];
 
