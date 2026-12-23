@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Listas em cartões no celular (23/12/2026, sobras-2312, não publicado)
+- Empresas, Pessoas, Leads, Propostas, Produtos, Grupos econômicos, oportunidades sem responsável, Tarefas e Reuniões: em telas estreitas cada linha vira um cartão, como já era em Oportunidades. Nada rola de lado.
+
 ### Caixa alta e telas de celular (23/12/2026, entrega-2312, não publicado)
 - Nenhum cabeçalho de tabela, rótulo, título ou selo em caixa alta. Siglas continuam siglas.
 - Oportunidades em telas estreitas: cada linha da tabela vira um cartão, sem rolagem lateral.
