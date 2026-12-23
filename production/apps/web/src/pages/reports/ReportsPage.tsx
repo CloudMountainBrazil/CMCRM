@@ -409,7 +409,7 @@ function ReportsPageConteudo() {
 
   usePageChrome({
     subtitle:
-      "Visão consolidada de pipeline e qualidade de dados, calculada ao vivo a partir dos registros reais.",
+      "Visão consolidada de pipeline e qualidade de dados, calculada a partir dos registros atuais.",
   });
 
   if (loading) {
@@ -437,7 +437,7 @@ function ReportsPageConteudo() {
 
   const avisoDeBlocosIndisponiveis =
     blocosIndisponiveis.length > 0
-      ? `Esta tela está incompleta: não foi possível carregar ${blocosIndisponiveis.join(", ")}. O resto do relatório é dado real.`
+      ? `Esta tela está incompleta: não foi possível carregar ${blocosIndisponiveis.join(", ")}. O resto do relatório está correto.`
       : null;
 
   const riskyFiltered = risky?.items ?? [];
@@ -1152,8 +1152,8 @@ function ReportsPageConteudo() {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-2xl font-sans type-aux text-text-muted">
-          Metas em quatro grupos (resultado, atividade, pipeline e qualidade), apuradas no dado
-          real. Métricas de foto do agora (pipeline aberto, sem próxima ação) comparam o estado
+          Metas em quatro grupos (resultado, atividade, pipeline e qualidade), apuradas nos
+          registros. Métricas de foto do agora (pipeline aberto, sem próxima ação) comparam o estado
           atual, não o acumulado do período.
         </p>
         <CreateSalesTargetDialog
@@ -1172,9 +1172,9 @@ function ReportsPageConteudo() {
           }
           description={
             verTodas
-              ? "Cadastre metas de receita, atividade, pipeline ou qualidade para acompanhar o atingimento real."
+              ? "Cadastre metas de receita, atividade, pipeline ou qualidade para acompanhar o atingimento."
               : podeEscrever || podeGerirMetas
-                ? "Cadastre a sua meta de receita, atividade, pipeline ou qualidade para acompanhar o atingimento real."
+                ? "Cadastre a sua meta de receita, atividade, pipeline ou qualidade para acompanhar o atingimento."
                 : "Quando a liderança cadastrar uma meta para você, ela aparece aqui."
           }
         />

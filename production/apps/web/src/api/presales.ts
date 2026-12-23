@@ -419,7 +419,7 @@ export function decidePresalesCancellation(
 
 /** Rótulos do ciclo da Demanda do outro lado (`DemandState.status` da spec). */
 export const ROTULO_DO_ESTADO_REMOTO: Record<string, string> = {
-  queued: "Na fila, sem dono",
+  queued: "Na fila, sem responsável",
   assigned: "Assumida",
   in_analysis: "Em análise",
   returned: "Devolvida",

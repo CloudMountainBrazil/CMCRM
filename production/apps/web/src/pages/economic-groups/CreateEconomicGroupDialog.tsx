@@ -6,10 +6,9 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Dialog as RadixDialog } from "radix-ui";
-import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { createEconomicGroup, type EconomicGroupDetailDto } from "../../api/economic-groups.js";
+import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 const POTENTIAL_OPTIONS = [
   { value: "alto", label: "Alto" },
@@ -93,109 +92,68 @@ function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDial
   if (!podeEscrever) return null;
 
   return (
-    <RadixDialog.Root open={open} onOpenChange={handleOpenChange}>
-      <RadixDialog.Trigger asChild>
+    <FormDialog
+      tamanho="longo"
+      trigger={
         <button
           type="button"
           className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover"
         >
           + Grupo econômico
         </button>
-      </RadixDialog.Trigger>
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
-                Novo grupo econômico
-              </RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            <RadixDialog.Description className="font-sans type-aux text-text-soft">
-              Cria um grupo econômico real no CMCRM (doc 01 §7.4).
-            </RadixDialog.Description>
-            <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="group-name" className="type-eyebrow text-text-soft">
-                  Nome
-                </label>
-                <input
-                  id="group-name"
-                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
-                  {...register("name")}
-                />
-                {errors.name ? (
-                  <span className="font-sans type-aux text-danger">{errors.name.message}</span>
-                ) : null}
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="group-sector" className="type-eyebrow text-text-soft">
-                  Setor
-                </label>
-                <input
-                  id="group-sector"
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                  {...register("sector")}
-                />
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="group-classification" className="type-eyebrow text-text-soft">
-                  Classificação (opcional)
-                </label>
-                <input
-                  id="group-classification"
-                  placeholder="Ex.: Estratégico"
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                  {...register("classification")}
-                />
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="group-potential" className="type-eyebrow text-text-soft">
-                  Potencial
-                </label>
-                <select
-                  id="group-potential"
-                  value={watch("potential")}
-                  onChange={(event) => setValue("potential", event.target.value)}
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                >
-                  {POTENTIAL_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="group-summary" className="type-eyebrow text-text-soft">
-                  Resumo (opcional)
-                </label>
-                <textarea
-                  id="group-summary"
-                  rows={3}
-                  className="rounded-lg border border-border-strong bg-surface px-2.5 py-2 font-sans text-xs text-text focus:border-accent"
-                  {...register("summary")}
-                />
-              </div>
-              {error ? <InlineError message={error} /> : null}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {submitting ? "Criando…" : "Criar grupo"}
-              </button>
-            </form>
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
+      }
+      title="Novo grupo econômico"
+      open={open}
+      onOpenChange={handleOpenChange}
+    >
+      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <Grade>
+          <Campo
+            label="Nome"
+            htmlFor="group-name"
+            largura="metade"
+            error={Boolean(errors.name)}
+            help={errors.name?.message}
+          >
+            <Input id="group-name" error={Boolean(errors.name)} {...register("name")} />
+          </Campo>
+          <Campo label="Setor" htmlFor="group-sector" largura="metade">
+            <Input id="group-sector" {...register("sector")} />
+          </Campo>
+          <Campo label="Classificação (opcional)" htmlFor="group-classification" largura="metade">
+            <Input
+              id="group-classification"
+              placeholder="Ex.: Estratégico"
+              {...register("classification")}
+            />
+          </Campo>
+          <Campo label="Potencial" htmlFor="group-potential" largura="metade">
+            <select
+              id="group-potential"
+              value={watch("potential")}
+              onChange={(event) => setValue("potential", event.target.value)}
+              className="border-border-strong bg-surface text-text"
+            >
+              {POTENTIAL_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo label="Resumo (opcional)" htmlFor="group-summary" largura="inteiro">
+            <textarea
+              id="group-summary"
+              rows={3}
+              className="border-border-strong bg-surface text-text"
+              {...register("summary")}
+            />
+          </Campo>
+        </Grade>
+        {error ? <InlineError message={error} /> : null}
+        <Acoes rotulo="Criar grupo" rotuloEnviando="Criando…" enviando={submitting} />
+      </form>
+    </FormDialog>
   );
 }
 

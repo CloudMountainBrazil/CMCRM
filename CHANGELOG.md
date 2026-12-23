@@ -9,6 +9,19 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Conta mestre desligada continua existindo, mas a senha dela só entra com a janela de emergência aberta no servidor. Migração 0173. O administrador da instalação devolve o acesso pelo CMIaM.
 - SDK do CMIaM 0.10.0. A conexão com `/oidc/token` passa a ser cortada em 2 s (5 s no total).
 
+### Formulários no padrão do CMPCP (23/12/2026, formularios-cmpcp-2312, não publicado)
+- Cadastro e edição de empresa e de oportunidade: popup largo, campos em colunas e por assunto, CNPJ primeiro, Cancelar e Salvar sempre visíveis, rótulos sem caixa alta.
+- Pessoa, lead, tarefa, reunião, proposta, produto, grupo econômico, meta, e-mail e agenda: os mesmos popups e a mesma barra de ações.
+- Administração (convite, acesso, equipes, perfis, funis, campos, automações, limites de IA) e confirmações de arquivar: mesma peça, com largura de acordo com o conteúdo.
+- Formulários dentro das páginas (regras comerciais, política de senha, integrações, minha conta, configuração inicial): mesmos controles e rótulos.
+- Campos, validações, permissões e chamadas de API não mudaram.
+- Popups de cadastro e edição com 1200 px (4 colunas; 2 em telas médias, 1 no celular); confirmações e popups de até 3 campos, menores.
+- Editar oportunidade passou a abrir em popup.
+- CNPJ e valores em reais aparecem formatados; o que é enviado não mudou.
+- "Dono" passou a se chamar "Responsável" em todas as telas e mensagens.
+- Textos técnicos (referências internas, "real no CMCRM") reescritos ou retirados.
+- Seletores com uma única aparência.
+
 ### Exceção do squawk na migração 0165 (23/12/2026, integracao-2212, não publicado)
 - A instrução que remove a chave estrangeira do autor na trilha de auditoria ficou fora da regra `ban-drop-constraint`, por decisão do dono de 23/12/2026. A regra segue valendo para o restante.
 

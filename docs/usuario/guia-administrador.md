@@ -34,7 +34,7 @@ A conta vinculada não se desativa nem se remove no CMCRM. A linha mostra "Abrir
 
 **Equipes**: crie equipes e coloque nelas os usuários. Na integração com o PreSales, o líder direto aprova os pedidos de cancelamento da pessoa; sem equipe, aprova um administrador.
 
-**Perfis de acesso**: cinco perfis de fábrica (Executivo Comercial, Gestor Comercial, Diretor Comercial, Pré-vendas e Visualizador). Você pode renomeá-los e editar as capacidades, mas não excluí-los. Pode criar perfis novos. As capacidades incluem, por exemplo, ver relatórios, definir metas, decidir aprovações, tratar a fila de contas sem dono e reatribuir contas. Executivo Comercial e Visualizador enxergam e editam só os próprios registros, empresas e pessoas inclusive, qualquer que seja o escopo configurado: para o executivo ver a conta de um colega, reatribua a conta ou a oportunidade a ele. Empresa, pessoa, lead e oportunidade criados sem responsável ficam com quem os criou. Os registros antigos que estavam sem responsável foram atribuídos uma vez ao criador, quando ele ainda está ativo, ou ao administrador da organização.
+**Perfis de acesso**: cinco perfis de fábrica (Executivo Comercial, Gestor Comercial, Diretor Comercial, Pré-vendas e Visualizador). Você pode renomeá-los e editar as capacidades, mas não excluí-los. Pode criar perfis novos. As capacidades incluem, por exemplo, ver relatórios, definir metas, decidir aprovações, tratar a fila de contas sem responsável e reatribuir contas. Executivo Comercial e Visualizador enxergam e editam só os próprios registros, empresas e pessoas inclusive, qualquer que seja o escopo configurado: para o executivo ver a conta de um colega, reatribua a conta ou a oportunidade a ele. Empresa, pessoa, lead e oportunidade criados sem responsável ficam com quem os criou. Os registros antigos que estavam sem responsável foram atribuídos uma vez ao criador, quando ele ainda está ativo, ou ao administrador da organização.
 
 **Política de senha**: o administrador a ajusta na tela da organização. O caminho exato no menu: a confirmar.
 
@@ -45,7 +45,7 @@ Com o CMIaM em modo gerido, o item "Usuários e Acessos (CMIaM)" abre o gerencia
 - **Pipelines e etapas**: defina o funil.
 - **Regras comerciais e alçadas**: quem aprova o quê.
 - **Campos personalizados**: acrescente campos às empresas, pessoas e oportunidades.
-- **Automações**: regras que disparam ações no funil. A ação "criar tarefa" entrega a tarefa ao dono do registro que disparou a regra (a empresa, a pessoa, o lead ou a oportunidade). Se o registro não tem dono, a tarefa vai a quem o criou, se ainda estiver ativo, ou ao administrador ativo mais antigo. Se nem o criador nem um administrador estiverem ativos, a tarefa fica sem responsável: ela é criada normalmente, sem erro, e aparece na lista de Tarefas com "—" na coluna Responsável, visível ao administrador; não há fila separada para esse caso. Abra a tarefa e escolha um responsável. Regras antigas com responsável fixo seguem funcionando, mas o responsável fixo deixou de valer.
+- **Automações**: regras que disparam ações no funil. A ação "criar tarefa" entrega a tarefa ao responsável pelo registro que disparou a regra (a empresa, a pessoa, o lead ou a oportunidade). Se o registro não tem responsável, a tarefa vai a quem o criou, se ainda estiver ativo, ou ao administrador ativo mais antigo. Se nem o criador nem um administrador estiverem ativos, a tarefa fica sem responsável: ela é criada normalmente, sem erro, e aparece na lista de Tarefas com "—" na coluna Responsável, visível ao administrador; não há fila separada para esse caso. Abra a tarefa e escolha um responsável. Regras antigas com responsável fixo seguem funcionando, mas o responsável fixo deixou de valer.
 - **Duplicados**: revise e funda cadastros repetidos.
 - **Produtos**: catálogo usado nas oportunidades.
 
@@ -80,7 +80,7 @@ Quando um pedido de esquecimento termina, o nome do titular sai do próprio pedi
 
 ## Quem vê a Administração
 
-O item **Administração** e as telas `/app/admin/*` só aparecem para quem pode usá-las. O Administrador da organização vê tudo. Quem tem a permissão **Governar a IA** (por exemplo, o Gestor) vê só as páginas de IA e de auditoria de IA. Visualizador, Executivo e Diretor não veem o item; se abrirem o endereço direto, a tela diz "Sem acesso a esta área" e explica o que falta. A fila **Sem dono** (oportunidades) é do Administrador, do Executivo Comercial e do Gestor Comercial.
+O item **Administração** e as telas `/app/admin/*` só aparecem para quem pode usá-las. O Administrador da organização vê tudo. Quem tem a permissão **Governar a IA** (por exemplo, o Gestor) vê só as páginas de IA e de auditoria de IA. Visualizador, Executivo e Diretor não veem o item; se abrirem o endereço direto, a tela diz "Sem acesso a esta área" e explica o que falta. A fila **Sem responsável** (oportunidades) é do Administrador, do Executivo Comercial e do Gestor Comercial.
 
 ## Licença e atualizações
 

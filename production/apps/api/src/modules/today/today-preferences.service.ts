@@ -38,7 +38,7 @@ const ALWAYS_ON: MyDayBlock[] = ["pendencias"];
 
 export const MY_DAY_BLOCK_LABELS: Record<MyDayBlock, string> = {
   pendencias: "Central de pendências",
-  contas_sem_dono: "Contas sem dono",
+  contas_sem_dono: "Contas sem responsável",
   painel_comercial: "Painel comercial",
   briefing: "Briefing do dia",
   foco: "Foco e contas em risco",

@@ -158,7 +158,7 @@ function PlanoPorPeca({ plano }: { plano: PlanoDeAtualizacaoDto }) {
       </div>
 
       <p className="font-sans type-aux text-text-muted">
-        Derivado do diff real entre a versão em execução e a versão oferecida — não de uma lista
+        Calculado pela diferença entre a versão em execução e a versão oferecida — não de uma lista
         fixa de passos. É o que decide, por exemplo, se o banco precisa de backup antes.
       </p>
 
@@ -168,7 +168,7 @@ function PlanoPorPeca({ plano }: { plano: PlanoDeAtualizacaoDto }) {
           <Badge variant="inactive">{plano.commitsDeDiferenca} commit(s)</Badge>
         )}
         <Badge variant={plano.migrationsNovas.length > 0 ? "warning" : "inactive"}>
-          {plano.migrationsNovas.length} migration(s) nova(s)
+          {plano.migrationsNovas.length} mudança(s) no banco de dados
         </Badge>
         <Badge variant={plano.tocaTemporal ? "warning" : "inactive"}>
           Temporal {plano.tocaTemporal ? "tocado" : "não tocado"}
@@ -354,8 +354,9 @@ export function AdminUpdatesPage() {
 
               {status.ultimoHeartbeatOk === false && (
                 <p className="font-sans type-aux text-danger" data-testid="erro-do-heartbeat">
-                  O último heartbeat falhou: {status.ultimoHeartbeatErro ?? "motivo não informado"}.
-                  A versão oferecida acima pode estar desatualizada.
+                  O último contato com o CMSaaS falhou:{" "}
+                  {status.ultimoHeartbeatErro ?? "motivo não informado"}. A versão oferecida acima
+                  pode estar desatualizada.
                 </p>
               )}
             </SectionCard>
@@ -406,7 +407,7 @@ export function AdminUpdatesPage() {
                 )}
               </div>
 
-              <div className="flex flex-col gap-2 border-t border-border pt-3">
+              <div className="formulario flex flex-col gap-2 border-t border-border pt-3">
                 <Field label="Planejar atualização para" htmlFor="quando-agendar">
                   <Input
                     id="quando-agendar"
@@ -437,8 +438,8 @@ export function AdminUpdatesPage() {
                     Planejar atualização
                   </Button>
                   <span className="font-sans type-aux text-text-muted">
-                    O agendamento é disparado pelo heartbeat, então pode levar até{" "}
-                    {minutosDoIntervalo} minutos depois do horário escolhido.
+                    O agendamento é disparado pelo contato periódico com o CMSaaS, então pode levar
+                    até {minutosDoIntervalo} minutos depois do horário escolhido.
                   </span>
                 </div>
               </div>
@@ -459,7 +460,7 @@ export function AdminUpdatesPage() {
                       .
                     </span>
                     {status.agendamento.vencido && (
-                      <Badge variant="warning">Aguardando o próximo heartbeat</Badge>
+                      <Badge variant="warning">Aguardando o próximo contato com o CMSaaS</Badge>
                     )}
                   </div>
                   <div>
@@ -501,7 +502,7 @@ export function AdminUpdatesPage() {
             {dados.historico.length === 0 ? (
               <EmptyState
                 title="Nenhuma solicitação de atualização ainda"
-                description="Toda solicitação — desta tela, de um agendamento ou de um comando do CMSaaS — fica registrada aqui com o desfecho real dela."
+                description="Toda solicitação — desta tela, de um agendamento ou de um comando do CMSaaS — fica registrada aqui com o desfecho."
               />
             ) : (
               <ul className="flex flex-col gap-3" data-testid="historico-de-atualizacoes">

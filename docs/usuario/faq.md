@@ -21,7 +21,7 @@ A instalação não está pareada com o PreSales. Confira o selo no topo da aba 
 **O valor da minha oportunidade mudou sozinho.**
 Quando o pré-vendas propõe um valor, ele substitui o da oportunidade. A Trilha de valor, na Visão geral, mostra quem mudou, quando e o valor anterior.
 
-**Uma oportunidade apareceu em "Sem dono".**
+**Uma oportunidade apareceu em "Sem responsável".**
 A empresa não tem responsável cadastrado ou a oportunidade veio do pré-vendas. Atribua alguém na própria fila. Se veio do pré-vendas, os administradores já foram avisados no sino.
 
 **O envio de um arquivo foi recusado.**

@@ -22,6 +22,7 @@ import {
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 interface EditDraft {
   title: string;
@@ -165,7 +166,11 @@ export function AdminAiKnowledgePage() {
         próxima etapa — a entrada é gravada, mas sem efeito sobre a resposta de nenhum agente.
       </div>
 
-      <SectionCard title="Nova entrada" headingLevel={3} bodyClassName="flex flex-col gap-2">
+      <SectionCard
+        title="Nova entrada"
+        headingLevel={3}
+        bodyClassName="formulario flex flex-col gap-2"
+      >
         <Input
           id="knowledge-title"
           placeholder="Título"
@@ -240,6 +245,7 @@ export function AdminAiKnowledgePage() {
       />
 
       <Dialog
+        tamanho="curto"
         open={editingEntry !== null}
         onOpenChange={(open) => !open && setEditingEntry(null)}
         title="Editar entrada"
@@ -267,14 +273,12 @@ export function AdminAiKnowledgePage() {
           />
         </Field>
         {editError ? <InlineError message={editError} /> : null}
-        <div className="flex justify-end gap-2 pt-1">
-          <Button variant="secondary" onClick={() => setEditingEntry(null)}>
-            Cancelar
-          </Button>
-          <Button variant="primary" disabled={editSaving} onClick={() => void submitEdit()}>
-            {editSaving ? "Salvando…" : "Salvar"}
-          </Button>
-        </div>
+        <Acoes
+          rotulo="Salvar"
+          enviando={editSaving}
+          onConfirmar={() => void submitEdit()}
+          onCancelar={() => setEditingEntry(null)}
+        />
       </Dialog>
     </AdminLayout>
   );

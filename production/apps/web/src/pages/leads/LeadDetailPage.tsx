@@ -349,14 +349,14 @@ export function LeadDetailPage() {
           className="flex flex-col gap-1.5 rounded-lg border border-accent bg-mist px-3.5 py-3"
         >
           <h4 className="type-eyebrow tracking-[0.05em] text-text-muted">
-            Análise real de IA (Qualidade do CRM)
+            Análise de IA (Qualidade do CRM)
           </h4>
           {aiRun.output?.summary ? (
             <p className="font-sans type-aux text-text">{String(aiRun.output.summary)}</p>
           ) : null}
           {aiRun.status === "aguardando_aprovacao" ? (
             <p className="font-sans type-aux text-warning">
-              Sugestão enviada para a fila real de Aprovações — aguardando decisão de um Gestor
+              Sugestão enviada para a fila de Aprovações — aguardando decisão de um Gestor
               Comercial/Administrador.
             </p>
           ) : null}
@@ -481,8 +481,8 @@ export function LeadDetailPage() {
           </h4>
           <p className="font-sans type-aux text-text">
             {lead.ambiguousMatches.length} correspondência(s) ambígua(s) encontrada(s). A resolução
-            automática desta lista faz parte da fila de Comunicações (Fase 5) — por enquanto,
-            converta manualmente escolhendo a empresa certa abaixo.
+            automática desta lista faz parte da fila de Comunicações — por enquanto, converta
+            manualmente escolhendo a empresa certa abaixo.
           </p>
         </div>
       ) : (

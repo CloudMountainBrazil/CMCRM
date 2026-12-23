@@ -42,7 +42,7 @@ export function AdminAiAgentCommunicationTestPage() {
 
   async function handleTrigger() {
     if (!targetId.trim()) {
-      setError("Informe o id real do lead/empresa a testar.");
+      setError("Informe o identificador do lead ou da empresa.");
       return;
     }
     setTriggering(true);
@@ -79,9 +79,9 @@ export function AdminAiAgentCommunicationTestPage() {
       active="ia-skills"
       title="Testar: Comunicação"
       publishTitle
-      description="Teste real do agente de Comunicação — lê comunicações reais do alvo e resume, sem enviar nada (sempre dry-run)."
+      description="Teste do agente de Comunicação: lê as comunicações do alvo e resume, sem enviar nada."
     >
-      <SectionCard bodyClassName="flex max-w-md flex-col gap-3">
+      <SectionCard bodyClassName="formulario flex max-w-2xl flex-col gap-3">
         <div className="flex gap-2">
           <Select
             id="comm-test-target-type"
@@ -91,7 +91,7 @@ export function AdminAiAgentCommunicationTestPage() {
           />
           <Input
             id="comm-test-target-id"
-            placeholder="id real"
+            placeholder="identificador"
             value={targetId}
             onChange={(e) => setTargetId(e.target.value)}
             className="flex-1"

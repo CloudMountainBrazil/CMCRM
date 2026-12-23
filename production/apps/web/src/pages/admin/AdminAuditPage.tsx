@@ -66,7 +66,7 @@ export function AdminAuditPage() {
       active="auditoria"
       title="Auditoria de IA"
       publishTitle
-      description="Trilha real de execuções, sugestões e decisões — evidência, confiança, ação proposta e resultado real."
+      description="Execuções, sugestões e decisões: evidência, confiança, ação proposta e resultado."
     >
       {error ? <InlineError message={error} /> : null}
       {runs.length === 0 && podeAfirmarVazio(error) ? (

@@ -71,7 +71,7 @@ export function PendingOwnerList({
       const ownerName = users.find((user) => user.id === ownerUserId)?.name ?? "o responsável";
       setFeedback({
         kind: "ok",
-        text: `${item.name} atribuída a ${ownerName}. ${Math.max(0, block.total - 1)} conta(s) sem dono.`,
+        text: `${item.name} atribuída a ${ownerName}. ${Math.max(0, block.total - 1)} conta(s) sem responsável.`,
       });
       onAssigned(item.id);
       onReload();
@@ -107,7 +107,7 @@ export function PendingOwnerList({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-page-bg px-3 py-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="type-eyebrow text-text-muted">Contas sem dono</h3>
+        <h3 className="type-eyebrow text-text-muted">Contas sem responsável</h3>
         <span className="font-sans text-xs font-semibold text-text tabular-nums">
           {block.total}
         </span>

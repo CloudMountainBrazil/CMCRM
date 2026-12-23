@@ -13,6 +13,7 @@ import {
   type UserDto,
 } from "../../api/users-teams.js";
 import { useShellData } from "../../shell/useSession.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 const NO_REASSIGNMENT = "__manter__";
 
@@ -139,6 +140,7 @@ export function DeactivateUserDialog({
       <Dialog
         title={`Desativar ${user.name}`}
         description="A sessão é revogada no provedor de identidade, a conta é desabilitada e o acesso é bloqueado imediatamente — inclusive para um token já emitido. É reversível."
+        tamanho="curto"
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
@@ -166,9 +168,12 @@ export function DeactivateUserDialog({
             />
           </Field>
           {error ? <InlineError message={error} /> : null}
-          <Button type="button" disabled={submitting} onClick={handleConfirm}>
-            {submitting ? "Desativando…" : "Desativar usuário"}
-          </Button>
+          <Acoes
+            rotulo="Desativar usuário"
+            rotuloEnviando="Desativando…"
+            enviando={submitting}
+            onConfirmar={handleConfirm}
+          />
         </div>
       </Dialog>
     </>
@@ -514,6 +519,7 @@ export function RemoveUserDialog({
       <Dialog
         title={`Remover ${user.name}`}
         description="A conta é apagada do provedor de identidade e os dados pessoais deste usuário são substituídos por marcadores. O histórico de quem fez o quê é preservado. NÃO tem volta."
+        tamanho="curto"
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
@@ -553,9 +559,13 @@ export function RemoveUserDialog({
               />
             </Field>
             {error ? <InlineError message={error} /> : null}
-            <Button type="button" disabled={submitting || !canConfirm} onClick={handleConfirm}>
-              {submitting ? "Removendo…" : "Remover em definitivo"}
-            </Button>
+            <Acoes
+              rotulo="Remover em definitivo"
+              rotuloEnviando="Removendo…"
+              enviando={submitting}
+              desabilitado={!canConfirm}
+              onConfirmar={handleConfirm}
+            />
           </div>
         )}
       </Dialog>

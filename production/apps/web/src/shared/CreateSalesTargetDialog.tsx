@@ -1,12 +1,10 @@
 import type { ComponentProps } from "react";
 import { ComEscrita } from "./ComEscrita.js";
-import { useEffect, useState } from "react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { type ChangeEvent, useEffect, useState } from "react";
+import type { ButtonHTMLAttributes } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Dialog as RadixDialog, Select as RadixSelect } from "radix-ui";
-import { X } from "lucide-react";
 import { InlineError } from "./InlineError.js";
 import { ApiError } from "../api/client.js";
 import { getMetricCatalog, type ForecastDto, type MetricDefinitionDto } from "../api/analytics.js";
@@ -14,6 +12,16 @@ import { createSalesTarget } from "../api/sales-targets.js";
 import { dateInputValueToIso, formatCurrencyBRL } from "../pages/opportunities/format.js";
 import type { TeamDto, UserDto } from "../api/users-teams.js";
 import { temCapacidade, useUsuarioDaSessao } from "../shell/useSession.js";
+import {
+  type Largura,
+  InputDeReais,
+  Acoes,
+  Campo,
+  FormDialog,
+  Grade,
+  Input,
+  Selecao,
+} from "./Formulario.js";
 
 /**
  * **O diálogo de criação de meta, uma implementação só** — extraído de `ReportsPage` na Fase 1
@@ -100,175 +108,6 @@ function Button({
       className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 type-button transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${variantClasses} ${className}`}
       {...props}
     />
-  );
-}
-
-/** Modal local — mesma anatomia do `Dialog` do pacote compartilhado, radix-ui direto. */
-function Dialog({
-  trigger,
-  title,
-  description,
-  children,
-  open,
-  onOpenChange,
-}: {
-  trigger?: ReactNode;
-  title: string;
-  description?: string;
-  children?: ReactNode;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}) {
-  return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="type-card-title text-text">{title}</RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            {description ? (
-              <RadixDialog.Description className="font-sans type-aux text-text-soft">
-                {description}
-              </RadixDialog.Description>
-            ) : null}
-            {children}
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
-  );
-}
-
-/** Campo local — mesma anatomia do `Field` do pacote compartilhado, sem o import. */
-function Field({
-  label,
-  htmlFor,
-  help,
-  error,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  help?: string;
-  error?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex max-w-80 flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="type-eyebrow text-text-soft">
-        {label}
-      </label>
-      {children}
-      {help ? (
-        <span className={`font-sans type-aux ${error ? "text-danger" : "text-text-muted"}`}>
-          {help}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-/** Campo de texto local — mesma anatomia do `Input` do pacote compartilhado, sem o import. */
-function Input({
-  error,
-  className = "",
-  ...props
-}: InputHTMLAttributes<HTMLInputElement> & { error?: boolean }) {
-  return (
-    <input
-      className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${
-        error ? "border-danger" : "border-border-strong"
-      } ${className}`}
-      {...props}
-    />
-  );
-}
-
-/** Seletor local — mesma anatomia do `Select` do pacote compartilhado, radix-ui direto. */
-function Select({
-  id,
-  value,
-  onValueChange,
-  options,
-  placeholder,
-}: {
-  id?: string;
-  value?: string;
-  onValueChange?: (value: string) => void;
-  options: { value: string; label: string }[];
-  placeholder?: string;
-}) {
-  return (
-    <RadixSelect.Root value={value} onValueChange={onValueChange}>
-      <RadixSelect.Trigger
-        id={id}
-        className="flex h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent"
-      >
-        <RadixSelect.Value placeholder={placeholder} />
-        <RadixSelect.Icon>
-          <SelectChevronIcon />
-        </RadixSelect.Icon>
-      </RadixSelect.Trigger>
-      <RadixSelect.Portal>
-        <RadixSelect.Content
-          position="popper"
-          sideOffset={4}
-          className="z-50 overflow-hidden rounded-lg border border-border bg-surface font-sans text-xs text-text shadow-lg"
-        >
-          <RadixSelect.Viewport className="p-1">
-            {options.map((option) => (
-              <RadixSelect.Item
-                key={option.value}
-                value={option.value}
-                className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
-              >
-                <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
-                <RadixSelect.ItemIndicator>
-                  <SelectCheckIcon />
-                </RadixSelect.ItemIndicator>
-              </RadixSelect.Item>
-            ))}
-          </RadixSelect.Viewport>
-        </RadixSelect.Content>
-      </RadixSelect.Portal>
-    </RadixSelect.Root>
-  );
-}
-
-function SelectChevronIcon() {
-  return (
-    <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
-      <path
-        d="M1 1L5 5L9 1"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function SelectCheckIcon() {
-  return (
-    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
-      <path
-        d="M1 4L3.5 6.5L9 1"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }
 
@@ -364,6 +203,7 @@ function CreateSalesTargetForm({
   const scope = watch("scope");
   const personal = watch("personal") || modoPessoal;
   const metricKey = watch("metricKey");
+  const larguraDoPeriodo = larguraPara(personal);
   const selectedMetric = metrics.find((metric) => metric.key === metricKey) ?? null;
 
   const targetValueLabel = selectedMetric
@@ -421,7 +261,8 @@ function CreateSalesTargetForm({
   }
 
   return (
-    <Dialog
+    <FormDialog
+      tamanho="longo"
       trigger={
         <Button type="button" variant="primary">
           {triggerLabel}
@@ -436,118 +277,148 @@ function CreateSalesTargetForm({
       open={open}
       onOpenChange={handleOpenChange}
     >
-      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        {!modoPessoal ? (
-          <label className="flex items-center gap-2 type-body text-text">
-            <input
-              type="checkbox"
-              checked={personal}
-              onChange={(event) => setValue("personal", event.target.checked)}
-            />
-            Meta pessoal (só você vê, fora do forecast oficial)
-          </label>
-        ) : null}
-
-        {!personal ? (
-          <>
-            <Field label="Alvo" htmlFor="target-type">
-              <Select
-                id="target-type"
-                value={scope}
-                onValueChange={(value) => {
-                  setValue("scope", value as CreateTargetFormValues["scope"]);
-                  setValue("targetId", "");
-                }}
-                options={TARGET_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <Grade>
+          {!modoPessoal ? (
+            <label data-largura="inteiro" className="flex items-center gap-2 type-body text-text">
+              <input
+                type="checkbox"
+                checked={personal}
+                onChange={(event) => setValue("personal", event.target.checked)}
               />
-            </Field>
-            {scope !== "organizacao" ? (
-              <Field
-                label={scope === "vendedor" ? "Vendedor" : "Equipe"}
-                htmlFor="target-id"
-                error={Boolean(errors.targetId)}
-                help={errors.targetId?.message}
-              >
-                <Select
-                  id="target-id"
-                  value={watch("targetId")}
-                  onValueChange={(value) => setValue("targetId", value)}
-                  options={targetOptions}
+              Meta pessoal (só você vê, fora do forecast oficial)
+            </label>
+          ) : null}
+
+          {!personal ? (
+            <>
+              <Campo label="Alvo" htmlFor="target-type" largura={larguraDoAlvo(scope)}>
+                <Selecao
+                  id="target-type"
+                  value={scope}
+                  onValueChange={(value) => {
+                    setValue("scope", value as CreateTargetFormValues["scope"]);
+                    setValue("targetId", "");
+                  }}
+                  options={TARGET_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
                 />
-              </Field>
-            ) : null}
-          </>
-        ) : null}
+              </Campo>
+              {scope !== "organizacao" ? (
+                <Campo
+                  label={scope === "vendedor" ? "Vendedor" : "Equipe"}
+                  htmlFor="target-id"
+                  largura="curto"
+                  error={Boolean(errors.targetId)}
+                  help={errors.targetId?.message}
+                >
+                  <Selecao
+                    id="target-id"
+                    value={watch("targetId")}
+                    onValueChange={(value) => setValue("targetId", value)}
+                    options={targetOptions}
+                  />
+                </Campo>
+              ) : null}
+            </>
+          ) : null}
 
-        <Field
-          label="Métrica"
-          htmlFor="target-metric"
-          error={Boolean(errors.metricKey)}
-          help={selectedMetric?.sourceNote ?? errors.metricKey?.message}
-        >
-          <Select
-            id="target-metric"
-            value={metricKey}
-            onValueChange={(value) => setValue("metricKey", value)}
-            options={metrics.map((metric) => ({
-              value: metric.key,
-              label: `${METRIC_GROUP_LABEL[metric.group]} · ${metric.label}${metric.direction === "menor_melhor" ? " (menor é melhor)" : ""}`,
-            }))}
-          />
-        </Field>
-
-        {!personal && parentOptions.length > 0 ? (
-          <Field
-            label="Meta superior (cascata)"
-            htmlFor="target-parent"
-            help="Opcional. Pendura esta meta abaixo de outra da mesma métrica para acompanhar quanto já foi distribuído."
+          <Campo
+            label="Início do período"
+            htmlFor="target-period-start"
+            largura={larguraDoPeriodo}
+            error={Boolean(errors.periodStart)}
+            help={errors.periodStart?.message}
           >
-            <Select
-              id="target-parent"
-              value={watch("parentTargetId")}
-              onValueChange={(value) => setValue("parentTargetId", value)}
-              options={[{ value: "", label: "Sem meta superior" }, ...parentOptions]}
+            <Input id="target-period-start" type="date" {...register("periodStart")} />
+          </Campo>
+          <Campo
+            label="Fim do período"
+            htmlFor="target-period-end"
+            largura={larguraDoPeriodo}
+            error={Boolean(errors.periodEnd)}
+            help={errors.periodEnd?.message}
+          >
+            <Input id="target-period-end" type="date" {...register("periodEnd")} />
+          </Campo>
+          <Campo
+            label="Métrica"
+            htmlFor="target-metric"
+            largura="tres"
+            error={Boolean(errors.metricKey)}
+            help={selectedMetric?.sourceNote ?? errors.metricKey?.message}
+          >
+            <Selecao
+              id="target-metric"
+              value={metricKey}
+              onValueChange={(value) => setValue("metricKey", value)}
+              options={metrics.map((metric) => ({
+                value: metric.key,
+                label: `${METRIC_GROUP_LABEL[metric.group]} · ${metric.label}${metric.direction === "menor_melhor" ? " (menor é melhor)" : ""}`,
+              }))}
             />
-          </Field>
-        ) : null}
+          </Campo>
 
-        <Field
-          label="Início do período"
-          htmlFor="target-period-start"
-          error={Boolean(errors.periodStart)}
-          help={errors.periodStart?.message}
-        >
-          <Input id="target-period-start" type="date" {...register("periodStart")} />
-        </Field>
-        <Field
-          label="Fim do período"
-          htmlFor="target-period-end"
-          error={Boolean(errors.periodEnd)}
-          help={errors.periodEnd?.message}
-        >
-          <Input id="target-period-end" type="date" {...register("periodEnd")} />
-        </Field>
-        <Field
-          label={targetValueLabel}
-          htmlFor="target-amount"
-          error={Boolean(errors.targetValue)}
-          help={errors.targetValue?.message}
-        >
-          <Input
-            id="target-amount"
-            type="number"
-            min="0"
-            step="0.01"
-            {...register("targetValue")}
-          />
-        </Field>
+          {!personal && parentOptions.length > 0 ? (
+            <Campo
+              label="Meta superior (cascata)"
+              htmlFor="target-parent"
+              largura="inteiro"
+              help="Opcional. Pendura esta meta abaixo de outra da mesma métrica para acompanhar quanto já foi distribuído."
+            >
+              <Selecao
+                id="target-parent"
+                value={watch("parentTargetId")}
+                onValueChange={(value) => setValue("parentTargetId", value)}
+                options={[{ value: "", label: "Sem meta superior" }, ...parentOptions]}
+              />
+            </Campo>
+          ) : null}
+
+          <Campo
+            label={targetValueLabel}
+            htmlFor="target-amount"
+            largura="curto"
+            error={Boolean(errors.targetValue)}
+            help={errors.targetValue?.message}
+          >
+            {campoDoValor(selectedMetric?.unit, watch("targetValue") ?? "", (value) =>
+              setValue("targetValue", value),
+            )}
+          </Campo>
+        </Grade>
         {error ? <InlineError message={error} /> : null}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Cadastrando…" : "Cadastrar meta"}
-        </Button>
+        <Acoes rotulo="Cadastrar meta" rotuloEnviando="Cadastrando…" enviando={submitting} />
       </form>
-    </Dialog>
+    </FormDialog>
   );
+}
+
+/** Sem vendedor/equipe ao lado, o "Alvo" ocupa duas colunas. */
+function larguraDoAlvo(scope: string): Largura {
+  return scope === "organizacao" ? "metade" : "curto";
+}
+
+/** Meta pessoal não tem alvo: as datas dividem a linha. */
+function larguraPara(personal: boolean): Largura {
+  return personal ? "metade" : "curto";
+}
+
+/** Máscara de reais só quando a unidade da métrica é BRL; o valor enviado não muda. */
+function campoDoValor(
+  unit: MetricDefinitionDto["unit"] | undefined,
+  value: string,
+  onChange: (value: string) => void,
+) {
+  const comum = {
+    id: "target-amount",
+    name: "targetValue",
+    type: "number",
+    min: "0",
+    step: "0.01",
+    value,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
+  };
+  return unit === "BRL" ? <InputDeReais {...comum} /> : <Input {...comum} />;
 }
 
 const UNIT_LABEL: Record<MetricDefinitionDto["unit"], string> = {

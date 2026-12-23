@@ -73,7 +73,7 @@ function AdminSubStep({
     >
       <form
         id="setup-admin-form"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+        className="formulario grid grid-cols-1 gap-4 sm:grid-cols-2"
         noValidate
         onSubmit={handleSubmit((values) =>
           onSubmit({ nomeCompleto: values.nomeCompleto, email: values.email, senha: values.senha }),
@@ -187,7 +187,7 @@ function OrganizationSubStep({
     <SetupStepCard title="Dados da organização" onBack={onBack} formId="setup-organization-form">
       <form
         id="setup-organization-form"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+        className="formulario grid grid-cols-1 gap-4 sm:grid-cols-2"
         noValidate
         onSubmit={handleSubmit((values) => onSubmit({ ...values, idioma: "pt-BR" }))}
       >
@@ -298,7 +298,7 @@ function TeamsSubStep({
     >
       <form
         id="setup-teams-form"
-        className="flex flex-col gap-3"
+        className="formulario flex flex-col gap-3"
         noValidate
         onSubmit={handleSubmit(onSubmitReal)}
       >

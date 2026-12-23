@@ -10,8 +10,8 @@ describe("menu lateral — ícones distintos", () => {
     expect(icone("E-mail")).not.toBe(icone("Mensagens"));
   });
 
-  it("'Sem dono' não repete o ícone de Oportunidades", () => {
-    expect(icone("Sem dono")).toBeDefined();
-    expect(icone("Sem dono")).not.toBe(icone("Oportunidades"));
+  it("'Sem responsável' não repete o ícone de Oportunidades", () => {
+    expect(icone("Sem responsável")).toBeDefined();
+    expect(icone("Sem responsável")).not.toBe(icone("Oportunidades"));
   });
 });

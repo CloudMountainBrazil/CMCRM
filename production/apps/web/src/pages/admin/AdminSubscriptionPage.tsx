@@ -430,13 +430,13 @@ function CartaoConexao({
         setResultadoHeartbeat(resumoDoHeartbeat(resultado));
       } else {
         setErroHeartbeat(
-          `Heartbeat executado no worker e recusado pelo CMSaaS (HTTP ${resultado.httpStatus}): ${resultado.error ?? "sem detalhe"}.`,
+          `Sinal de vida enviado e recusado pelo CMSaaS (HTTP ${resultado.httpStatus}): ${resultado.error ?? "sem detalhe"}.`,
         );
       }
       await onRecarregar();
     } catch (err) {
       setErroHeartbeat(
-        err instanceof ApiError ? err.message : "Não foi possível disparar o heartbeat.",
+        err instanceof ApiError ? err.message : "Não foi possível enviar o sinal de vida.",
       );
     } finally {
       setBatendo(false);
@@ -448,16 +448,16 @@ function CartaoConexao({
       <h4 className="type-card-title text-text">Conexão com o CMSaaS</h4>
       <DataPanelGrid count={erroHeartbeatVisivel ? 3 : 2}>
         <DataPanel
-          label="Último heartbeat"
+          label="Último sinal de vida"
           value={formatDateTimeBR(platform?.last_heartbeat_at ?? null)}
         />
         <DataPanel
-          label="Resultado do último heartbeat"
+          label="Resultado do último sinal de vida"
           value={rotuloDeHeartbeat(platform?.last_heartbeat_ok)}
         />
         {platform && !platform.last_heartbeat_ok && platform.last_heartbeat_error ? (
           /* O erro REAL, não "não foi possível conectar": é o que distingue chave errada de rede fora. */
-          <DataPanel label="Erro do último heartbeat" value={platform.last_heartbeat_error} />
+          <DataPanel label="Erro do último sinal de vida" value={platform.last_heartbeat_error} />
         ) : null}
       </DataPanelGrid>
 
@@ -468,7 +468,7 @@ function CartaoConexao({
           onClick={() => void handleTestarConexao()}
           data-testid="testar-conexao-cmsaas"
         >
-          {testando ? "Testando…" : "Testar conexão (API)"}
+          {testando ? "Testando…" : "Testar conexão"}
         </Button>
         <Button
           variant="secondary"
@@ -476,7 +476,7 @@ function CartaoConexao({
           onClick={() => void handleForcarHeartbeat()}
           data-testid="forcar-heartbeat"
         >
-          {batendo ? "Executando…" : "Forçar heartbeat agora (worker)"}
+          {batendo ? "Executando…" : "Enviar sinal de vida agora"}
         </Button>
       </div>
       {erroTeste ? <InlineError message={erroTeste} /> : null}
@@ -510,7 +510,7 @@ function notaDeLogs(aviso?: string): string[] {
 function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>): string {
   const inbox = resultado.inbox;
   const partes = [
-    `Heartbeat real executado no worker (HTTP ${resultado.httpStatus}).`,
+    `Sinal de vida enviado pelo processo em segundo plano (HTTP ${resultado.httpStatus}).`,
     `Licença ${resultado.licenseVerified ? "verificada" : "NÃO verificada"} (Ed25519).`,
   ];
   if (resultado.apiKeySource) {
@@ -541,7 +541,7 @@ function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>
     if (coleta.scanErro) partes.push(`ATENÇÃO: ${coleta.scanErro}`);
     if (coleta.reenviadoPorComando) {
       partes.push(
-        "Um comando do CMSaaS pediu coleta forçada, e o heartbeat foi reenviado nesta mesma execução.",
+        "Um comando do CMSaaS pediu coleta forçada, e o sinal de vida foi reenviado na mesma execução.",
       );
     }
   }
@@ -569,7 +569,7 @@ function CartaoChave({
       onTrocada(atualizada);
       setNovaChave("");
       setFeedback(
-        "Chave gravada cifrada. Ela já vale para os dois processos — teste a conexão (API) e force um heartbeat (worker) para confirmar, sem reiniciar nada.",
+        "Chave gravada cifrada. Ela já vale para os dois processos — teste a conexão e envie um sinal de vida para confirmar, sem reiniciar nada.",
       );
     } catch (err) {
       setErro(err instanceof ApiError ? err.message : "Não foi possível gravar a chave.");
@@ -583,8 +583,8 @@ function CartaoChave({
       <h4 className="type-card-title text-text">Chave da API do CMSaaS</h4>
       <p className="type-aux text-text-soft">
         Gravada cifrada no banco desta instalação e lida pelos dois processos que falam com o CMSaaS
-        — o processo em segundo plano (heartbeat e IA governada) e a API (consumo de IA). Ele relê a
-        cada execução: trocar aqui vale imediatamente, sem reiniciar nada.
+        — o processo em segundo plano (sinal de vida e IA governada) e o sistema (consumo de IA).
+        Ele relê a cada execução: trocar aqui vale imediatamente, sem reiniciar nada.
       </p>
       <DataPanelGrid count={4}>
         <DataPanel
@@ -600,7 +600,7 @@ function CartaoChave({
         <DataPanel label="Trocada por" value={credential?.updatedByName ?? "—"} />
       </DataPanelGrid>
 
-      <div className="flex flex-col gap-2 border-t border-border pt-3">
+      <div className="formulario flex flex-col gap-2 border-t border-border pt-3">
         <label className="flex flex-col gap-1.5">
           <span className="type-eyebrow text-text-muted">Nova chave</span>
           <input
@@ -691,9 +691,9 @@ export function AdminSubscriptionPage() {
             </>
           ) : (
             <div className="rounded-lg border border-border bg-surface p-4 font-sans type-aux text-text-muted">
-              Nenhum heartbeat real chegou ainda do CMSaaS (o processo em segundo plano ainda não
+              Nenhum sinal de vida chegou ainda do CMSaaS (o processo em segundo plano ainda não
               rodou o ciclo, ou a instalação não está registrada) — sem dado fabricado aqui. Use
-              "Forçar heartbeat agora", abaixo.
+              "Enviar sinal de vida agora", abaixo.
             </div>
           )}
 
@@ -713,7 +713,8 @@ export function AdminSubscriptionPage() {
             {!dados || dados.messages.length === 0 ? (
               <p className="type-aux text-text-muted">
                 Nenhuma mensagem recebida até agora. Mensagens são entregues uma única vez pelo
-                CMSaaS, no heartbeat, e ficam guardadas aqui a partir do momento em que chegam.
+                CMSaaS, a cada sinal de vida, e ficam guardadas aqui a partir do momento em que
+                chegam.
               </p>
             ) : (
               <ul className="flex flex-col gap-2">

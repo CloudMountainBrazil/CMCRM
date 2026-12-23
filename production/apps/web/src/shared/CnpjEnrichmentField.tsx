@@ -614,7 +614,7 @@ export function CnpjEnrichmentField({
     : help;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="cnpj-campo flex flex-col gap-2">
       <Field label={label} htmlFor={id} error={error || digitoNaoConfere} help={mensagemDeAjuda}>
         <Input
           id={id}

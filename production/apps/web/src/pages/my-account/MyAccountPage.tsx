@@ -99,7 +99,7 @@ export function MyAccountPage() {
         description="Telefone e cargo entram automaticamente na sua assinatura de e-mail (quando a organização tiver um modelo configurado em Administração)."
         bodyClassName="flex flex-col gap-3"
       >
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="formulario grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="flex flex-col gap-1">
             <label className="type-eyebrow text-text-muted">Nome</label>
             <div className="rounded-lg border border-border bg-neutral-50 px-3 py-2 font-sans type-aux text-text-soft">

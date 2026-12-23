@@ -249,7 +249,7 @@ export function ApprovalsPage() {
           description={
             tab === "todas" || tab === "comerciais" || tab === "ia"
               ? "Não há solicitações reais nesta categoria no momento."
-              : "Categoria ainda sem produtor real de aprovações."
+              : "Ainda não há aprovações desta categoria."
           }
         />
       ) : (
@@ -318,7 +318,7 @@ export function ApprovalsPage() {
                   item.payload.actionArgs?.body ? (
                     <div className="rounded-lg border border-dashed border-border bg-neutral-50 px-3 py-2">
                       <p className="type-eyebrow text-text-muted">
-                        Rascunho real de resposta (fica como nota interna, nunca é enviado sozinho)
+                        Rascunho de resposta (fica como nota interna, nunca é enviado sozinho)
                       </p>
                       <p className="mt-1 whitespace-pre-wrap font-sans type-aux text-text">
                         {item.payload.actionArgs.body}

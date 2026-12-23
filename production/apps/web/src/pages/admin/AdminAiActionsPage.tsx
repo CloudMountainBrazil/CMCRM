@@ -104,14 +104,14 @@ export function AdminAiActionsPage() {
       active="ia-acoes"
       title="Ações da IA recentes"
       publishTitle
-      description="Todo efeito real de IA aprovado (tarefa criada, contato criado, objeção registrada, etapa movida, campo atualizado) — desfaça em um clique enquanto ninguém mais tiver mexido no registro."
+      description="Tudo o que a IA fez com aprovação (tarefa criada, contato criado, objeção registrada, etapa movida, campo atualizado) — desfaça em um clique enquanto ninguém mais tiver mexido no registro."
     >
       {error ? <InlineError message={error} /> : null}
 
       {actions.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nada para desfazer"
-          description="Toda ação real de IA já foi desfeita, ou nenhuma foi executada ainda."
+          description="Toda ação da IA já foi desfeita, ou nenhuma foi executada ainda."
         />
       ) : (
         <div className="flex flex-col gap-1.5">

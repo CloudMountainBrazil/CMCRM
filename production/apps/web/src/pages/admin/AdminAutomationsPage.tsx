@@ -34,6 +34,7 @@ import {
   SkeletonStack,
   Textarea,
 } from "./ui.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 const ENTITY_LABEL: Record<CustomFieldEntityType, string> = {
   company: "Empresa",
@@ -224,7 +225,7 @@ function CriarTarefaFields({ form, setForm }: { form: FormState; setForm: SetFor
           onChange={(event) => setForm((f) => ({ ...f, taskTitle: event.target.value }))}
         />
       </Field>
-      <Field label="Descrição (opcional)" htmlFor="auto-task-description">
+      <Field label="Descrição (opcional)" htmlFor="auto-task-description" largura="inteiro">
         <Textarea
           id="auto-task-description"
           rows={2}
@@ -247,7 +248,7 @@ function CriarTarefaFields({ form, setForm }: { form: FormState; setForm: SetFor
         />
       </Field>
       <p className="type-aux text-text-muted">
-        A tarefa vai ao dono do registro que disparou a automação.
+        A tarefa vai ao responsável pelo registro que disparou a automação.
       </p>
     </>
   );
@@ -289,7 +290,7 @@ function NotificarFields({ form, setForm }: { form: FormState; setForm: SetForm 
           onChange={(event) => setForm((f) => ({ ...f, notifyTitle: event.target.value }))}
         />
       </Field>
-      <Field label="Mensagem (opcional)" htmlFor="auto-notify-body">
+      <Field label="Mensagem (opcional)" htmlFor="auto-notify-body" largura="inteiro">
         <Textarea
           id="auto-notify-body"
           rows={2}
@@ -373,7 +374,7 @@ function EnviarEmailFields({ form, setForm }: { form: FormState; setForm: SetFor
           onChange={(event) => setForm((f) => ({ ...f, emailSubject: event.target.value }))}
         />
       </Field>
-      <Field label="Corpo" htmlFor="auto-email-body">
+      <Field largura="inteiro" label="Corpo" htmlFor="auto-email-body">
         <Textarea
           id="auto-email-body"
           rows={3}
@@ -578,10 +579,10 @@ function RuleFormDialog({
       title={editing ? "Editar regra de automação" : "Nova regra de automação"}
       open={open}
       onOpenChange={onOpenChange}
-      className="max-w-xl"
+      tamanho="longo"
     >
-      <div className="flex flex-col gap-3">
-        <Field label="Nome" htmlFor="auto-name">
+      <div className="formulario-grade">
+        <Field label="Nome" htmlFor="auto-name" largura={editing ? "inteiro" : "metade"}>
           <Input
             id="auto-name"
             value={form.name}
@@ -591,7 +592,7 @@ function RuleFormDialog({
 
         {!editing ? (
           <>
-            <Field label="Entidade" htmlFor="auto-entity">
+            <Field label="Entidade" htmlFor="auto-entity" largura="curto">
               <Select
                 id="auto-entity"
                 value={form.entityType}
@@ -604,7 +605,7 @@ function RuleFormDialog({
                 }))}
               />
             </Field>
-            <Field label="Gatilho" htmlFor="auto-trigger">
+            <Field label="Gatilho" htmlFor="auto-trigger" largura="curto">
               <Select
                 id="auto-trigger"
                 value={form.triggerType}
@@ -623,6 +624,7 @@ function RuleFormDialog({
           <Field
             label="Campo que dispara (nome nativo ou custom:<id>)"
             htmlFor="auto-trigger-field"
+            largura="inteiro"
           >
             <Input
               id="auto-trigger-field"
@@ -635,6 +637,7 @@ function RuleFormDialog({
         <Field
           label="Condição (avançado, opcional)"
           htmlFor="auto-condition"
+          largura="inteiro"
           help={
             'Deixe em branco para disparar sempre. Formato JSON, ex.: {"field":"status","op":"eq","value":"ativo"} — combine várias com {"all":[...]} (todas) ou {"any":[...]} (qualquer uma).'
           }
@@ -646,7 +649,11 @@ function RuleFormDialog({
             onChange={(event) => setForm((f) => ({ ...f, conditionText: event.target.value }))}
           />
         </Field>
-        <p className="type-aux text-text-soft" data-testid="auto-condition-frase">
+        <p
+          data-largura="inteiro"
+          className="type-aux text-text-soft"
+          data-testid="auto-condition-frase"
+        >
           {condicaoEmFrase === null
             ? "Sem condição: a regra dispara sempre."
             : condicaoEmFrase === undefined
@@ -654,31 +661,35 @@ function RuleFormDialog({
               : `A regra dispara quando ${condicaoEmFrase}.`}
         </p>
 
-        {!editing ? (
-          <Field label="Ação" htmlFor="auto-action">
-            <Select
-              id="auto-action"
-              value={form.actionType}
-              onValueChange={(value) =>
-                setForm((f) => ({ ...f, actionType: value as AutomationActionType }))
-              }
-              options={AUTOMATION_ACTION_TYPES.map((actionType) => ({
-                value: actionType,
-                label: ACTION_LABEL[actionType],
-              }))}
-            />
-          </Field>
-        ) : (
-          <p className="type-aux text-text-muted">Ação: {ACTION_LABEL[form.actionType]}</p>
-        )}
+        <div data-largura="inteiro" className="formulario-grade">
+          {!editing ? (
+            <Field label="Ação" htmlFor="auto-action" largura="metade">
+              <Select
+                id="auto-action"
+                value={form.actionType}
+                onValueChange={(value) =>
+                  setForm((f) => ({ ...f, actionType: value as AutomationActionType }))
+                }
+                options={AUTOMATION_ACTION_TYPES.map((actionType) => ({
+                  value: actionType,
+                  label: ACTION_LABEL[actionType],
+                }))}
+              />
+            </Field>
+          ) : (
+            <p data-largura="metade" className="type-aux text-text-muted">
+              Ação: {ACTION_LABEL[form.actionType]}
+            </p>
+          )}
 
-        <ActionPayloadFields
-          form={form}
-          setForm={setForm}
-          secretConfigured={editingSecretConfigured}
-        />
+          <ActionPayloadFields
+            form={form}
+            setForm={setForm}
+            secretConfigured={editingSecretConfigured}
+          />
+        </div>
 
-        <label className="flex items-start gap-2.5">
+        <label data-largura="inteiro" className="flex items-start gap-2.5">
           <Checkbox
             id="automation-rule-enabled"
             checked={form.enabled}
@@ -687,11 +698,13 @@ function RuleFormDialog({
           <span className="font-sans type-aux text-text">Regra ativa</span>
         </label>
 
-        {formError ? <InlineError message={formError} /> : null}
+        {formError ? (
+          <div data-largura="inteiro">
+            <InlineError message={formError} />
+          </div>
+        ) : null}
 
-        <Button variant="primary" disabled={saving} onClick={onSave}>
-          {saving ? "Salvando…" : "Salvar"}
-        </Button>
+        <Acoes rotulo="Salvar" enviando={saving} onConfirmar={onSave} />
       </div>
     </Dialog>
   );
@@ -712,7 +725,7 @@ function RunsHistoryDialog({
 }) {
   const title = rule ? `Histórico de execução — ${rule.name}` : "Histórico de execução";
   return (
-    <Dialog title={title} open={rule !== null} onOpenChange={onOpenChange} className="max-w-2xl">
+    <Dialog title={title} open={rule !== null} onOpenChange={onOpenChange} tamanho="longo">
       {error ? <InlineError message={error} /> : null}
       {loading ? <SkeletonStack /> : null}
       {!loading && runs.length === 0 ? (

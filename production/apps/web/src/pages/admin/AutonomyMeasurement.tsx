@@ -61,7 +61,7 @@ const VERDICT_VARIANT: Record<UndoVerdict, "success" | "warning" | "danger"> = {
  */
 function uncertaintyNote(row: PromotionProposalDto["acceptance"]): string | null {
   if (row.rejectionUpperBound === null || row.humanDecisions === 0) return null;
-  return `sem nenhuma rejeição em ${row.humanDecisions} ${row.humanDecisions === 1 ? "decisão" : "decisões"}, a rejeição real pode chegar a ${Math.round(row.rejectionUpperBound * 100)}%`;
+  return `sem nenhuma rejeição em ${row.humanDecisions} ${row.humanDecisions === 1 ? "decisão" : "decisões"}, a rejeição pode chegar a ${Math.round(row.rejectionUpperBound * 100)}%`;
 }
 
 export function AutonomyMeasurement() {

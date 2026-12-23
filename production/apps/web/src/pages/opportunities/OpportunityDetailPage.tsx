@@ -1,6 +1,14 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEscritaBloqueada } from "../../shared/licenca.js";
 import { Dialog } from "./ui.js";
+import {
+  Acoes,
+  Campo,
+  FormDialog,
+  Grade,
+  Input as CampoDeTexto,
+  InputDeReais,
+} from "../../shared/Formulario.js";
 import { OpportunityMessagingPanel } from "./OpportunityMessagingPanel.js";
 import { PresalesPanel } from "./PresalesPanel.js";
 import { ValueTrailPanel } from "./ValueTrailPanel.js";
@@ -521,7 +529,7 @@ function PendingAdvanceBlock({
       }}
       title={`Confirmar mudança para ${stage?.name ?? ""}?`}
       description="Preencha os campos abaixo, se houver algum, e confirme para continuar — isto muda a etapa da oportunidade."
-      className="max-w-[460px]"
+      className="max-w-[560px]"
       onCloseAutoFocus={(event) => {
         const opener = openerRef.current;
         if (opener?.isConnected && opener !== document.body) {
@@ -540,7 +548,7 @@ function PendingAdvanceBlock({
         </div>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="formulario flex flex-col gap-3">
         <PendingAdvanceFields
           pendingAdvance={pendingAdvance}
           stage={stage}
@@ -556,7 +564,7 @@ function PendingAdvanceBlock({
 /**
  * Bloco de edição (nome/valor/origem) — CMCRM-026: reusa `updateOpportunity` (`PATCH
  * /opportunities/:id`), que já existia no cliente da API sem nenhuma tela que o chamasse.
- * Bloco inline, não um diálogo modal (o `PendingAdvanceBlock` é o modal desta página).
+ * Popup da peça comum, como o de editar empresa (padrão CMPCP §5: registro curto em popup).
  */
 function EditOpportunityBlock({
   form,
@@ -577,59 +585,78 @@ function EditOpportunityBlock({
   onCancel: () => void;
   onSubmit: () => void;
 }) {
+  const semNome = form.name.trim().length === 0;
   return (
-    <div className="flex max-w-[420px] flex-col gap-3 rounded-lg border border-border bg-surface px-3.5 py-3">
-      <h4 className="type-card-title text-text">Editar oportunidade</h4>
-      <label className="flex flex-col gap-1.5 font-sans">
-        <span className="type-eyebrow text-text-soft">Nome</span>
-        <Input
-          value={form.name}
-          onChange={(event) => onChangeName(event.target.value)}
-          error={form.name.trim().length === 0}
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 font-sans">
-        <span className="type-eyebrow text-text-soft">Valor</span>
-        <Input
-          inputMode="decimal"
-          placeholder="0,00"
-          value={form.value}
-          onChange={(event) => onChangeValue(event.target.value)}
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 font-sans">
-        <span className="type-eyebrow text-text-soft">Origem</span>
-        {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre, e
-            "Indicacao"/"Indicação" viravam duas chaves na pizza de origem. */}
-        <select
-          className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 type-aux text-text focus:border-accent"
-          value={form.origin}
-          onChange={(event) => onChangeOrigin(event.target.value)}
-        >
-          <option value="">Não informado</option>
-          {OPPORTUNITY_ORIGINS.map((value) => (
-            <option key={value} value={value}>
-              {OPPORTUNITY_ORIGIN_LABEL[value]}
-            </option>
-          ))}
-          {form.origin === "lead-convertido" ? (
-            <option value="lead-convertido">{OPPORTUNITY_ORIGIN_LABEL["lead-convertido"]}</option>
-          ) : null}
-          {form.origin === "presales" ? (
-            <option value="presales">{OPPORTUNITY_ORIGIN_LABEL["presales"]}</option>
-          ) : null}
-        </select>
-      </label>
-      {error ? <InlineError message={error} /> : null}
-      <div className="flex gap-2">
-        <Button variant="secondary" onClick={onCancel} disabled={submitting}>
-          Cancelar
-        </Button>
-        <Button variant="primary" onClick={onSubmit} disabled={submitting}>
-          {submitting ? "Salvando…" : "Salvar"}
-        </Button>
-      </div>
-    </div>
+    <FormDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+      title="Editar oportunidade"
+      tamanho="longo"
+      initialFocusId="edit-opportunity-name"
+    >
+      <form
+        className="flex flex-col gap-4"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
+      >
+        <Grade>
+          <Campo
+            label="Nome"
+            htmlFor="edit-opportunity-name"
+            largura="metade"
+            error={semNome}
+            help={semNome ? "Informe o nome." : undefined}
+          >
+            <CampoDeTexto
+              id="edit-opportunity-name"
+              value={form.name}
+              onChange={(event) => onChangeName(event.target.value)}
+              error={semNome}
+            />
+          </Campo>
+          <Campo label="Valor" htmlFor="edit-opportunity-value" largura="curto">
+            <InputDeReais
+              id="edit-opportunity-value"
+              placeholder="0,00"
+              value={form.value}
+              onChange={(event) => onChangeValue(event.target.value)}
+            />
+          </Campo>
+          <Campo label="Origem" htmlFor="edit-opportunity-origin" largura="curto">
+            {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre, e
+              "Indicacao"/"Indicação" viravam duas chaves na pizza de origem. */}
+            <select
+              id="edit-opportunity-origin"
+              className="border-border-strong bg-surface text-text"
+              value={form.origin}
+              onChange={(event) => onChangeOrigin(event.target.value)}
+            >
+              <option value="">Não informado</option>
+              {OPPORTUNITY_ORIGINS.map((value) => (
+                <option key={value} value={value}>
+                  {OPPORTUNITY_ORIGIN_LABEL[value]}
+                </option>
+              ))}
+              {form.origin === "lead-convertido" ? (
+                <option value="lead-convertido">
+                  {OPPORTUNITY_ORIGIN_LABEL["lead-convertido"]}
+                </option>
+              ) : null}
+              {form.origin === "presales" ? (
+                <option value="presales">{OPPORTUNITY_ORIGIN_LABEL["presales"]}</option>
+              ) : null}
+            </select>
+          </Campo>
+        </Grade>
+        {error ? <InlineError message={error} /> : null}
+        <Acoes rotulo="Salvar" enviando={submitting} onCancelar={onCancel} />
+      </form>
+    </FormDialog>
   );
 }
 

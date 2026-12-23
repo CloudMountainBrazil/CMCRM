@@ -1,8 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { Dialog as RadixDialog, Select as RadixSelect } from "radix-ui";
-import { X } from "lucide-react";
+import { Select as RadixSelect } from "radix-ui";
 import { ApiError } from "../../api/client.js";
 import {
   createCompanyProduct,
@@ -13,6 +12,7 @@ import {
 } from "../../api/company-products.js";
 import { listProducts, type ProductDto } from "../../api/products.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
+import { InputDeReais, Acoes, Campo, FormDialog, Grade } from "../../shared/Formulario.js";
 
 /*
  * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
@@ -67,26 +67,6 @@ function SkeletonStack({ widths = ["70%", "45%", "85%"] }: { widths?: string[] }
       {widths.map((width, index) => (
         <div key={index} className="skeleton-line" style={{ width }} />
       ))}
-    </div>
-  );
-}
-
-/** Rótulo do campo — escala de rótulo (texto curto, nunca a escala de seção). */
-function Field({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="type-eyebrow text-text-soft">
-        {label}
-      </label>
-      {children}
     </div>
   );
 }
@@ -172,48 +152,6 @@ function CheckIcon() {
         strokeLinejoin="round"
       />
     </svg>
-  );
-}
-
-interface DialogProps {
-  trigger?: ReactNode;
-  title: string;
-  description?: string;
-  children?: ReactNode;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}
-
-/** Modal — vocabulário C, a única exceção ao raio de 8px (`rounded-xl shadow-2xl`). */
-function Dialog({ trigger, title, description, children, open, onOpenChange }: DialogProps) {
-  return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
-                {title}
-              </RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            {description ? (
-              <RadixDialog.Description className="font-sans type-aux text-text-soft">
-                {description}
-              </RadixDialog.Description>
-            ) : null}
-            {children}
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
   );
 }
 
@@ -471,7 +409,8 @@ function ItemDialog({
   }));
 
   return (
-    <Dialog
+    <FormDialog
+      tamanho="longo"
       trigger={trigger}
       title={isEdit ? "Editar produto vinculado" : "Vincular produto à empresa"}
       description="Registro de relacionamento — não vira Proposta."
@@ -479,54 +418,47 @@ function ItemDialog({
       onOpenChange={handleOpenChange}
     >
       <div className="flex flex-col gap-3">
-        {!isEdit ? (
-          <Field label="Produto" htmlFor="company-product-product">
-            <Select
-              id="company-product-product"
-              value={form.productId}
-              onValueChange={onSelectProduct}
-              options={productOptions}
-              placeholder="Selecione…"
+        <Grade>
+          {!isEdit ? (
+            <Campo label="Produto" htmlFor="company-product-product" largura="metade">
+              <Select
+                id="company-product-product"
+                value={form.productId}
+                onValueChange={onSelectProduct}
+                options={productOptions}
+                placeholder="Selecione…"
+              />
+            </Campo>
+          ) : null}
+          <Campo label="Quantidade" htmlFor="company-product-quantity" largura="curto">
+            <input
+              id="company-product-quantity"
+              inputMode="decimal"
+              value={form.quantity}
+              onChange={(event) => setForm({ ...form, quantity: event.target.value })}
+              className="border-border-strong bg-surface text-text"
             />
-          </Field>
-        ) : null}
-        <Field label="Quantidade" htmlFor="company-product-quantity">
-          <input
-            id="company-product-quantity"
-            inputMode="decimal"
-            value={form.quantity}
-            onChange={(event) => setForm({ ...form, quantity: event.target.value })}
-            className="h-[34px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-          />
-        </Field>
-        <Field label="Preço estimado (R$)" htmlFor="company-product-price">
-          <input
-            id="company-product-price"
-            inputMode="decimal"
-            value={form.estimatedPrice}
-            onChange={(event) => setForm({ ...form, estimatedPrice: event.target.value })}
-            className="h-[34px] w-full rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-          />
-        </Field>
-        <Field label="Observações (opcional)" htmlFor="company-product-notes">
-          <textarea
-            id="company-product-notes"
-            value={form.notes}
-            onChange={(event) => setForm({ ...form, notes: event.target.value })}
-            className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-2.5 py-2 type-body text-text focus:border-accent"
-          />
-        </Field>
+          </Campo>
+          <Campo label="Preço estimado (R$)" htmlFor="company-product-price" largura="curto">
+            <InputDeReais
+              id="company-product-price"
+              value={form.estimatedPrice}
+              onChange={(event) => setForm({ ...form, estimatedPrice: event.target.value })}
+              className="border-border-strong bg-surface text-text"
+            />
+          </Campo>
+          <Campo label="Observações (opcional)" htmlFor="company-product-notes" largura="inteiro">
+            <textarea
+              id="company-product-notes"
+              value={form.notes}
+              onChange={(event) => setForm({ ...form, notes: event.target.value })}
+              className="border-border-strong bg-surface text-text"
+            />
+          </Campo>
+        </Grade>
         {error ? <InlineError message={error} /> : null}
-        <Button
-          type="button"
-          variant="primary"
-          className="mt-1 h-8 type-aux"
-          disabled={submitting}
-          onClick={() => void onSubmit()}
-        >
-          {submitting ? "Salvando…" : "Salvar"}
-        </Button>
+        <Acoes rotulo="Salvar" enviando={submitting} onConfirmar={() => void onSubmit()} />
       </div>
-    </Dialog>
+    </FormDialog>
   );
 }

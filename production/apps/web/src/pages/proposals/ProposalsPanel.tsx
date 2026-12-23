@@ -651,7 +651,7 @@ export function ProposalsPanel({
               ) : null}
               {proposal.status === "aguardando_aprovacao" && proposal.origin !== "presales" ? (
                 <p className="font-sans type-aux text-text-muted">
-                  Desconto acima do limite da organização — acompanhe a decisão real na fila de
+                  Desconto acima do limite da organização — acompanhe a decisão na fila de
                   Aprovações.
                 </p>
               ) : null}

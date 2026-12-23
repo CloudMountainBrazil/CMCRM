@@ -104,7 +104,7 @@ export function PasswordPolicyPanel({ cmiamUrl = null }: { cmiamUrl?: string | n
           ? "Somente leitura. Quem entra pelo CMIaM segue a política de senha de lá. Os valores abaixo continuam valendo para contas sem vínculo."
           : "Vale para toda senha definida nesta organização. Quem aplica é o servidor — a tela mostra a mesma regra que ele usa para recusar."
       }
-      bodyClassName="flex flex-col gap-4"
+      bodyClassName="formulario flex flex-col gap-4"
       actions={
         // Gerido: o botão do aviso no topo da página já leva ao CMIaM.
         cmiamUrl !== null ? null : (

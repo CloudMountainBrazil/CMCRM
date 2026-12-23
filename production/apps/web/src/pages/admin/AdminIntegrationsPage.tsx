@@ -34,6 +34,7 @@ import { AdminLayout } from "./AdminLayout.js";
 import { OtherIntegrationsTab } from "../integrations/OtherIntegrationsTab.js";
 import { PresalesIntegrationTab } from "../integrations/PresalesIntegrationTab.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
+import { Acoes } from "../../shared/Formulario.js";
 
 const PROVIDER_LABEL: Record<IntegrationProvider, string> = {
   google: "Google Workspace",
@@ -482,6 +483,7 @@ function ConnectMicrosoftDialog({
     <Dialog
       title="Conectar Microsoft 365"
       description="O Tenant ID (Directory ID) identifica a organização no Entra ID — disponível no Azure Portal, em Microsoft Entra ID › Visão geral."
+      tamanho="curto"
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -499,9 +501,7 @@ function ConnectMicrosoftDialog({
             {...register("tenantId")}
           />
         </Field>
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Conectando…" : "Continuar"}
-        </Button>
+        <Acoes rotulo="Continuar" rotuloEnviando="Conectando…" enviando={submitting} />
       </form>
     </Dialog>
   );

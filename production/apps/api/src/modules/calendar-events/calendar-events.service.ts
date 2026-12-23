@@ -55,7 +55,7 @@ function assertOwnerWrite(
 ): void {
   if (!canSee(row, userId)) throw new NotFoundException("evento de calendário não encontrado");
   if (row.ownerUserId !== userId)
-    throw new ForbiddenException("só o dono do evento pode alterá-lo ou excluí-lo");
+    throw new ForbiddenException("só o responsável pelo evento pode alterá-lo ou excluí-lo");
 }
 
 interface CalendarEventSummary {

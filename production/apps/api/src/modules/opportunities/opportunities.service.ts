@@ -1346,7 +1346,7 @@ export class OpportunitiesService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       if (!this.perfilPodeAtribuir(viewer)) {
         throw new ForbiddenException(
-          "somente administrador, executivo, gestor ou diretor comercial acessa a fila de oportunidades sem dono",
+          "somente administrador, executivo, gestor ou diretor comercial acessa a fila de oportunidades sem responsável",
         );
       }
       const trocaDono = perfilComercialPodeTrocarDono(viewer.role, viewer.profileSlug);
@@ -1449,7 +1449,7 @@ export class OpportunitiesService {
           viewer.profileSlug === "executivo-comercial" && existente.ownerUserId === viewer.userId;
         if (!podeTrocar && !ehExecutivoNaPropria) {
           throw new ForbiddenException(
-            "somente administrador, gestor ou diretor comercial troca o responsável de uma oportunidade que já tem dono",
+            "somente administrador, gestor ou diretor comercial troca o responsável de uma oportunidade que já tem responsável",
           );
         }
         if (viewer.role !== "org_admin" && viewer.profileSlug === "gestor-comercial") {

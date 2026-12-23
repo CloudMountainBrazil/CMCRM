@@ -759,7 +759,7 @@ export function CompanyDetailPage() {
                   {people.length === 0 ? (
                     <EmptyState
                       title="Nenhuma pessoa cadastrada"
-                      description="Esta empresa ainda não tem contatos vinculados no CMCRM."
+                      description="Esta empresa ainda não tem contatos vinculados."
                     />
                   ) : (
                     /**

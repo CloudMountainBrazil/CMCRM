@@ -208,7 +208,7 @@ const ENTITY_TABLE_OPTIONS = [
   { value: "calendar_events", label: "Evento de agenda" },
   { value: "presales_inbound_idempotency", label: "Entrada do Pre-Sales (controle de repetição)" },
   { value: "erasure_value_trail_scrub", label: "Limpeza de histórico de valor (LGPD)" },
-  { value: "owner_backfill_log", label: "Atribuição de dono antigo" },
+  { value: "owner_backfill_log", label: "Atribuição de responsável antigo" },
   { value: "iam_event_outbox", label: "Fila de eventos (CMIaM)" },
   { value: "iam_logout_outbox", label: "Fila de saída (CMIaM)" },
   { value: "iam_ended_sid", label: "Sessão encerrada (CMIaM)" },
@@ -894,7 +894,7 @@ export function AdminAuditTrailPage() {
       active="auditoria-geral"
       title="Trilha de auditoria"
       publishTitle
-      description="Registro imutável de criação/edição/exclusão de dado real da organização — gravado automaticamente pelo sistema, nunca editável."
+      description="Registro imutável de criação/edição/exclusão de dados da organização — gravado automaticamente pelo sistema, nunca editável."
       actions={
         <div className="flex gap-2">
           <Select
