@@ -1082,3 +1082,5 @@ Ensaio sem install na .110, em `/ram`, com Postgres em tmpfs. `vitest run cmiam`
 
 Proxy: `nginx -t` na 1.30.9 com a configuração extraída do compose; o upstream recebe `HTTP/1.0` nas quatro rotas, como na 1.27, e o log de acesso não traz a query.
 
+
+O roteiro de DEV e demo da `integracao-2212` está em `docs/operacao/ROTEIRO-PUBLICACAO.md`.

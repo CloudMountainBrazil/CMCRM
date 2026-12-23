@@ -8,6 +8,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - Resposta da sonda do CMIaM com vida acima de 30 s, ou vencida há 60 s ou mais, passa a contar como anomalia.
 - A recusa de ID token com `organization_id` e `tenant_id` juntos agora é do SDK.
 - Proxy das instalações em nginx 1.30.9, com a imagem presa pelo digest.
+- Roteiro de publicação de DEV e demo em `docs/operacao/ROTEIRO-PUBLICACAO.md`.
 
 ### Correções da esteira da PR #94 (23/12/2026, integracao-2212, não publicado)
 - Dependências com falha conhecida: `domutils` 4.1.0 e `es-toolkit` 1.53.1. Imagem web com nginx 1.30.9.
