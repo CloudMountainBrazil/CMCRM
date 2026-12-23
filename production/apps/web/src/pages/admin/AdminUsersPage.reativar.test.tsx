@@ -110,7 +110,10 @@ describe("AdminUsersPage — reativar no modo gerido (CRM-L14, 20b)", () => {
     render(<AdminUsersPage />);
     await userEvent.click(await screen.findByLabelText("Mostrar inativos"));
 
-    expect(await screen.findAllByRole("button", { name: "Reativar" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Ações do usuário Conta Vinculada" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Ações do usuário Conta Local" }));
+    expect(await screen.findByRole("menuitem", { name: "Reativar" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
     expect(screen.getByRole("link", { name: "Abrir o CMIaM: Conta Vinculada" })).toHaveAttribute(
       "href",
       "https://cmiam.example.test/admin/pessoas",
@@ -128,8 +131,7 @@ describe("AdminUsersPage — reativar no modo gerido (CRM-L14, 20b)", () => {
     expect(
       await screen.findByRole("link", { name: "Abrir o CMIaM: Conta Vinculada" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Desativar" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Remover" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Ações do usuário/ })).toBeNull();
     unmount();
 
     listUsersMock
@@ -138,8 +140,11 @@ describe("AdminUsersPage — reativar no modo gerido (CRM-L14, 20b)", () => {
         { ...BASE, id: "local", name: "Conta Local", status: "ativo", linkedToCmiam: false },
       ]);
     render(<AdminUsersPage />);
-    expect(await screen.findByRole("button", { name: "Desativar" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Remover" })).toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Ações do usuário Conta Local" }),
+    );
+    expect(await screen.findByRole("menuitem", { name: "Desativar" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Remover" })).toBeInTheDocument();
   });
 
   it("política de senha é só leitura, com 'Abrir o CMIaM'", async () => {

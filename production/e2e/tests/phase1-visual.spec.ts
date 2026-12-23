@@ -58,7 +58,8 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
   await page.getByRole("button", { name: "Concluir" }).click();
 
   const linha = page.getByRole("row", { name: /Vendedora Desligada/ });
-  await linha.getByRole("button", { name: "Desativar" }).click();
+  await linha.getByRole("button", { name: /^Ações do usuário/ }).click();
+  await page.getByRole("menuitem", { name: "Desativar" }).click();
   await page.locator("#deactivate-reason").fill("desligamento em 12/08");
   await page.getByRole("button", { name: "Desativar usuário" }).click();
   await expect(linha.getByText("Desativado")).toBeVisible({ timeout: 15_000 });
@@ -128,7 +129,8 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
   await page.keyboard.press("Escape");
 
   await page.getByRole("tab", { name: "Usuários" }).click();
-  await page.getByRole("row", { name: /Admin Fase1 Visual/ }).getByRole("button", { name: "Desativar" }).click();
+  await page.getByRole("row", { name: /Admin Fase1 Visual/ }).getByRole("button", { name: /^Ações do usuário/ }).click();
+  await page.getByRole("menuitem", { name: "Desativar" }).click();
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: `${outputDir}/dialogo-desativar-desktop-1440.png` });
 });

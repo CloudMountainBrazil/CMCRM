@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Sobras dos formulários (23/12/2026, formularios-sobras-2312, não publicado)
+- Usuários: cada linha mostra só "Editar acesso" (ou "Abrir o CMIaM", quando a conta é gerida lá); as outras ações ficam no menu "⋯", com as mesmas confirmações. Em telas estreitas, "Editar acesso" também vai para o menu.
+
 ### Formulários no padrão do CMPCP (23/12/2026, formularios-cmpcp-2312, não publicado)
 - Cadastro e edição de empresa e de oportunidade: popup largo, campos em colunas e por assunto, CNPJ primeiro, Cancelar e Salvar sempre visíveis, rótulos sem caixa alta.
 - Pessoa, lead, tarefa, reunião, proposta, produto, grupo econômico, meta, e-mail e agenda: os mesmos popups e a mesma barra de ações.

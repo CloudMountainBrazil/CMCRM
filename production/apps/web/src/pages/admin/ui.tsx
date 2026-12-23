@@ -364,8 +364,10 @@ export function RowActionsMenuItem({
   disabled,
   title,
   variant = "default",
+  className = "",
   children,
 }: {
+  className?: string;
   onSelect: () => void;
   disabled?: boolean;
   title?: string;
@@ -379,7 +381,7 @@ export function RowActionsMenuItem({
       onSelect={() => {
         if (!disabled) onSelect();
       }}
-      className={`cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs outline-none data-[highlighted]:bg-mist data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 ${
+      className={`cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs outline-none data-[highlighted]:bg-mist data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45 ${className} ${
         variant === "danger"
           ? "text-danger data-[highlighted]:text-danger"
           : "text-text data-[highlighted]:text-accent"

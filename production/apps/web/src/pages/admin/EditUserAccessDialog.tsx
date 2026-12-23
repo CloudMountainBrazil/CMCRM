@@ -33,7 +33,7 @@ export interface EditUserAccessDialogProps {
   onDone: () => void;
   /**
    * CMCRM-049 (QA F4, reteste R3, 10/11/2026): quando informados, substituem o botão e o
-   * estado internos — usado pelo menu "Ações" abaixo de 640px (`UserRowActionsMenu`,
+   * estado internos — usado pelo menu "Ações" abaixo de 640px (`AcoesDoUsuario`,
    * `AdminUsersPage.tsx`). O item de menu que abre isto precisa estar DENTRO do
    * `DropdownMenu.Content` do menu (para aparecer nele); o diálogo precisa ficar FORA — Radix
    * desmonta o conteúdo do menu ao fechar, e um diálogo aberto como filho dali desmontava
@@ -85,7 +85,7 @@ export function EditUserAccessDialog({
   /**
    * O reset de valores PRECISA acontecer sempre que `open` fica `true`, não só quando ESTE
    * componente decide abrir (`handleOpenChange(true)` abaixo): em modo controlado, quem abre
-   * é o estado externo (`UserRowActionsMenu`), e um `useEffect` em `open` é o único jeito de
+   * é o estado externo (`AcoesDoUsuario`), e um `useEffect` em `open` é o único jeito de
    * reagir à abertura seja ela qual for a origem.
    */
   useEffect(() => {

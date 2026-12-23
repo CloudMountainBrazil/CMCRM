@@ -1,14 +1,11 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import type { ReactNode } from "react";
 import { Button, Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   deactivateUser,
-  reactivateUser,
   redefinirSenha,
   removeUser,
-  setMasterEmail,
   setUserRole,
   type UserDto,
 } from "../../api/users-teams.js";
@@ -24,24 +21,6 @@ const NO_REASSIGNMENT = "__manter__";
  * `useShellData()` que `IntegrationGate.tsx` já usa para o mesmo tipo de decisão.
  */
 export const MOTIVO_SOMENTE_ORG_ADMIN = "Apenas o Administrador da Organização pode fazer isso";
-
-/**
- * CMCRM-049 (QA F4, reteste R3, 10/11/2026) — `trigger`, quando informado, substitui o botão
- * padrão por outro elemento clicável que chama o MESMO `activate`. Só serve para ação SEM
- * diálogo próprio (`ReactivateUserButton`): o item de menu que `AdminUsersPage.tsx` passa
- * fica dentro do `DropdownMenu.Content` do menu "Ações" (abaixo de `sm`) e é desmontado junto
- * quando o menu fecha — inofensivo aqui porque não há nada para sobreviver a esse fechamento,
- * a chamada à API já disparou. Ação COM diálogo (Desativar/Remover/Redefinir senha/Editar
- * acesso) usa `open`/`onOpenChange` em vez disto — ver o comentário de `ResetPasswordButton`
- * para o motivo: o diálogo precisa sobreviver ao fechamento do menu, e isto não sobrevive.
- */
-interface ActionTrigger {
-  activate: () => void;
-  label: string;
-  disabled?: boolean;
-  title?: string;
-}
-type ActionTriggerRenderer = (props: ActionTrigger) => ReactNode;
 
 /**
  * Fase 1 do doc 14 — ciclo de vida de usuário na interface. Desativar e remover são as duas
@@ -181,39 +160,6 @@ export function DeactivateUserDialog({
 }
 
 /**
- * Fase 9 do doc 14 (D32) — só aparece para quem já é Administrador da Organização e ainda não
- * é o mestre: o backend recusa (400) qualquer outro alvo, então nem oferecer a ação evita um
- * erro previsível. Ação simples e direta (sem diálogo de confirmação) porque é reversível —
- * designar outro mestre desliga este automaticamente, não existe estado destrutivo aqui.
- */
-export function MasterEmailButton({ user, onDone }: { user: UserDto; onDone: () => void }) {
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleClick() {
-    setSubmitting(true);
-    setError(null);
-    try {
-      await setMasterEmail(user.id);
-      onDone();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível definir o e-mail mestre.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
-        {submitting ? "Definindo…" : "Definir como e-mail mestre"}
-      </Button>
-      {error ? <span className="type-aux text-danger">{error}</span> : null}
-    </div>
-  );
-}
-
-/**
  * CMCRM-001: até aqui não existia caminho pela UI para promover alguém a Administrador da
  * Organização ou rebaixar um existente. Mesmo padrão simples e reversível de `MasterEmailButton`
  * (sem diálogo de confirmação) — o backend (`assertNotLastOrgAdmin`) recusa rebaixar o ÚLTIMO
@@ -226,8 +172,22 @@ export function MasterEmailButton({ user, onDone }: { user: UserDto; onDone: () 
  * talvez dependa dela — confirmação simples (citando o nome), não "digite REMOVER": a ação é
  * reversível (o botão troca de volta) e menos destrutiva que excluir a conta.
  */
-export function SetRoleButton({ user, onDone }: { user: UserDto; onDone: () => void }) {
-  const [confirmando, setConfirmando] = useState(false);
+export function SetRoleButton({
+  user,
+  onDone,
+  open: openProp,
+  onOpenChange: onOpenChangeProp,
+}: {
+  user: UserDto;
+  onDone: () => void;
+  /** Controlado pelo menu da linha (`AcoesDoUsuario`): sem botão próprio. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const isControlled = openProp !== undefined;
+  const [internalConfirmando, setInternalConfirmando] = useState(false);
+  const confirmando = isControlled ? openProp : internalConfirmando;
+  const setConfirmando = isControlled ? (onOpenChangeProp ?? (() => {})) : setInternalConfirmando;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const targetRole = user.role === "org_admin" ? "member" : "org_admin";
@@ -249,9 +209,11 @@ export function SetRoleButton({ user, onDone }: { user: UserDto; onDone: () => v
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button type="button" variant="secondary" onClick={() => setConfirmando(true)}>
-        {acaoLabel}
-      </Button>
+      {isControlled ? null : (
+        <Button type="button" variant="secondary" onClick={() => setConfirmando(true)}>
+          {acaoLabel}
+        </Button>
+      )}
 
       <Dialog open={confirmando} onOpenChange={setConfirmando} title={`${acaoLabel} ${user.name}?`}>
         <div className="flex flex-col gap-3">
@@ -271,47 +233,6 @@ export function SetRoleButton({ user, onDone }: { user: UserDto; onDone: () => v
           </div>
         </div>
       </Dialog>
-    </div>
-  );
-}
-
-export function ReactivateUserButton({
-  user,
-  onDone,
-  trigger,
-}: {
-  user: UserDto;
-  onDone: () => void;
-  trigger?: ActionTriggerRenderer;
-}) {
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleClick() {
-    setSubmitting(true);
-    setError(null);
-    try {
-      await reactivateUser(user.id);
-      onDone();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível reativar.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const label = "Reativar";
-
-  return (
-    <div className="flex flex-col items-end gap-1">
-      {trigger ? (
-        trigger({ activate: handleClick, label, disabled: submitting })
-      ) : (
-        <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
-          {submitting ? "Reativando…" : label}
-        </Button>
-      )}
-      {error ? <InlineError message={error} className="type-aux" /> : null}
     </div>
   );
 }
@@ -344,7 +265,7 @@ export function ResetPasswordButton({
   onDone: () => void;
   /**
    * CMCRM-049 (QA F4, reteste R3, 10/11/2026): quando informados, substituem o estado interno
-   * — usado pelo menu "Ações" abaixo de 640px (`UserRowActionsMenu`, `AdminUsersPage.tsx`),
+   * — usado pelo menu "Ações" da linha (`AcoesDoUsuario.tsx`),
    * cujo item de menu PRECISA estar dentro do `DropdownMenu.Content` (para aparecer no menu),
    * enquanto o diálogo PRECISA sobreviver ao fechamento dele (`DropdownMenu.Content` desmonta
    * os próprios filhos ao fechar — abrir o diálogo como filho dali o desmontava antes de

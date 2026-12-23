@@ -1,15 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState } from "react";
-import {
-  Badge,
-  Input,
-  RowActionsMenu,
-  RowActionsMenuItem,
-  SectionCard,
-  SkeletonStack,
-  Tabs,
-} from "./ui.js";
+import { Badge, Input, SectionCard, SkeletonStack, Tabs } from "./ui.js";
 import { KeyRound, ShieldCheck, Users, UsersRound } from "lucide-react";
 
 import {
@@ -42,19 +34,10 @@ import {
   EditProfileDialog,
 } from "./PermissionProfileDialogs.js";
 import { EditTeamDialog, TeamStateActions } from "./TeamDialogs.js";
-import { EditUserAccessDialog } from "./EditUserAccessDialog.js";
 import { AbrirCmiam, paginaDoCmiam, type PaginaDoCmiam } from "./AbrirCmiam.js";
 import { PasswordPolicyPanel } from "./PasswordPolicyPanel.js";
 import { useShellData } from "../../shell/useSession.js";
-import {
-  DeactivateUserDialog,
-  MasterEmailButton,
-  MOTIVO_SOMENTE_ORG_ADMIN,
-  ReactivateUserButton,
-  RemoveUserDialog,
-  ResetPasswordButton,
-  SetRoleButton,
-} from "./UserLifecycleDialogs.js";
+import { AcoesDoUsuario } from "./AcoesDoUsuario.js";
 
 /** Concordância de número — "1 usuários ativos" é o tipo de detalhe que denuncia tela gerada. */
 function plural(count: number, singular: string, pluralForm: string): string {
@@ -201,251 +184,6 @@ function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
   return { ...data, erroDeCarregamento, refetch: () => setGeneration((g) => g + 1) };
 }
 
-/**
- * No modo gerido, a conta vinculada é desativada, removida e reativada no CMIaM (o servidor responde
- * 409); só a conta SEM vínculo é tratada aqui (CRM-L14, 20b).
- */
-function geridaNoCmiam(user: UserDto, gerido: boolean): boolean {
-  return gerido && user.linkedToCmiam !== false;
-}
-
-/** Item de menu que leva ao console, no lugar das ações que são feitas lá. */
-function ItemAbrirCmiam({ url }: { url: string }) {
-  return (
-    <RowActionsMenuItem onSelect={() => window.open(url, "_blank", "noopener,noreferrer")}>
-      Abrir o CMIaM (nova aba)
-    </RowActionsMenuItem>
-  );
-}
-
-/**
- * CMCRM-049 (QA F4, reteste R3, 10/11/2026) — terceira rodada do mesmo defeito: abaixo de
- * `sm`, as ações da linha viram um único gatilho "Ações" com menu suspenso, em vez da pilha de
- * botões (que continua, inalterada, a partir de `sm` — ver `AdminUsersPage`).
- *
- * Reativar/Remover/Editar acesso/Redefinir senha/Desativar entram no menu (os quatro últimos
- * citados no achado original: "Ed", "Red", "Desa", "Rem" cortados em 390px). Definir e-mail
- * mestre/Promover-Rebaixar — ações raras, de administrador para administrador, não citadas no
- * achado — continuam só na pilha larga; aparecer apenas a partir de `sm` não é regressão, é o
- * mesmo alcance de antes desta correção.
- *
- * `active` guarda qual diálogo está pedido; os diálogos (`DeactivateUserDialog` etc.) ficam
- * FORA do `RowActionsMenu`, nunca dentro do `DropdownMenu.Content` dele — achado real desta
- * depuração: o conteúdo do menu é desmontado quando ele fecha, e um diálogo aberto como filho
- * dali desmontava ANTES de aparecer. Por isso os diálogos abaixo são controlados por fora
- * (`open`/`onOpenChange` de `UserLifecycleDialogs.tsx`/`EditUserAccessDialog.tsx`), e o item de
- * menu só troca este estado — nunca abre o diálogo diretamente.
- */
-function UserRowActionsMenu({
-  user,
-  users,
-  teams,
-  accessProfiles,
-  cmiamUrl,
-  onDone,
-}: {
-  user: UserDto;
-  users: UserDto[];
-  teams: TeamDto[];
-  accessProfiles: PermissionProfileDto[];
-  /** Não nulo = identidade no CMIaM: as ações que o servidor recusa (409) nem aparecem. */
-  cmiamUrl: string | null;
-  onDone: () => void;
-}) {
-  const { user: actor } = useShellData();
-  const gerido = cmiamUrl !== null;
-  const podeAdministrar = actor?.role === "org_admin";
-  const title = podeAdministrar ? undefined : MOTIVO_SOMENTE_ORG_ADMIN;
-  const [active, setActive] = useState<"editar" | "senha" | "desativar" | "remover" | null>(null);
-
-  if (user.status === "removido") {
-    return <span className="type-aux text-text-muted">—</span>;
-  }
-
-  if (user.status === "inativo") {
-    return (
-      <>
-        <RowActionsMenu ariaLabel={`Ações do usuário ${user.name}`}>
-          {cmiamUrl !== null && geridaNoCmiam(user, gerido) ? (
-            <ItemAbrirCmiam url={paginaDoCmiam(cmiamUrl, "pessoas", user.cmiamExternalId)} />
-          ) : (
-            <>
-              <ReactivateUserButton
-                user={user}
-                onDone={onDone}
-                trigger={({ activate, label, disabled }) => (
-                  <RowActionsMenuItem onSelect={activate} disabled={disabled}>
-                    {label}
-                  </RowActionsMenuItem>
-                )}
-              />
-              <RowActionsMenuItem
-                onSelect={() => setActive("remover")}
-                disabled={!podeAdministrar}
-                title={title}
-                variant="danger"
-              >
-                Remover
-              </RowActionsMenuItem>
-            </>
-          )}
-        </RowActionsMenu>
-        <RemoveUserDialog
-          user={user}
-          users={users}
-          onDone={onDone}
-          open={active === "remover"}
-          onOpenChange={(open) => setActive(open ? "remover" : null)}
-        />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <RowActionsMenu ariaLabel={`Ações do usuário ${user.name}`}>
-        {gerido ? null : (
-          <>
-            <RowActionsMenuItem
-              onSelect={() => setActive("editar")}
-              disabled={!podeAdministrar}
-              title={title}
-            >
-              Editar acesso
-            </RowActionsMenuItem>
-            <RowActionsMenuItem
-              onSelect={() => setActive("senha")}
-              disabled={!podeAdministrar}
-              title={title}
-            >
-              Redefinir senha
-            </RowActionsMenuItem>
-          </>
-        )}
-        {cmiamUrl !== null && geridaNoCmiam(user, gerido) ? (
-          <ItemAbrirCmiam url={paginaDoCmiam(cmiamUrl, "pessoas", user.cmiamExternalId)} />
-        ) : (
-          <>
-            <RowActionsMenuItem
-              onSelect={() => setActive("desativar")}
-              disabled={!podeAdministrar}
-              title={title}
-              variant="danger"
-            >
-              Desativar
-            </RowActionsMenuItem>
-            <RowActionsMenuItem
-              onSelect={() => setActive("remover")}
-              disabled={!podeAdministrar}
-              title={title}
-              variant="danger"
-            >
-              Remover
-            </RowActionsMenuItem>
-          </>
-        )}
-      </RowActionsMenu>
-      {gerido ? null : (
-        <>
-          <EditUserAccessDialog
-            user={user}
-            teams={teams}
-            profiles={accessProfiles}
-            onDone={onDone}
-            open={active === "editar"}
-            onOpenChange={(open) => setActive(open ? "editar" : null)}
-          />
-          <ResetPasswordButton
-            user={user}
-            onDone={onDone}
-            open={active === "senha"}
-            onOpenChange={(open) => setActive(open ? "senha" : null)}
-          />
-        </>
-      )}
-      <DeactivateUserDialog
-        user={user}
-        users={users}
-        onDone={onDone}
-        open={active === "desativar"}
-        onOpenChange={(open) => setActive(open ? "desativar" : null)}
-      />
-      <RemoveUserDialog
-        user={user}
-        users={users}
-        onDone={onDone}
-        open={active === "remover"}
-        onOpenChange={(open) => setActive(open ? "remover" : null)}
-      />
-    </>
-  );
-}
-
-/**
- * Pilha de botões da linha (>= sm), extraída de `AdminUsersPage` no CRM-ADM só para a página não
- * estourar a complexidade cognitiva ao ganhar o modo `managed` (`gerido`): sem mudança de
- * comportamento em modo local.
- */
-function UserRowActionsStack({
-  user,
-  users,
-  teams,
-  accessProfiles,
-  cmiamUrl,
-  onDone,
-}: {
-  user: UserDto;
-  users: UserDto[];
-  teams: TeamDto[];
-  accessProfiles: PermissionProfileDto[];
-  cmiamUrl: string | null;
-  onDone: () => void;
-}) {
-  if (user.status === "removido") {
-    return <span className="type-aux text-text-muted">—</span>;
-  }
-  const gerido = cmiamUrl !== null;
-  const abrir =
-    cmiamUrl !== null && geridaNoCmiam(user, gerido) ? (
-      <AbrirCmiam
-        url={paginaDoCmiam(cmiamUrl, "pessoas", user.cmiamExternalId)}
-        nome={user.name}
-        compacto
-      />
-    ) : null;
-  if (user.status === "inativo") {
-    return (
-      abrir ?? (
-        <>
-          <ReactivateUserButton user={user} onDone={onDone} />
-          <RemoveUserDialog user={user} users={users} onDone={onDone} />
-        </>
-      )
-    );
-  }
-  return (
-    <>
-      {user.role === "org_admin" && !user.isMasterEmail ? (
-        <MasterEmailButton user={user} onDone={onDone} />
-      ) : null}
-      {user.isMasterEmail || gerido ? null : <SetRoleButton user={user} onDone={onDone} />}
-      {gerido ? null : (
-        <EditUserAccessDialog user={user} teams={teams} profiles={accessProfiles} onDone={onDone} />
-      )}
-      {/* F4 do doc 17: só para conta ativa ou com convite pendente — redefinir a senha de quem
-          está desativado criaria uma credencial que não entra em lugar nenhum (o servidor
-          recusa, e esconder o botão evita o 400 previsível). */}
-      {gerido ? null : <ResetPasswordButton user={user} onDone={onDone} />}
-      {abrir ?? (
-        <>
-          <DeactivateUserDialog user={user} users={users} onDone={onDone} />
-          <RemoveUserDialog user={user} users={users} onDone={onDone} />
-        </>
-      )}
-    </>
-  );
-}
-
 /** A aba "Usuários": filtro de inativos e, no modo gerido, busca e as colunas do CMIaM. */
 function ListaDeUsuarios({
   users,
@@ -559,40 +297,15 @@ function ListaDeUsuarios({
                         </td>
                       ))
                     : null}
-                  {/* CMCRM-049 (reteste R2 F4, 390px): `flex-wrap` não bastava -- numa
-                    tabela de layout automático a celula cresce para caber a linha de
-                    botoes inteira (largura max-content), e so o SCROLL HORIZONTAL DA
-                    TABELA sobrava para ver o resto, cortando o ultimo botao na borda
-                    da viewport. `flex-col` empilha um botao por linha: a celula passa
-                    a exigir so a largura do botao mais largo, bem menor que a soma de
-                    todos, e nada precisa de scroll para aparecer inteiro. */}
                   <td className="w-px px-3 py-2 align-top">
-                    {/* >= sm: pilha de botões, inalterada desde o reteste R2. */}
-                    <div className="hidden flex-col items-stretch gap-1.5 sm:flex">
-                      <UserRowActionsStack
-                        user={user}
-                        users={users}
-                        teams={teams}
-                        accessProfiles={accessProfiles}
-                        cmiamUrl={cmiamUrl}
-                        onDone={onDone}
-                      />
-                    </div>
-                    {/* < sm (CMCRM-049, reteste R3 F4, 390px): a pilha empilhada
-                      (`flex-col`, resolvida no reteste anterior) ainda cortava o
-                      texto do botão — a célula às vezes tem menos largura disponível
-                      que o botão mais largo da pilha. Um gatilho só ("Ações"), com as
-                      MESMAS ações num menu suspenso. */}
-                    <div className="flex justify-end sm:hidden">
-                      <UserRowActionsMenu
-                        user={user}
-                        users={users}
-                        teams={teams}
-                        accessProfiles={accessProfiles}
-                        cmiamUrl={cmiamUrl}
-                        onDone={onDone}
-                      />
-                    </div>
+                    <AcoesDoUsuario
+                      user={user}
+                      users={users}
+                      teams={teams}
+                      accessProfiles={accessProfiles}
+                      cmiamUrl={cmiamUrl}
+                      onDone={onDone}
+                    />
                   </td>
                 </tr>
               );
