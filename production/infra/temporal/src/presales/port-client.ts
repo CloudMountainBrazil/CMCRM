@@ -71,7 +71,11 @@ async function chamar<T>(
 
   let resposta: Response;
   try {
-    resposta = await fetch(`${baseDaPorta()}${caminho}`, { method: metodo, headers: cabecalhos, body: body as never });
+    resposta = await fetch(`${baseDaPorta()}${caminho}`, {
+      method: metodo,
+      headers: cabecalhos,
+      body: body as never,
+    });
   } catch (erro) {
     // Falha de transporte vira exceção de propósito: é o que o retry do Temporal existe para
     // tratar, e engoli-la aqui faria uma queda de rede virar "entrega falhou" definitivo.
@@ -113,6 +117,17 @@ export interface ErroDaPorta {
   details?: string[];
 }
 
+export interface RespostaDoCatalogo extends ErroDaPorta {
+  catalog_version?: number;
+  applied?: boolean;
+  current_version?: number;
+}
+
+/** 0174 — a lista inteira de verticais de uma organização; a versão no corpo faz a idempotência. */
+export function enviarCatalogoDeVerticais(pairKey: string, corpo: unknown) {
+  return chamar<RespostaDoCatalogo>(pairKey, "PUT", "/vertical-catalog", { corpo });
+}
+
 export function verificarPar(pairKey: string) {
   return chamar<PairVerifyResposta & ErroDaPorta>(pairKey, "GET", "/pair/verify");
 }
@@ -130,7 +145,11 @@ export function criarDemanda(pairKey: string, idempotencyKey: string, envelopeJs
 }
 
 export function lerDemanda(pairKey: string, demandRef: string) {
-  return chamar<DemandState & ErroDaPorta>(pairKey, "GET", `/demands/${encodeURIComponent(demandRef)}`);
+  return chamar<DemandState & ErroDaPorta>(
+    pairKey,
+    "GET",
+    `/demands/${encodeURIComponent(demandRef)}`,
+  );
 }
 
 /**
@@ -146,7 +165,12 @@ export function lerDemanda(pairKey: string, demandRef: string) {
  * descreve é o estado do CRM no instante em que ela nasceu. Congelá-la seria congelar o retrato
  * errado: a atualização seguinte descreveria a mesma oportunidade mais tarde.
  */
-export function atualizarDemanda(pairKey: string, demandRef: string, idempotencyKey: string, corpo: unknown) {
+export function atualizarDemanda(
+  pairKey: string,
+  demandRef: string,
+  idempotencyKey: string,
+  corpo: unknown,
+) {
   return chamar<{ pending_updates?: number } & ErroDaPorta>(
     pairKey,
     "PATCH",
@@ -166,7 +190,10 @@ export function atualizarDemanda(pairKey: string, demandRef: string, idempotency
 export function cancelarDemanda(
   pairKey: string,
   demandRef: string,
-  corpo: { justification: string; approved_by: { crm_user_id: string; name: string; email?: string } },
+  corpo: {
+    justification: string;
+    approved_by: { crm_user_id: string; name: string; email?: string };
+  },
 ) {
   return chamar<{ outcome?: string; state?: DemandState } & ErroDaPorta>(
     pairKey,
@@ -185,17 +212,22 @@ export function cancelarDemanda(
  */
 export function expurgar(
   pairKey: string,
-  corpo: { reason: "retention" | "data_subject_request"; targets: Array<{ kind: "document" | "company"; crm_id: string }> },
+  corpo: {
+    reason: "retention" | "data_subject_request";
+    targets: Array<{ kind: "document" | "company"; crm_id: string }>;
+  },
 ) {
-  return chamar<{ purged?: Array<{ crm_id: string; deleted: number }>; executed_at?: string } & ErroDaPorta>(
-    pairKey,
-    "POST",
-    "/purge",
-    { corpo },
-  );
+  return chamar<
+    { purged?: Array<{ crm_id: string; deleted: number }>; executed_at?: string } & ErroDaPorta
+  >(pairKey, "POST", "/purge", { corpo });
 }
 
-export function subirConteudo(pairKey: string, demandRef: string, documentRef: string, conteudo: Uint8Array) {
+export function subirConteudo(
+  pairKey: string,
+  demandRef: string,
+  documentRef: string,
+  conteudo: Uint8Array,
+) {
   return chamar<ErroDaPorta>(
     pairKey,
     "PUT",

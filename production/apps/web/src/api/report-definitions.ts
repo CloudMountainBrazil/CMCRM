@@ -15,6 +15,8 @@ export const REPORT_DIMENSIONS = [
   "origem",
   "equipe",
   "vendedor",
+  "vertical",
+  "subvertical",
   "geral",
   "mensal",
 ] as const;
@@ -48,13 +50,13 @@ interface MetricCompat {
 /** Espelha `report-metrics.ts` (backend) — mesma disciplina de duplicação já usada por `agent-catalog.ts`/`activities.ts` entre processos, aqui entre frontend/backend (sem pacote de tipos compartilhado). */
 export const REPORT_METRIC_COMPAT: Record<ReportMetric, MetricCompat> = {
   pipeline_value: {
-    dimensions: ["estagio", "origem", "equipe", "vendedor"],
+    dimensions: ["estagio", "origem", "equipe", "vendedor", "vertical", "subvertical"],
     defaultDimension: "estagio",
     chartTypes: ["funil", "pizza", "barra", "tabela"],
     requiresPeriod: false,
   },
   win_rate: {
-    dimensions: ["vendedor", "origem", "geral"],
+    dimensions: ["vendedor", "origem", "geral", "vertical", "subvertical"],
     defaultDimension: "geral",
     chartTypes: ["pizza", "barra", "tabela"],
     requiresPeriod: false,
@@ -98,6 +100,8 @@ export const REPORT_DIMENSION_LABELS: Record<NativeReportDimension, string> = {
   estagio: "Por etapa",
   origem: "Por origem",
   equipe: "Por equipe",
+  vertical: "Por vertical",
+  subvertical: "Por subvertical",
   vendedor: "Por vendedor",
   geral: "Geral",
   mensal: "Mensal",

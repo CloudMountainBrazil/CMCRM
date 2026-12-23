@@ -48,6 +48,7 @@ import {
 } from "../permissions/opportunity-scope.js";
 import { ESTADO_DA_ULTIMA_PROPOSTA_DO_PRESALES_SQL } from "../proposals/presales-estado.js";
 import { opportunityTextMatch } from "./opportunity-text-search.js";
+import { filtroDeVertical, resolverEscolha } from "../verticals/vertical-choice.js";
 
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
@@ -106,6 +107,29 @@ const DETAIL_COLUMNS = [
   "opportunities.created_at as createdAt",
   "opportunities.deal_type as dealType",
   "opportunities.updated_at as updatedAt",
+  // 0174: catálogo por subconsulta, para nenhuma consulta que usa estas colunas precisar de join.
+  "opportunities.vertical_id as verticalId",
+  sql<string | null>`(select v.name from verticals v where v.id = opportunities.vertical_id)`.as(
+    "verticalName",
+  ),
+  sql<
+    boolean | null
+  >`(select v.is_active from verticals v where v.id = opportunities.vertical_id)`.as(
+    "verticalActive",
+  ),
+  "opportunities.subvertical_id as subverticalId",
+  sql<
+    string | null
+  >`(select s.name from subverticals s where s.id = opportunities.subvertical_id)`.as(
+    "subverticalName",
+  ),
+  sql<
+    boolean | null
+  >`(select s.is_active from subverticals s where s.id = opportunities.subvertical_id)`.as(
+    "subverticalActive",
+  ),
+  // Texto livre antigo ("informada antes"), só leitura.
+  "opportunities.vertical as verticalText",
 ] as const;
 
 /**
@@ -149,6 +173,8 @@ export class OpportunitiesService {
     /** U-CRMB-22 onda 4 — filtro de lista por campo personalizado (os dois sempre juntos). */
     customFieldId?: string,
     customFieldValue?: string,
+    verticalId?: string,
+    subverticalId?: string,
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
@@ -176,6 +202,8 @@ export class OpportunitiesService {
       // doc 12 Fase 4: aba "Oportunidades" da Empresa 360 nunca foi religada — reusa este
       // mesmo `list()` filtrado, em vez de um endpoint novo.
       if (companyId) builder = builder.where("opportunities.company_id", "=", companyId);
+      if (verticalId) builder = builder.where(filtroDeVertical("vertical_id", verticalId));
+      if (subverticalId) builder = builder.where(filtroDeVertical("subvertical_id", subverticalId));
 
       if (customFieldId) {
         if (!customFieldValue) {
@@ -251,6 +279,28 @@ export class OpportunitiesService {
           "opportunities.value",
           "opportunities.currency",
           "opportunities.created_at as createdAt",
+          "opportunities.vertical_id as verticalId",
+          sql<
+            string | null
+          >`(select v.name from verticals v where v.id = opportunities.vertical_id)`.as(
+            "verticalName",
+          ),
+          sql<
+            boolean | null
+          >`(select v.is_active from verticals v where v.id = opportunities.vertical_id)`.as(
+            "verticalActive",
+          ),
+          "opportunities.subvertical_id as subverticalId",
+          sql<
+            string | null
+          >`(select s.name from subverticals s where s.id = opportunities.subvertical_id)`.as(
+            "subverticalName",
+          ),
+          sql<
+            boolean | null
+          >`(select s.is_active from subverticals s where s.id = opportunities.subvertical_id)`.as(
+            "subverticalActive",
+          ),
         ])
         .where("opportunities.status", "in", ["ganha", "perdida"])
         // CMPEX F7 (L7): o aditivo entra só na receita líquida, nunca em contagem, taxa ou ticket.
@@ -588,6 +638,8 @@ export class OpportunitiesService {
         }
       }
 
+      const escolha = await resolverEscolha(trx, dto);
+
       const inserted = await trx
         .insertInto("opportunities")
         .values({
@@ -610,6 +662,8 @@ export class OpportunitiesService {
           next_action: dto.nextAction ?? null,
           next_action_date: dto.nextActionDate ?? null,
           risks: dto.risks ?? [],
+          vertical_id: escolha?.verticalId ?? null,
+          subvertical_id: escolha?.subverticalId ?? null,
           last_contact_at: new Date().toISOString(),
         })
         .returning(["id"])
@@ -681,7 +735,13 @@ export class OpportunitiesService {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let existingBuilder = trx
         .selectFrom("opportunities")
-        .select(["id", "company_id as companyId", "owner_user_id as ownerUserId"])
+        .select([
+          "id",
+          "company_id as companyId",
+          "owner_user_id as ownerUserId",
+          "vertical_id as verticalId",
+          "subvertical_id as subverticalId",
+        ])
         .where("id", "=", id)
         .where("deleted_at", "is", null);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
@@ -736,7 +796,13 @@ export class OpportunitiesService {
        * "syntax error at or near where": um 500 numa operação que funcionou. Um teste de
        * integração desta fase pegou isso na primeira execução.
        */
+      const escolha = await resolverEscolha(trx, dto, existing);
       const mudancas = {
+        ...(escolha &&
+        (escolha.verticalId !== existing.verticalId ||
+          escolha.subverticalId !== existing.subverticalId)
+          ? { vertical_id: escolha.verticalId, subvertical_id: escolha.subverticalId }
+          : {}),
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.companyId !== undefined ? { company_id: dto.companyId } : {}),
         ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
@@ -1341,7 +1407,12 @@ export class OpportunitiesService {
     return pode ? this.listUnassigned(tenantContext, viewerEmail) : [];
   }
 
-  async listUnassigned(tenantContext: TenantContext, viewerEmail: string) {
+  async listUnassigned(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    verticalId?: string,
+    subverticalId?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       if (!this.perfilPodeAtribuir(viewer)) {
@@ -1381,6 +1452,10 @@ export class OpportunitiesService {
           // Só as ABERTAS: uma oportunidade perdida sem dono não espera adoção nenhuma, e enchê-la
           // na fila faria a fila crescer para sempre sem que ninguém pudesse esvaziá-la.
           .where("opportunities.status", "=", "aberta")
+          .$if(Boolean(verticalId), (qb) => qb.where(filtroDeVertical("vertical_id", verticalId!)))
+          .$if(Boolean(subverticalId), (qb) =>
+            qb.where(filtroDeVertical("subvertical_id", subverticalId!)),
+          )
           .orderBy("opportunities.created_at", "desc")
           .limit(500)
           .execute()

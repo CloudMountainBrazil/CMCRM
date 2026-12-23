@@ -141,6 +141,8 @@ const DISTRIBUTION_DIMENSIONS = [
   { value: "origem", label: "Por origem do lead" },
   { value: "equipe", label: "Por equipe" },
   { value: "vendedor", label: "Por vendedor" },
+  { value: "vertical", label: "Por vertical" },
+  { value: "subvertical", label: "Por subvertical" },
 ] as const;
 type DistributionDimension = (typeof DISTRIBUTION_DIMENSIONS)[number]["value"];
 
@@ -449,6 +451,8 @@ function ReportsPageConteudo() {
     estagio: overview.distributionByStage,
     origem: overview.distributionByOrigin,
     equipe: overview.distributionByTeam,
+    vertical: overview.distributionByVertical ?? [],
+    subvertical: overview.distributionBySubvertical ?? [],
     vendedor: overview.distributionBySeller,
   };
   const hasAnyDistribution = DISTRIBUTION_DIMENSIONS.some(

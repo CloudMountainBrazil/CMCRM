@@ -145,6 +145,11 @@ function groupWinRate<T>(
     .sort((a, b) => b.won + b.lost - (a.won + a.lost));
 }
 
+/** 0174: desativada continua nos relatórios, marcada. */
+function rotuloDoCatalogo(nome: string | null, ativa: boolean | null): string {
+  return ativa === false ? `${nome ?? "—"} (desativada)` : (nome ?? "—");
+}
+
 /**
  * Dono dos 3 agregados reais de `GET /analytics/*` (doc 10 §3 Fase 11) — nenhuma tabela
  * própria, só leitura agregada. Reaproveita o `list()` público de cada módulo dono
@@ -240,6 +245,20 @@ export class AnalyticsService {
       "Sem equipe",
     );
 
+    // 0174: "Sem vertical" é fatia explícita, para a soma bater com o total.
+    const distributionByVertical = groupOpenValueBy(
+      openOpportunities,
+      (o) => o.verticalId,
+      (o) => rotuloDoCatalogo(o.verticalName, o.verticalActive),
+      "Sem vertical",
+    );
+    const distributionBySubvertical = groupOpenValueBy(
+      openOpportunities,
+      (o) => o.subverticalId,
+      (o) => `${o.verticalName} › ${rotuloDoCatalogo(o.subverticalName, o.subverticalActive)}`,
+      "Sem subvertical",
+    );
+
     return {
       openPipelineValue,
       openPipelineValueByCurrency: totaisPorMoeda(openOpportunities),
@@ -254,6 +273,8 @@ export class AnalyticsService {
       distributionByOrigin,
       distributionBySeller,
       distributionByTeam,
+      distributionByVertical,
+      distributionBySubvertical,
     };
   }
 
@@ -633,6 +654,20 @@ export class AnalyticsService {
         (o) => (o.origin && o.origin.trim().length > 0 ? o.origin.trim() : null),
         (o) => opportunityOriginLabel(o.origin) ?? o.origin!.trim(),
         "Não informado",
+      ),
+      winRateByVertical: groupWinRate(
+        closed,
+        (o) => o.stageType,
+        (o) => o.verticalId,
+        (o) => rotuloDoCatalogo(o.verticalName, o.verticalActive),
+        "Sem vertical",
+      ),
+      winRateBySubvertical: groupWinRate(
+        closed,
+        (o) => o.stageType,
+        (o) => o.subverticalId,
+        (o) => `${o.verticalName} › ${rotuloDoCatalogo(o.subverticalName, o.subverticalActive)}`,
+        "Sem subvertical",
       ),
       lossReasons: [...lossReasons.entries()]
         .map(([reason, count]) => ({ reason, count }))

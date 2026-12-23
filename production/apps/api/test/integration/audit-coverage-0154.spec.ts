@@ -34,6 +34,8 @@ const db = getMigratorDb();
  * por gatilho; auditá-las dobraria cada evento em `audit_log`.
  */
 const TABELAS_AUDITADAS_CMPEX = ["opportunity_cmpex_projects", "opportunity_addendum_ledger"];
+/** 0174 — catálogo de vertical/subvertical e o controle do envio da lista. */
+const TABELAS_AUDITADAS_VERTICAL = ["verticals", "subverticals", "vertical_catalog_state"];
 let org: SyntheticOrg;
 let user: SyntheticUser;
 
@@ -118,7 +120,11 @@ describe("0154: cobertura das 55 tabelas", () => {
     // CMPEX F7 (0162/0163): duas tabelas de dado do cliente nascidas depois da 0154 também usam a
     // função `audit_log_capture_ext` (vínculo com projetos e livro de aditivos).
     expect(new Set(r.rows.map((x) => x.tabela))).toEqual(
-      new Set([...TABELAS_AUDITADAS.map((t) => t.tabela), ...TABELAS_AUDITADAS_CMPEX]),
+      new Set([
+        ...TABELAS_AUDITADAS.map((t) => t.tabela),
+        ...TABELAS_AUDITADAS_CMPEX,
+        ...TABELAS_AUDITADAS_VERTICAL,
+      ]),
     );
     // nenhuma tabela de tenant (com organization_id) ficou sem NENHUM gatilho audit_log_capture*
     const sem = await sql<{ tabela: string }>`

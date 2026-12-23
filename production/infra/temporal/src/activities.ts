@@ -84,6 +84,7 @@ import {
   type CancelamentoResultado,
   type ExpurgoResultado,
 } from "./presales/delivery.js";
+import { sincronizarCatalogoDeVerticais } from "./presales/vertical-catalog.js";
 import { notificarApiDeAnexoEscaneado } from "./opportunity-messaging/notify-api-of-message-event.js";
 
 // Reexportados para os workflows tiparem o retorno das activities (mesmo padrão das demais).
@@ -1567,12 +1568,32 @@ export async function proposeOpportunityEnrichmentActivity(
 
   await assertAiAllowance(db, input.organizationId, "enriquecimento-edital");
 
+  const catalogo = await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const verticais = await trx
+      .selectFrom("verticals")
+      .select(["id", "name"])
+      .where("is_active", "=", true)
+      .orderBy("sort_order")
+      .execute();
+    const subs = await trx
+      .selectFrom("subverticals")
+      .select(["vertical_id", "name"])
+      .where("is_active", "=", true)
+      .orderBy("sort_order")
+      .execute();
+    return verticais.map((v) => ({
+      name: v.name,
+      subverticals: subs.filter((s) => s.vertical_id === v.id).map((s) => s.name),
+    }));
+  });
+
   const { campos, usage } = await comConflitoDefinitivo(async () =>
     extractOpportunityEnrichment(
       await opcoesDoGateway("assincrono", chaveDaTentativa(input.idempotencyKey)),
       {
         opportunityName: documento.opportunityName,
         text: texto,
+        catalogo,
       },
     ),
   );
@@ -1608,7 +1629,8 @@ export async function proposeOpportunityEnrichmentActivity(
       .where(
         "field",
         "in",
-        linhas.map(([field]) => field),
+        // 0174: vertical nova também supera a subvertical pendente da anterior.
+        linhas.flatMap(([field]) => (field === "vertical" ? [field, "subvertical"] : [field])),
       )
       .where("status", "=", "sugerido")
       .execute();
@@ -2127,7 +2149,8 @@ export interface IngestMicrosoftNotificationInput {
 export async function ingestMicrosoftNotificationActivity(
   input: IngestMicrosoftNotificationInput,
 ): Promise<IngestNotificationResult> {
-  if (CORREIO_INTEGRADO_EM_REVISAO && input.resource === "graph_mail") return { messagesIngested: 0 };
+  if (CORREIO_INTEGRADO_EM_REVISAO && input.resource === "graph_mail")
+    return { messagesIngested: 0 };
   const db = getDb();
   return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const connection = await trx
@@ -2428,7 +2451,9 @@ async function finishAiRun(
         ...(patch.relatedApprovalId !== undefined
           ? { related_approval_id: patch.relatedApprovalId }
           : {}),
-        ...(patch.errorMessage !== undefined ? { error_message: redactData(patch.errorMessage) } : {}),
+        ...(patch.errorMessage !== undefined
+          ? { error_message: redactData(patch.errorMessage) }
+          : {}),
         finished_at: new Date().toISOString(),
       })
       .where("id", "=", runId)
@@ -3344,6 +3369,8 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // verificarParDoPresales ja sai sem fazer nada quando nao ha chave guardada, e nunca lanca
   // (try/catch interno).
   await verificarParDoPresales(db);
+  // 0174: conferência periódica — a lista de verticais vai inteira a cada heartbeat (contrato §4).
+  await conferirCatalogosDeVerticais(db);
 
   // Replay: só registra que o heartbeat respondeu; NENHUM campo de licença é tocado (nem os que
   // `?? null` zerariam), senão a recusa rebaixaria o estado que ela existe para proteger.
@@ -3852,7 +3879,8 @@ export interface ImapPollResult {
  */
 export async function runImapPoll(): Promise<ImapPollResult> {
   // Sai antes de abrir o banco: nem a senha da caixa é lida, e `last_synced_at` fica como está.
-  if (CORREIO_INTEGRADO_EM_REVISAO) return { connectionsScanned: 0, messagesIngested: 0, connectionsWithError: 0 };
+  if (CORREIO_INTEGRADO_EM_REVISAO)
+    return { connectionsScanned: 0, messagesIngested: 0, connectionsWithError: 0 };
 
   const db = getDb();
   const organizations = await withScheduler(db, (trx) =>
@@ -4378,6 +4406,36 @@ export async function reconciliarDemandaPresalesActivity(
   input: EntregarDemandaInput,
 ): Promise<{ ok: boolean; status: number; remoteStatus: string | null }> {
   return reconciliarDemanda(getDb(), input);
+}
+
+/** Nunca lança: a conferência não pode derrubar o heartbeat. */
+async function conferirCatalogosDeVerticais(db: ReturnType<typeof getDb>): Promise<void> {
+  try {
+    const organizations = await withScheduler(db, (trx) =>
+      trx.selectFrom("organizations").select("id").execute(),
+    );
+    for (const { id } of organizations) {
+      try {
+        await sincronizarCatalogoDeVerticais(db, id);
+      } catch (erro) {
+        logger.warn(
+          { erro: erro instanceof Error ? erro.message : String(erro) },
+          "0174: falha ao enviar a lista de verticais",
+        );
+      }
+    }
+  } catch (erro) {
+    logger.warn(
+      { erro: erro instanceof Error ? erro.message : String(erro) },
+      "0174: falha na conferência da lista de verticais",
+    );
+  }
+}
+
+export async function presalesVerticalCatalogSyncActivity(input: {
+  organizationId: string;
+}): Promise<string> {
+  return sincronizarCatalogoDeVerticais(getDb(), input.organizationId);
 }
 
 export async function verificarParPresalesActivity(): Promise<{
