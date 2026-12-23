@@ -9,9 +9,9 @@ const SUPPORT_BADGE: Record<
   AgentDto["realExecutionSupport"],
   { label: string; variant: BadgeVariant }
 > = {
-  full: { label: "Execução real ponta a ponta", variant: "success" },
-  read_only: { label: "Leitura + IA real (informativo)", variant: "warning" },
-  catalog_only: { label: "Catalogado — sem prova real nesta fase", variant: "inactive" },
+  full: { label: "Execução completa", variant: "success" },
+  read_only: { label: "Leitura com IA (informativo)", variant: "warning" },
+  catalog_only: { label: "No catálogo, ainda sem uso", variant: "inactive" },
 };
 
 /** CMCRM-009: `autonomyLevel` é o enum interno (`automatico_informativo`...) — mesmos rótulos da tela Autonomia. */
@@ -62,7 +62,7 @@ export function AdminAiSkillsPage() {
       active="ia-skills"
       title="Agentes e skills"
       publishTitle
-      description={`Catálogo real ${contagemDeAgentes(agents.length)} de IA do produto — responsabilidades, skills, ferramentas autorizadas e autonomia baseline.`}
+      description={`Catálogo de ${contagemDeAgentes(agents.length)} de IA do produto — responsabilidades, skills, ferramentas autorizadas e autonomia baseline.`}
     >
       {error ? <InlineError message={error} /> : null}
       <div className="flex flex-col gap-3">

@@ -666,7 +666,7 @@ function PipelinePageConteudo() {
             <p className="font-sans type-aux text-text-muted">
               Gerado por IA em{" "}
               {new Date(aiRun.createdAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}{" "}
-              — proveniência exigida pelo doc 14 §1.2. Confira os números na tela antes de agir.
+              — confira os números na tela antes de agir.
             </p>
           </div>
         ) : null}

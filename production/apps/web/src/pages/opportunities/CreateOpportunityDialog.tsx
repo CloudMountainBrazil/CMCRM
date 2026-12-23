@@ -20,7 +20,7 @@ import {
   type DealType,
   type PipelineDto,
 } from "../../api/pipelines.js";
-import { Acoes, Campo, FormDialog, Input, Secao } from "../../shared/Formulario.js";
+import { Acoes, Campo, FormDialog, Input, InputDeReais, Secao } from "../../shared/Formulario.js";
 import { CompanySearchField } from "./CompanySearchField.js";
 import {
   CustomFieldsCreateFields,
@@ -166,7 +166,6 @@ function CreateOpportunityDialogInterno({
         </button>
       }
       title="Nova oportunidade"
-      description="Cria uma oportunidade real no CMCRM, na primeira etapa do pipeline padrão."
       tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
@@ -201,18 +200,18 @@ function CreateOpportunityDialogInterno({
               }}
             />
           </Campo>
-          <Campo label="Valor (opcional)" htmlFor="opportunity-value" largura="medio">
-            <Input
+          <Campo label="Valor (opcional)" htmlFor="opportunity-value" largura="curto">
+            <InputDeReais
               id="opportunity-value"
-              inputMode="decimal"
               placeholder="0,00"
               {...register("value")}
+              value={watch("value") ?? ""}
             />
           </Campo>
           <Campo
             label="Tipo de negócio"
             htmlFor="opportunity-deal-type"
-            largura="largo"
+            largura="curto"
             help={dealTypeHelp}
           >
             <select
@@ -230,9 +229,7 @@ function CreateOpportunityDialogInterno({
               ))}
             </select>
           </Campo>
-        </Secao>
-        <Secao titulo="Responsável e origem">
-          <Campo label="Responsável (opcional)" htmlFor="opportunity-owner">
+          <Campo label="Responsável (opcional)" htmlFor="opportunity-owner" largura="curto">
             <select
               id="opportunity-owner"
               value={watch("ownerUserId")}
@@ -247,7 +244,7 @@ function CreateOpportunityDialogInterno({
               ))}
             </select>
           </Campo>
-          <Campo label="Origem (opcional)" htmlFor="opportunity-origin">
+          <Campo label="Origem (opcional)" htmlFor="opportunity-origin" largura="curto">
             {/* CMCRM-014: lista fechada (D-LEGADO do dono, 08/11/2026) — era texto livre,
                 e "Indicacao"/"Indicação" viravam duas chaves na pizza de origem. */}
             <select

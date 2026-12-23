@@ -9,7 +9,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ApiError } from "../../api/client.js";
 import { createProduct } from "../../api/products.js";
-import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
+import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 const createProductSchema = z.object({
   code: z.string().min(1, "Informe o código."),
@@ -43,6 +43,7 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors },
   } = useForm<CreateProductFormValues>({
     resolver: zodResolver(createProductSchema),
@@ -98,6 +99,7 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
 
   return (
     <FormDialog
+      tamanho="longo"
       trigger={
         <button
           type="button"
@@ -109,7 +111,6 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
         </button>
       }
       title="Novo produto"
-      description="Cria um item real no catálogo do CMCRM."
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -118,7 +119,7 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
           <Campo
             label="Código"
             htmlFor="product-code"
-            largura="medio"
+            largura="curto"
             error={Boolean(errors.code)}
             help={errors.code?.message}
           >
@@ -127,20 +128,17 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
           <Campo
             label="Nome"
             htmlFor="product-name"
-            largura="largo"
+            largura="metade"
             error={Boolean(errors.name)}
             help={errors.name?.message}
           >
             <Input id="product-name" error={Boolean(errors.name)} {...register("name")} />
           </Campo>
-          <Campo label="Descrição (opcional)" htmlFor="product-description" largura="inteiro">
-            <Input id="product-description" {...register("description")} />
-          </Campo>
-          <Campo label="Categoria (opcional)" htmlFor="product-category" largura="metade">
-            <Input id="product-category" {...register("category")} />
-          </Campo>
           <Campo label="Unidade" htmlFor="product-unit" largura="curto">
             <Input id="product-unit" placeholder="unidade" {...register("unit")} />
+          </Campo>
+          <Campo label="Categoria (opcional)" htmlFor="product-category" largura="tres">
+            <Input id="product-category" {...register("category")} />
           </Campo>
           <Campo
             label="Preço de referência"
@@ -149,13 +147,17 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
             error={Boolean(errors.referencePrice)}
             help={errors.referencePrice?.message}
           >
-            <Input
+            <InputDeReais
               id="product-price"
               inputMode="decimal"
               placeholder="0,00"
               error={Boolean(errors.referencePrice)}
               {...register("referencePrice")}
+              value={watch("referencePrice") ?? ""}
             />
+          </Campo>
+          <Campo label="Descrição (opcional)" htmlFor="product-description" largura="inteiro">
+            <Input id="product-description" {...register("description")} />
           </Campo>
         </Grade>
         {error ? <InlineError message={error} /> : null}

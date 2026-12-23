@@ -313,14 +313,14 @@ export function AdminCustomFieldsPage() {
 
       <Dialog
         title={editing ? "Editar campo personalizado" : "Novo campo personalizado"}
-        tamanho="curto"
+        tamanho="longo"
         open={dialogOpen}
         onOpenChange={setDialogOpen}
       >
-        <div className="flex flex-col gap-3">
+        <div className="formulario-grade">
           {!editing ? (
             <>
-              <Field label="Entidade" htmlFor="cf-entity">
+              <Field label="Entidade" htmlFor="cf-entity" largura="curto">
                 <Select
                   id="cf-entity"
                   value={form.entityType}
@@ -333,14 +333,7 @@ export function AdminCustomFieldsPage() {
                   }))}
                 />
               </Field>
-              <Field label="Chave (identificador estável, minúsculo, sem espaço)" htmlFor="cf-key">
-                <Input
-                  id="cf-key"
-                  value={form.key}
-                  onChange={(event) => setForm((f) => ({ ...f, key: event.target.value }))}
-                />
-              </Field>
-              <Field label="Tipo" htmlFor="cf-type">
+              <Field label="Tipo" htmlFor="cf-type" largura="curto">
                 <Select
                   id="cf-type"
                   value={form.fieldType}
@@ -356,16 +349,33 @@ export function AdminCustomFieldsPage() {
             </>
           ) : null}
 
-          <Field label="Rótulo (exibido na tela)" htmlFor="cf-label">
+          <Field
+            label="Rótulo (exibido na tela)"
+            htmlFor="cf-label"
+            largura={editing ? "inteiro" : "metade"}
+          >
             <Input
               id="cf-label"
               value={form.label}
               onChange={(event) => setForm((f) => ({ ...f, label: event.target.value }))}
             />
           </Field>
+          {!editing ? (
+            <Field
+              label="Chave (identificador estável, minúsculo, sem espaço)"
+              htmlFor="cf-key"
+              largura="metade"
+            >
+              <Input
+                id="cf-key"
+                value={form.key}
+                onChange={(event) => setForm((f) => ({ ...f, key: event.target.value }))}
+              />
+            </Field>
+          ) : null}
 
           {form.fieldType === "select" ? (
-            <Field label="Opções (uma por linha)" htmlFor="cf-options">
+            <Field label="Opções (uma por linha)" htmlFor="cf-options" largura="inteiro">
               <Textarea
                 id="cf-options"
                 rows={4}
@@ -375,7 +385,7 @@ export function AdminCustomFieldsPage() {
             </Field>
           ) : null}
 
-          <label className="flex items-start gap-2.5">
+          <label className="flex items-start gap-2.5 self-end pb-2">
             <Checkbox
               id="cf-required"
               checked={form.required}
@@ -384,7 +394,7 @@ export function AdminCustomFieldsPage() {
             <span className="font-sans type-aux text-text">Obrigatório</span>
           </label>
 
-          <div className="flex flex-col gap-1.5">
+          <div data-largura="inteiro" className="flex flex-col gap-1.5">
             <span className="font-sans type-aux font-semibold text-text">Onde aparece</span>
             <label className="flex items-start gap-2.5">
               <Checkbox
@@ -420,7 +430,11 @@ export function AdminCustomFieldsPage() {
             </label>
           </div>
 
-          {formError ? <InlineError message={formError} /> : null}
+          {formError ? (
+            <div data-largura="inteiro">
+              <InlineError message={formError} />
+            </div>
+          ) : null}
 
           <Acoes rotulo="Salvar" enviando={saving} onConfirmar={() => void handleSave()} />
         </div>

@@ -156,7 +156,7 @@ function Card({
               origin === "banco" ? "bg-mist text-text-soft" : "bg-accent/10 text-accent"
             }`}
           >
-            {origin === "banco" ? "Calculado no banco" : "Gerado por IA"}
+            {origin === "banco" ? "Calculado pelo sistema" : "Gerado por IA"}
           </span>
         </div>
         {action}
@@ -515,7 +515,7 @@ function ObjectionsCard({
   // CRM-AUD2: resolver/descartar objeção exige `business.write`.
   const podeEscrever = usePodeEscrever();
   return (
-    <Card title="Objeções reais" origin="banco">
+    <Card title="Objeções registradas" origin="banco">
       {objectionsError ? <InlineError message={objectionsError} className="type-aux" /> : null}
       {objections.length === 0 ? (
         <p className="type-body text-text-muted">
@@ -927,7 +927,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
           <span className="font-sans type-aux text-text-muted">
             {generated
               ? describeGeneration(generated)
-              : "Os números abaixo são calculados no banco e não dependem de IA."}
+              : "Os números abaixo são calculados pelo sistema e não dependem de IA."}
           </span>
           {cache.isStale && cache.staleLabel ? (
             <span className="font-sans type-aux text-warning">{cache.staleLabel}</span>
@@ -964,8 +964,8 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
             e sentimento das conversas reais desta conta.
           </p>
           <p className="font-sans type-aux text-text-muted">
-            Gerar custa uma chamada ao provedor de IA. Os blocos abaixo são calculados no banco e
-            continuam disponíveis sem custo nenhum.
+            Gerar custa uma chamada ao provedor de IA. Os blocos abaixo são calculados pelo sistema
+            e continuam disponíveis sem custo nenhum.
           </p>
         </SectionCard>
       ) : null}

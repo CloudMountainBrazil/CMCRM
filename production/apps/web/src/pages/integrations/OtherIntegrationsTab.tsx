@@ -137,9 +137,7 @@ function IntegrationCard({
         // `integration-catalog.ts`/`integration-catalog.service.ts`). Uma futura integração
         // com o mesmo formato precisaria do seu próprio endpoint de gravação aqui, como
         // `updateWhatsappConfig` era para o WhatsApp (removido).
-        throw new Error(
-          `integração "${entry.key}" declara storage "organization_columns" mas não há endpoint de gravação implementado para ela.`,
-        );
+        throw new Error(`Não é possível gravar a integração "${entry.key}" nesta versão.`);
       }
       await configureIntegration(entry.key, enabled, values);
       await onSaved();

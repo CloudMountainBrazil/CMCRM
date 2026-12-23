@@ -6,7 +6,7 @@ import { ApiError } from "../../api/client.js";
 import { convertLead, type ConvertLeadResult, type LeadDto } from "../../api/leads.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CompanySearchField } from "../opportunities/CompanySearchField.js";
-import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
+import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 export interface ConvertLeadDialogProps {
   lead: LeadDto;
@@ -103,8 +103,8 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
         </button>
       }
       title="Converter lead em oportunidade"
-      description="Cria uma oportunidade real vinculada à empresa escolhida e marca este lead como convertido."
-      tamanho="curto"
+      description="Cria a oportunidade na empresa escolhida e marca o lead como convertido."
+      tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -120,7 +120,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
           <Campo
             label="Empresa"
             htmlFor="convert-lead-company"
-            largura="inteiro"
+            largura="metade"
             help={companyName ? `Selecionada: ${companyName}` : undefined}
           >
             <CompanySearchField
@@ -131,19 +131,8 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
               }}
             />
           </Campo>
-          <Campo
-            label="Nome da oportunidade"
-            htmlFor="convert-lead-opportunity-name"
-            largura="inteiro"
-          >
-            <Input
-              id="convert-lead-opportunity-name"
-              value={opportunityName}
-              onChange={(event) => setOpportunityName(event.target.value)}
-            />
-          </Campo>
-          <Campo label="Valor (opcional)" htmlFor="convert-lead-value" largura="medio">
-            <Input
+          <Campo label="Valor (opcional)" htmlFor="convert-lead-value" largura="curto">
+            <InputDeReais
               id="convert-lead-value"
               inputMode="decimal"
               placeholder="0,00"
@@ -151,7 +140,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
               onChange={(event) => setValue(event.target.value)}
             />
           </Campo>
-          <Campo label="Responsável" htmlFor="convert-lead-owner" largura="largo">
+          <Campo label="Responsável" htmlFor="convert-lead-owner" largura="curto">
             <select
               id="convert-lead-owner"
               value={ownerUserId}
@@ -165,6 +154,17 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
                 </option>
               ))}
             </select>
+          </Campo>
+          <Campo
+            label="Nome da oportunidade"
+            htmlFor="convert-lead-opportunity-name"
+            largura="inteiro"
+          >
+            <Input
+              id="convert-lead-opportunity-name"
+              value={opportunityName}
+              onChange={(event) => setOpportunityName(event.target.value)}
+            />
           </Campo>
         </Grade>
         {error ? <InlineError message={error} /> : null}

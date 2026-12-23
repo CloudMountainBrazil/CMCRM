@@ -73,33 +73,15 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
       }
       title="Registrar pedido de titular"
       description="Registra o pedido com data, autor e titular. Nada é apagado agora — a execução do esquecimento é uma segunda confirmação, na lista."
-      tamanho="curto"
+      tamanho="longo"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) setError(null);
       }}
     >
-      <div className="flex flex-col gap-3">
-        <Field label="Buscar pessoa" htmlFor="dsr-query" help="Nome ou parte do nome do titular.">
-          <Input id="dsr-query" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </Field>
-        <div>
-          <Button type="button" variant="secondary" disabled={searching} onClick={handleSearch}>
-            {searching ? "Buscando…" : "Buscar"}
-          </Button>
-        </div>
-        {results.length > 0 ? (
-          <Field label="Titular" htmlFor="dsr-person">
-            <Select
-              id="dsr-person"
-              value={selectedPersonId}
-              onValueChange={setSelectedPersonId}
-              options={results.map((person) => ({ value: person.id, label: person.name }))}
-            />
-          </Field>
-        ) : null}
-        <Field label="Tipo de pedido" htmlFor="dsr-kind">
+      <div className="formulario-grade">
+        <Field label="Tipo de pedido" htmlFor="dsr-kind" largura="curto">
           <Select
             id="dsr-kind"
             value={kind}
@@ -111,7 +93,34 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
             ]}
           />
         </Field>
-        <Field label="Observações (opcional)" htmlFor="dsr-notes">
+        <Field
+          label="Buscar pessoa"
+          htmlFor="dsr-query"
+          largura={results.length > 0 ? "curto" : "tres"}
+          help="Nome ou parte do nome do titular."
+        >
+          <div className="flex gap-2">
+            <Input
+              id="dsr-query"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <Button type="button" variant="secondary" disabled={searching} onClick={handleSearch}>
+              {searching ? "Buscando…" : "Buscar"}
+            </Button>
+          </div>
+        </Field>
+        {results.length > 0 ? (
+          <Field label="Titular" htmlFor="dsr-person" largura="metade">
+            <Select
+              id="dsr-person"
+              value={selectedPersonId}
+              onValueChange={setSelectedPersonId}
+              options={results.map((person) => ({ value: person.id, label: person.name }))}
+            />
+          </Field>
+        ) : null}
+        <Field label="Observações (opcional)" htmlFor="dsr-notes" largura="inteiro">
           <Input id="dsr-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
         </Field>
         {error ? <InlineError message={error} /> : null}

@@ -16,7 +16,7 @@ import type { ProposalDetailDto } from "../../api/proposals.js";
 import { formatCurrencyBRL } from "./format.js";
 import { ProposalItemsTable } from "../proposals/ProposalItemsTable.js";
 import { formatEventDateShort } from "../../shared/datetime.js";
-import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
+import { InputDeReais, Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 interface ItemFormState {
   productId: string;
@@ -466,9 +466,10 @@ function ItemDialog({
 
   return (
     <FormDialog
+      tamanho="longo"
       trigger={trigger}
       title={isEdit ? "Editar produto vinculado" : "Vincular produto à oportunidade"}
-      description="Rascunho informal — só vira Proposta real ao clicar em Promover a Proposta."
+      description="Rascunho informal — só vira proposta ao clicar em Promover a Proposta."
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -482,7 +483,7 @@ function ItemDialog({
       >
         <Grade>
           {!isEdit ? (
-            <Campo label="Produto" htmlFor="opportunity-product-product" largura="inteiro">
+            <Campo label="Produto" htmlFor="opportunity-product-product" largura="metade">
               <select
                 id="opportunity-product-product"
                 value={form.productId}
@@ -498,7 +499,7 @@ function ItemDialog({
               </select>
             </Campo>
           ) : null}
-          <Campo label="Quantidade" htmlFor="opportunity-product-quantity" largura="medio">
+          <Campo label="Quantidade" htmlFor="opportunity-product-quantity" largura="curto">
             <Input
               id="opportunity-product-quantity"
               inputMode="decimal"
@@ -506,8 +507,8 @@ function ItemDialog({
               onChange={(event) => setForm({ ...form, quantity: event.target.value })}
             />
           </Campo>
-          <Campo label="Preço estimado (R$)" htmlFor="opportunity-product-price" largura="medio">
-            <Input
+          <Campo label="Preço estimado (R$)" htmlFor="opportunity-product-price" largura="curto">
+            <InputDeReais
               id="opportunity-product-price"
               inputMode="decimal"
               value={form.estimatedPrice}

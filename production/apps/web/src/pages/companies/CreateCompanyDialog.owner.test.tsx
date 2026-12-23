@@ -29,7 +29,7 @@ async function abrir() {
   render(<CreateCompanyDialog onCreated={vi.fn()} />);
   await userEvent.click(screen.getByRole("button", { name: "+ Empresa" }));
   await userEvent.type(await screen.findByLabelText("Nome"), "Acme");
-  return screen.getByRole("combobox", { name: "Dono (opcional)" });
+  return screen.getByRole("combobox", { name: "Responsável (opcional)" });
 }
 
 describe("CreateCompanyDialog — campo Dono (ES1)", () => {

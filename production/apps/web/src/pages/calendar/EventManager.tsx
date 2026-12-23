@@ -330,7 +330,7 @@ function ParticipantsField({
       ) : null}
       {readOnly ? (
         <p className="font-sans type-aux text-text-soft">
-          Você é participante deste evento: só o dono pode alterá-lo ou excluí-lo.
+          Você é participante deste evento: só o responsável pode alterá-lo ou excluí-lo.
         </p>
       ) : null}
     </>
@@ -932,6 +932,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
       </div>
 
       <FormDialog
+        tamanho="longo"
         open={isDialogOpen}
         onOpenChange={closeDialog}
         title={isCreating ? "Criar evento" : "Detalhes do evento"}
@@ -943,8 +944,8 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
               : "Ver os detalhes do evento"
         }
       >
-        <fieldset disabled={!podeEscrever} className="m-0 min-w-0 space-y-4 border-0 p-0">
-          <div className="flex flex-col gap-1.5">
+        <fieldset disabled={!podeEscrever} className="formulario-grade m-0 min-w-0 border-0 p-0">
+          <div data-largura="metade" className="flex flex-col gap-1.5">
             <Label htmlFor="event-title">Título</Label>
             <Input
               id="event-title"
@@ -956,20 +957,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
             />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="event-description">Descrição</Label>
-            <Textarea
-              id="event-description"
-              className="w-full"
-              value={draft?.description ?? ""}
-              disabled={readOnly}
-              onChange={(e) => setDraft({ description: e.target.value })}
-              placeholder="Descrição do evento"
-              rows={3}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
+          <div data-largura="metade" className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="event-start">Início</Label>
               <Input
@@ -994,7 +982,20 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div data-largura="inteiro" className="flex flex-col gap-1.5">
+            <Label htmlFor="event-description">Descrição</Label>
+            <Textarea
+              id="event-description"
+              className="w-full"
+              value={draft?.description ?? ""}
+              disabled={readOnly}
+              onChange={(e) => setDraft({ description: e.target.value })}
+              placeholder="Descrição do evento"
+              rows={3}
+            />
+          </div>
+
+          <div data-largura="metade" className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="event-category">Categoria</Label>
               <Select
@@ -1044,13 +1045,15 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
             </div>
           </div>
 
-          <ParticipantsField
-            options={participantOptions}
-            selectedIds={draft?.attendeeUserIds}
-            ownerUserId={draft?.ownerUserId}
-            readOnly={readOnly}
-            onToggle={toggleAttendee}
-          />
+          <div data-largura="inteiro">
+            <ParticipantsField
+              options={participantOptions}
+              selectedIds={draft?.attendeeUserIds}
+              ownerUserId={draft?.ownerUserId}
+              readOnly={readOnly}
+              onToggle={toggleAttendee}
+            />
+          </div>
         </fieldset>
 
         {confirmingDelete && selectedEvent ? (

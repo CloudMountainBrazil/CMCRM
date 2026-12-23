@@ -57,7 +57,7 @@ const TARGET_TYPE_OPTIONS = [
 ];
 
 const MODE_OPTIONS = [
-  { value: "dry_run", label: "Dry-run (trace, nem chama o provedor)" },
+  { value: "dry_run", label: "Simulação (não chama a IA)" },
   { value: "teste_real", label: "Teste real, sem efeito (chama o modelo, não cria aprovação)" },
   { value: "real", label: "Real (produção)" },
 ];
@@ -297,7 +297,7 @@ export function AdminAiRunsPage() {
       active="ia-execucoes"
       title="Execuções (trace)"
       publishTitle
-      description="Trace real de cada execução de agente — dry-run nem chama o provedor; teste real chama o modelo e as tools sem criar aprovação/efeito; modo real segue o fluxo de produção."
+      description="Registro de cada execução de agente — a simulação não chama a IA; o teste real chama a IA sem criar aprovação nem efeito; o modo real segue o fluxo normal."
     >
       <SectionCard title="Nova execução" headingLevel={3} bodyClassName="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">
@@ -383,7 +383,7 @@ export function AdminAiRunsPage() {
       {deveAfirmarQueNaoHaExecucoes(runs, error) ? (
         <EmptyState
           title="Nenhuma execução ainda"
-          description="Dispare a primeira execução real acima."
+          description="Dispare a primeira execução acima."
         />
       ) : (
         <div className="flex flex-col gap-1.5">

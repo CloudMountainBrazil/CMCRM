@@ -318,7 +318,7 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
         {demandas.length === 0 ? (
           <EmptyState
             title="Nenhuma demanda enviada"
-            description="Quando esta oportunidade for enviada ao pré-vendas, cada envio aparece aqui com o estado real da entrega."
+            description="Quando esta oportunidade for enviada ao pré-vendas, cada envio aparece aqui com o estado da entrega."
           />
         ) : (
           demandas.map((demanda) => (
@@ -579,7 +579,7 @@ function CancelamentoDaDemanda({
       {pedindo ? (
         <div className="flex flex-col gap-2" data-testid="presales-form-cancelamento">
           <p className="font-sans type-aux text-text-soft">
-            O cancelamento precisa de justificativa e da aprovação do seu líder direto (D18). Nada é
+            O cancelamento precisa de justificativa e da aprovação do seu líder direto. Nada é
             mandado ao pré-vendas antes disso.
           </p>
           <textarea
@@ -1087,7 +1087,7 @@ function FormularioDeEnvio({
             ? "A IA leu o texto já extraído dos documentos e propôs esta ficha. Confira antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
             : "Preencha a ficha abaixo antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
       }
-      className="max-w-3xl"
+      className="max-w-[1200px]"
     >
       {carregando ? (
         <SkeletonStack />
@@ -1116,15 +1116,15 @@ function FormularioDeEnvio({
            * altura maior da linha de datas lê como limite do card, não como grade quebrada.
            */}
           <SectionCard title="Dados do projeto" density="compacta">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Título" htmlFor="ficha-titulo" className="max-w-none">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Título" htmlFor="ficha-titulo" className="max-w-none lg:col-span-2">
                 <Input
                   id="ficha-titulo"
                   value={ficha.title ?? ""}
                   onChange={(e) => campo("title", e.target.value)}
                 />
               </Field>
-              <Field label="Vertical" htmlFor="ficha-vertical" className="max-w-none">
+              <Field label="Vertical" htmlFor="ficha-vertical" className="max-w-none lg:col-span-2">
                 <Input
                   id="ficha-vertical"
                   value={ficha.vertical ?? ""}
@@ -1143,7 +1143,7 @@ function FormularioDeEnvio({
           </SectionCard>
 
           <SectionCard title="Prazo e modalidade" density="compacta">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Field
                 label="Prazo de entrega"
                 htmlFor="ficha-prazo"
@@ -1182,7 +1182,11 @@ function FormularioDeEnvio({
                   placeholder="Escolha"
                 />
               </Field>
-              <Field label="Modalidade de compra" htmlFor="ficha-modalidade" className="max-w-none">
+              <Field
+                label="Modalidade de compra"
+                htmlFor="ficha-modalidade"
+                className="max-w-none lg:col-span-2"
+              >
                 <Input
                   id="ficha-modalidade"
                   value={ficha.procurement_modality ?? ""}

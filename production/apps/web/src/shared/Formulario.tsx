@@ -1,6 +1,6 @@
 /**
  * Peças comuns de formulário (23/12/2026), no padrão do CMPCP: popup largo com cabeçalho e rodapé
- * fixos, grade de 12 colunas, blocos por assunto, rótulo sem caixa alta, erro junto do campo e
+ * fixos, grade de 4 colunas (2 entre 640 e 1023 px, 1 abaixo), blocos por assunto, rótulo sem caixa alta, erro junto do campo e
  * Cancelar antes da ação principal, à direita. Os controles são dimensionados pela folha
  * `.formulario` (`styles.css`), que vale também para os campos compartilhados (CNPJ, campos
  * personalizados, dono) sem cada um repetir classe.
@@ -10,23 +10,28 @@ import {
   isValidElement,
   useId,
   useRef,
+  useState,
   type InputHTMLAttributes,
   type ReactElement,
   type ReactNode,
 } from "react";
 import { Dialog as RadixDialog, Select as RadixSelect } from "radix-ui";
 import { Check, ChevronDown, X } from "lucide-react";
+import { formatCnpj } from "./cnpj-format.js";
 
-/** Fração da linha a partir de 768px; abaixo disso todo campo ocupa a linha inteira. */
-export type Largura = "curto" | "medio" | "metade" | "largo" | "inteiro";
+/**
+ * Colunas que o conteúdo pede, na grade de 4: `curto`/`medio` = 1 (CNPJ, tipo, valor, data),
+ * `metade`/`largo` = 2 (nome, razão social, empresa, domínio), `tres` = 3, `inteiro` = a linha.
+ */
+export type Largura = "curto" | "medio" | "metade" | "largo" | "tres" | "inteiro";
 
-/** Larguras do CMPCP: confirmação 448, cadastro curto 600, cadastro/edição longa 768. */
+/** Confirmação 560, popup de 1 a 3 campos 672, cadastro e edição 1200 (decisão do dono, 23/12). */
 export type TamanhoDoPopup = "confirmacao" | "curto" | "longo";
 
 const LARGURA_DO_POPUP: Record<TamanhoDoPopup, string> = {
-  confirmacao: "max-w-md",
-  curto: "max-w-[600px]",
-  longo: "max-w-3xl",
+  confirmacao: "max-w-[560px]",
+  curto: "max-w-[672px]",
+  longo: "max-w-[1200px]",
 };
 
 const PRIMEIRO_CAMPO =
@@ -60,10 +65,10 @@ export function FormDialog({
       {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/50" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
           <RadixDialog.Content
             aria-modal="true"
-            className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl outline-none ${LARGURA_DO_POPUP[tamanho]}`}
+            className={`pointer-events-auto flex max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] w-full flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl outline-none ${LARGURA_DO_POPUP[tamanho]}`}
             {...(description ? {} : { "aria-describedby": undefined })}
             onOpenAutoFocus={(evento) => {
               const alvo =
@@ -178,6 +183,56 @@ export function Input({
       {...props}
     />
   );
+}
+
+type ExibicaoProps = InputHTMLAttributes<HTMLInputElement> & { error?: boolean };
+
+/**
+ * Número formatado SÓ na exibição: sem foco mostra a máscara; com foco, o texto que a pessoa
+ * digitou. O valor do formulário (e o que vai para a API) nunca passa pela máscara.
+ */
+function InputFormatado({
+  value,
+  formatar,
+  type,
+  onFocus,
+  onBlur,
+  ...props
+}: ExibicaoProps & { formatar: (cru: string) => string }) {
+  const [emEdicao, setEmEdicao] = useState(false);
+  const cru = value === undefined || value === null ? "" : String(value);
+  return (
+    <Input
+      {...props}
+      type={emEdicao ? type : "text"}
+      value={emEdicao ? cru : formatar(cru)}
+      onFocus={(evento) => {
+        setEmEdicao(true);
+        onFocus?.(evento);
+      }}
+      onBlur={(evento) => {
+        setEmEdicao(false);
+        onBlur?.(evento);
+      }}
+    />
+  );
+}
+
+/** `R$ 185.000,00`; texto que não é número (ou já pontuado como milhar) fica como está. */
+export function formatarReais(cru: string): string {
+  if (!/^\s*\d+([.,]\d{1,2})?\s*$/.test(cru)) return cru;
+  return Number(cru.trim().replace(",", ".")).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
+
+export function InputDeReais(props: ExibicaoProps) {
+  return <InputFormatado inputMode="decimal" {...props} formatar={formatarReais} />;
+}
+
+export function InputDeCnpj(props: ExibicaoProps) {
+  return <InputFormatado inputMode="numeric" {...props} formatar={formatCnpj} />;
 }
 
 export interface SelecaoProps {

@@ -11,6 +11,7 @@ import {
   Campo,
   FormDialog,
   Input,
+  InputDeCnpj,
   Secao,
   Selecao,
   type SelecaoProps,
@@ -270,12 +271,19 @@ export function EditCompanyDialog({
       tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
-      initialFocusId={initialFocus === "nextAction" ? "edit-company-next" : undefined}
+      initialFocusId={initialFocus === "nextAction" ? "edit-company-next" : "edit-company-name"}
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
         <Secao titulo="Identificação">
-          <Campo label="CNPJ (opcional)" htmlFor="edit-company-taxid" largura="medio">
-            <Input id="edit-company-taxid" inputMode="numeric" {...register("taxId")} />
+          <Campo label="CNPJ (opcional)" htmlFor="edit-company-taxid" largura="curto">
+            <InputDeCnpj
+              id="edit-company-taxid"
+              {...register("taxId")}
+              value={watch("taxId") ?? ""}
+            />
+          </Campo>
+          <Campo label="Origem (opcional)" htmlFor="edit-company-origin" largura="curto">
+            <Input id="edit-company-origin" {...register("origin")} />
           </Campo>
           <Campo
             label="Nome"
@@ -288,25 +296,6 @@ export function EditCompanyDialog({
           </Campo>
           <Campo label="Domínio (opcional)" htmlFor="edit-company-domain">
             <Input id="edit-company-domain" {...register("domain")} />
-          </Campo>
-          <Campo label="Origem (opcional)" htmlFor="edit-company-origin">
-            <Input id="edit-company-origin" {...register("origin")} />
-          </Campo>
-        </Secao>
-        <Secao titulo="Classificação">
-          <Campo label="Tipo" htmlFor="edit-company-type" largura="medio">
-            <Selecao
-              id="edit-company-type"
-              value={watch("type")}
-              onValueChange={(value) => setValue("type", value)}
-              options={TYPE_OPTIONS}
-            />
-          </Campo>
-          <Campo label="Setor" htmlFor="edit-company-sector" largura="medio">
-            <Input id="edit-company-sector" {...register("sector")} />
-          </Campo>
-          <Campo label="Segmento (opcional)" htmlFor="edit-company-segment" largura="medio">
-            <Input id="edit-company-segment" {...register("segment")} />
           </Campo>
           <Campo
             label="Grupo econômico (opcional)"
@@ -322,12 +311,28 @@ export function EditCompanyDialog({
             />
           </Campo>
         </Secao>
+        <Secao titulo="Classificação">
+          <Campo label="Tipo" htmlFor="edit-company-type" largura="medio">
+            <Selecao
+              id="edit-company-type"
+              value={watch("type")}
+              onValueChange={(value) => setValue("type", value)}
+              options={TYPE_OPTIONS}
+            />
+          </Campo>
+          <Campo label="Segmento (opcional)" htmlFor="edit-company-segment" largura="medio">
+            <Input id="edit-company-segment" {...register("segment")} />
+          </Campo>
+          <Campo label="Setor" htmlFor="edit-company-sector" largura="largo">
+            <Input id="edit-company-sector" {...register("sector")} />
+          </Campo>
+        </Secao>
         <Secao titulo="Relacionamento">
           <Campo label="Status do relacionamento" htmlFor="edit-company-status">
             <Input id="edit-company-status" {...register("relationshipStatus")} />
           </Campo>
           <Campo
-            label="Dono (responsável)"
+            label="Responsável"
             htmlFor="edit-company-owner"
             help={donoHelp}
             error={Boolean(ownersError)}
@@ -360,8 +365,7 @@ export function EditCompanyDialog({
             <span className="font-sans type-aux text-text">
               Conta estratégica
               <span className="ml-1 text-text-muted">
-                — marcar dispara enriquecimento automático real de contatos + análise de IA (doc 12
-                Fase 16)
+                (ao marcar, o sistema busca contatos e analisa a conta com IA)
               </span>
             </span>
           </label>

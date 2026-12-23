@@ -261,7 +261,7 @@ export function EconomicGroupDetailPage() {
           <ListRow name="Última revisão" meta={formatDateBR(group.lastReviewedAt)} />
         </AccountCard>
 
-        <AccountCard title="Inteligência de conta (agregado real)">
+        <AccountCard title="Inteligência de conta (todas as empresas do grupo)">
           <ListRow name="Empresas no grupo" meta={String(group.intelligence.companiesCount)} />
           <ListRow name="Pessoas estratégicas" meta={String(group.intelligence.keyPeopleCount)} />
           <ListRow

@@ -106,8 +106,8 @@ export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialo
         </Button>
       }
       title="Convidar usuário"
-      description="Cria uma conta de acesso real, com senha temporária (o convidado troca no primeiro login)."
-      tamanho="curto"
+      description="O convidado recebe uma senha temporária e a troca no primeiro acesso."
+      tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -130,7 +130,7 @@ export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialo
             <Field
               label="Nome"
               htmlFor="invite-name"
-              largura="inteiro"
+              largura="metade"
               error={Boolean(errors.name)}
               help={errors.name?.message}
             >
@@ -139,7 +139,7 @@ export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialo
             <Field
               label="E-mail"
               htmlFor="invite-email"
-              largura="inteiro"
+              largura="metade"
               error={Boolean(errors.email)}
               help={errors.email?.message}
             >

@@ -340,7 +340,7 @@ export function AdminPipelinesPage() {
       </Dialog>
 
       <Dialog
-        tamanho="curto"
+        tamanho="longo"
         open={creatingStageForPipeline !== null}
         onOpenChange={(open) => !open && setCreatingStageForPipeline(null)}
         title="Nova etapa"
@@ -355,7 +355,7 @@ export function AdminPipelinesPage() {
       </Dialog>
 
       <Dialog
-        tamanho="curto"
+        tamanho="longo"
         open={editingStage !== null}
         onOpenChange={(open) => !open && setEditingStage(null)}
         title="Editar etapa"
@@ -548,7 +548,7 @@ function StageForm({
           placeholder="Ex.: Validação técnica"
         />
       </Field>
-      <Field label="Tipo" htmlFor="stage-type" largura="medio">
+      <Field label="Tipo" htmlFor="stage-type" largura="curto">
         <Select
           id="stage-type"
           value={draft.type}
@@ -557,6 +557,17 @@ function StageForm({
           }
           options={STAGE_TYPE_OPTIONS}
           aria-label="Tipo da etapa"
+        />
+      </Field>
+      <Field label="Probabilidade sugerida (%)" htmlFor="stage-probability" largura="curto">
+        <Input
+          id="stage-probability"
+          inputMode="numeric"
+          value={draft.suggestedProbability}
+          onChange={(event) =>
+            onChange((current) => ({ ...current, suggestedProbability: event.target.value }))
+          }
+          placeholder="0-100"
         />
       </Field>
       <Field label="Critério de entrada" htmlFor="stage-entry" largura="inteiro">
@@ -575,17 +586,6 @@ function StageForm({
           onChange={(event) =>
             onChange((current) => ({ ...current, exitTrigger: event.target.value }))
           }
-        />
-      </Field>
-      <Field label="Probabilidade sugerida (%)" htmlFor="stage-probability" largura="medio">
-        <Input
-          id="stage-probability"
-          inputMode="numeric"
-          value={draft.suggestedProbability}
-          onChange={(event) =>
-            onChange((current) => ({ ...current, suggestedProbability: event.target.value }))
-          }
-          placeholder="0-100"
         />
       </Field>
     </Grade>

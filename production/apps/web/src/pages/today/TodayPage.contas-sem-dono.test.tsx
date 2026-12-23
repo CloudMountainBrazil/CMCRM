@@ -7,7 +7,7 @@ import { renderWithPageChrome } from "../../shell/renderWithPageChrome.js";
 import { computeTodayGridSpans } from "./ui.js";
 
 /**
- * Obra 1 (dono da conta, 16/11/2026) — F3: 8º contador "Contas sem dono" na Central de
+ * Obra 1 (dono da conta, 16/11/2026) — F3: 8º contador "Contas sem responsável" na Central de
  * pendências do Meu Dia. Contrato: `pending.contasSemDono` ausente = sem `companies.owner.queue`
  * (7 contadores); presente = 8 contadores, painel com até 5 contas, `OwnerSelect` por linha,
  * "Atribuir" e "Ver todas".
@@ -162,10 +162,10 @@ function counterGrid(): HTMLElement {
 
 /** O 8º contador, por papel e nome, procurado só dentro da grade. */
 function contadorSemDono(): HTMLElement {
-  return within(counterGrid()).getByRole("button", { name: /Contas sem dono/ });
+  return within(counterGrid()).getByRole("button", { name: /Contas sem responsável/ });
 }
 
-describe("TodayPage — contador e painel de contas sem dono", () => {
+describe("TodayPage — contador e painel de contas sem responsável", () => {
   beforeEach(() => {
     navigateMock.mockReset();
     saveMyDayPreferencesMock.mockReset().mockResolvedValue({ hiddenBlocks: [] });
@@ -176,7 +176,7 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
     getTodayOverviewMock.mockReset().mockResolvedValue(overview(bloco(12)));
   });
 
-  it("sem `queue` (chave ausente): 7 contadores, grade de sempre e nenhum 'Contas sem dono'", async () => {
+  it("sem `queue` (chave ausente): 7 contadores, grade de sempre e nenhum 'Contas sem responsável'", async () => {
     getTodayOverviewMock.mockResolvedValue(overview());
     await renderPage();
 
@@ -184,7 +184,9 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
     expect(grid.children).toHaveLength(7);
     expect(grid.className).toContain("md:grid-cols-7");
     expect(grid.className).not.toContain("xl:grid-cols-8");
-    expect(screen.queryByRole("button", { name: /Contas sem dono/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Contas sem responsável/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("com `queue`: 8 contadores, duas linhas no tablet (md:grid-cols-4) e 8 em xl", async () => {
@@ -351,13 +353,15 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
       overview(undefined, {
         blockErrors: {
           contas_sem_dono:
-            "Não foi possível carregar as contas sem dono. O resto da tela continua atualizado.",
+            "Não foi possível carregar as contas sem responsável. O resto da tela continua atualizado.",
         },
       }),
     );
     await renderPage();
 
-    expect(screen.getByText(/Não foi possível carregar as contas sem dono/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Não foi possível carregar as contas sem responsável/),
+    ).toBeInTheDocument();
     const contador = contadorSemDono();
     expect(contador).toBeDisabled();
     expect(contador).toHaveTextContent("—");
@@ -369,17 +373,19 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
     await renderPage();
 
     await userEv.click(screen.getByRole("button", { name: "Personalizar blocos" }));
-    const checkbox = screen.getByRole("checkbox", { name: "Contas sem dono" });
+    const checkbox = screen.getByRole("checkbox", { name: "Contas sem responsável" });
     expect(checkbox).toBeChecked();
     await userEv.click(checkbox);
 
     await waitFor(() => expect(saveMyDayPreferencesMock).toHaveBeenCalled());
     expect(saveMyDayPreferencesMock.mock.calls[0]![0]).toEqual(["contas_sem_dono"]);
     await waitFor(() => expect(counterGrid().children).toHaveLength(7));
-    expect(screen.queryByRole("button", { name: /Contas sem dono/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Contas sem responsável/ }),
+    ).not.toBeInTheDocument();
     expect(counterGrid().className).toContain("md:grid-cols-7");
     // Oculto não esconde a caixa: dá para ligar de novo.
-    expect(screen.getByRole("checkbox", { name: "Contas sem dono" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Contas sem responsável" })).not.toBeChecked();
   });
 
   it("sem `queue` a personalização não oferece o bloco", async () => {
@@ -388,7 +394,9 @@ describe("TodayPage — contador e painel de contas sem dono", () => {
     await renderPage();
 
     await userEv.click(screen.getByRole("button", { name: "Personalizar blocos" }));
-    expect(screen.queryByRole("checkbox", { name: "Contas sem dono" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("checkbox", { name: "Contas sem responsável" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Painel comercial" })).toBeInTheDocument();
   });
 

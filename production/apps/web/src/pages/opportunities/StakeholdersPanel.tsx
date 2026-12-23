@@ -344,6 +344,7 @@ function CandidateRow({
         ) : null}
       </div>
       <FormDialog
+        tamanho="longo"
         trigger={
           <Button
             type="button"
@@ -482,6 +483,7 @@ function StakeholderCard({
       {error ? <InlineError message={error} className="type-aux" /> : null}
 
       <FormDialog
+        tamanho="longo"
         title={`Editar ${stakeholder.personName}`}
         description="Estes campos valem só para esta oportunidade."
         open={editOpen}

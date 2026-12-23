@@ -93,6 +93,7 @@ function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDial
 
   return (
     <FormDialog
+      tamanho="longo"
       trigger={
         <button
           type="button"
@@ -102,7 +103,6 @@ function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDial
         </button>
       }
       title="Novo grupo econômico"
-      description="Cria um grupo econômico real no CMCRM (doc 01 §7.4)."
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -111,23 +111,23 @@ function CreateEconomicGroupDialogInterno({ onCreated }: CreateEconomicGroupDial
           <Campo
             label="Nome"
             htmlFor="group-name"
-            largura="inteiro"
+            largura="metade"
             error={Boolean(errors.name)}
             help={errors.name?.message}
           >
             <Input id="group-name" error={Boolean(errors.name)} {...register("name")} />
           </Campo>
-          <Campo label="Setor" htmlFor="group-sector" largura="medio">
+          <Campo label="Setor" htmlFor="group-sector" largura="metade">
             <Input id="group-sector" {...register("sector")} />
           </Campo>
-          <Campo label="Classificação (opcional)" htmlFor="group-classification" largura="medio">
+          <Campo label="Classificação (opcional)" htmlFor="group-classification" largura="metade">
             <Input
               id="group-classification"
               placeholder="Ex.: Estratégico"
               {...register("classification")}
             />
           </Campo>
-          <Campo label="Potencial" htmlFor="group-potential" largura="medio">
+          <Campo label="Potencial" htmlFor="group-potential" largura="metade">
             <select
               id="group-potential"
               value={watch("potential")}

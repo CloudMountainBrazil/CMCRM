@@ -12,7 +12,7 @@ import {
 } from "../../api/company-products.js";
 import { listProducts, type ProductDto } from "../../api/products.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
-import { Acoes, Campo, FormDialog, Grade } from "../../shared/Formulario.js";
+import { InputDeReais, Acoes, Campo, FormDialog, Grade } from "../../shared/Formulario.js";
 
 /*
  * Fecho da pasta Empresas (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline, sem o
@@ -410,6 +410,7 @@ function ItemDialog({
 
   return (
     <FormDialog
+      tamanho="longo"
       trigger={trigger}
       title={isEdit ? "Editar produto vinculado" : "Vincular produto à empresa"}
       description="Registro de relacionamento — não vira Proposta."
@@ -419,7 +420,7 @@ function ItemDialog({
       <div className="flex flex-col gap-3">
         <Grade>
           {!isEdit ? (
-            <Campo label="Produto" htmlFor="company-product-product" largura="inteiro">
+            <Campo label="Produto" htmlFor="company-product-product" largura="metade">
               <Select
                 id="company-product-product"
                 value={form.productId}
@@ -429,7 +430,7 @@ function ItemDialog({
               />
             </Campo>
           ) : null}
-          <Campo label="Quantidade" htmlFor="company-product-quantity" largura="medio">
+          <Campo label="Quantidade" htmlFor="company-product-quantity" largura="curto">
             <input
               id="company-product-quantity"
               inputMode="decimal"
@@ -438,10 +439,9 @@ function ItemDialog({
               className="border-border-strong bg-surface text-text"
             />
           </Campo>
-          <Campo label="Preço estimado (R$)" htmlFor="company-product-price" largura="medio">
-            <input
+          <Campo label="Preço estimado (R$)" htmlFor="company-product-price" largura="curto">
+            <InputDeReais
               id="company-product-price"
-              inputMode="decimal"
               value={form.estimatedPrice}
               onChange={(event) => setForm({ ...form, estimatedPrice: event.target.value })}
               className="border-border-strong bg-surface text-text"

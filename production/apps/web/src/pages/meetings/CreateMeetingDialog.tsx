@@ -131,8 +131,7 @@ function CreateMeetingDialogInterno({
         </Button>
       }
       title="Nova reunião"
-      description="Cria uma reunião real no CMCRM."
-      tamanho="curto"
+      tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -141,13 +140,13 @@ function CreateMeetingDialogInterno({
           <Campo
             label="Título"
             htmlFor="meeting-title"
-            largura="inteiro"
+            largura="metade"
             error={Boolean(errors.title)}
             help={errors.title?.message}
           >
             <Input id="meeting-title" error={Boolean(errors.title)} {...register("title")} />
           </Campo>
-          <Campo label="Tipo" htmlFor="meeting-kind" largura="metade">
+          <Campo label="Tipo" htmlFor="meeting-kind" largura="curto">
             <Selecao
               id="meeting-kind"
               value={watch("kind")}
@@ -158,7 +157,7 @@ function CreateMeetingDialogInterno({
           <Campo
             label="Data e hora"
             htmlFor="meeting-scheduled-at"
-            largura="metade"
+            largura="curto"
             error={Boolean(errors.scheduledAt)}
             help={errors.scheduledAt?.message}
           >

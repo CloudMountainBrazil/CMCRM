@@ -666,7 +666,7 @@ export class TodayOverviewService {
     const contasSemDono = canQueueOwnerless
       ? await guard(
           ["contas_sem_dono"],
-          "as contas sem dono",
+          "as contas sem responsável",
           () => this.readOwnerlessCompanies(tenantContext),
           null as Awaited<ReturnType<TodayOverviewService["readOwnerlessCompanies"]>> | null,
         )

@@ -126,7 +126,7 @@ export function AdminAiAutonomyPage() {
       active="ia-autonomia"
       title="Autonomia"
       publishTitle
-      description="Níveis de autonomia real por agente — do desligamento total até pacotes de aprovação."
+      description="Níveis de autonomia por agente — do desligamento total até pacotes de aprovação."
     >
       <SectionCard bodyClassName="flex flex-col gap-2">
         <div className="flex items-center justify-between">

@@ -142,7 +142,7 @@ export function CreateProfileDialog({
         </Button>
       }
       title="Novo perfil de acesso"
-      description="Marque só o que este perfil pode fazer. O que ficar desmarcado é recusado pelo backend com 403 real, não apenas escondido na tela."
+      description="Marque só o que este perfil pode fazer. O que ficar desmarcado é recusado pelo sistema, não só escondido na tela."
       tamanho="longo"
       open={open}
       onOpenChange={(next) => {

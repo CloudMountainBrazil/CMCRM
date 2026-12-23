@@ -190,7 +190,7 @@ export function AdminOrganizationPage() {
         </h4>
         <p className="font-sans type-aux text-text-soft">
           Nome de exibição, cidade, logo, plano, módulos, vigência do contrato, status da licença e
-          o último heartbeat agora vivem em <strong>Administração → Subscrição</strong>, junto com a
+          o último contato agora ficam em <strong>Administração → Subscrição</strong>, junto com a
           chave da API e o histórico de mensagens recebidas. São dados que o CMSaaS mantém sobre
           esta instalação — esta tela guarda o que é da sua organização.
         </p>
@@ -251,7 +251,7 @@ export function AdminOrganizationPage() {
             </>
           ) : (
             <p className="font-sans type-aux text-text-muted">
-              Nenhum ciclo de billing real ainda — nenhuma chamada de IA governada foi feita.
+              Ainda não há consumo a cobrar: nenhuma chamada de IA foi feita.
             </p>
           )}
 

@@ -68,7 +68,7 @@ const AUSENTE = "—";
 
 const LEGENDA_DO_CICLO: Record<AiUsageDto["cycleSource"], string> = {
   cmsaas: "ciclo de faturamento do CMSaaS",
-  heartbeat: "último ciclo recebido no heartbeat",
+  heartbeat: "último ciclo recebido do CMSaaS",
   "mes-corrente": "mês corrente — nenhum ciclo recebido do CMSaaS",
 };
 

@@ -301,7 +301,6 @@ function CreateCompanyDialogInterno({
         </button>
       }
       title="Nova empresa"
-      description="Cria uma empresa real no CMCRM."
       tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
@@ -382,11 +381,11 @@ function CreateCompanyDialogInterno({
               options={TYPE_OPTIONS}
             />
           </Campo>
-          <Campo label="Setor" htmlFor="company-sector" largura="medio">
-            <Input id="company-sector" {...register("sector")} />
-          </Campo>
           <Campo label="Segmento (opcional)" htmlFor="company-segment" largura="medio">
             <Input id="company-segment" {...register("segment")} />
+          </Campo>
+          <Campo label="Setor" htmlFor="company-sector" largura="largo">
+            <Input id="company-sector" {...register("sector")} />
           </Campo>
         </Secao>
         <Secao titulo="Relacionamento">
@@ -398,7 +397,7 @@ function CreateCompanyDialogInterno({
             />
           </Campo>
           <Campo
-            label="Dono (opcional)"
+            label="Responsável (opcional)"
             htmlFor="company-owner"
             help={ownersError ?? (ownersLoading ? "Carregando usuários…" : undefined)}
             error={Boolean(ownersError)}

@@ -130,20 +130,19 @@ function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateL
         </button>
       }
       title="Novo lead"
-      description="Cria um lead real no CMCRM."
-      tamanho="curto"
+      tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
         <Grade>
-          <Campo label="Nome do contato (opcional)" htmlFor="lead-contact-name" largura="largo">
+          <Campo label="Nome do contato (opcional)" htmlFor="lead-contact-name" largura="metade">
             <Input id="lead-contact-name" {...register("contactName")} />
           </Campo>
           <Campo
             label="Origem"
             htmlFor="lead-origin"
-            largura="medio"
+            largura="curto"
             error={Boolean(errors.origin)}
             help={errors.origin?.message}
           >
@@ -163,7 +162,7 @@ function CreateLeadDialogInterno({ onCreated, triggerLabel = "+ Lead" }: CreateL
           <Campo
             label="Canal / contato"
             htmlFor="lead-channel"
-            largura="inteiro"
+            largura="curto"
             error={Boolean(errors.channelHandle)}
             help={errors.channelHandle?.message}
           >

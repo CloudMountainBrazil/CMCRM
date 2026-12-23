@@ -95,6 +95,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
 
   return (
     <FormDialog
+      tamanho="longo"
       trigger={
         <button
           type="button"
@@ -112,23 +113,23 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
           <Campo
             label="Nome"
             htmlFor="edit-group-name"
-            largura="inteiro"
+            largura="metade"
             error={Boolean(errors.name)}
             help={errors.name?.message}
           >
             <Input id="edit-group-name" error={Boolean(errors.name)} {...register("name")} />
           </Campo>
-          <Campo label="Setor" htmlFor="edit-group-sector" largura="medio">
+          <Campo label="Setor" htmlFor="edit-group-sector" largura="metade">
             <Input id="edit-group-sector" {...register("sector")} />
           </Campo>
           <Campo
             label="Classificação (opcional)"
             htmlFor="edit-group-classification"
-            largura="medio"
+            largura="metade"
           >
             <Input id="edit-group-classification" {...register("classification")} />
           </Campo>
-          <Campo label="Potencial" htmlFor="edit-group-potential" largura="medio">
+          <Campo label="Potencial" htmlFor="edit-group-potential" largura="metade">
             <select
               id="edit-group-potential"
               value={watch("potential")}

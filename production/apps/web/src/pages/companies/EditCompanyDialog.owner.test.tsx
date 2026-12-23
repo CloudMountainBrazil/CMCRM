@@ -82,7 +82,7 @@ function comoUsuario(capabilities: string[]) {
 async function abrir(company: CompanyDetailDto) {
   render(<EditCompanyDialog company={company} onUpdated={vi.fn()} />);
   await userEvent.click(screen.getByRole("button", { name: "Editar" }));
-  const dono = await screen.findByRole("combobox", { name: "Dono (responsável)" });
+  const dono = await screen.findByRole("combobox", { name: "Responsável" });
   await waitFor(() => expect(listUsersMock).toHaveBeenCalled());
   return dono;
 }

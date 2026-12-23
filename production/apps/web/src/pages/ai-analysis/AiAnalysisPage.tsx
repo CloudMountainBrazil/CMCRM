@@ -298,7 +298,7 @@ export function AiAnalysisPage() {
 
   usePageChrome({
     subtitle:
-      "Peça uma análise em português. A IA consulta o dado real da organização e decide quantos gráficos a resposta precisa — e você pode refinar o resultado conversando com ela.",
+      "Peça uma análise em português. A IA consulta os dados da organização e decide quantos gráficos a resposta precisa — e você pode refinar o resultado conversando com ela.",
   });
 
   if (loading) return <SkeletonStack />;
@@ -482,7 +482,10 @@ export function AiAnalysisPage() {
           className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1"
         >
           {podeEscrever ? (
-            <SideCard title="Sugestões do seu dado" hint="Variação detectada no banco, sem IA.">
+            <SideCard
+              title="Sugestões do seu dado"
+              hint="Variação detectada nos seus dados, sem IA."
+            >
               {suggestions.length === 0 ? (
                 <p className="font-sans type-aux text-text-muted">
                   Nenhuma variação relevante entre este mês e o anterior.

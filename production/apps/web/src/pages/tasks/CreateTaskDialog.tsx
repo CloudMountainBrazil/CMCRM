@@ -151,7 +151,6 @@ function CreateTaskDialogInterno({
         )
       }
       title="Nova tarefa"
-      description="Cria uma tarefa real no CMCRM."
       tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
@@ -161,14 +160,11 @@ function CreateTaskDialogInterno({
           <Campo
             label="Título"
             htmlFor="task-title"
-            largura="inteiro"
+            largura="metade"
             error={Boolean(errors.title)}
             help={errors.title?.message}
           >
             <Input id="task-title" error={Boolean(errors.title)} {...register("title")} />
-          </Campo>
-          <Campo label="Descrição (opcional)" htmlFor="task-description" largura="inteiro">
-            <Input id="task-description" {...register("description")} />
           </Campo>
           <Campo label="Responsável (opcional)" htmlFor="task-assignee" largura="metade">
             <Selecao
@@ -181,6 +177,9 @@ function CreateTaskDialogInterno({
               ]}
             />
           </Campo>
+          <Campo label="Descrição (opcional)" htmlFor="task-description" largura="inteiro">
+            <Input id="task-description" {...register("description")} />
+          </Campo>
           <Campo label="Prioridade" htmlFor="task-priority" largura="curto">
             <Selecao
               id="task-priority"
@@ -192,7 +191,7 @@ function CreateTaskDialogInterno({
           <Campo label="Prazo (opcional)" htmlFor="task-due" largura="curto">
             <Input id="task-due" type="date" {...register("dueAt")} />
           </Campo>
-          <Campo label="Empresa (opcional)" htmlFor="task-company" largura="medio">
+          <Campo label="Empresa (opcional)" htmlFor="task-company" largura="metade">
             <Selecao
               id="task-company"
               value={watch("companyId")}
@@ -203,7 +202,7 @@ function CreateTaskDialogInterno({
               ]}
             />
           </Campo>
-          <Campo label="Oportunidade (opcional)" htmlFor="task-opportunity" largura="medio">
+          <Campo label="Oportunidade (opcional)" htmlFor="task-opportunity" largura="metade">
             <Selecao
               id="task-opportunity"
               value={watch("opportunityId")}
@@ -214,7 +213,7 @@ function CreateTaskDialogInterno({
               ]}
             />
           </Campo>
-          <Campo label="Pessoa (opcional)" htmlFor="task-person" largura="medio">
+          <Campo label="Pessoa (opcional)" htmlFor="task-person" largura="metade">
             <Selecao
               id="task-person"
               value={watch("personId")}

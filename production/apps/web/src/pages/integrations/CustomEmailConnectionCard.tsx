@@ -242,8 +242,9 @@ function CustomEmailConnectionDialog({
 
   return (
     <FormDialog
+      tamanho="longo"
       title="Conectar e-mail (IMAP/SMTP)"
-      description="A conexão é testada de verdade (handshake real) antes de salvar — se a credencial não autenticar, nada é persistido."
+      description="A conexão é testada antes de salvar. Se o usuário ou a senha não forem aceitos, nada é gravado."
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -257,7 +258,7 @@ function CustomEmailConnectionDialog({
             <Campo
               label="Host"
               htmlFor="ce-imap-host"
-              largura="largo"
+              largura="tres"
               error={Boolean(errors.imapHost)}
               help={errors.imapHost?.message}
             >
@@ -271,7 +272,7 @@ function CustomEmailConnectionDialog({
             <Campo
               label="Porta"
               htmlFor="ce-imap-port"
-              largura="medio"
+              largura="curto"
               error={Boolean(errors.imapPort)}
               help={errors.imapPort?.message}
             >
@@ -292,7 +293,7 @@ function CustomEmailConnectionDialog({
             <Campo
               label="Host"
               htmlFor="ce-smtp-host"
-              largura="largo"
+              largura="tres"
               error={Boolean(errors.smtpHost)}
               help={errors.smtpHost?.message}
             >
@@ -306,7 +307,7 @@ function CustomEmailConnectionDialog({
             <Campo
               label="Porta"
               htmlFor="ce-smtp-port"
-              largura="medio"
+              largura="curto"
               error={Boolean(errors.smtpPort)}
               help={errors.smtpPort?.message}
             >

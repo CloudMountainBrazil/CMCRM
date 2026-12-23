@@ -11,7 +11,15 @@ import {
   updateProduct,
   type ProductDto,
 } from "../../api/products.js";
-import { Acoes, Campo, FormDialog, Grade, Input, Selecao } from "../../shared/Formulario.js";
+import {
+  InputDeReais,
+  Acoes,
+  Campo,
+  FormDialog,
+  Grade,
+  Input,
+  Selecao,
+} from "../../shared/Formulario.js";
 
 const STATUS_OPTIONS = [
   { value: "ativo", label: "Ativo" },
@@ -212,6 +220,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
 
   return (
     <FormDialog
+      tamanho="longo"
       trigger={
         <button
           type="button"
@@ -221,7 +230,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
         </button>
       }
       title={`Editar ${product.name}`}
-      description="Altera ou remove um item real do catálogo do CMCRM."
+      description="Altere ou remova este item do catálogo."
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -241,7 +250,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
             <Campo
               label="Código"
               htmlFor={`product-${product.id}-code`}
-              largura="medio"
+              largura="curto"
               error={Boolean(errors.code)}
               help={errors.code?.message}
             >
@@ -254,7 +263,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
             <Campo
               label="Nome"
               htmlFor={`product-${product.id}-name`}
-              largura="largo"
+              largura="metade"
               error={Boolean(errors.name)}
               help={errors.name?.message}
             >
@@ -264,12 +273,8 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
                 {...register("name")}
               />
             </Campo>
-            <Campo
-              label="Descrição (opcional)"
-              htmlFor={`product-${product.id}-description`}
-              largura="inteiro"
-            >
-              <Input id={`product-${product.id}-description`} {...register("description")} />
+            <Campo label="Unidade" htmlFor={`product-${product.id}-unit`} largura="curto">
+              <Input id={`product-${product.id}-unit`} {...register("unit")} />
             </Campo>
             <Campo
               label="Categoria (opcional)"
@@ -278,9 +283,6 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
             >
               <Input id={`product-${product.id}-category`} {...register("category")} />
             </Campo>
-            <Campo label="Unidade" htmlFor={`product-${product.id}-unit`} largura="curto">
-              <Input id={`product-${product.id}-unit`} {...register("unit")} />
-            </Campo>
             <Campo
               label="Preço de referência"
               htmlFor={`product-${product.id}-price`}
@@ -288,20 +290,28 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
               error={Boolean(errors.referencePrice)}
               help={errors.referencePrice?.message}
             >
-              <Input
+              <InputDeReais
                 id={`product-${product.id}-price`}
                 inputMode="decimal"
                 error={Boolean(errors.referencePrice)}
                 {...register("referencePrice")}
+                value={watch("referencePrice") ?? ""}
               />
             </Campo>
-            <Campo label="Situação" htmlFor={`product-${product.id}-status`} largura="medio">
+            <Campo label="Situação" htmlFor={`product-${product.id}-status`} largura="curto">
               <Selecao
                 id={`product-${product.id}-status`}
                 value={watch("status")}
                 onValueChange={(value) => setValue("status", value)}
                 options={STATUS_OPTIONS}
               />
+            </Campo>
+            <Campo
+              label="Descrição (opcional)"
+              htmlFor={`product-${product.id}-description`}
+              largura="inteiro"
+            >
+              <Input id={`product-${product.id}-description`} {...register("description")} />
             </Campo>
           </Grade>
           {error ? <InlineError message={error} /> : null}

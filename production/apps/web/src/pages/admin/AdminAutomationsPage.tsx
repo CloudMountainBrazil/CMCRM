@@ -225,7 +225,7 @@ function CriarTarefaFields({ form, setForm }: { form: FormState; setForm: SetFor
           onChange={(event) => setForm((f) => ({ ...f, taskTitle: event.target.value }))}
         />
       </Field>
-      <Field label="Descrição (opcional)" htmlFor="auto-task-description">
+      <Field label="Descrição (opcional)" htmlFor="auto-task-description" largura="inteiro">
         <Textarea
           id="auto-task-description"
           rows={2}
@@ -248,7 +248,7 @@ function CriarTarefaFields({ form, setForm }: { form: FormState; setForm: SetFor
         />
       </Field>
       <p className="type-aux text-text-muted">
-        A tarefa vai ao dono do registro que disparou a automação.
+        A tarefa vai ao responsável pelo registro que disparou a automação.
       </p>
     </>
   );
@@ -290,7 +290,7 @@ function NotificarFields({ form, setForm }: { form: FormState; setForm: SetForm 
           onChange={(event) => setForm((f) => ({ ...f, notifyTitle: event.target.value }))}
         />
       </Field>
-      <Field label="Mensagem (opcional)" htmlFor="auto-notify-body">
+      <Field label="Mensagem (opcional)" htmlFor="auto-notify-body" largura="inteiro">
         <Textarea
           id="auto-notify-body"
           rows={2}
@@ -374,7 +374,7 @@ function EnviarEmailFields({ form, setForm }: { form: FormState; setForm: SetFor
           onChange={(event) => setForm((f) => ({ ...f, emailSubject: event.target.value }))}
         />
       </Field>
-      <Field label="Corpo" htmlFor="auto-email-body">
+      <Field largura="inteiro" label="Corpo" htmlFor="auto-email-body">
         <Textarea
           id="auto-email-body"
           rows={3}
@@ -582,7 +582,7 @@ function RuleFormDialog({
       tamanho="longo"
     >
       <div className="formulario-grade">
-        <Field label="Nome" htmlFor="auto-name" largura="inteiro">
+        <Field label="Nome" htmlFor="auto-name" largura={editing ? "inteiro" : "metade"}>
           <Input
             id="auto-name"
             value={form.name}
@@ -592,7 +592,7 @@ function RuleFormDialog({
 
         {!editing ? (
           <>
-            <Field label="Entidade" htmlFor="auto-entity" largura="medio">
+            <Field label="Entidade" htmlFor="auto-entity" largura="curto">
               <Select
                 id="auto-entity"
                 value={form.entityType}
@@ -605,7 +605,7 @@ function RuleFormDialog({
                 }))}
               />
             </Field>
-            <Field label="Gatilho" htmlFor="auto-trigger" largura="medio">
+            <Field label="Gatilho" htmlFor="auto-trigger" largura="curto">
               <Select
                 id="auto-trigger"
                 value={form.triggerType}
@@ -661,27 +661,27 @@ function RuleFormDialog({
               : `A regra dispara quando ${condicaoEmFrase}.`}
         </p>
 
-        {!editing ? (
-          <Field label="Ação" htmlFor="auto-action" largura="medio">
-            <Select
-              id="auto-action"
-              value={form.actionType}
-              onValueChange={(value) =>
-                setForm((f) => ({ ...f, actionType: value as AutomationActionType }))
-              }
-              options={AUTOMATION_ACTION_TYPES.map((actionType) => ({
-                value: actionType,
-                label: ACTION_LABEL[actionType],
-              }))}
-            />
-          </Field>
-        ) : (
-          <p data-largura="inteiro" className="type-aux text-text-muted">
-            Ação: {ACTION_LABEL[form.actionType]}
-          </p>
-        )}
+        <div data-largura="inteiro" className="formulario-grade">
+          {!editing ? (
+            <Field label="Ação" htmlFor="auto-action" largura="metade">
+              <Select
+                id="auto-action"
+                value={form.actionType}
+                onValueChange={(value) =>
+                  setForm((f) => ({ ...f, actionType: value as AutomationActionType }))
+                }
+                options={AUTOMATION_ACTION_TYPES.map((actionType) => ({
+                  value: actionType,
+                  label: ACTION_LABEL[actionType],
+                }))}
+              />
+            </Field>
+          ) : (
+            <p data-largura="metade" className="type-aux text-text-muted">
+              Ação: {ACTION_LABEL[form.actionType]}
+            </p>
+          )}
 
-        <div data-largura="inteiro" className="flex flex-col gap-3">
           <ActionPayloadFields
             form={form}
             setForm={setForm}

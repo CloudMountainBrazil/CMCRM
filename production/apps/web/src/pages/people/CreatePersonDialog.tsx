@@ -111,8 +111,7 @@ function CreatePersonDialogInterno({
         </button>
       }
       title="Nova pessoa"
-      description="Cria um contato real no CMCRM."
-      tamanho="curto"
+      tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
     >
@@ -121,22 +120,16 @@ function CreatePersonDialogInterno({
           <Campo
             label="Nome"
             htmlFor="person-name"
-            largura="inteiro"
+            largura="metade"
             error={Boolean(errors.name)}
             help={errors.name?.message}
           >
             <Input id="person-name" error={Boolean(errors.name)} {...register("name")} />
           </Campo>
-          <Campo label="Cargo (opcional)" htmlFor="person-title">
-            <Input id="person-title" {...register("title")} />
-          </Campo>
-          <Campo label="Departamento (opcional)" htmlFor="person-department">
-            <Input id="person-department" {...register("department")} />
-          </Campo>
           <Campo
             label="E-mail (opcional)"
             htmlFor="person-email"
-            largura="largo"
+            largura="metade"
             error={Boolean(errors.email)}
             help={errors.email?.message}
           >
@@ -147,8 +140,14 @@ function CreatePersonDialogInterno({
               {...register("email")}
             />
           </Campo>
-          <Campo label="Telefone (opcional)" htmlFor="person-phone" largura="medio">
+          <Campo label="Telefone (opcional)" htmlFor="person-phone" largura="curto">
             <Input id="person-phone" type="tel" {...register("phone")} />
+          </Campo>
+          <Campo label="Cargo (opcional)" htmlFor="person-title" largura="curto">
+            <Input id="person-title" {...register("title")} />
+          </Campo>
+          <Campo label="Departamento (opcional)" htmlFor="person-department" largura="metade">
+            <Input id="person-department" {...register("department")} />
           </Campo>
           <CustomFieldsCreateFields
             entityType="person"

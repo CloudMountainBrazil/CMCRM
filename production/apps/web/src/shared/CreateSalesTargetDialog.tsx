@@ -3,7 +3,7 @@ import { ComEscrita } from "./ComEscrita.js";
 import { useEffect, useState } from "react";
 import type { ButtonHTMLAttributes } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
 import { InlineError } from "./InlineError.js";
 import { ApiError } from "../api/client.js";
@@ -12,7 +12,16 @@ import { createSalesTarget } from "../api/sales-targets.js";
 import { dateInputValueToIso, formatCurrencyBRL } from "../pages/opportunities/format.js";
 import type { TeamDto, UserDto } from "../api/users-teams.js";
 import { temCapacidade, useUsuarioDaSessao } from "../shell/useSession.js";
-import { Acoes, Campo, FormDialog, Grade, Input, Selecao } from "./Formulario.js";
+import {
+  type Largura,
+  InputDeReais,
+  Acoes,
+  Campo,
+  FormDialog,
+  Grade,
+  Input,
+  Selecao,
+} from "./Formulario.js";
 
 /**
  * **O diálogo de criação de meta, uma implementação só** — extraído de `ReportsPage` na Fase 1
@@ -194,6 +203,7 @@ function CreateSalesTargetForm({
   const scope = watch("scope");
   const personal = watch("personal") || modoPessoal;
   const metricKey = watch("metricKey");
+  const larguraDoPeriodo = larguraPara(personal);
   const selectedMetric = metrics.find((metric) => metric.key === metricKey) ?? null;
 
   const targetValueLabel = selectedMetric
@@ -252,6 +262,7 @@ function CreateSalesTargetForm({
 
   return (
     <FormDialog
+      tamanho="longo"
       trigger={
         <Button type="button" variant="primary">
           {triggerLabel}
@@ -281,7 +292,7 @@ function CreateSalesTargetForm({
 
           {!personal ? (
             <>
-              <Campo label="Alvo" htmlFor="target-type" largura="metade">
+              <Campo label="Alvo" htmlFor="target-type" largura={larguraDoAlvo(scope)}>
                 <Selecao
                   id="target-type"
                   value={scope}
@@ -296,7 +307,7 @@ function CreateSalesTargetForm({
                 <Campo
                   label={scope === "vendedor" ? "Vendedor" : "Equipe"}
                   htmlFor="target-id"
-                  largura="metade"
+                  largura="curto"
                   error={Boolean(errors.targetId)}
                   help={errors.targetId?.message}
                 >
@@ -312,9 +323,27 @@ function CreateSalesTargetForm({
           ) : null}
 
           <Campo
+            label="Início do período"
+            htmlFor="target-period-start"
+            largura={larguraDoPeriodo}
+            error={Boolean(errors.periodStart)}
+            help={errors.periodStart?.message}
+          >
+            <Input id="target-period-start" type="date" {...register("periodStart")} />
+          </Campo>
+          <Campo
+            label="Fim do período"
+            htmlFor="target-period-end"
+            largura={larguraDoPeriodo}
+            error={Boolean(errors.periodEnd)}
+            help={errors.periodEnd?.message}
+          >
+            <Input id="target-period-end" type="date" {...register("periodEnd")} />
+          </Campo>
+          <Campo
             label="Métrica"
             htmlFor="target-metric"
-            largura="inteiro"
+            largura="tres"
             error={Boolean(errors.metricKey)}
             help={selectedMetric?.sourceNote ?? errors.metricKey?.message}
           >
@@ -346,37 +375,13 @@ function CreateSalesTargetForm({
           ) : null}
 
           <Campo
-            label="Início do período"
-            htmlFor="target-period-start"
-            largura="medio"
-            error={Boolean(errors.periodStart)}
-            help={errors.periodStart?.message}
-          >
-            <Input id="target-period-start" type="date" {...register("periodStart")} />
-          </Campo>
-          <Campo
-            label="Fim do período"
-            htmlFor="target-period-end"
-            largura="medio"
-            error={Boolean(errors.periodEnd)}
-            help={errors.periodEnd?.message}
-          >
-            <Input id="target-period-end" type="date" {...register("periodEnd")} />
-          </Campo>
-          <Campo
             label={targetValueLabel}
             htmlFor="target-amount"
-            largura="medio"
+            largura="curto"
             error={Boolean(errors.targetValue)}
             help={errors.targetValue?.message}
           >
-            <Input
-              id="target-amount"
-              type="number"
-              min="0"
-              step="0.01"
-              {...register("targetValue")}
-            />
+            {campoDoValor(selectedMetric?.unit, register("targetValue"), watch("targetValue"))}
           </Campo>
         </Grade>
         {error ? <InlineError message={error} /> : null}
@@ -384,6 +389,26 @@ function CreateSalesTargetForm({
       </form>
     </FormDialog>
   );
+}
+
+/** Sem vendedor/equipe ao lado, o "Alvo" ocupa duas colunas. */
+function larguraDoAlvo(scope: string): Largura {
+  return scope === "organizacao" ? "metade" : "curto";
+}
+
+/** Meta pessoal não tem alvo: as datas dividem a linha. */
+function larguraPara(personal: boolean): Largura {
+  return personal ? "metade" : "curto";
+}
+
+/** Máscara de reais só quando a unidade da métrica é BRL; o valor enviado não muda. */
+function campoDoValor(
+  unit: MetricDefinitionDto["unit"] | undefined,
+  registro: UseFormRegisterReturn,
+  valor: string | number | undefined,
+) {
+  const comum = { id: "target-amount", type: "number", min: "0", step: "0.01", ...registro };
+  return unit === "BRL" ? <InputDeReais {...comum} value={valor ?? ""} /> : <Input {...comum} />;
 }
 
 const UNIT_LABEL: Record<MetricDefinitionDto["unit"], string> = {

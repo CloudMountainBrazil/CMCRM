@@ -301,7 +301,7 @@ function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposa
         </Button>
       }
       title="Nova proposta"
-      description="Cria uma proposta real vinculada a esta oportunidade, com itens do catálogo."
+      description="Monte a proposta desta oportunidade com itens do catálogo."
       open={open}
       onOpenChange={handleOpenChange}
       tamanho="longo"
@@ -378,7 +378,7 @@ function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposa
               className="min-h-[56px] w-full rounded-lg border border-border-strong bg-surface px-3 py-2 font-sans text-xs text-text outline-none focus:border-accent"
             />
           </Campo>
-          <Campo label="Válida até (opcional)" htmlFor="proposal-valid-until" largura="medio">
+          <Campo label="Válida até (opcional)" htmlFor="proposal-valid-until" largura="curto">
             <Input
               id="proposal-valid-until"
               type="date"
@@ -386,7 +386,7 @@ function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposa
               onChange={(event) => setValidUntil(event.target.value)}
             />
           </Campo>
-          <Campo label="Responsável (opcional)" htmlFor="proposal-responsible" largura="largo">
+          <Campo label="Responsável (opcional)" htmlFor="proposal-responsible" largura="tres">
             <Select
               id="proposal-responsible"
               value={responsibleUserId}
@@ -400,8 +400,7 @@ function CreateProposalDialogInterno({ opportunityId, onCreated }: CreateProposa
         </Grade>
 
         <p className="font-sans type-aux text-text-muted">
-          Estimativa: {formatCurrencyBRL(estimatedTotal)} (o valor real é calculado pelo backend ao
-          salvar)
+          Estimativa: {formatCurrencyBRL(estimatedTotal)} (o valor final é calculado ao salvar)
         </p>
         {error ? <InlineError message={error} /> : null}
         <Acoes rotulo="Criar proposta" rotuloEnviando="Criando…" enviando={submitting} />

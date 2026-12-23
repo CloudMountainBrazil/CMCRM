@@ -399,7 +399,7 @@ export class SalesTargetsService {
       if (existing.userId !== viewer.userId) {
         // Quem lê todas as metas já sabe que ela existe: 403. Os demais: 404 (nem enumerável).
         if (this.seesAllTargets(viewer))
-          throw new ForbiddenException("meta pessoal só o dono altera");
+          throw new ForbiddenException("meta pessoal só o responsável altera");
         throw new NotFoundException("meta não encontrada");
       }
       return existing;
