@@ -7,14 +7,13 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Dialog as RadixDialog } from "radix-ui";
-import { X } from "lucide-react";
 import { ApiError } from "../../api/client.js";
 import { createPerson, type PersonListItemDto } from "../../api/people.js";
 import {
   CustomFieldsCreateFields,
   type CustomFieldScalarValue,
 } from "../../shared/CustomFieldsSection.js";
+import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 const createPersonSchema = z.object({
   name: z.string().min(1, "Informe o nome."),
@@ -100,8 +99,8 @@ function CreatePersonDialogInterno({
   if (!podeEscrever) return null;
 
   return (
-    <RadixDialog.Root open={open} onOpenChange={handleOpenChange}>
-      <RadixDialog.Trigger asChild>
+    <FormDialog
+      trigger={
         <button
           type="button"
           disabled={escrita.desabilitado}
@@ -110,103 +109,59 @@ function CreatePersonDialogInterno({
         >
           {triggerLabel}
         </button>
-      </RadixDialog.Trigger>
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl bg-surface p-5 shadow-2xl outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
-                Nova pessoa
-              </RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            <RadixDialog.Description className="font-sans type-aux text-text-soft">
-              Cria um contato real no CMCRM.
-            </RadixDialog.Description>
-            <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="person-name" className="type-eyebrow text-text-soft">
-                  Nome
-                </label>
-                <input
-                  id="person-name"
-                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.name ? "border-danger" : "border-border-strong"}`}
-                  {...register("name")}
-                />
-                {errors.name ? (
-                  <span className="font-sans type-aux text-danger">{errors.name.message}</span>
-                ) : null}
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="person-title" className="type-eyebrow text-text-soft">
-                  Cargo (opcional)
-                </label>
-                <input
-                  id="person-title"
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                  {...register("title")}
-                />
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="person-department" className="type-eyebrow text-text-soft">
-                  Departamento (opcional)
-                </label>
-                <input
-                  id="person-department"
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                  {...register("department")}
-                />
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="person-email" className="type-eyebrow text-text-soft">
-                  E-mail (opcional)
-                </label>
-                <input
-                  id="person-email"
-                  type="email"
-                  className={`h-[34px] rounded-lg border bg-surface px-2.5 font-sans text-xs text-text focus:border-accent ${errors.email ? "border-danger" : "border-border-strong"}`}
-                  {...register("email")}
-                />
-                {errors.email ? (
-                  <span className="font-sans type-aux text-danger">{errors.email.message}</span>
-                ) : null}
-              </div>
-              <div className="flex max-w-80 flex-col gap-1.5">
-                <label htmlFor="person-phone" className="type-eyebrow text-text-soft">
-                  Telefone (opcional)
-                </label>
-                <input
-                  id="person-phone"
-                  className="h-[34px] rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text focus:border-accent"
-                  {...register("phone")}
-                />
-              </div>
-              <CustomFieldsCreateFields
-                entityType="person"
-                values={customFieldValues}
-                onChange={(definitionId, value) =>
-                  setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
-                }
-              />
-              {error ? <InlineError message={error} /> : null}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {submitting ? "Criando…" : "Criar pessoa"}
-              </button>
-            </form>
-          </RadixDialog.Content>
-        </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
+      }
+      title="Nova pessoa"
+      description="Cria um contato real no CMCRM."
+      tamanho="curto"
+      open={open}
+      onOpenChange={handleOpenChange}
+    >
+      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <Grade>
+          <Campo
+            label="Nome"
+            htmlFor="person-name"
+            largura="inteiro"
+            error={Boolean(errors.name)}
+            help={errors.name?.message}
+          >
+            <Input id="person-name" error={Boolean(errors.name)} {...register("name")} />
+          </Campo>
+          <Campo label="Cargo (opcional)" htmlFor="person-title">
+            <Input id="person-title" {...register("title")} />
+          </Campo>
+          <Campo label="Departamento (opcional)" htmlFor="person-department">
+            <Input id="person-department" {...register("department")} />
+          </Campo>
+          <Campo
+            label="E-mail (opcional)"
+            htmlFor="person-email"
+            largura="largo"
+            error={Boolean(errors.email)}
+            help={errors.email?.message}
+          >
+            <Input
+              id="person-email"
+              type="email"
+              error={Boolean(errors.email)}
+              {...register("email")}
+            />
+          </Campo>
+          <Campo label="Telefone (opcional)" htmlFor="person-phone" largura="medio">
+            <Input id="person-phone" type="tel" {...register("phone")} />
+          </Campo>
+          <CustomFieldsCreateFields
+            entityType="person"
+            values={customFieldValues}
+            onChange={(definitionId, value) =>
+              setCustomFieldValues((prev) => ({ ...prev, [definitionId]: value }))
+            }
+          />
+        </Grade>
+        {error ? <InlineError message={error} /> : null}
+        <Acoes rotulo="Criar pessoa" rotuloEnviando="Criando…" enviando={submitting} />
+      </form>
+    </FormDialog>
   );
 }
 

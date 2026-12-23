@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Dialog, Field, Input, Select } from "./ui.js";
+import { Button } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
 import { listOpportunities, type OpportunityListItemDto } from "../../api/opportunities.js";
@@ -15,6 +15,7 @@ import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { createTask, type TaskDto } from "../../api/tasks.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { dateOnlyToIsoBusinessNoon } from "./format.js";
+import { Acoes, Campo, FormDialog, Grade, Input, Selecao } from "../../shared/Formulario.js";
 
 const NONE = "";
 
@@ -136,7 +137,7 @@ function CreateTaskDialogInterno({
   if (!podeEscrever) return null;
 
   return (
-    <Dialog
+    <FormDialog
       trigger={
         trigger ?? (
           <Button
@@ -151,82 +152,84 @@ function CreateTaskDialogInterno({
       }
       title="Nova tarefa"
       description="Cria uma tarefa real no CMCRM."
+      tamanho="longo"
       open={open}
       onOpenChange={handleOpenChange}
     >
-      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field
-          label="Título"
-          htmlFor="task-title"
-          error={Boolean(errors.title)}
-          help={errors.title?.message}
-        >
-          <Input id="task-title" error={Boolean(errors.title)} {...register("title")} />
-        </Field>
-        <Field label="Descrição (opcional)" htmlFor="task-description">
-          <Input id="task-description" {...register("description")} />
-        </Field>
-        <Field label="Responsável (opcional)" htmlFor="task-assignee">
-          <Select
-            id="task-assignee"
-            value={watch("assigneeUserId")}
-            onValueChange={(value) => setValue("assigneeUserId", value)}
-            options={[
-              { value: NONE, label: "Sem responsável" },
-              ...users.map((u) => ({ value: u.id, label: u.name })),
-            ]}
-          />
-        </Field>
-        <Field label="Prioridade" htmlFor="task-priority">
-          <Select
-            id="task-priority"
-            value={watch("priority")}
-            onValueChange={(value) => setValue("priority", value)}
-            options={PRIORITY_OPTIONS}
-          />
-        </Field>
-        <Field label="Prazo (opcional)" htmlFor="task-due">
-          <Input id="task-due" type="date" {...register("dueAt")} />
-        </Field>
-        <Field label="Empresa (opcional)" htmlFor="task-company">
-          <Select
-            id="task-company"
-            value={watch("companyId")}
-            onValueChange={(value) => setValue("companyId", value)}
-            options={[
-              { value: NONE, label: "Nenhuma" },
-              ...companies.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-          />
-        </Field>
-        <Field label="Oportunidade (opcional)" htmlFor="task-opportunity">
-          <Select
-            id="task-opportunity"
-            value={watch("opportunityId")}
-            onValueChange={(value) => setValue("opportunityId", value)}
-            options={[
-              { value: NONE, label: "Nenhuma" },
-              ...opportunities.map((o) => ({ value: o.id, label: o.name })),
-            ]}
-          />
-        </Field>
-        <Field label="Pessoa (opcional)" htmlFor="task-person">
-          <Select
-            id="task-person"
-            value={watch("personId")}
-            onValueChange={(value) => setValue("personId", value)}
-            options={[
-              { value: NONE, label: "Nenhuma" },
-              ...people.map((p) => ({ value: p.id, label: p.name })),
-            ]}
-          />
-        </Field>
+      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <Grade>
+          <Campo
+            label="Título"
+            htmlFor="task-title"
+            largura="inteiro"
+            error={Boolean(errors.title)}
+            help={errors.title?.message}
+          >
+            <Input id="task-title" error={Boolean(errors.title)} {...register("title")} />
+          </Campo>
+          <Campo label="Descrição (opcional)" htmlFor="task-description" largura="inteiro">
+            <Input id="task-description" {...register("description")} />
+          </Campo>
+          <Campo label="Responsável (opcional)" htmlFor="task-assignee" largura="metade">
+            <Selecao
+              id="task-assignee"
+              value={watch("assigneeUserId")}
+              onValueChange={(value) => setValue("assigneeUserId", value)}
+              options={[
+                { value: NONE, label: "Sem responsável" },
+                ...users.map((u) => ({ value: u.id, label: u.name })),
+              ]}
+            />
+          </Campo>
+          <Campo label="Prioridade" htmlFor="task-priority" largura="curto">
+            <Selecao
+              id="task-priority"
+              value={watch("priority")}
+              onValueChange={(value) => setValue("priority", value)}
+              options={PRIORITY_OPTIONS}
+            />
+          </Campo>
+          <Campo label="Prazo (opcional)" htmlFor="task-due" largura="curto">
+            <Input id="task-due" type="date" {...register("dueAt")} />
+          </Campo>
+          <Campo label="Empresa (opcional)" htmlFor="task-company" largura="medio">
+            <Selecao
+              id="task-company"
+              value={watch("companyId")}
+              onValueChange={(value) => setValue("companyId", value)}
+              options={[
+                { value: NONE, label: "Nenhuma" },
+                ...companies.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
+          </Campo>
+          <Campo label="Oportunidade (opcional)" htmlFor="task-opportunity" largura="medio">
+            <Selecao
+              id="task-opportunity"
+              value={watch("opportunityId")}
+              onValueChange={(value) => setValue("opportunityId", value)}
+              options={[
+                { value: NONE, label: "Nenhuma" },
+                ...opportunities.map((o) => ({ value: o.id, label: o.name })),
+              ]}
+            />
+          </Campo>
+          <Campo label="Pessoa (opcional)" htmlFor="task-person" largura="medio">
+            <Selecao
+              id="task-person"
+              value={watch("personId")}
+              onValueChange={(value) => setValue("personId", value)}
+              options={[
+                { value: NONE, label: "Nenhuma" },
+                ...people.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
+          </Campo>
+        </Grade>
         {error ? <InlineError message={error} /> : null}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Criando…" : "Criar tarefa"}
-        </Button>
+        <Acoes rotulo="Criar tarefa" rotuloEnviando="Criando…" enviando={submitting} />
       </form>
-    </Dialog>
+    </FormDialog>
   );
 }
 
