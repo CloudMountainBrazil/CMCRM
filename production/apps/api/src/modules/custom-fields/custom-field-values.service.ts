@@ -7,6 +7,7 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import { enqueueFieldChangeRuns } from "../automations/automation-enqueue.js";
 import {
   buildAutomationSnapshot,
+  readNativeFields,
   isEntityArchivedForAutomation,
 } from "../automations/automation-snapshot.js";
 import {
@@ -305,7 +306,8 @@ export class CustomFieldValuesService {
     fieldDefinitionId: string,
   ): Promise<void> {
     if (await isEntityArchivedForAutomation(trx, entityType, entityId)) return;
-    const snapshot = await buildAutomationSnapshot(trx, entityType, entityId, {});
+    const nativeFields = (await readNativeFields(trx, entityType, entityId)) ?? {};
+    const snapshot = await buildAutomationSnapshot(trx, entityType, entityId, nativeFields);
     await enqueueFieldChangeRuns(
       trx,
       organizationId,

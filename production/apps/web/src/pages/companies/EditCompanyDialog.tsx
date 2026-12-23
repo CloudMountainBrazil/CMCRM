@@ -97,7 +97,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
 });
 
 const TYPE_OPTIONS = [
-  { value: "prospect", label: "Prospect" },
+  { value: "prospect", label: "Prospecto" },
   { value: "cliente", label: "Cliente" },
   { value: "parceiro", label: "Parceiro" },
   { value: "distribuidor", label: "Distribuidor" },

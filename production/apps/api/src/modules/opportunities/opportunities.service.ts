@@ -33,6 +33,7 @@ import {
 } from "../automations/automation-enqueue.js";
 import {
   buildAutomationSnapshot,
+  readNativeFields,
   diffNativeFields,
   isEntityArchivedForAutomation,
 } from "../automations/automation-snapshot.js";
@@ -53,21 +54,10 @@ import { filtroDeVertical, resolverEscolha } from "../verticals/vertical-choice.
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
  * `mudanca_campo` — chave igual ao nome da COLUNA, mesma convenção de
- * `COMPANY_AUTOMATION_NATIVE_FIELDS` em `companies.service.ts`. `status`/`stage_id` ficam
+ * `AUTOMATION_NATIVE_FIELDS` em `automation-snapshot.ts`. `status`/`stage_id` ficam
  * de fora de propósito: `update()` nunca os escreve (mover de etapa é só por `moveStage()`,
  * que dispara `mudanca_etapa`, trigger PRÓPRIO — não `mudanca_campo`).
  */
-const OPPORTUNITY_AUTOMATION_NATIVE_FIELDS = [
-  "name",
-  "owner_user_id",
-  "presales_user_id",
-  "origin",
-  "currency",
-  "probability",
-  "deal_type",
-  "vertical_id",
-] as const;
-
 type ViewerScope = OpportunityViewerScope;
 
 /**
@@ -364,11 +354,7 @@ export class OpportunitiesService {
     trx: Transaction<Database>,
     id: string,
   ): Promise<Record<string, unknown>> {
-    return trx
-      .selectFrom("opportunities")
-      .select([...OPPORTUNITY_AUTOMATION_NATIVE_FIELDS])
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
+    return (await readNativeFields(trx, "opportunity", id))!;
   }
 
   /**

@@ -97,3 +97,9 @@ No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakehold
 - **`PUT /api/integrations/catalog/cmpex`**: configura o par. `eventsUrl` é o endereço do CMPEX: https, nome completo, sem caminho (a entrega vai a `{eventsUrl}/api/external/cmcrm/v1/eventos`); a chave de saída não é campo, vem da licença (`pair_key_cmpex`); `wonRequiresAcceptedProposal` só liga com o par do PreSales ativo (400 caso contrário).
 - **`moveStage`** responde 400 ao ganho sem proposta aceita quando a organização ligou essa opção.
 - Contrato completo: `docs/tecnico/cmpex/CMCRM.v2.md`.
+
+## Regras de automação: teste com um registro
+
+`POST /api/automation-rules/simulate` (JWT + Administrador da Organização; só leitura, na transação da própria organização). Corpo: `entityType`, `triggerType`, `entityId` (UUID) e `condition` (opcional). Resposta: `{ passou, condicao }`, em que `condicao` repete a árvore enviada com `passou` em cada nó, `valor` (o que o registro tem) nas cláusulas e `filhos` nos grupos. Registro inexistente ou de outra organização: 404. Não enfileira nem executa. Criar, editar e testar recusam com 400 condição com grupo sem lista, campo vazio ou operador desconhecido.
+
+Os campos nativos que a condição enxerga têm uma fonte só: `AUTOMATION_NATIVE_FIELDS` (`automation-snapshot.ts`). `stage_id` e `status` da oportunidade só entram no gatilho `mudanca_etapa`.

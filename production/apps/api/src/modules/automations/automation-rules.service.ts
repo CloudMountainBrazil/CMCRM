@@ -14,9 +14,14 @@ import {
   type AutomationTriggerType,
 } from "./automations.constants.js";
 import {
+  avaliarPorNo,
   collectCustomFieldConditionIds,
+  condicaoBemFormada,
   type AutomationCondition,
+  type ResultadoDaCondicao,
 } from "./automation-condition.js";
+import { buildAutomationSnapshot, readNativeFields } from "./automation-snapshot.js";
+import type { SimulateAutomationRuleDto } from "./dto/simulate-automation-rule.dto.js";
 import type { CreateAutomationRuleDto } from "./dto/create-automation-rule.dto.js";
 import type { UpdateAutomationRuleDto } from "./dto/update-automation-rule.dto.js";
 import { coerceCustomFieldValue } from "../custom-fields/custom-field-write.js";
@@ -118,6 +123,45 @@ export class AutomationRulesService {
         `campo(s) personalizado(s) inexistente(s) para esta organização/entidade: ${missing.join(", ")}`,
       );
     }
+  }
+
+  private assertCondicao(condition: AutomationCondition | null): void {
+    if (condition !== null && !condicaoBemFormada(condition)) {
+      throw new BadRequestException("A condição tem um bloco incompleto.");
+    }
+  }
+
+  /**
+   * "Testar com um registro": monta o retrato e avalia a condição, sem enfileirar nem gravar.
+   * A transação é do tenant (RLS): registro de outra organização é "não encontrado".
+   */
+  async simulate(
+    tenantContext: TenantContext,
+    dto: SimulateAutomationRuleDto,
+  ): Promise<{ passou: boolean; condicao: ResultadoDaCondicao | null }> {
+    const condition = dto.condition ?? null;
+    this.assertCondicao(condition);
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await this.assertCustomFieldIdsBelong(
+        trx,
+        tenantContext.organizationId,
+        dto.entityType,
+        collectCustomFieldConditionIds(condition),
+      );
+      const nativos = await readNativeFields(trx, dto.entityType, dto.entityId);
+      if (!nativos) throw new NotFoundException("registro não encontrado");
+      if (dto.entityType === "opportunity" && dto.triggerType === "mudanca_etapa") {
+        const etapa = await trx
+          .selectFrom("opportunities")
+          .select(["stage_id", "status"])
+          .where("id", "=", dto.entityId)
+          .executeTakeFirstOrThrow();
+        Object.assign(nativos, etapa);
+      }
+      const snapshot = await buildAutomationSnapshot(trx, dto.entityType, dto.entityId, nativos);
+      const resultado = condition ? avaliarPorNo(condition, snapshot) : null;
+      return { passou: resultado?.passou ?? true, condicao: resultado };
+    });
   }
 
   private async validateTrigger(
@@ -412,6 +456,7 @@ export class AutomationRulesService {
     await this.validateTrigger(dto.entityType, dto.triggerType, dto.triggerField);
     return withTenant(this.db, tenantContext, async (trx) => {
       const condition = dto.condition ?? null;
+      this.assertCondicao(condition);
       await this.assertCustomFieldIdsBelong(
         trx,
         tenantContext.organizationId,
@@ -474,6 +519,7 @@ export class AutomationRulesService {
       if (dto.triggerField !== undefined) patch.trigger_field = dto.triggerField;
       if (dto.enabled !== undefined) patch.enabled = dto.enabled;
       if (dto.condition !== undefined) {
+        this.assertCondicao(dto.condition);
         await this.assertCustomFieldIdsBelong(
           trx,
           tenantContext.organizationId,

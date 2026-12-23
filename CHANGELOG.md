@@ -4,6 +4,14 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Regra de automação em blocos (23/12/2026, sobras-2312, para aprovação)
+- Criar e editar regra vira montagem em três blocos, QUANDO, SE e ENTÃO, com a regra escrita em português no topo. Substitui o formulário em campos descrito abaixo.
+- Condições com "e / ou", grupos aninhados, lista de campos com busca, arrastar ou mover por botões, duplicar e remover. Quatro modelos prontos. Bloco incompleto impede salvar.
+- "Testar com um registro" mostra, bloco a bloco, o que passa. Não executa nem grava nada.
+- Servidor: rota de teste `POST /automation-rules/simulate` (só Administrador); condição malformada é recusada ao salvar; valor e subvertical entram nos campos da automação de oportunidade.
+- Corrigido: regra disparada por mudança de campo personalizado avalia também os campos do próprio registro (antes, qualquer condição sobre eles dava falso). Editar uma regra de "preencher campo" deixou de apagar o valor gravado.
+- Empresas: "prospect" passa a aparecer como "Prospecto".
+
 ### Condição de automação em campos (23/12/2026, sobras-2312, desenho para aprovação)
 - A condição deixa de ser digitada em JSON: campo, operador e valor, com "todas as condições" ou "qualquer uma". Etapa, vertical, responsável e os demais campos com lista são escolhidos nela.
 - Condição antiga que não cabe nos campos aparece por extenso e continua gravada como está.

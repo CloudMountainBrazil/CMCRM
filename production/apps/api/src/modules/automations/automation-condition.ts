@@ -136,3 +136,42 @@ export function collectCustomFieldConditionIds(
   }
   return [];
 }
+
+export interface ResultadoDaCondicao {
+  passou: boolean;
+  /** Só na cláusula: o que o registro tem hoje no campo. */
+  valor?: unknown;
+  filhos?: ResultadoDaCondicao[];
+}
+
+/** O mesmo avaliador, nó a nó — alimenta o "testar com um registro" da tela. */
+export function avaliarPorNo(
+  condition: AutomationCondition,
+  snapshot: Record<string, unknown>,
+): ResultadoDaCondicao {
+  const passou = evaluateAutomationCondition(condition, snapshot);
+  if ("all" in condition) {
+    return { passou, filhos: condition.all.map((c) => avaliarPorNo(c, snapshot)) };
+  }
+  if ("any" in condition) {
+    return { passou, filhos: condition.any.map((c) => avaliarPorNo(c, snapshot)) };
+  }
+  return { passou, valor: snapshot[condition.field] ?? null };
+}
+
+/** `false` para árvore que o avaliador não sabe ler (grupo sem lista, operador desconhecido). */
+export function condicaoBemFormada(condition: unknown): boolean {
+  if (typeof condition !== "object" || condition === null || Array.isArray(condition)) return false;
+  const no = condition as Record<string, unknown>;
+  for (const chave of ["all", "any"]) {
+    if (chave in no) {
+      const filhos = no[chave];
+      return Array.isArray(filhos) && filhos.every(condicaoBemFormada);
+    }
+  }
+  return (
+    typeof no.field === "string" &&
+    no.field !== "" &&
+    (AUTOMATION_CONDITION_OPS as readonly string[]).includes(no.op as string)
+  );
+}

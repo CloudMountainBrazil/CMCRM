@@ -6,6 +6,58 @@ import {
 } from "../custom-fields/custom-fields.constants.js";
 
 /**
+ * Campos nativos que entram no retrato de cada entidade — fonte única dos ganchos, do gatilho de
+ * campo personalizado e do "testar com um registro". A tela de regra oferece exatamente estes.
+ */
+export const AUTOMATION_NATIVE_FIELDS = {
+  company: [
+    "name",
+    "type",
+    "segment",
+    "sector",
+    "potential",
+    "origin",
+    "relationship_status",
+    "is_strategic",
+    "owner_user_id",
+    "domain",
+    "tax_id",
+  ],
+  person: ["name", "title", "department", "influence", "decision_role", "owner_user_id", "status"],
+  lead: ["contact_name", "origin", "channel_handle", "owner_user_id", "status"],
+  // `stage_id`/`status` ficam de fora: só entram no gatilho "mudanca_etapa".
+  opportunity: [
+    "name",
+    "owner_user_id",
+    "presales_user_id",
+    "origin",
+    "currency",
+    "probability",
+    "deal_type",
+    "vertical_id",
+    "subvertical_id",
+    "value",
+  ],
+} as const;
+
+/** `null` quando o registro não existe nesta organização (RLS da transação). */
+export async function readNativeFields(
+  trx: Transaction<Database>,
+  entityType: CustomFieldEntityType,
+  entityId: string,
+): Promise<Record<string, unknown> | null> {
+  const row: Record<string, unknown> | undefined = await trx
+    .selectFrom(CUSTOM_FIELD_ENTITY_TABLE[entityType])
+    .select([...AUTOMATION_NATIVE_FIELDS[entityType]] as never[])
+    .where("id", "=", entityId)
+    .executeTakeFirst();
+  if (!row) return null;
+  // `numeric` chega como texto; a condição compara número.
+  if (typeof row.value === "string") return { ...row, value: Number(row.value) };
+  return row;
+}
+
+/**
  * U-CRMB-22 onda 4 (CMCRM-050, D-AUTOMACOES, dono 09/11/2026). Monta o `snapshot` que os
  * GANCHOS reais (companies/people/leads/opportunities) passam a `enqueueAutomationRuns`:
  * campos nativos (o chamador decide quais — cada entidade tem os seus) + campos
