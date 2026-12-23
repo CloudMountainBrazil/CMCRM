@@ -6,6 +6,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ### Formulários no padrão do CMPCP (23/12/2026, formularios-cmpcp-2312, não publicado)
 - Cadastro e edição de empresa e de oportunidade: popup de 768 px, campos em colunas e por assunto, CNPJ primeiro, Cancelar e Salvar sempre visíveis, rótulos sem caixa alta.
+- Pessoa, lead, tarefa, reunião, proposta, produto, grupo econômico, meta, e-mail e agenda: os mesmos popups e a mesma barra de ações.
+- Administração (convite, acesso, equipes, perfis, funis, campos, automações, limites de IA) e confirmações de arquivar: mesma peça, com largura de acordo com o conteúdo.
+- Formulários dentro das páginas (regras comerciais, política de senha, integrações, minha conta, configuração inicial): mesmos controles e rótulos.
+- Campos, validações, permissões e chamadas de API não mudaram.
 
 ### Exceção do squawk na migração 0165 (23/12/2026, integracao-2212, não publicado)
 - A instrução que remove a chave estrangeira do autor na trilha de auditoria ficou fora da regra `ban-drop-constraint`, por decisão do dono de 23/12/2026. A regra segue valendo para o restante.

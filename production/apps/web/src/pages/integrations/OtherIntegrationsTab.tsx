@@ -156,7 +156,7 @@ function IntegrationCard({
   return (
     <div
       data-testid={`integration-catalog-${entry.key}`}
-      className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-4"
+      className="formulario flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex max-w-2xl flex-col gap-1">

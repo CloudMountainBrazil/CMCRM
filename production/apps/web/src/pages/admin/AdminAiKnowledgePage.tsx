@@ -166,7 +166,11 @@ export function AdminAiKnowledgePage() {
         próxima etapa — a entrada é gravada, mas sem efeito sobre a resposta de nenhum agente.
       </div>
 
-      <SectionCard title="Nova entrada" headingLevel={3} bodyClassName="flex flex-col gap-2">
+      <SectionCard
+        title="Nova entrada"
+        headingLevel={3}
+        bodyClassName="formulario flex flex-col gap-2"
+      >
         <Input
           id="knowledge-title"
           placeholder="Título"

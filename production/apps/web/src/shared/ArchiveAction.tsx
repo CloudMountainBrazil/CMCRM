@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Dialog as RadixDialog } from "radix-ui";
-import { X } from "lucide-react";
 import { ApiError } from "../api/client.js";
+import { Acoes, FormDialog } from "./Formulario.js";
 
 /**
  * D-ARQUIVAR (decisão do dono, 09/11/2026) — ONDA DE TELA do arquivamento lógico (a API e as
@@ -125,84 +124,59 @@ export function ArchiveConfirmDialog({
   if (!target) return null;
   const title = target.mode === "archive" ? "Arquivar" : "Desarquivar";
   return (
-    <RadixDialog.Root
+    <FormDialog
+      tamanho="confirmacao"
       open
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
+      title={`${title} ${target.label}`}
+      description={
+        conflict
+          ? undefined
+          : target.mode === "archive"
+            ? `Tem certeza que deseja arquivar "${target.label}"? O registro some das listas e relatórios, mas continua no histórico e na auditoria.`
+            : `Tem certeza que deseja desarquivar "${target.label}"? O registro volta a aparecer nas listas e relatórios.`
+      }
     >
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <RadixDialog.Content className="pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[380px] flex-col gap-3.5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl outline-none">
-            <div className="flex items-start justify-between gap-3">
-              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
-                {title} {target.label}
-              </RadixDialog.Title>
-              <RadixDialog.Close
-                aria-label="Fechar"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-text-soft outline-none hover:bg-mist hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
-              >
-                <X aria-hidden="true" className="h-4 w-4" />
-              </RadixDialog.Close>
-            </div>
-            {conflict ? (
-              <>
-                <p role="alert" className="font-sans type-aux text-danger">
-                  {conflict.message}
-                </p>
-                {conflict.openOpportunities.length > 0 ? (
-                  <ul className="flex flex-col gap-1 rounded-lg border border-border bg-mist px-3 py-2 font-sans type-aux text-text-soft">
-                    {conflict.openOpportunities.map((opportunity) => (
-                      <li key={opportunity.id}>{opportunity.name}</li>
-                    ))}
-                  </ul>
-                ) : null}
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100"
-                  >
-                    Fechar
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <RadixDialog.Description className="font-sans type-aux text-text-soft">
-                  {target.mode === "archive"
-                    ? `Tem certeza que deseja arquivar "${target.label}"? O registro some das listas e relatórios, mas continua no histórico e na auditoria.`
-                    : `Tem certeza que deseja desarquivar "${target.label}"? O registro volta a aparecer nas listas e relatórios.`}
-                </RadixDialog.Description>
-                {error ? (
-                  <p role="alert" className="font-sans type-aux text-danger">
-                    {error}
-                  </p>
-                ) : null}
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    disabled={pending}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onConfirm}
-                    disabled={pending}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {pending ? "Aguarde…" : title}
-                  </button>
-                </div>
-              </>
-            )}
-          </RadixDialog.Content>
+      {conflict ? (
+        <div className="flex flex-col gap-3">
+          <p role="alert" className="font-sans type-aux text-danger">
+            {conflict.message}
+          </p>
+          {conflict.openOpportunities.length > 0 ? (
+            <ul className="flex flex-col gap-1 rounded-lg border border-border bg-mist px-3 py-2 font-sans type-aux text-text-soft">
+              {conflict.openOpportunities.map((opportunity) => (
+                <li key={opportunity.id}>{opportunity.name}</li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="formulario-acoes">
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-7.5 items-center rounded border border-border-strong bg-surface px-3 font-mono text-xs text-text hover:bg-mist"
+            >
+              Fechar
+            </button>
+          </div>
         </div>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {error ? (
+            <p role="alert" className="font-sans type-aux text-danger">
+              {error}
+            </p>
+          ) : null}
+          <Acoes
+            rotulo={title}
+            rotuloEnviando="Aguarde…"
+            enviando={pending}
+            onConfirmar={onConfirm}
+            onCancelar={onClose}
+          />
+        </div>
+      )}
+    </FormDialog>
   );
 }

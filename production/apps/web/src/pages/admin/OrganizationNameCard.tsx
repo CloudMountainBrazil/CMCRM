@@ -50,7 +50,7 @@ export function OrganizationNameCard({
   }
 
   return (
-    <SectionCard bodyClassName="flex flex-col gap-2">
+    <SectionCard bodyClassName="formulario flex flex-col gap-2">
       <h4 className="font-sans text-xs font-semibold text-text">Nome da organização</h4>
       {canEdit ? (
         <>
