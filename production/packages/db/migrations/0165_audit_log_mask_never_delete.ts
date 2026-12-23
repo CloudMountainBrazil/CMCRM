@@ -329,9 +329,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`drop policy if exists audit_log_retention_delete on audit_log`.execute(db);
   await sql`drop policy if exists audit_log_retention_update on audit_log`.execute(db);
   await sql`revoke delete, update (changes) on audit_log from cmcrm_retention`.execute(db);
-  await sql`alter table audit_log drop constraint if exists audit_log_actor_user_id_fkey`.execute(
-    db,
-  );
+  // Exceção só desta instrução (decisão do dono de 23/12/2026): a FK era `on delete set null` e
+  // zerava o "quem" da trilha. O comentário vai dentro do SQL porque o squawk lê o SQL gerado.
+  await sql`
+    -- squawk-ignore ban-drop-constraint
+    alter table audit_log drop constraint if exists audit_log_actor_user_id_fkey
+  `.execute(db);
 
   // políticas de retenção da trilha já salvas: desligadas (o tipo saiu do catálogo)
   await sql`

@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Exceção do squawk na migração 0165 (23/12/2026, integracao-2212, não publicado)
+- A instrução que remove a chave estrangeira do autor na trilha de auditoria ficou fora da regra `ban-drop-constraint`, por decisão do dono de 23/12/2026. A regra segue valendo para o restante.
+
 ### IA só pelo CMSaaS: a chave já guardada é preservada (23/12/2026, sem-ia-direta-2312, não publicado)
 - A migração 0167 deixa de apagar a chave do provedor e o par de chaves guardados: marca a configuração como revogada. Nada os lê.
 - Guia do administrador e roteiro de instalação sem a chave própria de IA, que o produto já não usava.

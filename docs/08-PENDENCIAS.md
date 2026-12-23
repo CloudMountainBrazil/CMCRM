@@ -1338,9 +1338,9 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 - Contrato x CMPEX: o CMPEX aceita R06/R19 em `preparing`; o contrato §4.1 e o vetor do SDK mandam recusar, e o CMCRM segue o contrato (o feed P05 cobre suspensão e desligamento). Eliminação (R19) pedida em `preparing` precisa ser repetida depois da virada.
 - Janela estreita entre o relatório da virada e o commit: recusa do feed que chegue nela tira o material sem barrar a virada (falha fechado: a pessoa não entra).
 
-## Squawk da 0165: decisão do dono (23/12/2026)
+## Squawk da 0165: exceção aceita (decisão do dono de 23/12/2026)
 - A linha 276 da `0165_audit_log_mask_never_delete` remove a chave estrangeira `audit_log.actor_user_id -> users` (`drop constraint`); o squawk acusa `ban-drop-constraint`.
 - Ela é necessária porque a chave era `on delete set null`: apagar um usuário ou uma organização zerava o "quem" da trilha.
 - Sem ela, a máscara de titular também pode gravar um pseudônimo que não existe em `users`.
 - Na trilha, a linha não apaga nem altera registro; o banco só deixa de exigir que o autor ainda exista em `users`.
-- A exceção no squawk não foi posta: `pr-extra/squawk` fica vermelho até o dono decidir.
+- O dono aceitou a exceção em 23/12/2026. Ela é um `squawk-ignore ban-drop-constraint` só nessa instrução; a regra continua ligada para as demais.
