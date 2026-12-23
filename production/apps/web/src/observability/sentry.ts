@@ -1,3 +1,7 @@
+import {
+  redactData,
+  redactErrorEvent,
+} from "../../../../packages/integrations-security/src/redaction";
 import * as Sentry from "@sentry/react";
 
 /**
@@ -16,5 +20,8 @@ export function initSentry(): void {
     // Tracing de performance do frontend fica fora de escopo desta fase (item 2 cobre
     // só o lado servidor); aqui é só error tracking com agrupamento/fingerprint.
     tracesSampleRate: 0,
+    // Mesma máscara da API: o retorno do login traz `code` e `state` na URL.
+    beforeSend: (event) => redactErrorEvent(event),
+    beforeBreadcrumb: (breadcrumb) => redactData(breadcrumb),
   });
 }

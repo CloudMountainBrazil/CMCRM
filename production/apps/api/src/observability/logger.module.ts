@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
+import { redactPinoArgs, redactUrl } from "integrations-security/redaction";
 import { LoggerModule as PinoLoggerModule } from "nestjs-pino";
 
 /**
@@ -79,10 +80,14 @@ import { LoggerModule as PinoLoggerModule } from "nestjs-pino";
             serializers: {
               req: (req) => ({
                 method: req.method,
-                route: req.routeOptions?.url ?? req.url,
+                // O `req` daqui é o objeto padrão do pino, sem `routeOptions`: vale a URL, sempre
+                // mascarada (query e token no caminho saem).
+                route: redactUrl(req.routeOptions?.url ?? req.url),
               }),
               res: (res) => ({ status_code: res.statusCode }),
             },
+            // Regra única de máscara sobre objeto e mensagem (`integrations-security/redaction`).
+            hooks: { logMethod: redactPinoArgs },
             redact: {
               paths: [
                 "request.headers",

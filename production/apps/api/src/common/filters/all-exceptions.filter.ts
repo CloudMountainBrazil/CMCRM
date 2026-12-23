@@ -7,6 +7,7 @@ import {
   Inject,
 } from "@nestjs/common";
 import * as Sentry from "@sentry/node";
+import { redactUrl } from "integrations-security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { PinoLogger } from "nestjs-pino";
 import {
@@ -94,7 +95,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // 4xx fica em `warn()` (esperado do fluxo normal de validação/autorização).
     const logFields = {
       request_id: request.id,
-      route: request.routeOptions.url ?? request.url,
+      route: redactUrl(request.routeOptions.url ?? request.url),
       method: request.method,
       status_code: status,
     };

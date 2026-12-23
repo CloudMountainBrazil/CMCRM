@@ -27,3 +27,13 @@ export type {
   ResultadoDoEnvelope,
   EntradaDoEnvelope,
 } from "./iacache.js";
+export {
+  MASCARA,
+  redactText,
+  redactUrl,
+  redactData,
+  redactPinoArgs,
+  installConsoleRedaction,
+  redactingSpanExporter,
+  redactErrorEvent,
+} from "./redaction.js";

@@ -1,3 +1,5 @@
+import { redactData, redactUrl } from "integrations-security";
+
 /**
  * Fase 3 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md`, item 1 (ADR 0013 §2.1) — o `logs` do
  * heartbeat, que até aqui nunca saiu vazio porque nunca saiu.
@@ -182,7 +184,7 @@ function operacaoDe(linha: LinhaOtlp, stream: Record<string, string>): string {
   const req = attrs.request as Record<string, unknown> | undefined;
   if (req && typeof req.route === "string") {
     const metodo = typeof req.method === "string" ? `${req.method} ` : "";
-    return textoCurto(`${metodo}${req.route}`, 120);
+    return textoCurto(`${metodo}${redactUrl(req.route)}`, 120);
   }
 
   return textoCurto(stream.service_name ?? stream.job ?? "desconhecido", 120);
@@ -201,7 +203,7 @@ function metadadoSeguro(linha: LinhaOtlp, stream: Record<string, string>): Recor
   const servico = stream.service_name ?? (typeof attrs.service === "string" ? attrs.service : undefined);
   if (servico) seguro.service = servico;
   if (req && typeof req.method === "string") seguro.method = req.method;
-  if (req && typeof req.route === "string") seguro.route = req.route;
+  if (req && typeof req.route === "string") seguro.route = redactUrl(req.route);
   if (res && typeof res.status_code === "number") seguro.status_code = res.status_code;
   if (typeof attrs.duration_ms === "number") seguro.duration_ms = attrs.duration_ms;
 
@@ -232,7 +234,8 @@ function mapearLinha(ns: string, bruta: string, stream: Record<string, string>):
     timestamp: nsParaIso(ns),
     operation: operacaoDe(linha, stream),
     level: nivel,
-    message: textoCurto(linha.body ?? "", MAX_CHARS_MENSAGEM),
+    // Linha antiga do Loki pode ter URL com query: mascara antes de sair rumo ao CMSaaS.
+    message: textoCurto(redactData(linha.body ?? ""), MAX_CHARS_MENSAGEM),
   };
 
   if (typeof linha.traceid === "string" && linha.traceid.length > 0) log.correlation_id = linha.traceid;

@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Credencial em claro nos registros (23/12/2026, mascara-credenciais-2212)
+- **Defeito medido em teste.** A linha de acesso da API gravava a URL inteira (`code` e `state` do login, token do webhook do Read.ai no caminho); o log de erro gravava o texto da exceção sem máscara. Com o painel de erros ligado (`GLITCHTIP_DSN`), o evento levava cabeçalhos (inclusive `x-pair-key`), cookie, `Authorization` e corpo, com senha. O nginx da instalação gravava o token do Read.ai no log de acesso, e o `error_log` repetia a linha crua do pedido.
+- **Agora.** Uma regra só (`packages/integrations-security/src/redaction.ts`) para linha de acesso, pino (API e worker), `console`, painel de erros (API e web), spans do OTel, coleta de logs do heartbeat e relato de problema. No painel de erros, da requisição vão só método e URL sem query. No nginx, o token do caminho sai mascarado e as três rotas com segredo na URL registram erro só a partir de `crit` (o 502 segue no log de acesso).
+- **Não muda** o que já foi gravado, nem a trilha de auditoria. Sem migration.
+
 ### Correção de segurança no Vite e no parse5 (22/12/2026, fix/crm-vite-cve-140097)
 - Imagens: `login` e `passwd` atualizados (CVE-2026-150246); a imagem web deixou de levar o Temporal.
 - **Vite 8.3.5 para 8.3.8.** O CVE-2026-140097 (crítico) permite executar código no servidor de desenvolvimento do Vite quando ele está exposto na rede. A imagem web usa `vite preview`, que só serve o `dist/` e não carrega o módulo com a falha.
