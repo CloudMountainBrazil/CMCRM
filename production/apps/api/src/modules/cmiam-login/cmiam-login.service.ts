@@ -337,11 +337,6 @@ export class CmiamLoginService {
       if (erro instanceof ProofError) throw await this.erroDaProva(org, erro);
       throw erro;
     }
-    // O contrato manda recusar ID token com `organization_id` e `tenant_id` juntos; o V14 do SDK
-    // 0.8.0 só olha a claim do produto. Sai quando o SDK passar a recusar (0.8.1).
-    if ("tenant_id" in claims) {
-      throw await this.erroDaProva(org, new ProofError("V14", "invalid_proof"));
-    }
     return this.abrirSessaoDaProva(org, claims, meta);
   }
 

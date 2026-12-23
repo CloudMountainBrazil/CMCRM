@@ -1075,3 +1075,10 @@ Vermelho antes (código anterior e SDK 0.6.0, testes novos): 7 de 159 falhavam. 
 
 ## Emergência por pessoa antes da virada (23/12/2026, integracao-2212)
 Vermelho antes: 6 de 8 casos de `cmiam-emergencia-preparing.spec.ts` falhavam no código anterior (R17 409 em `preparing`). Depois: `test/integration/cmiam-*` + `test/migrations/iam-*` 485 passam, 1 falha do próprio teste (mestre sem material), 1 pulado; refeitos os arquivos tocados: `cmiam-emergencia-preparing` 8/8, virada, códigos e rotas verdes; tela 11/11; typecheck de api e web ok. Suíte inteira e e2e não rodaram. Não provado contra CMIaM real.
+
+## SDK 0.8.1 do CMIaM e nginx 1.30.9 no proxy (23/12/2026, integracao-2212)
+
+Ensaio sem install na .110, em `/ram`, com Postgres em tmpfs. `vitest run cmiam`: 548 passam, 1 pulado; as 7 falhas eram da sonda no teste novo (chave pública com nome errado no próprio teste). Corrigido o teste, `cmiam-limites-de-prova.spec.ts` passa 12/12: os vetores `proof-limits-vectors.json` do CMCRM (4 de ID token, 7 de sonda) pelo `OidcClient` que o produto monta, e o prazo de 5 s do `/oidc/token` contra um servidor que não responde. Tipos e lint sem erro.
+
+Proxy: `nginx -t` na 1.30.9 com a configuração extraída do compose; o upstream recebe `HTTP/1.0` nas quatro rotas, como na 1.27, e o log de acesso não traz a query.
+

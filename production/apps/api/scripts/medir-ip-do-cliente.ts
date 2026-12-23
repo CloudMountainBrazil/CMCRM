@@ -26,7 +26,8 @@ import { parseTrustedProxies } from "../src/common/trusted-proxies.js";
  * Uso (no host de dev, com Docker): `pnpm --filter api exec tsx scripts/medir-ip-do-cliente.ts
  * --compose=../../infra/dedicated/docker-compose.install.yml`. Só LÊ o compose; não toca a stack real.
  */
-const IMAGEM = "nginx:1.27.4-alpine3.21";
+const IMAGEM =
+  "nginx:1.30.9-alpine3.24@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce";
 const PORTA_DA_API = 3000; // fixa no `proxy_pass http://api:3000` do compose
 // O cmcrm-dev-01 é um LXC que não consegue recarregar o perfil docker-default do AppArmor: sem isto
 // nenhum contêiner sobe (mesmo motivo do `security_opt` de docker-compose.override.yml).

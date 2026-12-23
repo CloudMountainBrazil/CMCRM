@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { lerCodigosDeR17 } from "../../src/modules/cmiam-contingency/contingency-codes.js";
 
 /**
- * Vetores de contingência do contrato (SDK 0.8.0), nos casos `cmcrm`, pelas funções que o produto
+ * Vetores de contingência do contrato (SDK 0.8.1), nos casos `cmcrm`, pelas funções que o produto
  * chama no login de queda e pelo leitor de códigos do R17. Os demais vetores rodam em
  * `cmiam-machine-routes` (HTTP real), `cmiam-login` (JWS) e `cmiam-catalog-entry`.
  */

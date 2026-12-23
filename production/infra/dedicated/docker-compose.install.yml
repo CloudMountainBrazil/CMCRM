@@ -250,7 +250,7 @@ services:
     # para `api` — mesma origem para o navegador, então `connect-src 'self'` do CSP
     # (web-nginx/40-cmcrm-nginx.sh) passa a bastar e o CORS entre front e API deixa de existir. É
     # também onde o TLS entra depois (ver INSTALACAO.md, seção 10).
-    image: nginx:1.27.4-alpine3.21
+    image: nginx:1.30.9-alpine3.24@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     container_name: cmcrm-dedicated-proxy
     restart: unless-stopped
     depends_on:
@@ -302,6 +302,9 @@ services:
             resolver 127.0.0.11 valid=10s;
             set $$api_up http://api:3000;
             set $$web_up http://web:4173;
+            # nginx 1.29.7 passou a falar HTTP/1.1 com keepalive com o upstream por padrão. Aqui
+            # segue como era na 1.27: uma conexão por pedido.
+            proxy_http_version 1.0;
 
             # O `error_log` não aceita formato e repete a linha crua do pedido (query e caminho).
             # Só nas rotas que levam segredo na URL ele sobe para `crit`; o 502 segue no acesso.

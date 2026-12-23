@@ -4,6 +4,11 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### SDK 0.8.1 do CMIaM (23/12/2026, integracao-2212, não publicado)
+- Resposta da sonda do CMIaM com vida acima de 30 s, ou vencida há 60 s ou mais, passa a contar como anomalia.
+- A recusa de ID token com `organization_id` e `tenant_id` juntos agora é do SDK.
+- Proxy das instalações em nginx 1.30.9, com a imagem presa pelo digest.
+
 ### Correções da esteira da PR #94 (23/12/2026, integracao-2212, não publicado)
 - Dependências com falha conhecida: `domutils` 4.1.0 e `es-toolkit` 1.53.1. Imagem web com nginx 1.30.9.
 - Migrations 0161 a 0170: teto de espera por lock e por comando; contadores do CMPEX em `bigint`; chave estrangeira de aditivo criada sem bloquear a tabela e validada na 0172; sai o índice `opportunities_origin_idx`, que nenhuma consulta usava.

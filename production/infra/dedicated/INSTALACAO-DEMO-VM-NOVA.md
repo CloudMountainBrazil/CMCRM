@@ -51,7 +51,7 @@ Postgres vazio (<1 GB cada no início). Uso previsto ~10 GB.
    cmcrm-web:3c8330f6 | gzip > cmcrm-images-3c8330f6.tar.gz`; levar junto
    `docker-compose.install.yml` e `check-release-env.sh` desta pasta. Imagens de terceiros
    (pgvector/pgvector:pg18, temporalio/auto-setup:1.28.1, temporalio/ui:2.40.1,
-   clamav/clamav:1.4.5, nginx:1.27.4-alpine3.21) vêm do Docker Hub se a VM tiver saída; senão,
+   clamav/clamav:1.4.5, nginx:1.30.9-alpine3.24, preso por digest no compose) vêm do Docker Hub se a VM tiver saída; senão,
    `docker save` delas também.
 2. `gunzip -c cmcrm-images-3c8330f6.tar.gz | docker load`; conferir o label de revisão == 3c8330f6.
 3. Criar `.env`, `api.env`, `worker.env` (`install -m 600`) com **valores novos** (INSTALACAO.md §3):

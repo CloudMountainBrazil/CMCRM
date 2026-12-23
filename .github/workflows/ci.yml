@@ -117,12 +117,12 @@ jobs:
       - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
         run: >-
           node vendor/cmiam/verify-release.mjs
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz.sig
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz.sig
           vendor/cmiam/release-dev.pub
           --fingerprint "$CMIAM_SDK_FINGERPRINT"
           --integrity "$CMIAM_SDK_INTEGRITY"
-          --name @cmiam/product-sdk --version 0.8.0
+          --name @cmiam/product-sdk --version 0.8.1
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: ESLint (apps/api, apps/web, packages)
@@ -152,12 +152,12 @@ jobs:
       - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
         run: >-
           node vendor/cmiam/verify-release.mjs
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz.sig
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz.sig
           vendor/cmiam/release-dev.pub
           --fingerprint "$CMIAM_SDK_FINGERPRINT"
           --integrity "$CMIAM_SDK_INTEGRITY"
-          --name @cmiam/product-sdk --version 0.8.0
+          --name @cmiam/product-sdk --version 0.8.1
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Build de packages/db, integrations-security, ai-gateway e update-plan (expõem tipos via dist/)
@@ -218,12 +218,12 @@ jobs:
       - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
         run: >-
           node vendor/cmiam/verify-release.mjs
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz.sig
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz.sig
           vendor/cmiam/release-dev.pub
           --fingerprint "$CMIAM_SDK_FINGERPRINT"
           --integrity "$CMIAM_SDK_INTEGRITY"
-          --name @cmiam/product-sdk --version 0.8.0
+          --name @cmiam/product-sdk --version 0.8.1
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       # apps/api importa via dist/ de packages/db, integrations-security E ai-gateway
@@ -296,12 +296,12 @@ jobs:
       - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
         run: >-
           node vendor/cmiam/verify-release.mjs
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz.sig
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz.sig
           vendor/cmiam/release-dev.pub
           --fingerprint "$CMIAM_SDK_FINGERPRINT"
           --integrity "$CMIAM_SDK_INTEGRITY"
-          --name @cmiam/product-sdk --version 0.8.0
+          --name @cmiam/product-sdk --version 0.8.1
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Vitest (apps/web) com coverage
@@ -363,12 +363,12 @@ jobs:
       - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
         run: >-
           node vendor/cmiam/verify-release.mjs
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz.sig
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz.sig
           vendor/cmiam/release-dev.pub
           --fingerprint "$CMIAM_SDK_FINGERPRINT"
           --integrity "$CMIAM_SDK_INTEGRITY"
-          --name @cmiam/product-sdk --version 0.8.0
+          --name @cmiam/product-sdk --version 0.8.1
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       # infra/temporal importa via dist/ de packages/db, integrations-security E ai-gateway
@@ -429,12 +429,12 @@ jobs:
       - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
         run: >-
           node vendor/cmiam/verify-release.mjs
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz.sig
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz.sig
           vendor/cmiam/release-dev.pub
           --fingerprint "$CMIAM_SDK_FINGERPRINT"
           --integrity "$CMIAM_SDK_INTEGRITY"
-          --name @cmiam/product-sdk --version 0.8.0
+          --name @cmiam/product-sdk --version 0.8.1
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Roles + schema no Postgres de teste (baseline antes do teste rodar down-all/up)
@@ -468,12 +468,12 @@ jobs:
       - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
         run: >-
           node vendor/cmiam/verify-release.mjs
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz.sig
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz.sig
           vendor/cmiam/release-dev.pub
           --fingerprint "$CMIAM_SDK_FINGERPRINT"
           --integrity "$CMIAM_SDK_INTEGRITY"
-          --name @cmiam/product-sdk --version 0.8.0
+          --name @cmiam/product-sdk --version 0.8.1
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Build de todos os pacotes
@@ -549,12 +549,12 @@ jobs:
       - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
         run: >-
           node vendor/cmiam/verify-release.mjs
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz.sig
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz.sig
           vendor/cmiam/release-dev.pub
           --fingerprint "$CMIAM_SDK_FINGERPRINT"
           --integrity "$CMIAM_SDK_INTEGRITY"
-          --name @cmiam/product-sdk --version 0.8.0
+          --name @cmiam/product-sdk --version 0.8.1
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: pnpm audit (relatório completo, não bloqueia)
@@ -654,12 +654,12 @@ jobs:
       - name: Verificar release assinado do @cmiam/product-sdk (antes do install)
         run: >-
           node vendor/cmiam/verify-release.mjs
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz
-          vendor/cmiam/cmiam-product-sdk-0.8.0.tgz.sig
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz
+          vendor/cmiam/cmiam-product-sdk-0.8.1.tgz.sig
           vendor/cmiam/release-dev.pub
           --fingerprint "$CMIAM_SDK_FINGERPRINT"
           --integrity "$CMIAM_SDK_INTEGRITY"
-          --name @cmiam/product-sdk --version 0.8.0
+          --name @cmiam/product-sdk --version 0.8.1
       - name: Build imagem ${{ matrix.image }}
         # working-directory: . (raiz do repo) — Dockerfiles fazem COPY do repo inteiro (R8:
         # dependência real em o design system, antes da promoção), contexto de build tem que
