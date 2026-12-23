@@ -278,8 +278,9 @@ export function EditCompanyDialog({
           <Campo label="CNPJ (opcional)" htmlFor="edit-company-taxid" largura="curto">
             <InputDeCnpj
               id="edit-company-taxid"
-              {...register("taxId")}
+              name="taxId"
               value={watch("taxId") ?? ""}
+              onChange={(event) => setValue("taxId", event.target.value)}
             />
           </Campo>
           <Campo label="Origem (opcional)" htmlFor="edit-company-origin" largura="curto">

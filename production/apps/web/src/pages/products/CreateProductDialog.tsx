@@ -44,6 +44,7 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<CreateProductFormValues>({
     resolver: zodResolver(createProductSchema),
@@ -152,8 +153,9 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
               inputMode="decimal"
               placeholder="0,00"
               error={Boolean(errors.referencePrice)}
-              {...register("referencePrice")}
+              name="referencePrice"
               value={watch("referencePrice") ?? ""}
+              onChange={(event) => setValue("referencePrice", event.target.value)}
             />
           </Campo>
           <Campo label="Descrição (opcional)" htmlFor="product-description" largura="inteiro">

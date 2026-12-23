@@ -512,6 +512,10 @@ svg [tabindex]:focus-visible {
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
+/* Popup sem <form> em volta: o rodapé não encosta no último campo. */
+.formulario-corpo > * + .formulario-acoes {
+  margin-top: 1rem;
+}
 /* Bloco de edição na própria página: o rodapé acompanha o canto do cartão. */
 form.formulario > .formulario-acoes {
   border-radius: 0 0 0.5rem 0.5rem;

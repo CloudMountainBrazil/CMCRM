@@ -1,9 +1,9 @@
 import type { ComponentProps } from "react";
 import { ComEscrita } from "./ComEscrita.js";
-import { useEffect, useState } from "react";
+import { type ChangeEvent, useEffect, useState } from "react";
 import type { ButtonHTMLAttributes } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, type UseFormRegisterReturn } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { InlineError } from "./InlineError.js";
 import { ApiError } from "../api/client.js";
@@ -381,7 +381,9 @@ function CreateSalesTargetForm({
             error={Boolean(errors.targetValue)}
             help={errors.targetValue?.message}
           >
-            {campoDoValor(selectedMetric?.unit, register("targetValue"), watch("targetValue"))}
+            {campoDoValor(selectedMetric?.unit, watch("targetValue") ?? "", (value) =>
+              setValue("targetValue", value),
+            )}
           </Campo>
         </Grade>
         {error ? <InlineError message={error} /> : null}
@@ -404,11 +406,19 @@ function larguraPara(personal: boolean): Largura {
 /** Máscara de reais só quando a unidade da métrica é BRL; o valor enviado não muda. */
 function campoDoValor(
   unit: MetricDefinitionDto["unit"] | undefined,
-  registro: UseFormRegisterReturn,
-  valor: string | number | undefined,
+  value: string,
+  onChange: (value: string) => void,
 ) {
-  const comum = { id: "target-amount", type: "number", min: "0", step: "0.01", ...registro };
-  return unit === "BRL" ? <InputDeReais {...comum} value={valor ?? ""} /> : <Input {...comum} />;
+  const comum = {
+    id: "target-amount",
+    name: "targetValue",
+    type: "number",
+    min: "0",
+    step: "0.01",
+    value,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
+  };
+  return unit === "BRL" ? <InputDeReais {...comum} /> : <Input {...comum} />;
 }
 
 const UNIT_LABEL: Record<MetricDefinitionDto["unit"], string> = {

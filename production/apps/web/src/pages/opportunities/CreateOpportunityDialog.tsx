@@ -204,8 +204,9 @@ function CreateOpportunityDialogInterno({
             <InputDeReais
               id="opportunity-value"
               placeholder="0,00"
-              {...register("value")}
+              name="value"
               value={watch("value") ?? ""}
+              onChange={(event) => setValue("value", event.target.value)}
             />
           </Campo>
           <Campo

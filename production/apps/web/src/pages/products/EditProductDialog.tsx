@@ -294,8 +294,9 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
                 id={`product-${product.id}-price`}
                 inputMode="decimal"
                 error={Boolean(errors.referencePrice)}
-                {...register("referencePrice")}
+                name="referencePrice"
                 value={watch("referencePrice") ?? ""}
+                onChange={(event) => setValue("referencePrice", event.target.value)}
               />
             </Campo>
             <Campo label="Situação" htmlFor={`product-${product.id}-status`} largura="curto">
