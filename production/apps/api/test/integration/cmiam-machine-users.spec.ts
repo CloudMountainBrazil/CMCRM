@@ -381,7 +381,7 @@ describe("/api/external/cmiam: R02 provisão em lote", () => {
       .execute();
   });
 
-  it("identity (ESPEC-F1 (d)): grava na criação, atualiza no reenvio e recusa fora do formato", async () => {
+  it("identity (ESPEC-F1 (d)): grava na criação, o reenvio não sobrescreve e recusa fora do formato", async () => {
     const identity = { status: "invited", mfa_enrolled: false, never_signed_in_origin: "invite" };
     const a = item("1", `id-${ctx.tag}@exemplo.invalid`, { identity });
     const gravado = () =>
@@ -398,11 +398,7 @@ describe("/api/external/cmiam: R02 provisão em lote", () => {
     });
     const depois = { ...a, identity: { status: "active", mfa_enrolled: true } };
     expect(results(await provision([depois]))[0]).toMatchObject({ outcome: "unchanged" });
-    expect(await gravado()).toEqual({
-      identity_status: "active",
-      identity_mfa_enrolled: true,
-      identity_origin: null,
-    });
+    expect(await gravado()).toMatchObject({ identity_status: "invited" });
     const r = await provision([
       {
         ...a,

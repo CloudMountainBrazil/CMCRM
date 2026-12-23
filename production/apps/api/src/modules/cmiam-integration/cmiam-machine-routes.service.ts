@@ -1615,11 +1615,13 @@ export class CmiamMachineRoutesService {
               current.permission_profile_id === item.permissionProfileId &&
               current.team_id === item.teamId;
             if (!same) throw new MachineRequestError("EXTERNAL_ID_CONFLICT");
+            // Só preenche o que falta: um lote antigo reenviado não desfaz o que R03 já trouxe.
             if (item.identity) {
               await trx
                 .updateTable("iam_account_link")
                 .set(item.identity)
                 .where("external_id", "=", item.externalId)
+                .where("identity_status", "is", null)
                 .execute();
             }
             return { outcome: "unchanged", localUserId: byExternal.local_user_id };

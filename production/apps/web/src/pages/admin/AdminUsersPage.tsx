@@ -142,7 +142,10 @@ function DadosGeridosSobONome({ user }: { user: UserDto }) {
       ) : null}
       {/* Perfil e equipe somem em tela estreita: repetidos aqui. */}
       <span className="block font-normal text-text-muted md:hidden">
-        Perfil: {userProfileLabel(user)} · Equipe: {userTeamLabel(user)}
+        Perfil: {userProfileLabel(user)}
+      </span>
+      <span className="block font-normal text-text-muted sm:hidden">
+        Equipe: {userTeamLabel(user)}
       </span>
       {/* Abaixo de `xl` as três colunas viram linhas sob o nome. */}
       {COLUNAS_DO_CMIAM.map((coluna) => (
@@ -598,7 +601,7 @@ function ListaDeUsuarios({
           </tbody>
         </table>
       </div>
-      {usuariosVisiveis.length === 0 ? (
+      {busca.trim() && usuariosVisiveis.length === 0 ? (
         <p role="status" className="font-sans type-aux text-text-muted">
           Ninguém com esse nome ou e-mail.
         </p>

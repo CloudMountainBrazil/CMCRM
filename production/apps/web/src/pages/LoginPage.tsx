@@ -200,7 +200,11 @@ export function LoginPage() {
           comSenha={comSenha}
           indo={indoParaOLoginUnico}
           onEntrar={() => void irParaOLoginUnico()}
-          onTentarDeNovo={() => void consultarEntradaUnica().then(setEntradaUnica)}
+          onTentarDeNovo={() => {
+            // Volta ao "perguntando": sem isto, continuar fora não muda nada na tela.
+            setEntradaUnica(undefined);
+            void consultarEntradaUnica().then(setEntradaUnica);
+          }}
         />
 
         {comSenha ? (

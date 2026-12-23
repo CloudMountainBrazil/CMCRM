@@ -489,16 +489,28 @@ export class AuthService {
       })
       .returning("id")
       .executeTakeFirstOrThrow();
-    // Último acesso (0170): só login novo passa por aqui; a renovação da sessão não conta.
-    await withTenant(this.db, { organizationId: usuario.organization_id }, (trx) =>
-      trx
-        .updateTable("iam_account_link")
-        .set({ last_login_at: new Date().toISOString() })
-        .where("local_user_id", "=", usuario.id)
-        .execute(),
-    );
+    await this.registrarUltimoAcesso(usuario);
 
     return this.emitirResposta(usuario, sessao.id, refreshToken);
+  }
+
+  /**
+   * Último acesso (0170): só login novo passa aqui; a renovação da sessão não conta. É dado de
+   * tela: se a gravação falhar, o login (inclusive o de contingência) segue.
+   */
+  private async registrarUltimoAcesso(usuario: UsuarioAutenticavel): Promise<void> {
+    try {
+      await withTenant(this.db, { organizationId: usuario.organization_id }, (trx) =>
+        trx
+          .updateTable("iam_account_link")
+          .set({ last_login_at: new Date().toISOString() })
+          .where("local_user_id", "=", usuario.id)
+          .where("status", "=", "active")
+          .execute(),
+      );
+    } catch {
+      console.warn(`auth: último acesso não gravado (usuário ${usuario.id})`);
+    }
   }
 
   /**
