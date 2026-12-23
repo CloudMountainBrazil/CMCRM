@@ -23,7 +23,7 @@ import {
 import type { Announcements, DragEndEvent } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { DropdownMenu } from "radix-ui";
-import { Button, Input, Label, Textarea, Select, Dialog, Badge } from "./ui.js";
+import { Button, Input, Label, Textarea, Select, Badge } from "./ui.js";
 import { InlineError } from "../../shared/InlineError.js";
 import {
   CalendarViewIcon,
@@ -36,6 +36,7 @@ import {
   SearchIcon,
   XIcon,
 } from "./icons";
+import { FormDialog } from "../../shared/Formulario.js";
 
 /*
  * Adaptado de `event-manager` (21st.dev, @vaib215) — código-fonte real
@@ -930,7 +931,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
         )}
       </div>
 
-      <Dialog
+      <FormDialog
         open={isDialogOpen}
         onOpenChange={closeDialog}
         title={isCreating ? "Criar evento" : "Detalhes do evento"}
@@ -941,7 +942,6 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
               ? "Ver e editar os detalhes do evento"
               : "Ver os detalhes do evento"
         }
-        className="max-w-[420px] max-h-[85vh] overflow-y-auto"
       >
         <fieldset disabled={!podeEscrever} className="m-0 min-w-0 space-y-4 border-0 p-0">
           <div className="flex flex-col gap-1.5">
@@ -1080,7 +1080,7 @@ export const EventManager = forwardRef<EventManagerHandle, EventManagerProps>(fu
             onSave={isCreating ? () => void handleCreateEvent() : handleUpdateEvent}
           />
         )}
-      </Dialog>
+      </FormDialog>
     </div>
   );
 });

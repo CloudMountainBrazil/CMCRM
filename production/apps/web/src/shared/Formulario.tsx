@@ -232,6 +232,8 @@ export interface AcoesProps {
   onCancelar?: () => void;
   perigo?: boolean;
   testId?: string;
+  /** Ação secundária, à esquerda (ex.: Remover). */
+  extra?: ReactNode;
 }
 
 const BOTAO =
@@ -247,6 +249,7 @@ export function Acoes({
   onCancelar,
   perigo = false,
   testId,
+  extra,
 }: AcoesProps) {
   const cancelar = (
     <button
@@ -263,6 +266,7 @@ export function Acoes({
     : "border-transparent bg-brand-action text-brand-action-contrast hover:bg-brand-action-hover";
   return (
     <div className="formulario-acoes">
+      {extra ? <div className="mr-auto">{extra}</div> : null}
       {onCancelar ? cancelar : <RadixDialog.Close asChild>{cancelar}</RadixDialog.Close>}
       <button
         type={onConfirmar ? "button" : "submit"}

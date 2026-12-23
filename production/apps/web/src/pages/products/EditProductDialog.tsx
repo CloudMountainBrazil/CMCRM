@@ -4,7 +4,6 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Dialog, Field, Input, Select } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   deleteProduct,
@@ -12,6 +11,7 @@ import {
   updateProduct,
   type ProductDto,
 } from "../../api/products.js";
+import { Acoes, Campo, FormDialog, Grade, Input, Selecao } from "../../shared/Formulario.js";
 
 const STATUS_OPTIONS = [
   { value: "ativo", label: "Ativo" },
@@ -211,7 +211,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
   if (!podeEscrever) return null;
 
   return (
-    <Dialog
+    <FormDialog
       trigger={
         <button
           type="button"
@@ -236,81 +236,92 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
           onConfirm={() => void handleDelete()}
         />
       ) : (
-        <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-          <Field
-            label="Código"
-            htmlFor={`product-${product.id}-code`}
-            error={Boolean(errors.code)}
-            help={errors.code?.message}
-          >
-            <Input
-              id={`product-${product.id}-code`}
+        <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+          <Grade>
+            <Campo
+              label="Código"
+              htmlFor={`product-${product.id}-code`}
+              largura="medio"
               error={Boolean(errors.code)}
-              {...register("code")}
-            />
-          </Field>
-          <Field
-            label="Nome"
-            htmlFor={`product-${product.id}-name`}
-            error={Boolean(errors.name)}
-            help={errors.name?.message}
-          >
-            <Input
-              id={`product-${product.id}-name`}
+              help={errors.code?.message}
+            >
+              <Input
+                id={`product-${product.id}-code`}
+                error={Boolean(errors.code)}
+                {...register("code")}
+              />
+            </Campo>
+            <Campo
+              label="Nome"
+              htmlFor={`product-${product.id}-name`}
+              largura="largo"
               error={Boolean(errors.name)}
-              {...register("name")}
-            />
-          </Field>
-          <Field label="Descrição (opcional)" htmlFor={`product-${product.id}-description`}>
-            <Input id={`product-${product.id}-description`} {...register("description")} />
-          </Field>
-          <Field label="Categoria (opcional)" htmlFor={`product-${product.id}-category`}>
-            <Input id={`product-${product.id}-category`} {...register("category")} />
-          </Field>
-          <Field label="Unidade" htmlFor={`product-${product.id}-unit`}>
-            <Input id={`product-${product.id}-unit`} {...register("unit")} />
-          </Field>
-          <Field
-            label="Preço de referência"
-            htmlFor={`product-${product.id}-price`}
-            error={Boolean(errors.referencePrice)}
-            help={errors.referencePrice?.message}
-          >
-            <Input
-              id={`product-${product.id}-price`}
-              inputMode="decimal"
+              help={errors.name?.message}
+            >
+              <Input
+                id={`product-${product.id}-name`}
+                error={Boolean(errors.name)}
+                {...register("name")}
+              />
+            </Campo>
+            <Campo
+              label="Descrição (opcional)"
+              htmlFor={`product-${product.id}-description`}
+              largura="inteiro"
+            >
+              <Input id={`product-${product.id}-description`} {...register("description")} />
+            </Campo>
+            <Campo
+              label="Categoria (opcional)"
+              htmlFor={`product-${product.id}-category`}
+              largura="metade"
+            >
+              <Input id={`product-${product.id}-category`} {...register("category")} />
+            </Campo>
+            <Campo label="Unidade" htmlFor={`product-${product.id}-unit`} largura="curto">
+              <Input id={`product-${product.id}-unit`} {...register("unit")} />
+            </Campo>
+            <Campo
+              label="Preço de referência"
+              htmlFor={`product-${product.id}-price`}
+              largura="curto"
               error={Boolean(errors.referencePrice)}
-              {...register("referencePrice")}
-            />
-          </Field>
-          <Field label="Situação" htmlFor={`product-${product.id}-status`}>
-            <Select
-              id={`product-${product.id}-status`}
-              value={watch("status")}
-              onValueChange={(value) => setValue("status", value)}
-              options={STATUS_OPTIONS}
-            />
-          </Field>
+              help={errors.referencePrice?.message}
+            >
+              <Input
+                id={`product-${product.id}-price`}
+                inputMode="decimal"
+                error={Boolean(errors.referencePrice)}
+                {...register("referencePrice")}
+              />
+            </Campo>
+            <Campo label="Situação" htmlFor={`product-${product.id}-status`} largura="medio">
+              <Selecao
+                id={`product-${product.id}-status`}
+                value={watch("status")}
+                onValueChange={(value) => setValue("status", value)}
+                options={STATUS_OPTIONS}
+              />
+            </Campo>
+          </Grade>
           {error ? <InlineError message={error} /> : null}
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              disabled={deleting || submitting}
-              onClick={openDeleteConfirmation}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              Remover
-            </button>
-            <button
-              type="submit"
-              disabled={submitting || deleting}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              {submitting ? "Salvando…" : "Salvar"}
-            </button>
-          </div>
+          <Acoes
+            rotulo="Salvar"
+            enviando={submitting}
+            desabilitado={deleting}
+            extra={
+              <button
+                type="button"
+                disabled={deleting || submitting}
+                onClick={openDeleteConfirmation}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 type-button text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                Remover
+              </button>
+            }
+          />
         </form>
       )}
-    </Dialog>
+    </FormDialog>
   );
 }

@@ -7,9 +7,9 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Dialog, Field, Input } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import { createProduct } from "../../api/products.js";
+import { Acoes, Campo, FormDialog, Grade, Input } from "../../shared/Formulario.js";
 
 const createProductSchema = z.object({
   code: z.string().min(1, "Informe o código."),
@@ -97,7 +97,7 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
   if (!podeEscrever) return null;
 
   return (
-    <Dialog
+    <FormDialog
       trigger={
         <button
           type="button"
@@ -113,56 +113,55 @@ function CreateProductDialogInterno({ onCreated }: CreateProductDialogProps) {
       open={open}
       onOpenChange={handleOpenChange}
     >
-      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field
-          label="Código"
-          htmlFor="product-code"
-          error={Boolean(errors.code)}
-          help={errors.code?.message}
-        >
-          <Input id="product-code" error={Boolean(errors.code)} {...register("code")} />
-        </Field>
-        <Field
-          label="Nome"
-          htmlFor="product-name"
-          error={Boolean(errors.name)}
-          help={errors.name?.message}
-        >
-          <Input id="product-name" error={Boolean(errors.name)} {...register("name")} />
-        </Field>
-        <Field label="Descrição (opcional)" htmlFor="product-description">
-          <Input id="product-description" {...register("description")} />
-        </Field>
-        <Field label="Categoria (opcional)" htmlFor="product-category">
-          <Input id="product-category" {...register("category")} />
-        </Field>
-        <Field label="Unidade" htmlFor="product-unit">
-          <Input id="product-unit" placeholder="unidade" {...register("unit")} />
-        </Field>
-        <Field
-          label="Preço de referência"
-          htmlFor="product-price"
-          error={Boolean(errors.referencePrice)}
-          help={errors.referencePrice?.message}
-        >
-          <Input
-            id="product-price"
-            inputMode="decimal"
-            placeholder="0,00"
+      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <Grade>
+          <Campo
+            label="Código"
+            htmlFor="product-code"
+            largura="medio"
+            error={Boolean(errors.code)}
+            help={errors.code?.message}
+          >
+            <Input id="product-code" error={Boolean(errors.code)} {...register("code")} />
+          </Campo>
+          <Campo
+            label="Nome"
+            htmlFor="product-name"
+            largura="largo"
+            error={Boolean(errors.name)}
+            help={errors.name?.message}
+          >
+            <Input id="product-name" error={Boolean(errors.name)} {...register("name")} />
+          </Campo>
+          <Campo label="Descrição (opcional)" htmlFor="product-description" largura="inteiro">
+            <Input id="product-description" {...register("description")} />
+          </Campo>
+          <Campo label="Categoria (opcional)" htmlFor="product-category" largura="metade">
+            <Input id="product-category" {...register("category")} />
+          </Campo>
+          <Campo label="Unidade" htmlFor="product-unit" largura="curto">
+            <Input id="product-unit" placeholder="unidade" {...register("unit")} />
+          </Campo>
+          <Campo
+            label="Preço de referência"
+            htmlFor="product-price"
+            largura="curto"
             error={Boolean(errors.referencePrice)}
-            {...register("referencePrice")}
-          />
-        </Field>
+            help={errors.referencePrice?.message}
+          >
+            <Input
+              id="product-price"
+              inputMode="decimal"
+              placeholder="0,00"
+              error={Boolean(errors.referencePrice)}
+              {...register("referencePrice")}
+            />
+          </Campo>
+        </Grade>
         {error ? <InlineError message={error} /> : null}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          {submitting ? "Criando…" : "Criar produto"}
-        </button>
+        <Acoes rotulo="Criar produto" rotuloEnviando="Criando…" enviando={submitting} />
       </form>
-    </Dialog>
+    </FormDialog>
   );
 }
 
