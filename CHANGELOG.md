@@ -4,6 +4,9 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Porta dos testes na esteira (23/12/2026, integracao-2212)
+- As portas sorteadas por execução ficam abaixo da faixa efêmera do Linux, e a checagem de saúde do Postgres passa a testar o TCP em 127.0.0.1.
+
 ### SDK 0.8.1 do CMIaM (23/12/2026, integracao-2212, não publicado)
 - Resposta da sonda do CMIaM com vida acima de 30 s, ou vencida há 60 s ou mais, passa a contar como anomalia.
 - A recusa de ID token com `organization_id` e `tenant_id` juntos agora é do SDK.

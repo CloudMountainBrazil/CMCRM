@@ -85,7 +85,7 @@ jobs:
           # O job roda com network=host no DinD (config-leve.yaml): /etc/hostname do job = hostname do DinD, nao ha container
           # com esse id dentro dele, entao `docker network connect` falha ("No such container"). O ZAP tambem usa a rede
           # do host do DinD, preso a 127.0.0.1, em porta e nome por run (capacity 2 + 3 repos as 05:00 UTC).
-          ZAP_PORT=$((30000 + GITHUB_RUN_ID % 20000))
+          ZAP_PORT=$((20000 + GITHUB_RUN_ID % 12768))
           docker run -d --name "zap-${GITHUB_RUN_ID}" --network host --cpus 1.5 --memory 3g $(python3 -I scripts/ci/esteira_homolog.py addhost) \
             zaproxy/zap-stable@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab \
             zap.sh -daemon -Xmx2g -host 127.0.0.1 -port "$ZAP_PORT" -config "api.key=$(cat .zapkey)" \

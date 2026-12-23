@@ -26,6 +26,9 @@ jobs:
   # Runner em rede host: dois jobs simultaneos no mesmo host colidem em porta fixa. Este job
   # escolhe, por run, portas livres (sondadas por /dev/tcp) e os jobs com service as leem em
   # needs.ports.outputs.*; os specs leem CMCRM_TEST_PG_PORT / _IMAP_PORT / _SMTP_PORT.
+  # A faixa fica em 20000-32767, abaixo das portas efemeras do Linux (32768-60999): uma conexao
+  # de saida que esteja usando a porta impede o bind IPv4 e nao aparece na sonda. O pg_isready
+  # usa -h 127.0.0.1 porque pelo socket ele aprova um Postgres que nao abriu o TCP.
   ports:
     runs-on: pilot-node24
     defaults:
@@ -44,7 +47,7 @@ jobs:
           pick() {
             local p
             while :; do
-              p=$((20000 + RANDOM * 40000 / 32768))
+              p=$((20000 + RANDOM % 12768))
               case "$used" in *" $p "*) continue ;; esac
               (exec 3<>/dev/tcp/127.0.0.1/$p) 2>/dev/null && continue
               used="$used$p "
@@ -112,7 +115,7 @@ jobs:
         ports:
           - ${{ needs.ports.outputs.pg_test }}:${{ needs.ports.outputs.pg_test }}
         options: >-
-          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p ${{ needs.ports.outputs.pg_test }}"
+          --health-cmd "pg_isready -h 127.0.0.1 -U cmcrm_migrator -d cmcrm_test -p ${{ needs.ports.outputs.pg_test }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -147,7 +150,7 @@ jobs:
         ports:
           - ${{ needs.ports.outputs.pg_db }}:${{ needs.ports.outputs.pg_db }}
         options: >-
-          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p ${{ needs.ports.outputs.pg_db }}"
+          --health-cmd "pg_isready -h 127.0.0.1 -U cmcrm_migrator -d cmcrm_test -p ${{ needs.ports.outputs.pg_db }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -182,7 +185,7 @@ jobs:
         ports:
           - ${{ needs.ports.outputs.pg_temporal }}:${{ needs.ports.outputs.pg_temporal }}
         options: >-
-          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p ${{ needs.ports.outputs.pg_temporal }}"
+          --health-cmd "pg_isready -h 127.0.0.1 -U cmcrm_migrator -d cmcrm_test -p ${{ needs.ports.outputs.pg_temporal }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
