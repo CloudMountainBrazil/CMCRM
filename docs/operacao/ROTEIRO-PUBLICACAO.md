@@ -8,6 +8,7 @@
 4. O DEV vai primeiro. A demo só recebe o que passou no DEV.
 5. Construir e carregar imagens grava muito no disco compartilhado: fica para depois do SSD novo.
 6. Não há passo de backup, por ordem do dono.
+7. O que se perde: nenhum dado. Nenhuma migração pendente apaga linha, coluna ou tabela, e o par de chaves da IA direta continua guardado. Saem permissões e funções de apagar trilha e registros do CMIaM, que não voltam (ver "O que se perde").
 
 ## Estado medido em 23/12/2026
 
@@ -38,14 +39,27 @@ Acesso: `agent-cmcrm` por SSH e `sudo -n -u sakae` nos dois.
 | 0164 | par com o CMPEX e país ISO | apaga a tabela do par |
 | 0165 | trilha passa a ocultar dado pessoal; nada se apaga | **não volta**: voltaria a permitir alterar a trilha; dado ocultado não reaparece |
 | 0166 | registros do CMIaM sem `DELETE` | **não volta**: devolveria o direito de apagar |
-| 0167 | chave de desligamento jurídico | apaga a coluna |
+| 0167 | cria a opção de importar decisores, desligada; marca como revogada a IA direta que estiver ativa e **não apaga chave** | apaga a coluna; o estado `revoked` fica |
 | 0168 | sem expurgo de trilha por prazo | **não volta**: devolveria o expurgo |
 | 0169 | senha provisória de uso único | apaga a coluna |
 | 0170 | identidade vinda do CMIaM | apaga as colunas |
 | 0171 | leitura do material de emergência na virada | só retira permissão |
 | 0172 | valida restrições do CMPEX | nada a desfazer |
 
-Nenhuma se desfaz neste roteiro: **não rode `migrate.ts down`**.
+Nenhuma se desfaz neste roteiro: **não rode `migrate.ts down`**. Ele, sim, apaga tabelas e colunas, como mostra a coluna "Desfazer".
+
+## O que se perde
+
+Lido em 23/12 no `up()` das migrações 0160 a 0172. A 0160 já está aplicada no DEV e na demo.
+
+| Migração | O que sai na publicação | Efeito medido no DEV e na demo |
+|---|---|---|
+| 0165 | o direito e as funções de apagar ou expurgar a trilha; a chave estrangeira `audit_log.actor_user_id`; políticas de prazo da trilha passam a desligadas | nenhuma política ligada |
+| 0166 | o direito de apagar `iam_event_outbox` e `iam_contingency_event` | só permissão |
+| 0167 | o estado `active` da IA direta vira `revoked` | uma linha em cada servidor, com estado `none`: não muda. O par de chaves fica |
+| 0168 | o expurgo da trilha por prazo; políticas de prazo passam a desligadas | nenhuma política ligada |
+
+As demais (0161 a 0164 e 0169 a 0172) só criam ou validam estrutura. Nenhum banco persistente do CMCRM (DEV, demo, `n13-cmcrm` na .60) tinha a 0167 aplicada.
 
 ## DEV
 
