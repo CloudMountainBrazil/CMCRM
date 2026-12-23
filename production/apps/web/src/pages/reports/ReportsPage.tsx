@@ -69,6 +69,7 @@ import { opportunityOriginLabel } from "../../api/opportunities.js";
 import { comRotuloDeOrigem } from "./origem.js";
 import { deleteSalesTarget } from "../../api/sales-targets.js";
 import { formatCloseDate, formatCurrencyBRL } from "../opportunities/format.js";
+import { PipelinePorVertical } from "./PipelinePorVertical.js";
 import { AcaoAoVendedorDialog } from "./AcaoAoVendedorDialog.js";
 import { listTeams, listUsers, type TeamDto, type UserDto } from "../../api/users-teams.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
@@ -484,6 +485,9 @@ function ReportsPageConteudo() {
         <SectionCard title="Funil de conversão">
           <PipelineFunnelChart stages={overview.funnel} />
         </SectionCard>
+      ) : null}
+      {overview.distributionByVertical ? (
+        <PipelinePorVertical slices={overview.distributionByVertical} />
       ) : null}
       {hasAnyDistribution ? (
         <SectionCard

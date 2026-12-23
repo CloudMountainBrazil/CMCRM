@@ -17,6 +17,7 @@ export type AdminSection =
   | "pipelines"
   | "campos-personalizados"
   | "automacoes"
+  | "verticais"
   | "ia-skills"
   | "ia-conhecimento"
   | "ia-autonomia"
@@ -81,6 +82,7 @@ export const GRUPOS: AdminGroup[] = [
         path: "/app/admin/custom-fields",
       },
       { section: "automacoes", tab: "Automações", path: "/app/admin/automations" },
+      { section: "verticais", tab: "Verticais", path: "/app/admin/verticals" },
     ],
   },
   {

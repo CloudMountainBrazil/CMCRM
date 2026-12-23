@@ -47,6 +47,7 @@ export const EXIGENCIA_POR_SECAO: Record<AdminSection, ExigenciaAdmin> = {
   pipelines: ORG_ADMIN,
   "campos-personalizados": ORG_ADMIN,
   automacoes: ORG_ADMIN,
+  verticais: ORG_ADMIN,
   "ia-skills": IA,
   "ia-conhecimento": ORG_ADMIN,
   "ia-autonomia": IA,

@@ -55,8 +55,28 @@ export class VerticalsService {
         used: usados.has(v.id),
         subverticals: subs
           .filter((s) => s.verticalId === v.id)
-          .map(({ id, name, isActive }) => ({ id, name, isActive, used: usados.has(id) })),
+          .map(({ id, name, isActive, sortOrder }) => ({
+            id,
+            name,
+            isActive,
+            sortOrder,
+            used: usados.has(id),
+          })),
       }));
+    });
+  }
+
+  /** Quantas oportunidades apontam para cada item (tela de cadastro, só administrador). */
+  async uso(tenantContext: TenantContext): Promise<Record<string, number>> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const r = await sql<{ id: string; n: string }>`
+        select vertical_id as id, count(*) as n from opportunities
+         where vertical_id is not null and deleted_at is null group by vertical_id
+        union all
+        select subvertical_id, count(*) from opportunities
+         where subvertical_id is not null and deleted_at is null group by subvertical_id
+      `.execute(trx);
+      return Object.fromEntries(r.rows.map((x) => [x.id, Number(x.n)]));
     });
   }
 
@@ -155,6 +175,38 @@ export class VerticalsService {
   }
 
   /**
+   * "Ligar" de uma linha dos textos antigos: o administrador escolhe o item para aquele texto
+   * (nome igual já vem selecionado na tela). Só quem está sem vertical.
+   */
+  async ligarTexto(tenantContext: TenantContext, texto: string, verticalId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const vertical = await trx
+        .selectFrom("verticals")
+        .select("is_active")
+        .where("id", "=", verticalId)
+        .executeTakeFirst();
+      if (!vertical) throw new NotFoundException("item não encontrado");
+      if (!vertical.is_active) throw new BadRequestException("esta vertical está desativada");
+      return { linked: await this.ligarNa(trx, texto, verticalId) };
+    });
+  }
+
+  private async ligarNa(trx: Transaction<Database>, texto: string, verticalId: string) {
+    const chave = chaveDoNome(texto);
+    const ids = (await textosAntigos(trx))
+      .filter((o) => chaveDoNome(o.texto) === chave)
+      .map((o) => o.id);
+    if (ids.length === 0) return 0;
+    const r = await trx
+      .updateTable("opportunities")
+      .set({ vertical_id: verticalId })
+      .where("id", "in", ids)
+      .where("vertical_id", "is", null)
+      .executeTakeFirst();
+    return Number(r.numUpdatedRows);
+  }
+
+  /**
    * "Ligar": só nome igual (sem acento, caixa e espaços), só quem está sem vertical, sem
    * sinônimo nem IA. Uma transação por vertical; cada oportunidade ligada passa pela trilha.
    */
@@ -162,20 +214,9 @@ export class VerticalsService {
     const verticais = await withTenant(this.db, tenantContext, listarVerticais);
     let ligadas = 0;
     for (const vertical of verticais.filter((v) => v.isActive)) {
-      ligadas += await withTenant(this.db, tenantContext, async (trx) => {
-        const chave = chaveDoNome(vertical.name);
-        const ids = (await textosAntigos(trx))
-          .filter((o) => chaveDoNome(o.texto) === chave)
-          .map((o) => o.id);
-        if (ids.length === 0) return 0;
-        const r = await trx
-          .updateTable("opportunities")
-          .set({ vertical_id: vertical.id })
-          .where("id", "in", ids)
-          .where("vertical_id", "is", null)
-          .executeTakeFirst();
-        return Number(r.numUpdatedRows);
-      });
+      ligadas += await withTenant(this.db, tenantContext, (trx) =>
+        this.ligarNa(trx, vertical.name, vertical.id),
+      );
     }
     return { linked: ligadas };
   }

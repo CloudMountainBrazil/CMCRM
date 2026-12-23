@@ -16,6 +16,7 @@ export interface ItemDoCatalogo {
   id: string;
   name: string;
   isActive: boolean;
+  sortOrder?: number;
 }
 
 export const SEM_VERTICAL = "sem";
@@ -23,7 +24,7 @@ export const SEM_VERTICAL = "sem";
 export async function listarVerticais(trx: Transaction<Database>): Promise<ItemDoCatalogo[]> {
   return trx
     .selectFrom("verticals")
-    .select(["id", "name", "is_active as isActive"])
+    .select(["id", "name", "is_active as isActive", "sort_order as sortOrder"])
     .orderBy("sort_order")
     .orderBy("name")
     .execute();
@@ -34,7 +35,13 @@ export async function listarSubverticais(
 ): Promise<(ItemDoCatalogo & { verticalId: string })[]> {
   return trx
     .selectFrom("subverticals")
-    .select(["id", "vertical_id as verticalId", "name", "is_active as isActive"])
+    .select([
+      "id",
+      "vertical_id as verticalId",
+      "name",
+      "is_active as isActive",
+      "sort_order as sortOrder",
+    ])
     .orderBy("sort_order")
     .orderBy("name")
     .execute();

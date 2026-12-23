@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -43,4 +44,18 @@ export class UpdateVerticalDto {
   @Min(0)
   @Max(100000)
   sortOrder?: number;
+}
+
+/** Sem corpo: liga todos os de nome igual. Com os dois: liga aquele texto ao item escolhido. */
+export class LinkVerticalDto {
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  text?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsUUID()
+  verticalId?: string;
 }

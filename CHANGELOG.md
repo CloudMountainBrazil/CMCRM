@@ -10,7 +10,8 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - A vertical passa a ser obrigatória para enviar ao CMPCP. Sem nenhuma vertical cadastrada, o envio pede a primeira. Texto livre igual a um item continua valendo; demanda já enviada não muda.
 - O CMCRM manda a lista inteira ao CMPCP (quando muda e a cada 30 minutos). CMPCP antigo segue como antes.
 - A IA sugere nomes do cadastro e nunca cria item. Relatórios ganham as dimensões Vertical e Subvertical, com "Sem vertical".
-- Migrações 0174 e 0175, só aditivas. **As telas de cadastro e de escolha ainda não existem: não publicar antes delas.**
+- Telas: aba **Verticais** em Administração › Comercial e Cadastros (cadastro, ordem, renomear, desativar, excluir só o nunca usado, textos antigos com **Ligar**), coluna, filtro e cartão do kanban, ficha da oportunidade e cartão "Pipeline por vertical" nos Relatórios. O **Ligar** agora também aceita a escolha manual por texto.
+- Migrações 0174 e 0175, só aditivas. **Ainda falta escolher a vertical nos popups de criar/editar e na ficha do Pré-vendas: não publicar antes disso.**
 
 ### Exceção do squawk na migração 0165 (23/12/2026, integracao-2212, não publicado)
 - A instrução que remove a chave estrangeira do autor na trilha de auditoria ficou fora da regra `ban-drop-constraint`, por decisão do dono de 23/12/2026. A regra segue valendo para o restante.

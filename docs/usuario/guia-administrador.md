@@ -40,7 +40,7 @@ Com o CMIaM em modo gerido, o item "Usuários e Acessos (CMIaM)" abre o gerencia
 
 ## Comercial e cadastros
 
-**Verticais e subverticais** classificam o negócio. Só o administrador da organização cadastra; a lista começa vazia e, com o CMPCP ligado, vai para ele sozinha. A vertical só é exigida na hora de enviar uma oportunidade ao Pré-vendas. Item já usado não se exclui: desative-o. A tela de cadastro ainda não foi entregue.
+**Verticais e subverticais** classificam o negócio. Só o administrador da organização cadastra; a lista começa vazia e, com o CMPCP ligado, vai para ele sozinha. A vertical só é exigida na hora de enviar uma oportunidade ao Pré-vendas. Item já usado não se exclui: desative-o. O cadastro fica em **Administração › Comercial e Cadastros › Verticais**: as setas mudam a ordem, **Renomear** e **Desativar** valem também para itens já usados. Em **Textos antigos sem ligação**, escolha a vertical de cada texto e clique em **Ligar**; o nome igual já vem selecionado.
 
 - **Pipelines e etapas**: defina o funil.
 - **Regras comerciais e alçadas**: quem aprova o quê.

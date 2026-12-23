@@ -63,6 +63,10 @@ const LazyAdminCustomFieldsPage = lazyRouteComponent(
   () => import("../../../pages/admin/AdminCustomFieldsPage.js"),
   "AdminCustomFieldsPage",
 );
+const LazyAdminVerticalsPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminVerticalsPage.js"),
+  "AdminVerticalsPage",
+);
 const LazyAdminAutomationsPage = lazyRouteComponent(
   () => import("../../../pages/admin/AdminAutomationsPage.js"),
   "AdminAutomationsPage",
@@ -183,6 +187,12 @@ export const adminCustomFieldsRoute = createRoute({
   getParentRoute: () => adminGuardaRoute,
   path: "/admin/custom-fields",
   component: LazyAdminCustomFieldsPage,
+});
+
+export const adminVerticalsRoute = createRoute({
+  getParentRoute: () => adminGuardaRoute,
+  path: "/admin/verticals",
+  component: LazyAdminVerticalsPage,
 });
 
 export const adminAutomationsRoute = createRoute({

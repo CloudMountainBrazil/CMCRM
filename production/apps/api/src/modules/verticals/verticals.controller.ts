@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -16,7 +17,7 @@ import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
-import { CreateVerticalDto, UpdateVerticalDto } from "./dto/vertical.dto.js";
+import { CreateVerticalDto, LinkVerticalDto, UpdateVerticalDto } from "./dto/vertical.dto.js";
 import { VerticalsService } from "./verticals.service.js";
 
 /** Catálogo de vertical/subvertical: ler é de qualquer autenticado; manter é do administrador. */
@@ -40,12 +41,25 @@ export class VerticalsController {
     return this.verticals.pendentes(tenant);
   }
 
+  @Get("usage")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiOperation({ summary: "Quantas oportunidades usam cada item" })
+  usage(@TenantCtx() tenant: TenantContext) {
+    return this.verticals.uso(tenant);
+  }
+
   @Post("link")
   @HttpCode(200)
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiOperation({ summary: "Liga às oportunidades sem vertical o texto antigo de nome igual" })
-  link(@TenantCtx() tenant: TenantContext) {
-    return this.verticals.ligar(tenant);
+  link(@TenantCtx() tenant: TenantContext, @Body() dto: LinkVerticalDto) {
+    if (dto.text === undefined && dto.verticalId === undefined) {
+      return this.verticals.ligar(tenant);
+    }
+    if (!dto.text || !dto.verticalId) {
+      throw new BadRequestException("informe o texto e a vertical");
+    }
+    return this.verticals.ligarTexto(tenant, dto.text, dto.verticalId);
   }
 
   @Post()

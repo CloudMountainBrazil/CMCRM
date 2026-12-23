@@ -257,6 +257,10 @@ describe("vertical e subvertical da oportunidade", () => {
     expect(await catalogo.pendentes(tenant())).toEqual([
       { text: "Saúde pública", count: 1, matches: false },
     ]);
+    // Escolha manual de uma linha: liga o texto ao item e a contagem de uso acompanha.
+    expect(await catalogo.ligarTexto(tenant(), "saude publica", saude)).toEqual({ linked: 1 });
+    expect((await linha(parecida)).vertical_id).toBe(saude);
+    expect((await catalogo.uso(tenant()))[saude]).toBeGreaterThanOrEqual(2);
   });
 
   it("envio: obrigatória só aqui; texto igual serve e grava; ids só com CMPCP que aceitou a lista", async () => {

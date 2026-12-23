@@ -190,4 +190,6 @@ Mais em `07-PROVA.md`.
 
 `verticals` e `subverticals` são o catálogo comercial de cada organização: a classificação do **negócio**, sem relação com o setor e o segmento da empresa. `opportunities.vertical_id`/`subvertical_id` apontam para ele por chave composta com `organization_id`, então o banco recusa item de outra organização e subvertical de outra vertical. `first_used_at` é marcado por gatilho; item marcado não se exclui. `vertical_catalog_state` guarda a versão da lista e o resultado do último envio ao CMPCP. As três tabelas têm RLS forçada e gatilho de trilha; o estado do envio não é exportado. A coluna de texto `opportunities.vertical` permanece como histórico.
 
+Para a tela de cadastro, `GET /verticals/usage` devolve quantas oportunidades usam cada item e `POST /verticals/link` com `{text, verticalId}` liga um texto antigo ao item escolhido (sem corpo, liga todos os de nome igual); ambos só do administrador.
+
 Vertical é opcional no cadastro e obrigatória no envio ao CMPCP (422 `VERTICAL_CATALOG_EMPTY` sem nenhuma cadastrada, `VERTICAL_REQUIRED` sem escolha válida). O aditivo do CMPEX herda as duas da venda de origem.
