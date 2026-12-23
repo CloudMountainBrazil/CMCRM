@@ -76,6 +76,7 @@ import {
   outcomeBadge,
 } from "./format.js";
 import { formatCount, formatPercentFromRatio } from "../../shared/number.js";
+import { cartoes } from "../../shared/cartoes.js";
 
 type OpportunityView = "kanban" | "tabela";
 
@@ -1270,9 +1271,9 @@ function OpportunityTable({
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
         {/* Abaixo de 768px cada linha é um cartão empilhado: nada rola de lado. */}
-        <table className="w-full border-collapse font-sans text-xs max-md:block">
+        <table className={`w-full border-collapse font-sans text-xs ${cartoes.bloco}`}>
           <caption className="sr-only">Oportunidades</caption>
-          <thead className="max-md:hidden">
+          <thead className={cartoes.cabecalho}>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -1323,12 +1324,12 @@ function OpportunityTable({
               </tr>
             ))}
           </thead>
-          <tbody className="max-md:block">
+          <tbody className={cartoes.bloco}>
             {tableRows.length === 0 ? (
-              <tr className="max-md:block">
+              <tr className={cartoes.bloco}>
                 <td
                   colSpan={columns.length}
-                  className="max-md:block px-2.5 py-6 text-center text-text-muted"
+                  className={`${cartoes.bloco} px-2.5 py-6 text-center text-text-muted`}
                 >
                   Nenhum registro encontrado.
                 </td>
@@ -1343,7 +1344,7 @@ function OpportunityTable({
                   key={row.id}
                   tabIndex={0}
                   aria-label={`Abrir detalhes da linha ${row.index + 1}`}
-                  className="cursor-pointer border-b border-border last:border-b-0 max-md:block max-md:py-2 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+                  className={`${cartoes.linha} cursor-pointer border-b border-border last:border-b-0 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2`}
                   onClick={(event) => onRowClick(row.original, event.currentTarget)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
@@ -1358,7 +1359,7 @@ function OpportunityTable({
                       <td
                         key={cell.id}
                         data-rotulo={rotuloNoCartao[cell.column.id]}
-                        className={`h-9 px-2.5 text-text max-md:block max-md:h-auto max-md:px-3 max-md:py-0.5 max-md:before:content-[attr(data-rotulo)] ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
+                        className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>

@@ -26,6 +26,7 @@ import {
 } from "../../shared/VerticalFilter.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { formatCloseDate, formatCurrencyBRL, opportunityValueNumber } from "./format.js";
+import { cartoes, rotuloDoCartao } from "../../shared/cartoes.js";
 
 /**
  * F6 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` (D13, ADR 0014 §2.10) — a FILA DE
@@ -245,9 +246,9 @@ function DataTable<TData>({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
-        <table className="w-full border-collapse font-sans text-xs">
+        <table className={`w-full border-collapse font-sans text-xs ${cartoes.bloco}`}>
           {caption ? <caption className="sr-only">{caption}</caption> : null}
-          <thead>
+          <thead className={cartoes.cabecalho}>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -293,22 +294,29 @@ function DataTable<TData>({
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody className={cartoes.bloco}>
             {rows.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="px-2.5 py-6 text-center text-text-muted">
+              <tr className={cartoes.bloco}>
+                <td
+                  colSpan={columns.length}
+                  className={`${cartoes.bloco} px-2.5 py-6 text-center text-text-muted`}
+                >
                   Nenhum registro encontrado.
                 </td>
               </tr>
             ) : (
               rows.map((row) => (
-                <tr key={row.id} className="border-b border-border last:border-b-0 hover:bg-mist">
+                <tr
+                  key={row.id}
+                  className={`${cartoes.linha} border-b border-border last:border-b-0 hover:bg-mist`}
+                >
                   {row.getVisibleCells().map((cell) => {
                     const align = cell.column.columnDef.meta?.align;
                     return (
                       <td
                         key={cell.id}
-                        className={`h-9 px-2.5 text-text ${align === "right" ? "text-right tabular-nums" : ""}`}
+                        data-rotulo={rotuloDoCartao(cell.column, "oportunidade")}
+                        className={`h-9 px-2.5 text-text ${cartoes.celula} ${align === "right" ? "text-right tabular-nums max-md:text-left" : ""}`}
                       >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </td>

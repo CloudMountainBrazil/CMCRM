@@ -51,7 +51,7 @@ function Badge({ variant, children }: { variant: BadgeVariant; children: ReactNo
 }
 
 const TYPE_OPTIONS = [
-  { value: "prospect", label: "Prospect" },
+  { value: "prospect", label: "Prospecto" },
   { value: "cliente", label: "Cliente" },
   { value: "parceiro", label: "Parceiro" },
   { value: "distribuidor", label: "Distribuidor" },

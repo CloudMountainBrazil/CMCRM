@@ -122,3 +122,12 @@ export type {
 
 // D18 — keyset da chave de licença aplicado (migration 0143).
 export { lerKeysetGuardado, gravarKeysetGuardado, type KeysetGuardado } from "./license-keyset.js";
+export {
+  PECAS_DA_TAREFA,
+  temPeca,
+  textoDeTarefaValido,
+  montarTextoDaTarefa,
+  resolveTaskAssignee,
+  lerPecasDaTarefa,
+} from "./automation-task.js";
+export type { EntidadeDaTarefa, Peca } from "./automation-task.js";

@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Inject,
   Param,
   Patch,
@@ -17,6 +18,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { AutomationRulesService } from "./automation-rules.service.js";
 import { CreateAutomationRuleDto } from "./dto/create-automation-rule.dto.js";
+import { SimulateAutomationRuleDto } from "./dto/simulate-automation-rule.dto.js";
 import { UpdateAutomationRuleDto } from "./dto/update-automation-rule.dto.js";
 
 /**
@@ -61,6 +63,15 @@ export class AutomationsController {
   @ApiOperation({ summary: "Cria regra de automação. Só Administrador." })
   create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreateAutomationRuleDto) {
     return this.rules.create(tenantContext, dto);
+  }
+
+  @Post("simulate")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Avalia a condição contra um registro, sem executar nem gravar. Só Administrador.",
+  })
+  simulate(@TenantCtx() tenantContext: TenantContext, @Body() dto: SimulateAutomationRuleDto) {
+    return this.rules.simulate(tenantContext, dto);
   }
 
   @Patch(":id")

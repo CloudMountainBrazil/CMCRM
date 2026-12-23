@@ -1,6 +1,14 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import {
+  lerPecasDaTarefa,
+  montarTextoDaTarefa,
+  resolveTaskAssignee,
+  textoDeTarefaValido,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
 import { isEmail } from "class-validator";
 import { encryptSecret, rejectLiteralUnsafeHost } from "integrations-security";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -14,9 +22,15 @@ import {
   type AutomationTriggerType,
 } from "./automations.constants.js";
 import {
+  avaliarPorNo,
   collectCustomFieldConditionIds,
+  condicaoBemFormada,
+  diaNoFuso,
   type AutomationCondition,
+  type ResultadoDaCondicao,
 } from "./automation-condition.js";
+import { buildAutomationSnapshot, readNativeFields } from "./automation-snapshot.js";
+import type { SimulateAutomationRuleDto } from "./dto/simulate-automation-rule.dto.js";
 import type { CreateAutomationRuleDto } from "./dto/create-automation-rule.dto.js";
 import type { UpdateAutomationRuleDto } from "./dto/update-automation-rule.dto.js";
 import { coerceCustomFieldValue } from "../custom-fields/custom-field-write.js";
@@ -120,6 +134,80 @@ export class AutomationRulesService {
     }
   }
 
+  private assertCondicao(condition: AutomationCondition | null): void {
+    if (condition !== null && !condicaoBemFormada(condition)) {
+      throw new BadRequestException("A condição tem um bloco incompleto.");
+    }
+  }
+
+  /**
+   * "Testar com um registro": monta o retrato e avalia a condição, sem enfileirar nem gravar.
+   * A transação é do tenant (RLS): registro de outra organização é "não encontrado".
+   */
+  async simulate(
+    tenantContext: TenantContext,
+    dto: SimulateAutomationRuleDto,
+  ): Promise<{
+    passou: boolean;
+    condicao: ResultadoDaCondicao | null;
+    tarefa?: { titulo: string; descricao: string; responsavel: string | null };
+  }> {
+    const condition = dto.condition ?? null;
+    this.assertCondicao(condition);
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await this.assertCustomFieldIdsBelong(
+        trx,
+        tenantContext.organizationId,
+        dto.entityType,
+        collectCustomFieldConditionIds(condition),
+      );
+      const nativos = await readNativeFields(trx, dto.entityType, dto.entityId);
+      if (!nativos) throw new NotFoundException("registro não encontrado");
+      if (dto.entityType === "opportunity" && dto.triggerType === "mudanca_etapa") {
+        const etapa = await trx
+          .selectFrom("opportunities")
+          .select(["stage_id", "status"])
+          .where("id", "=", dto.entityId)
+          .executeTakeFirstOrThrow();
+        Object.assign(nativos, etapa);
+      }
+      const snapshot = await buildAutomationSnapshot(trx, dto.entityType, dto.entityId, nativos);
+      const org = await trx
+        .selectFrom("organizations")
+        .select("timezone")
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+      const resultado = condition
+        ? avaliarPorNo(condition, snapshot, diaNoFuso(new Date(), org.timezone))
+        : null;
+      return {
+        passou: resultado?.passou ?? true,
+        condicao: resultado,
+        ...(dto.taskTitle === undefined
+          ? {}
+          : { tarefa: await this.previaDaTarefa(trx, tenantContext.organizationId, dto) }),
+      };
+    });
+  }
+
+  /** O texto como sairia: quem receberia a tarefa decide o que aparece. */
+  private async previaDaTarefa(
+    trx: Transaction<Database>,
+    organizationId: string,
+    dto: SimulateAutomationRuleDto,
+  ): Promise<{ titulo: string; descricao: string; responsavel: string | null }> {
+    const quem = await resolveTaskAssignee(trx, organizationId, dto.entityType, dto.entityId);
+    const pecas = await lerPecasDaTarefa(trx, dto.entityType, dto.entityId, quem);
+    const usuario = quem
+      ? await trx.selectFrom("users").select("name").where("id", "=", quem).executeTakeFirst()
+      : undefined;
+    return {
+      titulo: montarTextoDaTarefa(dto.taskTitle ?? "", pecas),
+      descricao: montarTextoDaTarefa(dto.taskDescription ?? "", pecas),
+      responsavel: usuario?.name ?? null,
+    };
+  }
+
   private async validateTrigger(
     entityType: AutomationEntityType,
     triggerType: AutomationTriggerType,
@@ -168,7 +256,10 @@ export class AutomationRulesService {
   }
 
   /** CRM-AU: sem `assigneeUserId`; a tarefa vai ao dono do registro que disparou (worker, `resolveTaskAssignee`). */
-  private validateCriarTarefaPayload(payload: Record<string, unknown>): Record<string, unknown> {
+  private validateCriarTarefaPayload(
+    entityType: AutomationEntityType,
+    payload: Record<string, unknown>,
+  ): Record<string, unknown> {
     const title = payload.title;
     if (typeof title !== "string" || title.trim().length === 0) {
       throw new BadRequestException("Título é obrigatório para criar uma tarefa.");
@@ -177,9 +268,13 @@ export class AutomationRulesService {
     if (priority !== undefined && !["alta", "media", "baixa"].includes(String(priority))) {
       throw new BadRequestException("Prioridade inválida.");
     }
+    const description = typeof payload.description === "string" ? payload.description : null;
+    if ([title, description ?? ""].some((t) => !textoDeTarefaValido(t, entityType))) {
+      throw new BadRequestException("Há um dado do registro que não existe para este tipo.");
+    }
     return {
       title,
-      description: typeof payload.description === "string" ? payload.description : null,
+      description,
       priority: priority ?? "media",
     };
   }
@@ -345,7 +440,7 @@ export class AutomationRulesService {
   ): Promise<Record<string, unknown>> {
     switch (actionType) {
       case "criar_tarefa":
-        return this.validateCriarTarefaPayload(payload);
+        return this.validateCriarTarefaPayload(entityType, payload);
       case "notificar":
         return this.validateNotificarPayload(trx, payload);
       case "preencher_campo":
@@ -412,6 +507,7 @@ export class AutomationRulesService {
     await this.validateTrigger(dto.entityType, dto.triggerType, dto.triggerField);
     return withTenant(this.db, tenantContext, async (trx) => {
       const condition = dto.condition ?? null;
+      this.assertCondicao(condition);
       await this.assertCustomFieldIdsBelong(
         trx,
         tenantContext.organizationId,
@@ -474,6 +570,7 @@ export class AutomationRulesService {
       if (dto.triggerField !== undefined) patch.trigger_field = dto.triggerField;
       if (dto.enabled !== undefined) patch.enabled = dto.enabled;
       if (dto.condition !== undefined) {
+        this.assertCondicao(dto.condition);
         await this.assertCustomFieldIdsBelong(
           trx,
           tenantContext.organizationId,

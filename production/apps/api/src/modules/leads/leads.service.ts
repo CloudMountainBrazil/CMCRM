@@ -38,6 +38,7 @@ import {
 } from "../automations/automation-enqueue.js";
 import {
   buildAutomationSnapshot,
+  readNativeFields,
   diffNativeFields,
   isEntityArchivedForAutomation,
 } from "../automations/automation-snapshot.js";
@@ -51,16 +52,8 @@ import { isOwnRowsProfile } from "../permissions/row-scope.js";
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
  * `mudanca_campo` — chave igual ao nome da COLUNA, mesma convenção de
- * `COMPANY_AUTOMATION_NATIVE_FIELDS` em `companies.service.ts`.
+ * `AUTOMATION_NATIVE_FIELDS` em `automation-snapshot.ts`.
  */
-const LEAD_AUTOMATION_NATIVE_FIELDS = [
-  "contact_name",
-  "origin",
-  "channel_handle",
-  "owner_user_id",
-  "status",
-] as const;
-
 interface ViewerScope {
   userId: string;
   role: string;
@@ -266,11 +259,7 @@ export class LeadsService {
     trx: Transaction<Database>,
     id: string,
   ): Promise<Record<string, unknown>> {
-    return trx
-      .selectFrom("leads")
-      .select([...LEAD_AUTOMATION_NATIVE_FIELDS])
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
+    return (await readNativeFields(trx, "lead", id))!;
   }
 
   /**

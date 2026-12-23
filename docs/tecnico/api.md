@@ -97,3 +97,17 @@ No `PATCH` de empresa, produto, grupo econômico, conhecimento da IA e stakehold
 - **`PUT /api/integrations/catalog/cmpex`**: configura o par. `eventsUrl` é o endereço do CMPEX: https, nome completo, sem caminho (a entrega vai a `{eventsUrl}/api/external/cmcrm/v1/eventos`); a chave de saída não é campo, vem da licença (`pair_key_cmpex`); `wonRequiresAcceptedProposal` só liga com o par do PreSales ativo (400 caso contrário).
 - **`moveStage`** responde 400 ao ganho sem proposta aceita quando a organização ligou essa opção.
 - Contrato completo: `docs/tecnico/cmpex/CMCRM.v2.md`.
+
+## Regras de automação: teste com um registro
+
+`POST /api/automation-rules/simulate` (JWT + Administrador da Organização; só leitura, na transação da própria organização). Corpo: `entityType`, `triggerType`, `entityId` (UUID) e `condition` (opcional). Resposta: `{ passou, condicao }`, em que `condicao` repete a árvore enviada com `passou` em cada nó, `valor` (o que o registro tem) nas cláusulas e `filhos` nos grupos. Registro inexistente ou de outra organização: 404. Não enfileira nem executa. Criar, editar e testar recusam com 400 condição com grupo sem lista, campo vazio ou operador desconhecido.
+
+Os campos nativos que a condição enxerga têm uma fonte só: `AUTOMATION_NATIVE_FIELDS` (`automation-snapshot.ts`). `stage_id` e `status` da oportunidade só entram no gatilho `mudanca_etapa`.
+
+### Datas que andam
+
+Operadores de condição para campo de data, calculados no disparo no dia de `organizations.timezone`: `next_days` (de hoje até hoje+N), `older_than_days` (antes de hoje−N), `today`, `this_week` (segunda a domingo) e `this_month`. `next_days` e `older_than_days` levam `value` inteiro de 0 a 3650; os outros não levam valor. Data vazia não passa. A data fixa (`eq`, `gt`, `lt` etc.) continua valendo.
+
+### Dado do registro na tarefa
+
+`title` e `description` de `criar_tarefa` aceitam peças gravadas como `\uE000<nome>\uE001`. Lista fechada por entidade: oportunidade `empresa`, `negocio`, `valor`, `vertical`, `responsavel`; empresa e pessoa `empresa`, `responsavel`; lead `responsavel`. Peça fora da lista ou marcador solto: 400. A troca acontece no worker, ao criar a tarefa, numa passada só, e apenas com o que o responsável pela tarefa pode ler; sem acesso, sai "não disponível". Campo vazio vira "sem valor", "sem vertical" etc. O texto fica gravado na tarefa: não muda se o registro mudar, e quem vê a tarefa vê o texto. `simulate` aceita `taskTitle` e `taskDescription` e devolve `tarefa: { titulo, descricao, responsavel }`. Contrato em `packages/db/src/automation-task.ts`.

@@ -4,6 +4,29 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Automação: data que anda e dado do registro na tarefa (23/12/2026, sobras-2312)
+- A condição de data passa a aceitar "nos próximos N dias", "há mais de N dias", "hoje", "esta semana" e "este mês", calculados quando a regra dispara, no fuso da empresa. A data fixa continua valendo.
+- No título e na descrição da tarefa, um botão insere empresa, negócio, valor, vertical ou responsável. O dado só aparece se quem recebe a tarefa puder ler o registro; campo vazio sai como "sem valor", "sem vertical" etc.
+- "Testar com um registro" mostra o título preenchido e quem receberia a tarefa.
+- Os modelos prontos se recolhem quando você começa a montar, e um botão os reabre. O aviso em vermelho só aparece depois de sair do campo ou tentar salvar.
+- Corrigido: campo personalizado de data podia ser lido com um dia a menos em servidor com fuso adiantado em relação a UTC.
+
+### Regra de automação em blocos (23/12/2026, sobras-2312, aprovada)
+- Criar e editar regra vira montagem em três blocos, QUANDO, SE e ENTÃO, com a regra escrita em português no topo. Substitui o formulário em campos descrito abaixo.
+- Condições com "e / ou", grupos aninhados, lista de campos com busca, arrastar ou mover por botões, duplicar e remover. Quatro modelos prontos. Regra incompleta não é salva.
+- "Testar com um registro" mostra, bloco a bloco, o que passa. Não executa nem grava nada.
+- Servidor: rota de teste `POST /automation-rules/simulate` (só Administrador); condição malformada é recusada ao salvar; valor e subvertical entram nos campos da automação de oportunidade.
+- Corrigido: regra disparada por mudança de campo personalizado avalia também os campos do próprio registro (antes, qualquer condição sobre eles dava falso). Editar uma regra de "preencher campo" deixou de apagar o valor gravado.
+- Empresas: "prospect" passa a aparecer como "Prospecto".
+
+### Condição de automação em campos (23/12/2026, sobras-2312, desenho para aprovação)
+- A condição deixa de ser digitada em JSON: campo, operador e valor, com "todas as condições" ou "qualquer uma". Etapa, vertical, responsável e os demais campos com lista são escolhidos nela.
+- Condição antiga que não cabe nos campos aparece por extenso e continua gravada como está.
+- Servidor: a vertical entra nos campos que a automação de oportunidade enxerga. Etapa e situação só valem no gatilho "Mudança de etapa".
+
+### Listas em cartões no celular (23/12/2026, sobras-2312, não publicado)
+- Empresas, Pessoas, Leads, Propostas, Produtos, Grupos econômicos, oportunidades sem responsável, Tarefas e Reuniões: em telas estreitas cada linha vira um cartão, como já era em Oportunidades. Nada rola de lado.
+
 ### Caixa alta e telas de celular (23/12/2026, entrega-2312, não publicado)
 - Nenhum cabeçalho de tabela, rótulo, título ou selo em caixa alta. Siglas continuam siglas.
 - Oportunidades em telas estreitas: cada linha da tabela vira um cartão, sem rolagem lateral.

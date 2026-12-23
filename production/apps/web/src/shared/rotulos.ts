@@ -70,3 +70,15 @@ export const STATUS_EXECUCAO_LABEL: Record<string, string> = {
 export function mensagemGeracaoNaoConcluida(status: string | null | undefined): string {
   return `A geração terminou sem concluir (situação: ${rotuloDe(STATUS_EXECUCAO_LABEL, status)}).`;
 }
+
+export const TIPO_DE_EMPRESA_LABEL: Record<string, string> = {
+  prospect: "Prospecto",
+  cliente: "Cliente",
+  parceiro: "Parceiro",
+  distribuidor: "Distribuidor",
+  integrador: "Integrador",
+  fornecedor: "Fornecedor",
+  concorrente: "Concorrente",
+  "orgao-publico": "Órgão público",
+  inativa: "Inativa",
+};

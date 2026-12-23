@@ -23,6 +23,12 @@ export const AUTOMATION_CONDITION_OPS = [
   "contains",
   "is_null",
   "is_not_null",
+  // datas que andam: calculadas no disparo, no fuso da empresa
+  "next_days",
+  "older_than_days",
+  "today",
+  "this_week",
+  "this_month",
 ] as const;
 export type AutomationConditionOp = (typeof AUTOMATION_CONDITION_OPS)[number];
 
@@ -54,12 +60,58 @@ function isClause(condition: AutomationCondition): condition is AutomationCondit
   return "field" in condition && "op" in condition;
 }
 
+/** O dia ("AAAA-MM-DD") de um instante no fuso da empresa. */
+export function diaNoFuso(instante: Date, fuso: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: fuso,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(instante);
+}
+
+const somarDias = (dia: string, dias: number): string =>
+  new Date(Date.parse(`${dia}T00:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
+
+export const MAXIMO_DE_DIAS = 3650;
+
+function evaluateRelativeDate(
+  clause: AutomationConditionClause,
+  actual: unknown,
+  hoje: string,
+): boolean {
+  if (typeof actual !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(actual)) return false;
+  const dia = actual.slice(0, 10);
+  switch (clause.op) {
+    case "today":
+      return dia === hoje;
+    case "this_month":
+      return dia.slice(0, 7) === hoje.slice(0, 7);
+    case "this_week": {
+      // semana de segunda a domingo
+      const segunda = somarDias(hoje, -((new Date(`${hoje}T00:00:00Z`).getUTCDay() + 6) % 7));
+      return dia >= segunda && dia <= somarDias(segunda, 6);
+    }
+    case "next_days":
+      return dia >= hoje && dia <= somarDias(hoje, Number(clause.value));
+    default:
+      return dia < somarDias(hoje, -Number(clause.value));
+  }
+}
+
 function evaluateClause(
   clause: AutomationConditionClause,
   snapshot: Record<string, unknown>,
+  hoje: string,
 ): boolean {
   const actual = snapshot[clause.field];
   switch (clause.op) {
+    case "next_days":
+    case "older_than_days":
+    case "today":
+    case "this_week":
+    case "this_month":
+      return evaluateRelativeDate(clause, actual, hoje);
     case "is_null":
       return actual === null || actual === undefined;
     case "is_not_null":
@@ -105,16 +157,18 @@ function toComparable(value: unknown): number | string | null {
 export function evaluateAutomationCondition(
   condition: AutomationCondition | null | undefined,
   snapshot: Record<string, unknown>,
+  /** Dia do disparo no fuso da empresa (`diaNoFuso`); só as datas que andam o usam. */
+  hoje: string = diaNoFuso(new Date(), "America/Sao_Paulo"),
 ): boolean {
   if (condition === null || condition === undefined) return true;
   if ("all" in condition) {
-    return condition.all.every((inner) => evaluateAutomationCondition(inner, snapshot));
+    return condition.all.every((inner) => evaluateAutomationCondition(inner, snapshot, hoje));
   }
   if ("any" in condition) {
-    return condition.any.some((inner) => evaluateAutomationCondition(inner, snapshot));
+    return condition.any.some((inner) => evaluateAutomationCondition(inner, snapshot, hoje));
   }
   if (isClause(condition)) {
-    return evaluateClause(condition, snapshot);
+    return evaluateClause(condition, snapshot, hoje);
   }
   return false;
 }
@@ -135,4 +189,50 @@ export function collectCustomFieldConditionIds(
     return id ? [id] : [];
   }
   return [];
+}
+
+export interface ResultadoDaCondicao {
+  passou: boolean;
+  /** Só na cláusula: o que o registro tem hoje no campo. */
+  valor?: unknown;
+  filhos?: ResultadoDaCondicao[];
+}
+
+/** O mesmo avaliador, nó a nó — alimenta o "testar com um registro" da tela. */
+export function avaliarPorNo(
+  condition: AutomationCondition,
+  snapshot: Record<string, unknown>,
+  hoje?: string,
+): ResultadoDaCondicao {
+  const passou = evaluateAutomationCondition(condition, snapshot, hoje);
+  if ("all" in condition) {
+    return { passou, filhos: condition.all.map((c) => avaliarPorNo(c, snapshot, hoje)) };
+  }
+  if ("any" in condition) {
+    return { passou, filhos: condition.any.map((c) => avaliarPorNo(c, snapshot, hoje)) };
+  }
+  return { passou, valor: snapshot[condition.field] ?? null };
+}
+
+const diasValidos = (dias: unknown): boolean =>
+  Number.isInteger(dias) && (dias as number) >= 0 && (dias as number) <= MAXIMO_DE_DIAS;
+
+/** `false` para árvore que o avaliador não sabe ler (grupo sem lista, operador desconhecido). */
+export function condicaoBemFormada(condition: unknown): boolean {
+  if (typeof condition !== "object" || condition === null || Array.isArray(condition)) return false;
+  const no = condition as Record<string, unknown>;
+  for (const chave of ["all", "any"]) {
+    if (chave in no) {
+      const filhos = no[chave];
+      return Array.isArray(filhos) && filhos.every(condicaoBemFormada);
+    }
+  }
+  if ((no.op === "next_days" || no.op === "older_than_days") && !diasValidos(no.value)) {
+    return false;
+  }
+  return (
+    typeof no.field === "string" &&
+    no.field !== "" &&
+    (AUTOMATION_CONDITION_OPS as readonly string[]).includes(no.op as string)
+  );
 }

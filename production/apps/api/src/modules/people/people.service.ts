@@ -35,6 +35,7 @@ import {
 } from "../automations/automation-enqueue.js";
 import {
   buildAutomationSnapshot,
+  readNativeFields,
   diffNativeFields,
   isEntityArchivedForAutomation,
 } from "../automations/automation-snapshot.js";
@@ -52,18 +53,8 @@ import {
 /**
  * U-CRMB-22 onda 4 (GANCHOS reais, dono 09/11/2026). Campos nativos elegíveis a disparar
  * `mudanca_campo` — chave igual ao nome da COLUNA, mesma convenção de
- * `COMPANY_AUTOMATION_NATIVE_FIELDS` em `companies.service.ts`.
+ * `AUTOMATION_NATIVE_FIELDS` em `automation-snapshot.ts`.
  */
-const PERSON_AUTOMATION_NATIVE_FIELDS = [
-  "name",
-  "title",
-  "department",
-  "influence",
-  "decision_role",
-  "owner_user_id",
-  "status",
-] as const;
-
 /**
  * Fase 4 do doc 14 (escopos 5 e 6) — os campos que a API de enriquecimento **já devolvia** e a
  * tela descartava, mais os campos novos (postura, assistente, canal preferido, hierarquia).
@@ -137,11 +128,7 @@ export class PeopleService {
     trx: Transaction<Database>,
     id: string,
   ): Promise<Record<string, unknown>> {
-    return trx
-      .selectFrom("people")
-      .select([...PERSON_AUTOMATION_NATIVE_FIELDS])
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
+    return (await readNativeFields(trx, "person", id))!;
   }
 
   /**
