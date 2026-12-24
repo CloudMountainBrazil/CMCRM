@@ -2,14 +2,15 @@ import { sql, type Kysely } from "kysely";
 
 /**
  * "Quando chegar a data": quarto tipo de gatilho (`chegar_data`), o deslocamento em dias e o
- * instante desde o qual a regra vale. Só acrescenta; o código anterior ignora as colunas.
+ * instante desde o qual a regra vale. Só acrescenta; o código anterior ignora as colunas. As
+ * restrições entram `not valid` e a 0177 as valida.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`set local lock_timeout = '5s'`.execute(db);
   await sql`set local statement_timeout = '5min'`.execute(db);
   await sql`
     alter table automation_rules
-      add column trigger_days integer,
+      add column trigger_days bigint,
       add column trigger_activated_at timestamptz
   `.execute(db);
   await sql`
@@ -25,12 +26,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       or (trigger_field is not null and trigger_days is not null and trigger_days between -3650 and 3650)
     ) not valid
   `.execute(db);
-  await sql`alter table automation_rules validate constraint automation_rules_trigger_type_ck`.execute(
-    db,
-  );
-  await sql`alter table automation_rules validate constraint automation_rules_trigger_date_ck`.execute(
-    db,
-  );
 }
 
 /** Recusa voltar com regra do tipo novo gravada (mesmo excluída): nada é apagado aqui. */

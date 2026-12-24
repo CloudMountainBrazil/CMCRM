@@ -1,5 +1,9 @@
 # 08 — Pendências
 
+## Squawk na 0176 (23/12/2026)
+
+- O `pr-extra/squawk` (modo bloqueio) acusa `ban-drop-constraint` na 0176: a instrução derruba o CHECK de `trigger_type` e o recria com o valor `chegar_data`. Não há como ampliar um CHECK sem isso. Aguarda decisão do dono sobre a exceção, como a concedida à 0165.
+
 ## CMIaM em toda instalação (22/12/2026)
 
 - **Conta mestre:** recusar `POST /users/:id/master` em modo integrado travaria o desligamento do mestre pelo CMIaM. Aguarda decisão.

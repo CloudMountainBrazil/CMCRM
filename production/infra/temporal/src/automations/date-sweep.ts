@@ -77,7 +77,7 @@ export async function runAutomationDateSweep(
               id: regra.id,
               entityType: regra.entity_type as EntidadeDaTarefa,
               field: regra.trigger_field!,
-              offsetDays: regra.trigger_days!,
+              offsetDays: Number(regra.trigger_days),
               condition: (regra.condition as AutomationCondition | null) ?? null,
               activatedAt: regra.trigger_activated_at ?? agora,
             },

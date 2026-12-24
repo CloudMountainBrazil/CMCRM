@@ -82,7 +82,7 @@ export class AutomationRulesService {
     entity_type: string;
     trigger_type: string;
     trigger_field: string | null;
-    trigger_days: number | null;
+    trigger_days: string | null;
     condition: unknown;
     action_type: string;
     action_payload: unknown;
@@ -106,7 +106,7 @@ export class AutomationRulesService {
       entityType: row.entity_type as AutomationEntityType,
       triggerType: row.trigger_type as AutomationTriggerType,
       triggerField: row.trigger_field,
-      triggerDays: row.trigger_days,
+      triggerDays: row.trigger_days === null ? null : Number(row.trigger_days),
       condition: (row.condition as AutomationCondition | null) ?? null,
       actionType,
       actionPayload,
@@ -664,7 +664,7 @@ export class AutomationRulesService {
         const campoMudou =
           dto.triggerField !== undefined && dto.triggerField !== current.trigger_field;
         const diasMudaram =
-          dto.triggerDays !== undefined && dto.triggerDays !== current.trigger_days;
+          dto.triggerDays !== undefined && dto.triggerDays !== Number(current.trigger_days);
         if (campoMudou) {
           await this.assertCampoDeData(
             trx,

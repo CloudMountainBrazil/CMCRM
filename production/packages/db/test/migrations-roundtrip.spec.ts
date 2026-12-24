@@ -273,7 +273,7 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
     await ctx.migrator.migrateToLatest();
   }, 60_000);
 
-  it("0176 (chegar a data): ida e volta preserva a regra antiga; com regra nova a volta se recusa", async () => {
+  it("0176/0177 (chegar a data): ida e volta preserva a regra antiga; com regra nova a volta se recusa", async () => {
     await ctx.migrator.migrateToLatest();
     const { rows } = await sql<{ id: string }>`
       insert into organizations (name, slug) values ('volta 0176', 'volta-0176') returning id
@@ -285,6 +285,12 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
           (organization_id, name, entity_type, trigger_type, trigger_field, trigger_days, action_type)
         values (${org}, ${tipo}, 'opportunity', ${tipo}, ${campo}, ${dias}, 'criar_tarefa')
       `.execute(ctx.db);
+    const validadas = await sql<{ conname: string; convalidated: boolean }>`
+      select conname, convalidated from pg_constraint
+      where conname in ('automation_rules_trigger_date_ck', 'automation_rules_trigger_type_ck')
+      order by conname
+    `.execute(ctx.db);
+    expect(validadas.rows.map((r) => r.convalidated)).toEqual([true, true]);
     try {
       await expect(regra("chegar_data", "deadline", null)).rejects.toThrow(/trigger_date_ck/);
       await sql`

@@ -3153,7 +3153,7 @@ export interface AutomationRulesTable {
   trigger_type: string;
   trigger_field: string | null;
   /** Migration 0176, só em 'chegar_data': dias em relação à data (negativo = antes). */
-  trigger_days: ColumnType<number | null, number | null | undefined, number | null>;
+  trigger_days: ColumnType<string | null, number | null | undefined, number | null>; // bigint: o pg devolve texto
   /** Migration 0176: desde quando vale; nenhuma data que venceu antes disso dispara. */
   trigger_activated_at: ColumnType<
     Date | null,

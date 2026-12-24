@@ -4812,4 +4812,6 @@ Telas aprovadas como no desenho; vertical obrigatória só para enviar ao CMPCP;
 - Nada vence antes do dia da última ativação da regra (vale o dia do disparo, não a data do campo). Religar ou trocar data ou prazo renova a marca.
 - Arquivado ou excluído não dispara; ganho e perdido disparam, como nos outros gatilhos. A condição "Situação" permite excluí-los.
 - Desfazer a 0176 se recusa enquanto houver regra do tipo novo, para não apagar regra.
+- A 0176 cria as restrições como `not valid` e a 0177 as valida, como em `0174`/`0175`. `trigger_days` é `bigint` (exigência do squawk).
+- **Em aberto, decisão do dono:** `ban-drop-constraint` na 0176. Ampliar o CHECK de `trigger_type` obriga a derrubá-lo e recriá-lo na mesma instrução. Até haver exceção aprovada, o `pr-extra/squawk` fica vermelho.
 
