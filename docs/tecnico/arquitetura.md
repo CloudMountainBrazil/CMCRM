@@ -169,3 +169,7 @@ Nenhuma tela usa caixa alta: os utilitários `type-*` não transformam o texto, 
 ## Menu "Criar" da barra
 
 `shell/CriarPelaBarra.tsx` abre os mesmos diálogos das telas, em modo controlado (`shared/useAbertura.ts`). "Nota" é uma atividade do tipo `nota` (`POST /activities`). Telas que listam tarefa ou atividade releem pelo aviso de `shared/registroCriado.ts`.
+
+## Manual do produto (24/12/2026)
+
+Fonte e regras em `production/manuais/` (ver o README de lá). O build do web roda `build-manual.mjs`, que grava `apps/web/public/manuais/` (fora do git) e falha com link, âncora ou arquivo quebrado. O nginx da imagem serve `/manuais/` sem o fallback da aplicação: o que não existe é 404. As páginas são arquivos estáticos, abertos sem login; o rodapé só esconde o link de administração. "Ajuda desta tela" usa o mapa `apps/web/src/shell/manual.ts`.

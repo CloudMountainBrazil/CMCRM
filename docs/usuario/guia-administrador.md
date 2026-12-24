@@ -124,3 +124,6 @@ Se você perdeu a senha e há outro administrador, ele redefine pela tela. Se er
 - **Duplicatas:** uma mesclagem pode ser desfeita depois, em **Mesclagens recentes**.
 - **Base de conhecimento:** os agentes leem as entradas não arquivadas.
 
+## Manual de administração
+
+Quem vê a **Administração** tem no rodapé o link **Manual de administração**.

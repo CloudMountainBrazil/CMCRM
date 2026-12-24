@@ -4821,3 +4821,7 @@ Telas aprovadas como no desenho; vertical obrigatória só para enviar ao CMPCP;
 - Sem migração nova: a desistência de envio é `state = 'sent'` com recibo `{"status":"discarded", motivo, por, em}` (no replay, `delivery_state = "discarded"`); o arquivo e a entrega do pedido de titular ficam em `data_subject_requests.result`.
 - Prazo do pedido de acesso e portabilidade: 15 dias do registro (LGPD, art. 19, II).
 - **Não conferido:** se o CMPEX aceita a revisão que falta depois de uma desistência (contiguidade). Conferir com o CMPEX antes de usar em produção.
+
+## Manual dentro do produto (dono, 24/12/2026)
+
+Manual do usuário e de administração, organizado por tarefa ("Como faço para...") com referência por tela, passo a passo numerado, português simples e link no rodapé. Vai dentro da imagem do web, sem variável de ambiente. Gerador adaptado do CMPCP.

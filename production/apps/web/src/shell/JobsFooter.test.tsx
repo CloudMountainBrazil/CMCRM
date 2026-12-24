@@ -143,31 +143,35 @@ describe("JobsFooter", () => {
     expect(screen.queryByText(/Membro/)).not.toBeInTheDocument();
   });
 
-  /**
-   * Tarefa B5 — sem conteúdo, sem link. `VITE_MANUAL_URL`/`VITE_PRIVACY_POLICY_URL` ausentes
-   * (caso de hoje, o texto dos dois ainda não existe): nenhum dos dois entra no documento, e o
-   * resto do rodapé (sessão) continua normal — a regra do dono é "sem buraco", não "sem link".
-   */
-  it("sem VITE_MANUAL_URL/VITE_PRIVACY_POLICY_URL, nenhum dos dois links aparece", () => {
-    vi.stubEnv("VITE_MANUAL_URL", "");
+  it("sem variável nenhuma, o manual do usuário aparece para todos; a política, não", () => {
     vi.stubEnv("VITE_PRIVACY_POLICY_URL", "");
-    render(<JobsFooter user={USUARIO_TESTE} />);
+    render(<JobsFooter user={{ ...USUARIO_TESTE, role: "member" }} />);
 
-    expect(screen.queryByText("Manual do usuário")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Manual do usuário" })).toHaveAttribute(
+      "href",
+      "/manuais/manual-usuario.html",
+    );
+    expect(screen.queryByText("Manual de administração")).not.toBeInTheDocument();
     expect(screen.queryByText("Política de privacidade")).not.toBeInTheDocument();
-    expect(screen.getByText("Ana Souza · Administrador")).toBeInTheDocument();
   });
 
-  /**
-   * Tarefa B5 — o item AFIRMATIVO: com as duas variáveis preenchidas, os dois links aparecem
-   * e apontam para a URL configurada, não para um caminho fixo no código.
-   */
-  it("com VITE_MANUAL_URL/VITE_PRIVACY_POLICY_URL preenchidas, os dois links aparecem", () => {
-    vi.stubEnv("VITE_MANUAL_URL", "/docs/manual.html");
+  it("quem administra vê também o manual de administração, na edição com CMPCP", () => {
+    render(<JobsFooter user={USUARIO_TESTE} comCmpcp />);
+
+    expect(screen.getByRole("link", { name: "Manual de administração" })).toHaveAttribute(
+      "href",
+      "/manuais/manual-administracao-com-cmpcp.html",
+    );
+    expect(screen.getByRole("link", { name: "Manual do usuário" })).toHaveAttribute(
+      "href",
+      "/manuais/manual-usuario-com-cmpcp.html",
+    );
+  });
+
+  it("a política de privacidade segue pela variável", () => {
     vi.stubEnv("VITE_PRIVACY_POLICY_URL", "/docs/privacidade.html");
     render(<JobsFooter user={USUARIO_TESTE} />);
 
-    expect(screen.getByText("Manual do usuário")).toHaveAttribute("href", "/docs/manual.html");
     expect(screen.getByText("Política de privacidade")).toHaveAttribute(
       "href",
       "/docs/privacidade.html",
