@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Menu "Criar" da barra (24/12/2026, não publicado)
+- Corrigido: Empresa, Oportunidade, Tarefa e Nota do menu "Criar" não abriam nada, em nenhuma tela. Cada item abre o formulário e, depois de salvar, leva ao registro. A nota pede a empresa e entra nas atividades da ficha.
+- Corrigido: a busca de empresa dos formulários podia ficar sem lista quando o foco saía e voltava ao campo.
+
 ### Saída do sistema (24/12/2026)
 - Corrigido: ao sair, o rodapé ainda consultava as tarefas em andamento sem sessão; a recusa (401) mandava a tela para a entrada no meio da saída pelo CMIaM.
 

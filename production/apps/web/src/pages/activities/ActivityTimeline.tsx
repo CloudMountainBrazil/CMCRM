@@ -10,6 +10,7 @@ import {
   type ActivityKind,
 } from "../../api/activities.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import { useAoCriarRegistro } from "../../shared/registroCriado.js";
 import {
   ArchiveConfirmDialog,
   ArchiveFilterToggle,
@@ -80,6 +81,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
     () => listActivities({ companyId, opportunityId, personId, includeArchived: showArchived }),
     [companyId, opportunityId, personId, showArchived],
   );
+  useAoCriarRegistro("atividade", activitiesQuery.refetch);
   const activities = activitiesQuery.data ?? [];
   const loading = activitiesQuery.loading;
   const archiveAction = useArchiveAction(updateActivity);

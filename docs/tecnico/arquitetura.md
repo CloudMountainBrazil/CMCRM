@@ -165,3 +165,7 @@ Nenhuma tela usa caixa alta: os utilitários `type-*` não transformam o texto, 
 ## Saída com o rodapé montado (24/12/2026)
 
 `JobsFooter` só consulta `GET /jobs/active` quando há sessão no navegador. `signOut` apaga a sessão antes de avisar o servidor, e um 401 nessa janela fazia o `api/client` navegar para `/login` por cima da saída pelo CMIaM.
+
+## Menu "Criar" da barra
+
+`shell/CriarPelaBarra.tsx` abre os mesmos diálogos das telas, em modo controlado (`shared/useAbertura.ts`). "Nota" é uma atividade do tipo `nota` (`POST /activities`). Telas que listam tarefa ou atividade releem pelo aviso de `shared/registroCriado.ts`.

@@ -16,6 +16,7 @@ import { createTask, type TaskDto } from "../../api/tasks.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { dateOnlyToIsoBusinessNoon } from "./format.js";
 import { Acoes, Campo, FormDialog, Grade, Input, Selecao } from "../../shared/Formulario.js";
+import { useAbertura, type AberturaControlada } from "../../shared/useAbertura.js";
 
 const NONE = "";
 
@@ -38,7 +39,7 @@ const createTaskSchema = z.object({
 
 type CreateTaskFormValues = z.infer<typeof createTaskSchema>;
 
-export interface CreateTaskDialogProps {
+export interface CreateTaskDialogProps extends AberturaControlada {
   onCreated: (task: TaskDto) => void;
   /** Override do elemento que abre o dialog (default: botão "+ Tarefa"). Doc 14 Fase 7 — o ⌘K reaproveita este MESMO componente com um trigger inline ("Criar tarefa") por resultado, em vez de duplicar o formulário. */
   trigger?: ReactNode;
@@ -63,10 +64,12 @@ function CreateTaskDialogInterno({
   trigger,
   initialCompanyId,
   initialOpportunityId,
+  aberto,
+  aoMudarAbertura,
 }: CreateTaskDialogProps) {
   const podeEscrever = usePodeEscrever();
   const escrita = useEscritaBloqueada();
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, controlado } = useAbertura({ aberto, aoMudarAbertura });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [users, setUsers] = useState<UserDto[]>([]);
@@ -139,16 +142,18 @@ function CreateTaskDialogInterno({
   return (
     <FormDialog
       trigger={
-        trigger ?? (
-          <Button
-            type="button"
-            variant="primary"
-            disabled={escrita.desabilitado}
-            title={escrita.dica}
-          >
-            + Tarefa
-          </Button>
-        )
+        controlado
+          ? undefined
+          : (trigger ?? (
+              <Button
+                type="button"
+                variant="primary"
+                disabled={escrita.desabilitado}
+                title={escrita.dica}
+              >
+                + Tarefa
+              </Button>
+            ))
       }
       title="Nova tarefa"
       tamanho="longo"

@@ -33,6 +33,7 @@ import {
   CustomFieldsCreateFields,
   type CustomFieldScalarValue,
 } from "../../shared/CustomFieldsSection.js";
+import { useAbertura, type AberturaControlada } from "../../shared/useAbertura.js";
 import { temCapacidade, useShellData } from "../../shell/useSession.js";
 
 const createOpportunitySchema = z.object({
@@ -46,7 +47,7 @@ const createOpportunitySchema = z.object({
 
 type CreateOpportunityFormValues = z.infer<typeof createOpportunitySchema>;
 
-export interface CreateOpportunityDialogProps {
+export interface CreateOpportunityDialogProps extends AberturaControlada {
   /** Rótulo do gatilho. O estado vazio da lista reusa este mesmo diálogo com outro rótulo. */
   triggerLabel?: string;
   onCreated: (opportunity: OpportunityDetailDto) => void;
@@ -69,6 +70,8 @@ export interface CreateOpportunityDialogProps {
 function CreateOpportunityDialogInterno({
   onCreated,
   triggerLabel = "+ Oportunidade",
+  aberto,
+  aoMudarAbertura,
 }: CreateOpportunityDialogProps) {
   // CMCRM-018 (QA F4, 10/11/2026): `POST /opportunities` já é só-`business.write` no
   // servidor (`BusinessWriteGuard`) — até aqui o botão ficava ativo para o Visualizador,
@@ -77,7 +80,7 @@ function CreateOpportunityDialogInterno({
   const { user } = useShellData();
   const podeEscrever = temCapacidade(user, "business.write");
   const escrita = useEscritaBloqueada();
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, controlado } = useAbertura({ aberto, aoMudarAbertura });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [companyId, setCompanyId] = useState<string | null>(null);
@@ -167,16 +170,18 @@ function CreateOpportunityDialogInterno({
   return (
     <FormDialog
       trigger={
-        <button
-          type="button"
-          disabled={!podeEscrever || escrita.desabilitado}
-          title={
-            podeEscrever ? escrita.dica : "Seu perfil de acesso não escreve em dados comerciais"
-          }
-          className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-action"
-        >
-          {triggerLabel}
-        </button>
+        controlado ? undefined : (
+          <button
+            type="button"
+            disabled={!podeEscrever || escrita.desabilitado}
+            title={
+              podeEscrever ? escrita.dica : "Seu perfil de acesso não escreve em dados comerciais"
+            }
+            className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-brand-action px-3 py-1.5 type-button text-brand-action-contrast shadow-sm hover:bg-brand-action-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-action"
+          >
+            {triggerLabel}
+          </button>
+        )
       }
       title="Nova oportunidade"
       tamanho="longo"

@@ -16,6 +16,7 @@ import {
   type Theme,
 } from "../shell/theme.js";
 import { useShellData } from "../shell/useSession.js";
+import { ShellDataContext } from "../shell/ShellDataContext.js";
 import { definirUsuarioDaSessao } from "../shared/permissao.js";
 import { EmptyState } from "../shell/ui.js";
 import { TEXTO_DO_BLOQUEIO, TITULO_ACESSO_SUSPENSO, useModoDeBloqueio } from "../shared/licenca.js";
@@ -194,7 +195,8 @@ export function AppShellLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const bloqueioTotal =
     useModoDeBloqueio() === "full_lockout" && !pathname.startsWith("/app/admin/subscription");
-  const { user, navCounts, presalesConfigured } = useShellData();
+  const shell = useShellData();
+  const { user, navCounts, presalesConfigured } = shell;
   // CRM-AUD2: a permissão da sessão alimenta todas as telas (`usePodeEscrever`) sem novo GET.
   useEffect(() => {
     definirUsuarioDaSessao(user);
@@ -242,17 +244,20 @@ export function AppShellLayout() {
           na Fase 4 (etapa C1, 12/10/2026); rollback hoje é pelo histórico do git, não
           trocando esta linha de volta.
         */}
-        <AppBar
-          navCounts={navCounts}
-          presalesConfigured={presalesConfigured}
-          onOpenSearch={() => setSearchOpen(true)}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onOpenCopilot={() => setCopilotOpen(true)}
-          copilotOpen={copilotOpen}
-          copilotPending={copilotPending}
-          user={user}
-        />
+        {/* Os formulários do menu "Criar" leem o shell daqui, sem buscar `/session` de novo. */}
+        <ShellDataContext.Provider value={shell}>
+          <AppBar
+            navCounts={navCounts}
+            presalesConfigured={presalesConfigured}
+            onOpenSearch={() => setSearchOpen(true)}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onOpenCopilot={() => setCopilotOpen(true)}
+            copilotOpen={copilotOpen}
+            copilotPending={copilotPending}
+            user={user}
+          />
+        </ShellDataContext.Provider>
         {/*
           Fase 2 de fleet-manager:docs/cdc/14, item 4 — aviso do CMSaaS. Entre a topbar e o
           conteudo, fora do <main> que rola: um aviso de manutencao ou de bloqueio precisa estar
