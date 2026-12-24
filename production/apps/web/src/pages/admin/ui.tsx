@@ -209,10 +209,14 @@ export function Select({
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className={`flex h-[34px] items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? "w-full"}`}
+        title={options.find((o) => o.value === value)?.label}
+        className={`flex h-[34px] min-w-0 items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-2.5 font-sans text-xs text-text data-[placeholder]:text-text-muted focus:border-accent disabled:cursor-not-allowed disabled:opacity-45 ${className ?? "w-full"}`}
       >
-        <RadixSelect.Value className="whitespace-nowrap" />
-        <RadixSelect.Icon>
+        {/* o Radix descarta className no Value: quem corta com reticências é o span de fora */}
+        <span className="min-w-0 truncate text-left">
+          <RadixSelect.Value />
+        </span>
+        <RadixSelect.Icon className="shrink-0">
           <SelectChevronIcon />
         </RadixSelect.Icon>
       </RadixSelect.Trigger>

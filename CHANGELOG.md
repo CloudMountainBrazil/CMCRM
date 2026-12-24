@@ -10,6 +10,7 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 - As três datas do negócio entram também nas condições. "Testar" diz quantos registros a regra pegaria hoje.
 - Modelo pronto "Renovação chegando". A lista de regras vira cartões no celular.
 - Exige as migrações 0176 e 0177 e o agendador `ensure-automation-date-sweep-schedule`.
+- Corrigido: nas telas de administração, um nome longo escolhido numa caixa de seleção quebrava em duas linhas. Agora fica em uma, com reticências, e o nome inteiro aparece ao pousar o ponteiro.
 
 ### O endereço do sistema volta sozinho depois de reiniciar o servidor (23/12/2026)
 - Corrigido: após a rotação diária do log, o proxy ficava parado na partida seguinte do servidor. A rotação agora reabre o log sem mexer no contêiner. Instalação existente: copiar `logrotate-cmcrm-proxy` de novo e rodar `docker restart cmcrm-dedicated-proxy` uma vez.

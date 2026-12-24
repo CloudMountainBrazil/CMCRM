@@ -1,8 +1,9 @@
 # 08 — Pendências
 
-## Squawk na 0176 (23/12/2026)
+## Squawk na 0176: exceção aceita (decisão do dono de 24/12/2026)
 
-- O `pr-extra/squawk` (modo bloqueio) acusa `ban-drop-constraint` na 0176: a instrução derruba o CHECK de `trigger_type` e o recria com o valor `chegar_data`. Não há como ampliar um CHECK sem isso. Aguarda decisão do dono sobre a exceção, como a concedida à 0165.
+- A 0176 troca o CHECK de `trigger_type` por um mais amplo (entra `chegar_data`), e o squawk acusa `ban-drop-constraint`. Resposta do dono no formulário: "Autorizar só esta (Recomendado)".
+- A exceção é um `squawk-ignore ban-drop-constraint` só nessa instrução; a regra continua ligada para as demais.
 
 ## CMIaM em toda instalação (22/12/2026)
 

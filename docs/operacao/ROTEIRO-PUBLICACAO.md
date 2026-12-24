@@ -6,7 +6,7 @@
 2. O produto fica parado enquanto o banco é atualizado e a API sobe, por alguns minutos em cada servidor.
 3. A volta troca as imagens pelas anteriores e deixa o banco como ficou. Migração não se desfaz.
 4. O DEV vai primeiro. A demo só recebe o que passou no DEV.
-5. Construir e carregar imagens grava muito no disco compartilhado: fica para depois do SSD novo.
+5. A `.110` já está no SSD, com espaço: as imagens podem ser construídas nela.
 6. Não há passo de backup, por ordem do dono.
 7. O que se perde: nenhum dado. Nenhuma migração pendente apaga linha, coluna ou tabela, e o par de chaves da IA direta continua guardado. Saem permissões e funções de apagar trilha e registros do CMIaM, que não voltam (ver "O que se perde").
 
@@ -25,9 +25,9 @@ Acesso: `agent-cmcrm` por SSH e `sudo -n -u sakae` nos dois.
 
 ## Antes de começar
 
-- Esteira verde no SHA exato que vai ao ar. O `pr-extra/squawk` da 0165 depende de decisão registrada em `docs/08-PENDENCIAS.md`. Na 0176 o squawk 2.74.0 aponta 1 aviso (`ban-drop-constraint`, a troca do CHECK de `trigger_type`), sem exceção declarada: ver `docs/08-PENDENCIAS.md`.
+- Esteira verde no SHA exato que vai ao ar. A 0165 e a 0176 têm, cada uma, uma exceção `ban-drop-constraint` numa só instrução, por decisão do dono (23 e 24/12/2026).
 - Anote o SHA (8 dígitos) como `NOVO`. Os comandos abaixo usam esse nome.
-- **Só depois do SSD novo:** construir as três imagens na .110 (`build.sh`), `docker save` e `docker load` para a demo, baixar a imagem do nginx e recriar as pilhas. Antes disso dá para fazer a revisão, o filtro do Caddy e as conferências só de leitura.
+- A última migração desta versão é a `0177_automation_date_trigger_validar`.
 
 ## Migrações, na ordem
 
@@ -70,7 +70,7 @@ As demais (0161 a 0164 e 0169 a 0177) só criam ou validam estrutura. Nenhum ban
 
 O checkout do compose está em `fix/crm-video3` com mudança sem commit. Não faça `checkout`, `reset` nem `pull` nele. Os arquivos do compose do DEV só mudaram em comentário.
 
-1. **Construir** (depois do SSD): leve o commit por `git bundle` para um clone em `/home/sakae/cmcrm-src` e rode, como `sakae`, `CMCRM_BUILD_DEV=1 SRC_REPO=<clone> build.sh NOVO` com o `build.sh` desse commit.
+1. **Construir:** leve o commit por `git bundle` para um clone em `/home/sakae/cmcrm-src` e rode, como `sakae`, `CMCRM_BUILD_DEV=1 SRC_REPO=<clone> build.sh NOVO` com o `build.sh` desse commit.
    Conferir: o label `org.opencontainers.image.revision` de `cmcrm-api`, `cmcrm-worker` e `cmcrm-web` é o SHA de `NOVO`.
 2. **Marcar as imagens do compose:** `docker tag cmcrm-api:NOVO cmcrm-dedicated-api:latest`, e o mesmo para `worker` e `web`. As anteriores continuam como `cmcrm-api:63135bbb`, `cmcrm-worker:63135bbb` e `cmcrm-web:63135bbb`.
 3. Na pasta do compose, defina `C="docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.cmiam-dev.yml -f docker-compose.dev-web-host.yml"`.
@@ -111,7 +111,7 @@ log {
 
 ## Demo
 
-1. **Construir na .110** (depois do SSD): `CMSAAS_LICENSE_PUBLIC_KEY=<pública da demo> build.sh NOVO`. Nunca `CMCRM_BUILD_DEV` na demo. A chave entra por entrada padrão, lida do worker que já roda, sem aparecer na tela.
+1. **Construir na .110:** `CMSAAS_LICENSE_PUBLIC_KEY=<pública da demo> build.sh NOVO`. Nunca `CMCRM_BUILD_DEV` na demo. A chave entra por entrada padrão, lida do worker que já roda, sem aparecer na tela.
 2. **Levar**, uma imagem por vez: `docker save | gzip` na .110 para `gunzip | docker load` na demo, com tag `demo-NOVO`. Não suba nada durante o `load`.
 3. **Compose:** a cópia da demo só difere do repositório de `9ceba434` em um comentário. Copie o `docker-compose.install.yml` de `NOVO` por cima; o `demo-host.yml` fica.
 4. **Nginx:** `docker compose -f docker-compose.install.yml -f docker-compose.demo-host.yml pull proxy` (a demo alcança o Docker Hub). A imagem está presa por digest; `docker save` e `load` não conservam o digest, então baixe na própria demo.
@@ -122,8 +122,9 @@ log {
    Conferir: label de revisão igual a `NOVO`, `docker exec cmcrm-dedicated-proxy nginx -v` responde 1.30.9, `license_verified` verdadeiro, `/api/health` 200. Em 14/12 a API levou cerca de 2 minutos para ficar `healthy` (502 antes disso).
 9. **IP do cliente:** em 23/12 o proxy estava em `172.18.0.4` e o `TRUSTED_PROXIES` do `api.env` era `172.18.0.1,172.18.0.9`: a API não confiava no proxy e todos dividiam o mesmo IP nos limites de login. Depois de subir, leia o IP do `proxy` (`docker inspect`), ponha em `TRUSTED_PROXIES` junto do gateway `172.18.0.1` e recrie só a `api` (`$C up -d --no-deps --force-recreate api`), depois `docker exec cmcrm-dedicated-proxy nginx -s reload`.
    Conferir: um login errado de fora grava o IP de quem pediu.
-10. **Agendadores:** os dois do passo 7 do DEV, com este `$C`, e a mesma conferência.
+10. **Agendadores:** os dois do passo 7 do DEV, com este `$C`, e a mesma conferência. Em instalação nova valem os 16 do `INSTALACAO.md` §7, que já incluem a varredura por data.
 11. **Tela:** `https://cmcrm.demo.cloudmountain.com.br` abre, o login funciona, uma oportunidade abre e um arquivo pequeno sobe.
+12. **Rotação do log do proxy** (precisa de root): copie o `logrotate-cmcrm-proxy` de `NOVO` para `/etc/logrotate.d/cmcrm-proxy`. A demo recebeu essa correção em 23/12; a cópia mantém o arquivo igual ao do repositório. Conferir: `grep -c 'docker kill --signal=USR1' /etc/logrotate.d/cmcrm-proxy` responde 0 e `logrotate -d /etc/logrotate.d/cmcrm-proxy` não dá erro. Nunca use `docker kill` no proxy: ele não volta na partida do servidor.
 
 ## Depois de subir: vertical
 
@@ -142,10 +143,11 @@ Só imagens; o banco fica em 0177 (não desfaça a 0176). **Não foi provado** q
 **Antes de trocar as imagens**, por causa do "chegar a data":
 
 1. Em Administração › Automações, desligue as regras "chegar a data" e as que usam Fechamento previsto, Próxima ação ou Prazo final na condição. O código anterior não conhece esses campos na condição e trataria todos como vazios, e mostraria o "Quando" em branco.
-2. Apague o agendador novo, que o worker anterior não sabe executar: `docker run --rm --network cmcrm_dedicated temporalio/admin-tools:1.28.1-tctl-1.18.4-cli-1.4.1 temporal schedule delete --schedule-id cmcrm-automation-date-sweep --address temporal:7233` (no DEV, confira o nome da rede com `docker network ls`). Disparos já enfileirados são executados pelo worker anterior.
+2. Apague o agendador novo, que o worker anterior não sabe executar: `docker run --rm --network cmcrm_dedicated temporalio/admin-tools:1.28.1-tctl-1.18.4-cli-1.4.1 temporal schedule delete --schedule-id cmcrm-automation-date-sweep --address temporal:7233` (no DEV, confira o nome da rede com `docker network ls`). Disparos já enfileirados são executados pelo worker anterior. Conferir com `temporal schedule list` (mesmo `docker run`): `cmcrm-automation-date-sweep` não aparece e `cmcrm-automation-sweep` continua.
 
-Ao publicar de novo, recrie o agendador e religue as regras: o que venceu enquanto estavam desligadas não dispara.
+Ao publicar de novo, recrie o agendador (`$C exec worker pnpm run ensure-automation-date-sweep-schedule`) e religue as regras: o que venceu enquanto estavam desligadas não dispara.
 
 - DEV: `docker tag cmcrm-api:63135bbb cmcrm-dedicated-api:latest` (idem `worker` e `web`) e `$C up -d --no-deps --no-build --force-recreate api worker web`.
 - Demo: `CMCRM_IMAGE_TAG=demo-9ceba434` no `.env`, devolva o `docker-compose.install.yml` de `9ceba434` (`git show 9ceba434:production/infra/dedicated/docker-compose.install.yml`) e `$C up -d --no-deps --force-recreate api worker web proxy`, depois `nginx -s reload`. Isso devolve também o nginx 1.27.4 e as falhas conhecidas dele: é volta de minutos, não estado para ficar.
+- Não devolva o arquivo de rotação antigo: a correção do proxy fica.
 - Conferir como no passo de subida, com o SHA anterior.

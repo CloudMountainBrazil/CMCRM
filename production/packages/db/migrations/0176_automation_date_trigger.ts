@@ -13,7 +13,11 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       add column trigger_days bigint,
       add column trigger_activated_at timestamptz
   `.execute(db);
+  // Exceção só desta instrução (decisão do dono de 24/12/2026): troca o CHECK por um mais amplo,
+  // e não há como ampliar um CHECK sem derrubá-lo. O comentário vai dentro do SQL porque o squawk
+  // lê o SQL gerado.
   await sql`
+    -- squawk-ignore ban-drop-constraint
     alter table automation_rules
       drop constraint automation_rules_trigger_type_ck,
       add constraint automation_rules_trigger_type_ck check (
