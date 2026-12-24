@@ -93,7 +93,7 @@ type OpportunityView = "kanban" | "tabela";
  */
 function resumirCarteiraDeNegocios(
   opportunities: OpportunityListItemDto[],
-  idsEmRiscoServidor: ReadonlySet<string>,
+  emRiscoServidor: ReadonlyMap<string, string>,
 ) {
   const abertas = opportunities.filter((opportunity) => opportunity.stageType === "aberta");
   return {
@@ -109,7 +109,11 @@ function resumirCarteiraDeNegocios(
     // filtros): "em risco" é a interseção do que o servidor marcou com as abertas daqui, por
     // construção nunca acima de 100%. Antes era a contagem do funil inteiro sobre as abertas
     // filtradas ("19 de 4 abertas" = 475%).
-    emRisco: abertas.filter((opportunity) => idsEmRiscoServidor.has(opportunity.id)).length,
+    emRisco: abertas.filter((opportunity) => emRiscoServidor.has(opportunity.id)).length,
+    // Quando quase tudo tem algum alerta, é este que diz por onde começar.
+    riscoGrave: abertas.filter((opportunity) =>
+      ["critico", "alto"].includes(emRiscoServidor.get(opportunity.id) ?? ""),
+    ).length,
     semProximaAcao: abertas.filter((opportunity) => !opportunity.nextAction?.trim()).length,
   };
 }
@@ -378,14 +382,15 @@ export function OpportunitiesPage() {
   const [pendingValidation, setPendingValidation] = useState<PendingValidation | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   /** CMCRM-013: mesma contagem que Relatórios mostra em "Negócios em risco" — ver comentário de `resumirCarteiraDeNegocios`. */
-  const [idsEmRiscoServidor, setIdsEmRiscoServidor] = useState<ReadonlySet<string>>(new Set());
+  const [emRiscoServidor, setEmRiscoServidor] = useState<ReadonlyMap<string, string>>(new Map());
 
   useEffect(() => {
     if (!podeVerRelatorios) return undefined;
     let cancelled = false;
     getPipelineRisk().then(
       (data) => {
-        if (!cancelled) setIdsEmRiscoServidor(new Set(data.items.map((item) => item.id)));
+        if (!cancelled)
+          setEmRiscoServidor(new Map(data.items.map((item) => [item.id, item.severity])));
       },
       () => {
         /* silencioso: faixa cai para 0 em vez de quebrar a tela por uma métrica secundária */
@@ -686,7 +691,7 @@ export function OpportunitiesPage() {
 
   const rows: OpportunityRow[] = filteredOpportunities.map((opportunity) => ({ opportunity }));
 
-  const carteira = resumirCarteiraDeNegocios(filteredOpportunities, idsEmRiscoServidor);
+  const carteira = resumirCarteiraDeNegocios(filteredOpportunities, emRiscoServidor);
   const proporcaoDeAbertas = (parte: number) =>
     carteira.abertas === 0 ? 0 : parte / carteira.abertas;
 
@@ -865,14 +870,14 @@ export function OpportunitiesPage() {
               </span>
             </div>
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-3 py-2 shadow-sm">
-              <span className="type-eyebrow text-text-muted">Em risco</span>
+              <span className="type-eyebrow text-text-muted">Em risco (com algum alerta)</span>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                 <span className="type-kpi text-text">
                   {formatPercentFromRatio(proporcaoDeAbertas(carteira.emRisco))}
                 </span>
-                {carteira.emRisco > 0 ? (
+                {carteira.riscoGrave > 0 ? (
                   <span className="font-sans text-xs font-semibold text-danger">
-                    {formatCount(carteira.emRisco)} para tratar
+                    {formatCount(carteira.riscoGrave)} críticas ou altas
                   </span>
                 ) : null}
               </div>

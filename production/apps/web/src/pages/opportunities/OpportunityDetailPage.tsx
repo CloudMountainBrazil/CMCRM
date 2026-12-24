@@ -114,6 +114,7 @@ import { useShellData } from "../../shell/useSession.js";
 import { ComEscrita } from "../../shared/ComEscrita.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { lerNumero } from "../../shared/numero.js";
+import { BotaoArquivo } from "../../shared/BotaoArquivo.js";
 
 /** Variante do selo local — equivalente ao `BadgeVariant` do pacote compartilhado, sem importar de lá. */
 export type BadgeVariant = "success" | "warning" | "danger" | "inactive";
@@ -1094,13 +1095,12 @@ function MeetingsTab({
               {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um arquivo
               de áudio:
             </span>
-            <input
-              ref={fileInputRef}
-              type="file"
+            <BotaoArquivo
+              inputRef={fileInputRef}
+
               accept="audio/*"
               disabled={voiceNoteBusy || voiceNoteRecording}
               onChange={onFileChange}
-              className="font-sans text-xs text-text"
             />
           </div>
           {voiceNoteRecording ? (
@@ -1117,7 +1117,7 @@ function MeetingsTab({
               </Badge>
               {voiceNoteResult.status === "processando" ? (
                 <span className="font-sans type-aux text-text-muted">
-                  processando de verdade no Temporal — esta aba pode ser fechada.
+                  processando — esta aba pode ser fechada.
                 </span>
               ) : null}
             </div>

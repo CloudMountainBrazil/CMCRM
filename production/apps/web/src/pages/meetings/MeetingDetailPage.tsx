@@ -13,6 +13,7 @@ import {
 } from "../../api/meetings.js";
 import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
+import { BotaoArquivo } from "../../shared/BotaoArquivo.js";
 
 const POLL_INTERVAL_MS = 15_000;
 
@@ -135,15 +136,14 @@ export function MeetingDetailPage() {
           <p className="font-sans type-aux text-text-soft">
             Envie a gravação da reunião para gerar a transcrição e o resumo.
           </p>
-          <input
-            ref={inputRef}
-            type="file"
+          <BotaoArquivo
+            inputRef={inputRef}
+
             /* doc 19 Fase 7: campo sem rótulo nenhum — `label` (critical) no axe. */
             aria-label="Arquivo de gravação da reunião"
             accept="audio/*"
             disabled={uploading}
             onChange={() => void handleFileChange()}
-            className="mt-2 font-sans text-xs text-text"
           />
           {uploading ? (
             <p className="mt-1 font-sans type-aux text-text-muted">Enviando a gravação…</p>
