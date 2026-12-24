@@ -29,6 +29,7 @@ vi.mock("../../api/analytics.js", async (importOriginal) => {
   return { ...actual, getPipelineRisk: getPipelineRiskMock };
 });
 
+const { todayDateInputValue } = await import("./format.js");
 const { OpportunitiesPage } = await import("./OpportunitiesPage.js");
 
 function stage(overrides: Partial<PipelineStageDto>): PipelineStageDto {
@@ -102,7 +103,8 @@ function opportunity(expectedCloseDate: string | null): OpportunityListItemDto {
  * formulário pedia a data. Agora ganhar SEMPRE abre o diálogo com o campo (padrão: hoje).
  */
 describe("OpportunitiesPage — CRM-NEG D1 (ganhar pede a data de fechamento)", () => {
-  async function abrirDialogoDeGanho(expectedCloseDate: string | null) {
+  function preparar(expectedCloseDate: string | null) {
+    listOpportunitiesMock.mockReset();
     listPipelinesMock.mockResolvedValue([pipeline]);
     listOpportunitiesMock.mockResolvedValue([opportunity(expectedCloseDate)]);
     getPipelineRiskMock.mockResolvedValue({
@@ -115,11 +117,28 @@ describe("OpportunitiesPage — CRM-NEG D1 (ganhar pede a data de fechamento)", 
     moveStageMock
       .mockReset()
       .mockResolvedValue({ ...opportunity("2026-12-07"), stageId: "stage-2" });
+  }
+
+  async function abrir(expectedCloseDate: string | null, etapa: "Ganha" | "Perdida") {
+    preparar(expectedCloseDate);
+    if (etapa === "Perdida") {
+      listPipelinesMock.mockResolvedValue([
+        {
+          ...pipeline,
+          stages: [
+            stage({}),
+            stage({ id: "stage-3", key: "perdida", name: "Perdida", order: 2, type: "perdida" }),
+          ],
+        },
+      ]);
+    }
     render(<OpportunitiesPage />);
     const card = await screen.findByRole("group", { name: /Expansão Empresa Azul/ });
     fireEvent.keyDown(card, { key: "ArrowRight" });
-    return screen.findByText("Dados obrigatórios para Ganha");
+    return screen.findByRole("dialog", { name: `Mover para ${etapa}` });
   }
+
+  const abrirDialogoDeGanho = (data: string | null) => abrir(data, "Ganha");
 
   it("sem data: abre o formulário com hoje como padrão e grava com a data informada", async () => {
     await abrirDialogoDeGanho(null);
@@ -134,10 +153,63 @@ describe("OpportunitiesPage — CRM-NEG D1 (ganhar pede a data de fechamento)", 
     });
   });
 
-  it("com previsão já gravada: ainda pergunta a data (vem preenchida com a previsão)", async () => {
-    await abrirDialogoDeGanho("2026-11-30T00:00:00.000Z");
+  it("com previsão futura gravada: sugere hoje, nunca a previsão", async () => {
+    await abrirDialogoDeGanho("2099-01-31T00:00:00.000Z");
     const campo = screen.getByLabelText("Data de fechamento") as HTMLInputElement;
-    expect(campo.value).toBe("2026-11-30");
+    expect(campo.value).toBe(todayDateInputValue());
+    expect(screen.queryByText(/está no futuro/)).toBeNull();
     expect(moveStageMock).not.toHaveBeenCalled();
+  });
+
+  it("data futura digitada: avisa, sem bloquear", async () => {
+    await abrirDialogoDeGanho(null);
+    fireEvent.change(screen.getByLabelText("Data de fechamento"), {
+      target: { value: "2099-01-31" },
+    });
+    expect(screen.getByText(/está no futuro/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar e avançar" }));
+    await waitFor(() => expect(moveStageMock).toHaveBeenCalledTimes(1));
+  });
+
+  it("perder também pede a data, sugerindo hoje", async () => {
+    await abrir("2099-01-31T00:00:00.000Z", "Perdida");
+    const campo = screen.getByLabelText("Data de fechamento") as HTMLInputElement;
+    expect(campo.value).toBe(todayDateInputValue());
+    fireEvent.change(screen.getByLabelText("Motivo da perda"), { target: { value: "Preço" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar e avançar" }));
+    await waitFor(() => expect(moveStageMock).toHaveBeenCalledTimes(1));
+    expect(moveStageMock).toHaveBeenCalledWith("opp-1", {
+      stageId: "stage-3",
+      expectedCloseDate: `${todayDateInputValue()}T00:00:00.000Z`,
+      outcomeReason: "Preço",
+    });
+  });
+
+  it("é uma janela sobre o quadro: as colunas continuam na tela", async () => {
+    await abrirDialogoDeGanho(null);
+    expect(screen.getByRole("group", { name: /Expansão Empresa Azul/, hidden: true })).toBeTruthy();
+  });
+
+  it("arrastar com o mouse desenha o cartão solto, fora da coluna", async () => {
+    preparar(null);
+    render(<OpportunitiesPage />);
+    const card = await screen.findByRole("group", { name: /Expansão Empresa Azul/ });
+    expect(screen.queryByTestId("cartao-arrastado")).toBeNull();
+    fireEvent.mouseDown(card, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.mouseMove(document, { clientX: 60, clientY: 60 });
+    expect(await screen.findByTestId("cartao-arrastado")).toBeTruthy();
+    fireEvent.mouseUp(document);
+  });
+
+  it("buscar não desmonta a caixa: o foco continua nela", async () => {
+    preparar(null);
+    render(<OpportunitiesPage />);
+    const busca = await screen.findByRole("searchbox", { name: "Buscar oportunidades" });
+    busca.focus();
+    fireEvent.change(busca, { target: { value: "E" } });
+    expect(document.activeElement).toBe(busca);
+    await waitFor(() => expect(listOpportunitiesMock).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("searchbox", { name: "Buscar oportunidades" })).toBe(busca);
+    expect(document.activeElement).toBe(busca);
   });
 });

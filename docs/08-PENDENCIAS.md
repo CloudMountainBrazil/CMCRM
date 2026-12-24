@@ -1353,3 +1353,7 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 ## API não sobe fora de `NODE_ENV=production` (achado em 23/12/2026, já vinha da master)
 
 `main.ts` monta o Swagger quando `NODE_ENV` não é `production`, e o adaptador Fastify pede `@fastify/static`, que não é dependência do projeto: a API encerra na partida. DEV e demo rodam em `production` e não são afetados. Conserto: acrescentar a dependência (ou retirar o Swagger).
+
+## Motivo da perda é texto livre onde o servidor exige a lista (24/12/2026)
+
+Com motivos cadastrados (`taxonomy_terms`, `loss_reason`), `moveStage` só aceita um deles, mas o Kanban e a ficha pedem texto livre: a pessoa só descobre a lista pela recusa. Falta rota que liste os motivos e o campo virar lista nas duas telas.

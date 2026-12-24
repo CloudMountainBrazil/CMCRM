@@ -2,6 +2,14 @@
 
 Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O repositório tem uma tag de versão, `v0.6.0` (29/08/2026). Desde então o desenvolvimento seguiu na `master` sem nova tag: as seções abaixo são por período. Os pacotes do monorepo ainda declaram `0.0.0`. A numeração das próximas versões: a confirmar.
 
+## Não publicado — funil de oportunidades
+
+- A busca não perde mais o foco a cada letra; o espaço deixa de rolar a página. Busca sem resultado mostra "Nenhum resultado", não "Nenhuma oportunidade cadastrada".
+- Mover para etapa que pede dados abre uma janela sobre o quadro. A recusa do sistema aparece dentro dela.
+- Ganhar e perder sugerem a data de hoje, avisam se a data for futura e, ao perder, a data passa a ser pedida.
+- O cartão arrastado acompanha o cursor, com sombra. No celular, segure o cartão para arrastar; deslizar rola o quadro.
+- "Abrir 360" mostra na hora nome, empresa, valor e responsável.
+
 ## Não publicado — valor com ponto de milhar
 
 - Valor digitado como `1.234,56` era descartado sem aviso e a oportunidade gravava R$ 0,00 (criar, editar e converter lead). Os formulários de valor, quantidade, preço, desconto e meta leem agora o formato pt-BR; texto que não é número mostra "Valor inválido" nas três telas de oportunidade.

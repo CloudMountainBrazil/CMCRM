@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { resumoDaProposta } from "../proposals/format.js";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { opportunityOriginLabel, type OpportunityListItemDto } from "../../api/opportunities.js";
 import { DEAL_TYPE_LABEL, type DealType } from "../../api/pipelines.js";
 import {
@@ -12,6 +12,7 @@ import {
   opportunityRiskLevel,
   opportunityValueNumber,
 } from "./format.js";
+import { guardarPrevia } from "./previa.js";
 import { Badge, Button, Dialog } from "./ui.js";
 
 /** Atalho para uma aba real da 360 (`TAB_VALUES` em `OpportunityDetailPage.tsx`) — nunca inventar aba nova aqui. */
@@ -63,6 +64,10 @@ export function OpportunityQuickView({
   triggerRef,
 }: OpportunityQuickViewProps) {
   const navigate = useNavigate();
+  // Traz o código da tela 360 enquanto a pessoa lê o popup, para "Abrir 360" não esperar por ele.
+  useEffect(() => {
+    if (open) void import("./OpportunityDetailPage.js").catch(() => undefined);
+  }, [open]);
   if (!opportunity) return null;
 
   const isClosed = opportunity.status !== "aberta";
@@ -70,6 +75,7 @@ export function OpportunityQuickView({
 
   function goTo360(tab?: string) {
     onOpenChange(false);
+    guardarPrevia(opportunity!);
     void navigate({
       to: "/app/opportunities/$opportunityId",
       params: { opportunityId: opportunity!.id },

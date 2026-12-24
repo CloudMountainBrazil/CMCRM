@@ -48,6 +48,14 @@ Os cadastros de empresa e de oportunidade abrem em uma janela larga, com os camp
 
 **Vertical e subvertical** classificam o negócio. A Tabela tem a coluna **Vertical**, o cartão do Kanban e a ficha (Detalhes comerciais) mostram a escolha, e há filtro por vertical e subvertical na lista, no Kanban e na fila **Sem dono**, com "Sem vertical". Item desativado continua aparecendo, marcado "(desativada)". Em **Relatórios**, o cartão **Pipeline por vertical** soma o valor em aberto de cada uma.
 
+**Como mover um negócio no Kanban**
+
+1. No computador, clique no cartão e arraste até a etapa. Pelo teclado, selecione o cartão e use as setas para a esquerda e para a direita.
+2. No celular, segure o cartão por um instante e arraste. Deslizar o dedo só rola o quadro.
+3. Se a etapa pedir dados, preencha na janela e clique em **Salvar e avançar**.
+4. Ao ganhar ou perder, a data de fechamento vem com o dia de hoje. Confira antes de salvar.
+5. Se o sistema recusar o motivo da perda, escreva um dos motivos que a mensagem lista.
+
 ## Tarefas, agenda e reuniões
 
 - **Tarefas**: crie, atribua, edite e conclua. Elas aparecem em Meu Dia. **Editar** muda o título e a descrição da tarefa; quem pode concluir pode editar.
