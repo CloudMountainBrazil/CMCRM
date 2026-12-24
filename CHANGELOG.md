@@ -4,6 +4,10 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### Login único por outro nome e senha de papel do banco (24/12/2026)
+- Corrigido: quem abria a tela de entrada por outro nome da instalação (nome do Tailscale, por exemplo) recebia "Não foi possível entrar" na volta do CMIaM. A tela agora vai sozinha ao endereço do login único.
+- Corrigido: o `bootstrap-roles` mantinha a senha de um papel sem conferir a do `.env`. Agora, se ela não conecta, a instalação ou publicação para com o nome do papel.
+
 ### Automação "chegar a data" (23/12/2026, regra-quando-data-2312, não publicado)
 - O "Quando" ganha "chegar a data": campo de data personalizado ou, no negócio, fechamento previsto, próxima ação e prazo final; N dias antes, no dia ou N dias depois. A frase diz isso em português.
 - Varredura de hora em hora no fuso da empresa; uma ação por regra, registro e data; recupera até 3 dias; no máximo 50 por regra a cada hora; nada anterior à ativação da regra.

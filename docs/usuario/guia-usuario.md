@@ -112,3 +112,7 @@ Cadastros e edições abrem em popup, inclusive **Editar** oportunidade. Em tela
 Ao criar ou editar uma oportunidade, escolha a **Vertical** e, se quiser, a **Subvertical**, que lista só as da vertical escolhida. Os dois campos são opcionais no cadastro.
 
 Para enviar ao Pré-vendas a vertical é obrigatória. A ficha já vem com a escolha da oportunidade; se você trocar ali, a oportunidade é atualizada no envio. Se ainda não houver vertical cadastrada, peça ao administrador (Administração › Comercial e Cadastros › Verticais).
+
+## Entrar por outro endereço
+
+Se você abrir o CMCRM por um endereço diferente do usado pelo login único, a tela de entrada leva você ao endereço certo antes de começar. Depois é só clicar em entrar.

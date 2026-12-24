@@ -152,6 +152,15 @@ export class CmiamLoginService {
   }
 
   /**
+   * Origem do `CMIAM_REDIRECT_URI`: o ÚNICO endereço em que o login único fecha, porque o cookie da
+   * transação é do nome que o gravou. A tela aberta por outro nome vai para lá antes do `start`.
+   */
+  async origemDaEntrada(): Promise<string | undefined> {
+    const cfg = (await this.configuradoOuNull(await this.organizacaoGerida()))?.cfg;
+    return cfg && new URL(cfg.redirectUri).origin;
+  }
+
+  /**
    * Há janela de emergência aberta? Só então a tela de login de uma instalação integrada mostra o
    * formulário de senha (quem passa continua sendo apenas a conta mestre, decidido no `login()`).
    */

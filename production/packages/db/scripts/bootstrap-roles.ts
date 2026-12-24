@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { Client } from "pg";
-import { syncRole, type RoleOutcome } from "./roles-sync.js";
+import { assertPasswordWorks, syncRole, type RoleOutcome } from "./roles-sync.js";
 
 /**
  * Provisionamento de roles do CMCRM. Rodado na instalação (antes e depois do migrate) e em upgrades.
@@ -19,8 +19,14 @@ const MENSAGEM: Record<RoleOutcome, string> = {
   absent: "ainda não existe (rode a migration que a cria e execute este script de novo)",
 };
 
+async function conectar(url: string): Promise<void> {
+  const c = new Client({ connectionString: url });
+  await c.connect();
+  await c.end();
+}
+
 function senhaDe(variavel: string, url: string): string {
-  const senha = new URL(url).password;
+  const senha = decodeURIComponent(new URL(url).password);
   if (!senha) throw new Error(`${variavel} precisa ter senha`);
   return senha;
 }
@@ -75,6 +81,7 @@ async function main() {
     for (const role of roles) {
       const outcome = await syncRole(client, role, force);
       console.log(`role ${role.name}: ${MENSAGEM[outcome]}`);
+      if (outcome === "kept") await assertPasswordWorks(migratorUrl, role, conectar);
     }
   } finally {
     await client.end();

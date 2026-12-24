@@ -3,7 +3,7 @@ import path from "node:path";
 import { config } from "dotenv";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { syncRole, type RoleSpec } from "../scripts/roles-sync.js";
+import { assertPasswordWorks, syncRole, type RoleSpec } from "../scripts/roles-sync.js";
 
 /**
  * F3-1b4: o caminho de migração/bootstrap NUNCA troca a senha de role que já tem senha.
@@ -113,5 +113,15 @@ describe("bootstrap-roles: nunca troca senha de role existente", () => {
     expect(depois).not.toBeNull();
     expect(depois).not.toBe(antes);
     expect(await autentica("f3t_app", SENHA_Y)).toBe(true);
+  });
+
+  it("senha do .env que não conecta: falha nomeando a role, sem repetir a senha", async () => {
+    const erro = await assertPasswordWorks(
+      process.env.MIGRATOR_DATABASE_URL!,
+      spec("f3t_app", SENHA_X),
+      () => Promise.reject(new Error("28P01")),
+    ).catch((e: Error) => e.message);
+    expect(erro).toContain("f3t_app");
+    expect(erro).not.toContain(SENHA_X);
   });
 });

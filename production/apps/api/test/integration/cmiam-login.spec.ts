@@ -789,7 +789,10 @@ describe("M3-1: login único (start + callback)", () => {
       await request(server()).get("/auth/cmiam/modo").expect(404);
       await preparar();
       const ok = await request(server()).get("/auth/cmiam/modo").expect(200);
-      expect(ok.body).toEqual({ mode: "available" });
+      expect(ok.body).toEqual({
+        mode: "available",
+        origem: expect.stringMatching(/^https?:\/\/[^/]+$/),
+      });
       expect(ok.headers["set-cookie"]).toBeUndefined();
       expect(ok.headers["cache-control"]).toBe("no-store");
       estadoDaLigacao = "contingency";
