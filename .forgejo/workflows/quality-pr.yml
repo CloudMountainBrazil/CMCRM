@@ -278,7 +278,7 @@ jobs:
     env:
       TRIVY_JOB_CACHE: /tmp/trivy-${{ github.run_id }}-${{ github.job }}
     container:
-      image: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a # 0.56.2
+      image: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 # 0.77.0 (0.56.2 lia só o 1º documento do pnpm-lock)
       volumes:
         - trivy-db-cache:/root/.cache/trivy
         - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
@@ -360,7 +360,10 @@ jobs:
       - name: Trivy fs (gate obrigatório; exceções em .esteira/excecoes.json)
         run: |
           set -eu
-          trivy fs --cache-dir "$TRIVY_JOB_CACHE" --include-dev-deps --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 0 --ignorefile .trivyignore.yaml --format json --output .trivy-gate.json .
+          trivy fs --cache-dir "$TRIVY_JOB_CACHE" --include-dev-deps --skip-db-update --scanners vuln --list-all-pkgs --severity HIGH,CRITICAL --exit-code 0 --ignorefile .trivyignore.yaml --format json --output .trivy-gate.json .
+          # Lockfile lido pela metade é verde falso: compara o que o trivy leu com o que o arquivo declara.
+          apk add --no-cache python3 >/dev/null
+          python3 -I scripts/ci/esteira_contagem.py vuln .trivy-gate.json
           apk add --no-cache nodejs >/dev/null
           node scripts/ci/esteira_excecoes.mjs trivy .trivy-gate.json --so-com-correcao
 
