@@ -44,7 +44,6 @@ import { usePageChrome } from "../../shell/PageChromeContext.js";
 import {
   generateDailyBriefing,
   getDigestPreferences,
-  getTodayOverview,
   saveDigestPreferences,
   saveMyDayPreferences,
   type DigestChannel,
@@ -65,6 +64,7 @@ import {
 } from "../../shared/number.js";
 import { formatCurrencyBRL, formatDeltaPct, formatDeltaPts } from "./format.js";
 import { PendingOwnerList } from "./PendingOwnerList.js";
+import { buscarMeuDia } from "./preCarga.js";
 
 /**
  * **Meu Dia — o centro de operação** (doc 14 §2 Fase 6, escopo 2; D17), reconstruído sobre a
@@ -1500,7 +1500,7 @@ export function TodayPage() {
   });
 
   const load = useCallback(async () => {
-    return getTodayOverview();
+    return buscarMeuDia();
   }, []);
 
   const reload = useCallback(() => {

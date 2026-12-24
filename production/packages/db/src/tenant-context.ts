@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database } from "./types.js";
 
@@ -38,6 +39,75 @@ export interface TenantContext {
   actorContext?: Record<string, unknown>;
 }
 
+interface TransacaoPartilhada {
+  db: Kysely<Database>;
+  chave: string;
+  trx: Transaction<Database>;
+  fila: Promise<unknown>;
+  /** `false` depois do commit: trabalho solto que sobrar abre a própria transação. */
+  viva: { sim: boolean };
+}
+
+const partilhada = new AsyncLocalStorage<TransacaoPartilhada>();
+
+/** Tudo o que vai para os `set_config` (RLS e trilha). Contexto diferente, transação diferente. */
+function chaveDoContexto(c: TenantContext): string {
+  return JSON.stringify([
+    c.organizationId,
+    c.userId ?? null,
+    c.actorUserId ?? null,
+    c.requestId ?? null,
+    c.traceId ?? null,
+    c.actorService ?? null,
+    c.actorContext ?? null,
+  ]);
+}
+
+/**
+ * Teto de transações partilhadas ao mesmo tempo. Quem segura uma conexão e precisa de outra
+ * (contexto diferente lá dentro) não pode achar o pool (10) todo ocupado por outros iguais.
+ */
+const MAX_PARTILHADAS = 4;
+let abertas = 0;
+
+/**
+ * Roda uma LEITURA composta numa transação só: todo `withTenant` chamado dentro de `trabalho` com
+ * o mesmo banco e o mesmo contexto reaproveita a transação (um BEGIN e um `set_config` em vez de
+ * dezenas). RLS e trilha são as mesmas, porque o contexto é o mesmo.
+ *
+ * Se algo falhar lá dentro, a transação fica abortada e contaminaria o resto. Aí ela é desfeita e
+ * `trabalho` roda DE NOVO do jeito antigo, uma transação por chamada, onde cada falha fica no seu
+ * lugar. Por isso `trabalho` precisa poder rodar duas vezes: nada de efeito fora do banco.
+ */
+export async function comTransacaoUnica<T>(
+  db: Kysely<Database>,
+  context: TenantContext,
+  trabalho: () => Promise<T>,
+): Promise<T> {
+  if (partilhada.getStore() || abertas >= MAX_PARTILHADAS) return trabalho();
+  abertas += 1;
+  try {
+    return await withTenant(db, context, async (trx) => {
+      const viva = { sim: true };
+      try {
+        const resultado = await partilhada.run(
+          { db, chave: chaveDoContexto(context), trx, fila: Promise.resolve(), viva },
+          trabalho,
+        );
+        // Erro engolido por um `catch` lá dentro deixa a transação abortada: esta consulta acusa.
+        await sql`select 1`.execute(trx);
+        return resultado;
+      } finally {
+        viva.sim = false;
+      }
+    });
+  } catch {
+    return await trabalho();
+  } finally {
+    abertas -= 1;
+  }
+}
+
 /**
  * Padrão provado no Gate E, Spike 2 (ADR 0002 §3.2/§3.3) — copiado tal qual, não
  * reinventado (doc 10 §2 item 4). `set_config(..., true)` é transaction-local: ao fim da
@@ -50,6 +120,16 @@ export async function withTenant<T>(
   context: TenantContext,
   fn: (trx: Transaction<Database>) => Promise<T>,
 ): Promise<T> {
+  const atual = partilhada.getStore();
+  if (atual?.viva.sim && atual.db === db && atual.chave === chaveDoContexto(context)) {
+    // Uma conexão só: as chamadas irmãs entram em fila; a chamada de dentro de `fn` ganha fila
+    // própria (senão esperaria por si mesma).
+    const vez = atual.fila.then(() =>
+      partilhada.run({ ...atual, fila: Promise.resolve() }, () => fn(atual.trx)),
+    );
+    atual.fila = vez.catch(() => undefined);
+    return vez;
+  }
   return db.transaction().execute(async (trx) => {
     // As seis variáveis vão num SELECT só: cada `set_config` separado era uma ida ao banco, e
     // toda transação do produto pagava as seis. Continuam transaction-local (`true`).

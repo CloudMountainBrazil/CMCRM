@@ -4,6 +4,11 @@ import { render, waitFor } from "@testing-library/react";
 const navigate = vi.fn();
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("../shell/theme.js", () => ({ initTheme: vi.fn() }));
+const anteciparMeuDia = vi.fn();
+vi.mock("./today/preCarga.js", () => ({
+  anteciparMeuDia: () => anteciparMeuDia(),
+  preCarregarCodigoDoMeuDia: vi.fn(),
+}));
 vi.mock("../api/platform-operations.js", () => ({
   getMarcaPublica: () => Promise.resolve({ temMarca: false }),
 }));
@@ -25,6 +30,7 @@ import { RetornoCmiamPage } from "./RetornoCmiamPage";
 describe("RetornoCmiamPage (retorno do login único)", () => {
   beforeEach(() => {
     navigate.mockReset();
+    anteciparMeuDia.mockReset();
     urlNoPost = null;
     corpoNoPost = null;
     resultado = () => Promise.resolve({ mustChangePassword: false });
@@ -36,10 +42,12 @@ describe("RetornoCmiamPage (retorno do login único)", () => {
       "",
       "/auth/cmiam/retorno?code=c1&state=s1&iss=https%3A%2F%2Fiam",
     );
-    const { unmount } = render(<RetornoCmiamPage />);
+    const { unmount, container } = render(<RetornoCmiamPage />);
+    expect(container.querySelector("video")).toBeNull();
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/app" }));
     expect(urlNoPost).toBe("/auth/cmiam/retorno");
     expect(corpoNoPost).toEqual({ code: "c1", state: "s1", iss: "https://iam" });
+    expect(anteciparMeuDia).toHaveBeenCalledTimes(1);
     expect(window.location.search).toBe("");
     expect(document.head.querySelector('meta[name="referrer"]')?.getAttribute("content")).toBe(
       "no-referrer",
@@ -53,6 +61,7 @@ describe("RetornoCmiamPage (retorno do login único)", () => {
     window.history.replaceState(null, "", "/auth/cmiam/retorno?code=c&state=s&iss=i");
     render(<RetornoCmiamPage />);
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/senha" }));
+    expect(anteciparMeuDia).not.toHaveBeenCalled();
   });
 
   it("recusa do servidor: volta ao login com erro genérico, URL já limpa", async () => {

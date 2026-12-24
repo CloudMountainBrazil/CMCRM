@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { entrarPeloCmiam } from "../auth/sessao.js";
 import { TelaDeEntrada } from "./TelaDeEntrada";
+import { anteciparMeuDia, preCarregarCodigoDoMeuDia } from "./today/preCarga.js";
 
 /**
  * `/auth/cmiam/retorno` — para onde o login único (CMIaM) devolve o navegador com
@@ -56,14 +57,17 @@ export function RetornoCmiamPage() {
       voltarComErro();
       return;
     }
-    entrarPeloCmiam({ code, state, iss }).then(
-      ({ mustChangePassword }) => navigate({ to: mustChangePassword ? "/senha" : "/app" }),
-      voltarComErro,
-    );
+    preCarregarCodigoDoMeuDia();
+    entrarPeloCmiam({ code, state, iss }).then(({ mustChangePassword }) => {
+      // Com troca de senha pendente o servidor recusa o resto: nada a antecipar.
+      if (!mustChangePassword) anteciparMeuDia();
+      return navigate({ to: mustChangePassword ? "/senha" : "/app" });
+    }, voltarComErro);
   }, [navigate]);
 
   return (
-    <TelaDeEntrada>
+    // Sem o vídeo: 2,4 MB disputando a rede com a tela que a pessoa está esperando.
+    <TelaDeEntrada semVideo>
       <p role="status" className="font-sans text-sm text-slate-600 dark:text-slate-300">
         Concluindo a entrada…
       </p>
