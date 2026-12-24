@@ -17,8 +17,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   // e não há como ampliar um CHECK sem derrubá-lo. O comentário vai dentro do SQL porque o squawk
   // lê o SQL gerado.
   await sql`
-    -- squawk-ignore ban-drop-constraint
     alter table automation_rules
+      -- squawk-ignore ban-drop-constraint
       drop constraint automation_rules_trigger_type_ck,
       add constraint automation_rules_trigger_type_ck check (
         trigger_type in ('registro_criado', 'mudanca_etapa', 'mudanca_campo', 'chegar_data')
