@@ -19,7 +19,8 @@ import {
   type MergePreviewDto,
 } from "../../api/dedup.js";
 import { AdminLayout } from "./AdminLayout.js";
-import { NOME_DO_CAMPO, NOME_DO_VINCULO } from "./nomesDaBase.js";
+import { NOME_DO_CAMPO, NOME_DO_VINCULO, valorTraduzido } from "./nomesDaBase.js";
+import { listUsers } from "../../api/users-teams.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
@@ -33,6 +34,10 @@ const REASON_LABEL: Record<DedupCandidateDto["reason"], string> = {
 function displayName(record: Record<string, unknown>): string {
   const name = record.name ?? record.title;
   return typeof name === "string" && name.trim() ? name : "Registro sem nome";
+}
+
+function valorDoCampo(campo: string, value: unknown, pessoas: ReadonlyMap<string, string>): string {
+  return valorTraduzido(campo, value, pessoas) ?? displayValue(value);
 }
 
 function displayValue(value: unknown): string {
@@ -56,6 +61,7 @@ const HIDDEN_FIELDS = new Set([
   "search_vector",
   "created_at",
   "updated_at",
+  "last_enrichment_run_id",
 ]);
 
 function nomeDoCampo(campo: string): string {
@@ -180,6 +186,7 @@ function CandidateList({
 
 /** Corpo do preview de merge dentro do Dialog — extraído de `DedupSection`. */
 function ComparePreview({
+  pessoas,
   previewLoading,
   previewError,
   preview,
@@ -189,6 +196,7 @@ function ComparePreview({
   onCancel,
   onConfirm,
 }: {
+  pessoas: ReadonlyMap<string, string>;
   previewLoading: boolean;
   previewError: string | null;
   preview: MergePreviewDto | null;
@@ -217,8 +225,9 @@ function ComparePreview({
           <ul className="flex flex-col gap-1">
             {willChangeFields.map((change) => (
               <li key={change.field} className="type-aux text-text">
-                <strong>{nomeDoCampo(change.field)}</strong>: {displayValue(change.winnerValue)} →{" "}
-                {displayValue(change.loserValue)}
+                <strong>{nomeDoCampo(change.field)}</strong>:{" "}
+                {valorDoCampo(change.field, change.winnerValue, pessoas)} →{" "}
+                {valorDoCampo(change.field, change.loserValue, pessoas)}
               </li>
             ))}
           </ul>
@@ -294,6 +303,9 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
     }
   }, [entityTable]);
   const candidates = candidatesQuery.data ?? [];
+  // Nomes para a coluna "Responsável"; sem eles, a comparação diz só "Preenchido".
+  const usuarios = useAsyncData(() => listUsers({ includeInactive: true }).catch(() => []), []);
+  const pessoas = new Map((usuarios.data ?? []).map((u) => [u.id, u.name]));
   const loading = candidatesQuery.loading;
   const loadError = candidatesQuery.error?.message ?? null;
 
@@ -449,12 +461,14 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
           <div className="flex flex-col gap-3.5">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <CompareCard
+                pessoas={pessoas}
                 title="Vencedora (fica com este registro)"
                 record={winner}
                 isWinner
                 onChoose={undefined}
               />
               <CompareCard
+                pessoas={pessoas}
                 title="Perdedora (será apagada, reversível)"
                 record={loser}
                 isWinner={false}
@@ -463,6 +477,7 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
             </div>
 
             <ComparePreview
+              pessoas={pessoas}
               previewLoading={previewLoading}
               previewError={previewError}
               preview={preview}
@@ -480,11 +495,13 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
 }
 
 function CompareCard({
+  pessoas,
   title,
   record,
   isWinner,
   onChoose,
 }: {
+  pessoas: ReadonlyMap<string, string>;
   title: string;
   record: Record<string, unknown>;
   isWinner: boolean;
@@ -510,7 +527,9 @@ function CompareCard({
         {recordEntries(record).map(([key, value]) => (
           <div key={key} className="flex justify-between gap-2 type-aux">
             <dt className="text-text-muted">{nomeDoCampo(key)}</dt>
-            <dd className="truncate text-right text-text-soft">{displayValue(value)}</dd>
+            <dd className="truncate text-right text-text-soft">
+              {valorDoCampo(key, value, pessoas)}
+            </dd>
           </div>
         ))}
       </dl>

@@ -32,6 +32,10 @@ vi.mock("../../api/dedup.js", () => ({
   listRecentMerges: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock("../../api/users-teams.js", () => ({
+  listUsers: vi.fn().mockResolvedValue([{ id: "u-1", name: "Ana Vendedora" }]),
+}));
+
 const { DedupSection } = await import("./AdminDuplicatesPage.js");
 
 function buildCandidate(overrides: Partial<DedupCandidateDto> = {}): DedupCandidateDto {
@@ -87,6 +91,29 @@ describe("DedupSection", () => {
     await waitFor(() =>
       expect(screen.getByText("Nenhuma empresa duplicada encontrada")).toBeInTheDocument(),
     );
+  });
+
+  it("comparação mostra valores em português, nunca código ou identificador", async () => {
+    listCompanyDedupCandidatesMock.mockResolvedValue([
+      buildCandidate({
+        a: {
+          id: "company-1",
+          name: "Empresa Azul Ltda",
+          type: "prospect",
+          owner_user_id: "u-1",
+          is_strategic: false,
+          legal_nature: null,
+        },
+      }),
+    ]);
+    const user = userEvent.setup();
+    render(<DedupSection entityTable="companies" noun="empresa" />);
+    await user.click(await screen.findByRole("button", { name: "Comparar" }));
+    expect(await screen.findByText("Prospecto")).toBeInTheDocument();
+    expect(screen.getByText("Ana Vendedora")).toBeInTheDocument();
+    expect(screen.getByText("Conta estratégica")).toBeInTheDocument();
+    expect(screen.queryByText("Outro dado")).not.toBeInTheDocument();
+    expect(screen.queryByText("u-1")).not.toBeInTheDocument();
   });
 
   it("comparar abre o preview com o vencedor/perdedor e os campos que vão mudar", async () => {
