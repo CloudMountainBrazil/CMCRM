@@ -11,6 +11,7 @@ import {
 import { useShellData } from "../../shell/useSession.js";
 import { AbrirCmiam, paginaDoCmiam } from "./AbrirCmiam.js";
 import { EditUserAccessDialog } from "./EditUserAccessDialog.js";
+import { LiberacaoDialog } from "./LiberacaoDialog.js";
 import { Button, RowActionsMenu, RowActionsMenuItem } from "./ui.js";
 import {
   DeactivateUserDialog,
@@ -20,7 +21,7 @@ import {
   SetRoleButton,
 } from "./UserLifecycleDialogs.js";
 
-type Dialogo = "editar" | "funcao" | "senha" | "desativar" | "remover";
+type Dialogo = "editar" | "funcao" | "senha" | "desativar" | "remover" | "liberar";
 
 interface Item {
   rotulo: string;
@@ -86,7 +87,16 @@ function itensDeAcesso(c: Contexto): Item[] {
 function itensDoMenu(c: Contexto): Item[] {
   const inativo = c.user.status === "inativo";
   const itens = inativo ? [] : itensDeAcesso(c);
-  if (c.noCmiam) return itens;
+  if (c.noCmiam) {
+    if (!inativo) {
+      itens.push({
+        rotulo: "Liberar acesso temporário",
+        acao: () => c.abrir("liberar"),
+        ...soAdmin(c.podeAdministrar),
+      });
+    }
+    return itens;
+  }
   const perigo = { ...soAdmin(c.podeAdministrar), variant: "danger" as const };
   itens.push(
     inativo
@@ -130,6 +140,14 @@ function DialogosDoUsuario({
 
   return (
     <>
+      {active === "liberar" ? (
+        <LiberacaoDialog
+          userId={user.id}
+          nome={user.name}
+          alvoAdmin={user.role === "org_admin"}
+          onFechar={() => setActive(null)}
+        />
+      ) : null}
       {gerido || inativo ? null : (
         <>
           <EditUserAccessDialog

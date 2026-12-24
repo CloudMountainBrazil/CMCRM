@@ -26,7 +26,7 @@ export function loadMicrosoftOAuthEnvConfig(): MicrosoftOAuthEnvConfig {
   const redirectUri = process.env.MS_OAUTH_REDIRECT_URI;
   if (!clientId || !clientSecret || !redirectUri) {
     throw new Error(
-      "Microsoft 365 não configurado: MS_OAUTH_CLIENT_ID/MS_OAUTH_CLIENT_SECRET/MS_OAUTH_REDIRECT_URI ausentes (ADR 0009 — credencial real ainda não provisionada).",
+      "O aplicativo de conexão com a Microsoft não está configurado nesta instalação. Peça a quem instalou o sistema para fazer esse cadastro.",
     );
   }
   return { clientId, clientSecret, redirectUri };
@@ -101,4 +101,14 @@ export function extractRefreshTokenFromCache(client: ConfidentialClientApplicati
     );
   }
   return refreshToken;
+}
+
+/** A tela pergunta antes de oferecer "Conectar": sem o cadastro do aplicativo não há o que iniciar. */
+export function microsoftOAuthConfigurado(): boolean {
+  try {
+    loadMicrosoftOAuthEnvConfig();
+    return true;
+  } catch {
+    return false;
+  }
 }

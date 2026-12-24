@@ -29,7 +29,8 @@ import {
 } from "./platform/update-state.js";
 import { getAppVersion } from "./platform/appVersion.js";
 import { coletarSystemInfo } from "./platform/system-info.js";
-import { coletarStatusDosServicos } from "./platform/services-check.js";
+import { coletarStatusDosServicos, type ServicoReportado } from "./platform/services-check.js";
+import { checarCanalInterno } from "./ai/autonomy-api-client.js";
 import { logger } from "./observability/logger.js";
 import {
   confirmarJanelaDeLogs,
@@ -3581,7 +3582,10 @@ export interface HardwareSampleResult {
 export async function runHardwareSample(): Promise<HardwareSampleResult> {
   const db = getDb();
   const info = coletarSystemInfo();
-  const servicos = await coletarStatusDosServicos(db).catch(() => []);
+  const servicos: ServicoReportado[] = await coletarStatusDosServicos(db).catch(() => []);
+
+  // Só na tela desta instalação; o heartbeat do CMSaaS segue com os três serviços de sempre.
+  servicos.push(await checarCanalInterno());
 
   await db
     .insertInto("hardware_samples")

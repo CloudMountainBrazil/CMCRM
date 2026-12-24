@@ -1,3 +1,4 @@
+import { ConfirmarDialog } from "../../shared/ConfirmarDialog.js";
 import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useContext, useEffect, useState } from "react";
@@ -16,6 +17,8 @@ import { ApiError } from "../../api/client.js";
 import {
   createPipeline,
   createStage,
+  deletePipeline,
+  deleteStage,
   listPipelines,
   renamePipeline,
   reorderStage,
@@ -106,6 +109,11 @@ export function AdminPipelinesPage() {
 
   const [creatingStageForPipeline, setCreatingStageForPipeline] = useState<string | null>(null);
   const [editingStage, setEditingStage] = useState<PipelineStageDto | null>(null);
+  const [exclusao, setExclusao] = useState<{
+    tipo: "pipeline" | "etapa";
+    id: string;
+    nome: string;
+  } | null>(null);
   const [stageDraft, setStageDraft] = useState<StageDraft>(EMPTY_STAGE_DRAFT);
 
   function refresh() {
@@ -282,6 +290,13 @@ export function AdminPipelinesPage() {
                 setExpanded((current) => ({ ...current, [pipeline.id]: !current[pipeline.id] }))
               }
               onRename={() => openRenamePipeline(pipeline)}
+              podeAdministrar={podeAdministrar}
+              onDelete={() =>
+                setExclusao({ tipo: "pipeline", id: pipeline.id, nome: pipeline.name })
+              }
+              onDeleteStage={(stage) =>
+                setExclusao({ tipo: "etapa", id: stage.id, nome: stage.name })
+              }
               onSetDefault={() => void runAction(() => setDefaultPipeline(pipeline.id))}
               onSetDealType={(dealType) =>
                 void runAction(() => renamePipeline(pipeline.id, { dealType }))
@@ -296,6 +311,19 @@ export function AdminPipelinesPage() {
           ))}
         </div>
       )}
+
+      {exclusao ? (
+        <ConfirmarDialog
+          titulo={exclusao.tipo === "pipeline" ? "Excluir pipeline" : "Excluir etapa"}
+          texto={`Excluir "${exclusao.nome}"? Não tem volta. Havendo oportunidade nele, o sistema recusa.`}
+          rotulo="Excluir"
+          onFechar={() => setExclusao(null)}
+          onConfirmar={async () => {
+            await (exclusao.tipo === "pipeline" ? deletePipeline : deleteStage)(exclusao.id);
+            await runAction(() => Promise.resolve());
+          }}
+        />
+      ) : null}
 
       <Dialog
         open={creatingPipeline}
@@ -379,6 +407,9 @@ function PipelineCard({
   busy,
   onToggleExpand,
   onRename,
+  podeAdministrar,
+  onDelete,
+  onDeleteStage,
   onSetDefault,
   onCreateStage,
   onSetDealType,
@@ -391,6 +422,9 @@ function PipelineCard({
   busy: boolean;
   onToggleExpand: () => void;
   onRename: () => void;
+  podeAdministrar: boolean;
+  onDelete: () => void;
+  onDeleteStage: (stage: PipelineStageDto) => void;
   onSetDefault: () => void;
   onCreateStage: () => void;
   onSetDealType: (dealType: DealType | null) => void;
@@ -447,6 +481,16 @@ function PipelineCard({
           >
             Renomear
           </Button>
+          {!pipeline.isDefault ? (
+            <Button
+              variant="ghost"
+              className="px-2.5 py-1 type-button-sm"
+              disabled={busy || !podeAdministrar}
+              onClick={onDelete}
+            >
+              Excluir
+            </Button>
+          ) : null}
         </div>
       </div>
       <p className="font-sans type-aux text-text-muted">
@@ -516,6 +560,15 @@ function PipelineCard({
                   onClick={() => onToggleStageActive(stage)}
                 >
                   {stage.isActive ? "Desativar" : "Ativar"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  aria-label={`Excluir a etapa ${stage.name}`}
+                  className="px-2.5 py-1 type-button-sm"
+                  disabled={busy || !podeAdministrar}
+                  onClick={() => onDeleteStage(stage)}
+                >
+                  Excluir
                 </Button>
               </div>
             </div>

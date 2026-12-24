@@ -210,3 +210,11 @@ export function listMemoryEntries(
 export function archiveMemoryEntry(id: string): Promise<MemoryEntryDto> {
   return apiPatch(`/ai-memory/${id}/archive`, {});
 }
+
+export function createMemoryEntry(input: {
+  scopeType: "corporativa";
+  content: string;
+  source: string;
+}): Promise<unknown> {
+  return apiPost("/ai-memory", input);
+}

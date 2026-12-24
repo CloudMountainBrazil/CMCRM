@@ -187,3 +187,36 @@ function readInternalApiCa(): Buffer | undefined {
     return undefined;
   }
 }
+
+/**
+ * Prova o canal worker→API de ponta a ponta (endereço, certificado e segredo). O texto de `detail`
+ * é lido pelo administrador na tela: sem nome de variável.
+ */
+export async function checarCanalInterno(): Promise<{
+  key: string;
+  label: string;
+  status: "operational" | "down";
+  detail?: string;
+}> {
+  const base = { key: "worker_api", label: "Avisos e ações automáticas" };
+  const falha = (detail: string) => ({ ...base, status: "down" as const, detail });
+  const baseUrl = process.env.CMCRM_INTERNAL_API_URL;
+  const secret = process.env.CMCRM_WORKER_API_SECRET;
+  if (!baseUrl || !secret) {
+    return falha(
+      "O canal entre o processamento em segundo plano e o sistema não está configurado.",
+    );
+  }
+  try {
+    const url = new URL("/api/ai/autonomy/internal/ping", baseUrl);
+    const resposta = await postJson(url, "{}", secret);
+    if (resposta.status >= 200 && resposta.status < 300) return { ...base, status: "operational" };
+    return falha(
+      resposta.status === 401
+        ? "O sistema recusou o processamento em segundo plano: a chave do canal é diferente nos dois lados."
+        : "O sistema respondeu com erro ao processamento em segundo plano.",
+    );
+  } catch {
+    return falha("O processamento em segundo plano não consegue alcançar o sistema.");
+  }
+}

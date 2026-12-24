@@ -200,3 +200,7 @@ Vertical é opcional no cadastro e obrigatória no envio ao CMPCP (422 `VERTICAL
 - `trigger_days` (`bigint`, de -3650 a 3650): dias em relação à data; negativo é antes.
 - `trigger_activated_at`: desde quando a regra vale; nada que venceu antes disso dispara.
 - Uma ação por regra, registro, campo e valor da data (índice único de `automation_runs`).
+
+## Vínculo pessoa-empresa (24/12/2026)
+
+`company_people`: o papel da API atualiza `title`, `department` (0157), `is_current` e `link_type` (0178). Vincular de novo a mesma empresa atualiza o vínculo.

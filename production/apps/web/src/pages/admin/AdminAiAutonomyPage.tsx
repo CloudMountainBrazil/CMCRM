@@ -14,6 +14,7 @@ import {
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { AutonomyMeasurement } from "./AutonomyMeasurement.js";
+import { AvisoCanalInternoDaInstalacao } from "./AvisoCanalInterno.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 
 const AUTONOMY_OPTIONS: { value: AutonomyLevel; label: string }[] = [
@@ -128,6 +129,7 @@ export function AdminAiAutonomyPage() {
       publishTitle
       description="Níveis de autonomia por agente — do desligamento total até pacotes de aprovação."
     >
+      <AvisoCanalInternoDaInstalacao />
       <SectionCard bodyClassName="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div>

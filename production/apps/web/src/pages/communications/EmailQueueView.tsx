@@ -1,3 +1,4 @@
+import { BotaoDeSituacao } from "./BotaoDeSituacao.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { CorreioEmRevisao } from "../../shared/CorreioEmRevisao.js";
 import { useEffect, useState } from "react";
@@ -5,6 +6,7 @@ import { Badge, Button, EmptyState, Input, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   claimCommunication,
+  updateCommunicationStatus,
   createCommunication,
   listCommunicationMessages,
   sendCommunicationMessage,
@@ -496,6 +498,7 @@ function ReaderPane({
   composerOpen,
   onOpenComposer,
   onClaim,
+  onStatus,
   onVoltarParaLista,
   composerProps,
   podeEscrever,
@@ -511,6 +514,7 @@ function ReaderPane({
   composerOpen: boolean;
   onOpenComposer: (mode: ComposerMode) => void;
   onClaim: () => void;
+  onStatus: () => void;
   onVoltarParaLista: () => void;
   composerProps: Parameters<typeof ComposerPanel>[0];
   /**
@@ -559,6 +563,11 @@ function ReaderPane({
               Assumir
             </Button>
           ) : null}
+          <BotaoDeSituacao
+            status={selected.status}
+            podeEscrever={podeEscrever}
+            onClick={onStatus}
+          />
         </div>
       </div>
 
@@ -902,6 +911,18 @@ export function EmailQueueView() {
     }
   }
 
+  async function handleStatus() {
+    if (!selected) return;
+    const reabrir = selected.status === "resolvida";
+    try {
+      await updateCommunicationStatus(selected.id, reabrir ? "em_atendimento" : "resolvida");
+      setFeedback(reabrir ? "Conversa reaberta." : "Conversa resolvida.");
+      queue.refetch();
+    } catch (err) {
+      setFeedback(err instanceof ApiError ? err.message : "Não foi possível mudar a situação.");
+    }
+  }
+
   function buildSendPayload(): SendMessagePayload | null {
     if (composerMode === "note") {
       return noteBody.trim() ? { body: noteBody.trim(), kind: "note" } : null;
@@ -1051,6 +1072,7 @@ export function EmailQueueView() {
           composerOpen,
           onOpenComposer: openComposer,
           onClaim: () => void handleClaim(),
+          onStatus: () => void handleStatus(),
           onVoltarParaLista: () => setLeitorNaFrente(false),
           podeEscrever,
           composerProps: {

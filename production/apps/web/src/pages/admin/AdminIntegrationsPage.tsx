@@ -1,3 +1,5 @@
+import { AvisoSemAplicativo } from "../../shared/AvisoSemAplicativo.js";
+import { FilaDoCmpex } from "./FilaDoCmpex.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
@@ -137,8 +139,7 @@ function formatDateTime(iso: string | null): string {
  * scaffold técnico do WhatsApp (Fase 5) chegou a religar um formulário aqui (achado registrado
  * no doc 10, não corrigido fora do escopo desta fase). Status real (nunca mock, doc 00 §5
  * regra 7): sem credencial de Google Workspace/Microsoft 365 provisionada em nenhum lugar do
- * ecossistema, "Conectar" chama o backend de verdade e mostra o erro 400 real (env var
- * ausente) — nunca finge sucesso.
+ * ecossistema, sem o aplicativo cadastrado o botão fica desabilitado e a tela diz por quê.
  */
 export function AdminIntegrationsPage() {
   /**
@@ -321,6 +322,11 @@ export function AdminIntegrationsPage() {
                         <InlineError message={error} className="break-words type-aux" />
                       ) : null}
 
+                      <AvisoSemAplicativo
+                        fornecedor={PROVIDER_LABEL[connection.provider]}
+                        connection={connection}
+                      />
+
                       <div className="flex justify-end gap-2 pt-1">
                         {connection.status === "conectado" ? (
                           <Button
@@ -331,7 +337,11 @@ export function AdminIntegrationsPage() {
                             {isBusy ? "Desconectando…" : "Desconectar"}
                           </Button>
                         ) : connection.provider === "google" ? (
-                          <Button variant="primary" disabled={isBusy} onClick={connectGoogle}>
+                          <Button
+                            variant="primary"
+                            disabled={isBusy || connection.appConfigured === false}
+                            onClick={connectGoogle}
+                          >
                             {isBusy
                               ? "Conectando…"
                               : connection.status === "erro"
@@ -341,7 +351,7 @@ export function AdminIntegrationsPage() {
                         ) : (
                           <Button
                             variant="primary"
-                            disabled={isBusy}
+                            disabled={isBusy || connection.appConfigured === false}
                             onClick={() => setMicrosoftDialogOpen(true)}
                           >
                             {connection.status === "erro" ? "Tentar novamente" : "Conectar"}
@@ -392,6 +402,7 @@ export function AdminIntegrationsPage() {
             content: (
               <div className="flex flex-col gap-3">
                 <DecisionMakersCard canConfigure={isOrgAdmin} />
+                {isOrgAdmin ? <FilaDoCmpex /> : null}
                 <OtherIntegrationsTab
                   canConfigure={isOrgAdmin}
                   onConfigured={() => window.location.reload()}

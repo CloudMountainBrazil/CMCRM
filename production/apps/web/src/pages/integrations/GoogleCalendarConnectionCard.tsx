@@ -1,3 +1,4 @@
+import { AvisoSemAplicativo } from "../../shared/AvisoSemAplicativo.js";
 import type { ReactNode } from "react";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -159,13 +160,19 @@ export function GoogleCalendarConnectionCard({
         <InlineError message={connection.errorMessage} className="break-words type-aux" />
       ) : null}
 
+      <AvisoSemAplicativo fornecedor="Google" connection={connection} />
+
       <div className="flex justify-end gap-2 pt-1">
         {connection.status === "conectado" ? (
           <Button variant="secondary" disabled={disconnecting} onClick={handleDisconnect}>
             {disconnecting ? "Desconectando…" : "Desconectar"}
           </Button>
         ) : (
-          <Button variant="primary" disabled={connecting} onClick={handleConnect}>
+          <Button
+            variant="primary"
+            disabled={connecting || connection.appConfigured === false}
+            onClick={handleConnect}
+          >
             {connecting
               ? "Conectando…"
               : connection.status === "erro"

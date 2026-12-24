@@ -1353,3 +1353,10 @@ Substitui o item do interruptor por instalação do IAcache (D17): a função fo
 ## API não sobe fora de `NODE_ENV=production` (achado em 23/12/2026, já vinha da master)
 
 `main.ts` monta o Swagger quando `NODE_ENV` não é `production`, e o adaptador Fastify pede `@fastify/static`, que não é dependência do projeto: a API encerra na partida. DEV e demo rodam em `production` e não são afetados. Conserto: acrescentar a dependência (ou retirar o Swagger).
+
+## Rotas sem botão por decisão, propostas para retirada (24/12/2026)
+
+- `POST /ai-analysis/run`: substituída por `POST /ai-analysis/threads/ask`.
+- `POST /ai/autonomy/automatic-executions`: caminho de ensaio do contrato de ação automática; o gatilho real é a rota interna do worker.
+- `POST /privacy/anonymize`: a tela faz o mesmo em dois passos registrados (pedido e execução).
+- Moeda e idioma em `PATCH /organizations/me/operational-settings`: nada no produto lê essas colunas, por isso a tela não as oferece.

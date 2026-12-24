@@ -16,6 +16,7 @@ import {
   buildGoogleAuthUrl,
   createGoogleOAuth2Client,
   exchangeGoogleCodeForTokens,
+  googleOAuthConfigurado,
   loadGoogleOAuthEnvConfig,
 } from "../google/oauth-client.js";
 import { encryptSecret } from "integrations-security";
@@ -25,6 +26,8 @@ export interface CalendarConnectionSummary {
   accountEmail: string | null;
   errorMessage: string | null;
   lastSyncedAt: string | null;
+  /** Só nas leituras da tela: o aplicativo Google está cadastrado nesta instalação. */
+  appConfigured?: boolean;
 }
 
 const EMPTY_SUMMARY: CalendarConnectionSummary = {
@@ -124,16 +127,18 @@ export class CalendarConnectionsService {
   }
 
   async getOrgConnection(tenantContext: TenantContext): Promise<CalendarConnectionSummary> {
-    return withTenant(this.db, tenantContext, (trx) => this.select(trx, "is null"));
+    const conexao = await withTenant(this.db, tenantContext, (trx) => this.select(trx, "is null"));
+    return { ...conexao, appConfigured: googleOAuthConfigurado() };
   }
 
   async getPersonalConnection(
     tenantContext: TenantContext,
     viewerEmail: string,
   ): Promise<CalendarConnectionSummary> {
-    return withTenant(this.db, tenantContext, async (trx) =>
+    const conexao = await withTenant(this.db, tenantContext, async (trx) =>
       this.select(trx, { eq: await this.resolveViewerId(trx, viewerEmail) }),
     );
+    return { ...conexao, appConfigured: googleOAuthConfigurado() };
   }
 
   private async upsertConnectingRow(

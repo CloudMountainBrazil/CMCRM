@@ -80,7 +80,8 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     appIndexRoute,
     myAccountRoute,
-    patternsCatalogRoute,
+    // Referência de engenharia com dados de exemplo: não vai para a imagem de produção.
+    ...(import.meta.env.DEV ? [patternsCatalogRoute] : []),
     adminIndexRoute,
     adminGuardaRoute.addChildren([
       adminOrganizationRoute,

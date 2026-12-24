@@ -1229,6 +1229,21 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
     expect(linha.target_is_admin).toBe(true);
     expect(await eventos("grant_issued", adminB.user.id)).toHaveLength(0);
 
+    // A tela de usuários acha a pendência por aqui (2º administrador).
+    const tokenDaTela = await entrar(adminC);
+    const situacao = async () =>
+      (
+        await app.inject({
+          method: "GET",
+          url: GRANTS,
+          headers: { authorization: `Bearer ${tokenDaTela}` },
+        })
+      ).json();
+    expect(await situacao()).toMatchObject({
+      open: true,
+      pending: [{ id: grantId, localUserId: adminB.user.id }],
+    });
+
     // Pendente não serve para entrar.
     expect(
       (await login(adminB.user.email, { senha: SENHA, codigoLiberacao: "LIB-0000-0000-0000-0000" }))
@@ -1251,6 +1266,7 @@ describe("F4 C6: códigos CRM-, liberação temporária e invalidação", () => 
     expect(linha.code_mac).toHaveLength(32);
     expect(linha.approved_at).not.toBeNull();
     expect(await eventos("grant_issued", adminB.user.id)).toHaveLength(1);
+    expect(await situacao()).toEqual({ open: true, pending: [] });
     // Aprovar de novo: não há pendência.
     expect((await aprovar(tokenC, grantId)).statusCode).toBe(409);
 

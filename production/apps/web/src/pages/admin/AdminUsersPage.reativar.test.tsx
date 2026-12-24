@@ -121,7 +121,7 @@ describe("AdminUsersPage — reativar no modo gerido (CRM-L14, 20b)", () => {
     expect(screen.queryByRole("link", { name: "Abrir o CMIaM: Conta Local" })).toBeNull();
   });
 
-  it("conta ativa vinculada não tem Desativar nem Remover; a local continua tendo", async () => {
+  it("conta ativa vinculada não tem Desativar nem Remover (só a liberação); a local continua tendo", async () => {
     listUsersMock
       .mockReset()
       .mockResolvedValue([
@@ -131,7 +131,13 @@ describe("AdminUsersPage — reativar no modo gerido (CRM-L14, 20b)", () => {
     expect(
       await screen.findByRole("link", { name: "Abrir o CMIaM: Conta Vinculada" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Ações do usuário/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Ações do usuário Conta Vinculada" }));
+    expect(
+      await screen.findByRole("menuitem", { name: "Liberar acesso temporário" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Desativar" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Remover" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
     unmount();
 
     listUsersMock

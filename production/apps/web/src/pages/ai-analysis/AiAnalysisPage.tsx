@@ -1,3 +1,4 @@
+import { ConfirmarDialog } from "../../shared/ConfirmarDialog.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { usePodeEscrever } from "../../shared/permissao.js";
 import { InlineError } from "../../shared/InlineError.js";
@@ -27,6 +28,7 @@ import {
   askAnalysis,
   consolidateAnalysisTurn,
   createAnalysisSchedule,
+  deleteAnalysisThread,
   deleteAnalysisSchedule,
   deleteSavedAiAnalysis,
   getAnalysisThread,
@@ -173,6 +175,7 @@ export function AiAnalysisPage() {
   const [thread, setThread] = useState<AnalysisThreadDto | null>(null);
   const [prompt, setPrompt] = useState("");
   const [running, setRunning] = useState(false);
+  const [conversaParaExcluir, setConversaParaExcluir] = useState<string | null>(null);
   const [openedSaved, setOpenedSaved] = useState<SavedAiAnalysisDto | null>(null);
   const [saveName, setSaveName] = useState("");
   const [scheduleName, setScheduleName] = useState("");
@@ -550,7 +553,7 @@ export function AiAnalysisPage() {
             ) : (
               <ul className="flex max-h-36 flex-col gap-1 overflow-y-auto pr-0.5 lg:max-h-44">
                 {threads.slice(0, 8).map((item) => (
-                  <li key={item.id}>
+                  <li key={item.id} className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => openThread(item.id)}
@@ -558,6 +561,16 @@ export function AiAnalysisPage() {
                     >
                       {item.title ?? "Sem título"}
                     </button>
+                    {podeEscrever ? (
+                      <button
+                        type="button"
+                        aria-label={`Excluir a conversa ${item.title ?? "sem título"}`}
+                        onClick={() => setConversaParaExcluir(item.id)}
+                        className="flex-shrink-0 rounded-lg px-1.5 py-1 type-aux text-text-muted hover:text-danger focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                      >
+                        Excluir
+                      </button>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -656,6 +669,19 @@ export function AiAnalysisPage() {
           </SideCard>
         </aside>
       </div>
+      {conversaParaExcluir ? (
+        <ConfirmarDialog
+          titulo="Excluir conversa"
+          texto="A conversa e as respostas dela saem da sua lista. Análises já salvas continuam."
+          rotulo="Excluir"
+          onFechar={() => setConversaParaExcluir(null)}
+          onConfirmar={async () => {
+            await deleteAnalysisThread(conversaParaExcluir);
+            if (thread?.id === conversaParaExcluir) setThread(null);
+            await refreshSidebar();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

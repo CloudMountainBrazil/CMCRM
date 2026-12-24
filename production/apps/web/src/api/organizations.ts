@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPublicGet, apiPublicPost } from "./client.js";
+import { apiGet, apiPatch, apiPublicGet, apiPublicPost, apiPut } from "./client.js";
 
 export interface OrganizationDto {
   id: string;
@@ -103,4 +103,20 @@ export interface ApprovalTierDto {
 
 export function listApprovalTiers(): Promise<ApprovalTierDto[]> {
   return apiGet("/approval-tiers");
+}
+
+export function replaceApprovalTiers(tiers: Omit<ApprovalTierDto, "level">[]): Promise<unknown> {
+  return apiPut("/approval-tiers", { tiers });
+}
+
+export interface OperationalSettingsInput {
+  slaAlertThresholdDays?: number;
+  slaReassignThresholdDays?: number;
+  businessDaysOnly?: boolean;
+  uploadMaxBytes?: number;
+  timezone?: string;
+}
+
+export function updateOperationalSettings(input: OperationalSettingsInput): Promise<unknown> {
+  return apiPatch("/organizations/me/operational-settings", input);
 }

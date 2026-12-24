@@ -1,3 +1,5 @@
+import { NovaMemoriaDialog } from "./NovaMemoriaDialog.js";
+import { useShellData } from "../../shell/useSession.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
@@ -28,6 +30,8 @@ export function AdminPrivacyPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
+  const [novaMemoria, setNovaMemoria] = useState(false);
+  const podeCurar = useShellData().user?.role === "org_admin";
 
   useEffect(() => {
     let cancelled = false;
@@ -80,6 +84,18 @@ export function AdminPrivacyPage() {
           </li>
         </ul>
       </SectionCard>
+
+      {podeCurar ? (
+        <Button variant="secondary" className="self-start" onClick={() => setNovaMemoria(true)}>
+          + Memória
+        </Button>
+      ) : null}
+      {novaMemoria ? (
+        <NovaMemoriaDialog
+          onFechar={() => setNovaMemoria(false)}
+          onCriada={() => setGeneration((g) => g + 1)}
+        />
+      ) : null}
 
       {loading ? (
         <SkeletonStack />

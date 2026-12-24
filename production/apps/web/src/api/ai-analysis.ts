@@ -179,3 +179,7 @@ export function toggleAnalysisSchedule(
 export function deleteAnalysisSchedule(id: string): Promise<{ deleted: boolean }> {
   return apiDelete(`/ai-analysis/schedules/${id}`);
 }
+
+export function deleteAnalysisThread(threadId: string): Promise<void> {
+  return apiDelete(`/ai-analysis/threads/${threadId}`);
+}

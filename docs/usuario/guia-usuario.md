@@ -118,3 +118,10 @@ Para enviar ao Pré-vendas a vertical é obrigatória. A ficha já vem com a esc
 ## Entrar por outro endereço
 
 Se você abrir o CMCRM por um endereço diferente do usado pelo login único, a tela de entrada leva você ao endereço certo antes de começar. Depois é só clicar em entrar.
+
+## Ações novas (24/12/2026)
+
+- Na ficha da pessoa, "Vincular empresa".
+- Na conversa de e-mail ou mensagem, "Resolver" e "Reabrir".
+- Em Análise de IA, "Excluir" ao lado de cada conversa sua.
+- Em Relatórios › Metas, "Editar" muda nome e valor da meta.

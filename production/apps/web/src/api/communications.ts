@@ -178,3 +178,10 @@ export function downloadCommunicationAttachment(
 ): Promise<{ blob: Blob; fileName: string }> {
   return apiDownload(`/communications/messages/${messageId}/attachments/${attachmentId}`);
 }
+
+export function updateCommunicationStatus(
+  id: string,
+  status: "em_atendimento" | "resolvida",
+): Promise<unknown> {
+  return apiPatch(`/communications/${id}`, { status });
+}

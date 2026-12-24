@@ -12,6 +12,14 @@ Mudanças relevantes do CMCRM, reunidas a partir do histórico do git. O reposit
 
 ## Em andamento (a partir de 30/11/2026)
 
+### O que não funcionava e os botões que faltavam (24/12/2026, funcional-2412, não publicado)
+- Corrigido: na instalação dedicada faltava o canal entre o processamento em segundo plano e o sistema; telas não se atualizavam sozinhas e ação promovida para automático continuava pedindo aprovação. `gerar-segredo-interno.sh` cria o segredo, o compose traz o endereço, e Saúde do Sistema e Autonomia avisam quando o canal não responde.
+- Corrigido: sem o aplicativo do Google ou da Microsoft cadastrado, "Conectar" fica desabilitado e a tela diz o motivo, sem nome de variável.
+- Corrigido: a tela da reunião deixou de mostrar texto interno de desenvolvimento, e o catálogo de exemplos saiu da imagem de produção.
+- Corrigido: vincular uma pessoa a uma empresa devolvia erro 500 (faltava permissão no banco, migração 0178).
+- Novo, nas telas que já existiam: editar alçadas; prazos de oportunidade parada, dias úteis, fuso e tamanho de arquivo; excluir pipeline e etapa; incluir memória da IA; excluir conversa de análise; resolver e reabrir conversa; editar meta; vincular empresa à pessoa; retomar venda recusada pelo CMPEX; liberar e aprovar acesso temporário com o CMIaM fora do ar.
+- Publicação: aplicar a migração 0178, rodar `gerar-segredo-interno.sh` e recriar `api` e `worker`; trocar `web`.
+
 ### Temporal 1.28.0 e dependências (24/12/2026, não publicado)
 - Corrigido: 5 vulnerabilidades altas ou críticas do núcleo em Rust do SDK do Temporal (`quinn-proto`, `zip`), com o SDK de 1.21.1 para 1.28.0, e as médias do `pnpm audit` (`sanitize-html`, `protobufjs`, `semver`, `terser`, `minimatch`).
 - Publicação: trocar API e worker juntos. Sem migração; o servidor Temporal continua 1.28.1. Agendamentos e execuções em andamento continuam.

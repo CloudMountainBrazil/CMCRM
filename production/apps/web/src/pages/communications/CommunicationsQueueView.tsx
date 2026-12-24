@@ -6,6 +6,7 @@ import { Badge, Button, EmptyState, SkeletonStack } from "./ui.js";
 import { ApiError } from "../../api/client.js";
 import {
   claimCommunication,
+  updateCommunicationStatus,
   listCommunicationMessages,
   sendCommunicationMessage,
   type CommunicationDto,
@@ -89,7 +90,15 @@ function ThreadList({
 }
 
 /** Cabeçalho da thread selecionada (nome/status/assumir) — extraído de `CommunicationsQueueView`. */
-function ThreadHeader({ selected, onClaim }: { selected: CommunicationDto; onClaim: () => void }) {
+function ThreadHeader({
+  selected,
+  onClaim,
+  onStatus,
+}: {
+  selected: CommunicationDto;
+  onClaim: () => void;
+  onStatus: () => void;
+}) {
   // CRM-AUD2: assumir a conversa exige `business.write`.
   const podeEscrever = usePodeEscrever();
   return (
@@ -105,6 +114,11 @@ function ThreadHeader({ selected, onClaim }: { selected: CommunicationDto; onCla
         {podeEscrever && !selected.assigneeUserId ? (
           <Button variant="secondary" className="px-2.5 py-1 type-button-sm" onClick={onClaim}>
             Assumir
+          </Button>
+        ) : null}
+        {podeEscrever ? (
+          <Button variant="secondary" className="px-2.5 py-1 type-button-sm" onClick={onStatus}>
+            {selected.status === "resolvida" ? "Reabrir" : "Resolver"}
           </Button>
         ) : null}
       </div>
@@ -341,6 +355,18 @@ export function CommunicationsQueueView({
     }
   }
 
+  async function handleStatus() {
+    if (!selected) return;
+    const reabrir = selected.status === "resolvida";
+    try {
+      await updateCommunicationStatus(selected.id, reabrir ? "em_atendimento" : "resolvida");
+      setFeedback(reabrir ? "Conversa reaberta." : "Conversa resolvida.");
+      queue.refetch();
+    } catch (err) {
+      setFeedback(err instanceof ApiError ? err.message : "Não foi possível mudar a situação.");
+    }
+  }
+
   async function handleSend() {
     if (!selected || !draft.trim()) return;
     setSending(true);
@@ -385,7 +411,7 @@ export function CommunicationsQueueView({
           <div className="flex min-w-0 flex-1 flex-col">
             {selected ? (
               <>
-                <ThreadHeader selected={selected} onClaim={handleClaim} />
+                <ThreadHeader selected={selected} onClaim={handleClaim} onStatus={handleStatus} />
 
                 <div
                   role="region"

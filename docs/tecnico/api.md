@@ -113,3 +113,9 @@ Operadores de condição para campo de data, calculados no disparo no dia de `or
 ### Dado do registro na tarefa
 
 `title` e `description` de `criar_tarefa` aceitam peças gravadas como `\uE000<nome>\uE001`. Lista fechada por entidade: oportunidade `empresa`, `negocio`, `valor`, `vertical`, `responsavel`; empresa e pessoa `empresa`, `responsavel`; lead `responsavel`. Peça fora da lista ou marcador solto: 400. A troca acontece no worker, ao criar a tarefa, numa passada só, e apenas com o que o responsável pela tarefa pode ler; sem acesso, sai "não disponível". Campo vazio vira "sem valor", "sem vertical" etc. O texto fica gravado na tarefa: não muda se o registro mudar, e quem vê a tarefa vê o texto. `simulate` aceita `taskTitle` e `taskDescription` e devolve `tarefa: { titulo, descricao, responsavel }`. Contrato em `packages/db/src/automation-task.ts`.
+
+## Rotas de 24/12/2026 (funcional-2412)
+
+- `POST /ai/autonomy/internal/ping`: só o worker (segredo do canal); 204, sem efeito.
+- `GET /auth/cmiam/contingency/grants`: só o administrador; diz se a contingência está aberta e quais liberações aguardam o segundo administrador. Não devolve código.
+- `GET /integrations` e as leituras de calendário passam a trazer `appConfigured`.

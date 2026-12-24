@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from "./client.js";
+import { apiGet, apiPatch, apiPost, apiDelete } from "./client.js";
 
 export type PipelineStageType = "aberta" | "ganha" | "perdida";
 export type PipelineStageTone = "success" | "danger" | null;
@@ -106,4 +106,12 @@ export function reorderStage(stageId: string, order: number): Promise<PipelineSt
 
 export function setStageActive(stageId: string, active: boolean): Promise<PipelineStageDto> {
   return apiPatch(`/pipelines/stages/${stageId}/active`, { active });
+}
+
+export function deletePipeline(pipelineId: string): Promise<void> {
+  return apiDelete(`/pipelines/${pipelineId}`);
+}
+
+export function deleteStage(stageId: string): Promise<void> {
+  return apiDelete(`/pipelines/stages/${stageId}`);
 }

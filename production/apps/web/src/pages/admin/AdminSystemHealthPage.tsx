@@ -13,6 +13,7 @@ import {
   type ServicoDeHardwareDto,
 } from "../../api/system-health.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { AvisoCanalInterno } from "./AvisoCanalInterno.js";
 import { HistoricoDeMetricaModal, type MetricaDeHardware } from "./HistoricoDeMetricaModal.js";
 
 /**
@@ -214,6 +215,7 @@ export function AdminSystemHealthPage() {
       description="CPU, memória, disco e serviços desta instalação. Clique num cartão para ver o histórico com filtro de período."
     >
       {erro ? <InlineError message={erro} variant="banner" /> : null}
+      <AvisoCanalInterno servicos={servicos} />
 
       <div className="grid grid-cols-12 gap-3">
         <Cartao
